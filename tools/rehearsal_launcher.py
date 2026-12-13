@@ -1,0 +1,426 @@
+"""One-click LAN HTTPS physical playtest launcher with lightweight voice diagnostics."""
+import contextlib
+from datetime import datetime, timedelta, timezone
+from ipaddress import ip_address
+import json
+import math
+import os
+from pathlib import Path
+import re
+import socket
+import sys
+import tempfile
+import threading
+import time
+
+ROOT = Path(__file__).resolve().parent.parent
+PROJECT = ROOT / "PROJECT"
+PRIVATE_ENV = Path.home() / "Documents" / "Codex" / "2026-12-08" / "referenced-chatgpt-conversation-this-is-an" / "work" / "private" / ".env"
+TLS_DIR = Path(tempfile.gettempdir()) / "vaelthar-playtest-tls"
+PUBLIC_CA = TLS_DIR.parent / "Vaelthar-Playtest-CA.cer"
+PORT = 8765
+CA_DAYS = 90
+SERVER_DAYS = 30
+CA_REUSE_DAYS = 45
+
+PROBE = r"""(() => {
+  const endpoint = '/__voice_probe';
+  const clock = () => performance.timeOrigin + performance.now();
+  let calibration;
+  async function calibrate() {
+    let best;
+    for (let i = 0; i < 3; i++) {
+      try {
+        const start = clock();
+        const response = await fetch(endpoint, {cache: 'no-store'});
+        const received = clock();
+        const server = Number(await response.text());
+        if (!response.ok || !server) continue;
+        const rtt = received - start;
+        if (!best || rtt < best.rtt) best = {rtt, shift: server - (start + received) / 2};
+      } catch {}
+    }
+    return best;
+  }
+  function event(name, id = null) {
+    const at = clock();
+    calibration.then(result => fetch(endpoint, {method: 'POST', keepalive: true,
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({name, id, at, ...result})})).catch(() => {});
+  }
+  calibration = calibrate();
+  const audio = document.getElementById('narration-player');
+  let playingId;
+  let mode = 'auto';
+  document.addEventListener('click', e => {
+    if (e.target.closest('#mic-start') && document.getElementById('mic-mode').value === 'live') event('mic-click');
+    if (e.target.closest('#narration-replay')) mode = 'replay';
+    if (e.target.closest('#narration-enabled')) mode = 'toggle';
+    if (mode !== 'auto') setTimeout(() => { mode = 'auto'; }, 0);
+  }, true);
+  const play = audio.play;
+  audio.play = function () {
+    const id = Number(this.src.match(/\/narration\/(\d+)\.wav/)?.[1]);
+    if (id) event('play-' + mode, id);
+    // Subsequent prefetched parts use blob URLs belonging to the same narration.
+    if (!this.src.startsWith('blob:')) playingId = id || null;
+    const result = play.call(this);
+    result?.catch(error => event(error.name === 'NotAllowedError' ? 'play-blocked' : 'play-rejected', id || null));
+    return result;
+  };
+  audio.addEventListener('playing', () => { if (playingId) event('playing', playingId); });
+  const pause = audio.pause;
+  audio.pause = function () {
+    if (!this.paused && playingId) event('pause-call', playingId);
+    return pause.call(this);
+  };
+  audio.addEventListener('pause', () => {
+    const remote = document.getElementById('narration-status').textContent === 'Oyuncu sözü aldı.';
+    event(remote ? 'floor-pause' : 'paused', playingId);
+  });
+  audio.addEventListener('ended', () => event('ended', playingId));
+  window.addEventListener('room-mic-final', () => event('mic-final'), true);
+  const speech = (window.SpeechRecognition || window.webkitSpeechRecognition)?.prototype;
+  const start = speech?.start;
+  if (start) speech.start = function (...args) {
+    this.addEventListener('start', () => event('listening'));
+    this.addEventListener('speechstart', () => event('speech-start'));
+    this.addEventListener('result', e => {
+      if (e.results[e.results.length - 1]?.isFinal) event('stt-final');
+    });
+    this.addEventListener('speechend', () => event('speech-end'));
+    return start.apply(this, args);
+  };
+  window.addEventListener('online', () => { calibration = calibrate(); event('online'); });
+  const OrigWS = window.WebSocket;
+  if (OrigWS) {
+    let wsSeen = false;
+    window.WebSocket = function (...args) {
+      const sock = new OrigWS(...args);
+      sock.addEventListener('open', () => { event(wsSeen ? 'ws-reconnect' : 'ws-open'); wsSeen = true; });
+      sock.addEventListener('close', () => event('ws-close'));
+      return sock;
+    };
+    window.WebSocket.prototype = OrigWS.prototype;
+  }
+  event('ready');
+})();"""
+
+EVENTS = set(
+    "ready mic-click mic-final listening speech-start speech-end stt-final pause-call play-auto play-replay play-toggle "
+    "online playing floor-pause paused ended play-blocked play-rejected ws-open ws-close ws-reconnect".split()
+)
+WATCHED = re.compile(r"^/api/scenes/alley/(?:table|voice-floor|narration/[0-9]+\.wav)$")
+
+
+def detect_lan_ip() -> str:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        try:
+            sock.connect(("192.168.1.1", 80))
+            return sock.getsockname()[0]
+        except OSError:
+            return socket.gethostbyname(socket.gethostname())
+
+
+def ensure_tls(host: str, directory=TLS_DIR, public_ca=PUBLIC_CA) -> None:
+    """Reuse the playtest CA and server certificate; regenerate only what expired or no longer matches ``host``."""
+    from cryptography import x509
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
+
+    directory.mkdir(parents=True, exist_ok=True)
+    ca_path = directory / "ca.pem"
+    ca_key_path = directory / "ca-key.pem"
+    server_path = directory / "server.pem"
+    server_key_path = directory / "server-key.pem"
+    root_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Vaelthar Playtest CA")])
+    server_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, host)])
+    now = datetime.now(timezone.utc)
+
+    def expires_at(cert):
+        return getattr(cert, "not_valid_after_utc", None) or cert.not_valid_after.replace(tzinfo=timezone.utc)
+
+    def load_cert(path, min_days):
+        try:
+            cert = x509.load_pem_x509_certificate(path.read_bytes())
+        except (OSError, ValueError):
+            return None
+        return cert if expires_at(cert) >= now + timedelta(days=min_days) else None
+
+    def load_key(path):
+        try:
+            return serialization.load_pem_private_key(path.read_bytes(), password=None)
+        except (OSError, ValueError, TypeError):
+            return None
+
+    def cert(subject, public_key, days):
+        return (
+            x509.CertificateBuilder()
+            .subject_name(subject)
+            .issuer_name(root_name)
+            .public_key(public_key)
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(now - timedelta(minutes=5))
+            .not_valid_after(now + timedelta(days=days))
+            .add_extension(x509.SubjectKeyIdentifier.from_public_key(public_key), False)
+        )
+
+    root_key = load_key(ca_key_path)
+    root = load_cert(ca_path, CA_REUSE_DAYS)
+    try:
+        root_is_ca = root is not None and root.extensions.get_extension_for_class(x509.BasicConstraints).value.ca
+    except x509.ExtensionNotFound:
+        root_is_ca = False
+    if not (root_is_ca and root_key is not None and
+            root.public_key().public_numbers() == root_key.public_key().public_numbers()):
+        root_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        root = (
+            cert(root_name, root_key.public_key(), CA_DAYS)
+            .add_extension(x509.BasicConstraints(ca=True, path_length=0), True)
+            .add_extension(x509.KeyUsage(False, False, False, False, False, True, True, False, False), True)
+            .sign(root_key, hashes.SHA256())
+        )
+        ca_path.write_bytes(root.public_bytes(serialization.Encoding.PEM))
+        ca_key_path.write_bytes(
+            root_key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+        )
+    public_ca.write_bytes(root.public_bytes(serialization.Encoding.DER))
+
+    server_key = load_key(server_key_path)
+    server = load_cert(server_path, 1)
+    if server is not None and server_key is not None:
+        try:
+            names = server.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+            same_host = x509.IPAddress(ip_address(host)) in names
+        except x509.ExtensionNotFound:
+            same_host = False
+        same_key = server.public_key().public_numbers() == server_key.public_key().public_numbers()
+        if same_host and same_key:
+            try:
+                server.verify_directly_issued_by(root)
+            except (ValueError, InvalidSignature):
+                pass
+            else:
+                return
+
+    server_key = server_key or rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    server = (
+        cert(server_name, server_key.public_key(), SERVER_DAYS)
+        .add_extension(x509.BasicConstraints(ca=False, path_length=None), True)
+        .add_extension(x509.KeyUsage(True, False, True, False, False, False, False, False, False), True)
+        .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(root.public_key()), False)
+        .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ip_address(host))]), False)
+        .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), False)
+        .sign(root_key, hashes.SHA256())
+    )
+    server_path.write_bytes(server.public_bytes(serialization.Encoding.PEM))
+    server_key_path.write_bytes(
+        server_key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+    )
+
+
+def load_gemini_key() -> str:
+    if os.environ.get("GEMINI_API_KEY"):
+        return os.environ["GEMINI_API_KEY"].strip()
+    if PRIVATE_ENV.is_file():
+        for line in PRIVATE_ENV.read_text(encoding="utf-8-sig").splitlines():
+            name, sep, value = line.partition("=")
+            if sep and name.strip() == "GEMINI_API_KEY":
+                return value.strip().strip("\"'")
+    return ""
+
+
+def check_voice_transport(origin, trust):
+    """Use two independent room cookies, exercising Uvicorn, TLS and room dispatch."""
+    import httpx
+    from websockets.sync.client import connect
+
+    def client():
+        return httpx.Client(base_url=origin, verify=trust, trust_env=False, timeout=5,
+                            headers={"Origin": origin})
+
+    with client() as host, client() as guest:
+        bad = {"name": "ready", "at": time.time() * 1000, "id": None, "shift": "bad", "rtt": 2}
+        assert host.post("/__voice_probe", json=bad).status_code == 400
+        assert host.post("/?menu=start").status_code == 303
+        room = host.get("/api/state").raise_for_status().json()["local_room"]
+        assert guest.post("/?menu=join", data={"code": room["guest_code"]}).status_code == 303
+        other = guest.get("/api/state").raise_for_status().json()["local_room"]
+        assert other["seat"] == "guest" and other["id"] == room["id"]
+        cookie = guest.build_request("GET", "/api/ws").headers["cookie"]
+        previous = None
+        for _ in range(2):
+            with connect(origin.replace("https:", "wss:") + "/api/ws", origin=origin,
+                         ssl=trust, proxy=None, additional_headers={"Cookie": cookie},
+                         open_timeout=4, close_timeout=2) as ws:
+                ws.send(json.dumps({"type": "narration", "enabled": True}))
+                host.post("/api/scenes/alley/voice-floor", json={}).raise_for_status()
+                message = json.loads(ws.recv(timeout=4))
+                assert message["type"] == "voice_floor" and message["scene_id"] == "alley"
+                floor = message["floor"]
+                assert floor["token"] and floor["token"] != previous
+                previous = floor["token"]
+                assert guest.get("/api/state").raise_for_status().json()["scenes"][0]["voice_floor"] == floor
+
+
+def serve(check: bool = False) -> None:
+    import uvicorn
+    from fastapi import Request
+    from starlette.responses import HTMLResponse, PlainTextResponse, Response
+
+    from uvicorn.protocols.websockets.auto import AutoWebSocketsProtocol
+    if AutoWebSocketsProtocol is None:
+        raise SystemExit("WebSocket eksik. .venv icinde PROJECT/requirements.txt bagimliliklarini kurun.")
+    host = detect_lan_ip()
+    origin = f"https://{host}:{PORT}"
+    console = sys.stdout
+    try:
+        key = "" if check else load_gemini_key()
+    except PermissionError:
+        key = ""
+    if not key and not check:
+        raise SystemExit("GEMINI_API_KEY bulunamadi.")
+    if key:
+        if os.environ.get("VAELTHAR_FREE_TIER") != "gemini":
+            raise SystemExit("BLOCKED: VAELTHAR_FREE_TIER=gemini onayi yok. Ucretli hesap kullanmayin.")
+        os.environ.update(GEMINI_API_KEY=key, VAELTHAR_CHARON="yes")
+    os.environ.pop("FISH_AUDIO_API_KEY", None)
+    os.chdir(PROJECT)
+    sys.path.insert(0, str(PROJECT))
+    import room_app
+
+    file_response = room_app.FileResponse
+    html = (PROJECT / "room.html").read_text(encoding="utf-8").replace(
+        '<script defer src="/room-mic.js"></script>',
+        '<script defer src="/__voice_probe.js"></script>\n  <script defer src="/room-mic.js"></script>',
+    )
+
+    def rehearsal_file(path, *args, **kwargs):
+        if Path(path).name == "room.html":
+            return HTMLResponse(html, headers={**kwargs.get("headers", {}), "Cache-Control": "no-store"})
+        return file_response(path, *args, **kwargs)
+
+    room_app.FileResponse = rehearsal_file
+    peers = {}
+
+    def seat(request):
+        return peers.setdefault(request.client.host, len(peers) + 1)
+
+    with tempfile.TemporaryDirectory(prefix="vaelthar-playtest-db-") as work:
+        tls = Path(work) if check else TLS_DIR
+        ensure_tls(host, tls, tls / "check.cer" if check else PUBLIC_CA)
+        log_path = tls / datetime.now().strftime("events-%Y%m%d-%H%M%S-%f.jsonl")
+        with log_path.open("x", encoding="utf-8", buffering=1) as log:
+            def record(**data):
+                print(json.dumps(data, allow_nan=False), file=log, flush=True)
+
+            def run(app, **kwargs):
+                @app.get("/__voice_probe.js")
+                async def probe_script():
+                    return Response(PROBE, media_type="text/javascript", headers={"Cache-Control": "no-store"})
+
+                @app.get("/__voice_probe")
+                async def probe_clock():
+                    return PlainTextResponse(str(time.time() * 1000), headers={"Cache-Control": "no-store"})
+
+                @app.post("/__voice_probe")
+                async def probe_event(request: Request):
+                    if request.headers.get("origin") != origin:
+                        return Response(status_code=403)
+                    body = await request.body()
+                    if len(body) > 512:
+                        return Response(status_code=413)
+                    try:
+                        data = json.loads(body)
+                        name, at, ident = data["name"], data["at"], data["id"]
+                        shift, rtt = data.get("shift"), data.get("rtt")
+                        if name not in EVENTS or (ident is not None and (type(ident) is not int or ident <= 0)):
+                            raise ValueError
+                        if shift is not None and (not math.isfinite(shift) or not math.isfinite(rtt)
+                                                  or rtt < 0 or not 1e12 < at + shift < 3e12):
+                            raise ValueError
+                        if not 1e12 < at < 3e12 or ((shift is None) != (rtt is None)):
+                            raise ValueError
+                    except (ValueError, KeyError, TypeError, UnicodeError, OverflowError):
+                        return Response(status_code=400)
+                    record(
+                        layer="browser", seat=seat(request), name=name, id=ident,
+                        client_ms=at, aligned_ms=at + shift if shift is not None else None,
+                        calibration_rtt_ms=rtt,
+                    )
+                    return Response(status_code=204)
+
+                @app.middleware("http")
+                async def timing(request, call_next):
+                    if not WATCHED.fullmatch(request.url.path):
+                        return await call_next(request)
+                    started = time.time() * 1000
+                    elapsed = time.perf_counter()
+                    details = request.state.playtest = {}
+                    response = await call_next(request)
+                    record(
+                        layer="server", seat=seat(request), path=request.url.path,
+                        method=request.method, status=response.status_code, **details,
+                        start_ms=started, elapsed_ms=(time.perf_counter() - elapsed) * 1000,
+                    )
+                    return response
+
+                server = uvicorn.Server(uvicorn.Config(app, **kwargs, access_log=False, timeout_graceful_shutdown=8))
+                if check:
+                    from ssl import create_default_context
+                    from subprocess import run as subprocess_run
+                    from urllib.request import Request as HTTPSRequest, urlopen
+
+                    worker = threading.Thread(target=server.run, daemon=True)
+                    worker.start()
+                    try:
+                        for _ in range(40):
+                            if server.started or not worker.is_alive():
+                                break
+                            time.sleep(0.1)
+                        if not server.started:
+                            raise RuntimeError("Local HTTPS did not start")
+                        trust = create_default_context(cafile=str(tls / "ca.pem"))
+                        def req(path, data=None):
+                            r = HTTPSRequest(origin + path, data=data, headers={"Origin": origin})
+                            with urlopen(r, context=trust, timeout=4) as resp:
+                                return resp.status, resp.read()
+                        st, page = req("/")
+                        assert st == 200 and b"/__voice_probe.js" in page
+                        st, js = req("/__voice_probe.js")
+                        assert st == 200
+                        subprocess_run(["node", "--check"], input=js, check=True)
+                        st, now = req("/__voice_probe")
+                        assert st == 200 and float(now) > 1e12
+                        assert req("/__voice_probe", json.dumps({"name": "ready", "at": float(now), "id": None}).encode())[0] == 204
+                        check_voice_transport(origin, trust)
+                        rows = [json.loads(line) for line in log_path.read_text("utf-8").splitlines()]
+                        assert any(row.get("name") == "ready" for row in rows)
+                        assert sum(row.get("method") == "POST" and row.get("status") == 200
+                                   and row["path"].endswith("/voice-floor") for row in rows) == 2
+                        print(f"CHECK OK: {origin} | isolated HTTPS + probe | WSS floor 2/2 + reconnect + log", file=console)
+                    finally:
+                        server.should_exit = True
+                        worker.join(10)
+                    return
+
+                print(f"PC ve 2. cihaz: {origin}/\nCA: {PUBLIC_CA}\nLog: {log_path}\n"
+                      "Durdurmak icin Ctrl+C basin.", file=console, flush=True)
+                server.run()
+
+            uvicorn.run = run
+            sys.argv = [
+                "room_app.py", "--db", str(Path(work) / "rehearsal.sqlite"),
+                *(["--cloud-dm", "gemini"] if key else []),
+                "--lan-ip", host, "--port", str(PORT),
+                "--tls-cert", str(tls / "server.pem"),
+                "--tls-key", str(tls / "server-key.pem"),
+            ]
+            with open(os.devnull, "w") as quiet, contextlib.redirect_stdout(quiet):
+                room_app.main()
+
+
+if __name__ == "__main__":
+    serve(check=sys.argv[1:] == ["--check"])

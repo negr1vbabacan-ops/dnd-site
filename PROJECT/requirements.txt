@@ -1,0 +1,6 @@
+fastapi==0.165.0
+uvicorn==0.54.0
+httpx==0.28.1
+winrt-Windows.Media.SpeechSynthesis==4!10.0.28000.2957; sys_platform == "win32"
+cryptography==51.0.1
+websockets==17.4

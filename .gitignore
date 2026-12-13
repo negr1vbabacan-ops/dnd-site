@@ -1,0 +1,31 @@
+# Derlenmiş / üretilmiş dosyalar
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+node_modules/
+
+# Yerel veritabanları ve çalışma zamanı durumu
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+events*.jsonl
+
+# Anahtarlar, sertifikalar, ortam dosyaları
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.cer
+private/
+
+# Yerel arşiv ve yedekler
+BACKUPS/
+*.zip
+*.log
+.idea/
+.vscode/

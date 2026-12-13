@@ -1,0 +1,356 @@
+(() => {
+  const find = id => document.getElementById(id);
+  const dialogue = find("scene-dialogue");
+  const linesElement = find("dialogue-lines");
+  const playButton = find("dialogue-play");
+  const stopButton = find("dialogue-stop");
+  const status = find("dialogue-status");
+  let scope = null;
+  let lines = [];
+  let audio = null;
+  let generation = 0;
+  let online = false;
+  let effectsContext = null;
+  let effect = null;
+  const narrationEnabled = find("narration-enabled");
+  const narrationStop = find("narration-stop");
+  const narrationReplay = find("narration-replay");
+  const narrationPlayer = find("narration-player");
+  const narrationStatus = find("narration-status");
+  let latestNarration = null;
+  let cursor = null;
+  let narrating = null;
+  let floor = null;
+  let floorRequest = null;
+  let interruptedThrough = 0;
+  let activeFloorPath = null;
+  let unlocked = false;
+  let wsActive = false;
+  const prefetched = new Map();
+  let prefetchController = null;
+  const SILENT_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+
+  function clearPrefetched() {
+    prefetchController?.abort();
+    prefetchController = null;
+    for (const pending of prefetched.values()) {
+      Promise.resolve(pending).then(url => {
+        if (url && typeof URL?.revokeObjectURL === "function") URL.revokeObjectURL(url);
+      }).catch(() => {});
+    }
+    prefetched.clear();
+  }
+
+  function prefetchUrl(url) {
+    if (prefetched.has(url) || typeof fetch !== "function") return;
+    prefetchController ??= new AbortController();
+    const task = fetch(url, { signal: prefetchController.signal }).then(async response => {
+      if (!response?.ok || typeof response.blob !== "function" || typeof URL?.createObjectURL !== "function") return null;
+      return URL.createObjectURL(await response.blob());
+    }).catch(() => null);
+    prefetched.set(url, task);
+  }
+
+  function unlock() {
+    if (unlocked || audio || !narrationEnabled.checked || typeof narrationPlayer?.play !== "function") return;
+    try {
+      narrationPlayer.src = SILENT_WAV;
+      const attempt = narrationPlayer.play();
+      if (attempt && typeof attempt.then === "function") {
+        attempt.then(() => {
+          if (!audio) {
+            narrationPlayer.pause();
+            narrationPlayer.removeAttribute("src");
+          }
+          unlocked = true;
+        }).catch(() => {});
+      }
+    } catch { /* Browser autoplay unlock will retry on next gesture. */ }
+  }
+
+  function silenceEffect() {
+    if (effect) {
+      effect.stop();
+      effect = null;
+    }
+  }
+
+  find("effects-enabled").addEventListener("change", async event => {
+    if (!event.target.checked) {
+      silenceEffect();
+      return;
+    }
+    if (!window.AudioContext) {
+      event.target.checked = false;
+      return;
+    }
+    effectsContext ??= new AudioContext();
+    await effectsContext.resume().catch(() => { event.target.checked = false; });
+  });
+
+  function playEffect(cue) {
+    if (!online || !find("effects-enabled").checked || effectsContext?.state !== "running"
+        || roomMic.recording || audio || document.hidden || !["impact", "miss"].includes(cue)) return;
+    silenceEffect();
+    const tone = effectsContext.createOscillator();
+    const gain = effectsContext.createGain();
+    const now = effectsContext.currentTime;
+    tone.type = "sine";
+    tone.frequency.setValueAtTime(cue === "impact" ? 142 : 220, now);
+    tone.frequency.exponentialRampToValueAtTime(cue === "impact" ? 58 : 120, now + 0.11);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.045, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    tone.connect(gain);
+    gain.connect(effectsContext.destination);
+    tone.onended = () => {
+      tone.disconnect();
+      gain.disconnect();
+      if (effect === tone) effect = null;
+    };
+    effect = tone;
+    tone.start(now);
+    tone.stop(now + 0.15);
+  }
+
+  function render() {
+    dialogue.hidden = lines.length === 0;
+    playButton.disabled = !online || Boolean(audio) || roomMic.recording;
+    stopButton.disabled = !audio;
+    narrationReplay.hidden = !latestNarration;
+    narrationReplay.disabled = !online || roomMic.recording;
+  }
+
+  function stop(message = "") {
+    generation += 1;
+    floorRequest?.abort();
+    floorRequest = null;
+    activeFloorPath = null;
+    clearPrefetched();
+    if (audio) {
+      audio.pause();
+      if (narrating) {
+        audio.onplaying = audio.onended = audio.onerror = null;
+        audio.removeAttribute("src");
+        audio.load();
+      }
+      audio = null;
+    }
+    if (narrating) narrationStatus.textContent = message;
+    narrationStop.hidden = true;
+    narrating = null;
+    status.textContent = message;
+    render();
+  }
+
+  async function waitForFloor(path, run, after) {
+    const listener = new AbortController();
+    floorRequest = listener;
+    let failures = 0;
+    while (run === generation && !listener.signal.aborted) {
+      try {
+        const response = await fetch(path + "/voice-floor?after=" + encodeURIComponent(after || ""), {
+          signal: listener.signal,
+        });
+        if (!response.ok) throw new Error("floor_http_" + response.status);
+        failures = 0;
+        if (run !== generation) return;
+        const { floor: current } = await response.json();
+        if (run !== generation) return;
+        if ((current?.token ?? null) !== after) {
+          after = floor = current?.token ?? null;
+          interruptedThrough = Math.max(interruptedThrough, current?.after ?? 0);
+          if (current?.after >= narrating) {
+            stop("Oyuncu sözü aldı.");
+            return;
+          }
+        }
+      } catch {
+        if (run !== generation || listener.signal.aborted || ++failures >= 5) return;
+        await new Promise(resolve => setTimeout(resolve, Math.min(250 * (2 ** (failures - 1)), 2000)));
+      }
+    }
+  }
+
+  async function playPart(message, partIndex, run) {
+    if (generation !== run || !message || !online || roomMic.recording || document.hidden) return;
+    const parts = message.parts > 1 ? message.parts : 1;
+    const clip = narrationPlayer;
+    audio = clip;
+    narrationStatus.textContent = partIndex === 0 ? "DM sesi hazırlanıyor…" : "DM konuşuyor.";
+    clip.onplaying = () => {
+      if (generation === run) narrationStatus.textContent = "DM konuşuyor.";
+    };
+    clip.onended = () => {
+      if (generation !== run) return;
+      if (partIndex + 1 < parts) {
+        playPart(message, partIndex + 1, run);
+      } else {
+        stop();
+      }
+    };
+    const unavailable = error => {
+      if (generation !== run) return;
+      stop(error?.name === "NotAllowedError"
+        ? "Tarayıcı otomatik sesi bekletti. Son DM yanıtını dinle düğmesine bas."
+        : "Ses açılamadı. Son DM yanıtını yeniden dinlemeyi dene.");
+    };
+    clip.onerror = unavailable;
+    const clipUrl = parts > 1 ? message.url + "?part=" + partIndex : message.url;
+    if (partIndex + 1 < parts) prefetchUrl(message.url + "?part=" + (partIndex + 1));
+    let resolvedUrl = clipUrl;
+    if (prefetched.has(clipUrl)) {
+      const cached = await prefetched.get(clipUrl);
+      if (generation !== run || !online || roomMic.recording || document.hidden) return;
+      if (cached) resolvedUrl = cached;
+    }
+    clip.src = resolvedUrl;
+    clip.play().catch(unavailable);
+  }
+
+  function playNarration(message) {
+    if (!message || !online || roomMic.recording || document.hidden) return;
+    const { id, url } = message;
+    stop();
+    silenceEffect();
+    const run = generation;
+    narrating = id;
+    activeFloorPath = url.slice(0, url.lastIndexOf("/narration/"));
+    narrationStop.hidden = false;
+    playPart(message, 0, run);
+    if (!wsActive) waitForFloor(activeFloorPath, run, floor);
+    render();
+  }
+
+  function present(nextLines) {
+    stop();
+    lines = nextLines;
+    linesElement.replaceChildren(...lines.map(line => {
+      const item = document.createElement("li");
+      const speaker = document.createElement("strong");
+      speaker.textContent = line.speaker;
+      item.append(speaker, " · " + line.text);
+      return item;
+    }));
+    render();
+  }
+
+  function playLine(index, run) {
+    if (run !== generation) return;
+    silenceEffect();
+    if (index >= lines.length) {
+      stop("Diyalog bitti.");
+      return;
+    }
+    const line = lines[index];
+    const clip = new Audio(line.audio_url);
+    audio = clip;
+    status.textContent = "Konuşuyor · " + line.speaker;
+    render();
+    clip.onended = () => playLine(index + 1, run);
+    const onError = () => {
+      if (run === generation) stop("Ses açılamadı. Diyaloğu yazıdan okuyabilirsin.");
+    };
+    clip.onerror = onError;
+    clip.play().catch(onError);
+  }
+
+  playButton.addEventListener("click", () => {
+    if (!playButton.disabled) playLine(0, ++generation);
+  });
+  stopButton.addEventListener("click", () => stop("Ses kesildi."));
+  narrationStop.addEventListener("click", () => stop("Ses kesildi."));
+  narrationReplay.addEventListener("click", () => { unlock(); playNarration(latestNarration); });
+  narrationEnabled.addEventListener("change", () => {
+    if (typeof window.CustomEvent === "function") {
+      window.dispatchEvent(new window.CustomEvent("room-narration-change", { detail: narrationEnabled.checked }));
+    }
+    if (!narrationEnabled.checked) {
+      if (narrating) stop();
+      narrationStatus.textContent = "";
+    } else {
+      unlock();
+      if (latestNarration && online && !roomMic.recording && !document.hidden) {
+        playNarration(latestNarration);
+      } else {
+        narrationStatus.textContent = "Yeni DM yanıtları sesli okunacak.";
+      }
+    }
+  });
+  window.addEventListener("pagehide", () => stop());
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && audio) stop("Ses kesildi.");
+  });
+  window.addEventListener("room-mic-change", () => {
+    if (roomMic.recording) silenceEffect();
+    if (roomMic.recording && audio) stop("Sen konuşurken ses kesildi.");
+    render();
+  });
+
+  window.roomVoice = {
+    present,
+    playEffect,
+    unlock,
+    setWsConnected(connected) {
+      wsActive = Boolean(connected);
+      if (wsActive) {
+        floorRequest?.abort();
+        floorRequest = null;
+      } else if (narrating !== null && !floorRequest && activeFloorPath) {
+        waitForFloor(activeFloorPath, generation, floor);
+      }
+    },
+    onFloor(nextFloor) {
+      const token = nextFloor?.token ?? null;
+      const floorChanged = floor !== token;
+      floor = token;
+      if (floorChanged) interruptedThrough = Math.max(interruptedThrough, nextFloor?.after ?? 0);
+      if (floorChanged && narrating !== null && nextFloor?.after >= narrating) {
+        stop("Oyuncu sözü aldı.");
+      }
+    },
+    get enabled() { return narrationEnabled.checked; },
+    get playing() { return narrating !== null; },
+    readMessages(path, messages, nextFloor, narrationParts = 1) {
+      const token = nextFloor?.token ?? null;
+      const floorChanged = floor !== token;
+      if (floorChanged) interruptedThrough = Math.max(interruptedThrough, nextFloor?.after ?? 0);
+      if (floorChanged && narrating !== null && nextFloor?.after >= narrating) stop("Oyuncu sözü aldı.");
+      floor = token;
+      const last = messages.at(-1);
+      const lastDM = messages.findLast(message => message.author === "dm");
+      latestNarration = lastDM ? { id: lastDM.id, url: path + "/narration/" + lastDM.id + ".wav", parts: narrationParts } : null;
+      render();
+      if (!last) {
+        cursor ??= 0;
+        return;
+      }
+      const isNew = cursor !== null && last.id > cursor;
+      cursor = last.id;
+      if (!isNew || !narrationEnabled.checked || !online || roomMic.recording || document.hidden) return;
+      if (last.id <= interruptedThrough) return;
+      if (last.author !== "dm") {
+        if (narrating) stop("Oyuncu sözü aldı.");
+        return;
+      }
+      playNarration(latestNarration);
+    },
+    interrupt() { if (audio) stop("Ses kesildi."); },
+    setRoom(nextScope, connected) {
+      online = connected;
+      if (scope !== nextScope) {
+        silenceEffect();
+        scope = nextScope;
+        cursor = null;
+        floor = null;
+        interruptedThrough = 0;
+        latestNarration = null;
+        narrationStatus.textContent = "";
+        present([]);
+      } else if (!connected && audio) {
+        stop("Bağlantı kesildi.");
+      }
+      render();
+    },
+  };
+})();

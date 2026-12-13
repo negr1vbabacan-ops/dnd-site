@@ -1,0 +1,145 @@
+# Değişiklik kaydı
+
+## 2026-12-10 · Söz alma sinyali ve otomatik DM sesi
+
+Gecikmiş söz alma sinyali artık kendi mesaj sınırından daha yeni DM yanıtını kesmiyor. Mevcut ses motoru ve elle yeniden dinleme korunuyor. [Yerel test ve fiziksel kabul durumu](VOICE_USER_REGRESSION.md)
+
+## 2026-12-09 · Türkçe konuşma devamlılığı
+
+Açık muhatap önceki oyuncu turundan aktarılır. Geçersiz serbest sesli karar, ikinci model çağrısı olmadan kısa açıklama ister. [Canlı örnekler ve açıklar](VOICE_USER_REGRESSION.md)
+
+## 2026-12-09 · IMMERSION konuşma bağlamı
+
+DM’ye doğrudan itiraz, bağlantı sorusu ve oyun içi replik aynı model çağrısında bağlamla ayrılır. Konuşmacı ve önceki turlar korunur. Ücretsiz Charon anlatıcı profili, ortak anlatıcı sesi için prova odasına bağlandı.
+
+## 2026-12-09 · İki cihaz testinden DM düzeltmesi
+
+Canlı DM giriş yolu, tarayıcıda yanıtı yeniden dinleme, söz kesme sinyali ve karışan sahne/zar adları düzeltildi. Gerçek fiziksel yeniden prova açık. [Kök neden ve sonuçlar](VOICE_USER_REGRESSION.md)
+
+## 2026-12-09 · Fish’ten bağımsız ses ve fiziksel prova hazırlığı
+
+Türkçe ses motorları, iki donanım hedefi ve lisansları karşılaştırıldı. Mevcut oyundan ayrı iki koltuklu kısa süreli HTTPS prova odası başlatıldı ve bu bilgisayardan doğrulandı. Model ağırlığı indirilmedi. [Karar ve ölçüm](TURKISH_TTS_OPTIONS.md)
+
+## 2026-12-08 · Phase 0 Final
+
+- D&D projesi için ayrı klasör açıldı. 8.484 satırlık ana TXT, güncel karar belgeleri, kaynak satırı eşlemesi ve denetimle devir paketine işlendi.
+- Eski iki anahtar satırı devir arşivinde yerinde maskelendi. Kaynak dosyanın kendisi değişmedi.
+- Vaelthar kamusal dünya taslağı, DM hazırlık alanı, örnek evrenler ve Spotify referans kaydı hazırlandı. Uygulama ve canlı servis doğrulaması yapılmadı.
+- Veri kurtarma kabul şartları, kodlama öncesi denetim kapısı ve ilk geliştirme dilimi yazıldı.
+
+## 2026-12-08 · Kapsam revizyonu
+
+- Aktif oyun kapsamı tek geniş Vaelthar'a çevrildi. Bölge ölçeği ve görsel referans kataloğu eklendi.
+- Doğal Türkçe konuşma, dil/kültür ve kişisel geçmiş, bağımsız yoldaşlar ve kalıcı ses mevcut mimari belgelere işlendi.
+- D→S+ kalite kapıları ve yeni kabul senaryoları belgelendi. Oyun kodu ve çalışma zamanı testleri bu revizyonda yapılmadı.
+
+## 2026-12-08 · Onay sonrası ekler
+
+- Yedi yeni ekran görüntüsü ve kullanıcı checklist ekranı eklendi. Beş önceki ZIP girdisi manifestte aynı görsellere bağlandı.
+- Sekiz otomatik DM inisiyatifi ve gizli bilgi/oyuncu yetkisi kuralları yazıldı.
+- Yerel d20 olasılık hesabı uygulandı ve beş test geçti. Canlı oyun ve DM turu entegrasyonu bekliyor.
+
+## 2026-12-08 · Yerel kayıt prototipi
+
+- Sahne kapsamı, oyuncu görünürlüğü, zar ve HP'nin atomik kaydı, aynı istekte tek sonuç, checkpoint ve mutasyonla kurtarma eklendi.
+- D20 saldırı olasılığı aynı isabet kuralını kullanır. Gizli zorluk oyuncu görünümünde yer almaz. İki oyunculu yerel test tamamlandı.
+
+## 2026-12-08 · İki oyunculu yerel masa
+
+- İki ayrı kodla tarayıcı girişi, paylaşılan d20/HP durumu ve Öncüye özel sahne eklendi.
+- Sonuç doğrulanamazsa aynı zar isteği tekrar gönderilebilir. Paylaşılan kayıt hem yenileme hem sunucu yeniden başlatıldıktan sonra okunuyor.
+- Yerel çalıştırma ve deneme adımları [START_ROOM.md](START_ROOM.md) dosyasında.
+
+## 2026-12-08 · Türkçe refleks denemesi
+
+- Yerel masaya örnek Türkçe ifade gönderimi, masa dışı kanal ve ayrı teyit eylemi eklendi.
+- Yarım ifade, çelişki, iptal, ayrılmış yetki ve kesinleşen zar tekrarları test edildi.
+
+## 2026-12-08 · Mikrofon ve yerel taslak
+
+- Mikrofon izin akışı, dinleme durumu, durdurma ve iptal eklendi. Sahne değişimi ses girişini kapatıyor.
+- Cihaz içi Türkçe tanıma adaptörü, dil paketi kurma seçeneği ve düzenlenebilir transkripsiyon taslağı eklendi.
+- Chrome sanal aygıt ve tanıyıcı denemeleriyle mevcut oda ve teyit akışı doğrulandı.
+
+## 2026-12-08 · Darius ve ilk otomatik tempo
+
+- Anlatıcı/Darius için korumalı yerel ses örnekleri, sıra, durdurma ve mikrofon açıldığında kesme eklendi.
+- Ortak sahnede üç farklı karakter içi kararsızlık girdisinden sonra tek çevre ipucu açılıyor. Oyuncu kararı ve zar mekanikleri korunuyor.
+- Ayrı test profilinde Türkçe dil paketi ve tek sentetik cümleyle gerçek cihaz içi tanıma denendi.
+
+## 2026-12-09 · Oyuncu iradesi ve hedef güvenilirliği
+
+- Karanlık Geçit'te Türkçe niyet ipuçları ve kararlı sahne varlığı kimlikleri mevcut DM sözleşmesine eklendi.
+- DM izinleri açık hamle ve sunucu hedefiyle eşleşir. Masa dışı konuşma model bağlamına girmez. Belirgin oyuncu eylemi dayatmaları ve saldırı hedefi kaymaları reddedilir.
+- Gemini'nin ücretsiz canlı regresyonuna A–G ve yedi yeni vaka eklendi. Groq geçici olarak devre dışı. [Sonuçlar](TASK-002B_REPORT.md)
+
+## 2026-12-09 · Kalıcı gereksinim takibi ve canlı DM düzeltmeleri
+
+- AGENTS ve gereksinim matrisi kalıcı kaynak, revizyon, durum, test ve eksik takibini kullanır. ADDENDUM-001'in 15 maddesi ayrı kimliklere bağlandı.
+- Deneme sahnesinde yaratıcı kurtarma ve risk teklifleri için gözlemlenebilir bağlam iyileştirildi. Keşfedilmemiş sır doğrudan talep edilince gözlemlenebilir tepkiyle yetinilir.
+- Saldırının hedefi korunurken izleyici NPC'nin çevresel tepkisini reddeden filtre düzeltildi. [Canlı devam denetimi](TASK-002B_REPORT.md#continuation-001)
+
+## 2026-12-09 · Karanlık Geçit NPC saldırıları
+
+- Saldırı izni oyuncu ve hedefe bağlandı. Karanlık Geçit'te dost ve düşman NPC kendi hasar ve tepki kaydını taşır.
+- Eski kayıtlar ve tek kullanımlık izinler sürümlendi. Çözülen zar sonucu, tepki ve hedefin canlılığı yeniden açılan kayıtta doğrulandı.
+- Soru sırasında dolaylı eylem dayatması ve saldırıda savunucunun araya giren kişiye kayması sınandı. [Son Gemini regresyonu](TASK-002B_REPORT.md#final-npc-regression).
+
+## 2026-12-09 · TASK-003
+
+- L0–L5 kayıt altyapısı, oyuncu/NPC kapsam yalıtımı, doğrulanmış kanon anahtarı ve kampanya olay tekrar koruması eklendi.
+- Ortak DM bağlamı için yalnız ilgili ve yetkili notlar seçiliyor. Oyun notları ve ölü hedef durumu oturum değişiminde korunuyor.
+- TASK-003–013 sırası, [ana yol haritasında](ROADMAP.md) güncellendi. [TASK-003 doğrulaması](TASK-003_REPORT.md).
+
+## 2026-12-09 · Vertical Slice ve aşamalı kalite
+
+- Yol haritası çalışan küçük Vaelthar macerasını erken bağlayacak altı aşamaya geçti. 89 gereksinim, kalite kapıları, 18/40 gün hedefleri ve önceki kabul kanıtları korundu.
+- Görev sonu devir, sade Türkçe oyuncu raporu ve kısa uçtan uca oyun provası kalıcı çalışma kurallarına eklendi.
+- İki taklit oyuncu koltuğunda üç gerçek Gemini çağrısıyla ortak anlatım, tek zar, kayıt ve sonraki oturum hafızası denendi. Kapanış ve gerçek arkadaş provası açık. [Geçiş raporu](VERTICAL_SLICE_REPORT.md)
+
+## Karanlık Geçit · Türkçe niyet ve kapanışlar
+
+- Yalın sözcük sonu eşleşmesi daraltıldı. Türkçe gündelik fiiller, nesneye vurma ve cümle içindeki soru sözcükleri bağlamda değerlendiriliyor.
+- Aynı Gemini yanıtından elde edilen belirsiz hamle ancak oyuncu onayıyla ilerliyor. Soru, varsayım ve planlar dünyayı değiştiremiyor.
+- Ayrı kurtarma ve çekilme kapanışları canlı, su basması yerelde sınandı. [Prova raporu](KARANLIK_GECIT_REPORT.md)
+
+## DEPTH · Genel DM anlatımı ve tekrar kontrolü
+
+- Anlatımda bir sonraki hamleye etkisi olan ayrıntı, NPC'nin kendi amacı ve mekâna bağlı risk öne alındı. İsteğe bağlı mizah, karakter ile durumun etkileşiminden çıkıyor.
+- Yakın DM metinlerinde tekrar eden ifadeler tek çağrıya yumuşak ipucu olarak ekleniyor. Oyuncu metni bu sayımın dışında.
+- Hafızadaki sözün yerine getirildiğinin veya ihlal edildiğinin kanıtsız anlatılmaması netleştirildi. [Canlı örnekler ve ölçüm](DEPTH_DM_REPORT.md)
+
+Tek bir doğrulanmış kayda dayanan açık geçmiş sorusu yerel olarak yanıtlanır. Bugünkü konum veya teslim durumu kayıtta yoksa eklenmez. [Hafıza provası](DEPTH_DM_REPORT.md)
+
+## DEPTH · NPC profili ve ilişki devamlılığı
+
+- Prova oyuncu kadrosu için kısa DNA profilleri mevcut DM bağlamına eklendi.
+- Oyuncu başına doğrulanmış ilişki olayları, yetkili ortak görünüm ve NPC bilgisiyle süzülür. Çözülen saldırı gerilim olarak aynı SQLite işleminde kaydedilir.
+- Üç NPC aynı olaya, aynı NPC de iki farklı ilişkiye gerçek Gemini ile ayrı tepki verdi. [Tam diyaloglar](NPC_DEPTH_REPORT.md).
+
+## DEPTH · Yaşayan dünya ve neden zinciri
+
+- Kurgu saati, geçit kapanışı ve zamanlanan işçi hareketi aynı yerel kayıt akışına bağlandı.
+- Haber varışa kadar muhataba verilmez. Söylentinin türü ve kaynağı korunur.
+- Macera sonrası sorular kapanışı geri açmadan yanıtlanır. [Doğrulama](LIVING_WORLD_REPORT.md)
+
+## 2026-12-09 · DEPTH D&D kuralları
+
+Karanlık Geçit’e isteğe bağlı inisiyatifli savaş, yetenek kontrolü, iki büyü, iksir, temel savaş durumları ve ölüm kuralları eklendi. Hasar ve düşman ölümü mevcut kalıcı kayda bağlandı. Canlı Gemini’nin tek yaratıcı hamle yanıtı ve 77 yerel test raporlandı. [D&D kuralları](DND_RULES_REPORT.md)
+
+## 2026-12-09 · IMMERSION Türkçe ses
+
+Türkçe mikrofon, yetkili oyuncu kimliği, ortak Gemini anlatımı, yerel Türkçe ses, söz alma ve yazılı yedek birleştirildi. [Canlı ses provaları](IMMERSION_VOICE_REPORT.md)
+
+## 2026-12-09 · IMMERSION Dinamik Ses Yönetmeni
+
+Kalıcı yerel NPC profilleri, ücretsiz Fish adaptörü ve kontrollü Flash 3.8 seçim seçeneği eklendi. Flash-Lite ana model olarak korundu. Canlı Türkçe Gemini Transcribe Live ve Whisper Turbo sonuçları kaydedildi. [Canlı ölçüm ve açıklar](DYNAMIC_VOICE_REPORT.md)
+
+## 2026-12-09 · IMMERSION Türkçe ses seçimi ve ağ provası
+
+Fish erişimi ve lisanslı katalog canlı denetlendi. Tür ve duygu profilleri, özgün anlatıcı okuma örneği ve HTTPS prova modu eklendi. Brian için kullanıcı klonlama iznini açıkça verdi. [Güncel ölçüm](IMMERSION_VOICE_PLAYTEST.md)
+
+## 10 Aralık · Doğal Türkçe konuşma
+
+- Genel duyma teyidi talimatı kaldırıldı. Konuşmada dayanağı olmayan NPC yanıtı mevcut açıklama sorusuna yönleniyor.
+- Dört yeni canlı turda muhatap ve yanıt biçimi doğrulandı. Bir sahne doğruluğu sonucu kısmi, fiziksel kabul açık. [Kök neden ve kanıt](VOICE_USER_REGRESSION.md)

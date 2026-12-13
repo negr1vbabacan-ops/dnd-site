@@ -1,0 +1,209 @@
+"""Server-only scene context and replaceable DM decision seam."""
+
+from dataclasses import dataclass, replace
+import re
+from time import perf_counter
+
+from adventure import StoryState
+from d20_odds import AttackOdds
+from game_store import GameStore, Scene
+from memory_store import EntityRef, MemoryRecord, terms
+from npc_profiles import active_profiles
+from reflex import words
+from rules_room import ABILITIES
+from player_intent import Intent, resolve, scene_entities
+
+
+@dataclass(frozen=True)
+class TurnContext:
+    question: str
+    scene: Scene
+    action: str
+    target_fallen: bool
+    attack_odds: AttackOdds | None
+    recent_dialogue: tuple[tuple[str, str], ...]
+    fallen_npcs: tuple[str, ...] = ()
+    previous_attacks: tuple[tuple[str, str, str], ...] = ()
+    known_fallen_npcs: tuple[str, ...] | None = None
+    memories: tuple[MemoryRecord, ...] = ()
+    memory_lookup_ms: float = 0.0
+    adventure: StoryState | None = None
+    npc_context: dict | None = None
+    world_minute: int | None = None
+    combat: bool = False
+    spoken: bool = False
+    player: str | None = None
+    alternatives: tuple[str, ...] = ()
+    player_character: dict | None = None
+
+    def entities(self, *, similar_name_fixture=False):
+        entities = scene_entities(self.scene.scene_id, self.target_fallen, similar_name_fixture=similar_name_fixture)
+        known = self.fallen_npcs if self.known_fallen_npcs is None else self.known_fallen_npcs
+        return tuple(replace(entity, state="yerde, konuşamaz ve eylem yapamaz" if entity.id in known else "sahnede değil")
+                     if entity.id in self.fallen_npcs else entity for entity in entities)
+
+    @property
+    def intent(self) -> Intent:
+        return resolve(self.action, self.entities())
+
+    def asks_for_recall(self, intent: Intent) -> bool:
+        return (intent.kind == "npc_speech" and bool(re.search(
+            r"\b(?:\w*hatirli\w*|\w*hatirla\w*|gecen oturum\w*|onceki oturum\w*|daha once|"
+            r"verilen soz\w*|verdigin soz\w*|soz vermis\w*|gecmiste)\b", words(self.action)
+        )))
+
+    def unverified_recall(self, intent: Intent) -> bool:
+        return not self.memories and self.asks_for_recall(intent)
+
+
+def build_turn(store: GameStore, scene: Scene, player: str, action: str, *, memory_budget=1050,
+               spoken=False, alternatives=(), current_message_id=None) -> TurnContext:
+    state = store.view(scene, player)
+    history = store.table_messages(scene, player)
+    health = store.combat_status(scene, player)
+    entities = scene_entities(scene.scene_id, state["hp"] == 0)
+    intent = resolve(action, entities)
+    odds = (store.dm_attack_odds(scene, intent.target_id, player=player)
+            if intent.attack and intent.target_id in health else None)
+    if not intent.attack and state["can_attack"]:
+        odds = store.dm_attack_odds(scene)
+    previous_attacks = {}
+    for event in state["events"]:
+        target = event.get("target_id")
+        if target in health:
+            previous_attacks[(target, event["actor"])] = event.get(
+                "reaction", "fallen" if event["hp"] == 0 else ("wounded" if event["hit"] else "defensive")
+            )
+    audience = store.scene_audience(scene, player)
+    fallen = tuple(target for target, hp in health.items() if hp == 0)
+    known = store.known_deaths(scene, audience)
+    people = [entity for entity in entities if entity.id.startswith(
+        ("guard_", "companion_", "opponent_", "rescuer_", "worker_")) and entity.id not in fallen]
+    addressed = [entity for entity in people if entity.id == intent.target_id and intent.kind == "npc_speech"]
+    speakers = [entity.id for entity in addressed or people]
+    name_terms = set().union(*(terms(" ".join((entity.name, *entity.aliases))) for entity in people))
+    query = " ".join(word for word in words(action).split() if word not in name_terms)
+    started = perf_counter()
+    memories = store.memory.retrieve(scene, query, viewers=audience, speakers=tuple(speakers),
+                                    subjects=tuple(EntityRef("npc", entity.id) for entity in addressed),
+                                    budget=memory_budget, exclude_relationships=True)
+    memory_lookup_ms = (perf_counter() - started) * 1000
+    adventure, _ = store.adventure.snapshot(scene)
+    npc_context = None
+    if adventure is not None:
+        cast = active_profiles(speakers)
+        if cast:
+            npc_context = {"profiles": cast, "current_player": player,
+                           "relationship_events": store.memory.relationship_context(scene, tuple(cast), player, audience)}
+    rules = store.rules.projection(scene, player) if scene.scene_id == "alley" else {}
+    sheet = rules.get("sheet")
+    player_character = None
+    if sheet and sheet.get("name"):
+        player_character = {key: sheet[key] for key in ("name", "species", "archetype", "background", "equipment")}
+        player_character["ability_scores"] = dict(zip(ABILITIES, sheet["scores"]))
+        player_character["ability_modifiers"] = dict(zip(ABILITIES, sheet["modifiers"]))
+    return TurnContext(
+        question="Bu duruma göre şu an ne yapılmalı?",
+        scene=scene,
+        action=action,
+        target_fallen=state["hp"] == 0,
+        attack_odds=odds,
+        recent_dialogue=tuple((entry["author"], entry["text"]) for entry in history
+                              if entry["id"] != current_message_id
+                              and resolve(entry["text"], ()).kind != "out_of_character")[-10:],
+        fallen_npcs=fallen, known_fallen_npcs=tuple(sorted(known)),
+        memories=tuple(memories), memory_lookup_ms=memory_lookup_ms, adventure=adventure, npc_context=npc_context,
+        world_minute=store.world.minute(scene) if adventure is not None else None,
+        combat=rules.get("combat", False), player_character=player_character,
+        spoken=spoken, alternatives=alternatives, player=player,
+        previous_attacks=tuple((target, actor, reaction) for (target, actor), reaction in previous_attacks.items()),
+    )
+
+
+@dataclass(frozen=True)
+class Decision:
+    narration: str
+    allow_attack: bool = False
+    target_id: str | None = None
+    adventure_move: tuple[str, str, bool] | None = None
+
+
+def unknown_memory(name: str) -> Decision:
+    return Decision(f"{name} duraksıyor. Bu konuda söyleyebileceği bir şey olmadığını belirtiyor.")
+
+
+def local_dm(turn: TurnContext) -> Decision:
+    """Small local fallback for the demo, independent of the background rules."""
+    intent = turn.intent
+    if intent.target_id in turn.fallen_npcs:
+        target = next(entity for entity in turn.entities() if entity.id == intent.target_id)
+        if turn.known_fallen_npcs is not None and target.id not in turn.known_fallen_npcs:
+            return Decision(f"{target.name} burada yok. Sana karşılık veren olmuyor.")
+        return Decision(f"{target.name} yerde hareketsiz. Sana karşılık vermiyor.")
+    if turn.unverified_recall(intent):
+        target = next(entity for entity in turn.entities() if entity.id == intent.target_id)
+        return unknown_memory(target.name)
+    if intent.attack and turn.attack_odds is not None:
+        target = next(entity for entity in turn.entities() if entity.id == intent.target_id)
+        return Decision(f"{target.name} yaklaşan hamleye karşı savunmaya geçiyor.",
+                        allow_attack=True, target_id=intent.target_id)
+    if turn.target_fallen:
+        return Decision("Geçitteki haydut yerde hareketsiz. Suyun sesi taşların arasında yankılanıyor.")
+    if turn.scene.scene_id == "secret":
+        return Decision("Köşedeki fener kısık yanıyor. Konuşacaklarını duyabilecek başka biri görünmüyor.")
+    return Decision("Geçidin taşları ıslak. İlerideki gölge sesine doğru dönüyor, ama yerinden ayrılmıyor.")
+
+
+LOCAL_ADVENTURE_ACTIONS = {
+    "Uyarı çanını çalıyorum.": ("signal", "safe", "Çanın sesi yüksek yola ulaşıyor."),
+    "Bakım geçidini açıyorum.": ("open_route", "risky", "Akıntıya karşı bakım geçidini açmak güç gerektiriyor."),
+    "Halatı sağlam taşa bağlıyorum.": ("secure", "safe", "Geçidin kenarında halat için sağlam bir taş var."),
+    "Yolcuyu geçitten çıkarıyorum.": ("extract", "risky", "Yolcunun güvenliğe ulaşabilmesi için onu sudan çıkarmak gerekiyor."),
+    "Yüksek yola çekiliyorum.": ("withdraw", "safe", "Yüksek yol suyun dışında kalıyor."),
+}
+
+
+def local_adventure_dm(turn):
+    action = LOCAL_ADVENTURE_ACTIONS.get(turn.action)
+    if turn.scene.scene_id == "alley" and turn.adventure and action and not turn.combat:
+        step, risk, narration = action
+        if step == "extract" and turn.adventure.signal and turn.adventure.secure:
+            risk = "safe"
+        return Decision(narration, adventure_move=(step, risk, False))
+    if turn.adventure and turn.intent.kind == "question" and not turn.adventure.ending:
+        return Decision("Çan ve fener geçidin girişinde. İçeride bir yolcu yardım bekliyor.")
+    return local_dm(turn)
+
+
+NPC_REACTIONS = {
+    "companion_darius": {
+        "defensive": "Darius darbeyi savuşturup araya mesafe koyuyor.",
+        "wounded": "Darius sendeleyerek yarasına bastırıyor. Silahını saldırana karşı kaldırıyor.",
+        "fallen": "Darius yere yığılıyor. Artık kıpırdamıyor.",
+    },
+    "guard_selma": {
+        "defensive": "Selma darbeyi savıp geçidin ağzında savunmaya geçiyor.",
+        "wounded": "Selma darbeyle sarsılıyor ve geçidi tutmaya çalışırken saldırana karşı gard alıyor.",
+        "fallen": "Selma geçidin ağzında yere yığılıp hareketsiz kalıyor.",
+    },
+    "worker_mill": {
+        "defensive": "Değirmen işçisi geri sıçrayıp ellerini kaldırıyor.",
+        "wounded": "Yaralanan değirmen işçisi geriye çekilip yardım çağırıyor.",
+        "fallen": "Değirmen işçisi yere çöküp hareketsiz kalıyor.",
+    },
+}
+
+
+def public_outcome(event: dict) -> dict:
+    reaction = NPC_REACTIONS.get(event.get("target_id"), {}).get(event.get("reaction"))
+    if reaction:
+        text = reaction
+    elif not event["hit"]:
+        text = "Hamlen hedefe ulaşmadı."
+    elif event["hp"] == 0:
+        text = "Hamlen isabet etti. Hedef yere yığıldı."
+    elif event["critical"]:
+        text = "Temiz bir açıklık yakaladın ve güçlü bir darbe indirdin."
+    else:
+        text = "Hamlen isabet etti. Hedef sarsıldı ama ayakta."
+    return {"event_id": event["event_id"], "text": text, "cue": "impact" if event["hit"] else "miss"}

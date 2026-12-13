@@ -1,0 +1,433 @@
+"""Local, target-bound combat recording with scoped views and SQLite recovery."""
+
+from collections.abc import Callable
+from contextlib import closing, contextmanager
+import json
+from pathlib import Path
+from secrets import randbelow
+import sqlite3
+from typing import NamedTuple
+from uuid import uuid4
+
+from adventure import Adventure, SCHEMA as ADVENTURE_SCHEMA
+from world_clock import WorldClock, SCHEMA as WORLD_SCHEMA
+from rules_room import RulesRoom, SCHEMA as RULES_SCHEMA
+from d20_odds import AttackOdds, attack_odds, attack_hits
+from memory_store import MemoryStore, SCHEMA as MEMORY_SCHEMA
+
+
+class Scene(NamedTuple):
+    world_id: str
+    campaign_id: str
+    session_id: str
+    scene_id: str
+
+
+class ApprovalRequired(Exception):
+    pass
+
+
+class GameStore:
+    def __init__(self, path: str | Path, roll_d20: Callable[[], int] | None = None, *, roll_die=None):
+        self._path = path
+        self.memory = MemoryStore(self._transaction)
+        self._roll_d20 = roll_d20 if roll_d20 is not None else lambda: randbelow(20) + 1
+        self.rules = RulesRoom(self, self._roll_d20, roll_die)
+        self.world = WorldClock(self._transaction, self.memory)
+        self.adventure = Adventure(self._transaction, self.memory, self._roll_d20, self.world, self.rules.adventure_modifier)
+        with closing(self._connect()) as db:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS scenes (
+                    scope TEXT PRIMARY KEY,
+                    visible_to TEXT NOT NULL,
+                    active_player TEXT NOT NULL,
+                    hp INTEGER NOT NULL CHECK (hp >= 0),
+                    armor_class INTEGER NOT NULL,
+                    attack_modifier INTEGER NOT NULL,
+                    damage_on_hit INTEGER NOT NULL CHECK (damage_on_hit >= 0),
+                    last_sequence INTEGER NOT NULL DEFAULT 0,
+                    checkpoint_sequence INTEGER NOT NULL DEFAULT 0,
+                    checkpoint_hp INTEGER NOT NULL CHECK (checkpoint_hp >= 0)
+                );
+                CREATE TABLE IF NOT EXISTS table_messages (
+                    id INTEGER PRIMARY KEY,
+                    scope TEXT NOT NULL REFERENCES scenes(scope),
+                    author TEXT NOT NULL,
+                    request_key TEXT NOT NULL,
+                    text TEXT NOT NULL,
+                    UNIQUE(scope, author, request_key)
+                );
+                CREATE TABLE IF NOT EXISTS attack_permissions (
+                    scope TEXT NOT NULL REFERENCES scenes(scope),
+                    player TEXT NOT NULL,
+                    PRIMARY KEY(scope, player)
+                );
+                CREATE TABLE IF NOT EXISTS combat_targets (
+                    scope TEXT NOT NULL REFERENCES scenes(scope),
+                    target_id TEXT NOT NULL,
+                    hp INTEGER NOT NULL CHECK (hp >= 0),
+                    armor_class INTEGER NOT NULL,
+                    checkpoint_hp INTEGER NOT NULL CHECK (checkpoint_hp >= 0),
+                    PRIMARY KEY(scope, target_id)
+                );
+                CREATE TABLE IF NOT EXISTS mutations (
+                    scope TEXT NOT NULL REFERENCES scenes(scope),
+                    sequence INTEGER NOT NULL,
+                    actor TEXT NOT NULL,
+                    request_key TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    PRIMARY KEY (scope, sequence),
+                    UNIQUE (scope, actor, request_key)
+                );
+            """)
+            db.executescript(MEMORY_SCHEMA)
+            db.executescript(ADVENTURE_SCHEMA)
+            db.executescript(WORLD_SCHEMA)
+            db.executescript(RULES_SCHEMA)
+
+        with self._transaction(write=True) as db:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE name='campaign_deaths'").fetchone():
+                db.execute("""
+                    CREATE TABLE campaign_deaths (
+                        world_id TEXT NOT NULL, campaign_id TEXT NOT NULL, target_id TEXT NOT NULL,
+                        scope TEXT NOT NULL REFERENCES scenes(scope), event_id TEXT NOT NULL,
+                        PRIMARY KEY(world_id, campaign_id, target_id)
+                    )
+                """)
+                # Existing combat logs are authoritative, including older primary-target events.
+                db.execute("""
+                    INSERT OR IGNORE INTO campaign_deaths
+                    SELECT json_extract(scope,'$[0]'), json_extract(scope,'$[1]'),
+                           COALESCE(json_extract(payload,'$.target_id'), 'opponent_bandit'),
+                           scope, json_extract(payload,'$.event_id')
+                    FROM mutations
+                    WHERE json_extract(payload,'$.hp')=0 AND
+                        (json_extract(payload,'$.target_id') IS NOT NULL OR json_extract(scope,'$[3]')='alley')
+                    ORDER BY rowid
+                """)
+            columns = {column["name"] for column in db.execute("PRAGMA table_info(attack_permissions)")}
+            if "target_id" not in columns:
+                # Previously issued permissions always referred to the scene's original target.
+                db.execute("ALTER TABLE attack_permissions ADD COLUMN target_id TEXT")
+
+    @staticmethod
+    def _primary_target(scene: Scene) -> str | None:
+        return "opponent_bandit" if scene.scene_id == "alley" else None
+
+    def register_combat_targets(self, scene: Scene, targets: dict[str, tuple[int, int]]):
+        with self._transaction(write=True) as db:
+            db.executemany("""
+                INSERT INTO combat_targets(scope, target_id, hp, armor_class, checkpoint_hp)
+                VALUES (?, ?, ?, ?, ?) ON CONFLICT(scope, target_id) DO NOTHING
+            """, [(json.dumps(scene), target, hp, armor, hp) for target, (hp, armor) in targets.items()])
+
+    @staticmethod
+    def _death_rows(db, scene):
+        return db.execute("""
+            SELECT death.target_id, scenes.visible_to FROM campaign_deaths death JOIN scenes USING(scope)
+            WHERE world_id=? AND campaign_id=?
+        """, (scene.world_id, scene.campaign_id)).fetchall()
+
+    def scene_audience(self, scene: Scene, player: str) -> tuple[str, ...]:
+        with self._transaction() as db:
+            return tuple(json.loads(self._load_scene(db, json.dumps(scene), player)["visible_to"]))
+
+    def known_deaths(self, scene: Scene, audience: tuple[str, ...]) -> set[str]:
+        with self._transaction() as db:
+            return {death["target_id"] for death in self._death_rows(db, scene)
+                    if set(audience) <= set(json.loads(death["visible_to"]))}
+
+    def _load_combat_target(self, db, scene, scene_row, target_id):
+        dead = target_id is not None and db.execute("""
+            SELECT 1 FROM campaign_deaths WHERE world_id=? AND campaign_id=? AND target_id=?
+        """, (scene.world_id, scene.campaign_id, target_id)).fetchone()
+        target = self._combat_profile(db, scene, scene_row, target_id)
+        return dict(target) | {"hp": 0} if dead else target
+
+    def _combat_profile(self, db, scene, scene_row, target_id):
+        if target_id == self._primary_target(scene):
+            return scene_row
+        row = db.execute("SELECT * FROM combat_targets WHERE scope = ? AND target_id = ?",
+                         (json.dumps(scene), target_id)).fetchone()
+        if row is None:
+            raise ValueError("Unknown combat target")
+        return row
+
+    def _connect(self) -> sqlite3.Connection:
+        db = sqlite3.connect(self._path, isolation_level=None)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys = ON")
+        db.execute("PRAGMA synchronous = FULL")
+        return db
+
+    @contextmanager
+    def _transaction(self, *, write: bool = False):
+        with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+            yield db
+            if write:
+                db.commit()
+
+    @staticmethod
+    def _load_scene(db: sqlite3.Connection, scope: str, player: str | None = None):
+        row = db.execute("SELECT * FROM scenes WHERE scope = ?", (scope,)).fetchone()
+        if row is None or (player is not None and player not in json.loads(row["visible_to"])):
+            raise PermissionError("Scene is unavailable")
+        return row
+
+    def create_scene(
+        self, scene: Scene, *, visible_to: tuple[str, ...], active_player: str,
+        hp: int, armor_class: int, attack_modifier: int, damage_on_hit: int,
+    ) -> None:
+        if not all(scene) or not all(visible_to) or active_player not in visible_to:
+            raise ValueError("Scene identifiers, audience, and authorized actor are required")
+        with self._transaction(write=True) as db:
+            db.execute("""
+                INSERT INTO scenes (
+                    scope, visible_to, active_player, hp, armor_class,
+                    attack_modifier, damage_on_hit, checkpoint_hp
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """, (json.dumps(scene), json.dumps(sorted(set(visible_to))), active_player,
+                  hp, armor_class, attack_modifier, damage_on_hit, hp))
+
+    def attack(self, scene: Scene, player: str, request_key: str, *, require_approval: bool = False) -> dict:
+        """Accept a trusted player identity from the eventual authenticated gateway."""
+        if not player or not request_key:
+            raise ValueError("Player and request key are required")
+        scope = json.dumps(scene)
+        with self._transaction(write=True) as db:
+            row = self._load_scene(db, scope, player)
+            previous = db.execute("""
+                SELECT payload FROM mutations WHERE scope = ? AND actor = ? AND request_key = ?
+            """, (scope, player, request_key)).fetchone()
+            if previous is not None:
+                return json.loads(previous["payload"])
+            story = self.adventure._row(db, scene)
+            if story is not None and json.loads(story["state"])["ending"]:
+                raise ValueError("Adventure has ended")
+            combat = self.rules._load(db, scene)
+            if combat and not combat["ended"]:
+                raise ValueError("Etkin karşılaşmanın savaş denetimlerini kullan.")
+            if row["active_player"] != player and (story is None or not require_approval):
+                raise PermissionError("Only an authorized player may roll")
+            target_id = self._primary_target(scene)
+            if require_approval:
+                approved = db.execute("SELECT target_id FROM attack_permissions WHERE scope = ? AND player = ?",
+                                      (scope, player)).fetchone()
+                if approved is None:
+                    raise ApprovalRequired("An unspent DM approval is required")
+                target_id = approved["target_id"] or target_id
+            target = self._load_combat_target(db, scene, row, target_id)
+            if target["hp"] == 0:
+                raise ValueError("The target is already dead")
+            if require_approval:
+                db.execute("DELETE FROM attack_permissions WHERE scope = ? AND player = ?", (scope, player))
+            roll = self._roll_d20()
+            if type(roll) is not int or not 1 <= roll <= 20:
+                raise ValueError("Invalid d20 roll")
+            hit = attack_hits(roll, target["armor_class"], row["attack_modifier"])
+            damage = row["damage_on_hit"] if hit else 0
+            return self._commit_npc_strike(db, scene, player, request_key, row, target_id, target, roll, hit, damage)
+
+    def _commit_npc_strike(self, db, scene, player, request_key, row, target_id, target, roll, hit, damage):
+        scope = json.dumps(scene)
+        story = self.adventure._row(db, scene)
+        hp = max(0, target["hp"] - damage)
+        sequence = row["last_sequence"] + 1
+        event = {
+            **scene._asdict(),
+            "event_id": uuid4().hex, "schema_version": 1, "sequence": sequence,
+            "actor": player, "target_id": target_id,
+            "visible_to_players": json.loads(row["visible_to"]),
+            "roll": roll, "hit": hit, "critical": roll == 20,
+            "damage": damage, "hp_before": target["hp"], "hp": hp,
+            "reaction": "fallen" if hp == 0 else ("wounded" if hit else "defensive"),
+        }
+        db.execute("INSERT INTO mutations VALUES (?, ?, ?, ?, ?)",
+                   (scope, sequence, player, request_key, json.dumps(event)))
+        if hp == 0 and target_id is not None:
+            db.execute("INSERT INTO campaign_deaths VALUES (?,?,?,?,?)",
+                       (scene.world_id, scene.campaign_id, target_id, scope, event["event_id"]))
+        if target_id == self._primary_target(scene):
+            db.execute("UPDATE scenes SET hp = ?, last_sequence = ? WHERE scope = ?", (hp, sequence, scope))
+        else:
+            db.execute("UPDATE combat_targets SET hp = ? WHERE scope = ? AND target_id = ?", (hp, scope, target_id))
+            db.execute("UPDATE scenes SET last_sequence = ? WHERE scope = ?", (sequence, scope))
+        if story is not None and target_id is not None:
+            self.memory.relationship(scene, "internal-relation:" + event["event_id"], target_id,
+                                     player, "strain", "Bu oyuncu NPC'ye açıkça saldırdı.",
+                                     audience=tuple(event["visible_to_players"]), database=db)
+        self.adventure.combat(db, scene, event["event_id"])
+        return event
+
+    def view(self, scene: Scene, player: str) -> dict:
+        if not player:
+            raise PermissionError("Player identity is required")
+        scope = json.dumps(scene)
+        with self._transaction() as db:
+            row = self._load_scene(db, scope, player)
+            events = db.execute("SELECT payload FROM mutations WHERE scope = ? ORDER BY sequence", (scope,))
+            return {"hp": row["hp"], "can_attack": player == row["active_player"] and row["hp"] > 0,
+                    "events": [json.loads(event["payload"]) for event in events]}
+
+    def combat_status(self, scene: Scene, player: str) -> dict[str, int]:
+        scope = json.dumps(scene)
+        with self._transaction() as db:
+            row = self._load_scene(db, scope, player)
+            health = {target["target_id"]: target["hp"] for target in db.execute(
+                "SELECT target_id, hp FROM combat_targets WHERE scope = ?", (scope,)
+            )}
+            primary = self._primary_target(scene)
+            if primary is not None:
+                health[primary] = row["hp"]
+            for death in self._death_rows(db, scene):
+                if death["target_id"] in health:
+                    health[death["target_id"]] = 0
+            return health
+
+    def post_table_message(self, scene: Scene, author: str, key: str, text: str, *, revoke_attack: bool = False) -> dict:
+        scope = json.dumps(scene)
+        with self._transaction(write=True) as db:
+            self._load_scene(db, scope, None if author == "dm" else author)
+            inserted = db.execute("""
+                INSERT INTO table_messages(scope, author, request_key, text) VALUES (?, ?, ?, ?)
+                ON CONFLICT(scope, author, request_key) DO NOTHING
+            """, (scope, author, key, text))
+            row = db.execute("""
+                SELECT id, author, text FROM table_messages WHERE scope = ? AND author = ? AND request_key = ?
+            """, (scope, author, key)).fetchone()
+            if row["text"] != text:
+                raise ValueError("Request key already used for a different message")
+            if revoke_attack and inserted.rowcount == 1:
+                db.execute("DELETE FROM attack_permissions WHERE scope = ? AND player = ?", (scope, author))
+                self.adventure.cancel_pending(db, scene, author)
+            message = dict(row)
+        return message
+
+    def table_messages(self, scene: Scene, viewer: str) -> list[dict]:
+        scope = json.dumps(scene)
+        with self._transaction() as db:
+            self._load_scene(db, scope, None if viewer == "dm" else viewer)
+            rows = db.execute("SELECT id, author, text FROM table_messages WHERE scope = ? ORDER BY id", (scope,))
+            return [dict(row) for row in rows]
+
+    def narration_text(self, scene: Scene, viewer: str, message_id: int) -> str | None:
+        scope = json.dumps(scene)
+        with self._transaction() as db:
+            try:
+                self._load_scene(db, scope, None if viewer == "dm" else viewer)
+            except PermissionError:
+                return None
+            row = db.execute("SELECT text FROM table_messages WHERE scope=? AND author='dm' AND id=?",
+                             (scope, message_id)).fetchone()
+            return row["text"] if row else None
+
+    def attack_approved(self, scene: Scene, player: str) -> bool:
+        with self._transaction() as db:
+            try:
+                row = self._load_scene(db, json.dumps(scene), player)
+            except PermissionError:
+                return False
+            approval = db.execute("SELECT target_id FROM attack_permissions WHERE scope = ? AND player = ?",
+                                  (json.dumps(scene), player)).fetchone()
+            if approval is None or (row["active_player"] != player and self.adventure._row(db, scene) is None):
+                return False
+            target_id = approval["target_id"] or self._primary_target(scene)
+            return self._load_combat_target(db, scene, row, target_id)["hp"] > 0
+
+    def revoke_attack_approval(self, scene: Scene, player: str):
+        with self._transaction(write=True) as db:
+            db.execute("DELETE FROM attack_permissions WHERE scope = ? AND player = ?", (json.dumps(scene), player))
+
+    def record_dm_decision(self, scene: Scene, player: str, action_id: int, text: str,
+                           approved_target: str | None, adventure_move=None):
+        scope = json.dumps(scene)
+        with self._transaction(write=True) as db:
+            row = self._load_scene(db, scope, player)
+            entry = db.execute("""
+                INSERT INTO table_messages(scope, author, request_key, text) VALUES (?, 'dm', ?, ?)
+                ON CONFLICT(scope, author, request_key) DO NOTHING
+            """, (scope, f"internal-turn:{action_id}", text))
+            if entry.rowcount != 1:
+                return
+            latest = db.execute(
+                "SELECT MAX(id) FROM table_messages WHERE scope = ? AND author = ?", (scope, player)
+            ).fetchone()[0]
+            if latest != action_id:
+                return
+            db.execute("DELETE FROM attack_permissions WHERE scope = ? AND player = ?", (scope, player))
+            combat = self.rules._load(db, scene)
+            if combat and not combat["ended"]:
+                return
+            if approved_target is not None and (row["active_player"] == player or self.adventure._row(db, scene) is not None):
+                target = self._load_combat_target(db, scene, row, approved_target)
+                if target["hp"] > 0:
+                    db.execute("INSERT INTO attack_permissions(scope, player, target_id) VALUES (?, ?, ?)",
+                               (scope, player, approved_target))
+
+            self.adventure.propose(db, scene, player, action_id, adventure_move)
+
+    def has_table_reply(self, scene: Scene, key: str) -> bool:
+        with self._transaction() as db:
+            return db.execute(
+                "SELECT 1 FROM table_messages WHERE scope = ? AND author = 'dm' AND request_key = ?",
+                (json.dumps(scene), key),
+            ).fetchone() is not None
+
+    def dm_attack_odds(self, scene: Scene, target_id: str | None = None, *, player: str | None = None) -> AttackOdds | None:
+        """Internal query for one defender. The player projection never exposes these odds."""
+        with self._transaction() as db:
+            row = self._load_scene(db, json.dumps(scene), player)
+            target = self._load_combat_target(db, scene, row, target_id or self._primary_target(scene))
+            combat = self.rules._load(db, scene)
+            if player is not None and combat and not combat["ended"]:
+                return None
+            if player is not None and (target["hp"] == 0 or (row["active_player"] != player and self.adventure._row(db, scene) is None)):
+                return None
+            return attack_odds(armor_class=target["armor_class"], modifier=row["attack_modifier"])
+
+    def npc_can_speak(self, scene: Scene, target_id: str | None = None) -> bool:
+        with self._transaction() as db:
+            row = self._load_scene(db, json.dumps(scene))
+            return self._load_combat_target(db, scene, row, target_id or self._primary_target(scene))["hp"] > 0
+
+    def checkpoint(self, scene: Scene) -> None:
+        scope = json.dumps(scene)
+        with self._transaction(write=True) as db:
+            self._load_scene(db, scope)
+            db.execute("""
+                UPDATE scenes SET checkpoint_hp = hp, checkpoint_sequence = last_sequence WHERE scope = ?
+            """, (scope,))
+            db.execute("UPDATE combat_targets SET checkpoint_hp = hp WHERE scope = ?", (scope,))
+
+    def recover(self, scene: Scene) -> int:
+        scope = json.dumps(scene)
+        with self._transaction(write=True) as db:
+            row = self._load_scene(db, scope)
+            primary = self._primary_target(scene)
+            health = {target["target_id"]: target["checkpoint_hp"] for target in db.execute(
+                "SELECT target_id, checkpoint_hp FROM combat_targets WHERE scope = ?", (scope,)
+            )}
+            health[primary] = row["checkpoint_hp"]
+            sequence = row["checkpoint_sequence"]
+            events = db.execute("""
+                SELECT sequence, payload FROM mutations WHERE scope = ? AND sequence > ? ORDER BY sequence
+            """, (scope, sequence))
+            for event in events:
+                mutation = json.loads(event["payload"])
+                target_id = mutation.get("target_id") or primary
+                if target_id not in health:
+                    raise ValueError("Unknown target in mutation chain")
+                hp = health[target_id]
+                if (event["sequence"] != sequence + 1 or mutation["hp_before"] != hp
+                        or mutation["hp"] != max(0, hp - mutation["damage"])):
+                    raise ValueError("Invalid mutation chain")
+                health[target_id] = mutation["hp"]
+                sequence = event["sequence"]
+            if sequence != row["last_sequence"]:
+                raise ValueError("Incomplete mutation chain")
+            hp = health.pop(primary)
+            db.execute("UPDATE scenes SET hp = ? WHERE scope = ?", (hp, scope))
+            db.executemany("UPDATE combat_targets SET hp = ? WHERE scope = ? AND target_id = ?",
+                           [(target_hp, scope, target_id) for target_id, target_hp in health.items()])
+        return hp

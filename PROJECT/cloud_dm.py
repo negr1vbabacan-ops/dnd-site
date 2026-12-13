@@ -1,0 +1,111 @@
+"""Streaming cloud transports, enabled only with explicit free-account configuration."""
+
+import json
+import os
+from http.client import HTTPException
+from time import monotonic
+from urllib.error import URLError
+from urllib.request import ProxyHandler, Request, build_opener
+
+from ollama_dm import DM_SCHEMA, ModelUnavailable, NoRedirect
+
+PROVIDERS = {
+    "gemini": ("gemini-3.5-flash-lite", "GEMINI_API_KEY"),
+    "groq": ("openai/gpt-oss-20b", "GROQ_API_KEY"),
+}
+GEMINI_THINKING = {"gemini-3.5-flash-lite": "minimal", "gemini-3.8-flash": "low"}
+
+def request_for(provider, model, key, messages):
+    if provider == "gemini":
+        endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse"
+        headers = {"x-goog-api-key": key}
+        body = {
+            "systemInstruction": {"parts": [{"text": messages[0]["content"]}]},
+            "contents": [{"role": "user", "parts": [{"text": messages[1]["content"]}]}],
+            "generationConfig": {"responseMimeType": "application/json", "responseJsonSchema": DM_SCHEMA,
+                                 "maxOutputTokens": 600, "temperature": 0.65,
+                                 "thinkingConfig": {"thinkingLevel": GEMINI_THINKING[model]}},
+        }
+    else:
+        endpoint = "https://api.groq.com/openai/v1/chat/completions"
+        headers = {"Authorization": f"Bearer {key}"}
+        body = {"model": model, "messages": messages, "stream": True, "max_completion_tokens": 600,
+                "reasoning_effort": "low", "response_format": {"type": "json_object"}, "temperature": 0.65}
+    return Request(endpoint, json.dumps(body).encode(), {
+        **headers, "Content-Type": "application/json", "Accept": "text/event-stream",
+    })
+
+
+def collect_stream(response, provider, started, usage=None):
+    chunks = []
+    first = None
+    finish = None
+    remaining = 96_000
+    while line := response.readline(32_768):
+        remaining -= len(line)
+        if remaining < 0 or monotonic() - started > 28:
+            raise ModelUnavailable("Provider stream limit exceeded")
+        if not line.startswith(b"data:"):
+            continue
+        payload = line[5:].strip()
+        if payload == b"[DONE]":
+            break
+        data = json.loads(payload)
+        if usage is not None and isinstance(data.get("usageMetadata"), dict):
+            usage.update(data["usageMetadata"])
+        if "error" in data:
+            raise ModelUnavailable("Provider stream failed")
+        if provider == "groq":
+            for choice in data.get("choices", []):
+                part = choice.get("delta", {}).get("content")
+                if isinstance(part, str):
+                    chunks.append(part)
+                    if first is None and part.strip():
+                        first = monotonic() - started
+                finish = choice.get("finish_reason") or finish
+        else:
+            for candidate in data.get("candidates", []):
+                for part in candidate.get("content", {}).get("parts", []):
+                    value = part.get("text")
+                    if not part.get("thought") and isinstance(value, str):
+                        chunks.append(value)
+                        if first is None and value.strip():
+                            first = monotonic() - started
+                finish = candidate.get("finishReason") or finish
+    if first is None or finish not in {"stop", "STOP"}:
+        raise ModelUnavailable("Incomplete provider stream" + (" (token limit)" if finish in {"length", "MAX_TOKENS"} else ""))
+    return "".join(chunks), first, monotonic() - started
+
+
+def cloud_chat(provider, metrics=None, *, gemini_model=None):
+    if provider == "groq":
+        raise ModelUnavailable("Groq temporarily disabled after network edge rejection")
+    model, env = PROVIDERS[provider]
+    if gemini_model is not None:
+        if provider != "gemini" or gemini_model not in GEMINI_THINKING:
+            raise ModelUnavailable("Unknown Gemini DM model")
+        model = gemini_model
+    key = os.environ.get(env, "").strip()
+    # Operator attestation. The inference API does not attest account billing status.
+    if not key or os.environ.get("VAELTHAR_FREE_TIER") != provider:
+        raise ModelUnavailable(f"{env} and a confirmed free account are required")
+    opener = build_opener(ProxyHandler({}), NoRedirect())
+
+    def chat(payload):
+        started = monotonic()
+        usage = {} if metrics is not None else None
+        try:
+            with opener.open(request_for(provider, model, key, payload["messages"]), timeout=12) as response:
+                content, first, total = collect_stream(response, provider, started, usage)
+        except ModelUnavailable as error:
+            if metrics is not None:
+                metrics.append({"stream_failure": str(error), "elapsed_seconds": monotonic() - started})
+            raise
+        except (URLError, OSError, HTTPException, ValueError, TypeError, AttributeError) as error:
+            if metrics is not None:
+                metrics.append({"http_status": getattr(error, "code", None), "elapsed_seconds": monotonic() - started})
+            raise ModelUnavailable("Cloud DM unavailable") from error
+        if metrics is not None:
+            metrics.append({"first_text_seconds": first, "total_seconds": total, "raw_reply": content, "usage": usage})
+        return {"message": {"content": content}}
+    return model, chat

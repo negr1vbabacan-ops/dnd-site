@@ -1,0 +1,50 @@
+"""Optional Charon narration using the confirmed free Gemini account."""
+import base64
+import os
+from asyncio import wait_for
+from time import monotonic
+
+import httpx
+
+from voice_output import playable_wav, profile
+
+
+def wav_data(value):
+    if isinstance(value, dict):
+        if value.get("mime_type") == "audio/wav" and isinstance(value.get("data"), str):
+            return base64.b64decode(value["data"], validate=True)
+        value = value.values()
+    elif not isinstance(value, list):
+        return None
+    return next((audio for item in value if (audio := wav_data(item))), None)
+
+
+class GeminiVoice:
+    def __init__(self):
+        self.retry_after = 0
+
+    async def synthesize(self, cues):
+        key = os.environ.get("GEMINI_API_KEY")
+        if (not key or os.environ.get("VAELTHAR_FREE_TIER") != "gemini"
+                or os.environ.get("VAELTHAR_CHARON") != "yes" or monotonic() < self.retry_after
+                or not cues or any(cue[0] != "dm" for cue in cues)):
+            return None
+        body = {
+            "model": "gemini-3.8-flash-lite-tts", "store": False,
+            "input": [{"type":"user_input", "content":[{"type":"text", "text":" ".join(cue[1] for cue in cues),
+                        "annotations":[{"type":"speech_metadata","style":profile("dm")["design"]}]}]}],
+            "response_format": {"type":"audio", "mime_type":"audio/wav"},
+            "generation_config": {"speech_config":[{"voice":"Charon"}]},
+        }
+        try:
+            async with httpx.AsyncClient(trust_env=False, follow_redirects=False) as client:
+                response = await wait_for(client.post("https://generativelanguage.googleapis.com/v1beta/interactions",
+                                          headers={"x-goog-api-key":key}, json=body), 4.5)
+                response.raise_for_status()
+            audio = wav_data(response.json())
+            if audio and len(audio) < 3_000_000 and playable_wav(audio):
+                return audio
+        except (httpx.HTTPError, ValueError, TimeoutError):
+            pass
+        self.retry_after = monotonic() + 120
+        return None
