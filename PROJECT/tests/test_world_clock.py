@@ -88,14 +88,14 @@ class WorldClockTests(unittest.TestCase):
         app = create_app(self.store, self.codes, decide=dm)
         host_code = ""
         with TestClient(app, base_url="http://localhost") as host:
-            host.post("/?menu=start", follow_redirects=False)
+            host.post("/?menu=start", headers={"origin": "http://localhost"}, follow_redirects=False)
             active = host.get("/api/state").json()
             host_code = active["local_room"]["host_code"]
             room_id = active["local_room"]["id"]
             form = dict(name="Ada", species="elf", archetype="fighter", background="guard",
                         equipment="heavy", boost="str", minor="int", str="15", dex="14",
                         con="13", int="10", wis="12", cha="8")
-            self.assertEqual(host.post("/", data=form, follow_redirects=False).headers["location"], "/?character=saved")
+            self.assertEqual(host.post("/", headers={"origin": "http://localhost"}, data=form, follow_redirects=False).headers["location"], "/?character=saved")
             host.post("/api/scenes/alley/table", json={"request_key": "alert",
                       "text": "Uyarı çanını çalıyorum."}).raise_for_status()
             self.assertEqual(len(sent), 1)
@@ -111,7 +111,7 @@ class WorldClockTests(unittest.TestCase):
                               known_by=("guard_selma",))
         reopened = create_app(store, self.codes, decide=dm)
         with TestClient(reopened, base_url="http://localhost") as host:
-            host.post("/?menu=join", data={"code": host_code}, follow_redirects=False)
+            host.post("/?menu=join", headers={"origin": "http://localhost"}, data={"code": host_code}, follow_redirects=False)
             host.post("/api/scenes/alley/table", json={"request_key": "recap",
                       "text": "Selma, bakır çanın uyarısı yüksek yola ulaştı mı?"}).raise_for_status()
             view = host.get("/api/state").json()["scenes"][0]
@@ -137,7 +137,7 @@ class WorldClockTests(unittest.TestCase):
             })}}
         app = create_app(self.store, self.codes, decide=make_dm("fixture", chat))
         with TestClient(app, base_url="http://localhost") as client:
-            client.post("/?menu=start", follow_redirects=False)
+            client.post("/?menu=start", headers={"origin": "http://localhost"}, follow_redirects=False)
             info = client.get("/api/state").json()["local_room"]
             scene = self.scene._replace(campaign_id="masa-" + info["id"], session_id="karanlik-gecit")
             self.store.memory.remember(scene, "quoted", level=3, kind="fact",
@@ -160,9 +160,9 @@ class WorldClockTests(unittest.TestCase):
     def test_managed_host_advances_world_only_after_closure(self):
         with TestClient(self.app, base_url="http://localhost") as host, \
              TestClient(self.app, base_url="http://localhost") as guest:
-            host.post("/?menu=start", follow_redirects=False)
+            host.post("/?menu=start", headers={"origin": "http://localhost"}, follow_redirects=False)
             code = host.get("/api/state").json()["local_room"]["guest_code"]
-            guest.post("/?menu=join", data={"code": code}, follow_redirects=False)
+            guest.post("/?menu=join", headers={"origin": "http://localhost"}, data={"code": code}, follow_redirects=False)
             advance = {"request_key": "travel", "minutes": 45}
             self.assertEqual(host.post("/api/world/advance", json=advance).status_code, 409)
             self.assertEqual(guest.post("/api/world/advance", json=advance).status_code, 403)

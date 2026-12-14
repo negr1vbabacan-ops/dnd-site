@@ -30,6 +30,8 @@ class ApprovalRequired(Exception):
 class GameStore:
     def __init__(self, path: str | Path, roll_d20: Callable[[], int] | None = None, *, roll_die=None):
         self._path = path
+        # WAL is a file property; an in-memory database cannot use it.
+        self._file_backed = str(path) != ":memory:"
         self.memory = MemoryStore(self._transaction)
         self._roll_d20 = roll_d20 if roll_d20 is not None else lambda: randbelow(20) + 1
         self.rules = RulesRoom(self, self._roll_d20, roll_die)
@@ -137,10 +139,19 @@ class GameStore:
             return {death["target_id"] for death in self._death_rows(db, scene)
                     if set(audience) <= set(json.loads(death["visible_to"]))}
 
-    def _load_combat_target(self, db, scene, scene_row, target_id):
-        dead = target_id is not None and db.execute("""
-            SELECT 1 FROM campaign_deaths WHERE world_id=? AND campaign_id=? AND target_id=?
-        """, (scene.world_id, scene.campaign_id, target_id)).fetchone()
+    def _visible_deaths(self, db, scene, audience=None) -> set[str]:
+        """Deaths this audience may see: same rule as known_deaths, never wider.
+
+        audience=None means the caller has no viewer identity (DM mechanics): the
+        whole campaign is canon, as before the visibility fix.
+        """
+        return {death["target_id"] for death in self._death_rows(db, scene)
+                if audience is None or set(audience) <= set(json.loads(death["visible_to"]))}
+
+    def _load_combat_target(self, db, scene, scene_row, target_id, audience=None):
+        # A death recorded in a private scene must not zero the target for a viewer
+        # who never saw that scene's outcome.
+        dead = target_id in self._visible_deaths(db, scene, audience)
         target = self._combat_profile(db, scene, scene_row, target_id)
         return dict(target) | {"hp": 0} if dead else target
 
@@ -154,10 +165,16 @@ class GameStore:
         return row
 
     def _connect(self) -> sqlite3.Connection:
-        db = sqlite3.connect(self._path, isolation_level=None)
+        # Concurrent room requests plus the memory indexer write the same file; a 30 s
+        # busy timeout waits out the writer instead of raising "database is locked".
+        db = sqlite3.connect(self._path, isolation_level=None, timeout=30.0)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys = ON")
         db.execute("PRAGMA synchronous = FULL")
+        db.execute("PRAGMA busy_timeout = 30000")
+        if self._file_backed:
+            # Readers never block the writer (and vice versa) under WAL.
+            db.execute("PRAGMA journal_mode = WAL")
         return db
 
     @contextmanager
@@ -217,7 +234,7 @@ class GameStore:
                 if approved is None:
                     raise ApprovalRequired("An unspent DM approval is required")
                 target_id = approved["target_id"] or target_id
-            target = self._load_combat_target(db, scene, row, target_id)
+            target = self._load_combat_target(db, scene, row, target_id, (player,))
             if target["hp"] == 0:
                 raise ValueError("The target is already dead")
             if require_approval:
@@ -270,7 +287,9 @@ class GameStore:
             return {"hp": row["hp"], "can_attack": player == row["active_player"] and row["hp"] > 0,
                     "events": [json.loads(event["payload"]) for event in events]}
 
-    def combat_status(self, scene: Scene, player: str) -> dict[str, int]:
+    def combat_status(self, scene: Scene, player: str, *, audience=None) -> dict[str, int]:
+        """Target HP as the DM mechanics see it. audience=... narrows the death mask
+        to what that viewer may know, for player-facing callers."""
         scope = json.dumps(scene)
         with self._transaction() as db:
             row = self._load_scene(db, scope, player)
@@ -280,9 +299,10 @@ class GameStore:
             primary = self._primary_target(scene)
             if primary is not None:
                 health[primary] = row["hp"]
-            for death in self._death_rows(db, scene):
-                if death["target_id"] in health:
-                    health[death["target_id"]] = 0
+            # Canon by default; a caller passing an audience only sees its own deaths.
+            for target_id in self._visible_deaths(db, scene, audience):
+                if target_id in health:
+                    health[target_id] = 0
             return health
 
     def post_table_message(self, scene: Scene, author: str, key: str, text: str, *, revoke_attack: bool = False) -> dict:
@@ -360,7 +380,7 @@ class GameStore:
             if combat and not combat["ended"]:
                 return
             if approved_target is not None and (row["active_player"] == player or self.adventure._row(db, scene) is not None):
-                target = self._load_combat_target(db, scene, row, approved_target)
+                target = self._load_combat_target(db, scene, row, approved_target, (player,))
                 if target["hp"] > 0:
                     db.execute("INSERT INTO attack_permissions(scope, player, target_id) VALUES (?, ?, ?)",
                                (scope, player, approved_target))
@@ -378,7 +398,8 @@ class GameStore:
         """Internal query for one defender. The player projection never exposes these odds."""
         with self._transaction() as db:
             row = self._load_scene(db, json.dumps(scene), player)
-            target = self._load_combat_target(db, scene, row, target_id or self._primary_target(scene))
+            target = self._load_combat_target(db, scene, row, target_id or self._primary_target(scene),
+                                               (player,) if player is not None else None)
             combat = self.rules._load(db, scene)
             if player is not None and combat and not combat["ended"]:
                 return None

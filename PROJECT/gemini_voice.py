@@ -1,5 +1,6 @@
 """Optional Charon narration using the confirmed free Gemini account."""
 import base64
+import logging
 import os
 from asyncio import wait_for
 from time import monotonic
@@ -7,6 +8,14 @@ from time import monotonic
 import httpx
 
 from voice_output import playable_wav, profile
+
+LOG = logging.getLogger("vaelthar.voice")
+
+
+def failure_reason(error) -> str:
+    """Short, non-secret reason: HTTP status when present, otherwise the error type."""
+    status = getattr(getattr(error, "response", None), "status_code", None)
+    return f"http {status}" if status is not None else type(error).__name__
 
 
 def wav_data(value):
@@ -44,7 +53,7 @@ class GeminiVoice:
             audio = wav_data(response.json())
             if audio and len(audio) < 3_000_000 and playable_wav(audio):
                 return audio
-        except (httpx.HTTPError, ValueError, TimeoutError):
-            pass
+        except (httpx.HTTPError, ValueError, TimeoutError) as error:
+            LOG.warning("gemini_tts_failed: %s", failure_reason(error))
         self.retry_after = monotonic() + 120
         return None

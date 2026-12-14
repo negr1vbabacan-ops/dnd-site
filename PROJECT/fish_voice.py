@@ -3,6 +3,7 @@
 from asyncio import wait_for
 from datetime import date, datetime, timezone
 import json
+import logging
 import os
 import re
 from time import monotonic
@@ -16,6 +17,14 @@ FREE_MODEL = "s3-pro-free"
 ENDPOINT = "https://api.fish.audio/v1/tts"
 PUBLIC_MODEL_ENDPOINT = "https://api.fish.audio/model/"
 SETTINGS = {"FISH_AUDIO_API_KEY", "FISH_AUDIO_FREE_CONFIRMED", "FISH_AUDIO_VOICE_IDS"}
+
+LOG = logging.getLogger("vaelthar.voice")
+
+
+def failure_reason(error) -> str:
+    """Short, non-secret reason: HTTP status when present, otherwise the error type."""
+    status = getattr(getattr(error, "response", None), "status_code", None)
+    return f"http {status}" if status is not None else type(error).__name__
 
 
 def load_fish_env(path):
@@ -59,7 +68,8 @@ class FishVoice:
                 "language": "tr", "format": "wav"}
         try:
             return await wait_for(self._request(key, body), 1.3)
-        except (httpx.HTTPError, TimeoutError, ValueError):
+        except (httpx.HTTPError, TimeoutError, ValueError) as error:
+            LOG.warning("fish_tts_failed: %s", failure_reason(error))
             self.retry_after = monotonic() + 300
             return None
 

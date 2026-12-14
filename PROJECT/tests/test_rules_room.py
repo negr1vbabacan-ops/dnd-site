@@ -29,11 +29,11 @@ class RulesRoomTests(unittest.TestCase):
                     equipment="light", boost="str", minor="wis",
                     str="8", dex="15", con="14", int="10", wis="13", cha="12")
         with TestClient(app, base_url="http://localhost") as player:
-            self.assertEqual(player.post("/", data=form, follow_redirects=False).status_code, 401)
+            self.assertEqual(player.post("/", headers={"origin": "http://localhost"}, data=form, follow_redirects=False).status_code, 401)
             player.post("/api/join", json={"code": "lead"}).raise_for_status()
-            saved = player.post("/", data=form, follow_redirects=False)
+            saved = player.post("/", headers={"origin": "http://localhost"}, data=form, follow_redirects=False)
             self.assertEqual(saved.headers.get("location"), "/?character=saved")
-            declined = player.post("/", data={**form, "name": "Bora"}, follow_redirects=False)
+            declined = player.post("/", headers={"origin": "http://localhost"}, data={**form, "name": "Bora"}, follow_redirects=False)
             self.assertNotEqual(declined.headers.get("location"), "/?character=saved")
         sheet = GameStore(self.path).rules.projection(self.scene, "onur")["sheet"]
         self.assertEqual((sheet["name"], sheet["armor"], sheet["scores"][1]), ("Ada", 14, 15))
@@ -53,9 +53,9 @@ class RulesRoomTests(unittest.TestCase):
         with TestClient(app, base_url="http://localhost") as player:
             player.post("/api/join", json={"code": "lead"}).raise_for_status()
             for invalid in ({"equipment": "heavy"}, {"wis": "15"}, {"minor": "int"}):
-                res = player.post("/", data={**form, **invalid}, follow_redirects=False)
+                res = player.post("/", headers={"origin": "http://localhost"}, data={**form, **invalid}, follow_redirects=False)
                 self.assertTrue(res.headers["location"].startswith("/?character=invalid"))
-            res = player.post("/", data=form, follow_redirects=False)
+            res = player.post("/", headers={"origin": "http://localhost"}, data=form, follow_redirects=False)
             self.assertEqual(res.headers["location"], "/?character=saved")
             self.assertEqual(player.get("/api/state").json()["label"], "Mira")
         store.rules.start(self.scene, "start", 20)

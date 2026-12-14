@@ -46,13 +46,13 @@ class RoomAppTests(unittest.TestCase):
 
     def test_local_menu_starts_joins_and_resumes_isolated_rooms(self):
         base = "/api/scenes/alley"
-        self.assertEqual(self.first.post("/?menu=start", follow_redirects=False).status_code, 303)
+        self.assertEqual(self.first.post("/?menu=start", headers={"origin": "http://localhost"}, follow_redirects=False).status_code, 303)
         first = self.first.get("/api/state").json()
         self.assertEqual(first["player"], "onur")
         invite = first["local_room"]["guest_code"]
         resume = first["local_room"]["host_code"]
         self.first.post(base + "/table", json={"text": "Uyarı çanını çalıyorum.", "request_key": "signal"}).raise_for_status()
-        self.assertEqual(self.second.post("/?menu=join", data={"code": invite},
+        self.assertEqual(self.second.post("/?menu=join", headers={"origin": "http://localhost"}, data={"code": invite},
                                           follow_redirects=False).status_code, 303)
         guest = self.second.get("/api/state").json()
         self.assertEqual(guest["player"], "guest")
@@ -62,21 +62,21 @@ class RoomAppTests(unittest.TestCase):
         form = dict(name="Mira", species="human", archetype="wizard", background="sage",
                     equipment="staff", boost="int", minor="con",
                     str="8", dex="14", con="13", int="15", wis="10", cha="12")
-        saved_character = self.second.post("/", data=form, follow_redirects=False)
+        saved_character = self.second.post("/", headers={"origin": "http://localhost"}, data=form, follow_redirects=False)
         self.assertEqual(saved_character.headers["location"], "/?character=saved")
         start = {"request_key": "fight", "distance": 5}
         self.assertEqual(self.second.post(base + "/rules/start", json=start).status_code, 403)
         self.first.post(base + "/rules/start", json=start).raise_for_status()
-        self.assertEqual(self.first.post("/?menu=start", follow_redirects=False).status_code, 303)
+        self.assertEqual(self.first.post("/?menu=start", headers={"origin": "http://localhost"}, follow_redirects=False).status_code, 303)
         other = self.first.get("/api/state").json()
         self.assertNotEqual(other["local_room"]["guest_code"], invite)
         self.assertEqual(other["scenes"][0]["adventure"]["world_minute"], 0)
         reopened = create_app(GameStore(self.path), {"onur": "new-first", "guest": "new-second"})
         with TestClient(reopened, base_url="http://localhost") as host:
-            wrong = host.post("/?menu=join", data={"code": "wrong"}, follow_redirects=False)
+            wrong = host.post("/?menu=join", headers={"origin": "http://localhost"}, data={"code": "wrong"}, follow_redirects=False)
             self.assertEqual(wrong.headers["location"], "/?menu=invalid")
             self.assertEqual(host.get("/api/state").status_code, 401)
-            resumed = host.post("/?menu=join", data={"code": resume}, follow_redirects=False)
+            resumed = host.post("/?menu=join", headers={"origin": "http://localhost"}, data={"code": resume}, follow_redirects=False)
             self.assertEqual(resumed.headers["location"], "/?play=1")
             saved = host.get("/api/state").json()
             self.assertEqual(saved["local_room"]["guest_code"], invite)
@@ -121,7 +121,7 @@ class RoomAppTests(unittest.TestCase):
                     return await call_next(request)
 
                 with TestClient(app, base_url="http://localhost") as client:
-                    client.post("/?menu=start").raise_for_status()
+                    client.post("/?menu=start", headers={"origin": "http://localhost"}).raise_for_status()
                     base = "/api/scenes/alley"
                     body = {"text": "Dışarıda ne duyuyorum?", "request_key": "retry", "spoken": True}
                     for _ in range(2):
@@ -463,7 +463,7 @@ class RoomAppTests(unittest.TestCase):
         app = create_app(GameStore(self.path), {"onur": "lead", "guest": "peer"}, decide=unavailable)
         path = "/api/scenes/alley/table"
         with TestClient(app, base_url="http://localhost") as client:
-            client.post("/?menu=start", follow_redirects=False)
+            client.post("/?menu=start", headers={"origin": "http://localhost"}, follow_redirects=False)
             body = {"text": "Uyarı çanını çalıyorum.", "request_key": "online"}
             failed = client.post(path, json=body)
             self.assertEqual(failed.status_code, 503)
@@ -583,13 +583,13 @@ class RoomAppTests(unittest.TestCase):
         from local_rooms import ROOM_COOKIE
         app = create_app(GameStore(self.path), {"onur": "lead", "guest": "peer"}, self_service=True)
         with TestClient(app, base_url="http://localhost") as client:
-            start = client.post("/?menu=start", follow_redirects=False)
+            start = client.post("/?menu=start", headers={"origin": "http://localhost"}, follow_redirects=False)
             self.assertEqual(start.status_code, 303)
             host_cookie = client.cookies.get(ROOM_COOKIE)
             self.assertTrue(host_cookie)
             guest_code = client.get("/api/state").json()["local_room"]["guest_code"]
             client.cookies.clear()
-            self.assertEqual(client.post("/?menu=join", data={"code": guest_code}, follow_redirects=False).status_code, 303)
+            self.assertEqual(client.post("/?menu=join", headers={"origin": "http://localhost"}, data={"code": guest_code}, follow_redirects=False).status_code, 303)
             guest_cookie = client.cookies.get(ROOM_COOKIE)
             self.assertTrue(guest_cookie)
             with client.websocket_connect(

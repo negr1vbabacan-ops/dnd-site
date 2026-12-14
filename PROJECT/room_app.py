@@ -187,6 +187,25 @@ class Proposal(NamedTuple):
 
 DEMO_HP = 8
 
+
+def same_origin(request: HTTPConnection) -> bool:
+    """True only for a browser request this host served.
+
+    Browsers always send Origin on a cross-site or same-site form POST; a non-browser
+    client may send neither, which must not be treated as trusted (the old default
+    filled in base_url and let every cookie-bearing request through).
+    """
+    expected = str(request.base_url).rstrip("/")
+    origin = request.headers.get("origin")
+    if origin is not None:
+        return origin.rstrip("/") == expected
+    referer = request.headers.get("referer")
+    if referer:
+        parsed = urlparse(referer)
+        return bool(parsed.scheme and parsed.netloc) and f"{parsed.scheme}://{parsed.netloc}" == expected
+    return False
+
+
 def scene_for(scene_id: str) -> Scene:
     return Scene("vaelthar", "kullerin-mirasi", "masa-denemesi", scene_id)
 
@@ -364,20 +383,25 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         if inflight is None:
             async def _run():
                 try:
+                    # Each clip runs on its own: the lock below never covers a TTS
+                    # network call, so a speculative prewarm clip cannot queue a
+                    # live/urgent scene clip behind it. voice_inflight already
+                    # deduplicates the same clip.
+                    cached = voice_cache.get(cache_key)
+                    if cached is not None:
+                        return cached
+                    provider = "charon"
+                    audio = await gemini_voice.synthesize(resolved_segments) if scene_id == "alley" else None
+                    if audio is None and scene_id == "alley":
+                        provider = "fish"
+                        audio = await fish_voice.synthesize(resolved_segments)
+                    if audio is None:
+                        provider = "local"
+                        audio = await wait_for(speak_turkish(text, resolved_segments), 4)
+                        if not playable_wav(audio):
+                            raise RuntimeError("Invalid local speech audio")
                     async with voice_lock:
-                        if cache_key in voice_cache:
-                            return voice_cache[cache_key]
-                        provider = "charon"
-                        audio = await gemini_voice.synthesize(resolved_segments) if scene_id == "alley" else None
-                        if audio is None and scene_id == "alley":
-                            provider = "fish"
-                            audio = await fish_voice.synthesize(resolved_segments)
-                        if audio is None:
-                            provider = "local"
-                            audio = await wait_for(speak_turkish(text, resolved_segments), 4)
-                            if not playable_wav(audio):
-                                raise RuntimeError("Invalid local speech audio")
-                        if len(voice_cache) >= 24:
+                        while len(voice_cache) >= 24:
                             voice_cache.pop(next(iter(voice_cache)))
                         voice_cache[cache_key] = (audio, provider)
                         return voice_cache[cache_key]
@@ -426,7 +450,7 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         player = None if rooms and menu in {"start", "join"} else player_for(request)
         if player == "dm":
             raise HTTPException(403, "Karakteri kendi oyuncu koltuğunda oluştur.")
-        if request.headers.get("origin", str(request.base_url).rstrip("/")) != str(request.base_url).rstrip("/"):
+        if not same_origin(request):
             raise HTTPException(403, "İstek bu masadan gelmedi.")
         content_type = request.headers.get("content-type", "").split(";")[0]
         if content_type != "application/x-www-form-urlencoded" and not (rooms and menu == "start" and not content_type):
@@ -593,7 +617,9 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             if relation := command.relationship:
                 scene = scoped_scene(scene_id)
                 if (command.kind != "fact" or command.level != 3 or command.world_shared
-                        or not command.audience or relation.npc_id not in store.combat_status(scene, relation.player_id)):
+                        or not command.audience
+                    or relation.npc_id not in store.combat_status(scene, relation.player_id,
+                                                                   audience=(relation.player_id,))):
                     raise ValueError("Invalid relationship scope")
                 record_id = store.memory.relationship(
                     scene, command.request_key, relation.npc_id, relation.player_id, relation.change,
@@ -645,47 +671,53 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                                    or words(text).replace(" ", "") in {"haha", "hahaha", "hehe", "hehehe"}):
                 store.table_messages(scene, player)
                 return {"kind": "ignored"}
+            # The turn lock only guards short state reads and atomic writes. The DM
+            # decision is a blocking model call (12-35 s); holding the lock across it
+            # stalled every other turn, roll and combat request in the room.
             with turn_lock:
                 entry = store.post_table_message(scene, player, command.request_key, text,
                                                  revoke_attack=decide is not None and player != "dm" and not OOC.search(text))
-                if decide is not None and player != "dm" and not OOC.search(text):
-                    key = f"internal-turn:{entry['id']}"
-                    if not store.has_table_reply(scene, key):
-                        try:
-                            turn = build_turn(store, scene, player, text,
-                                              spoken=command.spoken, alternatives=tuple(command.alternatives),
-                                              current_message_id=entry["id"])
-                            if (turn.adventure and turn.adventure.ending
-                                    and turn.intent.kind not in {"npc_speech", "question"}):
-                                raise HTTPException(409, "Macera sona erdi. Sonrasını NPC'lerle konuşabilirsin.")
-                            intent = turn.intent
-                            alternates = (resolve(option, turn.entities()) for option in command.alternatives)
-                            unclear_attack = command.spoken and intent.attack and any(
-                                option.attack != intent.attack or option.target_id != intent.target_id
-                                for option in alternates
-                            )
-                            decision = (Decision("Saldırmak istediğini duydum. Kimi hedefliyorsun?")
-                                        if unclear_attack else (local_adventure_dm if command.local else decide)(turn))
-                        except InvalidDMResponse:
-                            if not managed:
-                                raise HTTPException(503, "DM geçerli bir yanıt veremedi. Aynı hamleyi yeniden gönderebilirsin.") from None
-                            decision = Decision("DM'nin yanıtı doğrulanamadı. Soruyu yeniden sorabilir veya Yerel hamleler ile devam edebilirsin.")
-                        except ModelUnavailable:
-                            detail = "DM henüz yanıt veremedi. Hamlen bekliyor. Aynı hamleyi yeniden gönderebilirsin."
-                            if managed:
-                                detail += " İstersen Yerel hamleler ile devam edebilirsin."
-                            raise HTTPException(503, detail) from None
-                        permitted = (not (turn.adventure and turn.adventure.ending)
-                                     and decision.allow_attack and turn.attack_odds is not None
-                                     and turn.intent.attack and turn.intent.target_id == decision.target_id)
-                        move = decision.adventure_move
-                        if command.spoken and move is not None:
-                            step, risk, _ = move
-                            if step != "withdraw":
-                                move = (step, risk, True)
-                        store.record_dm_decision(scene, player, entry["id"], decision.narration,
-                                                 decision.target_id if permitted else None, move)
-                        schedule_prewarm(scene_id, decision.narration)
+                answered = (decide is None or player == "dm" or bool(OOC.search(text))
+                            or store.has_table_reply(scene, f"internal-turn:{entry['id']}"))
+            if not answered:
+                try:
+                    turn = build_turn(store, scene, player, text,
+                                      spoken=command.spoken, alternatives=tuple(command.alternatives),
+                                      current_message_id=entry["id"])
+                    if (turn.adventure and turn.adventure.ending
+                            and turn.intent.kind not in {"npc_speech", "question"}):
+                        raise HTTPException(409, "Macera sona erdi. Sonrasını NPC'lerle konuşabilirsin.")
+                    intent = turn.intent
+                    alternates = (resolve(option, turn.entities()) for option in command.alternatives)
+                    unclear_attack = command.spoken and intent.attack and any(
+                        option.attack != intent.attack or option.target_id != intent.target_id
+                        for option in alternates
+                    )
+                    decision = (Decision("Saldırmak istediğini duydum. Kimi hedefliyorsun?")
+                                if unclear_attack else (local_adventure_dm if command.local else decide)(turn))
+                except InvalidDMResponse:
+                    if not managed:
+                        raise HTTPException(503, "DM geçerli bir yanıt veremedi. Aynı hamleyi yeniden gönderebilirsin.") from None
+                    decision = Decision("DM'nin yanıtı doğrulanamadı. Soruyu yeniden sorabilir veya Yerel hamleler ile devam edebilirsin.")
+                except ModelUnavailable:
+                    detail = "DM henüz yanıt veremedi. Hamlen bekliyor. Aynı hamleyi yeniden gönderebilirsin."
+                    if managed:
+                        detail += " İstersen Yerel hamleler ile devam edebilirsin."
+                    raise HTTPException(503, detail) from None
+                permitted = (not (turn.adventure and turn.adventure.ending)
+                             and decision.allow_attack and turn.attack_odds is not None
+                             and turn.intent.attack and turn.intent.target_id == decision.target_id)
+                move = decision.adventure_move
+                if command.spoken and move is not None:
+                    step, risk, _ = move
+                    if step != "withdraw":
+                        move = (step, risk, True)
+                with turn_lock:
+                    # record_dm_decision re-checks internal-turn:<id> itself, so a
+                    # duplicate retry cannot double-apply an approval.
+                    store.record_dm_decision(scene, player, entry["id"], decision.narration,
+                                             decision.target_id if permitted else None, move)
+                schedule_prewarm(scene_id, decision.narration)
             notify_ws({"type": "refresh", "scene_id": scene_id})
             if hasattr(request.state, "playtest"):
                 request.state.playtest.update(entry_id=entry["id"])
@@ -911,6 +943,11 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                 await wait_for(signal.wait(), 8)
             except TimeoutError:
                 pass
+            finally:
+                # A timed-out waiter must not leave its (possibly already set) event
+                # behind, or the next long poll returns at once on a stale signal.
+                if voice_waiters.get(scene_id) is signal:
+                    voice_waiters.pop(scene_id, None)
         return {"floor": voice_floor.get(scene_id)}
 
     @app.post("/api/scenes/{scene_id}/utterance")

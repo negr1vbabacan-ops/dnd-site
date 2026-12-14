@@ -95,7 +95,7 @@ class AdventureIntentTests(unittest.TestCase):
                               equipment="staff", boost="int", minor="con",
                               str="8", dex="14", con="13", int="15", wis="10", cha="12")
                 for client, form in ((lead, fighter), (guest, wizard)):
-                    self.assertEqual(client.post("/", data=form, follow_redirects=False).headers["location"],
+                    self.assertEqual(client.post("/", headers={"origin": "http://localhost"}, data=form, follow_redirects=False).headers["location"],
                                      "/?character=saved")
 
                 def room(client):
