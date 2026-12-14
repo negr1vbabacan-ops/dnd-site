@@ -1,4 +1,4 @@
-const byId = id => document.getElementById(id);
+﻿const byId = id => document.getElementById(id);
 const joining = byId("joining");
 const table = byId("table");
 const attackButton = byId("attack");
@@ -716,3 +716,25 @@ async function pollRoom() {
   setTimeout(pollRoom, delay);
 }
 setTimeout(pollRoom, 800);
+/* V9 capability navigation: opens an existing panel inside the drawer.
+   Controls with no panel of their own are intentionally left out. */
+(() => {
+  const nav = byId("cap-nav");
+  if (!nav) return;
+  const drawer = byId("drawer-toggle");
+  for (const button of nav.querySelectorAll("[data-panel]")) {
+    button.addEventListener("click", () => {
+      const panel = byId(button.dataset.panel);
+      if (!panel) return;
+      if (panel.hidden) {
+        status.textContent = "Bu panel bu sahnede kullanılamıyor.";
+        return;
+      }
+      drawer.checked = true;
+      panel.open = true;
+      panel.scrollIntoView({ block: "start", behavior: "smooth" });
+      const summary = panel.querySelector(":scope > summary");
+      if (summary) summary.focus({ preventScroll: true });
+    });
+  }
+})();
