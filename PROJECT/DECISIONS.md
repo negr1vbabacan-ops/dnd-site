@@ -195,3 +195,14 @@ Kullanıcı onaylı görsel yön. Kanonik ayrıntı: [ARCHITECTURE.md](ARCHITECT
 
 **Uygulama durumu:** kayıt kararı. Arayüz kodu, render, animasyon ve varlık üretimi yapılmadı; `ANTIGRAVITY-005` aktif uygulama gereksinimi olarak korunur; G3 ve MASTER TASK 009 başlatılmadı.
 
+## 2026-12-19 · Ses yayın sınırı (K90)
+
+Kullanıcı onayı 19.12.2026. Kaynak: eski `Beyin\Vaelthar-Kararlari.md` (434 b sürüm, arşiv raporu `Beyin\gorevler\ANA-BEYIN\TEMIZLIK-RAPORU-20261219.md` §"Tek satıra indirilen"). Rezerve K84–K89 bloğuna dokunulmadı; kimlik bloğun ardından verildi.
+
+- **K90 · Erken sesle yayın yok.** Doğrulanmamış kanon veya kesinleşmemiş mekanik sonuç (zar, DC, hasar, durum değişikliği) oyuncuya sesle yayınlanmaz. Ses, metin ve görsel aynı yetkili açığa çıkış kuralına bağlıdır: önce sunucuda doğrulama ve kalıcı yazım, sonra yayın.
+
+### İlişki
+
+- **Genişletme (iptal değil):** K61–K62 görsel için koyduğu "yetkili açığa çıkıştan önce görünmez" sınırı ses kanalına taşınır. ARCHITECTURE "Tur akışı" 4. adımındaki "kesinleşmiş sonuç ancak kalıcı yazımdan sonra ses/metin olarak bildirilir" mekanik sonuç için zaten bunu söyler; K90 doğrulanmamış kanonu da kapsar.
+- **Durum:** kayıt kararı, uygulama değil. Ses hattı kodu bu görevde değiştirilmedi.
+
