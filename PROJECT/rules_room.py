@@ -181,6 +181,13 @@ class RulesRoom:
             db.execute("DELETE FROM rules_characters WHERE world=? AND campaign=? AND player=?",
                        (scene.world_id, scene.campaign_id, actor))
 
+    def retire_character(self, scene, actor, alias):
+        """LB29: after play the sheet stays in the story under the departed character's
+        retired id; the seat's next holder creates their own character."""
+        with self.store._transaction(write=True) as db:
+            db.execute("UPDATE rules_characters SET player=? WHERE world=? AND campaign=? AND player=?",
+                       (alias, scene.world_id, scene.campaign_id, actor))
+
     def _log(self, db, scene, key, text):
         db.execute("INSERT INTO table_messages(scope,author,request_key,text) VALUES (?,'dm',?,?)",
                    (self._scope(scene), "internal-rules:" + key, text))

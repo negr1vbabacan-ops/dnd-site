@@ -116,6 +116,17 @@ CREATE TABLE IF NOT EXISTS clock_session_ticks (
     created_ns INTEGER NOT NULL,
     PRIMARY KEY (world_id, campaign_id, session_id, seat)
 );
+-- LB29: koltuktan ayrılan karakterin emekli kimliği (koltuk.rN). Kararlar ve hafıza
+-- koltuğa değil karaktere aittir; koltuğa gelen yeni kişi eskisinin kaydını devralmaz.
+CREATE TABLE IF NOT EXISTS character_retirements (
+    world_id TEXT NOT NULL,
+    campaign_id TEXT NOT NULL,
+    seat TEXT NOT NULL,
+    generation INTEGER NOT NULL,
+    alias TEXT NOT NULL,
+    created_ns INTEGER NOT NULL,
+    PRIMARY KEY (world_id, campaign_id, seat, generation)
+);
 CREATE INDEX IF NOT EXISTS decisions_due
     ON decisions(world_id, campaign_id, due) WHERE callback_used IS NULL AND status = 'final';
 CREATE TABLE IF NOT EXISTS decision_hearsay (
@@ -300,6 +311,37 @@ class CharacterMemory:
                        (scene.world_id, scene.campaign_id, seat))
             db.execute("DELETE FROM player_bonds WHERE world_id=? AND campaign_id=? AND (asker=? OR answerer=?)",
                        (scene.world_id, scene.campaign_id, seat, seat))
+
+    def retire_seat(self, scene, seat):
+        """LB29: koltuktan ayrılan karakter emekli kimliğe (``koltuk.rN``) taşınır.
+
+        Kararlardaki aktör, tanık (``player:<koltuk>``), hedef ve söylenti taşıyıcısı
+        emekli kimliğe geçer; kayıt silinmez. NPC'ler ayrılan karakteri hatırlamaya
+        devam eder, ama koltuğa gelen yeni karakter o kararların sahibi sayılmaz.
+        Emekli kimliği döner (hafıza ve karakter kâğıdı da ona taşınır)."""
+        _ref(seat)
+        with self._transaction(write=True) as db:
+            generation = db.execute("SELECT COALESCE(MAX(generation), 0) + 1 FROM character_retirements "
+                                    "WHERE world_id=? AND campaign_id=? AND seat=?",
+                                    (scene.world_id, scene.campaign_id, seat)).fetchone()[0]
+            alias = f"{seat}.r{generation}"
+            db.execute("INSERT INTO character_retirements VALUES (?,?,?,?,?,?)",
+                       (scene.world_id, scene.campaign_id, seat, generation, alias, time_ns()))
+            player, retired = "player:" + seat, "player:" + alias
+            rows = db.execute("SELECT id, actor_seats, witnesses, target_ref FROM decisions "
+                              "WHERE world_id=? AND campaign_id=?", (scene.world_id, scene.campaign_id)).fetchall()
+            for row in rows:
+                actors = [alias if value == seat else value for value in json.loads(row["actor_seats"])]
+                seen = sorted({retired if value == player else value for value in json.loads(row["witnesses"])})
+                target = retired if row["target_ref"] == player else row["target_ref"]
+                packed = (json.dumps(actors), json.dumps(seen), target)
+                if packed != (row["actor_seats"], row["witnesses"], row["target_ref"]):
+                    db.execute("UPDATE decisions SET actor_seats=?, witnesses=?, target_ref=?, version=version+1 "
+                               "WHERE id=?", (*packed, row["id"]))
+            db.execute("""UPDATE decision_hearsay SET carrier=? WHERE carrier=? AND decision_id IN
+                (SELECT id FROM decisions WHERE world_id=? AND campaign_id=?)""",
+                       (alias, seat, scene.world_id, scene.campaign_id))
+        return alias
 
     @staticmethod
     def _backstory_row(db, scene, seat):
