@@ -37,6 +37,39 @@ def seat_code(host_code, seat):
     return digest(f"{seat}:" + host_code)[:24]
 
 
+#: Unambiguous characters for the spoken/typed room code (no 0/O, 1/I/L).
+LOBBY_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+LOBBY_LENGTH = 6
+
+
+def lobby_code(host_code):
+    """The one room code friends type in. Derived like the seat codes, never stored.
+
+    Six characters from :data:`LOBBY_ALPHABET`, shown as ``ABC-DEF``. It only ever
+    *assigns* a free seat; the credential the player keeps is a separate random
+    token, so knowing the room code never lets anyone into a seat already taken.
+    """
+    value = int(digest("lobby:" + host_code), 16)
+    chars = []
+    for _ in range(LOBBY_LENGTH):
+        value, index = divmod(value, len(LOBBY_ALPHABET))
+        chars.append(LOBBY_ALPHABET[index])
+    raw = "".join(chars)
+    return raw[:3] + "-" + raw[3:]
+
+
+def normalize_lobby(code):
+    """``abc def``, ``ABC-DEF`` and ``abcdef`` all mean the same room code."""
+    raw = "".join(ch for ch in (code or "").upper() if ch not in " -_")
+    if len(raw) != LOBBY_LENGTH or any(ch not in LOBBY_ALPHABET for ch in raw):
+        return None
+    return raw
+
+
+class TableFull(Exception):
+    """Every seat of the table already belongs to somebody."""
+
+
 def guest_code(host_code):
     return seat_code(host_code, "guest")
 
@@ -60,6 +93,17 @@ class LocalRooms:
                 room_id TEXT NOT NULL, seat TEXT NOT NULL, code_hash TEXT NOT NULL UNIQUE,
                 PRIMARY KEY (room_id, seat)
             )""")
+            # The room code (hashed, normalized) that hands out free seats.
+            db.execute("""CREATE TABLE IF NOT EXISTS local_room_lobby (
+                room_id TEXT PRIMARY KEY, lobby_hash TEXT NOT NULL UNIQUE
+            )""")
+            # Who holds which seat. A row with a code_hash was claimed through the
+            # room code and that hash is the holder's own credential; a row without
+            # one was entered with a host-shared seat code. No row: the seat is free.
+            db.execute("""CREATE TABLE IF NOT EXISTS local_room_members (
+                room_id TEXT NOT NULL, seat TEXT NOT NULL, code_hash TEXT UNIQUE,
+                PRIMARY KEY (room_id, seat)
+            )""")
 
     def start(self, table=seat_model.SEAT_ORDER):
         """Create a table and return its host code.
@@ -77,7 +121,82 @@ class LocalRooms:
             for seat in roster:
                 db.execute("INSERT INTO local_room_seats VALUES (?, ?, ?)",
                            (room_id, seat, digest(seat_code(code, seat))))
+            db.execute("INSERT INTO local_room_lobby VALUES (?, ?)",
+                       (room_id, digest(normalize_lobby(lobby_code(code)))))
+            db.execute("INSERT INTO local_room_members VALUES (?, ?, NULL)", (room_id, seat_model.HOST))
         return code
+
+    def ensure_lobby(self, room_id, host_code):
+        """Give a room created before room codes existed its room code (idempotent)."""
+        with self.transaction(write=True) as db:
+            db.execute("INSERT OR IGNORE INTO local_room_lobby VALUES (?, ?)",
+                       (room_id, digest(normalize_lobby(lobby_code(host_code)))))
+            db.execute("INSERT OR IGNORE INTO local_room_members VALUES (?, ?, NULL)",
+                       (room_id, seat_model.HOST))
+
+    def lobby_room(self, code):
+        """Room id behind a room code, or None."""
+        raw = normalize_lobby(code)
+        if raw is None:
+            return None
+        with self.transaction() as db:
+            row = db.execute("SELECT room_id FROM local_room_lobby WHERE lobby_hash=?",
+                             (digest(raw),)).fetchone()
+        return row["room_id"] if row else None
+
+    def claim(self, code):
+        """Seat the bearer of a room code in the first free seat.
+
+        Returns ``(credential, room_id, seat)``; the credential is new, random and
+        only its hash is stored, so it is what the player's cookie keeps and what
+        brings them back to *this* seat after a dropped connection. Returns None for
+        a code that is not a room code. Raises :class:`TableFull` when every seat is
+        taken: a fifth player is refused, never queued and never seated on top of
+        somebody else.
+        """
+        raw = normalize_lobby(code)
+        if raw is None:
+            return None
+        credential = secrets.token_urlsafe(18)
+        # BEGIN IMMEDIATE: two friends typing the code at the same moment are
+        # serialized here and cannot both land in the same chair.
+        with self.transaction(write=True) as db:
+            row = db.execute("SELECT room_id FROM local_room_lobby WHERE lobby_hash=?",
+                             (digest(raw),)).fetchone()
+            if row is None:
+                return None
+            room_id = row["room_id"]
+            table = self._order({item["seat"] for item in db.execute(
+                "SELECT seat FROM local_room_seats WHERE room_id=?", (room_id,))}) or seat_model.LEGACY_SEATS
+            taken = {item["seat"] for item in db.execute(
+                "SELECT seat FROM local_room_members WHERE room_id=?", (room_id,))}
+            free = [seat for seat in table if seat != seat_model.HOST and seat not in taken]
+            if not free:
+                raise TableFull(room_id)
+            db.execute("INSERT INTO local_room_members VALUES (?, ?, ?)",
+                       (room_id, free[0], digest(credential)))
+        return credential, room_id, free[0]
+
+    def mark_member(self, room_id, seat):
+        """A seat entered with its host-shared code is taken from now on."""
+        with self.transaction(write=True) as db:
+            db.execute("INSERT OR IGNORE INTO local_room_members VALUES (?, ?, NULL)", (room_id, seat))
+
+    def release(self, room_id, seat):
+        """Free a seat that its holder explicitly left. The host's chair is never freed.
+
+        A claimed credential stops working; a host-shared seat code keeps working
+        (the host can always re-seat a friend who lost their device).
+        """
+        if seat == seat_model.HOST:
+            return
+        with self.transaction(write=True) as db:
+            db.execute("DELETE FROM local_room_members WHERE room_id=? AND seat=?", (room_id, seat))
+
+    def members(self, room_id):
+        with self.transaction() as db:
+            return {row["seat"] for row in db.execute(
+                "SELECT seat FROM local_room_members WHERE room_id=?", (room_id,))}
 
     def lookup(self, code):
         """Resolve a code to ``(room_id, seat, seats)``; None when it matches nothing."""
@@ -94,6 +213,9 @@ class LocalRooms:
                 return row["id"], seat, self._order(found) if found else seat_model.LEGACY_SEATS
             row = db.execute("SELECT room_id, seat FROM local_room_seats WHERE code_hash=?",
                              (key,)).fetchone()
+            if row is None:
+                row = db.execute("SELECT room_id, seat FROM local_room_members WHERE code_hash=?",
+                                 (key,)).fetchone()
             if row is None:
                 return None
             found = {item["seat"] for item in
@@ -118,6 +240,8 @@ class RoomDispatch:
         self.rooms = rooms
         self.table = lru_cache(maxsize=24)(factory)
         self.lock = Lock()
+        #: Rooms whose room code row is known to exist (saves a write per request).
+        self.lobbies = set()
 
     def load_table(self, room_id, seats):
         with self.lock:
@@ -146,7 +270,11 @@ class RoomDispatch:
                 if seat == seat_model.HOST:
                     # Only the host holds the room code, so only the host can derive
                     # (and therefore share) the other seats' codes.
-                    room.update(host_code=code, seat_codes=codes_for(code, seats), guest_code=guest_code(code))
+                    room.update(host_code=code, seat_codes=codes_for(code, seats), guest_code=guest_code(code),
+                                room_code=lobby_code(code))
+                    if room_id not in self.lobbies:
+                        await run_in_threadpool(self.rooms.ensure_lobby, room_id, code)
+                        self.lobbies.add(room_id)
                 state = {**scope.get("state", {}), "local_room": room}
                 await table({**scope, "state": state}, receive, send)
                 return
