@@ -195,6 +195,10 @@ Kullanıcı onaylı görsel yön. Kanonik ayrıntı: [ARCHITECTURE.md](ARCHITECT
 
 **Uygulama durumu:** kayıt kararı. Arayüz kodu, render, animasyon ve varlık üretimi yapılmadı; `ANTIGRAVITY-005` aktif uygulama gereksinimi olarak korunur; G3 ve MASTER TASK 009 başlatılmadı.
 
+## 2026-12-19 · Ücretsiz DM sağlayıcı zinciri (K91)
+
+- **K91 · DM metni ücretsiz zincirle üretilir: Gemini → Groq → OpenRouter `:free`.** Gemini birincil kalır (Türkçe kabulü ve en yüksek günlük kota); Groq 8K TPM sınırı nedeniyle yedektir; OpenRouter günde 50 istekle son çaredir. Sağlayıcı ancak anahtar + `VAELTHAR_FREE_TIER` onayıyla çağrılır, ücretli modele asla düşülmez. K28'deki Groq kapatması kaldırıldı; 403 yine aşılmaz, yalnız atlanır. Ayrıntı: [API_REGISTRY](API_REGISTRY.md#ücretsiz-dm-zinciri).
+
 ## 2026-12-19 · Ses yayın sınırı (K90)
 
 Kullanıcı onayı 19.12.2026. Kaynak: eski `Beyin\Vaelthar-Kararlari.md` (434 b sürüm, arşiv raporu `Beyin\gorevler\ANA-BEYIN\TEMIZLIK-RAPORU-20261219.md` §"Tek satıra indirilen"). Rezerve K84–K89 bloğuna dokunulmadı; kimlik bloğun ardından verildi.

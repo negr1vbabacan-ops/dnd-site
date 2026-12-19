@@ -57,9 +57,11 @@ kural motoru çalışmaya devam eder.
 | Değişken | Amaç |
 | --- | --- |
 | `GEMINI_API_KEY` | Gemini DM/anlatım sağlayıcısı (isteğe bağlı) |
-| `VAELTHAR_FREE_TIER` | Ücretsiz kotalı hesap onayı (`gemini`); anahtar varken zorunlu |
+| `VAELTHAR_FREE_TIER` | Ücretsiz hesap onayı, virgülle (`gemini,groq,openrouter`); listede olmayan sağlayıcı hiç çağrılmaz |
 | `VAELTHAR_CHARON` | Charon anlatım hattı (`yes`) |
-| `GROQ_API_KEY` | Groq sağlayıcısı (kodda geçici olarak devre dışı) |
+| `GROQ_API_KEY` | Ücretsiz DM zincirinin 2. halkası (Groq ücretsiz plan) |
+| `OPENROUTER_API_KEY` | Ücretsiz DM zincirinin 3. halkası; yalnız `:free` modeller |
+| `VAELTHAR_DM_CHAIN`, `VAELTHAR_<SAĞLAYICI>_MODELS` | İsteğe bağlı zincir sırası ve model listesi ([API_REGISTRY](PROJECT/API_REGISTRY.md#ücretsiz-dm-zinciri)) |
 | `FISH_AUDIO_API_KEY`, `FISH_AUDIO_FREE_CONFIRMED`, `FISH_AUDIO_VOICE_IDS` | Fish ses adaptörü (ücretsiz pencere + yerel yedek) |
 
 ## Testler

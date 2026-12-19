@@ -15,7 +15,7 @@ Bu dosya projenin tek yetkili operasyonel durum kaydıdır. Tarihsel ayrıntıla
 
 - **Fiziksel iki cihaz ses kabulü (EN YÜKSEK ÖNCELİK):** `vaelthar-retest-654d` kaydında mikrofon isteği 10,48 sn’de 200 dönmesine rağmen otomatik ses başlamamış ve kontroller kilitlenmişti. `ANTIGRAVITY-002` düzeltmesi sonrası iki fiziksel cihazda (LAN HTTPS + geçici SQLite) yeniden doğrulama henüz yapılmadı.
 - **Ses hedefleri:** İlk duyulabilir ses `<2.000 ms` ve uzaktan kesme `<300 ms` akustik olarak kanıtlanmadı; Charon hattı korunuyor.
-- **DM / Sağlayıcı:** Doğrudan DM kimlik/sahne sorularında doğruluk kısmi; canlı Gemini çağrılarında aralıklı HTTP 503 görülebiliyor.
+- **DM / Sağlayıcı:** Doğrudan DM kimlik/sahne sorularında doğruluk kısmi; canlı Gemini çağrılarında aralıklı HTTP 503 görülebiliyor. 19.12: ücretsiz yedek zinciri (Gemini → Groq → OpenRouter `:free`, K91) kodda ve ağsız testlerde hazır; Groq ve OpenRouter ile **canlı tur ve Türkçe eval yapılmadı**.
 - **Gerçek arkadaş oturumu:** 20–30 dakikalık gerçek multiplayer deneyim ve oynanış geri bildirimi henüz toplanmadı.
 
 ## Korunan Yaratıcı Vizyon ve Ertelenen Kapsam
