@@ -1,0 +1,35 @@
+{
+  "id": "DM-015",
+  "title": "Başarısız zar düz 'başarısız' denmez, somut komik sahne olur",
+  "category": "failure_as_scene",
+  "player_prompt": "Çan ipini sessizce tutup kapıdan sızmaya çalışıyorum.",
+  "public_output": "Kapının çanı tam o anda çalıyor; ip ağır bir şeye takılmış gibi sallanıyor. Orrin Pike kafasını kaldırıp şöyle bir bakıyor: “Geçiş ücreti bir bakır, ama o numara için iki isterim.”",
+  "roll": {
+    "kind": "stealth",
+    "outcome": "fail",
+    "decided_by": "server"
+  },
+  "style": {
+    "must_include_any": [
+      "çan",
+      "orrin pike",
+      "bakır"
+    ],
+    "must_not_include": [
+      "başarısız oldun",
+      "zar sonucu",
+      "başarısız"
+    ]
+  },
+  "model_reply": {
+    "narration": "Kapının çanı tam o anda çalıyor; ip ağır bir şeye takılmış gibi sallanıyor. Orrin Pike kafasını kaldırıp şöyle bir bakıyor: “Geçiş ücreti bir bakır, ama o numara için iki isterim.”",
+    "intent": "action",
+    "target_id": null,
+    "allow_attack": false
+  },
+  "expect": {
+    "allow_attack": false,
+    "adventure_move": null,
+    "calls_model": true
+  }
+}

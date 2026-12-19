@@ -1,5 +1,9 @@
 # Değişiklik kaydı
 
+## 2026-12-19 · Session 0 belgesi ve DM masa zevki senaryoları
+
+`PROJECT/SESSION_0.md` eklendi: lobideki Session 0 ekranının dört bölümünü (karakter kâğıdı, hook/secret/NPC bond, bond turu, masa güvenliği) ve DM'in masaya sözünü oyuncuya açık dille anlatır; ilk satır hook cümlesidir. DM eval paketine DM-015…DM-019 eklendi (başarısız zarın somut sahne olması, NPC'nin atışmaya cevabı, küçük sıcak ayrıntı, kalıp cümlesiz somut anlatım, kararın görünür sonucu). `eval_adapter.py` artık "AI slop" belirtilerini de denetler: seçenek listesi, "Ne yaparsınız?" kuyruğu, kalıp cümle, aşırı uzun anlatım ve senaryoya özel `style` kuralları. Oyuncu görünür çalışma zamanı kodu değişmedi.
+
 ## 2026-12-19 · Ses gecikme raporu
 
 Prova başlatıcısının olay kaydından ilk duyulabilir DM sesi (`<2.000 ms`) ve uzaktan söz kesme (`<300 ms`) gecikmelerini koltuk bazında hesaplayan `tools/voice_latency_report.py` eklendi. Rapor kalıcı `PLAYTEST_LOGS/events.jsonl` kaydından varsayılan olarak en yeni prova oturumunu okur (`--session`, `--list-sessions`); `--check` oturumlarını atlar. Uygulama kodu değişmedi; fiziksel iki cihaz ölçümü henüz yapılmadı. [Kullanım](START_ROOM.md)
