@@ -12,11 +12,11 @@ Yeni oturumda yalnızca şu 3 dosyayı oku; derin belgeleri yalnız görev gerek
 ## Ekip ve Otonomi
 
 - **ChatGPT:** Ürün vizyonu, yaratıcı yön, stratejik koordinasyon ve oyuncu deneyimi değerlendirmesi.
-- **Antigravity:** Birincil geliştirici ve teknik lider.
+- **Claude (Claude Code):** Birincil geliştirici ve teknik lider (19.12.2026 itibarıyla). Ayrıntı: [CLAUDE.md](CLAUDE.md).
 - **Codex:** Yedek uygulama ajanı (kota açıldığında; eşzamanlı çakışan dosya düzenlemesi yok).
 - **Accio:** Yalıtılmış oyun içeriği/lore üretimi (bu depoda yok).
 - **Qodo:** Yalnız yüksek riskli değişikliklerde bağımsız kod inceleme.
-- **Claude (Claude Code):** Yardımcı ajan — kod inceleme (`/inceleme`), test ve ölçüm araçları, belge tutarlılığı; birincil ajanla eşzamanlı aynı dosyayı düzenlemez. Ayrıntı: [CLAUDE.md](CLAUDE.md).
+- **Antigravity:** Kullanılmıyor (19.12.2026). `CURRENT_STATE.md` ve `PROJECT/NEXT_TASK.md` içindeki `ANTIGRAVITY-*` kayıtları tarihsel kanıttır, güncel iş emri değildir.
 - Tek seferde **tek aktif geliştirme görevi** ve **tek birincil uygulama ajanı** çalışır.
 
 ## Mimari Değişmezler
