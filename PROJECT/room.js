@@ -337,6 +337,7 @@ function renderOoc(scene) {
 
 const journal = window.createJournal?.(request, () => seatOf(state));
 const lobby = window.createLobby?.(request, () => refresh());
+const dmBoard = window.createDmBoard?.(request, null);
 let seatConflict = null;
 function render() {
   if (seatConflict) return;
@@ -358,6 +359,7 @@ function render() {
     return;
   }
   lobby?.render(state);
+  dmBoard?.render(state);
   if (!currentScene()) sceneId = state.scenes[0]?.id;
   const scene = currentScene();
   if (!scene) {
