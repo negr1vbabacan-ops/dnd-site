@@ -216,12 +216,13 @@
                   <fieldset>
                     <legend><span lang="en">Ability score</span> <output id="point-budget">27 / 27</output></legend>
                     <div class="creator-grid">
-                      <label>Yöntem<select name="method"><option value="point_buy">Point Buy (27)</option><option value="standard_array">Standard Array</option></select></label>
+                      <label>Yöntem<select name="method"><option value="point_buy">Point Buy (27)</option><option value="standard_array">Standard Array</option><option value="rolled">4d6 (sunucu atar)</option></select></label>
                       <label><span><span lang="en">Background</span> bonusu</span><select name="bonus_mode"><option value="2-1">+2 / +1</option><option value="1-1-1">+1 / +1 / +1</option></select></label>
                     </div>
                     <div class="creator-grid ability-grid">
                       <label>Güç<input name="str" type="number" min="8" max="15" value="15" required></label><label>Çeviklik<input name="dex" type="number" min="8" max="15" value="14" required></label><label>Dayanıklılık<input name="con" type="number" min="8" max="15" value="13" required></label><label>Zekâ<input name="int" type="number" min="8" max="15" value="10" required></label><label>Bilgelik<input name="wis" type="number" min="8" max="15" value="12" required></label><label>Karizma<input name="cha" type="number" min="8" max="15" value="8" required></label>
                     </div>
+                    <p id="rolled-scores" class="creator-note" hidden><button id="roll-scores" type="button">4d6 zarlarını at</button> <output id="rolled-values"></output></p>
                     <div class="creator-grid" id="bonus-pair">
                       <label>+2<select name="boost" required></select></label>
                       <label>+1<select name="minor" required></select></label>
@@ -236,6 +237,10 @@
                       <label id="species-feat-field" hidden><span lang="en">Versatile: origin feat</span><select name="species_feat"></select></label>
                     </div>
                     <div class="creator-grid" id="feat-skills"></div>
+                  </fieldset>
+                  <fieldset id="magic-initiate" hidden>
+                    <legend lang="en">Magic Initiate</legend>
+                    <div id="magic-initiate-lists"></div>
                   </fieldset>
                   <button id="save-character" type="submit">Karakteri kaydet</button>
                 </form>
@@ -276,7 +281,7 @@
                   <button type="submit">İnisiyatif at ve savaşı başlat</button>
                 </form>
                 <form id="rules-offer" hidden>
-                  <label>Oyuncu <select name="player"><option value="onur">Öncü</option><option value="guest">Yol arkadaşı</option></select></label>
+                  <label>Oyuncu <select name="player"><option value="onur">Öncü</option><option value="guest">Yol arkadaşı</option><option value="p3">3. koltuk</option><option value="p4">4. koltuk</option></select></label>
                   <label>Yetenek <select name="ability"><option value="str">Güç</option><option value="dex">Çeviklik</option><option value="con">Dayanıklılık</option><option value="int">Zekâ</option><option value="wis">Bilgelik</option><option value="cha">Karizma</option></select></label>
                   <label>Zorluk (DM) <input name="dc" type="number" min="5" max="30" value="12" required></label>
                   <label><span lang="en">Skill</span> <select name="skill" lang="en"><option value="">Yok (salt ability check)</option><option value="acrobatics">Acrobatics</option><option value="animal_handling">Animal Handling</option><option value="arcana">Arcana</option><option value="athletics">Athletics</option><option value="deception">Deception</option><option value="history">History</option><option value="insight">Insight</option><option value="intimidation">Intimidation</option><option value="investigation">Investigation</option><option value="medicine">Medicine</option><option value="nature">Nature</option><option value="perception">Perception</option><option value="performance">Performance</option><option value="persuasion">Persuasion</option><option value="religion">Religion</option><option value="sleight_of_hand">Sleight of Hand</option><option value="stealth">Stealth</option><option value="survival">Survival</option></select></label>
@@ -289,16 +294,17 @@
                   <label>Başarısızlık <input name="failure" maxlength="240" required></label>
                   <button type="submit">Kontrol öner</button>
                 </form>
+                <button id="rules-rest" type="button" hidden>Uzun dinlenme (Long Rest)</button>
                 <button id="rules-check" type="button" hidden>Yetenek kontrolünü çöz</button>
                 <form id="rules-action" hidden>
                   <label>Eylem <select name="action">
                       <option value="attack">Silahla saldır</option><option value="fire_bolt">Alev Oku</option>
                       <option value="cure_wounds">Yaraları İyileştir</option><option value="potion">İyileştirme iksiri</option>
-                      <option value="shove">Yere it</option><option value="dodge">Savunmaya geç</option>
+                      <option value="breath_weapon" lang="en">Breath Weapon</option><option value="shove">Yere it</option><option value="dodge">Savunmaya geç</option>
                       <option value="stand">Ayağa kalk</option><option value="move">Konum değiştir</option>
                       <option value="death_save">Ölüm zarı</option><option value="end">Sırayı bitir</option>
                     </select></label>
-                  <label data-rules-target hidden>İyileştirme hedefi <select name="target"><option value="">Kendim</option><option value="onur">Öncü</option><option value="guest">Yol arkadaşı</option></select></label>
+                  <label data-rules-target hidden>İyileştirme hedefi <select name="target"><option value="">Kendim</option><option value="onur">Öncü</option><option value="guest">Yol arkadaşı</option><option value="p3">3. koltuk</option><option value="p4">4. koltuk</option></select></label>
                   <label data-rules-feet hidden>Adım (fit) <input name="feet" type="number" min="-30" max="30" value="5"></label>
                   <button type="submit">Hamleyi uygula</button>
                 </form>

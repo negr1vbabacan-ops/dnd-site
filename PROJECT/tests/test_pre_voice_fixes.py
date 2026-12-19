@@ -183,6 +183,8 @@ class PreVoiceFixTests(unittest.TestCase):
                          {"onur": "lead", "guest": "side"}, self_service=False)
         form = dict(name="Mira", species="human", archetype="wizard", background="sage",
                     species_skill="insight", species_feat="magic_initiate_druid", class_skill_1="investigation", class_skill_2="religion",
+                    mi_wizard_cantrip_1="light", mi_wizard_cantrip_2="mage_hand", mi_wizard_spell="shield", mi_wizard_ability="int",
+                    mi_druid_cantrip_1="druidcraft", mi_druid_cantrip_2="guidance", mi_druid_spell="goodberry", mi_druid_ability="wis",
                     equipment="staff", boost="int", minor="con",
                     str="8", dex="14", con="13", int="15", wis="10", cha="12")
         with TestClient(app, base_url="http://localhost") as client:

@@ -224,7 +224,7 @@ class Lobby:
             raise ValueError("Bağ cevabı boş olamaz.")
         self.characters.add_player_bond(self.scene, asker, seat, question, answer)
 
-    def forget(self, seat):
+    def forget(self, seat, *, name=None):
         """The seat was handed back: its next holder must not inherit a stranger's
         secret, hook, safety notes, decisions or memories. Bonds involving the seat
         go with it. Decisions and memories are not deleted: they move to the departed
@@ -237,7 +237,7 @@ class Lobby:
         if self.characters is None:
             return None
         self.characters.forget_backstory(self.scene, seat)
-        alias = self.characters.retire_seat(self.scene, seat)
+        alias = self.characters.retire_seat(self.scene, seat, name=name)
         if self.memory is not None:
             self.memory.retire_seat(self.scene, seat, alias)
         return alias
