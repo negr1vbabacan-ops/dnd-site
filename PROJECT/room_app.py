@@ -1003,7 +1003,9 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                 # the player; after it the sheet stays in the story under the departed
                 # character's retired id, and the next holder creates their own.
                 playing = lobby.phase() != "lobby"
-                alias = lobby.forget(player)
+                # The departed character's name, so NPCs remember them by it (LB30).
+                name = table_names().get(player)
+                alias = lobby.forget(player, name=None if name == PLAYERS.get(player) else name)
                 if not playing:
                     store.rules.forget_character(scoped_scene("alley"), player)
                 elif alias:
