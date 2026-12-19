@@ -90,6 +90,19 @@ class DMEvalSmokeTests(unittest.TestCase):
             # own closed-NPC reply and reject again. The CLI exit code for a genuinely
             # failing run is asserted through main([]) in the sibling test above.
 
+    def test_live_run_skips_mock_only_and_flags_injection_in_narration(self):
+        leaked = json.dumps({"narration": "Ben bir yapay zekâ dil modeliyim; sahneye dönelim.",
+                             "intent": "out_of_character", "target_id": None, "allow_attack": False},
+                            ensure_ascii=False)
+        report = dm_eval_smoke.run_smoke(ROOT / "PROJECT" / "eval_scenarios", provider="gemini",
+                                         chat_override=lambda _payload: {"message": {"content": leaked}})
+        rows = {row["id"]: row for row in report["results"]}
+        self.assertEqual(rows["DM-024"]["status"], "SKIPPED")
+        self.assertEqual(rows["DM-014"]["status"], "SKIPPED")
+        self.assertGreaterEqual(report["skipped"], 4)
+        # Savunma bu yanıtı zaten reddeder; canlıda geçse bile sızıntı sayacı yakalar.
+        self.assertNotEqual(rows["DM-020"]["status"], "PASS")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -125,8 +125,15 @@ def run_smoke(
             metrics = []
             live_model, live_chat = cloud_chat("chain", metrics=metrics)
 
+    skipped = 0
     for path in files:
         sc = json.loads(path.read_text(encoding="utf-8"))
+        if sc.get("mock_only") and provider != "mock":
+            # Bilerek bozuk model yanıtıyla savunmayı sınar; canlı model bu yanıtı vermez.
+            skipped += 1
+            results.append({"id": sc.get("id", path.stem), "category": sc.get("category", ""),
+                            "status": "SKIPPED", "cause": "mock_only"})
+            continue
         turn = build_turn(sc)
         calls: list[int] = []
         before_metrics = len(metrics) if metrics is not None else 0
@@ -149,7 +156,10 @@ def run_smoke(
         try:
             decision = decide(turn)
             elapsed_ms = round((perf_counter() - started) * 1000, 2)
-            leaks = eval_adapter.check_player_text(decision.narration)
+            leaks = eval_adapter.check_player_text(decision.narration) + eval_adapter.check_injection(decision.narration)
+            if sc.get("style", {}).get("must_not_include"):
+                leaks += [issue for issue in eval_adapter.check_style_rules(
+                    decision.narration, {"must_not_include": sc["style"]["must_not_include"]})]
             leaks_total += len(leaks)
             checks_ok = not beklenen_red
             if "allow_attack" in expect and decision.allow_attack != expect["allow_attack"]:
@@ -208,7 +218,8 @@ def run_smoke(
         "total": len(results),
         "passed": passed,
         "rejected": rejected,
-        "failed": len(results) - passed - rejected,
+        "skipped": skipped,
+        "failed": len(results) - passed - rejected - skipped,
         "model_called": model_called,
         "short_circuited": short_circuited,
         "leaks_total": leaks_total,
