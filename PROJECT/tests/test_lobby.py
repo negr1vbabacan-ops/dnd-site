@@ -466,6 +466,13 @@ class SheetStepTests(unittest.TestCase):
         count, options = creator["class_rules"][form["archetype"]]["skills"]
         for index, skill in enumerate([skill for skill in options if skill not in taken][:count], 1):
             form[f"class_skill_{index}"] = skill
+        feat = creator["background_rules"][form["background"]]["feat"]
+        if feat.startswith("magic_initiate_"):
+            name = feat.rsplit("_", 1)[1]
+            cantrips = list(creator["spell_lists"][name]["cantrips"])
+            form.update({f"mi_{name}_cantrip_1": cantrips[0], f"mi_{name}_cantrip_2": cantrips[1],
+                         f"mi_{name}_spell": next(iter(creator["spell_lists"][name]["level1"])),
+                         f"mi_{name}_ability": "wis"})
         self.form = form
 
     def create(self):
