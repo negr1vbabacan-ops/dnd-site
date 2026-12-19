@@ -34,7 +34,7 @@ from srd52 import SKILLS
 from v4_campaign import Campaign, public_context as v4_public_context
 from dm_turn import validate_turn
 from player_intent import NPC_TARGETS, OOC, resolve, scene_entities
-from ollama_dm import PROVIDER_RETRY_LISTENER, InvalidDMResponse, ModelUnavailable, ProviderUnavailable, make_dm
+from ollama_dm import PROVIDER_RETRY_LISTENER, PROVIDER_USED_LISTENER, InvalidDMResponse, ModelUnavailable, ProviderUnavailable, make_dm
 from reflex import QUIET, classify, words
 from fish_voice import FishVoice, load_fish_env
 from gemini_voice import GeminiVoice
@@ -1242,10 +1242,20 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                             notify_ws({"type": "dm_retry", "scene_id": scene_id, "player": player,
                                        "attempt": attempt, "attempts": attempts,
                                        "delay": round(delay, 1), "status": status})
+                        def provider_used(provider, model, skipped):
+                            # Which free provider wrote this turn goes to the event log
+                            # (PLAYTEST_LOGS) only; the table never sees it.
+                            LOG.info("dm_provider: %s model=%s skipped=%s scene=%s message=%s",
+                                     provider, model, ",".join(skipped) or "-", scene_id, entry["id"])
+                            if hasattr(request.state, "playtest"):
+                                request.state.playtest.update(dm_provider=provider, dm_model=model,
+                                                              dm_skipped=list(skipped))
                         listening = PROVIDER_RETRY_LISTENER.set(provider_retry)
+                        used = PROVIDER_USED_LISTENER.set(provider_used)
                         try:
                             decision = (local_adventure_dm if command.local else decide)(turn)
                         finally:
+                            PROVIDER_USED_LISTENER.reset(used)
                             PROVIDER_RETRY_LISTENER.reset(listening)
                 except InvalidDMResponse:
                     if not managed:
@@ -1671,9 +1681,10 @@ def main():
     parser.add_argument("--adventure", action="store_true", help="Play the Karanlik Gecit mini-adventure")
     model_options = parser.add_mutually_exclusive_group()
     model_options.add_argument("--ollama-model", help="Installed model on local Ollama")
-    model_options.add_argument("--cloud-dm", choices=["gemini", "groq"], help="Use a confirmed free cloud account")
+    model_options.add_argument("--cloud-dm", choices=["gemini", "groq", "openrouter", "chain"],
+                               help="Confirmed free cloud account; chain = free fallback chain")
     model_options.add_argument("--local-model", type=Path, help="Existing local Transformers model directory")
-    parser.add_argument("--gemini-model", choices=["gemini-3.5-flash-lite", "gemini-3.8-flash"],
+    parser.add_argument("--gemini-model", choices=["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"],
                         help="Select a verified Gemini model on a confirmed free account")
     parser.add_argument("--fish-env", type=Path, help="Local file with optional Fish Free settings")
     args = parser.parse_args()

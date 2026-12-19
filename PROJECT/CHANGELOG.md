@@ -1,5 +1,9 @@
 # Değişiklik kaydı
 
+## 2026-12-19 · Ücretsiz DM sağlayıcı zinciri
+
+`--cloud-dm chain`: Gemini kota/429/5xx/403'te Groq'a, o da OpenRouter `:free` modellerine düşer; başarısız halka bir süre atlanır. `VAELTHAR_FREE_TIER` virgüllü listeye genişledi (`gemini` tek değeri aynen çalışır). Turu yazan sağlayıcı olay kaydına girer; başlatıcı (`--check` dahil) hangi anahtarların tanımlı ve onaylı olduğunu değer göstermeden yazar. [Model seçimi ve limitler](API_REGISTRY.md#ücretsiz-dm-zinciri)
+
 ## 2026-12-19 · Session 0 belgesi ve DM masa zevki senaryoları
 
 `PROJECT/SESSION_0.md` eklendi: lobideki Session 0 ekranının dört bölümünü (karakter kâğıdı, hook/secret/NPC bond, bond turu, masa güvenliği) ve DM'in masaya sözünü oyuncuya açık dille anlatır; ilk satır hook cümlesidir. DM eval paketine DM-015…DM-019 eklendi (başarısız zarın somut sahne olması, NPC'nin atışmaya cevabı, küçük sıcak ayrıntı, kalıp cümlesiz somut anlatım, kararın görünür sonucu). `eval_adapter.py` artık "AI slop" belirtilerini de denetler: seçenek listesi, "Ne yaparsınız?" kuyruğu, kalıp cümle, aşırı uzun anlatım ve senaryoya özel `style` kuralları. Oyuncu görünür çalışma zamanı kodu değişmedi.

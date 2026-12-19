@@ -5,6 +5,7 @@ import os
 import re
 from http.client import HTTPException
 from random import uniform
+import threading
 from time import monotonic, sleep
 from urllib.error import HTTPError, URLError
 
@@ -66,15 +67,62 @@ def _stream_retry_delay(meta: dict, attempt: int) -> float | None:
     return backoff_delay(attempt)
 from urllib.request import ProxyHandler, Request, build_opener
 
-from ollama_dm import DM_SCHEMA, PROVIDER_RETRY_LISTENER, ModelUnavailable, NoRedirect, ProviderUnavailable
+from free_tier import confirmed
+from ollama_dm import (DM_SCHEMA, PROVIDER_RETRY_LISTENER, PROVIDER_USED_LISTENER, ModelUnavailable, NoRedirect,
+                       ProviderUnavailable)
 
+# Default model for a single-provider run (``--cloud-dm gemini`` etc.).
 PROVIDERS = {
     "gemini": ("gemini-3.5-flash-lite", "GEMINI_API_KEY"),
-    "groq": ("openai/gpt-oss-20b", "GROQ_API_KEY"),
+    "groq": ("openai/gpt-oss-120b", "GROQ_API_KEY"),
+    "openrouter": ("google/gemma-4-31b-it:free", "OPENROUTER_API_KEY"),
 }
-GEMINI_THINKING = {"gemini-3.5-flash-lite": "minimal", "gemini-3.8-flash": "low"}
+GEMINI_THINKING = {"gemini-3.5-flash-lite": "minimal", "gemini-3.8-flash": "low", "gemini-4-hydrogen": "low"}
+# Groq free plan models (console.groq.com/docs/rate-limits, 19 Aralık 2026): 10 RPM,
+# 100 RPD, 8K TPM each. Only these ids are sent; anything else is refused locally.
+GROQ_MODELS = {
+    "openai/gpt-oss-120b": {"reasoning_effort": "low"},
+    "openai/gpt-oss-20b": {"reasoning_effort": "low"},
+    "qwen/qwen3.8-27b": {"reasoning_format": "hidden"},
+}
+# Free chain, in order. Each provider is used only with its key AND a matching
+# VAELTHAR_FREE_TIER entry. Override with VAELTHAR_DM_CHAIN / VAELTHAR_<P>_MODELS.
+DEFAULT_CHAIN = ("gemini", "groq", "openrouter")
+DEFAULT_MODELS = {
+    "gemini": ("gemini-3.5-flash-lite",),
+    "groq": ("openai/gpt-oss-120b", "qwen/qwen3.8-27b"),
+    # Prompts of these two are not used for training per OpenRouter's tags; NVIDIA
+    # free models may train on prompts, so they are opt-in only.
+    "openrouter": ("google/gemma-4-31b-it:free", "z-ai/glm-5.3:free"),
+}
+OPENROUTER_FREE_SUFFIX = ":free"
+JSON_INSTRUCTION = (
+    "\nYanıtı yalnız tek bir JSON nesnesi olarak ver; açıklama veya kod bloğu ekleme. Şema: "
+    + json.dumps(DM_SCHEMA, ensure_ascii=False)
+)
+
+
+def allowed_model(provider: str, model: str) -> bool:
+    """The local cost guard: only models known to run free on that provider."""
+    if provider == "gemini":
+        return model in GEMINI_THINKING
+    if provider == "groq":
+        return model in GROQ_MODELS
+    if provider == "openrouter":
+        # A ":free" variant is never billed. Any other id could spend bought credits.
+        return model.endswith(OPENROUTER_FREE_SUFFIX) and "/" in model
+    return False
+
+
+def _openai_messages(messages):
+    system, *rest = messages
+    return [{"role": "system", "content": system["content"] + JSON_INSTRUCTION},
+            *({"role": item.get("role", "user"), "content": item["content"]} for item in rest)]
+
 
 def request_for(provider, model, key, messages):
+    if not allowed_model(provider, model):
+        raise ModelUnavailable(f"Ücretsiz olduğu doğrulanmamış model: {provider}")
     if provider == "gemini":
         endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse"
         headers = {"x-goog-api-key": key}
@@ -85,15 +133,28 @@ def request_for(provider, model, key, messages):
                                  "maxOutputTokens": 600, "temperature": 0.65,
                                  "thinkingConfig": {"thinkingLevel": GEMINI_THINKING[model]}},
         }
-    else:
+    elif provider == "groq":
         endpoint = "https://api.groq.com/openai/v1/chat/completions"
         headers = {"Authorization": f"Bearer {key}"}
-        body = {"model": model, "messages": messages, "stream": True, "max_completion_tokens": 600,
-                "reasoning_effort": "low", "response_format": {"type": "json_object"}, "temperature": 0.65}
+        body = {"model": model, "messages": _openai_messages(messages), "stream": True,
+                "max_completion_tokens": 900, "response_format": {"type": "json_object"}, "temperature": 0.65,
+                **GROQ_MODELS[model]}
+    else:
+        endpoint = "https://openrouter.ai/api/v1/chat/completions"
+        headers = {"Authorization": f"Bearer {key}", "X-Title": "Vaelthar"}
+        # No "models" list and no router id: OpenRouter must never pick a paid model
+        # on its own. Free models mostly reason first, so max_tokens has headroom and
+        # the reasoning stays out of the visible text.
+        body = {"model": model, "messages": _openai_messages(messages), "stream": True, "max_tokens": 1500,
+                "temperature": 0.65, "response_format": {"type": "json_object"},
+                "reasoning": {"effort": "low", "exclude": True}, "usage": {"include": True}}
     return Request(endpoint, json.dumps(body).encode(), {
         **headers, "Content-Type": "application/json", "Accept": "text/event-stream",
     })
 
+
+class PaidUsageDetected(ModelUnavailable):
+    """The provider reported a non-zero cost: the link is shut for this process."""
 
 
 _SAFE_STATUS_RE = re.compile(r"^[A-Z0-9_]{1,40}$")
@@ -147,7 +208,13 @@ def collect_stream(response, provider, started, usage=None, error_meta=None):
             if error_meta is not None:
                 error_meta.update(_safe_stream_error_meta(data.get("error")))
             raise ModelUnavailable("Provider stream failed")
-        if provider == "groq":
+        if provider == "openrouter" and isinstance(data.get("usage"), dict):
+            cost = data["usage"].get("cost")
+            if isinstance(cost, (int, float)) and not isinstance(cost, bool) and cost > 0:
+                raise PaidUsageDetected("OpenRouter ücret bildirdi")
+            if usage is not None:
+                usage.update({k: v for k, v in data["usage"].items() if isinstance(v, (int, float))})
+        if provider in {"groq", "openrouter"}:
             for choice in data.get("choices", []):
                 part = choice.get("delta", {}).get("content")
                 if isinstance(part, str):
@@ -169,22 +236,29 @@ def collect_stream(response, provider, started, usage=None, error_meta=None):
     return "".join(chunks), first, monotonic() - started
 
 
-def cloud_chat(provider, metrics=None, *, gemini_model=None):
-    if provider == "groq":
-        raise ModelUnavailable("Groq temporarily disabled after network edge rejection")
-    model, env = PROVIDERS[provider]
-    if gemini_model is not None:
-        if provider != "gemini" or gemini_model not in GEMINI_THINKING:
-            raise ModelUnavailable("Unknown Gemini DM model")
-        model = gemini_model
-    key = os.environ.get(env, "").strip()
+def provider_key(provider: str) -> str:
+    return os.environ.get(PROVIDERS[provider][1], "").strip()
+
+
+def link_chat(provider, model, metrics=None):
+    """One free (provider, model) link with the bounded retry loop.
+
+    ``chat(payload, started=None)``: ``started`` lets a chain share one turn clock, so
+    the 10 s retry budget and the 28 s stream guard count from the player's request.
+    """
+    if provider not in PROVIDERS:
+        raise ModelUnavailable("Unknown cloud DM provider")
+    env = PROVIDERS[provider][1]
+    key = provider_key(provider)
     # Operator attestation. The inference API does not attest account billing status.
-    if not key or os.environ.get("VAELTHAR_FREE_TIER") != provider:
+    if not key or not confirmed(provider):
         raise ModelUnavailable(f"{env} and a confirmed free account are required")
+    if not allowed_model(provider, model):
+        raise ModelUnavailable(f"Ücretsiz olduğu doğrulanmamış model: {provider}")
     opener = build_opener(ProxyHandler({}), NoRedirect())
 
-    def chat(payload):
-        started = monotonic()
+    def chat(payload, started=None):
+        started = monotonic() if started is None else started
         usage = {} if metrics is not None else None
         attempt = 0
         while True:
@@ -203,6 +277,11 @@ def cloud_chat(provider, metrics=None, *, gemini_model=None):
                 delay = _retry_delay(error, attempt) if attempt + 1 < limit else None
                 failure = {"http_status": status}
                 cause, message = error, "Cloud DM unavailable"
+            except PaidUsageDetected:
+                if metrics is not None:
+                    metrics.append({"provider": provider, "model": model, "paid_usage": True,
+                                    "elapsed_seconds": monotonic() - started})
+                raise
             except ModelUnavailable as error:
                 status = error_meta.get("stream_error_code") or error_meta.get("stream_error_status")
                 delay = _stream_retry_delay(error_meta, attempt) if attempt + 1 < limit else None
@@ -240,6 +319,139 @@ def cloud_chat(provider, metrics=None, *, gemini_model=None):
             sleep(delay)
         if metrics is not None:
             metrics.append({"first_text_seconds": first, "total_seconds": total, "raw_reply": content,
-                            "usage": usage, "attempts": attempt + 1})
+                            "usage": usage, "attempts": attempt + 1, "provider": provider, "model": model})
         return {"message": {"content": content}}
     return model, chat
+
+
+def cloud_chat(provider, metrics=None, *, gemini_model=None):
+    """``provider`` is one of PROVIDERS, or ``chain`` for the free fallback chain."""
+    if provider == "chain":
+        if gemini_model is not None:
+            raise ModelUnavailable("Unknown Gemini DM model")
+        return chain_chat(metrics=metrics)
+    if provider not in PROVIDERS:
+        raise ModelUnavailable("Unknown cloud DM provider")
+    model = PROVIDERS[provider][0]
+    if gemini_model is not None:
+        if provider != "gemini" or gemini_model not in GEMINI_THINKING:
+            raise ModelUnavailable("Unknown Gemini DM model")
+        model = gemini_model
+    _model, chat = link_chat(provider, model, metrics)
+    return model, lambda payload: _report(provider, model, (), chat(payload))
+
+
+def _report(provider, model, skipped, answer):
+    listener = PROVIDER_USED_LISTENER.get()
+    if listener is not None:
+        try:
+            listener(provider, model, tuple(skipped))
+        except Exception:
+            pass  # Logging must never break the turn.
+    return answer
+
+
+# --- Free provider chain -------------------------------------------------------------
+
+#: No new link starts after this much of the turn: room.js aborts at 45 s and a link
+#: needs up to ~12 s (request timeout) to answer.
+CHAIN_START_BUDGET_SECONDS = 16.0
+#: How long a failed link is skipped. A 401/403 means the key or the network edge is
+#: refused: it is never worked around (E22), only skipped. A 429 is a minute or daily
+#: quota; re-probing every 5 min costs one request.
+COOLDOWN_SECONDS = {401: 1800.0, 403: 1800.0, 404: 1800.0, 400: 600.0, 429: 300.0}
+TRANSIENT_COOLDOWN_SECONDS = 60.0
+PROVIDER_WIDE_STATUS = {401, 403}
+NETWORK_COOLDOWN_SECONDS = 120.0
+
+
+def _names(raw: str) -> list[str]:
+    return [part.strip() for part in raw.split(",") if part.strip()]
+
+
+def chain_plan(environ=None) -> list[tuple[str, str]]:
+    """Ordered (provider, model) links that have a key, an attestation and a free model."""
+    environ = os.environ if environ is None else environ
+    order = [p.casefold() for p in _names(environ.get("VAELTHAR_DM_CHAIN", ""))] or list(DEFAULT_CHAIN)
+    plan = []
+    for provider in dict.fromkeys(order):
+        if provider not in PROVIDERS or not confirmed(provider) or not provider_key(provider):
+            continue
+        models = _names(environ.get(f"VAELTHAR_{provider.upper()}_MODELS", "")) or DEFAULT_MODELS[provider]
+        plan.extend((provider, model) for model in dict.fromkeys(models) if allowed_model(provider, model))
+    return plan
+
+
+def _cooldown(error) -> float:
+    if isinstance(error, PaidUsageDetected):
+        return float("inf")
+    status = getattr(error, "status", None)
+    if isinstance(status, int):
+        return COOLDOWN_SECONDS.get(status, TRANSIENT_COOLDOWN_SECONDS)
+    if isinstance(error.__cause__, (URLError, OSError, HTTPException)):
+        return NETWORK_COOLDOWN_SECONDS
+    if status is not None:
+        return TRANSIENT_COOLDOWN_SECONDS
+    return 0.0  # A truncated/invalid stream is a model defect: try the next link now.
+
+
+def chain_chat(metrics=None, *, plan=None):
+    """Try each free link in order; a failed link is discarded and skipped for a while."""
+    plan = chain_plan() if plan is None else list(plan)
+    if not plan:
+        raise ModelUnavailable("Ücretsiz DM sağlayıcısı yok: anahtar + VAELTHAR_FREE_TIER onayı gerekli")
+    links = [(provider, model, link_chat(provider, model, metrics)[1]) for provider, model in plan]
+    cooling: dict[tuple[str, str], float] = {}
+    lock = threading.Lock()
+
+    def order():
+        """Links not cooling down, in order. If all are, the one that frees up first is
+        still tried, so the chain is never worse than the old single provider. A link
+        that reported a cost is never tried again."""
+        now = monotonic()
+        with lock:
+            ready = [link for link in links if cooling.get(link[:2], 0.0) <= now]
+            if not ready:
+                finite = [link for link in links if cooling.get(link[:2], 0.0) != float("inf")]
+                ready = [min(finite, key=lambda link: cooling[link[:2]])] if finite else []
+        return ready
+
+    def chat(payload):
+        started = monotonic()
+        skipped, last, shut = [], None, set()
+        ready = order()
+        for provider, model, link in links:
+            name = f"{provider}:{model}"
+            if (provider, model, link) not in ready or (provider, model) in shut:
+                skipped.append(f"{name} (beklemede)")
+                continue
+            if last is not None and monotonic() - started > CHAIN_START_BUDGET_SECONDS:
+                skipped.append(f"{name} (süre)")
+                continue
+            try:
+                answer = link(payload, started)
+            except ModelUnavailable as error:
+                last = error
+                wait = _cooldown(error)
+                status = getattr(error, "status", None)
+                # A refused key or network edge (401/403) refuses every model of that
+                # provider, and a reported cost shuts the whole account out.
+                whole = status in PROVIDER_WIDE_STATUS or isinstance(error, PaidUsageDetected)
+                if wait:
+                    with lock:
+                        for other, other_model, _ in links:
+                            if (other, other_model) == (provider, model) or (whole and other == provider):
+                                cooling[(other, other_model)] = monotonic() + wait
+                                shut.add((other, other_model))
+                skipped.append(f"{name} ({status if status is not None else type(error).__name__})")
+                if metrics is not None:
+                    metrics.append({"provider": provider, "model": model, "chain_fallback": True,
+                                    "status": status, "cooldown_seconds": None if wait == float("inf") else wait})
+                continue
+            return _report(provider, model, skipped, answer)
+        if isinstance(last, ProviderUnavailable) or last is None:
+            raise ProviderUnavailable("Ücretsiz sağlayıcıların hepsi şu an kullanılamıyor",
+                                      status=getattr(last, "status", None) or "cooldown",
+                                      attempts=len(skipped))
+        raise last
+    return "chain", chat
