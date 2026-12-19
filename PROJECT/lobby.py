@@ -50,17 +50,35 @@ SESSION_ZERO_LINE = "Dünyayı ayakta tutan şey, kimsenin bilmediği bir bedel.
 #: player may know: name and the role the city knows them by. "korvath" lets the
 #: player name somebody else of the city in the bond sentence itself.
 BOND_NPCS = (
-    {"id": "severin_vask", "name": "Severin Vask", "role": "Tuz Ortaklığı'nın defter ustası, Korvath Crest"},
-    {"id": "orrin_pike", "name": "Orrin Pike", "role": "Korvath kapı çancısı"},
-    {"id": "orrell", "name": "Orrell", "role": "Tuz Ortaklığı delegesi"},
-    {"id": "kelm_borric", "name": "Kelm Borric", "role": "Saltholm borçlu kampının kâhyası"},
-    {"id": "korvath", "name": "Korvath'tan başka biri", "role": "Kim olduğunu cümlende söyle"},
+    {"id": "severin_vask", "name": "Severin Vask", "role": "Tuz Ortaklığı'nın defter ustası, Korvath Crest",
+     "about": "Korvath'ın borç defterlerini tutan, herkesin adını bildiği güçlü bir sivil."},
+    {"id": "orrin_pike", "name": "Orrin Pike", "role": "Korvath kapı çancısı",
+     "about": "Kapının çanını çalar; kimin girip çıktığını herkesten önce o bilir."},
+    {"id": "orrell", "name": "Orrell", "role": "Tuz Ortaklığı delegesi",
+     "about": "Ortaklığın pazarlıklarını yürüten, sözü senet sayılan temsilci."},
+    {"id": "kelm_borric", "name": "Kelm Borric", "role": "Saltholm borçlu kampının kâhyası",
+     "about": "Borçluların kampında yemek, iş ve izin dağıtan kâhya."},
+    {"id": "guard_selma", "name": "Selma", "role": "Karanlık Geçit muhafızı",
+     "about": "Değirmen altındaki evlerden sorumlu, kuru dilli ama adil nöbetçi."},
+    {"id": "companion_darius", "name": "Darius", "role": "Yol arkadaşı, kurtarıcı",
+     "about": "İnsanları geride bırakmayan ama canını körlemesine riske atmayan deneyimli gezgin."},
 )
-BOND_NPC_IDS = frozenset(item["id"] for item in BOND_NPCS)
+#: "custom": a person the player names themself (LB34); "korvath" is the old id of
+#: the same choice and stays valid for saved packages.
+CUSTOM_BOND = "custom"
+BOND_NPC_IDS = frozenset(item["id"] for item in BOND_NPCS) | {CUSTOM_BOND, "korvath"}
 
+#: Suggested relations. The relation is free text (LB34); these only start the sentence.
 NPC_BOND_LABELS = {"borçlu": "Ona borçluyum", "korkuyor": "Ondan korkuyorum", "seviyor": "Onu seviyorum",
                    "yalan_söylüyor": "Ona yalan söylüyorum", "bağlı": "Ona bir sözle bağlıyım"}
 assert set(NPC_BOND_LABELS) == set(NPC_BOND_KINDS)
+BOND_RELATION_IDEAS = (
+    "Ona borçluyum", "Bana borçlu", "Hayatımı kurtardı", "Hayatını kurtardım", "Eski ortağım",
+    "Eski rakibim", "Akrabam", "Sırrını biliyorum", "Sırrımı biliyor", "Ona yalan söyledim",
+    "Ondan korkuyorum", "Onu koruyorum", "Bir sözle bağlıyız", "Onu seviyorum", "Ona ihanet ettim",
+    "Beni yetiştirdi", "Onu arıyorum", "Beni arıyor",
+)
+BOND_NAME_LIMIT = 40
 
 #: DENEYIM-TASARIMI §4.2: every local background offers three public hooks. The
 #: player picks one, edits it or writes their own (RC18, RC19).
@@ -195,24 +213,44 @@ class Lobby:
                            (value, self.room_key, seat))
 
     # ------------------------------------------------------------ Session 0
-    def save_character(self, seat, *, hook=None, secret=None, npc_bond=None):
+    def save_character(self, seat, *, hook=None, secret=None, npc_bond=None, story=None, traits=None):
         """The seat writes its own character package. Empty fields clear.
 
-        ``npc_bond`` = ``{"npc", "kind", "text"}`` or None. The NPC must be one of the
-        public people of :data:`BOND_NPCS`; nobody can bind a character to a DM-only name.
+        ``npc_bond`` = ``{"npc", "kind", "text", "name"?, "quest"?}`` or None (LB34):
+
+        * ``npc`` one of the public people of :data:`BOND_NPCS` (nobody can bind a
+          character to a DM-only name), ``seat:<id>`` for another character at this
+          table, or ``custom`` for a person the player names in ``name``;
+        * ``kind`` the relation in the player's own words (1–40 characters);
+        * ``text`` one sentence, ``quest`` what the character owes or must do.
+
+        ``story`` (long, multi-line) and ``traits`` are kept when None (LB33).
         """
         self._seat(seat)
         hook, secret = one_line(hook), one_line(secret)
         bond = None
         if npc_bond:
-            npc, kind, text = (npc_bond.get(key) for key in ("npc", "kind", "text"))
-            if npc not in BOND_NPC_IDS or kind not in NPC_BOND_KINDS:
+            npc, kind, text, name, quest = (npc_bond.get(key) for key in ("npc", "kind", "text", "name", "quest"))
+            if isinstance(npc, str) and npc.startswith("seat:"):
+                other = npc[5:]
+                if other not in self.roster or other == seat:
+                    raise ValueError("Bağ bu masadaki başka bir karakterle kurulur.")
+            elif npc not in BOND_NPC_IDS:
                 raise ValueError("Geçersiz NPC bağı.")
-            text = one_line(text)
+            kind, text, name, quest = one_line(kind), one_line(text), one_line(name), one_line(quest)
+            if not kind:
+                raise ValueError("Bağın türünü kendi sözlerinle yaz.")
+            if len(kind) > 40:
+                raise ValueError("Bağın türü en çok 40 karakter olabilir.")
             if not text:
-                raise ValueError("NPC bağını tek cümleyle anlat.")
-            bond = (npc, kind, text)
-        self.characters.save_backstory(self.scene, seat, hook=hook, secret=secret, npc_bond=bond)
+                raise ValueError("Bağı tek cümleyle anlat.")
+            if npc == CUSTOM_BOND and not name:
+                raise ValueError("Bağ kurduğun kişinin adını yaz.")
+            if name and len(name) > BOND_NAME_LIMIT:
+                raise ValueError("Kişinin adı en çok 40 karakter olabilir.")
+            bond = (npc, kind, text, name, quest)
+        self.characters.save_backstory(self.scene, seat, hook=hook, secret=secret, npc_bond=bond,
+                                       story=story, traits=traits)
 
     def add_bond(self, seat, asker, question, answer):
         """Session 0 bond round: ``asker`` asked ``seat`` the question; ``seat`` answers."""
@@ -326,7 +364,10 @@ class Lobby:
             hook = (package or {}).get("hook")
             bond = (package or {}).get("npc_bond")
             if bond:
-                bond = dict(bond, npc_name=npc_names.get(bond["npc"], bond["npc"]),
+                person = bond.get("name") or npc_names.get(bond["npc"])
+                if not person and bond["npc"].startswith("seat:"):
+                    person = names.get(bond["npc"][5:]) or seat_model.label(bond["npc"][5:])
+                bond = dict(bond, npc_name=person or bond["npc"],
                             kind_label=NPC_BOND_LABELS.get(bond["kind"], bond["kind"]))
             entry = {
                 "id": seat, "label": seat_model.label(seat), "art": seat_model.art(seat),
@@ -439,7 +480,9 @@ class Lobby:
         result = {
             "phase": phase,
             "seats": seats,
-            "max": seat_model.MAX_SEATS,
+            # The table's own width (2–4), not the widest possible table: a two-seat
+            # room used to say "Masa dolu (4/4)".
+            "max": len(self.roster),
             "min": seat_model.MIN_SEATS,
             "free": sum(1 for seat in seats if not seat["taken"]),
             "session_zero": {
@@ -447,6 +490,7 @@ class Lobby:
                 "bond_questions": list(BOND_QUESTIONS),
                 "npcs": [dict(item) for item in BOND_NPCS],
                 "npc_bond_kinds": [{"id": kind, "label": NPC_BOND_LABELS[kind]} for kind in NPC_BOND_KINDS],
+                "relation_ideas": list(BOND_RELATION_IDEAS),
                 "hook_suggestions": {key: list(value) for key, value in HOOK_SUGGESTIONS.items()},
                 "limits": {"hook": HOOK_LIMIT, "secret": SECRET_LIMIT, "bond": BOND_LIMIT},
             },

@@ -176,6 +176,11 @@ def migrate(db):
         db.execute("ALTER TABLE downtime_choices ADD COLUMN detail TEXT")
     if "narrated" not in columns:
         db.execute("ALTER TABLE downtime_choices ADD COLUMN narrated INTEGER NOT NULL DEFAULT 0")
+    # LB33–LB35: uzun karakter hikâyesi, kişilik notları ve serbest NPC bağı (ad + görev).
+    columns = {row[1] for row in db.execute("PRAGMA table_info(character_backstories)")}
+    for column in ("npc_bond_name", "npc_bond_quest", "story", "traits"):
+        if column not in columns:
+            db.execute(f"ALTER TABLE character_backstories ADD COLUMN {column} TEXT")
 
 
 def _text(value, limit, *, optional=False):
@@ -184,6 +189,41 @@ def _text(value, limit, *, optional=False):
     if not isinstance(value, str) or not value.isprintable() or not 1 <= len(value.strip()) <= limit:
         raise ValueError("Metin geçersiz.")
     return value.strip()
+
+
+#: LB33: uzun hikâye ve kişilik notları. Hikâye çok satırlıdır; kontrol karakteri taşımaz.
+STORY_LIMIT = 6000
+TRAIT_FIELDS = {"look": 300, "personality": 300, "ideal": 200, "flaw": 200}
+#: DM bağlamına giren hikâye özeti: her turda tam metin göndermek gereksiz token harcar.
+STORY_CONTEXT_LIMIT = 900
+
+
+def _story(value):
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError("Hikâye metni geçersiz.")
+    lines = ["".join(ch for ch in line if ch.isprintable()).rstrip() for line in value.replace("\r", "").split("\n")]
+    text = "\n".join(lines).strip()
+    text = re.sub(r"\n{3,}", "\n\n", text)
+    if len(text) > STORY_LIMIT:
+        raise ValueError(f"Hikâye en çok {STORY_LIMIT} karakter olabilir.")
+    return text
+
+
+def _traits(value):
+    if value is None:
+        return None
+    if not isinstance(value, dict) or set(value) - set(TRAIT_FIELDS):
+        raise ValueError("Kişilik notları geçersiz.")
+    clean = {}
+    for key, limit in TRAIT_FIELDS.items():
+        text = " ".join(str(value.get(key) or "").split())
+        if len(text) > limit:
+            raise ValueError("Kişilik notu çok uzun.")
+        if text:
+            clean[key] = text
+    return clean
 
 
 def _ref(value):
@@ -209,17 +249,24 @@ class CharacterMemory:
         return nullcontext(database) if database is not None else self._transaction(write=write)
 
     # ------------------------------------------------------------------ geçmiş paketi
-    def save_backstory(self, scene, seat, *, hook=None, secret=None, npc_bond=None):
-        """Oyuncu kendi paketini yazar. ``npc_bond`` = (npc_id, tür, tek cümle)."""
+    def save_backstory(self, scene, seat, *, hook=None, secret=None, npc_bond=None, story=None, traits=None):
+        """Oyuncu kendi paketini yazar. ``npc_bond`` = (kişi kimliği, ilişki, tek cümle[, ad, görev]).
+
+        İlişki (``kind``) artık serbest metindir (LB34); eski beş tür de geçerlidir.
+        ``story`` / ``traits`` None ise mevcut değer korunur, boş metin siler.
+        """
         _ref(seat)
         hook = _text(hook, 240, optional=True)
         secret = _text(secret, 240, optional=True)
-        bond = (None, None, None)
+        story = _story(story)
+        traits = _traits(traits)
+        bond = (None, None, None, None, None)
         if npc_bond is not None:
-            npc, kind, text = npc_bond
-            if kind not in NPC_BOND_KINDS:
-                raise ValueError("Geçersiz NPC bağı.")
-            bond = (_ref(npc), kind, _text(text, 240))
+            npc, kind, text, *extra = npc_bond
+            name, quest = (list(extra) + [None, None])[:2]
+            kind = _text(kind, 40)
+            bond = (_ref(npc), kind, _text(text, 240), _text(name, 40, optional=True) if name else None,
+                    _text(quest, 240, optional=True) if quest else None)
         with self._transaction(write=True) as db:
             row = db.execute("SELECT secret_revealed, secret FROM character_backstories "
                              "WHERE world_id=? AND campaign_id=? AND seat=?",
@@ -228,13 +275,18 @@ class CharacterMemory:
                 raise ValueError("Masada açılmış sır değiştirilemez.")
             db.execute("""
                 INSERT INTO character_backstories(world_id, campaign_id, seat, hook, secret,
-                    npc_bond_npc, npc_bond_kind, npc_bond_text, updated_ns)
-                VALUES (?,?,?,?,?,?,?,?,?)
+                    npc_bond_npc, npc_bond_kind, npc_bond_text, npc_bond_name, npc_bond_quest,
+                    story, traits, updated_ns)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
                 ON CONFLICT(world_id, campaign_id, seat) DO UPDATE SET
                     hook=excluded.hook, secret=excluded.secret, npc_bond_npc=excluded.npc_bond_npc,
                     npc_bond_kind=excluded.npc_bond_kind, npc_bond_text=excluded.npc_bond_text,
+                    npc_bond_name=excluded.npc_bond_name, npc_bond_quest=excluded.npc_bond_quest,
+                    story=COALESCE(excluded.story, character_backstories.story),
+                    traits=COALESCE(excluded.traits, character_backstories.traits),
                     updated_ns=excluded.updated_ns, version=version+1
-            """, (scene.world_id, scene.campaign_id, seat, hook, secret, *bond, time_ns()))
+            """, (scene.world_id, scene.campaign_id, seat, hook, secret, *bond, story,
+                  json.dumps(traits, ensure_ascii=False) if traits is not None else None, time_ns()))
 
     def manage_clock(self, scene, actor, seat, op, *, name=None, detail=None):
         """Kişisel saati yalnız DM kurar ve ilerletir (§4.5): set, tick, intervene, clear."""
@@ -443,6 +495,7 @@ class CharacterMemory:
             own = None
             if row is not None:
                 own = dict(hook=row["hook"], secret=row["secret"], npc_bond=self._npc_bond(row),
+                           story=row["story"] or "", traits=self._traits(row),
                            clock=(dict(name=row["clock_name"], filled=row["clock_filled"], size=CLOCK_SIZE)
                                   if row["clock_name"] else None))
             return dict(own=own, bonds=self._bonds(db, scene), bond_questions=list(BOND_QUESTIONS))
@@ -451,12 +504,25 @@ class CharacterMemory:
     def _npc_bond(row):
         if not row["npc_bond_npc"]:
             return None
-        return dict(npc=row["npc_bond_npc"], kind=row["npc_bond_kind"], text=row["npc_bond_text"])
+        bond = dict(npc=row["npc_bond_npc"], kind=row["npc_bond_kind"], text=row["npc_bond_text"])
+        if row["npc_bond_name"]:
+            bond["name"] = row["npc_bond_name"]
+        if row["npc_bond_quest"]:
+            bond["quest"] = row["npc_bond_quest"]
+        return bond
+
+    @staticmethod
+    def _traits(row):
+        try:
+            value = json.loads(row["traits"]) if row["traits"] else {}
+        except ValueError:
+            value = {}
+        return value if isinstance(value, dict) else {}
 
     def _full(self, row):
         return dict(hook=row["hook"], secret=row["secret"], secret_revealed=bool(row["secret_revealed"]),
                     secret_pressure_left=SECRET_PRESSURE_LIMIT - row["secret_pressure_used"],
-                    npc_bond=self._npc_bond(row),
+                    npc_bond=self._npc_bond(row), story=row["story"] or "", traits=self._traits(row),
                     clock=(dict(name=row["clock_name"], detail=row["clock_detail"], filled=row["clock_filled"],
                                 size=CLOCK_SIZE) if row["clock_name"] else None))
 
@@ -684,6 +750,13 @@ class CharacterMemory:
         context = {}
         if row is not None:
             own = dict(hook=row["hook"], npc_bond=self._npc_bond(row))
+            # LB33: hikâyenin yalnız başı ve kişilik notları; tam metin DM ekranındadır.
+            if row["story"]:
+                story = row["story"]
+                own["story"] = story if len(story) <= STORY_CONTEXT_LIMIT else story[:STORY_CONTEXT_LIMIT].rsplit(" ", 1)[0] + "…"
+            traits = self._traits(row)
+            if traits:
+                own["traits"] = traits
             if row["clock_name"]:
                 own["personal_clock"] = dict(name=row["clock_name"], detail=row["clock_detail"],
                                              filled=row["clock_filled"], size=CLOCK_SIZE)
@@ -727,6 +800,9 @@ DM_SCOPE = (
     "uygun anda sahneye bağla, oyuncunun yerine karar verme. secret yalnız bu oyuncu ile DM arasındadır: "
     "metnini anlatıma yazma, başka karakter veya NPC'ye söyletme; secret_pressure_left 0 ise sırra hiç dokunma. "
     "personal_clock.detail DM bilgisidir, oyuncuya nedenini açıklama. party_bonds masaya açıktır. "
+    "current_character.story oyuncunun yazdığı geçmiştir ve traits kişiliğidir: karakteri buna göre tanı, "
+    "ayrıntıları uygun anda sahneye taşı ama hikâyeyi oyuncuya geri okuma. npc_bond.quest karakterin o kişiye "
+    "karşı üstlendiği iştir; fırsat çıktığında sahneye bağla. "
     "npc_remembers bir NPC'nin bildiği kararlardır: known_as=tanık ise 'oradaydın' diyebilir, "
     "known_as=söylenti ise yalnız duyduğunu söyler. Listede olmayan kararı hiçbir NPC bilmez. "
     "callback_candidates bu oturum geri dönebilecek eski kararlardır; kullanmak zorunlu değil, doğal değilse bekle, "

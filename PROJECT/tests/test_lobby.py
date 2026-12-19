@@ -400,9 +400,13 @@ class SessionZeroTests(unittest.TestCase):
         hidden = self.room.post("guest", "/api/lobby/character",
                                 {"npc_bond": {"npc": "oren_vask", "kind": "borçlu", "text": "x"}})
         self.assertEqual(hidden.status_code, 422)
+        # LB34: the relation is the player's own words, not a fixed list.
         kind = self.room.post("guest", "/api/lobby/character",
                               {"npc_bond": {"npc": "orrell", "kind": "nefret", "text": "x"}})
-        self.assertEqual(kind.status_code, 422)
+        self.assertEqual(kind.status_code, 200)
+        blank_kind = self.room.post("guest", "/api/lobby/character",
+                                    {"npc_bond": {"npc": "orrell", "kind": "  ", "text": "x"}})
+        self.assertEqual(blank_kind.status_code, 422)
         empty = self.room.post("guest", "/api/lobby/character",
                                {"npc_bond": {"npc": "orrell", "kind": "borçlu", "text": "  "}})
         self.assertEqual(empty.status_code, 422)
@@ -530,3 +534,77 @@ class TableSafetyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CreatorWizardTests(unittest.TestCase):
+    """LB33–LB36: long story, free bonds, any people, the table's own width."""
+
+    def setUp(self):
+        self.room = Room(self, seats=2)
+        self.guest, _ = self.room.seat()
+
+    def test_count_uses_the_table_width(self):
+        lobby = self.room.view("onur")["lobby"]
+        self.assertEqual(lobby["max"], 2)
+        self.assertEqual(lobby["free"], 0)
+
+    def test_same_browser_cannot_take_a_second_seat(self):
+        room = Room(self, seats=3)
+        cookie = {**ORIGIN, "cookie": f"{ROOM_COOKIE}={room.host.cookies[ROOM_COOKIE]}"}
+        with room.host.websocket_connect("ws://localhost/api/ws", headers=cookie):
+            if True:
+                response = room.host.post("/?menu=join", headers=ORIGIN, data={"code": room.code},
+                                          follow_redirects=False)
+                self.assertEqual(response.headers["location"], "/?menu=same-browser")
+
+    def test_story_traits_and_bond_with_a_table_character(self):
+        body = {"hook": "Ustam kayboldu.", "secret": "Ben sattım.",
+                "story": "Sazlıkta doğdum.\n\nUstam beni büyüttü.",
+                "traits": {"look": "Kül rengi gözler", "flaw": "Kimseye güvenmem"},
+                "npc_bond": {"npc": "seat:onur", "kind": "Hayatımı kurtardı", "text": "Köprüde elimi tuttu.",
+                             "name": "Uydurma ad", "quest": "Can borcumu ödemeliyim."}}
+        self.room.post("guest", "/api/lobby/character", body).raise_for_status()
+        mine = self.room.view("guest")["lobby"]["mine"]["character"]
+        self.assertEqual(mine["story"], "Sazlıkta doğdum.\n\nUstam beni büyüttü.")
+        self.assertEqual(mine["traits"], {"look": "Kül rengi gözler", "flaw": "Kimseye güvenmem"})
+        self.assertEqual(mine["npc_bond"]["kind"], "Hayatımı kurtardı")
+        self.assertEqual(mine["npc_bond"]["quest"], "Can borcumu ödemeliyim.")
+        # The other character's name comes from the table, never from the request.
+        self.assertEqual(mine["npc_bond"]["name"], "Öncü")
+        # Saving without story keeps it (the lobby may post only hook and secret).
+        self.room.post("guest", "/api/lobby/character", {"hook": "Yeni hook."}).raise_for_status()
+        self.assertEqual(self.room.view("guest")["lobby"]["mine"]["character"]["story"],
+                         "Sazlıkta doğdum.\n\nUstam beni büyüttü.")
+        # Nobody else sees the story.
+        self.assertIsNone(self.room.view("onur")["lobby"]["mine"]["character"])
+
+    def test_bond_rules(self):
+        own_seat = self.room.post("guest", "/api/lobby/character",
+                                  {"npc_bond": {"npc": "seat:guest", "kind": "x", "text": "y"}})
+        self.assertEqual(own_seat.status_code, 422)
+        absent = self.room.post("guest", "/api/lobby/character",
+                                {"npc_bond": {"npc": "seat:p4", "kind": "x", "text": "y"}})
+        self.assertEqual(absent.status_code, 422)
+        nameless = self.room.post("guest", "/api/lobby/character",
+                                  {"npc_bond": {"npc": "custom", "kind": "Ablam", "text": "Beni bekliyor."}})
+        self.assertEqual(nameless.status_code, 422)
+        named = self.room.post("guest", "/api/lobby/character",
+                               {"npc_bond": {"npc": "custom", "kind": "Ablam", "text": "Beni bekliyor.",
+                                             "name": "Mirela"}})
+        self.assertEqual(named.status_code, 200)
+        self.assertEqual(self.room.view("guest")["lobby"]["mine"]["character"]["npc_bond"]["name"], "Mirela")
+        too_long = self.room.post("guest", "/api/lobby/character", {"story": "a" * 6001})
+        self.assertEqual(too_long.status_code, 422)
+
+    def test_custom_people_keeps_srd_rules(self):
+        form = {"name": "Mirr", "species": "elf", "lineage": "wood", "species_custom": "Kedi halkı",
+                "species_note": "Meraklı gezginler.", "archetype": "rogue", "background": "criminal",
+                "equipment": "rogue_leather", "method": "standard_array", "bonus_mode": "2-1",
+                "str": "8", "dex": "15", "con": "14", "int": "12", "wis": "13", "cha": "10",
+                "boost": "dex", "minor": "con", "class_skill_1": "acrobatics", "class_skill_2": "perception",
+                "class_skill_3": "insight", "class_skill_4": "investigation", "species_skill": "survival"}
+        response = self.room.clients["guest"].post("/", headers=ORIGIN, data=form, follow_redirects=False)
+        self.assertEqual(response.headers["location"], "/?character=saved", response.headers["location"])
+        sheet = self.room.view("guest")["scenes"][0]["rules"]["sheet"]
+        self.assertEqual(sheet["species"], "Kedi halkı (temel: Elf)")
+        self.assertEqual(sheet["species_note"], "Meraklı gezginler.")

@@ -643,7 +643,10 @@ class RulesRoom:
                                 (scene.world_id, scene.campaign_id, player)).fetchone()
             eligible = own is not None and not db.execute("""SELECT 1 FROM rules_characters
                 WHERE world=? AND campaign=? AND player=?""", (scene.world_id, scene.campaign_id, player)).fetchone()
-            identity = {"name": sheet["name"], "species": _label(SPECIES, sheet["species"]),
+            identity = {"name": sheet["name"],
+                        "species": (sheet["species_label"] + " (temel: " + _label(SPECIES, sheet["species"]) + ")"
+                                    if sheet.get("species_label") else _label(SPECIES, sheet["species"])),
+                        **({"species_note": sheet["species_note"]} if sheet.get("species_note") else {}),
                         "archetype": _label(CLASSES, sheet["archetype"]),
                         "background": _label(BACKGROUNDS, sheet["background"]),
                         "scores": sheet["scores"], "equipment": EQUIPMENT[sheet["gear"]]["label"],

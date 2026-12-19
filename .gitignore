@@ -32,3 +32,6 @@ BACKUPS/
 .idea/
 .vscode/
 .pytest_tmp/
+
+# Kullanıcının kendi karakter sesleri (Charon, Brian vb.): yerelde kalır, depoya girmez
+PROJECT/audio/voices/
