@@ -1,0 +1,187 @@
+/* Lobby panel: draws only what the server's lobby projection gives this seat. */
+const {test} = require("node:test");
+const assert = require("node:assert/strict");
+const {createLobby, seatStatus, homework, characterBody, leaveWarning} = require("../room-lobby.js");
+
+function element() {
+  return {
+    hidden:false, disabled:false, value:"", textContent:"", className:"", dataset:{}, children:[],
+    attributes:{}, handlers:{},
+    elements:new Proxy({}, {get(target, name) { if (!(name in target)) target[name] = element(); return target[name]; }}),
+    setAttribute(name, value) { this.attributes[name] = value; },
+    addEventListener(type, handler) { this.handlers[type] = handler; },
+    replaceChildren(...children) { this.children = children; },
+  };
+}
+
+function fakeDocument() {
+  const nodes = new Map();
+  return {
+    nodes,
+    getElementById(id) { if (!nodes.has(id)) nodes.set(id, element()); return nodes.get(id); },
+    createElement: element,
+  };
+}
+
+function lobbyState(overrides = {}) {
+  return {
+    player:"guest", local_room:{id:"room-1", seat:"guest"},
+    lobby:{phase:"lobby", max:4, min:2, free:1,
+      seats:[
+        {id:"onur", label:"Öncü", host:true, taken:true, present:true, connected:true, ready:true, you:false},
+        {id:"guest", label:"Yol arkadaşı", host:false, taken:true, present:true, connected:true, ready:false, you:true},
+        {id:"p3", label:"Maceracı 3", host:false, taken:true, present:true, connected:false, ready:false, you:false},
+        {id:"p4", label:"Maceracı 4", host:false, taken:false, present:false, connected:false, ready:false, you:false},
+      ],
+      mine:{ready:false, lines:"Örümcek yok", veils:"", asked_by:"onur",
+        character:{hook:"Borcumu tahsil eden adam Korvath'a geliyor.", secret:"Benim sırrım",
+          npc_bond:{npc:"severin_vask", kind:"borçlu", text:"Defterinde annemin adı var."},
+          clock:{name:"Alacaklı yaklaşıyor", filled:1, size:4}}},
+      session_zero:{first_line:"Dünyayı ayakta tutan şey, kimsenin bilmediği bir bedel.",
+        bond_questions:["S1", "S2", "S3", "S4"], npcs:[{id:"severin_vask", name:"Severin Vask", role:"Defter ustası"}],
+        npc_bond_kinds:[{id:"borçlu", label:"Ona borçluyum"}], hook_suggestions:{"Adı Silinen":["A", "B", "C"]}},
+      bonds:[{between:["onur", "guest"], names:["Öncü", "Yol arkadaşı"], question:"S1", answer:"Köprüde."}]},
+    ...overrides,
+  };
+}
+
+test("seat statuses distinguish free, away, waiting and ready", () => {
+  const seats = lobbyState().lobby.seats;
+  assert.deepEqual(seats.map(seatStatus), ["ready", "waiting", "away", "free"]);
+});
+
+test("a player sees seats, their own notes and no start button", () => {
+  const doc = fakeDocument();
+  const lobby = createLobby(async () => ({}), null, doc);
+  assert.equal(lobby.render(lobbyState()), true);
+  assert.equal(doc.nodes.get("lobby-panel").hidden, false);
+  assert.equal(doc.nodes.get("lobby-seats").children.length, 4);
+  assert.match(doc.nodes.get("lobby-seats").children[1].textContent, /sen/);
+  assert.equal(doc.nodes.get("lobby-start").hidden, true);
+  assert.equal(doc.nodes.get("lobby-code-row").hidden, true);
+  assert.equal(doc.nodes.get("lobby-character").elements.secret.value, "Benim sırrım");
+  assert.equal(doc.nodes.get("lobby-character").elements.npc.value, "severin_vask");
+  assert.equal(doc.nodes.get("lobby-private").elements.lines.value, "Örümcek yok");
+  assert.equal(doc.nodes.get("lobby-first-line").textContent, "Dünyayı ayakta tutan şey, kimsenin bilmediği bir bedel.");
+  assert.equal(doc.nodes.get("lobby-clock").textContent, "Kişisel clock: Alacaklı yaklaşıyor ●○○○");
+  assert.equal(doc.nodes.get("lobby-bond").elements.asker.value, "onur");
+  assert.match(doc.nodes.get("lobby-bond-hint").textContent, /Öncü soruyor/);
+  assert.equal(doc.nodes.get("lobby-bonds").children.length, 1);
+  assert.equal(doc.nodes.get("lobby-ready").textContent, "Hazırım");
+});
+
+test("the host sees the room code and why the table cannot open", () => {
+  const doc = fakeDocument();
+  const lobby = createLobby(async () => ({}), null, doc);
+  const state = lobbyState({player:"onur", local_room:{id:"room-1", seat:"onur", room_code:"ABC-DEF"}});
+  state.lobby.can_start = false;
+  state.lobby.start_blocker = "Hazır olmayan: Yol arkadaşı.";
+  lobby.render(state);
+  assert.equal(doc.nodes.get("lobby-code").value, "ABC-DEF");
+  assert.equal(doc.nodes.get("lobby-start").hidden, false);
+  assert.equal(doc.nodes.get("lobby-start").disabled, true);
+  assert.equal(doc.nodes.get("lobby-blocker").textContent, "Hazır olmayan: Yol arkadaşı.");
+});
+
+test("ready click posts the toggled value and the panel hides once playing", async () => {
+  const doc = fakeDocument();
+  const calls = [];
+  const lobby = createLobby(async (path, body) => { calls.push([path, body]); return {}; }, null, doc);
+  lobby.render(lobbyState());
+  await doc.nodes.get("lobby-ready").handlers.click();
+  assert.deepEqual(calls, [["/api/lobby/ready", {ready:true}]]);
+  const playing = lobbyState();
+  playing.lobby.phase = "playing";
+  assert.equal(lobby.render(playing), false);
+  assert.equal(doc.nodes.get("lobby-panel").hidden, true);
+});
+
+test("homework tells the table only whether hook and secret exist", () => {
+  assert.equal(homework({taken:true, has_hook:false, has_secret:true}), "eksik: hook");
+  assert.equal(homework({taken:true, has_sheet:false, has_hook:false, has_secret:true}), "eksik: karakter, hook");
+  assert.equal(homework({taken:true, has_hook:true, has_secret:true}), "Session 0 tamam");
+  assert.equal(homework({taken:false}), "");
+});
+
+test("character form posts one-line fields and no bond when no NPC is chosen", async () => {
+  const doc = fakeDocument();
+  const calls = [];
+  const lobby = createLobby(async (path, body) => { calls.push([path, body]); return {}; }, null, doc);
+  lobby.render(lobbyState());
+  const form = doc.nodes.get("lobby-character");
+  form.elements.hook.value = "Satır\nsatır ";
+  form.elements.npc.value = "";
+  await form.handlers.submit({preventDefault() {}, target:form});
+  assert.deepEqual(calls[0], ["/api/lobby/character", {hook:"Satır satır", secret:"Benim sırrım", npc_bond:null}]);
+  form.elements.npc.value = "severin_vask";
+  assert.deepEqual(characterBody(form).npc_bond, {npc:"severin_vask", kind:"borçlu", text:"Defterinde annemin adı var."});
+});
+
+test("bond form posts asker, question number and answer", async () => {
+  const doc = fakeDocument();
+  const calls = [];
+  const lobby = createLobby(async (path, body) => { calls.push([path, body]); return {}; }, null, doc);
+  lobby.render(lobbyState());
+  const form = doc.nodes.get("lobby-bond");
+  form.elements.question.value = "2";
+  form.elements.answer.value = "Severin'e.";
+  await form.handlers.submit({preventDefault() {}, target:form});
+  assert.deepEqual(calls, [["/api/lobby/bond", {asker:"onur", question:2, answer:"Severin'e."}]]);
+  assert.equal(form.elements.answer.value, "");
+});
+
+test("leaving takes two clicks and says what will be deleted", async () => {
+  const doc = fakeDocument();
+  const calls = [];
+  let left = 0;
+  const lobby = createLobby(async (path, body) => { calls.push([path, body]); return {}; }, null, doc,
+    {onLeft: () => { left += 1; }});
+  lobby.render(lobbyState());
+  doc.nodes.get("lobby-leave").handlers.click();
+  assert.equal(calls.length, 0);
+  assert.equal(doc.nodes.get("lobby-leave-confirm").hidden, false);
+  assert.match(doc.nodes.get("lobby-leave-text").textContent, /karakter kâğıdın, hook, secret.*silinir/);
+  doc.nodes.get("lobby-leave-no").handlers.click();
+  assert.equal(doc.nodes.get("lobby-leave-confirm").hidden, true);
+  assert.equal(calls.length, 0);
+  doc.nodes.get("lobby-leave").handlers.click();
+  await doc.nodes.get("lobby-leave-yes").handlers.click();
+  assert.deepEqual(calls, [["/api/leave", {}]]);
+  assert.equal(left, 1);
+});
+
+test("the Karakter panel leave uses the same two-step flow during play", async () => {
+  const doc = fakeDocument();
+  const calls = [];
+  let left = 0;
+  const lobby = createLobby(async (path, body) => { calls.push([path, body]); return {}; }, null, doc,
+    {onLeft: () => { left += 1; }});
+  const playing = lobbyState();
+  playing.lobby.phase = "playing";
+  lobby.render(playing);
+  doc.nodes.get("party-leave").handlers.click();
+  assert.equal(calls.length, 0);
+  assert.equal(doc.nodes.get("party-leave").hidden, true);
+  assert.match(doc.nodes.get("party-leave-text").textContent, /Karakter kâğıdı hikâyede kalır/);
+  await doc.nodes.get("party-leave-yes").handlers.click();
+  assert.deepEqual(calls, [["/api/leave", {}]]);
+  assert.equal(left, 1);
+  assert.equal(doc.nodes.get("party-leave").hidden, false);
+});
+
+test("leave warning differs for the host and after play began", () => {
+  assert.match(leaveWarning({phase:"lobby"}, "onur"), /Öncü koltuğu/);
+  assert.match(leaveWarning({phase:"playing"}, "guest"), /Karakter kâğıdı hikâyede kalır/);
+});
+
+test("the lobby names step 1 by the seat's sheet", () => {
+  const doc = fakeDocument();
+  const lobby = createLobby(async () => ({}), null, doc);
+  const state = lobbyState({scenes:[{id:"alley", rules:{creator:{species:{}}}}]});
+  lobby.render(state);
+  assert.match(doc.nodes.get("lobby-sheet-summary").textContent, /Adını, türünü/);
+  state.lobby.seats[1].has_sheet = true;
+  state.lobby.seats[1].name = "Ysra";
+  lobby.render(state);
+  assert.match(doc.nodes.get("lobby-sheet-summary").textContent, /Ysra hazır/);
+});

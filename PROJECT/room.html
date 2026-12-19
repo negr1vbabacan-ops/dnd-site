@@ -9,6 +9,7 @@
   <script defer src="/room-voice.js"></script>
   <script defer src="/room-journal.js"></script>
   <script defer src="/room-dice.js"></script>
+  <script defer src="/room-lobby.js"></script>
   <script defer src="/room.js"></script>
 </head>
 <body>
@@ -42,15 +43,82 @@
       <form id="join-form" method="post" action="/?menu=join">
         <label for="code">Oda kodu</label>
         <div class="join-row">
-          <input id="code" name="code" type="password" maxlength="128" autocomplete="off" required>
+          <input id="code" name="code" type="text" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ABC-DEF" required>
           <button id="join-button" type="submit">Arkadaşının masasına katıl</button>
         </div>
-        <p class="hint">Başka bir cihazdaki kaydına dönmek için kendi dönüş kodunu gir.</p>
+        <p class="hint">Öncünün paylaştığı 6 harfli oda kodunu gir; ilk boş koltuk senin olur. Başka bir cihazdaki kaydına dönmek için kendi dönüş kodunu gir.</p>
       </form>
     </section>
 
     <section id="table" hidden>
       <input type="checkbox" id="drawer-toggle" class="drawer-switch" aria-label="Panelleri aç veya kapat">
+
+      <section id="lobby-panel" class="panel lobby" aria-labelledby="lobby-title" hidden>
+        <p id="lobby-first-line" class="lobby-hook">Dünyayı ayakta tutan şey, kimsenin bilmediği bir bedel.</p>
+        <h2 id="lobby-title">Masa toplanıyor</h2>
+        <div id="lobby-code-row" class="join-row" hidden>
+          <label for="lobby-code">Oda kodu</label>
+          <input id="lobby-code" readonly>
+          <button type="button" id="lobby-code-copy">Kopyala</button>
+        </div>
+        <ul id="lobby-seats" class="lobby-seats" aria-label="Koltuklar"></ul>
+        <p id="lobby-count" class="hint"></p>
+        <div class="lobby-actions">
+          <button type="button" id="lobby-ready" aria-pressed="false">Hazırım</button>
+          <button type="button" id="lobby-start" class="button-primary" hidden disabled>Masayı aç</button>
+          <button type="button" id="lobby-leave">Masadan ayrıl</button>
+        </div>
+        <div id="lobby-leave-confirm" class="lobby-leave-confirm" role="group" aria-labelledby="lobby-leave-text" hidden>
+          <p id="lobby-leave-text"></p>
+          <button type="button" id="lobby-leave-yes">Evet, ayrıl ve sil</button>
+          <button type="button" id="lobby-leave-no">Vazgeç</button>
+        </div>
+        <p id="lobby-blocker" class="hint"></p>
+        <section id="lobby-session-zero" class="lobby-session-zero" aria-labelledby="session-zero-title">
+          <h3 id="session-zero-title">Session 0 · Karakterin</h3>
+          <section class="lobby-step" aria-labelledby="lobby-step-sheet">
+            <h3 id="lobby-step-sheet">1 · Karakter kâğıdı</h3>
+            <p id="lobby-sheet-summary" class="hint"></p>
+            <div id="lobby-sheet-slot"></div>
+          </section>
+          <h3>2 · Hook, secret, NPC bond</h3>
+          <p class="hint">Hook, secret ve NPC bond yalnız sana ve DM'e görünür. Masadakiler yalnız yazıp yazmadığını görür.</p>
+          <form id="lobby-character" class="lobby-private">
+            <label>Yerel background (hook önerileri için)
+              <select name="background"><option value="">Seç…</option></select>
+            </label>
+            <div id="lobby-hook-suggestions" class="lobby-suggestions" aria-label="Hook önerileri"></div>
+            <label>Hook · neden buradasın? (tek cümle, somut, yakın)<textarea name="hook" maxlength="240" rows="2"></textarea></label>
+            <label>Secret · sakladığın gerçek<textarea name="secret" maxlength="240" rows="2"></textarea></label>
+            <fieldset class="lobby-npc-bond">
+              <legend>NPC bond · Korvath'tan biri</legend>
+              <label>Kişi<select name="npc"><option value="">Bağ yok</option></select></label>
+              <label>Bağın türü<select name="npc_kind"></select></label>
+              <label>Tek cümleyle<textarea name="npc_text" maxlength="240" rows="2"></textarea></label>
+            </fieldset>
+            <p id="lobby-clock" class="hint" hidden></p>
+            <button type="submit">Karakterimi kaydet</button>
+          </form>
+
+          <form id="lobby-bond" class="lobby-private">
+            <h3>3 · Bond turu · masaya açık</h3>
+            <p id="lobby-bond-hint" class="hint"></p>
+            <label>Soran karakter<select name="asker"></select></label>
+            <label>Soru<select name="question"></select></label>
+            <label>Cevabın<textarea name="answer" maxlength="240" rows="2" required></textarea></label>
+            <button type="submit">Bond'u yaz</button>
+          </form>
+          <ul id="lobby-bonds" class="lobby-bonds" aria-label="Masadaki bond'lar"></ul>
+        </section>
+
+        <form id="lobby-private" class="lobby-private">
+          <h3>Masa güvenliği · yalnız sen ve DM</h3>
+          <label>Lines (hiç olmayacaklar)<textarea name="lines" maxlength="300" rows="2"></textarea></label>
+          <label>Veils (sahne dışında kalacaklar)<textarea name="veils" maxlength="300" rows="2"></textarea></label>
+          <button type="submit">Notlarımı kaydet</button>
+        </form>
+        <p id="lobby-feedback" role="status"></p>
+      </section>
 
       <header class="hud-top">
         <div class="hud-left">
@@ -135,6 +203,12 @@
                   <summary>Karakter kâğıdı</summary>
                   <dl id="character-stats"></dl>
                 </details>
+                <button type="button" id="party-leave">Masadan ayrıl</button>
+                <div id="party-leave-confirm" class="lobby-leave-confirm" role="group" aria-labelledby="party-leave-text" hidden>
+                  <p id="party-leave-text"></p>
+                  <button type="button" id="party-leave-yes">Evet, ayrıl ve sil</button>
+                  <button type="button" id="party-leave-no">Vazgeç</button>
+                </div>
               </div>
             </div>
           </details>

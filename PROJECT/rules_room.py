@@ -194,6 +194,12 @@ class RulesRoom:
             db.execute("INSERT INTO rules_characters VALUES (?,?,?,?)",
                        (scene.world_id, scene.campaign_id, actor, json.dumps(pc)))
 
+    def forget_character(self, scene, actor):
+        """A seat handed back before play began: its next holder starts with a blank sheet."""
+        with self.store._transaction(write=True) as db:
+            db.execute("DELETE FROM rules_characters WHERE world=? AND campaign=? AND player=?",
+                       (scene.world_id, scene.campaign_id, actor))
+
     def _log(self, db, scene, key, text):
         db.execute("INSERT INTO table_messages(scope,author,request_key,text) VALUES (?,'dm',?,?)",
                    (self._scope(scene), "internal-rules:" + key, text))
