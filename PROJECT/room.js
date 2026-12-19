@@ -32,7 +32,11 @@ async function request(path, body) {
     const response = await fetch(path, options);
     const data = await response.json();
     if (!response.ok) {
-      throw Object.assign(new Error(data.detail || "İşlem tamamlanamadı."), { status: response.status });
+      const retryAfter = Number(response.headers?.get?.("Retry-After"));
+      throw Object.assign(new Error(data.detail || "İşlem tamamlanamadı."), {
+        status: response.status,
+        ...(Number.isFinite(retryAfter) && retryAfter > 0 ? { retryAfter } : {}),
+      });
     }
     return data;
   } finally {
@@ -735,9 +739,25 @@ function sendComposer(text, spoken) {
                        byId("utterance-text"), "");
 }
 
-async function sendTableTurn(text, speech = {}, input = byId("table-input"), prefix = "") {
+// A provider outage (Gemini 503) is retried once by the page itself after the
+// server's Retry-After. The room stays usable while it waits: busy is released and
+// a newer turn, a scene change or a manual resend cancels the automatic one.
+let providerRetryTimer = null;
+
+function scheduleProviderRetry(seconds, signature, sceneKey, run) {
+  clearTimeout(providerRetryTimer);
+  providerRetryTimer = setTimeout(() => {
+    providerRetryTimer = null;
+    if (busy || failedTableMessage?.signature !== signature || currentScene()?.id !== sceneKey) return;
+    run();
+  }, Math.min(seconds, 30) * 1000);
+}
+
+async function sendTableTurn(text, speech = {}, input = byId("table-input"), prefix = "", autoRetry = false) {
   const scene = currentScene();
   if (!scene || !text || busy || !connected || roomMic.recording) return;
+  clearTimeout(providerRetryTimer);
+  providerRetryTimer = null;
   const signature = JSON.stringify([state.player, scene.id, prefix + text, speech]);
   const key = failedTableMessage?.signature === signature ? failedTableMessage.key : crypto.randomUUID();
   const feedback = byId("turn-status");
@@ -770,6 +790,12 @@ async function sendTableTurn(text, speech = {}, input = byId("table-input"), pre
   } catch (error) {
     failedTableMessage = { signature, key };
     feedback.textContent = error.status ? error.message : "Mesaj doğrulanamadı. Aynı metni yeniden gönderebilirsin.";
+    if (error.status === 503 && error.retryAfter && !autoRetry) {
+      feedback.textContent = "Anlatım sağlayıcısı yoğun. Hamlen kayıtlı; " + error.retryAfter
+        + " sn sonra otomatik yeniden denenecek.";
+      scheduleProviderRetry(error.retryAfter, signature, scene.id,
+                            () => sendTableTurn(text, speech, input, prefix, true));
+    }
   } finally {
     busy = false;
     try { await refresh(); } catch { render(); }
@@ -834,6 +860,10 @@ function connectWs() {
         const scene = currentScene();
         if (msg.type === "voice_floor" && scene && msg.scene_id === scene.id) {
           roomVoice.onFloor?.(msg.floor);
+        } else if (msg.type === "dm_retry" && scene && msg.scene_id === scene.id
+                   && msg.player === state?.player && busy) {
+          byId("turn-status").textContent = "Anlatım sağlayıcısı yoğun, DM turu yeniden deneniyor ("
+            + msg.attempt + "/" + msg.attempts + ")…";
         } else if ((msg.type === "refresh" || msg.type === "lobby" || msg.type === "seats") && !busy) {
           refresh();
         }

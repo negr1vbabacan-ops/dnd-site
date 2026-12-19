@@ -4,9 +4,9 @@ Altı bölge tek kıta ağı içinde gelişir. Aşağıdaki bağlantılar görse
 
 | Bölge | Oyun deneyimi | Kıtayla işlevsel bağlantı |
 | --- | --- | --- |
-| Valdren | Merkezde kriz içindeki yönetim, veraset, vergi, askeri bürokrasi | Kuzeyin metal ticareti, güney limanları ve doğu akademileri için kara geçişleri |
+| Veradan | Merkezde kriz içindeki yönetim, veraset, vergi, askeri bürokrasi | Kuzeyin metal ticareti, güney limanları ve doğu akademileri için kara geçişleri |
 | Skarvheim | Kış, geçitler, savaşçı klanlar, yeminler | Kuzey geçitleri kapanınca metal ve gıda güzergâhları etkilenir |
-| Elarwyn | Kadim orman, farklı halklar, ekoloji ve unutulmuş yollar | Orman rotası ticaret güzergâhı ve kültürel sınır yaratır |
+| Caerwen | Kadim orman, farklı halklar, ekoloji ve unutulmuş yollar | Orman rotası ticaret güzergâhı ve kültürel sınır yaratır |
 | Asterion | Yüksek gözlemevleri, akademiler, bilgiye erişim | Kırılma bulguları ve çok dilli araştırma ağları siyaseti etkiler |
 | Mirzahar | Deniz ticareti, göç, liman lehçeleri ve rekabet | Kıyı ve iç bölgeleri kervan, tercüman ve fiyat haberleri bağlar |
 | Drael | Yıkılmış kaleler, enkaz, yerel savaş lordları | Doğu ve güney bağlantılarının bir bölümü istikrarsız. Geçiş riski fiyat ve güveni etkiler. |
