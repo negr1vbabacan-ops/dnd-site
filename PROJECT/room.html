@@ -54,8 +54,8 @@
       <input type="checkbox" id="drawer-toggle" class="drawer-switch" aria-label="Panelleri aç veya kapat">
 
       <section id="lobby-panel" class="panel lobby" aria-labelledby="lobby-title" hidden>
+        <p id="lobby-first-line" class="lobby-hook">Dünyayı ayakta tutan şey, kimsenin bilmediği bir bedel.</p>
         <h2 id="lobby-title">Masa toplanıyor</h2>
-        <p class="lobby-hook">Dünyayı ayakta tutan şey, kimsenin bilmediği bir bedel.</p>
         <div id="lobby-code-row" class="join-row" hidden>
           <label for="lobby-code">Oda kodu</label>
           <input id="lobby-code" readonly>
@@ -68,12 +68,43 @@
           <button type="button" id="lobby-start" class="button-primary" hidden disabled>Masayı aç</button>
         </div>
         <p id="lobby-blocker" class="hint"></p>
+        <section id="lobby-session-zero" class="lobby-session-zero" aria-labelledby="session-zero-title">
+          <h3 id="session-zero-title">Session 0 · Karakterin</h3>
+          <p class="hint">Hook, secret ve NPC bond yalnız sana ve DM'e görünür. Masadakiler yalnız yazıp yazmadığını görür.</p>
+          <form id="lobby-character" class="lobby-private">
+            <label>Yerel background (hook önerileri için)
+              <select name="background"><option value="">Seç…</option></select>
+            </label>
+            <div id="lobby-hook-suggestions" class="lobby-suggestions" aria-label="Hook önerileri"></div>
+            <label>Hook · neden buradasın? (tek cümle, somut, yakın)<textarea name="hook" maxlength="240" rows="2"></textarea></label>
+            <label>Secret · sakladığın gerçek<textarea name="secret" maxlength="240" rows="2"></textarea></label>
+            <fieldset class="lobby-npc-bond">
+              <legend>NPC bond · Korvath'tan biri</legend>
+              <label>Kişi<select name="npc"><option value="">Bağ yok</option></select></label>
+              <label>Bağın türü<select name="npc_kind"></select></label>
+              <label>Tek cümleyle<textarea name="npc_text" maxlength="240" rows="2"></textarea></label>
+            </fieldset>
+            <p id="lobby-clock" class="hint" hidden></p>
+            <button type="submit">Karakterimi kaydet</button>
+          </form>
+
+          <form id="lobby-bond" class="lobby-private">
+            <h3>Bond turu · masaya açık</h3>
+            <p id="lobby-bond-hint" class="hint"></p>
+            <label>Soran karakter<select name="asker"></select></label>
+            <label>Soru<select name="question"></select></label>
+            <label>Cevabın<textarea name="answer" maxlength="240" rows="2" required></textarea></label>
+            <button type="submit">Bond'u yaz</button>
+          </form>
+          <ul id="lobby-bonds" class="lobby-bonds" aria-label="Masadaki bond'lar"></ul>
+        </section>
+
         <form id="lobby-private" class="lobby-private">
-          <h3>Yalnız sen ve DM</h3>
-          <label>Karakterinin sırrı<textarea name="secret" maxlength="500" rows="3"></textarea></label>
-          <label>Çizgiler (hiç olmayacaklar)<textarea name="lines" maxlength="300" rows="2"></textarea></label>
-          <label>Perdeler (sahne dışında kalacaklar)<textarea name="veils" maxlength="300" rows="2"></textarea></label>
+          <h3>Masa güvenliği · yalnız sen ve DM</h3>
+          <label>Lines (hiç olmayacaklar)<textarea name="lines" maxlength="300" rows="2"></textarea></label>
+          <label>Veils (sahne dışında kalacaklar)<textarea name="veils" maxlength="300" rows="2"></textarea></label>
           <button type="submit">Notlarımı kaydet</button>
+          <p class="hint">Masadan ayrılırsan koltuğun boşalır; karakter notların da silinir.</p>
         </form>
         <p id="lobby-feedback" role="status"></p>
       </section>

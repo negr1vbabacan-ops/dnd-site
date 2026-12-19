@@ -1,13 +1,13 @@
 /* Lobby panel: draws only what the server's lobby projection gives this seat. */
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
-const {createLobby, seatStatus} = require("../room-lobby.js");
+const {createLobby, seatStatus, homework, characterBody} = require("../room-lobby.js");
 
 function element() {
   return {
     hidden:false, disabled:false, value:"", textContent:"", className:"", dataset:{}, children:[],
     attributes:{}, handlers:{},
-    elements:{secret:{value:""}, lines:{value:""}, veils:{value:""}},
+    elements:new Proxy({}, {get(target, name) { if (!(name in target)) target[name] = element(); return target[name]; }}),
     setAttribute(name, value) { this.attributes[name] = value; },
     addEventListener(type, handler) { this.handlers[type] = handler; },
     replaceChildren(...children) { this.children = children; },
@@ -33,7 +33,14 @@ function lobbyState(overrides = {}) {
         {id:"p3", label:"Maceracı 3", host:false, taken:true, present:true, connected:false, ready:false, you:false},
         {id:"p4", label:"Maceracı 4", host:false, taken:false, present:false, connected:false, ready:false, you:false},
       ],
-      mine:{ready:false, secret:"Benim sırrım", lines:"", veils:""}},
+      mine:{ready:false, lines:"Örümcek yok", veils:"", asked_by:"onur",
+        character:{hook:"Borcumu tahsil eden adam Korvath'a geliyor.", secret:"Benim sırrım",
+          npc_bond:{npc:"severin_vask", kind:"borçlu", text:"Defterinde annemin adı var."},
+          clock:{name:"Alacaklı yaklaşıyor", filled:1, size:4}}},
+      session_zero:{first_line:"Dünyayı ayakta tutan şey, kimsenin bilmediği bir bedel.",
+        bond_questions:["S1", "S2", "S3", "S4"], npcs:[{id:"severin_vask", name:"Severin Vask", role:"Defter ustası"}],
+        npc_bond_kinds:[{id:"borçlu", label:"Ona borçluyum"}], hook_suggestions:{"Adı Silinen":["A", "B", "C"]}},
+      bonds:[{between:["onur", "guest"], names:["Öncü", "Yol arkadaşı"], question:"S1", answer:"Köprüde."}]},
     ...overrides,
   };
 }
@@ -52,7 +59,14 @@ test("a player sees seats, their own notes and no start button", () => {
   assert.match(doc.nodes.get("lobby-seats").children[1].textContent, /sen/);
   assert.equal(doc.nodes.get("lobby-start").hidden, true);
   assert.equal(doc.nodes.get("lobby-code-row").hidden, true);
-  assert.equal(doc.nodes.get("lobby-private").elements.secret.value, "Benim sırrım");
+  assert.equal(doc.nodes.get("lobby-character").elements.secret.value, "Benim sırrım");
+  assert.equal(doc.nodes.get("lobby-character").elements.npc.value, "severin_vask");
+  assert.equal(doc.nodes.get("lobby-private").elements.lines.value, "Örümcek yok");
+  assert.equal(doc.nodes.get("lobby-first-line").textContent, "Dünyayı ayakta tutan şey, kimsenin bilmediği bir bedel.");
+  assert.equal(doc.nodes.get("lobby-clock").textContent, "Kişisel clock: Alacaklı yaklaşıyor ●○○○");
+  assert.equal(doc.nodes.get("lobby-bond").elements.asker.value, "onur");
+  assert.match(doc.nodes.get("lobby-bond-hint").textContent, /Öncü soruyor/);
+  assert.equal(doc.nodes.get("lobby-bonds").children.length, 1);
   assert.equal(doc.nodes.get("lobby-ready").textContent, "Hazırım");
 });
 
@@ -80,4 +94,37 @@ test("ready click posts the toggled value and the panel hides once playing", asy
   playing.lobby.phase = "playing";
   assert.equal(lobby.render(playing), false);
   assert.equal(doc.nodes.get("lobby-panel").hidden, true);
+});
+
+test("homework tells the table only whether hook and secret exist", () => {
+  assert.equal(homework({taken:true, has_hook:false, has_secret:true}), "eksik: hook");
+  assert.equal(homework({taken:true, has_hook:true, has_secret:true}), "Session 0 tamam");
+  assert.equal(homework({taken:false}), "");
+});
+
+test("character form posts one-line fields and no bond when no NPC is chosen", async () => {
+  const doc = fakeDocument();
+  const calls = [];
+  const lobby = createLobby(async (path, body) => { calls.push([path, body]); return {}; }, null, doc);
+  lobby.render(lobbyState());
+  const form = doc.nodes.get("lobby-character");
+  form.elements.hook.value = "Satır\nsatır ";
+  form.elements.npc.value = "";
+  await form.handlers.submit({preventDefault() {}, target:form});
+  assert.deepEqual(calls[0], ["/api/lobby/character", {hook:"Satır satır", secret:"Benim sırrım", npc_bond:null}]);
+  form.elements.npc.value = "severin_vask";
+  assert.deepEqual(characterBody(form).npc_bond, {npc:"severin_vask", kind:"borçlu", text:"Defterinde annemin adı var."});
+});
+
+test("bond form posts asker, question number and answer", async () => {
+  const doc = fakeDocument();
+  const calls = [];
+  const lobby = createLobby(async (path, body) => { calls.push([path, body]); return {}; }, null, doc);
+  lobby.render(lobbyState());
+  const form = doc.nodes.get("lobby-bond");
+  form.elements.question.value = "2";
+  form.elements.answer.value = "Severin'e.";
+  await form.handlers.submit({preventDefault() {}, target:form});
+  assert.deepEqual(calls, [["/api/lobby/bond", {asker:"onur", question:2, answer:"Severin'e."}]]);
+  assert.equal(form.elements.answer.value, "");
 });

@@ -7,8 +7,10 @@ Pins the promises of the waiting room in front of the shared table:
     C. yeniden bağlanma
                     a dropped socket keeps the chair, ready flag and notes; an
                     explicit leave frees the chair for the next person
-    D. gizlilik     a seat's secret, lines and veils reach that seat and the DM
-                    only: not other seats' state, not the websocket fan-out
+    D. gizlilik     a seat's hook, secret, NPC bond, lines and veils reach that seat
+                    and the DM only: not other seats' state, not the websocket fan-out
+    E. Session 0    the character package lives in character_memory alone (one
+                    source); the lobby writes and reads it there; bonds are public
 """
 from contextlib import ExitStack
 import json
@@ -19,7 +21,7 @@ import unittest
 from fastapi.testclient import TestClient
 
 import seats as seat_model
-from game_store import GameStore
+from game_store import GameStore, Scene
 from local_rooms import ROOM_COOKIE, LocalRooms, TableFull, lobby_code, normalize_lobby
 from room_app import create_app
 
@@ -202,7 +204,7 @@ class ReconnectTests(unittest.TestCase):
     def test_dropped_socket_keeps_seat_ready_and_notes(self):
         seat, client = self.room.seat()
         self.room.post(seat, "/api/lobby/ready", {"ready": True}).raise_for_status()
-        self.room.post(seat, "/api/lobby/private", {"secret": "Kardeşimi ben sattım."}).raise_for_status()
+        self.room.post(seat, "/api/lobby/character", {"secret": "Kardeşimi ben sattım."}).raise_for_status()
         cookie = client.cookies[ROOM_COOKIE]
         with client.websocket_connect("ws://localhost/api/ws",
                                       headers={**ORIGIN, "cookie": f"{ROOM_COOKIE}={cookie}"}):
@@ -218,7 +220,7 @@ class ReconnectTests(unittest.TestCase):
                                       headers={**ORIGIN, "cookie": f"{ROOM_COOKIE}={cookie}"}):
             view = client.get("/api/state").json()
         self.assertEqual(view["player"], seat)
-        self.assertEqual(view["lobby"]["mine"]["secret"], "Kardeşimi ben sattım.")
+        self.assertEqual(view["lobby"]["mine"]["character"]["secret"], "Kardeşimi ben sattım.")
         self.assertTrue(view["lobby"]["mine"]["ready"])
 
     def test_return_credential_works_from_another_device(self):
@@ -239,13 +241,21 @@ class ReconnectTests(unittest.TestCase):
         seat, client = self.room.seat()
         credential = client.cookies[ROOM_COOKIE]
         self.room.post(seat, "/api/lobby/ready", {"ready": True}).raise_for_status()
+        self.room.post(seat, "/api/lobby/character", {"hook": "Eski kanca.", "secret": "Eski sır."}
+                       ).raise_for_status()
+        self.room.post(seat, "/api/lobby/private", {"lines": "Eski çizgi"}).raise_for_status()
         client.post("/api/leave", headers=self.room.headers(seat)).raise_for_status()
         self.assertEqual(self.room.view("onur")["lobby"]["free"], 3)
         _, location = self.room.enter(credential)
         self.assertEqual(location, "/?menu=invalid")
         newcomer, _ = self.room.seat()
         self.assertEqual(newcomer, seat)
-        self.assertFalse(self.room.view(newcomer)["lobby"]["mine"]["ready"])
+        mine = self.room.view(newcomer)["lobby"]["mine"]
+        self.assertFalse(mine["ready"])
+        # The next holder of the chair inherits nobody's secret, hook or notes.
+        self.assertIsNone(mine["character"])
+        self.assertEqual(mine["lines"], "")
+        self.assertNotIn("Eski sır.", json.dumps(self.room.view("onur"), ensure_ascii=False))
 
 
 class PrivacyTests(unittest.TestCase):
@@ -259,24 +269,31 @@ class PrivacyTests(unittest.TestCase):
         for _ in range(3):
             self.room.seat()
         for seat, secret in self.SECRETS.items():
-            self.room.post(seat, "/api/lobby/private",
-                           {"secret": secret, "lines": f"{seat} çizgi", "veils": f"{seat} perde"}
+            self.room.post(seat, "/api/lobby/character",
+                           {"hook": f"{seat} kanca", "secret": secret,
+                            "npc_bond": {"npc": "severin_vask", "kind": "borçlu", "text": f"{seat} borç"}}
                            ).raise_for_status()
+            self.room.post(seat, "/api/lobby/private",
+                           {"lines": f"{seat} çizgi", "veils": f"{seat} perde"}).raise_for_status()
 
     def test_each_seat_sees_only_its_own_notes(self):
         for seat in SEATS4:
             view = self.room.view(seat)
             mine = view["lobby"]["mine"]
-            self.assertEqual(mine["secret"], self.SECRETS[seat])
+            self.assertEqual(mine["character"]["secret"], self.SECRETS[seat])
+            self.assertEqual(mine["character"]["hook"], f"{seat} kanca")
             self.assertNotIn("private", view["lobby"])
+            self.assertNotIn("characters", view["lobby"])
             raw = json.dumps(view, ensure_ascii=False)
             for other, secret in self.SECRETS.items():
                 if other != seat:
                     self.assertNotIn(secret, raw, f"{seat} must not see {other}'s secret")
                     self.assertNotIn(f"{other} çizgi", raw)
                     self.assertNotIn(f"{other} perde", raw)
-            # Others only learn *that* a secret exists.
-            self.assertTrue(all(item["has_secret"] for item in view["lobby"]["seats"]))
+                    self.assertNotIn(f"{other} kanca", raw)
+                    self.assertNotIn(f"{other} borç", raw)
+            # Others only learn *that* a hook and a secret exist.
+            self.assertTrue(all(item["has_secret"] and item["has_hook"] for item in view["lobby"]["seats"]))
 
     def test_dm_observer_sees_every_seats_notes(self):
         directory = TemporaryDirectory()
@@ -286,11 +303,13 @@ class PrivacyTests(unittest.TestCase):
         with TestClient(app, base_url="http://localhost") as host, \
                 TestClient(app, base_url="http://localhost") as dm:
             host.post("/api/join", json={"code": "lead"}).raise_for_status()
-            host.post("/api/lobby/private", headers={**ORIGIN, "x-vaelthar-seat": "fixed/onur"},
-                      json={"secret": "Tacı ben çaldım."}).raise_for_status()
+            seat = {**ORIGIN, "x-vaelthar-seat": "fixed/onur"}
+            host.post("/api/lobby/character", headers=seat, json={"secret": "Tacı ben çaldım."}).raise_for_status()
+            host.post("/api/lobby/private", headers=seat, json={"lines": "Örümcek yok."}).raise_for_status()
             dm.post("/api/join", json={"code": "watch"}).raise_for_status()
             lobby = dm.get("/api/state").json()["lobby"]
-            self.assertEqual(lobby["private"]["onur"]["secret"], "Tacı ben çaldım.")
+            self.assertEqual(lobby["characters"]["onur"]["secret"], "Tacı ben çaldım.")
+            self.assertEqual(lobby["private"]["onur"]["lines"], "Örümcek yok.")
             self.assertNotIn("mine", lobby)
             self.assertEqual(dm.post("/api/lobby/ready", headers={**ORIGIN, "x-vaelthar-seat": "fixed/dm"},
                                      json={"ready": True}).status_code, 403)
@@ -299,23 +318,124 @@ class PrivacyTests(unittest.TestCase):
         guest = self.room.clients["guest"]
         cookie = {**ORIGIN, "cookie": f"{ROOM_COOKIE}={guest.cookies[ROOM_COOKIE]}"}
         with guest.websocket_connect("ws://localhost/api/ws", headers=cookie) as socket:
-            self.room.post("p3", "/api/lobby/private", {"secret": "Yeni ve çok gizli."}).raise_for_status()
+            self.room.post("p3", "/api/lobby/character", {"secret": "Yeni ve çok gizli."}).raise_for_status()
             frame = socket.receive_json()
         self.assertEqual(frame, {"type": "lobby", "scene_id": "alley"})
 
     def test_notes_are_validated(self):
-        too_long = self.room.post("guest", "/api/lobby/private", {"secret": "x" * 501})
+        too_long = self.room.post("guest", "/api/lobby/private", {"lines": "x" * 301})
         self.assertEqual(too_long.status_code, 422)
         unknown = self.room.post("guest", "/api/lobby/private", {"hp": "99"})
         self.assertEqual(unknown.status_code, 422)
-        control = self.room.post("guest", "/api/lobby/private", {"secret": "a\x00b"})
+        # The secret is no longer a lobby note: it has one home, the character package.
+        moved = self.room.post("guest", "/api/lobby/private", {"secret": "Sır"})
+        self.assertEqual(moved.status_code, 422)
+        control = self.room.post("guest", "/api/lobby/character", {"secret": "a\x00b"})
         self.assertEqual(control.status_code, 422)
+        long_secret = self.room.post("guest", "/api/lobby/character", {"secret": "x" * 241})
+        self.assertEqual(long_secret.status_code, 422)
 
     def test_private_scene_suffix_belongs_to_that_seat_only(self):
         self.assertEqual(seat_model.audience("secret", SEATS4), ("onur",))
         self.assertEqual(seat_model.audience("secret-p3", SEATS4), ("p3",))
         self.assertEqual(seat_model.audience("secret-p9", SEATS4), ())
         self.assertEqual(seat_model.audience("secretive", SEATS4), ())
+
+
+
+class SessionZeroTests(unittest.TestCase):
+    """E. Session 0 karakter paketi tek kaynakta."""
+
+    def setUp(self):
+        self.room = Room(self)
+        for _ in range(2):
+            self.room.seat()
+
+    def test_screen_opens_with_the_first_line_and_public_choices_only(self):
+        zero = self.room.view("guest")["lobby"]["session_zero"]
+        self.assertEqual(zero["first_line"], "Dünyayı ayakta tutan şey, kimsenin bilmediği bir bedel.")
+        self.assertEqual(len(zero["bond_questions"]), 4)
+        self.assertIn("severin_vask", [npc["id"] for npc in zero["npcs"]])
+        self.assertEqual(len(zero["hook_suggestions"]), 5)
+        self.assertTrue(all(len(ideas) == 3 for ideas in zero["hook_suggestions"].values()))
+
+    def test_character_package_round_trip_and_newlines_collapse(self):
+        self.room.post("guest", "/api/lobby/character", {
+            "hook": "Borcumu tahsil eden adam\nKorvath'a geliyor.", "secret": "Kardeşimi sattım.",
+            "npc_bond": {"npc": "orrin_pike", "kind": "korkuyor", "text": "Çanı benim için çaldı."}}
+                       ).raise_for_status()
+        own = self.room.view("guest")["lobby"]["mine"]["character"]
+        self.assertEqual(own["hook"], "Borcumu tahsil eden adam Korvath'a geliyor.")
+        self.assertEqual(own["npc_bond"], {"npc": "orrin_pike", "kind": "korkuyor", "text": "Çanı benim için çaldı."})
+        # Empty fields clear (the form is the whole package).
+        self.room.post("guest", "/api/lobby/character", {"hook": "Yeni kanca.", "secret": ""}).raise_for_status()
+        own = self.room.view("guest")["lobby"]["mine"]["character"]
+        self.assertIsNone(own["secret"])
+        self.assertIsNone(own["npc_bond"])
+
+    def test_lobby_writes_into_character_memory_the_dm_turn_reads(self):
+        self.room.post("guest", "/api/lobby/character", {"hook": "Ustam kayboldu.", "secret": "Ustamı ben sattım."}
+                       ).raise_for_status()
+        store = GameStore(self.room.path)
+        room = self.room.state["local_room"]["id"]
+        rows = store._transaction
+        with rows() as db:
+            row = db.execute("SELECT world_id, campaign_id, hook, secret FROM character_backstories "
+                             "WHERE seat='guest'").fetchone()
+            lobby_cols = [r["name"] for r in db.execute("PRAGMA table_info(table_lobby)")]
+        self.assertEqual((row["hook"], row["secret"]), ("Ustam kayboldu.", "Ustamı ben sattım."))
+        self.assertNotIn("secret", lobby_cols)
+        scene = Scene(row["world_id"], row["campaign_id"], "s", "alley")
+        # Private scene: the secret reaches the DM context; a shared one keeps only pressure.
+        alone = store.characters.dm_context(scene, "guest", ("guest",))
+        self.assertEqual(alone["current_character"]["secret"], "Ustamı ben sattım.")
+        shared = store.characters.dm_context(scene, "guest", ("guest", "onur"))
+        self.assertNotIn("secret", shared["current_character"])
+        self.assertEqual(shared["current_character"]["hook"], "Ustam kayboldu.")
+        self.assertTrue(room)
+
+    def test_npc_bond_only_with_public_people(self):
+        hidden = self.room.post("guest", "/api/lobby/character",
+                                {"npc_bond": {"npc": "oren_vask", "kind": "borçlu", "text": "x"}})
+        self.assertEqual(hidden.status_code, 422)
+        kind = self.room.post("guest", "/api/lobby/character",
+                              {"npc_bond": {"npc": "orrell", "kind": "nefret", "text": "x"}})
+        self.assertEqual(kind.status_code, 422)
+        empty = self.room.post("guest", "/api/lobby/character",
+                               {"npc_bond": {"npc": "orrell", "kind": "borçlu", "text": "  "}})
+        self.assertEqual(empty.status_code, 422)
+
+    def test_bond_round_ring_and_bonds_are_public(self):
+        # Seated: onur, guest, p3 → onur asks guest, guest asks p3, p3 asks onur.
+        self.assertEqual(self.room.view("guest")["lobby"]["mine"]["asked_by"], "onur")
+        self.assertEqual(self.room.view("onur")["lobby"]["mine"]["asked_by"], "p3")
+        self.room.post("guest", "/api/lobby/bond", {"asker": "onur", "question": 0,
+                                                   "answer": "Köprüde ipini tuttum."}).raise_for_status()
+        for seat in ("onur", "guest", "p3"):
+            bonds = self.room.view(seat)["lobby"]["bonds"]
+            self.assertEqual(len(bonds), 1)
+            self.assertEqual(bonds[0]["between"], ["onur", "guest"])
+            self.assertEqual(bonds[0]["answer"], "Köprüde ipini tuttum.")
+        self_bond = self.room.post("guest", "/api/lobby/bond", {"asker": "guest", "question": 0, "answer": "x"})
+        self.assertEqual(self_bond.status_code, 422)
+        stranger = self.room.post("guest", "/api/lobby/bond", {"asker": "p9", "question": 0, "answer": "x"})
+        self.assertEqual(stranger.status_code, 422)
+        bad_question = self.room.post("guest", "/api/lobby/bond", {"asker": "onur", "question": 4, "answer": "x"})
+        self.assertEqual(bad_question.status_code, 422)
+
+    def test_personal_clock_shows_name_and_slices_not_reason(self):
+        self.room.post("guest", "/api/lobby/character", {"hook": "Alacaklı geliyor."}).raise_for_status()
+        store = GameStore(self.room.path)
+        with store._transaction() as db:
+            row = db.execute("SELECT world_id, campaign_id FROM character_backstories WHERE seat='guest'").fetchone()
+        scene = Scene(row["world_id"], row["campaign_id"], "s", "alley")
+        store.characters.manage_clock(scene, "dm", "guest", "set", name="Alacaklı yaklaşıyor",
+                                      detail="Severin borcu satın aldı.")
+        store.characters.manage_clock(scene, "dm", "guest", "tick")
+        view = self.room.view("guest")
+        self.assertEqual(view["lobby"]["mine"]["character"]["clock"],
+                         {"name": "Alacaklı yaklaşıyor", "filled": 1, "size": 4})
+        self.assertNotIn("Severin borcu satın aldı.", json.dumps(view, ensure_ascii=False))
 
 
 if __name__ == "__main__":

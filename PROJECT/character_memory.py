@@ -236,6 +236,18 @@ class CharacterMemory:
                 question=excluded.question, answer=excluded.answer""",
                 (scene.world_id, scene.campaign_id, asker, answerer, question, _text(answer, 240), time_ns()))
 
+    def forget_backstory(self, scene, seat):
+        """Koltuk yeni birine verildiğinde eski sahibinin paketi ve bağları silinir.
+
+        Karar kaydı kalır: kampanyada olmuş şey olmuştur (DX11).
+        """
+        _ref(seat)
+        with self._transaction(write=True) as db:
+            db.execute("DELETE FROM character_backstories WHERE world_id=? AND campaign_id=? AND seat=?",
+                       (scene.world_id, scene.campaign_id, seat))
+            db.execute("DELETE FROM player_bonds WHERE world_id=? AND campaign_id=? AND (asker=? OR answerer=?)",
+                       (scene.world_id, scene.campaign_id, seat, seat))
+
     @staticmethod
     def _backstory_row(db, scene, seat):
         return db.execute("SELECT * FROM character_backstories WHERE world_id=? AND campaign_id=? AND seat=?",

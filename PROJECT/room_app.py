@@ -120,11 +120,33 @@ class LobbyReady(BaseModel):
 
 
 class LobbyPrivate(BaseModel):
-    """A seat's own Session 0 notes. Seen by that seat and the DM, nobody else."""
+    """A seat's own table-safety notes (lines & veils). Seen by that seat and the DM."""
     model_config = ConfigDict(extra="forbid")
-    secret: str | None = Field(default=None, max_length=500)
     lines: str | None = Field(default=None, max_length=300)
     veils: str | None = Field(default=None, max_length=300)
+
+
+class LobbyNpcBond(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    npc: str = Field(min_length=1, max_length=40)
+    kind: str = Field(min_length=1, max_length=40)
+    text: str = Field(max_length=240)
+
+
+class LobbyCharacter(BaseModel):
+    """Session 0 character package. Hook, secret and NPC bond: that seat and the DM only."""
+    model_config = ConfigDict(extra="forbid")
+    hook: str | None = Field(default=None, max_length=240)
+    secret: str | None = Field(default=None, max_length=240)
+    npc_bond: LobbyNpcBond | None = None
+
+
+class LobbyBond(BaseModel):
+    """Bond round answer: ``asker`` asked this seat ``question``; open to the table (P3)."""
+    model_config = ConfigDict(extra="forbid")
+    asker: str = Field(min_length=1, max_length=40)
+    question: int = Field(ge=0, le=3)
+    answer: str = Field(min_length=1, max_length=240)
 
 
 class Attack(BaseModel):
@@ -316,7 +338,8 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
 
     campaign = Campaign(store, scoped_scene("alley"), roster)
     #: Waiting room, ready flags and each seat's private Session 0 notes.
-    lobby = Lobby(store._transaction, room_key or FIXED_ROOM_KEY, roster)
+    lobby = Lobby(store._transaction, room_key or FIXED_ROOM_KEY, roster,
+                  characters=store.characters, scene=scoped_scene("alley"))
     proposals: dict[tuple[str, str], Proposal] = {}
     proposal_lock = Lock()
     turn_lock = Lock()
@@ -805,6 +828,27 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         notify_ws({"type": "lobby", "scene_id": "alley"})
         return {"saved": sorted(fields)}
 
+    @app.post("/api/lobby/character")
+    def lobby_character(command: LobbyCharacter, request: Request):
+        actor = lobby_actor(request)
+        bond = command.npc_bond.model_dump() if command.npc_bond else None
+        try:
+            lobby.save_character(actor, hook=command.hook, secret=command.secret, npc_bond=bond)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from None
+        notify_ws({"type": "lobby", "scene_id": "alley"})
+        return {"saved": True}
+
+    @app.post("/api/lobby/bond")
+    def lobby_bond(command: LobbyBond, request: Request):
+        actor = lobby_actor(request)
+        try:
+            lobby.add_bond(actor, command.asker, command.question, command.answer)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from None
+        notify_ws({"type": "lobby", "scene_id": "alley"})
+        return {"saved": True}
+
     @app.post("/api/lobby/start")
     def lobby_start(request: Request):
         actor = lobby_actor(request)
@@ -870,7 +914,10 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         lobby.leave(player)
         room = getattr(request.state, "local_room", None)
         if room and seat_registry is not None:
-            # An explicit leave frees the chair for the next person with the room code.
+            # An explicit leave frees the chair for the next person with the room code,
+            # who must not find the previous holder's secret or notes in it.
+            if player != seat_model.HOST:
+                lobby.forget(player)
             seat_registry.release(room["id"], player)
         notify_ws({"type": "seats", "scene_id": "alley"})
         response.delete_cookie(COOKIE)
@@ -948,7 +995,7 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         taken = seat_registry.members(room["id"]) if room and seat_registry is not None else set(joined)
         result = {"player": player, "label": names[player], "scenes": scenes, "ai_dm": decide is not None,
                   "state_version": store.state_version(),
-                  "lobby": lobby.view(player, taken=taken, present=presence, connected=live),
+                  "lobby": lobby.view(player, taken=taken, present=presence, connected=live, names=names),
                   "seats": [{"id": seat, "label": PLAYERS[seat], "art": seat_model.art(seat),
                              "present": seat in presence, "connected": seat in live,
                              "you": seat == player} for seat in roster],
