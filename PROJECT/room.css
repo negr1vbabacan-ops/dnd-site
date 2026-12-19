@@ -591,6 +591,12 @@ dd { margin: 0; font-family: var(--font-mono); font-size: 11px; }
 .lobby-leave-confirm { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--error); border-radius: 6px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .lobby-leave-confirm p { margin: 0; flex-basis: 100%; color: var(--error); }
 
+/* SRD 5.2.1 character creator and attribution (YH07) */
+.creator-rules, .creator-note { margin: 2px 0 6px; font-size: .85em; opacity: .8; }
+.srd-attribution { margin: 12px auto 4px; max-width: 72ch; font-size: .72rem; line-height: 1.4; opacity: .6; text-align: center; }
+.srd-attribution a { color: inherit; }
+/* The table view has its own HUD; the landing page carries the attribution. */
+#table:not([hidden]) ~ .srd-attribution { display: none; }
 /* ---------------------------------------------------------------- DM screen */
 .dm-board {
   position: relative; z-index: 5; max-width: 1100px; margin: 0 auto var(--edge);

@@ -30,6 +30,7 @@ from memory_store import EntityRef, REFERENCE
 from dm_turn import Decision, LOCAL_ADVENTURE_ACTIONS, build_turn, local_adventure_dm, local_dm, public_outcome
 from local_rooms import LocalRooms, ROOM_COOKIE, RoomDispatch, TableFull
 from lobby import Lobby
+from srd52 import SKILLS
 from v4_campaign import Campaign, public_context as v4_public_context
 from dm_turn import validate_turn
 from player_intent import NPC_TARGETS, OOC, resolve, scene_entities
@@ -204,6 +205,10 @@ class CheckOffer(Attack):
     ability: Literal["str", "dex", "con", "int", "wis", "cha"]
     dc: int = Field(ge=5, le=30)
     proficient: bool = False
+    #: SRD 5.2.1 skill; on a created sheet the sheet decides proficiency.
+    skill: Literal[tuple(SKILLS)] | None = None
+    #: Saving throw: on a created sheet the class's saves decide proficiency.
+    save: bool = False
     advantage: bool = False
     disadvantage: bool = False
     stakes: str = Field(min_length=1, max_length=240)
@@ -667,10 +672,10 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         payload = bytearray()
         async for chunk in request.stream():
             payload.extend(chunk)
-            if len(payload) > 2048:
+            if len(payload) > 4096:
                 raise HTTPException(413, "Karakter formu çok uzun.")
         try:
-            fields = parse_qs(payload.decode("utf-8"), max_num_fields=16, errors="strict")
+            fields = parse_qs(payload.decode("utf-8"), max_num_fields=40, errors="strict")
             form = {key: values[0] for key, values in fields.items()}
         except ValueError:
             raise HTTPException(422, "Geçersiz karakter formu.") from None

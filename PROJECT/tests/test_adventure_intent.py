@@ -88,10 +88,12 @@ class AdventureIntentTests(unittest.TestCase):
                  TestClient(app, base_url="http://localhost") as dm:
                 for client, code in ((lead, "lead"), (guest, "side"), (dm, "guide")):
                     client.post("/api/join", json={"code": code}).raise_for_status()
-                fighter = dict(name="Ada", species="elf", archetype="fighter", background="guard",
-                               equipment="heavy", boost="str", minor="int",
+                fighter = dict(name="Ada", species="elf", archetype="fighter", background="soldier",
+                    lineage="high", species_skill="perception", class_skill_1="acrobatics", class_skill_2="survival",
+                               equipment="heavy", boost="str", minor="con",
                                str="15", dex="14", con="13", int="10", wis="12", cha="8")
                 wizard = dict(name="Mira", species="human", archetype="wizard", background="sage",
+                    species_skill="insight", species_feat="magic_initiate_druid", class_skill_1="investigation", class_skill_2="religion",
                               equipment="staff", boost="int", minor="con",
                               str="8", dex="14", con="13", int="15", wis="10", cha="12")
                 for client, form in ((lead, fighter), (guest, wizard)):
@@ -121,7 +123,8 @@ class AdventureIntentTests(unittest.TestCase):
                 lead.post(base + "/rules/action", json={"request_key": "end-turn", "action": "end"}).raise_for_status()
                 guest.post(base + "/rules/action", json={"request_key": "fire", "action": "fire_bolt"}).raise_for_status()
                 self.assertFalse(room(guest)["rules"]["combat"])
-                self.assertEqual(used_dice, [6, 6, 10])
+                # Greatsword 2d6 twice (Soldier's Savage Attacker), then Fire Bolt 1d10.
+                self.assertEqual(used_dice, [6, 6, 6, 6, 10])
                 say(guest, "rope", "Halatı sağlam taşa bağlıyorum.")
                 say(lead, "rescue", "Yolcuyu çıkarıyorum.")
                 self.assertTrue(room(guest)["adventure"]["closed"])

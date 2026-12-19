@@ -86,10 +86,78 @@ function selectOptions(select, options) {
 
 function updatePointBudget() {
   const fields = characterForm.elements;
-  const points = Object.keys(abilityLabels).reduce((sum, key) =>
-    sum + characterOptions.costs[fields[key].valueAsNumber - 8], 0);
-  byId("point-budget").textContent = Number.isFinite(points) ? points + " / 27" : "8–15";
-  byId("save-character").disabled = !Number.isFinite(points) || points > 27;
+  const scores = Object.keys(abilityLabels).map(key => fields[key].valueAsNumber);
+  let valid, text;
+  if (fields.method.value === "standard_array") {
+    const sorted = [...scores].sort((a, b) => b - a);
+    valid = characterOptions.standard_array.every((value, index) => sorted[index] === value);
+    text = valid ? "Standard Array" : characterOptions.standard_array.join(", ") + " birer kez";
+  } else {
+    const points = scores.reduce((sum, score) => sum + characterOptions.costs[score - 8], 0);
+    valid = Number.isFinite(points) && points <= characterOptions.budget;
+    text = Number.isFinite(points) ? points + " / " + characterOptions.budget : "8–15";
+  }
+  byId("point-budget").textContent = text;
+  byId("save-character").disabled = !valid;
+}
+
+function skillSelect(name, label, keys, taken) {
+  const wrapper = document.createElement("label");
+  const select = document.createElement("select");
+  select.name = name;
+  select.required = true;
+  wrapper.lang = "en";
+  wrapper.append(label, select);
+  selectOptions(select, Object.fromEntries(keys.filter(key => !taken.has(key))
+    .map(key => [key, characterOptions.skills[key]])));
+  return wrapper;
+}
+
+/* Skill selects: background skills are fixed; class, species and Skilled picks
+   never offer a skill the character already has (SRD 5.2.1). */
+function updateSkillChoices() {
+  const fields = characterForm.elements;
+  const background = characterOptions.background_rules[fields.background.value];
+  const species = characterOptions.species_rules[fields.species.value];
+  const [count, options] = characterOptions.class_rules[fields.archetype.value].skills;
+  const keep = name => fields[name]?.value;
+  const previous = Object.fromEntries([...characterForm.querySelectorAll("#class-skills select, #feat-skills select")]
+    .map(select => [select.name, select.value]));
+  const taken = new Set(background.skills);
+  byId("fixed-skills").textContent = "Background: " + background.skills.map(key => characterOptions.skills[key]).join(", ");
+  const classBox = byId("class-skills");
+  classBox.replaceChildren();
+  for (let index = 1; index <= count; index++) {
+    const label = skillSelect("class_skill_" + index, characterOptions.classes[fields.archetype.value] + " skill " + index, options, taken);
+    classBox.append(label);
+    const select = label.querySelector("select");
+    if (Object.hasOwn(previous, select.name) && [...select.options].some(option => option.value === previous[select.name])
+        && !taken.has(previous[select.name])) select.value = previous[select.name];
+    taken.add(select.value);
+  }
+  byId("species-skill-field").hidden = !species.skill;
+  fields.species_skill.required = Boolean(species.skill);
+  if (species.skill) {
+    const before = keep("species_skill");
+    byId("species-skill-label").textContent = fields.species.value === "elf" ? "Keen Senses" : "Skillful";
+    selectOptions(fields.species_skill, Object.fromEntries(species.skill.filter(key => !taken.has(key))
+      .map(key => [key, characterOptions.skills[key]])));
+    if ([...fields.species_skill.options].some(option => option.value === before)) fields.species_skill.value = before;
+    taken.add(fields.species_skill.value);
+  }
+  byId("species-feat-field").hidden = !species.feat;
+  fields.species_feat.required = species.feat;
+  const feats = [background.feat, ...(species.feat ? [fields.species_feat.value] : [])];
+  const featBox = byId("feat-skills");
+  featBox.replaceChildren();
+  const picks = feats.filter(feat => feat === "skilled").length * characterOptions.skilled_picks;
+  for (let slot = 1; slot <= picks; slot++) {
+    const label = skillSelect("feat_skill_" + slot, "Skilled " + slot, Object.keys(characterOptions.skills), taken);
+    featBox.append(label);
+    const select = label.querySelector("select");
+    if ([...select.options].some(option => option.value === previous[select.name])) select.value = previous[select.name];
+    taken.add(select.value);
+  }
 }
 
 function updateCharacterChoices() {
@@ -97,17 +165,33 @@ function updateCharacterChoices() {
   selectOptions(fields.equipment, Object.fromEntries(Object.entries(characterOptions.equipment)
     .filter(([, [archetype]]) => archetype === fields.archetype.value)
     .map(([key, [, label]]) => [key, label])));
+  const species = characterOptions.species_rules[fields.species.value];
+  byId("lineage-field").hidden = !species.lineage;
+  fields.lineage.required = Boolean(species.lineage);
+  if (species.lineage) selectOptions(fields.lineage, species.lineage);
+  else fields.lineage.replaceChildren();
+  byId("size-field").hidden = !species.size;
+  if (species.feat && !fields.species_feat.options.length) selectOptions(fields.species_feat, characterOptions.feats);
+  const background = characterOptions.background_rules[fields.background.value];
+  byId("background-summary").textContent = [background.summary,
+    "Origin feat: " + characterOptions.feats[background.feat], "Tool: " + background.tool].filter(Boolean).join(" · ");
   const choices = characterOptions.backgrounds[fields.background.value][1];
+  const spread = fields.bonus_mode.value === "1-1-1";
+  byId("bonus-pair").hidden = spread;
+  fields.boost.required = fields.minor.required = !spread;
   selectOptions(fields.boost, Object.fromEntries(choices.map(key => [key, abilityLabels[key]])));
   selectOptions(fields.minor, Object.fromEntries(choices.filter(key => key !== fields.boost.value)
     .map(key => [key, abilityLabels[key]])));
+  updateSkillChoices();
 }
 
 characterForm.addEventListener("input", event => {
   if (event.target.type === "number") updatePointBudget();
 });
 characterForm.addEventListener("change", event => {
-  if (["archetype", "background", "boost"].includes(event.target.name)) updateCharacterChoices();
+  if (["archetype", "background", "boost", "species", "bonus_mode"].includes(event.target.name)) updateCharacterChoices();
+  else if (event.target.name === "method") updatePointBudget();
+  else if (event.target.tagName === "SELECT" && /skill|species_feat/.test(event.target.name)) updateSkillChoices();
 });
 
 function renderCharacterCreator(options) {
@@ -116,6 +200,7 @@ function renderCharacterCreator(options) {
   if (options && !characterOptions) {
     characterOptions = options;
     selectOptions(characterForm.elements.species, options.species);
+    selectOptions(characterForm.elements.species_feat, options.feats);
     selectOptions(characterForm.elements.archetype, options.classes);
     selectOptions(characterForm.elements.background, Object.fromEntries(
       Object.entries(options.backgrounds).map(([key, [label]]) => [key, label])));
@@ -191,9 +276,12 @@ function renderParty(rules) {
   if (!sheet) return;
   const abilities = Object.values(abilityLabels);
   renderStats("character-stats", [
-    ...(sheet.name ? [["İsim", sheet.name], ["Tür", sheet.species], ["Sınıf", sheet.archetype],
-      ["Geçmiş", sheet.background]] : []),
-    ["Can", sheet.hp + "/" + sheet.max_hp], ["Zırh sınıfı", sheet.armor],
+    ...(sheet.name ? [["İsim", sheet.name], ["Species", sheet.species + (sheet.lineage ? " (" + sheet.lineage + ")" : "")],
+      ["Class", sheet.archetype], ["Background", sheet.background]] : []),
+    ["Can", sheet.hp + "/" + sheet.max_hp], ["Armor Class", sheet.armor],
+    ...(sheet.proficiency ? [["Proficiency Bonus", "+" + sheet.proficiency], ["Speed", sheet.speed + " ft"],
+      ["Skills", sheet.skills.join(", ")], ["Origin feat", sheet.feats.join(", ")], ["Tool", sheet.tool],
+      ["Traits", sheet.traits.join(", ")]] : []),
     ...abilities.map((name, index) => {
       const modifier = sheet.modifiers[index];
       const signed = modifier >= 0 ? "+" + modifier : modifier;
@@ -610,6 +698,7 @@ byId("rules-offer").addEventListener("submit", event => {
   const fields = new FormData(event.currentTarget);
   rulesSend("offer", {
     player: fields.get("player"), ability: fields.get("ability"), dc: Number(fields.get("dc")),
+    skill: fields.get("skill") || null, save: fields.has("save"),
     proficient: fields.has("proficient"), advantage: fields.has("advantage"), disadvantage: fields.has("disadvantage"),
     stakes: fields.get("stakes"), success: fields.get("success"), failure: fields.get("failure"),
   });

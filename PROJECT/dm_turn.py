@@ -109,6 +109,10 @@ def build_turn(store: GameStore, scene: Scene, player: str, action: str, *, memo
         player_character = {key: sheet[key] for key in ("name", "species", "archetype", "background", "equipment")}
         player_character["ability_scores"] = dict(zip(ABILITIES, sheet["scores"]))
         player_character["ability_modifiers"] = dict(zip(ABILITIES, sheet["modifiers"]))
+        # SRD 5.2.1 sheets: the DM names a skill the character really has (no guessing).
+        for key in ("skills", "saves", "feats", "proficiency", "speed", "lineage"):
+            if sheet.get(key) is not None:
+                player_character[key] = sheet[key]
     character_memory = store.characters.dm_context(scene, player, audience, tuple(speakers)) or None
     return TurnContext(
         question="Bu duruma göre şu an ne yapılmalı?",
