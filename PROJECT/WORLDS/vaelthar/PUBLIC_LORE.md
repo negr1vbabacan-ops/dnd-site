@@ -2,7 +2,7 @@
 
 Karanlık ve epik fantastik, geç Orta Çağ ve nadir ateşli silahlar. Yaygın ama tehlikeli büyünün bedeli türüne göre değişir. Klasik D&D halkları ve özgün halklar, yöresel adlar ve dil, orta korku ve zaman zaman yüksek gerilim. Dünya çöküşün eşiğinde. Sıradan kişiler efsane olabilir. Tanrıların varlığı gizemli, günlük yaşam devam eder.
 
-Yaygın anlatıya göre gökte beyaz Ael ve altın Veyra vardı. Veyra 1328 yıl önce parçalandı. Kıtalar değişti, kadim uygarlıklar yıkıldı ve doğa yasaları bazı yerlerde bozuldu. Felaketten sonra dev taşlaşmış kalıntılar bulundu. Kimileri onları tanrılara, kimileri daha eski bir uygarlığa bağlar. Krallıklar bu kalıntılar çevresinde yükseldi. Valdren bugün parçalanıyor.
+Yaygın anlatıya göre gökte beyaz Ael ve altın Veyra vardı. Veyra 1328 yıl önce parçalandı. Kıtalar değişti, kadim uygarlıklar yıkıldı ve doğa yasaları bazı yerlerde bozuldu. Felaketten sonra dev taşlaşmış kalıntılar bulundu. Kimileri onları tanrılara, kimileri daha eski bir uygarlığa bağlar. Krallıklar bu kalıntılar çevresinde yükseldi. Veradan bugün parçalanıyor. Bugün 1328 KS (Kırılma Sonrası), Solan Taçlar Çağı'nın 82. yılıdır.
 
 | Çağ | Kamusal zaman |
 | --- | --- |
@@ -11,16 +11,16 @@ Yaygın anlatıya göre gökte beyaz Ael ve altın Veyra vardı. Veyra 1328 yıl
 | Küller Çağı | 1–287, yerleşimler ve yeni büyü gelenekleri |
 | Taçlar Çağı | 288–914, krallıklar, ticaret ve imparatorluk |
 | Ayrılık Çağı | 915–1246, isyanlar, ayrışma ve bağımsızlık |
-| Solan Taçlar Çağı | 1247–1328, çözülme ve büyü kaynaklı tehlike |
+| Solan Taçlar Çağı | 1247–, sürüyor; çözülme ve büyü kaynaklı tehlike |
 
 | Bölge | Kamusal kimlik |
 | --- | --- |
-| Valdren · Caelmont | Merkez, ordu ve bürokrasi, borç/taht krizi |
+| Veradan · Aurelion | Siyasi merkez, ordu ve bürokrasi, borç/taht krizi; taht kalesi Caelmont Aurelion'dadır |
 | Skarvheim · Hrafnvik | Kuzeyin dağ kaleleri, yeminler, klan meclisi, demircilik ve kıtlık |
-| Elarwyn · Lethariel | Batının kadim ormanları, çeşitli halkların meclisleri, değişen doğal denge |
+| Caerwen · Lethariel | Batının kadim ormanları, çeşitli halkların meclisleri, değişen doğal denge |
 | Asterion · Astravel | Doğu, akademiler ve gözlemevleri, soylular, bilgi tekeli ve riskli deneyler |
-| Mirzahar · Zahirem | Güneyin Altın Limanları, ticaret konseyleri, farklı inançlar ve korsanlık |
-| Drael · yıkık eski başkent | Güneydoğu, savaş lordları, kalıntılar ve bağımsız yerleşimler |
+| Mirzahar · Marhaal | Güneyin Altın Limanları, ticaret konseyleri, farklı inançlar ve korsanlık |
+| Drael · Ashkeld, yıkık eski başkent | Güneydoğu, savaş lordları, kalıntılar ve bağımsız yerleşimler |
 
 Altın Taç Kilisesi tanrıların sınamak için sustuğunu öğretir. Köklerin Öğretisi doğayı daha eski ve kutsal görür. Yıldız Gözlemcileri gerçekleri gökte arar. Ataların Yemini ölülerin yaşayanları izlediğini söyler. Sessiz Yol kişinin kendi kaderinden sorumlu olduğunu, tanrıların varlığının kanıtlanamayacağını savunur.
 

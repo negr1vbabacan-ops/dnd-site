@@ -9,7 +9,7 @@ import re
 from reflex import words
 from rules_room import SHEETS
 from v4_turn import REST, ORDERS, FORBIDDEN, bond, committed, departures, format_currency, match_order, mentions, public_line, rental, resting
-from v4_world_lore import PUBLIC_LOCATIONS, format_vaelthar_date
+from v4_world_lore import PUBLIC_LOCATIONS, format_vaelthar_date, format_vaelthar_era
 
 TYPES = {"character", "faction", "location", "item", "concept", "event", "session", "clock", "rumor"}
 BACKGROUND = "Acolyte Artisan Charlatan Criminal Entertainer Farmer Guard Guide Hermit Merchant Noble Sage Sailor Scribe Soldier Wayfarer".split()
@@ -133,7 +133,7 @@ class Campaign:
             session = self.session(data)
             if player == "dm":
                 return dict(links=data.get("links",{}),relations=RELATIONS,version=data["version"], ended=session["ended"], cast=list(self.canon.cast.values()),
-                    day=data.get("day",0), calendar_date=format_vaelthar_date(data.get("day",0)), world_locations=list(PUBLIC_LOCATIONS),
+                    day=data.get("day",0), calendar_date=format_vaelthar_date(data.get("day",0)), calendar_era=format_vaelthar_era(data.get("day",0)), world_locations=list(PUBLIC_LOCATIONS),
                     clocks=[dict(c,filled=data["ticks"].get(k,0)) for k,c in self.canon.clocks.items()],
                     notes=data["notes"], revealed=data["revealed"], known=data["known"],
                     rumors=self.canon.rumors, cards=data["cards"], site=data["site"], sites=REST,
@@ -153,6 +153,7 @@ class Campaign:
                                hp=pc["hp"], max_hp=pc["max_hp"], hit_dice=pc.get("hit_dice",1))
             return dict(card=profile,options=OPTIONS,questions=QUESTIONS,
                 calendar_date=format_vaelthar_date(data.get("day",0)),
+                calendar_era=format_vaelthar_era(data.get("day",0)),
                 world_locations=list(PUBLIC_LOCATIONS),
                 rumors=[self.canon.rumors[k] for k in data["known"] if k in self.canon.rumors],
                 clues=[dict(kind=c["kind"],text=c["text"],revealed=True,visibility="player")
@@ -366,6 +367,7 @@ def public_context(store, scene):
     return {
         "site": REST.get(site_key, site_key),
         "calendar_date": format_vaelthar_date(data.get("day", 0)),
+        "calendar_era": format_vaelthar_era(data.get("day", 0)),
         "known_rumors": rumors,
         "revealed_clues": revealed,
         "closed_npcs": closed_npcs,

@@ -33,29 +33,29 @@ Vaelthar, görkemli geçmişinin kalıntıları üzerinde yaşayan bir dünyadı
 - **Açık yaralar:** evrenin kesin sonu yoktur; süren savaşlar, borçlar ve çatışmalar dünyayı hareketli tutar.
 
 ## 4. Kıta düzeni, yerleşimler ve mesafe
-Kıtanın kuzeyi Skarvheim, batı-güneybatı kıyısı Valdren, iç ve doğuya doğru Asterion ve Elarwyn, güney kıyısı Mirzahar, uzak doğu-güneydoğu Drael'dir.
+Kıtanın kuzeyi Skarvheim, batı-güneybatı kıyısı Veradan, iç ve doğuya doğru Asterion ve Caerwen, güney kıyısı Mirzahar, uzak doğu-güneydoğu Drael'dir.
 
 | Şehir | Bölge | Konum |
 |---|---|---|
-| Korvath | Valdren | Güneybatı kıyı limanı |
-| Aurelion | Valdren | İç Valdren, eski başkent çevresi |
-| Threnn | Valdren–Elarwyn–Asterion sınırı | Kıtanın kavşağı |
-| Ilaurea | Asterion–Elarwyn sınırı | Orman nehrinin kıyısında nehir şehri |
+| Korvath | Veradan | Güneybatı kıyı limanı |
+| Aurelion | Veradan | İç Veradan, eski başkent çevresi |
+| Threnn | Veradan–Caerwen–Asterion sınırı | Kıtanın kavşağı |
+| Ilaurea | Asterion–Caerwen sınırı | Orman nehrinin kıyısında nehir şehri |
 | Pacelia | Mirzahar | Kuzey kıyı lagünü |
 | Stillgard | Skarvheim | Dağ yamacı, kış deposu yolunda |
 
 Yol süreleri (yürüyerek, gün): Korvath–Draskeld 1 · Korvath–Marrowfen 1 · Korvath–Aurelion 7 · Korvath–Threnn 5 · Aurelion–Threnn 3 · Threnn–Ilaurea 3 · Threnn–Stillgard 8 · Threnn–Pacelia 9 · Ilaurea–Kalloros (Asterion) 2 · Korvath–Rothek (Drael kıyısı, deniz yolu) 6.
-Draskeld–Saltholm 6–8 saat · Korvath–Saltholm 4 saat · Korvath–Aldwyn yarım gün.
+Draskeld–Saltholm 6–8 saat · Korvath–Saltholm 4 saat · Korvath–Hallwyn yarım gün.
 
 ## 5. Bölgeler
 Ses ailesi kuralı: bir bölgedeki isimlerin 2/3'ü o ailenin, 1/3'ü dışarıdan (tüccar, göç, evlilik). Her bölgenin tek tepki sözcüğü ve tek küfrü vardır; masada kullanılır.
 
-### Valdren — Görkemin ve yükün merkezi
+### Veradan — Görkemin ve yükün merkezi
 - **Ses:** Sert liman sesleri (k, v, th, r, sk): Korvin, Thrain, Rusk, Draske. Aurelion çevresi: Latin tınısı (-ius, -an, -era).
 - **Gündelik:** Yollar, mahkemeler ve kayıt kuşaklardır işliyor; imparatorluğa bağlı zanaatkâr ile vergi yüzünden dükkân kaybeden yan yana. Çan ücreti her geçişin ritmi. Han ve tuz ticareti dolu.
 - **Gerilimler:** Tuz Ortaklığı ↔ Sump borçluları · imparatorluğun vergi/kayıt yükü ↔ yerel loncalar · Crest'te doğan ayrıcalığı.
 - **Tepki:** "Tolled." (tamam, ödendi) · **Küfür:** "Gate-rot."
-- **Yerler:** Korvath, Aurelion, Marrowfen, Saltholm, Aldwyn Manastırı, Hargate.
+- **Yerler:** Korvath, Aurelion, Marrowfen, Saltholm, Hallwyn Manastırı, Hargate.
 
 ### Skarvheim — Sözlerin ve değişimin kuzeyi
 - **Ses:** İskandinav/Cermen (sert ünsüz + uzun gövde, unvanlı): Ansgar, Torvald, Astrid, Soren, Hesk.
@@ -64,7 +64,7 @@ Ses ailesi kuralı: bir bölgedeki isimlerin 2/3'ü o ailenin, 1/3'ü dışarıd
 - **Tepki:** "Ruun." (olur, yeminli) · **Küfür:** "Oath-ash."
 - **Yerler:** Stillgard, Tolmund (kış ambarı şehri), Skaldholm.
 
-### Elarwyn — Ormanın içindeki farklı yaşamlar
+### Caerwen — Ormanın içindeki farklı yaşamlar
 - **Ses:** Kelt/Gal tınısı (-wen, -och, -ryn, dd): Tegwen, Brannoch, Cadryn, Orlwyn.
 - **Gündelik:** Keresteciler, avcılar, eski yolları kullanan tüccarlar, araştırmacılar ve kuşaklardır orman içinde yaşayan topluluklar. Aynı köyde orman bazıları için yuva, bazıları için ticaret yolu, bazıları için korkulan sınır. Her sahne yeşil orman değil: açık yollar, bataklık kıyıları, eski taş yapılar.
 - **Gerilimler:** Kereste hakkı ↔ eski yol bekçileri · orman evleri ↔ dışarıdan gelen "burs" toplayıcıları · sınır köyleri ↔ Threnn'in vergi toplayıcıları.
@@ -116,7 +116,7 @@ Ses ailesi kuralı: bir bölgedeki isimlerin 2/3'ü o ailenin, 1/3'ü dışarıd
 | Kesikler | Gönüllü | Cevap Bekleyenler | Stillgard kampı, gezici kesme evleri |
 | Armağanı Alanlar | Gizli bağışçı, ritüel ücreti | Mirasçılar | Hollowspire (Drael) |
 | Unutmayanlar | Şantaj, baskı | Tahtasızlar, Adı Silinenler | Memoria Vault (Asterion) |
-| Mirasçılar | Himaye edilen büyücülerin hizmeti | Armağanı Alanlar, Soy Tanıkları | Halcyon Collegium (cephe, Asterion); Greywood Lodge (Elarwyn) |
+| Mirasçılar | Himaye edilen büyücülerin hizmeti | Armağanı Alanlar, Soy Tanıkları | Halcyon Collegium (cephe, Asterion); Greywood Lodge (Caerwen) |
 `[dm]` Kurumların zayıf noktaları: DM_SECRETS §8.
 Gerilim: Armağanı Alanlar ↔ Mirasçılar doğrudan düşman; Tahtasızlar (yok eder) ↔ Unutmayanlar (saklar); Cevap Bekleyenler ↔ Kesikler aynı kişileri zıt amaçla hedefler.
 
@@ -142,7 +142,7 @@ Fiyat çıpaları: çan ücreti 1 chime · han yatak (ortak oda) 1 mark · işç
 Gelir kaynakları: tuz, balık yağı, kereste, kayıt harcı, bedel ticareti, kiralık ateş, cenaze ve haber taşıma.
 
 ## 10. Takvim ve bayramlar
-Yıl 360 gün, 4 mevsim (kış, ilkbahar, yaz, sonbahar), her mevsim 3 ay; ay adları açık (oyun içinde "mevsimin ikinci ayı" denir). Günümüz: **Solan Taçlar 212. yıl** (öneri).
+Yıl 360 gün, 4 mevsim (kış, ilkbahar, yaz, sonbahar), her mevsim 3 ay; ay adları açık (oyun içinde "mevsimin ikinci ayı" denir). Günümüz: **1328 KS** (Kırılma Sonrası), **Solan Taçlar Çağı'nın 82. yılı** (KN01 / DX01). Çağ 1247'de başladı ve sürüyor. Oyun içi tarih biçimi: `1328 KS · Kış · Frostwake 1`.
 | Bayram | Mevsim | Yer ve kurum | Ne yapar |
 |---|---|---|---|
 | **Sealfast** | İlkbahar | Aurelion, Soy Tanıkları | Yıllık tasdik; tüm kayıtlar yenilenir; kuyruklar, rüşvet, sahte belge |
@@ -165,7 +165,7 @@ Kural: Bir haber, doğrulanana kadar her duraktan biraz değişir.
 | Sessiz Çağ | Yazı ve yollar bırakıp kaybolan uygarlıklar | Yolların altında hâlâ kazı yapılıyor; kalıntı ticareti |
 | Büyük Kırılma | Bir gece gökyüzü kızıl yandı, haritalar değişti | Hiçbir halkın anlatısı tutmuyor; herkes kayıt tutma saplantısında |
 | Küller Çağı | Yeniden yerleşen topluluklar halka, mühür, defter icat etti | Borç ve kayıt, hukukun temeli |
-| Taçlar Çağı | Valdren yolları, ticaret, ilk geçiş ücretleri | Çan sistemi ve ücretli kapılar |
+| Taçlar Çağı | Veradan yolları, ticaret, ilk geçiş ücretleri | Çan sistemi ve ücretli kapılar |
 | Ayrılık Çağı | İsyanlar, bağımsızlık savaşları, ücretsiz kalan askerler | Sözleşmeli lonca düzeni (Draskeld gibi) |
 | Solan Taçlar | Eski otoriteler zorlanıyor | Vergi ve kayıt zorunluluğu artıyor; bedel ticareti büyüyor |
 `[dm]` Büyük Kırılma ve Sessiz Çağ'ın gerçeği: DM_SECRETS §1.
@@ -179,15 +179,15 @@ Her silah elle yapılır, ustasının mührünü taşır; fabrika yok. Barut min
 - Yasaklar: çanı çalmadan geçmek; ölü taşıyıcıya dokunmak; taşıyıcıya yüksek sesle "hasta mısın?" demek.
 - Deyimler: "Çan ödenmiş, yük ödenmemiş." / "Kimsenin gölgesi borçsuz değildir."
 - Söylentiler: (1) Sump'ta hiç hastalanmayan bir taşıyıcı var. (2) Crest'te bir evde geceleri çocuk sesi duyuluyor ama kayıtta çocuk yok. (3) Slips'e gelen tabut yazan ağırlıktan hafif. (4) Aurelion tasdikçileri kayıt dışı büyücü bulana ödül veriyor. (5) Bir adam iskelede adını bıraktı; ertesi gün borcu silindi, alacaklısının eli kırık bulundu.
-**Çevre:** Saltholm Tuz Ocağı (4 saat; borçlular sürülür, işçilerin yarısı Bedel Taşıyıcısı) · Aldwyn Manastırı (yarım gün; ölmek üzere olanları ve yolcuyu kabul eder) · Marrowfen (bir gün; balıkçı/kömürcü köyü, Ölü Taşıyıcıları molası, Adı Silinenler sığınağı) · **Draskeld Kalesi** (1 gün kuzeydoğu; Wetholt Sırtı; yağmur ve zincir halkaları imzası).
+**Çevre:** Saltholm Tuz Ocağı (4 saat; borçlular sürülür, işçilerin yarısı Bedel Taşıyıcısı) · Hallwyn Manastırı (yarım gün; ölmek üzere olanları ve yolcuyu kabul eder) · Marrowfen (bir gün; balıkçı/kömürcü köyü, Ölü Taşıyıcıları molası, Adı Silinenler sığınağı) · **Draskeld Kalesi** (1 gün kuzeydoğu; Wetholt Sırtı; yağmur ve zincir halkaları imzası).
 
 ## 15. Çakışma kontrolü (Velutan, V3 §11 biçimi)
 Kontrol listesi: Velutan wiki dizini (velutan.com.tr/kayit) ve dökümlerden çıkan adlar.
 | Ad / kavram | Risk | Velutan'daki yakın | Öneri |
 |---|---|---|---|
-| Valdren (bölge) | Orta | Valdrek (obsidyen ırk) | İstenirse **Veradan**'a çevir; onay bekliyor |
-| Elarwyn (bölge) | Orta | Eliar Ormanı | İstenirse **Caerwen**'e çevir; onay bekliyor |
-| Aldwyn Manastırı | Düşük–Orta | Lord Aldor, Aldorun Vasiyeti | İstenirse **Hallwyn** |
+| Valdren → **Veradan** (bölge) | Orta | Valdrek (obsidyen ırk) | Uygulandı (KN03 / DX02) |
+| Elarwyn → **Caerwen** (bölge) | Orta | Eliar Ormanı | Uygulandı (KN03 / DX02) |
+| Aldwyn → **Hallwyn** Manastırı | Düşük–Orta | Lord Aldor, Aldorun Vasiyeti | Uygulandı (KN03 / DX02) |
 | Kalloros, Ismara, Theodis, Pherros | Yok | — | — |
 | Tessarim, Anouvar, Marhaal, Sulveth, Ibrevi | Yok | Z/Q ile başlayan adlar bilerek kaçınıldı (Zahid, Zarkel, Qasaar) | — |
 | Rothek, Ashald, Verrick, Tolmund | Yok | — | — |
@@ -195,8 +195,8 @@ Kontrol listesi: Velutan wiki dizini (velutan.com.tr/kayit) ve dökümlerden ç�
 | Wetholt Sırtı (Draskeld) | Yok | "Gri Dağlar"dan kaçınıldı | — |
 | Sealfast, Tollrest, Hollowtide, Longquiet | Yok | — | — |
 | chime, mark, sovrel | Yok | — | — |
-| Hargate, Dagan Darrow, Osk Brandt (V3 önerileri) | Düşük | Kırşil, Bran/Bram karışıklığı | Onaylanınca uygula |
+| Hargate, Dagan Darrow, Osk Brandt (V3 önerileri) | Düşük | Kırşil, Bran/Bram karışıklığı | Onaylandı, aynen (KN03) |
 İsim kuralı: yeni isimlerde Türkçe kök yok (kurum adları anlatım terimi olarak Türkçe kalır).
 
 ## 16. Açık işler
-Ay adları (12) · Aurelion ve Asterion ayrıntılı harita · Saltholm, Aldwyn, Marrowfen yer sayfaları · Corwin'in kaderi (DM kararı).
+Aurelion ve Asterion ayrıntılı harita · Saltholm, Hallwyn, Marrowfen yer sayfaları · Corwin'in kaderi (DM kararı).
