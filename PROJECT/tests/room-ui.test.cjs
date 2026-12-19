@@ -80,3 +80,16 @@ test("the microphone measures inside a worker, not a page timer", () => {
   assert.match(mic, /current\.levelTicker = ticker\(/);
   assert.match(mic, /getFloatTimeDomainData\(buffer\)[\s\S]{0,900}current\.levelTicker/);
 });
+
+test("a provider 503 shows a Turkish wait notice and retries once without locking the room", () => {
+  assert.match(js, /response\.headers\?\.get\?\.\("Retry-After"\)/, "request() exposes Retry-After");
+  assert.match(js, /error\.status === 503 && error\.retryAfter && !autoRetry/, "only one automatic retry");
+  assert.match(js, /Anlatım sağlayıcısı yoğun\. Hamlen kayıtlı; /);
+  assert.match(js, /otomatik yeniden denenecek\./);
+  // The retry is a timer, not an await inside sendTableTurn, so `busy` is released
+  // in finally and the room stays usable while it waits.
+  assert.match(js, /providerRetryTimer = setTimeout\(/);
+  assert.match(js, /if \(busy \|\| failedTableMessage\?\.signature !== signature \|\| currentScene\(\)\?\.id !== sceneKey\) return;/);
+  assert.match(js, /msg\.type === "dm_retry"/, "server-side backoff is announced while busy");
+  assert.match(js, /DM turu yeniden deneniyor \("/);
+});

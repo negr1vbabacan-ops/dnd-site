@@ -2,7 +2,7 @@
 import base64
 import logging
 import os
-from asyncio import wait_for
+from asyncio import sleep, wait_for
 from time import monotonic
 
 import httpx
@@ -16,6 +16,11 @@ LOG = logging.getLogger("vaelthar.voice")
 REQUEST_TIMEOUT = 9.0
 QUOTA_COOLDOWN = 25      # three requests per minute on the free tier
 TRANSIENT_COOLDOWN = 20  # a timeout says nothing about the account
+# A fast 503 ("overloaded") usually clears in under a second: one retry inside the
+# same 9 s budget beats dropping straight to the Fish/local voice for 20 s.
+OVERLOADED_STATUS = 503
+OVERLOADED_BACKOFF = 0.6
+MAX_ATTEMPTS = 2
 
 
 def failure_reason(error) -> str:
@@ -52,11 +57,21 @@ class GeminiVoice:
             "generation_config": {"speech_config":[
                 {"voice": gemini_voice_name(voice if voice is not None else os.environ.get("VAELTHAR_GEMINI_VOICE"))}]},
         }
+        started = monotonic()
         try:
             async with httpx.AsyncClient(trust_env=False, follow_redirects=False) as client:
-                response = await wait_for(client.post("https://generativelanguage.googleapis.com/v1beta/interactions",
-                                          headers={"x-goog-api-key":key}, json=body), REQUEST_TIMEOUT)
-                response.raise_for_status()
+                for attempt in range(MAX_ATTEMPTS):
+                    budget = REQUEST_TIMEOUT - (monotonic() - started)
+                    response = await wait_for(client.post("https://generativelanguage.googleapis.com/v1beta/interactions",
+                                              headers={"x-goog-api-key":key}, json=body), budget)
+                    if (response.status_code == OVERLOADED_STATUS and attempt + 1 < MAX_ATTEMPTS
+                            and REQUEST_TIMEOUT - (monotonic() - started) > OVERLOADED_BACKOFF + 2):
+                        # The failed attempt is discarded; nothing from it is played.
+                        LOG.warning("gemini_tts_provider_error: sağlayıcı hatası (503), yeniden deneniyor")
+                        await sleep(OVERLOADED_BACKOFF)
+                        continue
+                    response.raise_for_status()
+                    break
             audio = wav_data(response.json())
             if audio and len(audio) < 3_000_000 and playable_wav(audio):
                 return audio
