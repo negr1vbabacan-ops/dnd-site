@@ -6,3 +6,30 @@ _current = os.environ.get("PYTHONPATH", "")
 _parts = [p for p in _current.split(os.pathsep) if p] if _current else []
 if _PROJECT_DIR not in _parts:
     os.environ["PYTHONPATH"] = os.pathsep.join([_PROJECT_DIR, *_parts])
+
+
+# CI'da (VAELTHAR_BLOCK_NETWORK=1) dış ağa çıkış yasak: testler gerçek sağlayıcılara
+# (bulut DM, TTS, STT) gitmemeli, hepsi taklit edilmeli. Yalnız yerel adreslere izin var.
+if os.environ.get("VAELTHAR_BLOCK_NETWORK") == "1":
+    import socket
+
+    _LOCAL = {"localhost", "127.0.0.1", "::1", "testserver"}
+    _real_connect = socket.socket.connect
+    _real_getaddrinfo = socket.getaddrinfo
+
+    def _host(address):
+        return address[0] if isinstance(address, tuple) else address
+
+    def _guarded_connect(self, address):
+        host = _host(address)
+        if isinstance(host, str) and host not in _LOCAL and self.family != socket.AF_UNIX:
+            raise RuntimeError(f"Testte dış ağ çağrısı engellendi: {address!r}")
+        return _real_connect(self, address)
+
+    def _guarded_getaddrinfo(host, *args, **kwargs):
+        if host not in _LOCAL and host is not None:
+            raise RuntimeError(f"Testte dış ağ çözümlemesi engellendi: {host!r}")
+        return _real_getaddrinfo(host, *args, **kwargs)
+
+    socket.socket.connect = _guarded_connect
+    socket.getaddrinfo = _guarded_getaddrinfo
