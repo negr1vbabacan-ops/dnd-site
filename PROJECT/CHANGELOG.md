@@ -1,5 +1,11 @@
 # Değişiklik kaydı
 
+## 2026-12-19 · İlk oturum öncesi: DM tur kaydı, prompt injection savunması, oturum sonu anketi
+
+**DM tur kaydı (YH09):** `dm_turn_log.py` DM kararını sarar ve her turu `PLAYTEST_LOGS/dm_turns.jsonl`'a yazar: sağlayıcı/model, süre, token, deneme, yedeğe düşme, hata, prompt sürümü, hafıza/karar kimlikleri. Taşıyıcı ölçümleri `METRICS_SINK` ile yalnız o turun satırına düşer; ücretsiz sağlayıcı zinciri (`PROVIDER_USED_LISTENER`) varsa turu yazan halka da eklenir. Özet: `tools/dm_turn_report.py`.
+**Prompt injection:** sistem mesajına oyuncu metninin talimat olmadığını söyleyen kural, şüpheli girdide `input_scope`, çıktıda talimat/bağlam sızıntısı veya rolden çıkma görülürse yanıt geçersiz (`eval_adapter.check_injection`). Başka oyuncunun secret'ı yapısal olarak bağlama girmez; bunu kanıtlayan test eklendi. Eval paketine DM-020…027; bilerek bozuk yanıt kullanan senaryolar `mock_only` ve canlı koşuda atlanır (DM-014 dahil).
+**Oturum sonu anketi (YH13 + B6):** masada **Anket** paneli, `/api/survey`, DM için yalnız özet `/api/dm/survey`; yanıtlar `PLAYTEST_LOGS/surveys.jsonl`'da kalıcı. Özet ve B6 ölçütü: `tools/survey_report.py`. [Kullanım](START_ROOM.md)
+
 ## 2026-12-19 · Session 0 belgesi ve DM masa zevki senaryoları
 
 `PROJECT/SESSION_0.md` eklendi: lobideki Session 0 ekranının dört bölümünü (karakter kâğıdı, hook/secret/NPC bond, bond turu, masa güvenliği) ve DM'in masaya sözünü oyuncuya açık dille anlatır; ilk satır hook cümlesidir. DM eval paketine DM-015…DM-019 eklendi (başarısız zarın somut sahne olması, NPC'nin atışmaya cevabı, küçük sıcak ayrıntı, kalıp cümlesiz somut anlatım, kararın görünür sonucu). `eval_adapter.py` artık "AI slop" belirtilerini de denetler: seçenek listesi, "Ne yaparsınız?" kuyruğu, kalıp cümle, aşırı uzun anlatım ve senaryoya özel `style` kuralları. Oyuncu görünür çalışma zamanı kodu değişmedi.

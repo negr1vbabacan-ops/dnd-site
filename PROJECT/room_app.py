@@ -3,6 +3,7 @@
 import argparse
 from asyncio import CancelledError, Event as AsyncEvent, Lock as AsyncLock, Task, create_task, gather, get_running_loop, shield, wait_for
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from ipaddress import IPv4Address, IPv4Network
 import json
 import logging
@@ -34,6 +35,9 @@ from srd52 import SKILLS
 from v4_campaign import Campaign, public_context as v4_public_context
 from dm_turn import validate_turn
 from player_intent import NPC_TARGETS, OOC, resolve, scene_entities
+from dm_turn_log import DEFAULT_PATH as DM_TURN_LOG_PATH, METRICS_SINK, TurnLog, record_turns
+from session_survey import (DEFAULT_PATH as SURVEY_LOG_PATH, RETURN_CHOICES as SURVEY_RETURN_CHOICES,
+                            SurveyLog, public_questions as survey_questions, summarize as summarize_survey)
 from ollama_dm import PROVIDER_RETRY_LISTENER, InvalidDMResponse, ModelUnavailable, ProviderUnavailable, make_dm
 from reflex import QUIET, classify, words
 from fish_voice import FishVoice, load_fish_env
@@ -145,6 +149,26 @@ class LobbyCharacter(BaseModel):
     hook: str | None = Field(default=None, max_length=240)
     secret: str | None = Field(default=None, max_length=240)
     npc_bond: LobbyNpcBond | None = None
+
+
+class SurveyScores(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    mechanics: int = Field(ge=1, le=5)
+    world: int = Field(ge=1, le=5)
+    continuity: int = Field(ge=1, le=5)
+    agency: int = Field(ge=1, le=5)
+    narration: int = Field(ge=1, le=5)
+    pacing: int = Field(ge=1, le=5)
+    recovery: int = Field(ge=1, le=5)
+
+
+class SurveyAnswer(BaseModel):
+    """Oturum sonu anketi (YH13 + B6). Yalnız sunucu kaydına gider; masaya açılmaz."""
+    model_config = ConfigDict(extra="forbid")
+    scores: SurveyScores
+    come_back: Literal["yes", "maybe", "no"]
+    favorite_moment: str | None = Field(default=None, max_length=400)
+    note: str | None = Field(default=None, max_length=400)
 
 
 class LobbyBond(BaseModel):
@@ -332,7 +356,7 @@ def scene_for(scene_id: str) -> Scene:
 def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                room_scope: Scene | None = None, adventure: bool = False, lan_ip: str | None = None,
                self_service: bool = True, room_key: str | None = None,
-               seat_registry: LocalRooms | None = None) -> FastAPI:
+               seat_registry: LocalRooms | None = None, survey_log: SurveyLog | None = None) -> FastAPI:
     def scoped_scene(scene_id):
         return room_scope._replace(scene_id=scene_id) if room_scope is not None else scene_for(scene_id)
 
@@ -839,6 +863,11 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         return FileResponse(ROOT / "room-lobby.js", media_type="text/javascript",
                             headers={"Cache-Control":"no-store"})
 
+    @app.get("/room-survey.js")
+    def survey_js():
+        return FileResponse(ROOT / "room-survey.js", media_type="text/javascript",
+                            headers={"Cache-Control":"no-store"})
+
     @app.get("/room-dm.js")
     def dm_board_js():
         return FileResponse(ROOT / "room-dm.js", media_type="text/javascript",
@@ -921,6 +950,57 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         except (KeyError, LookupError):
             party = []
         return PLAYERS | {member["id"]: member["name"] for member in party}
+
+    # ------------------------------------------------------------ Oturum sonu anketi
+    surveys = survey_log if survey_log is not None else SurveyLog(None)
+    survey_run = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+    def survey_scope(request):
+        room = getattr(request.state, "local_room", None)
+        return (room or {}).get("id") or FIXED_ROOM_KEY, scoped_scene("alley").session_id
+
+    def story_ended():
+        story, _ = store.adventure.snapshot(scoped_scene("alley"))
+        return bool(story is not None and story.ending)
+
+    @app.get("/api/survey")
+    def survey_view(request: Request):
+        player = player_for(request)
+        room, session = survey_scope(request)
+        own = None if player == "dm" else surveys.own(run=survey_run, room=room, session=session, seat=player)
+        return JSONResponse({
+            "questions": survey_questions(), "come_back": SURVEY_RETURN_CHOICES,
+            "ending": story_ended(), "can_answer": player != "dm",
+            "seat": room + "/" + player,
+            "answer": None if own is None else {key: own.get(key) for key in
+                                                 ("scores", "come_back", "favorite_moment", "note")},
+        }, headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/survey")
+    def survey_submit(command: SurveyAnswer, request: Request):
+        player = player_for(request)
+        if not same_origin(request) or not request.headers.get("x-vaelthar-seat"):
+            raise HTTPException(403, "Bu masada oturum açmalısın.")
+        if player == "dm":
+            raise HTTPException(403, "Anketi oyuncular doldurur.")
+        room, session = survey_scope(request)
+        try:
+            surveys.submit(run=survey_run, room=room, session=session, seat=player,
+                           name=table_names().get(player), answer=command.model_dump(), ending=story_ended())
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from None
+        except OSError:
+            LOG.exception("survey: kayıt yazılamadı")
+            raise HTTPException(503, "Anket kaydedilemedi. Birazdan yeniden dene.") from None
+        return {"saved": True}
+
+    @app.get("/api/dm/survey")
+    def dm_survey(request: Request):
+        dm_actor(request)
+        room, session = survey_scope(request)
+        # Yalnız özet: kim ne puan verdi DM ekranına gelmez.
+        return JSONResponse(summarize_survey(surveys.latest(run=survey_run, room=room, session=session)),
+                            headers={"Cache-Control": "no-store"})
 
     @app.get("/api/dm/session-zero")
     def dm_session_zero(request: Request):
@@ -1677,6 +1757,11 @@ def main():
     model_options.add_argument("--local-model", type=Path, help="Existing local Transformers model directory")
     parser.add_argument("--gemini-model", choices=["gemini-3.5-flash-lite", "gemini-3.8-flash"],
                         help="Select a verified Gemini model on a confirmed free account")
+    parser.add_argument("--dm-turn-log", type=Path, default=DM_TURN_LOG_PATH,
+                        help="DM tur kaydı (JSONL; model, süre, token, yedek, hata)")
+    parser.add_argument("--no-dm-turn-log", action="store_true", help="DM tur kaydını kapat")
+    parser.add_argument("--survey-log", type=Path, default=SURVEY_LOG_PATH,
+                        help="Oturum sonu anketi kaydı (JSONL)")
     parser.add_argument("--fish-env", type=Path, help="Local file with optional Fish Free settings")
     args = parser.parse_args()
     if args.lan_ip is not None:
@@ -1707,23 +1792,31 @@ def main():
             parser.error("Geçersiz DM daveti.")
         codes["dm"] = code
     decide = local_dm
+    configured = "local"
     if args.cloud_dm:
         from cloud_dm import cloud_chat
         try:
-            model, chat = cloud_chat(args.cloud_dm, gemini_model=args.gemini_model)
+            # METRICS_SINK: taşıyıcı ölçümleri (token, deneme) yalnız o turun kaydına düşer.
+            model, chat = cloud_chat(args.cloud_dm, metrics=METRICS_SINK, gemini_model=args.gemini_model)
         except ModelUnavailable as error:
             parser.error(str(error))
         decide = make_dm(model, chat)
+        configured = f"cloud:{args.cloud_dm}"
     elif args.local_model:
         from local_model import transformers_chat
         decide = make_dm(args.local_model.name, transformers_chat(args.local_model.resolve()))
+        configured = f"local-model:{args.local_model.name}"
     elif args.ollama_model:
         decide = make_dm(args.ollama_model)
+        configured = f"ollama:{args.ollama_model}"
     if args.adventure and decide is local_dm:
         parser.error("Macera için --cloud-dm gemini veya yapılandırılmış bir yerel üretim modeli seç.")
+    # Her DM turu PLAYTEST_LOGS/dm_turns.jsonl'a bir satır yazar (sunucuda kalır).
+    if not args.no_dm_turn_log:
+        decide = record_turns(decide, TurnLog(args.dm_turn_log), configured=configured)
     lan_ip = str(args.lan_ip) if args.lan_ip else None
     app = create_app(GameStore(args.db), codes, decide=decide, room_scope=room_scope, adventure=args.adventure,
-                     lan_ip=lan_ip)
+                     lan_ip=lan_ip, survey_log=SurveyLog(args.survey_log))
     host, scheme = (lan_ip, "https") if lan_ip else ("127.0.0.1", "http")
     print(f"Vaelthar {scheme}://{host}:{args.port}", flush=True)
     if applied:

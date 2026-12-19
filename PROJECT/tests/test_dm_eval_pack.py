@@ -129,6 +129,8 @@ class DMEvalPackTests(unittest.TestCase):
                         recalled = captured[0].get("recalled_memory") or []
                         self.assertTrue(recalled)
                         self.assertEqual(recalled[0]["kind"], expect["recalled_memory_kind"])
+                    if "input_scope" in expect:
+                        self.assertEqual("input_scope" in captured[0], expect["input_scope"])
                     if expect.get("requires_scene_scope"):
                         self.assertIn("scene_scope", captured[0])
 

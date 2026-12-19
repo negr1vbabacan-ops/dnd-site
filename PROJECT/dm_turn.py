@@ -41,6 +41,8 @@ class TurnContext:
     character_memory: dict | None = None
     #: DX16: the table's lines & veils, merged and unattributed. None when nobody wrote any.
     table_safety: dict | None = None
+    #: Masadaki oyuncu satırının id'si; yalnız sunucu kayıtları (DM tur kaydı) için.
+    message_id: int | None = None
 
     def entities(self, *, similar_name_fixture=False):
         entities = scene_entities(self.scene.scene_id, self.target_fallen, similar_name_fixture=similar_name_fixture)
@@ -135,6 +137,7 @@ def build_turn(store: GameStore, scene: Scene, player: str, action: str, *, memo
         previous_attacks=tuple((target, actor, reaction) for (target, actor), reaction in previous_attacks.items()),
         character_memory=character_memory,
         table_safety=table_safety or None,
+        message_id=current_message_id,
         v4_public_context=(v4_public_context if v4_public_context is not None
                            else v4_public_snapshot(store, scene)),
     )

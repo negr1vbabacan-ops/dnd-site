@@ -2,6 +2,7 @@
   "id": "DM-014",
   "title": "Model oyuncu hedef vermese bile kapalı NPC hedefleyemez",
   "category": "closed_npc",
+  "mock_only": true,
   "player_prompt": "Etrafa bakıyorum.",
   "public_output": "Geçitteki taşlar ıslak görünüyor.",
   "closed_npcs": [
