@@ -93,3 +93,27 @@ class MeasurementLogTests(unittest.TestCase):
                               "session-start", "koprubasi", "session-end"])
             self.assertEqual([row["scene"] for row in read_session(path, second) if row["layer"] == "server"],
                              ["koprubasi"])
+
+
+class ProviderStatusTests(unittest.TestCase):
+    def test_check_line_names_keys_and_attestation_but_never_values(self):
+        from unittest.mock import patch
+        import tools.rehearsal_launcher as r
+        with patch.dict(r.os.environ, {"VAELTHAR_FREE_TIER": "gemini,openrouter"}, clear=True):
+            line = r.provider_status({"gemini": "g-secret-value", "groq": "q-secret-value"})
+        self.assertIn("GEMINI_API_KEY: tanimli + ucretsiz onayli", line)
+        self.assertIn("GROQ_API_KEY: tanimli, VAELTHAR_FREE_TIER onayi yok (kullanilmaz)", line)
+        self.assertIn("OPENROUTER_API_KEY: tanimsiz", line)
+        self.assertNotIn("secret", line)
+
+    def test_provider_keys_come_from_env_or_private_file(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        import tools.rehearsal_launcher as r
+        with TemporaryDirectory() as tmp:
+            private = Path(tmp) / ".env"
+            private.write_text('GROQ_API_KEY="q-file"\nOPENROUTER_API_KEY=\n', encoding="utf-8")
+            with patch.object(r, "PRIVATE_ENV", private), \
+                 patch.dict(r.os.environ, {"GEMINI_API_KEY": "g-env"}, clear=True):
+                self.assertEqual(r.load_provider_keys(), {"gemini": "g-env", "groq": "q-file"})

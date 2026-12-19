@@ -88,7 +88,20 @@ function updatePointBudget() {
   const fields = characterForm.elements;
   const scores = Object.keys(abilityLabels).map(key => fields[key].valueAsNumber);
   let valid, text;
-  if (fields.method.value === "standard_array") {
+  const rolled = characterOptions.rolled;
+  const rolling = fields.method.value === "rolled";
+  byId("rolled-scores").hidden = !rolling;
+  byId("roll-scores").hidden = Boolean(rolled);
+  byId("rolled-values").textContent = rolled ? "Atılan skorlar: " + [...rolled].sort((a, b) => b - a).join(", ") : "";
+  for (const key of Object.keys(abilityLabels)) {
+    fields[key].min = rolling ? 3 : 8;
+    fields[key].max = rolling ? 18 : 15;
+  }
+  if (rolling) {
+    const want = (rolled || []).slice().sort((a, b) => a - b).join();
+    valid = Boolean(rolled) && [...scores].sort((a, b) => a - b).join() === want;
+    text = rolled ? (valid ? "4d6" : "atılan skorları birer kez kullan") : "önce zar at";
+  } else if (fields.method.value === "standard_array") {
     const sorted = [...scores].sort((a, b) => b - a);
     valid = characterOptions.standard_array.every((value, index) => sorted[index] === value);
     text = valid ? "Standard Array" : characterOptions.standard_array.join(", ") + " birer kez";
@@ -150,6 +163,7 @@ function updateSkillChoices() {
   const feats = [background.feat, ...(species.feat ? [fields.species_feat.value] : [])];
   const featBox = byId("feat-skills");
   featBox.replaceChildren();
+  renderMagicInitiate(feats);
   const picks = feats.filter(feat => feat === "skilled").length * characterOptions.skilled_picks;
   for (let slot = 1; slot <= picks; slot++) {
     const label = skillSelect("feat_skill_" + slot, "Skilled " + slot, Object.keys(characterOptions.skills), taken);
@@ -159,6 +173,54 @@ function updateSkillChoices() {
     taken.add(select.value);
   }
 }
+
+/* Magic Initiate (SRD 5.2.1): two cantrips and one level 1 spell from the feat's
+   list, plus the spellcasting ability. Choices survive a re-render. */
+function renderMagicInitiate(feats) {
+  const lists = feats.filter(feat => feat.startsWith("magic_initiate_")).map(feat => feat.split("_").pop());
+  const box = byId("magic-initiate-lists");
+  const previous = Object.fromEntries([...box.querySelectorAll("select")].map(select => [select.name, select.value]));
+  box.replaceChildren();
+  byId("magic-initiate").hidden = !lists.length;
+  for (const name of lists) {
+    const spells = characterOptions.spell_lists[name];
+    const grid = document.createElement("div");
+    grid.className = "creator-grid";
+    const field = (key, label, options) => {
+      const wrapper = document.createElement("label");
+      wrapper.lang = "en";
+      const select = document.createElement("select");
+      select.name = "mi_" + name + "_" + key;
+      select.required = true;
+      selectOptions(select, options);
+      if (Object.hasOwn(options, previous[select.name])) select.value = previous[select.name];
+      wrapper.append(label, select);
+      grid.append(wrapper);
+      return select;
+    };
+    const title = name[0].toUpperCase() + name.slice(1);
+    const first = field("cantrip_1", title + " cantrip 1", spells.cantrips);
+    const second = field("cantrip_2", title + " cantrip 2", spells.cantrips);
+    if (second.value === first.value) second.selectedIndex = (first.selectedIndex + 1) % second.options.length;
+    field("spell", title + " level 1 spell", spells.level1);
+    field("ability", "Spellcasting ability", Object.fromEntries(characterOptions.mi_abilities.map(key => [key, abilityLabels[key]])));
+    box.append(grid);
+  }
+}
+
+byId("roll-scores").addEventListener("click", async () => {
+  const scene = state?.scenes?.find(item => item.id === "alley");
+  if (!scene) return;
+  try {
+    const result = await request(scenePath(scene) + "/rules/roll-scores", {});
+    characterOptions.rolled = result.scores;
+    const fields = characterForm.elements;
+    [...result.scores].sort((a, b) => b - a).forEach((score, index) => { fields[Object.keys(abilityLabels)[index]].value = score; });
+    updatePointBudget();
+  } catch (error) {
+    byId("character-feedback").textContent = error.message || "Zarlar atılamadı.";
+  }
+});
 
 function updateCharacterChoices() {
   const fields = characterForm.elements;
@@ -190,6 +252,7 @@ characterForm.addEventListener("input", event => {
 });
 characterForm.addEventListener("change", event => {
   if (["archetype", "background", "boost", "species", "bonus_mode"].includes(event.target.name)) updateCharacterChoices();
+  else if ((event.target.name || "").startsWith("mi_")) return;
   else if (event.target.name === "method") updatePointBudget();
   else if (event.target.tagName === "SELECT" && /skill|species_feat/.test(event.target.name)) updateSkillChoices();
 });
@@ -282,6 +345,10 @@ function renderParty(rules) {
     ...(sheet.proficiency ? [["Proficiency Bonus", "+" + sheet.proficiency], ["Speed", sheet.speed + " ft"],
       ["Skills", sheet.skills.join(", ")], ["Origin feat", sheet.feats.join(", ")], ["Tool", sheet.tool],
       ["Traits", sheet.traits.join(", ")]] : []),
+    ...(sheet.breath_type ? [["Breath Weapon", sheet.breath_type + " · " + sheet.breath + " kullanım"]] : []),
+    ...(sheet.relentless ? [["Relentless Endurance", "hazır"]] : []),
+    ...(sheet.magic_initiate || []).map(choice => ["Magic Initiate (" + choice.list + ")",
+      choice.cantrips.join(", ") + " · " + choice.spell + (sheet.free_casts?.[choice.spell.toLowerCase().replaceAll(" ", "_")] ? " (ücretsiz 1)" : "")]),
     ...abilities.map((name, index) => {
       const modifier = sheet.modifiers[index];
       const signed = modifier >= 0 ? "+" + modifier : modifier;
@@ -534,6 +601,8 @@ function render() {
   for (const spell of ["fire_bolt", "cure_wounds"]) {
     action.querySelector('option[value="' + spell + '"]').disabled = Boolean(rules && !rules.spells?.includes(spell));
   }
+  action.querySelector('option[value="breath_weapon"]').disabled = !rules?.sheet?.breath;
+  byId("rules-rest").hidden = !rules || !gameMaster || rules.combat;
   if (action.selectedOptions[0]?.disabled) {
     action.value = "attack";
     action.dispatchEvent(new Event("change", { bubbles: true }));
@@ -707,6 +776,7 @@ byId("rules-start").addEventListener("submit", event => {
   rulesSend("start", { distance: Number(new FormData(event.currentTarget).get("distance")) });
 });
 byId("rules-check").addEventListener("click", () => rulesSend("check"));
+byId("rules-rest").addEventListener("click", () => rulesSend("rest"));
 byId("rules-offer").addEventListener("submit", event => {
   event.preventDefault();
   const fields = new FormData(event.currentTarget);
