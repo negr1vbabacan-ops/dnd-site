@@ -16,7 +16,7 @@ if str(PROJECT_DIR) not in sys.path:
     sys.path.insert(0, str(PROJECT_DIR))
 
 from adventure import StoryState  # noqa: E402
-from cloud_dm import cloud_chat  # noqa: E402
+from cloud_dm import cloud_chat, link_chat  # noqa: E402
 from d20_odds import AttackOdds  # noqa: E402
 from dm_turn import TurnContext  # noqa: E402
 import eval_adapter  # noqa: E402
@@ -82,7 +82,7 @@ def _attach_diagnostics(entry: dict, last_metric: dict | None, error: BaseExcept
         entry["cause"] = str(error.__cause__)
     if not last_metric:
         return
-    for key in ("http_status", "stream_failure", "first_text_seconds"):
+    for key in ("http_status", "stream_failure", "first_text_seconds", "provider", "model"):
         if last_metric.get(key) is not None:
             entry[key] = last_metric[key]
     if entry.get("status") in {"REJECTED", "FAIL"} and last_metric.get("raw_reply"):
@@ -116,6 +116,14 @@ def run_smoke(
         elif provider == "gemini":
             metrics = []
             live_model, live_chat = cloud_chat("gemini", metrics=metrics, gemini_model=model)
+        elif provider in {"groq", "openrouter"}:
+            # Same eval pack per free model, so Turkish quality is compared like for like.
+            metrics = []
+            live_model, live_chat = (link_chat(provider, model, metrics=metrics) if model
+                                     else cloud_chat(provider, metrics=metrics))
+        elif provider == "chain":
+            metrics = []
+            live_model, live_chat = cloud_chat("chain", metrics=metrics)
 
     skipped = 0
     for path in files:
@@ -222,7 +230,8 @@ def run_smoke(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Vaelthar DM Eval Smoke Runner")
     parser.add_argument("--dir", type=Path, default=PROJECT_DIR / "eval_scenarios")
-    parser.add_argument("--provider", choices=("mock", "ollama", "gemini"), default="mock")
+    parser.add_argument("--provider", choices=("mock", "ollama", "gemini", "groq", "openrouter", "chain"),
+                        default="mock")
     parser.add_argument("--model", default=None)
     args = parser.parse_args(argv)
     report = run_smoke(args.dir, provider=args.provider, model=args.model)

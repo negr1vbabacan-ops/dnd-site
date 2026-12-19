@@ -38,6 +38,8 @@ MAX_CALLBACKS = 2
 #: Her oyuncunun kararı bu kadar oturum içinde en az bir kez dönmeli.
 FAIRNESS_WINDOW = 3
 DEFAULT_DUE = {1: 1, 2: 2, 3: 3}
+#: DX15/LB31: "Kancanın peşine düşmek" zorluğu (d20). Oyuncuya gösterilmez (K31).
+PURSUE_DC = 11
 NPC_RECALL_LIMIT = 3
 
 REFERENCE = re.compile(r"[a-z0-9][a-z0-9_.:-]{0,95}\Z")
@@ -127,6 +129,19 @@ CREATE TABLE IF NOT EXISTS character_retirements (
     created_ns INTEGER NOT NULL,
     PRIMARY KEY (world_id, campaign_id, seat, generation)
 );
+-- DX15/LB31: oturum arası etkinliği; oturum başına koltuk başına bir seçim.
+CREATE TABLE IF NOT EXISTS downtime_choices (
+    world_id TEXT NOT NULL,
+    campaign_id TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    seat TEXT NOT NULL,
+    activity TEXT NOT NULL,
+    roll INTEGER NOT NULL,
+    success INTEGER NOT NULL CHECK (success IN (0, 1)),
+    filled INTEGER,
+    created_ns INTEGER NOT NULL,
+    PRIMARY KEY (world_id, campaign_id, session_id, seat)
+);
 CREATE INDEX IF NOT EXISTS decisions_due
     ON decisions(world_id, campaign_id, due) WHERE callback_used IS NULL AND status = 'final';
 CREATE TABLE IF NOT EXISTS decision_hearsay (
@@ -155,6 +170,12 @@ def migrate(db):
     columns = {row[1] for row in db.execute("PRAGMA table_info(character_retirements)")}
     if "name" not in columns:
         db.execute("ALTER TABLE character_retirements ADD COLUMN name TEXT")
+    # LB32: oturum arası sonucunun oyuncuya gösterilen cümlesi ve DM açılışında anlatıldı mı.
+    columns = {row[1] for row in db.execute("PRAGMA table_info(downtime_choices)")}
+    if "detail" not in columns:
+        db.execute("ALTER TABLE downtime_choices ADD COLUMN detail TEXT")
+    if "narrated" not in columns:
+        db.execute("ALTER TABLE downtime_choices ADD COLUMN narrated INTEGER NOT NULL DEFAULT 0")
 
 
 def _text(value, limit, *, optional=False):
@@ -273,6 +294,54 @@ class CharacterMemory:
                            (filled, time_ns(), scene.world_id, scene.campaign_id, seat))
                 ticked[seat] = filled
         return ticked
+
+    def pursue_hook(self, scene, seat, roll):
+        """DX15 "Kancanın peşine düşmek" (LB31): oturum arasında oyuncu kendi clock'unu
+        1 dilim geri almayı dener. Zorluk sabittir ve gösterilmez (K31): ``roll`` ≥
+        :data:`PURSUE_DC` başarıdır. Başarısızlık cezasızdır. Oturum başına koltuk başına
+        bir seçim; ikinci deneme reddedilir. ``{success, filled}`` döner."""
+        _ref(seat)
+        with self._transaction(write=True) as db:
+            row = self._backstory_row(db, scene, seat)
+            if row is None or row["clock_name"] is None:
+                raise ValueError("Peşine düşecek bir clock'un yok.")
+            if row["clock_filled"] <= 0:
+                raise ValueError("Clock'un zaten boş; geri alınacak dilim yok.")
+            success = roll >= PURSUE_DC
+            filled = row["clock_filled"] - 1 if success else row["clock_filled"]
+            inserted = db.execute("INSERT OR IGNORE INTO downtime_choices(world_id, campaign_id, session_id, "
+                                  "seat, activity, roll, success, filled, created_ns, detail) "
+                                  "VALUES (?,?,?,?,?,?,?,?,?,?)",
+                                  (*scene[:3], seat, "pursue_hook", int(roll), int(success), filled, time_ns(),
+                                   "Hook'unun peşine düştün: iz tazelendi, clock'undan bir dilim geri aldın."
+                                   if success else
+                                   "Hook'unun peşine düştün ama iz soğuktu. Clock'un olduğu yerde kaldı.")).rowcount
+            if not inserted:
+                raise ValueError("Bu oturum arasında etkinliğini zaten seçtin.")
+            if success:
+                db.execute("""UPDATE character_backstories SET clock_filled=?, version=version+1, updated_ns=?
+                              WHERE world_id=? AND campaign_id=? AND seat=?""",
+                           (filled, time_ns(), scene.world_id, scene.campaign_id, seat))
+        return {"success": success, "filled": filled}
+
+    def downtime(self, scene, seat):
+        """Bu oturum arasında koltuğun seçimi (yalnız sahibine gösterilir), ya da None."""
+        with self._transaction() as db:
+            row = db.execute("SELECT activity, success, filled, detail FROM downtime_choices WHERE world_id=? "
+                             "AND campaign_id=? AND session_id=? AND seat=?", (*scene[:3], seat)).fetchone()
+        return dict(activity=row["activity"], success=bool(row["success"]), filled=row["filled"],
+                    detail=row["detail"]) if row else None
+
+    def claim_downtime(self, scene, seat, activity, roll, success, detail):
+        """Oturum başına koltuk başına tek seçim (LB32). İkinci seçim ValueError."""
+        _ref(seat)
+        with self._transaction(write=True) as db:
+            inserted = db.execute("INSERT OR IGNORE INTO downtime_choices(world_id, campaign_id, session_id, "
+                                  "seat, activity, roll, success, filled, created_ns, detail) "
+                                  "VALUES (?,?,?,?,?,?,?,NULL,?,?)",
+                                  (*scene[:3], seat, activity, int(roll), int(success), time_ns(), detail)).rowcount
+        if not inserted:
+            raise ValueError("Bu oturum arasında etkinliğini zaten seçtin.")
 
     def use_secret_pressure(self, scene, actor, seat):
         """DM sırrı kampanya boyunca en fazla 2 kez baskı unsuru yapar."""
@@ -600,6 +669,14 @@ class CharacterMemory:
         """
         viewers = tuple(viewers)
         with self._transaction(write=True) as db:
+            # LB32: what the seats here did between sessions, told once at the next opening.
+            between = db.execute("""SELECT rowid, seat, activity, detail FROM downtime_choices
+                WHERE world_id=? AND campaign_id=? AND session_id<>? AND narrated=0
+                  AND seat IN (SELECT value FROM json_each(?)) ORDER BY seat""",
+                (scene.world_id, scene.campaign_id, scene.session_id, json.dumps(list(viewers)))).fetchall()
+            if between:
+                db.execute("UPDATE downtime_choices SET narrated=1 WHERE rowid IN (SELECT value FROM json_each(?))",
+                           (json.dumps([row["rowid"] for row in between]),))
             callbacks = self.callbacks(scene, database=db)
             row = self._backstory_row(db, scene, player) if player else None
             bonds = self._bonds(db, scene, set(viewers))
@@ -623,6 +700,9 @@ class CharacterMemory:
         names = self.retired_names(scene)
         for entry in [item for items in recall.values() for item in items] + returning:
             entry["actors"] = [names.get(actor, actor) for actor in entry["actors"]]
+        if between:
+            context["between_sessions"] = [dict(seat=row["seat"], activity=row["activity"], outcome=row["detail"])
+                                           for row in between]
         if recall:
             context["npc_remembers"] = recall
         if returning:
@@ -651,6 +731,9 @@ DM_SCOPE = (
     "known_as=söylenti ise yalnız duyduğunu söyler. Listede olmayan kararı hiçbir NPC bilmez. "
     "callback_candidates bu oturum geri dönebilecek eski kararlardır; kullanmak zorunlu değil, doğal değilse bekle, "
     "kararın özetini tekrar okuma, sonucunu bugünkü sahnede göster. "
+    "between_sessions oyuncuların oturum arası etkinlik sonuçlarıdır: bu oturumun ilk anlatımında, kısa ve doğal "
+    "bir paragrafta anlat; zar, sayı ya da zorluk söyleme; activity=research ve outcome başarılıysa o karaktere "
+    "sahneyle ilgili doğru, küçük bir ipucu ver ama DM sırrını ve secret metnini açma. "
     "actors içinde '(masadan ayrıldı)' yazan karakter artık masada değildir: NPC onu adıyla hatırlar, "
     "masadaki hiçbir karakterle karıştırmaz ve o kararı masadakilere mal etmez."
 )

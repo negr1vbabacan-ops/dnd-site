@@ -132,6 +132,9 @@ class ProviderUnavailable(ModelUnavailable):
 # listener(next_attempt, max_attempts, delay_seconds, status) before backing off, so
 # the table can say "sağlayıcı yoğun, yeniden deneniyor" instead of looking frozen.
 PROVIDER_RETRY_LISTENER: ContextVar = ContextVar("provider_retry_listener", default=None)
+#: Called as ``listener(provider, model, skipped)`` once a cloud turn is produced, so the
+#: event log can say which free provider wrote it and which ones were passed over.
+PROVIDER_USED_LISTENER: ContextVar = ContextVar("provider_used_listener", default=None)
 
 
 class NoRedirect(HTTPRedirectHandler):

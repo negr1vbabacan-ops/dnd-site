@@ -103,7 +103,7 @@ Bu ilk dilim ayrı Python modülü ve yerel karar örneği kullanır. Harici mod
 
 ## Gerçek DM bağlantısı
 
-Ücretsiz olduğu sağlayıcı konsolunda doğrulanan yerel hesapla `python -B room_app.py --cloud-dm gemini` kullanılır. Groq geçici olarak devre dışı. Anahtarı sohbet veya proje dosyasına koyma. Hesap koşulları ve test komutu [TASK-002 raporunda](TASK-002_REPORT.md).
+Ücretsiz olduğu sağlayıcı konsolunda doğrulanan yerel hesapla `python -B room_app.py --cloud-dm gemini` kullanılır. Ücretsiz yedek zinciri için `--cloud-dm chain` ve `VAELTHAR_FREE_TIER=gemini,groq,openrouter` (yalnız anahtarı olan ve listede adı geçen sağlayıcı çağrılır; [zincir](API_REGISTRY.md#ücretsiz-dm-zinciri)). Anahtarı sohbet veya proje dosyasına koyma. Hesap koşulları ve test komutu [TASK-002 raporunda](TASK-002_REPORT.md).
 
 Gerçek DM oturumunda **Masa akışı** alanına kesin hamleyi ve hedefi yaz. İzin verilen saldırıda **Hamleyi çöz** sonucu sunucudan getirir. Oyuncular senaryo hakkında kendi aralarında plan yapabilir. Metin başında **OOC** veya **Oyun dışı** kullanınca mesaj masada görünür ve DM üretimine girmez. Soru ve teklif kesin hamle yaratamaz. Karanlık Geçit'te Haydut, Darius, Selma ve değirmen işçisi ayrı saldırı hedefleridir. Hamleyi çöz düğmesi hedefi yeniden seçmez. Sunucunun o oyuncu ve hedef için açtığı izni bir kez tüketir. [Canlı regresyon sonuçları](TASK-002B_REPORT.md)
 

@@ -7,6 +7,8 @@ from time import monotonic
 
 import httpx
 
+import free_tier
+
 from voice_output import gemini_voice_name, playable_wav, profile
 
 LOG = logging.getLogger("vaelthar.voice")
@@ -45,7 +47,7 @@ class GeminiVoice:
 
     async def synthesize(self, cues, voice=None):
         key = os.environ.get("GEMINI_API_KEY")
-        if (not key or os.environ.get("VAELTHAR_FREE_TIER") != "gemini"
+        if (not key or not free_tier.confirmed("gemini")
                 or os.environ.get("VAELTHAR_CHARON") != "yes" or monotonic() < self.retry_after
                 or not cues or any(cue[0] != "dm" for cue in cues)):
             return None

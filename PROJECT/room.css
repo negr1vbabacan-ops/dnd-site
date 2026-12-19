@@ -657,3 +657,8 @@ dd { margin: 0; font-family: var(--font-mono); font-size: 11px; }
 @media (prefers-reduced-motion: reduce) { .dm-clock-dial .slice { transition: none; } }
 #lobby-clock:not([hidden]), #play-clock:not([hidden]) { display: flex; align-items: center; gap: 10px; }
 #lobby-clock .dm-clock-dial, #play-clock .dm-clock-dial { width: 36px; height: 36px; }
+.play-downtime { display: grid; gap: 6px; padding: 8px 10px; margin: 6px 0; border-left: 3px solid var(--primary); background: var(--surface-low); border-radius: 4px; }
+.play-downtime[hidden] { display: none; }
+.play-downtime-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.play-downtime-form label { display: grid; gap: 4px; font-size: 12px; }
+.play-downtime-form[hidden], #play-downtime-npc-row[hidden] { display: none; }
