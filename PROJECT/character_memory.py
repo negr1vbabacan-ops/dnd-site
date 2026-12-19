@@ -239,10 +239,16 @@ class CharacterMemory:
     def forget_backstory(self, scene, seat):
         """Koltuk yeni birine verildiğinde eski sahibinin paketi ve bağları silinir.
 
-        Karar kaydı kalır: kampanyada olmuş şey olmuştur (DX11).
+        Karar kaydı kalır: kampanyada olmuş şey olmuştur (DX11). Ama yalnız o koltuğa
+        özel (``seat:X``) kararlar DM'e özel olur (LB28): koltuğa gelen yeni kişi,
+        NPC'lerin eski sahibin özel kararını hatırlamasıyla karşılaşmaz. ``dm``
+        kararlar NPC hatırlamasına ve geri dönüş adaylarına girmez (DX19).
         """
         _ref(seat)
         with self._transaction(write=True) as db:
+            db.execute("UPDATE decisions SET visibility='dm', version=version+1 "
+                       "WHERE world_id=? AND campaign_id=? AND visibility=?",
+                       (scene.world_id, scene.campaign_id, "seat:" + seat))
             db.execute("DELETE FROM character_backstories WHERE world_id=? AND campaign_id=? AND seat=?",
                        (scene.world_id, scene.campaign_id, seat))
             db.execute("DELETE FROM player_bonds WHERE world_id=? AND campaign_id=? AND (asker=? OR answerer=?)",
