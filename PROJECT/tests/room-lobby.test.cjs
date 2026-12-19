@@ -200,3 +200,22 @@ test("during play the seat's clock moves to the Karakter panel", () => {
   lobby.render({...state, player:"dm"});
   assert.equal(node.hidden, true);
 });
+
+test("between sessions the seat may pursue its hook once and sees only the outcome", async () => {
+  const doc = fakeDocument();
+  const posts = [];
+  const lobby = createLobby(async (path, body) => { posts.push([path, body]); return {}; }, null, doc);
+  const state = lobbyState();
+  state.lobby.phase = "playing";
+  state.lobby.mine.downtime = {open:true, choice:null};
+  lobby.render(state);
+  assert.equal(doc.nodes.get("play-downtime").hidden, false);
+  assert.equal(doc.nodes.get("play-downtime-pursue").hidden, false);
+  await doc.nodes.get("play-downtime-pursue").handlers.click();
+  assert.deepEqual(posts, [["/api/downtime", {activity:"pursue_hook"}]]);
+  state.lobby.mine.downtime = {open:true, choice:{activity:"pursue_hook", success:false, filled:1}};
+  lobby.render(state);
+  assert.equal(doc.nodes.get("play-downtime-pursue").hidden, true);
+  assert.match(doc.nodes.get("play-downtime-result").textContent, /iz soğuktu/);
+  assert.doesNotMatch(doc.nodes.get("play-downtime-result").textContent, /\d/);
+});

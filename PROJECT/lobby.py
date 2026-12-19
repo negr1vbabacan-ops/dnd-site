@@ -396,7 +396,7 @@ class Lobby:
             seeded.append(seat)
         return seeded
 
-    def view(self, viewer, *, taken, present, connected, names=None):
+    def view(self, viewer, *, taken, present, connected, names=None, downtime_open=False):
         """What ``viewer`` may see of the lobby.
 
         ``taken``: seats somebody holds; ``present``: seats at the table;
@@ -464,6 +464,10 @@ class Lobby:
             # The seat's own package from the single source; the clock shows only
             # its name and filled slices (DENEYIM §4.5), never the DM's reason.
             result["mine"]["character"] = self.characters.projection(self.scene, viewer)["own"]
+            # DX15/LB31: between sessions the seat may pursue its hook. Only whether it
+            # worked and the new slice count reach the seat, never the roll or the DC.
+            result["mine"]["downtime"] = {"open": bool(downtime_open),
+                                          "choice": self.characters.downtime(self.scene, viewer)}
             result["mine"]["asked_by"] = self.ring(taken | present).get(viewer)
         if viewer == seat_model.HOST and phase == LOBBY:
             result["start_blocker"] = self.blocker(present)
