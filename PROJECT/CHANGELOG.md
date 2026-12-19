@@ -1,5 +1,9 @@
 # Değişiklik kaydı
 
+## 2026-12-19 · Görsel dil: Kor Işığı
+
+Ana sayfa, lobi ve oyun masası "Kor Işığı" yönüne geçti: kül zemin, altın çizgi, yalnız canlı şeylerde kor turuncusu; Cormorant Garamond + Source Sans 3 siteden yükleniyor (fonts/, SIL OFL 1.1). Lobide koltuklar portre kartı, masada solda portre rayı ve geniş ekranda sağda kalıcı masa akışı, telefonda tek sütun. Kimlikler ve davranış değişmedi. [Kararlar GD01–GD08 Beyin'de]
+
 ## 2026-12-19 · D&D 5.5e kuralları, SRD 5.2.1
 
 Karakter yaratma SRD 5.2.1'e hizalandı: 9 species, 12 class, 4 SRD + 10 Vaelthar background'u, origin feat'ler, Standard Array, +1/+1/+1 seçeneği ve skill proficiency seçimi. Kontrol proficiency'si karakter kâğıdından gelir; Alert, Savage Attacker, Halfling Luck motorda. Sayfanın altında SRD atfı. [Kararlar KR01–KR08](../SRD_ATTRIBUTION.md)

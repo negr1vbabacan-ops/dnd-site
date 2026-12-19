@@ -276,8 +276,23 @@
         item.className = "lobby-seat " + kind + (seat.you ? " you" : "");
         item.dataset.seat = seat.id;
         const work = homework(seat);
-        item.textContent = (seat.name || seat.label) + (seat.you ? " · sen" : "")
+        const summary = (seat.name || seat.label) + (seat.you ? " · sen" : "")
           + " — " + STATUS[kind] + (work ? " · " + work : "");
+        item.setAttribute("aria-label", summary);
+        // Portrait card: the seat's art, who sits there, the character, the state.
+        const portrait = doc.createElement("span");
+        portrait.className = "avatar " + (seat.art || seat.id);
+        portrait.setAttribute("aria-hidden", "true");
+        const who = doc.createElement("small");
+        who.className = "seat-player";
+        who.textContent = seat.label + (seat.you ? " · sen" : "");
+        const name = doc.createElement("strong");
+        name.className = "seat-name";
+        name.textContent = seat.taken ? (seat.name || seat.label) : "Boş koltuk";
+        const state = doc.createElement("span");
+        state.className = "seat-state";
+        state.textContent = (seat.taken ? STATUS[kind] : "Oda koduyla gelen oturur") + (work ? " · " + work : "");
+        item.replaceChildren(portrait, who, name, state);
         return item;
       }));
       byId("lobby-count").textContent = lobby.free

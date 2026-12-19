@@ -56,7 +56,10 @@ test("a player sees seats, their own notes and no start button", () => {
   assert.equal(lobby.render(lobbyState()), true);
   assert.equal(doc.nodes.get("lobby-panel").hidden, false);
   assert.equal(doc.nodes.get("lobby-seats").children.length, 4);
-  assert.match(doc.nodes.get("lobby-seats").children[1].textContent, /sen/);
+  const mine = doc.nodes.get("lobby-seats").children[1];
+  assert.match(mine.attributes["aria-label"], /sen/);
+  assert.deepEqual(mine.children.map(part => part.className), ["avatar guest", "seat-player", "seat-name", "seat-state"]);
+  assert.match(mine.children[1].textContent, /sen/);
   assert.equal(doc.nodes.get("lobby-start").hidden, true);
   assert.equal(doc.nodes.get("lobby-code-row").hidden, true);
   assert.equal(doc.nodes.get("lobby-character").elements.secret.value, "Benim sırrım");
