@@ -9,6 +9,7 @@ from urllib.error import URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from adventure import CONFIRM_ACTION, MOVES
+from character_memory import DM_SCOPE as CHARACTER_MEMORY_SCOPE
 from dm_turn import Decision, TurnContext, local_dm, unknown_memory
 from eval_adapter import check_player_text
 from player_intent import INTENTS, entity_mentions, narration_oversteps, resolve
@@ -242,6 +243,9 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "İlişki bir kararın nedenini değiştirir, koşulsuz itaat yaratmaz. Geçmişi açıklamak yerine "
                 "bugünkü davranışa yansıt. Espri üretme görevi yok. Çelişki varsa karakter onu ciddi yaşasın."
             )
+        if getattr(turn, "character_memory", None):
+            context["character_memory"] = turn.character_memory
+            context["character_memory_scope"] = CHARACTER_MEMORY_SCOPE
         if turn.combat:
             context["combat_scope"] = (
                 "Etkin inisiyatif var. Serbest metin eylemi tarif eder; savaş paneli veya yetkili kontrol sonucu "

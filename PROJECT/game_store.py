@@ -15,6 +15,7 @@ from world_clock import WorldClock, SCHEMA as WORLD_SCHEMA
 from rules_room import RulesRoom, SCHEMA as RULES_SCHEMA
 from d20_odds import AttackOdds, attack_odds, attack_hits
 from memory_store import MemoryStore, SCHEMA as MEMORY_SCHEMA
+from character_memory import CharacterMemory, migrate as migrate_character_memory
 
 
 class Scene(NamedTuple):
@@ -41,6 +42,7 @@ class GameStore:
         # WAL is a file property; an in-memory database cannot use it.
         self._file_backed = str(path) != ":memory:"
         self.memory = MemoryStore(self._transaction)
+        self.characters = CharacterMemory(self._transaction)
         # An explicit roller wins. Otherwise the seed decides between a replayable
         # stream and cryptographic randomness -- never both, and never by accident.
         self.seed = seed
@@ -104,6 +106,8 @@ class GameStore:
             db.executescript(ADVENTURE_SCHEMA)
             db.executescript(WORLD_SCHEMA)
             db.executescript(RULES_SCHEMA)
+            # DX10/DX11: karakter geçmişi ve karar kaydı. Eski veritabanında idempotent göç.
+            migrate_character_memory(db)
 
         with self._transaction(write=True) as db:
             if not db.execute("SELECT 1 FROM sqlite_master WHERE name='campaign_deaths'").fetchone():
