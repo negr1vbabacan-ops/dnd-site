@@ -4,7 +4,7 @@
 
 Bu cümle Vaelthar'ın hook'u. Lobide Session 0'ın ilk satırı olarak görünür (`lobby.py`, `SESSION_ZERO_LINE`). Bu belge oyunculara açıktır: DM sırları burada yok ve olmayacak.
 
-Session 0 oyundan önce yaklaşık 15 dakikada biter. Lobideki ekran dört bölümden oluşur; aşağıdaki başlıklar ekrandakilerle aynıdır.
+Session 0 oyundan önce lobide yapılır. Lobideki ekran dört bölümden oluşur; aşağıdaki başlıklar ekrandakilerle aynıdır.
 
 ## Masada ne oynayacaksın
 
@@ -32,7 +32,7 @@ Bu bölüm yalnız sen ve DM içindir; masadakilere kim yazdığı gösterilmez.
 
 - **Lines:** Hiç olmayacak konular. Masada geçmez.
 - **Veils:** Olabilir ama sahne dışında kalır. DM kapıyı kapatır, ayrıntı anlatmaz.
-- Oyun sırasında da konuyu durdurabilirsin; gerekçe vermen gerekmez.
+- Oyun sırasında rahatsız olursan masada sesli söyle; gerekçe vermen gerekmez. (Uygulamada oyun içi bir durdurma düğmesi yok.)
 
 ## DM'in masaya sözü
 
