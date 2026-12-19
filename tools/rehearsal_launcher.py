@@ -269,15 +269,63 @@ def ensure_tls(host: str, directory=TLS_DIR, public_ca=PUBLIC_CA) -> None:
     )
 
 
-def load_gemini_key() -> str:
-    if os.environ.get("GEMINI_API_KEY"):
-        return os.environ["GEMINI_API_KEY"].strip()
+KEY_NAMES = {"gemini": "GEMINI_API_KEY", "groq": "GROQ_API_KEY", "openrouter": "OPENROUTER_API_KEY"}
+
+
+def _load_key(name: str) -> str:
+    if os.environ.get(name):
+        return os.environ[name].strip()
     if PRIVATE_ENV.is_file():
         for line in PRIVATE_ENV.read_text(encoding="utf-8-sig").splitlines():
-            name, sep, value = line.partition("=")
-            if sep and name.strip() == "GEMINI_API_KEY":
+            key, sep, value = line.partition("=")
+            if sep and key.strip() == name:
                 return value.strip().strip("\"'")
     return ""
+
+
+def load_gemini_key() -> str:
+    return _load_key("GEMINI_API_KEY")
+
+
+#: Non-secret chain settings that may also live in the private .env file.
+CHAIN_SETTINGS = ("VAELTHAR_FREE_TIER", "VAELTHAR_DM_CHAIN", "VAELTHAR_GEMINI_MODELS",
+                  "VAELTHAR_GROQ_MODELS", "VAELTHAR_OPENROUTER_MODELS")
+
+
+def load_provider_keys() -> dict:
+    """Keys of the free DM chain found in the environment or the private .env."""
+    for name in CHAIN_SETTINGS:
+        if not os.environ.get(name):
+            try:
+                value = _load_key(name)
+            except PermissionError:
+                value = ""
+            if value:
+                os.environ[name] = value
+    keys = {"gemini": load_gemini_key()}
+    for provider in ("groq", "openrouter"):
+        try:
+            keys[provider] = _load_key(KEY_NAMES[provider])
+        except PermissionError:
+            keys[provider] = ""
+    return {provider: value for provider, value in keys.items() if value}
+
+
+def provider_status(present) -> str:
+    """One line per launch: names and states only, never a key value."""
+    sys.path.insert(0, str(PROJECT))
+    from free_tier import confirmed
+
+    parts = []
+    for provider, name in KEY_NAMES.items():
+        if provider not in present:
+            state = "tanimsiz"
+        elif confirmed(provider):
+            state = "tanimli + ucretsiz onayli"
+        else:
+            state = "tanimli, VAELTHAR_FREE_TIER onayi yok (kullanilmaz)"
+        parts.append(f"{name}: {state}")
+    return "DM anahtarlari | " + " | ".join(parts)
 
 
 def check_voice_transport(origin, trust):
@@ -325,15 +373,25 @@ def serve(check: bool = False) -> None:
     origin = f"https://{host}:{PORT}"
     console = sys.stdout
     try:
-        key = "" if check else load_gemini_key()
+        keys = load_provider_keys()
     except PermissionError:
-        key = ""
-    if not key and not check:
-        raise SystemExit("GEMINI_API_KEY bulunamadi.")
-    if key:
-        if os.environ.get("VAELTHAR_FREE_TIER") != "gemini":
-            raise SystemExit("BLOCKED: VAELTHAR_FREE_TIER=gemini onayi yok. Ucretli hesap kullanmayin.")
-        os.environ.update(GEMINI_API_KEY=key, VAELTHAR_CHARON="yes")
+        keys = {}
+    print(provider_status(keys), file=console, flush=True)
+    if check:
+        keys = {}  # --check stays isolated: no cloud DM call, no key exported.
+    elif not keys:
+        raise SystemExit("Ucretsiz DM anahtari bulunamadi (GEMINI_API_KEY / GROQ_API_KEY / OPENROUTER_API_KEY).")
+    else:
+        from free_tier import confirmed
+        usable = {provider: value for provider, value in keys.items() if confirmed(provider)}
+        if not usable:
+            raise SystemExit("BLOCKED: VAELTHAR_FREE_TIER onayi yok (or. gemini,groq,openrouter). "
+                             "Ucretli hesap kullanmayin.")
+        for provider, value in usable.items():
+            os.environ[KEY_NAMES[provider]] = value
+        if "gemini" in usable:
+            os.environ["VAELTHAR_CHARON"] = "yes"
+        keys = usable
     os.environ.pop("FISH_AUDIO_API_KEY", None)
     os.chdir(PROJECT)
     sys.path.insert(0, str(PROJECT))
@@ -361,7 +419,12 @@ def serve(check: bool = False) -> None:
         ensure_tls(host, tls, tls / "check.cer" if check else PUBLIC_CA)
         # --check yalitilmis kalir: kalici kayda deneme satiri yazmaz.
         log_dir = Path(work) if check else LOG_DIR
-        with session_log(log_dir, mode="check" if check else "playtest", origin=origin) as (log_path, session, record):
+        from cloud_dm import chain_plan
+        plan = [f"{provider}:{model}" for provider, model in chain_plan()] if keys else []
+        if plan:
+            print("DM zinciri: " + " -> ".join(plan), file=console, flush=True)
+        with session_log(log_dir, mode="check" if check else "playtest", origin=origin,
+                         dm_chain=plan) as (log_path, session, record):
             def run(app, **kwargs):
                 @app.get("/__voice_probe.js")
                 async def probe_script():
@@ -464,7 +527,7 @@ def serve(check: bool = False) -> None:
             uvicorn.run = run
             sys.argv = [
                 "room_app.py", "--db", str(Path(work) / "rehearsal.sqlite"),
-                *(["--cloud-dm", "gemini"] if key else []),
+                *(["--cloud-dm", "chain"] if plan else []),
                 "--lan-ip", host, "--port", str(PORT),
                 "--tls-cert", str(tls / "server.pem"),
                 "--tls-key", str(tls / "server-key.pem"),

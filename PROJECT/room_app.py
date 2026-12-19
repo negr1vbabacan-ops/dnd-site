@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 import re
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -30,11 +31,12 @@ from memory_store import EntityRef, REFERENCE
 from dm_turn import Decision, LOCAL_ADVENTURE_ACTIONS, build_turn, local_adventure_dm, local_dm, public_outcome
 from local_rooms import LocalRooms, ROOM_COOKIE, RoomDispatch, TableFull
 from lobby import Lobby
+import downtime as downtime_rules
 from srd52 import SKILLS
 from v4_campaign import Campaign, public_context as v4_public_context
 from dm_turn import validate_turn
 from player_intent import NPC_TARGETS, OOC, resolve, scene_entities
-from ollama_dm import PROVIDER_RETRY_LISTENER, InvalidDMResponse, ModelUnavailable, ProviderUnavailable, make_dm
+from ollama_dm import PROVIDER_RETRY_LISTENER, PROVIDER_USED_LISTENER, InvalidDMResponse, ModelUnavailable, ProviderUnavailable, make_dm
 from reflex import QUIET, classify, words
 from fish_voice import FishVoice, load_fish_env
 from gemini_voice import GeminiVoice
@@ -45,6 +47,8 @@ from voice_output import (gemini_voice_choices, gemini_voice_name, playable_wav,
                           split_voice_chunks, voice_segments)
 
 ROOT = Path(__file__).resolve().parent
+#: Oyuncuya açık vitrin: statik site + wiki (yalnız `gorunurluk: player` sayfaların üretilmiş HTML'i).
+SITE_DIR = ROOT / "site"
 # Stitch V7+ artwork for the V9 main screen: the tavern backdrop first, then the
 # party portraits, then the DM medallion. The first two also back the legacy
 # /karanlik-gecit.png and /oyuncu-portreleri.png aliases.
@@ -157,6 +161,13 @@ class LobbyBond(BaseModel):
     answer: str = Field(min_length=1, max_length=240)
 
 
+class Downtime(BaseModel):
+    """DX15 downtime between sessions (LB31, LB32)."""
+    model_config = ConfigDict(extra="forbid")
+    activity: Literal["pursue_hook", "work", "research", "bond", "recover"]
+    npc: str | None = Field(default=None, max_length=40)
+
+
 class DmClock(BaseModel):
     """DM screen: set, tick, roll back (intervene) or clear a seat's personal clock."""
     model_config = ConfigDict(extra="forbid")
@@ -185,9 +196,9 @@ class EncounterStart(Attack):
 
 
 class CombatInput(Attack):
-    action: Literal["attack", "fire_bolt", "cure_wounds", "potion", "dodge", "shove",
+    action: Literal["attack", "fire_bolt", "cure_wounds", "potion", "dodge", "shove", "breath_weapon",
                     "stand", "move", "death_save", "end"]
-    target: Literal["onur", "guest"] | None = None
+    target: Literal["onur", "guest", "p3", "p4"] | None = None
     feet: int | None = Field(default=None, ge=-30, le=30)
 
 
@@ -479,6 +490,11 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         }:
             response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
+        if request.url.path == "/dunya" or request.url.path.startswith("/dunya/"):
+            # Vitrin salt okunur ve betiksizdir; sayfalar yalnız kendi kaynaklarını yükler.
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; "
+                "base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
         return response
 
     @app.exception_handler(RequestValidationError)
@@ -674,10 +690,10 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         payload = bytearray()
         async for chunk in request.stream():
             payload.extend(chunk)
-            if len(payload) > 4096:
+            if len(payload) > 6144:
                 raise HTTPException(413, "Karakter formu çok uzun.")
         try:
-            fields = parse_qs(payload.decode("utf-8"), max_num_fields=40, errors="strict")
+            fields = parse_qs(payload.decode("utf-8"), max_num_fields=60, errors="strict")
             form = {key: values[0] for key, values in fields.items()}
         except ValueError:
             raise HTTPException(422, "Geçersiz karakter formu.") from None
@@ -742,6 +758,10 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         except ValueError as error:
             return RedirectResponse("/?" + urlencode({"character": "invalid", "reason": str(error)}), status_code=303)
         return RedirectResponse("/?character=saved", status_code=303)
+
+    if SITE_DIR.is_dir():
+        # /dunya: starlette StaticFiles yol çıkışını (../) reddeder; yalnız site/ altı servis edilir.
+        app.mount("/dunya", StaticFiles(directory=SITE_DIR, html=True), name="dunya")
 
     @app.get("/room.css")
     def stylesheet():
@@ -953,6 +973,24 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         notify_ws({"type": "lobby", "scene_id": "alley"})
         return {"seat": command.seat, "op": command.op, "filled": filled}
 
+    def session_closed():
+        story, _ = store.adventure.snapshot(scoped_scene("alley"))
+        return story is not None and bool(story.ending)
+
+    @app.post("/api/downtime")
+    def downtime(command: Downtime, request: Request):
+        actor = lobby_actor(request)
+        if not session_closed():
+            raise HTTPException(409, "Oturum arası etkinliği macera bitince açılır.")
+        try:
+            # K31: fixed difficulty, never shown; only the outcome reaches the player.
+            result = downtime_rules.resolve(store, scoped_scene("alley"), actor, command.activity,
+                                            store._roll_d20(), npc=command.npc, campaign=campaign)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from None
+        notify_ws({"type": "lobby", "scene_id": "alley"})
+        return result
+
     @app.get("/api/seat-live")
     def seat_live(request: Request):
         # A refused upgrade may reach a browser as 1006. Reveal only its own seat.
@@ -1018,7 +1056,8 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                 if not playing:
                     store.rules.forget_character(scoped_scene("alley"), player)
                 elif alias:
-                    store.rules.retire_character(scoped_scene("alley"), player, alias)
+                    store.rules.retire_character(scoped_scene("alley"), player, alias,
+                                                 name=None if name == PLAYERS.get(player) else name)
             seat_registry.release(room["id"], player)
         notify_ws({"type": "seats", "scene_id": "alley"})
         response.delete_cookie(COOKIE)
@@ -1096,7 +1135,8 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         taken = seat_registry.members(room["id"]) if room and seat_registry is not None else set(joined)
         result = {"player": player, "label": names[player], "scenes": scenes, "ai_dm": decide is not None,
                   "state_version": store.state_version(),
-                  "lobby": lobby.view(player, taken=taken, present=presence, connected=live, names=names),
+                  "lobby": lobby.view(player, taken=taken, present=presence, connected=live, names=names,
+                                      downtime_open=session_closed()),
                   "seats": [{"id": seat, "label": PLAYERS[seat], "art": seat_model.art(seat),
                              "present": seat in presence, "connected": seat in live,
                              "you": seat == player} for seat in roster],
@@ -1253,10 +1293,20 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                             notify_ws({"type": "dm_retry", "scene_id": scene_id, "player": player,
                                        "attempt": attempt, "attempts": attempts,
                                        "delay": round(delay, 1), "status": status})
+                        def provider_used(provider, model, skipped):
+                            # Which free provider wrote this turn goes to the event log
+                            # (PLAYTEST_LOGS) only; the table never sees it.
+                            LOG.info("dm_provider: %s model=%s skipped=%s scene=%s message=%s",
+                                     provider, model, ",".join(skipped) or "-", scene_id, entry["id"])
+                            if hasattr(request.state, "playtest"):
+                                request.state.playtest.update(dm_provider=provider, dm_model=model,
+                                                              dm_skipped=list(skipped))
                         listening = PROVIDER_RETRY_LISTENER.set(provider_retry)
+                        used = PROVIDER_USED_LISTENER.set(provider_used)
                         try:
                             decision = (local_adventure_dm if command.local else decide)(turn)
                         finally:
+                            PROVIDER_USED_LISTENER.reset(used)
                             PROVIDER_RETRY_LISTENER.reset(listening)
                 except InvalidDMResponse:
                     if not managed:
@@ -1379,6 +1429,29 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             except ValueError as error:
                 raise HTTPException(409, str(error)) from None
         background.add_task(index_memory)
+        notify_ws({"type": "refresh", "scene_id": scene_id})
+        return result
+
+    @app.post("/api/scenes/{scene_id}/rules/roll-scores")
+    def roll_ability_scores(scene_id: str, request: Request):
+        """4d6 ability scores, rolled once by the server for this seat (KR09)."""
+        scene, player = mechanics_scene(scene_id, request)
+        with turn_lock:
+            try:
+                scores = store.rules.roll_scores(scene, player)
+            except (ValueError, PermissionError) as error:
+                raise HTTPException(409, str(error)) from None
+        notify_ws({"type": "refresh", "scene_id": scene_id})
+        return {"scores": scores}
+
+    @app.post("/api/scenes/{scene_id}/rules/rest")
+    def long_rest(scene_id: str, command: Attack, request: Request):
+        scene, _ = mechanics_scene(scene_id, request, dm_only=True)
+        with turn_lock:
+            try:
+                result = store.rules.long_rest(scene, command.request_key)
+            except ValueError as error:
+                raise HTTPException(409, str(error)) from None
         notify_ws({"type": "refresh", "scene_id": scene_id})
         return result
 
@@ -1682,9 +1755,10 @@ def main():
     parser.add_argument("--adventure", action="store_true", help="Play the Karanlik Gecit mini-adventure")
     model_options = parser.add_mutually_exclusive_group()
     model_options.add_argument("--ollama-model", help="Installed model on local Ollama")
-    model_options.add_argument("--cloud-dm", choices=["gemini", "groq"], help="Use a confirmed free cloud account")
+    model_options.add_argument("--cloud-dm", choices=["gemini", "groq", "openrouter", "chain"],
+                               help="Confirmed free cloud account; chain = free fallback chain")
     model_options.add_argument("--local-model", type=Path, help="Existing local Transformers model directory")
-    parser.add_argument("--gemini-model", choices=["gemini-3.5-flash-lite", "gemini-3.8-flash"],
+    parser.add_argument("--gemini-model", choices=["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"],
                         help="Select a verified Gemini model on a confirmed free account")
     parser.add_argument("--fish-env", type=Path, help="Local file with optional Fish Free settings")
     args = parser.parse_args()

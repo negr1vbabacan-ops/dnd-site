@@ -1,8 +1,8 @@
 # Değişiklik kaydı
 
-## 2026-12-19 · Görsel dil: Kor Işığı
+## 2026-12-19 · 4d6, Magic Initiate, Breath Weapon, Relentless Endurance, Long Rest
 
-Ana sayfa, lobi ve oyun masası "Kor Işığı" yönüne geçti: kül zemin, altın çizgi, yalnız canlı şeylerde kor turuncusu; Cormorant Garamond + Source Sans 3 siteden yükleniyor (fonts/, SIL OFL 1.1). Lobide koltuklar portre kartı, masada solda portre rayı ve geniş ekranda sağda kalıcı masa akışı, telefonda tek sütun. Kimlikler ve davranış değişmedi. [Kararlar GD01–GD08 Beyin'de]
+Ability score için sunucunun bir kez attığı 4d6 seçeneği; Magic Initiate için SRD 5.2.1 listelerinden büyü seçimi ve ücretsiz cast; Dragonborn Breath Weapon ve Orc Relentless Endurance savaşta çalışıyor; DM/Öncü için uzun dinlenme düğmesi; DM kontrol formu ve iyileştirme hedefinde 3. ve 4. koltuk (KR09–KR12).
 
 ## 2026-12-19 · Session 0 belgesi ve DM masa zevki senaryoları
 

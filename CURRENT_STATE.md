@@ -9,13 +9,13 @@ Bu dosya projenin tek yetkili operasyonel durum kaydıdır. Tarihsel ayrıntıla
   - `room_app.py` + `voice_output.py`: Kalıcı `narration_demanded` kaldırıldı; ön-sentez yalnız o sahnenin yetkili ve sesi açık WS dinleyicileri için çalışır (`narration_active(scene_id)`); iptal sahne kapsamlıdır (`prewarm_tasks[scene_id]`); eşzamanlı aynı ses istekleri `voice_inflight` + `shield` ile tek sentezi paylaşır; yavaş/hatalı WS istemcileri `1013` ile kapatılır ve bozuk/ikili çerçeveler güvenle yoksayılır; `split_voice_chunks` tam anlatım üzerinde konuşmacı ve duygu yönlendirmesini çözdükten sonra parçalara böler.
   - `room-voice.js` + `room-mic.js` + `room.js`: `waitForFloor` geçici ağ/HTTP hatalarında sınırlı yeniden dener; WS yeniden bağlanınca `refresh()` hemen çalışır; prefetch istekleri `AbortController` ile iptal edilir ve `URL.revokeObjectURL` ile temizlenir; mikrofon izin beklemesi (`getUserMedia`) tanıma başlatma zaman aşımından ayrıldı.
 - **Yerel test ve yedek kanıtı (`ANTIGRAVITY-007` + `ANTIGRAVITY-008`):** `node --test tests/room-voice.test.cjs` **7/7**, `unittest` **101/101** geçti. Tek tıkla LAN HTTPS prova başlatıcısı ([tools/Start-Vaelthar-Playtest.cmd](tools/Start-Vaelthar-Playtest.cmd) / [tools/rehearsal_launcher.py](tools/rehearsal_launcher.py)) `--check` ile doğrulandı. Kanonik yedek (`tools/backup.py`) çalıştırıldı.
-- **Güncel test sayısı (19 Aralık 2026, `feat/kamikaze-v10`, Linux bulut oturumu, Claude):** kökten `python -m pytest -q -rs` **379 geçti, 1 atlandı** (DM sırrı tohum dosyası bilerek repoda yok), `node --test PROJECT/tests/*.test.cjs` **83/83**, `tools/check_forbidden_files.py` temiz. Fiziksel/ses kabulü bu ölçümden etkilenmez; hâlâ açıktır.
+- **Güncel test sayısı (19 Aralık 2026, `feat/kamikaze-v10`, Linux bulut oturumu, Claude):** kökten `python -m pytest -q -rs` **393 geçti, 1 atlandı** (DM sırrı tohum dosyası bilerek repoda yok), `node --test PROJECT/tests/*.test.cjs` **83/83**, `tools/check_forbidden_files.py` temiz. Fiziksel/ses kabulü bu ölçümden etkilenmez; hâlâ açıktır.
 
 ## Açık Blokajlar ve Doğrulanmamış Alanlar
 
 - **Fiziksel iki cihaz ses kabulü (EN YÜKSEK ÖNCELİK):** `vaelthar-retest-654d` kaydında mikrofon isteği 10,48 sn’de 200 dönmesine rağmen otomatik ses başlamamış ve kontroller kilitlenmişti. `ANTIGRAVITY-002` düzeltmesi sonrası iki fiziksel cihazda (LAN HTTPS + geçici SQLite) yeniden doğrulama henüz yapılmadı.
 - **Ses hedefleri:** İlk duyulabilir ses `<2.000 ms` ve uzaktan kesme `<300 ms` akustik olarak kanıtlanmadı; Charon hattı korunuyor.
-- **DM / Sağlayıcı:** Doğrudan DM kimlik/sahne sorularında doğruluk kısmi; canlı Gemini çağrılarında aralıklı HTTP 503 görülebiliyor.
+- **DM / Sağlayıcı:** Doğrudan DM kimlik/sahne sorularında doğruluk kısmi; canlı Gemini çağrılarında aralıklı HTTP 503 görülebiliyor. 19.12: ücretsiz yedek zinciri (Gemini → Groq → OpenRouter `:free`, K91) kodda ve ağsız testlerde hazır; Groq ve OpenRouter ile **canlı tur ve Türkçe eval yapılmadı**.
 - **Gerçek arkadaş oturumu:** 20–30 dakikalık gerçek multiplayer deneyim ve oynanış geri bildirimi henüz toplanmadı.
 
 ## Korunan Yaratıcı Vizyon ve Ertelenen Kapsam

@@ -683,8 +683,6 @@ dd { margin: 0; font-family: var(--font-mono); font-size: 11px; }
 @media (prefers-reduced-motion: reduce) { .dm-clock-dial .slice { transition: none; } }
 #lobby-clock:not([hidden]), #play-clock:not([hidden]) { display: flex; align-items: center; gap: 10px; }
 #lobby-clock .dm-clock-dial, #play-clock .dm-clock-dial { width: 36px; height: 36px; }
-
-/* ======================================================================
    Yön A · Kor Işığı (GD01–GD08). Restyles the V9 HUD above without changing
    its behaviour: same ids, same panels. Wide screens get a portrait rail on the
    left and the table log docked on the right (Foundry-style sidebar); phones get
@@ -969,3 +967,11 @@ details[open] > summary { color: var(--on-surface); border-color: var(--primary-
   #lobby-leave { margin-left: 0; }
   .creator-grid.ability-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+=======
+.play-downtime { display: grid; gap: 6px; padding: 8px 10px; margin: 6px 0; border-left: 3px solid var(--primary); background: var(--surface-low); border-radius: 4px; }
+.play-downtime[hidden] { display: none; }
+.play-downtime-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.play-downtime-form label { display: grid; gap: 4px; font-size: 12px; }
+.play-downtime-form[hidden], #play-downtime-npc-row[hidden] { display: none; }
+
+/* ===============================================================

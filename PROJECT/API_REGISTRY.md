@@ -29,3 +29,23 @@ Yerel sunucu ortam değişkeni veya yerel `.env` kullan. Anahtar değeri sohbet,
 ## TASK-002B canlı kayıt
 
 Gemini canlı masa ana modeli **gemini-3.5-flash-lite**. **gemini-3.8-flash** karşılaştırma seçeneği kaldı. Groq **DM** kapalı. **whisper-large-v3-turbo** ayrı ücretsiz STT provasında çalıştı. **gemini-3.5-transcribe-live** aynı Türkçe provada doğru kesin metin verdi. Her iki STT adayının oyuncu giriş akışı kapalı, Chrome cihaz içi tanıma açık. Fish için tek izinli başlık **s3-pro-free** ve son doğrulanmış gün 31 Aralık 2026. [Sağlayıcı kanıtları](DYNAMIC_VOICE_REPORT.md), [önceki Groq DM denetimi](TASK-002B_REPORT.md).
+
+## Ücretsiz DM zinciri
+
+19 Aralık 2026'da web'den doğrulandı; limitler sağlayıcıya göre değişir, oyundan önce konsolda kontrol et. `room_app.py --cloud-dm chain` ve prova başlatıcısı bu zinciri kullanır.
+
+| Sıra | Sağlayıcı · model | Ücretsiz limit (doğrulanan) | Neden bu sırada |
+| --- | --- | --- | --- |
+| 1 | Gemini · `gemini-3.5-flash-lite` | ~15 RPM, ~500 RPD (Google proje başına konsolda gösteriyor; [rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)) | 14/14 Türkçe canlı kabul geçti, en yüksek günlük kota, şema zorlamalı JSON |
+| 2 | Groq · `openai/gpt-oss-120b`, `qwen/qwen3.8-27b` | Her model 10 RPM, 100 RPD, **8K TPM**, 200K TPD ([Groq rate limits](https://console.groq.com/docs/rate-limits)) | Çok düşük gecikme; ama DM istemi ~4–6K token, yani dakikada ~1 tur. Ana sağlayıcı olamaz, yedek olur. Daha önce ağ kenarında 403 alındı: 403 aşılmaya çalışılmaz, sağlayıcı 30 dk atlanır (E22). |
+| 3 | OpenRouter · `google/gemma-4-31b-it:free`, `z-ai/glm-5.3:free` | 20 RPM; hiç kredi alınmamışsa **günde 50 istek** (tüm free modeller toplamı), 10 $ kredi sonrası 1.000 ([OpenRouter fiyat](https://openrouter.ai/pricing)) | Son çare. Gemma 4 Türkçe'de güçlü ve OpenRouter etiketine göre istemle eğitim yapmıyor; GLM 5.3 çok dilli güçlü. NVIDIA free modelleri istemle eğitim yapabildiği için varsayılan dışında. |
+
+**Ücret kilidi (Zero Cost Lock):** sağlayıcı ancak anahtarı **ve** `VAELTHAR_FREE_TIER` içinde adı varsa çağrılır. Gemini/Groq yalnız izin listesindeki modellerle, OpenRouter yalnız `:free` ile biten model kimliğiyle çalışır; `openrouter/auto`, `openrouter/free` yönlendiricisi ve `models` yedek listesi gönderilmez. OpenRouter akışı sıfırdan büyük `usage.cost` bildirirse o tur atılır ve sağlayıcı süreç boyunca kapanır.
+
+**Atlama kuralı:** 429 → 5 dk, 401/403 → 30 dk (sağlayıcının tüm modelleri), 5xx sonrası → 1 dk, ağ hatası → 2 dk beklemeye alınır. Kesik/geçersiz akış beklemesiz sonraki halkaya geçer. Turun 16. saniyesinden sonra yeni halka başlamaz (room.js 45 sn'de keser). Hepsi beklemedeyse en erken açılacak olan yine denenir.
+
+**Kayıt:** hangi sağlayıcı/modelin turu yazdığı ve atlananlar `PLAYTEST_LOGS/events.jsonl` sunucu satırına `dm_provider`, `dm_model`, `dm_skipped` olarak düşer; oyuncu ekranına çıkmaz.
+
+**Türkçe kalite karşılaştırması:** her model aynı eval paketiyle ölçülür, örnek: `python -B tools/dm_eval_smoke.py --provider groq --model qwen/qwen3.8-27b`. Gemini dışındaki modellerin DM-001…019 sonucu henüz canlı ölçülmedi.
+
+`gemini-4-hydrogen` Gemini izin listesine eklendi (ücretsiz katmanda; [kaynak](https://ofox.ai/blog/gemini-4-free-api-tier/)) ama canlı kabulü yok; `VAELTHAR_GEMINI_MODELS=gemini-4-hydrogen,gemini-3.5-flash-lite` ile denenebilir.
