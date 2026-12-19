@@ -917,6 +917,10 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             # An explicit leave frees the chair for the next person with the room code,
             # who must not find the previous holder's secret or notes in it.
             if player != seat_model.HOST:
+                # Before play the whole character goes with the player; once the table
+                # has opened the sheet stays in the story and only the private notes go.
+                if lobby.phase() == "lobby":
+                    store.rules.forget_character(scoped_scene("alley"), player)
                 lobby.forget(player)
             seat_registry.release(room["id"], player)
         notify_ws({"type": "seats", "scene_id": "alley"})

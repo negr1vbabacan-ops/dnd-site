@@ -265,6 +265,9 @@ class Lobby:
                 "ready": bool(row and row["ready"]),
                 "you": seat == viewer,
                 "name": names.get(seat) or seat_model.label(seat),
+                # The mechanical sheet (name, species, class) is step 1 of Session 0;
+                # a seat still shows its label until the character has a name.
+                "has_sheet": bool(names.get(seat)) and names[seat] != seat_model.label(seat),
                 # Only *whether* a hook or secret exists is table knowledge (it tells
                 # the host who still has Session 0 homework), never its text.
                 "has_hook": bool(packages.get(seat, {}).get("hook")),

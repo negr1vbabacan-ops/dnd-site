@@ -123,12 +123,15 @@ function renderCharacterCreator(options) {
   if (result) {
     byId("character-feedback").textContent = result === "saved" ? "Karakter kaydedildi."
       : characterResult.get("reason") || "Karakter kaydedilemedi.";
-    byId("party-panel").open = true;
-    if (result === "saved") byId("character-sheet").open = true;
+    if (byId("lobby-panel").hidden) {
+      byId("party-panel").open = true;
+      if (result === "saved") byId("character-sheet").open = true;
+    }
     characterResult.delete("character");
     characterResult.delete("reason");
     history.replaceState(null, "", location.pathname);
-  } else if (options && state.local_room && offerCharacter) {
+  } else if (options && state.local_room && offerCharacter && byId("lobby-panel").hidden) {
+    // In the lobby the creator is Session 0's first step; the drawer stays shut.
     byId("party-panel").open = true;
   }
   offerCharacter = false;

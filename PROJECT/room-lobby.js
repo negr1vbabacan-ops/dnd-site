@@ -18,10 +18,20 @@
     return "waiting";
   }
 
+  /* What leaving deletes. Before play the whole character goes; after it the sheet
+     stays in the story. The host's chair is never freed. */
+  function leaveWarning(lobby, player) {
+    if (player === "onur") return "Bu cihazdan çıkarsın. Öncü koltuğu ve notların yerinde kalır.";
+    const sheet = lobby?.phase === "lobby" ? "karakter kâğıdın, " : "";
+    return "Koltuğun boşalır ve " + sheet + "hook, secret, NPC bond, bond'ların ve lines/veils kalıcı olarak silinir."
+      + (sheet ? "" : " Karakter kâğıdı hikâyede kalır.") + " Bu geri alınamaz.";
+  }
+
   /* Session 0 homework a seat still owes, as the table may know it. */
   function homework(seat) {
     if (!seat.taken) return "";
     const missing = [];
+    if (seat.has_sheet === false) missing.push("karakter");
     if (!seat.has_hook) missing.push("hook");
     if (!seat.has_secret) missing.push("secret");
     return missing.length ? "eksik: " + missing.join(", ") : "Session 0 tamam";
@@ -42,9 +52,11 @@
     };
   }
 
-  function createLobby(request, onChange, doc = document) {
+  function createLobby(request, onChange, doc = document, {onLeft} = {}) {
     const byId = id => doc.getElementById(id);
     let current = null;
+    let currentPlayer = null;
+    let sheetHome = null;
     const pending = new Set();
     let notesSeat = null;
     let optionsDrawn = false;
@@ -116,6 +128,38 @@
       }, "Bond masaya yazıldı.");
       if (saved) form.elements.answer.value = "";
     });
+    /* Leaving is two clicks: the first only says what will be deleted. */
+    function closeLeave() { byId("lobby-leave-confirm").hidden = true; byId("lobby-leave").hidden = false; }
+    byId("lobby-leave").addEventListener("click", () => {
+      byId("lobby-leave-text").textContent = leaveWarning(current, currentPlayer);
+      byId("lobby-leave-confirm").hidden = false;
+      byId("lobby-leave").hidden = true;
+      byId("lobby-leave-no").focus?.();
+    });
+    byId("lobby-leave-no").addEventListener("click", closeLeave);
+    byId("lobby-leave-yes").addEventListener("click", async () => {
+      const left = await send("/api/leave", {}, "Masadan ayrıldın.");
+      closeLeave();
+      if (left) (onLeft || (() => { location.href = "/"; }))();
+    });
+
+    /* Step 1 of Session 0 is the mechanical sheet. The one creator form moves into
+       the lobby while it is open and back to the drawer once the table plays, so
+       there is a single form, a single submit path and no copy to keep in sync. */
+    function placeSheet(open) {
+      const form = byId("character-create");
+      const feedback = byId("character-feedback");
+      if (!form?.parentNode || !feedback?.parentNode) return;
+      if (!sheetHome) sheetHome = {form: [form.parentNode, form.nextSibling], feedback: [feedback.parentNode, feedback.nextSibling]};
+      const slot = byId("lobby-sheet-slot");
+      if (open && form.parentNode !== slot) {
+        slot.append(feedback, form);
+      } else if (!open && form.parentNode === slot) {
+        sheetHome.feedback[0].insertBefore(feedback, sheetHome.feedback[1]);
+        sheetHome.form[0].insertBefore(form, sheetHome.form[1]);
+      }
+    }
+
     byId("lobby-code-copy").addEventListener("click", async () => {
       const value = byId("lobby-code").value;
       try {
@@ -167,9 +211,18 @@
       const panel = byId("lobby-panel");
       const lobby = state?.lobby;
       current = lobby || null;
+      currentPlayer = state?.player || null;
       const open = Boolean(lobby) && lobby.phase === "lobby" && state.player !== "dm";
       panel.hidden = !open;
+      placeSheet(open);
       if (!open) return false;
+
+      const you = lobby.seats.find(seat => seat.you);
+      const creator = state.scenes?.find(scene => scene.id === "alley")?.rules?.creator;
+      byId("lobby-sheet-summary").textContent = you?.has_sheet
+        ? "✓ " + you.name + " hazır. Kâğıdı Karakter panelinden görebilirsin."
+        : creator ? "Adını, türünü, sınıfını ve puanlarını seç. Kaydedince koltuğunda karakterinin adı görünür."
+        : "Bu koltuk hazır karakterle oynar.";
 
       const zero = lobby.session_zero;
       if (zero?.first_line) byId("lobby-first-line").textContent = zero.first_line;
@@ -239,5 +292,5 @@
   }
 
   if (typeof window !== "undefined") window.createLobby = createLobby;
-  if (typeof module !== "undefined") module.exports = {createLobby, seatStatus, homework, characterBody};
+  if (typeof module !== "undefined") module.exports = {createLobby, seatStatus, homework, characterBody, leaveWarning};
 })();

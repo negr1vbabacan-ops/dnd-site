@@ -439,6 +439,48 @@ class SessionZeroTests(unittest.TestCase):
 
 
 
+class SheetStepTests(unittest.TestCase):
+    """Session 0 step 1: the mechanical sheet names the seat; leaving before play clears it."""
+
+    FORM = {"name": "Ysra", "species": "human", "archetype": "fighter", "background": "soldier",
+            "equipment": "fighter_a", "str": 15, "dex": 14, "con": 13, "int": 10, "wis": 12, "cha": 8,
+            "boost": "str", "minor": "con"}
+
+    def setUp(self):
+        self.room = Room(self)
+        self.seat, self.client = self.room.seat()
+        creator = self.room.view(self.seat)["scenes"][0]["rules"]["creator"]
+        form = dict(self.FORM, species=next(iter(creator["species"])), archetype=next(iter(creator["classes"])))
+        form["background"] = next(iter(creator["backgrounds"]))
+        choices = creator["backgrounds"][form["background"]][1]
+        form["boost"], form["minor"] = choices[0], choices[1]
+        form["equipment"] = next(key for key, (archetype, _) in creator["equipment"].items()
+                                 if archetype == form["archetype"])
+        self.form = form
+
+    def create(self):
+        response = self.client.post("/", headers=ORIGIN, data=self.form, follow_redirects=False)
+        self.assertEqual(response.headers["location"], "/?character=saved", response.headers["location"])
+
+    def test_seat_shows_character_name_after_the_sheet(self):
+        before = {item["id"]: item for item in self.room.view("onur")["lobby"]["seats"]}
+        self.assertFalse(before[self.seat]["has_sheet"])
+        self.create()
+        after = {item["id"]: item for item in self.room.view("onur")["lobby"]["seats"]}
+        self.assertTrue(after[self.seat]["has_sheet"])
+        self.assertEqual(after[self.seat]["name"], "Ysra")
+
+    def test_leaving_before_play_frees_the_sheet_for_the_next_holder(self):
+        self.create()
+        self.client.post("/api/leave", headers=self.room.headers(self.seat)).raise_for_status()
+        newcomer, _ = self.room.seat()
+        self.assertEqual(newcomer, self.seat)
+        view = self.room.view(newcomer)
+        mine = next(item for item in view["lobby"]["seats"] if item["you"])
+        self.assertFalse(mine["has_sheet"])
+        self.assertIsNotNone(view["scenes"][0]["rules"]["creator"])
+
+
 class TableSafetyTests(unittest.TestCase):
     """DX16: lines & veils reach the DM turn merged and without names."""
 

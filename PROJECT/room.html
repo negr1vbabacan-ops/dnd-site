@@ -66,10 +66,22 @@
         <div class="lobby-actions">
           <button type="button" id="lobby-ready" aria-pressed="false">Hazırım</button>
           <button type="button" id="lobby-start" class="button-primary" hidden disabled>Masayı aç</button>
+          <button type="button" id="lobby-leave">Masadan ayrıl</button>
+        </div>
+        <div id="lobby-leave-confirm" class="lobby-leave-confirm" role="group" aria-labelledby="lobby-leave-text" hidden>
+          <p id="lobby-leave-text"></p>
+          <button type="button" id="lobby-leave-yes">Evet, ayrıl ve sil</button>
+          <button type="button" id="lobby-leave-no">Vazgeç</button>
         </div>
         <p id="lobby-blocker" class="hint"></p>
         <section id="lobby-session-zero" class="lobby-session-zero" aria-labelledby="session-zero-title">
           <h3 id="session-zero-title">Session 0 · Karakterin</h3>
+          <section class="lobby-step" aria-labelledby="lobby-step-sheet">
+            <h3 id="lobby-step-sheet">1 · Karakter kâğıdı</h3>
+            <p id="lobby-sheet-summary" class="hint"></p>
+            <div id="lobby-sheet-slot"></div>
+          </section>
+          <h3>2 · Hook, secret, NPC bond</h3>
           <p class="hint">Hook, secret ve NPC bond yalnız sana ve DM'e görünür. Masadakiler yalnız yazıp yazmadığını görür.</p>
           <form id="lobby-character" class="lobby-private">
             <label>Yerel background (hook önerileri için)
@@ -89,7 +101,7 @@
           </form>
 
           <form id="lobby-bond" class="lobby-private">
-            <h3>Bond turu · masaya açık</h3>
+            <h3>3 · Bond turu · masaya açık</h3>
             <p id="lobby-bond-hint" class="hint"></p>
             <label>Soran karakter<select name="asker"></select></label>
             <label>Soru<select name="question"></select></label>
@@ -104,7 +116,6 @@
           <label>Lines (hiç olmayacaklar)<textarea name="lines" maxlength="300" rows="2"></textarea></label>
           <label>Veils (sahne dışında kalacaklar)<textarea name="veils" maxlength="300" rows="2"></textarea></label>
           <button type="submit">Notlarımı kaydet</button>
-          <p class="hint">Masadan ayrılırsan koltuğun boşalır; karakter notların da silinir.</p>
         </form>
         <p id="lobby-feedback" role="status"></p>
       </section>

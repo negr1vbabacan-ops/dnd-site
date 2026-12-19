@@ -1,7 +1,7 @@
 /* Lobby panel: draws only what the server's lobby projection gives this seat. */
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
-const {createLobby, seatStatus, homework, characterBody} = require("../room-lobby.js");
+const {createLobby, seatStatus, homework, characterBody, leaveWarning} = require("../room-lobby.js");
 
 function element() {
   return {
@@ -98,6 +98,7 @@ test("ready click posts the toggled value and the panel hides once playing", asy
 
 test("homework tells the table only whether hook and secret exist", () => {
   assert.equal(homework({taken:true, has_hook:false, has_secret:true}), "eksik: hook");
+  assert.equal(homework({taken:true, has_sheet:false, has_hook:false, has_secret:true}), "eksik: karakter, hook");
   assert.equal(homework({taken:true, has_hook:true, has_secret:true}), "Session 0 tamam");
   assert.equal(homework({taken:false}), "");
 });
@@ -127,4 +128,41 @@ test("bond form posts asker, question number and answer", async () => {
   await form.handlers.submit({preventDefault() {}, target:form});
   assert.deepEqual(calls, [["/api/lobby/bond", {asker:"onur", question:2, answer:"Severin'e."}]]);
   assert.equal(form.elements.answer.value, "");
+});
+
+test("leaving takes two clicks and says what will be deleted", async () => {
+  const doc = fakeDocument();
+  const calls = [];
+  let left = 0;
+  const lobby = createLobby(async (path, body) => { calls.push([path, body]); return {}; }, null, doc,
+    {onLeft: () => { left += 1; }});
+  lobby.render(lobbyState());
+  doc.nodes.get("lobby-leave").handlers.click();
+  assert.equal(calls.length, 0);
+  assert.equal(doc.nodes.get("lobby-leave-confirm").hidden, false);
+  assert.match(doc.nodes.get("lobby-leave-text").textContent, /karakter kâğıdın, hook, secret.*silinir/);
+  doc.nodes.get("lobby-leave-no").handlers.click();
+  assert.equal(doc.nodes.get("lobby-leave-confirm").hidden, true);
+  assert.equal(calls.length, 0);
+  doc.nodes.get("lobby-leave").handlers.click();
+  await doc.nodes.get("lobby-leave-yes").handlers.click();
+  assert.deepEqual(calls, [["/api/leave", {}]]);
+  assert.equal(left, 1);
+});
+
+test("leave warning differs for the host and after play began", () => {
+  assert.match(leaveWarning({phase:"lobby"}, "onur"), /Öncü koltuğu/);
+  assert.match(leaveWarning({phase:"playing"}, "guest"), /Karakter kâğıdı hikâyede kalır/);
+});
+
+test("the lobby names step 1 by the seat's sheet", () => {
+  const doc = fakeDocument();
+  const lobby = createLobby(async () => ({}), null, doc);
+  const state = lobbyState({scenes:[{id:"alley", rules:{creator:{species:{}}}}]});
+  lobby.render(state);
+  assert.match(doc.nodes.get("lobby-sheet-summary").textContent, /Adını, türünü/);
+  state.lobby.seats[1].has_sheet = true;
+  state.lobby.seats[1].name = "Ysra";
+  lobby.render(state);
+  assert.match(doc.nodes.get("lobby-sheet-summary").textContent, /Ysra hazır/);
 });
