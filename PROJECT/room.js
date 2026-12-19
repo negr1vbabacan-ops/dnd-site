@@ -692,6 +692,7 @@ byId("rules-offer").addEventListener("submit", event => {
   const fields = new FormData(event.currentTarget);
   rulesSend("offer", {
     player: fields.get("player"), ability: fields.get("ability"), dc: Number(fields.get("dc")),
+    skill: fields.get("skill") || null, save: fields.has("save"),
     proficient: fields.has("proficient"), advantage: fields.has("advantage"), disadvantage: fields.has("disadvantage"),
     stakes: fields.get("stakes"), success: fields.get("success"), failure: fields.get("failure"),
   });

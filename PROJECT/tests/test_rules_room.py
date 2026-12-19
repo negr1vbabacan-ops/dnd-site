@@ -215,7 +215,7 @@ class RulesRoomTests(unittest.TestCase):
 
     def test_named_skill_takes_proficiency_from_the_sheet_and_luck_rerolls_a_one(self):
         # d20 sequence: the check rolls 1 (Luck rerolls) then 9.
-        store, app = self.room([1, 9, 1, 9], lambda sides: 1)
+        store, app = self.room([1, 9, 1, 9, 5, 5], lambda sides: 1)
         player = self._create(app, "lead", self.HALFLING_ROGUE)
         dm = TestClient(app, base_url="http://localhost")
         with dm:
@@ -233,6 +233,12 @@ class RulesRoomTests(unittest.TestCase):
                                            "ability": "str", "proficient": True}).raise_for_status()
             roll = player.post(base + "/check", json={"request_key": "check-2"}).json()["roll"]
             self.assertEqual({part["label"]: part["value"] for part in roll["parts"]}["Ustalık"], 0)
+            # Saving throws: Rogue is proficient in Dex and Int saves, not Wis.
+            for key, ability, expected in (("save-dex", "dex", 2), ("save-wis", "wis", 0)):
+                dm.post(base + "/offer", json={**offer, "request_key": "offer-" + key, "skill": None, "save": True,
+                                               "ability": ability, "proficient": not expected}).raise_for_status()
+                roll = player.post(base + "/check", json={"request_key": key}).json()["roll"]
+                self.assertEqual({part["label"]: part["value"] for part in roll["parts"]}["Ustalık"], expected)
 
     def test_alert_adds_proficiency_to_initiative(self):
         # Criminal → Alert. Initiative: Pip rolls 10 (+3 Dex +2 Alert = 15), the preset

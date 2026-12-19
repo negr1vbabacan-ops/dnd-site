@@ -257,7 +257,9 @@
                   <label>Oyuncu <select name="player"><option value="onur">Öncü</option><option value="guest">Yol arkadaşı</option></select></label>
                   <label>Yetenek <select name="ability"><option value="str">Güç</option><option value="dex">Çeviklik</option><option value="con">Dayanıklılık</option><option value="int">Zekâ</option><option value="wis">Bilgelik</option><option value="cha">Karizma</option></select></label>
                   <label>Zorluk (DM) <input name="dc" type="number" min="5" max="30" value="12" required></label>
-                  <label><input name="proficient" type="checkbox"> Ustalık geçerli</label>
+                  <label><span lang="en">Skill</span> <select name="skill" lang="en"><option value="">Yok (salt ability check)</option><option value="acrobatics">Acrobatics</option><option value="animal_handling">Animal Handling</option><option value="arcana">Arcana</option><option value="athletics">Athletics</option><option value="deception">Deception</option><option value="history">History</option><option value="insight">Insight</option><option value="intimidation">Intimidation</option><option value="investigation">Investigation</option><option value="medicine">Medicine</option><option value="nature">Nature</option><option value="perception">Perception</option><option value="performance">Performance</option><option value="persuasion">Persuasion</option><option value="religion">Religion</option><option value="sleight_of_hand">Sleight of Hand</option><option value="stealth">Stealth</option><option value="survival">Survival</option></select></label>
+                  <label><input name="save" type="checkbox"> <span lang="en">Saving throw</span></label>
+                  <label><input name="proficient" type="checkbox"> Ustalık geçerli (hazır karakter için)</label>
                   <label><input name="advantage" type="checkbox"> Avantaj</label>
                   <label><input name="disadvantage" type="checkbox"> Dezavantaj</label>
                   <label>Risk <input name="stakes" maxlength="240" required></label>

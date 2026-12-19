@@ -193,6 +193,8 @@ class CheckOffer(Attack):
     proficient: bool = False
     #: SRD 5.2.1 skill; on a created sheet the sheet decides proficiency.
     skill: Literal[tuple(SKILLS)] | None = None
+    #: Saving throw: on a created sheet the class's saves decide proficiency.
+    save: bool = False
     advantage: bool = False
     disadvantage: bool = False
     stakes: str = Field(min_length=1, max_length=240)

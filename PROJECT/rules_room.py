@@ -483,7 +483,12 @@ class RulesRoom:
                 # A named skill on a created sheet: the sheet decides proficiency, not the
                 # offer (SRD 5.2.1 ability check = d20 + ability modifier + PB if proficient).
                 skill = check.get("skill")
-                proficient = (skill in sheet["skills"]) if skill and "skills" in sheet else check["proficient"]
+                if check.get("save") and "saves" in sheet:
+                    proficient = check["ability"] in sheet["saves"]
+                elif skill and "skills" in sheet:
+                    proficient = skill in sheet["skills"]
+                else:
+                    proficient = check["proficient"]
                 proficiency = sheet.get("proficiency", 2) if proficient else 0
                 modifier = base + proficiency
                 die = mode_roll(lambda: lucky(sheet, self.d20(), self.d20), check["advantage"], check["disadvantage"])
