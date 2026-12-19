@@ -38,6 +38,20 @@ class DMEvalPackTests(unittest.TestCase):
         self.assertGreaterEqual(report["total"], 14)
         self.assertEqual(report["failed"], 0, msg=json.dumps(report, ensure_ascii=False))
 
+    def test_style_check_catches_slop_and_passes_concrete_narration(self):
+        self.assertIn("slop_prompt_tail", eval_adapter.check_dm_style("Kapı açılıyor. Ne yaparsınız?"))
+        self.assertIn("slop_option_list", eval_adapter.check_dm_style("Seçenekler:\n1. Saldır\n2. Kaç"))
+        self.assertIn("slop_stock_phrase:kaderini keşfet", eval_adapter.check_dm_style("Kaderini keşfet."))
+        self.assertIn("slop_overlong", eval_adapter.check_dm_style("Sis çöküyor. " * 80))
+        self.assertEqual(eval_adapter.check_dm_style("Orrin Pike ipi bırakmıyor."), [])
+
+    def test_style_rules_need_a_specific_and_forbid_flat_failure(self):
+        rules = {"must_include_any": ["çan"], "must_not_include": ["başarısız oldun"]}
+        self.assertEqual(eval_adapter.check_style_rules("Çan çalıyor.", rules), [])
+        self.assertIn("style_missing_specific", eval_adapter.check_style_rules("Bir şey oluyor.", rules))
+        self.assertIn("style_forbidden:başarısız oldun",
+                      eval_adapter.check_style_rules("Çan çalıyor, başarısız oldun.", rules))
+
     def test_projection_visibility_guard_catches_dm_keys_and_unrevealed_clues(self):
         dirty = {
             "site": "Korvath",

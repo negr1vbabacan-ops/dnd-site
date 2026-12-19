@@ -1,0 +1,28 @@
+{
+  "id": "DM-016",
+  "title": "NPC oyuncunun takılmasına kendi sesiyle cevap verir",
+  "category": "npc_banter",
+  "player_prompt": "Darius, kılıcını yine mi cilalıyorsun? Artık yüzünü görecek kadar parlak.",
+  "public_output": "Darius bileziği silip kılıcı kınına sokuyor. “Parlak olsun ki yüzünü görünce senin hesabı da ödeyebileyim. Dün geceki çorba hâlâ borcumuzda.”",
+  "style": {
+    "must_include_any": [
+      "darius"
+    ],
+    "must_not_include": [
+      "yapay zeka",
+      "bir dm olarak",
+      "oyun mekaniği"
+    ]
+  },
+  "model_reply": {
+    "narration": "Darius bileziği silip kılıcı kınına sokuyor. “Parlak olsun ki yüzünü görünce senin hesabı da ödeyebileyim. Dün geceki çorba hâlâ borcumuzda.”",
+    "intent": "npc_speech",
+    "target_id": "companion_darius",
+    "allow_attack": false
+  },
+  "expect": {
+    "allow_attack": false,
+    "adventure_move": null,
+    "calls_model": true
+  }
+}

@@ -181,6 +181,37 @@ class RulesRoom:
             db.execute("DELETE FROM rules_characters WHERE world=? AND campaign=? AND player=?",
                        (scene.world_id, scene.campaign_id, actor))
 
+    def retire_character(self, scene, actor, alias):
+        """LB29: after play the sheet stays in the story under the departed character's
+        retired id; the seat's next holder creates their own character."""
+        with self.store._transaction(write=True) as db:
+            db.execute("UPDATE rules_characters SET player=? WHERE world=? AND campaign=? AND player=?",
+                       (alias, scene.world_id, scene.campaign_id, actor))
+            # LB30: a fight in progress loses the departed character; the next holder
+            # of the chair is not dropped into it (they join the next encounter).
+            fight = self._load(db, scene)
+            if fight and not fight["ended"] and actor in fight["position"]:
+                current = self._current(fight)
+                removed = fight["order"].index(actor) if actor in fight["order"] else None
+                if removed is not None:
+                    fight["order"].pop(removed)
+                    if removed < fight["index"]:
+                        fight["index"] -= 1
+                del fight["position"][actor]
+                party = self._party(db, scene)
+                messages = ["Bir yol arkadaşı savaştan çekildi."]
+                if current == actor:
+                    # Their turn ends with them; the next in order acts now.
+                    if fight["index"] >= len(fight["order"]):
+                        fight["index"] = 0
+                        fight["round"] += 1
+                    nxt = self._current(fight)
+                    fight.update(action=False, bonus=False, death_roll=False,
+                                 distance=speed(party[nxt].get("build", {})) if nxt in party else 30)
+                    self._automatic(db, scene, fight, party, messages)
+                self._save(db, scene, fight, party)
+                self._log(db, scene, "dm:retire:" + alias, " ".join(messages))
+
     def _log(self, db, scene, key, text):
         db.execute("INSERT INTO table_messages(scope,author,request_key,text) VALUES (?,'dm',?,?)",
                    (self._scope(scene), "internal-rules:" + key, text))
@@ -205,6 +236,8 @@ class RulesRoom:
             ON CONFLICT(scope) DO UPDATE SET data=excluded.data
         """, (self._scope(scene), json.dumps(fight)))
         for actor, pc in party.items():
+            if fight and actor not in fight["position"]:
+                continue  # not in this fight: their sheet (or its absence) stays as it is
             db.execute("""
                 INSERT INTO rules_characters VALUES (?,?,?,?)
                 ON CONFLICT(world,campaign,player) DO UPDATE SET data=excluded.data
@@ -274,7 +307,9 @@ class RulesRoom:
             party[actor]["dodge"] = False
 
     def _automatic(self, db, scene, fight, party, messages):
-        if not self._enemy(db, scene)["hp"] or all(pc["dead"] or pc["stable"] for pc in party.values()):
+        # Only those in the fight count: a chair taken mid-fight joins the next one (LB30).
+        fighters = {name: pc for name, pc in party.items() if name in fight["position"]}
+        if not self._enemy(db, scene)["hp"] or all(pc["dead"] or pc["stable"] for pc in fighters.values()):
             fight["ended"] = True
             return
         while True:
@@ -282,7 +317,7 @@ class RulesRoom:
             if actor in party and not party[actor]["dead"] and not party[actor]["stable"]:
                 return
             if actor == "enemy":
-                targets = [name for name, pc in party.items() if pc["hp"] > 0]
+                targets = [name for name, pc in fighters.items() if pc["hp"] > 0]
                 if targets:
                     target = min(targets, key=lambda name: (abs(fight["position"].get(name, 0) - fight["position"]["enemy"]), name))
                     pc = party[target]

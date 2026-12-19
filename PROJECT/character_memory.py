@@ -116,6 +116,17 @@ CREATE TABLE IF NOT EXISTS clock_session_ticks (
     created_ns INTEGER NOT NULL,
     PRIMARY KEY (world_id, campaign_id, session_id, seat)
 );
+-- LB29: koltuktan ayrılan karakterin emekli kimliği (koltuk.rN). Kararlar ve hafıza
+-- koltuğa değil karaktere aittir; koltuğa gelen yeni kişi eskisinin kaydını devralmaz.
+CREATE TABLE IF NOT EXISTS character_retirements (
+    world_id TEXT NOT NULL,
+    campaign_id TEXT NOT NULL,
+    seat TEXT NOT NULL,
+    generation INTEGER NOT NULL,
+    alias TEXT NOT NULL,
+    created_ns INTEGER NOT NULL,
+    PRIMARY KEY (world_id, campaign_id, seat, generation)
+);
 CREATE INDEX IF NOT EXISTS decisions_due
     ON decisions(world_id, campaign_id, due) WHERE callback_used IS NULL AND status = 'final';
 CREATE TABLE IF NOT EXISTS decision_hearsay (
@@ -140,6 +151,10 @@ CREATE TABLE IF NOT EXISTS decision_callbacks (
 def migrate(db):
     """Idempotent göç. Eski veritabanında tabloları açar, mevcut satırlara dokunmaz."""
     db.executescript(SCHEMA)
+    # LB30: emekli karakterin adı (ad sütunu sonradan eklendi).
+    columns = {row[1] for row in db.execute("PRAGMA table_info(character_retirements)")}
+    if "name" not in columns:
+        db.execute("ALTER TABLE character_retirements ADD COLUMN name TEXT")
 
 
 def _text(value, limit, *, optional=False):
@@ -300,6 +315,39 @@ class CharacterMemory:
                        (scene.world_id, scene.campaign_id, seat))
             db.execute("DELETE FROM player_bonds WHERE world_id=? AND campaign_id=? AND (asker=? OR answerer=?)",
                        (scene.world_id, scene.campaign_id, seat, seat))
+
+    def retire_seat(self, scene, seat, *, name=None):
+        """LB29: koltuktan ayrılan karakter emekli kimliğe (``koltuk.rN``) taşınır.
+
+        Kararlardaki aktör, tanık (``player:<koltuk>``), hedef ve söylenti taşıyıcısı
+        emekli kimliğe geçer; kayıt silinmez. NPC'ler ayrılan karakteri hatırlamaya
+        devam eder, ama koltuğa gelen yeni karakter o kararların sahibi sayılmaz.
+        Emekli kimliği döner (hafıza ve karakter kâğıdı da ona taşınır)."""
+        _ref(seat)
+        with self._transaction(write=True) as db:
+            generation = db.execute("SELECT COALESCE(MAX(generation), 0) + 1 FROM character_retirements "
+                                    "WHERE world_id=? AND campaign_id=? AND seat=?",
+                                    (scene.world_id, scene.campaign_id, seat)).fetchone()[0]
+            alias = f"{seat}.r{generation}"
+            db.execute("INSERT INTO character_retirements(world_id, campaign_id, seat, generation, alias, "
+                       "created_ns, name) VALUES (?,?,?,?,?,?,?)",
+                       (scene.world_id, scene.campaign_id, seat, generation, alias, time_ns(),
+                        name.strip()[:60] if isinstance(name, str) and name.strip() else None))
+            player, retired = "player:" + seat, "player:" + alias
+            rows = db.execute("SELECT id, actor_seats, witnesses, target_ref FROM decisions "
+                              "WHERE world_id=? AND campaign_id=?", (scene.world_id, scene.campaign_id)).fetchall()
+            for row in rows:
+                actors = [alias if value == seat else value for value in json.loads(row["actor_seats"])]
+                seen = sorted({retired if value == player else value for value in json.loads(row["witnesses"])})
+                target = retired if row["target_ref"] == player else row["target_ref"]
+                packed = (json.dumps(actors), json.dumps(seen), target)
+                if packed != (row["actor_seats"], row["witnesses"], row["target_ref"]):
+                    db.execute("UPDATE decisions SET actor_seats=?, witnesses=?, target_ref=?, version=version+1 "
+                               "WHERE id=?", (*packed, row["id"]))
+            db.execute("""UPDATE decision_hearsay SET carrier=? WHERE carrier=? AND decision_id IN
+                (SELECT id FROM decisions WHERE world_id=? AND campaign_id=?)""",
+                       (alias, seat, scene.world_id, scene.campaign_id))
+        return alias
 
     @staticmethod
     def _backstory_row(db, scene, seat):
@@ -570,12 +618,23 @@ class CharacterMemory:
         if bonds:
             context["party_bonds"] = bonds
         recall = {npc: items for npc, items in recall.items() if items}
+        returning = [c for c in callbacks if self._callback_visible(scene, c["id"], viewers)]
+        # LB30: a departed character appears by name, never by its retired id.
+        names = self.retired_names(scene)
+        for entry in [item for items in recall.values() for item in items] + returning:
+            entry["actors"] = [names.get(actor, actor) for actor in entry["actors"]]
         if recall:
             context["npc_remembers"] = recall
-        returning = [c for c in callbacks if self._callback_visible(scene, c["id"], viewers)]
         if returning:
             context["callback_candidates"] = returning
         return context
+
+    def retired_names(self, scene):
+        """``{emekli kimlik: "Ad (masadan ayrıldı)"}`` (LB30). Adı bilinmeyen için genel ifade."""
+        with self._transaction() as db:
+            rows = db.execute("SELECT alias, name FROM character_retirements WHERE world_id=? AND campaign_id=?",
+                              (scene.world_id, scene.campaign_id)).fetchall()
+        return {row["alias"]: (row["name"] or "Bir yol arkadaşı") + " (masadan ayrıldı)" for row in rows}
 
     def _callback_visible(self, scene, decision_id, viewers):
         with self._transaction() as db:
@@ -591,5 +650,7 @@ DM_SCOPE = (
     "npc_remembers bir NPC'nin bildiği kararlardır: known_as=tanık ise 'oradaydın' diyebilir, "
     "known_as=söylenti ise yalnız duyduğunu söyler. Listede olmayan kararı hiçbir NPC bilmez. "
     "callback_candidates bu oturum geri dönebilecek eski kararlardır; kullanmak zorunlu değil, doğal değilse bekle, "
-    "kararın özetini tekrar okuma, sonucunu bugünkü sahnede göster."
+    "kararın özetini tekrar okuma, sonucunu bugünkü sahnede göster. "
+    "actors içinde '(masadan ayrıldı)' yazan karakter artık masada değildir: NPC onu adıyla hatırlar, "
+    "masadaki hiçbir karakterle karıştırmaz ve o kararı masadakilere mal etmez."
 )

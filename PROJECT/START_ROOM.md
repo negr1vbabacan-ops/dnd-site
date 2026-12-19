@@ -26,6 +26,19 @@ Her cihazın bağlandığı özel IP’yi içeren ve iki cihazın da güvendiği
 python -B room_app.py --cloud-dm gemini --adventure --lan-ip <özel-ip> --tls-cert <sertifika.pem> --tls-key <anahtar.pem>
 ```
 
+#### Gecikme ölçümü
+
+`tools\Start-Vaelthar-Playtest.cmd` ile açılan provada sunucu ve tarayıcı olayları tek zaman çizgisinde kalıcı `PLAYTEST_LOGS\events.jsonl` kaydına eklenir (yol başlangıçta `Log:` satırında görünür; klasör `.gitignore` içindedir). Her açılış bir oturumdur: `session-start` / `session-end` satırlarıyla ayrılır ve her satırda aynı `session` kimliği bulunur. Prova kapanınca (Ctrl+C) başlatıcı o oturumun rapor komutunu yazar. Raporu depo kökünden al:
+
+```powershell
+python -B .\tools\voice_latency_report.py                       # en yeni prova oturumu
+python -B .\tools\voice_latency_report.py --list-sessions       # kayıttaki oturumlar
+python -B .\tools\voice_latency_report.py --session <kimlik>    # belirli oturum (kimliğin başı yeter)
+python -B .\tools\voice_latency_report.py --session <kimlik> --json
+```
+
+Rapor her zaman tek oturumu hesaplar; eski provalar ve `--check` denemeleri karışmaz (anlatı kimlikleri her açılışta sıfırlandığı için bu zorunludur). Rapor her konuşulan tur için **ilk duyulabilir DM sesi** gecikmesini (oyuncunun cümlesi bittiği an → her cihazda ses başlangıcı; hedef `<2.000 ms`) ve her söz alma için **uzaktan kesme** gecikmesini (söz alma isteği → diğer cihazda sesin durması; hedef `<300 ms`) verir. Ayrıca DM yanıt süresi, ses sentezi süresi, engellenen otomatik oynatma ve WS yeniden bağlanma sayılarını listeler. Ölçüm tarayıcının oynatma başlangıcıdır; hoparlör çıkış gecikmesini içermez. Tarayıcı olaylarında sahne bilgisi yoktur: iki sahne aynı anda sesliyse eşleşme karışabilir, bu yüzden ölçüm provasında tek sahne kullan.
+
 ## D&D savaş provası
 
 DM koltuğunda, Karanlık Geçit’i aç ve **D&D kuralları** bölümünden başlangıç uzaklığını seçerek savaşı başlat. Öncü ve Yol arkadaşı iki hazır prova karakteridir. Kimin sırasında olduğu panelde görünür. Oyuncu kendi sırasında hareket, saldırı, iyileştirme veya başka bir mekanik eylemi seçip sırasını bitirebilir. Alev Oku ve Yaraları İyileştir, Yol arkadaşı karakterinde bulunur.

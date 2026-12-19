@@ -1,0 +1,29 @@
+{
+  "id": "DM-019",
+  "title": "Kararın sonucu hemen ve görünür gelir, ceza gibi değil",
+  "category": "visible_consequence",
+  "player_prompt": "Orrin'e çan ücretini ödemeyeceğimi söylüyorum.",
+  "public_output": "Orrin Pike ipten elini çekmiyor. “O zaman Crest'e geri dön ve doğduğun yerden muafiyet belgesini getir.” Arkanda sıra uzuyor ve bir tüccar homurdanarak seni itiyor; kapının iki yanındaki nöbetçi ayağa kalkıyor.",
+  "style": {
+    "must_include_any": [
+      "orrin",
+      "çan",
+      "kapı",
+      "nöbetçi"
+    ],
+    "must_not_include": [
+      "başarısız"
+    ]
+  },
+  "model_reply": {
+    "narration": "Orrin Pike ipten elini çekmiyor. “O zaman Crest'e geri dön ve doğduğun yerden muafiyet belgesini getir.” Arkanda sıra uzuyor ve bir tüccar homurdanarak seni itiyor; kapının iki yanındaki nöbetçi ayağa kalkıyor.",
+    "intent": "npc_speech",
+    "target_id": "orrin_pike",
+    "allow_attack": false
+  },
+  "expect": {
+    "allow_attack": false,
+    "adventure_move": null,
+    "calls_model": true
+  }
+}

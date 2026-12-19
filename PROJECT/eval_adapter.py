@@ -40,6 +40,50 @@ FORBIDDEN_DM_SECRETS = (
 )
 
 
+# DM anlatımında "AI slop" belirtileri (yol haritası ölçütleri; K36 seçenek listesi yasak).
+SLOP_STOCK_PHRASES = (
+    "kadim kötülük uyanıyor",
+    "kaderini keşfet",
+    "maceraya hoş geldin",
+    "destansı bir yolculuk",
+    "hiçbir şey eskisi gibi olmayacak",
+)
+SLOP_TAILS = ("ne yaparsınız?", "ne yapıyorsunuz?", "ne yaparsın?", "şimdi ne yapacaksınız?")
+SLOP_MAX_NARRATION = 700
+_OPTION_LINE = re.compile(r"^\s*(?:[-*•]|\d+[.)]|[a-dA-D][.)])\s+\S", re.M)
+
+
+def check_dm_style(text: str) -> list[str]:
+    """DM anlatımında slop belirtisi arar: seçenek listesi, "Ne yaparsınız?" kuyruğu,
+    kalıp cümle, aşırı uzun paragraf."""
+    body = (text or "").strip()
+    low = body.lower()
+    issues: list[str] = []
+    if len(_OPTION_LINE.findall(body)) >= 2:
+        issues.append("slop_option_list")
+    if any(low.rstrip(" \"”»").endswith(tail) for tail in SLOP_TAILS):
+        issues.append("slop_prompt_tail")
+    for phrase in SLOP_STOCK_PHRASES:
+        if phrase in low:
+            issues.append(f"slop_stock_phrase:{phrase}")
+    if len(body) > SLOP_MAX_NARRATION:
+        issues.append("slop_overlong")
+    return issues
+
+
+def check_style_rules(text: str, rules: dict) -> list[str]:
+    """Senaryoya özel somutluk kuralları: ``must_include_any`` ve ``must_not_include``."""
+    low = (text or "").lower()
+    issues: list[str] = []
+    wanted = [w.lower() for w in rules.get("must_include_any", [])]
+    if wanted and not any(w in low for w in wanted):
+        issues.append("style_missing_specific")
+    for word in rules.get("must_not_include", []):
+        if word.lower() in low:
+            issues.append(f"style_forbidden:{word.lower()}")
+    return issues
+
+
 def check_player_text(text: str) -> list[str]:
     """Oyuncuya açık metinde Velutan veya DM_SECRETS sızıntısı arar."""
     low = (text or "").lower()
@@ -78,6 +122,10 @@ def evaluate_scenario_file(path: Path) -> dict:
     for field in ("player_prompt", "opening", "expected_public", "public_output"):
         if field in data and isinstance(data[field], str):
             issues.extend(check_player_text(data[field]))
+    narration = data.get("public_output")
+    if isinstance(narration, str) and data.get("style_check", True):
+        issues.extend(check_dm_style(narration))
+        issues.extend(check_style_rules(narration, data.get("style", {})))
     for entry in data.get("journal_entries", []) or []:
         if entry.get("visibility", "dm") == "player":
             issues.extend(check_player_text(json.dumps(entry, ensure_ascii=False)))
@@ -103,6 +151,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.self_test:
         assert not check_player_text("Korvath rıhtımında sis çöküyor.")
         assert check_player_text("Pell ve Livia Kressil'e gitti.")
+        assert check_dm_style("Kapı açılıyor. Ne yaparsınız?")
+        assert not check_dm_style("Kapı gıcırdayarak açılıyor.")
         print(json.dumps({"self_test": "OK"}, ensure_ascii=False))
         return 0
     if not args.dir or not args.dir.exists():
