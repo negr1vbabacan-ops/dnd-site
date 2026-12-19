@@ -458,7 +458,7 @@ def serve(check: bool = False) -> None:
                 try:
                     server.run()
                 finally:
-                    print(f"Gecikme raporu: python -B tools\\voice_latency_report.py \"{log_path}\"",
+                    print(f"Gecikme raporu: python -B tools\\voice_latency_report.py --session {session}",
                           file=console, flush=True)
 
             uvicorn.run = run

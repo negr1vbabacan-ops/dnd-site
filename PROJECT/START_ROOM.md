@@ -28,14 +28,16 @@ python -B room_app.py --cloud-dm gemini --adventure --lan-ip <özel-ip> --tls-ce
 
 #### Gecikme ölçümü
 
-`tools\Start-Vaelthar-Playtest.cmd` ile açılan provada sunucu ve tarayıcı olayları tek zaman çizgisinde `events-*.jsonl` kaydına yazılır (yol başlangıçta `Log:` satırında görünür). Prova bitince depo kökünden raporu al:
+`tools\Start-Vaelthar-Playtest.cmd` ile açılan provada sunucu ve tarayıcı olayları tek zaman çizgisinde kalıcı `PLAYTEST_LOGS\events.jsonl` kaydına eklenir (yol başlangıçta `Log:` satırında görünür; klasör `.gitignore` içindedir). Her açılış bir oturumdur: `session-start` / `session-end` satırlarıyla ayrılır ve her satırda aynı `session` kimliği bulunur. Prova kapanınca (Ctrl+C) başlatıcı o oturumun rapor komutunu yazar. Raporu depo kökünden al:
 
 ```powershell
-python -B .\tools\voice_latency_report.py            # en yeni kayıt
-python -B .\tools\voice_latency_report.py <kayit.jsonl> --json
+python -B .\tools\voice_latency_report.py                       # en yeni prova oturumu
+python -B .\tools\voice_latency_report.py --list-sessions       # kayıttaki oturumlar
+python -B .\tools\voice_latency_report.py --session <kimlik>    # belirli oturum (kimliğin başı yeter)
+python -B .\tools\voice_latency_report.py --session <kimlik> --json
 ```
 
-Rapor her konuşulan tur için **ilk duyulabilir DM sesi** gecikmesini (oyuncunun cümlesi bittiği an → her cihazda ses başlangıcı; hedef `<2.000 ms`) ve her söz alma için **uzaktan kesme** gecikmesini (söz alma isteği → diğer cihazda sesin durması; hedef `<300 ms`) verir. Ayrıca DM yanıt süresi, ses sentezi süresi, engellenen otomatik oynatma ve WS yeniden bağlanma sayılarını listeler. Ölçüm tarayıcının oynatma başlangıcıdır; hoparlör çıkış gecikmesini içermez.
+Rapor her zaman tek oturumu hesaplar; eski provalar ve `--check` denemeleri karışmaz (anlatı kimlikleri her açılışta sıfırlandığı için bu zorunludur). Rapor her konuşulan tur için **ilk duyulabilir DM sesi** gecikmesini (oyuncunun cümlesi bittiği an → her cihazda ses başlangıcı; hedef `<2.000 ms`) ve her söz alma için **uzaktan kesme** gecikmesini (söz alma isteği → diğer cihazda sesin durması; hedef `<300 ms`) verir. Ayrıca DM yanıt süresi, ses sentezi süresi, engellenen otomatik oynatma ve WS yeniden bağlanma sayılarını listeler. Ölçüm tarayıcının oynatma başlangıcıdır; hoparlör çıkış gecikmesini içermez. Tarayıcı olaylarında sahne bilgisi yoktur: iki sahne aynı anda sesliyse eşleşme karışabilir, bu yüzden ölçüm provasında tek sahne kullan.
 
 ## D&D savaş provası
 

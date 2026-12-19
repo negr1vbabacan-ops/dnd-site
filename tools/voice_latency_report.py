@@ -1,7 +1,12 @@
 """Summarize a physical playtest event log into the two voice acceptance metrics.
 
-The rehearsal launcher (``tools/rehearsal_launcher.py``) writes one JSONL row per watched
-server request (``layer="server"``) and per browser probe event (``layer="browser"``).
+The rehearsal launcher (``tools/rehearsal_launcher.py``) appends to one persistent log,
+``PLAYTEST_LOGS/events.jsonl``. Every launch is one session: it opens with a
+``session-start`` row, closes with ``session-end``, and every row carries the same
+``session`` id. Between them there is one row per watched server request
+(``layer="server"``, with ``scene``) and per browser probe event (``layer="browser"``).
+Narration ids restart with each launch's fresh database, so a report always covers a
+single session (the newest one unless ``--session`` is given).
 Browser clocks are aligned to the server clock (``aligned_ms``), so both layers share one
 timeline. This script reads that log and reports:
 
@@ -10,14 +15,18 @@ timeline. This script reads that log and reports:
 2. Remote interrupt: a seat takes the voice floor -> another seat's narration pauses
    (``floor-pause``). Target ``<300 ms``.
 
+Browser rows carry no ``scene``: if two scenes play at the same time, their matches can
+mix. A two-device rehearsal uses one scene, so this does not affect it.
+
 ``playing`` is the browser's media start, not an acoustic microphone measurement; device
 output buffering (usually tens of ms) is not included.
 
 Usage::
 
-    python -B tools/voice_latency_report.py                 # newest log in the playtest TLS dir
-    python -B tools/voice_latency_report.py events-....jsonl
-    python -B tools/voice_latency_report.py LOG --json      # machine-readable output
+    python -B tools/voice_latency_report.py                   # newest session in PLAYTEST_LOGS/events.jsonl
+    python -B tools/voice_latency_report.py --list-sessions            # sessions in the log
+    python -B tools/voice_latency_report.py --session ID      # one specific session
+    python -B tools/voice_latency_report.py LOG --json        # another log, machine-readable output
 """
 import argparse
 import json
@@ -25,9 +34,12 @@ from pathlib import Path
 import re
 import statistics
 import sys
-import tempfile
 
-LOG_DIR = Path(tempfile.gettempdir()) / "vaelthar-playtest-tls"
+ROOT = Path(__file__).resolve().parent.parent
+#: rehearsal_launcher.LOG_DIR / LOG_NAME ile ayni yer (launcher import edilmeden).
+LOG_PATH = ROOT / "PLAYTEST_LOGS" / "events.jsonl"
+#: Oturum alani olmayan eski (events-*.jsonl) kayitlar tek oturum sayilir.
+LEGACY_SESSION = "-"
 FIRST_AUDIO_TARGET_MS = 2000
 EARLY_FIRST_AUDIO_MS = 5000
 INTERRUPT_TARGET_MS = 300
@@ -51,6 +63,43 @@ def load(path: Path) -> list[dict]:
         if isinstance(row, dict):
             rows.append(row)
     return rows
+
+
+def sessions(rows: list[dict]) -> list[dict]:
+    """Kayittaki oturumlari ilk gorulme sirasiyla ozetler."""
+    found = {}
+    for row in rows:
+        key = row.get("session", LEGACY_SESSION)
+        info = found.setdefault(key, {"session": key, "mode": None, "origin": None, "started_ms": None,
+                                      "ended": False, "events": 0})
+        if row.get("layer") == "session":
+            if row.get("name") == "session-start":
+                info.update(mode=row.get("mode"), origin=row.get("origin"), started_ms=row.get("wall_ms"))
+            elif row.get("name") == "session-end":
+                info["ended"] = True
+        else:
+            info["events"] += 1
+    return list(found.values())
+
+
+def pick_session(rows: list[dict], wanted: str | None = None) -> tuple[str | None, list[dict]]:
+    """Istenen (yoksa en yeni) oturumun olcum satirlarini dondurur; oturum ayiraclari dahil edilmez.
+
+    ``--check`` oturumlari varsayilan secimde atlanir; acikca istenirse raporlanir.
+    """
+    known = sessions(rows)
+    if wanted is None:
+        real = [info for info in known if info["mode"] != "check"]
+        if not real:
+            return None, []
+        wanted = real[-1]["session"]
+    elif not any(info["session"] == wanted for info in known):
+        matches = [info["session"] for info in known if info["session"].startswith(wanted)]
+        if len(matches) != 1:
+            return None, []
+        wanted = matches[0]
+    picked = [r for r in rows if r.get("session", LEGACY_SESSION) == wanted and r.get("layer") != "session"]
+    return wanted, picked
 
 
 def at(row: dict) -> float | None:
@@ -81,7 +130,8 @@ def first_audio(rows: list[dict]) -> list[dict]:
         plays = [r for r in browser if r.get("name") == "playing" and isinstance(r.get("id"), int)
                  and r["id"] > turn["entry_id"] and origin <= at(r) <= origin + TURN_WINDOW_MS]
         if not plays:
-            results.append({"entry_id": turn["entry_id"], "seat": turn.get("seat"), "dm_id": None,
+            results.append({"entry_id": turn["entry_id"], "seat": turn.get("seat"), "scene": turn.get("scene"),
+                            "dm_id": None,
                             "from": "mic-final" if spoken_at is not None else "table-post",
                             "dm_ms": turn.get("elapsed_ms"), "listeners": []})
             continue
@@ -92,7 +142,7 @@ def first_audio(rows: list[dict]) -> list[dict]:
                 listeners[r.get("seat")] = round(at(r) - origin)
         clip = synth.get(dm_id)
         results.append({
-            "entry_id": turn["entry_id"], "seat": turn.get("seat"), "dm_id": dm_id,
+            "entry_id": turn["entry_id"], "seat": turn.get("seat"), "scene": turn.get("scene"), "dm_id": dm_id,
             "from": "mic-final" if spoken_at is not None else "table-post",
             "dm_ms": round(turn["elapsed_ms"]) if turn.get("elapsed_ms") is not None else None,
             "synth_ms": round(clip["elapsed_ms"]) if clip and clip.get("elapsed_ms") is not None else None,
@@ -126,7 +176,7 @@ def interrupts(rows: list[dict]) -> list[dict]:
                     and local is None and began <= at(r) <= stop):
                 local = round(at(r) - began)
         results.append({
-            "seat": floor.get("seat"),
+            "seat": floor.get("seat"), "scene": floor.get("scene"),
             "request_ms": round(floor["elapsed_ms"]) if floor.get("elapsed_ms") is not None else None,
             "trigger_to_request_ms": round(start - trigger) if trigger is not None else None,
             "local_pause_ms": local,
@@ -163,6 +213,7 @@ def report(rows: list[dict]) -> dict:
     audio_stats, remote_stats = summary(audio_values), summary(remote_values)
     return {
         "seats": sorted({r.get("seat") for r in rows if r.get("seat") is not None}),
+        "scenes": sorted({r.get("scene") for r in rows if r.get("scene")}),
         "uncalibrated_browser_events": sum(r.get("aligned_ms") is None for r in browser),
         "blocked_autoplay": sum(r.get("name") == "play-blocked" for r in browser),
         "rejected_play": sum(r.get("name") == "play-rejected" for r in browser),
@@ -184,20 +235,22 @@ def describe(stats: dict | None) -> str:
 
 
 def render(data: dict, source: Path) -> str:
-    lines = [f"Vaelthar ses gecikme raporu · {source.name}",
+    lines = [f"Vaelthar ses gecikme raporu · {source.name} · oturum {data.get('session') or '-'}",
              f"Koltuklar: {', '.join(map(str, data['seats'])) or '-'}", ""]
     fa = data["first_audio"]
     lines.append(f"1) İlk duyulabilir DM sesi (hedef <{FIRST_AUDIO_TARGET_MS} ms): {fa['verdict']}")
     lines.append(f"   {describe(fa['stats'])}")
     for turn in fa["turns"]:
         if turn["dm_id"] is None:
-            lines.append(f"   - tur #{turn['entry_id']} (koltuk {turn['seat']}): DM sesi başlamadı")
+            lines.append(f"   - tur #{turn['entry_id']} (koltuk {turn['seat']}, sahne {turn.get('scene') or '?'}):"
+                         " DM sesi başlamadı")
             continue
         heard = ", ".join(f"koltuk {item['seat']}: {item['ms']} ms" for item in turn["listeners"])
         detail = f"DM {turn['dm_ms']} ms"
         if turn.get("synth_ms") is not None:
             detail += f", ses sentezi {turn['synth_ms']} ms ({turn.get('provider') or '?'})"
-        lines.append(f"   - tur #{turn['entry_id']} → DM #{turn['dm_id']} [{turn['from']}]: {heard} · {detail}")
+        lines.append(f"   - tur #{turn['entry_id']} → DM #{turn['dm_id']} [{turn['from']}, sahne {turn.get('scene') or '?'}]:"
+                     f" {heard} · {detail}")
     lines.append("")
     ri = data["remote_interrupt"]
     lines.append(f"2) Uzaktan söz kesme (hedef <{INTERRUPT_TARGET_MS} ms): {ri['verdict']}")
@@ -205,31 +258,45 @@ def render(data: dict, source: Path) -> str:
     for floor in ri["floors"]:
         remote = ", ".join(f"koltuk {item['seat']}: {item['ms']} ms" for item in floor["remote"]) or "uzak durdurma yok"
         local = f"yerel {floor['local_pause_ms']} ms" if floor["local_pause_ms"] is not None else "yerel ses yoktu"
-        lines.append(f"   - söz alan koltuk {floor['seat']}: {remote} · {local}")
+        lines.append(f"   - söz alan koltuk {floor['seat']} (sahne {floor.get('scene') or '?'}): {remote} · {local}")
     lines.append("")
     lines.append(f"Engellenen otomatik oynatma: {data['blocked_autoplay']} · reddedilen oynatma: {data['rejected_play']}"
                  f" · başarısız ses isteği: {data['failed_narration']} · WS yeniden bağlanma: {data['ws_reconnects']}")
     if data["uncalibrated_browser_events"]:
         lines.append(f"Uyarı: {data['uncalibrated_browser_events']} tarayıcı olayı saat eşlemesi olmadan geldi ve hesaba katılmadı.")
     lines.append("Not: 'playing' tarayıcının oynatmaya başladığı andır; hoparlör çıkış gecikmesi dahil değildir.")
+    if len(data.get("scenes") or []) > 1:
+        lines.append("Uyarı: bu oturumda birden çok sahne ölçüldü. Tarayıcı olaylarında sahne yok; aynı anda"
+                     " çalışan sahnelerde ses/kesme eşleşmesi karışabilir.")
     return "\n".join(lines)
-
-
-def newest_log() -> Path | None:
-    logs = sorted(LOG_DIR.glob("events-*.jsonl"), key=lambda p: p.stat().st_mtime)
-    return logs[-1] if logs else None
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("log", nargs="?", type=Path, help=f"JSONL kaydı (varsayılan: {LOG_DIR} içindeki en yeni)")
+    parser.add_argument("log", nargs="?", type=Path, default=LOG_PATH, help=f"JSONL kaydı (varsayılan: {LOG_PATH})")
+    parser.add_argument("--session", help="Raporlanacak oturum kimliği veya başı (varsayılan: en yeni prova)")
+    parser.add_argument("--list-sessions", action="store_true", help="Kayıttaki oturumları listele")
     parser.add_argument("--json", action="store_true", help="JSON çıktı ver")
     args = parser.parse_args(argv)
-    source = args.log or newest_log()
-    if source is None or not source.is_file():
-        print(f"Kayıt bulunamadı: {source or LOG_DIR / 'events-*.jsonl'}", file=sys.stderr)
+    source = args.log
+    if not source.is_file():
+        print(f"Kayıt bulunamadı: {source}", file=sys.stderr)
         return 2
-    data = report(load(source))
+    rows = load(source)
+    if args.list_sessions:
+        known = sessions(rows)
+        if args.json:
+            print(json.dumps(known, ensure_ascii=False, indent=2))
+        else:
+            for info in known:
+                state = "kapandı" if info["ended"] else "açık/yarım"
+                print(f"{info['session']}  {info['mode'] or '?'}  {info['events']} olay  {state}")
+        return 0
+    session, picked = pick_session(rows, args.session)
+    if session is None:
+        print(f"Oturum bulunamadı: {args.session or 'kayıtta prova oturumu yok'} ({source})", file=sys.stderr)
+        return 2
+    data = {"session": session, **report(picked)}
     print(json.dumps(data, ensure_ascii=False, indent=2) if args.json else render(data, source))
     return 0
 

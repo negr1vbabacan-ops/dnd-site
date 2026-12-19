@@ -2,7 +2,7 @@
 
 ## 2026-12-19 · Ses gecikme raporu
 
-Prova başlatıcısının olay kaydından ilk duyulabilir DM sesi (`<2.000 ms`) ve uzaktan söz kesme (`<300 ms`) gecikmelerini koltuk bazında hesaplayan `tools/voice_latency_report.py` eklendi. Uygulama kodu değişmedi; fiziksel iki cihaz ölçümü henüz yapılmadı. [Kullanım](START_ROOM.md)
+Prova başlatıcısının olay kaydından ilk duyulabilir DM sesi (`<2.000 ms`) ve uzaktan söz kesme (`<300 ms`) gecikmelerini koltuk bazında hesaplayan `tools/voice_latency_report.py` eklendi. Rapor kalıcı `PLAYTEST_LOGS/events.jsonl` kaydından varsayılan olarak en yeni prova oturumunu okur (`--session`, `--list-sessions`); `--check` oturumlarını atlar. Uygulama kodu değişmedi; fiziksel iki cihaz ölçümü henüz yapılmadı. [Kullanım](START_ROOM.md)
 
 ## 2026-12-10 · Söz alma sinyali ve otomatik DM sesi
 
