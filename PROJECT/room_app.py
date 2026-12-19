@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 import re
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -45,6 +46,8 @@ from voice_output import (gemini_voice_choices, gemini_voice_name, playable_wav,
                           split_voice_chunks, voice_segments)
 
 ROOT = Path(__file__).resolve().parent
+#: Oyuncuya açık vitrin: statik site + wiki (yalnız `gorunurluk: player` sayfaların üretilmiş HTML'i).
+SITE_DIR = ROOT / "site"
 # Stitch V7+ artwork for the V9 main screen: the tavern backdrop first, then the
 # party portraits, then the DM medallion. The first two also back the legacy
 # /karanlik-gecit.png and /oyuncu-portreleri.png aliases.
@@ -477,6 +480,11 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         }:
             response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
+        if request.url.path == "/dunya" or request.url.path.startswith("/dunya/"):
+            # Vitrin salt okunur ve betiksizdir; sayfalar yalnız kendi kaynaklarını yükler.
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; "
+                "base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
         return response
 
     @app.exception_handler(RequestValidationError)
@@ -740,6 +748,10 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         except ValueError as error:
             return RedirectResponse("/?" + urlencode({"character": "invalid", "reason": str(error)}), status_code=303)
         return RedirectResponse("/?character=saved", status_code=303)
+
+    if SITE_DIR.is_dir():
+        # /dunya: starlette StaticFiles yol çıkışını (../) reddeder; yalnız site/ altı servis edilir.
+        app.mount("/dunya", StaticFiles(directory=SITE_DIR, html=True), name="dunya")
 
     @app.get("/room.css")
     def stylesheet():
