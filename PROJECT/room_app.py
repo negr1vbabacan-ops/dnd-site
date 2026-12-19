@@ -1130,7 +1130,8 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                     turn = build_turn(store, scene, player, text,
                                       spoken=command.spoken, alternatives=tuple(command.alternatives),
                                       current_message_id=entry["id"],
-                                      v4_public_context=v4_public_context(store, scene))
+                                      v4_public_context=v4_public_context(store, scene),
+                                      table_safety=lobby.safety())
                     if (turn.adventure and turn.adventure.ending
                             and turn.intent.kind not in {"npc_speech", "question"}):
                         raise HTTPException(409, "Macera sona erdi. Sonrasını NPC'lerle konuşabilirsin.")

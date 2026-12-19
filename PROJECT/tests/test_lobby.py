@@ -438,5 +438,36 @@ class SessionZeroTests(unittest.TestCase):
         self.assertNotIn("Severin borcu satın aldı.", json.dumps(view, ensure_ascii=False))
 
 
+
+class TableSafetyTests(unittest.TestCase):
+    """DX16: lines & veils reach the DM turn merged and without names."""
+
+    def test_safety_reaches_the_dm_turn_unattributed(self):
+        captured = []
+
+        def decide(turn):
+            captured.append(turn.table_safety)
+            raise RuntimeError("stop after capture")
+
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        app = create_app(GameStore(Path(directory.name) / "s.sqlite", roll_d20=lambda: 17),
+                         {"onur": "lead", "guest": "peer"}, decide=decide, self_service=False)
+        with TestClient(app, base_url="http://localhost", raise_server_exceptions=False) as host, \
+                TestClient(app, base_url="http://localhost", raise_server_exceptions=False) as guest:
+            host.post("/api/join", json={"code": "lead"}).raise_for_status()
+            guest.post("/api/join", json={"code": "peer"}).raise_for_status()
+            for client, seat, lines in ((host, "onur", "Örümcek yok."), (guest, "guest", "Çocuklara şiddet yok.")):
+                client.post("/api/lobby/private", headers={**ORIGIN, "x-vaelthar-seat": f"fixed/{seat}"},
+                            json={"lines": lines, "veils": "İşkence sahne dışı." if seat == "guest" else ""}
+                            ).raise_for_status()
+            host.post("/api/scenes/alley/table", headers={**ORIGIN, "x-vaelthar-seat": "fixed/onur"},
+                      json={"request_key": "k1", "text": "Kapıya bakıyorum."})
+        self.assertTrue(captured, "DM turn was not built")
+        self.assertEqual(captured[0], {"lines": ["Çocuklara şiddet yok.", "Örümcek yok."],
+                                       "veils": ["İşkence sahne dışı."]})
+        self.assertNotIn("guest", json.dumps(captured[0]))
+
+
 if __name__ == "__main__":
     unittest.main()

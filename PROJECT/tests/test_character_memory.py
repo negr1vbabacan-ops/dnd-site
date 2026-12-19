@@ -243,6 +243,20 @@ class CharacterMemoryTests(unittest.TestCase):
         self.assertIn("Alacaklı geliyor.", captured["user"])
         self.assertIn("character_memory_scope", captured["user"])
 
+    def test_dm_prompt_receives_table_safety(self):
+        captured = {}
+
+        def chat(payload):
+            captured["user"] = payload["messages"][-1]["content"]
+            return {"message": {"content": json.dumps({"narration": "Darius gözlerini kısıyor.",
+                                                       "intent": "npc_speech", "target_id": "companion_darius",
+                                                       "allow_attack": False, "adventure_move": "none"})}}
+        turn = TurnContext("Ne olur?", S2, "Darius'a selam veriyorum.", False, None, (), player="onur",
+                           table_safety={"lines": ["Örümcek yok."]})
+        make_dm("fixture", chat)(turn)
+        self.assertIn("Örümcek yok.", captured["user"])
+        self.assertIn("table_safety_scope", captured["user"])
+
 
 if __name__ == "__main__":
     unittest.main()

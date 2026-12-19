@@ -10,6 +10,13 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 
 from adventure import CONFIRM_ACTION, MOVES
 from character_memory import DM_SCOPE as CHARACTER_MEMORY_SCOPE
+
+#: DX16 lines & veils. Session 0 safety tools; they bind every narration.
+TABLE_SAFETY_SCOPE = (
+    "table_safety masanın Session 0 güvenlik kurallarıdır. lines: bu konular anlatıda hiç olmaz, "
+    "ima da edilmez. veils: bu konular olabilir ama sahne dışında kalır; perde iner, ayrıntı anlatılmaz. "
+    "Kimin yazdığını söyleme, kurallardan söz etme, yalnız uygula."
+)
 from dm_turn import Decision, TurnContext, local_dm, unknown_memory
 from eval_adapter import check_player_text
 from player_intent import INTENTS, entity_mentions, narration_oversteps, resolve
@@ -243,6 +250,9 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "İlişki bir kararın nedenini değiştirir, koşulsuz itaat yaratmaz. Geçmişi açıklamak yerine "
                 "bugünkü davranışa yansıt. Espri üretme görevi yok. Çelişki varsa karakter onu ciddi yaşasın."
             )
+        if getattr(turn, "table_safety", None):
+            context["table_safety"] = turn.table_safety
+            context["table_safety_scope"] = TABLE_SAFETY_SCOPE
         if getattr(turn, "character_memory", None):
             context["character_memory"] = turn.character_memory
             context["character_memory_scope"] = CHARACTER_MEMORY_SCOPE

@@ -194,6 +194,19 @@ class Lobby:
             return {}
         return {seated[(index + 1) % len(seated)]: seated[index] for index in range(len(seated))}
 
+    def safety(self, seats=None):
+        """DX16: every seat's lines and veils for the DM turn, merged and without names.
+
+        The narration reaches the whole table, so the rules hold for everybody; who
+        wrote which line stays private (the X-card tradition: no explanation needed).
+        """
+        seats = set(self.roster if seats is None else seats) & set(self.roster)
+        with self.transaction() as db:
+            rows = [row for row in db.execute("SELECT seat, lines, veils FROM table_lobby WHERE room_key=? "
+                                              "ORDER BY seat", (self.room_key,)) if row["seat"] in seats]
+        merged = {key: sorted({row[key] for row in rows if row[key]}) for key in PRIVATE_FIELDS}
+        return {key: value for key, value in merged.items() if value} or None
+
     def leave(self, seat):
         """A seat that left is no longer ready (its private notes stay its own)."""
         if seat in self.roster:

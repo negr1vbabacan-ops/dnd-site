@@ -39,6 +39,8 @@ class TurnContext:
     player_character: dict | None = None
     v4_public_context: dict | None = None
     character_memory: dict | None = None
+    #: DX16: the table's lines & veils, merged and unattributed. None when nobody wrote any.
+    table_safety: dict | None = None
 
     def entities(self, *, similar_name_fixture=False):
         entities = scene_entities(self.scene.scene_id, self.target_fallen, similar_name_fixture=similar_name_fixture)
@@ -62,7 +64,7 @@ class TurnContext:
 
 def build_turn(store: GameStore, scene: Scene, player: str, action: str, *, memory_budget=1050,
                spoken=False, alternatives=(), current_message_id=None,
-               v4_public_context=None) -> TurnContext:
+               v4_public_context=None, table_safety=None) -> TurnContext:
     state = store.view(scene, player)
     history = store.table_messages(scene, player)
     health = store.combat_status(scene, player)
@@ -128,6 +130,7 @@ def build_turn(store: GameStore, scene: Scene, player: str, action: str, *, memo
         spoken=spoken, alternatives=alternatives, player=player,
         previous_attacks=tuple((target, actor, reaction) for (target, actor), reaction in previous_attacks.items()),
         character_memory=character_memory,
+        table_safety=table_safety or None,
         v4_public_context=(v4_public_context if v4_public_context is not None
                            else v4_public_snapshot(store, scene)),
     )
