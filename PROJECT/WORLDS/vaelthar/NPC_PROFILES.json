@@ -34,5 +34,19 @@
     "past": "Değirmenin tamir işlerini görür. Kötü ölçü alınca hangi parçanın önce koptuğunu bilir.",
     "tension": "Gönüllü olmak ister ama evindeki çocuğa bu kez kuru dönmeye söz vermiştir.",
     "voice": "Ölçü, ip ve iş sırası üzerinden konuşur. Gösterişe sabrı az."
+  },
+  "npc_severin_vask": {
+    "name": "Severin Vask",
+    "visibility": "player",
+    "voice_preset": "human",
+    "delivery": {
+      "rate": -6,
+      "pitch": -4,
+      "direction": "calm"
+    },
+    "goal": "Korvath'taki her borcun sahibini, tutarını ve vadesini bil; defter dengede kalsın.",
+    "past": "Vask hanesinden, Korvath Crest'inde yaşar. Tuz Ortaklığı'nın borç defterlerini tutar; Sump borçlarının çoğu onun defterine yazılıdır. Tollrest'te çanları susturan bağışı o yapar, batan ailelerin borcunu satın alıp onlara \"nefes payı\" verir.",
+    "tension": "Halk onu cömert bilir, ama borcu satın alınan kişi ya Saltholm'da çalışır ya da bedel taşır.",
+    "voice": "Kibar ve sabırlı; adları ve tarihleri hiç unutmaz. Tehdit etmez, borcunuzun tutarını söyler. \"Kimsenin gölgesi borçsuz değildir\" deyişini sık kullanır."
   }
 }

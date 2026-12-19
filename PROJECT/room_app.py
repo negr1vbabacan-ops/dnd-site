@@ -5,6 +5,7 @@ from asyncio import CancelledError, Event as AsyncEvent, Lock as AsyncLock, Task
 from contextlib import asynccontextmanager
 from ipaddress import IPv4Address, IPv4Network
 import json
+import logging
 import os
 from pathlib import Path
 import secrets
@@ -33,7 +34,7 @@ from srd52 import SKILLS
 from v4_campaign import Campaign, public_context as v4_public_context
 from dm_turn import validate_turn
 from player_intent import NPC_TARGETS, OOC, resolve, scene_entities
-from ollama_dm import InvalidDMResponse, ModelUnavailable, make_dm
+from ollama_dm import PROVIDER_RETRY_LISTENER, InvalidDMResponse, ModelUnavailable, ProviderUnavailable, make_dm
 from reflex import QUIET, classify, words
 from fish_voice import FishVoice, load_fish_env
 from gemini_voice import GeminiVoice
@@ -67,6 +68,10 @@ OOC_PREFIX = re.compile(r"^\s*(?:\(?ooc\)?\s*[::\-]?|oyun dışı\s*[::\-]?|masa
 PACING_HINT = {"kind": "initiative", "speaker": "Anlatıcı",
                "message": "Mağaranın solundan titrek bir ışık sızıyor. "
                           "İçeriden sürüklenen bir zincirin sesi geliyor."}
+
+LOG = logging.getLogger("vaelthar.room")
+# Seconds the client waits before re-sending a turn the provider dropped (HTTP 503).
+PROVIDER_RETRY_AFTER_SECONDS = 5
 
 DIALOGUE = (
     ("dm", "Anlatıcı", "vaelthar.dm",
@@ -1155,11 +1160,36 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                     elif campaign.reserved(turn):
                         decision = Decision("Bu hamle için açık bir beyan gerekiyor.")
                     else:
-                        decision = (local_adventure_dm if command.local else decide)(turn)
+                        def provider_retry(attempt, attempts, delay, status):
+                            # Only the speaker's screen shows it; the rest of the table
+                            # just sees the turn arrive a few seconds later.
+                            notify_ws({"type": "dm_retry", "scene_id": scene_id, "player": player,
+                                       "attempt": attempt, "attempts": attempts,
+                                       "delay": round(delay, 1), "status": status})
+                        listening = PROVIDER_RETRY_LISTENER.set(provider_retry)
+                        try:
+                            decision = (local_adventure_dm if command.local else decide)(turn)
+                        finally:
+                            PROVIDER_RETRY_LISTENER.reset(listening)
                 except InvalidDMResponse:
                     if not managed:
                         raise HTTPException(503, "DM geçerli bir yanıt veremedi. Aynı hamleyi yeniden gönderebilirsin.") from None
                     decision = Decision("DM'nin yanıtı doğrulanamadı. Soruyu yeniden sorabilir veya Yerel hamleler ile devam edebilirsin.")
+                except ProviderUnavailable as error:
+                    # Every attempt was discarded as an invalid turn; the player's own
+                    # line is stored, so re-sending the same request_key resumes it.
+                    LOG.warning("dm_provider_error: sağlayıcı hatası status=%s attempts=%s scene=%s message=%s",
+                                error.status, error.attempts, scene_id, entry["id"])
+                    if hasattr(request.state, "playtest"):
+                        request.state.playtest.update(provider_error=f"sağlayıcı hatası ({error.status})",
+                                                      provider_attempts=error.attempts, turn="invalid",
+                                                      entry_id=entry["id"])
+                    detail = ("Anlatım sağlayıcısı şu an yoğun (geçici hata). Hamlen kayıtlı; "
+                              "birkaç saniye içinde otomatik olarak yeniden denenecek.")
+                    if managed:
+                        detail += " İstersen Yerel hamleler ile devam edebilirsin."
+                    raise HTTPException(503, detail,
+                                        headers={"Retry-After": str(PROVIDER_RETRY_AFTER_SECONDS)}) from None
                 except ModelUnavailable:
                     detail = "DM henüz yanıt veremedi. Hamlen bekliyor. Aynı hamleyi yeniden gönderebilirsin."
                     if managed:

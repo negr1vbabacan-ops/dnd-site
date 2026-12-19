@@ -3,7 +3,8 @@ from tempfile import TemporaryDirectory
 import unittest
 from cryptography import x509
 from cryptography.hazmat.primitives.serialization import Encoding
-from tools.rehearsal_launcher import ensure_tls
+import json
+from tools.rehearsal_launcher import ensure_tls, read_session, session_log, watched_scene
 
 
 class RehearsalTests(unittest.TestCase):
@@ -36,6 +37,8 @@ import tools.rehearsal_launcher as r
 with tempfile.TemporaryDirectory() as tmp:
     r.TLS_DIR = Path(tmp)
     r.PUBLIC_CA = Path(tmp) / "public.cer"
+    r.LOG_DIR = Path(tmp) / "logs"
+    r.detect_lan_ip = lambda: "192.168.1.22"
     with patch.dict(r.os.environ, {"VAELTHAR_FREE_TIER": ""}), patch.object(r, 'load_gemini_key', return_value='fake-key'), patch('uvicorn.Server.run') as run:
         try:
             r.serve()
@@ -47,10 +50,46 @@ with tempfile.TemporaryDirectory() as tmp:
         r.os.environ["VAELTHAR_FREE_TIER"] = "gemini"
         r.serve()
         run.assert_called_once()
-        assert len(list(Path(tmp).glob('events-*.jsonl'))) == 1
+        r.serve()
+        log = r.LOG_DIR / "events.jsonl"
+        rows = [__import__("json").loads(line) for line in log.read_text("utf-8").splitlines()]
+        starts = [row for row in rows if row["name"] == "session-start"]
+        assert len(starts) == 2 and starts[0]["session"] != starts[1]["session"], rows
+        assert all(row["mode"] == "playtest" for row in starts)
+        assert sum(row["name"] == "session-end" for row in rows) == 2
+        assert not list(Path(tmp).glob("events-*.jsonl"))
 """
         output = subprocess.check_output([sys.executable, "-B", "-c", code], cwd=Path(__file__).resolve().parents[1])
         self.assertIn(b"PC ve 2. cihaz: https://", output)
         self.assertIn(b"public.cer", output)
         self.assertNotIn(b"fake-key", output)
         self.assertNotIn(b"Onur:", output)
+
+
+class MeasurementLogTests(unittest.TestCase):
+    def test_server_pattern_is_scene_agnostic(self):
+        for path, scene in [
+            ("/api/scenes/alley/table", "alley"),
+            ("/api/scenes/karanlik_gecit/voice-floor", "karanlik_gecit"),
+            ("/api/scenes/magara-devri/narration/12.wav", "magara-devri"),
+        ]:
+            self.assertEqual(watched_scene(path), scene)
+        for path in ["/api/scenes/alley/memory", "/api/scenes//table",
+                     "/api/scenes/a/b/table", "/api/scenes/alley/narration/x.wav", "/api/state"]:
+            self.assertIsNone(watched_scene(path))
+
+    def test_log_appends_with_session_separators(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp) / "kalici"
+            with session_log(root, mode="playtest") as (path, first, record):
+                record(layer="server", scene="alley", path="/api/scenes/alley/table")
+            with session_log(root, mode="playtest") as (same, second, record):
+                record(layer="server", scene="koprubasi", path="/api/scenes/koprubasi/table")
+            self.assertEqual(path, same)
+            self.assertNotEqual(first, second)
+            rows = [json.loads(line) for line in path.read_text("utf-8").splitlines()]
+            self.assertEqual([row["name"] if row["layer"] == "session" else row["scene"] for row in rows],
+                             ["session-start", "alley", "session-end",
+                              "session-start", "koprubasi", "session-end"])
+            self.assertEqual([row["scene"] for row in read_session(path, second) if row["layer"] == "server"],
+                             ["koprubasi"])

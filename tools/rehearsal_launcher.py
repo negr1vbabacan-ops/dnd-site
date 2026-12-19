@@ -18,6 +18,9 @@ PROJECT = ROOT / "PROJECT"
 PRIVATE_ENV = Path.home() / "Documents" / "Codex" / "2026-12-08" / "referenced-chatgpt-conversation-this-is-an" / "work" / "private" / ".env"
 TLS_DIR = Path(tempfile.gettempdir()) / "vaelthar-playtest-tls"
 PUBLIC_CA = TLS_DIR.parent / "Vaelthar-Playtest-CA.cer"
+#: Olcum kaydi proje altinda kalir; her acilis ayni dosyaya oturum ayiraciyla eklenir.
+LOG_DIR = ROOT / "PLAYTEST_LOGS"
+LOG_NAME = "events.jsonl"
 PORT = 8765
 CA_DAYS = 90
 SERVER_DAYS = 30
@@ -110,7 +113,52 @@ EVENTS = set(
     "ready mic-click mic-final listening speech-start speech-end stt-final pause-call play-auto play-replay play-toggle "
     "online playing floor-pause paused ended play-blocked play-rejected ws-open ws-close ws-reconnect".split()
 )
-WATCHED = re.compile(r"^/api/scenes/alley/(?:table|voice-floor|narration/[0-9]+\.wav)$")
+#: Sunucu katmani olcumu her sahne icin calisir; sahne kimligi kayda ayri alan olarak yazilir.
+WATCHED = re.compile(r"^/api/scenes/(?P<scene>[A-Za-z0-9_-]+)/(?:table|voice-floor|narration/[0-9]+\.wav)$")
+
+
+def watched_scene(path: str):
+    """Olculen bir oda yoluysa sahne kimligini, degilse ``None`` dondurur."""
+    match = WATCHED.fullmatch(path)
+    return match["scene"] if match else None
+
+
+@contextlib.contextmanager
+def session_log(directory, **meta):
+    """Kalici olay kaydini append modunda acar; oturumu baslangic/bitis satirlariyla ayirir.
+
+    Her kayda ``session`` alani eklenir, boylece ayni dosyada birden cok acilis karismaz.
+    """
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / LOG_NAME
+    session = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ") + f"-{os.getpid()}"
+    with path.open("a", encoding="utf-8", buffering=1) as log:
+        lock = threading.Lock()
+
+        def record(**data):
+            line = json.dumps({"session": session, **data}, allow_nan=False)
+            with lock:
+                print(line, file=log, flush=True)
+
+        record(layer="session", name="session-start", wall_ms=time.time() * 1000, **meta)
+        try:
+            yield path, session, record
+        finally:
+            record(layer="session", name="session-end", wall_ms=time.time() * 1000)
+
+
+def read_session(path, session):
+    """Kalici kayittan yalniz verilen oturumun satirlarini okur."""
+    rows = []
+    for line in Path(path).read_text("utf-8").splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and row.get("session") == session:
+            rows.append(row)
+    return rows
 
 
 def detect_lan_ip() -> str:
@@ -311,11 +359,9 @@ def serve(check: bool = False) -> None:
     with tempfile.TemporaryDirectory(prefix="vaelthar-playtest-db-") as work:
         tls = Path(work) if check else TLS_DIR
         ensure_tls(host, tls, tls / "check.cer" if check else PUBLIC_CA)
-        log_path = tls / datetime.now().strftime("events-%Y%m%d-%H%M%S-%f.jsonl")
-        with log_path.open("x", encoding="utf-8", buffering=1) as log:
-            def record(**data):
-                print(json.dumps(data, allow_nan=False), file=log, flush=True)
-
+        # --check yalitilmis kalir: kalici kayda deneme satiri yazmaz.
+        log_dir = Path(work) if check else LOG_DIR
+        with session_log(log_dir, mode="check" if check else "playtest", origin=origin) as (log_path, session, record):
             def run(app, **kwargs):
                 @app.get("/__voice_probe.js")
                 async def probe_script():
@@ -354,14 +400,15 @@ def serve(check: bool = False) -> None:
 
                 @app.middleware("http")
                 async def timing(request, call_next):
-                    if not WATCHED.fullmatch(request.url.path):
+                    scene = watched_scene(request.url.path)
+                    if scene is None:
                         return await call_next(request)
                     started = time.time() * 1000
                     elapsed = time.perf_counter()
                     details = request.state.playtest = {}
                     response = await call_next(request)
                     record(
-                        layer="server", seat=seat(request), path=request.url.path,
+                        layer="server", seat=seat(request), scene=scene, path=request.url.path,
                         method=request.method, status=response.status_code, **details,
                         start_ms=started, elapsed_ms=(time.perf_counter() - elapsed) * 1000,
                     )
@@ -396,7 +443,7 @@ def serve(check: bool = False) -> None:
                         assert st == 200 and float(now) > 1e12
                         assert req("/__voice_probe", json.dumps({"name": "ready", "at": float(now), "id": None}).encode())[0] == 204
                         check_voice_transport(origin, trust)
-                        rows = [json.loads(line) for line in log_path.read_text("utf-8").splitlines()]
+                        rows = read_session(log_path, session)
                         assert any(row.get("name") == "ready" for row in rows)
                         assert sum(row.get("method") == "POST" and row.get("status") == 200
                                    and row["path"].endswith("/voice-floor") for row in rows) == 2

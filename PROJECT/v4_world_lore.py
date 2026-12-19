@@ -3,8 +3,12 @@
 Strictly visibility: player. Zero DM_SECRETS, zero Velutan names.
 """
 
-ERA_NAME = "Solan Taçlar"
-BASE_YEAR = 212
+# KN01 / DX01: yıllar Büyük Kırılma'dan sayılır (KS = Kırılma Sonrası).
+# Günümüz 1328 KS; Solan Taçlar Çağı 1247'de başladı, 1328 onun 82. yılıdır.
+ERA_NAME = "Solan Taçlar Çağı"
+ERA_START_YEAR = 1247
+BASE_YEAR = 1328
+YEAR_SUFFIX = "KS"
 
 MONTHS = (
     {"index": 1, "name": "Frostwake", "season": "Kış", "days": 30},
@@ -36,19 +40,19 @@ PUBLIC_LOCATIONS = (
     {"id": "loc_korvath", "name": "Korvath", "region": "Veradan", "visibility": "player",
      "summary": "Yüksek Crest ile sisli alt Slips/Sump arasında asılı, çanlarıyla ünlü geçiş kenti."},
     {"id": "loc_draskeld", "name": "Draskeld", "region": "Wetholt Sırtı", "visibility": "player",
-     "summary": "Sözleşmeli asker loncasının karlı sırtlardaki taş kalesi."},
+     "summary": "Sözleşmeli asker loncasının yağmurlu sırttaki taş kalesi; imzası yağmur ve zincir halkaları."},
     {"id": "loc_aurelion", "name": "Aurelion", "region": "Veradan", "visibility": "player",
      "summary": "Soy Tanıkları arşivlerinin ve yıllık Sealfast tasdiklerinin beyaz taşlı merkezi."},
     {"id": "loc_stillgard", "name": "Stillgard", "region": "Skarvheim", "visibility": "player",
      "summary": "Cevap Bekleyenler manastırı; kışın Longquiet sessizliğine bürünür."},
-    {"id": "loc_halcyon", "name": "Halcyon", "region": "Asterion", "visibility": "player",
-     "summary": "Collegium kürsülerinin ve kayıtlı büyü araştırmalarının yapıldığı akademi kenti."},
-    {"id": "loc_saltholm", "name": "Saltholm", "region": "Skarvheim", "visibility": "player",
-     "summary": "Tuz Ortaklığı'nın vinç kuleleri ve taş ocaklarıyla çevrili sert işçi yerleşimi."},
-    {"id": "loc_hallwyn", "name": "Hallwyn", "region": "Caerwen", "visibility": "player",
-     "summary": "Orman sınırındaki eski manastır ve çevresindeki sessiz sığınak."},
-    {"id": "loc_marrowfen", "name": "Marrowfen", "region": "Mirzahar", "visibility": "player",
-     "summary": "Sazlık geçitleri, ticaret yolları ve sisli bataklık iskeleleriyle bilinen güney sınırı."},
+    {"id": "loc_halcyon", "name": "Astravel · Halcyon Collegium", "region": "Asterion", "visibility": "player",
+     "summary": "Asterion'un merkezi Astravel'de, Collegium kürsülerinin ve kayıtlı büyü araştırmalarının yapıldığı akademi."},
+    {"id": "loc_saltholm", "name": "Saltholm", "region": "Veradan", "visibility": "player",
+     "summary": "Korvath'a dört saatlik yolda, Tuz Ortaklığı'nın vinç kuleleri ve tuz ocaklarıyla çevrili sert işçi yerleşimi."},
+    {"id": "loc_hallwyn", "name": "Hallwyn Manastırı", "region": "Veradan", "visibility": "player",
+     "summary": "Korvath'a yarım günlük yolda, ölmek üzere olanları ve yolcuyu kabul eden eski manastır."},
+    {"id": "loc_marrowfen", "name": "Marrowfen", "region": "Veradan", "visibility": "player",
+     "summary": "Korvath'a bir günlük yolda, sazlık geçitleri ve sisli iskeleleriyle bilinen bataklık kıyısı balıkçı ve kömürcü köyü."},
     {"id": "loc_hollowspire", "name": "Hollowspire", "region": "Drael", "visibility": "player",
      "summary": "Eski dünyanın rüzgârla oyulmuş kulesi ve çevresindeki kül düzlükleri."},
 )
@@ -61,10 +65,17 @@ def format_vaelthar_date(day_index=0):
     month_idx, day_in_month = divmod(day_of_year, 30)
     month = MONTHS[month_idx]
     year = BASE_YEAR + year_offset
-    label = f"{ERA_NAME} {year} · {month['season']} · {month['name']} {day_in_month + 1}"
+    label = f"{year} {YEAR_SUFFIX} · {month['season']} · {month['name']} {day_in_month + 1}"
     if month.get("festival"):
         label += f" ({month['festival']})"
     return label
+
+
+def format_vaelthar_era(day_index=0):
+    """Çağ etiketi: 0. gün için "Solan Taçlar Çağı 82. yıl"."""
+    year_offset = max(0, int(day_index)) // 360
+    era_year = BASE_YEAR + year_offset - ERA_START_YEAR + 1
+    return f"{ERA_NAME} {era_year}. yıl"
 
 
 def search_public_lore(query):
