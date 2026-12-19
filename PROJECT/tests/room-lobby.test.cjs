@@ -187,3 +187,16 @@ test("the lobby names step 1 by the seat's sheet", () => {
   lobby.render(state);
   assert.match(doc.nodes.get("lobby-sheet-summary").textContent, /Ysra hazır/);
 });
+
+test("during play the seat's clock moves to the Karakter panel", () => {
+  const doc = fakeDocument();
+  const lobby = createLobby(async () => ({}), null, doc);
+  const state = lobbyState();
+  state.lobby.phase = "playing";
+  assert.equal(lobby.render(state), false);
+  const node = doc.nodes.get("play-clock");
+  assert.equal(node.hidden, false);
+  assert.equal(node.children[1].textContent, "Kişisel clock: Alacaklı yaklaşıyor · 1/4");
+  lobby.render({...state, player:"dm"});
+  assert.equal(node.hidden, true);
+});

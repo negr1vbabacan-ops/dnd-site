@@ -16,7 +16,7 @@ Session 0 happens here too, in two kinds of data with one owner each:
   and lives in ``table_lobby`` next to the ready flag.
 
 :meth:`Lobby.view` hands a seat its *own* hook, secret and notes only, the DM
-observer gets all of them, and nothing private ever travels in a broadcast frame
+observer gets every package and the lines/veils merged without names, and nothing private ever travels in a broadcast frame
 (the websocket only says "lobby changed"; every client re-reads its own view).
 Player bonds are table knowledge (P3) and every seat sees them.
 """
@@ -269,6 +269,13 @@ class Lobby:
                 raise ValueError("Clock hook'tan kurulur; önce oyuncu hook'unu yazmalı.")
         return self.characters.manage_clock(self.scene, "dm", seat, op, name=name, detail=detail)
 
+    def session_end(self, present):
+        """The table's session closed (the adventure reached an ending): on an AI DM
+        table every seated character's clock ticks once (LB24). Idempotent per session."""
+        if self.characters is None:
+            return {}
+        return self.characters.session_end_tick(self.scene, [seat for seat in self.roster if seat in present])
+
     def dm_board(self, *, taken, present, names=None):
         """Everything the DM needs from Session 0 on one screen. DM-only by contract.
 
@@ -417,8 +424,9 @@ class Lobby:
             "bonds": bonds,
         }
         if viewer == "dm":
-            result["private"] = {seat: {key: rows[seat][key] for key in PRIVATE_FIELDS}
-                                 for seat in self.roster if seat in rows}
+            # LB19/LB25: the DM gets the table's lines and veils merged and without
+            # names, never seat by seat (X-card tradition: nobody has to explain).
+            result["safety"] = self.safety()
             result["characters"] = {seat: package for seat, package in packages.items() if seat in self.roster}
         elif viewer in self.roster:
             row = rows.get(viewer)
