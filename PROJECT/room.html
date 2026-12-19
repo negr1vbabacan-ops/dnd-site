@@ -10,6 +10,7 @@
   <script defer src="/room-journal.js"></script>
   <script defer src="/room-dice.js"></script>
   <script defer src="/room-lobby.js"></script>
+  <script defer src="/room-dm.js"></script>
   <script defer src="/room.js"></script>
 </head>
 <body>
@@ -120,6 +121,26 @@
         <p id="lobby-feedback" role="status"></p>
       </section>
 
+      <details id="dm-board" class="panel dm-board" open hidden>
+        <summary>
+          <span class="dm-board-title">DM ekranı · Session 0</span>
+          <span id="dm-board-phase" class="dm-note"></span>
+        </summary>
+        <p class="hint">Bu ekranı yalnız sen görürsün. Oyuncu kendi clock'unun yalnız adını ve dolu dilimlerini görür; nedeni sende kalır.</p>
+        <div id="dm-board-seats" class="dm-board-seats"></div>
+        <div class="dm-board-table">
+          <section aria-labelledby="dm-bonds-title">
+            <h3 id="dm-bonds-title">Bond'lar · masaya açık</h3>
+            <ul id="dm-board-bonds" class="lobby-bonds"></ul>
+          </section>
+          <section aria-labelledby="dm-safety-title">
+            <h3 id="dm-safety-title">Masa güvenliği · isimsiz</h3>
+            <ul id="dm-board-safety" class="dm-safety"></ul>
+          </section>
+        </div>
+        <p id="dm-board-feedback" role="status"></p>
+      </details>
+
       <header class="hud-top">
         <div class="hud-left">
           <div class="brand-chip">
@@ -176,6 +197,7 @@
             <summary>Karakter</summary>
             <div class="panel-content">
               <div>
+                <p id="play-clock" class="hint play-clock" hidden></p>
                 <p id="character-feedback" role="status"></p>
                 <button id="play-preset" type="button" hidden>Hazır karakterle başla</button>
                 <form id="character-create" method="post" action="/" hidden>

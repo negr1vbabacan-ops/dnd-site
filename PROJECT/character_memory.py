@@ -106,6 +106,16 @@ CREATE TABLE IF NOT EXISTS decisions (
     version INTEGER NOT NULL DEFAULT 1,
     UNIQUE (world_id, campaign_id, source_mutation_id, kind)
 );
+-- AI DM'li masada oturum sonu clock ilerlemesi: oturum başına koltuk başına bir kez.
+CREATE TABLE IF NOT EXISTS clock_session_ticks (
+    world_id TEXT NOT NULL,
+    campaign_id TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    seat TEXT NOT NULL,
+    filled INTEGER NOT NULL,
+    created_ns INTEGER NOT NULL,
+    PRIMARY KEY (world_id, campaign_id, session_id, seat)
+);
 CREATE INDEX IF NOT EXISTS decisions_due
     ON decisions(world_id, campaign_id, due) WHERE callback_used IS NULL AND status = 'final';
 CREATE TABLE IF NOT EXISTS decision_hearsay (
@@ -191,7 +201,7 @@ class CharacterMemory:
             """, (scene.world_id, scene.campaign_id, seat, hook, secret, *bond, time_ns()))
 
     def manage_clock(self, scene, actor, seat, op, *, name=None, detail=None):
-        """Kişisel saati yalnız DM kurar ve ilerletir (§4.5): set, tick, intervene."""
+        """Kişisel saati yalnız DM kurar ve ilerletir (§4.5): set, tick, intervene, clear."""
         if actor != "dm":
             raise PermissionError("Kişisel saati yalnız DM yönetir.")
         with self._transaction(write=True) as db:
@@ -204,6 +214,12 @@ class CharacterMemory:
                            (_text(name, 60), _text(detail, 240, optional=True), time_ns(),
                             scene.world_id, scene.campaign_id, seat))
                 return 0
+            if op == "clear":
+                # The hook was resolved or dropped: the clock leaves the table entirely.
+                db.execute("""UPDATE character_backstories SET clock_name=NULL, clock_detail=NULL, clock_filled=0,
+                              version=version+1, updated_ns=? WHERE world_id=? AND campaign_id=? AND seat=?""",
+                           (time_ns(), scene.world_id, scene.campaign_id, seat))
+                return None
             if op not in ("tick", "intervene") or row["clock_name"] is None:
                 raise ValueError("Saat işlemi uygulanamadı.")
             filled = min(CLOCK_SIZE, max(0, row["clock_filled"] + (1 if op == "tick" else -1)))
@@ -211,6 +227,37 @@ class CharacterMemory:
                           WHERE world_id=? AND campaign_id=? AND seat=?""",
                        (filled, time_ns(), scene.world_id, scene.campaign_id, seat))
             return filled
+
+    def session_end_tick(self, scene, seats):
+        """Oturum sonu kuralı (LB24): masadaki her kişisel clock 1 dilim ilerler.
+
+        Oturum başına bir kez (idempotent): aynı oturumu kapatan ikinci çağrı, o
+        sırada kim bağlanmış olursa olsun, hiçbir şey yapmaz. Dolu clock taşmaz. ``{koltuk: yeni dolu}`` döner.
+        """
+        ticked = {}
+        with self._transaction(write=True) as db:
+            # One settlement per session (LB26): the seats connected at the ending are
+            # the ones that tick; somebody reconnecting later the same session does not.
+            # "*" is the session marker row (never a seat id: REFERENCE forbids "*").
+            settled = db.execute("INSERT OR IGNORE INTO clock_session_ticks VALUES (?,?,?,'*',0,?)",
+                                 (*scene[:3], time_ns())).rowcount
+            if not settled:
+                return ticked
+            for seat in sorted(set(seats)):
+                _ref(seat)
+                row = self._backstory_row(db, scene, seat)
+                if row is None or row["clock_name"] is None:
+                    continue
+                filled = min(CLOCK_SIZE, row["clock_filled"] + 1)
+                inserted = db.execute("INSERT OR IGNORE INTO clock_session_ticks VALUES (?,?,?,?,?,?)",
+                                      (*scene[:3], seat, filled, time_ns())).rowcount
+                if not inserted:
+                    continue
+                db.execute("""UPDATE character_backstories SET clock_filled=?, version=version+1, updated_ns=?
+                              WHERE world_id=? AND campaign_id=? AND seat=?""",
+                           (filled, time_ns(), scene.world_id, scene.campaign_id, seat))
+                ticked[seat] = filled
+        return ticked
 
     def use_secret_pressure(self, scene, actor, seat):
         """DM sırrı kampanya boyunca en fazla 2 kez baskı unsuru yapar."""
