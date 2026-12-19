@@ -53,8 +53,11 @@ window.createJournal = (request, currentSeat) => {
       body.replaceChildren(element("p",error.message), button("Defteri aç", () => load()));
     }
   }
+  function calendarText(data) {
+    return "Takvim · " + data.calendar_date + (data.calendar_era ? " · " + data.calendar_era : "");
+  }
   function renderPlayer(data) {
-    if (data.calendar_date) body.append(element("p", "Takvim · " + data.calendar_date));
+    if (data.calendar_date) body.append(element("p", calendarText(data)));
     const card = data.card;
     if (!card) {
       const form = element("form");
@@ -132,7 +135,7 @@ window.createJournal = (request, currentSeat) => {
   }
   function renderDesk(data) {
     const change = (op,key,value="") => load({op,key,value,version:data.version});
-    if (data.calendar_date) body.append(element("p", "Takvim · " + data.calendar_date), button("Gün +1", () => change("day", "world", "1")), button("Gün +7", () => change("day", "world", "7")));
+    if (data.calendar_date) body.append(element("p", calendarText(data)), button("Gün +1", () => change("day", "world", "1")), button("Gün +7", () => change("day", "world", "7")));
     if (!data.cast.length) {
       body.append(element("p","Yerel karakter kitabı bulunamadı."));
       return;
