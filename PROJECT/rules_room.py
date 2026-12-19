@@ -240,7 +240,7 @@ class RulesRoom:
                 return {"text": "Grup uzun dinlenmeyi tamamladı."}
             return self._record(db, scene, "dm", key, {"long_rest": True}, once)
 
-    def retire_character(self, scene, actor, alias):
+    def retire_character(self, scene, actor, alias, *, name=None):
         """LB29: after play the sheet stays in the story under the departed character's
         retired id; the seat's next holder creates their own character."""
         with self.store._transaction(write=True) as db:
@@ -258,7 +258,7 @@ class RulesRoom:
                         fight["index"] -= 1
                 del fight["position"][actor]
                 party = self._party(db, scene)
-                messages = ["Bir yol arkadaşı savaştan çekildi."]
+                messages = [(name or "Bir yol arkadaşı") + " savaştan çekildi."]
                 if current == actor:
                     # Their turn ends with them; the next in order acts now.
                     if fight["index"] >= len(fight["order"]):

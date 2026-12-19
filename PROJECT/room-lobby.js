@@ -242,6 +242,48 @@
       node.replaceChildren(dial, label);
     }
 
+    /* DX15/LB31 downtime: between sessions the seat may pursue its own hook once.
+       Only the outcome is shown, never the roll or the difficulty (K31). */
+    let pursuing = false;
+    function drawDowntime(lobby, player) {
+      const box = byId("play-downtime");
+      if (!box) return;
+      const clock = lobby?.mine?.character?.clock;
+      const downtime = lobby?.mine?.downtime;
+      const open = player !== "dm" && Boolean(downtime?.open) && Boolean(clock);
+      box.hidden = !open;
+      if (!open) return;
+      const button = byId("play-downtime-pursue");
+      const result = byId("play-downtime-result");
+      const choice = downtime.choice;
+      if (choice) {
+        button.hidden = true;
+        result.textContent = choice.success
+          ? "Hook'unun peşine düştün: iz tazelendi, clock'undan bir dilim geri aldın."
+          : "Hook'unun peşine düştün ama iz soğuktu. Clock'un olduğu yerde kaldı.";
+        return;
+      }
+      button.hidden = false;
+      button.disabled = pursuing || clock.filled <= 0;
+      result.textContent = clock.filled <= 0
+        ? "Clock'un boş: şimdilik peşine düşecek bir şey yok."
+        : "Oturum arası: bir kez hook'unun peşine düşebilirsin. Başarırsan clock'undan bir dilim geri alırsın, başaramazsan hiçbir şey kaybetmezsin.";
+    }
+
+    byId("play-downtime-pursue")?.addEventListener("click", async () => {
+      if (pursuing) return;
+      pursuing = true;
+      byId("play-downtime-pursue").disabled = true;
+      try {
+        await request("/api/downtime", {activity: "pursue_hook"});
+        await onChange?.();
+      } catch (error) {
+        byId("play-downtime-result").textContent = error.message || "Etkinlik kaydedilemedi.";
+      } finally {
+        pursuing = false;
+      }
+    });
+
     function render(state) {
       const panel = byId("lobby-panel");
       const lobby = state?.lobby;
@@ -252,6 +294,7 @@
       placeSheet(open);
       // During play the clock lives in the Karakter panel: it may tick at session end.
       drawClock(byId("play-clock"), state?.player !== "dm" ? lobby?.mine?.character?.clock : null);
+      drawDowntime(lobby, state?.player);
       if (!open) return false;
 
       const you = lobby.seats.find(seat => seat.you);

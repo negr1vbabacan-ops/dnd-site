@@ -155,6 +155,12 @@ class LobbyBond(BaseModel):
     answer: str = Field(min_length=1, max_length=240)
 
 
+class Downtime(BaseModel):
+    """DX15 downtime between sessions. One activity for now: pursue your hook (LB31)."""
+    model_config = ConfigDict(extra="forbid")
+    activity: Literal["pursue_hook"]
+
+
 class DmClock(BaseModel):
     """DM screen: set, tick, roll back (intervene) or clear a seat's personal clock."""
     model_config = ConfigDict(extra="forbid")
@@ -944,6 +950,23 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         notify_ws({"type": "lobby", "scene_id": "alley"})
         return {"seat": command.seat, "op": command.op, "filled": filled}
 
+    def session_closed():
+        story, _ = store.adventure.snapshot(scoped_scene("alley"))
+        return story is not None and bool(story.ending)
+
+    @app.post("/api/downtime")
+    def downtime(command: Downtime, request: Request):
+        actor = lobby_actor(request)
+        if not session_closed():
+            raise HTTPException(409, "Oturum arası etkinliği macera bitince açılır.")
+        try:
+            # K31: fixed difficulty, never shown; only the outcome reaches the player.
+            result = store.characters.pursue_hook(scoped_scene("alley"), actor, store._roll_d20())
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from None
+        notify_ws({"type": "lobby", "scene_id": "alley"})
+        return result
+
     @app.get("/api/seat-live")
     def seat_live(request: Request):
         # A refused upgrade may reach a browser as 1006. Reveal only its own seat.
@@ -1009,7 +1032,8 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                 if not playing:
                     store.rules.forget_character(scoped_scene("alley"), player)
                 elif alias:
-                    store.rules.retire_character(scoped_scene("alley"), player, alias)
+                    store.rules.retire_character(scoped_scene("alley"), player, alias,
+                                                 name=None if name == PLAYERS.get(player) else name)
             seat_registry.release(room["id"], player)
         notify_ws({"type": "seats", "scene_id": "alley"})
         response.delete_cookie(COOKIE)
@@ -1087,7 +1111,8 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         taken = seat_registry.members(room["id"]) if room and seat_registry is not None else set(joined)
         result = {"player": player, "label": names[player], "scenes": scenes, "ai_dm": decide is not None,
                   "state_version": store.state_version(),
-                  "lobby": lobby.view(player, taken=taken, present=presence, connected=live, names=names),
+                  "lobby": lobby.view(player, taken=taken, present=presence, connected=live, names=names,
+                                      downtime_open=session_closed()),
                   "seats": [{"id": seat, "label": PLAYERS[seat], "art": seat_model.art(seat),
                              "present": seat in presence, "connected": seat in live,
                              "you": seat == player} for seat in roster],

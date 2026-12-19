@@ -38,6 +38,8 @@ MAX_CALLBACKS = 2
 #: Her oyuncunun kararı bu kadar oturum içinde en az bir kez dönmeli.
 FAIRNESS_WINDOW = 3
 DEFAULT_DUE = {1: 1, 2: 2, 3: 3}
+#: DX15/LB31: "Kancanın peşine düşmek" zorluğu (d20). Oyuncuya gösterilmez (K31).
+PURSUE_DC = 11
 NPC_RECALL_LIMIT = 3
 
 REFERENCE = re.compile(r"[a-z0-9][a-z0-9_.:-]{0,95}\Z")
@@ -126,6 +128,19 @@ CREATE TABLE IF NOT EXISTS character_retirements (
     alias TEXT NOT NULL,
     created_ns INTEGER NOT NULL,
     PRIMARY KEY (world_id, campaign_id, seat, generation)
+);
+-- DX15/LB31: oturum arası etkinliği; oturum başına koltuk başına bir seçim.
+CREATE TABLE IF NOT EXISTS downtime_choices (
+    world_id TEXT NOT NULL,
+    campaign_id TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    seat TEXT NOT NULL,
+    activity TEXT NOT NULL,
+    roll INTEGER NOT NULL,
+    success INTEGER NOT NULL CHECK (success IN (0, 1)),
+    filled INTEGER,
+    created_ns INTEGER NOT NULL,
+    PRIMARY KEY (world_id, campaign_id, session_id, seat)
 );
 CREATE INDEX IF NOT EXISTS decisions_due
     ON decisions(world_id, campaign_id, due) WHERE callback_used IS NULL AND status = 'final';
@@ -273,6 +288,38 @@ class CharacterMemory:
                            (filled, time_ns(), scene.world_id, scene.campaign_id, seat))
                 ticked[seat] = filled
         return ticked
+
+    def pursue_hook(self, scene, seat, roll):
+        """DX15 "Kancanın peşine düşmek" (LB31): oturum arasında oyuncu kendi clock'unu
+        1 dilim geri almayı dener. Zorluk sabittir ve gösterilmez (K31): ``roll`` ≥
+        :data:`PURSUE_DC` başarıdır. Başarısızlık cezasızdır. Oturum başına koltuk başına
+        bir seçim; ikinci deneme reddedilir. ``{success, filled}`` döner."""
+        _ref(seat)
+        with self._transaction(write=True) as db:
+            row = self._backstory_row(db, scene, seat)
+            if row is None or row["clock_name"] is None:
+                raise ValueError("Peşine düşecek bir clock'un yok.")
+            if row["clock_filled"] <= 0:
+                raise ValueError("Clock'un zaten boş; geri alınacak dilim yok.")
+            success = roll >= PURSUE_DC
+            filled = row["clock_filled"] - 1 if success else row["clock_filled"]
+            inserted = db.execute("INSERT OR IGNORE INTO downtime_choices VALUES (?,?,?,?,?,?,?,?,?)",
+                                  (*scene[:3], seat, "pursue_hook", int(roll), int(success), filled,
+                                   time_ns())).rowcount
+            if not inserted:
+                raise ValueError("Bu oturum arasında etkinliğini zaten seçtin.")
+            if success:
+                db.execute("""UPDATE character_backstories SET clock_filled=?, version=version+1, updated_ns=?
+                              WHERE world_id=? AND campaign_id=? AND seat=?""",
+                           (filled, time_ns(), scene.world_id, scene.campaign_id, seat))
+        return {"success": success, "filled": filled}
+
+    def downtime(self, scene, seat):
+        """Bu oturum arasında koltuğun seçimi (yalnız sahibine gösterilir), ya da None."""
+        with self._transaction() as db:
+            row = db.execute("SELECT activity, success, filled FROM downtime_choices WHERE world_id=? "
+                             "AND campaign_id=? AND session_id=? AND seat=?", (*scene[:3], seat)).fetchone()
+        return dict(activity=row["activity"], success=bool(row["success"]), filled=row["filled"]) if row else None
 
     def use_secret_pressure(self, scene, actor, seat):
         """DM sırrı kampanya boyunca en fazla 2 kez baskı unsuru yapar."""

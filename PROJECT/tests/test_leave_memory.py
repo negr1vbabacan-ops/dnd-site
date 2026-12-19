@@ -158,7 +158,7 @@ class RetiredNamesAndFightTests(unittest.TestCase):
         with self.store._transaction() as db:
             before = self.store.rules._load(db, self.scene)
         self.assertIn("guest", before["order"])
-        self.store.rules.retire_character(self.scene, "guest", "guest.r1")
+        self.store.rules.retire_character(self.scene, "guest", "guest.r1", name="Ysra")
         with self.store._transaction() as db:
             fight = self.store.rules._load(db, self.scene)
             players = {row["player"] for row in db.execute("SELECT player FROM rules_characters")}
@@ -167,4 +167,7 @@ class RetiredNamesAndFightTests(unittest.TestCase):
         self.assertIn("guest.r1", players)
         self.assertNotIn("guest", players, "the next holder's sheet is not written by the fight")
         self.assertIn(self.store.rules._current(fight), fight["order"])
+        with self.store._transaction() as db:
+            said = [row["text"] for row in db.execute("SELECT text FROM table_messages WHERE author='dm'")]
+        self.assertIn("Ysra savaştan çekildi.", " ".join(said))
         # The enemy never targets the empty chair.
