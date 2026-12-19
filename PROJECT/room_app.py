@@ -27,7 +27,8 @@ import seats as seat_model
 from game_store import TABLE_TURN, ApprovalRequired, GameStore, Scene
 from memory_store import EntityRef, REFERENCE
 from dm_turn import Decision, LOCAL_ADVENTURE_ACTIONS, build_turn, local_adventure_dm, local_dm, public_outcome
-from local_rooms import LocalRooms, ROOM_COOKIE, RoomDispatch
+from local_rooms import LocalRooms, ROOM_COOKIE, RoomDispatch, TableFull
+from lobby import Lobby
 from v4_campaign import Campaign, public_context as v4_public_context
 from dm_turn import validate_turn
 from player_intent import NPC_TARGETS, OOC, resolve, scene_entities
@@ -111,6 +112,19 @@ def dialogue():
 class Join(BaseModel):
     model_config = ConfigDict(extra="forbid")
     code: str = Field(min_length=1, max_length=128)
+
+
+class LobbyReady(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ready: bool
+
+
+class LobbyPrivate(BaseModel):
+    """A seat's own Session 0 notes. Seen by that seat and the DM, nobody else."""
+    model_config = ConfigDict(extra="forbid")
+    secret: str | None = Field(default=None, max_length=500)
+    lines: str | None = Field(default=None, max_length=300)
+    veils: str | None = Field(default=None, max_length=300)
 
 
 class Attack(BaseModel):
@@ -276,7 +290,8 @@ def scene_for(scene_id: str) -> Scene:
 
 def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                room_scope: Scene | None = None, adventure: bool = False, lan_ip: str | None = None,
-               self_service: bool = True) -> FastAPI:
+               self_service: bool = True, room_key: str | None = None,
+               seat_registry: LocalRooms | None = None) -> FastAPI:
     def scoped_scene(scene_id):
         return room_scope._replace(scene_id=scene_id) if room_scope is not None else scene_for(scene_id)
 
@@ -300,6 +315,8 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         return seat_model.known(scene_id, roster)
 
     campaign = Campaign(store, scoped_scene("alley"), roster)
+    #: Waiting room, ready flags and each seat's private Session 0 notes.
+    lobby = Lobby(store._transaction, room_key or FIXED_ROOM_KEY, roster)
     proposals: dict[tuple[str, str], Proposal] = {}
     proposal_lock = Lock()
     turn_lock = Lock()
@@ -383,7 +400,8 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             return create_app(store, {seat: secrets.token_urlsafe(24) for seat in table_seats},
                               decide=local_adventure_dm if decide is None or decide is local_dm else decide,
                               room_scope=scope, adventure=True,
-                              lan_ip=lan_ip, self_service=False)
+                              lan_ip=lan_ip, self_service=False,
+                              room_key=room_id, seat_registry=rooms)
         app.add_middleware(RoomDispatch, rooms=rooms, factory=local_table)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=[lan_ip] if lan_ip else ["127.0.0.1", "localhost"])
 
@@ -612,6 +630,24 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             else:
                 code = form.get("code", "").strip()
             access = await run_in_threadpool(rooms.lookup, code)
+            if not access and menu == "join":
+                # The one room code friends share: it hands out the first free seat.
+                lobby_room = await run_in_threadpool(rooms.lobby_room, code)
+                if lobby_room is not None:
+                    held = request.cookies.get(ROOM_COOKIE)
+                    mine = await run_in_threadpool(rooms.lookup, held) if held else None
+                    if mine and mine[0] == lobby_room:
+                        # This browser already sits at that table: back to its own
+                        # chair, never a second one.
+                        code, access = held, mine
+                    else:
+                        try:
+                            claimed = await run_in_threadpool(rooms.claim, code)
+                        except TableFull:
+                            return RedirectResponse("/?menu=room-full", status_code=303)
+                        if claimed:
+                            code = claimed[0]
+                            access = await run_in_threadpool(rooms.lookup, code)
             legacy_player = invite_players.get(code) if not access else None
             if not access and legacy_player is None:
                 # Not a seat of any room, not a legacy seat: nothing is granted.
@@ -623,6 +659,8 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             if access and busy_seat(seat, request, access[0]):
                 return RedirectResponse("/?menu=full", status_code=303)
             joined.add(seat)
+            if access:
+                await run_in_threadpool(rooms.mark_member, access[0], seat)
             # A joining player is handed the table's first-play setup; the host and any
             # other seat that already has a character land straight on the table.
             setup = menu == "start" or seat != seat_model.HOST
@@ -735,6 +773,51 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         return FileResponse(ROOT / "room-hud.js", media_type="text/javascript",
                             headers={"Cache-Control":"no-store"})
 
+    @app.get("/room-lobby.js")
+    def lobby_code_js():
+        return FileResponse(ROOT / "room-lobby.js", media_type="text/javascript",
+                            headers={"Cache-Control":"no-store"})
+
+    def lobby_actor(request: Request) -> str:
+        actor = player_for(request)
+        if not same_origin(request) or not request.headers.get("x-vaelthar-seat"):
+            raise HTTPException(403, "Bu masada oturum açmalısın.")
+        if actor == "dm":
+            raise HTTPException(403, "DM lobide koltuk tutmaz.")
+        return actor
+
+    @app.post("/api/lobby/ready")
+    def lobby_ready(command: LobbyReady, request: Request):
+        actor = lobby_actor(request)
+        lobby.set_ready(actor, command.ready)
+        # The frame says only that the lobby changed; each seat re-reads its own view.
+        notify_ws({"type": "lobby", "scene_id": "alley"})
+        return {"ready": command.ready}
+
+    @app.post("/api/lobby/private")
+    def lobby_private(command: LobbyPrivate, request: Request):
+        actor = lobby_actor(request)
+        fields = command.model_dump(exclude_none=True)
+        try:
+            lobby.set_private(actor, fields)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from None
+        notify_ws({"type": "lobby", "scene_id": "alley"})
+        return {"saved": sorted(fields)}
+
+    @app.post("/api/lobby/start")
+    def lobby_start(request: Request):
+        actor = lobby_actor(request)
+        presence = joined | set(ws_clients.values())
+        try:
+            lobby.start(actor, presence)
+        except PermissionError as error:
+            raise HTTPException(403, str(error)) from None
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from None
+        notify_ws({"type": "lobby", "scene_id": "alley"})
+        return {"phase": "playing"}
+
     @app.get("/api/seat-live")
     def seat_live(request: Request):
         # A refused upgrade may reach a browser as 1006. Reveal only its own seat.
@@ -784,6 +867,11 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         """
         player = player_for(request)
         joined.discard(player)
+        lobby.leave(player)
+        room = getattr(request.state, "local_room", None)
+        if room and seat_registry is not None:
+            # An explicit leave frees the chair for the next person with the room code.
+            seat_registry.release(room["id"], player)
         notify_ws({"type": "seats", "scene_id": "alley"})
         response.delete_cookie(COOKIE)
         response.delete_cookie(ROOM_COOKIE)
@@ -854,12 +942,17 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                 message["speaker"] = names[message["author"]]
             for message in view["ooc"]:
                 message["speaker"] = names[message["author"]]
+        room = getattr(request.state, "local_room", None)
+        room_key = (room or {}).get("id") or FIXED_ROOM_KEY
+        live = {seat for seat in roster if seat_model.occupied(room_key, seat)} | set(ws_clients.values())
+        taken = seat_registry.members(room["id"]) if room and seat_registry is not None else set(joined)
         result = {"player": player, "label": names[player], "scenes": scenes, "ai_dm": decide is not None,
                   "state_version": store.state_version(),
+                  "lobby": lobby.view(player, taken=taken, present=presence, connected=live),
                   "seats": [{"id": seat, "label": PLAYERS[seat], "art": seat_model.art(seat),
-                             "present": seat in presence, "you": seat == player} for seat in roster],
+                             "present": seat in presence, "connected": seat in live,
+                             "you": seat == player} for seat in roster],
                   "capacity": {"seats": len(roster), "max": seat_model.MAX_SEATS, "joined": len(presence)}}
-        room = getattr(request.state, "local_room", None)
         if room:
             result["local_room"] = room
             result["local_moves"] = list(LOCAL_ADVENTURE_ACTIONS)

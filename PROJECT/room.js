@@ -262,6 +262,7 @@ const menuRefusals = {
   invalid: "Oda veya dönüş kodu geçersiz.",
   full: "Bu koltuk şu anda bağlı. Önce o cihazdan ayrıl, sonra aynı kodla dön.",
   "invalid-seats": "Masa 2, 3 veya 4 oyunculu olabilir.",
+  "room-full": "Masa dolu: dört koltuğun hepsi alınmış.",
 };
 const menuRefusal = menuRefusals[characterResult.get("menu")];
 if (menuRefusal) byId("menu-feedback").textContent = menuRefusal;
@@ -332,6 +333,7 @@ function renderOoc(scene) {
 }
 
 const journal = window.createJournal?.(request, () => seatOf(state));
+const lobby = window.createLobby?.(request, () => refresh());
 let seatConflict = null;
 function render() {
   if (seatConflict) return;
@@ -352,6 +354,7 @@ function render() {
     byId("utterance-text").value = "";
     return;
   }
+  lobby?.render(state);
   if (!currentScene()) sceneId = state.scenes[0]?.id;
   const scene = currentScene();
   if (!scene) {
@@ -828,7 +831,7 @@ function connectWs() {
         const scene = currentScene();
         if (msg.type === "voice_floor" && scene && msg.scene_id === scene.id) {
           roomVoice.onFloor?.(msg.floor);
-        } else if (msg.type === "refresh" && !busy) {
+        } else if ((msg.type === "refresh" || msg.type === "lobby" || msg.type === "seats") && !busy) {
           refresh();
         }
       } catch { /* Ignore malformed push frames. */ }

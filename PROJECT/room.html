@@ -9,6 +9,7 @@
   <script defer src="/room-voice.js"></script>
   <script defer src="/room-journal.js"></script>
   <script defer src="/room-dice.js"></script>
+  <script defer src="/room-lobby.js"></script>
   <script defer src="/room.js"></script>
 </head>
 <body>
@@ -42,15 +43,40 @@
       <form id="join-form" method="post" action="/?menu=join">
         <label for="code">Oda kodu</label>
         <div class="join-row">
-          <input id="code" name="code" type="password" maxlength="128" autocomplete="off" required>
+          <input id="code" name="code" type="text" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ABC-DEF" required>
           <button id="join-button" type="submit">Arkadaşının masasına katıl</button>
         </div>
-        <p class="hint">Başka bir cihazdaki kaydına dönmek için kendi dönüş kodunu gir.</p>
+        <p class="hint">Öncünün paylaştığı 6 harfli oda kodunu gir; ilk boş koltuk senin olur. Başka bir cihazdaki kaydına dönmek için kendi dönüş kodunu gir.</p>
       </form>
     </section>
 
     <section id="table" hidden>
       <input type="checkbox" id="drawer-toggle" class="drawer-switch" aria-label="Panelleri aç veya kapat">
+
+      <section id="lobby-panel" class="panel lobby" aria-labelledby="lobby-title" hidden>
+        <h2 id="lobby-title">Masa toplanıyor</h2>
+        <p class="lobby-hook">Dünyayı ayakta tutan şey, kimsenin bilmediği bir bedel.</p>
+        <div id="lobby-code-row" class="join-row" hidden>
+          <label for="lobby-code">Oda kodu</label>
+          <input id="lobby-code" readonly>
+          <button type="button" id="lobby-code-copy">Kopyala</button>
+        </div>
+        <ul id="lobby-seats" class="lobby-seats" aria-label="Koltuklar"></ul>
+        <p id="lobby-count" class="hint"></p>
+        <div class="lobby-actions">
+          <button type="button" id="lobby-ready" aria-pressed="false">Hazırım</button>
+          <button type="button" id="lobby-start" class="button-primary" hidden disabled>Masayı aç</button>
+        </div>
+        <p id="lobby-blocker" class="hint"></p>
+        <form id="lobby-private" class="lobby-private">
+          <h3>Yalnız sen ve DM</h3>
+          <label>Karakterinin sırrı<textarea name="secret" maxlength="500" rows="3"></textarea></label>
+          <label>Çizgiler (hiç olmayacaklar)<textarea name="lines" maxlength="300" rows="2"></textarea></label>
+          <label>Perdeler (sahne dışında kalacaklar)<textarea name="veils" maxlength="300" rows="2"></textarea></label>
+          <button type="submit">Notlarımı kaydet</button>
+        </form>
+        <p id="lobby-feedback" role="status"></p>
+      </section>
 
       <header class="hud-top">
         <div class="hud-left">

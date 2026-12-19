@@ -90,7 +90,9 @@ def audience(scene_id: str, seats) -> tuple[str, ...]:
     """
     table = roster(seats)
     if scene_id.startswith("secret") or scene_id in PRIVATE_SCENES:
-        owner = PRIVATE_SCENES.get(scene_id, HOST)
+        # "secret" is the host's; "secret-<seat>" belongs to that seat alone. An
+        # unrecognized suffix belongs to nobody rather than falling back to the host.
+        owner = PRIVATE_SCENES.get(scene_id) or (scene_id[len("secret-"):] if scene_id.startswith("secret-") else None)
         return (owner,) if owner in table else ()
     if scene_id in SHARED_SCENES or scene_id.startswith("alley"):
         return table

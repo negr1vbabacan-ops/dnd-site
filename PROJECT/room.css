@@ -557,3 +557,22 @@ dd { margin: 0; font-family: var(--font-mono); font-size: 11px; }
 .dice-stage {display:flex;align-items:center;gap:1rem;justify-content:center;padding:.5rem;background:var(--surface-high);border-radius:8px}
 #crystal-die-canvas {display:block;flex:0 0 auto;touch-action:none;cursor:grab}
 #crystal-die-canvas:active {cursor:grabbing}
+
+/* ---------------------------------------------------------------- lobby */
+.lobby {
+  position: relative; z-index: 5; max-width: 640px; margin: 0 auto var(--edge);
+  padding: 20px; background: var(--obsidian); border: 1px solid var(--outline-variant); border-radius: 8px;
+}
+.lobby h2 { font-family: var(--font-display); margin: 0 0 4px; color: var(--primary); }
+.lobby-hook { font-style: italic; color: var(--on-surface-variant); margin: 0 0 12px; }
+.lobby-seats { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 6px; }
+.lobby-seat { padding: 8px 12px; border: 1px solid var(--outline-variant); border-radius: 6px; background: var(--surface-low); }
+.lobby-seat.free { color: var(--outline); border-style: dashed; }
+.lobby-seat.ready { border-color: var(--secondary); color: var(--secondary); }
+.lobby-seat.away { border-color: var(--error); color: var(--error); }
+.lobby-seat.you { box-shadow: inset 3px 0 0 var(--primary); }
+.lobby-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.lobby-private { display: grid; gap: 8px; margin-top: 16px; }
+.lobby-private h3 { margin: 0; font-size: 14px; color: var(--on-surface-variant); }
+.lobby-private label { display: grid; gap: 4px; }
+.lobby-private textarea { font: inherit; color: var(--on-surface); background: var(--surface); border: 1px solid var(--outline-variant); border-radius: 4px; padding: 6px; }
