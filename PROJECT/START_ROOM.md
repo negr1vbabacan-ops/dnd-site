@@ -26,6 +26,17 @@ Her cihazın bağlandığı özel IP’yi içeren ve iki cihazın da güvendiği
 python -B room_app.py --cloud-dm gemini --adventure --lan-ip <özel-ip> --tls-cert <sertifika.pem> --tls-key <anahtar.pem>
 ```
 
+#### Gecikme ölçümü
+
+`tools\Start-Vaelthar-Playtest.cmd` ile açılan provada sunucu ve tarayıcı olayları tek zaman çizgisinde `events-*.jsonl` kaydına yazılır (yol başlangıçta `Log:` satırında görünür). Prova bitince depo kökünden raporu al:
+
+```powershell
+python -B .\tools\voice_latency_report.py            # en yeni kayıt
+python -B .\tools\voice_latency_report.py <kayit.jsonl> --json
+```
+
+Rapor her konuşulan tur için **ilk duyulabilir DM sesi** gecikmesini (oyuncunun cümlesi bittiği an → her cihazda ses başlangıcı; hedef `<2.000 ms`) ve her söz alma için **uzaktan kesme** gecikmesini (söz alma isteği → diğer cihazda sesin durması; hedef `<300 ms`) verir. Ayrıca DM yanıt süresi, ses sentezi süresi, engellenen otomatik oynatma ve WS yeniden bağlanma sayılarını listeler. Ölçüm tarayıcının oynatma başlangıcıdır; hoparlör çıkış gecikmesini içermez.
+
 ## D&D savaş provası
 
 DM koltuğunda, Karanlık Geçit’i aç ve **D&D kuralları** bölümünden başlangıç uzaklığını seçerek savaşı başlat. Öncü ve Yol arkadaşı iki hazır prova karakteridir. Kimin sırasında olduğu panelde görünür. Oyuncu kendi sırasında hareket, saldırı, iyileştirme veya başka bir mekanik eylemi seçip sırasını bitirebilir. Alev Oku ve Yaraları İyileştir, Yol arkadaşı karakterinde bulunur.
