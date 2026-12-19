@@ -1,6 +1,7 @@
 """Vaelthar rules shared by the local and model-backed narrators."""
 import re
 from reflex import words
+from srd52 import daily_uses
 
 PROMPT = (
     "Plan, soru veya tereddüt dünyayı ve saati ilerletmez. Yalnız kesin beyanı uygula. "
@@ -50,6 +51,7 @@ def resting(pc, site, sheet):
     if safe:
         pc["hp"] = pc["max_hp"]
         pc["slots"] = sheet["slots"]
+        pc.update(daily_uses(sheet))  # a safe rest is the Long Rest (KR12)
     else:
         pc["hp"] = max(pc["hp"], (pc["max_hp"] + 1) // 2)
     pc["hit_dice"] = 1  # current game uses level-one sheets
