@@ -5,6 +5,7 @@ KN08 (Zahirem -> Marhaal), KN17 (Küllükan -> Ashkin, Maro Külük -> Maro Ashe
 KN18 (Alder -> Esker).
 """
 import importlib.util
+import json
 import re
 import unittest
 from pathlib import Path
@@ -100,6 +101,34 @@ class OldCanonNamesTest(unittest.TestCase):
         for text, term in (("Valdren'e vardınız.", "valdren"), ("Zahirem limanı", "zahirem"),
                            ("Corwin Alder", "alder"), ("Maro Külük bekliyor", "maro külük")):
             self.assertIn(f"old_canon_name:{term}", check_player_text(text))
+
+
+class SeverinVaskProfileTest(unittest.TestCase):
+    """KN11 / KN19: profil yalnız oyuncuya açık yüzü taşır; DM katmanı repoya girmez."""
+
+    DM_ONLY = re.compile(r"\b(?:oren|emric|rızasız|yasadışı|büyük kaynak|soy tanıkları|aurelion|dm_secrets)\b",
+                         re.IGNORECASE)
+
+    def test_profile_is_player_safe(self):
+        from eval_adapter import check_player_text
+        from npc_profiles import load_profiles
+
+        record = load_profiles()["npc_severin_vask"]
+        self.assertEqual(record["name"], "Severin Vask")
+        self.assertEqual(record["visibility"], "player")
+        text = json.dumps(record, ensure_ascii=False)
+        self.assertIn("Vask hanesinden", text)
+        self.assertIsNone(self.DM_ONLY.search(text))
+        self.assertEqual(check_player_text(text), [])
+
+    def test_profile_reaches_dm_brief_without_voice_keys(self):
+        from npc_profiles import active_profiles
+        from voice_output import profile
+
+        brief = active_profiles(["npc_severin_vask"])["npc_severin_vask"]
+        self.assertNotIn("delivery", brief)
+        self.assertNotIn("voice_preset", brief)
+        self.assertTrue(profile("npc_severin_vask").get("fish_voice"))
 
 
 if __name__ == "__main__":
