@@ -30,6 +30,7 @@ from memory_store import EntityRef, REFERENCE
 from dm_turn import Decision, LOCAL_ADVENTURE_ACTIONS, build_turn, local_adventure_dm, local_dm, public_outcome
 from local_rooms import LocalRooms, ROOM_COOKIE, RoomDispatch, TableFull
 from lobby import Lobby
+from srd52 import SKILLS
 from v4_campaign import Campaign, public_context as v4_public_context
 from dm_turn import validate_turn
 from player_intent import NPC_TARGETS, OOC, resolve, scene_entities
@@ -154,6 +155,15 @@ class LobbyBond(BaseModel):
     answer: str = Field(min_length=1, max_length=240)
 
 
+class DmClock(BaseModel):
+    """DM screen: set, tick, roll back (intervene) or clear a seat's personal clock."""
+    model_config = ConfigDict(extra="forbid")
+    seat: str = Field(min_length=1, max_length=40)
+    op: Literal["set", "tick", "intervene", "clear"]
+    name: str | None = Field(default=None, max_length=60)
+    detail: str | None = Field(default=None, max_length=240)
+
+
 class Attack(BaseModel):
     model_config = ConfigDict(extra="forbid")
     request_key: str = Field(min_length=1, max_length=80)
@@ -195,6 +205,10 @@ class CheckOffer(Attack):
     ability: Literal["str", "dex", "con", "int", "wis", "cha"]
     dc: int = Field(ge=5, le=30)
     proficient: bool = False
+    #: SRD 5.2.1 skill; on a created sheet the sheet decides proficiency.
+    skill: Literal[tuple(SKILLS)] | None = None
+    #: Saving throw: on a created sheet the class's saves decide proficiency.
+    save: bool = False
     advantage: bool = False
     disadvantage: bool = False
     stakes: str = Field(min_length=1, max_length=240)
@@ -345,6 +359,25 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
     #: Waiting room, ready flags and each seat's private Session 0 notes.
     lobby = Lobby(store._transaction, room_key or FIXED_ROOM_KEY, roster,
                   characters=store.characters, scene=scoped_scene("alley"))
+    #: An AI DM table has no human DM to tick personal clocks: the server applies
+    #: the session-end rule there (LB24). A DM desk keeps the clocks in human hands.
+    ai_clocks = decide is not None and "dm" not in join_codes
+
+    def settle_session_clocks(request, actor):
+        if not ai_clocks:
+            return
+        story, _ = store.adventure.snapshot(scoped_scene("alley"))
+        if story is None or not story.ending:
+            return
+        # LB26: only seats connected right now tick. A dropped connection keeps the
+        # chair (LB06) but not the pressure: the actor plus every live socket.
+        room = getattr(request.state, "local_room", None)
+        room_key = (room or {}).get("id") or FIXED_ROOM_KEY
+        connected = ({seat for seat in roster if seat_model.occupied(room_key, seat)}
+                     | set(ws_clients.values()) | {actor})
+        if lobby.session_end(connected):
+            notify_ws({"type": "lobby", "scene_id": "alley"})
+
     proposals: dict[tuple[str, str], Proposal] = {}
     proposal_lock = Lock()
     turn_lock = Lock()
@@ -639,10 +672,10 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         payload = bytearray()
         async for chunk in request.stream():
             payload.extend(chunk)
-            if len(payload) > 2048:
+            if len(payload) > 4096:
                 raise HTTPException(413, "Karakter formu çok uzun.")
         try:
-            fields = parse_qs(payload.decode("utf-8"), max_num_fields=16, errors="strict")
+            fields = parse_qs(payload.decode("utf-8"), max_num_fields=40, errors="strict")
             form = {key: values[0] for key, values in fields.items()}
         except ValueError:
             raise HTTPException(422, "Geçersiz karakter formu.") from None
@@ -806,6 +839,11 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         return FileResponse(ROOT / "room-lobby.js", media_type="text/javascript",
                             headers={"Cache-Control":"no-store"})
 
+    @app.get("/room-dm.js")
+    def dm_board_js():
+        return FileResponse(ROOT / "room-dm.js", media_type="text/javascript",
+                            headers={"Cache-Control":"no-store"})
+
     def lobby_actor(request: Request) -> str:
         actor = player_for(request)
         if not same_origin(request) or not request.headers.get("x-vaelthar-seat"):
@@ -866,6 +904,45 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             raise HTTPException(409, str(error)) from None
         notify_ws({"type": "lobby", "scene_id": "alley"})
         return {"phase": "playing"}
+
+    # ------------------------------------------------------------ DM screen
+    def dm_actor(request: Request, *, write=False) -> str:
+        """Only the DM desk credential opens the DM screen; a seat never does (DX09)."""
+        actor = player_for(request)
+        if actor != "dm":
+            raise HTTPException(403, "Bu ekran yalnız DM'e açık.")
+        if write and (not same_origin(request) or not request.headers.get("x-vaelthar-seat")):
+            raise HTTPException(403, "Bu masada oturum açmalısın.")
+        return actor
+
+    def table_names():
+        try:
+            party = store.rules.projection(scoped_scene("alley"), "dm")["party"]
+        except (KeyError, LookupError):
+            party = []
+        return PLAYERS | {member["id"]: member["name"] for member in party}
+
+    @app.get("/api/dm/session-zero")
+    def dm_session_zero(request: Request):
+        dm_actor(request)
+        room = getattr(request.state, "local_room", None)
+        presence = joined | set(ws_clients.values())
+        taken = seat_registry.members(room["id"]) if room and seat_registry is not None else set(joined)
+        return JSONResponse(lobby.dm_board(taken=taken, present=presence, names=table_names()),
+                            headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/dm/clock")
+    def dm_clock(command: DmClock, request: Request):
+        dm_actor(request, write=True)
+        try:
+            filled = lobby.set_clock(command.seat, command.op, name=command.name, detail=command.detail)
+        except PermissionError:
+            raise HTTPException(422, "Bu masada böyle bir koltuk yok.") from None
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from None
+        # Content-free frame: the seat re-reads its own view (name + slices only).
+        notify_ws({"type": "lobby", "scene_id": "alley"})
+        return {"seat": command.seat, "op": command.op, "filled": filled}
 
     @app.get("/api/seat-live")
     def seat_live(request: Request):
@@ -1217,6 +1294,7 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                         adjudicate=lambda db, line: campaign.adjudicate(db, turn, line))
                 if result:
                     schedule_prewarm(scene_id, result)
+                settle_session_clocks(request, player)
             notify_ws({"type": "refresh", "scene_id": scene_id})
             if hasattr(request.state, "playtest"):
                 request.state.playtest.update(entry_id=entry["id"])
@@ -1250,6 +1328,7 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                 result = store.adventure.resolve(scene, player, command.request_key, command.action_id)
             except ValueError:
                 raise HTTPException(409, "Bu zar artık beklemiyor veya başka oyuncuya ait.") from None
+            settle_session_clocks(request, player)
         background.add_task(index_memory)
         notify_ws({"type": "refresh", "scene_id": scene_id})
         return result

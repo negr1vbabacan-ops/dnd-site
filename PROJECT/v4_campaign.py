@@ -8,12 +8,14 @@ import re
 
 from reflex import words
 from rules_room import SHEETS
+from srd52 import BACKGROUNDS as SRD_BACKGROUNDS, CLASSES as SRD_CLASSES
 from v4_turn import REST, ORDERS, FORBIDDEN, bond, committed, departures, format_currency, match_order, mentions, public_line, rental, resting
 from v4_world_lore import PUBLIC_LOCATIONS, format_vaelthar_date, format_vaelthar_era
 
 TYPES = {"character", "faction", "location", "item", "concept", "event", "session", "clock", "rumor"}
-BACKGROUND = "Acolyte Artisan Charlatan Criminal Entertainer Farmer Guard Guide Hermit Merchant Noble Sage Sailor Scribe Soldier Wayfarer".split()
-CLASSES = "Barbarian Bard Cleric Druid Fighter Monk Paladin Ranger Rogue Sorcerer Warlock Wizard".split()
+# SRD 5.2.1 + Vaelthar background names (YH07); one source: srd52.
+BACKGROUND = [value["name"] for value in SRD_BACKGROUNDS.values()]
+CLASSES = [value["name"] for value in SRD_CLASSES.values()]
 LOCAL = ["Bedel Taşıyıcısı", "Adı Silinen", "Gözsüz Kaçağı", "Ölü Taşıyıcısı Çırağı", "Tasdikhan Kâtibi"]
 WITNESS = ["Kayıtlı", "Kayıt dışı", "Ailem beni saklıyor"]
 QUESTIONS = {"İnsan":"Kime verdiğin söz seni hâlâ bağlıyor?", "Elf":"Kaç bedel taşıdın?",

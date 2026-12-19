@@ -295,7 +295,7 @@ class PrivacyTests(unittest.TestCase):
             # Others only learn *that* a hook and a secret exist.
             self.assertTrue(all(item["has_secret"] and item["has_hook"] for item in view["lobby"]["seats"]))
 
-    def test_dm_observer_sees_every_seats_notes(self):
+    def test_dm_observer_sees_packages_and_unattributed_safety(self):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         app = create_app(GameStore(Path(directory.name) / "dm.sqlite"),
@@ -309,7 +309,9 @@ class PrivacyTests(unittest.TestCase):
             dm.post("/api/join", json={"code": "watch"}).raise_for_status()
             lobby = dm.get("/api/state").json()["lobby"]
             self.assertEqual(lobby["characters"]["onur"]["secret"], "Tacı ben çaldım.")
-            self.assertEqual(lobby["private"]["onur"]["lines"], "Örümcek yok.")
+            # LB25: merged and without names, never seat by seat.
+            self.assertEqual(lobby["safety"], {"lines": ["Örümcek yok."]})
+            self.assertNotIn("private", lobby)
             self.assertNotIn("mine", lobby)
             self.assertEqual(dm.post("/api/lobby/ready", headers={**ORIGIN, "x-vaelthar-seat": "fixed/dm"},
                                      json={"ready": True}).status_code, 403)
@@ -443,7 +445,7 @@ class SheetStepTests(unittest.TestCase):
     """Session 0 step 1: the mechanical sheet names the seat; leaving before play clears it."""
 
     FORM = {"name": "Ysra", "species": "human", "archetype": "fighter", "background": "soldier",
-            "equipment": "fighter_a", "str": 15, "dex": 14, "con": 13, "int": 10, "wis": 12, "cha": 8,
+            "equipment": "heavy", "str": 15, "dex": 14, "con": 13, "int": 10, "wis": 12, "cha": 8,
             "boost": "str", "minor": "con"}
 
     def setUp(self):
@@ -456,6 +458,14 @@ class SheetStepTests(unittest.TestCase):
         form["boost"], form["minor"] = choices[0], choices[1]
         form["equipment"] = next(key for key, (archetype, _) in creator["equipment"].items()
                                  if archetype == form["archetype"])
+        # SRD 5.2.1 choices the first species/class/background ask for.
+        species = creator["species_rules"][form["species"]]
+        if species["lineage"]:
+            form["lineage"] = next(iter(species["lineage"]))
+        taken = set(creator["background_rules"][form["background"]]["skills"])
+        count, options = creator["class_rules"][form["archetype"]]["skills"]
+        for index, skill in enumerate([skill for skill in options if skill not in taken][:count], 1):
+            form[f"class_skill_{index}"] = skill
         self.form = form
 
     def create(self):

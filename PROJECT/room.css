@@ -590,3 +590,70 @@ dd { margin: 0; font-family: var(--font-mono); font-size: 11px; }
 .lobby-step .creator-grid { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .lobby-leave-confirm { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--error); border-radius: 6px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .lobby-leave-confirm p { margin: 0; flex-basis: 100%; color: var(--error); }
+
+/* SRD 5.2.1 character creator and attribution (YH07) */
+.creator-rules, .creator-note { margin: 2px 0 6px; font-size: .85em; opacity: .8; }
+.srd-attribution { margin: 12px auto 4px; max-width: 72ch; font-size: .72rem; line-height: 1.4; opacity: .6; text-align: center; }
+.srd-attribution a { color: inherit; }
+/* The table view has its own HUD; the landing page carries the attribution. */
+#table:not([hidden]) ~ .srd-attribution { display: none; }
+/* ---------------------------------------------------------------- DM screen */
+.dm-board {
+  position: relative; z-index: 5; max-width: 1100px; margin: 0 auto var(--edge);
+  padding: 16px 20px; background: var(--obsidian); border: 1px solid var(--primary-container); border-radius: 8px;
+  box-shadow: 0 0 0 1px rgba(212, 163, 89, .08), 0 18px 48px rgba(0, 0, 0, .45);
+}
+.dm-board[hidden] { display: none; }
+.dm-board > summary { cursor: pointer; display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: baseline;
+  gap: 4px 12px; list-style: none; padding: 0; border: 0; background: transparent; text-transform: none; letter-spacing: 0; font: inherit; }
+.dm-board > summary::-webkit-details-marker { display: none; }
+.dm-board > summary::before { content: "▾"; color: var(--primary); }
+.dm-board > summary::after, .dm-board[open] > summary::after { content: none; }
+.dm-board[open] > summary { background: transparent; border-color: transparent; }
+.dm-board:not([open]) > summary::before { content: "▸"; }
+.dm-board-title { font-family: var(--font-display); font-size: 20px; color: var(--primary); letter-spacing: .02em; }
+.dm-note { font-size: 12px; color: var(--outline); }
+.dm-board h3 { margin: 0 0 6px; font-size: 14px; color: var(--on-surface-variant); }
+.dm-board-seats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin: 12px 0; }
+.dm-seat { display: grid; gap: 10px; align-content: start; padding: 12px 14px; border: 1px solid var(--outline-variant);
+  border-radius: 8px; background: var(--surface-low); }
+.dm-seat.free { opacity: .55; border-style: dashed; }
+.dm-seat.ready { border-color: var(--secondary); }
+.dm-seat header { display: grid; gap: 2px; }
+.dm-seat h3 { margin: 0; font-family: var(--font-display); font-size: 17px; color: var(--on-surface); }
+.dm-chip { font-size: 12px; color: var(--secondary); }
+.dm-seat dl { margin: 0; display: grid; grid-template-columns: 1fr; gap: 8px; font-size: 14px; }
+.dm-field dt { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--primary); }
+.dm-field dd { margin: 2px 0 0; font-family: var(--font-body); font-size: 14px; line-height: 1.45; }
+.dm-field.missing dd { color: var(--outline); font-style: italic; }
+.dm-clock { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--outline-variant); }
+.dm-clock-head { display: flex; gap: 12px; align-items: center; }
+.dm-clock-title { display: grid; gap: 2px; }
+.dm-reason { font-size: 12px; color: var(--tertiary); }
+.dm-full { font-size: 12px; color: var(--error); font-weight: 600; }
+.dm-clock-dial {
+  flex: 0 0 auto; width: 56px; height: 56px; border-radius: 50%; overflow: hidden; display: grid;
+  grid-template: 1fr 1fr / 1fr 1fr; gap: 2px; background: var(--outline-variant);
+  border: 2px solid var(--primary-container); box-shadow: inset 0 0 8px rgba(0, 0, 0, .6);
+}
+.dm-clock-dial.empty { opacity: .35; }
+.dm-clock-dial.full { border-color: var(--error); box-shadow: 0 0 12px rgba(232, 150, 141, .45); }
+.dm-clock-dial .slice { background: var(--surface-lowest); transition: background .25s ease; }
+/* Filled clockwise from 12 o'clock: top-right, bottom-right, bottom-left, top-left. */
+.dm-clock-dial .s0 { grid-area: 1 / 2; } .dm-clock-dial .s1 { grid-area: 2 / 2; }
+.dm-clock-dial .s2 { grid-area: 2 / 1; } .dm-clock-dial .s3 { grid-area: 1 / 1; }
+.dm-clock-dial .slice.filled { background: radial-gradient(circle at 50% 50%, var(--primary), var(--primary-container)); }
+.dm-clock-dial.full .slice.filled { background: radial-gradient(circle at 50% 50%, var(--error), #8f3d35); }
+.dm-clock-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.dm-clock-actions button { font-size: 12px; padding: 4px 8px; }
+.dm-clock-actions .danger { border-color: var(--error); color: var(--error); }
+.dm-clock-form { display: grid; gap: 6px; }
+.dm-clock-form label { display: grid; gap: 4px; font-size: 12px; color: var(--on-surface-variant); }
+.dm-clock-form input, .dm-clock-form textarea { font: inherit; color: var(--on-surface); background: var(--surface);
+  border: 1px solid var(--outline-variant); border-radius: 4px; padding: 6px; }
+.dm-board-table { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.dm-safety { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.dm-safety li { padding: 6px 10px; border-left: 3px solid var(--error); background: var(--surface-low); border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) { .dm-clock-dial .slice { transition: none; } }
+#lobby-clock:not([hidden]), #play-clock:not([hidden]) { display: flex; align-items: center; gap: 10px; }
+#lobby-clock .dm-clock-dial, #play-clock .dm-clock-dial { width: 36px; height: 36px; }

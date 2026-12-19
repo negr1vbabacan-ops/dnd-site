@@ -37,46 +37,27 @@ SHEETS = {
     "p3": {"hp": 11, "ac": 14, "stats": (2, 1, 2, 0, 1, 0), "weapon": (8, 2), "slots": 0, "potion": 1},
     "p4": {"hp": 9, "ac": 13, "stats": (1, 2, 1, 1, 2, 0), "weapon": (6, 2), "slots": 2, "potion": 1},
 }
-POINT_COSTS = (0, 1, 2, 3, 4, 5, 7, 9)
-SPECIES = {"human": "İnsan", "elf": "Elf"}
-BACKGROUNDS = {"guard": ("Muhafız", ("str", "int", "wis")), "sage": ("Bilge", ("con", "int", "wis"))}
-CLASSES = {"fighter": ("Savaşçı", 10, 0), "wizard": ("Büyücü", 6, 2)}
-EQUIPMENT = {
-    "heavy": ("fighter", "Zincir zırh ve çift elli kılıç", 16, False, (2, 6), False),
-    "light": ("fighter", "Çivili deri zırh ve kısa kılıç", 12, True, (1, 6), True),
-    "staff": ("wizard", "Asa, büyü kitabı ve giysi", 10, True, (1, 6), False),
-    "dagger": ("wizard", "Hançer, büyü kitabı ve giysi", 10, True, (1, 4), True),
-}
+# Character creation lives in srd52 (SRD 5.2.1, D&D 5.5e). The names below stay
+# importable for older callers.
+from srd52 import (BACKGROUNDS, CLASSES, EQUIPMENT, ORIGIN_FEATS, POINT_COSTS, SKILLS, SPECIES, build_character,
+                   creator_options, proficiency_bonus)
 
 
-def build_character(form):
-    name = form.get("name", "").strip()
-    species, archetype, background, gear = (form.get(key) for key in ("species", "archetype", "background", "equipment"))
-    if not 1 <= len(name) <= 36 or not name.isprintable() or species not in SPECIES or background not in BACKGROUNDS:
-        raise ValueError("Geçerli bir isim, tür ve geçmiş seç.")
-    if archetype not in CLASSES or gear not in EQUIPMENT or EQUIPMENT[gear][0] != archetype:
-        raise ValueError("Sınıfına uygun başlangıç ekipmanını seç.")
-    try:
-        scores = tuple(int(form.get(ability, "")) for ability in ABILITIES)
-    except ValueError:
-        raise ValueError("Altı özellik için tam sayı gir.") from None
-    if any(not 8 <= score <= 15 for score in scores) or sum(POINT_COSTS[score - 8] for score in scores) > 27:
-        raise ValueError("Özellikler 8–15 arasında olmalı ve 27 puanı aşmamalı.")
-    boost, minor = form.get("boost"), form.get("minor")
-    if boost == minor or any(ability not in BACKGROUNDS[background][1] for ability in (boost, minor)):
-        raise ValueError("Geçmişinin iki farklı özelliğine +2 ve +1 ver.")
-    scores = tuple(score + (2 if ability == boost else 1 if ability == minor else 0)
-                   for ability, score in zip(ABILITIES, scores))
-    if gear == "heavy" and scores[0] < 13:
-        raise ValueError("Bu masa zincir zırh için en az 13 Güç gerektirir.")
-    stats = tuple((score - 10) // 2 for score in scores)
-    _, _, armor, add_dex, (count, sides), finesse = EQUIPMENT[gear]
-    attack = max(stats[0], stats[1]) if finesse else stats[0]
-    _, die, slots = CLASSES[archetype]
-    return {"name": name, "species": species, "archetype": archetype, "background": background,
-            "gear": gear, "scores": scores, "stats": stats, "ac": armor + (stats[1] if add_dex else 0),
-            "weapon": (sides, attack), "weapon_dice": count, "attack": attack,
-            "hp": max(1, die + stats[2]), "slots": slots, "potion": 0}
+def _label(table, key):
+    """Display name of a stored key; sheets saved before SRD 5.2.1 keep their raw key."""
+    value = table.get(key)
+    if isinstance(value, dict):
+        return value["name"]
+    return value[0] if isinstance(value, (tuple, list)) else value or key
+
+
+def lucky(sheet, roll, reroll):
+    """Halfling Luck (SRD 5.2.1): a 1 on a D20 Test is rolled again, new roll stands."""
+    return reroll() if roll == 1 and sheet.get("species") == "halfling" and "edition" in sheet else roll
+
+
+def speed(sheet):
+    return sheet.get("speed", 30)
 
 
 def character_name(party, actor):
@@ -255,15 +236,21 @@ class RulesRoom:
                     raise ValueError("Önce masadaki açık kontrolü çöz.")
                 for pc in party.values():
                     pc["dodge"] = False
-                stats = {actor: party[actor].get("build", SHEETS[actor])["stats"][1] for actor in party}
+                # Alert (origin feat) adds the Proficiency Bonus to Initiative.
+                stats = {actor: party[actor].get("build", SHEETS[actor])["stats"][1]
+                         + (party[actor]["build"].get("proficiency", 2)
+                            if "alert" in party[actor].get("build", {}).get("feats", ()) else 0)
+                         for actor in party}
                 stats["enemy"] = ENEMY["initiative"]
                 initiative = {actor: (self.d20() + mod, mod) for actor, mod in stats.items()
                               if actor == "enemy" or not party[actor]["dead"]}
                 order = sorted(initiative, key=lambda actor: (-initiative[actor][0], -initiative[actor][1], actor))
                 fight = {"order": order, "index": 0, "round": 1,
                          "position": {**{seat: 0 for seat in party}, "enemy": distance},
-                         "enemy_prone": False, "action": False, "bonus": False, "distance": 30, "ended": False,
+                         "enemy_prone": False, "action": False, "bonus": False, "ended": False,
                          "death_roll": False}
+                first = order[0]
+                fight["distance"] = speed(party[first].get("build", {})) if first in party else 30
                 db.execute("DELETE FROM attack_permissions WHERE scope=?", (self._scope(scene),))
                 messages = ["Savaş sırası belirlendi."]
                 self._automatic(db, scene, fight, party, messages)
@@ -280,8 +267,9 @@ class RulesRoom:
         if fight["index"] == len(fight["order"]):
             fight["index"] = 0
             fight["round"] += 1
-        fight.update(action=False, bonus=False, distance=30, death_roll=False)
         actor = self._current(fight)
+        fight.update(action=False, bonus=False, death_roll=False,
+                     distance=speed(party[actor].get("build", {})) if actor in party else 30)
         if actor in party:
             party[actor]["dodge"] = False
 
@@ -346,6 +334,22 @@ class RulesRoom:
                 return {"text": " ".join(messages)}
             return self._record(db, scene, player, key, {"action": action, "target": target, "feet": feet}, once)
 
+    @staticmethod
+    def _spells(pc, player):
+        if "build" in pc:
+            build = pc["build"]
+            return build.get("spells", ["fire_bolt"] if build.get("archetype") == "wizard" else [])
+        return ["fire_bolt", "cure_wounds"] if player == "guest" else []
+
+    @staticmethod
+    def _casting_mod(pc):
+        """Spellcasting ability modifier: the class's ability (SRD), Wisdom for the preset healer."""
+        if "build" not in pc:
+            return SHEETS["guest"]["stats"][4]
+        build = pc["build"]
+        ability = build.get("casting") or ("int" if build.get("archetype") == "wizard" else "wis")
+        return build["stats"][ABILITIES.index(ability)]
+
     def _move(self, db, scene, key, fight, party, player, pc, action, target, feet):
         sheet = pc.get("build", SHEETS[player])
         if not pc["hp"] and action not in {"death_save", "end"}:
@@ -353,7 +357,7 @@ class RulesRoom:
         if action == "death_save":
             if pc["hp"] or pc["stable"] or pc["dead"] or fight["death_roll"]:
                 raise ValueError("Bu sırada ölüm zarı gerekmiyor.")
-            death_save(pc, self.d20())
+            death_save(pc, lucky(sheet, self.d20(), self.d20))
             fight["death_roll"] = True
             if pc["dead"]:
                 return "Karakter öldü."
@@ -374,7 +378,7 @@ class RulesRoom:
         # A seat that joined while the fight was already running has no position yet.
         positions.setdefault(player, 0)
         if action == "move":
-            if type(feet) is not int or not 1 <= abs(feet) <= 30:
+            if type(feet) is not int or not 1 <= abs(feet) <= speed(sheet):
                 raise ValueError("Geçersiz adım.")
             cost = abs(feet) * (2 if pc["prone"] else 1)
             if cost > fight["distance"]:
@@ -397,17 +401,21 @@ class RulesRoom:
                 fight["enemy_prone"] |= fell
                 text = "Haydut yere düşürüldü." if fell else "İtme sonuç vermedi."
             else:
-                if action == "fire_bolt" and sheet.get("archetype", "wizard" if player == "guest" else "") != "wizard":
-                    raise ValueError("Bu karakter Alev Oku bilmiyor.")
-                spell_ability = 3 if "build" in pc else 4
-                mod = (sheet["stats"][spell_ability] if action == "fire_bolt"
-                       else sheet.get("attack", sheet["stats"][0])) + 2
-                roll = mode_roll(self.d20, fight["enemy_prone"] and gap <= 5,
+                if action == "fire_bolt" and "fire_bolt" not in self._spells(pc, player):
+                    raise ValueError("Bu karakter Fire Bolt bilmiyor.")
+                mod = (self._casting_mod(pc) if action == "fire_bolt"
+                       else sheet.get("attack", sheet["stats"][0])) + sheet.get("proficiency", 2)
+                roll = mode_roll(lambda: lucky(sheet, self.d20(), self.d20), fight["enemy_prone"] and gap <= 5,
                                  pc["prone"] or fight["enemy_prone"] and gap > 5 or action == "fire_bolt" and gap <= 5)
                 hit = attack_hits(roll, enemy["armor_class"], mod)
                 sides, fixed = (10, 0) if action == "fire_bolt" else sheet["weapon"]
                 count = 1 if action == "fire_bolt" else sheet.get("weapon_dice", 1)
-                damage = max(0, sum(self.die(sides) for _ in range(count * (2 if roll == 20 else 1))) + fixed) if hit else 0
+                dice = count * (2 if roll == 20 else 1)
+                damage = sum(self.die(sides) for _ in range(dice)) if hit else 0
+                if hit and action == "attack" and "savage_attacker" in sheet.get("feats", ()):
+                    # Savage Attacker: roll the weapon's damage dice twice, use either total.
+                    damage = max(damage, sum(self.die(sides) for _ in range(dice)))
+                damage = max(0, damage + fixed) if hit else 0
                 event = self.store._commit_npc_strike(db, scene, player, "internal-rules:" + key,
                                                       self.store._load_scene(db, self._scope(scene)),
                                                       self.store._primary_target(scene), enemy, roll, hit, damage)
@@ -422,10 +430,10 @@ class RulesRoom:
             if recipient not in party or abs(positions[player] - positions[recipient]) > 5 or party[recipient]["dead"]:
                 raise ValueError("İyileştirme hedefi geçersiz veya menzil dışında.")
             if action == "cure_wounds":
-                if player != "guest" or "build" in pc or not pc["slots"]:
+                if "cure_wounds" not in self._spells(pc, player) or not pc["slots"]:
                     raise ValueError("Gerekli büyü veya büyü yuvası yok.")
                 pc["slots"] -= 1
-                amount = self.die(8) + self.die(8) + sheet["stats"][4]
+                amount = self.die(8) + self.die(8) + self._casting_mod(pc)
             else:
                 if not pc["potion"]:
                     raise ValueError("Envanterinde iksir yok.")
@@ -470,10 +478,20 @@ class RulesRoom:
                 pc = self._party(db, scene)[player]
                 if not pc["hp"]:
                     raise ValueError("Bilinçsiz karakter kontrol yapamaz.")
-                base = pc.get("build", SHEETS[player])["stats"][ABILITIES.index(check["ability"])]
-                proficiency = 2 if check["proficient"] else 0
+                sheet = pc.get("build", SHEETS[player])
+                base = sheet["stats"][ABILITIES.index(check["ability"])]
+                # A named skill on a created sheet: the sheet decides proficiency, not the
+                # offer (SRD 5.2.1 ability check = d20 + ability modifier + PB if proficient).
+                skill = check.get("skill")
+                if check.get("save") and "saves" in sheet:
+                    proficient = check["ability"] in sheet["saves"]
+                elif skill and "skills" in sheet:
+                    proficient = skill in sheet["skills"]
+                else:
+                    proficient = check["proficient"]
+                proficiency = sheet.get("proficiency", 2) if proficient else 0
                 modifier = base + proficiency
-                die = mode_roll(self.d20, check["advantage"], check["disadvantage"])
+                die = mode_roll(lambda: lucky(sheet, self.d20(), self.d20), check["advantage"], check["disadvantage"])
                 success = check_success(die, modifier, check["dc"])
                 # mode_roll rolls a single die when both flags agree, so report "normal".
                 mode = ("advantage" if check["advantage"] and not check["disadvantage"]
@@ -499,10 +517,19 @@ class RulesRoom:
             created = sheet is not None and "name" in sheet
             eligible = own is not None and not db.execute("""SELECT 1 FROM rules_characters
                 WHERE world=? AND campaign=? AND player=?""", (scene.world_id, scene.campaign_id, player)).fetchone()
-            identity = {"name": sheet["name"], "species": SPECIES[sheet["species"]],
-                        "archetype": CLASSES[sheet["archetype"]][0], "background": BACKGROUNDS[sheet["background"]][0],
-                        "scores": sheet["scores"], "equipment": EQUIPMENT[sheet["gear"]][1],
-                        "weapon_dice": sheet["weapon_dice"]} if created else {}
+            identity = {"name": sheet["name"], "species": _label(SPECIES, sheet["species"]),
+                        "archetype": _label(CLASSES, sheet["archetype"]),
+                        "background": _label(BACKGROUNDS, sheet["background"]),
+                        "scores": sheet["scores"], "equipment": EQUIPMENT[sheet["gear"]]["label"],
+                        "weapon_dice": sheet["weapon_dice"],
+                        **({"lineage": SPECIES[sheet["species"]]["lineage"][sheet["lineage"]]
+                            if sheet.get("lineage") else None,
+                            "speed": sheet["speed"], "proficiency": sheet["proficiency"],
+                            "skills": [SKILLS[key][0] for key in sheet["skills"]],
+                            "saves": list(sheet["saves"]),
+                            "feats": [ORIGIN_FEATS[key] for key in sheet["feats"]],
+                            "tool": sheet["tool"], "traits": list(sheet["traits"])}
+                           if "edition" in sheet else {})} if created else {}
             public_party = [
                 {"id": actor, "name": character_name(party, actor),
                  **{key: member[key] for key in ("hp", "max_hp", "dead", "stable", "prone", "dodge")}}
@@ -513,11 +540,8 @@ class RulesRoom:
             return {"party": public_party,
                     "npcs": [{"id": npc, "state": NPC_STATES[change]}
                              for npc, change in sorted(states.items()) if change in NPC_STATES],
-                    "creator": {"species": SPECIES, "classes": {key: data[0] for key, data in CLASSES.items()},
-                                "backgrounds": BACKGROUNDS, "equipment": {key: data[:2] for key, data in EQUIPMENT.items()},
-                                "costs": POINT_COSTS} if eligible else None,
-                    "spells": (["fire_bolt"] if sheet["archetype"] == "wizard" else []) if created
-                              else ["fire_bolt", "cure_wounds"] if player == "guest" else [],
+                    "creator": creator_options() if eligible else None,
+                    "spells": self._spells(own, player) if own else [],
                     "sheet": {"hp": own["hp"], "max_hp": own["max_hp"], "armor": sheet["ac"],
                               "modifiers": sheet["stats"], "weapon": sheet["weapon"],
                               "slots": own["slots"], "potions": own["potion"], **identity} if own else None,

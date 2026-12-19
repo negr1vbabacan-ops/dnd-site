@@ -92,15 +92,16 @@ class WorldClockTests(unittest.TestCase):
             active = host.get("/api/state").json()
             host_code = active["local_room"]["host_code"]
             room_id = active["local_room"]["id"]
-            form = dict(name="Ada", species="elf", archetype="fighter", background="guard",
-                        equipment="heavy", boost="str", minor="int", str="15", dex="14",
+            form = dict(name="Ada", species="elf", archetype="fighter", background="soldier",
+                    lineage="high", species_skill="perception", class_skill_1="acrobatics", class_skill_2="survival",
+                        equipment="heavy", boost="str", minor="con", str="15", dex="14",
                         con="13", int="10", wis="12", cha="8")
             self.assertEqual(host.post("/", headers={"origin": "http://localhost"}, data=form, follow_redirects=False).headers["location"], "/?character=saved")
             host.post("/api/scenes/alley/table", json={"request_key": "alert",
                       "text": "Uyarı çanını çalıyorum."}).raise_for_status()
             self.assertEqual(len(sent), 1)
             self.assertEqual(sent[0]["player_character"]["name"], "Ada")
-            self.assertEqual(sent[0]["player_character"]["background"], "Muhafız")
+            self.assertEqual(sent[0]["player_character"]["background"], "Soldier")
             self.assertEqual(sent[0]["player_character"]["ability_scores"]["str"], 17)
 
         store = GameStore(self.store._path)
