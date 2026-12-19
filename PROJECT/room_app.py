@@ -154,6 +154,15 @@ class LobbyBond(BaseModel):
     answer: str = Field(min_length=1, max_length=240)
 
 
+class DmClock(BaseModel):
+    """DM screen: set, tick, roll back (intervene) or clear a seat's personal clock."""
+    model_config = ConfigDict(extra="forbid")
+    seat: str = Field(min_length=1, max_length=40)
+    op: Literal["set", "tick", "intervene", "clear"]
+    name: str | None = Field(default=None, max_length=60)
+    detail: str | None = Field(default=None, max_length=240)
+
+
 class Attack(BaseModel):
     model_config = ConfigDict(extra="forbid")
     request_key: str = Field(min_length=1, max_length=80)
@@ -806,6 +815,11 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         return FileResponse(ROOT / "room-lobby.js", media_type="text/javascript",
                             headers={"Cache-Control":"no-store"})
 
+    @app.get("/room-dm.js")
+    def dm_board_js():
+        return FileResponse(ROOT / "room-dm.js", media_type="text/javascript",
+                            headers={"Cache-Control":"no-store"})
+
     def lobby_actor(request: Request) -> str:
         actor = player_for(request)
         if not same_origin(request) or not request.headers.get("x-vaelthar-seat"):
@@ -866,6 +880,45 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             raise HTTPException(409, str(error)) from None
         notify_ws({"type": "lobby", "scene_id": "alley"})
         return {"phase": "playing"}
+
+    # ------------------------------------------------------------ DM screen
+    def dm_actor(request: Request, *, write=False) -> str:
+        """Only the DM desk credential opens the DM screen; a seat never does (DX09)."""
+        actor = player_for(request)
+        if actor != "dm":
+            raise HTTPException(403, "Bu ekran yalnız DM'e açık.")
+        if write and (not same_origin(request) or not request.headers.get("x-vaelthar-seat")):
+            raise HTTPException(403, "Bu masada oturum açmalısın.")
+        return actor
+
+    def table_names():
+        try:
+            party = store.rules.projection(scoped_scene("alley"), "dm")["party"]
+        except (KeyError, LookupError):
+            party = []
+        return PLAYERS | {member["id"]: member["name"] for member in party}
+
+    @app.get("/api/dm/session-zero")
+    def dm_session_zero(request: Request):
+        dm_actor(request)
+        room = getattr(request.state, "local_room", None)
+        presence = joined | set(ws_clients.values())
+        taken = seat_registry.members(room["id"]) if room and seat_registry is not None else set(joined)
+        return JSONResponse(lobby.dm_board(taken=taken, present=presence, names=table_names()),
+                            headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/dm/clock")
+    def dm_clock(command: DmClock, request: Request):
+        dm_actor(request, write=True)
+        try:
+            filled = lobby.set_clock(command.seat, command.op, name=command.name, detail=command.detail)
+        except PermissionError:
+            raise HTTPException(422, "Bu masada böyle bir koltuk yok.") from None
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from None
+        # Content-free frame: the seat re-reads its own view (name + slices only).
+        notify_ws({"type": "lobby", "scene_id": "alley"})
+        return {"seat": command.seat, "op": command.op, "filled": filled}
 
     @app.get("/api/seat-live")
     def seat_live(request: Request):

@@ -191,7 +191,7 @@ class CharacterMemory:
             """, (scene.world_id, scene.campaign_id, seat, hook, secret, *bond, time_ns()))
 
     def manage_clock(self, scene, actor, seat, op, *, name=None, detail=None):
-        """Kişisel saati yalnız DM kurar ve ilerletir (§4.5): set, tick, intervene."""
+        """Kişisel saati yalnız DM kurar ve ilerletir (§4.5): set, tick, intervene, clear."""
         if actor != "dm":
             raise PermissionError("Kişisel saati yalnız DM yönetir.")
         with self._transaction(write=True) as db:
@@ -204,6 +204,12 @@ class CharacterMemory:
                            (_text(name, 60), _text(detail, 240, optional=True), time_ns(),
                             scene.world_id, scene.campaign_id, seat))
                 return 0
+            if op == "clear":
+                # The hook was resolved or dropped: the clock leaves the table entirely.
+                db.execute("""UPDATE character_backstories SET clock_name=NULL, clock_detail=NULL, clock_filled=0,
+                              version=version+1, updated_ns=? WHERE world_id=? AND campaign_id=? AND seat=?""",
+                           (time_ns(), scene.world_id, scene.campaign_id, seat))
+                return None
             if op not in ("tick", "intervene") or row["clock_name"] is None:
                 raise ValueError("Saat işlemi uygulanamadı.")
             filled = min(CLOCK_SIZE, max(0, row["clock_filled"] + (1 if op == "tick" else -1)))

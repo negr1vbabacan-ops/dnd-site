@@ -279,7 +279,21 @@
       if (character?.clock) {
         // Only the clock's name and filled slices: the reason stays with the DM.
         const {name, filled, size} = character.clock;
-        clock.textContent = "Kişisel clock: " + name + " " + "●".repeat(filled) + "○".repeat(size - filled);
+        // Same four-quadrant dial as the DM screen, filled clockwise from 12 o'clock.
+        const dial = doc.createElement("span");
+        dial.className = "dm-clock-dial" + (filled >= size ? " full" : "");
+        dial.setAttribute("role", "img");
+        dial.setAttribute("aria-label", filled + "/" + size + " dilim dolu");
+        const slices = [];
+        for (let index = 0; index < size; index += 1) {
+          const slice = doc.createElement("span");
+          slice.className = "slice s" + index + (index < filled ? " filled" : "");
+          slices.push(slice);
+        }
+        dial.replaceChildren(...slices);
+        const label = doc.createElement("span");
+        label.textContent = "Kişisel clock: " + name + " · " + filled + "/" + size;
+        clock.replaceChildren(dial, label);
       }
 
       // Fill the forms once per seat, so typing is never overwritten by a refresh.

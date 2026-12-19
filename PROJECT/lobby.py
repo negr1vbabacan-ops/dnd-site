@@ -24,7 +24,7 @@ Player bonds are table knowledge (P3) and every seat sees them.
 import time
 
 import seats as seat_model
-from character_memory import BOND_QUESTIONS, NPC_BOND_KINDS
+from character_memory import BOND_QUESTIONS, CLOCK_SIZE, NPC_BOND_KINDS
 
 # No secret column: the character's secret belongs to character_memory alone.
 SCHEMA = (
@@ -75,6 +75,45 @@ HOOK_SUGGESTIONS = {
     "Tasdikhan Kâtibi": ("Tahrif ettiğim kayıt Sealfast'ta yenilenecek.", "Bir aile benden belge istiyor.",
                          "Amirim beni Aurelion'a gönderiyor."),
 }
+
+#: DENEYIM-TASARIMI §4.5: the personal clock is derived from the hook. For the
+#: suggested hooks the DM screen offers an authored clock name; any other hook gets
+#: its own sentence, shortened. The *name* is what the player sees, so it names the
+#: pressure, never its cause; the cause (detail) is typed by the DM and stays with them.
+CLOCK_SUGGESTIONS = {
+    "Taşıdığım bedelin sahibi Korvath'a döndü.": "Bedelin sahibi yaklaşıyor",
+    "Sump'taki ustam kayboldu.": "Ustanın izi soğuyor",
+    "Bir bedeli hiç teslim etmedim.": "Teslim edilmeyen bedel aranıyor",
+    "Eski adımı bağıran biri iskelede görüldü.": "Eski adın peşinde biri var",
+    "Borcum silindi ama alacaklı yaşıyor.": "Alacaklı hesabı hatırlıyor",
+    "Marrowfen sığınağı kapanıyor.": "Marrowfen sığınağının son günleri",
+    "Kaçtığım evin mührü Korvath'ta dolaşıyor.": "Mühür sahibine dönüyor",
+    "Beni saklayan kişi borç istiyor.": "Saklayanın sabrı tükeniyor",
+    "Ardımda birini bıraktım.": "Geride kalan seni arıyor",
+    "Hafif tabutun alıcısı beni arıyor.": "Tabutun alıcısı yaklaşıyor",
+    "Ustam beni Threnn'e çağırıyor.": "Threnn'in çağrısı sertleşiyor",
+    "Bir ölüyü teslim etmedim.": "Teslim edilmeyen ölü huzursuz",
+    "Tahrif ettiğim kayıt Sealfast'ta yenilenecek.": "Sealfast'ta sahte kayıt açılıyor",
+    "Bir aile benden belge istiyor.": "Ailenin talebi büyüyor",
+    "Amirim beni Aurelion'a gönderiyor.": "Aurelion'a gidiş günü yaklaşıyor",
+}
+assert set(CLOCK_SUGGESTIONS) == {hook for hooks in HOOK_SUGGESTIONS.values() for hook in hooks}
+CLOCK_NAME_LIMIT, CLOCK_DETAIL_LIMIT = 60, 240
+CLOCK_OPS = ("set", "tick", "intervene", "clear")
+
+
+def clock_suggestion(hook):
+    """A starting clock name for this hook; the DM edits it before setting."""
+    if not hook:
+        return None
+    if hook in CLOCK_SUGGESTIONS:
+        return CLOCK_SUGGESTIONS[hook]
+    text = hook.rstrip(" .!?…")
+    if len(text) <= CLOCK_NAME_LIMIT:
+        return text
+    cut = text[:CLOCK_NAME_LIMIT - 1].rsplit(" ", 1)[0]
+    return cut + "…"
+
 
 #: Field limits of the character package; character_memory enforces the same.
 HOOK_LIMIT = SECRET_LIMIT = BOND_LIMIT = 240
@@ -207,6 +246,72 @@ class Lobby:
         merged = {key: sorted({row[key] for row in rows if row[key]}) for key in PRIVATE_FIELDS}
         return {key: value for key, value in merged.items() if value} or None
 
+    # ------------------------------------------------------------ DM screen
+    def set_clock(self, seat, op, *, name=None, detail=None):
+        """DM sets, ticks, rolls back or clears a seat's 4-slice personal clock.
+
+        The HTTP layer checks that the caller is the DM; the domain checks it again
+        (``character_memory.manage_clock`` refuses anyone but ``"dm"``).
+        """
+        self._seat(seat)
+        if op not in CLOCK_OPS:
+            raise ValueError("Bilinmeyen clock işlemi.")
+        if op == "set":
+            name = one_line(name)
+            detail = one_line(detail)
+            if not name or len(name) > CLOCK_NAME_LIMIT:
+                raise ValueError(f"Clock adı 1–{CLOCK_NAME_LIMIT} karakter olmalı.")
+            if detail and len(detail) > CLOCK_DETAIL_LIMIT:
+                raise ValueError("Clock nedeni çok uzun.")
+            package = self.characters.projection(self.scene, "dm")["characters"].get(seat)
+            if not (package or {}).get("hook"):
+                # DENEYIM §4.5: the personal clock is derived from the hook.
+                raise ValueError("Clock hook'tan kurulur; önce oyuncu hook'unu yazmalı.")
+        return self.characters.manage_clock(self.scene, "dm", seat, op, name=name, detail=detail)
+
+    def dm_board(self, *, taken, present, names=None):
+        """Everything the DM needs from Session 0 on one screen. DM-only by contract.
+
+        Per seat: the full character package (hook, secret, NPC bond, clock with its
+        reason), the clock name suggested from the hook and what is still missing.
+        Bonds are table knowledge. Lines and veils come merged and unattributed
+        (LB14): the DM honours them without knowing who wrote which.
+        """
+        names = names or {}
+        dm_view = self.characters.projection(self.scene, "dm")
+        packages = dm_view["characters"]
+        npc_names = {item["id"]: item["name"] for item in BOND_NPCS}
+        with self.transaction() as db:
+            ready = {row["seat"] for row in db.execute(
+                "SELECT seat FROM table_lobby WHERE room_key=? AND ready=1", (self.room_key,))}
+        seats = []
+        for seat in self.roster:
+            package = packages.get(seat)
+            hook = (package or {}).get("hook")
+            bond = (package or {}).get("npc_bond")
+            if bond:
+                bond = dict(bond, npc_name=npc_names.get(bond["npc"], bond["npc"]),
+                            kind_label=NPC_BOND_LABELS.get(bond["kind"], bond["kind"]))
+            entry = {
+                "id": seat, "label": seat_model.label(seat), "art": seat_model.art(seat),
+                "name": names.get(seat) or seat_model.label(seat),
+                "taken": seat in taken or seat in present, "present": seat in present, "ready": seat in ready,
+                "hook": hook, "secret": (package or {}).get("secret"),
+                "secret_revealed": bool((package or {}).get("secret_revealed")),
+                "secret_pressure_left": (package or {}).get("secret_pressure_left"),
+                "npc_bond": bond, "clock": (package or {}).get("clock"),
+                "clock_suggestion": clock_suggestion(hook),
+                "can_set_clock": package is not None,
+            }
+            entry["missing"] = [key for key in ("hook", "secret", "npc_bond", "clock") if not entry[key]]
+            seats.append(entry)
+        label = {seat["id"]: seat["name"] for seat in seats}
+        bonds = [dict(bond, names=[label[side] for side in bond["between"]])
+                 for bond in dm_view["bonds"] if all(side in label for side in bond["between"])]
+        return {"phase": self.phase(), "seats": seats, "bonds": bonds,
+                "safety": self.safety(seat for seat in self.roster if seat in taken or seat in present),
+                "clock_size": CLOCK_SIZE, "limits": {"name": CLOCK_NAME_LIMIT, "detail": CLOCK_DETAIL_LIMIT}}
+
     def leave(self, seat):
         """A seat that left is no longer ready (its private notes stay its own)."""
         if seat in self.roster:
@@ -236,6 +341,24 @@ class Lobby:
             db.execute("""INSERT INTO table_lobby_phase VALUES (?, ?, ?, ?)
                 ON CONFLICT(room_key) DO UPDATE SET phase=excluded.phase, started_by=excluded.started_by,
                 started_at=excluded.started_at""", (self.room_key, PLAYING, seat, int(time.time())))
+        self.seed_clocks(present)
+
+    def seed_clocks(self, seats):
+        """At table opening every seated character with a hook and no clock gets one,
+        named from the hook (LB23). The AI DM has no screen of its own (DX09), so
+        without this an AI table would never have personal clocks. A clock the
+        human DM already set is never touched. Returns the seats that got one."""
+        if self.characters is None:
+            return []
+        packages = self.characters.projection(self.scene, "dm")["characters"]
+        seeded = []
+        for seat in self.roster:
+            package = packages.get(seat)
+            if seat not in seats or not package or not package.get("hook") or package.get("clock"):
+                continue
+            self.characters.manage_clock(self.scene, "dm", seat, "set", name=clock_suggestion(package["hook"]))
+            seeded.append(seat)
+        return seeded
 
     def view(self, viewer, *, taken, present, connected, names=None):
         """What ``viewer`` may see of the lobby.
