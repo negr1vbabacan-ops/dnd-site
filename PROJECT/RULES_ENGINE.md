@@ -16,6 +16,7 @@ Karanlık Geçit’in isteğe bağlı savaş paneli, sunucu taraflı sıra ve ha
 - Karakter yaratma tek kaynağı [srd52.py](srd52.py) (KR01). Kural metni yalnız SRD 5.2.1'den; atıf sayfanın altında ve [SRD_ATTRIBUTION.md](../SRD_ATTRIBUTION.md).
 - Ability check ve saving throw: d20 + ability modifier + PB (proficient ise). DM teklifi `skill` taşırsa ya da saving throw ise oluşturulmuş kâğıtta proficiency'yi kâğıt belirler (KR07).
 - Motorun uyguladıkları: Alert, Savage Attacker, Halfling Luck, Dwarven Toughness, Unarmored Defense, Speed (lineage ve heavy armor), class'ın spellcasting ability'si (KR08).
+- 4d6 skorlar sunucuda bir kez atılır (KR09). Magic Initiate büyüleri ve ücretsiz cast (KR10). Breath Weapon, Relentless Endurance (KR11). Uzun dinlenme DM/Öncü düğmesi (KR12).
 
 ## Konuşma onayı, dil ve yoldaş kuralları
 
