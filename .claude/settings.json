@@ -2,6 +2,8 @@
   "permissions": {
     "allow": [
       "Bash(python -B -m unittest:*)",
+      "Bash(python -m pytest:*)",
+      "Bash(python3 tools/check_forbidden_files.py)",
       "Bash(node --test:*)",
       "Bash(git status:*)",
       "Bash(git diff:*)",

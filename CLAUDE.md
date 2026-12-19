@@ -24,15 +24,27 @@ Adı geçen skill'ler (`ponytail`, `karpathy-guidelines`, `context-engineering`,
 bu depoda tanımlı değildir; yüklü değilse yokmuş gibi davran ve kurallardaki niyeti uygula
 (sade kod, küçük değişiklik, bağlamı dar tut).
 
+### Proje kuralları (kullanıcının kalıcı kuralları)
+- **Dal:** Kod işi `feat/kamikaze-v10`'dan dallanır; değişiklik o dala **PR** olarak gelir.
+  `main`'e doğrudan push veya merge yok. Force push ve başkasının dalında rebase yok.
+- **Dil:** Türkçe yaz; yerleşik D&D/oyun terimleri İngilizce kalır (hook, background, bond,
+  session 0, DM, clock vb.; "kanca" değil "hook").
+- **DM sırları:** Oyuncuya açık sayfalara, siteye veya bu public depoya girmez
+  (`PROJECT/private/` bilerek yok; `tools/check_forbidden_files.py` denetler).
+- **Commit edilmez:** `.env`, gerçek API anahtarı, `.sqlite`/`.db`, ses kayıtları,
+  `PLAYTEST_LOGS/`.
+
 ### Komutlar (Linux/bulut oturumu)
-Testler `PROJECT/` dizininden çalışır:
+Depo kökünden; CI'daki üç zorunlu kontrolle (`.github/workflows/tests.yml`) aynıdır:
 
 ```bash
-cd PROJECT && python -B -m unittest discover -s tests
-cd PROJECT && node --test tests/room-voice.test.cjs
+python -m pytest -q -rs                      # Python (pytest): PROJECT/tests + tools (pytest.ini)
+node --test PROJECT/tests/*.test.cjs         # JS (node --test)
+python3 tools/check_forbidden_files.py       # Yasak dosya kontrolü
 ```
 
-Bağımlılıklar: `pip install -r PROJECT/requirements.txt` (winrt yalnız Windows'ta kurulur;
+CI dış ağı `VAELTHAR_BLOCK_NETWORK=1` ile kapatır; yerelde de aynısını kullan.
+Bağımlılıklar: `pip install -r PROJECT/requirements.txt pytest` (winrt yalnız Windows'ta kurulur;
 yerel Türkçe TTS Linux'ta çalışmaz, testler buna bağlı değildir).
 
 ### Yedekleme kuralı
