@@ -1,9 +1,5 @@
 # Değişiklik kaydı
 
-## 2026-12-19 · Oyuncu vitrini: /dunya
-
-Oyun sunucusu `/dunya` altında oyuncuya açık statik siteyi servis ediyor: 5 sayfalık tanıtım sitesi ve 84 sayfalık wiki (`PROJECT/site/`). Her sayfanın üst menüsünde "Masaya katıl" bağlantısı oyun masasına (`/`) götürür. Wiki sayfaları `tools/build_wiki_site.py` ile Beyin wiki kaynağından üretilir; yalnız `gorunurluk: player` sayfalar alınır, oyuncu sayfasından DM sayfasına bağlantı olursa üretim hata verir. Kanon adları güncellendi: İngilizce topluluk adları (Lineage Wardens, Costbearers vb.), ay adları, Veradan yönetimi (Lord, Vezir, Salt Compact) ve Gravehold. Vitrinin kendi stili `site.css`'tedir; `room.css`'e dokunulmadı. `PROJECT/tests/test_site.py`: DM sızıntısı, eski ad, bozuk bağlantı, yol çıkışı (`../`) ve güvenlik başlıkları.
-
 ## 2026-12-19 · 4d6, Magic Initiate, Breath Weapon, Relentless Endurance, Long Rest
 
 Ability score için sunucunun bir kez attığı 4d6 seçeneği; Magic Initiate için SRD 5.2.1 listelerinden büyü seçimi ve ücretsiz cast; Dragonborn Breath Weapon ve Orc Relentless Endurance savaşta çalışıyor; DM/Öncü için uzun dinlenme düğmesi; DM kontrol formu ve iyileştirme hedefinde 3. ve 4. koltuk (KR09–KR12).
