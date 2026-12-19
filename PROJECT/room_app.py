@@ -53,6 +53,8 @@ SITE_DIR = ROOT / "site"
 # party portraits, then the DM medallion. The first two also back the legacy
 # /karanlik-gecit.png and /oyuncu-portreleri.png aliases.
 ART_FILES = ("img-13.jpg", "img-11.jpg", "img-06.jpg", "img-04.jpg", "img-09.jpg", "img-16.jpg")
+#: Per-scene art (GD15). Optional: until a file exists the stylesheet falls back to the tavern.
+SCENE_ART_FILES = ("scene-alley.jpg", "scene-secret.jpg")
 #: Self-hosted web fonts (SIL OFL 1.1, licences beside them in fonts/). Nothing loads from a font CDN.
 FONT_FILES = tuple(sorted(path.name for path in (ROOT / "fonts").glob("*.woff2")))
 COOKIE = "vaelthar_session"
@@ -828,7 +830,7 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
 
     @app.get("/art/{name}")
     def artwork(name: str):
-        if name not in ART_FILES:
+        if name not in ART_FILES + SCENE_ART_FILES or not (ROOT / "art" / name).is_file():
             raise HTTPException(404, "Görsel bulunamadı.")
         return FileResponse(ROOT / "art" / name, media_type="image/jpeg",
                             headers={"Cache-Control": "public, max-age=3600"})

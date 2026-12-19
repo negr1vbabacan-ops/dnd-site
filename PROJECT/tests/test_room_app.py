@@ -43,6 +43,15 @@ class RoomAppTests(unittest.TestCase):
         self.assertEqual(self.first.get("/fonts/../room_app.py").status_code, 404)
         self.assertEqual(self.first.get("/fonts/OFL-SourceSans3.txt").status_code, 404)
 
+    def test_scene_art_is_optional_and_falls_back_to_the_tavern(self):
+        # GD15: a scene image the stylesheet names may be missing; the tavern stays underneath.
+        css = self.first.get("/room.css").text
+        for name in re.findall(r"url\('/art/(scene-[\w-]+\.jpg)'\)", css):
+            self.assertIn(self.first.get("/art/" + name).status_code, (200, 404), name)
+        self.assertIn("var(--scene-art, none), url('/art/img-13.jpg')", css)
+        self.assertEqual(self.first.get("/art/img-13.jpg").status_code, 200)
+        self.assertEqual(self.first.get("/art/scene-nowhere.jpg").status_code, 404)
+
     def test_character_sheet_and_party_use_the_players_rule_state(self):
         for client, code, hp, potions in (
             (self.first, "alpha-join", 12, 1),
