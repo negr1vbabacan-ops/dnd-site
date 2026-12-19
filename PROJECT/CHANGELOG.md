@@ -1,9 +1,5 @@
 # Değişiklik kaydı
 
-## 2026-12-19 · Ücretsiz DM sağlayıcı zinciri
-
-`--cloud-dm chain`: Gemini kota/429/5xx/403'te Groq'a, o da OpenRouter `:free` modellerine düşer; başarısız halka bir süre atlanır. `VAELTHAR_FREE_TIER` virgüllü listeye genişledi (`gemini` tek değeri aynen çalışır). Turu yazan sağlayıcı olay kaydına girer; başlatıcı (`--check` dahil) hangi anahtarların tanımlı ve onaylı olduğunu değer göstermeden yazar. [Model seçimi ve limitler](API_REGISTRY.md#ücretsiz-dm-zinciri)
-
 ## 2026-12-19 · 4d6, Magic Initiate, Breath Weapon, Relentless Endurance, Long Rest
 
 Ability score için sunucunun bir kez attığı 4d6 seçeneği; Magic Initiate için SRD 5.2.1 listelerinden büyü seçimi ve ücretsiz cast; Dragonborn Breath Weapon ve Orc Relentless Endurance savaşta çalışıyor; DM/Öncü için uzun dinlenme düğmesi; DM kontrol formu ve iyileştirme hedefinde 3. ve 4. koltuk (KR09–KR12).
