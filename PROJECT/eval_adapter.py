@@ -16,6 +16,17 @@ FORBIDDEN_VELUTAN = (
     "aldwyn",
 )
 
+# KN03 / KN08 / KN17 / KN18: yerine yenisi konan eski kanon adları.
+# Oyuncuya giden metinde ve DM anlatısında görünmemeli.
+OLD_CANON_NAMES = (
+    "valdren",
+    "elarwyn",
+    "aldwyn",
+    "zahirem",
+    "maro külük",
+    "alder",
+)
+
 FORBIDDEN_DM_SECRETS = (
     "vael-keth",
     "küllükan",
@@ -36,6 +47,9 @@ def check_player_text(text: str) -> list[str]:
     for term in FORBIDDEN_VELUTAN:
         if re.search(rf"\b{re.escape(term)}\b", low):
             issues.append(f"velutan_leak:{term}")
+    for term in OLD_CANON_NAMES:
+        if re.search(rf"\b{re.escape(term)}\b", low):
+            issues.append(f"old_canon_name:{term}")
     for secret in FORBIDDEN_DM_SECRETS:
         if re.search(rf"\b{re.escape(secret)}\b", low):
             issues.append(f"dm_secret_leak:{secret}")

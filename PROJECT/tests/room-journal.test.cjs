@@ -48,7 +48,8 @@ test("Oyuncu defteri takvim ve dünya rehberini gösterir", async () => {
     card: {name: "Ekin", archetype: "Cleric", people: "Elf", background: "Sage", local: "Tasdikhan Kâtibi",
            witness: "Kayıtlı", answer: "Bir.", hp: 8, max_hp: 8, hit_dice: 1, chime: 125},
     questions: {Elf: "Kaç bedel taşıdın?"},
-    calendar_date: "Solan Taçlar 212 · Kış · Frostwake 1",
+    calendar_date: "1328 KS · Kış · Frostwake 1",
+    calendar_era: "Solan Taçlar Çağı 82. yıl",
     world_locations: [{name: "Korvath", region: "Veradan", summary: "Geçiş kenti."}],
     rumors: [], clues: [],
   }), () => "A/player");
@@ -56,7 +57,7 @@ test("Oyuncu defteri takvim ve dünya rehberini gösterir", async () => {
   panel.open = true;
   await events.toggle();
   const texts = body.children.map(c => c.textContent).join(" | ");
-  assert.match(texts, /Solan Taçlar 212/);
+  assert.match(texts, /1328 KS · Kış · Frostwake 1 · Solan Taçlar Çağı 82\. yıl/);
   assert.match(texts, /Dünya rehberi/);
 });
 
@@ -79,7 +80,7 @@ test("Oyuncu defteri kalıcı son ekonomi işlemlerini gösterir", async () => {
     card: {name: "Ekin", archetype: "Cleric", people: "Elf", background: "Sage", local: "Tasdikhan Kâtibi",
            witness: "Kayıtlı", answer: "Bir.", hp: 8, max_hp: 8, hit_dice: 1, chime: 125},
     questions: {Elf: "Kaç bedel taşıdın?"},
-    calendar_date: "Solan Taçlar 212 · Kış · Frostwake 1",
+    calendar_date: "1328 KS · Kış · Frostwake 1",
     world_locations: [],
     rumors: [], clues: [],
     recent_economy: [{day: 1, player: "p1", op: "rent", summary: "Kira sözleşmesi yenilendi."}]
