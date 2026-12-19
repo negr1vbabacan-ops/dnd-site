@@ -13,6 +13,7 @@ node_modules/
 *.sqlite-shm
 *.db
 events*.jsonl
+PLAYTEST_LOGS/
 
 # Anahtarlar, sertifikalar, ortam dosyaları
 .env
