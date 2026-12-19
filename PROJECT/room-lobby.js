@@ -218,6 +218,30 @@
       }));
     }
 
+    /* The seat's personal clock: the same four-quadrant dial as the DM screen,
+       filled clockwise from 12 o'clock. Only its name and slices: the reason stays
+       with the DM. */
+    function drawClock(node, clock) {
+      if (!node) return;
+      node.hidden = !clock;
+      if (!clock) { node.replaceChildren?.(); return; }
+      const {name, filled, size} = clock;
+      const dial = doc.createElement("span");
+      dial.className = "dm-clock-dial" + (filled >= size ? " full" : "");
+      dial.setAttribute("role", "img");
+      dial.setAttribute("aria-label", filled + "/" + size + " dilim dolu");
+      const slices = [];
+      for (let index = 0; index < size; index += 1) {
+        const slice = doc.createElement("span");
+        slice.className = "slice s" + index + (index < filled ? " filled" : "");
+        slices.push(slice);
+      }
+      dial.replaceChildren(...slices);
+      const label = doc.createElement("span");
+      label.textContent = "Kişisel clock: " + name + " · " + filled + "/" + size;
+      node.replaceChildren(dial, label);
+    }
+
     function render(state) {
       const panel = byId("lobby-panel");
       const lobby = state?.lobby;
@@ -226,6 +250,8 @@
       const open = Boolean(lobby) && lobby.phase === "lobby" && state.player !== "dm";
       panel.hidden = !open;
       placeSheet(open);
+      // During play the clock lives in the Karakter panel: it may tick at session end.
+      drawClock(byId("play-clock"), state?.player !== "dm" ? lobby?.mine?.character?.clock : null);
       if (!open) return false;
 
       const you = lobby.seats.find(seat => seat.you);
@@ -274,27 +300,7 @@
       drawBonds(lobby, state);
 
       const character = lobby.mine?.character;
-      const clock = byId("lobby-clock");
-      clock.hidden = !character?.clock;
-      if (character?.clock) {
-        // Only the clock's name and filled slices: the reason stays with the DM.
-        const {name, filled, size} = character.clock;
-        // Same four-quadrant dial as the DM screen, filled clockwise from 12 o'clock.
-        const dial = doc.createElement("span");
-        dial.className = "dm-clock-dial" + (filled >= size ? " full" : "");
-        dial.setAttribute("role", "img");
-        dial.setAttribute("aria-label", filled + "/" + size + " dilim dolu");
-        const slices = [];
-        for (let index = 0; index < size; index += 1) {
-          const slice = doc.createElement("span");
-          slice.className = "slice s" + index + (index < filled ? " filled" : "");
-          slices.push(slice);
-        }
-        dial.replaceChildren(...slices);
-        const label = doc.createElement("span");
-        label.textContent = "Kişisel clock: " + name + " · " + filled + "/" + size;
-        clock.replaceChildren(dial, label);
-      }
+      drawClock(byId("lobby-clock"), character?.clock);
 
       // Fill the forms once per seat, so typing is never overwritten by a refresh.
       const seatKey = (state.local_room?.id || "fixed") + "/" + state.player;
