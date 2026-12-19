@@ -44,7 +44,8 @@ SHEETS = {
 # Character creation lives in srd52 (SRD 5.2.1, D&D 5.5e). The names below stay
 # importable for older callers.
 from srd52 import (BACKGROUNDS, BREATH_DIE, BREATH_REACH, CLASSES, DAMAGE_LABELS, EQUIPMENT, ORIGIN_FEATS,
-                   POINT_COSTS, SKILLS, SPECIES, SPELL_LISTS, build_character, creator_options, proficiency_bonus,
+                   POINT_COSTS, SKILLS, SPECIES, SPELL_LISTS, build_character, creator_options, daily_uses,
+                   proficiency_bonus,
                    roll_scores)
 
 
@@ -152,9 +153,7 @@ class RulesRoom:
     @staticmethod
     def _daily(sheet):
         """Uses a Long Rest restores (SRD 5.2.1): Breath Weapon, Relentless Endurance, free casts."""
-        return {"breath": sheet.get("proficiency", 2) if sheet.get("breath") else 0,
-                "relentless": bool(sheet.get("relentless")),
-                "free_casts": dict(sheet.get("free_casts", {}))}
+        return daily_uses(sheet)
 
     def _table_seats(self, db, scene):
         """Seats at this table, in canonical order.

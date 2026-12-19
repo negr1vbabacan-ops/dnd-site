@@ -486,6 +486,14 @@ def build_character(form, rolled=None):
     }
 
 
+def daily_uses(sheet):
+    """What a Long Rest gives back (SRD 5.2.1): Breath Weapon uses, Relentless Endurance,
+    Magic Initiate's free cast. Sheets made before SRD 5.2.1 have none of them."""
+    return {"breath": sheet.get("proficiency", 2) if sheet.get("breath") else 0,
+            "relentless": bool(sheet.get("relentless")),
+            "free_casts": dict(sheet.get("free_casts", {}))}
+
+
 def creator_options():
     """Everything the character form needs; public SRD + Vaelthar data only."""
     return {

@@ -194,3 +194,16 @@ class EngineTraitTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CampaignRestTests(unittest.TestCase):
+    def test_safe_campaign_rest_is_a_long_rest_for_daily_uses(self):
+        from v4_turn import resting
+        sheet = build_character(form(species="dragonborn", lineage="red"))
+        pc = {"hp": 3, "max_hp": sheet["hp"], "slots": 0, "dead": False, "breath": 0, "relentless": False,
+              "free_casts": {}}
+        resting(pc, "inn", sheet)
+        self.assertEqual((pc["hp"], pc["breath"]), (sheet["hp"], 2))
+        pc["breath"] = 0
+        resting(pc, "road", sheet)  # unsafe: no Long Rest
+        self.assertEqual(pc["breath"], 0)
