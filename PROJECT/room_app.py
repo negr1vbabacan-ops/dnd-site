@@ -353,13 +353,19 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
     #: the session-end rule there (LB24). A DM desk keeps the clocks in human hands.
     ai_clocks = decide is not None and "dm" not in join_codes
 
-    def settle_session_clocks():
+    def settle_session_clocks(request, actor):
         if not ai_clocks:
             return
         story, _ = store.adventure.snapshot(scoped_scene("alley"))
         if story is None or not story.ending:
             return
-        if lobby.session_end(joined | set(ws_clients.values())):
+        # LB26: only seats connected right now tick. A dropped connection keeps the
+        # chair (LB06) but not the pressure: the actor plus every live socket.
+        room = getattr(request.state, "local_room", None)
+        room_key = (room or {}).get("id") or FIXED_ROOM_KEY
+        connected = ({seat for seat in roster if seat_model.occupied(room_key, seat)}
+                     | set(ws_clients.values()) | {actor})
+        if lobby.session_end(connected):
             notify_ws({"type": "lobby", "scene_id": "alley"})
 
     proposals: dict[tuple[str, str], Proposal] = {}
@@ -1253,7 +1259,7 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                         adjudicate=lambda db, line: campaign.adjudicate(db, turn, line))
                 if result:
                     schedule_prewarm(scene_id, result)
-                settle_session_clocks()
+                settle_session_clocks(request, player)
             notify_ws({"type": "refresh", "scene_id": scene_id})
             if hasattr(request.state, "playtest"):
                 request.state.playtest.update(entry_id=entry["id"])
@@ -1287,7 +1293,7 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                 result = store.adventure.resolve(scene, player, command.request_key, command.action_id)
             except ValueError:
                 raise HTTPException(409, "Bu zar artık beklemiyor veya başka oyuncuya ait.") from None
-            settle_session_clocks()
+            settle_session_clocks(request, player)
         background.add_task(index_memory)
         notify_ws({"type": "refresh", "scene_id": scene_id})
         return result

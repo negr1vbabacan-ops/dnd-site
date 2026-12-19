@@ -21,6 +21,7 @@ observer gets every package and the lines/veils merged without names, and nothin
 Player bonds are table knowledge (P3) and every seat sees them.
 """
 
+import json
 import time
 
 import seats as seat_model
@@ -99,6 +100,11 @@ CLOCK_SUGGESTIONS = {
 }
 assert set(CLOCK_SUGGESTIONS) == {hook for hooks in HOOK_SUGGESTIONS.values() for hook in hooks}
 CLOCK_NAME_LIMIT, CLOCK_DETAIL_LIMIT = 60, 240
+#: LB27: the session-end line when clocks tick. Names no one, reveals no hook or
+#: secret; each player sees their own clock move in the Karakter panel.
+CLOCK_OMEN = ("Macera kapanırken Korvath'ın sisinde başka bir şey kıpırdıyor. "
+              "Geride bıraktığınız bir şey bir adım daha yaklaştı.")
+CLOCK_OMEN_FULL = "Biriniz için bekleme bitti: geçmişi bir sonraki oturumda kapıyı çalacak."
 CLOCK_OPS = ("set", "tick", "intervene", "clear")
 
 
@@ -269,12 +275,25 @@ class Lobby:
                 raise ValueError("Clock hook'tan kurulur; önce oyuncu hook'unu yazmalı.")
         return self.characters.manage_clock(self.scene, "dm", seat, op, name=name, detail=detail)
 
-    def session_end(self, present):
+    def session_end(self, connected):
         """The table's session closed (the adventure reached an ending): on an AI DM
-        table every seated character's clock ticks once (LB24). Idempotent per session."""
+        table every connected character's clock ticks once (LB24, LB26) and the DM
+        says one line that something is coming (LB27). Idempotent per session.
+
+        The line names nobody and no clock: a clock's name is its owner's alone,
+        and the table hears the narration together."""
         if self.characters is None:
             return {}
-        return self.characters.session_end_tick(self.scene, [seat for seat in self.roster if seat in present])
+        ticked = self.characters.session_end_tick(self.scene, [seat for seat in self.roster if seat in connected])
+        if ticked:
+            text = CLOCK_OMEN
+            if any(filled >= CLOCK_SIZE for filled in ticked.values()):
+                text += " " + CLOCK_OMEN_FULL
+            with self.transaction(write=True) as db:
+                db.execute("INSERT OR IGNORE INTO table_messages(scope, author, request_key, text) "
+                           "VALUES (?, 'dm', ?, ?)",
+                           (json.dumps(self.scene), f"internal-clock:{self.scene.session_id}", text))
+        return ticked
 
     def dm_board(self, *, taken, present, names=None):
         """Everything the DM needs from Session 0 on one screen. DM-only by contract.

@@ -231,11 +231,18 @@ class CharacterMemory:
     def session_end_tick(self, scene, seats):
         """Oturum sonu kuralı (LB24): masadaki her kişisel clock 1 dilim ilerler.
 
-        Oturum başına koltuk başına bir kez (idempotent): aynı oturumu kapatan ikinci
-        çağrı hiçbir şey yapmaz. Dolu clock taşmaz. ``{koltuk: yeni dolu}`` döner.
+        Oturum başına bir kez (idempotent): aynı oturumu kapatan ikinci çağrı, o
+        sırada kim bağlanmış olursa olsun, hiçbir şey yapmaz. Dolu clock taşmaz. ``{koltuk: yeni dolu}`` döner.
         """
         ticked = {}
         with self._transaction(write=True) as db:
+            # One settlement per session (LB26): the seats connected at the ending are
+            # the ones that tick; somebody reconnecting later the same session does not.
+            # "*" is the session marker row (never a seat id: REFERENCE forbids "*").
+            settled = db.execute("INSERT OR IGNORE INTO clock_session_ticks VALUES (?,?,?,'*',0,?)",
+                                 (*scene[:3], time_ns())).rowcount
+            if not settled:
+                return ticked
             for seat in sorted(set(seats)):
                 _ref(seat)
                 row = self._backstory_row(db, scene, seat)

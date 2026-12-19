@@ -1,5 +1,6 @@
-"""LB24: on an AI DM table every seated character's personal clock ticks once when
-the session's adventure reaches an ending. Idempotent per session; a table with a
+"""LB24/LB26/LB27: on an AI DM table every *connected* character's personal clock
+ticks once when the session's adventure reaches an ending, and the DM says one
+nameless line that something is coming. Settled once per session; a table with a
 human DM desk keeps the clocks in the DM's hands."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,6 +10,8 @@ from fastapi.testclient import TestClient
 
 from dm_turn import local_adventure_dm
 from game_store import GameStore
+from local_rooms import ROOM_COOKIE
+from lobby import CLOCK_OMEN, CLOCK_OMEN_FULL
 from room_app import create_app, scene_for
 
 ORIGIN = {"origin": "http://localhost"}
@@ -46,13 +49,46 @@ class SessionEndTickTests(unittest.TestCase):
             host.post("/api/scenes/alley/table", json={"request_key": "w1", "text": LEAVE}).raise_for_status()
             self.assertEqual(self.clocks(store, scene), {"onur": 0, guest_seat: 0}, "no ending yet")
             guest.post("/api/scenes/alley/table", json={"request_key": "w2", "text": LEAVE}).raise_for_status()
-            self.assertTrue(guest.get("/api/state").json()["scenes"][0]["adventure"]["closed"])
-            self.assertEqual(self.clocks(store, scene), {"onur": 1, guest_seat: 1})
-            # Talking to NPCs after the ending does not tick again in the same session.
+            view = guest.get("/api/state").json()["scenes"][0]
+            self.assertTrue(view["adventure"]["closed"])
+            # No socket is open in this test: only the seat whose move ended the
+            # adventure is connected, so only its clock ticks (LB26).
+            self.assertEqual(self.clocks(store, scene), {"onur": 0, guest_seat: 1})
+            omen = [m["text"] for m in view["messages"] if m["author"] == "dm" and CLOCK_OMEN in m["text"]]
+            self.assertEqual(len(omen), 1)
+            self.assertNotIn("Ustanın", omen[0])
+            self.assertNotIn(CLOCK_OMEN_FULL, omen[0])
+            # The host acting after the ending does not tick: the session is settled.
             host.post("/api/scenes/alley/table", json={"request_key": "w3", "text": "Selma, iyi misin?"})
-            self.assertEqual(self.clocks(store, scene), {"onur": 1, guest_seat: 1})
+            self.assertEqual(self.clocks(store, scene), {"onur": 0, guest_seat: 1})
             mine = guest.get("/api/state").json()["lobby"]["mine"]["character"]["clock"]
             self.assertEqual(mine, {"name": "Ustanın izi soğuyor", "filled": 1, "size": 4})
+            messages = host.get("/api/state").json()["scenes"][0]["messages"]
+            self.assertEqual(sum(CLOCK_OMEN in m["text"] for m in messages), 1)
+
+    def test_live_socket_seats_tick_and_a_full_clock_gets_the_stronger_line(self):
+        store = GameStore(self.path, roll_d20=lambda: 17)
+        app = create_app(store, {"onur": "lead", "guest": "side"})
+        with TestClient(app, base_url="http://localhost") as host, \
+                TestClient(app, base_url="http://localhost") as guest:
+            host.post("/?menu=start", headers=ORIGIN, follow_redirects=False)
+            info = host.get("/api/state").json()["local_room"]
+            guest.post("/?menu=join", headers=ORIGIN, data={"code": info["room_code"]}, follow_redirects=False)
+            guest_seat = guest.get("/api/state").json()["player"]
+            scene = scene_for("alley")._replace(campaign_id="masa-" + info["id"], session_id="karanlik-gecit")
+            for seat in ("onur", guest_seat):
+                store.characters.save_backstory(scene, seat, hook="Ustam kayboldu.")
+                store.characters.manage_clock(scene, "dm", seat, "set", name="Ustanın izi")
+            for _ in range(3):
+                store.characters.manage_clock(scene, "dm", "onur", "tick")
+            cookie = {**ORIGIN, "cookie": f"{ROOM_COOKIE}={host.cookies[ROOM_COOKIE]}"}
+            with host.websocket_connect("ws://localhost/api/ws", headers=cookie):
+                host.post("/api/scenes/alley/table", json={"request_key": "w1", "text": LEAVE}).raise_for_status()
+                guest.post("/api/scenes/alley/table", json={"request_key": "w2", "text": LEAVE}).raise_for_status()
+            self.assertEqual(self.clocks(store, scene), {"onur": 4, guest_seat: 1})
+            messages = guest.get("/api/state").json()["scenes"][0]["messages"]
+            omen = next(m["text"] for m in messages if CLOCK_OMEN in m["text"])
+            self.assertIn(CLOCK_OMEN_FULL, omen)
 
     def test_domain_rule_is_idempotent_and_never_overflows(self):
         store = GameStore(self.path)
