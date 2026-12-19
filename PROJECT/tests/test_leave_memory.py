@@ -115,3 +115,56 @@ class RetiredSheetTests(unittest.TestCase):
         with store._transaction() as db:
             players = {row["player"] for row in db.execute("SELECT player FROM rules_characters")}
         self.assertIn(seat + ".r1", players)
+
+
+class RetiredNamesAndFightTests(unittest.TestCase):
+    """LB30: the DM context names a departed character; a fight lets them go."""
+
+    def setUp(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from room_app import create_app, scene_for
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "fight.sqlite"
+        self.scene = scene_for("alley")
+        self.store = GameStore(self.path, roll_d20=lambda: 10, roll_die=lambda sides: 1)
+        self.app = create_app(self.store, {"onur": "lead", "guest": "side", "dm": "guide"}, adventure=True)
+
+    def test_dm_context_shows_the_departed_by_name(self):
+        from fastapi.testclient import TestClient
+        with TestClient(self.app, base_url="http://localhost") as client:
+            client.post("/api/join", json={"code": "lead"}).raise_for_status()
+        source = self.store.post_table_message(self.scene, "guest", "save", "Selma'yı sudan çekiyorum.")
+        saved = self.store.characters.record(
+            self.scene, kind="kurtarma", actor_seats=("guest",), summary="Selma'yı sudan çekti.",
+            source=f"message:{source['id']}", witnesses=("npc:guard_selma",), target_ref="npc:guard_selma")
+        alias = self.store.characters.retire_seat(self.scene, "guest", name="Ysra")
+        later = self.scene._replace(session_id="s2")
+        context = self.store.characters.dm_context(later, "onur", ("onur",), npcs=("guard_selma",))
+        remembered = next(d for d in context["npc_remembers"]["guard_selma"] if d["id"] == saved)
+        self.assertEqual(remembered["actors"], ["Ysra (masadan ayrıldı)"])
+        self.assertNotIn(alias, json.dumps(context, ensure_ascii=False))
+        self.assertEqual(self.store.characters.retire_seat(self.scene, "guest"), "guest.r2")
+        self.assertEqual(self.store.characters.retired_names(self.scene)["guest.r2"],
+                         "Bir yol arkadaşı (masadan ayrıldı)")
+
+    def test_departed_character_leaves_the_fight_and_the_newcomer_is_not_in_it(self):
+        from fastapi.testclient import TestClient
+        with TestClient(self.app, base_url="http://localhost") as client:
+            for code in ("lead", "side"):
+                client.post("/api/join", json={"code": code}).raise_for_status()
+        self.store.rules.start(self.scene, "start", 5)
+        with self.store._transaction() as db:
+            before = self.store.rules._load(db, self.scene)
+        self.assertIn("guest", before["order"])
+        self.store.rules.retire_character(self.scene, "guest", "guest.r1")
+        with self.store._transaction() as db:
+            fight = self.store.rules._load(db, self.scene)
+            players = {row["player"] for row in db.execute("SELECT player FROM rules_characters")}
+        self.assertNotIn("guest", fight["order"])
+        self.assertNotIn("guest", fight["position"])
+        self.assertIn("guest.r1", players)
+        self.assertNotIn("guest", players, "the next holder's sheet is not written by the fight")
+        self.assertIn(self.store.rules._current(fight), fight["order"])
+        # The enemy never targets the empty chair.
