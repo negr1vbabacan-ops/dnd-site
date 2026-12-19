@@ -129,6 +129,19 @@ class CharacterMemoryTests(unittest.TestCase):
         self.assertEqual(self.cm.ledger(S1, "onur"), [])
         self.assertEqual(len(self.cm.ledger(S1, "dm")), 2)
 
+    def test_leaving_seat_turns_its_private_decisions_into_dm_only(self):
+        """LB28: the next holder of the chair never inherits a private decision."""
+        private = self.decide(S1, actor="guest", visibility="seat:guest", summary="Mührü cebine attı.")
+        self.assertIn(private, [d["id"] for d in self.cm.npc_recall(S2, "selma", ("guest",))])
+        party = self.decide(S1, actor="guest", kind="kurtarma", summary="Yolcuyu sudan çekti.")
+        other = self.decide(S1, actor="onur", kind="bırakma", visibility="seat:onur", summary="Haritayı sakladı.")
+        self.cm.forget_backstory(S1, "guest")
+        self.assertNotIn(private, [d["id"] for d in self.cm.npc_recall(S2, "selma", ("guest",))])
+        self.assertEqual([d["id"] for d in self.cm.ledger(S1, "guest")], [party])
+        dm = {d["id"]: d["visibility"] for d in self.cm.ledger(S1, "dm")}
+        self.assertEqual(dm[private], "dm")
+        self.assertEqual(dm[other], "seat:onur")
+
     def test_dm_model_weight_three_waits_for_dm_confirmation(self):
         ident = self.decide(S1, weight=3, proposed_by="dm_model")
         self.assertEqual(self.cm.npc_recall(S2, "selma", SEATS), [])

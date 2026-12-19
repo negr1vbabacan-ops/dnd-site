@@ -99,6 +99,51 @@ class MemoryStore:
                                        EntityRef("relationship", f"{npc}:{player}:{change}")),
                              audience=audience, known_by=(npc,), database=database)
 
+    def retire_seat(self, scene, seat, alias):
+        """LB29: memory belongs to the character, not to the chair.
+
+        When a seat is handed back, every record of this campaign that names the seat
+        (audience, known_by, a ``player`` subject, an NPC relationship toward it) is
+        moved to the departed character's retired id ``alias``. Nothing is deleted:
+        the DM and the other seats who were there keep the memory, NPCs still
+        remember the departed character, but the chair's next holder never matches
+        it (an audience must contain every viewer). Returns how many records moved."""
+        def swap(values):
+            return sorted({alias if value == seat else value for value in values})
+
+        def swap_ref(ref):
+            if ref.get("kind") == "player" and ref.get("id") == seat:
+                return dict(ref, id=alias)
+            if ref.get("kind") == "relationship":
+                parts = ref.get("id", "").split(":")
+                if len(parts) == 3 and parts[1] == seat:
+                    return dict(ref, id=f"{parts[0]}:{alias}:{parts[2]}")
+            return ref
+
+        moved = 0
+        needle = json.dumps(seat)
+        with self._transaction(write=True) as db:
+            rows = db.execute("""SELECT id, audience, known_by, subjects FROM memory_records
+                WHERE world_id=? AND campaign_id=? AND (instr(COALESCE(audience,''), ?) OR
+                      instr(COALESCE(known_by,''), ?) OR instr(subjects, ?))""",
+                (scene.world_id, scene.campaign_id, needle, needle, ":" + seat + ":")).fetchall()
+            rows += db.execute("""SELECT id, audience, known_by, subjects FROM memory_records
+                WHERE world_id=? AND campaign_id=? AND instr(subjects, ?)""",
+                (scene.world_id, scene.campaign_id, needle)).fetchall()
+            seen = set()
+            for row in rows:
+                if row["id"] in seen:
+                    continue
+                seen.add(row["id"])
+                audience = None if row["audience"] is None else json.dumps(swap(json.loads(row["audience"])))
+                known_by = None if row["known_by"] is None else json.dumps(swap(json.loads(row["known_by"])))
+                subjects = json.dumps([swap_ref(ref) for ref in json.loads(row["subjects"])])
+                if (audience, known_by, subjects) != (row["audience"], row["known_by"], row["subjects"]):
+                    db.execute("UPDATE memory_records SET audience=?, known_by=?, subjects=? WHERE id=?",
+                               (audience, known_by, subjects, row["id"]))
+                    moved += 1
+        return moved
+
     def relationship_context(self, scene, npcs, player, viewers):
         if not npcs or not viewers:
             return {}

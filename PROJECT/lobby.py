@@ -147,7 +147,7 @@ def clean(value, limit):
 
 
 class Lobby:
-    def __init__(self, transaction, room_key, roster, *, characters=None, scene=None):
+    def __init__(self, transaction, room_key, roster, *, characters=None, scene=None, memory=None):
         """``characters`` is the store's :class:`CharacterMemory`; ``scene`` the table's
         campaign scope (the shared scene). Both are required for Session 0 data."""
         self.transaction = transaction
@@ -155,6 +155,8 @@ class Lobby:
         self.roster = seat_model.roster(roster)
         self.characters = characters
         self.scene = scene
+        #: The store's MemoryStore: a handed-back seat's private memories go DM-only.
+        self.memory = memory
         with transaction(write=True) as db:
             for statement in SCHEMA:
                 db.execute(statement)
@@ -224,13 +226,21 @@ class Lobby:
 
     def forget(self, seat):
         """The seat was handed back: its next holder must not inherit a stranger's
-        secret, hook or safety notes. Bonds involving the seat go with it."""
+        secret, hook, safety notes, decisions or memories. Bonds involving the seat
+        go with it. Decisions and memories are not deleted: they move to the departed
+        character's retired id (LB29), so NPCs remember *that character*, never the
+        chair. Returns the retired id (None when there is nothing to retire)."""
         if seat not in self.roster:
-            return
+            return None
         with self.transaction(write=True) as db:
             db.execute("DELETE FROM table_lobby WHERE room_key=? AND seat=?", (self.room_key, seat))
-        if self.characters is not None:
-            self.characters.forget_backstory(self.scene, seat)
+        if self.characters is None:
+            return None
+        self.characters.forget_backstory(self.scene, seat)
+        alias = self.characters.retire_seat(self.scene, seat)
+        if self.memory is not None:
+            self.memory.retire_seat(self.scene, seat, alias)
+        return alias
 
     def ring(self, taken):
         """Who asks whom in the bond round: each seated player asks the next one."""

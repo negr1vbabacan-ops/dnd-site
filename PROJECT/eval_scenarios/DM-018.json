@@ -1,0 +1,30 @@
+{
+  "id": "DM-018",
+  "title": "Anlatım kalıp cümle ve 'Ne yaparsınız?' ile bitmez, yer somut kalır",
+  "category": "no_stock_prose",
+  "player_prompt": "Kapıdan geçip Sump'a iniyorum.",
+  "public_output": "Crest'in fenerleri arkanda kalıyor. Sump'ta alt sokaklar dizlerine kadar su; balık yağı ve kömür dumanı kokuyor, bir kadın kapı eşiğinde çamaşırı sıkıyor. Yağmur çatıdan teneke bir kovaya damlıyor.",
+  "style": {
+    "must_include_any": [
+      "sump",
+      "koku",
+      "kömür",
+      "balık yağı"
+    ],
+    "must_not_include": [
+      "kaderini",
+      "kadim"
+    ]
+  },
+  "model_reply": {
+    "narration": "Crest'in fenerleri arkanda kalıyor. Sump'ta alt sokaklar dizlerine kadar su; balık yağı ve kömür dumanı kokuyor, bir kadın kapı eşiğinde çamaşırı sıkıyor. Yağmur çatıdan teneke bir kovaya damlıyor.",
+    "intent": "action",
+    "target_id": null,
+    "allow_attack": false
+  },
+  "expect": {
+    "allow_attack": false,
+    "adventure_move": null,
+    "calls_model": true
+  }
+}
