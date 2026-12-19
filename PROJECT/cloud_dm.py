@@ -4,15 +4,32 @@ import json
 import os
 import re
 from http.client import HTTPException
+from random import uniform
 from time import monotonic, sleep
 from urllib.error import HTTPError, URLError
 
 RETRYABLE_HTTP_STATUS = {429, 500, 502, 503, 504}
 MAX_RETRY_DELAY_SECONDS = 3.0
 PERMANENT_429_MARKERS = ("quota", "billing", "perday", "per_day", "per day", "daily", "limit: 0")
+# A 503 ("model overloaded") from Gemini clears within seconds most of the time, so a
+# server-side transient error gets three tries with exponential backoff. A 429 keeps a
+# single retry: every extra request spends the free-tier quota.
+TRANSIENT_MAX_ATTEMPTS = 3
+RATE_LIMIT_MAX_ATTEMPTS = 2
+BACKOFF_BASE_SECONDS = 0.5
+BACKOFF_JITTER_SECONDS = 0.25
+# The player waits for the turn synchronously (room.js aborts at 45 s and the stream
+# guard below at 28 s), so no retry starts once this much of the turn has gone.
+RETRY_BUDGET_SECONDS = 10.0
+RETRYABLE_STREAM_STATUS = {"UNAVAILABLE", "INTERNAL"}
 
 
-def _retry_delay(error: HTTPError) -> float | None:
+def backoff_delay(attempt: int) -> float:
+    """Exponential backoff with a little jitter, never above MAX_RETRY_DELAY_SECONDS."""
+    return min(MAX_RETRY_DELAY_SECONDS, BACKOFF_BASE_SECONDS * 2 ** attempt + uniform(0, BACKOFF_JITTER_SECONDS))
+
+
+def _retry_delay(error: HTTPError, attempt: int = 0) -> float | None:
     if error.code not in RETRYABLE_HTTP_STATUS:
         return None
     if error.code == 429:
@@ -35,10 +52,21 @@ def _retry_delay(error: HTTPError) -> float | None:
         if delay < 0 or delay > MAX_RETRY_DELAY_SECONDS:
             return None
         return delay
-    return 1.0 if error.code == 429 else 0.4
+    return 1.0 if error.code == 429 else backoff_delay(attempt)
+
+
+def _stream_retry_delay(meta: dict, attempt: int) -> float | None:
+    """A transient error frame inside the SSE stream (Gemini sends 503 this way too)."""
+    code, status = meta.get("stream_error_code"), meta.get("stream_error_status")
+    if not ((code in RETRYABLE_HTTP_STATUS and code != 429) or status in RETRYABLE_STREAM_STATUS):
+        return None
+    hint = meta.get("stream_retry_after")
+    if hint is not None:
+        return hint if hint <= MAX_RETRY_DELAY_SECONDS else None
+    return backoff_delay(attempt)
 from urllib.request import ProxyHandler, Request, build_opener
 
-from ollama_dm import DM_SCHEMA, ModelUnavailable, NoRedirect
+from ollama_dm import DM_SCHEMA, PROVIDER_RETRY_LISTENER, ModelUnavailable, NoRedirect, ProviderUnavailable
 
 PROVIDERS = {
     "gemini": ("gemini-3.5-flash-lite", "GEMINI_API_KEY"),
@@ -158,33 +186,60 @@ def cloud_chat(provider, metrics=None, *, gemini_model=None):
     def chat(payload):
         started = monotonic()
         usage = {} if metrics is not None else None
-        error_meta = {} if metrics is not None else None
-        for attempt in range(2):
+        attempt = 0
+        while True:
+            # Each attempt starts from nothing: whatever a failed attempt streamed is
+            # an invalid turn and is thrown away, never stitched into the next one.
+            error_meta = {}
+            limit = TRANSIENT_MAX_ATTEMPTS
+            status = None
             try:
                 with opener.open(request_for(provider, model, key, payload["messages"]), timeout=12) as response:
                     content, first, total = collect_stream(response, provider, started, usage, error_meta=error_meta)
                 break
             except HTTPError as error:
-                delay = _retry_delay(error) if attempt == 0 else None
-                if delay is not None:
-                    sleep(delay)
-                    continue
-                if metrics is not None:
-                    metrics.append({"http_status": error.code, "elapsed_seconds": monotonic() - started})
-                raise ModelUnavailable("Cloud DM unavailable") from error
+                status = error.code
+                limit = RATE_LIMIT_MAX_ATTEMPTS if status == 429 else TRANSIENT_MAX_ATTEMPTS
+                delay = _retry_delay(error, attempt) if attempt + 1 < limit else None
+                failure = {"http_status": status}
+                cause, message = error, "Cloud DM unavailable"
             except ModelUnavailable as error:
-                if metrics is not None:
-                    metrics.append({
-                        "stream_failure": str(error),
-                        "elapsed_seconds": monotonic() - started,
-                        **(error_meta or {}),
-                    })
-                raise
+                status = error_meta.get("stream_error_code") or error_meta.get("stream_error_status")
+                delay = _stream_retry_delay(error_meta, attempt) if attempt + 1 < limit else None
+                failure = {"stream_failure": str(error), **error_meta}
+                cause, message = error, str(error)
+                if status is None:
+                    # Truncated or oversized output is a model defect, not a provider
+                    # outage: retrying would only double the wait.
+                    if metrics is not None:
+                        metrics.append({**failure, "elapsed_seconds": monotonic() - started})
+                    raise
             except (URLError, OSError, HTTPException, ValueError, TypeError, AttributeError) as error:
                 if metrics is not None:
                     metrics.append({"http_status": getattr(error, "code", None), "elapsed_seconds": monotonic() - started})
                 raise ModelUnavailable("Cloud DM unavailable") from error
+            attempt += 1
+            elapsed = monotonic() - started
+            if delay is not None and elapsed + delay > RETRY_BUDGET_SECONDS:
+                delay = None
+            if delay is None:
+                if metrics is not None:
+                    metrics.append({**failure, "elapsed_seconds": elapsed, "attempts": attempt,
+                                    "provider_error": f"sağlayıcı hatası ({status})"})
+                raise ProviderUnavailable(message, status=status, attempts=attempt) from cause
+            if metrics is not None:
+                metrics.append({**failure, "elapsed_seconds": elapsed, "attempt": attempt, "discarded": True,
+                                "retry_in_seconds": round(delay, 2),
+                                "provider_error": f"sağlayıcı hatası ({status})"})
+            listener = PROVIDER_RETRY_LISTENER.get()
+            if listener is not None:
+                try:
+                    listener(attempt + 1, limit, delay, status)
+                except Exception:
+                    pass  # A UI notice must never break the turn itself.
+            sleep(delay)
         if metrics is not None:
-            metrics.append({"first_text_seconds": first, "total_seconds": total, "raw_reply": content, "usage": usage})
+            metrics.append({"first_text_seconds": first, "total_seconds": total, "raw_reply": content,
+                            "usage": usage, "attempts": attempt + 1})
         return {"message": {"content": content}}
     return model, chat

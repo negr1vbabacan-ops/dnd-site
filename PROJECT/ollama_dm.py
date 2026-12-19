@@ -2,6 +2,7 @@
 
 from dataclasses import asdict, replace
 from collections import Counter
+from contextvars import ContextVar
 import json
 from pathlib import Path
 import re
@@ -80,6 +81,25 @@ class ModelUnavailable(RuntimeError):
 
 class InvalidDMResponse(ModelUnavailable):
     """The provider answered, but the game rejected the response."""
+
+
+class ProviderUnavailable(ModelUnavailable):
+    """A transient provider error (e.g. Gemini HTTP 503) outlived the bounded retries.
+
+    Every failed attempt was discarded as an invalid turn: nothing it produced reaches
+    the table. ``status`` is the HTTP/stream code, ``attempts`` how many were made.
+    """
+
+    def __init__(self, message="Provider unavailable", *, status=None, attempts=1):
+        super().__init__(message)
+        self.status = status
+        self.attempts = attempts
+
+
+# Set by the room for the duration of one DM decision; a transport calls it as
+# listener(next_attempt, max_attempts, delay_seconds, status) before backing off, so
+# the table can say "sağlayıcı yoğun, yeniden deneniyor" instead of looking frozen.
+PROVIDER_RETRY_LISTENER: ContextVar = ContextVar("provider_retry_listener", default=None)
 
 
 class NoRedirect(HTTPRedirectHandler):
