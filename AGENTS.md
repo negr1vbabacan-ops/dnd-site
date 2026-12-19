@@ -16,6 +16,7 @@ Yeni oturumda yalnızca şu 3 dosyayı oku; derin belgeleri yalnız görev gerek
 - **Codex:** Yedek uygulama ajanı (kota açıldığında; eşzamanlı çakışan dosya düzenlemesi yok).
 - **Accio:** Yalıtılmış oyun içeriği/lore üretimi (bu depoda yok).
 - **Qodo:** Yalnız yüksek riskli değişikliklerde bağımsız kod inceleme.
+- **Claude (Claude Code):** Yardımcı ajan — kod inceleme (`/inceleme`), test ve ölçüm araçları, belge tutarlılığı; birincil ajanla eşzamanlı aynı dosyayı düzenlemez. Ayrıntı: [CLAUDE.md](CLAUDE.md).
 - Tek seferde **tek aktif geliştirme görevi** ve **tek birincil uygulama ajanı** çalışır.
 
 ## Mimari Değişmezler
@@ -39,6 +40,8 @@ Yeni oturumda yalnızca şu 3 dosyayı oku; derin belgeleri yalnız görev gerek
 - Kısa, net Türkçe rapor ver ve görev bitince sonraki görevi otomatik başlatma.
 
 ## Derin Kaynak Haritası (Yalnız Gerektiğinde)
+
+> Public depoda `ACCIO_WORKSPACE`, `SOURCE_INDEX.md` ve `DOCS_ARCHIVE` **yoktur** (yalnız yerel makinede); bkz. [DEPO_KAPSAMI.md](DEPO_KAPSAMI.md).
 
 - Gereksinimler & yol haritası: [PROJECT/REQUIREMENTS_MATRIX.md](PROJECT/REQUIREMENTS_MATRIX.md) · [PROJECT/ROADMAP.md](PROJECT/ROADMAP.md)
 - Mimari & motorlar: [PROJECT/ARCHITECTURE.md](PROJECT/ARCHITECTURE.md) · [PROJECT/DM_CONSTITUTION.md](PROJECT/DM_CONSTITUTION.md) · [PROJECT/MEMORY_ENGINE.md](PROJECT/MEMORY_ENGINE.md) · [PROJECT/VOICE_ENGINE.md](PROJECT/VOICE_ENGINE.md)
