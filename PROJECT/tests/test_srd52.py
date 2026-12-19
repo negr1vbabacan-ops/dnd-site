@@ -192,8 +192,6 @@ class EngineTraitTests(unittest.TestCase):
         self.assertEqual(lucky({"species": "human", "edition": "srd-5.2.1"}, 1, lambda: 14), 1)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class CampaignRestTests(unittest.TestCase):
@@ -207,3 +205,7 @@ class CampaignRestTests(unittest.TestCase):
         pc["breath"] = 0
         resting(pc, "road", sheet)  # unsafe: no Long Rest
         self.assertEqual(pc["breath"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
