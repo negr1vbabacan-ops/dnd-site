@@ -1,5 +1,6 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import re
 import unittest
 from unittest.mock import patch
 
@@ -29,6 +30,18 @@ class RoomAppTests(unittest.TestCase):
         response = client.post("/api/join", json={"code": code})
         self.assertEqual(response.status_code, 200)
         self.assertIn("httponly", response.headers["set-cookie"].lower())
+
+    def test_web_fonts_are_self_hosted_and_listed_in_the_stylesheet(self):
+        # GD03: the CSP allows no font CDN, so every face the stylesheet names is served here.
+        css = self.first.get("/room.css").text
+        names = sorted(set(re.findall(r'url\("/fonts/([\w.-]+)"\)', css)))
+        self.assertEqual(len(names), 6)
+        for name in names:
+            response = self.first.get("/fonts/" + name)
+            self.assertEqual(response.status_code, 200, name)
+            self.assertEqual(response.headers["content-type"], "font/woff2")
+        self.assertEqual(self.first.get("/fonts/../room_app.py").status_code, 404)
+        self.assertEqual(self.first.get("/fonts/OFL-SourceSans3.txt").status_code, 404)
 
     def test_character_sheet_and_party_use_the_players_rule_state(self):
         for client, code, hp, potions in (

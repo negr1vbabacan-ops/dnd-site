@@ -57,6 +57,8 @@ SITE_DIR = ROOT / "site"
 # party portraits, then the DM medallion. The first two also back the legacy
 # /karanlik-gecit.png and /oyuncu-portreleri.png aliases.
 ART_FILES = ("img-13.jpg", "img-11.jpg", "img-06.jpg", "img-04.jpg", "img-09.jpg", "img-16.jpg")
+#: Self-hosted web fonts (SIL OFL 1.1, licences beside them in fonts/). Nothing loads from a font CDN.
+FONT_FILES = tuple(sorted(path.name for path in (ROOT / "fonts").glob("*.woff2")))
 COOKIE = "vaelthar_session"
 #: Room key for a table that is not a self-service room (the fixed-code table).
 FIXED_ROOM_KEY = "fixed"
@@ -854,6 +856,13 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             raise HTTPException(404, "Görsel bulunamadı.")
         return FileResponse(ROOT / "art" / name, media_type="image/jpeg",
                             headers={"Cache-Control": "public, max-age=3600"})
+
+    @app.get("/fonts/{name}")
+    def web_font(name: str):
+        if name not in FONT_FILES:
+            raise HTTPException(404, "Yazı tipi bulunamadı.")
+        return FileResponse(ROOT / "fonts" / name, media_type="font/woff2",
+                            headers={"Cache-Control": "public, max-age=604800"})
 
     @app.get("/karanlik-gecit.png")
     def passage_art():
