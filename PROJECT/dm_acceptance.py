@@ -73,6 +73,9 @@ def main():
                 scene = player.get("/api/state").json()["scenes"][0]
                 outcome = {"test": label, "player": text, "status": response.status_code,
                            "provider_timing": metrics[-1] if len(metrics) > count else None,
+                           # Discarded attempts (e.g. Gemini 503) are invalid turns, logged
+                           # as "sağlayıcı hatası" so a pass is never credited to them.
+                           "provider_errors": [m["provider_error"] for m in metrics[count:] if "provider_error" in m],
                            "player_projection_seconds": monotonic() - start if response.is_success else None,
                            "reply": scene["messages"][-1]["text"] if response.is_success else None,
                            "events_before_resolution": len(scene["events"]),

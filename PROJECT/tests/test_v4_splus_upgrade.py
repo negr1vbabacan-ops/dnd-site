@@ -159,6 +159,16 @@ class V4SPlusUpgradeTest(unittest.TestCase):
         self.assertEqual(sum(m["days"] for m in v4_world_lore.MONTHS), 360)
         self.assertIn("Frostwake 1", v4_world_lore.format_vaelthar_date(0))
         self.assertIn("Sealfast", v4_world_lore.format_vaelthar_date(130))
+        # KN01 / DX01: günümüz 1328 KS, Solan Taçlar Çağı'nın 82. yılı.
+        self.assertEqual(v4_world_lore.format_vaelthar_date(0), "1328 KS · Kış · Frostwake 1")
+        self.assertEqual(v4_world_lore.format_vaelthar_era(0), "Solan Taçlar Çağı 82. yıl")
+        self.assertTrue(v4_world_lore.format_vaelthar_date(360).startswith("1329 KS"))
+        self.assertEqual(v4_world_lore.format_vaelthar_era(360), "Solan Taçlar Çağı 83. yıl")
+        self.assertNotIn("212", v4_world_lore.format_vaelthar_date(0))
+        # KN04–KN06: Korvath çevresindeki başlangıç yerleri Veradan'dadır.
+        regions = {loc["id"]: loc["region"] for loc in v4_world_lore.PUBLIC_LOCATIONS}
+        for loc_id in ("loc_saltholm", "loc_marrowfen", "loc_hallwyn"):
+            self.assertEqual(regions[loc_id], "Veradan")
         hits = v4_world_lore.search_public_lore("saltholm")
         self.assertEqual(len(hits), 1)
         self.assertEqual(hits[0]["name"], "Saltholm")
@@ -168,7 +178,7 @@ class V4SPlusUpgradeTest(unittest.TestCase):
             "festivals": v4_world_lore.FESTIVALS,
             "locations": v4_world_lore.PUBLIC_LOCATIONS,
         }, ensure_ascii=False).lower()
-        for forbidden in ("velutan", "eliar", "aldor", "valdrek", "pell", "aksel", "oswin", "livia", "vael-keth"):
+        for forbidden in ("velutan", "eliar", "aldor", "valdrek", "valdren", "elarwyn", "aldwyn", "pell", "aksel", "oswin", "livia", "vael-keth"):
             self.assertNotIn(forbidden, blob)
 
 if __name__ == "__main__":

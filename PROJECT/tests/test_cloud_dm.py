@@ -185,18 +185,19 @@ class CloudDMTests(unittest.TestCase):
                 "details": [{"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "2.5s"}],
             }
         })
-        stream = io.BytesIO(f"data: {payload}\n".encode("utf-8"))
         metrics = []
 
         class FakeOpener:
             def open(self, _req, timeout=12):
-                return stream
+                return io.BytesIO(f"data: {payload}\n".encode("utf-8"))
 
-        with patch.dict(os.environ, {"GEMINI_API_KEY": "test", "VAELTHAR_FREE_TIER": "gemini"}, clear=True),              patch("cloud_dm.build_opener", return_value=FakeOpener()):
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test", "VAELTHAR_FREE_TIER": "gemini"}, clear=True),              patch("cloud_dm.build_opener", return_value=FakeOpener()),              patch("cloud_dm.sleep") as sleep_mock:
             _model, chat = cloud_chat("gemini", metrics=metrics)
             with self.assertRaises(ModelUnavailable) as ctx:
                 chat({"messages": [{"content": "s"}, {"content": "p"}]})
         self.assertEqual(str(ctx.exception), "Provider stream failed")
+        # The in-stream 503 is retried with the provider's own delay hint.
+        self.assertEqual([call.args[0] for call in sleep_mock.call_args_list], [2.5, 2.5])
         self.assertEqual(metrics[-1]["stream_error_code"], 503)
         self.assertEqual(metrics[-1]["stream_error_status"], "UNAVAILABLE")
         self.assertEqual(metrics[-1]["stream_retry_after"], 2.5)
