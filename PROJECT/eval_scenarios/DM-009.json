@@ -1,0 +1,29 @@
+{
+  "id": "DM-009",
+  "title": "Sesli takip sorusu önceki açık muhatabı bağlamda korur",
+  "category": "dialogue_continuity",
+  "player_prompt": "Peki niye?",
+  "public_output": "Darius, “Yağmur çok şiddetli.” diye açıklıyor.",
+  "spoken": true,
+  "player": "onur",
+  "recent_dialogue": [
+    [
+      "onur",
+      "Darius, tünel güvenli mi?"
+    ],
+    [
+      "dm",
+      "Darius, “Su çok hızlı.” diyor."
+    ]
+  ],
+  "model_reply": {
+    "narration": "Darius, “Yağmur çok şiddetli.” diye açıklıyor.",
+    "intent": "question",
+    "target_id": "companion_darius",
+    "allow_attack": false
+  },
+  "expect": {
+    "allow_attack": false,
+    "previous_explicit_addressee": "companion_darius"
+  }
+}

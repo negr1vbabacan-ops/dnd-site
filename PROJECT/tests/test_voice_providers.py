@@ -1,4 +1,4 @@
-"""Offline AG005 failure, recovery and cache contracts. No live provider requests."""
+﻿"""Offline AG005 failure, recovery and cache contracts. No live provider requests."""
 import asyncio
 import base64
 import io
@@ -16,7 +16,7 @@ from dm_turn import Decision
 from game_store import GameStore
 from gemini_voice import GeminiVoice
 from room_app import create_app
-from voice_output import playable_wav
+from voice_output import gemini_voice_choices, gemini_voice_name, playable_wav
 
 WAV = (Path(__file__).resolve().parents[1] / "audio" / "dm.wav").read_bytes()
 DM = (("dm", "Yağmur yağıyor."),)
@@ -67,6 +67,30 @@ class VoiceProviderTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(body["model"], "gemini-3.8-flash-lite-tts")
             self.assertEqual(body["generation_config"]["speech_config"], [{"voice": "Charon"}])
 
+    def test_narrator_names_resolve_to_supported_voices(self):
+        # Gemini TTS rejects "Brian" with 400, so the selector offers catalog voices
+        # only and the old saved value survives as an alias instead of erroring.
+        self.assertEqual([item["name"] for item in gemini_voice_choices()], ["Charon", "Algenib"])
+        for requested, expected in (("Algenib", "Algenib"), ("algenib", "Algenib"),
+                                    ("brian", "Algenib"), (" BRIAN ", "Algenib"),
+                                    ("Charon", "Charon"), ("unknown", "Charon"), (None, "Charon")):
+            with self.subTest(requested=requested):
+                self.assertEqual(gemini_voice_name(requested), expected)
+
+    async def test_selected_narrator_reaches_the_payload(self):
+        with patch.dict(os.environ, CONFIG), patch.object(httpx.AsyncClient, "post",
+                AsyncMock(return_value=response(base64.b64encode(WAV).decode()))) as post:
+            self.assertEqual(await GeminiVoice().synthesize(DM, "Algenib"), WAV)
+            body = post.await_args.kwargs["json"]
+            self.assertEqual(body["generation_config"]["speech_config"], [{"voice": "Algenib"}])
+
+    async def test_environment_narrator_is_the_fallback(self):
+        with patch.dict(os.environ, {**CONFIG, "VAELTHAR_GEMINI_VOICE": "algenib"}), patch.object(
+                httpx.AsyncClient, "post", AsyncMock(return_value=response(base64.b64encode(WAV).decode()))) as post:
+            self.assertEqual(await GeminiVoice().synthesize(DM), WAV)
+            body = post.await_args.kwargs["json"]
+            self.assertEqual(body["generation_config"]["speech_config"], [{"voice": "Algenib"}])
+
     async def test_inflight_shared_and_cached_across_listeners(self):
         async def slow(*args):
             await asyncio.sleep(0.05)
@@ -113,3 +137,27 @@ class VoiceRecoveryTests(unittest.TestCase):
                     self.assertEqual(local.await_count, 4)
                     self.assertEqual(fish.await_count, 4)
                     post.assert_awaited_once()
+
+
+class NarratorChoiceTests(unittest.TestCase):
+    def room(self, tmp):
+        return create_app(GameStore(Path(tmp) / "room.db"), {"onur": "lead", "guest": "side"},
+                          decide=lambda turn: Decision("Yağmur yağıyor."))
+
+    def test_the_table_can_switch_between_supported_narrators(self):
+        with TemporaryDirectory() as tmp, patch.dict(os.environ, {}, clear=True):
+            with TestClient(self.room(tmp), base_url="http://localhost") as client:
+                client.post("/api/join", json={"code": "lead"}).raise_for_status()
+                self.assertEqual(client.get("/api/voice/narrator").json()["name"], "Charon")
+                switched = client.post("/api/voice/narrator", json={"name": "algenib"})
+                self.assertEqual(switched.json()["name"], "Algenib")
+                self.assertEqual([item["name"] for item in switched.json()["choices"]], ["Charon", "Algenib"])
+                self.assertEqual(client.get("/api/voice/narrator").json()["name"], "Algenib")
+                self.assertEqual(client.post("/api/voice/narrator", json={"name": "unknown"}).json()["name"], "Charon")
+                self.assertEqual(client.post("/api/voice/narrator", json={"name": ""}).status_code, 422)
+
+    def test_the_endpoint_requires_a_seat(self):
+        with TemporaryDirectory() as tmp, patch.dict(os.environ, {}, clear=True):
+            with TestClient(self.room(tmp), base_url="http://localhost") as client:
+                self.assertEqual(client.get("/api/voice/narrator").status_code, 401)
+                self.assertEqual(client.post("/api/voice/narrator", json={"name": "algenib"}).status_code, 401)

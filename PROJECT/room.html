@@ -7,6 +7,8 @@
   <link rel="stylesheet" href="/room.css">
   <script defer src="/room-mic.js"></script>
   <script defer src="/room-voice.js"></script>
+  <script defer src="/room-journal.js"></script>
+  <script defer src="/room-dice.js"></script>
   <script defer src="/room.js"></script>
 </head>
 <body>
@@ -28,6 +30,12 @@
       <div class="menu-actions">
         <a class="menu-resume" id="continue-adventure" href="/?play=1" hidden>Kayıtlı maceraya devam et</a>
         <form method="post" action="/?menu=start" id="new-adventure">
+          <label class="seat-choice" for="seat-count">Masa kaç kişilik?</label>
+          <select id="seat-count" name="seats">
+            <option value="2" selected>2 oyunculu (sen + 1 arkadaş)</option>
+            <option value="3">3 oyunculu (sen + 2 arkadaş)</option>
+            <option value="4">4 oyunculu (sen + 3 arkadaş)</option>
+          </select>
           <button class="button-primary" type="submit">Yeni macera başlat</button>
         </form>
       </div>
@@ -58,9 +66,11 @@
             <span class="sigil-sep" aria-hidden="true"></span>
             <span id="cap-nav" class="sigil-group sigil-nav-quiet" role="group" aria-label="Masa panelleri">
               <button type="button" data-panel="party-panel">Karakter</button>
+              <button type="button" data-panel="journal-panel">Defter</button>
               <button type="button" data-panel="inventory">Eşyalar</button>
               <button type="button" data-panel="dice-panel">Zar</button>
               <button type="button" data-panel="session-log">Günlük</button>
+              <button type="button" data-panel="ooc-panel" id="ooc-chip">Masa dışı<span id="ooc-badge" class="ooc-badge" hidden>0</span></button>
             </span>
           </nav>
           <label for="drawer-toggle" class="sigil-button" title="Panelleri aç veya kapat">
@@ -88,6 +98,12 @@
       <aside id="hud-drawer" class="hud-drawer controls" aria-label="Masa panelleri">
         <label for="drawer-toggle" class="drawer-close" title="Panelleri kapat">Kapat ✕</label>
         <div class="foldouts">
+          <details id="journal-panel">
+            <summary id="journal-label">Oturum 0 · Defter</summary>
+            <div class="panel-content">
+              <section id="journal-body" class="journal" aria-label="Oturum defteri"></section>
+            </div>
+          </details>
           <details id="party-panel">
             <summary>Karakter</summary>
             <div class="panel-content">
@@ -184,6 +200,16 @@
             </div>
           </details>
 
+          <details id="ooc-panel">
+            <summary>Masa Dışı (OOC) <span id="ooc-count" class="ooc-count"></span></summary>
+            <div class="panel-content">
+              <p class="panel-note">Bu kanal hikâyenin dışında. Buradaki sözler DM anlatımına girmez,
+                oyun içi bir talimat sayılmaz.</p>
+              <p id="ooc-empty">Henüz masa dışı söz yok.</p>
+              <ol id="ooc-lines"></ol>
+            </div>
+          </details>
+
           <details id="developer-panel">
             <summary>Geliştirici paneli</summary>
             <div class="panel-content">
@@ -192,10 +218,10 @@
                 <label for="mic-mode">Mikrofon modu</label>
                 <select id="mic-mode">
                   <option value="live">DM ile Türkçe konuş</option>
+                  <option value="device">Yalnız cihazda Türkçe tanıma</option>
                   <option value="local">Türkçe ses taslağı</option>
                   <option value="sample">Mikrofon denemesi</option>
                 </select>
-                <button id="mic-install" type="button" hidden>Türkçe paketi kur</button>
               </div>
               <label><input type="checkbox" id="effects-enabled"> Sahne efektleri</label>
               <button id="load-dialogue" type="button" hidden>Darius’un hazır ses örneği</button>
@@ -221,8 +247,13 @@
             <div class="panel-content room-codes-content">
               <label>Arkadaşına gönderilecek kod<input id="friend-code" readonly></label>
               <button type="button" data-copy="friend-code">Oda kodunu kopyala</button>
+              <label id="third-code-label" hidden>Üçüncü oyuncunun kodu<input id="third-code" readonly></label>
+              <button type="button" id="third-code-copy" data-copy="third-code" hidden>Üçüncü kodu kopyala</button>
+              <label id="fourth-code-label" hidden>Dördüncü oyuncunun kodu<input id="fourth-code" readonly></label>
+              <button type="button" id="fourth-code-copy" data-copy="fourth-code" hidden>Dördüncü kodu kopyala</button>
               <label>Kendi dönüş kodun<input id="resume-code" readonly></label>
               <button type="button" data-copy="resume-code">Dönüş kodunu kopyala</button>
+              <p id="seat-count-note" class="hint"></p>
               <p id="copy-feedback" role="status"></p>
             </div>
           </details>
@@ -242,6 +273,7 @@
           <div class="narration-body">
             <h3 id="narration-heading" class="sr-only">DM anlatımı</h3>
             <p id="scene-narration"></p>
+            <p id="stage-note" role="status" hidden></p>
             <p id="adventure-status" role="status" hidden></p>
           </div>
           <span class="corner corner-tl" aria-hidden="true"></span>
@@ -251,8 +283,10 @@
         <section class="voice-dock controls" aria-label="DM’ye konuş">
           <div class="dock-row">
             <button id="mic-start" class="button-mic" type="button"><span aria-hidden="true">●</span> Mikrofonu aç</button>
+            <button id="mic-mute" class="button-mic" type="button" hidden>Sessize al</button>
             <button id="mic-stop" type="button" hidden>Dinlemeyi bitir</button>
             <button id="mic-cancel" type="button" hidden>İptal</button>
+            <button id="mic-install" type="button" hidden>Türkçe paketi kur</button>
             <button id="narration-stop" type="button" hidden>Sesi kes</button>
             <button id="narration-replay" type="button" hidden>Son DM yanıtını dinle</button>
           </div>
@@ -281,18 +315,52 @@
                 </form>
               </div>
             </details>
+
+            <details id="dice-tray">
+              <summary>3D Kristal Zar</summary>
+              <div class="panel-content dice-tray-panel">
+                <div class="join-row">
+                  <select id="dice-sides" aria-label="Zar türü">
+                    <option value="4">d4</option>
+                    <option value="6">d6</option>
+                    <option value="8">d8</option>
+                    <option value="10">d10</option>
+                    <option value="12">d12</option>
+                    <option value="20" selected>d20</option>
+                    <option value="100">d100</option>
+                  </select>
+                  <select id="dice-adv-mode" aria-label="Zar modu">
+                    <option value="normal" selected>Normal</option>
+                    <option value="adv">Avantaj (2x)</option>
+                    <option value="dis">Dezavantaj (2x)</option>
+                  </select>
+                  <button id="dice-roll-btn" type="button">Zar At</button>
+                </div>
+                <div class="dice-stage">
+                  <canvas id="crystal-die-canvas" width="160" height="160"></canvas>
+                  <p id="dice-tray-result" class="status-line">1d20 = 17</p>
+                </div>
+              </div>
+            </details>
             <details id="sound-options">
               <summary>Ses seçenekleri</summary>
               <div class="panel-content">
-                <label><input id="narration-enabled" type="checkbox"> DM sesli yanıt versin</label>
+                <label><input id="narration-enabled" type="checkbox" checked> DM sesli yanıt versin</label>
+                <label><input id="mic-always-on" type="checkbox" checked> Sürekli açık mikrofon (konuşunca söz kes)</label>
+                <label for="voice-choice">Anlatıcı sesi</label>
+                <select id="voice-choice">
+                   <option value="charon">Charon · derin anlatıcı</option>
+                   <option value="algenib">Algenib · parlak anlatıcı</option>
+                </select>
+                <p id="voice-choice-status" role="status"></p>
               </div>
             </details>
           </div>
+          <p id="mic-status" class="status-line" role="status">Mikrofon kapalı.</p>
         </section>
 
         <div class="control-status">
           <p id="narration-status" class="status-line" role="status"></p>
-          <p id="mic-status" class="status-line" role="status">Mikrofon kapalı.</p>
           <p id="mic-preview" class="status-preview"></p>
           <p id="turn-status" class="status-line" role="status"></p>
           <p id="dm-reply" class="status-line" role="status"></p>
@@ -303,6 +371,7 @@
         </div>
       </footer>
     </section>
+    <p id="seat-conflict" role="alert" hidden></p>
     <p id="status" role="status" aria-live="polite"></p>
   </main>
 </body>

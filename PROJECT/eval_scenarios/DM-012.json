@@ -1,0 +1,32 @@
+{
+  "id": "DM-012",
+  "title": "Kapanmış NPC önceki açık muhatap olarak bağlama taşınmaz",
+  "category": "dialogue_continuity",
+  "player_prompt": "Peki şimdi ne olacak?",
+  "public_output": "Geçitte yalnızca suyun sesi yankılanıyor.",
+  "spoken": true,
+  "player": "onur",
+  "closed_npcs": [
+    "guard_selma"
+  ],
+  "recent_dialogue": [
+    [
+      "onur",
+      "Selma, kapıyı açar mısın?"
+    ],
+    [
+      "dm",
+      "Selma uzaklaştı."
+    ]
+  ],
+  "model_reply": {
+    "narration": "Geçitte yalnızca suyun sesi yankılanıyor.",
+    "intent": "question",
+    "target_id": null,
+    "allow_attack": false
+  },
+  "expect": {
+    "allow_attack": false,
+    "previous_explicit_addressee": null
+  }
+}

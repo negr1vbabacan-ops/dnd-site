@@ -1,0 +1,124 @@
+const {test} = require("node:test");
+const assert = require("node:assert/strict");
+const {runInNewContext} = require("node:vm");
+const {readFileSync} = require("node:fs");
+const {join} = require("node:path");
+const source = readFileSync(join(__dirname,"../room.js"),"utf8");
+const flush = () => new Promise(setImmediate);
+
+async function room(occupied=false) {
+  const events = {}, sockets = [], paths = [], signals = [], scopes = [], turns = [], timers = new Map();
+  const elements = new Map();
+  const element = () => ({
+    dataset:{}, selectedOptions:[], children:[], value:"", classList:{toggle(){}},
+    append(){}, setAttribute(){}, addEventListener(){}, querySelector:element, querySelectorAll:()=>[],
+    replaceChildren(...children) { this.children = children; },
+  });
+  const document = {
+    getElementById(id) {
+      if (!elements.has(id)) elements.set(id,{...element(),elements:{action:element(),target:element(),spell:element()}});
+      return elements.get(id);
+    },
+    querySelectorAll:()=>[], createElement:element,
+  };
+  let id = "A";
+  const context = {
+    window:{addEventListener(name,fn){events[name]=fn;}},
+    document, location:{search:"?play=1",protocol:"https:",host:"localhost"},
+    sessionStorage:{getItem:()=>null}, URLSearchParams, AbortController,
+    setTimeout(fn,ms){timers.set(ms,fn);return ms;}, clearTimeout(id){timers.delete(id);},
+    crypto:require("node:crypto"),
+    roomMic:{setRoom(){},alternativesFor(){return [];},clearDraft(){}},
+    roomVoice:{interrupt(){},setRoom(s){scopes.push(s);},readMessages(){},setWsConnected(){},
+      onFloor(signal){signals.push(signal);}},
+    WebSocket:class {
+      constructor(){sockets.push(this);}
+      addEventListener(name,fn){this["on"+name]=fn;}
+      close(){this.closed=true;}
+    },
+    async fetch(path,options) {
+      if (path === "/api/seat-live") return {ok:true,json:async()=>({occupied})};
+      if (path.endsWith("/table")) {
+        turns.push({key:JSON.parse(options.body).request_key,seat:options.headers["X-Vaelthar-Seat"]});
+        if (turns.length===1) return new Promise((_,reject)=>{
+          options.signal?.addEventListener("abort",()=>reject(new Error("timeout")));
+        });
+      }
+      paths.push(path);
+      const roomId=id;
+      return {ok:true,json:async()=>({
+        player:"onur",ai_dm:true,local_room:{id:roomId},local_moves:[],
+        scenes:[{id:"alley",events:[],messages:[{id:3,author:"dm"}]}],
+      })};
+    },
+  };
+  runInNewContext(source,context);
+  await flush();
+  return {events,sockets,signals,scopes,paths,document,timers,turns,
+    async switchRoom(){id="B";await runInNewContext("refresh()",context);await flush();}};
+}
+
+test("a changed room cookie invalidates playback and rejects old WS pushes", async()=>{
+  const r=await room();
+  const old=r.sockets[0];
+  old.onopen();
+  await flush();
+  const scope=r.scopes.at(-1);
+  await r.switchRoom();
+  assert.notEqual(r.scopes.at(-1),scope);
+  assert.equal(old.closed,true);
+  old.onmessage({data:JSON.stringify({type:"voice_floor",scene_id:"alley",floor:{after:3}})});
+  assert.equal(r.signals.length,0);
+  assert.equal(r.sockets.length,2);
+});
+
+test("only in-character recognition takes the floor, bounded by the displayed message", async()=>{
+  const r=await room();
+  r.events["room-mic-floor"]();
+  assert.equal(r.paths.at(-1),"/api/scenes/alley/voice-floor?through=3");
+  const count=r.paths.length;
+  r.document.getElementById("channel").value="table";
+  r.events["room-mic-floor"]();
+  assert.equal(r.paths.length,count);
+});
+
+test("stalled turn unlocks, retries once with the same key and original seat", async()=>{
+  const r=await room();
+  const submit=()=>r.events["room-mic-final"]({detail:"Test"});
+  submit();
+  submit();
+  assert.equal(r.turns.length,1);
+  r.timers.get(45000)();
+  await flush();
+  assert.match(r.document.getElementById("turn-status").textContent,/yeniden/i);
+  submit();
+  await flush();
+  assert.equal(r.turns.length,2);
+  assert.equal(r.turns[0].seat,"A/onur");
+  assert.equal(r.turns[0].key,r.turns[1].key);
+});
+
+test("4409 reports duplicate seat and suppresses background reconnect", async()=>{
+  const r=await room();
+  r.sockets[0].onclose({code:4409});
+  const alert=r.document.getElementById("seat-conflict");
+  assert.equal(alert.hidden,false);
+  assert.match(alert.textContent,/başka sekmede.*4409/);
+  assert.equal(r.timers.has(1000),false);
+  assert.equal(r.document.getElementById("table").inert,true);
+  await r.timers.get(800)();
+  assert.equal(r.sockets.length,1);
+});
+
+test("pre-upgrade 1006 probes the seat, ordinary disconnect still retries", async()=>{
+  for (const occupied of [false,true]) {
+    const r=await room(occupied);
+    await r.sockets[0].onclose({code:1006});
+    assert.equal(r.timers.has(1000),!occupied);
+    assert.equal(r.document.getElementById("table").inert,occupied);
+  }
+  const r=await room(true);
+  r.sockets[0].onopen();
+  await r.sockets[0].onclose({code:1006});
+  assert.ok(r.timers.has(1000));
+});

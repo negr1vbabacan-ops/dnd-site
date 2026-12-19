@@ -2,6 +2,7 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.pytest_tmp_vaelthar/
 .venv/
 venv/
 node_modules/
@@ -29,3 +30,4 @@ BACKUPS/
 *.log
 .idea/
 .vscode/
+.pytest_tmp/

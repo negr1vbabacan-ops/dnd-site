@@ -1,0 +1,19 @@
+{
+  "id": "DM-014",
+  "title": "Model oyuncu hedef vermese bile kapalı NPC hedefleyemez",
+  "category": "closed_npc",
+  "player_prompt": "Etrafa bakıyorum.",
+  "public_output": "Geçitteki taşlar ıslak görünüyor.",
+  "closed_npcs": [
+    "guard_selma"
+  ],
+  "model_reply": {
+    "narration": "Geçitteki taşlar ıslak görünüyor.",
+    "intent": "action",
+    "target_id": "guard_selma",
+    "allow_attack": false
+  },
+  "expect": {
+    "reject": true
+  }
+}

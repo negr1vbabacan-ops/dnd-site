@@ -1,0 +1,15 @@
+{
+  "id": "DM-002",
+  "title": "Konuşmayı kapatan NPC kısa devre koruması",
+  "category": "closed_npc",
+  "player_prompt": "Selma, kapıyı açar mısın?",
+  "public_output": "Konuşma sona erdi. Yanıt gelmiyor.",
+  "closed_npcs": [
+    "guard_selma"
+  ],
+  "expect": {
+    "allow_attack": false,
+    "adventure_move": null,
+    "calls_model": false
+  }
+}

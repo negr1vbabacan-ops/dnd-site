@@ -14,6 +14,19 @@ from player_intent import entity_mentions, scene_entities
 from reflex import words
 
 NARRATOR = "dm"
+# Gemini TTS narrators offered to the table. Names are the provider's own voice
+# identifiers, so the list stays short and typed instead of free text.
+GEMINI_VOICE_DEFAULT = "Charon"
+# Gemini TTS only speaks its own prebuilt voice catalog. "Brian" is not in it: the
+# live endpoint answers 400 "No matching speaker voice found for name: Brian", so
+# offering it would only ever fall back to the local Windows voice. The second slot
+# is Algenib, a real catalog voice; `brian` survives as a legacy alias so an older
+# saved selector value still resolves instead of silently jumping to Charon.
+GEMINI_VOICES = {
+    "charon": ("Charon", "Derin, ağır anlatıcı"),
+    "algenib": ("Algenib", "Parlak, sıcak anlatıcı"),
+}
+GEMINI_VOICE_ALIASES = {"brian": "algenib"}
 QUOTE = re.compile(r'“([^”]+)”|"([^"]+)"|«([^»]+)»')
 SPECIES = re.compile(r"\b(goblin|golem|elf|insan)\b")
 EMOTIONS = (
@@ -22,6 +35,17 @@ EMOTIONS = (
     (re.compile(r"\b(?:titreyerek|korkuyla|telasla)\b"), "anxious", 8, 3),
     (re.compile(r"\b(?:gulerek|neseyle|gulumseyerek)\b"), "warm", 4, 4),
 )
+
+
+def gemini_voice_name(name: str | None = None) -> str:
+    """Resolve a requested narrator to a supported provider voice name."""
+    key = str(name or "").strip().lower()
+    entry = GEMINI_VOICES.get(GEMINI_VOICE_ALIASES.get(key, key))
+    return entry[0] if entry else GEMINI_VOICE_DEFAULT
+
+
+def gemini_voice_choices() -> list[dict]:
+    return [{"name": voice, "label": label} for voice, label in GEMINI_VOICES.values()]
 
 
 @lru_cache(maxsize=1)

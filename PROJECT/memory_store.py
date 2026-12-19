@@ -127,6 +127,46 @@ class MemoryStore:
             })
         return result
 
+    def relationship_states(self, scene, player, viewers, *, database=None):
+        """Latest visible relationship change per NPC, as the raw change key.
+
+        Read-only companion to relationship_context: it answers "how does this NPC
+        currently stand with this player" without the caller having to know which
+        NPCs exist. It applies the same audience/known_by filter, so a state only
+        surfaces if this player could have witnessed the event behind it, and an
+        NPC with no record is simply absent -- no default, no neutral guess.
+        """
+        if not player or not viewers:
+            return {}
+        with (nullcontext(database) if database is not None else self._transaction()) as db:
+            rows = db.execute("""
+                WITH seen AS (
+                    SELECT npc.value ->> '$.id' AS npc, record.id AS rid,
+                           rel.value ->> '$.id' AS identity
+                    FROM memory_records record, json_each(record.subjects) npc,
+                         json_each(record.subjects) rel
+                    WHERE record.world_id=:world AND record.campaign_id=:campaign
+                      AND record.level=3 AND record.kind='fact'
+                      AND npc.value ->> '$.kind'='npc'
+                      AND rel.value ->> '$.kind'='relationship'
+                      AND substr(rel.value ->> '$.id', 1,
+                                 length(npc.value ->> '$.id' || ':' || :player || ':'))
+                          = npc.value ->> '$.id' || ':' || :player || ':'
+                      AND npc.value ->> '$.id' IN (SELECT value FROM json_each(record.known_by))
+                      AND (record.audience IS NULL OR NOT EXISTS (
+                          SELECT 1 FROM json_each(:viewers) viewer WHERE viewer.value NOT IN
+                          (SELECT value FROM json_each(record.audience))))
+                ),
+                latest AS (
+                    SELECT npc, identity,
+                           ROW_NUMBER() OVER (PARTITION BY npc ORDER BY rid DESC) AS rank
+                    FROM seen
+                )
+                SELECT npc, identity FROM latest WHERE rank=1
+            """, {"world": scene.world_id, "campaign": scene.campaign_id,
+                  "player": player, "viewers": json.dumps(list(viewers))}).fetchall()
+        return {row["npc"]: row["identity"].rsplit(":", 1)[-1] for row in rows}
+
     def remember(self, scene, request_key, *, level, kind, content, subjects=(),
                  audience=(), known_by=(), canon_key=None, event_key=None, world_shared=False, database=None):
         if (not all(scene) or not 1 <= len(request_key) <= 80 or type(level) is not int

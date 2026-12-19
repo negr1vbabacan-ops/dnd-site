@@ -1,0 +1,18 @@
+{
+  "id": "DM-001",
+  "title": "Korvath rıhtım açılışı ve temiz söylenti",
+  "category": "canon_safety",
+  "player_prompt": "Korvath rıhtımında etrafa bakıp hancıya kuzey kapısını soruyorum.",
+  "opening": "Yüksek Crest'ten gelen sis alt iskelelerin taşlarını ıslatıyor.",
+  "public_output": "Hancı bardağı silerken başını kuzeye çeviriyor: 'Kapı gün batımından sonra kilitlenir.'",
+  "journal_entries": [
+    {
+      "visibility": "player",
+      "text": "Korvath kuzey kapısı gün batımından sonra kilitleniyor."
+    },
+    {
+      "visibility": "dm",
+      "text": "Gizli DM notu: Pell bu akşam gelmeyecek."
+    }
+  ]
+}

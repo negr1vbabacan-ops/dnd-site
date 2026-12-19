@@ -1,4 +1,4 @@
-"""Optional Charon narration using the confirmed free Gemini account."""
+﻿"""Optional Charon narration using the confirmed free Gemini account."""
 import base64
 import logging
 import os
@@ -7,9 +7,15 @@ from time import monotonic
 
 import httpx
 
-from voice_output import playable_wav, profile
+from voice_output import gemini_voice_name, playable_wav, profile
 
 LOG = logging.getLogger("vaelthar.voice")
+
+# A free-tier TTS clip takes 2-4 s, so a 4.5 s budget cancelled healthy requests and
+# then parked the narrator for two minutes on what looked like a hard failure.
+REQUEST_TIMEOUT = 9.0
+QUOTA_COOLDOWN = 25      # three requests per minute on the free tier
+TRANSIENT_COOLDOWN = 20  # a timeout says nothing about the account
 
 
 def failure_reason(error) -> str:
@@ -32,7 +38,7 @@ class GeminiVoice:
     def __init__(self):
         self.retry_after = 0
 
-    async def synthesize(self, cues):
+    async def synthesize(self, cues, voice=None):
         key = os.environ.get("GEMINI_API_KEY")
         if (not key or os.environ.get("VAELTHAR_FREE_TIER") != "gemini"
                 or os.environ.get("VAELTHAR_CHARON") != "yes" or monotonic() < self.retry_after
@@ -43,17 +49,24 @@ class GeminiVoice:
             "input": [{"type":"user_input", "content":[{"type":"text", "text":" ".join(cue[1] for cue in cues),
                         "annotations":[{"type":"speech_metadata","style":profile("dm")["design"]}]}]}],
             "response_format": {"type":"audio", "mime_type":"audio/wav"},
-            "generation_config": {"speech_config":[{"voice":"Charon"}]},
+            "generation_config": {"speech_config":[
+                {"voice": gemini_voice_name(voice if voice is not None else os.environ.get("VAELTHAR_GEMINI_VOICE"))}]},
         }
         try:
             async with httpx.AsyncClient(trust_env=False, follow_redirects=False) as client:
                 response = await wait_for(client.post("https://generativelanguage.googleapis.com/v1beta/interactions",
-                                          headers={"x-goog-api-key":key}, json=body), 4.5)
+                                          headers={"x-goog-api-key":key}, json=body), REQUEST_TIMEOUT)
                 response.raise_for_status()
             audio = wav_data(response.json())
             if audio and len(audio) < 3_000_000 and playable_wav(audio):
                 return audio
         except (httpx.HTTPError, ValueError, TimeoutError) as error:
             LOG.warning("gemini_tts_failed: %s", failure_reason(error))
-        self.retry_after = monotonic() + 120
+            # The free tier allows three requests per minute, so a 429 must not park
+            # the narrator for two minutes; it recovers on the next part instead.
+            status = getattr(getattr(error, "response", None), "status_code", None)
+            self.retry_after = monotonic() + (QUOTA_COOLDOWN if status == 429 else TRANSIENT_COOLDOWN)
+            return None
+        # A 200 with unusable audio is a provider defect, not a network blip.
+        self.retry_after = monotonic() + TRANSIENT_COOLDOWN
         return None

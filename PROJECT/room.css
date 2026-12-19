@@ -54,11 +54,15 @@ body { margin: 0; min-height: 100dvh; background: var(--bg); }
 .scene-canvas::after {
   content: ""; position: absolute; inset: 0;
   background-image:
-    linear-gradient(180deg, rgba(11, 11, 13, .58) 0%, rgba(11, 11, 13, .20) 18%, rgba(11, 11, 13, .32) 60%, rgba(11, 11, 13, .90) 100%),
-    url('/karanlik-gecit.png');
-  background-size: cover;
-  background-position: center 48%;
-  background-repeat: no-repeat;
+    /* Scrim: dark at the top for the HUD bar, clear across the middle so the
+       tavern art reads, dark again under the narration dock. */
+    linear-gradient(180deg, rgba(11, 11, 13, .84) 0%, rgba(11, 11, 13, .42) 12%,
+                    rgba(11, 11, 13, .10) 34%, rgba(11, 11, 13, .26) 60%,
+                    rgba(11, 11, 13, .88) 90%, rgba(11, 11, 13, .96) 100%),
+    url('/art/img-13.jpg');
+  background-size: cover, cover;
+  background-position: center 48%, center 46%;
+  background-repeat: no-repeat, no-repeat;
 }
 body:has(#scene[data-scene]:not([data-scene="alley"])) .scene-canvas {
   background:
@@ -140,6 +144,8 @@ p { margin: 0; }
   color: var(--on-primary); font-weight: 700;
 }
 #new-adventure button:hover, #mic-start:hover, #join-button:hover { color: #2B1900; border-color: #F0CE97; }
+.menu-actions .seat-choice { align-self: center; font: 600 11px/16px var(--font-label); letter-spacing: .4px; color: var(--on-surface-variant); text-transform: uppercase; }
+#new-adventure select { max-width: 22rem; }
 #join-form { border-top: 1px solid var(--outline-variant); padding-top: 14px; }
 #join-form .join-row { max-width: 42rem; }
 #copy-feedback { color: var(--secondary); font-size: 12px; margin-top: 6px; }
@@ -147,15 +153,29 @@ p { margin: 0; }
 /* ------------------------------------------------------------ table shell */
 #table {
   position: fixed; inset: 0; z-index: 2;
-  display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  /* One explicit column that may shrink: without it the widest row (the top bar)
+     pushes the whole grid past the viewport, which is how the third and fourth
+     seat cards used to end up outside the screen. */
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 8px; padding: var(--edge);
   overflow: hidden;
 }
 .drawer-switch { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 
 /* ---------------------------------------------------------------- top HUD */
-.hud-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px; }
-.hud-left, .hud-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+/* At 1366x768 a long DM line ("Son söz · DM anlatıyor…") or the new "Masa dışı" chip
+   made .hud-top wrap, and the party strip dropped to a second row. Bar stays on one
+   row: the left cluster is the only part allowed to give up width. */
+.hud-top { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.hud-left, .hud-right { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+.hud-left { flex: 1 1 auto; min-width: 0; }
+/* Four seats in the same bar: the strip shrinks inside the viewport instead of
+   pushing the last seats past the right edge. */
+.hud-right { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.party-strip { min-width: 0; }
+.party-member { min-width: 0; }
+.party-member > div { min-width: 0; }
+.party-member strong, .party-member .health { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .brand-chip {
   display: flex; align-items: center; gap: 9px; padding: 5px 11px 5px 7px; border-radius: 2px;
   background: var(--obsidian); border: 1px solid rgba(141, 124, 105, .34);
@@ -167,19 +187,21 @@ p { margin: 0; }
 .brand-chip .brand-sub { font-size: 9px; letter-spacing: 1.4px; color: var(--on-surface-variant); }
 
 .sigil-nav {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px 5px; border-radius: 2px;
+  display: flex; flex-wrap: nowrap; min-width: 0; overflow: hidden;
+  align-items: center; gap: 2px; padding: 4px 5px; border-radius: 2px;
   background: var(--obsidian); border: 1px solid rgba(141, 124, 105, .34);
   box-shadow: inset 0 1px 0 rgba(212, 163, 89, .12), 0 6px 18px rgba(0, 0, 0, .5);
 }
 .sigil-nav button {
   min-height: 0; padding: 7px 10px; border-color: transparent; background: transparent;
   color: var(--on-surface); font: 600 11px/14px var(--font-label); letter-spacing: .8px; text-transform: uppercase;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 12rem;
 }
 .sigil-nav button:not(:disabled):hover { background: var(--surface-high); color: var(--primary); }
 .sigil-nav button[aria-pressed="true"] {
   color: var(--primary); background: rgba(212, 163, 89, .10); border-color: rgba(212, 163, 89, .42);
 }
-.sigil-group { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.sigil-group { display: flex; flex-wrap: nowrap; min-width: 0; align-items: center; gap: 2px; }
 .sigil-sep { width: 1px; height: 18px; margin-inline: 3px; background: rgba(141, 124, 105, .45); }
 .sigil-nav-quiet button {
   color: var(--on-surface-variant); text-transform: none; letter-spacing: .3px; font-size: 12px;
@@ -197,13 +219,14 @@ a.sigil-button { border-radius: 2px; }
   display: flex; align-items: center; gap: 10px; padding: 5px 15px 5px 6px; border-radius: 9999px;
   background: var(--obsidian); border: 1px solid rgba(141, 124, 105, .34);
   box-shadow: inset 0 1px 0 rgba(212, 163, 89, .14), 0 6px 18px rgba(0, 0, 0, .5);
-  margin-inline: auto; min-width: 0;
+  margin-inline: auto; flex: 0 1 auto; min-width: 0;
 }
 .dm-crest {
   display: grid; place-items: center; flex: 0 0 auto;
   width: 34px; height: 34px; border-radius: 50%;
-  font: 600 11px/1 var(--font-display); letter-spacing: .5px; color: var(--primary);
-  background: radial-gradient(circle at 50% 32%, #322B22, #0B0B0D 76%);
+  font: 600 11px/1 var(--font-display); letter-spacing: .5px; color: transparent;
+  background: url('/art/img-16.jpg') center 18% / cover no-repeat,
+              radial-gradient(circle at 50% 32%, #322B22, #0B0B0D 76%);
   border: 1px solid rgba(212, 163, 89, .55);
   box-shadow: inset 0 0 0 1px rgba(11, 11, 13, .8);
 }
@@ -213,27 +236,42 @@ a.sigil-button { border-radius: 2px; }
 #speaker-status.speaking { color: var(--secondary); }
 
 .party-strip {
-  display: flex; align-items: center; gap: 14px; padding: 5px 12px; border-radius: 2px;
+  display: flex; flex: 0 1 auto; min-width: 0; align-items: center; gap: 14px; padding: 5px 12px; border-radius: 2px;
   background: var(--obsidian); border: 1px solid rgba(141, 124, 105, .34);
   box-shadow: inset 0 1px 0 rgba(212, 163, 89, .12), 0 6px 18px rgba(0, 0, 0, .5);
 }
-.party-member { display: flex; align-items: center; gap: 9px; padding: 0; }
+.party-member { display: flex; align-items: center; gap: 9px; padding: 0; min-width: 0; }
 .party-member .avatar {
   position: relative; display: grid; place-items: center;
   width: 40px; height: 40px; flex: 0 0 auto; border-radius: 2px;
   border: 1px solid rgba(141, 124, 105, .6);
-  background: radial-gradient(circle at 50% 30%, #34303A, #1A191E 78%);
+  background-color: #1A191E;
+  background-image: url('/art/img-11.jpg');
+  background-size: cover; background-position: center 22%; background-repeat: no-repeat;
   font: 600 15px/1 var(--font-display); color: var(--primary);
 }
-/* Portrait sheet hook: the artwork file is not part of this repo yet, so the
-   frame shows a monogram. When art/oyuncu-portreleri.png is added, replace the
-   .avatar background with it (see git history of this file). */
-.party-member .avatar::after { content: "Ö"; }
-.party-member .avatar.guest::after { content: "Y"; }
+/* Stitch V7+ party portraits stand in for both seats. The extra classes are the
+   remaining two V9 portraits, ready if more seats are ever added. */
+.party-member .avatar.guest { background-image: url('/art/img-06.jpg'); }
+.party-member .avatar.mira { background-image: url('/art/img-04.jpg'); }
+.party-member .avatar.thorne { background-image: url('/art/img-09.jpg'); }
+/* A seat the table has but nobody took yet: same card, dimmed, never a fake player. */
+.party-member.waiting .avatar { opacity: .35; filter: grayscale(.55); border-style: dashed; }
+.party-member.waiting strong { color: var(--on-surface-variant); }
+.party-member.waiting progress { opacity: .35; }
 .party-member.active-turn .avatar { border: 2px solid var(--primary); }
 .party-member.last-speaker .avatar { outline: 2px solid var(--secondary); outline-offset: 1px; }
-.party-member strong { display: block; font: 600 15px/18px var(--font-display); letter-spacing: .2px; }
-.party-member small { display: block; font: 500 10px/14px var(--font-mono); letter-spacing: .3px; color: var(--on-surface-variant); text-transform: uppercase; }
+/* Four seats in the same single row: the V9 strip only tightens its own metrics,
+   it does not switch to a different component. */
+.party-strip[data-seats="4"] { gap: 10px; }
+.party-strip[data-seats="4"] .party-member { gap: 7px; }
+.party-strip[data-seats="4"] .party-member .avatar { width: 34px; height: 34px; font-size: 13px; }
+.party-strip[data-seats="4"] .party-member progress { width: 52px; }
+.party-strip[data-seats="4"] .party-member strong { font-size: 13px; line-height: 16px; }
+/* Names stay on one line: with the bar pinned to a single row the cards only get
+   narrower, and a wrapped "Yol arkadaşı" made the whole strip 12px taller. */
+.party-member strong { display: block; font: 600 15px/18px var(--font-display); letter-spacing: .2px; white-space: nowrap; }
+.party-member small { display: block; font: 500 10px/14px var(--font-mono); letter-spacing: .3px; color: var(--on-surface-variant); text-transform: uppercase; white-space: nowrap; }
 .party-member progress {
   display: block; width: 74px; height: 4px; margin: 3px 0;
   appearance: none; border: 0; background: var(--surface-highest); border-radius: 9999px;
@@ -315,7 +353,7 @@ dd { margin: 0; font-family: var(--font-mono); font-size: 11px; }
   position: relative; min-width: 0; padding: 12px 18px 14px; border-radius: 2px;
   background: var(--obsidian); border: 1px solid rgba(141, 124, 105, .34);
   box-shadow: inset 0 1px 0 rgba(212, 163, 89, .14), 0 8px 24px rgba(0, 0, 0, .62);
-  max-width: 58rem; width: 100%; max-height: 30dvh; overflow: auto; overscroll-behavior: contain;
+  max-width: 58rem; width: 100%; max-height: 20dvh; overflow: auto; overscroll-behavior: contain;
 }
 .dialogue-dock .corner { position: absolute; width: 10px; height: 10px; pointer-events: none; }
 .dialogue-dock .corner-tl { top: 6px; left: 6px; border-top: 1px solid rgba(212, 163, 89, .5); border-left: 1px solid rgba(212, 163, 89, .5); }
@@ -328,6 +366,31 @@ dd { margin: 0; font-family: var(--font-mono); font-size: 11px; }
 .narration-body { min-width: 0; }
 #scene-narration { margin: 2px 0 0; font: 400 clamp(15px, 1.6vw, 17px)/1.55 var(--font-body); color: var(--on-surface); letter-spacing: .15px; }
 #adventure-status { margin-top: 6px; font-size: 12px; color: var(--secondary); }
+/* Off-table channel: own panel, own chip badge. Story text and table talk must never
+   mix, so this surface is visually marked as "outside the fiction". */
+/* 12px line box keeps the badge shorter than the 14px button line, so the
+   "Masa dışı" chip stays the same height as its neighbours in the bar. */
+.ooc-badge {
+  display: inline-block; margin-left: 5px; min-width: 15px; padding: 0 4px;
+  font: 700 10px/12px var(--font-label); text-align: center; letter-spacing: 0;
+  color: #2B1900; background: var(--primary); border-radius: 9999px;
+}
+.ooc-count { color: var(--secondary); font-weight: 600; }
+#ooc-panel .panel-note { margin: 0 0 8px; font-size: 12px; line-height: 1.5; color: var(--secondary); }
+#ooc-panel #ooc-empty { margin: 0; font-size: 12px; color: var(--outline); }
+#ooc-lines { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+#ooc-lines li { font-size: 13px; line-height: 1.5; }
+#ooc-lines strong { color: var(--tertiary); font-weight: 600; }
+#ooc-chip[aria-pressed="true"] { color: var(--primary); }
+
+/* Transient main-stage note. An off-table line used to reach the table log with no
+   visible trace on the play screen, so it read as "ignored". */
+#stage-note {
+  margin: 6px 0 0; padding: 5px 11px; display: inline-block;
+  font: 600 11px/16px var(--font-label); letter-spacing: .6px;
+  color: var(--primary); background: rgba(212, 163, 89, .10);
+  border: 1px solid rgba(212, 163, 89, .45); border-radius: 9999px;
+}
 
 /* voice dock */
 .voice-dock { position: relative; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; min-width: 0; }
@@ -340,6 +403,15 @@ dd { margin: 0; font-family: var(--font-mono); font-size: 11px; }
 .dock-forms { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .dock-forms > details { position: static; }
 .dock-forms > details > summary { padding: 7px 10px; font-size: 10px; }
+/* The old standalone "Mikrofon kapalı" strip now sits inside the voice dock. */
+.voice-dock #mic-status {
+  margin: 0; padding: 0; border: 0; background: none; text-align: right;
+  font: 500 10px/14px var(--font-mono); color: var(--on-surface-variant);
+  max-width: 26rem; overflow-wrap: anywhere;
+}
+#voice-choice { min-height: 2.1rem; font-size: 12px; }
+#voice-choice-status { margin-top: 6px; font-size: 11px; line-height: 15px; color: var(--secondary); }
+#voice-choice-status:empty { display: none; }
 .voice-dock details[open] > .panel-content {
   position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 25;
   width: min(34rem, calc(100vw - 2 * var(--edge))); max-height: min(54dvh, 30rem); overflow: auto;
@@ -351,7 +423,10 @@ dd { margin: 0; font-family: var(--font-mono); font-size: 11px; }
 .dialogue { border-top: 1px solid var(--outline-variant); margin-top: 10px; padding-top: 8px; }
 
 /* status line */
-.control-status { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; max-height: 4.6rem; overflow: auto; }
+/* The chips used to live in a 4.6rem scroller, so a wrapped third line sat half
+   hidden inside the box and looked cut off at the bottom edge. The row now grows
+   with its content: #table is a fixed grid, so the stage gives up the height. */
+.control-status { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; max-height: none; overflow: visible; }
 .control-status p {
   margin: 0; padding: 3px 9px; border-radius: 2px; font: 500 11px/15px var(--font-mono);
   color: var(--on-surface-variant); background: rgba(11, 11, 13, .72);
@@ -381,17 +456,41 @@ dd { margin: 0; font-family: var(--font-mono); font-size: 11px; }
   .sigil-nav-quiet button { font-size: 11px; padding: 7px 7px; }
   .party-strip { gap: 8px; padding: 4px 8px; }
   .party-member { gap: 7px; }
-  .party-member small, .party-member progress { display: none; }
-  .party-member.active-turn small, .party-member.active-turn progress,
-  .party-member.last-speaker small, .party-member.last-speaker progress { display: block; }
+  /* HP stays readable at 1366x768: only the long condition label folds away. */
+  .party-member .condition, .party-member progress { display: none; }
+  .party-member .health { display: block; white-space: nowrap; font-size: 10px; letter-spacing: .2px; }
+  .party-member.active-turn .condition, .party-member.active-turn progress,
+  .party-member.last-speaker .condition, .party-member.last-speaker progress { display: block; }
   .party-member strong { font-size: 13px; line-height: 16px; }
   .party-member .avatar { width: 34px; height: 34px; font-size: 13px; }
   .dm-medallion { padding: 4px 12px 4px 5px; }
   .dm-line { max-width: 13rem; }
+  /* Same row, tighter metrics: the V9 seat card keeps its avatar, name and HP. */
+  /* Four seats in the same bar. The strip keeps its cards at their natural width
+     and the *left* cluster gives up the space (a nav chip clips rather than a whole
+     seat card falling outside the screen). */
+  .party-strip[data-seats="4"] { gap: 5px; padding: 4px 5px; flex: 0 1 auto; min-width: 0; }
+  .party-strip[data-seats="4"] .party-member { flex: 1 1 auto; min-width: 0; gap: 4px; }
+  .party-strip[data-seats="4"] .party-member .avatar { width: 22px; height: 22px; font-size: 10px; }
+  .party-strip[data-seats="4"] .party-member strong { font-size: 10px; line-height: 12px; }
+  .party-strip[data-seats="4"] .party-member .health { font-size: 9px; line-height: 11px; letter-spacing: 0; }
+  .hud-top:has(.party-strip[data-seats="4"]) { gap: 6px; }
+  .hud-top:has(.party-strip[data-seats="4"]) .sigil-nav { padding: 4px 3px; gap: 1px; }
+  .hud-top:has(.party-strip[data-seats="4"]) .sigil-nav button { padding: 7px 6px; }
+  /* Four seats need ~400px; the DM medallion keeps its crest and gives up its two
+     lines of status text (the same "Son söz · DM" line also lives in the scene
+     panel). Seat names are identity and are the last thing to be truncated. */
+  .hud-top:has(.party-strip[data-seats="4"]) .dm-copy { display: none; }
+  .hud-top:has(.party-strip[data-seats="4"]) .dm-medallion { padding: 4px 6px; }
 }
 @media (max-width: 75rem) {
   .dm-medallion { order: 3; margin-inline: 0; }
   .dm-line { max-width: 12rem; }
+  /* Below the 1366 target there is no room for one row without pushing the bar
+     past the viewport, so the bar may wrap again instead of overflowing. */
+  .hud-top { flex-wrap: wrap; }
+  .hud-left, .hud-right { flex-wrap: wrap; }
+  .sigil-nav { flex-wrap: wrap; overflow: visible; }
 }
 @media (max-width: 60rem) {
   .hud-top { flex-wrap: nowrap; align-items: center; overflow-x: auto; padding-bottom: 2px; }
@@ -399,17 +498,20 @@ dd { margin: 0; font-family: var(--font-mono); font-size: 11px; }
   .dm-medallion { padding: 4px 10px 4px 4px; }
   .dm-line { display: none; }
   .party-strip { gap: 8px; padding: 4px 8px; }
-  .party-member small, .party-member progress { display: none; }
+  .party-member .condition, .party-member progress { display: none; }
+  .party-member .health { display: block; white-space: nowrap; font-size: 10px; }
   .party-member strong { font-size: 13px; }
   .party-member .avatar { width: 34px; height: 34px; }
   .hud-bottom { grid-template-columns: minmax(0, 1fr); }
   .voice-dock { align-items: stretch; }
   .dock-row, .dock-forms { justify-content: flex-start; }
   .voice-dock details[open] > .panel-content { right: auto; left: 0; width: calc(100vw - 2 * var(--edge)); }
-  .dialogue-dock { max-height: 26dvh; padding: 10px 14px 12px; }
+  .dialogue-dock { max-height: 22dvh; padding: 10px 14px 12px; }
+  .voice-dock #mic-status { text-align: left; }
   #scene-title { font-size: 17px; line-height: 21px; }
   #scene-narration { font-size: 14px; line-height: 1.5; }
-  .control-status { max-height: 3.2rem; }
+  /* The bar scrolls sideways here, so the nav must not clip its own last chip. */
+  .sigil-nav { overflow: visible; }
 }
 @media (max-width: 40rem) {
   :root { --edge: 10px; }
@@ -431,3 +533,27 @@ dd { margin: 0; font-family: var(--font-mono); font-size: 11px; }
   font-size: 11px; line-height: 16px; color: var(--on-surface-variant);
   background: rgba(212, 163, 89, .05);
 }
+/* V9 journal stays inside the existing drawer. */
+.journal, .journal form, .journal label, .journal-network {display:grid;gap:.65rem;min-width:0}
+.journal {overflow-wrap:anywhere;line-height:1.5}
+.journal h3 {font:600 1.1rem Georgia,serif;color:var(--primary);margin:.8rem 0 .1rem}
+.journal p {margin:0;white-space:pre-line}
+.journal :is(input,select,textarea,button) {width:100%;min-width:0;max-width:100%;box-sizing:border-box;white-space:normal}
+.journal textarea {min-height:5rem;background:var(--surface-high);color:inherit;border:1px solid currentColor;padding:.6rem}
+.journal-network {border-inline-start:1px solid var(--primary);padding-inline-start:.7rem}
+.journal-network button {text-align:left}
+.journal-clock {display:flex;justify-content:space-around;font-size:1.65rem;color:var(--primary);padding:.6rem 0}
+#seat-conflict:not([hidden]) {position:fixed;inset:20% 5% auto;z-index:9999;background:#211911;color:#fff3d9;padding:1.5rem;border:1px solid #b99353;text-align:center}
+
+.journal-clock-seg {display:inline-flex;align-items:center;justify-content:center;min-width:1.8rem;padding:.15rem .35rem;border-radius:4px;border:1px solid currentColor;font-size:1.1rem}
+.journal-clock-seg.filled {background:var(--primary);color:var(--surface, #111);border-color:var(--primary)}
+.journal-clock-seg.empty {opacity:.5}
+.journal-lore-list, .journal-economy {display:grid;gap:.45rem;font-size:.92rem}
+.journal-lore-list p, .journal-economy p {padding:.4rem .55rem;background:var(--surface-high);border-radius:6px}
+
+#mic-preview:not(:empty) {padding:.5rem .75rem;border-radius:6px;background:var(--surface-high);border-inline-start:3px solid var(--primary);font-size:1rem;color:var(--on-surface, #e5e1e4)}
+#mic-preview:not(:empty)::before {content:"Sen: ";color:var(--primary);font-weight:600}
+.dice-tray-panel {display:grid;gap:.65rem}
+.dice-stage {display:flex;align-items:center;gap:1rem;justify-content:center;padding:.5rem;background:var(--surface-high);border-radius:8px}
+#crystal-die-canvas {display:block;flex:0 0 auto;touch-action:none;cursor:grab}
+#crystal-die-canvas:active {cursor:grabbing}

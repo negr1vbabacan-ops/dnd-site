@@ -5,6 +5,7 @@ from asyncio import CancelledError, Event as AsyncEvent, Lock as AsyncLock, Task
 from contextlib import asynccontextmanager
 from ipaddress import IPv4Address, IPv4Network
 import json
+import os
 from pathlib import Path
 import secrets
 import sqlite3
@@ -13,7 +14,7 @@ from time import monotonic
 from typing import Annotated, Literal, NamedTuple
 from urllib.parse import parse_qs, urlencode, urlparse
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -22,24 +23,45 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import HTTPConnection
 from starlette.concurrency import run_in_threadpool
 
-from game_store import ApprovalRequired, GameStore, Scene
+import seats as seat_model
+from game_store import TABLE_TURN, ApprovalRequired, GameStore, Scene
 from memory_store import EntityRef, REFERENCE
 from dm_turn import Decision, LOCAL_ADVENTURE_ACTIONS, build_turn, local_adventure_dm, local_dm, public_outcome
 from local_rooms import LocalRooms, ROOM_COOKIE, RoomDispatch
+from v4_campaign import Campaign, public_context as v4_public_context
+from dm_turn import validate_turn
 from player_intent import NPC_TARGETS, OOC, resolve, scene_entities
 from ollama_dm import InvalidDMResponse, ModelUnavailable, make_dm
 from reflex import QUIET, classify, words
 from fish_voice import FishVoice, load_fish_env
 from gemini_voice import GeminiVoice
-from voice_output import playable_wav, speak_turkish, split_voice_chunks, voice_segments
+from server_stt import (MAX_AUDIO_BYTES as STT_MAX_AUDIO_BYTES, LANGUAGE as STT_LANGUAGE,
+                        MODEL as STT_MODEL, STTNoSpeech, STTUnavailable, available as stt_available,
+                        base_type as stt_base_type, transcribe as transcribe_clip)
+from voice_output import (gemini_voice_choices, gemini_voice_name, playable_wav, speak_turkish,
+                          split_voice_chunks, voice_segments)
 
 ROOT = Path(__file__).resolve().parent
+# Stitch V7+ artwork for the V9 main screen: the tavern backdrop first, then the
+# party portraits, then the DM medallion. The first two also back the legacy
+# /karanlik-gecit.png and /oyuncu-portreleri.png aliases.
+ART_FILES = ("img-13.jpg", "img-11.jpg", "img-06.jpg", "img-04.jpg", "img-09.jpg", "img-16.jpg")
 COOKIE = "vaelthar_session"
-PLAYERS = {"onur": "Öncü", "guest": "Yol arkadaşı", "dm": "DM"}
-SCENES = {"alley": ("Karanlık geçit", ("onur", "guest")), "secret": ("Özel görüşme", ("onur",))}
+#: Room key for a table that is not a self-service room (the fixed-code table).
+FIXED_ROOM_KEY = "fixed"
+#: Seat id -> label. The extra seats exist so a message author can always be named;
+#: which seats a *room* has is decided per app in :func:`create_app` (``roster``).
+PLAYERS = dict(seat_model.LABELS)
+#: Scene id -> title. Which seats may read a scene is decided per room by
+#: :func:`seats.audience`; the module map carries no audience of its own.
+SCENES = dict(seat_model.SCENE_TITLES)
 
 
 STALL_PHRASES = {"ne yapacagimi bilmiyorum", "karar veremedim"}
+# The composer used to prepend "OOC " to typed off-table lines. The channel field is
+# now authoritative; the prefix is stripped from older clients so the OOC panel shows
+# the sentence the player actually wrote.
+OOC_PREFIX = re.compile(r"^\s*(?:\(?ooc\)?\s*[::\-]?|oyun dışı\s*[::\-]?|masa dışı\s*[::\-]?)", re.IGNORECASE)
 PACING_HINT = {"kind": "initiative", "speaker": "Anlatıcı",
                "message": "Mağaranın solundan titrek bir ışık sızıyor. "
                           "İçeriden sürüklenen bir zincirin sesi geliyor."}
@@ -100,6 +122,11 @@ class AdventureCheck(Attack):
     action_id: int = Field(gt=0)
 
 
+class Narrator(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=32)
+
+
 class EncounterStart(Attack):
     distance: int = Field(default=5, ge=5, le=120)
 
@@ -111,8 +138,19 @@ class CombatInput(Attack):
     feet: int | None = Field(default=None, ge=-30, le=30)
 
 
+class JournalCommand(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    panel: Literal["dm", "player"]
+    op: str = Field(default="read", max_length=20)
+    key: str = Field(default="", max_length=64)
+    value: str = Field(default="", max_length=1000)
+    version: int = -1
+    fields: dict[str,str] = Field(default_factory=dict, max_length=8)
+
+
 class CheckOffer(Attack):
-    player: Literal["onur", "guest"]
+    impossible: bool = False
+    player: Literal["onur", "guest", "p3", "p4"]
     ability: Literal["str", "dex", "con", "int", "wis", "cha"]
     dc: int = Field(ge=5, le=30)
     proficient: bool = False
@@ -206,6 +244,32 @@ def same_origin(request: HTTPConnection) -> bool:
     return False
 
 
+def load_local_env(path: Path) -> list[str]:
+    """Apply KEY=VALUE pairs from a local, git-ignored `.env` file.
+
+    Names already present in the process environment are left alone, so an explicit
+    shell export always wins. Returns the names that were applied — never values,
+    because the caller prints them.
+    """
+    applied = []
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError):
+        return applied
+    for line in lines:
+        text = line.strip()
+        if not text or text.startswith("#") or "=" not in text:
+            continue
+        name, _, value = text.partition("=")
+        name = name.strip()
+        value = value.strip().strip('"').strip("'")
+        if not name or not value or not name.replace("_", "").isalnum() or name in os.environ:
+            continue
+        os.environ[name] = value
+        applied.append(name)
+    return applied
+
+
 def scene_for(scene_id: str) -> Scene:
     return Scene("vaelthar", "kullerin-mirasi", "masa-denemesi", scene_id)
 
@@ -216,12 +280,26 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
     def scoped_scene(scene_id):
         return room_scope._replace(scene_id=scene_id) if room_scope is not None else scene_for(scene_id)
 
-    if set(join_codes) not in (set(PLAYERS), {"onur", "guest"}) or len(set(join_codes.values())) != len(join_codes):
+    #: Seats at this table, canonically ordered. Two is the legacy table, four the
+    #: widest one; every audience and every fan-out below is derived from it.
+    #: A "dm" code is an observer credential, not a seat: it is never part of a
+    #: party, an audience or the seat list, so a DM can watch without playing.
+    roster = seat_model.roster(tuple(seat for seat in join_codes if seat != "dm"))
+    if len(set(join_codes.values())) != len(join_codes):
         raise ValueError("Each player needs a distinct invite code")
     invite_players = {code: player for player, code in join_codes.items()}
     tokens = {player: secrets.token_urlsafe(24) for player in join_codes}
     session_players = {token: player for player, token in tokens.items()}
+    #: Seats that have joined at least once and have not left (the HUD's "present").
+    joined: set[str] = set()
 
+    def scene_audience(scene_id):
+        return seat_model.audience(scene_id, roster)
+
+    def known_scene(scene_id):
+        return seat_model.known(scene_id, roster)
+
+    campaign = Campaign(store, scoped_scene("alley"), roster)
     proposals: dict[tuple[str, str], Proposal] = {}
     proposal_lock = Lock()
     turn_lock = Lock()
@@ -230,6 +308,12 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
     voice_inflight: dict[tuple, Task] = {}
     fish_voice = FishVoice()
     gemini_voice = GeminiVoice()
+    # Narrator chosen at the table; None means "use the environment default".
+    voice_preference = {"name": None}
+
+    def active_narrator() -> str:
+        return gemini_voice_name(voice_preference.get("name"))
+
     voice_floor = {}
     voice_waiters = {}
     ws_clients: dict[WebSocket, str] = {}
@@ -240,14 +324,23 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
     stalls: dict[tuple[str, str], dict] = {}
     pacing_progress = 0
 
-    for scene_id, (_, audience) in SCENES.items():
+    turn_owner = seat_model.turn_owner(roster)
+    for scene_id in SCENES:
+        audience = scene_audience(scene_id)
+        if not audience:
+            continue
         scene = scoped_scene(scene_id)
         try:
-            store.create_scene(scene, visible_to=audience, active_player="onur",
+            store.create_scene(scene, visible_to=audience,
+                               active_player=turn_owner if scene_id == "alley" else audience[0],
                                hp=DEMO_HP, armor_class=15, attack_modifier=3, damage_on_hit=4)
         except sqlite3.IntegrityError as exc:
             if exc.sqlite_errorcode != sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY:
                 raise
+            # A room that already exists keeps its rows; a table that grew from two
+            # seats to more only widens the shared scene's audience (never narrows).
+            store.extend_scene_audience(scene, audience,
+                                        table_turn=turn_owner if scene_id == "alley" else None)
 
     store.register_combat_targets(scoped_scene("alley"), NPC_TARGETS)
     if adventure:
@@ -282,10 +375,12 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     rooms = LocalRooms(store._transaction) if self_service else None
     if rooms:
-        def local_table(room_id):
+        def local_table(room_id, table_seats=seat_model.LEGACY_SEATS):
             # A new adventure uses its own campaign so characters and world outcomes stay isolated.
+            # The room's own seats decide how wide this table is: a room created before
+            # seats were explicit reports two and behaves exactly as it always did.
             scope = Scene("vaelthar", "masa-" + room_id, "karanlik-gecit", "alley")
-            return create_app(store, {"onur": secrets.token_urlsafe(24), "guest": secrets.token_urlsafe(24)},
+            return create_app(store, {seat: secrets.token_urlsafe(24) for seat in table_seats},
                               decide=local_adventure_dm if decide is None or decide is local_dm else decide,
                               room_scope=scope, adventure=True,
                               lan_ip=lan_ip, self_service=False)
@@ -309,13 +404,41 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
     async def invalid_request(_request, _error):
         return JSONResponse({"detail": "Geçersiz istek."}, status_code=422)
 
-    def player_for(request: HTTPConnection) -> str:
+    def current_seat(request: HTTPConnection) -> str | None:
+        """The seat this request already belongs to, or None. Never invents one."""
         room = getattr(request.state, "local_room", None)
-        if room is not None:
-            return room["seat"]
-        player = session_players.get(request.cookies.get(COOKIE))
+        return room["seat"] if room else session_players.get(request.cookies.get(COOKIE))
+
+    def busy_seat(seat: str, request: HTTPConnection | None = None,
+                  room_id: str | None = None) -> bool:
+        """True while another session is live on this seat.
+
+        A seat is occupied by its *live* sockets only: a phone that dropped has no
+        socket, so its owner can come straight back, while a second person holding
+        a leaked code is refused instead of quietly sharing the chair.
+
+        The socket map below belongs to *this* app. A self-service room is served by
+        its own app instance (see ``LocalRooms``/``RoomDispatch``), so the join form
+        runs in the outer app and would never see the room's sockets; the shared
+        registry in :mod:`seats` is what makes the check hold there too.
+        """
+        if request is not None and current_seat(request) == seat:
+            return False
+        if seat in ws_clients.values():
+            return True
+        room = getattr(request.state, "local_room", None) if request is not None else None
+        key = room_id or (room or {}).get("id") or FIXED_ROOM_KEY
+        return seat_model.occupied(key, seat)
+
+    def player_for(request: HTTPConnection) -> str:
+        player = current_seat(request)
         if player is None:
             raise HTTPException(401, "Masaya katılman gerekiyor.")
+        # Optional consistency check only. Permissions still come from the cookie and store.
+        room = getattr(request.state, "local_room", None)
+        expected = request.headers.get("x-vaelthar-seat")
+        if expected is not None and expected != (room["id"] if room else "fixed") + "/" + player:
+            raise HTTPException(409, "Oturum değişti. Masayı kontrol edip yeniden dene.")
         return player
 
     def track_task(coro) -> Task:
@@ -336,7 +459,7 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             task.cancel()
 
     def narration_active(scene_id: str) -> bool:
-        audience = SCENES[scene_id][1] if scene_id in SCENES else ()
+        audience = scene_audience(scene_id)
         return any(
             ws_narration_demand.get(ws) and (seat == "dm" or seat in audience)
             for ws, seat in ws_clients.items()
@@ -344,7 +467,9 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
 
     async def broadcast_ws(payload: dict):
         scene_id = payload.get("scene_id")
-        audience = SCENES[scene_id][1] if scene_id in SCENES else None
+        # An unknown scene id fans out to the whole table; a known one only to the
+        # seats its audience names, so a private scene's frames never reach others.
+        audience = scene_audience(scene_id) if known_scene(scene_id) else None
         targets = [
             client for client, seat in list(ws_clients.items())
             if audience is None or seat == "dm" or seat in audience
@@ -376,7 +501,10 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
 
     async def synthesize_clip(scene_id: str, text: str, segments: tuple | None = None) -> tuple[bytes, str]:
         resolved_segments = segments if segments is not None else voice_segments(text, scene_id, directed=True)
-        cache_key = (scene_id, text, resolved_segments)
+        # The narrator is part of the identity of a clip: switching voice must not
+        # return audio already cached for the previous one.
+        narrator = active_narrator()
+        cache_key = (scene_id, text, resolved_segments, narrator)
         if cache_key in voice_cache:
             return voice_cache[cache_key]
         inflight = voice_inflight.get(cache_key)
@@ -391,8 +519,12 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                     if cached is not None:
                         return cached
                     provider = "charon"
-                    audio = await gemini_voice.synthesize(resolved_segments) if scene_id == "alley" else None
-                    if audio is None and scene_id == "alley":
+                    # The chain used to be gated on the alley scene, so every private
+                    # ("yalnız sen") narration skipped Gemini and Fish entirely and came
+                    # out of the local Windows voice (Microsoft Tolga). Both providers
+                    # speak any scene: the preset decides the voice, not the scene id.
+                    audio = await gemini_voice.synthesize(resolved_segments, narrator)
+                    if audio is None:
                         provider = "fish"
                         audio = await fish_voice.synthesize(resolved_segments)
                     if audio is None:
@@ -441,6 +573,9 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             "Permissions-Policy": "microphone=(self), on-device-speech-recognition=(self)",
             "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; "
                                        f"connect-src 'self'{ws_sources}; media-src 'self' data: blob:; "
+                                       # The microphone's VAD timer runs in a blob worker so a
+                                       # hidden tab cannot throttle it to one tick a second.
+                                       "worker-src 'self' blob:; "
                                        "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
         })
 
@@ -466,12 +601,31 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         except ValueError:
             raise HTTPException(422, "Geçersiz karakter formu.") from None
         if rooms and menu in {"start", "join"}:
-            code = await run_in_threadpool(rooms.start) if menu == "start" else form.get("code", "").strip()
+            if menu == "start":
+                # A room opens with two seats unless the host asked for three or
+                # four: the existing two-player table stays exactly what it was.
+                # The menu form posts the width; a plain link may also name it.
+                wanted = form.get("seats") or request.query_params.get("seats", "2")
+                if wanted not in {str(count) for count in range(2, seat_model.MAX_SEATS + 1)}:
+                    return RedirectResponse("/?menu=invalid-seats", status_code=303)
+                code = await run_in_threadpool(rooms.start, seat_model.SEAT_ORDER[:int(wanted)])
+            else:
+                code = form.get("code", "").strip()
             access = await run_in_threadpool(rooms.lookup, code)
             legacy_player = invite_players.get(code) if not access else None
             if not access and legacy_player is None:
+                # Not a seat of any room, not a legacy seat: nothing is granted.
                 return RedirectResponse("/?menu=invalid", status_code=303)
-            setup = menu == "start" or bool(access and access[1] == "guest")
+            seat = access[1] if access else legacy_player
+            if access and seat not in access[2]:
+                # The code resolves to a seat the room itself does not have.
+                return RedirectResponse("/?menu=invalid", status_code=303)
+            if access and busy_seat(seat, request, access[0]):
+                return RedirectResponse("/?menu=full", status_code=303)
+            joined.add(seat)
+            # A joining player is handed the table's first-play setup; the host and any
+            # other seat that already has a character land straight on the table.
+            setup = menu == "start" or seat != seat_model.HOST
             response = RedirectResponse("/?play=1&setup=1" if setup else "/?play=1", status_code=303)
             if access:
                 response.set_cookie(ROOM_COOKIE, code, httponly=True, samesite="strict",
@@ -504,36 +658,156 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
     def voice_code():
         return FileResponse(ROOT / "room-voice.js", media_type="text/javascript")
 
+    @app.get("/api/voice/narrator")
+    def narrator_choice(request: Request):
+        player_for(request)
+        return {"name": active_narrator(), "choices": gemini_voice_choices()}
+
+    @app.post("/api/voice/narrator")
+    def set_narrator(command: Narrator, request: Request):
+        player_for(request)
+        voice_preference["name"] = command.name.strip().lower()
+        return {"name": active_narrator(), "choices": gemini_voice_choices()}
+
+    @app.get("/api/stt")
+    def stt_status(request: Request):
+        """Tell the client which microphone engine to use before it opens a device."""
+        player_for(request)
+        return {"available": stt_available(), "model": STT_MODEL, "language": STT_LANGUAGE}
+
+    @app.post("/api/stt")
+    async def stt_clip(request: Request):
+        """Transcribe one short recorded clip. Browser STT is only the fallback."""
+        player_for(request)
+        if not same_origin(request):
+            raise HTTPException(403, "İstek bu masadan gelmedi.")
+        content_type = request.headers.get("content-type", "")
+        if not (stt_base_type(content_type).startswith("audio/")
+                or stt_base_type(content_type) == "application/octet-stream"):
+            raise HTTPException(415, "Ses kaydı bekleniyor.")
+        payload = bytearray()
+        async for chunk in request.stream():
+            payload.extend(chunk)
+            if len(payload) > STT_MAX_AUDIO_BYTES:
+                raise HTTPException(413, "Ses kaydı çok uzun.")
+        started = monotonic()
+        try:
+            text = await run_in_threadpool(transcribe_clip, bytes(payload), content_type)
+        except STTNoSpeech as error:
+            # 422, not 503: an empty clip is a normal outcome, not a service failure.
+            raise HTTPException(422, str(error)) from error
+        except STTUnavailable as error:
+            raise HTTPException(503, str(error)) from error
+        return {"text": text, "provider": "groq", "model": STT_MODEL,
+                "seconds": round(monotonic() - started, 3)}
+
     @app.get("/scene-art.jpg")
     def scene_art():
         return FileResponse(ROOT / "REFERENCES" / "2026-12-08" / "V05.jpg")
 
+    @app.get("/art/{name}")
+    def artwork(name: str):
+        if name not in ART_FILES:
+            raise HTTPException(404, "Görsel bulunamadı.")
+        return FileResponse(ROOT / "art" / name, media_type="image/jpeg",
+                            headers={"Cache-Control": "public, max-age=3600"})
+
     @app.get("/karanlik-gecit.png")
     def passage_art():
-        return FileResponse(ROOT / "art" / "karanlik-gecit.png")
+        return FileResponse(ROOT / "art" / ART_FILES[0], media_type="image/jpeg")
 
     @app.get("/oyuncu-portreleri.png")
     def portraits():
-        return FileResponse(ROOT / "art" / "oyuncu-portreleri.png")
+        return FileResponse(ROOT / "art" / ART_FILES[1], media_type="image/jpeg")
+
+    @app.get("/room-journal.js")
+    def journal_code():
+        return FileResponse(ROOT / "room-journal.js", media_type="text/javascript",
+                            headers={"Cache-Control":"no-store"})
+
+    @app.get("/room-dice.js")
+    def dice_code():
+        return FileResponse(ROOT / "room-dice.js", media_type="text/javascript",
+                            headers={"Cache-Control":"no-store"})
+
+    @app.get("/room-hud.js")
+    def hud_code():
+        return FileResponse(ROOT / "room-hud.js", media_type="text/javascript",
+                            headers={"Cache-Control":"no-store"})
+
+    @app.get("/api/seat-live")
+    def seat_live(request: Request):
+        # A refused upgrade may reach a browser as 1006. Reveal only its own seat.
+        player = player_for(request)
+        room = getattr(request.state, "local_room", None)
+        return {"occupied": seat_model.occupied(room["id"] if room else FIXED_ROOM_KEY, player)}
+
+    @app.post("/api/journal")
+    def journal(request: Request, command: JournalCommand):
+        actor = player_for(request)
+        if not same_origin(request) or not request.headers.get("x-vaelthar-seat"):
+            raise HTTPException(403, "Bu masada oturum açmalısın.")
+        if (actor == "dm") != (command.panel == "dm"):
+            raise HTTPException(403, "Bu deftere erişimin yok.")
+        try:
+            if command.op == "create":
+                campaign.create(actor, command.fields)
+            elif command.op != "read":
+                campaign.manage(actor, command.version, command.op, command.key, command.value)
+            return campaign.projection(actor)
+        except PermissionError:
+            raise HTTPException(403, "Yetkin yok.") from None
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from None
 
     @app.post("/api/join")
-    def join(command: Join, response: Response):
+    def join(command: Join, request: Request, response: Response):
         player = invite_players.get(command.code)
         if player is None:
+            # A code that is not one of *this table's* seats resolves to nothing at
+            # all: another room's code, a fifth seat, a guess.
             raise HTTPException(401, "Oda kodu geçersiz.")
+        if busy_seat(player, request):
+            raise HTTPException(409, "Bu koltuk şu anda bağlı. Önce o cihazdan ayrıl.")
+        joined.add(player)
         response.set_cookie(COOKIE, tokens[player], httponly=True, samesite="strict", secure=lan_ip is not None)
         response.delete_cookie(ROOM_COOKIE)
         return {"player": player, "label": PLAYERS[player]}
 
+    @app.post("/api/leave")
+    def leave(request: Request, response: Response):
+        """Release this seat: no presence, no live socket, no repeated greeting.
+
+        The room code stays valid for a later re-join (that is what makes a dropped
+        phone recoverable), but the seat is marked empty again so the table sees
+        who is actually sitting there.
+        """
+        player = player_for(request)
+        joined.discard(player)
+        notify_ws({"type": "seats", "scene_id": "alley"})
+        response.delete_cookie(COOKIE)
+        response.delete_cookie(ROOM_COOKIE)
+        return {"left": player, "label": PLAYERS[player]}
+
     @app.get("/api/state")
     def state(request: Request):
         player = player_for(request)
+        # Loading the table is what "sitting at it" means: the seat is present from
+        # the first state read until it explicitly leaves.
+        joined.add(player)
         scenes = []
-        for scene_id, (title, _) in SCENES.items():
+        presence = joined | set(ws_clients.values())
+        for scene_id, title in SCENES.items():
+            if not scene_audience(scene_id) or (player != "dm" and player not in scene_audience(scene_id)):
+                continue
             try:
                 scene = scoped_scene(scene_id)
                 view = {"hp": None, "events": [], "can_attack": False} if player == "dm" else store.view(scene, player)
-                view["messages"] = [describe_message(message) for message in store.table_messages(scene, player)]
+                stored = [describe_message(message) for message in store.table_messages(scene, player)]
+                # Two streams, two surfaces: the story box only ever sees in-fiction
+                # messages, and off-table lines go to their own panel.
+                view["messages"] = [message for message in stored if message.get("channel") != "table"]
+                view["ooc"] = [message for message in stored if message.get("channel") == "table"]
             except PermissionError:
                 continue
             projection = {"id": scene_id, "title": title,
@@ -570,10 +844,21 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                         view["initiative"] = PACING_HINT
         shared = next((view["rules"]["party"] for view in scenes if view["id"] == "alley"), ())
         names = PLAYERS | {member["id"]: member["name"] for member in shared}
+        for member in shared:
+            # The HUD draws one card per seat: which portrait it uses and whether
+            # anybody is sitting there yet is server data, not a client guess.
+            member["art"] = seat_model.art(member["id"])
+            member["present"] = member["id"] in presence
         for view in scenes:
             for message in view["messages"]:
                 message["speaker"] = names[message["author"]]
-        result = {"player": player, "label": names[player], "scenes": scenes, "ai_dm": decide is not None}
+            for message in view["ooc"]:
+                message["speaker"] = names[message["author"]]
+        result = {"player": player, "label": names[player], "scenes": scenes, "ai_dm": decide is not None,
+                  "state_version": store.state_version(),
+                  "seats": [{"id": seat, "label": PLAYERS[seat], "art": seat_model.art(seat),
+                             "present": seat in presence, "you": seat == player} for seat in roster],
+                  "capacity": {"seats": len(roster), "max": seat_model.MAX_SEATS, "joined": len(presence)}}
         room = getattr(request.state, "local_room", None)
         if room:
             result["local_room"] = room
@@ -581,7 +866,8 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         return result
 
     def can_use_darius_dialogue(scene, events):
-        return has_darius_dialogue(scene.scene_id, events) and store.npc_can_speak(scene, "companion_darius")
+        return (has_darius_dialogue(scene.scene_id, events) and store.npc_can_speak(scene, "companion_darius")
+                and campaign.can_speak(scene,"companion_darius"))
 
     def visible_scene(scene_id: str, player: str) -> tuple[Scene, dict]:
         scene = scoped_scene(scene_id)
@@ -609,11 +895,12 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             raise HTTPException(403, "Bu kayıt DM yetkisi gerektiriyor.")
         if command.request_key.startswith(("internal-adventure:", "internal-relation:", "internal-world:")):
             raise HTTPException(422, "Bu kayıt anahtarı maceraya ayrılmış.")
-        if scene_id not in SCENES:
+        if not known_scene(scene_id):
             raise HTTPException(404, "Sahne bulunamadı.")
-        if command.audience is not None and not set(command.audience) <= (set(PLAYERS) - {"dm"}):
+        if command.audience is not None and not set(command.audience) <= set(roster):
             raise HTTPException(422, "Geçersiz kayıt kapsamı.")
         try:
+            campaign.check_public(command.content)
             if relation := command.relationship:
                 scene = scoped_scene(scene_id)
                 if (command.kind != "fact" or command.level != 3 or command.world_shared
@@ -642,7 +929,7 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
     @app.get("/api/scenes/{scene_id}/memory")
     def recall(scene_id: str, request: Request, q: Annotated[str, Field(max_length=300)] = ""):
         player = player_for(request)
-        if scene_id not in SCENES:
+        if not known_scene(scene_id):
             raise HTTPException(404, "Sahne bulunamadı.")
         scene = scoped_scene(scene_id)
         if player != "dm":
@@ -660,30 +947,50 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             raise HTTPException(422, "Masa mesajı boş olamaz.")
         try:
             scene = scoped_scene(scene_id)
+            try:
+                campaign.check_public(text,*command.alternatives)
+            except ValueError:
+                raise HTTPException(409, "Bu anlatım masaya açık değil.") from None
             if command.request_key.startswith(("internal-turn:", "internal-adventure:", "internal-rules:")):
                 raise HTTPException(422, "Geçersiz istek anahtarı.")
             managed = getattr(request.state, "local_room", None) is not None
             if command.local and (not managed or scene_id != "alley" or command.spoken
                                   or text not in LOCAL_ADVENTURE_ACTIONS):
                 raise HTTPException(422, "Bu girdi yerel macera hamlesi olarak kullanılamaz.")
-            if command.spoken and (command.channel == "table"
-                                   or words(text) in QUIET
+            if command.spoken and (words(text) in QUIET
                                    or words(text).replace(" ", "") in {"haha", "hahaha", "hehe", "hehehe"}):
-                store.table_messages(scene, player)
-                return {"kind": "ignored"}
+                # Microphone noise, not a table message: nothing is stored and the
+                # client says why instead of pretending the DM dropped it.
+                return {"kind": "ignored", "message": "Konuşma algılanmadı; bu söz masaya gönderilmedi."}
+            if command.channel == "table":
+                # Off-table lines (spoken or typed) are their own channel: stored with
+                # channel="table", never fed to the DM as an in-fiction instruction and
+                # never written into the story narration box. The old code only caught
+                # the *spoken* case and relied on a client-side "OOC " text prefix for
+                # typed lines, so a spoken off-table remark became ordinary table talk
+                # and the DM answered it in character.
+                said = OOC_PREFIX.sub("", text).strip() or text
+                with turn_lock:
+                    entry = store.post_table_message(scene, player, command.request_key, said,
+                                                     revoke_attack=False, channel="table")
+                notify_ws({"type": "refresh", "scene_id": scene_id})
+                return {**describe_message(entry), "outside": True}
             # The turn lock only guards short state reads and atomic writes. The DM
             # decision is a blocking model call (12-35 s); holding the lock across it
             # stalled every other turn, roll and combat request in the room.
             with turn_lock:
                 entry = store.post_table_message(scene, player, command.request_key, text,
+                                                 manual=campaign.manual if player=="dm" else None,
                                                  revoke_attack=decide is not None and player != "dm" and not OOC.search(text))
                 answered = (decide is None or player == "dm" or bool(OOC.search(text))
                             or store.has_table_reply(scene, f"internal-turn:{entry['id']}"))
+            note = None
             if not answered:
                 try:
                     turn = build_turn(store, scene, player, text,
                                       spoken=command.spoken, alternatives=tuple(command.alternatives),
-                                      current_message_id=entry["id"])
+                                      current_message_id=entry["id"],
+                                      v4_public_context=v4_public_context(store, scene))
                     if (turn.adventure and turn.adventure.ending
                             and turn.intent.kind not in {"npc_speech", "question"}):
                         raise HTTPException(409, "Macera sona erdi. Sonrasını NPC'lerle konuşabilirsin.")
@@ -693,8 +1000,12 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                         option.attack != intent.attack or option.target_id != intent.target_id
                         for option in alternates
                     )
-                    decision = (Decision("Saldırmak istediğini duydum. Kimi hedefliyorsun?")
-                                if unclear_attack else (local_adventure_dm if command.local else decide)(turn))
+                    if unclear_attack:
+                        decision = Decision("Saldırmak istediğini duydum. Kimi hedefliyorsun?")
+                    elif campaign.reserved(turn):
+                        decision = Decision("Bu hamle için açık bir beyan gerekiyor.")
+                    else:
+                        decision = (local_adventure_dm if command.local else decide)(turn)
                 except InvalidDMResponse:
                     if not managed:
                         raise HTTPException(503, "DM geçerli bir yanıt veremedi. Aynı hamleyi yeniden gönderebilirsin.") from None
@@ -704,6 +1015,7 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                     if managed:
                         detail += " İstersen Yerel hamleler ile devam edebilirsin."
                     raise HTTPException(503, detail) from None
+                decision = validate_turn(turn, decision)
                 permitted = (not (turn.adventure and turn.adventure.ending)
                              and decision.allow_attack and turn.attack_odds is not None
                              and turn.intent.attack and turn.intent.target_id == decision.target_id)
@@ -712,16 +1024,31 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                     step, risk, _ = move
                     if step != "withdraw":
                         move = (step, risk, True)
+                # A canned fallback and a verbatim repeat both look like "the DM ignored
+                # me" on screen, so the table is told which one happened.
+                if getattr(decision, "fallback", False):
+                    note = "Yerel DM yedeği: bu yanıt modelden gelmedi."
+                if note is None and not campaign.reserved(turn):
+                    previous = [message["text"] for message in store.table_messages(scene, player)
+                                if message["author"] == "dm"]
+                    if previous and previous[-1] == decision.narration:
+                        note = "DM önceki cümlesini aynen tekrarladı; model yanıtı gelmedi."
                 with turn_lock:
                     # record_dm_decision re-checks internal-turn:<id> itself, so a
                     # duplicate retry cannot double-apply an approval.
-                    store.record_dm_decision(scene, player, entry["id"], decision.narration,
-                                             decision.target_id if permitted else None, move)
-                schedule_prewarm(scene_id, decision.narration)
+                    result = store.record_dm_decision(
+                        scene, player, entry["id"], decision.narration,
+                        decision.target_id if permitted else None, move,
+                        adjudicate=lambda db, line: campaign.adjudicate(db, turn, line))
+                if result:
+                    schedule_prewarm(scene_id, result)
             notify_ws({"type": "refresh", "scene_id": scene_id})
             if hasattr(request.state, "playtest"):
                 request.state.playtest.update(entry_id=entry["id"])
-            return describe_message(entry)
+            payload = describe_message(entry)
+            if note:
+                payload["dm_note"] = note
+            return payload
         except PermissionError:
             raise HTTPException(404, "Sahne bulunamadı.") from None
         except ValueError:
@@ -791,6 +1118,7 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         scene, _ = mechanics_scene(scene_id, request, dm_only=True)
         with turn_lock:
             try:
+                campaign.check_public(command.stakes, command.success, command.failure)
                 result = store.rules.offer(scene, command.request_key, command.model_dump(exclude={"request_key"}))
             except ValueError as error:
                 raise HTTPException(409, str(error)) from None
@@ -848,11 +1176,15 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
     @app.get("/api/scenes/{scene_id}/narration/{message_id}.wav")
     async def spoken_narration(scene_id: str, message_id: int, request: Request, part: int | None = None):
         player = player_for(request)
-        if scene_id not in SCENES:
+        if not known_scene(scene_id):
             raise HTTPException(404, "Ses bulunamadı.")
         text = await run_in_threadpool(store.narration_text, scoped_scene(scene_id), player, message_id)
         if text is None:
             raise HTTPException(404, "Ses bulunamadı.")
+        try:
+            await run_in_threadpool(campaign.check_public, text)
+        except ValueError:
+            raise HTTPException(404, "Ses bulunamadı.") from None
         segments = None
         if part is not None:
             chunks = split_voice_chunks(text, scene_id, directed=True)
@@ -870,7 +1202,8 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         return Response(audio, media_type="audio/wav", headers={"X-Voice-Provider": provider})
 
     @app.post("/api/scenes/{scene_id}/voice-floor")
-    async def take_voice_floor(scene_id: str, request: Request):
+    async def take_voice_floor(scene_id: str, request: Request,
+                               through: Annotated[int | None, Query(ge=0)] = None):
         nonlocal ws_loop
         if ws_loop is None:
             ws_loop = get_running_loop()
@@ -879,9 +1212,19 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             messages = await run_in_threadpool(store.table_messages, scoped_scene(scene_id), player)
         except PermissionError:
             raise HTTPException(404, "Sahne bulunamadı.") from None
-        cancel_prewarm(scene_id)
-        voice_floor[scene_id] = {"token": secrets.token_urlsafe(9),
-                                 "after": messages[-1]["id"] if messages else 0}
+        # A slow microphone request can arrive after the next DM reply.
+        # Bound it by both the caller's observed turn and the authorized scene.
+        latest = messages[-1]["id"] if messages else 0
+        after = latest if through is None else min(through, latest)
+        if after < voice_floor.get(scene_id, {}).get("after", 0):
+            return {"ok": True}
+        if after == latest:
+            cancel_prewarm(scene_id)
+        # The floor is the table's, not a seat's: one person speaks at a time. The
+        # holder is recorded so the HUD can name them and so two seats cannot both
+        # believe they hold the floor.
+        voice_floor[scene_id] = {"token": secrets.token_urlsafe(9), "after": after,
+                                 "seat": player, "label": PLAYERS[player]}
         signal = voice_waiters.pop(scene_id, None)
         if signal:
             signal.set()
@@ -907,9 +1250,20 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         except HTTPException:
             await websocket.close(code=4401)
             return
+        # One chair, one live socket. A second connection holding the same seat code
+        # is refused (4409) instead of quietly sharing the seat: it would receive that
+        # seat's frames and could speak for it. A phone that dropped has no socket any
+        # more, so its owner reconnects normally.
+        room = getattr(websocket.state, "local_room", None)
+        room_key = (room or {}).get("id") or FIXED_ROOM_KEY
+        if seat_model.occupied(room_key, player):
+            await websocket.close(code=4409)
+            return
         await websocket.accept()
         ws_clients[websocket] = player
         ws_narration_demand[websocket] = False
+        seat_model.occupy(room_key, player)
+        joined.add(player)
         try:
             while True:
                 frame = await websocket.receive()
@@ -929,6 +1283,11 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         finally:
             ws_clients.pop(websocket, None)
             ws_narration_demand.pop(websocket, None)
+            seat_model.release(room_key, player)
+            # A closed socket is not a sign-out: the seat keeps its "present" flag
+            # (that is what makes a reconnect land in the same chair), but every
+            # HUD hears that the live connection count changed.
+            notify_ws({"type": "seats", "scene_id": "alley"})
 
     @app.get("/api/scenes/{scene_id}/voice-floor")
     async def hear_voice_floor(scene_id: str, request: Request, after: str = ""):
@@ -1038,6 +1397,7 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
 def main():
     import uvicorn
 
+    applied = load_local_env(ROOT / ".env")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", type=Path, default=Path("local-room.sqlite"))
     parser.add_argument("--port", type=int, default=8765)
@@ -1048,6 +1408,8 @@ def main():
     parser.add_argument("--world-id", default=default.world_id)
     parser.add_argument("--campaign-id", default=default.campaign_id)
     parser.add_argument("--session-id", default=default.session_id)
+    parser.add_argument("--table-seats", type=int, choices=(2,3,4), default=2, help="Fixed table size")
+    parser.add_argument("--dm-desk", action="store_true", help="Enable a separate DM invite for the fixed table")
     parser.add_argument("--adventure", action="store_true", help="Play the Karanlik Gecit mini-adventure")
     model_options = parser.add_mutually_exclusive_group()
     model_options.add_argument("--ollama-model", help="Installed model on local Ollama")
@@ -1076,7 +1438,14 @@ def main():
     if not all(REFERENCE.fullmatch(value) for value in scope_ids):
         parser.error("World, campaign and session identifiers must be lowercase local IDs")
     room_scope = Scene(*scope_ids, "alley")
-    codes = {player: secrets.token_urlsafe(18) for player in PLAYERS}
+    # Legacy default, optional fixed table with a separate non-player desk.
+    codes = {player: secrets.token_urlsafe(18) for player in seat_model.SEAT_ORDER[:args.table_seats]}
+    if args.dm_desk:
+        from getpass import getpass
+        code = getpass("Özel DM daveti (16–128 karakter, oyuncularla paylaşma): ").strip()
+        if not 16 <= len(code) <= 128 or code in codes.values():
+            parser.error("Geçersiz DM daveti.")
+        codes["dm"] = code
     decide = local_dm
     if args.cloud_dm:
         from cloud_dm import cloud_chat
@@ -1097,8 +1466,12 @@ def main():
                      lan_ip=lan_ip)
     host, scheme = (lan_ip, "https") if lan_ip else ("127.0.0.1", "http")
     print(f"Vaelthar {scheme}://{host}:{args.port}", flush=True)
+    if applied:
+        # Names only: a value must never reach a terminal or a log file.
+        print("Yerel .env: " + ", ".join(sorted(applied)), flush=True)
     for player, code in codes.items():
-        print(f"{PLAYERS[player]}: {code}", flush=True)
+        if player != "dm":
+            print(f"{PLAYERS[player]}: {code}", flush=True)
     uvicorn.run(app, host=host, port=args.port, ssl_certfile=args.tls_cert, ssl_keyfile=args.tls_key)
 
 

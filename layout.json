@@ -1,0 +1,468 @@
+{
+  "requested": {
+    "width": 1366,
+    "height": 768
+  },
+  "join": 200,
+  "continue": "none",
+  "layout": {
+    "viewport": {
+      "width": 1366,
+      "height": 768
+    },
+    "document": {
+      "scrollWidth": 1366,
+      "scrollHeight": 768
+    },
+    "hud": {
+      "top": 28,
+      "left": 28,
+      "right": 1338,
+      "bottom": 81,
+      "width": 1310,
+      "height": 53,
+      "scrollWidth": 1310,
+      "clientWidth": 1310,
+      "scrollHeight": 53,
+      "clientHeight": 53,
+      "overflowX": "visible",
+      "overflowY": "visible",
+      "flexWrap": "nowrap",
+      "display": "flex",
+      "inViewport": true
+    },
+    "hudLeft": {
+      "top": 28,
+      "left": 28,
+      "right": 826,
+      "bottom": 81,
+      "width": 798,
+      "height": 53,
+      "scrollWidth": 798,
+      "clientWidth": 798,
+      "scrollHeight": 53,
+      "clientHeight": 53,
+      "overflowX": "visible",
+      "overflowY": "visible",
+      "flexWrap": "nowrap",
+      "display": "flex",
+      "inViewport": true
+    },
+    "brand": {
+      "top": 28,
+      "left": 28,
+      "right": 176,
+      "bottom": 81,
+      "width": 148,
+      "height": 53,
+      "scrollWidth": 146,
+      "clientWidth": 146,
+      "scrollHeight": 51,
+      "clientHeight": 51,
+      "overflowX": "visible",
+      "overflowY": "visible",
+      "flexWrap": "nowrap",
+      "display": "flex",
+      "inViewport": true
+    },
+    "nav": {
+      "top": 35,
+      "left": 182,
+      "right": 722,
+      "bottom": 75,
+      "width": 541,
+      "height": 40,
+      "scrollWidth": 539,
+      "clientWidth": 539,
+      "scrollHeight": 38,
+      "clientHeight": 38,
+      "overflowX": "hidden",
+      "overflowY": "hidden",
+      "flexWrap": "nowrap",
+      "display": "flex",
+      "inViewport": true
+    },
+    "capNav": {
+      "top": 40,
+      "left": 436,
+      "right": 716,
+      "bottom": 70,
+      "width": 281,
+      "height": 30,
+      "scrollWidth": 281,
+      "clientWidth": 281,
+      "scrollHeight": 30,
+      "clientHeight": 30,
+      "overflowX": "visible",
+      "overflowY": "visible",
+      "flexWrap": "nowrap",
+      "display": "flex",
+      "inViewport": true
+    },
+    "sceneTabs": {
+      "top": 40,
+      "left": 188,
+      "right": 425,
+      "bottom": 70,
+      "width": 237,
+      "height": 30,
+      "scrollWidth": 237,
+      "clientWidth": 237,
+      "scrollHeight": 30,
+      "clientHeight": 30,
+      "overflowX": "visible",
+      "overflowY": "visible",
+      "flexWrap": "nowrap",
+      "display": "flex",
+      "inViewport": true
+    },
+    "dm": {
+      "top": 33,
+      "left": 834,
+      "right": 1072,
+      "bottom": 77,
+      "width": 238,
+      "height": 44,
+      "scrollWidth": 236,
+      "clientWidth": 236,
+      "scrollHeight": 42,
+      "clientHeight": 42,
+      "overflowX": "visible",
+      "overflowY": "visible",
+      "flexWrap": "nowrap",
+      "display": "flex",
+      "inViewport": true
+    },
+    "party": {
+      "top": 33,
+      "left": 1080,
+      "right": 1338,
+      "bottom": 77,
+      "width": 258,
+      "height": 44,
+      "scrollWidth": 256,
+      "clientWidth": 256,
+      "scrollHeight": 42,
+      "clientHeight": 42,
+      "overflowX": "visible",
+      "overflowY": "visible",
+      "flexWrap": "nowrap",
+      "display": "flex",
+      "inViewport": true
+    },
+    "hudRight": {
+      "top": 33,
+      "left": 1080,
+      "right": 1338,
+      "bottom": 77,
+      "width": 258,
+      "height": 44,
+      "scrollWidth": 258,
+      "clientWidth": 258,
+      "scrollHeight": 44,
+      "clientHeight": 44,
+      "overflowX": "visible",
+      "overflowY": "visible",
+      "flexWrap": "nowrap",
+      "display": "flex",
+      "inViewport": true
+    },
+    "stage": {
+      "top": 89,
+      "left": 28,
+      "right": 1338,
+      "bottom": 536,
+      "width": 1310,
+      "height": 447,
+      "scrollWidth": 1310,
+      "clientWidth": 1310,
+      "scrollHeight": 447,
+      "clientHeight": 447,
+      "overflowX": "visible",
+      "overflowY": "visible",
+      "flexWrap": "nowrap",
+      "display": "block",
+      "inViewport": true
+    },
+    "narration": {
+      "top": 585,
+      "left": 47,
+      "right": 821,
+      "bottom": 611,
+      "width": 774,
+      "height": 26,
+      "scrollWidth": 774,
+      "clientWidth": 774,
+      "scrollHeight": 26,
+      "clientHeight": 26,
+      "overflowX": "visible",
+      "overflowY": "visible",
+      "flexWrap": "nowrap",
+      "display": "block",
+      "inViewport": true
+    },
+    "dock": {
+      "top": 560,
+      "left": 1055,
+      "right": 1338,
+      "bottom": 652,
+      "width": 283,
+      "height": 92,
+      "scrollWidth": 283,
+      "clientWidth": 283,
+      "scrollHeight": 92,
+      "clientHeight": 92,
+      "overflowX": "visible",
+      "overflowY": "visible",
+      "flexWrap": "nowrap",
+      "display": "flex",
+      "inViewport": true
+    },
+    "controlStatus": {
+      "top": 660,
+      "left": 28,
+      "right": 1338,
+      "bottom": 740,
+      "width": 1310,
+      "height": 80,
+      "scrollWidth": 1310,
+      "clientWidth": 1310,
+      "scrollHeight": 80,
+      "clientHeight": 80,
+      "overflowX": "visible",
+      "overflowY": "visible",
+      "flexWrap": "wrap",
+      "display": "flex",
+      "inViewport": true
+    },
+    "narratorLine": {
+      "top": 0,
+      "left": 0,
+      "right": 0,
+      "bottom": 0,
+      "width": 0,
+      "height": 0,
+      "scrollWidth": 0,
+      "clientWidth": 0,
+      "scrollHeight": 0,
+      "clientHeight": 0,
+      "overflowX": "visible",
+      "overflowY": "visible",
+      "flexWrap": "nowrap",
+      "display": "none",
+      "inViewport": true
+    },
+    "navRows": 1,
+    "capRows": 1,
+    "partyRows": 1,
+    "chips": [
+      {
+        "text": "Anlatı 2 bölüm · Charon",
+        "top": 660,
+        "bottom": 683,
+        "inViewport": true
+      },
+      {
+        "text": "Dinliyorum · 0.021 RMS",
+        "top": 660,
+        "bottom": 683,
+        "inViewport": true
+      },
+      {
+        "text": "Mesaj masaya ulaştı.",
+        "top": 660,
+        "bottom": 683,
+        "inViewport": true
+      },
+      {
+        "text": "Köşedeki fener kısık yan",
+        "top": 687,
+        "bottom": 740,
+        "inViewport": true
+      }
+    ],
+    "micStatus": {
+      "top": 638,
+      "left": 1129,
+      "right": 1338,
+      "bottom": 652,
+      "width": 209,
+      "height": 14,
+      "scrollWidth": 209,
+      "clientWidth": 209,
+      "scrollHeight": 14,
+      "clientHeight": 14,
+      "overflowX": "visible",
+      "overflowY": "visible",
+      "flexWrap": "nowrap",
+      "display": "block",
+      "inViewport": true
+    },
+    "turnStatus": {
+      "top": 660,
+      "left": 360,
+      "right": 501,
+      "bottom": 683,
+      "width": 141,
+      "height": 23,
+      "scrollWidth": 139,
+      "clientWidth": 139,
+      "scrollHeight": 21,
+      "clientHeight": 21,
+      "overflowX": "visible",
+      "overflowY": "visible",
+      "flexWrap": "nowrap",
+      "display": "block",
+      "inViewport": true
+    },
+    "bodyOverflow": "visible",
+    "hudDump": [
+      {
+        "tag": "div",
+        "id": null,
+        "cls": "hud-left",
+        "width": 798,
+        "top": 28,
+        "text": "V VAELTHAR KÜLLERİN MİRASI ORTAK MASA ÖZEL SAHNE · YALNIZ SEN Karakter Eşyalar Zar Günlük "
+      },
+      {
+        "tag": "div",
+        "id": null,
+        "cls": "brand-chip",
+        "width": 148,
+        "top": 28,
+        "text": "V VAELTHAR KÜLLERİN MİRASI"
+      },
+      {
+        "tag": "nav",
+        "id": null,
+        "cls": "sigil-nav",
+        "width": 541,
+        "top": 35,
+        "text": "ORTAK MASA ÖZEL SAHNE · YALNIZ SEN Karakter Eşyalar Zar Günlük Masa dışı3"
+      },
+      {
+        "tag": "label",
+        "id": null,
+        "cls": "sigil-button",
+        "width": 98,
+        "top": 42,
+        "text": "☰ PANELLER"
+      },
+      {
+        "tag": "a",
+        "id": "main-menu",
+        "cls": "sigil-button",
+        "width": 0,
+        "top": 0,
+        "text": "Ana menü"
+      },
+      {
+        "tag": "div",
+        "id": null,
+        "cls": "dm-medallion",
+        "width": 238,
+        "top": 33,
+        "text": "OY OYUN YÖNETİCİSİ Son söz · DM anlatıyor, ikinci bölüm hazırlanıyor"
+      },
+      {
+        "tag": "div",
+        "id": null,
+        "cls": "hud-right",
+        "width": 258,
+        "top": 33,
+        "text": "Öncü · Sen 12/12 CAN Yol arkadaşı 10/10 CAN"
+      },
+      {
+        "tag": "div",
+        "id": "party",
+        "cls": "party-strip",
+        "width": 258,
+        "top": 33,
+        "text": "Öncü · Sen 12/12 CAN Yol arkadaşı 10/10 CAN"
+      }
+    ],
+    "navDump": [
+      {
+        "tag": "span",
+        "id": "scene-tabs",
+        "cls": "sigil-group",
+        "width": 237,
+        "top": 40,
+        "text": "ORTAK MASA ÖZEL SAHNE · YALNIZ SEN"
+      },
+      {
+        "tag": "button",
+        "id": null,
+        "cls": "",
+        "width": 85,
+        "top": 40,
+        "text": "ORTAK MASA"
+      },
+      {
+        "tag": "button",
+        "id": null,
+        "cls": "",
+        "width": 150,
+        "top": 40,
+        "text": "ÖZEL SAHNE · YALNIZ SEN"
+      },
+      {
+        "tag": "span",
+        "id": null,
+        "cls": "sigil-sep",
+        "width": 1,
+        "top": 46,
+        "text": ""
+      },
+      {
+        "tag": "span",
+        "id": "cap-nav",
+        "cls": "sigil-group sigil-nav-quiet",
+        "width": 281,
+        "top": 40,
+        "text": "Karakter Eşyalar Zar Günlük Masa dışı3"
+      },
+      {
+        "tag": "button",
+        "id": null,
+        "cls": "",
+        "width": 58,
+        "top": 40,
+        "text": "Karakter"
+      },
+      {
+        "tag": "button",
+        "id": null,
+        "cls": "",
+        "width": 50,
+        "top": 40,
+        "text": "Eşyalar"
+      },
+      {
+        "tag": "button",
+        "id": null,
+        "cls": "",
+        "width": 32,
+        "top": 40,
+        "text": "Zar"
+      },
+      {
+        "tag": "button",
+        "id": null,
+        "cls": "",
+        "width": 51,
+        "top": 40,
+        "text": "Günlük"
+      },
+      {
+        "tag": "button",
+        "id": "ooc-chip",
+        "cls": "",
+        "width": 81,
+        "top": 40,
+        "text": "Masa dışı3"
+      }
+    ]
+  }
+}

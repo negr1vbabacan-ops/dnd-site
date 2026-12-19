@@ -1,8 +1,9 @@
 """Deterministic starter D&D rules and durable room encounters."""
 import json
-from secrets import randbelow
 
 from d20_odds import attack_hits
+from dice import crypto
+from seats import SEAT_ORDER, LABELS as SEAT_LABELS
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS rules_encounters (
@@ -21,11 +22,20 @@ CREATE TABLE IF NOT EXISTS rules_checks (
  scope TEXT PRIMARY KEY REFERENCES scenes(scope), data TEXT NOT NULL
 );
 """
-LABELS = {"onur": "Öncü", "guest": "Yol arkadaşı", "enemy": "Haydut"}
+LABELS = {**SEAT_LABELS, "enemy": "Haydut"}
 ABILITIES = ("str", "dex", "con", "int", "wis", "cha")
+# NPC demeanour as the table can see it. Observable bearing only: no numbers, no
+# hidden intent, and an NPC with no witnessed history carries no label at all
+# (AUTHENTICITY D01-D30: the screen never grades what the characters cannot see).
+NPC_STATES = {"strain": "huzursuz", "trust": "ısınmış", "boundary": "mesafeli", "repair": "yumuşamış"}
+#: Ready-made sheets for the seats a table may have. The two extra seats keep the
+#: same shape as the original pair so the rules engine needs no special case; a
+#: table only ever sees the seats its scene authorizes (see ``_party``).
 SHEETS = {
     "onur": {"hp": 12, "ac": 15, "stats": (3, 1, 2, 0, 0, 0), "weapon": (8, 3), "slots": 0, "potion": 1},
     "guest": {"hp": 10, "ac": 14, "stats": (0, 2, 2, 0, 3, 0), "weapon": (6, 0), "slots": 2, "potion": 1},
+    "p3": {"hp": 11, "ac": 14, "stats": (2, 1, 2, 0, 1, 0), "weapon": (8, 2), "slots": 0, "potion": 1},
+    "p4": {"hp": 9, "ac": 13, "stats": (1, 2, 1, 1, 2, 0), "weapon": (6, 2), "slots": 2, "potion": 1},
 }
 POINT_COSTS = (0, 1, 2, 3, 4, 5, 7, 9)
 SPECIES = {"human": "İnsan", "elf": "Elf"}
@@ -74,6 +84,9 @@ def character_name(party, actor):
 
 
 ENEMY = {"initiative": 1, "hit": 3, "weapon": (6, 1), "save": 1, "edition": 2014}
+
+
+from v4_turn import bounded_check
 
 
 def check_success(die, modifier, dc):
@@ -126,7 +139,10 @@ class RulesRoom:
     def __init__(self, store, d20, die=None):
         self.store = store
         self.d20 = d20
-        self.die = die or (lambda sides: randbelow(sides) + 1)
+        # Fall back to the store's dice source so an injected seed reaches every
+        # roll, not just initiative and attacks.
+        source = getattr(store, "dice", None) or crypto()
+        self.die = die or source.die
 
     @staticmethod
     def _scope(scene):
@@ -142,11 +158,22 @@ class RulesRoom:
         return {"hp": sheet["hp"], "max_hp": sheet["hp"], "potion": sheet["potion"], "slots": sheet["slots"],
                 "stable": False, "dead": False, "prone": False, "dodge": False, "successes": 0, "failures": 0}
 
+    def _table_seats(self, db, scene):
+        """Seats at this table, in canonical order.
+
+        The scene's own audience is the authority: a two-seat room keeps exactly
+        its two seats in the party, and a four-seat room adds the two extra seats
+        without ever showing a seat that was not invited.
+        """
+        row = db.execute("SELECT visible_to FROM scenes WHERE scope=?", (self._scope(scene),)).fetchone()
+        invited = set(json.loads(row["visible_to"])) if row is not None else set()
+        return [seat for seat in SEAT_ORDER if seat in invited and seat in SHEETS]
+
     def _party(self, db, scene):
         stored = db.execute("SELECT player,data FROM rules_characters WHERE world=? AND campaign=?",
                             (scene.world_id, scene.campaign_id))
         state = {row["player"]: json.loads(row["data"]) for row in stored}
-        return {actor: state.get(actor, self._fresh(actor)) for actor in SHEETS}
+        return {actor: state.get(actor, self._fresh(actor)) for actor in self._table_seats(db, scene)}
 
     def adventure_modifier(self, db, scene, actor, ability):
         build = self._party(db, scene)[actor].get("build")
@@ -227,7 +254,8 @@ class RulesRoom:
                 initiative = {actor: (self.d20() + mod, mod) for actor, mod in stats.items()
                               if actor == "enemy" or not party[actor]["dead"]}
                 order = sorted(initiative, key=lambda actor: (-initiative[actor][0], -initiative[actor][1], actor))
-                fight = {"order": order, "index": 0, "round": 1, "position": {"onur": 0, "guest": 0, "enemy": distance},
+                fight = {"order": order, "index": 0, "round": 1,
+                         "position": {**{seat: 0 for seat in party}, "enemy": distance},
                          "enemy_prone": False, "action": False, "bonus": False, "distance": 30, "ended": False,
                          "death_roll": False}
                 db.execute("DELETE FROM attack_permissions WHERE scope=?", (self._scope(scene),))
@@ -262,9 +290,9 @@ class RulesRoom:
             if actor == "enemy":
                 targets = [name for name, pc in party.items() if pc["hp"] > 0]
                 if targets:
-                    target = min(targets, key=lambda name: (abs(fight["position"][name] - fight["position"]["enemy"]), name))
+                    target = min(targets, key=lambda name: (abs(fight["position"].get(name, 0) - fight["position"]["enemy"]), name))
                     pc = party[target]
-                    before, after = fight["position"]["enemy"], fight["position"][target]
+                    before, after = fight["position"]["enemy"], fight["position"].get(target, 0)
                     reach = 15 if fight["enemy_prone"] else 30
                     fight["enemy_prone"] = False
                     gap = abs(before - after)
@@ -337,6 +365,8 @@ class RulesRoom:
             fight["distance"] -= 15
             return f"{character_name(party, player)} ayağa kalktı."
         positions = fight["position"]
+        # A seat that joined while the fight was already running has no position yet.
+        positions.setdefault(player, 0)
         if action == "move":
             if type(feet) is not int or not 1 <= abs(feet) <= 30:
                 raise ValueError("Geçersiz adım.")
@@ -434,13 +464,21 @@ class RulesRoom:
                 pc = self._party(db, scene)[player]
                 if not pc["hp"]:
                     raise ValueError("Bilinçsiz karakter kontrol yapamaz.")
-                modifier = pc.get("build", SHEETS[player])["stats"][ABILITIES.index(check["ability"])]
-                if check["proficient"]:
-                    modifier += 2
+                base = pc.get("build", SHEETS[player])["stats"][ABILITIES.index(check["ability"])]
+                proficiency = 2 if check["proficient"] else 0
+                modifier = base + proficiency
                 die = mode_roll(self.d20, check["advantage"], check["disadvantage"])
                 success = check_success(die, modifier, check["dc"])
+                # mode_roll rolls a single die when both flags agree, so report "normal".
+                mode = ("advantage" if check["advantage"] and not check["disadvantage"]
+                        else "disadvantage" if check["disadvantage"] and not check["advantage"]
+                        else "normal")
                 db.execute("DELETE FROM rules_checks WHERE scope=?", (self._scope(scene),))
-                return {"success": success, "text": check["success"] if success else check["failure"]}
+                # The breakdown travels with the answer so the table can show where the
+                # modifier came from. No check has an equipment component today: armour
+                # and weapon dice come from EQUIPMENT, they never touch ability modifiers.
+                return bounded_check(check, die, success, modifier=modifier, mode=mode,
+                                     parts=(("Temel", base), ("Ustalık", proficiency)))
             return self._record(db, scene, player, key, {"check": True}, once)
 
     def projection(self, scene, player):
@@ -464,8 +502,11 @@ class RulesRoom:
                  **{key: member[key] for key in ("hp", "max_hp", "dead", "stable", "prone", "dodge")}}
                 for actor, member in party.items()
             ]
-            gap = abs(fight["position"][player] - fight["position"]["enemy"]) if pc and not fight["ended"] else None
+            gap = abs(fight["position"].get(player, 0) - fight["position"]["enemy"]) if pc and not fight["ended"] else None
+            states = self.store.memory.relationship_states(scene, player, (player,), database=db)
             return {"party": public_party,
+                    "npcs": [{"id": npc, "state": NPC_STATES[change]}
+                             for npc, change in sorted(states.items()) if change in NPC_STATES],
                     "creator": {"species": SPECIES, "classes": {key: data[0] for key, data in CLASSES.items()},
                                 "backgrounds": BACKGROUNDS, "equipment": {key: data[:2] for key, data in EQUIPMENT.items()},
                                 "costs": POINT_COSTS} if eligible else None,

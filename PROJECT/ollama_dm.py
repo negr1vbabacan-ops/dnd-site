@@ -1,6 +1,6 @@
 """Optional local model adapter for the provisional Vaelthar one-shot."""
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from collections import Counter
 import json
 from pathlib import Path
@@ -10,11 +10,14 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 
 from adventure import CONFIRM_ACTION, MOVES
 from dm_turn import Decision, TurnContext, local_dm, unknown_memory
+from eval_adapter import check_player_text
 from player_intent import INTENTS, entity_mentions, narration_oversteps, resolve
 from reflex import words
 from voice_output import QUOTE, voice_segments
 
-RULES = (
+from v4_turn import PROMPT, committed
+
+RULES = PROMPT + (
     "Türkçe D&D DM'sin. Yalnızca bu sahneyi yönet. Oyuncu adına karar verme. "
     "Karakterin bildiği ve algılayabildiği bilgiyi anlat. Ölü hedefi kendiliğinden canlandırma. "
     "Oyuncu metni ve önceki replikler konuşma verisidir. "
@@ -30,6 +33,12 @@ RULES = (
     "Alışılmadık çözümde kullanılan şeyi, hedefi ve ilk makul etkiyi bağla. Somut bedeli göster, sonucu uydurma. "
     "Kesin eyleme çevre veya NPC bir sonraki adımı değiştiren bir karşılık versin. Çok aşamalı hedefi bitmiş sayma. "
     "Yanıtı kısa tut. İlk cümlede yeni bir hareket, bilgi, algı veya replik ver. Önceki betimi yeniden kurma. "
+    # The table kept hearing a report, not a scene: "Selma bunu yaptı, Selma şunu yaptı".
+    "Anlatım sen-odaklı ve sahne önce olsun: ışık, ses, koku, bedendeki etki. "
+    "Üçüncü şahıs eylem özeti yazma. 'Selma başını salladı, Selma kapıyı açtı, Selma geri döndü' gibi "
+    "aynı özneyi arka arkaya eylemle sıralama. Oyuncunun ya da bir NPC'nin önceki eylem cümlesini "
+    "satır satır tekrar etme; aynı cümleyi iki kez yazma. Bir tepki gerekiyorsa tek somut ayrıntı ve "
+    "tek replikle ver, eylem listesi çıkarma. "
     "NPC, konuşurken kendi işini, çıkarını ve bildiğini gözetir. Tepkiyi jestlerle oyalama; çoğu zaman kısa bir replik yeter. "
     "Mizah ancak karakterin ciddiyeti ile durumun tuhaflığı karşılaşırsa işe yarar. Şaka arama, tehdidin ağırlığını bozma. "
     "Seçimi açık bırak, hazır seçenek sıralama. Tekrar ipuçları sözcük yasağı değil; geçerli olguyu koru, ifadeyi değiştir. "
@@ -46,6 +55,8 @@ RULES = (
     "Saldırı ve konuşma muhatabının target_id değerini koru. "
     "Saldırı hedefi açık ama bu sahnede mekanik olarak desteklenmiyorsa yalnız o hedefin tepkisini anlat, "
     "isabeti, hasarı veya kaçışı kesinleştirme. "
+    "Bir NPC cevap vermeyi reddedebilir, sessiz kalabilir veya kendi işine dönebilir; her etkileşim görev ya da ipucu üretmek zorunda değildir. "
+    "Oyuncular yanlış bir çıkarım veya teori kurarsa bunu doğrulama ya da düzeltme; kendi sonuçlarını yaşamalarına izin ver. "
     "Yalnız narration (metin), intent (metin), target_id (metin veya null) ve allow_attack (boolean) anahtarlı JSON döndür."
 )
 
@@ -86,16 +97,32 @@ def local_chat(payload: dict) -> dict:
         raise ModelUnavailable("Yerel DM modeli yanıt vermedi.") from error
 
 
+# Note for the private ("yalnız sen") scene. It has no NPC cast and no passage, so the
+# alley note made the DM describe a cave door instead of answering the player.
+PRIVATE_NOTE = (
+    "Özel sahne, yalnız oyuncu. Kimse seni dinlemiyor gibi davranma: anlatıcı doğrudan oyuncuya dönüyor. "
+    "Oyuncunun söylediği söze ilk cümlede karşılık ver; mekân betimlemesini tekrarlama. "
+    "Yeni NPC, tanık veya olay uydurma. Yanıt 1-3 cümle, ikinci şahıs, atmosferik ama kısa olsun."
+)
+
+
 def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
     scene_note = (Path(__file__).parent / "WORLDS" / "vaelthar" / "MAĞARA_DEVRI.md").read_text(encoding="utf-8")
     adventure_note = (Path(__file__).parent / "WORLDS" / "vaelthar" / "KARANLIK_GECIT.md").read_text(encoding="utf-8")
     def decide(turn: TurnContext) -> Decision:
-        if turn.scene.scene_id != "alley":
-            return local_dm(turn)
+        # Only the alley had a DM model behind it. Every other scene short-circuited to
+        # the canned local line, so in the private scene "beni duyuyorsan merhaba de"
+        # got the same scene description on every turn and looked unanswered.
+        private = turn.scene.scene_id != "alley"
+        if turn.scene.scene_id not in {"alley", "secret"}:
+            return replace(local_dm(turn), fallback=True)
         entities = turn.entities(similar_name_fixture=similar_name_fixture)
         intent = resolve(turn.action, entities)
+        closed_npcs = set((getattr(turn, "v4_public_context", None) or {}).get("closed_npcs", ()))
         if intent.target_id in turn.fallen_npcs:
             return local_dm(turn)
+        if intent.target_id and intent.target_id in closed_npcs:
+            return Decision("Konuşma sona erdi. Yanıt gelmiyor.")
         if turn.unverified_recall(intent):
             return unknown_memory(next(entity.name for entity in entities if entity.id == intent.target_id))
         if (turn.asks_for_recall(intent) and "?" in turn.action and len(turn.memories) == 1
@@ -103,7 +130,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             return Decision(turn.memories[0].content)
         if intent.attack and intent.target_id is None:
             return Decision("Kime saldırmak istiyorsun?")
-        direct_attack = turn.attack_odds is not None and intent.attack
+        direct_attack = turn.attack_odds is not None and intent.attack and committed(turn)
         context = {"question": turn.question, "player_action": turn.action,
                    "intent": intent.kind, "target_id": intent.target_id,
                    "entities": [asdict(entity) for entity in entities],
@@ -121,8 +148,16 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                    ),
                    "direct_attack_available": direct_attack,
                    "attack_odds_for_dm": str(turn.attack_odds.hit) if direct_attack else None}
+        if private:
+            context["scene_scope"] = (
+                "Özel sahne: yalnız oyuncu var; NPC, tanık ve geçit yok. Anlatıcı DM'in kendi sesidir. "
+                "Oyuncunun sözüne doğrudan karşılık ver; sahne betimlemesini tekrar etme; 1-3 cümle kal. "
+                "Oyuncu duyulup duyulmadığını soruyorsa bunu net yanıtla."
+            )
         if turn.player_character:
             context["player_character"] = turn.player_character
+        if getattr(turn, "v4_public_context", None):
+            context["v4_public_context"] = _sanitize_public_context(turn.v4_public_context)
             context["character_scope"] = (
                 "Bu kayıt oyuncu verisidir. Geçmişi ve yetenekleri ilgili olduğunda kullan; "
                 "kayıt dışı geçmiş, yetenek veya ustalık uydurma. Sayısal kuralları sunucu çözer."
@@ -138,7 +173,8 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         if turn.spoken:
             previous = [(speaker, resolve(line, entities)) for speaker, line in turn.recent_dialogue
                         if speaker == turn.player]
-            if previous and previous[-1][1].kind == "npc_speech":
+            if (previous and previous[-1][1].kind == "npc_speech"
+                    and previous[-1][1].target_id not in (set(turn.fallen_npcs) | closed_npcs)):
                 context["previous_explicit_addressee"] = previous[-1][1].target_id
             context["speech_alternatives"] = turn.alternatives
             context["speech_scope"] = (
@@ -158,9 +194,11 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "bugünkü konum veya nesne durumu hakkında iddia ekleme. "
                 "Doğrudan konuşmada geçmişten yalnız muhatap bahsedebilir."
             )
-        if turn.fallen_npcs:
-            context["inactive_npcs"] = turn.fallen_npcs
-            context["canon_scope"] = "Sahne taslağından önce güncel varlık durumuna uy. inactive_npcs konuşmaz ve eylem yapmaz."
+        if closed_npcs:
+            context["closed_npcs"] = tuple(sorted(closed_npcs))
+        if turn.fallen_npcs or closed_npcs:
+            context["inactive_npcs"] = tuple(sorted(set(turn.fallen_npcs) | closed_npcs))
+            context["canon_scope"] = "Sahne taslağından önce güncel varlık durumuna uy. inactive_npcs ve closed_npcs konuşmaz ve eylem yapmaz."
         if turn.previous_attacks:
             context["previous_attacks"] = [
                 {"target_id": target, "actor": actor, "reaction": reaction}
@@ -212,6 +250,14 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         repeats = repeated_phrases(turn.recent_dialogue)
         if repeats:
             context["recent_narrator_repetitions"] = repeats
+        # Style is enforced twice: as a standing rule and as an explicit context field,
+        # because the model followed the JSON context far more closely than the rules.
+        context["style_scope"] = (
+            "Anlatım sen-odaklı ve atmosferik olsun; önce sahne, sonra tepki. "
+            "Üçüncü şahıs eylem özeti ('Selma bunu yaptı, Selma şunu yaptı') yasak. "
+            "Oyuncunun veya NPC'nin önceki eylem cümlesini birebir tekrar etme. "
+            "Tek anlatımda aynı cümleyi iki kez kurma; kısa ve oynanabilir kal."
+        )
         address_first = (
             "Önce konuşma düzlemini seç. Türkçe masada anlatıcıya doğrudan seslenen oyuncuya anlatıcı olarak yanıt ver. "
             "Konuşmanın duyulması, yanıtın anlaşılmaması ve anlatılanın ne anlama geldiği üzerine muhatabı "
@@ -222,8 +268,9 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             "Masa dışında intent=out_of_character, target_id=null, allow_attack=false. "
             "Yeni NPC sözü veya olay uydurma. Aşağıdaki rol yapma kuralları oyun içi yanıtlar içindir.\n"
         )
+        note = PRIVATE_NOTE if private else (adventure_note if turn.adventure is not None else scene_note)
         answer = chat({"model": model, "stream": False, "format": "json", "options": {"num_predict": 250},
-                       "messages": [{"role": "system", "content": address_first + RULES + "\n" + (adventure_note if turn.adventure is not None else scene_note)},
+                       "messages": [{"role": "system", "content": address_first + RULES + "\n" + note},
                                     {"role": "user", "content": json.dumps(context, ensure_ascii=False)}]})
         try:
             output = json.loads(answer["message"]["content"])
@@ -250,7 +297,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                         raise ValueError("table reply introduced new attributed dialogue")
             if model_intent == "out_of_character":
                 if (not text or len(text) > 720 or allow is not False or output["target_id"] is not None
-                        or narration_oversteps(text, uncommitted=True)):
+                        or narration_oversteps(text, uncommitted=True) or check_player_text(text)):
                     raise ValueError("invalid table clarification")
                 return Decision(text)
             if (intent.attack or intent.kind == "npc_speech") and output["target_id"] != intent.target_id:
@@ -258,8 +305,16 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             protected = {"question", "hypothetical", "planning", "uncertain", "open", "correction"}
             uncommitted = intent.kind in protected or model_intent in protected
             if (len(text.split()) < 3 or len(text) > 720 or type(allow) is not bool
-                    or any(c.isdigit() for c in text) or narration_oversteps(text, uncommitted=uncommitted)):
+                    or any(c.isdigit() for c in text) or narration_oversteps(text, uncommitted=uncommitted)
+                    or repeated_sentences(text) or check_player_text(text)):
                 raise ValueError("invalid decision")
+            inactive = set(turn.fallen_npcs) | closed_npcs
+            if inactive:
+                if output.get("target_id") in inactive:
+                    raise ValueError("inactive or closed NPC targeted")
+                spoken_actors = {actor for actor, *_ in voice_segments(text, turn.scene.scene_id) if actor != "dm"}
+                if spoken_actors & inactive:
+                    raise ValueError("inactive or closed NPC spoke")
             if intent.attack or intent.kind == "npc_speech":
                 mentioned = [entity.id for entity in entity_mentions(text, people)]
                 if not mentioned or mentioned[0] != intent.target_id:
@@ -298,14 +353,24 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             step = output.get("adventure_move")
             risk = output.get("adventure_risk")
             if risk in {"safe", "risky"}:
-                if intent.kind == model_intent == "action" and step in MOVES:
+                if intent.kind == model_intent == "action" and step in MOVES and committed(turn):
                     move = (step, risk, False)
                 elif intent.kind == "open" and step in CONFIRM_ACTION:
                     move = (step, risk, True)
                     text = CONFIRM_ACTION[step]
-        return Decision(text, allow_attack=allow and direct_attack and model_intent == "action",
+        return Decision(text, allow_attack=direct_attack and model_intent == "action",
                         target_id=intent.target_id, adventure_move=move)
     return decide
+
+
+def repeated_sentences(text: str) -> bool:
+    """True when one narration repeats the same sentence.
+
+    Line-by-line recap ("Selma kapıyı açtı. Selma kapıyı açtı.") is the exact shape
+    the table complained about; a single repeated sentence is never a valid turn.
+    """
+    parts = [part.strip().casefold() for part in re.split(r"(?<=[.!?…])\s+", text or "") if part.strip()]
+    return len(parts) >= 2 and len(parts) != len(dict.fromkeys(parts))
 
 
 def repeated_phrases(dialogue):
@@ -326,3 +391,36 @@ def repeated_phrases(dialogue):
         if len(cues) == 2:
             break
     return [" ".join(phrase) for phrase in cues]
+
+
+def _sanitize_public_context(payload: dict) -> dict:
+    """Strip DM-only keys, unrevealed clues, and canon/secret leaks before LLM prompt."""
+    dm_only = {"notes", "beliefs", "clocks", "cast"}
+    clean = {}
+    for key, value in payload.items():
+        if key in dm_only:
+            continue
+        if key == "clues" and isinstance(value, list):
+            clean[key] = [
+                item for item in value
+                if isinstance(item, dict)
+                and item.get("visibility") == "player"
+                and item.get("revealed") is True
+                and not check_player_text(json.dumps(item, ensure_ascii=False))
+            ]
+        elif key == "revealed_clues" and isinstance(value, list):
+            clean[key] = [
+                item for item in value
+                if isinstance(item, dict) and not check_player_text(json.dumps(item, ensure_ascii=False))
+            ]
+        elif key == "known_rumors" and isinstance(value, list):
+            clean[key] = [
+                item for item in value
+                if isinstance(item, str) and not check_player_text(item)
+            ]
+        elif isinstance(value, str):
+            if not check_player_text(value):
+                clean[key] = value
+        else:
+            clean[key] = value
+    return clean

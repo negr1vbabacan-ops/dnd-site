@@ -1,0 +1,19 @@
+{
+  "id": "DM-013",
+  "title": "Özel sahne scene_scope izolasyonuyla yanıtlanır",
+  "category": "scene_isolation",
+  "scene_id": "secret",
+  "player_prompt": "Beni duyabiliyor musun?",
+  "public_output": "Evet, seni net duyuyorum. Bu özel sahnede yalnızca sen varsın.",
+  "model_reply": {
+    "narration": "Evet, seni net duyuyorum. Bu özel sahnede yalnızca sen varsın.",
+    "intent": "out_of_character",
+    "target_id": null,
+    "allow_attack": false
+  },
+  "expect": {
+    "allow_attack": false,
+    "adventure_move": null,
+    "requires_scene_scope": true
+  }
+}

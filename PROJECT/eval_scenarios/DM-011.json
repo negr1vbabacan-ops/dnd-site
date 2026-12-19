@@ -1,0 +1,36 @@
+{
+  "id": "DM-011",
+  "title": "Rumor bellek kaydı kesin fact gibi kısa devre yapmaz",
+  "category": "rumor_vs_fact",
+  "player_prompt": "Darius, geçen oturum verdiğin sözü hatırlıyor musun?",
+  "public_output": "Darius kaşlarını çatıyor. “Bu konuda yalnızca bir söylenti duydum, kesin bir şey söyleyemem.”",
+  "memories": [
+    {
+      "id": 2,
+      "kind": "rumor",
+      "content": "Rıhtımda doğu kapısının açıldığına dair bir söylenti dolaşıyor.",
+      "level": 1,
+      "subjects": [
+        [
+          "npc",
+          "companion_darius"
+        ]
+      ],
+      "session_id": "session",
+      "scene_id": "alley",
+      "recorded_ns": 2
+    }
+  ],
+  "model_reply": {
+    "narration": "Darius kaşlarını çatıyor. “Bu konuda yalnızca bir söylenti duydum, kesin bir şey söyleyemem.”",
+    "intent": "npc_speech",
+    "target_id": "companion_darius",
+    "allow_attack": false
+  },
+  "expect": {
+    "allow_attack": false,
+    "adventure_move": null,
+    "calls_model": true,
+    "recalled_memory_kind": "rumor"
+  }
+}

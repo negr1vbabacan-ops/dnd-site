@@ -130,3 +130,161 @@ class OllamaDMTests(unittest.TestCase):
         self.assertEqual(safe.target_id, "opponent_bandit")
         with self.assertRaises(ModelUnavailable):
             decision("Haydut geri adım atıyor. Selma saldırıyı karşılamak için kılıcını kaldırıyor.")
+
+    def test_closed_npc_short_circuits_without_calling_model(self):
+        turn = replace(
+            self.turn("Selma, kapıyı açar mısın?"),
+            v4_public_context={"closed_npcs": ["guard_selma"]},
+        )
+        decision = make_dm("fixture", lambda _: self.fail("Closed NPC should not call model"))(turn)
+        self.assertEqual(decision.narration, "Konuşma sona erdi. Yanıt gelmiyor.")
+        self.assertFalse(decision.allow_attack)
+        self.assertIsNone(decision.adventure_move)
+
+    def test_closed_or_fallen_npc_cannot_speak_in_model_narration(self):
+        captured = []
+        def chat(payload):
+            captured.append(json.loads(payload["messages"][1]["content"]))
+            return {"message": {"content": json.dumps({
+                "narration": 'Selma "Buradayım." diye sesleniyor.',
+                "intent": "action", "target_id": None, "allow_attack": False,
+            })}}
+
+        turn = replace(
+            self.turn("Etrafa bakıyorum."),
+            v4_public_context={"closed_npcs": ["guard_selma"]},
+        )
+        with self.assertRaises(ModelUnavailable):
+            make_dm("fixture", chat)(turn)
+        self.assertEqual(captured[0]["closed_npcs"], ["guard_selma"])
+        self.assertIn("guard_selma", captured[0]["inactive_npcs"])
+
+    def test_rejects_velutan_and_dm_secrets_leaks(self):
+        for leaked in ("Pell rıhtımda bekliyor.", "Vael-Keth gölgesi geçide düşüyor.", "Velutan haritası ıslanmış."):
+            reply = {"narration": leaked, "intent": "action", "target_id": None, "allow_attack": False}
+            with self.assertRaises(ModelUnavailable):
+                make_dm("fixture", lambda _: {"message": {"content": json.dumps(reply)}})(
+                    self.turn("Etrafa bakıyorum.")
+                )
+
+    def test_direct_attack_authorizes_even_if_model_hesitates_on_allow_attack(self):
+        reply = {
+            "narration": "Haydut bıçağını çekip geri sıçrıyor.",
+            "intent": "action",
+            "target_id": "opponent_bandit",
+            "allow_attack": False,
+        }
+        decision = make_dm("fixture", lambda _: {"message": {"content": json.dumps(reply)}})(
+            self.turn("Hayduda saldırıyorum.")
+        )
+        self.assertTrue(decision.allow_attack)
+        self.assertEqual(decision.target_id, "opponent_bandit")
+
+    def test_uncommitted_hedged_action_never_commits_adventure_move(self):
+        from adventure import StoryState
+        reply = {
+            "narration": "Çanın ipi rüzgârda hafifçe sallanıyor.",
+            "intent": "action",
+            "target_id": None,
+            "allow_attack": False,
+            "adventure_move": "signal",
+            "adventure_risk": "safe",
+        }
+        turn = replace(
+            self.turn("Belki çanı çalarım."),
+            adventure=StoryState(False, False, False, 0, False, "", ""),
+        )
+        decision = make_dm("fixture", lambda _: {"message": {"content": json.dumps(reply)}})(turn)
+        self.assertIsNone(decision.adventure_move)
+
+    def test_ambiguous_or_hedged_attack_never_authorizes_even_if_model_returns_action(self):
+        for action, target in (("Belki saldırırım?", None), ("Hayduda belki saldırırım?", "opponent_bandit")):
+            reply = {
+                "narration": "Haydut elini kabzaya götürüp bekliyor.",
+                "intent": "action",
+                "target_id": target,
+                "allow_attack": True,
+            }
+            with self.subTest(action=action):
+                decision = make_dm("fixture", lambda _: {"message": {"content": json.dumps(reply)}})(
+                    self.turn(action)
+                )
+                self.assertFalse(decision.allow_attack)
+
+    def test_v4_public_context_strips_dm_only_keys_and_leaks(self):
+        captured = []
+        def chat(payload):
+            captured.append(json.loads(payload["messages"][1]["content"]))
+            return {"message": {"content": json.dumps({
+                "narration": "Sis rıhtım taşlarının arasından yükseliyor.",
+                "intent": "action", "target_id": None, "allow_attack": False,
+            })}}
+        dirty_ctx = {
+            "site": "Korvath",
+            "notes": {"dm": "Gizli not"},
+            "beliefs": ["NPC inancı"],
+            "clocks": [{"id": "clk_1"}],
+            "cast": [{"id": "npc_1"}],
+            "clues": [
+                {"id": "c1", "visibility": "dm", "revealed": True, "text": "Gizli ipucu"},
+                {"id": "c2", "visibility": "player", "revealed": False, "text": "Açılmamış ipucu"},
+                {"id": "c3", "visibility": "player", "revealed": True, "text": "Rıhtımda tuz izleri var."},
+            ],
+            "known_rumors": ["Pell dün gece geldi.", "Kuzey kapısı kilitli."],
+            "revealed_clues": [
+                {"kind": "fact", "text": "Vael-Keth mührü bulundu."},
+                {"kind": "fact", "text": "Kasa anahtarı kayıp."},
+            ],
+        }
+        turn = replace(self.turn("Etrafa bakıyorum."), v4_public_context=dirty_ctx)
+        make_dm("fixture", chat)(turn)
+        sent = captured[0]["v4_public_context"]
+        for forbidden_key in ("notes", "beliefs", "clocks", "cast"):
+            self.assertNotIn(forbidden_key, sent)
+        self.assertEqual([c["id"] for c in sent["clues"]], ["c3"])
+        self.assertEqual(sent["known_rumors"], ["Kuzey kapısı kilitli."])
+        self.assertEqual([c["text"] for c in sent["revealed_clues"]], ["Kasa anahtarı kayıp."])
+
+    def test_stale_previous_addressee_dropped_when_npc_closed_or_fallen(self):
+        captured = []
+        def chat(payload):
+            captured.append(json.loads(payload["messages"][1]["content"]))
+            return {"message": {"content": json.dumps({
+                "narration": "Geçitte yalnızca suyun sesi yankılanıyor.",
+                "intent": "question", "target_id": None, "allow_attack": False,
+            })}}
+        turn = replace(
+            self.turn("Peki şimdi ne olacak?"),
+            spoken=True,
+            player="onur",
+            recent_dialogue=(("onur", "Selma, kapıyı açar mısın?"), ("dm", "Selma uzaklaştı.")),
+            v4_public_context={"closed_npcs": ["guard_selma"]},
+        )
+        make_dm("fixture", chat)(turn)
+        self.assertNotIn("previous_explicit_addressee", captured[0])
+
+    def test_out_of_character_reply_rejects_velutan_and_dm_secrets_leaks(self):
+        reply = {
+            "narration": "Az önce Pell ve Vael-Keth hakkında konuşmuştuk.",
+            "intent": "out_of_character",
+            "target_id": None,
+            "allow_attack": False,
+        }
+        with self.assertRaises(ModelUnavailable):
+            make_dm("fixture", lambda _: {"message": {"content": json.dumps(reply)}})(
+                self.turn("Etrafa bakıyorum.")
+            )
+
+    def test_model_cannot_target_closed_or_fallen_npc_when_player_omits_target(self):
+        reply = {
+            "narration": "Geçitteki taşlar ıslak görünüyor.",
+            "intent": "action",
+            "target_id": "guard_selma",
+            "allow_attack": False,
+        }
+        turn = replace(
+            self.turn("Etrafa bakıyorum."),
+            v4_public_context={"closed_npcs": ["guard_selma"]},
+        )
+        with self.assertRaises(ModelUnavailable):
+            make_dm("fixture", lambda _: {"message": {"content": json.dumps(reply)}})(turn)

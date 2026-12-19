@@ -1,4 +1,17 @@
-"""Persistent credentials and dispatch for self-service local tables."""
+"""Persistent credentials and dispatch for self-service local tables.
+
+A room used to be exactly two credentials: the host code and one derived guest
+code. A table now has up to :data:`seats.MAX_SEATS` seats and every seat gets its
+own derived code, so four different people can join with four different codes and
+one seat's code never resolves to another seat.
+
+A room created before seats were explicit (a *legacy* room) keeps the two
+credentials it always had: its rows in ``local_rooms`` are still read first.
+
+Codes stay derived from the host code and are never stored in clear text: the host
+already holds its own code, so it can always recompute and share the other seats'
+codes, and the database keeps containing only SHA-256 hashes.
+"""
 
 from functools import lru_cache
 from hashlib import sha256
@@ -8,6 +21,8 @@ from threading import Lock
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import HTTPConnection
 
+import seats as seat_model
+
 ROOM_COOKIE = "vaelthar_local_room"
 
 
@@ -15,8 +30,21 @@ def digest(code):
     return sha256(code.encode("utf-8")).hexdigest()
 
 
+def seat_code(host_code, seat):
+    """Code for one seat. "guest" keeps the exact value the two-seat room used."""
+    if seat == seat_model.HOST:
+        return host_code
+    return digest(f"{seat}:" + host_code)[:24]
+
+
 def guest_code(host_code):
-    return digest("guest:" + host_code)[:24]
+    return seat_code(host_code, "guest")
+
+
+def codes_for(host_code, seats=None):
+    """Every shareable code of a table, keyed by seat."""
+    table = seat_model.roster(seats or seat_model.SEAT_ORDER)
+    return {seat: seat_code(host_code, seat) for seat in table}
 
 
 class LocalRooms:
@@ -26,23 +54,62 @@ class LocalRooms:
             db.execute("""CREATE TABLE IF NOT EXISTS local_rooms (
                 id TEXT PRIMARY KEY, host_hash TEXT NOT NULL UNIQUE, guest_hash TEXT NOT NULL UNIQUE
             )""")
+            # Additive: a room's seats and their code hashes. Legacy rooms have no
+            # row here and are read through local_rooms exactly as before.
+            db.execute("""CREATE TABLE IF NOT EXISTS local_room_seats (
+                room_id TEXT NOT NULL, seat TEXT NOT NULL, code_hash TEXT NOT NULL UNIQUE,
+                PRIMARY KEY (room_id, seat)
+            )""")
 
-    def start(self):
+    def start(self, table=seat_model.SEAT_ORDER):
+        """Create a table and return its host code.
+
+        Raises ``ValueError`` when the seats are unknown, duplicated, lack the host,
+        or exceed :data:`seats.MAX_SEATS`: a fifth seat cannot be created, so a
+        fifth player has nothing to join with.
+        """
+        roster = seat_model.roster(table)
         code = secrets.token_urlsafe(18)
+        room_id = secrets.token_hex(12)
         with self.transaction(write=True) as db:
             db.execute("INSERT INTO local_rooms VALUES (?, ?, ?)",
-                       (secrets.token_hex(12), digest(code), digest(guest_code(code))))
+                       (room_id, digest(code), digest(seat_code(code, "guest"))))
+            for seat in roster:
+                db.execute("INSERT INTO local_room_seats VALUES (?, ?, ?)",
+                           (room_id, seat, digest(seat_code(code, seat))))
         return code
 
     def lookup(self, code):
+        """Resolve a code to ``(room_id, seat, seats)``; None when it matches nothing."""
         if not code or len(code) > 128:
             return None
         key = digest(code)
         with self.transaction() as db:
             row = db.execute("SELECT id, host_hash FROM local_rooms WHERE host_hash=? OR guest_hash=?",
                              (key, key)).fetchone()
-        if row:
-            return row["id"], "onur" if row["host_hash"] == key else "guest"
+            if row:
+                seat = seat_model.HOST if row["host_hash"] == key else "guest"
+                found = {item["seat"] for item in
+                         db.execute("SELECT seat FROM local_room_seats WHERE room_id=?", (row["id"],))}
+                return row["id"], seat, self._order(found) if found else seat_model.LEGACY_SEATS
+            row = db.execute("SELECT room_id, seat FROM local_room_seats WHERE code_hash=?",
+                             (key,)).fetchone()
+            if row is None:
+                return None
+            found = {item["seat"] for item in
+                     db.execute("SELECT seat FROM local_room_seats WHERE room_id=?", (row["room_id"],))}
+        return row["room_id"], row["seat"], self._order(found)
+
+    @staticmethod
+    def _order(found):
+        return tuple(seat for seat in seat_model.SEAT_ORDER if seat in found)
+
+    def seats(self, room_id):
+        """Seats of a room, canonically ordered; a legacy room reports its two."""
+        with self.transaction() as db:
+            rows = db.execute("SELECT seat FROM local_room_seats WHERE room_id=?", (room_id,)).fetchall()
+        found = {row["seat"] for row in rows}
+        return self._order(found) if found else seat_model.LEGACY_SEATS
 
 
 class RoomDispatch:
@@ -52,9 +119,9 @@ class RoomDispatch:
         self.table = lru_cache(maxsize=24)(factory)
         self.lock = Lock()
 
-    def load_table(self, room_id):
+    def load_table(self, room_id, seats):
         with self.lock:
-            return self.table(room_id)
+            return self.table(room_id, seats)
 
     async def __call__(self, scope, receive, send):
         if scope["type"] in {"http", "websocket"}:
@@ -70,11 +137,16 @@ class RoomDispatch:
             code = request.cookies.get(ROOM_COOKIE) if game_request else None
             access = await run_in_threadpool(self.rooms.lookup, code) if code else None
             if access:
-                room_id, seat = access
-                table = await run_in_threadpool(self.load_table, room_id)
+                room_id, seat, seats = access
+                table = await run_in_threadpool(self.load_table, room_id, seats)
+                # Only the keys a seat may know: the room id and its own seat. The
+                # table's width arrives in the state payload, not here, and the other
+                # seats' codes belong to the host alone.
                 room = {"id": room_id, "seat": seat}
-                if seat == "onur":
-                    room.update(host_code=code, guest_code=guest_code(code))
+                if seat == seat_model.HOST:
+                    # Only the host holds the room code, so only the host can derive
+                    # (and therefore share) the other seats' codes.
+                    room.update(host_code=code, seat_codes=codes_for(code, seats), guest_code=guest_code(code))
                 state = {**scope.get("state", {}), "local_room": room}
                 await table({**scope, "state": state}, receive, send)
                 return

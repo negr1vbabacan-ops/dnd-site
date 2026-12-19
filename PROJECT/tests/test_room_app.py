@@ -149,7 +149,14 @@ class RoomAppTests(unittest.TestCase):
             base = "/api/scenes/alley"
             body = {"spoken": True, "request_key": "voice", "text": "Tamam."}
             self.assertEqual(guest.post(base + "/table", json=body).json()["kind"], "ignored")
-            self.assertEqual(guest.post(base + "/table", json={**body, "text": "Plan ne?", "channel": "table"}).json()["kind"], "ignored")
+            # Out-of-character speech belongs in the table log and must never reach
+            # the DM as an in-fiction instruction, but it may not be dropped either.
+            # Its own request key: this line now reaches the table log, so reusing
+            # the spoken key here would collide with the in-fiction turn below.
+            outside = guest.post(base + "/table", json={**body, "text": "Plan ne?", "channel": "table",
+                                                        "request_key": "outside"}).json()
+            self.assertEqual(outside["kind"], "action")
+            self.assertTrue(outside["outside"])
             self.assertEqual(guest.post("/api/scenes/secret/voice-floor", json={}).status_code, 404)
             guest.post(base + "/voice-floor", json={}).raise_for_status()
             self.assertTrue(first.get("/api/state").json()["scenes"][0]["voice_floor"])
@@ -601,6 +608,268 @@ class RoomAppTests(unittest.TestCase):
                 pushed = ws.receive_json()
                 self.assertEqual(pushed["type"], "voice_floor")
                 self.assertEqual(pushed["scene_id"], "alley")
+
+    def test_api_state_never_leaks_secret_lore_or_env_values(self):
+        import json
+        import os
+        import re
+
+        forbidden_terms = [
+            "dm_secrets",
+            "visibility: dm",
+            "velutan",
+            "hedon",
+            "kızıl el",
+            "aeloria",
+        ]
+        try:
+            from eval_adapter import FORBIDDEN_DM_SECRETS, FORBIDDEN_VELUTAN
+            forbidden_terms.extend(FORBIDDEN_DM_SECRETS)
+            forbidden_terms.extend(FORBIDDEN_VELUTAN)
+        except ImportError:
+            pass
+
+        self.join(self.first, "alpha-join")
+        self.join(self.second, "bravo-join")
+        fake_secret = "SECRET_API_KEY_TEST_998877"
+        with patch.dict(os.environ, {"GEMINI_API_KEY": fake_secret, "GROQ_API_KEY": fake_secret}):
+            for client, is_guest in ((self.first, False), (self.second, True)):
+                payload = client.get("/api/state").json()
+                serialized = json.dumps(payload, ensure_ascii=False)
+                self.assertNotIn(fake_secret, serialized)
+                lowered = serialized.lower()
+                for term in forbidden_terms:
+                    self.assertIsNone(
+                        re.search(rf"\b{re.escape(term.lower())}\b", lowered),
+                        f"Forbidden term leaked: {term}",
+                    )
+                if is_guest:
+                    self.assertEqual([s["id"] for s in payload["scenes"]], ["alley"])
+                for scene in payload["scenes"]:
+                    self.assertNotIn("armor_class", scene)
+                    rules = scene.get("rules") or {}
+                    self.assertNotIn("dc", rules)
+
+    def test_rules_start_and_offer_request_key_idempotency(self):
+        app = create_app(GameStore(self.path, roll_d20=lambda: 15, roll_die=lambda _: 3),
+                         {"onur": "lead", "guest": "side", "dm": "guide"})
+        base = "/api/scenes/alley/rules"
+        with TestClient(app, base_url="http://localhost") as dm,              TestClient(app, base_url="http://localhost") as player:
+            self.join(dm, "guide")
+            self.join(player, "lead")
+
+            offer_body = {
+                "request_key": "offer-check-1", "player": "onur", "ability": "str", "dc": 12,
+                "proficient": True, "advantage": False, "disadvantage": False,
+                "stakes": "Köprü sallanıyor.", "success": "Karşıya geçtin.", "failure": "İpe tutundun.",
+            }
+            first_offer = dm.post(base + "/offer", json=offer_body)
+            self.assertEqual(first_offer.status_code, 200, first_offer.text)
+            retry_offer = dm.post(base + "/offer", json=offer_body)
+            self.assertEqual(retry_offer.status_code, 200, retry_offer.text)
+            self.assertEqual(retry_offer.json(), first_offer.json())
+
+            # Open check must be resolved before starting combat.
+            self.assertEqual(player.post(base + "/check", json={"request_key": "resolve-offer-1"}).status_code, 200)
+
+            start_body = {"request_key": "combat-start-1", "distance": 5}
+            first_start = dm.post(base + "/start", json=start_body)
+            self.assertEqual(first_start.status_code, 200, first_start.text)
+            retry_start = dm.post(base + "/start", json=start_body)
+            self.assertEqual(retry_start.status_code, 200, retry_start.text)
+            self.assertEqual(retry_start.json(), first_start.json())
+            state_after_start = player.get("/api/state").json()["scenes"][0]
+            self.assertTrue(state_after_start["rules"]["combat"])
+
+    def test_vertical_slice_offline_flow_and_reload_restores_state(self):
+        rolls = iter([18, 12, 2, 17])
+        store = GameStore(self.path, roll_d20=lambda: next(rolls), roll_die=lambda _: 4)
+        app = create_app(store, {"onur": "lead", "guest": "side"}, decide=None, self_service=True)
+        form = dict(name="Mira", species="human", archetype="wizard", background="sage",
+                    equipment="staff", boost="int", minor="con",
+                    str="8", dex="14", con="13", int="15", wis="10", cha="12")
+        with TestClient(app, base_url="http://localhost") as host:
+            started = host.post("/?menu=start", headers={"origin": "http://localhost"}, follow_redirects=False)
+            self.assertEqual(started.status_code, 303)
+            resume_code = host.get("/api/state").json()["local_room"]["host_code"]
+            saved = host.post("/", headers={"origin": "http://localhost"}, data=form, follow_redirects=False)
+            self.assertEqual(saved.headers["location"], "/?character=saved")
+            self.assertEqual(host.post("/api/scenes/alley/rules/start",
+                                       json={"request_key": "vs-start", "distance": 20}).status_code, 200)
+            acted = host.post("/api/scenes/alley/rules/action",
+                              json={"request_key": "vs-act", "action": "fire_bolt"})
+            self.assertEqual(acted.status_code, 200, acted.text)
+            before_reload = host.get("/api/state").json()["scenes"][0]
+
+        reopened = create_app(GameStore(self.path), {"onur": "new-lead", "guest": "new-side"}, decide=None)
+        with TestClient(reopened, base_url="http://localhost") as reloaded:
+            resumed = reloaded.post("/?menu=join", headers={"origin": "http://localhost"},
+                                    data={"code": resume_code}, follow_redirects=False)
+            self.assertEqual(resumed.headers["location"], "/?play=1")
+            after_reload = reloaded.get("/api/state").json()["scenes"][0]
+            self.assertEqual(after_reload["events"], before_reload["events"])
+            self.assertEqual(after_reload["rules"]["sheet"]["name"], "Mira")
+            self.assertEqual(after_reload["rules"]["sheet"]["hp"], before_reload["rules"]["sheet"]["hp"])
+            self.assertEqual(after_reload["rules"]["combat"], before_reload["rules"]["combat"])
+
+    def test_invalid_dm_response_never_leaks_raw_error_and_handles_managed_fallback(self):
+        from ollama_dm import InvalidDMResponse
+
+        raw_leak = "RAW_INTERNAL_SCHEMA_TRACE_9911"
+
+        def broken_decide(_turn):
+            raise InvalidDMResponse(raw_leak)
+
+        app = create_app(GameStore(self.path), {"onur": "lead", "guest": "peer"}, decide=broken_decide)
+        with TestClient(app, base_url="http://localhost") as client:
+            self.join(client, "lead")
+            failed = client.post("/api/scenes/alley/table", json={"text": "Kapıya bakıyorum.", "request_key": "inv-1"})
+            self.assertEqual(failed.status_code, 503)
+            self.assertNotIn(raw_leak, failed.text)
+
+        managed_app = create_app(GameStore(self.path), {"onur": "lead", "guest": "peer"},
+                                 decide=broken_decide, self_service=True)
+        with TestClient(managed_app, base_url="http://localhost") as client:
+            client.post("/?menu=start", headers={"origin": "http://localhost"}, follow_redirects=False)
+            res = client.post("/api/scenes/alley/table", json={"text": "Kapıya bakıyorum.", "request_key": "inv-2"})
+            self.assertEqual(res.status_code, 200, res.text)
+            self.assertNotIn(raw_leak, res.text)
+            scene = client.get("/api/state").json()["scenes"][0]
+            self.assertFalse(scene["can_attack"])
+            self.assertNotIn(raw_leak, str(scene["messages"]))
+            self.assertIn("doğrulanamadı", scene["messages"][-1]["text"])
+
+
+    def test_api_state_version_http_lifecycle_readonly_and_failures(self):
+        rolls = iter([18, 12, 2, 17, 15])
+        app = create_app(GameStore(self.path, roll_d20=lambda: next(rolls), roll_die=lambda _: 4),
+                         {"onur": "lead", "guest": "side", "dm": "guide"})
+        with TestClient(app, base_url="http://localhost") as dm, \
+             TestClient(app, base_url="http://localhost") as player:
+            self.join(dm, "guide")
+            self.join(player, "lead")
+
+            v0 = player.get("/api/state").json()["state_version"]
+            self.assertIs(type(v0), int)
+            self.assertEqual(player.get("/api/state").json()["state_version"], v0)
+            self.assertEqual(dm.get("/api/state").json()["state_version"], v0)
+            self.assertEqual(player.get("/").status_code, 200)
+            self.assertEqual(player.get("/api/state").json()["state_version"], v0)
+
+            # Failed operations must not increment state_version.
+            failed_action = player.post("/api/scenes/alley/rules/action",
+                                        json={"request_key": "bad-act-1", "action": "attack"})
+            self.assertEqual(failed_action.status_code, 409)
+            self.assertEqual(player.get("/api/state").json()["state_version"], v0)
+
+            failed_msg = player.post("/api/scenes/unknown/table",
+                                     json={"text": "Merhaba", "request_key": "bad-msg-1"})
+            self.assertEqual(failed_msg.status_code, 404)
+            self.assertEqual(player.get("/api/state").json()["state_version"], v0)
+
+            # Successful state-mutating operations increment state_version by exactly 1 each.
+            self.assertEqual(player.post("/api/scenes/alley/table",
+                                         json={"text": "İlerliyorum.", "request_key": "sv-msg-1"}).status_code, 200)
+            v1 = player.get("/api/state").json()["state_version"]
+            self.assertEqual(v1, v0 + 1)
+
+            self.assertEqual(dm.post("/api/scenes/alley/rules/start",
+                                     json={"request_key": "sv-start-1", "distance": 5}).status_code, 200)
+            v2 = player.get("/api/state").json()["state_version"]
+            self.assertEqual(v2, v1 + 1)
+
+            self.assertEqual(player.post("/api/scenes/alley/rules/action",
+                                         json={"request_key": "sv-act-1", "action": "attack"}).status_code, 200)
+            v3 = player.get("/api/state").json()["state_version"]
+            self.assertEqual(v3, v2 + 1)
+
+    def test_api_state_version_idempotent_request_key_does_not_double_increment(self):
+        app = create_app(GameStore(self.path, roll_d20=lambda: 15, roll_die=lambda _: 3),
+                         {"onur": "lead", "guest": "side", "dm": "guide"})
+        with TestClient(app, base_url="http://localhost") as dm, \
+             TestClient(app, base_url="http://localhost") as player:
+            self.join(dm, "guide")
+            self.join(player, "lead")
+
+            v0 = player.get("/api/state").json()["state_version"]
+            msg_body = {"text": "Kapıyı dinliyorum.", "request_key": "idem-msg-1"}
+            self.assertEqual(player.post("/api/scenes/alley/table", json=msg_body).status_code, 200)
+            v1 = player.get("/api/state").json()["state_version"]
+            self.assertEqual(v1, v0 + 1)
+
+            # Replaying the exact same request_key must not increment state_version again.
+            self.assertEqual(player.post("/api/scenes/alley/table", json=msg_body).status_code, 200)
+            self.assertEqual(player.get("/api/state").json()["state_version"], v1)
+
+            start_body = {"request_key": "idem-start-1", "distance": 5}
+            self.assertEqual(dm.post("/api/scenes/alley/rules/start", json=start_body).status_code, 200)
+            v2 = player.get("/api/state").json()["state_version"]
+            self.assertEqual(v2, v1 + 1)
+
+            self.assertEqual(dm.post("/api/scenes/alley/rules/start", json=start_body).status_code, 200)
+            self.assertEqual(player.get("/api/state").json()["state_version"], v2)
+
+    def test_api_state_version_persists_across_restart(self):
+        app1 = create_app(GameStore(self.path, roll_d20=lambda: 16),
+                          {"onur": "lead", "guest": "side"})
+        with TestClient(app1, base_url="http://localhost") as client1:
+            self.join(client1, "lead")
+            v0 = client1.get("/api/state").json()["state_version"]
+            self.assertEqual(client1.post("/api/scenes/alley/table",
+                                          json={"text": "Meşaleyi yakıyorum.", "request_key": "persist-1"}).status_code, 200)
+            expected_version = client1.get("/api/state").json()["state_version"]
+            self.assertEqual(expected_version, v0 + 1)
+
+        app2 = create_app(GameStore(self.path), {"onur": "new-lead", "guest": "new-side"})
+        with TestClient(app2, base_url="http://localhost") as client2:
+            self.join(client2, "new-lead")
+            state_after_restart = client2.get("/api/state").json()
+            self.assertEqual(state_after_restart["state_version"], expected_version)
+            self.assertEqual(client2.get("/api/state").json()["state_version"], expected_version)
+
+    def test_state_version_atomic_with_store_rollback(self):
+        import json
+        from game_store import Scene
+
+        store = GameStore(self.path)
+        scene = Scene("world", "camp", "sess", "alley")
+        store.create_scene(scene, visible_to=("onur", "guest"), active_player="onur",
+                           hp=10, armor_class=12, attack_modifier=3, damage_on_hit=4)
+        before_version = store.state_version()
+        with self.assertRaises(RuntimeError):
+            with store._transaction(write=True) as db:
+                db.execute(
+                    "INSERT INTO table_messages(scope, author, request_key, text, channel) VALUES (?, ?, ?, ?, ?)",
+                    (json.dumps(scene), "onur", "atomic-fail-1", "Yarım kalan işlem", "character"),
+                )
+                raise RuntimeError("simulated crash mid-transaction")
+        self.assertEqual(store.state_version(), before_version)
+        self.assertEqual(store.table_messages(scene, "onur"), [])
+
+    def test_api_state_version_concurrent_writes_are_serialized_and_exact(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        app = create_app(GameStore(self.path), {"onur": "lead", "guest": "side"})
+        with TestClient(app, base_url="http://localhost") as setup_client:
+            self.join(setup_client, "lead")
+            start_version = setup_client.get("/api/state").json()["state_version"]
+
+        def send_message(idx: int) -> int:
+            with TestClient(app, base_url="http://localhost") as worker:
+                self.join(worker, "lead")
+                res = worker.post("/api/scenes/alley/table",
+                                  json={"text": f"Eşzamanlı hamle {idx}", "request_key": f"conc-{idx}"})
+                return res.status_code
+
+        total_writes = 6
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            statuses = list(pool.map(send_message, range(total_writes)))
+        self.assertEqual(statuses, [200] * total_writes)
+
+        with TestClient(app, base_url="http://localhost") as verify_client:
+            self.join(verify_client, "lead")
+            end_version = verify_client.get("/api/state").json()["state_version"]
+            self.assertEqual(end_version, start_version + total_writes)
 
 
 if __name__ == "__main__":

@@ -4,10 +4,11 @@ from collections.abc import Callable
 from contextlib import closing, contextmanager
 import json
 from pathlib import Path
-from secrets import randbelow
 import sqlite3
 from typing import NamedTuple
 from uuid import uuid4
+
+from dice import crypto, seeded
 
 from adventure import Adventure, SCHEMA as ADVENTURE_SCHEMA
 from world_clock import WorldClock, SCHEMA as WORLD_SCHEMA
@@ -27,13 +28,24 @@ class ApprovalRequired(Exception):
     pass
 
 
+#: ``scenes.active_player`` value for a table whose turn belongs to every
+#: authorized seat instead of one fixed player (three or four seats).
+TABLE_TURN = "*"
+
+
 class GameStore:
-    def __init__(self, path: str | Path, roll_d20: Callable[[], int] | None = None, *, roll_die=None):
+    def __init__(self, path: str | Path, roll_d20: Callable[[], int] | None = None, *, roll_die=None,
+                 seed=None):
+        self._track_version = False
         self._path = path
         # WAL is a file property; an in-memory database cannot use it.
         self._file_backed = str(path) != ":memory:"
         self.memory = MemoryStore(self._transaction)
-        self._roll_d20 = roll_d20 if roll_d20 is not None else lambda: randbelow(20) + 1
+        # An explicit roller wins. Otherwise the seed decides between a replayable
+        # stream and cryptographic randomness -- never both, and never by accident.
+        self.seed = seed
+        self.dice = seeded(seed) if seed is not None else crypto()
+        self._roll_d20 = roll_d20 if roll_d20 is not None else self.dice.d20
         self.rules = RulesRoom(self, self._roll_d20, roll_die)
         self.world = WorldClock(self._transaction, self.memory)
         self.adventure = Adventure(self._transaction, self.memory, self._roll_d20, self.world, self.rules.adventure_modifier)
@@ -57,6 +69,7 @@ class GameStore:
                     author TEXT NOT NULL,
                     request_key TEXT NOT NULL,
                     text TEXT NOT NULL,
+                    channel TEXT NOT NULL DEFAULT 'character',
                     UNIQUE(scope, author, request_key)
                 );
                 CREATE TABLE IF NOT EXISTS attack_permissions (
@@ -81,6 +94,11 @@ class GameStore:
                     PRIMARY KEY (scope, sequence),
                     UNIQUE (scope, actor, request_key)
                 );
+                CREATE TABLE IF NOT EXISTS state_meta (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    state_version INTEGER NOT NULL DEFAULT 0
+                );
+                INSERT OR IGNORE INTO state_meta(id, state_version) VALUES (1, 0);
             """)
             db.executescript(MEMORY_SCHEMA)
             db.executescript(ADVENTURE_SCHEMA)
@@ -111,6 +129,26 @@ class GameStore:
             if "target_id" not in columns:
                 # Previously issued permissions always referred to the scene's original target.
                 db.execute("ALTER TABLE attack_permissions ADD COLUMN target_id TEXT")
+            # Off-table ("masa dışı") lines are a separate channel. Before this column the
+            # only marker was a client-side text prefix, so a *spoken* off-table line was
+            # stored as an ordinary action and the DM answered it in character.
+            message_columns = {column["name"] for column in db.execute("PRAGMA table_info(table_messages)")}
+            if "channel" not in message_columns:
+                db.execute("ALTER TABLE table_messages ADD COLUMN channel TEXT NOT NULL DEFAULT 'character'")
+            # Rows written before the channel existed carried the off-table marker in the
+            # text ("OOC ..." was the composer prefix). Reclassify only that explicit
+            # prefix; a spoken off-table line is indistinguishable from an action in old
+            # rows and is left alone. Both statements are idempotent: the second one
+            # strips the prefix, so a re-run finds nothing to move.
+            db.execute("""
+                UPDATE table_messages SET channel = 'table'
+                WHERE channel = 'character' AND (lower(text) GLOB 'ooc *' OR lower(text) GLOB 'ooc:*')
+            """)
+            db.execute("""
+                UPDATE table_messages SET text = ltrim(substr(text, 4), ' :')
+                WHERE channel = 'table' AND (lower(text) GLOB 'ooc *' OR lower(text) GLOB 'ooc:*')
+            """)
+        self._track_version = True
 
     @staticmethod
     def _primary_target(scene: Scene) -> str | None:
@@ -181,9 +219,27 @@ class GameStore:
     def _transaction(self, *, write: bool = False):
         with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+            before_changes = db.total_changes
             yield db
             if write:
+                if getattr(self, "_track_version", False) and db.total_changes > before_changes:
+                    db.execute("UPDATE state_meta SET state_version = state_version + 1 WHERE id = 1")
                 db.commit()
+
+    def state_version(self) -> int:
+        with self._transaction() as db:
+            row = db.execute("SELECT state_version FROM state_meta WHERE id = 1").fetchone()
+            return int(row["state_version"]) if row is not None else 0
+
+    @staticmethod
+    def _holds_turn(row, player: str) -> bool:
+        """True when ``player`` may use this scene's plain roll/attack gate.
+
+        A two-seat scene names one active seat; a three- or four-seat scene stores
+        :data:`TABLE_TURN`, because the encounter's initiative order (not a fixed
+        seat) decides whose turn it is.
+        """
+        return row["active_player"] in (TABLE_TURN, player)
 
     @staticmethod
     def _load_scene(db: sqlite3.Connection, scope: str, player: str | None = None):
@@ -196,7 +252,10 @@ class GameStore:
         self, scene: Scene, *, visible_to: tuple[str, ...], active_player: str,
         hp: int, armor_class: int, attack_modifier: int, damage_on_hit: int,
     ) -> None:
-        if not all(scene) or not all(visible_to) or active_player not in visible_to:
+        # "*" is the table-wide turn owned by every authorized seat (a 3-4 player
+        # room); a single seat id keeps the original two-seat behaviour.
+        table_turn = active_player == TABLE_TURN
+        if not all(scene) or not all(visible_to) or (not table_turn and active_player not in visible_to):
             raise ValueError("Scene identifiers, audience, and authorized actor are required")
         with self._transaction(write=True) as db:
             db.execute("""
@@ -206,6 +265,42 @@ class GameStore:
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """, (json.dumps(scene), json.dumps(sorted(set(visible_to))), active_player,
                   hp, armor_class, attack_modifier, damage_on_hit, hp))
+
+    def scene_seats(self, scene: Scene) -> tuple[str, ...]:
+        """Seats authorized to read ``scene``, as stored. Does not check access.
+
+        ``scene_audience`` is the access-checked twin used by the DM turn; this one
+        is for callers that already hold a trusted identity (scene setup, audience
+        widening) and only need the stored list.
+        """
+        with self._transaction() as db:
+            row = db.execute("SELECT visible_to FROM scenes WHERE scope = ?", (json.dumps(scene),)).fetchone()
+        return tuple(json.loads(row["visible_to"])) if row is not None else ()
+
+    def extend_scene_audience(self, scene: Scene, seats: tuple[str, ...], *, table_turn: str | None = None) -> bool:
+        """Add seats to a scene's audience without ever removing one.
+
+        A table that grows from two seats to four keeps its existing rows, messages
+        and character sheets; only ``visible_to`` gains the new seat ids (and, when
+        asked, the scene's turn marker widens to :data:`TABLE_TURN`). Running it
+        twice is a no-op, and the previous value is returned by the caller's own
+        backup — nothing is deleted, so rolling back is restoring ``visible_to``.
+        """
+        if not all(seats):
+            raise ValueError("Seat identifiers are required")
+        scope = json.dumps(scene)
+        with self._transaction(write=True) as db:
+            row = self._load_scene(db, scope)
+            current = json.loads(row["visible_to"])
+            widened = sorted(set(current) | set(seats))
+            turn = row["active_player"]
+            if table_turn is not None and turn != table_turn:
+                turn = table_turn
+            if widened == current and turn == row["active_player"]:
+                return False
+            db.execute("UPDATE scenes SET visible_to = ?, active_player = ? WHERE scope = ?",
+                       (json.dumps(widened), turn, scope))
+        return True
 
     def attack(self, scene: Scene, player: str, request_key: str, *, require_approval: bool = False) -> dict:
         """Accept a trusted player identity from the eventual authenticated gateway."""
@@ -225,7 +320,7 @@ class GameStore:
             combat = self.rules._load(db, scene)
             if combat and not combat["ended"]:
                 raise ValueError("Etkin karşılaşmanın savaş denetimlerini kullan.")
-            if row["active_player"] != player and (story is None or not require_approval):
+            if not self._holds_turn(row, player) and (story is None or not require_approval):
                 raise PermissionError("Only an authorized player may roll")
             target_id = self._primary_target(scene)
             if require_approval:
@@ -284,7 +379,7 @@ class GameStore:
         with self._transaction() as db:
             row = self._load_scene(db, scope, player)
             events = db.execute("SELECT payload FROM mutations WHERE scope = ? ORDER BY sequence", (scope,))
-            return {"hp": row["hp"], "can_attack": player == row["active_player"] and row["hp"] > 0,
+            return {"hp": row["hp"], "can_attack": self._holds_turn(row, player) and row["hp"] > 0,
                     "events": [json.loads(event["payload"]) for event in events]}
 
     def combat_status(self, scene: Scene, player: str, *, audience=None) -> dict[str, int]:
@@ -305,19 +400,25 @@ class GameStore:
                     health[target_id] = 0
             return health
 
-    def post_table_message(self, scene: Scene, author: str, key: str, text: str, *, revoke_attack: bool = False) -> dict:
+    def post_table_message(self, scene: Scene, author: str, key: str, text: str, *, revoke_attack: bool = False,
+                           channel: str = "character", manual=None) -> dict:
+        if channel not in {"character", "table"}:
+            raise ValueError("Unknown table channel")
         scope = json.dumps(scene)
         with self._transaction(write=True) as db:
             self._load_scene(db, scope, None if author == "dm" else author)
             inserted = db.execute("""
-                INSERT INTO table_messages(scope, author, request_key, text) VALUES (?, ?, ?, ?)
+                INSERT INTO table_messages(scope, author, request_key, text, channel) VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT(scope, author, request_key) DO NOTHING
-            """, (scope, author, key, text))
+            """, (scope, author, key, text, channel))
             row = db.execute("""
-                SELECT id, author, text FROM table_messages WHERE scope = ? AND author = ? AND request_key = ?
+                SELECT id, author, text, channel FROM table_messages
+                WHERE scope = ? AND author = ? AND request_key = ?
             """, (scope, author, key)).fetchone()
             if row["text"] != text:
                 raise ValueError("Request key already used for a different message")
+            if manual and inserted.rowcount == 1 and author == "dm" and channel == "character":
+                manual(db,scene,text)
             if revoke_attack and inserted.rowcount == 1:
                 db.execute("DELETE FROM attack_permissions WHERE scope = ? AND player = ?", (scope, author))
                 self.adventure.cancel_pending(db, scene, author)
@@ -328,7 +429,8 @@ class GameStore:
         scope = json.dumps(scene)
         with self._transaction() as db:
             self._load_scene(db, scope, None if viewer == "dm" else viewer)
-            rows = db.execute("SELECT id, author, text FROM table_messages WHERE scope = ? ORDER BY id", (scope,))
+            rows = db.execute("SELECT id, author, text, channel FROM table_messages WHERE scope = ? ORDER BY id",
+                              (scope,))
             return [dict(row) for row in rows]
 
     def narration_text(self, scene: Scene, viewer: str, message_id: int) -> str | None:
@@ -350,7 +452,7 @@ class GameStore:
                 return False
             approval = db.execute("SELECT target_id FROM attack_permissions WHERE scope = ? AND player = ?",
                                   (json.dumps(scene), player)).fetchone()
-            if approval is None or (row["active_player"] != player and self.adventure._row(db, scene) is None):
+            if approval is None or (not self._holds_turn(row, player) and self.adventure._row(db, scene) is None):
                 return False
             target_id = approval["target_id"] or self._primary_target(scene)
             return self._load_combat_target(db, scene, row, target_id)["hp"] > 0
@@ -360,7 +462,7 @@ class GameStore:
             db.execute("DELETE FROM attack_permissions WHERE scope = ? AND player = ?", (json.dumps(scene), player))
 
     def record_dm_decision(self, scene: Scene, player: str, action_id: int, text: str,
-                           approved_target: str | None, adventure_move=None):
+                           approved_target: str | None, adventure_move=None, *, adjudicate=None):
         scope = json.dumps(scene)
         with self._transaction(write=True) as db:
             row = self._load_scene(db, scope, player)
@@ -374,18 +476,27 @@ class GameStore:
                 "SELECT MAX(id) FROM table_messages WHERE scope = ? AND author = ?", (scope, player)
             ).fetchone()[0]
             if latest != action_id:
+                if adjudicate:
+                    db.execute("UPDATE table_messages SET text=? WHERE id=?",
+                               ("Daha yeni bir hamle geldi. Önceki yanıt uygulanmadı.", entry.lastrowid))
                 return
+            if adjudicate:
+                safe = adjudicate(db, text)
+                if safe != text:
+                    db.execute("UPDATE table_messages SET text=? WHERE id=?", (safe,entry.lastrowid))
+                    text, approved_target, adventure_move = safe, None, None
             db.execute("DELETE FROM attack_permissions WHERE scope = ? AND player = ?", (scope, player))
             combat = self.rules._load(db, scene)
             if combat and not combat["ended"]:
-                return
-            if approved_target is not None and (row["active_player"] == player or self.adventure._row(db, scene) is not None):
+                return text
+            if approved_target is not None and (self._holds_turn(row, player) or self.adventure._row(db, scene) is not None):
                 target = self._load_combat_target(db, scene, row, approved_target, (player,))
                 if target["hp"] > 0:
                     db.execute("INSERT INTO attack_permissions(scope, player, target_id) VALUES (?, ?, ?)",
                                (scope, player, approved_target))
 
             self.adventure.propose(db, scene, player, action_id, adventure_move)
+            return text
 
     def has_table_reply(self, scene: Scene, key: str) -> bool:
         with self._transaction() as db:
@@ -403,7 +514,7 @@ class GameStore:
             combat = self.rules._load(db, scene)
             if player is not None and combat and not combat["ended"]:
                 return None
-            if player is not None and (target["hp"] == 0 or (row["active_player"] != player and self.adventure._row(db, scene) is None)):
+            if player is not None and (target["hp"] == 0 or (not self._holds_turn(row, player) and self.adventure._row(db, scene) is None)):
                 return None
             return attack_odds(armor_class=target["armor_class"], modifier=row["attack_modifier"])
 

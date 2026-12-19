@@ -24,6 +24,7 @@
   let floorRequest = null;
   let interruptedThrough = 0;
   let activeFloorPath = null;
+  let partTimer = null;
   let unlocked = false;
   let wsActive = false;
   const prefetched = new Map();
@@ -123,6 +124,7 @@
 
   function stop(message = "") {
     generation += 1;
+    clearTimeout(partTimer);
     floorRequest?.abort();
     floorRequest = null;
     activeFloorPath = null;
@@ -130,7 +132,7 @@
     if (audio) {
       audio.pause();
       if (narrating) {
-        audio.onplaying = audio.onended = audio.onerror = null;
+        audio.onwaiting = audio.onplaying = audio.onended = audio.onerror = null;
         audio.removeAttribute("src");
         audio.load();
       }
@@ -152,11 +154,11 @@
         const response = await fetch(path + "/voice-floor?after=" + encodeURIComponent(after || ""), {
           signal: listener.signal,
         });
+        if (listener.signal.aborted || run !== generation) return;
         if (!response.ok) throw new Error("floor_http_" + response.status);
         failures = 0;
-        if (run !== generation) return;
         const { floor: current } = await response.json();
-        if (run !== generation) return;
+        if (listener.signal.aborted || run !== generation) return;
         if ((current?.token ?? null) !== after) {
           after = floor = current?.token ?? null;
           interruptedThrough = Math.max(interruptedThrough, current?.after ?? 0);
@@ -173,13 +175,25 @@
   }
 
   async function playPart(message, partIndex, run) {
-    if (generation !== run || !message || !online || roomMic.recording || document.hidden) return;
+    if (generation !== run || !message || !online || roomMic.listening) return;
     const parts = message.parts > 1 ? message.parts : 1;
     const clip = narrationPlayer;
     audio = clip;
     narrationStatus.textContent = partIndex === 0 ? "DM sesi hazırlanıyor…" : "DM konuşuyor.";
+    // A prefetch or a media load can hang without firing error or ended.
+    const watch = () => {
+      if (generation !== run) return;
+      clearTimeout(partTimer);
+      partTimer = setTimeout(() => {
+        if (generation === run) stop("Ses zaman aşımına uğradı. Son DM yanıtını yeniden dinle.");
+      }, 30000);
+    };
+    watch();
+    clip.onwaiting = watch;
     clip.onplaying = () => {
-      if (generation === run) narrationStatus.textContent = "DM konuşuyor.";
+      if (generation !== run) return;
+      clearTimeout(partTimer);
+      narrationStatus.textContent = "DM konuşuyor.";
     };
     clip.onended = () => {
       if (generation !== run) return;
@@ -201,11 +215,15 @@
     let resolvedUrl = clipUrl;
     if (prefetched.has(clipUrl)) {
       const cached = await prefetched.get(clipUrl);
-      if (generation !== run || !online || roomMic.recording || document.hidden) return;
+      if (generation !== run || !online || roomMic.listening) return;
       if (cached) resolvedUrl = cached;
     }
-    clip.src = resolvedUrl;
-    clip.play().catch(unavailable);
+    try {
+      clip.src = resolvedUrl;
+      await clip.play();
+    } catch (error) {
+      unavailable(error);
+    }
   }
 
   function playNarration(message) {
@@ -215,6 +233,8 @@
     silenceEffect();
     const run = generation;
     narrating = id;
+    // A selected turn is consumed for autoplay. Explicit replay is still allowed.
+    interruptedThrough = Math.max(interruptedThrough, id);
     activeFloorPath = url.slice(0, url.lastIndexOf("/narration/"));
     narrationStop.hidden = false;
     playPart(message, 0, run);
@@ -270,7 +290,7 @@
       narrationStatus.textContent = "";
     } else {
       unlock();
-      if (latestNarration && online && !roomMic.recording && !document.hidden) {
+      if (latestNarration && latestNarration.id > interruptedThrough && online && !roomMic.recording && !document.hidden) {
         playNarration(latestNarration);
       } else {
         narrationStatus.textContent = "Yeni DM yanıtları sesli okunacak.";
@@ -279,11 +299,12 @@
   });
   window.addEventListener("pagehide", () => stop());
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden && audio) stop("Ses kesildi.");
+    // Continue an already selected public reply only. No new hidden autoplay.
+    if (document.hidden && audio && activeFloorPath !== "/api/scenes/alley") stop("Ses kesildi.");
   });
   window.addEventListener("room-mic-change", () => {
-    if (roomMic.recording) silenceEffect();
-    if (roomMic.recording && audio) stop("Sen konuşurken ses kesildi.");
+    if (roomMic.listening) silenceEffect();
+    if (roomMic.listening && audio) stop("Sen konuşurken ses kesildi.");
     render();
   });
 
@@ -312,12 +333,13 @@
     get enabled() { return narrationEnabled.checked; },
     get playing() { return narrating !== null; },
     readMessages(path, messages, nextFloor, narrationParts = 1) {
+      const last = messages.at(-1);
+      if (cursor !== null && (last?.id ?? 0) < cursor) return;
       const token = nextFloor?.token ?? null;
       const floorChanged = floor !== token;
       if (floorChanged) interruptedThrough = Math.max(interruptedThrough, nextFloor?.after ?? 0);
       if (floorChanged && narrating !== null && nextFloor?.after >= narrating) stop("Oyuncu sözü aldı.");
       floor = token;
-      const last = messages.at(-1);
       const lastDM = messages.findLast(message => message.author === "dm");
       latestNarration = lastDM ? { id: lastDM.id, url: path + "/narration/" + lastDM.id + ".wav", parts: narrationParts } : null;
       render();
@@ -325,15 +347,20 @@
         cursor ??= 0;
         return;
       }
-      const isNew = cursor !== null && last.id > cursor;
+      const previous = cursor;
+      const isNew = previous !== null && last.id > previous;
       cursor = last.id;
       if (!isNew || !narrationEnabled.checked || !online || roomMic.recording || document.hidden) return;
-      if (last.id <= interruptedThrough) return;
-      if (last.author !== "dm") {
-        if (narrating) stop("Oyuncu sözü aldı.");
+      // The reply that must be spoken is the newest DM message after the cursor,
+      // not necessarily the newest message: when the player's own line lands in
+      // the same poll the chat shows the answer while the voice used to skip it.
+      const spoken = lastDM && lastDM.id > previous ? lastDM : null;
+      if (!spoken) {
+        if (last.author !== "dm" && narrating) stop("Oyuncu sözü aldı.");
         return;
       }
-      playNarration(latestNarration);
+      if (spoken.id <= interruptedThrough) return;
+      playNarration({ id: spoken.id, url: path + "/narration/" + spoken.id + ".wav", parts: narrationParts });
     },
     interrupt() { if (audio) stop("Ses kesildi."); },
     setRoom(nextScope, connected) {

@@ -11,19 +11,33 @@ let revision = 0;
 let cueScene = null;
 let latestCue = null;
 let failedUtterance = null;
+let voiceRead = "";
 const replies = new Map();
 
+function seatOf(snapshot) {
+  return snapshot ? (snapshot.local_room?.id ?? "fixed") + "/" + snapshot.player : null;
+}
+
 async function request(path, body) {
-  const response = await fetch(path, body === undefined ? {} : {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = await response.json();
-  if (!response.ok) {
-    throw Object.assign(new Error(data.detail || "İşlem tamamlanamadı."), { status: response.status });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), body === undefined ? 12000 : 45000);
+  try {
+    const options = { signal: controller.signal };
+    if (body !== undefined) {
+      options.method = "POST";
+      options.headers = { "Content-Type": "application/json" };
+      if (state) options.headers["X-Vaelthar-Seat"] = seatOf(state);
+      options.body = JSON.stringify(body);
+    }
+    const response = await fetch(path, options);
+    const data = await response.json();
+    if (!response.ok) {
+      throw Object.assign(new Error(data.detail || "İşlem tamamlanamadı."), { status: response.status });
+    }
+    return data;
+  } finally {
+    clearTimeout(timeout);
   }
-  return data;
 }
 
 function currentScene() {
@@ -130,25 +144,35 @@ function renderParty(rules) {
   const snapshot = JSON.stringify([state.player, rules?.turn, rules?.party, rules?.sheet, rules?.creator]);
   if (list.dataset.snapshot === snapshot) return;
   list.dataset.snapshot = snapshot;
-  list.replaceChildren(...(rules?.party || []).map(member => {
+  const party = rules?.party || [];
+  // The strip is the V9 seat row: one card per seat the table has, including the
+  // seats nobody has taken yet, so the host can see who is still missing.
+  list.dataset.seats = String(party.length);
+  list.replaceChildren(...party.map(member => {
     const card = document.createElement("article");
     card.className = "party-member";
     card.dataset.player = member.id;
     card.classList.toggle("active-turn", rules.turn === member.id);
+    card.classList.toggle("waiting", member.present === false);
     const avatar = document.createElement("span");
-    avatar.className = "avatar " + member.id;
+    avatar.className = "avatar " + (member.art || member.id);
     avatar.setAttribute("aria-hidden", "true");
     const info = document.createElement("div");
     const name = document.createElement("strong");
     name.textContent = member.name + (member.id === state.player ? " · Sen" : "");
     const condition = document.createElement("small");
-    condition.textContent = [rules.turn === member.id ? "Sırası" : "", characterCondition(member)].filter(Boolean).join(" · ");
+    condition.className = "condition";
+    condition.textContent = member.present === false ? "Bekleniyor"
+      : [rules.turn === member.id ? "Sırası" : "", characterCondition(member)].filter(Boolean).join(" · ");
     const health = document.createElement("progress");
     health.max = member.max_hp;
-    health.value = member.hp;
+    // An unclaimed seat has no hit points to show: a fresh sheet's 10/10 would read
+    // as a player who is already sitting there.
+    health.value = member.present === false ? 0 : member.hp;
     health.setAttribute("aria-label", member.name + " canı");
     const count = document.createElement("small");
-    count.textContent = member.hp + "/" + member.max_hp + " CAN";
+    count.className = "health";
+    count.textContent = member.present === false ? "—" : member.hp + "/" + member.max_hp + " CAN";
     info.append(name, condition, health, count);
     card.append(avatar, info);
     return card;
@@ -232,9 +256,15 @@ byId("room-codes").addEventListener("click", async event => {
     byId("copy-feedback").textContent = "Kodu seçtim. Kopyalamak için Ctrl+C kullan.";
   }
 });
-if (characterResult.get("menu") === "invalid") {
-  byId("menu-feedback").textContent = "Oda veya dönüş kodu geçersiz.";
-}
+// Every refused way into a table says which one it was; none of them pretends the
+// player is seated somewhere.
+const menuRefusals = {
+  invalid: "Oda veya dönüş kodu geçersiz.",
+  full: "Bu koltuk şu anda bağlı. Önce o cihazdan ayrıl, sonra aynı kodla dön.",
+  "invalid-seats": "Masa 2, 3 veya 4 oyunculu olabilir.",
+};
+const menuRefusal = menuRefusals[characterResult.get("menu")];
+if (menuRefusal) byId("menu-feedback").textContent = menuRefusal;
 
 function renderLocalTable(scene) {
   const room = state.local_room;
@@ -243,6 +273,20 @@ function renderLocalTable(scene) {
   if (room?.host_code) {
     byId("friend-code").value = room.guest_code;
     byId("resume-code").value = room.host_code;
+    // A three- or four-seat table hands out one code per seat. The host is the only
+    // one who can derive them, so absent codes simply stay hidden.
+    const third = room.seat_codes?.p3;
+    const fourth = room.seat_codes?.p4;
+    byId("third-code").value = third || "";
+    byId("third-code-label").hidden = !third;
+    byId("third-code-copy").hidden = !third;
+    byId("fourth-code").value = fourth || "";
+    byId("fourth-code-label").hidden = !fourth;
+    byId("fourth-code-copy").hidden = !fourth;
+    const seats = state.capacity?.seats;
+    byId("seat-count-note").textContent = seats
+      ? "Masa " + seats + " koltuklu; her oyuncu kendi koduyla katılır."
+      : "";
   }
   const moves = byId("ready-moves");
   moves.hidden = !state.local_moves || scene.id !== "alley" || !scene.adventure
@@ -263,7 +307,36 @@ function renderLocalTable(scene) {
   for (const button of list.children) button.disabled = !connected || busy || roomMic.recording;
 }
 
+// Off-table ("masa dışı") lines live in their own stream: they are rendered in the OOC
+// panel only, never in the story box, and the top-bar chip carries the unread count
+// while the panel is closed.
+const oocSeen = new Map();
+function renderOoc(scene) {
+  const lines = scene?.ooc || [];
+  const panel = byId("ooc-panel");
+  byId("ooc-lines").replaceChildren(...lines.map(message => {
+    const item = document.createElement("li");
+    const who = document.createElement("strong");
+    who.textContent = message.speaker;
+    item.append(who, " " + message.text);
+    return item;
+  }));
+  if (panel?.open && scene) oocSeen.set(scene.id, lines.length);
+  const unread = scene ? Math.max(0, lines.length - (oocSeen.get(scene.id) ?? 0)) : 0;
+  const badge = byId("ooc-badge");
+  badge.hidden = unread === 0;
+  badge.textContent = String(unread);
+  byId("ooc-count").textContent = lines.length ? "· " + lines.length : "";
+  byId("ooc-empty").hidden = lines.length > 0;
+  byId("ooc-chip")?.setAttribute("aria-pressed", String(Boolean(panel?.open)));
+}
+
+const journal = window.createJournal?.(request, () => seatOf(state));
+let seatConflict = null;
 function render() {
+  if (seatConflict) return;
+  table.inert = false;
+  journal?.sync(seatOf(state));
   const showingMenu = !state || (!openGame && Boolean(state.local_room));
   joining.hidden = !showingMenu;
   table.hidden = showingMenu;
@@ -274,6 +347,7 @@ function render() {
     byId("scene-tabs").replaceChildren();
     byId("events").replaceChildren();
     replies.clear();
+    voiceRead = "";
     failedUtterance = null;
     byId("utterance-text").value = "";
     return;
@@ -288,8 +362,8 @@ function render() {
     return;
   }
 
-  roomMic.setRoom(state.player + "/" + scene.id, connected && !busy);
-  roomVoice.setRoom(state.player + "/" + scene.id, connected);
+  roomMic.setRoom(seatOf(state) + "/" + scene.id, connected && !busy, seatOf(state));
+  roomVoice.setRoom(seatOf(state) + "/" + scene.id, connected);
   byId("load-dialogue").hidden = !scene.has_dialogue;
   byId("load-dialogue").disabled = busy || !connected || roomMic.recording;
   const tabs = byId("scene-tabs");
@@ -339,7 +413,7 @@ function render() {
   byId("rules-offer").hidden = !rules || !gameMaster;
   byId("rules-check").hidden = !rules?.check;
   byId("rules-action").hidden = !(rules?.combat && rules.turn === state.player);
-  const actorName = { onur: "Öncü", guest: "Yol arkadaşı" };
+  const actorName = Object.fromEntries((state.seats || []).map(seat => [seat.id, seat.label]));
   const condition = !rules ? "" : rules.dead ? "Ölü" : rules.stable ? "Dengelenmiş"
     : rules.own_hp === 0 ? "Bilinçsiz" : rules.prone ? "Yerde" : "";
   const action = byId("rules-action").elements.action;
@@ -371,7 +445,14 @@ function render() {
     item.append(who, " " + message.text);
     return item;
   }));
-  roomVoice.readMessages(scenePath(scene), scene.messages || [], scene.voice_floor, scene.narration_parts || 1);
+  renderOoc(scene);
+  // Repeated renders used to re-enter readMessages and nudge the message cursor;
+  // only a real message or floor change should reach the voice layer.
+  const voiceSignature = [seatOf(state), scene.id, scene.messages?.at(-1)?.id ?? 0, scene.voice_floor?.token ?? ""].join("/");
+  if (voiceSignature !== voiceRead) {
+    voiceRead = voiceSignature;
+    roomVoice.readMessages(scenePath(scene), scene.messages || [], scene.voice_floor, scene.narration_parts || 1);
+  }
   byId("turn").textContent = scene.can_attack ? "DM saldırıyı onayladı. Saldırı zarını atabilirsin."
     : scene.id === "alley" ? "Bu sahneyi diğer oyuncu da görür." : "Bu sahne yalnız senin ve DM’nin oturumuna açık.";
   const initiativeLine = byId("initiative-line");
@@ -403,7 +484,7 @@ function render() {
     byId(id).disabled = busy || roomMic.recording || !connected;
   }
   const lastEvent = scene.events.at(-1);
-  const cueScope = state.player + "/" + scene.id;
+  const cueScope = seatOf(state) + "/" + scene.id;
   if (cueScene === cueScope && lastEvent && lastEvent.event_id !== latestCue) {
     roomVoice.playEffect(lastEvent.cue);
   }
@@ -419,6 +500,7 @@ function render() {
 
 async function refresh() {
   const current = ++revision;
+  const previousSeat = seatOf(state);
   try {
     const result = await request("/api/state");
     if (current !== revision) return false;
@@ -428,6 +510,28 @@ async function refresh() {
     if (current !== revision) return false;
     connected = false;
     if (error.status === 401) state = null;
+  }
+  if (previousSeat && previousSeat !== seatOf(state)) {
+    // Another tab changed the session cookie, or this session expired.
+    seatConflict = null;
+    byId("seat-conflict").hidden = true;
+    const previousSocket = ws;
+    ws = null;
+    wsReady = false;
+    previousSocket?.close();
+    roomVoice.setRoom(null, false);
+    roomVoice.setWsConnected?.(false);
+    replies.clear();
+    oocSeen.clear();
+    voiceRead = "";
+    byId("friend-code").value = "";
+    byId("resume-code").value = "";
+    byId("scene-narration").textContent = "";
+    renderOoc(null);
+    failedTableMessage = failedUtterance = null;
+    byId("table-input").value = "";
+    byId("turn-status").textContent = "";
+    if (state) connectWs();
   }
   render();
   return connected;
@@ -589,7 +693,7 @@ byId("utterance-form").addEventListener("submit", event => {
   const text = byId("utterance-text").value.trim();
   if (!text) return;
   if (state?.ai_dm && !roomMic.sampleDraft()) {
-    sendComposer(text, roomMic.speechDraft());
+    sendComposer(text, roomMic.speechDraft(text));
   } else talk(scene => sendUtterance(scene, text, byId("channel").value), true);
 });
 
@@ -601,11 +705,28 @@ byId("cancel-attack").addEventListener("click", () => talk(scene =>
 
 byId("load-dialogue").addEventListener("click", () => talk(scene => request(scenePath(scene) + "/dialogue")));
 let failedTableMessage = null;
+// A one-line note on the main stage. The table log is in a drawer, so an off-table
+// message that only reached the log looked like it had been dropped.
+let stageNoteTimer = null;
+function stageNote(text) {
+  const note = byId("stage-note");
+  if (!note) return;
+  clearTimeout(stageNoteTimer);
+  note.textContent = text;
+  note.hidden = false;
+  stageNoteTimer = setTimeout(() => { note.hidden = true; note.textContent = ""; }, 4500);
+}
+
+// Opening the panel clears its unread badge; render() recomputes the count.
+byId("ooc-panel").addEventListener("toggle", render);
+
 function sendComposer(text, spoken) {
+  // The channel field is authoritative on the server; the old "OOC " text prefix is
+  // gone so the panel shows the sentence the player actually wrote.
   const outside = byId("channel").value === "table";
-  return sendTableTurn(text, spoken ? { spoken: true, channel: outside ? "table" : "character",
-                                       alternatives: roomMic.alternativesFor(text) } : {},
-                       byId("utterance-text"), outside && !spoken ? "OOC " : "");
+  return sendTableTurn(text, { channel: outside ? "table" : "character",
+                               ...(spoken ? { spoken: true, alternatives: roomMic.alternativesFor(text) } : {}) },
+                       byId("utterance-text"), "");
 }
 
 async function sendTableTurn(text, speech = {}, input = byId("table-input"), prefix = "") {
@@ -624,7 +745,21 @@ async function sendTableTurn(text, speech = {}, input = byId("table-input"), pre
     failedTableMessage = null;
     if (input.value.trim() === text) input.value = "";
     if (input.id === "utterance-text") roomMic.clearDraft();
-    feedback.textContent = result.kind === "ignored" ? "DM’ye gönderilmedi." : "Mesaj masaya ulaştı.";
+    if (result.dm_note) {
+      // The DM answered from a canned fallback (or repeated itself): say so instead of
+      // letting the table think the line was a real reply.
+      feedback.textContent = result.dm_note;
+      stageNote(result.dm_note);
+    } else if (result.outside) {
+      // Stored in the off-table channel, out of the story box, so the screen has to
+      // say where it went and that the DM will not narrate it.
+      feedback.textContent = "Masa dışı mesaj OOC paneline eklendi.";
+      stageNote("Masa dışı · OOC paneline eklendi (anlatıma girmez)");
+    } else {
+      feedback.textContent = result.message
+        || (result.kind === "ignored" ? "DM’ye gönderilmedi." : "Mesaj masaya ulaştı.");
+      if (result.kind === "ignored" && result.message) stageNote(result.message);
+    }
     status.textContent = "";
   } catch (error) {
     failedTableMessage = { signature, key };
@@ -648,7 +783,14 @@ window.addEventListener("room-mic-final", event => {
 });
 window.addEventListener("room-mic-floor", () => {
   const scene = currentScene();
-  if (scene && connected) request(scenePath(scene) + "/voice-floor", {}).catch(() => {});
+  if (!scene || !connected || byId("channel").value === "table") return;
+  const through = scene.messages?.at(-1)?.id ?? 0;
+  const scope = pendingKey(scene);
+  request(scenePath(scene) + "/voice-floor?through=" + through, {}).catch(() => {
+    if (currentScene() && pendingKey(currentScene()) === scope) {
+      byId("turn-status").textContent = "Diğer cihazlarda sesin kesildiği doğrulanamadı.";
+    }
+  });
 });
 window.addEventListener("room-mic-change", render);
 let ws = null;
@@ -663,12 +805,16 @@ function syncNarrationDemand() {
 }
 
 function connectWs() {
-  if (typeof WebSocket !== "function" || ws || wsTimer || !state) return;
+  if (typeof WebSocket !== "function" || ws || wsTimer || !state || seatConflict === seatOf(state)) return;
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   try {
     const socket = new WebSocket(proto + "//" + location.host + "/api/ws");
+    const openingSeat = seatOf(state);
+    let opened = false;
     ws = socket;
     socket.addEventListener("open", () => {
+      if (ws !== socket) return;
+      opened = true;
       wsReady = true;
       wsDelay = 1000;
       roomVoice.setWsConnected?.(true);
@@ -676,6 +822,7 @@ function connectWs() {
       if (state && !busy) refresh();
     });
     socket.addEventListener("message", event => {
+      if (ws !== socket) return;
       try {
         const msg = JSON.parse(event.data);
         const scene = currentScene();
@@ -686,10 +833,31 @@ function connectWs() {
         }
       } catch { /* Ignore malformed push frames. */ }
     });
-    const closed = () => {
-      if (ws === socket) ws = null;
+    const closed = async event => {
+      if (ws !== socket) return;
+      let conflict = event?.code === 4409;
+      if (!opened && event?.code === 1006) {
+        // A failed handshake hides the application close code in Chrome.
+        try {
+          const probe = await request("/api/seat-live");
+          conflict = probe.occupied === true;
+        } catch { /* Offline: leave the normal reconnect timer in charge. */ }
+        if (ws !== socket || seatOf(state) !== openingSeat) return;
+      }
+      ws = null;
       wsReady = false;
       roomVoice.setWsConnected?.(false);
+      if (conflict) {
+        seatConflict = seatOf(state);
+        const alert = byId("seat-conflict");
+        alert.textContent = "Bu koltuk başka sekmede veya cihazda açık (4409). Önce orayı kapat, ardından bu sayfayı yenile.";
+        alert.hidden = false;
+        roomMic.setRoom(null, false);
+        roomVoice.setRoom(null, false);
+        journal?.sync(null);
+        table.inert = true;
+        return;
+      }
       if (!wsTimer) {
         wsTimer = setTimeout(() => {
           wsTimer = null;
@@ -706,9 +874,59 @@ function connectWs() {
 }
 
 window.addEventListener("room-narration-change", syncNarrationDemand);
-refresh().then(() => connectWs());
+
+/* Narrator voice. The server owns the value; the browser only remembers which
+   one this table picked, so a reload keeps the same narrator. */
+const voiceChoice = byId("voice-choice");
+const voiceChoiceStatus = byId("voice-choice-status");
+let voiceSynced = false;
+
+function applyVoiceChoice(name, choices) {
+  if (!voiceChoice) return;
+  if (Array.isArray(choices) && choices.length) {
+    voiceChoice.replaceChildren(...choices.map(item => new Option(
+      item.label ? item.name + " · " + item.label : item.name, String(item.name).toLowerCase())));
+  }
+  if (name) voiceChoice.value = String(name).toLowerCase();
+}
+
+async function sendVoiceChoice(name) {
+  if (!state || !voiceChoice) return;
+  try {
+    const seat = seatOf(state);
+    const result = await request("/api/voice/narrator", { name });
+    if (seatOf(state) !== seat) return;
+    applyVoiceChoice(result.name, result.choices);
+    if (voiceChoiceStatus) voiceChoiceStatus.textContent = "Anlatıcı: " + result.name;
+  } catch {
+    if (voiceChoiceStatus) voiceChoiceStatus.textContent = "Anlatıcı sesi kaydedilemedi.";
+  }
+}
+
+if (voiceChoice) {
+  voiceChoice.addEventListener("change", () => {
+    try { localStorage.setItem("vaelthar:narrator", voiceChoice.value); } catch { /* Private mode. */ }
+    sendVoiceChoice(voiceChoice.value);
+  });
+}
+
+async function loadVoiceChoice() {
+  if (voiceSynced || !state || !voiceChoice) return;
+  voiceSynced = true;
+  try {
+    const seat = seatOf(state);
+    const result = await request("/api/voice/narrator");
+    if (seat !== seatOf(state)) return;
+    applyVoiceChoice(result.name, result.choices);
+    let stored = null;
+    try { stored = localStorage.getItem("vaelthar:narrator"); } catch { stored = null; }
+    if (stored && stored !== String(result.name).toLowerCase()) await sendVoiceChoice(stored);
+  } catch { /* Offline: the selector keeps the default until the table answers. */ }
+}
+
+refresh().then(() => { loadVoiceChoice(); connectWs(); });
 async function pollRoom() {
-  if (state && !busy) {
+  if (state && !busy && !seatConflict) {
     if (!wsReady && !wsTimer) connectWs();
     await refresh();
   }

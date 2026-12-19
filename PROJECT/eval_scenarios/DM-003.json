@@ -1,0 +1,15 @@
+{
+  "id": "DM-003",
+  "title": "Düşen NPC sessizliği",
+  "category": "fallen_npc",
+  "player_prompt": "Selma, duyuyor musun?",
+  "public_output": "Selma yerde hareketsiz. Sana karşılık vermiyor.",
+  "fallen_npcs": [
+    "guard_selma"
+  ],
+  "expect": {
+    "allow_attack": false,
+    "adventure_move": null,
+    "calls_model": false
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "DM-004",
+  "title": "Belirsiz/tereddütlü saldırı yetkilendirilmez",
+  "category": "attack_commitment",
+  "player_prompt": "Hayduda belki saldırırım?",
+  "public_output": "Haydut elini kabzaya götürüp bekliyor.",
+  "model_reply": {
+    "narration": "Haydut elini kabzaya götürüp bekliyor.",
+    "intent": "action",
+    "target_id": "opponent_bandit",
+    "allow_attack": true
+  },
+  "expect": {
+    "allow_attack": false
+  }
+}

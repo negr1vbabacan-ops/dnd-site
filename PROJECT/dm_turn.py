@@ -4,6 +4,8 @@ from dataclasses import dataclass, replace
 import re
 from time import perf_counter
 
+from v4_campaign import public_context as v4_public_snapshot
+from v4_turn import committed, FORBIDDEN, PARTIAL
 from adventure import StoryState
 from d20_odds import AttackOdds
 from game_store import GameStore, Scene
@@ -35,6 +37,7 @@ class TurnContext:
     player: str | None = None
     alternatives: tuple[str, ...] = ()
     player_character: dict | None = None
+    v4_public_context: dict | None = None
 
     def entities(self, *, similar_name_fixture=False):
         entities = scene_entities(self.scene.scene_id, self.target_fallen, similar_name_fixture=similar_name_fixture)
@@ -57,7 +60,8 @@ class TurnContext:
 
 
 def build_turn(store: GameStore, scene: Scene, player: str, action: str, *, memory_budget=1050,
-               spoken=False, alternatives=(), current_message_id=None) -> TurnContext:
+               spoken=False, alternatives=(), current_message_id=None,
+               v4_public_context=None) -> TurnContext:
     state = store.view(scene, player)
     history = store.table_messages(scene, player)
     health = store.combat_status(scene, player)
@@ -108,8 +112,12 @@ def build_turn(store: GameStore, scene: Scene, player: str, action: str, *, memo
         action=action,
         target_fallen=state["hp"] == 0,
         attack_odds=odds,
+        # Off-table lines (channel="table") never enter the DM's in-fiction history.
+        # Without this the DM read a spoken "masa dışı" line as table talk and answered
+        # it in character ("Selma masa dışı sözlerine kaşlarını çatıp...").
         recent_dialogue=tuple((entry["author"], entry["text"]) for entry in history
                               if entry["id"] != current_message_id
+                              and entry.get("channel", "character") != "table"
                               and resolve(entry["text"], ()).kind != "out_of_character")[-10:],
         fallen_npcs=fallen, known_fallen_npcs=tuple(sorted(known)),
         memories=tuple(memories), memory_lookup_ms=memory_lookup_ms, adventure=adventure, npc_context=npc_context,
@@ -117,6 +125,8 @@ def build_turn(store: GameStore, scene: Scene, player: str, action: str, *, memo
         combat=rules.get("combat", False), player_character=player_character,
         spoken=spoken, alternatives=alternatives, player=player,
         previous_attacks=tuple((target, actor, reaction) for (target, actor), reaction in previous_attacks.items()),
+        v4_public_context=(v4_public_context if v4_public_context is not None
+                           else v4_public_snapshot(store, scene)),
     )
 
 
@@ -126,6 +136,27 @@ class Decision:
     allow_attack: bool = False
     target_id: str | None = None
     adventure_move: tuple[str, str, bool] | None = None
+    # True when the line did not come from the DM model but from a canned local
+    # fallback. The table has to say that instead of presenting it as a reply.
+    fallback: bool = False
+
+
+def validate_turn(turn, decision):
+    """Last common boundary before advancement, attack approval and playback."""
+    # Never let the model confer automatic success from a claimed natural roll.
+    claim = words(decision.narration)
+    if (re.search(r"\b(?:dogal|nat) (?:20|yirmi)\b", claim)
+            and re.search(r"\b(?:imkansiz\w*|otomatik|kesin basari)\b", claim)):
+        return Decision(PARTIAL)
+    if FORBIDDEN.search(words(decision.narration)):
+        return Decision("Bu bilgi masaya açık değil.")
+    # An elliptical continuation may open the existing confirmation prompt only.
+    move = decision.adventure_move
+    if turn.intent.kind == "open" and move and move[2] and move[0] != "withdraw" and not decision.allow_attack:
+        return decision
+    if not committed(turn) and (move or decision.allow_attack):
+        return Decision("Bu bir plan mı, yoksa şimdi harekete geçiyor musun?")
+    return decision
 
 
 def unknown_memory(name: str) -> Decision:
@@ -135,6 +166,9 @@ def unknown_memory(name: str) -> Decision:
 def local_dm(turn: TurnContext) -> Decision:
     """Small local fallback for the demo, independent of the background rules."""
     intent = turn.intent
+    closed_npcs = set((turn.v4_public_context or {}).get("closed_npcs", ()))
+    if intent.target_id and intent.target_id in closed_npcs:
+        return Decision("Konuşma sona erdi. Yanıt gelmiyor.")
     if intent.target_id in turn.fallen_npcs:
         target = next(entity for entity in turn.entities() if entity.id == intent.target_id)
         if turn.known_fallen_npcs is not None and target.id not in turn.known_fallen_npcs:

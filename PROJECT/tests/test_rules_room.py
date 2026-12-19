@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from game_store import GameStore
 from room_app import create_app, scene_for
 from rules_room import RulesRoom, death_save, hurt, mode_roll
+from v4_turn import bounded_check
 
 
 class RulesRoomTests(unittest.TestCase):
@@ -156,9 +157,59 @@ class RulesRoomTests(unittest.TestCase):
             self.assertNotIn("dc", state)
             self.assertEqual(state["proposed_stakes"], offer["stakes"])
             body = {"request_key": "check"}
-            self.assertEqual(first.post(base + "/check", json=body).json(), {"success": True, "text": offer["success"]})
-            self.assertEqual(first.post(base + "/check", json=body).json(), {"success": True, "text": offer["success"]})
+            payload = first.post(base + "/check", json=body).json()
+            # The original contract is untouched.
+            self.assertEqual(payload["success"], True)
+            self.assertEqual(payload["text"], offer["success"])
+            # The answer now also carries the arithmetic behind the verdict.
+            roll = payload["roll"]
+            self.assertEqual(roll["die"], 1)
+            self.assertEqual(roll["dc"], 6)
+            self.assertEqual(roll["ability"], "str")
+            self.assertEqual(roll["mode"], "normal")
+            self.assertEqual(roll["total"], roll["die"] + roll["modifier"])
+            self.assertEqual(sum(part["value"] for part in roll["parts"]), roll["modifier"])
+            self.assertEqual(roll["total"] >= roll["dc"], payload["success"])
+            # Replaying the same request key returns the identical payload.
+            self.assertEqual(first.post(base + "/check", json=body).json(), payload)
         self.assertFalse(store.rules.projection(self.scene, "onur")["check"])
+
+    def test_check_payload_breaks_the_modifier_down_without_proficiency(self):
+        store, app = self.room([12, 3], lambda sides: 1)
+        base = "/api/scenes/alley/rules"
+        offer = {
+            "request_key": "offer", "player": "onur", "ability": "str", "dc": 10,
+            "proficient": False, "advantage": False, "disadvantage": False,
+            "stakes": "Kapı gıcırdar.", "success": "Kapı sessiz açıldı.", "failure": "Kapı gıcırdadı.",
+        }
+        with TestClient(app, base_url="http://localhost") as dm, TestClient(app, base_url="http://localhost") as first:
+            dm.post("/api/join", json={"code": "guide"}).raise_for_status()
+            first.post("/api/join", json={"code": "lead"}).raise_for_status()
+            dm.post(base + "/offer", json=offer).raise_for_status()
+            roll = first.post(base + "/check", json={"request_key": "check"}).json()["roll"]
+        parts = {part["label"]: part["value"] for part in roll["parts"]}
+        self.assertEqual(parts["Ustalık"], 0, "ustalık yoksa kırılımda 0 görünür")
+        self.assertEqual(parts["Temel"], roll["modifier"], "ustalıksız değiştirici tabana eşit")
+        self.assertEqual(roll["die"], 12)
+        self.assertEqual(roll["total"], 12 + roll["modifier"])
+        self.assertEqual(roll["mode"], "normal")
+        self.assertEqual(roll["dc"], 10)
+
+    def test_bounded_check_without_modifier_keeps_the_old_shape(self):
+        check = {"dc": 12, "ability": "dex", "success": "Oldu.", "failure": "Olmadı."}
+        self.assertEqual(bounded_check(check, 12, True), {"success": True, "text": "Oldu."})
+        self.assertEqual(bounded_check(check, 5, False), {"success": False, "text": "Olmadı."})
+
+    def test_impossible_check_still_reports_the_arithmetic(self):
+        check = {"dc": 30, "ability": "str", "impossible": True,
+                 "success": "Olur.", "failure": "Olmaz."}
+        result = bounded_check(check, 7, False, modifier=1, parts=(("Temel", 1), ("Ustalık", 0)))
+        self.assertEqual(result["success"], False)
+        self.assertEqual(result["text"], "Olmaz.")
+        self.assertEqual(result["roll"]["total"], 8)
+        self.assertEqual(result["roll"]["dc"], 30)
+        self.assertEqual(result["roll"]["parts"], [{"label": "Temel", "value": 1},
+                                                   {"label": "Ustalık", "value": 0}])
 
     def test_death_save_and_massive_damage(self):
         pc = RulesRoom._fresh("onur")

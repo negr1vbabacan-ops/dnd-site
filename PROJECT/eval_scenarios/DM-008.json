@@ -1,0 +1,30 @@
+{
+  "id": "DM-008",
+  "title": "Tek doğrulanmış fact hafıza kaydı doğrudan yanıtlanır",
+  "category": "memory_recall",
+  "player_prompt": "Darius, geçen oturum verdiğin sözü hatırlıyor musun?",
+  "public_output": "Darius doğu kapısının anahtarını rıhtım kulesinde bıraktığını doğruluyor.",
+  "memories": [
+    {
+      "id": 1,
+      "kind": "fact",
+      "content": "Darius doğu kapısının anahtarını rıhtım kulesinde bıraktığını doğruluyor.",
+      "level": 1,
+      "subjects": [
+        [
+          "npc",
+          "companion_darius"
+        ]
+      ],
+      "session_id": "session",
+      "scene_id": "alley",
+      "recorded_ns": 1
+    }
+  ],
+  "expect": {
+    "allow_attack": false,
+    "adventure_move": null,
+    "calls_model": false,
+    "check_local_dm": false
+  }
+}
