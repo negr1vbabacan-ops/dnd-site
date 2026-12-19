@@ -63,7 +63,9 @@ test("a player sees seats, their own notes and no start button", () => {
   assert.equal(doc.nodes.get("lobby-character").elements.npc.value, "severin_vask");
   assert.equal(doc.nodes.get("lobby-private").elements.lines.value, "Örümcek yok");
   assert.equal(doc.nodes.get("lobby-first-line").textContent, "Dünyayı ayakta tutan şey, kimsenin bilmediği bir bedel.");
-  assert.equal(doc.nodes.get("lobby-clock").textContent, "Kişisel clock: Alacaklı yaklaşıyor ●○○○");
+  const [dial, clockLabel] = doc.nodes.get("lobby-clock").children;
+  assert.equal(clockLabel.textContent, "Kişisel clock: Alacaklı yaklaşıyor · 1/4");
+  assert.deepEqual(dial.children.map(slice => slice.className), ["slice s0 filled", "slice s1", "slice s2", "slice s3"]);
   assert.equal(doc.nodes.get("lobby-bond").elements.asker.value, "onur");
   assert.match(doc.nodes.get("lobby-bond-hint").textContent, /Öncü soruyor/);
   assert.equal(doc.nodes.get("lobby-bonds").children.length, 1);
