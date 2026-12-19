@@ -128,20 +128,31 @@
       }, "Bond masaya yazıldı.");
       if (saved) form.elements.answer.value = "";
     });
-    /* Leaving is two clicks: the first only says what will be deleted. */
-    function closeLeave() { byId("lobby-leave-confirm").hidden = true; byId("lobby-leave").hidden = false; }
-    byId("lobby-leave").addEventListener("click", () => {
-      byId("lobby-leave-text").textContent = leaveWarning(current, currentPlayer);
-      byId("lobby-leave-confirm").hidden = false;
-      byId("lobby-leave").hidden = true;
-      byId("lobby-leave-no").focus?.();
-    });
-    byId("lobby-leave-no").addEventListener("click", closeLeave);
-    byId("lobby-leave-yes").addEventListener("click", async () => {
-      const left = await send("/api/leave", {}, "Masadan ayrıldın.");
-      closeLeave();
-      if (left) (onLeft || (() => { location.href = "/"; }))();
-    });
+    /* Leaving is two clicks: the first only says what will be deleted. The same
+       flow serves the lobby and, once the table plays, the Karakter panel. */
+    function bindLeave(prefix) {
+      const ids = name => byId(prefix + name);
+      const close = () => { ids("-confirm").hidden = true; ids("").hidden = false; };
+      ids("").addEventListener("click", () => {
+        ids("-text").textContent = leaveWarning(current, currentPlayer);
+        ids("-confirm").hidden = false;
+        ids("").hidden = true;
+        ids("-no").focus?.();
+      });
+      ids("-no").addEventListener("click", close);
+      ids("-yes").addEventListener("click", async () => {
+        const left = await send("/api/leave", {}, "Masadan ayrıldın.");
+        if (!left) {
+          // The lobby's feedback line is hidden during play: say it where the click was.
+          ids("-text").textContent = byId("lobby-feedback").textContent;
+          return;
+        }
+        close();
+        (onLeft || (() => { location.href = "/"; }))();
+      });
+    }
+    bindLeave("lobby-leave");
+    bindLeave("party-leave");
 
     /* Step 1 of Session 0 is the mechanical sheet. The one creator form moves into
        the lobby while it is open and back to the drawer once the table plays, so
