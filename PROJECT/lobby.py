@@ -468,6 +468,9 @@ class Lobby:
             # worked and the new slice count reach the seat, never the roll or the DC.
             result["mine"]["downtime"] = {"open": bool(downtime_open),
                                           "choice": self.characters.downtime(self.scene, viewer)}
+            if downtime_open:
+                from downtime import options  # downtime imports lobby; import here, not at top
+                result["mine"]["downtime"]["options"] = options()
             result["mine"]["asked_by"] = self.ring(taken | present).get(viewer)
         if viewer == seat_model.HOST and phase == LOBBY:
             result["start_blocker"] = self.blocker(present)

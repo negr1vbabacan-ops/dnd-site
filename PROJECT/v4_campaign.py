@@ -183,6 +183,20 @@ class Campaign:
             self.start(data,player)
             self.save(db,data)
 
+    def earn(self, player, chime, summary):
+        """LB32: oturum arası kazancı oyuncunun kartına eklenir. Kartı yoksa False."""
+        with self.store._transaction(write=True) as db:
+            data = self.load(db)
+            card = data["cards"].get(player)
+            if not card:
+                return False
+            card["chime"] = int(card.get("chime", 0)) + int(chime)
+            log = data.setdefault("economy_log", [])
+            log.append({"day": int(data.get("day", 0)), "player": player, "op": "downtime", "summary": summary})
+            del log[:-15]
+            self.save(db, data)
+        return True
+
     def manage(self, actor, version, op, key, value):
         if actor != "dm":
             raise PermissionError

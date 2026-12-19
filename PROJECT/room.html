@@ -200,7 +200,11 @@
                 <p id="play-clock" class="hint play-clock" hidden></p>
                 <div id="play-downtime" class="play-downtime" hidden>
                   <p id="play-downtime-result" class="hint" role="status"></p>
-                  <button type="button" id="play-downtime-pursue">Hook'unun peşine düş</button>
+                  <div id="play-downtime-form" class="play-downtime-form">
+                    <label>Etkinlik<select id="play-downtime-activity"></select></label>
+                    <label id="play-downtime-npc-row" hidden>Kiminle<select id="play-downtime-npc"></select></label>
+                    <button type="button" id="play-downtime-go">Seç</button>
+                  </div>
                 </div>
                 <p id="character-feedback" role="status"></p>
                 <button id="play-preset" type="button" hidden>Hazır karakterle başla</button>

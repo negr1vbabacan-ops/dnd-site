@@ -201,21 +201,27 @@ test("during play the seat's clock moves to the Karakter panel", () => {
   assert.equal(node.hidden, true);
 });
 
-test("between sessions the seat may pursue its hook once and sees only the outcome", async () => {
+test("between sessions the seat picks one activity and sees only the outcome", async () => {
   const doc = fakeDocument();
   const posts = [];
   const lobby = createLobby(async (path, body) => { posts.push([path, body]); return {}; }, null, doc);
   const state = lobbyState();
   state.lobby.phase = "playing";
-  state.lobby.mine.downtime = {open:true, choice:null};
+  state.lobby.mine.downtime = {open:true, choice:null, options:{
+    activities:[{id:"pursue_hook", label:"Hook"}, {id:"work", label:"Çalış"}, {id:"bond", label:"Bağ kur"}],
+    npcs:[{id:"orrin_pike", name:"Orrin Pike"}]}};
   lobby.render(state);
   assert.equal(doc.nodes.get("play-downtime").hidden, false);
-  assert.equal(doc.nodes.get("play-downtime-pursue").hidden, false);
-  await doc.nodes.get("play-downtime-pursue").handlers.click();
-  assert.deepEqual(posts, [["/api/downtime", {activity:"pursue_hook"}]]);
-  state.lobby.mine.downtime = {open:true, choice:{activity:"pursue_hook", success:false, filled:1}};
+  assert.equal(doc.nodes.get("play-downtime-activity").children.length, 3);
+  doc.nodes.get("play-downtime-activity").value = "bond";
+  doc.nodes.get("play-downtime-activity").handlers.change({target:{value:"bond"}});
+  assert.equal(doc.nodes.get("play-downtime-npc-row").hidden, false);
+  doc.nodes.get("play-downtime-npc").value = "orrin_pike";
+  await doc.nodes.get("play-downtime-go").handlers.click();
+  assert.deepEqual(posts, [["/api/downtime", {activity:"bond", npc:"orrin_pike"}]]);
+  state.lobby.mine.downtime = {open:true, choice:{activity:"bond", success:false, detail:"Orrin Pike ile görüşemedin; kapısı bu kez kapalıydı."}};
   lobby.render(state);
-  assert.equal(doc.nodes.get("play-downtime-pursue").hidden, true);
-  assert.match(doc.nodes.get("play-downtime-result").textContent, /iz soğuktu/);
+  assert.equal(doc.nodes.get("play-downtime-form").hidden, true);
+  assert.match(doc.nodes.get("play-downtime-result").textContent, /görüşemedin/);
   assert.doesNotMatch(doc.nodes.get("play-downtime-result").textContent, /\d/);
 });

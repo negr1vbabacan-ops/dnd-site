@@ -242,40 +242,51 @@
       node.replaceChildren(dial, label);
     }
 
-    /* DX15/LB31 downtime: between sessions the seat may pursue its own hook once.
-       Only the outcome is shown, never the roll or the difficulty (K31). */
+    /* DX15/LB31/LB32 downtime: between sessions the seat chooses one activity.
+       Only the outcome sentence is shown, never the roll or the difficulty (K31). */
     let pursuing = false;
+    let downtimeDrawn = false;
     function drawDowntime(lobby, player) {
       const box = byId("play-downtime");
       if (!box) return;
-      const clock = lobby?.mine?.character?.clock;
       const downtime = lobby?.mine?.downtime;
-      const open = player !== "dm" && Boolean(downtime?.open) && Boolean(clock);
+      const open = player !== "dm" && Boolean(downtime?.open);
       box.hidden = !open;
       if (!open) return;
-      const button = byId("play-downtime-pursue");
+      const form = byId("play-downtime-form");
       const result = byId("play-downtime-result");
       const choice = downtime.choice;
       if (choice) {
-        button.hidden = true;
-        result.textContent = choice.success
-          ? "Hook'unun peşine düştün: iz tazelendi, clock'undan bir dilim geri aldın."
-          : "Hook'unun peşine düştün ama iz soğuktu. Clock'un olduğu yerde kaldı.";
+        form.hidden = true;
+        result.textContent = choice.detail || "Oturum arası etkinliğini seçtin.";
         return;
       }
-      button.hidden = false;
-      button.disabled = pursuing || clock.filled <= 0;
-      result.textContent = clock.filled <= 0
-        ? "Clock'un boş: şimdilik peşine düşecek bir şey yok."
-        : "Oturum arası: bir kez hook'unun peşine düşebilirsin. Başarırsan clock'undan bir dilim geri alırsın, başaramazsan hiçbir şey kaybetmezsin.";
+      form.hidden = false;
+      const clock = lobby.mine.character?.clock;
+      if (!downtimeDrawn && downtime.options) {
+        downtimeDrawn = true;
+        const activities = downtime.options.activities
+          .filter(item => item.id !== "pursue_hook" || (clock && clock.filled > 0));
+        byId("play-downtime-activity").replaceChildren(...activities.map(item => option(item.id, item.label)));
+        byId("play-downtime-npc").replaceChildren(...downtime.options.npcs.map(npc => option(npc.id, npc.name)));
+      }
+      byId("play-downtime-npc-row").hidden = byId("play-downtime-activity").value !== "bond";
+      byId("play-downtime-go").disabled = pursuing;
+      result.textContent = "Oturum arası: bir etkinlik seç. Başaramazsan hiçbir şey kaybetmezsin; DM bir sonraki oturumun açılışında anlatır.";
     }
 
-    byId("play-downtime-pursue")?.addEventListener("click", async () => {
+    byId("play-downtime-activity")?.addEventListener("change", event => {
+      byId("play-downtime-npc-row").hidden = event.target.value !== "bond";
+    });
+    byId("play-downtime-go")?.addEventListener("click", async () => {
       if (pursuing) return;
       pursuing = true;
-      byId("play-downtime-pursue").disabled = true;
+      byId("play-downtime-go").disabled = true;
+      const activity = byId("play-downtime-activity").value;
+      const body = {activity};
+      if (activity === "bond") body.npc = byId("play-downtime-npc").value;
       try {
-        await request("/api/downtime", {activity: "pursue_hook"});
+        await request("/api/downtime", body);
         await onChange?.();
       } catch (error) {
         byId("play-downtime-result").textContent = error.message || "Etkinlik kaydedilemedi.";

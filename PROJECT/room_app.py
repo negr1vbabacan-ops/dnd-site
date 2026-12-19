@@ -30,6 +30,7 @@ from memory_store import EntityRef, REFERENCE
 from dm_turn import Decision, LOCAL_ADVENTURE_ACTIONS, build_turn, local_adventure_dm, local_dm, public_outcome
 from local_rooms import LocalRooms, ROOM_COOKIE, RoomDispatch, TableFull
 from lobby import Lobby
+import downtime as downtime_rules
 from srd52 import SKILLS
 from v4_campaign import Campaign, public_context as v4_public_context
 from dm_turn import validate_turn
@@ -156,9 +157,10 @@ class LobbyBond(BaseModel):
 
 
 class Downtime(BaseModel):
-    """DX15 downtime between sessions. One activity for now: pursue your hook (LB31)."""
+    """DX15 downtime between sessions (LB31, LB32)."""
     model_config = ConfigDict(extra="forbid")
-    activity: Literal["pursue_hook"]
+    activity: Literal["pursue_hook", "work", "research", "bond", "recover"]
+    npc: str | None = Field(default=None, max_length=40)
 
 
 class DmClock(BaseModel):
@@ -961,7 +963,8 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             raise HTTPException(409, "Oturum arası etkinliği macera bitince açılır.")
         try:
             # K31: fixed difficulty, never shown; only the outcome reaches the player.
-            result = store.characters.pursue_hook(scoped_scene("alley"), actor, store._roll_d20())
+            result = downtime_rules.resolve(store, scoped_scene("alley"), actor, command.activity,
+                                            store._roll_d20(), npc=command.npc, campaign=campaign)
         except ValueError as error:
             raise HTTPException(422, str(error)) from None
         notify_ws({"type": "lobby", "scene_id": "alley"})
