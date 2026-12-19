@@ -443,7 +443,7 @@ class SheetStepTests(unittest.TestCase):
     """Session 0 step 1: the mechanical sheet names the seat; leaving before play clears it."""
 
     FORM = {"name": "Ysra", "species": "human", "archetype": "fighter", "background": "soldier",
-            "equipment": "fighter_a", "str": 15, "dex": 14, "con": 13, "int": 10, "wis": 12, "cha": 8,
+            "equipment": "heavy", "str": 15, "dex": 14, "con": 13, "int": 10, "wis": 12, "cha": 8,
             "boost": "str", "minor": "con"}
 
     def setUp(self):
@@ -456,6 +456,14 @@ class SheetStepTests(unittest.TestCase):
         form["boost"], form["minor"] = choices[0], choices[1]
         form["equipment"] = next(key for key, (archetype, _) in creator["equipment"].items()
                                  if archetype == form["archetype"])
+        # SRD 5.2.1 choices the first species/class/background ask for.
+        species = creator["species_rules"][form["species"]]
+        if species["lineage"]:
+            form["lineage"] = next(iter(species["lineage"]))
+        taken = set(creator["background_rules"][form["background"]]["skills"])
+        count, options = creator["class_rules"][form["archetype"]]["skills"]
+        for index, skill in enumerate([skill for skill in options if skill not in taken][:count], 1):
+            form[f"class_skill_{index}"] = skill
         self.form = form
 
     def create(self):

@@ -26,8 +26,9 @@ class RulesRoomTests(unittest.TestCase):
     def test_created_character_uses_dexterity_and_weapon_and_survives_reopen(self):
         dice = []
         store, app = self.room([18, 12, 2, 11], lambda sides: dice.append(sides) or 3)
-        form = dict(name="Ada", species="elf", archetype="fighter", background="guard",
-                    equipment="light", boost="str", minor="wis",
+        form = dict(name="Ada", species="elf", archetype="fighter", background="soldier",
+                    lineage="high", species_skill="perception", class_skill_1="acrobatics", class_skill_2="survival",
+                    equipment="light", boost="str", minor="con",
                     str="8", dex="15", con="14", int="10", wis="13", cha="12")
         with TestClient(app, base_url="http://localhost") as player:
             self.assertEqual(player.post("/", headers={"origin": "http://localhost"}, data=form, follow_redirects=False).status_code, 401)
@@ -43,12 +44,14 @@ class RulesRoomTests(unittest.TestCase):
         store.rules.act(self.scene, "onur", "strike", "attack")
         reopened = GameStore(self.path)
         hit = reopened.view(self.scene, "onur")["events"][0]
-        self.assertEqual((dice, hit["hit"], hit["damage"]), ([6], True, 5))
+        # Soldier's Savage Attacker rolls the weapon die twice and keeps the higher total.
+        self.assertEqual((dice, hit["hit"], hit["damage"]), ([6, 6], True, 5))
         self.assertEqual(reopened.rules.projection(self.scene, "onur")["sheet"]["name"], "Ada")
 
     def test_wizard_rejects_wrong_gear_and_uses_intelligence_with_fire_bolt(self):
         store, app = self.room([18, 8, 2, 11], lambda sides: 5 if sides == 10 else 0)
         form = dict(name="Mira", species="human", archetype="wizard", background="sage",
+                    species_skill="insight", species_feat="magic_initiate_druid", class_skill_1="investigation", class_skill_2="religion",
                     equipment="staff", boost="int", minor="con",
                     str="8", dex="14", con="13", int="15", wis="10", cha="12")
         with TestClient(app, base_url="http://localhost") as player:
@@ -194,6 +197,63 @@ class RulesRoomTests(unittest.TestCase):
         self.assertEqual(roll["total"], 12 + roll["modifier"])
         self.assertEqual(roll["mode"], "normal")
         self.assertEqual(roll["dc"], 10)
+
+    def _create(self, app, code, form):
+        client = TestClient(app, base_url="http://localhost")
+        client.__enter__()
+        self.addCleanup(client.__exit__, None, None, None)
+        client.post("/api/join", json={"code": code}).raise_for_status()
+        saved = client.post("/", headers={"origin": "http://localhost"}, data=form, follow_redirects=False)
+        self.assertEqual(saved.headers["location"], "/?character=saved", saved.headers["location"])
+        return client
+
+    HALFLING_ROGUE = dict(name="Pip", species="halfling", archetype="rogue", background="criminal",
+                          equipment="rogue_leather", boost="dex", minor="int",
+                          class_skill_1="perception", class_skill_2="deception", class_skill_3="acrobatics",
+                          class_skill_4="investigation",
+                          str="8", dex="15", con="14", int="13", wis="12", cha="10")
+
+    def test_named_skill_takes_proficiency_from_the_sheet_and_luck_rerolls_a_one(self):
+        # d20 sequence: the check rolls 1 (Luck rerolls) then 9.
+        store, app = self.room([1, 9, 1, 9], lambda sides: 1)
+        player = self._create(app, "lead", self.HALFLING_ROGUE)
+        dm = TestClient(app, base_url="http://localhost")
+        with dm:
+            dm.post("/api/join", json={"code": "guide"}).raise_for_status()
+            base = "/api/scenes/alley/rules"
+            offer = {"request_key": "offer", "player": "onur", "ability": "dex", "dc": 14, "skill": "stealth",
+                     "proficient": False, "advantage": False, "disadvantage": False,
+                     "stakes": "Nöbetçi döner.", "success": "Görünmeden geçtin.", "failure": "Nöbetçi seni gördü."}
+            dm.post(base + "/offer", json=offer).raise_for_status()
+            roll = player.post(base + "/check", json={"request_key": "check"}).json()["roll"]
+            parts = {part["label"]: part["value"] for part in roll["parts"]}
+            # Criminal gives Stealth: PB 2 although the offer said "not proficient".
+            self.assertEqual((roll["die"], parts["Temel"], parts["Ustalık"]), (9, 3, 2))
+            dm.post(base + "/offer", json={**offer, "request_key": "offer-2", "skill": "athletics",
+                                           "ability": "str", "proficient": True}).raise_for_status()
+            roll = player.post(base + "/check", json={"request_key": "check-2"}).json()["roll"]
+            self.assertEqual({part["label"]: part["value"] for part in roll["parts"]}["Ustalık"], 0)
+
+    def test_alert_adds_proficiency_to_initiative(self):
+        # Criminal → Alert. Initiative: Pip rolls 10 (+3 Dex +2 Alert = 15), the preset
+        # guest 2 (+2), the bandit 13 (+1 = 14). Without Alert Pip would act after the bandit.
+        store, app = self.room([10, 2, 13], lambda sides: 1)
+        self._create(app, "lead", self.HALFLING_ROGUE)
+        store.rules.start(self.scene, "start", 30)
+        self.assertEqual(store.rules.projection(self.scene, "onur")["turn"], "onur")
+
+    def test_created_cleric_casts_cure_wounds_with_wisdom(self):
+        store, app = self.room([20, 1, 1], lambda sides: 4)
+        cleric = dict(name="Ekin", species="dwarf", archetype="cleric", background="acolyte",
+                      equipment="cleric_chain_shirt", boost="wis", minor="cha",
+                      class_skill_1="medicine", class_skill_2="history",
+                      str="14", dex="12", con="13", int="8", wis="15", cha="10")
+        self._create(app, "lead", cleric)
+        sheet = store.rules.projection(self.scene, "onur")["sheet"]
+        self.assertEqual((sheet["armor"], sheet["slots"], sheet["hp"]), (13 + 1 + 2, 2, 8 + 1 + 1))
+        self.assertIn("cure_wounds", store.rules.projection(self.scene, "onur")["spells"])
+        self.assertIn("Insight", sheet["skills"])
+        self.assertEqual(sheet["feats"], ["Magic Initiate (Cleric)"])
 
     def test_bounded_check_without_modifier_keeps_the_old_shape(self):
         check = {"dc": 12, "ability": "dex", "success": "Oldu.", "failure": "Olmadı."}

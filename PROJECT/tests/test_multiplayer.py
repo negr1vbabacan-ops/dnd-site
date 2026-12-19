@@ -98,6 +98,7 @@ class SeatSessionTests(unittest.TestCase):
         for seat in SEATS4[1:]:
             self.table.join(self, seat)
         form = dict(name="Mira", species="human", archetype="wizard", background="sage",
+                    species_skill="insight", species_feat="magic_initiate_druid", class_skill_1="investigation", class_skill_2="religion",
                     equipment="staff", boost="int", minor="con",
                     str="8", dex="14", con="13", int="15", wis="10", cha="12")
         saved = self.table.clients["p3"].post("/", headers=ORIGIN, data=form, follow_redirects=False)

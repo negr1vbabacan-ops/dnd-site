@@ -60,6 +60,8 @@ Ortak kural: hiçbir yöntem D03 ("otomatik en iyi hamle / en güçlü yapı ön
 - **Otomatik "en güçlü yapı" önerisi veya sınıf güç sıralaması yapılmaz** (D03 ile uyumlu).
 - Çözülmemiş mekanik ayrıntılar §7'de tasarım adayı olarak tutulur; onaylanmış uygulama sayılmaz.
 
+**SRD 5.2.1 hizalaması (19.12, KR01–KR08):** kurallar artık [srd52.py](srd52.py) içindedir: 9 species, 12 class, 4 SRD background + 10 Vaelthar background'u, 6 origin feat, Point Buy ve Standard Array, background bonusu +2/+1 ya da +1/+1/+1, class/species/Skilled skill seçimi. Atıf: [SRD_ATTRIBUTION.md](../SRD_ATTRIBUTION.md).
+
 Mevcut durum: 1. seviye karakter oluşturma dilimi (tür/sınıf/geçmiş, 27 puanlık özellik havuzu, geçmiş +2/+1) daha önce uygulanmış ve test edilmiştir ([ACCIO_WORKSPACE/CURRENT_STATE.md](../ACCIO_WORKSPACE/CURRENT_STATE.md), "Karakter oluşturma · 1. seviye"). Bu belge o dilimi değiştirmez; **ayrı Karakter Yaratma ekranı** ve oyuncu sahipliği gereksinimlerini ekler.
 
 ## 5. Dünya entegrasyonu

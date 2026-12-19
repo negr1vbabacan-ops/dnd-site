@@ -11,6 +11,12 @@ Karanlık Geçit’in isteğe bağlı savaş paneli, sunucu taraflı sıra ve ha
 - Başarısızlık gerçek sonuç üretir. Saldırı nat 1 örneği isabetsizliktir. Silah kaybı, düşmanın sersemlemesi veya bedava isabet kendiliğinden eklenmez. Fiziksel olarak makul çevresel komplikasyon ayrı yetkili mekanikle ve önceden anlaşılmış sınırlarla değerlendirilir.
 - Örnekler arşivdeki Persuasion D20+3, DC15, 10 altın rüşvet niyeti, çatıda nat 1, peynir/yağ taktiği ve beklenmedik büyüyü içerir. Arayüz maketindeki tarayıcı RNG'si yalnızca prototip gösterimidir. [Mekanik örnekler](SOURCE/0001-2751.md) · [Yaratıcı hamleler](SOURCE/2752-5158.md)
 
+## SRD 5.2.1 karakter ve kontrol kuralları (19.12)
+
+- Karakter yaratma tek kaynağı [srd52.py](srd52.py) (KR01). Kural metni yalnız SRD 5.2.1'den; atıf sayfanın altında ve [SRD_ATTRIBUTION.md](../SRD_ATTRIBUTION.md).
+- Ability check: d20 + ability modifier + PB (proficient ise). DM teklifi `skill` taşırsa oluşturulmuş kâğıtta proficiency'yi kâğıt belirler (KR07).
+- Motorun uyguladıkları: Alert, Savage Attacker, Halfling Luck, Dwarven Toughness, Unarmored Defense, Speed (lineage ve heavy armor), class'ın spellcasting ability'si (KR08).
+
 ## Konuşma onayı, dil ve yoldaş kuralları
 
 - Belirsiz önemli sesli saldırı, ölüm veya kaynak harcamasında niyet netleşene kadar zar ve durum mutasyonu bekler. Sesli self-correction yalnız açık niyeti günceller. Onaylı eylemin düzeltilmesi kayıtlı kurtarma yolunu kullanır.
