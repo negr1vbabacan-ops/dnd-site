@@ -232,6 +232,9 @@ def test_clock_limits_rewind_end_replay(table):
     assert journal(dm,"dm",op="end",key="b",version=data["version"]).status_code==409
 
 
+@pytest.mark.skipif(not v4_campaign.SEED.exists(),
+    reason="DM sırrı tohum dosyası (PROJECT/private/draskeld.json) bilerek repoda yok; "
+           "yerel makinede dosya varsa bu test çalışır.")
 def test_real_offline_seed_contract():
     source=json.loads(v4_campaign.SEED.read_text(encoding="utf-8"))
     canon=load_canon()
