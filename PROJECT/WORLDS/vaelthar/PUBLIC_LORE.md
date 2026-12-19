@@ -16,11 +16,11 @@ Yaygın anlatıya göre gökte beyaz Ael ve altın Veyra vardı. Veyra 1328 yıl
 | Bölge | Kamusal kimlik |
 | --- | --- |
 | Veradan · Aurelion | Siyasi merkez, ordu ve bürokrasi, borç/taht krizi; taht kalesi Caelmont Aurelion'dadır |
-| Skarvheim · Hrafnvik | Kuzeyin dağ kaleleri, yeminler, klan meclisi, demircilik ve kıtlık |
+| Skarvheim · Hrafnvik | Kuzeyin dağ kaleleri ve demirci-balıkçı adaları, yeminler, klan meclisi, demircilik ve kıtlık |
 | Caerwen · Lethariel | Batının kadim ormanları, çeşitli halkların meclisleri, değişen doğal denge |
 | Asterion · Astravel | Doğu, akademiler ve gözlemevleri, soylular, bilgi tekeli ve riskli deneyler |
 | Mirzahar · Marhaal | Güneyin Altın Limanları, ticaret konseyleri, farklı inançlar ve korsanlık |
-| Drael · Ashkeld, yıkık eski başkent | Güneydoğu, savaş lordları, kalıntılar ve bağımsız yerleşimler |
+| Drael · Ashkeld, yıkık eski başkent | Güneydoğu, savaş lordları, kalıntılar ve bağımsız yerleşimler; kül soyu Ashkin'in yurdu |
 
 Altın Taç Kilisesi tanrıların sınamak için sustuğunu öğretir. Köklerin Öğretisi doğayı daha eski ve kutsal görür. Yıldız Gözlemcileri gerçekleri gökte arar. Ataların Yemini ölülerin yaşayanları izlediğini söyler. Sessiz Yol kişinin kendi kaderinden sorumlu olduğunu, tanrıların varlığının kanıtlanamayacağını savunur.
 

@@ -55,14 +55,14 @@ Ses ailesi kuralı: bir bölgedeki isimlerin 2/3'ü o ailenin, 1/3'ü dışarıd
 - **Gündelik:** Yollar, mahkemeler ve kayıt kuşaklardır işliyor; imparatorluğa bağlı zanaatkâr ile vergi yüzünden dükkân kaybeden yan yana. Çan ücreti her geçişin ritmi. Han ve tuz ticareti dolu.
 - **Gerilimler:** Tuz Ortaklığı ↔ Sump borçluları · imparatorluğun vergi/kayıt yükü ↔ yerel loncalar · Crest'te doğan ayrıcalığı.
 - **Tepki:** "Tolled." (tamam, ödendi) · **Küfür:** "Gate-rot."
-- **Yerler:** Korvath, Aurelion, Marrowfen, Saltholm, Hallwyn Manastırı, Hargate.
+- **Yerler:** Korvath, Aurelion, Marrowfen, Saltholm, Hallwyn Manastırı, Hargate, Frelle Vadisi (buğday vadisi), Hollowmere (köy). Lyrae Panayırı bölgede gezen bir panayırdır (KN22).
 
 ### Skarvheim — Sözlerin ve değişimin kuzeyi
 - **Ses:** İskandinav/Cermen (sert ünsüz + uzun gövde, unvanlı): Ansgar, Torvald, Astrid, Soren, Hesk.
 - **Gündelik:** Uzun kışa hazırlık (gıda saklama, ortak ambar), komşular arası yemin, aile anlaşmaları. Dağ klanları arasında yeminin yorumu üzerine kuşak kavgası. Sıcak ışıklı uzun masalar.
 - **Gerilimler:** Eski yeminler ↔ genç kuşak · klan reisleri ↔ ambar şehirleri · manastır ↔ kamp (Stillgard).
 - **Tepki:** "Ruun." (olur, yeminli) · **Küfür:** "Oath-ash."
-- **Yerler:** Stillgard, Tolmund (kış ambarı şehri), Skaldholm.
+- **Yerler:** Stillgard, Tolmund (kış ambarı şehri), Skaldholm, Hrafnvik (klan meclisinin dağ kalesi). Kuzey kıyısında demirci ve balıkçı adaları vardır; adaların adları sonra verilecek (KN20).
 
 ### Caerwen — Ormanın içindeki farklı yaşamlar
 - **Ses:** Kelt/Gal tınısı (-wen, -och, -ryn, dd): Tegwen, Brannoch, Cadryn, Orlwyn.
@@ -88,8 +88,9 @@ Ses ailesi kuralı: bir bölgedeki isimlerin 2/3'ü o ailenin, 1/3'ü dışarıd
 ### Drael — Eski dünyanın ağırlığı
 - **Ses:** Kırık, kısa heceli; -ck, -ald, -ek: Rothek, Ashald, Tolmund (kuzeyde de var), Verrick.
 - **Gündelik:** Büyük kalıntılar, kül ovası, bozulmuş yollar ve sis. Orada yaşayanların sebebi var: toprağını terk etmeyen aileler, eski malzeme toplayanlar, sığınak arayanlar, kılavuzlar. Her yer savaş değil; sessiz, tuhaf biçimde huzurlu sahneler de var.
-- **Gerilimler:** Kalıntı toplayıcılar ↔ kalıntı bekçileri · kül soyundan gelenler ↔ dışarıdan gelen "araştırmacılar" · kılavuz ücretleri.
-- **Tepki:** "Soot." (olur, yürüyelim) · **Küfür:** "Cinder-born." (kül soylulara yönelik ağır bir hakaret; kullanan kişi karakterini ele verir)
+- **Gerilimler:** Kalıntı toplayıcılar ↔ kalıntı bekçileri · kül soyundan gelenler (Ashkin) ↔ dışarıdan gelen "araştırmacılar" · kılavuz ücretleri.
+- **Tepki:** "Soot." (olur, yürüyelim) · **Küfür:** "Cinder-born." (kül soyuna, Ashkin'e yönelik ağır bir hakaret; kullanan kişi karakterini ele verir)
+- **Ashkin:** Drael kökenli bir insan soyudur, ayrı bir halk değildir. Kendilerine Ashkin derler (KN17).
 - **Yerler:** Rothek (kılavuz yerleşimi), Ashkeld, Sunken Kethmar (batık), Hollowspire (terk edilmiş kule).
 
 ## 6. Şehirler [player]
@@ -128,6 +129,7 @@ Bölge sapmaları (oran tablo değil, dokuyla görünsün):
 | Slips, Saltholm | Ork, cüce | İskele/ocak işi; bedel taşıma ve barut bakımı |
 | Aurelion | Gnome | Kayıt çarkı, sahtecilik ve tamir |
 | Threnn, han ağları | Halfling | Ölü Taşıyıcıları yardımcısı; fark edilmemek bir meslek |
+| Drael, Rothek | İnsan (Ashkin soyu) | Kül ovasında kalan aileler; insan oranının içinde sayılır (KN17) |
 | Sump'lar | Elf (az ama görünür) | Uzun ömür onları "yaşlanma bedeli" için ucuz taşıyıcı yapar |
 | Soy Tanıkları defterleri | Tiefling | "Şüpheli soy" kategorisi |
 Her halk seçimi oyuncuya bir yaşam sorusu verir (ör. "Elfsen kaç bedel taşıdın?").
@@ -179,6 +181,7 @@ Her silah elle yapılır, ustasının mührünü taşır; fabrika yok. Barut min
 - Yasaklar: çanı çalmadan geçmek; ölü taşıyıcıya dokunmak; taşıyıcıya yüksek sesle "hasta mısın?" demek.
 - Deyimler: "Çan ödenmiş, yük ödenmemiş." / "Kimsenin gölgesi borçsuz değildir."
 - Söylentiler: (1) Sump'ta hiç hastalanmayan bir taşıyıcı var. (2) Crest'te bir evde geceleri çocuk sesi duyuluyor ama kayıtta çocuk yok. (3) Slips'e gelen tabut yazan ağırlıktan hafif. (4) Aurelion tasdikçileri kayıt dışı büyücü bulana ödül veriyor. (5) Bir adam iskelede adını bıraktı; ertesi gün borcu silindi, alacaklısının eli kırık bulundu.
+- Haneler: Crest'in önde gelen hanelerinden biri **Vask hanesidir**. Severin Vask, Vask hanesinden, Tuz Ortaklığı'nın defter ustasıdır (KN11, KN19).
 **Çevre:** Saltholm Tuz Ocağı (4 saat; borçlular sürülür, işçilerin yarısı Bedel Taşıyıcısı) · Hallwyn Manastırı (yarım gün; ölmek üzere olanları ve yolcuyu kabul eder) · Marrowfen (bir gün; balıkçı/kömürcü köyü, Ölü Taşıyıcıları molası, Adı Silinenler sığınağı) · **Draskeld Kalesi** (1 gün kuzeydoğu; Wetholt Sırtı; yağmur ve zincir halkaları imzası).
 
 ## 15. Çakışma kontrolü (Velutan, V3 §11 biçimi)
@@ -195,8 +198,11 @@ Kontrol listesi: Velutan wiki dizini (velutan.com.tr/kayit) ve dökümlerden ç�
 | Wetholt Sırtı (Draskeld) | Yok | "Gri Dağlar"dan kaçınıldı | — |
 | Sealfast, Tollrest, Hollowtide, Longquiet | Yok | — | — |
 | chime, mark, sovrel | Yok | — | — |
+| Küllükan → **Ashkin** (Drael kül soyu), Maro Külük → **Maro Ashek** | Orta | Türkçe kök kuralı (yeni adlarda Türkçe kök yok) | Uygulandı (KN17) |
+| Alder → **Esker** (Corwin'in takma adı) | Düşük–Orta | Lord Aldor | Uygulandı (KN18) |
+| Zahirem → **Marhaal** (Mirzahar merkezi) | Orta | Z ile başlayan ad yasağı | Uygulandı (KN08) |
 | Hargate, Dagan Darrow, Osk Brandt (V3 önerileri) | Düşük | Kırşil, Bran/Bram karışıklığı | Onaylandı, aynen (KN03) |
 İsim kuralı: yeni isimlerde Türkçe kök yok (kurum adları anlatım terimi olarak Türkçe kalır).
 
 ## 16. Açık işler
-Aurelion ve Asterion ayrıntılı harita · Saltholm, Hallwyn, Marrowfen yer sayfaları · Corwin'in kaderi (DM kararı).
+Aurelion ve Asterion ayrıntılı harita · Saltholm, Hallwyn, Marrowfen yer sayfaları · Skarvheim kuzey adalarının adları. Corwin'in kaderi Draskeld karakter kitabıyla kapandı (KN18).

@@ -8,15 +8,48 @@ import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RENAME = {"Valdren":"Veradan", "Elarwyn":"Caerwen", "Aldwyn":"Hallwyn",
-          "Bran/Dagan":"Dagan", "Bran":"Dagan", "Osk Marrow":"Osk Brandt",
+# Kanon ad değişiklikleri (KN03, KN08, KN17, KN18). Türkçe ekler yeni adın
+# ünlü uyumuna çevrilir: "Valdren'de" -> "Veradan'da", "Küllükanlar" -> "Ashkinler".
+CANON_RENAME = {"Valdren":"Veradan", "Elarwyn":"Caerwen", "Aldwyn":"Hallwyn",
+                "Zahirem":"Marhaal", "Maro Külük":"Maro Ashek", "Küllükan":"Ashkin", "Alder":"Esker"}
+RENAME = {"Bran/Dagan":"Dagan", "Bran":"Dagan", "Osk Marrow":"Osk Brandt",
           "Kressil":"Hargate", "PederAnsgar":"Prior Ansgar", "çaltışıyor":"çalışıyor",
           "gazısi":"gazisi", "yürürür":"yürür", "Dörtüncü":"Dördüncü"}
 LINK_TYPES = {"borçlu": "borç", "korkuyor": "kork", "seviyor": "sev", "yalan_söylüyor": "yalan"}
 KINDS = ("belge", "kişi", "mekan_nesne")
 
 
+FRONT, BACK = set("eiöü"), set("aıou")
+
+
+def _harmonize(suffix, name):
+    """Eki adın son ünlüsüne uydurur (iki yönlü a/e, dört yönlü ı/i/u/ü)."""
+    last = next((c for c in reversed(name.lower()) if c in FRONT | BACK), "a")
+    two = "e" if last in FRONT else "a"
+    four = {"e":"i", "i":"i", "ö":"ü", "ü":"ü", "a":"ı", "ı":"ı", "o":"u", "u":"u"}[last]
+    out = []
+    for c in suffix:
+        if c in "ae":
+            c = two
+        elif c in "ıiuü":
+            c = four
+        if c in FRONT | BACK:
+            two = "e" if c in FRONT else "a"
+            four = {"e":"i", "i":"i", "ö":"ü", "ü":"ü", "a":"ı", "ı":"ı", "o":"u", "u":"u"}[c]
+        out.append(c)
+    return "".join(out)
+
+
+def rename_canon(value):
+    """Eski kanon adlarını yenileriyle değiştirir; kesme işaretli ve çoğul ekleri uyumlar."""
+    for old,new in CANON_RENAME.items():
+        pattern = r"\b" + re.escape(old) + r"((?:['’][a-zçğıöşü]+)|(?:l[aeıiuü][a-zçğıöşü]*))?\b"
+        value = re.sub(pattern, lambda m, new=new: new + _harmonize(m.group(1) or "", new), value)
+    return value
+
+
 def clean(value):
+    value = rename_canon(value)
     for old,new in RENAME.items():
         value = re.sub(r"\b"+re.escape(old)+r"\b", new, value)
     return " ".join(value.replace("**","").split()).strip()
@@ -164,7 +197,7 @@ def build(folder):
     # Only this deliberately authored, public line can be learned and spoken.
     records[-1]["visibility"]="player"
     data=json.dumps({"version":4,"sources":sources,"records":records},ensure_ascii=False,indent=2)
-    if re.search(r"(?i)\b(?:velutan|atrapolis|qasar|qassar|valdren|elarwyn|aldwyn|esin)\b",data):
+    if re.search(r"(?i)\b(?:velutan|atrapolis|qasar|qassar|valdren|elarwyn|aldwyn|zahirem|küllükan|kullukan|külük|alder|esin)\b",data):
         raise ValueError("Disallowed material")
     target=ROOT/"PROJECT"/"private"/"draskeld.json"
     target.parent.mkdir(exist_ok=True)
