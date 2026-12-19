@@ -1,5 +1,9 @@
 # Değişiklik kaydı
 
+## 2026-12-19 · Ses gecikme raporu
+
+Prova başlatıcısının olay kaydından ilk duyulabilir DM sesi (`<2.000 ms`) ve uzaktan söz kesme (`<300 ms`) gecikmelerini koltuk bazında hesaplayan `tools/voice_latency_report.py` eklendi. Uygulama kodu değişmedi; fiziksel iki cihaz ölçümü henüz yapılmadı. [Kullanım](START_ROOM.md)
+
 ## 2026-12-10 · Söz alma sinyali ve otomatik DM sesi
 
 Gecikmiş söz alma sinyali artık kendi mesaj sınırından daha yeni DM yanıtını kesmiyor. Mevcut ses motoru ve elle yeniden dinleme korunuyor. [Yerel test ve fiziksel kabul durumu](VOICE_USER_REGRESSION.md)

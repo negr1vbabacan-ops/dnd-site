@@ -408,7 +408,11 @@ def serve(check: bool = False) -> None:
 
                 print(f"PC ve 2. cihaz: {origin}/\nCA: {PUBLIC_CA}\nLog: {log_path}\n"
                       "Durdurmak icin Ctrl+C basin.", file=console, flush=True)
-                server.run()
+                try:
+                    server.run()
+                finally:
+                    print(f"Gecikme raporu: python -B tools\\voice_latency_report.py \"{log_path}\"",
+                          file=console, flush=True)
 
             uvicorn.run = run
             sys.argv = [
