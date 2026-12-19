@@ -358,7 +358,7 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
     campaign = Campaign(store, scoped_scene("alley"), roster)
     #: Waiting room, ready flags and each seat's private Session 0 notes.
     lobby = Lobby(store._transaction, room_key or FIXED_ROOM_KEY, roster,
-                  characters=store.characters, scene=scoped_scene("alley"))
+                  characters=store.characters, scene=scoped_scene("alley"), memory=store.memory)
     #: An AI DM table has no human DM to tick personal clocks: the server applies
     #: the session-end rule there (LB24). A DM desk keeps the clocks in human hands.
     ai_clocks = decide is not None and "dm" not in join_codes
@@ -999,11 +999,15 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             # An explicit leave frees the chair for the next person with the room code,
             # who must not find the previous holder's secret or notes in it.
             if player != seat_model.HOST:
-                # Before play the whole character goes with the player; once the table
-                # has opened the sheet stays in the story and only the private notes go.
-                if lobby.phase() == "lobby":
+                # LB29: memory follows the character. Before play the sheet goes with
+                # the player; after it the sheet stays in the story under the departed
+                # character's retired id, and the next holder creates their own.
+                playing = lobby.phase() != "lobby"
+                alias = lobby.forget(player)
+                if not playing:
                     store.rules.forget_character(scoped_scene("alley"), player)
-                lobby.forget(player)
+                elif alias:
+                    store.rules.retire_character(scoped_scene("alley"), player, alias)
             seat_registry.release(room["id"], player)
         notify_ws({"type": "seats", "scene_id": "alley"})
         response.delete_cookie(COOKIE)
