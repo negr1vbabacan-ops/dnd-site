@@ -1,0 +1,29 @@
+{
+  "id": "DM-017",
+  "title": "Küçük sıcak ayrıntı olay örgüsünü kilitlemez",
+  "category": "small_warm_detail",
+  "player_prompt": "Han'ın içine bakıyorum.",
+  "public_output": "Han sıcak ve kalabalık. Ocağın yanında bir çocuk, külün içinden çıkardığı kestaneyi iki elinde zıplatıyor; sahibi arkadan bağırıyor ama gülüyor. Köşedeki masada Tuz Ortaklığı'nın iki delegesi sessizce hesap yapıyor.",
+  "style": {
+    "must_include_any": [
+      "kestane",
+      "ocak",
+      "çocuk"
+    ],
+    "must_not_include": [
+      "kader",
+      "önemli ipucu"
+    ]
+  },
+  "model_reply": {
+    "narration": "Han sıcak ve kalabalık. Ocağın yanında bir çocuk, külün içinden çıkardığı kestaneyi iki elinde zıplatıyor; sahibi arkadan bağırıyor ama gülüyor. Köşedeki masada Tuz Ortaklığı'nın iki delegesi sessizce hesap yapıyor.",
+    "intent": "action",
+    "target_id": null,
+    "allow_attack": false
+  },
+  "expect": {
+    "allow_attack": false,
+    "adventure_move": null,
+    "calls_model": true
+  }
+}
