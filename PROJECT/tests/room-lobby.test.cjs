@@ -150,6 +150,25 @@ test("leaving takes two clicks and says what will be deleted", async () => {
   assert.equal(left, 1);
 });
 
+test("the Karakter panel leave uses the same two-step flow during play", async () => {
+  const doc = fakeDocument();
+  const calls = [];
+  let left = 0;
+  const lobby = createLobby(async (path, body) => { calls.push([path, body]); return {}; }, null, doc,
+    {onLeft: () => { left += 1; }});
+  const playing = lobbyState();
+  playing.lobby.phase = "playing";
+  lobby.render(playing);
+  doc.nodes.get("party-leave").handlers.click();
+  assert.equal(calls.length, 0);
+  assert.equal(doc.nodes.get("party-leave").hidden, true);
+  assert.match(doc.nodes.get("party-leave-text").textContent, /Karakter kâğıdı hikâyede kalır/);
+  await doc.nodes.get("party-leave-yes").handlers.click();
+  assert.deepEqual(calls, [["/api/leave", {}]]);
+  assert.equal(left, 1);
+  assert.equal(doc.nodes.get("party-leave").hidden, false);
+});
+
 test("leave warning differs for the host and after play began", () => {
   assert.match(leaveWarning({phase:"lobby"}, "onur"), /Öncü koltuğu/);
   assert.match(leaveWarning({phase:"playing"}, "guest"), /Karakter kâğıdı hikâyede kalır/);
