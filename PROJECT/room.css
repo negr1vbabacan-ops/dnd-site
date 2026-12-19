@@ -969,3 +969,126 @@ details[open] > summary { color: var(--on-surface); border-color: var(--primary-
   #lobby-leave { margin-left: 0; }
   .creator-grid.ability-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* ======================================================================
+   Görkem katmanı (GD09–GD14): süslü çerçeveler, sahne geçişleri, büyük
+   portreler, ışık. Stitch "Slate & Amber Resin" paketinden ilham; ekranların
+   kopyası değil (K75–K76). Süs asla metni bekletmez (K61–K63): her efekt
+   yalnız CSS, metin önceden yerinde, reduced-motion'da hepsi durur.
+   ====================================================================== */
+:root {
+  --gild: linear-gradient(var(--primary), var(--primary));
+  /* Four gilt corners, 22px arms; layered over any background. */
+  --corners:
+    var(--gild) 0 0 / 22px 1px no-repeat, var(--gild) 0 0 / 1px 22px no-repeat,
+    var(--gild) 100% 0 / 22px 1px no-repeat, var(--gild) 100% 0 / 1px 22px no-repeat,
+    var(--gild) 0 100% / 22px 1px no-repeat, var(--gild) 0 100% / 1px 22px no-repeat,
+    var(--gild) 100% 100% / 22px 1px no-repeat, var(--gild) 100% 100% / 1px 22px no-repeat;
+  --bronze-rule: linear-gradient(90deg, rgba(141, 124, 105, 0), rgba(217, 170, 91, .55) 50%, rgba(141, 124, 105, 0));
+}
+
+/* Scene: vignette, a slow camera drift and embers rising from the hearth. */
+.scene-canvas { overflow: hidden; }
+.scene-canvas::after { animation: drift 48s ease-in-out infinite alternate; transform-origin: 60% 55%; }
+@keyframes drift { from { transform: scale(1.02) translate3d(0, 0, 0); } to { transform: scale(1.08) translate3d(-1.2%, -1%, 0); } }
+.scene-canvas::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 46%, transparent 38%, rgba(13, 11, 10, .66) 100%),
+    radial-gradient(3px 3px at 12% 88%, #FFB47A, rgba(232, 116, 58, .35) 45%, transparent 70%),
+    radial-gradient(4px 4px at 31% 94%, #F08A4B, rgba(232, 116, 58, .3) 45%, transparent 70%),
+    radial-gradient(2.5px 2.5px at 52% 82%, #FFC48F, transparent 70%),
+    radial-gradient(3.5px 3.5px at 68% 96%, #E8743A, rgba(232, 116, 58, .3) 45%, transparent 70%),
+    radial-gradient(3px 3px at 84% 86%, #FFB47A, transparent 70%),
+    radial-gradient(2px 2px at 93% 92%, #FFD3A8, transparent 70%);
+  background-size: 100% 100%, 100% 200%, 100% 200%, 100% 200%, 100% 200%, 100% 200%, 100% 200%;
+  animation: embers 22s linear infinite; opacity: .9;
+}
+@keyframes embers {
+  from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0; }
+  to { background-position: 0 0, 18px -100%, -14px -100%, 10px -100%, -20px -100%, 12px -100%, -8px -100%; }
+}
+main.app { z-index: 2; }
+
+/* Gilt rules and ornaments. */
+.hud-top { border-bottom: 0; background: var(--bronze-rule) bottom / 100% 1px no-repeat; }
+.menu-intro h2 { text-shadow: 0 0 38px rgba(232, 116, 58, .22); }
+.menu-intro h2 em { text-shadow: 0 0 30px rgba(217, 170, 91, .35); }
+.menu-intro .lede::before, .lobby-hook::after {
+  content: "◆"; display: block; width: min(100%, 22rem); margin: 0 0 14px; font-size: 9px; line-height: 9px; text-align: center; color: var(--primary);
+  background: var(--bronze-rule) center / 100% 1px no-repeat;
+}
+.lobby-hook::after { margin: 16px 0 0; width: min(100%, 30rem); }
+#join-form { border-top: 0; background: var(--bronze-rule) top / 100% 1px no-repeat; }
+
+/* Story plate: smoked glass, gilt corners, a rule under the scene title. */
+@media (min-width: 60rem) {
+  .dialogue-dock { padding: 26px 34px 22px; max-width: 52rem;
+    background: var(--corners), linear-gradient(180deg, rgba(20, 17, 15, .55), rgba(13, 11, 10, .82));
+    box-shadow: inset 0 1px 0 rgba(217, 170, 91, .14), 0 30px 60px -30px rgba(0, 0, 0, .9); }
+  .voice-dock { max-width: 52rem; }
+}
+.dialogue-dock .corner { display: none; }
+.scene-copy { position: relative; padding-bottom: 14px; background: var(--bronze-rule) left bottom / min(100%, 26rem) 1px no-repeat; }
+.scene-label::before, .scene-label::after { content: "◆"; font-size: 7px; vertical-align: 2px; margin: 0 8px; color: var(--primary-container); }
+.scene-label::before { margin-left: 0; }
+
+/* Entrances, replayed by room.js when the scene or the DM line changes. */
+#scene.reveal #scene-title { animation: title-in 900ms cubic-bezier(.2, .7, .1, 1) both; }
+#scene.reveal .scene-label { animation: fade-in 700ms 120ms ease-out both; }
+#scene-narration.reveal { animation: line-in 520ms ease-out both; }
+@keyframes title-in { from { opacity: .25; letter-spacing: .08em; filter: blur(3px); } to { opacity: 1; letter-spacing: -.005em; filter: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes line-in { from { opacity: .45; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* DM medallion: the crest burns while the DM is speaking. */
+.dm-crest { width: 40px; height: 40px; border-color: var(--primary-container); }
+.dm-medallion:has(#speaker-status.speaking) .dm-crest { border-color: var(--ember); animation: crest 1.8s ease-in-out infinite; }
+@keyframes crest { 0%, 100% { box-shadow: 0 0 0 2px #0D0B0A, 0 0 0 3px rgba(232, 116, 58, .5), 0 0 16px -2px rgba(232, 116, 58, .5); }
+  50% { box-shadow: 0 0 0 2px #0D0B0A, 0 0 0 3px var(--ember), 0 0 30px 2px rgba(232, 116, 58, .65); } }
+/* Listening: the mic button breathes. */
+.voice-dock:has(#mic-stop:not([hidden])) #mic-stop { border-color: var(--ember); color: #FFE2CF; animation: crest 1.6s ease-in-out infinite; }
+
+/* Portrait rail: larger, framed, the active turn burns. */
+@media (min-width: 60rem) {
+  :root { --rail: 7.25rem; }
+  #table:has(#lobby-panel[hidden]) .party-strip { gap: 22px; padding-top: 84px;
+    background: linear-gradient(180deg, #17130F, #0F0C0A); border-right: 0; box-shadow: inset -1px 0 0 var(--outline-variant), 1px 0 0 rgba(217, 170, 91, .12); }
+  #table:has(#lobby-panel[hidden]) .party-member .avatar { width: 80px; height: 96px; background-position: center 18%;
+    border: 1px solid var(--primary-container); outline: 1px solid rgba(217, 170, 91, .25); outline-offset: 3px; }
+  #table:has(#lobby-panel[hidden]) .party-member progress { width: 80px; }
+  #table:has(#lobby-panel[hidden]) .party-member strong { font: 600 16px/1.1 var(--font-display); }
+  #table:has(#lobby-panel[hidden]) .brand-chip { width: var(--rail); height: 72px; }
+  #table:has(#lobby-panel[hidden]) .brand-chip .brand-sigil { width: 44px; height: 44px; font-size: 20px; }
+}
+.party-member.active-turn .avatar { animation: turn 2.4s ease-in-out infinite; }
+@keyframes turn { 0%, 100% { box-shadow: 0 0 0 2px #0D0B0A, 0 0 0 3px var(--ember), 0 0 14px -4px var(--ember); }
+  50% { box-shadow: 0 0 0 2px #0D0B0A, 0 0 0 3px var(--ember), 0 0 30px 0 rgba(232, 116, 58, .75); } }
+.party-member.waiting .avatar { outline-style: dashed; }
+
+/* Lobby: framed seat cards with a name plaque, a gilt rule on the title. */
+.lobby h2 { text-shadow: 0 0 36px rgba(232, 116, 58, .18); }
+.lobby-seat { aspect-ratio: 3 / 4.3; box-shadow: 0 24px 48px -28px rgba(0, 0, 0, .9); transition: transform 260ms ease-out, box-shadow 260ms ease-out; }
+.lobby-seat::before { content: ""; position: absolute; inset: 7px; z-index: 2; pointer-events: none; background: var(--corners); opacity: .75; }
+.lobby-seat.free::before { opacity: .3; }
+.lobby-seat:not(.free):hover { transform: translateY(-3px); box-shadow: 0 30px 56px -26px rgba(0, 0, 0, .95), 0 0 0 1px rgba(217, 170, 91, .25); }
+.seat-name { padding-bottom: 8px; background: var(--bronze-rule) left bottom / 70% 1px no-repeat; }
+.lobby-seat.ready { border-color: rgba(159, 191, 143, .45); }
+.lobby-seat.ready .avatar { filter: saturate(1.05) brightness(1.05); }
+.lobby-session-zero { background: var(--corners), rgba(20, 17, 15, .92); }
+#lobby-private { background: var(--corners), rgba(20, 17, 15, .92); }
+#lobby-code { box-shadow: 0 0 24px -10px rgba(217, 170, 91, .6); }
+
+/* Side panel: plates with gilt corners. */
+.hud-drawer { background: linear-gradient(180deg, #17130F, #0F0C0A); }
+details[open] > .panel-content { background: var(--corners), rgba(13, 11, 10, .9); }
+
+@media (max-width: 60rem) {
+  .scene-canvas::after { animation: none; }
+  .lobby-seat { aspect-ratio: 3 / 3.9; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-canvas::after, .scene-canvas::before, .party-member.active-turn .avatar, .dm-crest,
+  #scene.reveal #scene-title, #scene.reveal .scene-label, #scene-narration.reveal, #mic-stop { animation: none !important; }
+  .lobby-seat { transition: none; }
+}

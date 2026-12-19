@@ -297,6 +297,14 @@ function renderParty(rules) {
   ]);
 }
 
+/* Görkem katmanı (GD09): replays a short CSS entrance when a scene or a DM line
+   changes. The text is already in place; the effect never delays it (K61–K63). */
+function reveal(node) {
+  node.classList.toggle("reveal", false);
+  void node.offsetWidth;
+  node.classList.toggle("reveal", true);
+}
+
 function renderSpeaker() {
   const scene = currentScene();
   const lastMessage = scene?.messages?.at(-1);
@@ -485,11 +493,17 @@ function render() {
   }
 
   byId("role").textContent = state.label;
-  byId("scene-title").textContent = scene.title;
+  if (byId("scene-title").textContent !== scene.title) {
+    byId("scene-title").textContent = scene.title;
+    reveal(byId("scene"));
+  }
   byId("scene").dataset.scene = scene.id;
   const latestNarration = (scene.messages || []).findLast(message => message.author === "dm");
   const narrationText = latestNarration?.text || "DM anlatımı burada görünecek.";
-  if (byId("scene-narration").textContent !== narrationText) byId("scene-narration").textContent = narrationText;
+  if (byId("scene-narration").textContent !== narrationText) {
+    byId("scene-narration").textContent = narrationText;
+    reveal(byId("scene-narration"));
+  }
   byId("hp").hidden = !scene.target_fallen;
   byId("hp").textContent = scene.target_fallen ? (scene.id === "alley" ? "Haydut yerde" : "Hedef yerde") : "";
   byId("table-label").textContent = state.player === "dm" ? "Sahne anlatımı / NPC repliği" : "Oyuncu hamlesi";
