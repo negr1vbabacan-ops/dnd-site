@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -308,9 +309,11 @@ class RulesRoomTests(unittest.TestCase):
 
     def test_orc_relentless_endurance_keeps_one_hp_once_and_long_rest_restores_it(self):
         orc = dict(self.DRAGONBORN, name="Grusha", species="orc", lineage="")
-        # The preset guest is down, so the bandit goes for Grusha. Initiative: Grusha 1,
-        # bandit 20 → bandit first; it hits (15) for 6+1, which would drop Grusha from 5 HP.
-        store, app = self.room([1, 20, 15, 15], lambda sides: 6)
+        # Every d20 is 19, so the result does not hang on the order of rolls: the bandit
+        # wins initiative (19+1 against Grusha's 19+0), hits AC 16 (19+3) for 6+1 and would
+        # drop Grusha from 5 HP. The preset guest is down, so the bandit goes for Grusha.
+        store = GameStore(self.path, roll_d20=lambda: 19, roll_die=lambda sides: 6)
+        app = create_app(store, {"onur": "lead", "guest": "side", "dm": "guide"}, adventure=True)
         self._create(app, "lead", orc)
         sheet = store.rules.projection(self.scene, "onur")["sheet"]
         self.assertEqual((sheet["hp"], sheet["relentless"]), (12, True))
@@ -318,9 +321,10 @@ class RulesRoomTests(unittest.TestCase):
             party = store.rules._party(db, self.scene)
             party["onur"]["hp"] = 5
             party["guest"].update(hp=0, dead=True)
-            store.rules._save(db, self.scene, {"order": [], "index": 0, "round": 0, "position": {},
-                                               "ended": True}, party)
-            db.execute("DELETE FROM rules_encounters")
+            for actor in ("onur", "guest"):
+                db.execute("""INSERT INTO rules_characters VALUES (?,?,?,?)
+                    ON CONFLICT(world,campaign,player) DO UPDATE SET data=excluded.data""",
+                           (self.scene.world_id, self.scene.campaign_id, actor, json.dumps(party[actor])))
         result = store.rules.start(self.scene, "start", 5)
         self.assertIn("ayakta kaldı", result["text"])
         sheet = store.rules.projection(self.scene, "onur")["sheet"]
