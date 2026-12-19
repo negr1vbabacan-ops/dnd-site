@@ -63,7 +63,9 @@ test("a player sees seats, their own notes and no start button", () => {
   assert.equal(doc.nodes.get("lobby-character").elements.npc.value, "severin_vask");
   assert.equal(doc.nodes.get("lobby-private").elements.lines.value, "Örümcek yok");
   assert.equal(doc.nodes.get("lobby-first-line").textContent, "Dünyayı ayakta tutan şey, kimsenin bilmediği bir bedel.");
-  assert.equal(doc.nodes.get("lobby-clock").textContent, "Kişisel clock: Alacaklı yaklaşıyor ●○○○");
+  const [dial, clockLabel] = doc.nodes.get("lobby-clock").children;
+  assert.equal(clockLabel.textContent, "Kişisel clock: Alacaklı yaklaşıyor · 1/4");
+  assert.deepEqual(dial.children.map(slice => slice.className), ["slice s0 filled", "slice s1", "slice s2", "slice s3"]);
   assert.equal(doc.nodes.get("lobby-bond").elements.asker.value, "onur");
   assert.match(doc.nodes.get("lobby-bond-hint").textContent, /Öncü soruyor/);
   assert.equal(doc.nodes.get("lobby-bonds").children.length, 1);
@@ -184,4 +186,17 @@ test("the lobby names step 1 by the seat's sheet", () => {
   state.lobby.seats[1].name = "Ysra";
   lobby.render(state);
   assert.match(doc.nodes.get("lobby-sheet-summary").textContent, /Ysra hazır/);
+});
+
+test("during play the seat's clock moves to the Karakter panel", () => {
+  const doc = fakeDocument();
+  const lobby = createLobby(async () => ({}), null, doc);
+  const state = lobbyState();
+  state.lobby.phase = "playing";
+  assert.equal(lobby.render(state), false);
+  const node = doc.nodes.get("play-clock");
+  assert.equal(node.hidden, false);
+  assert.equal(node.children[1].textContent, "Kişisel clock: Alacaklı yaklaşıyor · 1/4");
+  lobby.render({...state, player:"dm"});
+  assert.equal(node.hidden, true);
 });

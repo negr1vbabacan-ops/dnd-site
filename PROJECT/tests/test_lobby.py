@@ -295,7 +295,7 @@ class PrivacyTests(unittest.TestCase):
             # Others only learn *that* a hook and a secret exist.
             self.assertTrue(all(item["has_secret"] and item["has_hook"] for item in view["lobby"]["seats"]))
 
-    def test_dm_observer_sees_every_seats_notes(self):
+    def test_dm_observer_sees_packages_and_unattributed_safety(self):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         app = create_app(GameStore(Path(directory.name) / "dm.sqlite"),
@@ -309,7 +309,9 @@ class PrivacyTests(unittest.TestCase):
             dm.post("/api/join", json={"code": "watch"}).raise_for_status()
             lobby = dm.get("/api/state").json()["lobby"]
             self.assertEqual(lobby["characters"]["onur"]["secret"], "Tacı ben çaldım.")
-            self.assertEqual(lobby["private"]["onur"]["lines"], "Örümcek yok.")
+            # LB25: merged and without names, never seat by seat.
+            self.assertEqual(lobby["safety"], {"lines": ["Örümcek yok."]})
+            self.assertNotIn("private", lobby)
             self.assertNotIn("mine", lobby)
             self.assertEqual(dm.post("/api/lobby/ready", headers={**ORIGIN, "x-vaelthar-seat": "fixed/dm"},
                                      json={"ready": True}).status_code, 403)
