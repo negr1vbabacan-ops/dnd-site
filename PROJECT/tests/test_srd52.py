@@ -128,7 +128,7 @@ class BuildCharacterTests(unittest.TestCase):
                                     class_skill_2="insight", str="8", dex="15", con="13", wis="15",
                                     int="10", cha="10"))
         self.assertEqual(monk["ac"], 10 + 3 + 2)
-        cleric = build_character(form(archetype="cleric", equipment="cleric_chain_shirt", background="acolyte",
+        cleric = build_character(form(archetype="cleric", equipment="cleric_chain_shirt", background="acolyte", mi_cleric_cantrip_1="guidance", mi_cleric_cantrip_2="light", mi_cleric_spell="bless", mi_cleric_ability="wis",
                                       boost="wis", minor="cha", class_skill_1="history",
                                       class_skill_2="medicine", str="14", dex="15", con="13", int="8",
                                       wis="12", cha="10"))
@@ -140,10 +140,48 @@ class BuildCharacterTests(unittest.TestCase):
             kit = next(key for key, item in EQUIPMENT.items() if item["class"] == archetype)
             count, options = value["skills"]
             picks = [skill for skill in options if skill not in BACKGROUNDS["sage"]["skills"]][:count]
-            sheet = build_character(form(archetype=archetype, equipment=kit, background="sage",
+            sheet = build_character(form(archetype=archetype, equipment=kit, background="sage", mi_wizard_cantrip_1="light", mi_wizard_cantrip_2="mage_hand", mi_wizard_spell="shield", mi_wizard_ability="int",
                                          boost="int", minor="wis",
                                          **{f"class_skill_{i}": skill for i, skill in enumerate(picks, 1)}))
             self.assertEqual(sheet["hp"], value["die"] + 1 + 1, archetype)  # Con 13 → +1, dwarf +1
+
+
+class SonraTests(unittest.TestCase):
+    """KR09–KR11: 4d6, Magic Initiate, Breath Weapon / Relentless data."""
+
+    def test_roll_scores_drops_the_lowest_of_four(self):
+        dice = iter([1, 6, 6, 6] * 6)
+        self.assertEqual(srd52.roll_scores(lambda sides: next(dice)), [18] * 6)
+
+    def test_rolled_method_needs_the_server_roll(self):
+        rolled = [16, 14, 12, 11, 9, 7]
+        ok = form(method="rolled", str="16", dex="14", con="12", int="11", wis="9", cha="7")
+        self.assertEqual(build_character(ok, rolled)["base_scores"], (16, 14, 12, 11, 9, 7))
+        with self.assertRaises(CharacterError):
+            build_character(ok)
+        with self.assertRaises(CharacterError):
+            build_character({**ok, "cha": "8"}, rolled)
+
+    def test_magic_initiate_lists_are_srd_and_choices_are_checked(self):
+        self.assertIn("fire_bolt", srd52.SPELL_LISTS["wizard"]["cantrips"])
+        self.assertIn("cure_wounds", srd52.SPELL_LISTS["cleric"]["level1"])
+        self.assertNotIn("eldritch_blast", srd52.SPELL_LISTS["wizard"]["cantrips"])
+        sage = form(background="sage", boost="con", minor="int", mi_wizard_cantrip_1="fire_bolt",
+                    mi_wizard_cantrip_2="light", mi_wizard_spell="magic_missile", mi_wizard_ability="int")
+        sheet = build_character(sage)
+        self.assertEqual(sheet["spells"], ["fire_bolt"])
+        self.assertEqual(sheet["spell_ability"], {"fire_bolt": "int"})
+        self.assertEqual(sheet["free_casts"], {"magic_missile": 1})
+        for broken in ({"mi_wizard_cantrip_2": "fire_bolt"}, {"mi_wizard_spell": "cure_wounds"},
+                       {"mi_wizard_ability": "str"}):
+            with self.assertRaises(CharacterError):
+                build_character({**sage, **broken})
+
+    def test_dragonborn_and_orc_traits_reach_the_sheet(self):
+        dragon = build_character(form(species="dragonborn", lineage="silver"))
+        self.assertEqual((dragon["breath"], dragon["resistance"]), ("cold", "cold"))
+        self.assertTrue(build_character(form(species="orc"))["relentless"])
+        self.assertFalse(build_character(FIGHTER)["relentless"])
 
 
 class EngineTraitTests(unittest.TestCase):

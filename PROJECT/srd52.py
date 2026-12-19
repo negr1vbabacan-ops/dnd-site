@@ -27,7 +27,9 @@ LEVEL = 1
 STANDARD_ARRAY = (15, 14, 13, 12, 10, 8)
 POINT_BUY_BUDGET = 27
 POINT_COSTS = (0, 1, 2, 3, 4, 5, 7, 9)  # score 8..15
-METHODS = {"point_buy": "Point Buy (27)", "standard_array": "Standard Array"}
+METHODS = {"point_buy": "Point Buy (27)", "standard_array": "Standard Array", "rolled": "4d6 (sunucu atar)"}
+#: Random generation: 4d6 per score, drop the lowest; the server rolls once (KR09).
+ROLL_DICE, ROLL_KEEP, ROLL_COUNT = 4, 3, 6
 BONUS_MODES = {"2-1": "+2 / +1", "1-1-1": "+1 / +1 / +1"}
 SCORE_CAP = 20
 
@@ -68,6 +70,44 @@ ORIGIN_FEATS = {
     "skilled": "Skilled",
 }
 REPEATABLE_FEATS = {"skilled"}
+MAGIC_INITIATE_ABILITIES = ("int", "wis", "cha")
+
+
+def _key(name):
+    return name.lower().replace("'", "").replace(" ", "_")
+
+
+def _spells(names):
+    return {_key(name): name for name in names.split(", ")}
+
+
+#: SRD 5.2.1 class spell lists, cantrips and level 1 only (Magic Initiate).
+SPELL_LISTS = {
+    "cleric": {
+        "cantrips": _spells("Guidance, Light, Mending, Resistance, Sacred Flame, Spare the Dying, Thaumaturgy"),
+        "level1": _spells("Bane, Bless, Command, Create or Destroy Water, Cure Wounds, Detect Evil and Good, "
+                          "Detect Magic, Detect Poison and Disease, Guiding Bolt, Healing Word, Inflict Wounds, "
+                          "Protection from Evil and Good, Purify Food and Drink, Sanctuary, Shield of Faith"),
+    },
+    "druid": {
+        "cantrips": _spells("Control Flames, Druidcraft, Guidance, Mending, Message, Poison Spray, Produce Flame, "
+                            "Resistance, Shillelagh, Spare the Dying, Starry Wisp"),
+        "level1": _spells("Animal Friendship, Charm Person, Create or Destroy Water, Cure Wounds, Detect Magic, "
+                          "Detect Poison and Disease, Entangle, Faerie Fire, Fog Cloud, Goodberry, Healing Word, "
+                          "Ice Knife, Jump, Longstrider, Protection from Evil and Good, Purify Food and Drink, "
+                          "Speak with Animals, Thunderwave"),
+    },
+    "wizard": {
+        "cantrips": _spells("Acid Splash, Chill Touch, Dancing Lights, Elementalism, Fire Bolt, Light, Mage Hand, "
+                            "Mending, Message, Minor Illusion, Poison Spray, Prestidigitation, Ray of Frost, "
+                            "Shocking Grasp, True Strike"),
+        "level1": _spells("Alarm, Burning Hands, Charm Person, Chromatic Orb, Color Spray, Comprehend Languages, "
+                          "Detect Magic, Disguise Self, Expeditious Retreat, False Life, Feather Fall, Find Familiar, "
+                          "Floating Disk, Fog Cloud, Grease, Hideous Laughter, Ice Knife, Identify, Illusory Script, "
+                          "Jump, Longstrider, Mage Armor, Magic Missile, Protection from Evil and Good, "
+                          "Ray of Sickness, Shield, Silent Image, Sleep, Thunderwave, Unseen Servant"),
+    },
+}
 SKILLED_PICKS = 3
 
 # ---------------------------------------------------------------------------
@@ -113,7 +153,15 @@ SIZE_CHOICE = {"human", "tiefling"}
 LINEAGE_SPEED = {("elf", "wood"): 35}
 LINEAGE_DARKVISION = {("elf", "drow"): 120}
 #: Traits the table engine applies today (others are recorded on the sheet).
-ENGINE_TRAITS = {"Dwarven Toughness", "Luck", "Alert", "Savage Attacker"}
+ENGINE_TRAITS = {"Dwarven Toughness", "Luck", "Alert", "Savage Attacker", "Breath Weapon",
+                 "Relentless Endurance", "Magic Initiate"}
+#: Draconic Ancestry → damage type (Breath Weapon and Damage Resistance).
+DRACONIC_DAMAGE = {"black": "acid", "blue": "lightning", "brass": "fire", "bronze": "lightning",
+                   "copper": "acid", "gold": "fire", "green": "poison", "red": "fire", "silver": "cold",
+                   "white": "cold"}
+DAMAGE_LABELS = {"acid": "asit", "lightning": "yıldırım", "fire": "ateş", "poison": "zehir", "cold": "soğuk"}
+#: Breath Weapon at level 1: 1d10, 15-foot Cone, Dexterity save, uses = PB per Long Rest.
+BREATH_DIE, BREATH_REACH = 10, 15
 
 # ---------------------------------------------------------------------------
 # Classes (SRD 5.2.1). subclass: the one SRD subclass, chosen at level 3.
@@ -261,7 +309,12 @@ class CharacterError(ValueError):
     """A rule the sheet breaks; the message is shown to the player (Turkish)."""
 
 
-def _scores(form):
+def roll_scores(die):
+    """Six scores by 4d6, dropping the lowest die. ``die(6)`` is the server's die."""
+    return [sum(sorted(die(6) for _ in range(ROLL_DICE))[-ROLL_KEEP:]) for _ in range(ROLL_COUNT)]
+
+
+def _scores(form, rolled=None):
     try:
         scores = tuple(int(form.get(ability, "")) for ability in ABILITIES)
     except (TypeError, ValueError):
@@ -271,6 +324,12 @@ def _scores(form):
         if any(not 8 <= score <= 15 for score in scores) or \
                 sum(POINT_COSTS[score - 8] for score in scores) > POINT_BUY_BUDGET:
             raise CharacterError("Point Buy: skorlar 8–15 arasında olmalı ve 27 puanı aşmamalı.")
+    elif method == "rolled":
+        if not rolled:
+            raise CharacterError("Önce 4d6 zarlarını at; skorları sunucu belirler.")
+        if sorted(scores) != sorted(rolled):
+            raise CharacterError("Atılan altı skoru (" + ", ".join(map(str, sorted(rolled, reverse=True)))
+                                 + ") birer kez kullan.")
     elif method == "standard_array":
         if tuple(sorted(scores, reverse=True)) != STANDARD_ARRAY:
             raise CharacterError("Standard Array: 15, 14, 13, 12, 10, 8 değerlerini birer kez kullan.")
@@ -299,7 +358,25 @@ def _pick(form, key, allowed, label):
     return value
 
 
-def build_character(form):
+def _magic_initiate(form, feat):
+    """Two cantrips + one level 1 spell from the feat's list, and a casting ability."""
+    spell_list = feat.rsplit("_", 1)[1]
+    lists = SPELL_LISTS[spell_list]
+    prefix = f"mi_{spell_list}_"
+    cantrips = [form.get(prefix + "cantrip_1") or "", form.get(prefix + "cantrip_2") or ""]
+    label = ORIGIN_FEATS[feat]
+    if any(cantrip not in lists["cantrips"] for cantrip in cantrips) or cantrips[0] == cantrips[1]:
+        raise CharacterError(f"{label}: listeden iki farklı cantrip seç.")
+    spell = form.get(prefix + "spell") or ""
+    if spell not in lists["level1"]:
+        raise CharacterError(f"{label}: listeden bir level 1 spell seç.")
+    ability = form.get(prefix + "ability") or ""
+    if ability not in MAGIC_INITIATE_ABILITIES:
+        raise CharacterError(f"{label}: spellcasting ability olarak Int, Wis ya da Cha seç.")
+    return spell_list, {"cantrips": cantrips, "spell": spell, "ability": ability}
+
+
+def build_character(form, rolled=None):
     """Validate a level-1 SRD 5.2.1 character and return the engine's sheet.
 
     The returned dict keeps the keys ``rules_room`` already stores (name,
@@ -326,7 +403,7 @@ def build_character(form):
         if size not in ("Medium", "Small"):
             raise CharacterError("Boy Medium ya da Small olmalı.")
 
-    method, base = _scores(form)
+    method, base = _scores(form, rolled)
     bonus_mode, bonus = _background_bonus(form, background)
     scores = tuple(min(SCORE_CAP, score + bonus.get(ability, 0)) for ability, score in zip(ABILITIES, base))
     stats = tuple(modifier(score) for score in scores)
@@ -338,6 +415,7 @@ def build_character(form):
         if extra in feats and extra not in REPEATABLE_FEATS:
             raise CharacterError("Bu origin feat zaten background'undan geliyor; başka birini seç.")
         feats.append(extra)
+    magic = dict(_magic_initiate(form, feat) for feat in feats if feat.startswith("magic_initiate_"))
 
     # Skill proficiencies: background (fixed) + class picks + species + Skilled.
     skills = list(background["skills"])
@@ -379,7 +457,16 @@ def build_character(form):
     count_dice, sides = kit["weapon"]
 
     hp = klass["die"] + stats[2] + (LEVEL if species_key == "dwarf" else 0)
-    spells = [spell for spell, lists in ENGINE_SPELLS.items() if archetype in lists]
+    # Engine spells: from the class list (class ability) or Magic Initiate (its ability).
+    spell_ability = {spell: klass["casting"] for spell, lists in ENGINE_SPELLS.items() if archetype in lists}
+    for choice in magic.values():
+        for spell in (*choice["cantrips"], choice["spell"]):
+            if spell in ENGINE_SPELLS:
+                spell_ability.setdefault(spell, choice["ability"])
+    spells = [spell for spell in ENGINE_SPELLS if spell in spell_ability]
+    #: Magic Initiate's level 1 spell: one free cast per Long Rest.
+    free_casts = {choice["spell"]: 1 for choice in magic.values()}
+    breath = DRACONIC_DAMAGE[lineage] if species_key == "dragonborn" else None
     return {
         "name": name, "species": species_key, "lineage": lineage, "size": size,
         "archetype": archetype, "background": background_key, "gear": gear,
@@ -389,7 +476,10 @@ def build_character(form):
         "darkvision": LINEAGE_DARKVISION.get((species_key, lineage), species["darkvision"]),
         "weapon": (sides, attack), "weapon_dice": count_dice, "attack": attack,
         "hp": max(1, hp), "slots": klass["slots"], "potion": 0,
-        "casting": klass["casting"], "spells": spells,
+        "casting": klass["casting"], "spells": spells, "spell_ability": spell_ability,
+        "magic_initiate": magic, "free_casts": free_casts,
+        "breath": breath, "resistance": breath,
+        "relentless": species_key == "orc",
         "saves": klass["saves"], "skills": skills, "feats": feats,
         "tool": background["tool"], "traits": species["traits"],
         "edition": "srd-5.2.1",
@@ -415,6 +505,7 @@ def creator_options():
                              for key, value in BACKGROUNDS.items()},
         "equipment": {key: [value["class"], value["label"]] for key, value in EQUIPMENT.items()},
         "feats": ORIGIN_FEATS, "skills": {key: value[0] for key, value in SKILLS.items()},
+        "spell_lists": SPELL_LISTS, "mi_abilities": MAGIC_INITIATE_ABILITIES,
         "methods": METHODS, "bonus_modes": BONUS_MODES, "standard_array": STANDARD_ARRAY,
         "costs": POINT_COSTS, "budget": POINT_BUY_BUDGET, "skilled_picks": SKILLED_PICKS,
         "attribution": ATTRIBUTION,

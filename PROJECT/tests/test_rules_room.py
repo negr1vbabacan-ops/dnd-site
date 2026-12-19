@@ -52,6 +52,8 @@ class RulesRoomTests(unittest.TestCase):
         store, app = self.room([18, 8, 2, 11], lambda sides: 5 if sides == 10 else 0)
         form = dict(name="Mira", species="human", archetype="wizard", background="sage",
                     species_skill="insight", species_feat="magic_initiate_druid", class_skill_1="investigation", class_skill_2="religion",
+                    mi_wizard_cantrip_1="light", mi_wizard_cantrip_2="mage_hand", mi_wizard_spell="shield", mi_wizard_ability="int",
+                    mi_druid_cantrip_1="druidcraft", mi_druid_cantrip_2="guidance", mi_druid_spell="goodberry", mi_druid_ability="wis",
                     equipment="staff", boost="int", minor="con",
                     str="8", dex="14", con="13", int="15", wis="10", cha="12")
         with TestClient(app, base_url="http://localhost") as player:
@@ -250,7 +252,7 @@ class RulesRoomTests(unittest.TestCase):
 
     def test_created_cleric_casts_cure_wounds_with_wisdom(self):
         store, app = self.room([20, 1, 1], lambda sides: 4)
-        cleric = dict(name="Ekin", species="dwarf", archetype="cleric", background="acolyte",
+        cleric = dict(name="Ekin", species="dwarf", archetype="cleric", background="acolyte", mi_cleric_cantrip_1="guidance", mi_cleric_cantrip_2="light", mi_cleric_spell="bless", mi_cleric_ability="wis",
                       equipment="cleric_chain_shirt", boost="wis", minor="cha",
                       class_skill_1="medicine", class_skill_2="history",
                       str="14", dex="12", con="13", int="8", wis="15", cha="10")
@@ -260,6 +262,94 @@ class RulesRoomTests(unittest.TestCase):
         self.assertIn("cure_wounds", store.rules.projection(self.scene, "onur")["spells"])
         self.assertIn("Insight", sheet["skills"])
         self.assertEqual(sheet["feats"], ["Magic Initiate (Cleric)"])
+
+    def test_server_rolls_4d6_once_and_the_sheet_must_use_those_scores(self):
+        # Each score: four d6, lowest dropped. die() always 4 → six 12s.
+        store, app = self.room([], lambda sides: 4)
+        player = self._create_client(app, "lead")
+        base = "/api/scenes/alley/rules"
+        first = player.post(base + "/roll-scores").json()["scores"]
+        self.assertEqual(first, [12] * 6)
+        self.assertEqual(player.post(base + "/roll-scores").json()["scores"], first, "no reroll")
+        self.assertEqual(player.get("/api/state").json()["scenes"][0]["rules"]["creator"]["rolled"], first)
+        form = dict(self.HALFLING_ROGUE, method="rolled", str="12", dex="12", con="12", int="12", wis="12", cha="12")
+        bad = player.post("/", headers={"origin": "http://localhost"}, data={**form, "dex": "15"}, follow_redirects=False)
+        self.assertTrue(bad.headers["location"].startswith("/?character=invalid"))
+        saved = player.post("/", headers={"origin": "http://localhost"}, data=form, follow_redirects=False)
+        self.assertEqual(saved.headers["location"], "/?character=saved")
+        self.assertEqual(store.rules.projection(self.scene, "onur")["sheet"]["scores"][1], 14)  # 12 + Criminal +2
+
+    def _create_client(self, app, code):
+        client = TestClient(app, base_url="http://localhost")
+        client.__enter__()
+        self.addCleanup(client.__exit__, None, None, None)
+        client.post("/api/join", json={"code": code}).raise_for_status()
+        return client
+
+    DRAGONBORN = dict(name="Vyr", species="dragonborn", lineage="red", archetype="fighter", background="soldier",
+                      equipment="heavy", boost="str", minor="con", class_skill_1="perception",
+                      class_skill_2="survival", str="15", dex="10", con="14", int="10", wis="12", cha="10")
+
+    def test_dragonborn_breath_weapon_save_damage_and_uses(self):
+        # Initiative: Vyr 20, guest 1, bandit 1. Bandit's Dex save rolls 2 (fails DC 8+2+2=12).
+        store, app = self.room([20, 1, 1, 2, 19], lambda sides: 7)
+        self._create(app, "lead", self.DRAGONBORN)
+        self.assertEqual(store.rules.projection(self.scene, "onur")["sheet"]["breath"], 2)
+        store.rules.start(self.scene, "start", 30)
+        with self.assertRaises(ValueError):
+            store.rules.act(self.scene, "onur", "far", "breath_weapon")  # 30 ft: out of the 15-ft cone
+        store.rules.act(self.scene, "onur", "close", "move", feet=15)
+        result = store.rules.act(self.scene, "onur", "breath", "breath_weapon")
+        self.assertIn("Ateş nefesi", result["text"])
+        event = store.view(self.scene, "onur")["events"][-1]
+        self.assertEqual((event["damage"], event["critical"]), (7, False))
+        sheet = store.rules.projection(self.scene, "onur")["sheet"]
+        self.assertEqual((sheet["breath"], sheet["breath_type"]), (1, "ateş"))
+
+    def test_orc_relentless_endurance_keeps_one_hp_once_and_long_rest_restores_it(self):
+        orc = dict(self.DRAGONBORN, name="Grusha", species="orc", lineage="")
+        # The preset guest is down, so the bandit goes for Grusha. Initiative: Grusha 1,
+        # bandit 20 → bandit first; it hits (15) for 6+1, which would drop Grusha from 5 HP.
+        store, app = self.room([1, 20, 15, 15], lambda sides: 6)
+        self._create(app, "lead", orc)
+        sheet = store.rules.projection(self.scene, "onur")["sheet"]
+        self.assertEqual((sheet["hp"], sheet["relentless"]), (12, True))
+        with store._transaction(write=True) as db:
+            party = store.rules._party(db, self.scene)
+            party["onur"]["hp"] = 5
+            party["guest"].update(hp=0, dead=True)
+            store.rules._save(db, self.scene, {"order": [], "index": 0, "round": 0, "position": {},
+                                               "ended": True}, party)
+            db.execute("DELETE FROM rules_encounters")
+        result = store.rules.start(self.scene, "start", 5)
+        self.assertIn("ayakta kaldı", result["text"])
+        sheet = store.rules.projection(self.scene, "onur")["sheet"]
+        self.assertEqual((sheet["hp"], sheet["relentless"]), (1, False))
+        with self.assertRaises(ValueError):
+            store.rules.long_rest(self.scene, "rest")  # not while the fight runs
+        with store._transaction(write=True) as db:
+            db.execute("UPDATE rules_encounters SET data=json_set(data,'$.ended',1)")
+        store.rules.long_rest(self.scene, "rest")
+        sheet = store.rules.projection(self.scene, "onur")["sheet"]
+        self.assertEqual((sheet["hp"], sheet["relentless"]), (12, True))
+
+    def test_magic_initiate_cure_wounds_free_cast_then_slots(self):
+        fighter = dict(self.DRAGONBORN, name="Sel", species="human", lineage="", background="acolyte",
+                       boost="wis", minor="cha", species_skill="stealth", species_feat="alert",
+                       mi_cleric_cantrip_1="guidance", mi_cleric_cantrip_2="light",
+                       mi_cleric_spell="cure_wounds", mi_cleric_ability="wis",
+                       str="15", dex="10", con="14", int="10", wis="13", cha="8")
+        store, app = self.room([20, 1, 1], lambda sides: 3)
+        self._create(app, "lead", fighter)
+        rules = store.rules.projection(self.scene, "onur")
+        self.assertIn("cure_wounds", rules["spells"])
+        self.assertEqual((rules["sheet"]["slots"], rules["sheet"]["free_casts"]), (0, {"cure_wounds": 1}))
+        self.assertEqual(rules["sheet"]["magic_initiate"][0]["spell"], "Cure Wounds")
+        store.rules.start(self.scene, "start", 30)
+        store.rules.act(self.scene, "onur", "heal", "cure_wounds")
+        rules = store.rules.projection(self.scene, "onur")
+        self.assertEqual(rules["sheet"]["free_casts"], {"cure_wounds": 0})
+        store.rules.act(self.scene, "onur", "end", "end")
 
     def test_bounded_check_without_modifier_keeps_the_old_shape(self):
         check = {"dc": 12, "ability": "dex", "success": "Oldu.", "failure": "Olmadı."}

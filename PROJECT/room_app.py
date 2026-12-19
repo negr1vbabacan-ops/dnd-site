@@ -183,9 +183,9 @@ class EncounterStart(Attack):
 
 
 class CombatInput(Attack):
-    action: Literal["attack", "fire_bolt", "cure_wounds", "potion", "dodge", "shove",
+    action: Literal["attack", "fire_bolt", "cure_wounds", "potion", "dodge", "shove", "breath_weapon",
                     "stand", "move", "death_save", "end"]
-    target: Literal["onur", "guest"] | None = None
+    target: Literal["onur", "guest", "p3", "p4"] | None = None
     feet: int | None = Field(default=None, ge=-30, le=30)
 
 
@@ -672,10 +672,10 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         payload = bytearray()
         async for chunk in request.stream():
             payload.extend(chunk)
-            if len(payload) > 4096:
+            if len(payload) > 6144:
                 raise HTTPException(413, "Karakter formu çok uzun.")
         try:
-            fields = parse_qs(payload.decode("utf-8"), max_num_fields=40, errors="strict")
+            fields = parse_qs(payload.decode("utf-8"), max_num_fields=60, errors="strict")
             form = {key: values[0] for key, values in fields.items()}
         except ValueError:
             raise HTTPException(422, "Geçersiz karakter formu.") from None
@@ -1364,6 +1364,29 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             except ValueError as error:
                 raise HTTPException(409, str(error)) from None
         background.add_task(index_memory)
+        notify_ws({"type": "refresh", "scene_id": scene_id})
+        return result
+
+    @app.post("/api/scenes/{scene_id}/rules/roll-scores")
+    def roll_ability_scores(scene_id: str, request: Request):
+        """4d6 ability scores, rolled once by the server for this seat (KR09)."""
+        scene, player = mechanics_scene(scene_id, request)
+        with turn_lock:
+            try:
+                scores = store.rules.roll_scores(scene, player)
+            except (ValueError, PermissionError) as error:
+                raise HTTPException(409, str(error)) from None
+        notify_ws({"type": "refresh", "scene_id": scene_id})
+        return {"scores": scores}
+
+    @app.post("/api/scenes/{scene_id}/rules/rest")
+    def long_rest(scene_id: str, command: Attack, request: Request):
+        scene, _ = mechanics_scene(scene_id, request, dm_only=True)
+        with turn_lock:
+            try:
+                result = store.rules.long_rest(scene, command.request_key)
+            except ValueError as error:
+                raise HTTPException(409, str(error)) from None
         notify_ws({"type": "refresh", "scene_id": scene_id})
         return result
 
