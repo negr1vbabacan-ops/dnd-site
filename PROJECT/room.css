@@ -847,9 +847,16 @@ body:has(#lobby-panel:not([hidden])) .scene-canvas::after {
 .party-member progress, .party-member progress::-webkit-progress-bar { background: #3A2018; border-radius: 0; }
 
 /* The scene is a picture at the top of the stage, fading into ash under the story. */
+/* GD15: each scene has its own picture; a missing file is a transparent layer,
+   so the tavern underneath stays the fallback. */
+body:has(#scene[data-scene^="alley"]) { --scene-art: url('/art/scene-alley.jpg'); }
+body:has(#scene[data-scene^="secret"]) { --scene-art: url('/art/scene-secret.jpg'); }
+body:has(#table:not([hidden]) #lobby-panel[hidden]) .scene-canvas { background: #0D0B0A; }
 body:has(#table:not([hidden]) #lobby-panel[hidden]) .scene-canvas::after {
-  background-image: linear-gradient(180deg, rgba(13, 11, 10, .78) 0%, rgba(13, 11, 10, .12) 14%, rgba(13, 11, 10, .2) 36%, rgba(13, 11, 10, .86) 56%, #0D0B0A 70%), url('/art/img-13.jpg');
-  background-size: cover, cover; background-position: center, center 52%;
+  content: "";
+  background-image: linear-gradient(180deg, rgba(13, 11, 10, .78) 0%, rgba(13, 11, 10, .12) 14%, rgba(13, 11, 10, .2) 36%, rgba(13, 11, 10, .86) 56%, #0D0B0A 70%),
+    var(--scene-art, none), url('/art/img-13.jpg');
+  background-size: cover, cover, cover; background-position: center, center 52%, center 52%;
 }
 .hud-bottom { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 12px; }
 .dialogue-dock { max-width: 48rem; max-height: 46dvh; padding: 0 4px; background: none; border: 0; box-shadow: none; }
@@ -1096,4 +1103,13 @@ details[open] > .panel-content { background: var(--corners), rgba(13, 11, 10, .9
   .scene-canvas::after, .scene-canvas::before, .party-member.active-turn .avatar, .dm-crest,
   #scene.reveal #scene-title, #scene.reveal .scene-label, #scene-narration.reveal, #mic-stop { animation: none !important; }
   .lobby-seat { transition: none; }
+}
+
+/* Phones: the whole table scrolls, so a long DM line is never cut inside its own
+   box; the voice controls stay pinned to the bottom of the screen. */
+@media (max-width: 60rem) {
+  #table:has(#lobby-panel[hidden]) { overflow-y: auto; overscroll-behavior: contain; grid-template-rows: auto minmax(16dvh, 1fr) auto; }
+  .dialogue-dock { max-height: none; overflow: visible; }
+  .voice-dock { position: sticky; bottom: 0; z-index: 10; padding: 10px 0 calc(8px + env(safe-area-inset-bottom));
+    background: linear-gradient(0deg, #0D0B0A 82%, rgba(13, 11, 10, 0)); }
 }
