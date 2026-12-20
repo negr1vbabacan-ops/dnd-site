@@ -31,6 +31,14 @@
   const CAPTURE_CAP_MS = 60000;
   const MIN_PEAK_RMS = 0.004;  // below this the device sent silence, not a sentence
 
+  // Söz kesme: konuşma algılandığı anda DM sesi bu tarayıcıda hemen susar. Eskiden ses
+  // yalnız sunucuya gidip WebSocket'ten dönen "söz alındı" olayıyla kesiliyordu; bu yol
+  // gecikmeli ya da hiç gelmeyebiliyordu. Sunucu bildirimi diğer cihazlar için sürer.
+  function takeFloor() {
+    try { window.roomVoice?.interrupt?.(); } catch { /* Ses katmanı yoksa yalnız bildirim gider. */ }
+    window.dispatchEvent(new Event("room-mic-floor"));
+  }
+
   function render() {
     const handsFree = isHandsFree();
     mode.disabled = !available || Boolean(capture) || installing;
@@ -39,8 +47,14 @@
     if (muteButton) {
       muteButton.hidden = !(handsFree && keepListening);
       muteButton.disabled = !available || installing;
-      muteButton.textContent = muted ? "Sesi aç" : "Sessize al";
-      muteButton.setAttribute?.("aria-pressed", String(muted));
+      // Tek mikrofon ikonu: açıkken "kapat", kapatılınca (sessiz) üstü çizili "aç".
+      const label = muted ? "Mikrofonu aç" : "Mikrofonu kapat";
+      muteButton.setAttribute?.("aria-label", label);
+      muteButton.setAttribute?.("title", label);
+      muteButton.setAttribute?.("data-state", muted ? "off" : "on");
+      muteButton.setAttribute?.("aria-pressed", String(!muted));
+      const hidden = muteButton.querySelector?.(".sr-only");
+      if (hidden) hidden.textContent = label;
     }
     stopButton.hidden = capture?.phase !== "listening";
     cancelButton.hidden = !capture;
@@ -113,7 +127,7 @@
     preview.textContent = [text, current.interim].filter(Boolean).join(" ");
     if (isHandsFree() && current.mode === "live" && !current.floorTaken && preview.textContent) {
       current.floorTaken = true;
-      window.dispatchEvent(new Event("room-mic-floor"));
+      takeFloor();
     }
     clearTimeout(current.pauseTimer);
     if (current.mode === "live" && text && !interim.length && current.phase === "listening") {
@@ -235,7 +249,7 @@
         changed();
         if (current.mode === "live" && !isHandsFree()) {
           current.floorTaken = true;
-          window.dispatchEvent(new Event("room-mic-floor"));
+          takeFloor();
         }
         clearTimeout(current.startTimer);
         status.textContent = local ? "Mikrofon açık · cihaz içi tanıma."
@@ -250,7 +264,7 @@
       clearTimeout(current.pauseTimer);
       if (isHandsFree() && current.mode === "live" && !current.floorTaken) {
         current.floorTaken = true;
-        window.dispatchEvent(new Event("room-mic-floor"));
+        takeFloor();
       }
       status.textContent = "Seni duyuyorum…";
     };
@@ -351,10 +365,15 @@
         const rms = Math.sqrt(sum / buffer.length);
         current.level.peak = Math.max(current.level.peak, rms);
         const now = Date.now();
-        if (rms > 0.008) {
+        // DM konuşurken hoparlör sesi mikrofona sızabilir: o sırada eşik yüksek ve iki
+        // ardışık tick (≈200 ms) gerekir; sessizken tek tick yeter.
+        const dmSpeaking = Boolean(window.roomVoice?.playing);
+        const loud = rms > (dmSpeaking ? 0.02 : 0.008);
+        current.loudTicks = loud ? (current.loudTicks || 0) + 1 : 0;
+        if (loud && (!dmSpeaking || current.heard || current.loudTicks >= 2)) {
           if (!current.heard) {
             current.heard = true;
-            if (current.mode === "live") window.dispatchEvent(new Event("room-mic-floor"));
+            if (current.mode === "live") takeFloor();
           }
           current.heardAt = now;
           status.textContent = "Seni duyuyorum…";
