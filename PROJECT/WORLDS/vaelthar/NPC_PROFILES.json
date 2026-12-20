@@ -10,7 +10,7 @@
   },
   "companion_darius": {
     "voice_preset": "human",
-    "fish_voice": "https://api.fish.audio/model/cbf6149e0ebd409bb021c05e68e4f089",
+    "fish_voice": "https://api.fish.audio/model/8ee27f84226c4a15881fa68e7b9a2b2a",
     "delivery": {"rate": -9, "pitch": -16, "direction": "warm"},
     "goal": "Yolcuyu çıkar, kurtarabilecek kişileri boş yere tehlikeye atma.",
     "past": "Gençken dere taşınca bir arkadaşına tuttuğu ip ellerinden kaydı. Hâlâ bir düğümü iki kez yoklar.",

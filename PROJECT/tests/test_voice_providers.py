@@ -161,3 +161,15 @@ class NarratorChoiceTests(unittest.TestCase):
             with TestClient(self.room(tmp), base_url="http://localhost") as client:
                 self.assertEqual(client.get("/api/voice/narrator").status_code, 401)
                 self.assertEqual(client.post("/api/voice/narrator", json={"name": "algenib"}).status_code, 401)
+
+
+class UserVoiceBindingTests(unittest.TestCase):
+    """20.12: kullanıcının Fish Audio'da seçtiği sesler. Ses dosyaları depoya girmez,
+    yalnız kamusal model kimlikleri: DM anlatıcısı Charon, Darius Brian."""
+
+    def test_dm_is_charon_and_darius_is_brian(self):
+        from voice_output import profile
+        self.assertTrue(profile("dm")["fish_voice"].endswith("256661d57dac41e49d2e2e584f0532b4"))
+        self.assertTrue(profile("companion_darius")["fish_voice"].endswith("8ee27f84226c4a15881fa68e7b9a2b2a"))
+        # Narrator and an ordinary human NPC must not share one voice.
+        self.assertNotEqual(profile("dm")["fish_voice"], profile("human")["fish_voice"])

@@ -1,5 +1,9 @@
 # Değişiklik kaydı
 
+## 2026-12-20 · Kullanıcının Charon ve Brian sesleri bağlandı
+
+Fish Audio'da seçilen sesler bağlandı: DM anlatıcısı Charon (`256661d5…`, örnek sesi olan sürüm), yol arkadaşı Darius Brian (`8ee27f84…`, en çok kullanılan ve en kararlı sürüm). Anlatıcı ile sıradan insan NPC'ler artık aynı sesi paylaşmıyor. Ses dosyaları ve `voices.json` yerelde kalır (`PROJECT/audio/voices/` git dışı); depoya yalnız kamusal model kimlikleri girdi. Türkçe telaffuz canlı olarak dinlenmedi.
+
 ## 2026-12-20 · Hazır karakterler, species kademeleri, terim tutarlılığı
 
 Karakter sihirbazına 5 hazır karakter eklendi (tek tıkla mekanik adımlar dolar, hikâyeyi oyuncu yazar). Species seçimi üç kademeli: Vaelthar'ın yaygın halkları (SRD), nadir ve yabancı halklar (24 fikir), kendi halkın; SRD dışı halkın sıklığı kâğıtta durur ve DM'e "yabancılar nasıl tepki verir" notu gider. Background bonusu class'a uymuyorsa uyarı ve öneri çıkar; puanlara dokunulmadıysa class değişince puanlar kendiliğinden dağılır; tek seçenekli başlangıç paketi bilgi kartı oldu. Terimler tek kurala bağlandı (arayüz Türkçe, D&D terimleri İngilizce, ability'ler "STR · Güç"). Türkçe büyük harf dönüşümünün bozduğu İngilizce etiketler düzeltildi (LB39–LB41).
