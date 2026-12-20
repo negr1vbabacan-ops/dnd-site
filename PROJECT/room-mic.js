@@ -34,9 +34,24 @@
   // Söz kesme: konuşma algılandığı anda DM sesi bu tarayıcıda hemen susar. Eskiden ses
   // yalnız sunucuya gidip WebSocket'ten dönen "söz alındı" olayıyla kesiliyordu; bu yol
   // gecikmeli ya da hiç gelmeyebiliyordu. Sunucu bildirimi diğer cihazlar için sürer.
-  function takeFloor() {
+  // Ölçüm: "algılama" ilk yüksek ses diliminden tetiklemeye, "kesme" interrupt çağrısına
+  // kadar geçen süredir. Konsola ve mikrofon durum satırına yazılır.
+  const clock = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
+  function takeFloor(current) {
+    const wasPlaying = Boolean(window.roomVoice?.playing);
+    const started = clock();
     try { window.roomVoice?.interrupt?.(); } catch { /* Ses katmanı yoksa yalnız bildirim gider. */ }
+    const stopped = clock();
     window.dispatchEvent(new Event("room-mic-floor"));
+    if (wasPlaying) {
+      const detect = current?.firstLoudAt ? Math.round(started - current.firstLoudAt) : null;
+      const cut = Math.round(stopped - started);
+      const report = { detectMs: detect, cutMs: cut, totalMs: detect === null ? null : detect + cut };
+      (window.__bargeIn ??= []).push(report);
+      try { console.info("[barge-in] konuşma algılandı → ses durdu", report); } catch { /* Konsol yok. */ }
+      if (current) current.bargeNote = true;
+      status.textContent = "Araya girdin · DM sesi " + (report.totalMs ?? cut) + " ms'de kesildi.";
+    }
   }
 
   function render() {
@@ -50,7 +65,7 @@
       // Tek mikrofon ikonu: açıkken "kapat", kapatılınca (sessiz) üstü çizili "aç".
       const label = muted ? "Mikrofonu aç" : "Mikrofonu kapat";
       muteButton.setAttribute?.("aria-label", label);
-      muteButton.setAttribute?.("title", label);
+      muteButton.setAttribute?.("data-tip", label);
       muteButton.setAttribute?.("data-state", muted ? "off" : "on");
       muteButton.setAttribute?.("aria-pressed", String(!muted));
       const hidden = muteButton.querySelector?.(".sr-only");
@@ -127,7 +142,7 @@
     preview.textContent = [text, current.interim].filter(Boolean).join(" ");
     if (isHandsFree() && current.mode === "live" && !current.floorTaken && preview.textContent) {
       current.floorTaken = true;
-      takeFloor();
+      takeFloor(current);
     }
     clearTimeout(current.pauseTimer);
     if (current.mode === "live" && text && !interim.length && current.phase === "listening") {
@@ -249,7 +264,7 @@
         changed();
         if (current.mode === "live" && !isHandsFree()) {
           current.floorTaken = true;
-          takeFloor();
+          takeFloor(current);
         }
         clearTimeout(current.startTimer);
         status.textContent = local ? "Mikrofon açık · cihaz içi tanıma."
@@ -264,9 +279,9 @@
       clearTimeout(current.pauseTimer);
       if (isHandsFree() && current.mode === "live" && !current.floorTaken) {
         current.floorTaken = true;
-        takeFloor();
+        takeFloor(current);
       }
-      status.textContent = "Seni duyuyorum…";
+      if (!current.bargeNote) status.textContent = "Seni duyuyorum…";
     };
     recognizer.onspeechend = () => { if (capture === current) current.speechEnded = true; };
     recognizer.onnomatch = () => {
@@ -365,18 +380,25 @@
         const rms = Math.sqrt(sum / buffer.length);
         current.level.peak = Math.max(current.level.peak, rms);
         const now = Date.now();
-        // DM konuşurken hoparlör sesi mikrofona sızabilir: o sırada eşik yüksek ve iki
-        // ardışık tick (≈200 ms) gerekir; sessizken tek tick yeter.
+        // DM konuşurken hoparlör sesi mikrofona sızabilir. O sırada eşik, ölçülen sızıntı
+        // tabanının 3 katıdır (en az 0.012, en çok 0.03); belirgin yüksek ses tek dilimde
+        // (≈40 ms), sınırdaki ses iki dilimde tetikler. Sessizken eşik 0.008.
         const dmSpeaking = Boolean(window.roomVoice?.playing);
-        const loud = rms > (dmSpeaking ? 0.02 : 0.008);
+        current.floor = current.floor === undefined ? rms : current.floor;
+        const threshold = dmSpeaking ? Math.min(0.03, Math.max(0.012, current.floor * 3)) : 0.008;
+        const loud = rms > threshold;
+        if (!loud) current.floor = current.floor * 0.95 + rms * 0.05;
         current.loudTicks = loud ? (current.loudTicks || 0) + 1 : 0;
-        if (loud && (!dmSpeaking || current.heard || current.loudTicks >= 2)) {
+        if (loud && !current.firstLoudAt) current.firstLoudAt = clock();
+        if (!loud) current.firstLoudAt = current.heard ? current.firstLoudAt : 0;
+        const confident = rms > threshold * 2.5;
+        if (loud && (!dmSpeaking || current.heard || confident || current.loudTicks >= 2)) {
           if (!current.heard) {
             current.heard = true;
-            if (current.mode === "live") takeFloor();
+            if (current.mode === "live") takeFloor(current);
           }
           current.heardAt = now;
-          status.textContent = "Seni duyuyorum…";
+          if (!current.bargeNote) status.textContent = "Seni duyuyorum…";
         } else if (current.heard && now - current.heardAt >= SILENCE_MS && now - current.startedAt >= MIN_SPEECH_MS) {
           finishServer(current);
           return;
@@ -385,7 +407,7 @@
           return;
         }
         if (current.heard && now - current.startedAt >= CAPTURE_CAP_MS) end(current, "Kayıt süresi doldu.", null, true);
-      });
+      }, 40);
     } catch { /* Level metering is a diagnostic, never a requirement. */ }
   }
 
@@ -447,7 +469,7 @@
   }
 
   async function transcribeClip(current) {
-    const started = performance.now();
+    const started = clock();
     const type = (current.recorder?.mimeType || "audio/webm").split(";")[0] || "audio/webm";
     const blob = new Blob(current.clips || [], { type });
     current.clips = [];
@@ -639,6 +661,11 @@
   window.roomMic = {
     get listening() { return Boolean(capture?.started || capture?.mode === "sample" && capture.stream); },
     get recording() { return Boolean(capture); },
+    // Mikrofon DM sesini ancak gerçekten söz aldığında susturur: sürekli dinleme açıkken
+    // henüz konuşma duyulmadıysa DM çalabilir (yoksa söz kesme hiç doğmazdı).
+    get holdsFloor() {
+      return Boolean(capture && (!isHandsFree() || capture.mode !== "live" || capture.heard || capture.floorTaken));
+    },
     alternativesFor(text) { return text === staged?.text ? staged.alternatives : []; },
     // Only text that still matches the microphone draft counts as "spoken". The
     // old flag stayed true after a failed attempt, so typed chat was sent as if it

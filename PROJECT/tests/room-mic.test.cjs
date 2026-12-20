@@ -167,7 +167,7 @@ test("a worker ticker keeps the VAD running and the clip is uploaded on silence"
     await room.byId("mic-start").dispatch("click");
     // The VAD timer runs inside a worker, not in the throttled page timer.
     assert.equal(room.workers.length, 1);
-    assert.equal(room.workers[0].posted[0], 100);
+    assert.equal(room.workers[0].posted[0], 40);
     assert.ok(room.byId("mic-status").textContent.includes("sunucu tanıması"));
 
     room.setLevel(0.05);
@@ -186,6 +186,45 @@ test("a worker ticker keeps the VAD running and the clip is uploaded on silence"
     assert.equal(room.byId("utterance-text").value, HEARD);
     assert.deepEqual(room.finals, [HEARD], "live mode hands the sentence straight to the table");
     assert.match(room.byId("mic-status").textContent, /sunucu tanıması \d+ ms/);
+  } finally {
+    room.stop();
+  }
+});
+
+test("DM konuşurken sesli konuşma 1-2 dilimde sesi keser ve süreyi raporlar", async () => {
+  const room = harness();
+  try {
+    let cuts = 0;
+    room.window.roomVoice = { playing: true, interrupt() { cuts += 1; } };
+    room.window.roomMic.setRoom("A/onur/alley", true, "A/onur");
+    await room.byId("mic-start").dispatch("click");
+    room.setLevel(0.002);
+    room.workers[0].tick();              // hoparlör sızıntısı tabanı
+    room.setLevel(0.015);
+    room.workers[0].tick();              // sınırda: tek dilim yetmez
+    assert.equal(cuts, 0);
+    room.workers[0].tick();              // ikinci dilim
+    assert.equal(cuts, 1);
+    const report = room.window.__bargeIn.at(-1);
+    assert.ok(report.cutMs >= 0 && report.totalMs >= 0);
+    assert.match(room.byId("mic-status").textContent, /Araya girdin/);
+  } finally {
+    room.stop();
+  }
+});
+
+test("DM konuşurken belirgin yüksek ses tek dilimde keser", async () => {
+  const room = harness();
+  try {
+    let cuts = 0;
+    room.window.roomVoice = { playing: true, interrupt() { cuts += 1; } };
+    room.window.roomMic.setRoom("A/onur/alley", true, "A/onur");
+    await room.byId("mic-start").dispatch("click");
+    room.setLevel(0.002);
+    room.workers[0].tick();
+    room.setLevel(0.2);
+    room.workers[0].tick();
+    assert.equal(cuts, 1);
   } finally {
     room.stop();
   }

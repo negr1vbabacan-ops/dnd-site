@@ -1331,3 +1331,23 @@ body.dm-thinking .narration-body::after { content: "DM düşünüyor…"; displa
 #narration-mute[data-state="off"] { color: var(--error); border-color: rgba(236, 142, 126, .5); }
 .voice-dock:has(#mic-stop:not([hidden])) #mic-stop { animation: none; }
 #mic-start.icon-btn, #mic-mute.icon-btn { display: inline-grid; place-items: center; width: 3.4rem; height: 3.4rem; min-height: 0; padding: 0; gap: 0; }
+
+/* Tek ipucu bileşeni: [data-tip]. Tarayıcının kare, çerçeveli title kutusu yerine küçük,
+   çerçevesiz, yarı saydam, yumuşak köşeli ve hafif fade ile açılan bir etiket.
+   Metin her zaman aria-label'da da durur; ipucu yalnız fare/klavye odağında görünür. */
+[data-tip] { position: relative; }
+[data-tip]::after {
+  content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px); z-index: 50;
+  transform: translate(-50%, 3px); width: max-content; max-width: 14rem; padding: 4px 10px;
+  border-radius: 9px; background: rgba(13, 11, 10, .72); color: var(--on-surface);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  font: 500 12px/1.3 var(--font-label); letter-spacing: .01em; text-align: center; white-space: normal;
+  opacity: 0; pointer-events: none; transition: opacity 140ms ease-out, transform 140ms ease-out;
+}
+[data-tip]:hover::after, [data-tip]:focus-visible::after { opacity: 1; transform: translate(-50%, 0); transition-delay: 320ms; }
+@media (hover: none) { [data-tip]::after { display: none; } }
+@media (prefers-reduced-motion: reduce) { [data-tip]::after { transition: none; } }
+
+/* Yan panel: oyuncuya Defter, Karakter, Envanter; geri kalanı "Daha fazla" altında. */
+.more-panels > .more-list { margin-top: 6px; padding-left: 10px; border-left: 1px solid var(--outline-variant); }
+.more-panels > summary { color: var(--on-surface-variant); background: transparent; }
