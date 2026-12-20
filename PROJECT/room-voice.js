@@ -389,6 +389,37 @@
       playNarration({ id: spoken.id, url: path + "/narration/" + spoken.id + ".wav", parts: narrationParts });
     },
     interrupt() { if (audio) stop("Ses kesildi."); },
+    // Söz kesme testi için: sunucuya gitmeden, DM sesi gibi `playing` sayılan bir test sesi çalar.
+    async playTest(ms = 7000) {
+      stop();
+      const rate = 22050;
+      const samples = Math.round(rate * ms / 1000);
+      const bytes = new DataView(new ArrayBuffer(44 + samples * 2));
+      const text = (offset, value) => [...value].forEach((char, i) => bytes.setUint8(offset + i, char.charCodeAt(0)));
+      text(0, "RIFF"); bytes.setUint32(4, 36 + samples * 2, true); text(8, "WAVEfmt ");
+      bytes.setUint32(16, 16, true); bytes.setUint16(20, 1, true); bytes.setUint16(22, 1, true);
+      bytes.setUint32(24, rate, true); bytes.setUint32(28, rate * 2, true); bytes.setUint16(32, 2, true);
+      bytes.setUint16(34, 16, true); text(36, "data"); bytes.setUint32(40, samples * 2, true);
+      for (let i = 0; i < samples; i++) {
+        const t = i / rate;
+        const wobble = 0.55 + 0.45 * Math.sin(2 * Math.PI * 3.1 * t);
+        const tone = Math.sin(2 * Math.PI * 180 * t) + 0.5 * Math.sin(2 * Math.PI * 360 * t) + 0.3 * Math.sin(2 * Math.PI * 720 * t);
+        bytes.setInt16(44 + i * 2, Math.round(tone * wobble * 0.28 * 32767 / 1.8), true);
+      }
+      const url = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+      const run = ++generation;
+      narrating = Number.MAX_SAFE_INTEGER;
+      audio = narrationPlayer;
+      try { narrationPlayer.volume = 1; } catch { /* Salt okunur. */ }
+      narrationPlayer.onended = () => { if (generation === run) stop(); };
+      narrationPlayer.onerror = () => { if (generation === run) stop("Test sesi açılamadı."); };
+      narrationStatus.textContent = "Söz kesme testi: test sesi çalıyor.";
+      narrationStop.hidden = false;
+      narrationPlayer.src = url;
+      try { await narrationPlayer.play(); } catch { if (generation === run) stop("Test sesi açılamadı."); }
+      setTimeout(() => URL.revokeObjectURL(url), ms + 5000);
+      render();
+    },
     setRoom(nextScope, connected) {
       online = connected;
       if (scope !== nextScope) {

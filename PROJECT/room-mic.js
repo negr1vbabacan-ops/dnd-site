@@ -385,13 +385,17 @@
         // (≈40 ms), sınırdaki ses iki dilimde tetikler. Sessizken eşik 0.008.
         const dmSpeaking = Boolean(window.roomVoice?.playing);
         current.floor = current.floor === undefined ? rms : current.floor;
-        const threshold = dmSpeaking ? Math.min(0.03, Math.max(0.012, current.floor * 3)) : 0.008;
+        const threshold = dmSpeaking ? Math.min(0.025, Math.max(0.009, current.floor * 2.2)) : 0.008;
         const loud = rms > threshold;
         if (!loud) current.floor = current.floor * 0.95 + rms * 0.05;
         current.loudTicks = loud ? (current.loudTicks || 0) + 1 : 0;
         if (loud && !current.firstLoudAt) current.firstLoudAt = clock();
         if (!loud) current.firstLoudAt = current.heard ? current.firstLoudAt : 0;
-        const confident = rms > threshold * 2.5;
+        const confident = rms > threshold * 2;
+        current.lastRms = rms;
+        current.maxRms = Math.max(current.maxRms || 0, rms);
+        current.lastThreshold = threshold;
+        current.lastTickAt = now;
         if (loud && (!dmSpeaking || current.heard || confident || current.loudTicks >= 2)) {
           if (!current.heard) {
             current.heard = true;
@@ -403,7 +407,9 @@
           finishServer(current);
           return;
         } else if (!current.heard && now - current.startedAt >= CAPTURE_CAP_MS) {
-          end(current, "Konuşma algılanmadı; mikrofon kapatıldı. Yeniden dene.", null, true);
+          // Sürekli dinlemede sessizlik mikrofonu kapatmaz: kayıt yenilenir, dinleme sürer.
+          if (isHandsFree() && keepListening && !muted) end(current, "Mikrofon açık · dinliyorum.", null, false);
+          else end(current, "Konuşma algılanmadı; mikrofon kapatıldı. Yeniden dene.", null, true);
           return;
         }
         if (current.heard && now - current.startedAt >= CAPTURE_CAP_MS) end(current, "Kayıt süresi doldu.", null, true);
@@ -438,7 +444,10 @@
     current.recorder.start(250);
     clearTimeout(current.startTimer);
     current.started = true;
-    current.limitTimer = setTimeout(() => end(current, "Kayıt süresi doldu.", null, true), CAPTURE_CAP_MS);
+    current.limitTimer = setTimeout(() => {
+      if (!current.heard && isHandsFree() && keepListening && !muted) end(current, "Mikrofon açık · dinliyorum.", null, false);
+      else end(current, "Kayıt süresi doldu.", null, true);
+    }, CAPTURE_CAP_MS);
     current.phase = "listening";
     current.startedAt = Date.now();
     current.heardAt = 0;
@@ -658,7 +667,78 @@
     if (!document.hidden) { try { capture?.wake?.(); } catch { /* Nothing to wake. */ } }
   });
 
+  // Söz kesme teşhisi: canlı seviye, eşik ve durum. Konsolda `roomMic.diag` ya da
+  // `vaelBargeInTest()` ile okunur; "Gelişmiş ayarlar" panelindeki ölçer aynı veriyi gösterir.
+  function diagnostics() {
+    const track = capture?.stream?.getAudioTracks?.()[0];
+    const settings = track?.getSettings?.() || {};
+    return {
+      capturing: Boolean(capture),
+      phase: capture?.phase ?? null,
+      heard: Boolean(capture?.heard),
+      rms: capture?.lastRms === undefined ? null : Number(capture.lastRms.toFixed(4)),
+      threshold: capture?.lastThreshold === undefined ? null : Number(capture.lastThreshold.toFixed(4)),
+      maxRms: capture?.maxRms === undefined ? null : Number(capture.maxRms.toFixed(4)),
+      floor: capture?.floor === undefined ? null : Number(capture.floor.toFixed(4)),
+      tickAgeMs: capture?.lastTickAt ? Date.now() - capture.lastTickAt : null,
+      dmPlaying: Boolean(window.roomVoice?.playing),
+      handsFree: isHandsFree(),
+      keepListening,
+      muted,
+      echoCancellation: settings.echoCancellation ?? null,
+      noiseSuppression: settings.noiseSuppression ?? null,
+      lastBargeIn: (window.__bargeIn || []).at(-1) ?? null,
+    };
+  }
+
+  async function bargeInTest() {
+    const out = document.getElementById("bargein-result");
+    const say = text => { if (out) out.textContent = text; };
+    if (!window.roomVoice?.playTest) { say("Ses katmanı hazır değil."); return null; }
+    if (!capture) {
+      muted = false;
+      keepListening = isHandsFree();
+      await start();
+      await new Promise(resolve => setTimeout(resolve, 600));
+    }
+    if (!capture) { say("Mikrofon açılamadı; önce mikrofon iznini ver ve mikrofonu aç."); return null; }
+    const before = (window.__bargeIn || []).length;
+    const trace = [];
+    const timer = setInterval(() => trace.push(diagnostics()), 100);
+    say("Test sesi çalıyor… 1-2 saniye sonra normal sesinle konuş (örn. “bekle, dur”).");
+    await window.roomVoice.playTest(7000);
+    const deadline = Date.now() + 8000;
+    while (Date.now() < deadline && window.roomVoice.playing && (window.__bargeIn || []).length === before) {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    clearInterval(timer);
+    const hit = (window.__bargeIn || []).length > before ? window.__bargeIn.at(-1) : null;
+    const peak = trace.reduce((top, item) => Math.max(top, item.maxRms || 0), 0);
+    const result = { cut: Boolean(hit), report: hit, peakRms: Number(peak.toFixed(4)),
+      threshold: trace.at(-1)?.threshold ?? null, samples: trace.length };
+    window.__bargeInTest = { result, trace };
+    say(hit
+      ? "Söz kesme çalıştı: ses " + (hit.totalMs ?? hit.cutMs) + " ms'de kesildi (en yüksek seviye " + result.peakRms + ")."
+      : "Söz kesme tetiklenmedi. En yüksek mikrofon seviyesi " + result.peakRms + ", eşik " + result.threshold + ". Daha yüksek/yakın konuş ya da kulaklık tak.");
+    try { console.info("[barge-in-test]", result); } catch { /* Konsol yok. */ }
+    if (window.roomVoice.playing) window.roomVoice.interrupt?.();
+    return result;
+  }
+  window.vaelBargeInTest = bargeInTest;
+  document.getElementById("bargein-test")?.addEventListener("click", () => { bargeInTest(); });
+  const meter = document.getElementById("bargein-meter");
+  if (meter) {
+    setInterval(() => {
+      if (document.hidden) return;
+      const d = diagnostics();
+      meter.textContent = d.capturing && d.rms !== null
+        ? "seviye " + d.rms + " · eşik " + d.threshold + (d.dmPlaying ? " · DM çalıyor" : "") + (d.heard ? " · duyuldu" : "")
+        : "mikrofon dinlemiyor";
+    }, 250);
+  }
+
   window.roomMic = {
+    get diag() { return diagnostics(); },
     get listening() { return Boolean(capture?.started || capture?.mode === "sample" && capture.stream); },
     get recording() { return Boolean(capture); },
     // Mikrofon DM sesini ancak gerçekten söz aldığında susturur: sürekli dinleme açıkken
