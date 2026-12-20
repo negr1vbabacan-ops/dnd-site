@@ -851,6 +851,9 @@ body:has(#lobby-panel:not([hidden])) .scene-canvas::after {
    so the tavern underneath stays the fallback. */
 body:has(#scene[data-scene^="alley"]) { --scene-art: url('/art/scene-alley.jpg'); }
 body:has(#scene[data-scene^="secret"]) { --scene-art: url('/art/scene-secret.jpg'); }
+body:has(#scene[data-scene^="korvath"]) { --scene-art: url('/art/scene-korvath.jpg'); }
+body:has(#scene[data-scene^="saltholm"]) { --scene-art: url('/art/scene-saltholm.jpg'); }
+body:has(#scene[data-scene^="hallwyn"]) { --scene-art: url('/art/scene-hallwyn.jpg'); }
 body:has(#table:not([hidden]) #lobby-panel[hidden]) .scene-canvas { background: #0D0B0A; }
 body:has(#table:not([hidden]) #lobby-panel[hidden]) .scene-canvas::after {
   content: "";
