@@ -1,0 +1,37 @@
+{
+  "beyin-v3": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "/usr/local/bin/python3 /home/user/dnd-site/.claude/scripts/beyin_v3_hook.py --vault /home/user/dnd-site --state /root/.local/state/beyin-v3/e51ce2d47c18a525 --harness antigravity --event SessionStart",
+        "timeout": 5
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "/usr/local/bin/python3 /home/user/dnd-site/.claude/scripts/beyin_v3_hook.py --vault /home/user/dnd-site --state /root/.local/state/beyin-v3/e51ce2d47c18a525 --harness antigravity --event PreInvocation",
+        "timeout": 5
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^(?:write_file|edit_file|code_action|write_to_file|replace_file_content|multi_replace_file_content)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/python3 /home/user/dnd-site/.claude/scripts/beyin_v3_hook.py --vault /home/user/dnd-site --state /root/.local/state/beyin-v3/e51ce2d47c18a525 --harness antigravity --event PostToolUse",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "/usr/local/bin/python3 /home/user/dnd-site/.claude/scripts/beyin_v3_hook.py --vault /home/user/dnd-site --state /root/.local/state/beyin-v3/e51ce2d47c18a525 --harness antigravity --event Stop",
+        "timeout": 5
+      }
+    ]
+  }
+}

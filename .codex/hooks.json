@@ -1,0 +1,77 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/python3 /home/user/dnd-site/.claude/scripts/beyin_v3_hook.py --vault /home/user/dnd-site --state /root/.local/state/beyin-v3/e51ce2d47c18a525 --harness codex",
+            "timeout": 5,
+            "commandWindows": "powershell.exe -NoProfile -NonInteractive -EncodedCommand JgAgACcALwB1AHMAcgAvAGwAbwBjAGEAbAAvAGIAaQBuAC8AcAB5AHQAaABvAG4AMwAnACAAJwAvAGgAbwBtAGUALwB1AHMAZQByAC8AZABuAGQALQBzAGkAdABlAC8ALgBjAGwAYQB1AGQAZQAvAHMAYwByAGkAcAB0AHMALwBiAGUAeQBpAG4AXwB2ADMAXwBoAG8AbwBrAC4AcAB5ACcAIAAnAC0ALQB2AGEAdQBsAHQAJwAgACcALwBoAG8AbQBlAC8AdQBzAGUAcgAvAGQAbgBkAC0AcwBpAHQAZQAnACAAJwAtAC0AcwB0AGEAdABlACcAIAAnAC8AcgBvAG8AdAAvAC4AbABvAGMAYQBsAC8AcwB0AGEAdABlAC8AYgBlAHkAaQBuAC0AdgAzAC8AZQA1ADEAYwBlADIAZAA0ADcAYwAxADgAYQA1ADIANQAnACAAJwAtAC0AaABhAHIAbgBlAHMAcwAnACAAJwBjAG8AZABlAHgAJwA7ACAAZQB4AGkAdAAgACQATABBAFMAVABFAFgASQBUAEMATwBEAEUA"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/python3 /home/user/dnd-site/.claude/scripts/beyin_v3_hook.py --vault /home/user/dnd-site --state /root/.local/state/beyin-v3/e51ce2d47c18a525 --harness codex",
+            "timeout": 5,
+            "commandWindows": "powershell.exe -NoProfile -NonInteractive -EncodedCommand JgAgACcALwB1AHMAcgAvAGwAbwBjAGEAbAAvAGIAaQBuAC8AcAB5AHQAaABvAG4AMwAnACAAJwAvAGgAbwBtAGUALwB1AHMAZQByAC8AZABuAGQALQBzAGkAdABlAC8ALgBjAGwAYQB1AGQAZQAvAHMAYwByAGkAcAB0AHMALwBiAGUAeQBpAG4AXwB2ADMAXwBoAG8AbwBrAC4AcAB5ACcAIAAnAC0ALQB2AGEAdQBsAHQAJwAgACcALwBoAG8AbQBlAC8AdQBzAGUAcgAvAGQAbgBkAC0AcwBpAHQAZQAnACAAJwAtAC0AcwB0AGEAdABlACcAIAAnAC8AcgBvAG8AdAAvAC4AbABvAGMAYQBsAC8AcwB0AGEAdABlAC8AYgBlAHkAaQBuAC0AdgAzAC8AZQA1ADEAYwBlADIAZAA0ADcAYwAxADgAYQA1ADIANQAnACAAJwAtAC0AaABhAHIAbgBlAHMAcwAnACAAJwBjAG8AZABlAHgAJwA7ACAAZQB4AGkAdAAgACQATABBAFMAVABFAFgASQBUAEMATwBEAEUA"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/python3 /home/user/dnd-site/.claude/scripts/beyin_v3_hook.py --vault /home/user/dnd-site --state /root/.local/state/beyin-v3/e51ce2d47c18a525 --harness codex",
+            "timeout": 5,
+            "commandWindows": "powershell.exe -NoProfile -NonInteractive -EncodedCommand JgAgACcALwB1AHMAcgAvAGwAbwBjAGEAbAAvAGIAaQBuAC8AcAB5AHQAaABvAG4AMwAnACAAJwAvAGgAbwBtAGUALwB1AHMAZQByAC8AZABuAGQALQBzAGkAdABlAC8ALgBjAGwAYQB1AGQAZQAvAHMAYwByAGkAcAB0AHMALwBiAGUAeQBpAG4AXwB2ADMAXwBoAG8AbwBrAC4AcAB5ACcAIAAnAC0ALQB2AGEAdQBsAHQAJwAgACcALwBoAG8AbQBlAC8AdQBzAGUAcgAvAGQAbgBkAC0AcwBpAHQAZQAnACAAJwAtAC0AcwB0AGEAdABlACcAIAAnAC8AcgBvAG8AdAAvAC4AbABvAGMAYQBsAC8AcwB0AGEAdABlAC8AYgBlAHkAaQBuAC0AdgAzAC8AZQA1ADEAYwBlADIAZAA0ADcAYwAxADgAYQA1ADIANQAnACAAJwAtAC0AaABhAHIAbgBlAHMAcwAnACAAJwBjAG8AZABlAHgAJwA7ACAAZQB4AGkAdAAgACQATABBAFMAVABFAFgASQBUAEMATwBEAEUA"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/python3 /home/user/dnd-site/.claude/scripts/beyin_v3_hook.py --vault /home/user/dnd-site --state /root/.local/state/beyin-v3/e51ce2d47c18a525 --harness codex",
+            "timeout": 5,
+            "commandWindows": "powershell.exe -NoProfile -NonInteractive -EncodedCommand JgAgACcALwB1AHMAcgAvAGwAbwBjAGEAbAAvAGIAaQBuAC8AcAB5AHQAaABvAG4AMwAnACAAJwAvAGgAbwBtAGUALwB1AHMAZQByAC8AZABuAGQALQBzAGkAdABlAC8ALgBjAGwAYQB1AGQAZQAvAHMAYwByAGkAcAB0AHMALwBiAGUAeQBpAG4AXwB2ADMAXwBoAG8AbwBrAC4AcAB5ACcAIAAnAC0ALQB2AGEAdQBsAHQAJwAgACcALwBoAG8AbQBlAC8AdQBzAGUAcgAvAGQAbgBkAC0AcwBpAHQAZQAnACAAJwAtAC0AcwB0AGEAdABlACcAIAAnAC8AcgBvAG8AdAAvAC4AbABvAGMAYQBsAC8AcwB0AGEAdABlAC8AYgBlAHkAaQBuAC0AdgAzAC8AZQA1ADEAYwBlADIAZAA0ADcAYwAxADgAYQA1ADIANQAnACAAJwAtAC0AaABhAHIAbgBlAHMAcwAnACAAJwBjAG8AZABlAHgAJwA7ACAAZQB4AGkAdAAgACQATABBAFMAVABFAFgASQBUAEMATwBEAEUA"
+          }
+        ],
+        "matcher": "Edit|Write|apply_patch|MultiEdit|NotebookEdit"
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/python3 /home/user/dnd-site/.claude/scripts/beyin_v3_hook.py --vault /home/user/dnd-site --state /root/.local/state/beyin-v3/e51ce2d47c18a525 --harness codex",
+            "timeout": 5,
+            "commandWindows": "powershell.exe -NoProfile -NonInteractive -EncodedCommand JgAgACcALwB1AHMAcgAvAGwAbwBjAGEAbAAvAGIAaQBuAC8AcAB5AHQAaABvAG4AMwAnACAAJwAvAGgAbwBtAGUALwB1AHMAZQByAC8AZABuAGQALQBzAGkAdABlAC8ALgBjAGwAYQB1AGQAZQAvAHMAYwByAGkAcAB0AHMALwBiAGUAeQBpAG4AXwB2ADMAXwBoAG8AbwBrAC4AcAB5ACcAIAAnAC0ALQB2AGEAdQBsAHQAJwAgACcALwBoAG8AbQBlAC8AdQBzAGUAcgAvAGQAbgBkAC0AcwBpAHQAZQAnACAAJwAtAC0AcwB0AGEAdABlACcAIAAnAC8AcgBvAG8AdAAvAC4AbABvAGMAYQBsAC8AcwB0AGEAdABlAC8AYgBlAHkAaQBuAC0AdgAzAC8AZQA1ADEAYwBlADIAZAA0ADcAYwAxADgAYQA1ADIANQAnACAAJwAtAC0AaABhAHIAbgBlAHMAcwAnACAAJwBjAG8AZABlAHgAJwA7ACAAZQB4AGkAdAAgACQATABBAFMAVABFAFgASQBUAEMATwBEAEUA"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/python3 /home/user/dnd-site/.claude/scripts/beyin_v3_hook.py --vault /home/user/dnd-site --state /root/.local/state/beyin-v3/e51ce2d47c18a525 --harness codex",
+            "timeout": 3,
+            "commandWindows": "powershell.exe -NoProfile -NonInteractive -EncodedCommand JgAgACcALwB1AHMAcgAvAGwAbwBjAGEAbAAvAGIAaQBuAC8AcAB5AHQAaABvAG4AMwAnACAAJwAvAGgAbwBtAGUALwB1AHMAZQByAC8AZABuAGQALQBzAGkAdABlAC8ALgBjAGwAYQB1AGQAZQAvAHMAYwByAGkAcAB0AHMALwBiAGUAeQBpAG4AXwB2ADMAXwBoAG8AbwBrAC4AcAB5ACcAIAAnAC0ALQB2AGEAdQBsAHQAJwAgACcALwBoAG8AbQBlAC8AdQBzAGUAcgAvAGQAbgBkAC0AcwBpAHQAZQAnACAAJwAtAC0AcwB0AGEAdABlACcAIAAnAC8AcgBvAG8AdAAvAC4AbABvAGMAYQBsAC8AcwB0AGEAdABlAC8AYgBlAHkAaQBuAC0AdgAzAC8AZQA1ADEAYwBlADIAZAA0ADcAYwAxADgAYQA1ADIANQAnACAAJwAtAC0AaABhAHIAbgBlAHMAcwAnACAAJwBjAG8AZABlAHgAJwA7ACAAZQB4AGkAdAAgACQATABBAFMAVABFAFgASQBUAEMATwBEAEUA"
+          }
+        ]
+      }
+    ]
+  }
+}

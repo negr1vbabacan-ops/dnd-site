@@ -1,0 +1,71 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/python3 /home/user/dnd-site/.claude/scripts/beyin_v3_hook.py --vault /home/user/dnd-site --state /root/.local/state/beyin-v3/e51ce2d47c18a525 --harness claude",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/python3 /home/user/dnd-site/.claude/scripts/beyin_v3_hook.py --vault /home/user/dnd-site --state /root/.local/state/beyin-v3/e51ce2d47c18a525 --harness claude",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/python3 /home/user/dnd-site/.claude/scripts/beyin_v3_hook.py --vault /home/user/dnd-site --state /root/.local/state/beyin-v3/e51ce2d47c18a525 --harness claude",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/python3 /home/user/dnd-site/.claude/scripts/beyin_v3_hook.py --vault /home/user/dnd-site --state /root/.local/state/beyin-v3/e51ce2d47c18a525 --harness claude",
+            "timeout": 5
+          }
+        ],
+        "matcher": "Edit|Write|apply_patch|MultiEdit|NotebookEdit"
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/python3 /home/user/dnd-site/.claude/scripts/beyin_v3_hook.py --vault /home/user/dnd-site --state /root/.local/state/beyin-v3/e51ce2d47c18a525 --harness claude",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/python3 /home/user/dnd-site/.claude/scripts/beyin_v3_hook.py --vault /home/user/dnd-site --state /root/.local/state/beyin-v3/e51ce2d47c18a525 --harness claude",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}
