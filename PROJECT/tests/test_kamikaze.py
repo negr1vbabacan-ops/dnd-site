@@ -1,6 +1,7 @@
 """Run against local offline stores. No real invites, conversations, providers or microphones."""
 from contextlib import ExitStack
 import json
+import os
 from unittest.mock import patch
 
 import pytest
@@ -232,9 +233,10 @@ def test_clock_limits_rewind_end_replay(table):
     assert journal(dm,"dm",op="end",key="b",version=data["version"]).status_code==409
 
 
-@pytest.mark.skipif(not v4_campaign.SEED.exists(),
+# VAELTHAR_REQUIRE_SEED=1 disables the skip, so a seed that vanished locally fails loudly.
+@pytest.mark.skipif(not v4_campaign.SEED.exists() and os.environ.get("VAELTHAR_REQUIRE_SEED")!="1",
     reason="DM sırrı tohum dosyası (PROJECT/private/draskeld.json) bilerek repoda yok; "
-           "yerel makinede dosya varsa bu test çalışır.")
+           "yerel makinede dosya varsa bu test çalışır. Zorunlu kılmak için VAELTHAR_REQUIRE_SEED=1.")
 def test_real_offline_seed_contract():
     source=json.loads(v4_campaign.SEED.read_text(encoding="utf-8"))
     canon=load_canon()
