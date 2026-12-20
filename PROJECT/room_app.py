@@ -58,7 +58,7 @@ SITE_DIR = ROOT / "site"
 # /karanlik-gecit.png and /oyuncu-portreleri.png aliases.
 ART_FILES = ("img-13.jpg", "img-11.jpg", "img-06.jpg", "img-04.jpg", "img-09.jpg", "img-16.jpg")
 #: Per-scene art (GD15). Optional: until a file exists the stylesheet falls back to the tavern.
-SCENE_ART_FILES = ("scene-alley.jpg", "scene-secret.jpg")
+SCENE_ART_FILES = ("scene-alley.jpg", "scene-secret.jpg", "scene-korvath.jpg", "scene-saltholm.jpg", "scene-hallwyn.jpg")
 #: Self-hosted web fonts (SIL OFL 1.1, licences beside them in fonts/). Nothing loads from a font CDN.
 FONT_FILES = tuple(sorted(path.name for path in (ROOT / "fonts").glob("*.woff2")))
 COOKIE = "vaelthar_session"
