@@ -580,7 +580,13 @@
       start();
     }
   });
-  stopButton.addEventListener("click", finish);
+  // "Dinlemeyi bitir" ends the session, not just this clip: the dock goes back to
+  // "Mikrofonu aç" instead of staying on Sessize al / Dinlemeyi bitir / İptal.
+  stopButton.addEventListener("click", () => {
+    keepListening = false;
+    muted = false;
+    finish();
+  });
   cancelButton.addEventListener("click", () => {
     keepListening = false;
     muted = false;

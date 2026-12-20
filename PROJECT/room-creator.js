@@ -11,6 +11,24 @@
   const ABILITY = DATA.ABILITY || {};
   const ABILITY_TR = DATA.ABILITY_TR || {};
   const ABILITY_KEYS = ["str", "dex", "con", "int", "wis", "cha"];
+  /* Rastgele tuşa basılarak geçilen hook/secret/bond alanları DM'e anlamsız bağlam veriyordu.
+     Bu bir dil denetimi değil, klavye yığınını eleyen kaba bir süzgeç: yeterince harf,
+     ünlü, aşırı ünsüz öbeği ve tekrar yok. Gerçek cümleyi yanlış reddetmemek için gevşek. */
+  const VOWELS = /[aeıioöuüâîû]/i;
+  function plausible(text, minWords) {
+    const value = String(text || "").trim();
+    const words = value.split(/\s+/).filter(Boolean);
+    if (words.length < minWords) return false;
+    const letters = value.replace(/[^\p{L}]/gu, "");
+    if (letters.length < Math.max(2, minWords * 2) || letters.length / value.replace(/\s/g, "").length < 0.7) return false;
+    if (/(.)\1{3,}/iu.test(value)) return false;
+    const long = words.map(word => word.replace(/[^\p{L}]/gu, "")).filter(word => word.length >= 3);
+    if (long.some(word => !VOWELS.test(word))) return false;
+    if (long.some(word => /[bcçdfgğhjklmnprsştvyz]{5,}/i.test(word))) return false;
+    if (words.length >= 3 && new Set(words.map(word => word.toLowerCase())).size === 1) return false;
+    return true;
+  }
+
   const STEPS = ["kimlik", "sinif", "puan", "beceri", "kagit", "hikaye", "bag", "ozet"];
   const MECHANICAL = new Set(["kimlik", "sinif", "puan", "beceri"]);
   const STORY_MIN = 200;
@@ -585,13 +603,19 @@
       }
       if (step === "bag") {
         need(Boolean(s.hook.value.trim()), fieldOf(s.hook), "Önce hook'unu yaz: seni buraya getiren tek bir somut neden.");
+        need(!s.hook.value.trim() || plausible(s.hook.value, 3), fieldOf(s.hook), "Bu bir cümleye benzemiyor. Hook'u en az üç kelimeyle, anlaşılır yaz.");
         need(Boolean(s.secret.value.trim()), fieldOf(s.secret), "Secret'ını yaz: kimsenin bilmediği bir gerçek.");
+        need(!s.secret.value.trim() || plausible(s.secret.value, 3), fieldOf(s.secret), "Bu bir cümleye benzemiyor. Secret'ı en az üç kelimeyle, anlaşılır yaz.");
         need(Boolean(bondMode), byId("bond-mode").closest(".field"), "Bir bond seçeneği seç (\"Bond yok\" da geçerli).");
         if (bondMode === "target") need(Boolean(bondTarget), byId("bond-target-box"), "Bond kuracağın kişiyi seç.");
         if (bondMode === "custom") need(Boolean(s.bond_name.value.trim()), fieldOf(s.bond_name), "Bond kurduğun kişinin adını yaz.");
+        if (bondMode === "custom") need(!s.bond_name.value.trim() || plausible(s.bond_name.value, 1), fieldOf(s.bond_name), "Bu bir ada benzemiyor. Gerçek bir ad ve kim olduğunu yaz.");
         if (bondMode && bondMode !== "none") {
           need(Boolean(s.bond_kind.value.trim()), fieldOf(s.bond_kind), "Bond türünü kendi sözlerinle yaz.");
+          need(!s.bond_kind.value.trim() || plausible(s.bond_kind.value, 1), fieldOf(s.bond_kind), "Bond türü anlaşılmıyor. Kendi sözlerinle yaz ya da bir örneğe dokun; ilişki yoksa yukarıdan \"Bond yok\" seç.");
           need(Boolean(s.bond_text.value.trim()), fieldOf(s.bond_text), "Bond'u tek cümleyle anlat.");
+          need(!s.bond_text.value.trim() || plausible(s.bond_text.value, 3), fieldOf(s.bond_text), "Bond cümlesi anlaşılmıyor. En az üç kelimeyle yaz ya da yukarıdan \"Bond yok\" seç.");
+          need(!s.bond_quest.value.trim() || plausible(s.bond_quest.value, 2), fieldOf(s.bond_quest), "Quest anlaşılmıyor. Boş bırakabilir ya da gerçek bir cümle yazabilirsin.");
         }
       }
       return list;

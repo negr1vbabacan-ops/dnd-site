@@ -827,13 +827,13 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
     @app.get("/api/voice/narrator")
     def narrator_choice(request: Request):
         player_for(request)
-        return {"name": active_narrator(), "choices": gemini_voice_choices()}
+        return {"name": active_narrator(), "choices": gemini_voice_choices(), "engine": gemini_voice.status()}
 
     @app.post("/api/voice/narrator")
     def set_narrator(command: Narrator, request: Request):
         player_for(request)
         voice_preference["name"] = command.name.strip().lower()
-        return {"name": active_narrator(), "choices": gemini_voice_choices()}
+        return {"name": active_narrator(), "choices": gemini_voice_choices(), "engine": gemini_voice.status()}
 
     @app.get("/api/stt")
     def stt_status(request: Request):
