@@ -1,5 +1,9 @@
 # Değişiklik kaydı
 
+## 2026-12-20 · Kampanya verisi için şema sürümü ve göç zinciri (3.4), eşzamanlı saldırı testi (1.12)
+
+Kampanya dosyası artık şema sürümü taşır (`PRAGMA user_version`, `PROJECT/schema.py`). Eski sürümsüz dosyalar açılınca satırlarına dokunulmadan sürüm 1'e (taban: oyun çekirdeği, sihirbaz/`rules_characters`, Session 0 hikâyesi, oturum arası, karar defteri, lobi ve oda tabloları) taşınır. Sonraki göçler sıralı ve tek işlemlidir; yarıda kalan adım şemayı da sürümü de geri alır; sürümlü dosya yükseltilmeden önce yedeklenir; koddan yeni dosya açılmaz. Anket JSONL satırları `format` alanı taşır, tanınmayan biçim atlanır. Yeni test: iki ve dört oyuncu aynı anda saldırınca olaylar 1, 2, … sırasıyla ve kayıp güncelleme olmadan kaydedilir.
+
 ## 2026-12-20 · Kullanıcının Charon ve Brian sesleri bağlandı
 
 Fish Audio'da seçilen sesler bağlandı: DM anlatıcısı Charon (`256661d5…`, örnek sesi olan sürüm), yol arkadaşı Darius Brian (`8ee27f84…`, en çok kullanılan ve en kararlı sürüm). Anlatıcı ile sıradan insan NPC'ler artık aynı sesi paylaşmıyor. Ses dosyaları ve `voices.json` yerelde kalır (`PROJECT/audio/voices/` git dışı); depoya yalnız kamusal model kimlikleri girdi. Türkçe telaffuz canlı olarak dinlenmedi.

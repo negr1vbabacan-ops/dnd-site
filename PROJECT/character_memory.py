@@ -163,9 +163,15 @@ CREATE TABLE IF NOT EXISTS decision_callbacks (
 """
 
 
-def migrate(db):
-    """Idempotent göç. Eski veritabanında tabloları açar, mevcut satırlara dokunmaz."""
-    db.executescript(SCHEMA)
+def migrate(db, *, script_runner=None):
+    """Idempotent göç. Eski veritabanında tabloları açar, mevcut satırlara dokunmaz.
+
+    ``script_runner`` açık bir işlemi kapatmadan çalıştırmak için (``schema.py``);
+    verilmezse ``executescript`` kullanılır."""
+    if script_runner is None:
+        db.executescript(SCHEMA)
+    else:
+        script_runner(db, SCHEMA)
     # LB30: emekli karakterin adı (ad sütunu sonradan eklendi).
     columns = {row[1] for row in db.execute("PRAGMA table_info(character_retirements)")}
     if "name" not in columns:
