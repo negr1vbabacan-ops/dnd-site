@@ -9,6 +9,7 @@
 (function () {
   const DATA = (typeof window !== "undefined" && window.VAELTHAR_CREATOR_DATA) || {};
   const ABILITY = DATA.ABILITY || {};
+  const ABILITY_TR = DATA.ABILITY_TR || {};
   const ABILITY_KEYS = ["str", "dex", "con", "int", "wis", "cha"];
   const STEPS = ["kimlik", "sinif", "puan", "beceri", "kagit", "hikaye", "bag", "ozet"];
   const MECHANICAL = new Set(["kimlik", "sinif", "puan", "beceri"]);
@@ -28,6 +29,8 @@
     let lobby = null;
     let current = "kimlik";
     let peopleMode = "srd";
+    let scoresTouched = false;
+    let autoScoring = false;
     let bondMode = "";
     let bondTarget = "";
     let draftKey = null;
@@ -63,6 +66,28 @@
       return scores;
     }
 
+    /* Does the background's +2/+1 land on what the class needs? (Barbarian + Acolyte does not.) */
+    function backgroundFits(background) {
+      const o = opts();
+      const primary = o?.class_rules?.[sheetForm.elements.archetype?.value]?.primary || [];
+      const wanted = new Set([...primary, ...(DATA.CLASSES?.[o?.classes?.[sheetForm.elements.archetype?.value]]?.[2] || [])]);
+      return (o?.backgrounds?.[background]?.[1] || []).some(key => wanted.has(key));
+    }
+    function drawBackgroundAdvice() {
+      const advice = byId("background-advice");
+      const o = opts();
+      const f = sheetForm.elements;
+      if (!advice || !o || !f.background?.value || !f.archetype?.value) return;
+      const fits = backgroundFits(f.background.value);
+      advice.hidden = fits;
+      if (fits) return;
+      const klass = o.classes[f.archetype.value];
+      const better = Object.keys(o.backgrounds).filter(backgroundFits).map(key => o.backgrounds[key][0]).slice(0, 4);
+      advice.textContent = o.backgrounds[f.background.value][0] + " bonusu " + o.backgrounds[f.background.value][1].map(key => ABILITY[key]).join("/")
+        + "'ya gider; " + klass + " ise " + (o.class_rules[f.archetype.value].primary.map(key => ABILITY[key]).join(" ve ")) + " ister. "
+        + "Hikâyen için bilerek seçtiysen sorun yok; daha güçlü başlangıç için: " + better.join(", ") + ".";
+    }
+
     function describe(kind, value, label) {
       const o = opts();
       if (kind === "species") {
@@ -79,21 +104,28 @@
       if (kind === "background") {
         const rules = o?.background_rules?.[value];
         const local = rules?.source === "vaelthar";
-        return {title: label, tag: local ? "Vaelthar" : "SRD",
+        const fits = backgroundFits(value);
+        return {title: label, tag: (local ? "Vaelthar" : "SRD") + (fits ? " · class'ına uygun" : ""),
           desc: rules?.summary || DATA.BACKGROUNDS?.[label] || "",
           extra: (o?.backgrounds?.[value]?.[1] || []).map(key => ABILITY[key]).join(" · ")};
       }
-      if (kind === "equipment") return {title: "Başlangıç paketi", desc: label};
+      if (kind === "equipment") {
+        const count = [...(sheetForm.elements.equipment?.options || [])].filter(option => option.value).length;
+        const names = {heavy: "Ağır zırh paketi", light: "Hafif zırh ve yay paketi", staff: "Asa paketi", dagger: "Hançer paketi"};
+        return count === 1 ? {title: "Class'ının paketi", tag: "Tek seçenek · kendiliğinden seçili", desc: label}
+          : {title: names[value] || "Başlangıç paketi", desc: label};
+      }
+      if (kind === "rarity") return {title: label, desc: o?.species_rarity?.[value] || ""};
       if (kind === "skill") {
         const [ability, desc] = DATA.SKILLS?.[label] || ["", ""];
         const total = ability ? mod(finalScores()[ability]) + 2 : null;
-        return {title: label, tag: ABILITY[ability] || "", desc, extra: total === null ? "" : signed(total)};
+        return {title: label, tag: ability ? ABILITY[ability] + " · " + ABILITY_TR[ability] : "", desc, extra: total === null ? "" : signed(total)};
       }
       if (kind === "feat") return {title: label, desc: DATA.FEATS?.[label] || ""};
       if (kind === "spell") return {title: label, desc: DATA.SPELLS?.[label] || ""};
       if (kind === "ability") {
         const primary = o?.class_rules?.[sheetForm.elements.archetype?.value]?.primary || [];
-        return {title: label, tag: primary.includes(value) ? "Sınıfın için önerilir" : "", desc: ""};
+        return {title: label, tag: primary.includes(value) ? "Class'ın için önerilir" : "", desc: ""};
       }
       if (kind === "method") {
         return {title: label, desc: {point_buy: "27 puanı istediğin gibi dağıt (8–15).",
@@ -138,7 +170,7 @@
       select.hidden = true;
       select.tabIndex = -1;
       const kind = select.dataset.cards;
-      grid.classList.toggle("choice-grid-tight", ["method", "bonus_mode", "size", "ability", "equipment"].includes(kind));
+      grid.classList.toggle("choice-grid-tight", ["method", "bonus_mode", "size", "ability", "equipment", "rarity"].includes(kind));
       grid.replaceChildren(...[...select.options].filter(option => option.value).map(option =>
         card(describe(kind, option.value, option.text), select.value === option.value, () => {
           select.value = option.value;
@@ -196,6 +228,7 @@
           label.classList.add("field");
         }
         drawScores();
+        drawBackgroundAdvice();
       } finally {
         observer?.observe(sheetForm, {childList: true, subtree: true});
       }
@@ -204,7 +237,16 @@
       observer = new MutationObserver(() => { if (!restoring) queueMicrotask(sync); });
       observer.observe(sheetForm, {childList: true, subtree: true});
     }
-    sheetForm.addEventListener("change", () => queueMicrotask(sync));
+    sheetForm.addEventListener("change", event => {
+      if (!restoring && !autoScoring && event.target?.name === "method") scoresTouched = true;
+      if (!restoring && !autoScoring && !scoresTouched && ["archetype", "background"].includes(event.target?.name)) {
+        queueMicrotask(() => { autoScoring = true; try { suggestScores(); } finally { autoScoring = false; } });
+      }
+      queueMicrotask(sync);
+    });
+    sheetForm.addEventListener("input", event => {
+      if (!autoScoring && ABILITY_KEYS.includes(event.target?.name) && event.isTrusted !== false) scoresTouched = true;
+    });
 
     /* ----------------------------------------------------------- ability scores */
     function drawScores() {
@@ -220,6 +262,7 @@
           minus.setAttribute("aria-label", ABILITY[key] + " azalt");
           plus.setAttribute("aria-label", ABILITY[key] + " artır");
           const step = delta => {
+            scoresTouched = true;
             const next = Math.min(Number(input.max), Math.max(Number(input.min), (Number(input.value) || 8) + delta));
             input.value = String(next);
             input.dispatchEvent(new Event("input", {bubbles: true}));
@@ -243,7 +286,7 @@
         advice.hidden = !weak.length;
         advice.textContent = weak.length ? name + " için " + klass.primary.map(key => ABILITY[key]).join(" ve ")
           + " önemlidir; şu an " + weak.map(key => ABILITY[key] + " " + scores[key]).join(", ")
-          + ". \"Sınıfıma göre öner\" düğmesi dengeli bir dağılım yapar." : "";
+          + ". \"Class'ıma göre öner\" düğmesi dengeli bir dağılım yapar." : "";
       }
     }
 
@@ -272,23 +315,32 @@
 
     /* ----------------------------------------------------------- peoples (LB35) */
     function drawPeople() {
-      const modes = [["srd", "SRD halkları", "Dragonborn, Dwarf, Elf, Gnome, Goliath, Halfling, Human, Orc, Tiefling."],
-        ["custom", "Her halk · kendi halkın", "Kedi halkından minotora, yarı-elften kendi uydurduğun halka. Kurallarını bir SRD halkından alır."]];
+      const modes = [["srd", "Vaelthar'ın yaygın halkları", "SRD species: Dragonborn, Dwarf, Elf, Gnome, Goliath, Halfling, Human, Orc, Tiefling."],
+        ["nadir", "Nadir ve yabancı halklar", (DATA.PEOPLES || []).length + " hazır fikir: kedi halkı, minotor, yarı-elf… Kuralları bir SRD species'ten gelir."],
+        ["custom", "Kendi halkın · DM yerleştirir", "Adını ve görünüşünü sen yazarsın; kurallar bir SRD species'ten, yeri dünyada DM'den."]];
       byId("people-mode").replaceChildren(...modes.map(([id, title, desc]) => card({title, desc}, peopleMode === id, () => {
+        const presetName = (DATA.PEOPLES || []).some(people => people.name === sheetForm.elements.species_custom.value.trim());
         peopleMode = id;
-        if (id === "srd") sheetForm.elements.species_custom.value = "";
+        if (id === "srd" || (id === "custom" && presetName)) {
+          sheetForm.elements.species_custom.value = "";
+          sheetForm.elements.species_note.value = "";
+        }
         clearError(byId("people-mode").closest(".field"));
         drawPeople();
         saveDraft();
       })));
-      byId("people-custom").hidden = peopleMode !== "custom";
-      byId("species-label").textContent = peopleMode === "custom" ? "Mekanik temel (SRD species)" : "Species";
+      byId("people-custom").hidden = peopleMode === "srd";
+      byId("people-presets").hidden = peopleMode !== "nadir";
+      byId("people-presets-label").textContent = peopleMode === "nadir"
+        ? "Nadir ve yabancı halklar · birini seç, adını istersen değiştir" : "Kendi halkın";
+      byId("species-label").textContent = peopleMode === "srd" ? "Species" : "Mekanik temel (SRD species)";
       const name = sheetForm.elements.species_custom.value.trim();
       byId("people-presets").replaceChildren(...(DATA.PEOPLES || []).map(people => card(
         {title: people.name, tag: people.rarity + " · temel: " + (opts()?.species?.[people.base] || people.base), desc: people.about},
         name === people.name, () => {
           sheetForm.elements.species_custom.value = people.name;
-          if (!sheetForm.elements.species_note.value.trim()) sheetForm.elements.species_note.value = people.about;
+          sheetForm.elements.species_note.value = people.about;
+          sheetForm.elements.species_rarity.value = people.rarity.toLocaleLowerCase("tr-TR");
           sheetForm.elements.species.value = people.base;
           fire(sheetForm.elements.species);
           clearError(byId("people-presets").closest(".field"));
@@ -298,6 +350,65 @@
         })));
     }
     sheetForm.elements.species_custom?.addEventListener("input", () => drawPeople());
+
+    /* ----------------------------------------------------------- pregens (LB41) */
+    function applyValues(values) {
+      const order = ["species", "archetype", "background", "bonus_mode", "method", "boost", "minor", "lineage",
+        "species_feat"];
+      const setValue = (form, name, value) => {
+        const node = form.elements[name];
+        if (!node || node.length !== undefined && !node.tagName) return;
+        if (node.type === "checkbox") node.checked = Boolean(value);
+        else node.value = value;
+      };
+      for (const name of order) {
+        if (values[name] === undefined || !sheetForm.elements[name]) continue;
+        setValue(sheetForm, name, values[name]);
+        fire(sheetForm.elements[name]);
+      }
+      // Class skills appear only after the class is set; species skill after the class skills.
+      for (const [name, value] of Object.entries(values)) {
+        if (order.includes(name) || name === "species_skill" || !sheetForm.elements[name]) continue;
+        setValue(sheetForm, name, value);
+      }
+      if (values.species_skill !== undefined && sheetForm.elements.species_skill) {
+        fire(sheetForm.elements.class_skill_1 || sheetForm.elements.species);
+        setValue(sheetForm, "species_skill", values.species_skill);
+      }
+      fire(sheetForm.elements.species_skill);
+      sheetForm.elements.str.dispatchEvent(new Event("input", {bubbles: true}));
+    }
+    function drawPregens() {
+      const box = byId("pregens");
+      if (!box) return;
+      byId("pregen-box").hidden = !hasSheetForm();
+      box.replaceChildren(...(DATA.PREGENS || []).map(pregen => card(
+        {title: pregen.title, tag: pregen.tag, desc: pregen.desc},
+        sheetForm.elements.name.value === pregen.values.name, () => usePregen(pregen))));
+    }
+    function usePregen(pregen) {
+      restoring = true;
+      try {
+        peopleMode = "srd";
+        sheetForm.elements.species_custom.value = "";
+        sheetForm.elements.species_note.value = "";
+        applyValues(pregen.values);
+        const s = storyForm.elements;
+        for (const [key, value] of Object.entries(pregen.story || {})) {
+          if (s[key] && !s[key].value.trim()) s[key].value = value;
+        }
+      } finally {
+        restoring = false;
+      }
+      scoresTouched = true;
+      byId("pregen-box").open = false;
+      drawPeople();
+      sync();
+      saveDraft();
+      const note = byId("character-feedback");
+      if (note) note.textContent = pregen.title + " yüklendi. Adımlara bakıp istediğini değiştir; hikâyeni 'Hikâye' adımında yaz.";
+      go("beceri");
+    }
 
     byId("creator-random-name")?.addEventListener("click", () => {
       const pick = list => list[Math.floor(Math.random() * list.length)];
@@ -319,8 +430,8 @@
     }
 
     function drawBond() {
-      const modes = [["none", "Bağ yok", "Yalnız başlıyorsun. Bağlar oyun içinde de kurulur."],
-        ["target", "Masadaki biri ya da güvenli NPC", "Bir yol arkadaşın ya da başlangıca uygun kamusal bir NPC ile bağ ve görev."],
+      const modes = [["none", "Bond yok", "Yalnız başlıyorsun. Bond'lar oyun içinde de kurulur."],
+        ["target", "Masadaki biri ya da güvenli NPC", "Bir yol arkadaşın ya da başlangıca uygun kamusal bir NPC ile bond ve quest."],
         ["custom", "Kendi yazdığım biri", "Listede olmayan biri: aileden biri, eski bir usta, bir düşman."]];
       byId("bond-mode").replaceChildren(...modes.map(([id, title, desc]) => card({title, desc}, bondMode === id, () => {
         bondMode = id;
@@ -427,8 +538,9 @@
       if (step === "kimlik") {
         need(f.name.value.trim().length > 0, fieldOf(f.name), "Önce karakterinin adını yaz.");
         need(Boolean(peopleMode), byId("people-mode").closest(".field"), "Bir halk türü seç.");
-        if (peopleMode === "custom") {
-          need(f.species_custom.value.trim().length > 0, fieldOf(f.species_custom), "Halkının adını yaz ya da hazır bir halk seç.");
+        if (peopleMode !== "srd") {
+          need(f.species_custom.value.trim().length > 0, fieldOf(f.species_custom),
+            peopleMode === "nadir" ? "Listeden bir halk seç ya da adını yaz." : "Halkının adını yaz.");
         }
         need(Boolean(f.species.value), fieldOf(f.species), "Bir species seç.");
         if (!byId("lineage-field").hidden) need(Boolean(f.lineage.value), byId("lineage-field"), "Bir lineage seç.");
@@ -474,12 +586,12 @@
       if (step === "bag") {
         need(Boolean(s.hook.value.trim()), fieldOf(s.hook), "Önce hook'unu yaz: seni buraya getiren tek bir somut neden.");
         need(Boolean(s.secret.value.trim()), fieldOf(s.secret), "Secret'ını yaz: kimsenin bilmediği bir gerçek.");
-        need(Boolean(bondMode), byId("bond-mode").closest(".field"), "Bir bağ seçeneği seç (\"Bağ yok\" da geçerli).");
-        if (bondMode === "target") need(Boolean(bondTarget), byId("bond-target-box"), "Bağ kuracağın kişiyi seç.");
-        if (bondMode === "custom") need(Boolean(s.bond_name.value.trim()), fieldOf(s.bond_name), "Bağ kurduğun kişinin adını yaz.");
+        need(Boolean(bondMode), byId("bond-mode").closest(".field"), "Bir bond seçeneği seç (\"Bond yok\" da geçerli).");
+        if (bondMode === "target") need(Boolean(bondTarget), byId("bond-target-box"), "Bond kuracağın kişiyi seç.");
+        if (bondMode === "custom") need(Boolean(s.bond_name.value.trim()), fieldOf(s.bond_name), "Bond kurduğun kişinin adını yaz.");
         if (bondMode && bondMode !== "none") {
-          need(Boolean(s.bond_kind.value.trim()), fieldOf(s.bond_kind), "Bağın türünü kendi sözlerinle yaz.");
-          need(Boolean(s.bond_text.value.trim()), fieldOf(s.bond_text), "Bağı tek cümleyle anlat.");
+          need(Boolean(s.bond_kind.value.trim()), fieldOf(s.bond_kind), "Bond türünü kendi sözlerinle yaz.");
+          need(Boolean(s.bond_text.value.trim()), fieldOf(s.bond_text), "Bond'u tek cümleyle anlat.");
         }
       }
       return list;
@@ -557,6 +669,13 @@
         item.append(button);
         return item;
       }));
+      // Narrow screens scroll the step bar sideways: keep the current step in view.
+      const nav = byId("creator-nav").parentElement;
+      const active = byId("creator-nav").querySelector("li.current");
+      if (nav && active && typeof nav.scrollTo === "function") {
+        const shift = active.getBoundingClientRect().left - nav.getBoundingClientRect().left;
+        nav.scrollTo({left: Math.max(0, nav.scrollLeft + shift - 16), behavior: "smooth"});
+      }
     }
 
     byId("creator-next").addEventListener("click", () => {
@@ -580,7 +699,7 @@
       if (o) {
         const scores = finalScores();
         rows.push(["Ad", f.name.value.trim() || "—"],
-          ["Halk", (peopleMode === "custom" && f.species_custom.value.trim() ? f.species_custom.value.trim() + " (temel: " + label(f.species) + ")" : label(f.species))
+          ["Species", (peopleMode !== "srd" && f.species_custom.value.trim() ? f.species_custom.value.trim() + " (temel: " + label(f.species) + ")" : label(f.species))
             + (f.lineage.value ? " · " + label(f.lineage) : "")],
           ["Class", label(f.archetype)], ["Background", label(f.background)],
           ["Ability score'lar", ABILITY_KEYS.map(key => ABILITY[key] + " " + scores[key]).join(" · ")],
@@ -589,8 +708,8 @@
       const body = characterBody();
       rows.push(["Hikâye", body.story ? body.story.split(/\s+/).length + " kelime" : "Sonra yazılacak"],
         ["Hook", body.hook || "—"], ["Secret", body.secret ? "Yazıldı (yalnız sen ve DM)" : "—"],
-        ["Bağ", body.npc_bond ? (body.npc_bond.name || bondTargets().find(t => t.id === body.npc_bond.npc)?.name || "")
-          + " · " + body.npc_bond.kind + (body.npc_bond.quest ? " · Görev: " + body.npc_bond.quest : "") : "Bağ yok"]);
+        ["Bond", body.npc_bond ? (body.npc_bond.name || bondTargets().find(t => t.id === body.npc_bond.npc)?.name || "")
+          + " · " + body.npc_bond.kind + (body.npc_bond.quest ? " · Quest: " + body.npc_bond.quest : "") : "Bond yok"]);
       return rows;
     }
     function drawRows(node, rows) {
@@ -654,7 +773,7 @@
           values[node.name] = node.type === "checkbox" ? node.checked : node.value;
         }
       }
-      return {values, peopleMode, bondMode, bondTarget, step: current};
+      return {values, peopleMode, bondMode, bondTarget, scoresTouched, step: current};
     }
     let draftTimer = null;
     function saveDraft() {
@@ -701,6 +820,7 @@
         }
         for (const [name, value] of Object.entries(draft.values)) if (storyForm.elements[name]) setValue(storyForm, name, value);
         peopleMode = draft.peopleMode || peopleMode;
+        scoresTouched = Boolean(draft.scoresTouched);
         bondMode = draft.bondMode || "";
         bondTarget = draft.bondTarget || "";
       } finally {
@@ -739,6 +859,7 @@
       root.hidden = false;
       doc.body.classList.add("creating");
       drawPeople();
+      drawPregens();
       drawBond();
       drawHookIdeas();
       sync();
@@ -785,7 +906,8 @@
         filledFor = seat;
         fillFromServer(lobby.mine.character);
         restoreDraft();
-        if (sheetForm.elements.species_custom.value.trim()) peopleMode = "custom";
+        const custom = sheetForm.elements.species_custom.value.trim();
+        if (custom) peopleMode = (DATA.PEOPLES || []).some(people => people.name === custom) ? "nadir" : "custom";
       }
       if (!root.hidden) {
         drawBond();

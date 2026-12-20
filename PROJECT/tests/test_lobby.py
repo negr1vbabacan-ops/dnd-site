@@ -608,3 +608,40 @@ class CreatorWizardTests(unittest.TestCase):
         sheet = self.room.view("guest")["scenes"][0]["rules"]["sheet"]
         self.assertEqual(sheet["species"], "Kedi halkı (temel: Elf)")
         self.assertEqual(sheet["species_note"], "Meraklı gezginler.")
+        # LB40: no rarity sent → "nadir", and the DM gets how strangers react.
+        self.assertEqual(sheet["species_rarity"], "nadir")
+        self.assertIn("NPC", sheet["species_reaction"])
+
+
+class PregenAndRarityTests(unittest.TestCase):
+    """LB40–LB41: hazır karakterler sunucu kurallarından geçer; nadir halk DM'e tepki notu taşır."""
+
+    def _pregens(self):
+        import json
+        import re
+        text = (Path(__file__).resolve().parents[1] / "room-creator-data.js").read_text(encoding="utf-8")
+        block = re.search(r"/\* PREGENS-JSON \*/(.*?)/\* /PREGENS-JSON \*/", text, re.S)
+        self.assertIsNotNone(block)
+        return json.loads(block.group(1))
+
+    def test_every_pregen_builds_a_legal_sheet(self):
+        from srd52 import build_character
+        pregens = self._pregens()
+        self.assertGreaterEqual(len(pregens), 4)
+        for pregen in pregens:
+            with self.subTest(pregen["id"]):
+                sheet = build_character(dict(pregen["values"]))
+                self.assertEqual(sheet["name"], pregen["values"]["name"])
+                for key in ("hook", "look", "personality"):
+                    self.assertTrue(pregen["story"][key].strip())
+
+    def test_rarity_is_kept_and_checked(self):
+        from srd52 import CharacterError, SPECIES_RARITY, build_character
+        base = dict(self._pregens()[0]["values"], species_custom="Minotor halkı")
+        sheet = build_character(dict(base, species_rarity="çok nadir"))
+        self.assertEqual(sheet["species_rarity"], "çok nadir")
+        self.assertIn("çok nadir", SPECIES_RARITY)
+        self.assertEqual(build_character(dict(base))["species_rarity"], "nadir")
+        self.assertNotIn("species_rarity", build_character(dict(base, species_custom="")))
+        with self.assertRaises(CharacterError):
+            build_character(dict(base, species_rarity="efsane"))

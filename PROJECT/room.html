@@ -28,7 +28,7 @@
         </div>
       </div>
       <div class="menu-intro">
-        <p class="eyebrow">Dört kişilik masa · AI DM</p>
+        <p class="eyebrow">Dört kişilik masa · <span lang="en">AI DM</span></p>
         <h2 id="menu-title">Küllerin <em>Mirası</em></h2>
         <p class="lede">Veyra 1328 yıl önce gökte parçalandı; Veradan bugün çözülüyor. Macera masanı kur ya da bir arkadaşının masasına otur.</p>
       </div>
@@ -75,7 +75,7 @@
         <p id="lobby-count" class="hint"></p>
         <section id="lobby-mine" class="lobby-mine" aria-labelledby="lobby-mine-title">
           <div>
-            <p class="eyebrow">Session 0 · Karakterin</p>
+            <p class="eyebrow"><span lang="en">Session 0</span> · Karakterin</p>
             <h3 id="lobby-mine-title">Karakterini hazırla</h3>
             <p id="lobby-sheet-summary" class="hint"></p>
             <ul id="lobby-todo" class="lobby-todo" aria-label="Eksikler"></ul>
@@ -117,7 +117,7 @@
       <section id="creator" class="creator" aria-labelledby="creator-title" hidden>
         <header class="creator-head">
           <div>
-            <p class="eyebrow">Session 0 · D&amp;D 5.5e (SRD 5.2.1) · 1. seviye</p>
+            <p class="eyebrow"><span lang="en">Session 0 · D&amp;D 5.5e (SRD 5.2.1)</span> · 1. seviye</p>
             <h2 id="creator-title">Karakterini oluştur</h2>
           </div>
           <button type="button" id="creator-close" class="creator-close">Lobiye dön</button>
@@ -126,9 +126,14 @@
         <div id="creator-alert" class="creator-alert" role="alert" hidden></div>
         <div class="creator-body">
           <form id="character-create" method="post" action="/" novalidate>
-            <section class="creator-step" data-step="kimlik" data-title="Kimlik ve halk">
+            <section class="creator-step" data-step="kimlik" data-title="Kimlik ve species">
               <h3>Kimsin?</h3>
-              <p class="step-lede">Adını ve halkını seç. Vaelthar'da her halk yaşar: SRD halkları olduğu gibi gelir, diğer her halkı sen yazarsın ve kurallarını bir SRD halkından ödünç alır.</p>
+              <p class="step-lede">Adını ve species'ini seç. Vaelthar'da her halk yaşar: SRD species'leri olduğu gibi gelir, nadir ya da kendi uydurduğun halklar kurallarını bir SRD species'ten ödünç alır.</p>
+              <details id="pregen-box" class="pregen-box">
+                <summary>Acele mi var? Hazır karakterle başla</summary>
+                <p class="field-hint">Bir karakter seç: ad, species, class, puanlar ve skill'ler dolar, hook ve kişiliği taslak olarak gelir. Her şeyi sonra değiştirebilirsin; hikâyeni yine sen yazarsın.</p>
+                <div id="pregens" class="choice-grid"></div>
+              </details>
               <div class="field" data-field="name">
                 <label for="creator-name">Karakter adı</label>
                 <div class="join-row">
@@ -137,12 +142,12 @@
                 </div>
               </div>
               <div class="field" data-field="people">
-                <span class="field-label">Halk türü</span>
-                <div id="people-mode" class="choice-grid choice-grid-tight" role="radiogroup" aria-label="Halk türü"></div>
+                <span class="field-label">Species kaynağı</span>
+                <div id="people-mode" class="choice-grid choice-grid-tight" role="radiogroup" aria-label="Species kaynağı"></div>
               </div>
               <div id="people-custom" class="field-group" hidden>
                 <div class="field" data-field="species_custom">
-                  <span class="field-label">Halkın · hazır fikirlerden seç ya da kendin yaz</span>
+                  <span class="field-label" id="people-presets-label">Nadir ve yabancı halklar · birini seç, adını istersen değiştir</span>
                   <div id="people-presets" class="choice-grid"></div>
                   <label for="species-custom">Halkının adı</label>
                   <input id="species-custom" name="species_custom" maxlength="40" autocomplete="off" placeholder="ör. Kedi halkı">
@@ -151,7 +156,13 @@
                   <label for="species-note">Nasıl görünürler, nasıl yaşarlar? (isteğe bağlı)</label>
                   <textarea id="species-note" name="species_note" maxlength="300" rows="2"></textarea>
                 </div>
-                <p class="field-hint">Aşağıdan bu halkın kurallarını ödünç alacağı SRD halkını seç (Mekanik temel).</p>
+                <div class="field" id="rarity-field" data-field="species_rarity">
+                  <span class="field-label">Vaelthar'da ne kadar görülür?</span>
+                  <select name="species_rarity" data-cards="rarity">
+                    <option value="yaygın">Yaygın</option><option value="nadir" selected>Nadir</option><option value="çok nadir">Çok nadir</option>
+                  </select>
+                </div>
+                <p class="field-hint">Aşağıdan bu halkın kurallarını ödünç alacağı SRD halkını seç (mekanik temel). Kendi uydurduğun halkı DM ilk sahnede dünyaya yerleştirir.</p>
               </div>
               <div class="field" data-field="species">
                 <span class="field-label" id="species-label">Species</span>
@@ -162,12 +173,12 @@
                 <select name="lineage" data-cards="lineage"></select>
               </div>
               <div class="field" id="size-field" data-field="size" hidden>
-                <span class="field-label">Boy</span>
+                <span class="field-label">Size</span>
                 <select name="size" data-cards="size"><option value="Medium">Medium</option><option value="Small">Small</option></select>
               </div>
             </section>
 
-            <section class="creator-step" data-step="sinif" data-title="Sınıf ve geçmiş" hidden>
+            <section class="creator-step" data-step="sinif" data-title="Class ve background" hidden>
               <h3>Ne yaparsın, nereden geldin?</h3>
               <div class="field" data-field="archetype">
                 <span class="field-label">Class</span>
@@ -177,14 +188,15 @@
                 <span class="field-label">Background</span>
                 <select name="background" data-cards="background"></select>
                 <p id="background-summary" class="creator-note"></p>
+                <p id="background-advice" class="creator-advice" hidden></p>
               </div>
               <div class="field" data-field="equipment">
-                <span class="field-label">Başlangıç ekipmanı</span>
+                <span class="field-label">Starting equipment</span>
                 <select name="equipment" data-cards="equipment"></select>
               </div>
             </section>
 
-            <section class="creator-step" data-step="puan" data-title="Yetenek puanları" hidden>
+            <section class="creator-step" data-step="puan" data-title="Ability score" hidden>
               <h3>Ability score'ların</h3>
               <p class="step-lede">Yöntemi seç, puanları + / − ile dağıt. Background'ın puanlara bonus verir.</p>
               <div class="field" data-field="method">
@@ -193,25 +205,25 @@
               </div>
               <div class="budget-row">
                 <output id="point-budget">27 / 27</output>
-                <button type="button" id="creator-suggest-scores">Sınıfıma göre öner</button>
+                <button type="button" id="creator-suggest-scores">Class'ıma göre öner</button>
               </div>
               <p id="class-advice" class="creator-advice" hidden></p>
               <p id="rolled-scores" class="creator-note" hidden><button id="roll-scores" type="button">4d6 zarlarını at</button> <output id="rolled-values"></output></p>
               <div class="ability-grid field" data-field="scores">
-                <label class="ability"><span>Güç</span><input name="str" type="number" min="8" max="15" value="15"></label>
-                <label class="ability"><span>Çeviklik</span><input name="dex" type="number" min="8" max="15" value="14"></label>
-                <label class="ability"><span>Dayanıklılık</span><input name="con" type="number" min="8" max="15" value="13"></label>
-                <label class="ability"><span>Zekâ</span><input name="int" type="number" min="8" max="15" value="10"></label>
-                <label class="ability"><span>Bilgelik</span><input name="wis" type="number" min="8" max="15" value="12"></label>
-                <label class="ability"><span>Karizma</span><input name="cha" type="number" min="8" max="15" value="8"></label>
+                <label class="ability"><span>STR <small>Güç</small></span><input name="str" type="number" min="8" max="15" value="15"></label>
+                <label class="ability"><span>DEX <small>Çeviklik</small></span><input name="dex" type="number" min="8" max="15" value="14"></label>
+                <label class="ability"><span>CON <small>Dayanıklılık</small></span><input name="con" type="number" min="8" max="15" value="13"></label>
+                <label class="ability"><span>INT <small>Zekâ</small></span><input name="int" type="number" min="8" max="15" value="10"></label>
+                <label class="ability"><span>WIS <small>Bilgelik</small></span><input name="wis" type="number" min="8" max="15" value="12"></label>
+                <label class="ability"><span>CHA <small>Karizma</small></span><input name="cha" type="number" min="8" max="15" value="8"></label>
               </div>
               <div class="field" data-field="bonus_mode">
                 <span class="field-label">Background bonusu</span>
                 <select name="bonus_mode" data-cards="bonus_mode"><option value="2-1">+2 / +1</option><option value="1-1-1">+1 / +1 / +1</option></select>
               </div>
               <div id="bonus-pair" class="field-pair">
-                <div class="field" data-field="boost"><span class="field-label">+2 alacak yetenek</span><select name="boost" data-cards="ability"></select></div>
-                <div class="field" data-field="minor"><span class="field-label">+1 alacak yetenek</span><select name="minor" data-cards="ability"></select></div>
+                <div class="field" data-field="boost"><span class="field-label">+2 alacak ability</span><select name="boost" data-cards="ability"></select></div>
+                <div class="field" data-field="minor"><span class="field-label">+1 alacak ability</span><select name="minor" data-cards="ability"></select></div>
               </div>
             </section>
 
@@ -243,7 +255,7 @@
 
           <section id="creator-sheet-saved" class="creator-step creator-saved" data-step="kagit" data-title="Karakter kâğıdı" hidden>
             <h3>Karakter kâğıdın kayıtlı</h3>
-            <p class="step-lede">Ad, halk, sınıf ve puanlar kampanya boyunca sabittir. Hikâyeni, bağını, hook'unu ve sırrını istediğin zaman düzenleyebilirsin.</p>
+            <p class="step-lede">Ad, halk, sınıf ve puanlar kampanya boyunca sabittir. Hikâyeni, bond'unu, hook'unu ve secret'ını istediğin zaman düzenleyebilirsin.</p>
             <dl id="creator-sheet-stats" class="summary-list"></dl>
           </section>
 
@@ -271,9 +283,9 @@
               </div>
             </section>
 
-            <section class="creator-step" data-step="bag" data-title="Hook, sır ve bağ" hidden>
+            <section class="creator-step" data-step="bag" data-title="Hook, secret ve bond" hidden>
               <h3>Neden buradasın?</h3>
-              <p class="step-lede">Hook, secret ve bağın yalnız sana ve DM'e görünür. Masadakiler yalnız yazıp yazmadığını görür.</p>
+              <p class="step-lede">Hook, secret ve bond yalnız sana ve DM'e görünür. Masadakiler yalnız yazıp yazmadığını görür.</p>
               <div class="field" data-field="hook">
                 <label for="creator-hook">Hook · seni bugün Korvath'a getiren şey (tek cümle, somut)</label>
                 <textarea id="creator-hook" name="hook" maxlength="240" rows="2"></textarea>
@@ -284,8 +296,8 @@
                 <textarea id="creator-secret" name="secret" maxlength="240" rows="2"></textarea>
               </div>
               <div class="field" data-field="bond_mode">
-                <span class="field-label">Bağ ve görev</span>
-                <div id="bond-mode" class="choice-grid choice-grid-tight" role="radiogroup" aria-label="Bağ türü"></div>
+                <span class="field-label">Bond ve quest</span>
+                <div id="bond-mode" class="choice-grid choice-grid-tight" role="radiogroup" aria-label="Bond seçeneği"></div>
               </div>
               <div id="bond-target-box" class="field" data-field="bond_target" hidden>
                 <span class="field-label">Kiminle? Masadaki karakterler ve güvenli başlangıç NPC'leri</span>
@@ -297,16 +309,16 @@
               </div>
               <div id="bond-detail-box" class="field-group" hidden>
                 <div class="field" data-field="bond_kind">
-                  <label for="bond-kind">Bağın türü · kendi sözlerinle</label>
+                  <label for="bond-kind">Bond türü · kendi sözlerinle</label>
                   <input id="bond-kind" name="bond_kind" maxlength="40" autocomplete="off" placeholder="ör. Hayatımı kurtardı">
                   <div id="bond-kind-ideas" class="chip-row" aria-label="Örnekler"></div>
                 </div>
                 <div class="field" data-field="bond_text">
-                  <label for="bond-text">Bağı tek cümleyle anlat</label>
+                  <label for="bond-text">Bond'u tek cümleyle anlat</label>
                   <textarea id="bond-text" name="bond_text" maxlength="240" rows="2"></textarea>
                 </div>
                 <div class="field" data-field="bond_quest">
-                  <label for="bond-quest">Görev · ona ne borçlusun ya da onun için ne yapmalısın? (isteğe bağlı)</label>
+                  <label for="bond-quest">Quest · ona ne borçlusun ya da onun için ne yapmalısın? (isteğe bağlı)</label>
                   <textarea id="bond-quest" name="bond_quest" maxlength="240" rows="2"></textarea>
                 </div>
               </div>
@@ -452,7 +464,7 @@
                 </form>
                 <form id="rules-offer" hidden>
                   <label>Oyuncu <select name="player"><option value="onur">Öncü</option><option value="guest">Yol arkadaşı</option><option value="p3">3. koltuk</option><option value="p4">4. koltuk</option></select></label>
-                  <label>Yetenek <select name="ability"><option value="str">Güç</option><option value="dex">Çeviklik</option><option value="con">Dayanıklılık</option><option value="int">Zekâ</option><option value="wis">Bilgelik</option><option value="cha">Karizma</option></select></label>
+                  <label>Ability <select name="ability"><option value="str">STR</option><option value="dex">DEX</option><option value="con">CON</option><option value="int">INT</option><option value="wis">WIS</option><option value="cha">CHA</option></select></label>
                   <label>Zorluk (DM) <input name="dc" type="number" min="5" max="30" value="12" required></label>
                   <label><span lang="en">Skill</span> <select name="skill" lang="en"><option value="">Yok (salt ability check)</option><option value="acrobatics">Acrobatics</option><option value="animal_handling">Animal Handling</option><option value="arcana">Arcana</option><option value="athletics">Athletics</option><option value="deception">Deception</option><option value="history">History</option><option value="insight">Insight</option><option value="intimidation">Intimidation</option><option value="investigation">Investigation</option><option value="medicine">Medicine</option><option value="nature">Nature</option><option value="perception">Perception</option><option value="performance">Performance</option><option value="persuasion">Persuasion</option><option value="religion">Religion</option><option value="sleight_of_hand">Sleight of Hand</option><option value="stealth">Stealth</option><option value="survival">Survival</option></select></label>
                   <label><input name="save" type="checkbox"> <span lang="en">Saving throw</span></label>

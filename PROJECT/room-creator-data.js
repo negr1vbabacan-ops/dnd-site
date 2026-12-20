@@ -3,7 +3,8 @@
    adlarını anahtar olarak kullanır ama açıklamalar Vaelthar'ın kendi sözleridir.
    D&D terimleri İngilizce kalır (proje kuralı), açıklaması Türkçedir. */
 (function () {
-  const ABILITY = {str: "Güç", dex: "Çeviklik", con: "Dayanıklılık", int: "Zekâ", wis: "Bilgelik", cha: "Karizma"};
+  const ABILITY = {str: "STR", dex: "DEX", con: "CON", int: "INT", wis: "WIS", cha: "CHA"};
+  const ABILITY_TR = {str: "Güç", dex: "Çeviklik", con: "Dayanıklılık", int: "Zekâ", wis: "Bilgelik", cha: "Karizma"};
 
   const SKILLS = {
     "Acrobatics": ["dex", "Denge, takla, dar kirişte yürüme, düşerken toparlanma ve tutuştan sıyrılma."],
@@ -27,18 +28,18 @@
   };
 
   const CLASSES = {
-    "Barbarian": ["Öfkeyle savaşan ön saf savaşçısı", "Rage ile hasarı artırır, darbelere dayanır. Güç ve Dayanıklılık ister. Yeni başlayana en kolay sınıflardan.", ["str", "con"]],
-    "Bard": ["Söz, müzik ve büyüyle masayı yöneten", "İlham verir, büyü yapar, her konuda biraz bilir. Karizma ister. Konuşmayı seven oyuncuya.", ["cha", "dex"]],
-    "Cleric": ["Bir inancın kudretini taşıyan rahip", "İyileştirir, korur, ölümsüzleri kovar; zırhlı büyücü. Bilgelik ister.", ["wis", "con"]],
-    "Druid": ["Doğanın sesiyle büyü yapan", "Hayvan biçimine girer, bitki ve hava büyüleri yapar. Bilgelik ister.", ["wis", "con"]],
-    "Fighter": ["Her silahta usta asker", "En sağlam ve esnek savaşçı; Second Wind ile kendini toparlar. Güç ya da Çeviklik ister.", ["str", "con"]],
-    "Monk": ["Bedenini silaha çeviren keşiş", "Hızlıdır, silahsız dövüşür, zırh giymez. Çeviklik ve Bilgelik ister.", ["dex", "wis"]],
-    "Paladin": ["Yemine bağlı kutsal şövalye", "Ağır zırh, güçlü darbeler ve iyileştirme. Güç ve Karizma ister.", ["str", "cha"]],
-    "Ranger": ["İz süren avcı ve sınır bekçisi", "Uzaktan ve yakından savaşır, doğa büyüleri yapar. Çeviklik ve Bilgelik ister.", ["dex", "wis"]],
-    "Rogue": ["Gölgelerin ustası", "Sneak Attack ile tek darbede büyük hasar, en çok skill. Çeviklik ister.", ["dex", "int"]],
-    "Sorcerer": ["Büyüsü kanında olan", "Doğuştan büyü; az büyü bilir ama onları bükebilir. Karizma ister.", ["cha", "con"]],
-    "Warlock": ["Bir güçle pazarlık etmiş büyücü", "Eldritch Blast ve antlaşma yetenekleri; kısa dinlenmede güç toplar. Karizma ister.", ["cha", "con"]],
-    "Wizard": ["Kitaplardan büyü öğrenen bilgin", "En geniş büyü listesi, kırılgan beden. Zekâ ister.", ["int", "con"]],
+    "Barbarian": ["Öfkeyle savaşan ön saf savaşçısı", "Rage ile hasarı artırır, darbelere dayanır. STR ve CON ister. Yeni başlayana en kolay sınıflardan.", ["str", "con"]],
+    "Bard": ["Söz, müzik ve büyüyle masayı yöneten", "İlham verir, büyü yapar, her konuda biraz bilir. CHA ister. Konuşmayı seven oyuncuya.", ["cha", "dex"]],
+    "Cleric": ["Bir inancın kudretini taşıyan rahip", "İyileştirir, korur, ölümsüzleri kovar; zırhlı büyücü. WIS ister.", ["wis", "con"]],
+    "Druid": ["Doğanın sesiyle büyü yapan", "Hayvan biçimine girer, bitki ve hava büyüleri yapar. WIS ister.", ["wis", "con"]],
+    "Fighter": ["Her silahta usta asker", "En sağlam ve esnek savaşçı; Second Wind ile kendini toparlar. STR ya da DEX ister.", ["str", "con"]],
+    "Monk": ["Bedenini silaha çeviren keşiş", "Hızlıdır, silahsız dövüşür, zırh giymez. DEX ve WIS ister.", ["dex", "wis"]],
+    "Paladin": ["Yemine bağlı kutsal şövalye", "Ağır zırh, güçlü darbeler ve iyileştirme. STR ve CHA ister.", ["str", "cha"]],
+    "Ranger": ["İz süren avcı ve sınır bekçisi", "Uzaktan ve yakından savaşır, doğa büyüleri yapar. DEX ve WIS ister.", ["dex", "wis"]],
+    "Rogue": ["Gölgelerin ustası", "Sneak Attack ile tek darbede büyük hasar, en çok skill. DEX ister.", ["dex", "int"]],
+    "Sorcerer": ["Büyüsü kanında olan", "Doğuştan büyü; az büyü bilir ama onları bükebilir. CHA ister.", ["cha", "con"]],
+    "Warlock": ["Bir güçle pazarlık etmiş büyücü", "Eldritch Blast ve antlaşma yetenekleri; kısa dinlenmede güç toplar. CHA ister.", ["cha", "con"]],
+    "Wizard": ["Kitaplardan büyü öğrenen bilgin", "En geniş büyü listesi, kırılgan beden. INT ister.", ["int", "con"]],
   };
 
   const SPECIES = {
@@ -160,7 +161,7 @@
     "Hideous Laughter": "Hedef kahkahalarla yere yığılır, bir süre bir şey yapamaz.",
     "Identify": "Büyülü bir eşyanın ne yaptığını öğrenirsin.",
     "Illusory Script": "Yalnız seçtiğin kişilerin okuyabildiği gizli yazı.",
-    "Mage Armor": "Zırhsız birinin Armor Class'ı 13 + Çeviklik olur.",
+    "Mage Armor": "Zırhsız birinin Armor Class'ı 13 + DEX modifier olur.",
     "Magic Missile": "Asla ıskalamayan üç büyülü ok, her biri 1d4 + 1.",
     "Ray of Sickness": "Mide bulandırıcı ışın, 2d8 poison; hedef zehirlenebilir.",
     "Shield": "Tepki olarak Armor Class'a +5; vuruşu son anda savuşturursun.",
@@ -212,7 +213,179 @@
     "Bir gün neyi başarırsan huzur bulursun?",
   ];
 
-  const data = {ABILITY, SKILLS, CLASSES, SPECIES, LINEAGES, FEATS, BACKGROUNDS, SPELLS, PEOPLES, STORY_PROMPTS};
+  /* Hazır karakterler (LB41). Değerler srd52.build_character ile test edilir
+     (tests/test_lobby.py: PregenTests); JSON bloğu oradan okunur. */
+  const PREGENS = /* PREGENS-JSON */[
+   {
+    "id": "brena",
+    "title": "Brena Taşkalkan",
+    "tag": "Dwarf Fighter · Soldier",
+    "desc": "Ağır zırhlı ön saf. Sağlam, basit, ilk oyuna en rahat seçim.",
+    "values": {
+     "name": "Brena Taşkalkan",
+     "species": "dwarf",
+     "archetype": "fighter",
+     "background": "soldier",
+     "equipment": "heavy",
+     "method": "standard_array",
+     "bonus_mode": "2-1",
+     "boost": "str",
+     "minor": "con",
+     "str": "15",
+     "con": "14",
+     "dex": "13",
+     "wis": "12",
+     "cha": "10",
+     "int": "8",
+     "class_skill_1": "perception",
+     "class_skill_2": "survival"
+    },
+    "story": {
+     "hook": "Bölüğüm Karanlık Geçit'te dağıldı; sancağımı geri almadan dönmeyeceğim.",
+     "look": "Kısa kesilmiş kızıl saç, kalkanında üç çentik.",
+     "personality": "Az konuşur, söz verdiyse tutar.",
+     "ideal": "Kimse geride bırakılmaz.",
+     "flaw": "Emir vermeyi sever, almayı sevmez."
+    }
+   },
+   {
+    "id": "mirel",
+    "title": "Mirel Gölgeadım",
+    "tag": "Halfling Rogue · Criminal",
+    "desc": "Kilit, cep ve gölge ustası. Sneak Attack ile tek vuruşta büyük hasar.",
+    "values": {
+     "name": "Mirel Gölgeadım",
+     "species": "halfling",
+     "archetype": "rogue",
+     "background": "criminal",
+     "equipment": "rogue_leather",
+     "method": "standard_array",
+     "bonus_mode": "2-1",
+     "boost": "dex",
+     "minor": "con",
+     "dex": "15",
+     "con": "14",
+     "wis": "13",
+     "int": "12",
+     "cha": "10",
+     "str": "8",
+     "class_skill_1": "acrobatics",
+     "class_skill_2": "perception",
+     "class_skill_3": "insight",
+     "class_skill_4": "investigation"
+    },
+    "story": {
+     "hook": "Sattığım mühürlü kutunun içinde ne olduğunu sonradan öğrendim; şimdi alıcı beni arıyor.",
+     "look": "Hep gülümseyen, küçük, sayısız cepli bir pelerin.",
+     "personality": "Her şeyi şakaya vurur, herkesi tartar.",
+     "ideal": "Borç borçtur; ödenir.",
+     "flaw": "Parlak bir şey görünce aklı gider."
+    }
+   },
+   {
+    "id": "grusk",
+    "title": "Grusk Demirdiş",
+    "tag": "Orc Barbarian · İskele Tayfası",
+    "desc": "Rage ile savaşan iri liman işçisi. Darbe alır, darbe verir.",
+    "values": {
+     "name": "Grusk Demirdiş",
+     "species": "orc",
+     "archetype": "barbarian",
+     "background": "iskele_tayfasi",
+     "equipment": "barbarian_greataxe",
+     "method": "standard_array",
+     "bonus_mode": "2-1",
+     "boost": "str",
+     "minor": "dex",
+     "str": "15",
+     "con": "14",
+     "dex": "13",
+     "wis": "12",
+     "cha": "10",
+     "int": "8",
+     "class_skill_1": "athletics",
+     "class_skill_2": "survival"
+    },
+    "story": {
+     "hook": "Korvath iskelesinde ustabaşımı öldürenin yüzünü gördüm; o da beni gördü.",
+     "look": "Dişlerinde demir kaplama, kollarında halat yanıkları.",
+     "personality": "Gürültülü, cömert, çabuk öfkelenir.",
+     "ideal": "Tayfa ailedir.",
+     "flaw": "Önce vurur, sonra sorar."
+    }
+   },
+   {
+    "id": "sefa",
+    "title": "Sefa Külyürek",
+    "tag": "Tiefling Warlock · Mühür Sahtecisi",
+    "desc": "Bir güçle pazarlık etmiş sahteci. Eldritch Blast ve keskin dil.",
+    "values": {
+     "name": "Sefa Külyürek",
+     "species": "tiefling",
+     "lineage": "infernal",
+     "size": "Medium",
+     "archetype": "warlock",
+     "background": "muhur_sahtecisi",
+     "equipment": "warlock_leather",
+     "method": "standard_array",
+     "bonus_mode": "2-1",
+     "boost": "cha",
+     "minor": "dex",
+     "cha": "15",
+     "con": "14",
+     "dex": "13",
+     "wis": "12",
+     "int": "10",
+     "str": "8",
+     "class_skill_1": "arcana",
+     "class_skill_2": "intimidation"
+    },
+    "story": {
+     "hook": "Sahtesini yaptığım bir mühür gerçek bir kapıyı açtı; içeriden biri bana borçlu olduğumu söylüyor.",
+     "look": "Kül rengi ten, uçları yanık boynuzlar, mürekkepli parmaklar.",
+     "personality": "Kibar, ölçülü, her sözü pazarlık.",
+     "ideal": "Özgürlük bedelini ödeyene aittir.",
+     "flaw": "Pazarlığın sonunu hiç okumaz."
+    }
+   },
+   {
+    "id": "ilwen",
+    "title": "Ilwen Sazgözü",
+    "tag": "Wood Elf Ranger · İskele Tayfası",
+    "desc": "Uzaktan vuran iz sürücü. Sessiz, sabırlı, yolu bilen.",
+    "values": {
+     "name": "Ilwen Sazgözü",
+     "species": "elf",
+     "lineage": "wood",
+     "archetype": "ranger",
+     "background": "iskele_tayfasi",
+     "equipment": "ranger_studded",
+     "method": "standard_array",
+     "bonus_mode": "2-1",
+     "boost": "dex",
+     "minor": "wis",
+     "dex": "15",
+     "wis": "14",
+     "con": "13",
+     "str": "12",
+     "int": "10",
+     "cha": "8",
+     "species_skill": "survival",
+     "class_skill_1": "animal_handling",
+     "class_skill_2": "nature",
+     "class_skill_3": "stealth"
+    },
+    "story": {
+     "hook": "Sazlıkta bulduğum yaralı kuryenin son sözü benim adımdı.",
+     "look": "Yeşil gözler, saçında örülü saz telleri.",
+     "personality": "Dinler, sonra konuşur.",
+     "ideal": "Doğa borcunu her zaman tahsil eder.",
+     "flaw": "Şehirlerde kimseye güvenmez."
+    }
+   }
+  ]/* /PREGENS-JSON */;
+
+  const data = {ABILITY, ABILITY_TR, PREGENS, SKILLS, CLASSES, SPECIES, LINEAGES, FEATS, BACKGROUNDS, SPELLS, PEOPLES, STORY_PROMPTS};
   if (typeof window !== "undefined") window.VAELTHAR_CREATOR_DATA = data;
   if (typeof module !== "undefined") module.exports = data;
 })();

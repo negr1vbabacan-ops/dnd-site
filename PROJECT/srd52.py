@@ -402,6 +402,12 @@ def build_character(form, rolled=None):
         raise CharacterError("Özel tür adı en çok 40 karakter olabilir.")
     if len(species_note) > 300 or (species_note and not species_note.isprintable()):
         raise CharacterError("Tür açıklaması en çok 300 karakter olabilir.")
+    # LB40: how often the world sees this people; NPCs react to it (DM context).
+    species_rarity = (form.get("species_rarity") or "").strip()
+    if species_rarity and species_rarity not in SPECIES_RARITY:
+        raise CharacterError("Halkın ne kadar yaygın olduğunu listeden seç.")
+    if species_label and not species_rarity:
+        species_rarity = "nadir"
 
     lineage = None
     if "lineage" in species:
@@ -478,7 +484,8 @@ def build_character(form, rolled=None):
     breath = DRACONIC_DAMAGE[lineage] if species_key == "dragonborn" else None
     return {
         "name": name, "species": species_key, "lineage": lineage, "size": size,
-        **({"species_label": species_label, "species_note": species_note} if species_label else {}),
+        **({"species_label": species_label, "species_note": species_note,
+            "species_rarity": species_rarity} if species_label else {}),
         "archetype": archetype, "background": background_key, "gear": gear,
         "level": LEVEL, "proficiency": proficiency_bonus(),
         "method": method, "bonus_mode": bonus_mode, "base_scores": base,
@@ -504,6 +511,14 @@ def daily_uses(sheet):
             "free_casts": dict(sheet.get("free_casts", {}))}
 
 
+# LB40: three tiers of a non-SRD people. The note tells the DM how strangers react.
+SPECIES_RARITY = {
+    "yaygın": "Vaelthar'da sık görülür; kimse dönüp bakmaz.",
+    "nadir": "Az görülür; NPC'ler merakla ya da kuşkuyla bakar, çocuklar peşine takılır.",
+    "çok nadir": "Çoğu kişi ilk kez görür; korku, batıl inanç ya da açgözlülük uyandırabilir.",
+}
+
+
 def creator_options():
     """Everything the character form needs; public SRD + Vaelthar data only."""
     return {
@@ -526,5 +541,5 @@ def creator_options():
         "spell_lists": SPELL_LISTS, "mi_abilities": MAGIC_INITIATE_ABILITIES,
         "methods": METHODS, "bonus_modes": BONUS_MODES, "standard_array": STANDARD_ARRAY,
         "costs": POINT_COSTS, "budget": POINT_BUY_BUDGET, "skilled_picks": SKILLED_PICKS,
-        "attribution": ATTRIBUTION,
+        "attribution": ATTRIBUTION, "species_rarity": SPECIES_RARITY,
     }

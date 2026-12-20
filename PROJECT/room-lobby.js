@@ -276,8 +276,8 @@
       const you = lobby.seats.find(seat => seat.you);
       const creator = state.scenes?.find(scene => scene.id === "alley")?.rules?.creator;
       byId("lobby-sheet-summary").textContent = you?.has_sheet
-        ? "✓ " + you.name + " kayıtlı. Hikâyeni, bağını, hook'unu ve sırrını istediğin zaman düzenleyebilirsin."
-        : creator ? "Karakter oluşturma ayrı bir ekranda, adım adım: kimlik, sınıf, puanlar, skill'ler, hikâye, bağ."
+        ? "✓ " + you.name + " kayıtlı. Hikâyeni, bond'unu, hook'unu ve secret'ını istediğin zaman düzenleyebilirsin."
+        : creator ? "Karakter oluşturma ayrı bir ekranda, adım adım: kimlik, class, ability score, skill, hikâye, bond."
         : "Bu koltuk hazır karakterle oynar.";
       const items = todo(you, lobby.mine);
       byId("lobby-todo").replaceChildren(...items.map(item => {
