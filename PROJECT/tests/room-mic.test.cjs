@@ -230,6 +230,46 @@ test("DM konuşurken belirgin yüksek ses tek dilimde keser", async () => {
   }
 });
 
+test("DM konuşurken normal (kısık) konuşma da keser ve teşhis seviyeyi gösterir", async () => {
+  const room = harness();
+  try {
+    let cuts = 0;
+    room.window.roomVoice = { playing: true, interrupt() { cuts += 1; } };
+    room.window.roomMic.setRoom("A/onur/alley", true, "A/onur");
+    await room.byId("mic-start").dispatch("click");
+    room.setLevel(0.004);
+    room.workers[0].tick();
+    room.setLevel(0.02);
+    room.workers[0].tick();
+    assert.equal(cuts, 1, "0.02 seviyesi 0.004 sızıntı tabanının üstünde tek dilimde keser");
+    const diag = room.window.roomMic.diag;
+    assert.equal(diag.capturing, true);
+    assert.equal(diag.heard, true);
+    assert.equal(diag.rms, 0.02);
+    assert.ok(diag.threshold <= 0.025 && diag.threshold >= 0.009);
+  } finally {
+    room.stop();
+  }
+});
+
+test("sürekli dinlemede sessizlik mikrofonu kapatmaz, kayıt yenilenir", async () => {
+  const room = harness();
+  try {
+    room.byId("mic-always-on").checked = true;
+    room.window.roomMic.setRoom("A/onur/alley", true, "A/onur");
+    await room.byId("mic-start").dispatch("click");
+    room.setLevel(0.001);
+    room.workers[0].tick();
+    room.advance(61000);
+    room.workers[0].tick();
+    await new Promise(resolve => setTimeout(resolve, 200));
+    assert.equal(room.window.roomMic.recording, true, "dinleme yeniden başlamış olmalı");
+    assert.notEqual(room.window.roomMic.diag.keepListening, false);
+  } finally {
+    room.stop();
+  }
+});
+
 test("a clip with no speech is never uploaded", async () => {
   const room = harness();
   try {

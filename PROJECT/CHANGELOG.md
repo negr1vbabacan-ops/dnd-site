@@ -1,5 +1,9 @@
 # Değişiklik kaydı
 
+## 2026-12-20 · Söz kesme teşhisi ve sessizlikte mikrofonun kapanmaması
+
+Gerçek Chromium + sahte mikrofonla ölçüldü: yeterli seviyede konuşma DM sesini ~50 ms'de kesiyor; yani kod yolu çalışıyor, kullanıcıdaki hata ortama bağlı. Bulunan iki gerçek sorun düzeltildi: (1) sürekli dinlemede 60 sn sessizlik mikrofonu sessizce kapatıyor ve yeniden başlatmıyordu (arayüz "açık" gösterirken dinleme yoktu), şimdi kayıt yenileniyor; (2) DM çalarken eşik çok yüksekti (kısık konuşma kaçıyordu), şimdi `max(0.009, taban×2.2)`, en çok 0.025. Gelişmiş ayarlar'a canlı seviye ölçer ve "Söz kesme testi" eklendi; konsolda `roomMic.diag` ve `vaelBargeInTest()` var.
+
 ## 2026-12-20 · Söz kesme (tam çift yönlü), tek ipucu bileşeni, sade yan panel
 
 Söz kesmenin kök nedeni: sürekli dinleme açıkken mikrofon "söz aldı" sayılıyor ve DM sesi hem hiç başlamıyor hem de `room-mic-change` ile durduruluyordu; yani mikrofon açıkken DM konuşamadığı için araya girme anı hiç doğmuyordu. Şimdi mikrofon yalnız gerçekten konuşma duyulunca (`holdsFloor`) sesi bırakıyor. Seviye ölçümü 100 ms yerine 40 ms'de bir yapılıyor, DM çalarken eşik hoparlör sızıntısına göre ayarlanıyor (belirgin ses tek dilimde, sınırdaki iki dilimde kesiyor), ses önce `volume=0` yapılıp sonra duruyor. Her kesme konsola `[barge-in]` olarak ve mikrofon durum satırına "Araya girdin · DM sesi X ms'de kesildi" olarak yazılıyor. Tarayıcının kare `title` kutusu kalktı: tüm ipuçları tek `[data-tip]` bileşeninden (küçük, çerçevesiz, yarı saydam, hafif fade). Yan panel oyuncuya Defter, Karakter, Envanter gösteriyor; geri kalanı "Daha fazla" altında.
