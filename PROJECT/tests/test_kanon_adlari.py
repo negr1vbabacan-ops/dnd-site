@@ -54,7 +54,9 @@ class OldCanonNamesTest(unittest.TestCase):
                 problems.append(f"{path.relative_to(ROOT)}: {match.group(0)}")
             for match in OLD_YEAR.finditer(text):
                 problems.append(f"{path.relative_to(ROOT)}: {match.group(0)}")
-        self.assertEqual(problems, [])
+        hint = ("\nYerel PROJECT/private/draskeld.json eski adlarla üretilmiş. Yeniden üret: "
+                "python tools/build_draskeld.py <girdi klasörü> (gitignore'lı, depoya girmez).")
+        self.assertEqual(problems, [], hint if problems else None)
 
     def test_v4_player_sections_have_no_old_names_or_year(self):
         # §15 çakışma tablosu eski adları kayıt için tutar; build_draskeld de V4'ü §15'e kadar okur.
