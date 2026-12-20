@@ -280,6 +280,24 @@
   });
   stopButton.addEventListener("click", () => stop("Ses kesildi."));
   narrationStop.addEventListener("click", () => stop("Ses kesildi."));
+  // Hoparlör ikonu: DM sesini kapatır/açar (Ses seçenekleri'ndeki kutuyla aynı ayar).
+  const narrationMute = find("narration-mute");
+  function syncNarrationMute() {
+    if (!narrationMute) return;
+    const on = narrationEnabled.checked;
+    const label = on ? "DM sesini sessize al" : "DM sesini aç";
+    narrationMute.setAttribute?.("aria-label", label);
+    narrationMute.setAttribute?.("title", label);
+    narrationMute.setAttribute?.("data-state", on ? "on" : "off");
+    narrationMute.setAttribute?.("aria-pressed", String(!on));
+    const hidden = narrationMute.querySelector?.(".sr-only");
+    if (hidden) hidden.textContent = label;
+  }
+  narrationMute?.addEventListener("click", () => {
+    narrationEnabled.checked = !narrationEnabled.checked;
+    narrationEnabled.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  narrationEnabled.addEventListener("change", syncNarrationMute);
   narrationReplay.addEventListener("click", () => { unlock(); playNarration(latestNarration); });
   narrationEnabled.addEventListener("change", () => {
     if (typeof window.CustomEvent === "function") {
