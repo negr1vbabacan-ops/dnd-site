@@ -1211,7 +1211,51 @@ async function loadVoiceChoice() {
   } catch { /* Offline: the selector keeps the default until the table answers. */ }
 }
 
-refresh().then(() => { loadVoiceChoice(); connectWs(); });
+/* Character voices. Every NPC already has a saved voice; "Otomatik" keeps it. Picking a
+   name only changes how this table hears that character. */
+const npcVoiceList = byId("npc-voice-list");
+const npcVoiceStatus = byId("npc-voice-status");
+let npcVoicesSynced = false;
+
+function renderNpcVoices(result) {
+  if (!npcVoiceList || !result || !Array.isArray(result.npcs)) return;
+  npcVoiceList.replaceChildren(...result.npcs.map(npc => {
+    const row = document.createElement("div");
+    row.className = "npc-voice-row";
+    const name = document.createElement("span");
+    name.textContent = npc.name;
+    const select = document.createElement("select");
+    select.setAttribute("aria-label", npc.name + " sesi");
+    const auto = new Option(npc.provider === "gemini" ? "Otomatik · " + npc.voice : "Otomatik", "auto");
+    select.append(auto, ...result.choices.map(item => new Option(
+      item.name + " · " + item.label, String(item.name).toLowerCase())));
+    select.value = npc.auto ? "auto" : String(npc.voice).toLowerCase();
+    select.addEventListener("change", () => sendNpcVoice(npc.id, select.value));
+    row.append(name, select);
+    return row;
+  }));
+}
+
+async function sendNpcVoice(npc, voice) {
+  try {
+    renderNpcVoices(await request("/api/voice/npcs", { npc, voice }));
+    if (npcVoiceStatus) npcVoiceStatus.textContent = "";
+  } catch {
+    if (npcVoiceStatus) npcVoiceStatus.textContent = "Karakter sesi kaydedilemedi.";
+  }
+}
+
+async function loadNpcVoices() {
+  if (npcVoicesSynced || !state || !npcVoiceList) return;
+  npcVoicesSynced = true;
+  try {
+    const seat = seatOf(state);
+    const result = await request("/api/voice/npcs");
+    if (seat === seatOf(state)) renderNpcVoices(result);
+  } catch { /* Offline: the list stays empty until the table answers. */ }
+}
+
+refresh().then(() => { loadVoiceChoice(); loadNpcVoices(); connectWs(); });
 async function pollRoom() {
   if (state && !busy && !seatConflict) {
     if (!wsReady && !wsTimer) connectWs();

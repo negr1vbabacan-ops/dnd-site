@@ -1,9 +1,11 @@
 """Stable narration and NPC delivery with a local Windows voice."""
 
+from array import array
 from functools import lru_cache
 import io
 import json
 import struct
+import sys
 import wave
 from pathlib import Path
 import re
@@ -27,6 +29,22 @@ GEMINI_VOICES = {
     "algenib": ("Algenib", "Parlak, sıcak anlatıcı"),
 }
 GEMINI_VOICE_ALIASES = {"brian": "algenib"}
+# The full prebuilt Gemini TTS catalog (30 voices). An NPC may be given any of them by
+# name; anything else is rejected so a typo can never reach the provider.
+GEMINI_CATALOG = {
+    "zephyr": ("Zephyr", "Parlak"), "puck": ("Puck", "Neşeli"), "charon": ("Charon", "Bilgilendirici"),
+    "kore": ("Kore", "Kararlı"), "fenrir": ("Fenrir", "Coşkulu"), "leda": ("Leda", "Genç"),
+    "orus": ("Orus", "Sağlam"), "aoede": ("Aoede", "Esintili"), "callirrhoe": ("Callirrhoe", "Rahat"),
+    "autonoe": ("Autonoe", "Berrak ve parlak"), "enceladus": ("Enceladus", "Nefesli"),
+    "iapetus": ("Iapetus", "Net"), "umbriel": ("Umbriel", "Rahat"), "algieba": ("Algieba", "Pürüzsüz"),
+    "despina": ("Despina", "Pürüzsüz"), "erinome": ("Erinome", "Net"), "algenib": ("Algenib", "Kısık"),
+    "rasalgethi": ("Rasalgethi", "Bilgilendirici"), "laomedeia": ("Laomedeia", "Neşeli"),
+    "achernar": ("Achernar", "Yumuşak"), "alnilam": ("Alnilam", "Kararlı"), "schedar": ("Schedar", "Dengeli"),
+    "gacrux": ("Gacrux", "Olgun"), "pulcherrima": ("Pulcherrima", "Dobra"), "achird": ("Achird", "Dostça"),
+    "zubenelgenubi": ("Zubenelgenubi", "Gündelik"), "vindemiatrix": ("Vindemiatrix", "Nazik"),
+    "sadachbia": ("Sadachbia", "Canlı"), "sadaltager": ("Sadaltager", "Bilgili"), "sulafat": ("Sulafat", "Sıcak"),
+}
+AUTO_VOICE = "auto"
 QUOTE = re.compile(r'“([^”]+)”|"([^"]+)"|«([^»]+)»')
 SPECIES = re.compile(r"\b(goblin|golem|elf|insan)\b")
 EMOTIONS = (
@@ -46,6 +64,102 @@ def gemini_voice_name(name: str | None = None) -> str:
 
 def gemini_voice_choices() -> list[dict]:
     return [{"name": voice, "label": label} for voice, label in GEMINI_VOICES.values()]
+
+
+def gemini_catalog_name(name) -> str | None:
+    """Canonical Gemini voice name, or None when the name is not in the catalog."""
+    entry = GEMINI_CATALOG.get(str(name or "").strip().lower())
+    return entry[0] if entry else None
+
+
+def gemini_catalog_choices() -> list[dict]:
+    return [{"name": voice, "label": label} for voice, label in GEMINI_CATALOG.values()]
+
+
+def npc_voice(actor: str, overrides=None) -> dict:
+    """Which voice an actor speaks with: {"provider": "gemini"|"fish", "name": ...}.
+
+    The profile carries a permanent ``voice_provider``/``voice_name`` pair, so the same
+    NPC always speaks with the same voice. A table override (picked in the sound
+    options) wins over it; "auto" removes the override again.
+    """
+    chosen = gemini_catalog_name((overrides or {}).get(actor))
+    if actor != NARRATOR and chosen:
+        return {"provider": "gemini", "name": chosen}
+    record = load_profiles().get(actor) or {}
+    saved = gemini_catalog_name(record.get("voice_name")) if record.get("voice_provider") == "gemini" else None
+    if actor != NARRATOR and saved:
+        return {"provider": "gemini", "name": saved}
+    return {"provider": "fish", "name": record.get("voice_preset") or actor}
+
+
+def voice_runs(segments, overrides=None):
+    """Group consecutive segments that share one provider voice.
+
+    The narrator always runs on the narrator slot (Gemini first). NPCs with a Gemini
+    voice each get their own run; every other NPC line stays together in one Fish run,
+    exactly like the old multi-speaker clip, so the free quota is spent sparingly.
+    """
+    runs = []
+    for segment in segments:
+        actor = segment[0]
+        if actor == NARRATOR:
+            key = ("gemini", NARRATOR)
+        else:
+            voice = npc_voice(actor, overrides)
+            key = ("gemini", actor) if voice["provider"] == "gemini" else ("fish", "")
+        if runs and runs[-1][0] == key:
+            runs[-1][1].append(segment)
+        else:
+            runs.append((key, [segment]))
+    return [(key, tuple(items)) for key, items in runs]
+
+
+def _pcm16_mono(audio: bytes):
+    with wave.open(io.BytesIO(audio), "rb") as wav:
+        width, channels, rate = wav.getsampwidth(), wav.getnchannels(), wav.getframerate()
+        frames = wav.readframes(wav.getnframes())
+    if width != 2:
+        raise ValueError("only 16-bit PCM can be joined")
+    samples = array("h")
+    samples.frombytes(frames)
+    if sys.byteorder == "big":
+        samples.byteswap()
+    if channels == 2:
+        samples = array("h", ((samples[i] + samples[i + 1]) // 2 for i in range(0, len(samples) - 1, 2)))
+    return samples, rate
+
+
+def join_wavs(clips, gap_ms: int = 75) -> bytes:
+    """Concatenate WAV clips from different providers into one 16-bit mono WAV.
+
+    Gemini answers 24 kHz and Fish 44.1 kHz, so every clip is resampled (linear) to the
+    highest rate before joining.
+    """
+    decoded = [_pcm16_mono(clip) for clip in clips]
+    rate = max(item[1] for item in decoded)
+    out = array("h")
+    for index, (samples, source) in enumerate(decoded):
+        if index:
+            out.extend(array("h", bytes(2 * int(rate * gap_ms / 1000))))
+        if source == rate:
+            out.extend(samples)
+            continue
+        count = int(len(samples) * rate / source)
+        step = (len(samples) - 1) / max(count - 1, 1) if len(samples) > 1 else 0
+        for n in range(count):
+            position = n * step
+            low = int(position)
+            high = min(low + 1, len(samples) - 1)
+            fraction = position - low
+            out.append(int(samples[low] + (samples[high] - samples[low]) * fraction))
+    if sys.byteorder == "big":
+        out.byteswap()
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as wav:
+        wav.setparams((1, 2, rate, 0, "NONE", "NONE"))
+        wav.writeframes(out.tobytes())
+    return buffer.getvalue()
 
 
 @lru_cache(maxsize=1)

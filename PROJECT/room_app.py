@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import secrets
 import sqlite3
+import wave
 from threading import Lock
 from time import monotonic
 from typing import Annotated, Literal, NamedTuple
@@ -44,11 +45,13 @@ from ollama_dm import PROVIDER_RETRY_LISTENER, PROVIDER_USED_LISTENER, InvalidDM
 from reflex import QUIET, classify, words
 from fish_voice import FishVoice, load_fish_env
 from gemini_voice import GeminiVoice
+from npc_profiles import load_profiles
 from server_stt import (MAX_AUDIO_BYTES as STT_MAX_AUDIO_BYTES, LANGUAGE as STT_LANGUAGE,
                         MODEL as STT_MODEL, STTNoSpeech, STTUnavailable, available as stt_available,
                         base_type as stt_base_type, transcribe as transcribe_clip)
-from voice_output import (gemini_voice_choices, gemini_voice_name, playable_wav, speak_turkish,
-                          split_voice_chunks, voice_segments)
+from voice_output import (AUTO_VOICE, gemini_catalog_choices, gemini_catalog_name, gemini_voice_choices,
+                          gemini_voice_name, join_wavs, npc_voice, playable_wav, speak_turkish,
+                          split_voice_chunks, voice_runs, voice_segments)
 
 ROOT = Path(__file__).resolve().parent
 #: Oyuncuya açık vitrin: statik site + wiki (yalnız `gorunurluk: player` sayfaların üretilmiş HTML'i).
@@ -225,6 +228,12 @@ class Attack(BaseModel):
 
 class AdventureCheck(Attack):
     action_id: int = Field(gt=0)
+
+
+class NpcVoice(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    npc: str = Field(min_length=1, max_length=64)
+    voice: str = Field(min_length=1, max_length=32)
 
 
 class Narrator(BaseModel):
@@ -442,6 +451,8 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
     gemini_voice = GeminiVoice()
     # Narrator chosen at the table; None means "use the environment default".
     voice_preference = {"name": None}
+    # Per-NPC voice picked at the table; absent means the profile's saved voice.
+    npc_voice_overrides: dict[str, str] = {}
 
     def active_narrator() -> str:
         return gemini_voice_name(voice_preference.get("name"))
@@ -637,12 +648,50 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             except RuntimeError:
                 pass
 
+    async def speak_run(key, segments, narrator) -> tuple[bytes, str]:
+        """One run of one voice: its Gemini voice, then Fish, then the local voice."""
+        audio = None
+        provider = "charon"
+        if key[0] == "gemini":
+            voice = narrator if key[1] == "dm" else npc_voice(key[1], npc_voice_overrides)["name"]
+            audio = await gemini_voice.synthesize(segments, voice)
+        if audio is None:
+            provider = "fish"
+            audio = await fish_voice.synthesize(segments)
+        if audio is None:
+            provider = "local"
+            audio = await wait_for(speak_turkish(" ".join(item[1] for item in segments), segments), 4)
+            if not playable_wav(audio):
+                raise RuntimeError("Invalid local speech audio")
+        return audio, provider
+
+    async def speak_runs(text, segments, narrator) -> tuple[bytes, str]:
+        """Each speaker gets their own voice; a run that fails falls back on its own.
+
+        Fish and Gemini both allow about three requests a minute on the free tier, so
+        a run never waits for quota: a cooldown or a 429 sends that run straight to
+        the next provider and the scene keeps playing.
+        """
+        runs = voice_runs(segments, npc_voice_overrides)
+        if len(runs) <= 1:
+            key = runs[0][0] if runs else ("gemini", "dm")
+            return await speak_run(key, segments, narrator)
+        clips = [await speak_run(key, items, narrator) for key, items in runs]
+        providers = list(dict.fromkeys(provider for _, provider in clips))
+        try:
+            return join_wavs([audio for audio, _ in clips]), "+".join(providers)
+        except (ValueError, OSError, EOFError, wave.Error):
+            # Unjoinable audio (an unexpected sample format): speak the whole clip
+            # with the old single-provider chain instead of dropping the scene.
+            return await speak_run(("fish", ""), segments, narrator)
+
     async def synthesize_clip(scene_id: str, text: str, segments: tuple | None = None) -> tuple[bytes, str]:
         resolved_segments = segments if segments is not None else voice_segments(text, scene_id, directed=True)
         # The narrator is part of the identity of a clip: switching voice must not
         # return audio already cached for the previous one.
         narrator = active_narrator()
-        cache_key = (scene_id, text, resolved_segments, narrator)
+        cache_key = (scene_id, text, resolved_segments, narrator,
+                     tuple(sorted(npc_voice_overrides.items())))
         if cache_key in voice_cache:
             return voice_cache[cache_key]
         inflight = voice_inflight.get(cache_key)
@@ -656,20 +705,7 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                     cached = voice_cache.get(cache_key)
                     if cached is not None:
                         return cached
-                    provider = "charon"
-                    # The chain used to be gated on the alley scene, so every private
-                    # ("yalnız sen") narration skipped Gemini and Fish entirely and came
-                    # out of the local Windows voice (Microsoft Tolga). Both providers
-                    # speak any scene: the preset decides the voice, not the scene id.
-                    audio = await gemini_voice.synthesize(resolved_segments, narrator)
-                    if audio is None:
-                        provider = "fish"
-                        audio = await fish_voice.synthesize(resolved_segments)
-                    if audio is None:
-                        provider = "local"
-                        audio = await wait_for(speak_turkish(text, resolved_segments), 4)
-                        if not playable_wav(audio):
-                            raise RuntimeError("Invalid local speech audio")
+                    audio, provider = await speak_runs(text, resolved_segments, narrator)
                     async with voice_lock:
                         while len(voice_cache) >= 24:
                             voice_cache.pop(next(iter(voice_cache)))
@@ -834,6 +870,35 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         player_for(request)
         voice_preference["name"] = command.name.strip().lower()
         return {"name": active_narrator(), "choices": gemini_voice_choices(), "engine": gemini_voice.status()}
+
+    def npc_voice_listing():
+        profiles = load_profiles()
+        rows = []
+        for npc, record in profiles.items():
+            voice = npc_voice(npc, npc_voice_overrides)
+            rows.append({"id": npc, "name": record.get("name") or npc.replace("_", " ").title(),
+                         "voice": voice["name"] if voice["provider"] == "gemini" else AUTO_VOICE,
+                         "provider": voice["provider"], "auto": npc not in npc_voice_overrides})
+        return {"npcs": rows, "choices": gemini_catalog_choices(), "engine": gemini_voice.status()}
+
+    @app.get("/api/voice/npcs")
+    def npc_voice_choices(request: Request):
+        player_for(request)
+        return npc_voice_listing()
+
+    @app.post("/api/voice/npcs")
+    def set_npc_voice(command: NpcVoice, request: Request):
+        player_for(request)
+        if command.npc not in load_profiles():
+            raise HTTPException(404, "Bu karakter için ses ayarlanamaz.")
+        name = command.voice.strip().lower()
+        if name == AUTO_VOICE:
+            npc_voice_overrides.pop(command.npc, None)
+        elif gemini_catalog_name(name):
+            npc_voice_overrides[command.npc] = gemini_catalog_name(name)
+        else:
+            raise HTTPException(422, "Bilinmeyen ses.")
+        return npc_voice_listing()
 
     @app.get("/api/stt")
     def stt_status(request: Request):
