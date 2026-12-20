@@ -1,5 +1,9 @@
 # Değişiklik kaydı
 
+## 2026-12-20 · Karakter sihirbazı: kural ve dil tutarlılığı
+
+Magic Initiate "Spellcasting ability" SRD 5.2.1'e göre oyuncunun seçimidir (Int/Wis/Cha), class'tan türemez; kart artık hiçbir değeri kendiliğinden seçmez ve yalnız büyücü class'ın kendi yeteneğini "Class'ının büyü yeteneği" diye işaretler (eskiden Barbarian'a bile "Class'ın için önerilir" yazıyordu). Species/Skillful skill kartları background, class ve Skilled'dan gelen skill'leri ikinci kez sunmaz (devre dışı). UI standardı: metin Türkçe, yerleşik terimler İngilizce (class, background, feat, bond, quest, hook, Hit Die, Point Buy); "species" yerine "halk". Kart açıklamaları tek satırlık tagline, tam metin hover/odakta (dokunmatikte açık). Ability score adımında kalan puan, background bonusu ve altı modifier tek yapışkan şeritte canlı. Seçili kart hover'da bile aynı stilde kalır. Tasarım değişmedi; `name`, `id`, `data-*` öznitelikleri aynı.
+
 ## 2026-12-20 · Söz kesme teşhisi ve sessizlikte mikrofonun kapanmaması
 
 Gerçek Chromium + sahte mikrofonla ölçüldü: yeterli seviyede konuşma DM sesini ~50 ms'de kesiyor; yani kod yolu çalışıyor, kullanıcıdaki hata ortama bağlı. Bulunan iki gerçek sorun düzeltildi: (1) sürekli dinlemede 60 sn sessizlik mikrofonu sessizce kapatıyor ve yeniden başlatmıyordu (arayüz "açık" gösterirken dinleme yoktu), şimdi kayıt yenileniyor; (2) DM çalarken eşik çok yüksekti (kısık konuşma kaçıyordu), şimdi `max(0.009, taban×2.2)`, en çok 0.025. Gelişmiş ayarlar'a canlı seviye ölçer ve "Söz kesme testi" eklendi; konsolda `roomMic.diag` ve `vaelBargeInTest()` var.
