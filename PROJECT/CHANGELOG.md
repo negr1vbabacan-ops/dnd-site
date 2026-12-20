@@ -1,5 +1,9 @@
 # Değişiklik kaydı
 
+## 2026-12-20 · Arayüz sadeleştirme (ilk oturum öncesi)
+
+Masa ekranından oyuncunun kendi başına attığı "Zar tepsisi" kaldırıldı (kural zarlarını sunucu atar; tepsi masa dışı bir oyuncaktı, `room-dice.js` ve testi git geçmişinde). DM sesi için ayrı onay kutusu kalktı, hoparlör ikonu aynı ayarı yönetir. "Masa akışı" varsayılan kapalı (anlatımı ikinci kez göstermesin), "Geliştirici paneli" "Gelişmiş ayarlar" oldu. Zar animasyonu ve epik metin paneli bu turda yok.
+
 ## 2026-12-20 · Kampanya verisi için şema sürümü ve göç zinciri (3.4), eşzamanlı saldırı testi (1.12)
 
 Kampanya dosyası artık şema sürümü taşır (`PRAGMA user_version`, `PROJECT/schema.py`). Eski sürümsüz dosyalar açılınca satırlarına dokunulmadan sürüm 1'e (taban: oyun çekirdeği, sihirbaz/`rules_characters`, Session 0 hikâyesi, oturum arası, karar defteri, lobi ve oda tabloları) taşınır. Sonraki göçler sıralı ve tek işlemlidir; yarıda kalan adım şemayı da sürümü de geri alır; sürümlü dosya yükseltilmeden önce yedeklenir; koddan yeni dosya açılmaz. Anket JSONL satırları `format` alanı taşır, tanınmayan biçim atlanır. Yeni test: iki ve dört oyuncu aynı anda saldırınca olaylar 1, 2, … sırasıyla ve kayıp güncelleme olmadan kaydedilir.

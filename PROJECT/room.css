@@ -574,10 +574,6 @@ dd { margin: 0; font-family: var(--font-mono); font-size: 11px; }
 
 #mic-preview:not(:empty) {padding:.5rem .75rem;border-radius:6px;background:var(--surface-high);border-inline-start:3px solid var(--primary);font-size:1rem;color:var(--on-surface, #e5e1e4)}
 #mic-preview:not(:empty)::before {content:"Sen: ";color:var(--primary);font-weight:600}
-.dice-tray-panel {display:grid;gap:.65rem}
-.dice-stage {display:flex;align-items:center;gap:1rem;justify-content:center;padding:.5rem;background:var(--surface-high);border-radius:8px}
-#crystal-die-canvas {display:block;flex:0 0 auto;touch-action:none;cursor:grab}
-#crystal-die-canvas:active {cursor:grabbing}
 
 /* ---------------------------------------------------------------- lobby */
 .lobby {
@@ -1238,30 +1234,6 @@ body.creating #table > :not(#creator):not(.drawer-switch) { visibility: hidden; 
 body.dm-thinking .narration-body::after { content: "DM düşünüyor…"; display: block; margin-top: 10px;
   font: italic 600 15px/1.3 var(--font-label); color: var(--primary); animation: crest 1.6s ease-in-out infinite; }
 
-/* Zar tepsisi (LB37): zar ızgarası, mod anahtarı, bonus, sonuç şeridi ve son atışlar. */
-.dice-tray-panel { display: grid; gap: 12px; }
-.dice-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-.die-button { display: grid; justify-items: center; gap: 4px; min-height: 0; padding: 8px 2px 6px; border-radius: 3px;
-  background: rgba(20, 17, 15, .9); border: 1px solid var(--outline-variant); color: var(--on-surface-variant);
-  font: 700 13px/1 var(--font-label); text-transform: none; letter-spacing: .02em; }
-.die-button svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.4; }
-.die-button[aria-pressed="true"] { border-color: var(--primary); color: var(--primary); background: rgba(217, 170, 91, .1); }
-.dice-modes { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--outline-variant); }
-.dice-modes button { min-height: 2.4rem; border: 0; border-radius: 0; background: transparent; font: 600 13px/1 var(--font-label); text-transform: none; letter-spacing: 0; }
-.dice-modes button[aria-pressed="true"] { background: rgba(217, 170, 91, .14); color: var(--primary); box-shadow: inset 0 -2px 0 var(--primary); }
-.dice-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.dice-controls label { display: flex; align-items: center; gap: 6px; margin: 0; font: 600 13px/1 var(--font-label); text-transform: none; letter-spacing: 0; color: var(--on-surface-variant); }
-.dice-controls input { width: 4.2rem; text-align: center; }
-#dice-roll-btn { flex: 1; min-height: 2.8rem; font-size: 15px; background: linear-gradient(180deg, #D9AA5B, #9B7233); color: var(--on-primary); border-color: #D9AA5B; }
-.dice-stage { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; gap: 12px; padding: 10px;
-  background: rgba(13, 11, 10, .9); border: 1px solid var(--outline-variant); border-radius: 3px; }
-#crystal-die-canvas { width: 120px; height: 120px; cursor: grab; touch-action: none; }
-#dice-tray-result { margin: 0; font: 600 15px/1.4 var(--font-label); color: var(--on-surface); }
-#dice-tray-total { display: block; font: 700 40px/1 var(--font-display); color: var(--on-surface); }
-.dice-stage.crit #dice-tray-total { color: #F2C25E; text-shadow: 0 0 18px rgba(242, 194, 94, .55); }
-.dice-stage.fumble #dice-tray-total { color: #E0604A; }
-.dice-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font: 500 13px/1.35 var(--font-label); color: var(--on-surface-variant); }
-.dice-history li:first-child { color: var(--on-surface); }
 #creator-next, #save-character { margin-left: auto; }
 .creator-foot #character-feedback:empty { display: block; }
 .creator > :not(.creator-body) { flex-shrink: 0; }
@@ -1358,3 +1330,4 @@ body.dm-thinking .narration-body::after { content: "DM düşünüyor…"; displa
 #narration-replay { color: var(--on-surface-variant); border-color: var(--line-strong); }
 #narration-mute[data-state="off"] { color: var(--error); border-color: rgba(236, 142, 126, .5); }
 .voice-dock:has(#mic-stop:not([hidden])) #mic-stop { animation: none; }
+#mic-start.icon-btn, #mic-mute.icon-btn { display: inline-grid; place-items: center; width: 3.4rem; height: 3.4rem; min-height: 0; padding: 0; gap: 0; }
