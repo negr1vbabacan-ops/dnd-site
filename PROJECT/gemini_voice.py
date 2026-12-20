@@ -41,14 +41,39 @@ def wav_data(value):
     return next((audio for item in value if (audio := wav_data(item))), None)
 
 
+def charon_enabled() -> bool:
+    """Charon is on whenever the free Gemini account is confirmed.
+
+    It used to need a separate VAELTHAR_CHARON=yes that nothing documented, so a
+    correctly configured table silently spoke with the local Windows voice and the
+    narrator choice looked broken. ``VAELTHAR_CHARON=no`` turns it off on purpose.
+    """
+    return os.environ.get("VAELTHAR_CHARON", "").strip().lower() not in {"no", "0", "off", "false"}
+
+
 class GeminiVoice:
     def __init__(self):
         self.retry_after = 0
+        self.last_failure = None
+
+    def status(self) -> dict:
+        """Why the narrator is (not) speaking with Gemini; never contains the key."""
+        if not os.environ.get("GEMINI_API_KEY"):
+            reason = "GEMINI_API_KEY tanımlı değil"
+        elif not free_tier.confirmed("gemini"):
+            reason = "VAELTHAR_FREE_TIER içinde gemini onayı yok"
+        elif not charon_enabled():
+            reason = "VAELTHAR_CHARON=no ile kapatılmış"
+        elif monotonic() < self.retry_after:
+            reason = "kısa bekleme: son istek başarısız (" + (self.last_failure or "bilinmiyor") + ")"
+        else:
+            return {"available": True, "reason": "", "last_failure": self.last_failure}
+        return {"available": False, "reason": reason, "last_failure": self.last_failure}
 
     async def synthesize(self, cues, voice=None):
         key = os.environ.get("GEMINI_API_KEY")
         if (not key or not free_tier.confirmed("gemini")
-                or os.environ.get("VAELTHAR_CHARON") != "yes" or monotonic() < self.retry_after
+                or not charon_enabled() or monotonic() < self.retry_after
                 or not cues or any(cue[0] != "dm" for cue in cues)):
             return None
         body = {
@@ -79,11 +104,13 @@ class GeminiVoice:
                 return audio
         except (httpx.HTTPError, ValueError, TimeoutError) as error:
             LOG.warning("gemini_tts_failed: %s", failure_reason(error))
+            self.last_failure = failure_reason(error)
             # The free tier allows three requests per minute, so a 429 must not park
             # the narrator for two minutes; it recovers on the next part instead.
             status = getattr(getattr(error, "response", None), "status_code", None)
             self.retry_after = monotonic() + (QUOTA_COOLDOWN if status == 429 else TRANSIENT_COOLDOWN)
             return None
         # A 200 with unusable audio is a provider defect, not a network blip.
+        self.last_failure = "geçersiz ses verisi"
         self.retry_after = monotonic() + TRANSIENT_COOLDOWN
         return None

@@ -554,11 +554,6 @@ dd { margin: 0; font-family: var(--font-mono); font-size: 11px; }
 #developer-panel { color: var(--on-surface-variant); }
 #developer-panel p { font-size: 12px; }
 #main-menu { color: var(--on-surface-variant); }
-.drawer-note {
-  margin: 10px 2px 0; padding: 8px 10px; border-left: 2px solid rgba(212, 163, 89, .5);
-  font-size: 11px; line-height: 16px; color: var(--on-surface-variant);
-  background: rgba(212, 163, 89, .05);
-}
 /* V9 journal stays inside the existing drawer. */
 .journal, .journal form, .journal label, .journal-network {display:grid;gap:.65rem;min-width:0}
 .journal {overflow-wrap:anywhere;line-height:1.5}
@@ -903,7 +898,6 @@ details[open] > summary { color: var(--on-surface); border-color: var(--primary-
 #table-messages li { padding: 10px 0; border-bottom: 1px solid #2A231E; color: var(--on-surface-variant); }
 #table-messages li strong { color: var(--on-surface); }
 .journal h3 { font: 600 20px/1.2 var(--font-display); }
-.drawer-note { font-size: 13px; }
 
 /* Wide: portrait rail on the left, the table log docked on the right. */
 @media (min-width: 60rem) {
@@ -1299,3 +1293,47 @@ body.dm-thinking .narration-body::after { content: "DM düşünüyor…"; displa
 #background-advice { margin-top: .6rem; }
 /* Büyük harf dönüşümü Türkçe sayfada İngilizce terimleri bozuyordu ("FİGHTER"). */
 .choice-tag { text-transform: none; letter-spacing: .02em; font-size: 12px; }
+
+/* ======================================================================
+   Tek ekrana sığma (20.12). Eskiden anlatım kutusu 46dvh sınırıyla, altındaki ses
+   şeridi ise yükseklik sınırı olmadan büyüyordu; toplam ekranı aşınca alt blok
+   yukarı taşıp üst menüyle üst üste biniyordu. Şimdi alt blok 2. ve 3. satırı
+   birlikte kaplar: ses şeridi kendi boyunda kalır, anlatım kutusu kalan yüksekliği
+   alır ve gerekirse kendi içinde kayar.
+   ====================================================================== */
+@media (min-width: 60rem) {
+  #table:has(#lobby-panel[hidden]) { grid-template-rows: auto minmax(0, 1fr); }
+  #table:has(#lobby-panel[hidden]) .hud-stage { display: none; }
+  #table:has(#lobby-panel[hidden]) .hud-bottom {
+    grid-row: 2; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+  .hud-bottom .dialogue-dock { flex: 0 1 auto; min-height: 0; max-height: none; width: 100%; overflow-y: auto; scrollbar-width: thin; }
+  .hud-bottom .voice-dock, .hud-bottom .control-status { flex: none; }
+  /* Başlık ekran yüksekliğiyle küçülür: 768px'te 58px başlık yarım ekranı yiyordu. */
+  #scene-title { font-size: clamp(30px, 6.2dvh, 54px); }
+  #scene-narration { font-size: clamp(19px, 2.9dvh, 26px); }
+  .dialogue-dock { padding-top: clamp(14px, 2.6dvh, 26px); padding-bottom: clamp(12px, 2.2dvh, 22px); }
+  .scene-copy { margin-bottom: 8px; padding-bottom: 8px; }
+  /* Yazma kutusu sekme düğmesi olmadan, mikrofonla aynı satırda açık durur. */
+  .voice-dock { align-items: flex-start; padding-top: 8px; }
+  .voice-dock .dock-forms { flex: 1 1 24rem; flex-wrap: wrap; align-items: flex-start; justify-content: flex-end; }
+  .voice-dock #writing { flex: 1 1 100%; min-width: 0; order: 2; }
+  .voice-dock #writing > summary { display: none; }
+  .voice-dock #writing > .panel-content { margin: 0; padding: 0; border: 0; background: none; }
+  .voice-dock #writing label[for="utterance-text"] { display: none; }
+  .voice-dock #writing form + form { margin-top: 6px; }
+  .voice-dock #writing .join-row { flex-wrap: nowrap; }
+  .voice-dock #writing .join-row > input { flex: 1 1 14rem; min-width: 8rem; }
+  .voice-dock #writing .join-row > select { flex: 0 0 9.5rem; }
+  .voice-dock #sound-options > summary { white-space: nowrap; }
+  .voice-dock .control-status { margin: 0; }
+  .voice-dock #mic-status { flex-basis: 100%; margin-top: -2px; }
+}
+/* Yan panel açıkken kalıcı menü iki kez durmasın: yan panel zaten her bölümü taşıyor. */
+@media (min-width: 80rem) {
+  #table:has(#lobby-panel[hidden]) #cap-nav,
+  #table:has(#lobby-panel[hidden]) .sigil-sep { display: none; }
+}
+@media (min-width: 60rem) and (max-height: 700px) {
+  .control-status p { padding: 2px 8px; }
+}

@@ -1161,6 +1161,16 @@ function applyVoiceChoice(name, choices) {
   if (name) voiceChoice.value = String(name).toLowerCase();
 }
 
+/* The narrator used to fall back to the local voice with no sign at all, which read as
+   "Charon is not working". The table now says why the Gemini voice is not speaking. */
+function showVoiceEngine(result) {
+  if (!voiceChoiceStatus || !result) return;
+  const engine = result.engine;
+  voiceChoiceStatus.textContent = engine && engine.available === false
+    ? "Anlatıcı: " + result.name + " · şu an yedek ses çalıyor (" + engine.reason + ")."
+    : "Anlatıcı: " + result.name;
+}
+
 async function sendVoiceChoice(name) {
   if (!state || !voiceChoice) return;
   try {
@@ -1168,7 +1178,7 @@ async function sendVoiceChoice(name) {
     const result = await request("/api/voice/narrator", { name });
     if (seatOf(state) !== seat) return;
     applyVoiceChoice(result.name, result.choices);
-    if (voiceChoiceStatus) voiceChoiceStatus.textContent = "Anlatıcı: " + result.name;
+    showVoiceEngine(result);
   } catch {
     if (voiceChoiceStatus) voiceChoiceStatus.textContent = "Anlatıcı sesi kaydedilemedi.";
   }
@@ -1189,6 +1199,7 @@ async function loadVoiceChoice() {
     const result = await request("/api/voice/narrator");
     if (seat !== seatOf(state)) return;
     applyVoiceChoice(result.name, result.choices);
+    showVoiceEngine(result);
     let stored = null;
     try { stored = localStorage.getItem("vaelthar:narrator"); } catch { stored = null; }
     if (stored && stored !== String(result.name).toLowerCase()) await sendVoiceChoice(stored);

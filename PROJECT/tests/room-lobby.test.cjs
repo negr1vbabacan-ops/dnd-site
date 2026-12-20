@@ -230,3 +230,15 @@ test("between sessions the seat picks one activity and sees only the outcome", a
   assert.match(doc.nodes.get("play-downtime-result").textContent, /görüşemedin/);
   assert.doesNotMatch(doc.nodes.get("play-downtime-result").textContent, /\d/);
 });
+
+test("karakter sihirbazı klavye yığınını bond/hook alanında reddeder", () => {
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../room-creator.js"), "utf8");
+  const body = src.match(/const VOWELS[\s\S]*?\n  }\n/)[0];
+  const plausible = new Function(body + "; return plausible;")();
+  for (const bad of ["asdfghjkl qwertyu zxcv", "jjjjj kkkk lll", "hhhh hhhh hhhh", "xcvbn mnbvc"]) {
+    assert.equal(plausible(bad, 3), false, bad);
+  }
+  assert.equal(plausible("Borcumu ödemek için geldim", 3), true);
+  assert.equal(plausible("Ablam Mirela, Sump'ta demirci", 1), true);
+  assert.equal(plausible("Hayatımı kurtardı", 1), true);
+});
