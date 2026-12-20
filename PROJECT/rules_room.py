@@ -45,7 +45,7 @@ SHEETS = {
 # importable for older callers.
 from srd52 import (BACKGROUNDS, BREATH_DIE, BREATH_REACH, CLASSES, DAMAGE_LABELS, EQUIPMENT, ORIGIN_FEATS,
                    POINT_COSTS, SKILLS, SPECIES, SPELL_LISTS, build_character, creator_options, daily_uses,
-                   proficiency_bonus,
+                   SPECIES_RARITY, proficiency_bonus,
                    roll_scores)
 
 
@@ -647,6 +647,9 @@ class RulesRoom:
                         "species": (sheet["species_label"] + " (temel: " + _label(SPECIES, sheet["species"]) + ")"
                                     if sheet.get("species_label") else _label(SPECIES, sheet["species"])),
                         **({"species_note": sheet["species_note"]} if sheet.get("species_note") else {}),
+                        **({"species_rarity": sheet["species_rarity"],
+                            "species_reaction": SPECIES_RARITY.get(sheet["species_rarity"], "")}
+                           if sheet.get("species_rarity") else {}),
                         "archetype": _label(CLASSES, sheet["archetype"]),
                         "background": _label(BACKGROUNDS, sheet["background"]),
                         "scores": sheet["scores"], "equipment": EQUIPMENT[sheet["gear"]]["label"],

@@ -1269,3 +1269,30 @@ body.dm-thinking .narration-body::after { content: "DM düşünüyor…"; displa
 .creator-foot #character-feedback:empty { display: block; }
 .creator > :not(.creator-body) { flex-shrink: 0; }
 .creator-alert { max-height: 30vh; overflow-y: auto; }
+
+/* LB39–LB41: hazır karakter kutusu, ability kısaltması, background uyarısı */
+.pregen-box {
+  margin: 0 0 1.25rem;
+  border: 1px solid rgba(214, 170, 92, .35);
+  border-radius: 10px;
+  background: rgba(214, 170, 92, .06);
+  padding: .65rem .9rem;
+}
+.pregen-box > summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: #e7c27a;
+}
+.pregen-box[open] > summary { margin-bottom: .5rem; }
+.pregen-box .choice-grid { margin-top: .6rem; }
+.creator .ability > span small {
+  display: block;
+  font-size: .72rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: .75;
+}
+#background-advice { margin-top: .6rem; }
+/* Büyük harf dönüşümü Türkçe sayfada İngilizce terimleri bozuyordu ("FİGHTER"). */
+.choice-tag { text-transform: none; letter-spacing: .02em; font-size: 12px; }

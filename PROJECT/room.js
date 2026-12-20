@@ -82,7 +82,7 @@ function renderStats(id, rows) {
   }));
 }
 
-const abilityLabels = { str: "Güç", dex: "Çeviklik", con: "Dayanıklılık", int: "Zekâ", wis: "Bilgelik", cha: "Karizma" };
+const abilityLabels = { str: "STR · Güç", dex: "DEX · Çeviklik", con: "CON · Dayanıklılık", int: "INT · Zekâ", wis: "WIS · Bilgelik", cha: "CHA · Karizma" };
 const characterForm = byId("character-create");
 const characterResult = new URLSearchParams(location.search);
 const openGame = characterResult.has("play") || characterResult.has("character");

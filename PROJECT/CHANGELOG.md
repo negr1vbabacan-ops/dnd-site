@@ -1,5 +1,9 @@
 # Değişiklik kaydı
 
+## 2026-12-20 · Hazır karakterler, species kademeleri, terim tutarlılığı
+
+Karakter sihirbazına 5 hazır karakter eklendi (tek tıkla mekanik adımlar dolar, hikâyeyi oyuncu yazar). Species seçimi üç kademeli: Vaelthar'ın yaygın halkları (SRD), nadir ve yabancı halklar (24 fikir), kendi halkın; SRD dışı halkın sıklığı kâğıtta durur ve DM'e "yabancılar nasıl tepki verir" notu gider. Background bonusu class'a uymuyorsa uyarı ve öneri çıkar; puanlara dokunulmadıysa class değişince puanlar kendiliğinden dağılır; tek seçenekli başlangıç paketi bilgi kartı oldu. Terimler tek kurala bağlandı (arayüz Türkçe, D&D terimleri İngilizce, ability'ler "STR · Güç"). Türkçe büyük harf dönüşümünün bozduğu İngilizce etiketler düzeltildi (LB39–LB41).
+
 ## 2026-12-19 · Karakter sihirbazı, serbest bond, her halk, zar tepsisi
 
 Lobi ile karakter yaratma ayrıldı: 8 adımlı ayrı ekran (kimlik, class, ability score, skill, kâğıt, uzun hikâye, hook/bond, özet). Her seçim kalın ad ve açıklamalı kartla gelir; boş alanlar kırmızı uyarı verir; taslak tarayıcıda saklanır. Bond artık serbest metindir, "bağ yok" seçilebilir, hedef masadaki diğer karakter, güvenli bir NPC ya da özel bir kişi olabilir ve isteğe bağlı bir quest alır. Her halk SRD tabanıyla oynanabilir (ör. "Kedi halkı (temel: Elf)"). Zar tepsisi yenilendi (zar ve mod düğmeleri, bonus, kritik vurgusu, geçmiş). Düzeltmeler: lobi kaydırma, yazı paneli DM anlatımını örtmüyor, `.env`'de ücretsiz anahtar varsa DM zinciri kendiliğinden açılıyor, istek zaman aşımı 95 sn, "DM düşünüyor…" göstergesi; aynı tarayıcıdan ikinci koltuk açıkça açıklanıyor; 2 kişilik masada "4/4" hatası giderildi (LB33–LB38).
