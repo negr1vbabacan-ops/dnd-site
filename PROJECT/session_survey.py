@@ -34,6 +34,9 @@ QUESTIONS = (
 KEYS = tuple(key for key, *_ in QUESTIONS)
 RETURN_CHOICES = {"yes": "Gelirim", "maybe": "Belki", "no": "Gelmem"}
 TEXT_LIMIT = 400
+#: 3.4: anket satırının biçim sürümü. Satır şekli değişirse artır ve ``read_rows``
+#: eski biçimi yenisine çevirsin. Alansız (eski) satırlar 1 sayılır.
+ROW_FORMAT = 1
 
 
 def _clean_text(value) -> str | None:
@@ -74,7 +77,7 @@ class SurveyLog:
 
     def submit(self, *, run: str, room: str, session: str, seat: str, name: str | None, answer: dict,
                ending: bool) -> dict:
-        row = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "run": run,
+        row = {"format": ROW_FORMAT, "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "run": run,
                "room": room, "session": session, "seat": seat, "name": name,
                "after_ending": bool(ending), **validate(answer)}
         row = {key: value for key, value in row.items() if value is not None}
@@ -114,8 +117,14 @@ def read_rows(path: Path | str) -> list[dict]:
                 row = json.loads(line)
             except ValueError:
                 continue
-            if isinstance(row, dict) and isinstance(row.get("scores"), dict):
-                rows.append(row)
+            if not (isinstance(row, dict) and isinstance(row.get("scores"), dict)):
+                continue
+            row_format = row.get("format", 1)
+            if not isinstance(row_format, int) or row_format > ROW_FORMAT:
+                # Daha yeni bir sürümün satırı: yanlış okumaktansa atla, dosyaya dokunma.
+                LOG.warning("Anket satırı tanınmayan biçimde (%r); atlandı.", row_format)
+                continue
+            rows.append(row)
     return rows
 
 
