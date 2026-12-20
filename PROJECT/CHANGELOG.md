@@ -1,5 +1,9 @@
 # Değişiklik kaydı
 
+## 2026-12-20 · NPC başına farklı ses
+
+Her NPC profiline kalıcı `voice_provider`/`voice_name` yazıldı: Darius (Sulafat), Selma (Kore) ve Severin Vask (Gacrux) Gemini TTS'ten, kalan NPC'ler profil tipine göre Fish'ten konuşur; DM Charon/Algenib seçimiyle devam eder. Bir sahne artık konuşmacı bazında "run"lara bölünür; her run kendi sesini kullanır, sonuç tek WAV'a birleştirilir (24 kHz ve 44,1 kHz örnekleme hızı eşitlenir). Gemini ve Fish dakikada ~3 istekle sınırlı olduğundan bir run kota beklemez: Gemini → Fish → yerel ses zinciri run başına işler, biri düşerse yalnız o run yedeğe geçer, sahne durmaz. Ses seçenekleri'ne "Karakter sesleri" eklendi (Otomatik veya 30 Gemini sesinden biri; `GET/POST /api/voice/npcs`). Barge-in ve Charon davranışı değişmedi.
+
 ## 2026-12-20 · Söz kesme teşhisi ve sessizlikte mikrofonun kapanmaması
 
 Gerçek Chromium + sahte mikrofonla ölçüldü: yeterli seviyede konuşma DM sesini ~50 ms'de kesiyor; yani kod yolu çalışıyor, kullanıcıdaki hata ortama bağlı. Bulunan iki gerçek sorun düzeltildi: (1) sürekli dinlemede 60 sn sessizlik mikrofonu sessizce kapatıyor ve yeniden başlatmıyordu (arayüz "açık" gösterirken dinleme yoktu), şimdi kayıt yenileniyor; (2) DM çalarken eşik çok yüksekti (kısık konuşma kaçıyordu), şimdi `max(0.009, taban×2.2)`, en çok 0.025. Gelişmiş ayarlar'a canlı seviye ölçer ve "Söz kesme testi" eklendi; konsolda `roomMic.diag` ve `vaelBargeInTest()` var.
