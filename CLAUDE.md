@@ -7,9 +7,10 @@ Kalıcı kurallar `AGENTS.md` içindedir; aynen geçerlidir:
 ## Claude'a özgü notlar
 
 ### Rol
-Claude bu projede **yardımcı ajan**dır: kod inceleme, test yazma, ölçüm/teşhis araçları ve
-belge tutarlılığı. Birincil uygulama ajanı (Antigravity) başka bir görev üzerinde çalışırken
-aynı dosyaları eşzamanlı düzenleme. Tek aktif görev kuralı Claude için de geçerlidir.
+Claude bu projede **birincil geliştirici ve teknik lider**dir (19.12.2026 itibarıyla): kod
+uygulama, kod inceleme, test, ölçüm/teşhis araçları ve belge tutarlılığı. Antigravity artık
+kullanılmıyor. Tek aktif görev kuralı geçerlidir: aynı anda başka bir Claude oturumu aynı
+dosyaları düzenliyorsa eşzamanlı düzenleme yapma.
 
 ### Oturum başlangıcı
 `AGENTS.md`'deki "Yalnız 3 Dosya" kuralını uygula: `AGENTS.md`, `CURRENT_STATE.md`,
