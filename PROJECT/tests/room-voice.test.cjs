@@ -179,6 +179,7 @@ function micSeat(denied = false) {
         if (!elements.has(id)) elements.set(id, {
           value: id === "mic-mode" ? "live" : "",
           addEventListener(type, fn) { (this._l ??= {})[type] = fn; },
+          setAttribute(name, value) { (this.attrs ??= {})[name] = value; },
         });
         return elements.get(id);
       },
@@ -583,5 +584,18 @@ test("hands-free mode defers barge-in until speech starts and toggles mute", asy
   assert.equal(seat.events["room-mic-floor"].length, 1);
   seat.elements.get("mic-mute")._l.click();
   assert.equal(seat.win.roomMic.recording, false);
-  assert.match(seat.elements.get("mic-mute").textContent, /Sesi aç/i);
+  assert.equal(seat.elements.get("mic-mute").attrs["aria-label"], "Mikrofonu aç");
+});
+
+test("konuşma başlar başlamaz DM sesi bu tarayıcıda yerelde kesilir", async () => {
+  const seat = micSeat();
+  let cuts = 0;
+  seat.win.roomVoice = { interrupt() { cuts += 1; }, playing: true };
+  seat.elements.get("mic-always-on").checked = true;
+  await seat.mic();
+  seat.speech.onstart();
+  assert.equal(cuts, 0);
+  seat.speech.onspeechstart();
+  assert.equal(cuts, 1);
+  assert.equal(seat.events["room-mic-floor"].length, 1);
 });

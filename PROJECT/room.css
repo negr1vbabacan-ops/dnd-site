@@ -1337,3 +1337,24 @@ body.dm-thinking .narration-body::after { content: "DM düşünüyor…"; displa
 @media (min-width: 60rem) and (max-height: 700px) {
   .control-status p { padding: 2px 8px; }
 }
+
+/* ======================================================================
+   Ses kontrolleri: Discord tarzı küçük ikon düğmeleri (mikrofon aç/kapa, DM sesi,
+   DM'i durdur, yanıtı tekrar dinle). Metin yok; etiket aria-label ve tooltip'te.
+   ====================================================================== */
+.dock-row { gap: 8px; flex-wrap: nowrap; }
+.icon-btn { display: inline-grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; min-height: 0; padding: 0;
+  border-radius: 50%; background: rgba(20, 17, 15, .92); border: 1px solid var(--line-strong); color: var(--on-surface-variant); }
+.icon-btn .ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn .slash { display: none; stroke: var(--error); }
+.icon-btn[data-state="off"] .slash { display: block; }
+.icon-btn:not(:disabled):hover { color: var(--on-surface); border-color: var(--primary); }
+#mic-start.icon-btn, #mic-mute.icon-btn { width: 3.2rem; height: 3.2rem; padding: 0; gap: 0; }
+#mic-mute[data-state="on"] { color: #FFE2CF; border-color: var(--ember); background: radial-gradient(circle at 30% 30%, rgba(232, 116, 58, .28), rgba(232, 116, 58, .08) 70%);
+  box-shadow: 0 0 0 5px rgba(232, 116, 58, .08), 0 0 26px -8px var(--ember); }
+#mic-start { color: var(--on-surface); border-color: var(--line-strong); box-shadow: none; background: rgba(20, 17, 15, .92); }
+#mic-stop, #mic-cancel, #narration-stop, #narration-replay, #mic-mute { min-height: 0; }
+#mic-stop { color: var(--secondary); border-color: rgba(159, 191, 143, .5); }
+#narration-replay { color: var(--on-surface-variant); border-color: var(--line-strong); }
+#narration-mute[data-state="off"] { color: var(--error); border-color: rgba(236, 142, 126, .5); }
+.voice-dock:has(#mic-stop:not([hidden])) #mic-stop { animation: none; }
