@@ -1,5 +1,9 @@
 # Değişiklik kaydı
 
+## 2026-12-20 · Söz kesme (tam çift yönlü), tek ipucu bileşeni, sade yan panel
+
+Söz kesmenin kök nedeni: sürekli dinleme açıkken mikrofon "söz aldı" sayılıyor ve DM sesi hem hiç başlamıyor hem de `room-mic-change` ile durduruluyordu; yani mikrofon açıkken DM konuşamadığı için araya girme anı hiç doğmuyordu. Şimdi mikrofon yalnız gerçekten konuşma duyulunca (`holdsFloor`) sesi bırakıyor. Seviye ölçümü 100 ms yerine 40 ms'de bir yapılıyor, DM çalarken eşik hoparlör sızıntısına göre ayarlanıyor (belirgin ses tek dilimde, sınırdaki iki dilimde kesiyor), ses önce `volume=0` yapılıp sonra duruyor. Her kesme konsola `[barge-in]` olarak ve mikrofon durum satırına "Araya girdin · DM sesi X ms'de kesildi" olarak yazılıyor. Tarayıcının kare `title` kutusu kalktı: tüm ipuçları tek `[data-tip]` bileşeninden (küçük, çerçevesiz, yarı saydam, hafif fade). Yan panel oyuncuya Defter, Karakter, Envanter gösteriyor; geri kalanı "Daha fazla" altında.
+
 ## 2026-12-20 · Arayüz sadeleştirme (ilk oturum öncesi)
 
 Masa ekranından oyuncunun kendi başına attığı "Zar tepsisi" kaldırıldı (kural zarlarını sunucu atar; tepsi masa dışı bir oyuncaktı, `room-dice.js` ve testi git geçmişinde). DM sesi için ayrı onay kutusu kalktı, hoparlör ikonu aynı ayarı yönetir. "Masa akışı" varsayılan kapalı (anlatımı ikinci kez göstermesin), "Geliştirici paneli" "Gelişmiş ayarlar" oldu. Zar animasyonu ve epik metin paneli bu turda yok.

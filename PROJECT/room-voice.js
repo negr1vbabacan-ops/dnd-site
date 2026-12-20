@@ -122,6 +122,10 @@
     narrationReplay.disabled = !online || roomMic.recording;
   }
 
+  // Mikrofon yalnız söz aldığında (ya da elle açık, sürekli dinleme kapalıyken) DM sesini
+  // engeller; sürekli dinlemede konuşma duyulana kadar DM çalabilir.
+  const holdsFloor = () => Boolean(roomMic.holdsFloor ?? roomMic.listening);
+
   function stop(message = "") {
     generation += 1;
     clearTimeout(partTimer);
@@ -130,6 +134,9 @@
     activeFloorPath = null;
     clearPrefetched();
     if (audio) {
+      // Önce ses seviyesi sıfır: pause() donanım tamponu yüzünden bir iki dilim geç
+      // susabilir, volume=0 ise anında etkilidir. Sonraki parça seviyeyi geri alır.
+      try { audio.volume = 0; } catch { /* Salt okunur ses öğesi. */ }
       audio.pause();
       if (narrating) {
         audio.onwaiting = audio.onplaying = audio.onended = audio.onerror = null;
@@ -175,9 +182,10 @@
   }
 
   async function playPart(message, partIndex, run) {
-    if (generation !== run || !message || !online || roomMic.listening) return;
+    if (generation !== run || !message || !online || holdsFloor()) return;
     const parts = message.parts > 1 ? message.parts : 1;
     const clip = narrationPlayer;
+    try { clip.volume = 1; } catch { /* Salt okunur ses öğesi. */ }
     audio = clip;
     narrationStatus.textContent = partIndex === 0 ? "DM sesi hazırlanıyor…" : "DM konuşuyor.";
     // A prefetch or a media load can hang without firing error or ended.
@@ -215,7 +223,7 @@
     let resolvedUrl = clipUrl;
     if (prefetched.has(clipUrl)) {
       const cached = await prefetched.get(clipUrl);
-      if (generation !== run || !online || roomMic.listening) return;
+      if (generation !== run || !online || holdsFloor()) return;
       if (cached) resolvedUrl = cached;
     }
     try {
@@ -227,7 +235,7 @@
   }
 
   function playNarration(message) {
-    if (!message || !online || roomMic.recording || document.hidden) return;
+    if (!message || !online || holdsFloor() || document.hidden) return;
     const { id, url } = message;
     stop();
     silenceEffect();
@@ -287,7 +295,7 @@
     const on = narrationEnabled.checked;
     const label = on ? "DM sesini sessize al" : "DM sesini aç";
     narrationMute.setAttribute?.("aria-label", label);
-    narrationMute.setAttribute?.("title", label);
+    narrationMute.setAttribute?.("data-tip", label);
     narrationMute.setAttribute?.("data-state", on ? "on" : "off");
     narrationMute.setAttribute?.("aria-pressed", String(!on));
     const hidden = narrationMute.querySelector?.(".sr-only");
@@ -308,7 +316,7 @@
       narrationStatus.textContent = "";
     } else {
       unlock();
-      if (latestNarration && latestNarration.id > interruptedThrough && online && !roomMic.recording && !document.hidden) {
+      if (latestNarration && latestNarration.id > interruptedThrough && online && !holdsFloor() && !document.hidden) {
         playNarration(latestNarration);
       } else {
         narrationStatus.textContent = "Yeni DM yanıtları sesli okunacak.";
@@ -321,8 +329,8 @@
     if (document.hidden && audio && activeFloorPath !== "/api/scenes/alley") stop("Ses kesildi.");
   });
   window.addEventListener("room-mic-change", () => {
-    if (roomMic.listening) silenceEffect();
-    if (roomMic.listening && audio) stop("Sen konuşurken ses kesildi.");
+    if (holdsFloor()) silenceEffect();
+    if (holdsFloor() && audio) stop("Sen konuşurken ses kesildi.");
     render();
   });
 
@@ -368,7 +376,7 @@
       const previous = cursor;
       const isNew = previous !== null && last.id > previous;
       cursor = last.id;
-      if (!isNew || !narrationEnabled.checked || !online || roomMic.recording || document.hidden) return;
+      if (!isNew || !narrationEnabled.checked || !online || holdsFloor() || document.hidden) return;
       // The reply that must be spoken is the newest DM message after the cursor,
       // not necessarily the newest message: when the player's own line lands in
       // the same poll the chat shows the answer while the voice used to skip it.

@@ -701,7 +701,12 @@ function render() {
   const diceCue = actionable ? scene.id + "/" + [
     pending, scene.can_attack, scene.adventure?.check_action, rules?.check, rules?.round, rules?.turn,
   ].join("/") : "";
-  if (diceCue && dice.dataset.cue !== diceCue) dice.open = true;
+  if (diceCue && dice.dataset.cue !== diceCue) {
+    // Zar paneli "Daha fazla" altında: hamle sırası gelince ikisi birlikte açılır.
+    const more = dice.closest("#more-panels");
+    if (more) more.open = true;
+    dice.open = true;
+  }
   dice.dataset.cue = diceCue;
   byId("dice-ready").hidden = !actionable;
 
@@ -1231,6 +1236,8 @@ setTimeout(pollRoom, 800);
         return;
       }
       drawer.checked = true;
+      const more = panel.closest("#more-panels");
+      if (more) more.open = true;
       panel.open = true;
       panel.scrollIntoView({ block: "start", behavior: "smooth" });
       const summary = panel.querySelector(":scope > summary");
