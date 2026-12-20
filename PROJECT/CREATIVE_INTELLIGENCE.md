@@ -144,7 +144,7 @@ Vaelthar el yapımı birincil evrendir: kullanıcı ve arkadaşlarının kullana
 
 ## 16. Sahiplik ve model ayrımı `[ONAYLI]`
 
-Mevcut orkestrasyon politikası korunur (K45): kullanıcı ve ChatGPT oynanış felsefesini/yaratıcı davranış gereksinimlerini rafine eder; Gemini kapsamlı araştırma, mimari ve koordinasyon sağlar; Codex veya Antigravity, görev zorluğu, doğrulanmış yetenek ve kota uygun olduğunda karmaşık DM zekâsı uygulaması için değerlendirilir; Accio uygun dokümantasyon, rutin uygulama ve doğrulama işlerini yürütür. **Kodlayan modelin çalışma zamanı DM modeli olması varsayılmaz**; gelecekteki çalışma zamanı DM modelleri eşdeğer benchmark senaryolarıyla değerlendirilir. Bu görevde yeni ajan görevi atanmaz veya dağıtılmaz.
+Mevcut orkestrasyon politikası korunur (K45): kullanıcı ve ChatGPT oynanış felsefesini/yaratıcı davranış gereksinimlerini rafine eder; Gemini kapsamlı araştırma, mimari ve koordinasyon sağlar; karmaşık DM zekâsı uygulaması Claude'dadır (K92; Antigravity kullanılmıyor, Codex yalnız kota açıldığında yedek); Accio uygun dokümantasyon, rutin uygulama ve doğrulama işlerini yürütür. **Kodlayan modelin çalışma zamanı DM modeli olması varsayılmaz**; gelecekteki çalışma zamanı DM modelleri eşdeğer benchmark senaryolarıyla değerlendirilir. Bu görevde yeni ajan görevi atanmaz veya dağıtılmaz.
 
 ## 17. İllüstratif örneklerin statüsü `[ONAYLI]`
 
