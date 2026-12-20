@@ -1,5 +1,9 @@
 # Değişiklik kaydı
 
+## 2026-12-20 · 24 nadir halk için NPC tepkileri ve söylentiler
+
+Gemini'nin taslağı (orkestra kartı ORK-20261220-104732) düzeltilerek `WORLDS/vaelthar/PEOPLES_REACTIONS.json` oldu: her nadir halkın en çok görüldüğü yer, Korvath esnafı/muhafızı/rahibinin ilk sözü ve kamusal bir söylenti. Tuz Ortaklığı'na dokunan söylentiler (Yarı-elf, Gölge-doğan, Yılan halkı, Deniz halkı, Hobgoblin, Kaplumbağa halkı) ve Yüzsüz söylentisi yeniden yazıldı; rahipler oyuncuya açık inançlara (Altın Taç Kilisesi, Köklerin Öğretisi, Yıldız Gözlemcileri, Ataların Yemini, Sessiz Yol) bağlandı; Türkçe karakterler düzeltildi. Halk kartında yer ve söylenti görünür; DM bağlamına `species_lore` gider (LB43).
+
 ## 2026-12-20 · Kullanıcının Charon ve Brian sesleri bağlandı
 
 Fish Audio'da seçilen sesler bağlandı: DM anlatıcısı Charon (`256661d5…`, örnek sesi olan sürüm), yol arkadaşı Darius Brian (`8ee27f84…`, en çok kullanılan ve en kararlı sürüm). Anlatıcı ile sıradan insan NPC'ler artık aynı sesi paylaşmıyor. Ses dosyaları ve `voices.json` yerelde kalır (`PROJECT/audio/voices/` git dışı); depoya yalnız kamusal model kimlikleri girdi. Türkçe telaffuz canlı olarak dinlenmedi.

@@ -1,0 +1,245 @@
+{
+ "_kaynak": "Gemini taslağı (ORK-20261220-104732), Claude düzeltmesi 20.12 (LB43). Yalnız oyuncuya açık katman; DM sırrı içermez.",
+ "halklar": {
+  "Yarı-elf": {
+   "where": "Korvath liman şehri",
+   "esnaf": "Kumaşlarım zevkinize layık efendim, lütfen buyrun.",
+   "muhafiz": "Geçiş belgeni göreyim, sonra limana geç.",
+   "rahip": {
+    "inanc": "Altın Taç Kilisesi",
+    "soz": "İki kökenin dengesini korumak ruhuna yük olmasın."
+   },
+   "rumor": "İki dünyanın arasında büyüdükleri için Korvath'ın en iyi tercümanlarının onlardan çıktığı söylenir."
+  },
+  "Yarı-ork": {
+   "where": "Sump ocakları",
+   "esnaf": "İri yapınıza uygun dayanıklı zırhlarım arka tarafta.",
+   "muhafiz": "Kavga çıkarmadığın sürece burada bir derdin olmaz.",
+   "rahip": {
+    "inanc": "Ataların Yemini",
+    "soz": "İçindeki öfkeyi ataların ocağının közüyle arındır evlat."
+   },
+   "rumor": "Sump ocaklarındaki göçükleri önceden sezdikleri söylenir."
+  },
+  "Kedi halkı": {
+   "where": "Korvath liman şehri",
+   "esnaf": "Kırılacak eşyalara dokunmazsanız dükkânımda rahatça gezebilirsiniz.",
+   "muhafiz": "Çatılardan uzak dur, gözüm üzerinde.",
+   "rahip": {
+    "inanc": "Sessiz Yol",
+    "soz": "Adımların sessiz, yolun kendi seçimin olsun."
+   },
+   "rumor": "Gece limana yanaşan kaçak gemilerin iplerini gizlice çözdükleri konuşulur."
+  },
+  "Kurt halkı": {
+   "where": "Frelle Vadisi",
+   "esnaf": "Sürünüz kalabalıksa toptan erzakta indirim yaparım.",
+   "muhafiz": "Silahını kaza çıkarmayacak şekilde bağla ve yürü.",
+   "rahip": {
+    "inanc": "Köklerin Öğretisi",
+    "soz": "Toprağın eski bilgisi sürüne de sana da yol göstersin."
+   },
+   "rumor": "Dolunayda Tollrest çanları çaldığında yön duygularını kaybettikleri rivayet edilir."
+  },
+  "Kuş halkı": {
+   "where": "Tollrest çan kuleleri",
+   "esnaf": "Tüylü başlıklarım tam sizin zevkinize göre.",
+   "muhafiz": "Kule korkuluklarına tünemek yasak, zeminde kal.",
+   "rahip": {
+    "inanc": "Yıldız Gözlemcileri",
+    "soz": "Göğü bizden yakından gördün; dualarına yıldızlar tanık olsun."
+   },
+   "rumor": "Frelle Vadisi'ne fırtına gelmeden üç gün önce göç hazırlığına başladıkları bilinir."
+  },
+  "Kertenkele halkı": {
+   "where": "Marrowfen sazlıkları",
+   "esnaf": "Bozulmamış kurutulmuş etlerim var, kokusunu seversiniz.",
+   "muhafiz": "Sazlıktan çıkan her yabancı gibi sen de aranacaksın.",
+   "rahip": {
+    "inanc": "Altın Taç Kilisesi",
+    "soz": "Soğuk kanına inat, ocağımızın sıcaklığı seni karşılasın."
+   },
+   "rumor": "Marrowfen sazlıklarının altındaki eski bir batığı yalnız onların bulabileceği anlatılır."
+  },
+  "Kaplumbağa halkı": {
+   "where": "Korvath liman şehri",
+   "esnaf": "Yavaş yavaş bakın dostum, hiç acelemiz yok.",
+   "muhafiz": "Geçitleri tıkamadan ağır adımlarla sağdan ilerle.",
+   "rahip": {
+    "inanc": "Ataların Yemini",
+    "soz": "Sabrın ve uzun ömrün, ataların hikmetini taşıyor."
+   },
+   "rumor": "Kabuklarındaki çizgilerin yaşlarını değil, atlattıkları fırtınaları saydığı söylenir."
+  },
+  "Goblin": {
+   "where": "Sump ocakları",
+   "esnaf": "Paran varsa konuş, yoksa tezgâha elini sürme.",
+   "muhafiz": "Ellerini ceplerinden çıkar ve hızlıca önümden geç.",
+   "rahip": {
+    "inanc": "Altın Taç Kilisesi",
+    "soz": "Karanlık çukurlardan çıkan canlar da merhamete muhtaçtır."
+   },
+   "rumor": "Sump ocaklarının dibindeki terk edilmiş galerilerde gizli bir pazar kurdukları fısıldanır."
+  },
+  "Kobold": {
+   "where": "Sump ocakları",
+   "esnaf": "Parlak taşların ayarını kurnazca ölçmeye kalkma sakın.",
+   "muhafiz": "Sürü hâlinde gezmeyin, dağılın hemen.",
+   "rahip": {
+    "inanc": "Köklerin Öğretisi",
+    "soz": "İçindeki korku bir gün yerini huzura bırakacaktır."
+   },
+   "rumor": "Tollrest çan kulelerinin altındaki kanallarda hazine aradıkları dedikodusu yaygındır."
+  },
+  "Hobgoblin": {
+   "where": "Korvath liman şehri",
+   "esnaf": "Disiplinli müşteriyi severim, buyrun en kaliteli çelikler.",
+   "muhafiz": "Nizamı bozmadan resmî kapıyı kullan ve kaydını yaptır.",
+   "rahip": {
+    "inanc": "Sessiz Yol",
+    "soz": "İraden takdire değer ama kibir ruhu çürütür."
+   },
+   "rumor": "Korvath'ın en düzenli kervan muhafızlarının hobgoblin bölüklerinden çıktığı söylenir."
+  },
+  "İri goblin": {
+   "where": "Sump ocakları",
+   "esnaf": "Tavan basık, dik durup rafları devirmemeye çalış.",
+   "muhafiz": "Levye ve zincirlerini hemen şu kenara bırak.",
+   "rahip": {
+    "inanc": "Altın Taç Kilisesi",
+    "soz": "Heybetin kimseye zulüm aracı olmasın, dualarımız seninle."
+   },
+   "rumor": "Marrowfen sazlıkları boyunca kimseye görünmeden geceler boyu yük taşıdıkları rivayet edilir."
+  },
+  "Minotor": {
+   "where": "Korvath liman şehri",
+   "esnaf": "Depodaki ağır sandıkları kaldırmama yardım edersen indirim yaparım.",
+   "muhafiz": "Dar sokaklara girme, geniş rıhtım caddesini kullan.",
+   "rahip": {
+    "inanc": "Sessiz Yol",
+    "soz": "Dolambaçlı yollardan seni kendi kararların çıkarsın."
+   },
+   "rumor": "Korvath'ın altındaki eski kanallarda hiç kaybolmadan yol aldıkları söylenir."
+  },
+  "Sentor": {
+   "where": "Frelle Vadisi",
+   "esnaf": "Nallarını değiştirmek istersen demirci körüğü hemen karşıda.",
+   "muhafiz": "Kaldırım taşlarına zarar vermeden nizamla yürü.",
+   "rahip": {
+    "inanc": "Köklerin Öğretisi",
+    "soz": "Vadinin geniş çayırları gibi ruhun da ferahlasın."
+   },
+   "rumor": "Frelle Vadisi'nde esen rüzgârı koklayarak baskınları önceden bildikleri söylenir."
+  },
+  "Satir": {
+   "where": "Frelle Vadisi",
+   "esnaf": "Küp şaraplarım tam ağzınıza göre, bir şarkı söyleyin!",
+   "muhafiz": "Meydanda taşkınlık yapıp halkı kışkırtma, uslu dur.",
+   "rahip": {
+    "inanc": "Köklerin Öğretisi",
+    "soz": "Neşeli kalbin kederli ruhlara biraz teselli getirsin."
+   },
+   "rumor": "Tollrest çanları çalarken sarhoş olup çan sesine eşlik ettikleri anlatılır."
+  },
+  "Deniz halkı": {
+   "where": "Korvath liman şehri",
+   "esnaf": "Tuzlu sudan çıkmış incilerin varsa iyi fiyat veririm.",
+   "muhafiz": "Liman kordonundan ayrılma, karaya fazla açılma.",
+   "rahip": {
+    "inanc": "Yıldız Gözlemcileri",
+    "soz": "Derin suların sırları ruhunu karartmasın yolcu."
+   },
+   "rumor": "Batan gemilerin yerini bulmak için Korvath kaptanlarının onlara inciyle ödeme yaptığı söylenir."
+  },
+  "Mantar halkı": {
+   "where": "Marrowfen sazlıkları",
+   "esnaf": "Kokulu otlarından bir tutam verirsen yağla takas ederim.",
+   "muhafiz": "Arkanda zehirli spor bırakmadan ilerle.",
+   "rahip": {
+    "inanc": "Köklerin Öğretisi",
+    "soz": "Toprağın sessiz döngüsü seni selamlasın."
+   },
+   "rumor": "Marrowfen sazlıklarında ölülerini gömmeden toprağa geri verdikleri söylenir."
+  },
+  "Yarı-dev": {
+   "where": "Sump ocakları",
+   "esnaf": "Senin ölçünde ancak yük arabası brandası satabilirim.",
+   "muhafiz": "Şu kapıdan eğilerek geç ve kargaşa çıkarma.",
+   "rahip": {
+    "inanc": "Altın Taç Kilisesi",
+    "soz": "Gücün zayıfları ezmek için değil, korumak için olsun."
+   },
+   "rumor": "Sump ocaklarının derinliklerinde büyük kayaları tek başlarına devirdikleri söylenir."
+  },
+  "Işık-doğan": {
+   "where": "Tollrest çan kuleleri",
+   "esnaf": "Sizin gibi nurlu birinin tezgâhıma gelmesi berekettir.",
+   "muhafiz": "Işığın gözümü alıyor ama kurallar senin için de geçerli.",
+   "rahip": {
+    "inanc": "Altın Taç Kilisesi",
+    "soz": "Taç'ın ışığı yüreğindeki kıvılcımı hiç söndürmesin kardeşim."
+   },
+   "rumor": "Tollrest çanları titrerken bedenlerinden yayılan ışığın hastaları rahatlattığı fısıldanır."
+  },
+  "Gölge-doğan": {
+   "where": "Marrowfen sazlıkları",
+   "esnaf": "Gölgende ürünlerim kaybolmasın, paranı peşin görmek isterim.",
+   "muhafiz": "Yüzünü o karanlık pelerinin altından çıkar da görelim.",
+   "rahip": {
+    "inanc": "Sessiz Yol",
+    "soz": "Geçmişin ne olursa olsun, yolunu sen seçersin."
+   },
+   "rumor": "Marrowfen sisinde yolunu kaybedenlerin bir gölge-doğanın sesini izleyerek kıyıya çıktığı anlatılır."
+  },
+  "Yüzsüz": {
+   "where": "Tollrest çan kuleleri",
+   "esnaf": "Bana öyle boş boş bakmayın, ne istiyorsunuz?",
+   "muhafiz": "O maskeyi aç ve gerçek kimliğini söyle.",
+   "rahip": {
+    "inanc": "Ataların Yemini",
+    "soz": "Yüzün silinmiş olsa da ataların seni tanır."
+   },
+   "rumor": "Korvath'ta aynı kişiyi aynı anda iki yerde görenlerin aslında bir yüzsüzle karşılaştığı söylenir."
+  },
+  "Pirinç beden": {
+   "where": "Korvath liman şehri",
+   "esnaf": "Yağ, dişli ve menteşe lazımsa tam yerine geldin.",
+   "muhafiz": "Gövdendeki mekanik parçalar gümrük kaydına tabi, dur bakalım.",
+   "rahip": {
+    "inanc": "Yıldız Gözlemcileri",
+    "soz": "Metalin soğukluğu içinde atan kıvılcımı selamlarım."
+   },
+   "rumor": "Sump ocaklarının altında eski bir atölyede kendilerini onardıkları konuşulur."
+  },
+  "Ağaç halkı": {
+   "where": "Frelle Vadisi",
+   "esnaf": "Ateşten ve meşalelerden uzak dur, dükkânıma öyle geç.",
+   "muhafiz": "Dallarını kapı geçişlerine takmadan ilerle.",
+   "rahip": {
+    "inanc": "Köklerin Öğretisi",
+    "soz": "Köklerin adımlarına sabır ve metanet versin."
+   },
+   "rumor": "Frelle Vadisi'nde kesilen ağaçların yasını tutmak için gece yürüdükleri anlatılır."
+  },
+  "Tavşan halkı": {
+   "where": "Frelle Vadisi",
+   "esnaf": "Telaşsız alışveriş yap, tezgâhın önü zıplama yeri değil.",
+   "muhafiz": "O koşuyu bırak ve ağırdan al yolcu.",
+   "rahip": {
+    "inanc": "Altın Taç Kilisesi",
+    "soz": "Ürkek bakışlarının yerini huzur alsın."
+   },
+   "rumor": "Tollrest çan kulesi nöbetçilerinden bile önce tehlikeyi sezdikleri bilinir."
+  },
+  "Yılan halkı": {
+   "where": "Marrowfen sazlıkları",
+   "esnaf": "Kullandığın zehirlerin panzehiri varsa hemen satın alırım.",
+   "muhafiz": "Dilini tut ve sakın ani hareket yapma.",
+   "rahip": {
+    "inanc": "Sessiz Yol",
+    "soz": "Doğruyu söyleyen dil, kimin ağzında olursa olsun doğrudur."
+   },
+   "rumor": "Marrowfen yılanlarının zehrini tanıyıp panzehirini yalnız onların bildiği söylenir."
+  }
+ }
+}

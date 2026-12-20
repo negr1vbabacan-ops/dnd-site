@@ -611,6 +611,8 @@ class CreatorWizardTests(unittest.TestCase):
         # LB40: no rarity sent → "nadir", and the DM gets how strangers react.
         self.assertEqual(sheet["species_rarity"], "nadir")
         self.assertIn("NPC", sheet["species_reaction"])
+        # LB43: a preset people also brings its public first reactions and rumour.
+        self.assertEqual(sheet["species_lore"]["where"], "Korvath liman şehri")
 
 
 class PregenAndRarityTests(unittest.TestCase):
@@ -645,3 +647,23 @@ class PregenAndRarityTests(unittest.TestCase):
         self.assertNotIn("species_rarity", build_character(dict(base, species_custom="")))
         with self.assertRaises(CharacterError):
             build_character(dict(base, species_rarity="efsane"))
+
+
+class PeoplesLoreTests(unittest.TestCase):
+    """LB43: Gemini taslağından düzeltilen 24 halk tepkisi; DM sırrına dokunan söylenti yok."""
+
+    def test_every_preset_has_lore_and_no_secret_faction_rumour(self):
+        import re
+        from rules_room import peoples_lore
+        lore = peoples_lore()
+        text = (Path(__file__).resolve().parents[1] / "room-creator-data.js").read_text(encoding="utf-8")
+        names = set(re.findall(r'\{name: "([^"]+)"', text))
+        self.assertEqual(set(lore), names)
+        for name, row in lore.items():
+            with self.subTest(name):
+                for key in ("where", "esnaf", "muhafiz", "rumor"):
+                    self.assertTrue(row[key].strip())
+                self.assertTrue(row["rahip"]["inanc"] and row["rahip"]["soz"])
+                # Tuz Ortaklığı'nın defterleri DM tarafında; oyuncu söylentisi ona dokunmaz.
+                self.assertNotIn("Tuz Ortaklığı", row["rumor"])
+                self.assertLessEqual(len(row["rumor"].split()), 25)
