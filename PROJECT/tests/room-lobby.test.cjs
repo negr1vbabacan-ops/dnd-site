@@ -1,7 +1,7 @@
 /* Lobby panel: draws only what the server's lobby projection gives this seat. */
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
-const {createLobby, seatStatus, homework, characterBody, leaveWarning} = require("../room-lobby.js");
+const {createLobby, seatStatus, homework, todo, leaveWarning} = require("../room-lobby.js");
 
 function element() {
   return {
@@ -62,8 +62,8 @@ test("a player sees seats, their own notes and no start button", () => {
   assert.match(mine.children[1].textContent, /sen/);
   assert.equal(doc.nodes.get("lobby-start").hidden, true);
   assert.equal(doc.nodes.get("lobby-code-row").hidden, true);
-  assert.equal(doc.nodes.get("lobby-character").elements.secret.value, "Benim sırrım");
-  assert.equal(doc.nodes.get("lobby-character").elements.npc.value, "severin_vask");
+  // LB36: hook, secret and bond live in the wizard; the lobby only lists what is missing.
+  assert.equal(doc.nodes.get("lobby-character"), undefined);
   assert.equal(doc.nodes.get("lobby-private").elements.lines.value, "Örümcek yok");
   assert.equal(doc.nodes.get("lobby-first-line").textContent, "Dünyayı ayakta tutan şey, kimsenin bilmediği bir bedel.");
   const [dial, clockLabel] = doc.nodes.get("lobby-clock").children;
@@ -108,18 +108,19 @@ test("homework tells the table only whether hook and secret exist", () => {
   assert.equal(homework({taken:false}), "");
 });
 
-test("character form posts one-line fields and no bond when no NPC is chosen", async () => {
+test("the lobby lists what the seat still owes, each with a way into the wizard", () => {
+  assert.deepEqual(todo({taken:false}, null), []);
+  const items = todo({taken:true, has_sheet:false, has_hook:false, has_secret:true}, {character:{story:""}});
+  assert.deepEqual(items.map(item => item.step), ["kimlik", "hikaye", "bag"]);
+  assert.equal(items[1].soft, true);
+  assert.deepEqual(todo({taken:true, has_sheet:true, has_hook:true, has_secret:true}, {character:{story:"Uzun hikâye"}}), []);
   const doc = fakeDocument();
-  const calls = [];
-  const lobby = createLobby(async (path, body) => { calls.push([path, body]); return {}; }, null, doc);
-  lobby.render(lobbyState());
-  const form = doc.nodes.get("lobby-character");
-  form.elements.hook.value = "Satır\nsatır ";
-  form.elements.npc.value = "";
-  await form.handlers.submit({preventDefault() {}, target:form});
-  assert.deepEqual(calls[0], ["/api/lobby/character", {hook:"Satır satır", secret:"Benim sırrım", npc_bond:null}]);
-  form.elements.npc.value = "severin_vask";
-  assert.deepEqual(characterBody(form).npc_bond, {npc:"severin_vask", kind:"borçlu", text:"Defterinde annemin adı var."});
+  const lobby = createLobby(async () => ({}), null, doc);
+  const state = lobbyState();
+  state.lobby.seats[1].has_hook = true;
+  lobby.render(state);
+  assert.deepEqual(doc.nodes.get("lobby-todo").children.map(row => row.children[0].textContent),
+    ["Hikâyen (isteğe bağlı ama DM için çok değerli)", "Secret · sakladığın gerçek"]);
 });
 
 test("bond form posts asker, question number and answer", async () => {
@@ -184,11 +185,12 @@ test("the lobby names step 1 by the seat's sheet", () => {
   const lobby = createLobby(async () => ({}), null, doc);
   const state = lobbyState({scenes:[{id:"alley", rules:{creator:{species:{}}}}]});
   lobby.render(state);
-  assert.match(doc.nodes.get("lobby-sheet-summary").textContent, /Adını, türünü/);
+  assert.match(doc.nodes.get("lobby-sheet-summary").textContent, /ayrı bir ekranda, adım adım/);
   state.lobby.seats[1].has_sheet = true;
   state.lobby.seats[1].name = "Ysra";
   lobby.render(state);
-  assert.match(doc.nodes.get("lobby-sheet-summary").textContent, /Ysra hazır/);
+  assert.match(doc.nodes.get("lobby-sheet-summary").textContent, /Ysra kayıtlı/);
+  assert.equal(doc.nodes.get("open-creator").textContent, "Karakterini düzenle");
 });
 
 test("during play the seat's clock moves to the Karakter panel", () => {

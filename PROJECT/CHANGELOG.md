@@ -1,5 +1,9 @@
 # Değişiklik kaydı
 
+## 2026-12-19 · Karakter sihirbazı, serbest bond, her halk, zar tepsisi
+
+Lobi ile karakter yaratma ayrıldı: 8 adımlı ayrı ekran (kimlik, class, ability score, skill, kâğıt, uzun hikâye, hook/bond, özet). Her seçim kalın ad ve açıklamalı kartla gelir; boş alanlar kırmızı uyarı verir; taslak tarayıcıda saklanır. Bond artık serbest metindir, "bağ yok" seçilebilir, hedef masadaki diğer karakter, güvenli bir NPC ya da özel bir kişi olabilir ve isteğe bağlı bir quest alır. Her halk SRD tabanıyla oynanabilir (ör. "Kedi halkı (temel: Elf)"). Zar tepsisi yenilendi (zar ve mod düğmeleri, bonus, kritik vurgusu, geçmiş). Düzeltmeler: lobi kaydırma, yazı paneli DM anlatımını örtmüyor, `.env`'de ücretsiz anahtar varsa DM zinciri kendiliğinden açılıyor, istek zaman aşımı 95 sn, "DM düşünüyor…" göstergesi; aynı tarayıcıdan ikinci koltuk açıkça açıklanıyor; 2 kişilik masada "4/4" hatası giderildi (LB33–LB38).
+
 ## 2026-12-19 · 4d6, Magic Initiate, Breath Weapon, Relentless Endurance, Long Rest
 
 Ability score için sunucunun bir kez attığı 4d6 seçeneği; Magic Initiate için SRD 5.2.1 listelerinden büyü seçimi ve ücretsiz cast; Dragonborn Breath Weapon ve Orc Relentless Endurance savaşta çalışıyor; DM/Öncü için uzun dinlenme düğmesi; DM kontrol formu ve iyileştirme hedefinde 3. ve 4. koltuk (KR09–KR12).

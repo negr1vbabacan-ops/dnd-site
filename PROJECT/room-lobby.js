@@ -43,23 +43,29 @@
     return text || null;
   }
 
-  function characterBody(form) {
-    const npc = form.elements.npc.value;
-    return {
-      hook: field(form.elements.hook.value),
-      secret: field(form.elements.secret.value),
-      npc_bond: npc ? {npc, kind: form.elements.npc_kind.value, text: field(form.elements.npc_text.value) || ""} : null,
-    };
+  /* What a seat still owes, as a list the player can click through (LB36). */
+  function todo(seat, mine) {
+    if (!seat?.taken) return [];
+    const items = [];
+    if (seat.has_sheet === false) items.push({step: "kimlik", text: "Karakter kâğıdı (ad, halk, sınıf, puanlar)"});
+    if (!mine?.character?.story) items.push({step: "hikaye", text: "Hikâyen (isteğe bağlı ama DM için çok değerli)", soft: true});
+    if (!seat.has_hook) items.push({step: "bag", text: "Hook · neden buradasın"});
+    if (!seat.has_secret) items.push({step: "bag", text: "Secret · sakladığın gerçek"});
+    return items;
   }
 
   function createLobby(request, onChange, doc = document, {onLeft} = {}) {
     const byId = id => doc.getElementById(id);
     let current = null;
     let currentPlayer = null;
-    let sheetHome = null;
     const pending = new Set();
     let notesSeat = null;
     let optionsDrawn = false;
+    const openCreator = step => {
+      if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+        window.dispatchEvent(new CustomEvent("creator-open", {detail: {step}}));
+      }
+    };
 
     async function send(path, body, okText) {
       // One request per action at a time; other lobby buttons stay usable.
@@ -86,19 +92,6 @@
       return item;
     }
 
-    function drawSuggestions(background) {
-      const box = byId("lobby-hook-suggestions");
-      const ideas = current?.session_zero?.hook_suggestions?.[background] || [];
-      box.replaceChildren(...ideas.map(text => {
-        const button = doc.createElement("button");
-        button.type = "button";
-        button.textContent = text;
-        // A suggestion is a starting point the player may edit (RC18, RC19).
-        button.addEventListener("click", () => { byId("lobby-character").elements.hook.value = text; });
-        return button;
-      }));
-    }
-
     byId("lobby-ready").addEventListener("click", () => {
       const ready = !current?.mine?.ready;
       send("/api/lobby/ready", {ready}, ready ? "Hazır olarak işaretlendin." : "Hazır işaretin kaldırıldı.");
@@ -112,12 +105,7 @@
         veils: form.elements.veils.value,
       }, "Lines ve veils kaydedildi. Yalnız sen ve DM görebilir.");
     });
-    byId("lobby-character").addEventListener("submit", event => {
-      event.preventDefault();
-      send("/api/lobby/character", characterBody(event.target),
-        "Karakterin kaydedildi. Hook, secret ve NPC bond yalnız sende ve DM'de.");
-    });
-    byId("lobby-character").elements.background.addEventListener("change", event => drawSuggestions(event.target.value));
+    byId("open-creator").addEventListener("click", () => openCreator());
     byId("lobby-bond").addEventListener("submit", async event => {
       event.preventDefault();
       const form = event.target;
@@ -154,23 +142,6 @@
     bindLeave("lobby-leave");
     bindLeave("party-leave");
 
-    /* Step 1 of Session 0 is the mechanical sheet. The one creator form moves into
-       the lobby while it is open and back to the drawer once the table plays, so
-       there is a single form, a single submit path and no copy to keep in sync. */
-    function placeSheet(open) {
-      const form = byId("character-create");
-      const feedback = byId("character-feedback");
-      if (!form?.parentNode || !feedback?.parentNode) return;
-      if (!sheetHome) sheetHome = {form: [form.parentNode, form.nextSibling], feedback: [feedback.parentNode, feedback.nextSibling]};
-      const slot = byId("lobby-sheet-slot");
-      if (open && form.parentNode !== slot) {
-        slot.append(feedback, form);
-      } else if (!open && form.parentNode === slot) {
-        sheetHome.feedback[0].insertBefore(feedback, sheetHome.feedback[1]);
-        sheetHome.form[0].insertBefore(form, sheetHome.form[1]);
-      }
-    }
-
     byId("lobby-code-copy").addEventListener("click", async () => {
       const value = byId("lobby-code").value;
       try {
@@ -185,12 +156,6 @@
     function drawOptions(zero) {
       if (optionsDrawn || !zero) return;
       optionsDrawn = true;
-      const form = byId("lobby-character");
-      form.elements.background.replaceChildren(option("", "Seç…"),
-        ...Object.keys(zero.hook_suggestions || {}).map(name => option(name, name)));
-      form.elements.npc.replaceChildren(option("", "Bağ yok"),
-        ...(zero.npcs || []).map(npc => option(npc.id, npc.name + " · " + npc.role)));
-      form.elements.npc_kind.replaceChildren(...(zero.npc_bond_kinds || []).map(kind => option(kind.id, kind.label)));
       byId("lobby-bond").elements.question.replaceChildren(
         ...(zero.bond_questions || []).map((text, index) => option(String(index), text)));
     }
@@ -203,6 +168,7 @@
       const askedBy = lobby.mine?.asked_by;
       form.elements.asker.value = others.some(seat => seat.id === chosen) ? chosen : (askedBy || others[0]?.id || "");
       form.hidden = others.length === 0;
+      byId("lobby-bond-round").hidden = others.length === 0 && !(lobby.bonds || []).length;
       const asker = others.find(seat => seat.id === askedBy);
       byId("lobby-bond-hint").textContent = asker
         ? "Bond turunda sana " + (asker.name || asker.label) + " soruyor. Bir soru seç ve cevabını yaz."
@@ -302,7 +268,6 @@
       currentPlayer = state?.player || null;
       const open = Boolean(lobby) && lobby.phase === "lobby" && state.player !== "dm";
       panel.hidden = !open;
-      placeSheet(open);
       // During play the clock lives in the Karakter panel: it may tick at session end.
       drawClock(byId("play-clock"), state?.player !== "dm" ? lobby?.mine?.character?.clock : null);
       drawDowntime(lobby, state?.player);
@@ -311,9 +276,23 @@
       const you = lobby.seats.find(seat => seat.you);
       const creator = state.scenes?.find(scene => scene.id === "alley")?.rules?.creator;
       byId("lobby-sheet-summary").textContent = you?.has_sheet
-        ? "✓ " + you.name + " hazır. Kâğıdı Karakter panelinden görebilirsin."
-        : creator ? "Adını, türünü, sınıfını ve puanlarını seç. Kaydedince koltuğunda karakterinin adı görünür."
+        ? "✓ " + you.name + " kayıtlı. Hikâyeni, bağını, hook'unu ve sırrını istediğin zaman düzenleyebilirsin."
+        : creator ? "Karakter oluşturma ayrı bir ekranda, adım adım: kimlik, sınıf, puanlar, skill'ler, hikâye, bağ."
         : "Bu koltuk hazır karakterle oynar.";
+      const items = todo(you, lobby.mine);
+      byId("lobby-todo").replaceChildren(...items.map(item => {
+        const row = doc.createElement("li");
+        row.className = item.soft ? "soft" : "";
+        const go = doc.createElement("button");
+        go.type = "button";
+        go.textContent = "Tamamla";
+        go.addEventListener("click", () => openCreator(item.step));
+        const text = doc.createElement("span");
+        text.textContent = item.text;
+        row.replaceChildren(text, go);
+        return row;
+      }));
+      byId("open-creator").textContent = you?.has_sheet ? "Karakterini düzenle" : "Karakterini oluştur";
 
       const zero = lobby.session_zero;
       if (zero?.first_line) byId("lobby-first-line").textContent = zero.first_line;
@@ -370,6 +349,7 @@
 
       const character = lobby.mine?.character;
       drawClock(byId("lobby-clock"), character?.clock);
+      byId("lobby-mine").classList?.toggle("done", !items.some(item => !item.soft));
 
       // Fill the forms once per seat, so typing is never overwritten by a refresh.
       const seatKey = (state.local_room?.id || "fixed") + "/" + state.player;
@@ -378,12 +358,6 @@
         const notes = byId("lobby-private");
         notes.elements.lines.value = lobby.mine.lines || "";
         notes.elements.veils.value = lobby.mine.veils || "";
-        const form = byId("lobby-character");
-        form.elements.hook.value = character?.hook || "";
-        form.elements.secret.value = character?.secret || "";
-        form.elements.npc.value = character?.npc_bond?.npc || "";
-        form.elements.npc_kind.value = character?.npc_bond?.kind || (zero?.npc_bond_kinds?.[0]?.id ?? "");
-        form.elements.npc_text.value = character?.npc_bond?.text || "";
       }
       return true;
     }
@@ -392,5 +366,5 @@
   }
 
   if (typeof window !== "undefined") window.createLobby = createLobby;
-  if (typeof module !== "undefined") module.exports = {createLobby, seatStatus, homework, characterBody, leaveWarning};
+  if (typeof module !== "undefined") module.exports = {createLobby, seatStatus, homework, todo, leaveWarning};
 })();

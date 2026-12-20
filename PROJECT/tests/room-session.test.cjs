@@ -88,7 +88,7 @@ test("stalled turn unlocks, retries once with the same key and original seat", a
   submit();
   submit();
   assert.equal(r.turns.length,1);
-  r.timers.get(45000)();
+  r.timers.get(95000)();
   await flush();
   assert.match(r.document.getElementById("turn-status").textContent,/yeniden/i);
   submit();

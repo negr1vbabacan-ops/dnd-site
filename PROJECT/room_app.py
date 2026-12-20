@@ -145,10 +145,22 @@ class LobbyPrivate(BaseModel):
 
 
 class LobbyNpcBond(BaseModel):
+    """LB34: a public NPC, another character at the table (``seat:<id>``) or a person the
+    player names (``custom``). The relation (``kind``) is the player's own words."""
     model_config = ConfigDict(extra="forbid")
     npc: str = Field(min_length=1, max_length=40)
     kind: str = Field(min_length=1, max_length=40)
     text: str = Field(max_length=240)
+    name: str | None = Field(default=None, max_length=40)
+    quest: str | None = Field(default=None, max_length=240)
+
+
+class LobbyTraits(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    look: str | None = Field(default=None, max_length=300)
+    personality: str | None = Field(default=None, max_length=300)
+    ideal: str | None = Field(default=None, max_length=200)
+    flaw: str | None = Field(default=None, max_length=200)
 
 
 class LobbyCharacter(BaseModel):
@@ -157,6 +169,9 @@ class LobbyCharacter(BaseModel):
     hook: str | None = Field(default=None, max_length=240)
     secret: str | None = Field(default=None, max_length=240)
     npc_bond: LobbyNpcBond | None = None
+    #: LB33: the long backstory and personality notes (None keeps what is saved).
+    story: str | None = Field(default=None, max_length=6000)
+    traits: LobbyTraits | None = None
 
 
 class SurveyScores(BaseModel):
@@ -735,6 +750,7 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             else:
                 code = form.get("code", "").strip()
             access = await run_in_threadpool(rooms.lookup, code)
+            same_browser = False
             if not access and menu == "join":
                 # The one room code friends share: it hands out the first free seat.
                 lobby_room = await run_in_threadpool(rooms.lobby_room, code)
@@ -745,6 +761,7 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                         # This browser already sits at that table: back to its own
                         # chair, never a second one.
                         code, access = held, mine
+                        same_browser = True
                     else:
                         try:
                             claimed = await run_in_threadpool(rooms.claim, code)
@@ -762,7 +779,9 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                 # The code resolves to a seat the room itself does not have.
                 return RedirectResponse("/?menu=invalid", status_code=303)
             if access and busy_seat(seat, request, access[0]):
-                return RedirectResponse("/?menu=full", status_code=303)
+                # Same browser, same cookie: a friend cannot be seated from here. Say
+                # so instead of the puzzling "seat is connected" (one cookie, one seat).
+                return RedirectResponse("/?menu=same-browser" if same_browser else "/?menu=full", status_code=303)
             joined.add(seat)
             if access:
                 await run_in_threadpool(rooms.mark_member, access[0], seat)
@@ -894,6 +913,16 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         return FileResponse(ROOT / "room-lobby.js", media_type="text/javascript",
                             headers={"Cache-Control":"no-store"})
 
+    @app.get("/room-creator.js")
+    def creator_js():
+        return FileResponse(ROOT / "room-creator.js", media_type="text/javascript",
+                            headers={"Cache-Control":"no-store"})
+
+    @app.get("/room-creator-data.js")
+    def creator_data_js():
+        return FileResponse(ROOT / "room-creator-data.js", media_type="text/javascript",
+                            headers={"Cache-Control":"no-store"})
+
     @app.get("/room-survey.js")
     def survey_js():
         return FileResponse(ROOT / "room-survey.js", media_type="text/javascript",
@@ -935,8 +964,13 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
     def lobby_character(command: LobbyCharacter, request: Request):
         actor = lobby_actor(request)
         bond = command.npc_bond.model_dump() if command.npc_bond else None
+        if bond and bond["npc"].startswith("seat:"):
+            # The other character's name comes from the table, not from the request.
+            bond["name"] = table_names().get(bond["npc"][5:]) or bond.get("name")
+        traits = command.traits.model_dump() if command.traits else None
         try:
-            lobby.save_character(actor, hook=command.hook, secret=command.secret, npc_bond=bond)
+            lobby.save_character(actor, hook=command.hook, secret=command.secret, npc_bond=bond,
+                                 story=command.story, traits=traits)
         except ValueError as error:
             raise HTTPException(422, str(error)) from None
         notify_ws({"type": "lobby", "scene_id": "alley"})
@@ -1878,6 +1912,17 @@ def main():
         codes["dm"] = code
     decide = local_dm
     configured = "local"
+    if not (args.cloud_dm or args.local_model or args.ollama_model):
+        # A plain `python room_app.py` used to ignore the keys in PROJECT/.env and seat
+        # the table with the canned local narrator, which looks like "the DM does not
+        # answer". With a confirmed free key the free chain is the default now.
+        from cloud_dm import chain_plan
+        if chain_plan():
+            args.cloud_dm = "chain"
+            print("DM: .env içindeki ücretsiz anahtarlarla DM zinciri açıldı (--cloud-dm chain).", flush=True)
+        else:
+            print("UYARI: ücretsiz DM anahtarı yok (GEMINI_API_KEY + VAELTHAR_FREE_TIER). "
+                  "DM yalnız hazır yerel cümlelerle cevap verir.", flush=True)
     if args.cloud_dm:
         from cloud_dm import cloud_chat
         try:

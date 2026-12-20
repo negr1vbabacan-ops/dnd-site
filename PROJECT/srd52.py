@@ -393,6 +393,15 @@ def build_character(form, rolled=None):
     if gear not in EQUIPMENT or EQUIPMENT[gear]["class"] != archetype:
         raise CharacterError("Class'ına uygun başlangıç ekipmanını seç.")
     species, klass, background, kit = SPECIES[species_key], CLASSES[archetype], BACKGROUNDS[background_key], EQUIPMENT[gear]
+    # LB35: any people of the world. A non-SRD species is a name and a look the player
+    # writes; its rules come from the SRD species chosen as its base (balance stays SRD,
+    # no third-party text is copied). The sheet shows "Ad (temel: Elf)".
+    species_label = " ".join((form.get("species_custom") or "").split())
+    species_note = " ".join((form.get("species_note") or "").split())
+    if species_label and (len(species_label) > 40 or not species_label.isprintable()):
+        raise CharacterError("Özel tür adı en çok 40 karakter olabilir.")
+    if len(species_note) > 300 or (species_note and not species_note.isprintable()):
+        raise CharacterError("Tür açıklaması en çok 300 karakter olabilir.")
 
     lineage = None
     if "lineage" in species:
@@ -469,6 +478,7 @@ def build_character(form, rolled=None):
     breath = DRACONIC_DAMAGE[lineage] if species_key == "dragonborn" else None
     return {
         "name": name, "species": species_key, "lineage": lineage, "size": size,
+        **({"species_label": species_label, "species_note": species_note} if species_label else {}),
         "archetype": archetype, "background": background_key, "gear": gear,
         "level": LEVEL, "proficiency": proficiency_bonus(),
         "method": method, "bonus_mode": bonus_mode, "base_scores": base,

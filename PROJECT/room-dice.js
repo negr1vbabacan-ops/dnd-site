@@ -80,6 +80,7 @@
   }
 
   window.createDiceTray = () => {
+    const byId = id => document.getElementById(id);
     const canvas = document.getElementById("crystal-die-canvas");
     const dieSelect = document.getElementById("dice-sides");
     const modeSelect = document.getElementById("dice-adv-mode");
@@ -158,7 +159,7 @@
         const fx = cx + (frontFace.pts.reduce((a, b) => a + b[0], 0) / frontFace.pts.length) * scale;
         const fy = cy + (frontFace.pts.reduce((a, b) => a + b[1], 0) / frontFace.pts.length) * scale;
         ctx.fillStyle = "#E5E1E4";
-        ctx.font = "700 26px Georgia, serif";
+        ctx.font = "700 " + Math.round(Math.min(w, h) * 0.15) + "px Georgia, serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(String(labelText), fx, fy);
@@ -169,24 +170,83 @@
       }
     }
 
+    const bonusInput = byId("dice-bonus");
+    const totalEl = byId("dice-tray-total");
+    const stage = byId("dice-stage");
+    const historyEl = byId("dice-history");
+    const history = [];
+
     function roll(sides = Number(dieSelect.value || 20), mode = modeSelect.value || "normal", rng = Math.random) {
       currentDie = sides;
+      const bonus = Math.max(-20, Math.min(20, Math.trunc(Number(bonusInput?.value) || 0)));
       const r1 = Math.floor(rng() * sides) + 1;
+      let text;
       if (mode === "normal") {
         currentResult = r1;
-        resultEl.textContent = `1d${sides} = ${r1}`;
+        text = `1d${sides} = ${r1}`;
       } else {
         const r2 = Math.floor(rng() * sides) + 1;
         const picked = mode === "adv" ? Math.max(r1, r2) : Math.min(r1, r2);
         const label = mode === "adv" ? "Avantaj" : "Dezavantaj";
         currentResult = picked;
-        resultEl.textContent = `${label} (2d${sides}): [${r1}, ${r2}] → ${picked}`;
+        text = `${label} (2d${sides}): [${r1}, ${r2}] → ${picked}`;
+      }
+      const total = currentResult + bonus;
+      if (bonus) text += ` ${bonus > 0 ? "+" : "−"} ${Math.abs(bonus)} = ${total}`;
+      resultEl.textContent = text;
+      if (totalEl) totalEl.textContent = String(total);
+      // A natural 20 or 1 on a d20 is the moment of the roll: gold or deep red.
+      stage?.classList?.toggle("crit", sides === 20 && currentResult === 20);
+      stage?.classList?.toggle("fumble", sides === 20 && currentResult === 1);
+      history.unshift(text);
+      history.length = Math.min(history.length, 5);
+      if (historyEl && typeof document.createElement === "function") {
+        historyEl.replaceChildren(...history.map(line => {
+          const item = document.createElement("li");
+          item.textContent = line;
+          return item;
+        }));
       }
       animT = 0;
       animStart = Date.now();
       drawCrystal(currentDie, currentResult, animStart);
       return currentResult;
     }
+
+    /* Die and mode buttons over the hidden selects: one tap instead of a dropdown. */
+    const SHAPES = {
+      4: "M13 3 L24 22 L2 22 Z", 6: "M4 4 H22 V22 H4 Z", 8: "M13 2 L24 13 L13 24 L2 13 Z",
+      10: "M13 2 L24 11 L13 24 L2 11 Z", 12: "M13 2 L24 9 L20 23 H6 L2 9 Z",
+      20: "M13 2 L23 7.5 V18.5 L13 24 L3 18.5 V7.5 Z", 100: "M13 2 L24 11 L13 24 L2 11 Z M8 11 H18",
+    };
+    function drawPickers() {
+      const grid = byId("dice-grid");
+      const modes = byId("dice-modes");
+      if (!grid || !modes || typeof document.createElement !== "function") return;
+      grid.replaceChildren(...[...dieSelect.options].map(option => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "die-button";
+        button.setAttribute("aria-pressed", String(option.value === dieSelect.value));
+        button.innerHTML = '<svg viewBox="0 0 26 26" aria-hidden="true"><path d="' + SHAPES[option.value] + '"/></svg>';
+        button.append(option.textContent);
+        button.addEventListener("click", () => {
+          dieSelect.value = option.value;
+          dieSelect.dispatchEvent(new Event("change"));
+          drawPickers();
+        });
+        return button;
+      }));
+      modes.replaceChildren(...[...modeSelect.options].map(option => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = option.textContent;
+        button.setAttribute("aria-pressed", String(option.value === modeSelect.value));
+        button.addEventListener("click", () => { modeSelect.value = option.value; drawPickers(); });
+        return button;
+      }));
+    }
+    if (dieSelect.options) drawPickers();
 
     rollBtn.addEventListener("click", () => roll());
 

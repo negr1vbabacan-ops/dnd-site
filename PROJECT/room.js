@@ -20,7 +20,9 @@ function seatOf(snapshot) {
 
 async function request(path, body) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), body === undefined ? 12000 : 45000);
+  // A DM turn may walk the whole free provider chain with retries; 45 s cut real
+  // answers off and the table saw "Mesaj doğrulanamadı" while the DM was still writing.
+  const timeout = setTimeout(() => controller.abort(), body === undefined ? 12000 : 95000);
   try {
     const options = { signal: controller.signal };
     if (body !== undefined) {
@@ -41,6 +43,15 @@ async function request(path, body) {
     return data;
   } finally {
     clearTimeout(timeout);
+  }
+}
+
+window.vaelRequest = request;
+
+/* Events for the character wizard (room-creator.js). */
+function announce(name, detail) {
+  if (typeof CustomEvent === "function" && typeof window.dispatchEvent === "function") {
+    window.dispatchEvent(new CustomEvent(name, { detail }));
   }
 }
 
@@ -77,6 +88,7 @@ const characterResult = new URLSearchParams(location.search);
 const openGame = characterResult.has("play") || characterResult.has("character");
 let offerCharacter = characterResult.has("setup");
 let characterOptions;
+window.creatorOptions = () => characterOptions;
 
 function selectOptions(select, options) {
   const previous = select.value;
@@ -108,20 +120,32 @@ function updatePointBudget() {
   } else {
     const points = scores.reduce((sum, score) => sum + characterOptions.costs[score - 8], 0);
     valid = Number.isFinite(points) && points <= characterOptions.budget;
-    text = Number.isFinite(points) ? points + " / " + characterOptions.budget : "8–15";
+    text = Number.isFinite(points)
+      ? "Harcanan " + points + " / " + characterOptions.budget + " · Kalan " + (characterOptions.budget - points)
+      : "Her puan 8–15 arası olmalı";
   }
   byId("point-budget").textContent = text;
-  byId("save-character").disabled = !valid;
+  byId("point-budget").dataset.valid = String(valid);
+  window.dispatchEvent(new Event("creator-scores"));
+}
+
+/* No default pick: an alphabetical first option used to choose for the player
+   (Animal Handling for every Barbarian). The empty option makes the wizard ask. */
+function blankOptions(select, options) {
+  const previous = select.value;
+  select.replaceChildren(new Option("Seç…", ""), ...Object.entries(options).map(([key, label]) => new Option(label, key)));
+  select.value = Object.hasOwn(options, previous) ? previous : "";
 }
 
 function skillSelect(name, label, keys, taken) {
   const wrapper = document.createElement("label");
   const select = document.createElement("select");
   select.name = name;
-  select.required = true;
+  select.dataset.cards = "skill";
   wrapper.lang = "en";
+  wrapper.hidden = true;
   wrapper.append(label, select);
-  selectOptions(select, Object.fromEntries(keys.filter(key => !taken.has(key))
+  blankOptions(select, Object.fromEntries(keys.filter(key => !taken.has(key))
     .map(key => [key, characterOptions.skills[key]])));
   return wrapper;
 }
@@ -137,40 +161,45 @@ function updateSkillChoices() {
   const previous = Object.fromEntries([...characterForm.querySelectorAll("#class-skills select, #feat-skills select")]
     .map(select => [select.name, select.value]));
   const taken = new Set(background.skills);
-  byId("fixed-skills").textContent = "Background: " + background.skills.map(key => characterOptions.skills[key]).join(", ");
+  byId("fixed-skills").textContent = "Background'ından gelen: " + background.skills.map(key => characterOptions.skills[key]).join(", ");
   const classBox = byId("class-skills");
   classBox.replaceChildren();
+  classBox.dataset.count = String(count);
+  byId("class-skills-label").textContent = characterOptions.classes[fields.archetype.value] + " listesinden " + count + " skill seç";
+  const classTaken = new Set(taken);
   for (let index = 1; index <= count; index++) {
-    const label = skillSelect("class_skill_" + index, characterOptions.classes[fields.archetype.value] + " skill " + index, options, taken);
+    const label = skillSelect("class_skill_" + index, characterOptions.classes[fields.archetype.value] + " skill " + index, options, classTaken);
     classBox.append(label);
     const select = label.querySelector("select");
-    if (Object.hasOwn(previous, select.name) && [...select.options].some(option => option.value === previous[select.name])
-        && !taken.has(previous[select.name])) select.value = previous[select.name];
-    taken.add(select.value);
+    if (Object.hasOwn(previous, select.name) && [...select.options].some(option => option.value === previous[select.name])) {
+      select.value = previous[select.name];
+    }
   }
+  for (const select of classBox.querySelectorAll("select")) if (select.value) taken.add(select.value);
   byId("species-skill-field").hidden = !species.skill;
-  fields.species_skill.required = Boolean(species.skill);
   if (species.skill) {
     const before = keep("species_skill");
     byId("species-skill-label").textContent = fields.species.value === "elf" ? "Keen Senses" : "Skillful";
-    selectOptions(fields.species_skill, Object.fromEntries(species.skill.filter(key => !taken.has(key))
+    blankOptions(fields.species_skill, Object.fromEntries(species.skill.filter(key => !taken.has(key))
       .map(key => [key, characterOptions.skills[key]])));
     if ([...fields.species_skill.options].some(option => option.value === before)) fields.species_skill.value = before;
-    taken.add(fields.species_skill.value);
+    if (fields.species_skill.value) taken.add(fields.species_skill.value);
   }
   byId("species-feat-field").hidden = !species.feat;
-  fields.species_feat.required = species.feat;
   const feats = [background.feat, ...(species.feat ? [fields.species_feat.value] : [])];
   const featBox = byId("feat-skills");
   featBox.replaceChildren();
   renderMagicInitiate(feats);
   const picks = feats.filter(feat => feat === "skilled").length * characterOptions.skilled_picks;
+  featBox.dataset.count = String(picks);
+  byId("feat-skills-label").hidden = !picks;
+  byId("feat-skills-label").textContent = "Skilled: istediğin " + picks + " skill";
+  const featTaken = new Set(taken);
   for (let slot = 1; slot <= picks; slot++) {
-    const label = skillSelect("feat_skill_" + slot, "Skilled " + slot, Object.keys(characterOptions.skills), taken);
+    const label = skillSelect("feat_skill_" + slot, "Skilled " + slot, Object.keys(characterOptions.skills), featTaken);
     featBox.append(label);
     const select = label.querySelector("select");
     if ([...select.options].some(option => option.value === previous[select.name])) select.value = previous[select.name];
-    taken.add(select.value);
   }
 }
 
@@ -191,8 +220,9 @@ function renderMagicInitiate(feats) {
       wrapper.lang = "en";
       const select = document.createElement("select");
       select.name = "mi_" + name + "_" + key;
-      select.required = true;
-      selectOptions(select, options);
+      select.dataset.cards = key === "ability" ? "ability" : "spell";
+      wrapper.hidden = true;
+      blankOptions(select, options);
       if (Object.hasOwn(options, previous[select.name])) select.value = previous[select.name];
       wrapper.append(label, select);
       grid.append(wrapper);
@@ -201,7 +231,6 @@ function renderMagicInitiate(feats) {
     const title = name[0].toUpperCase() + name.slice(1);
     const first = field("cantrip_1", title + " cantrip 1", spells.cantrips);
     const second = field("cantrip_2", title + " cantrip 2", spells.cantrips);
-    if (second.value === first.value) second.selectedIndex = (first.selectedIndex + 1) % second.options.length;
     field("spell", title + " level 1 spell", spells.level1);
     field("ability", "Spellcasting ability", Object.fromEntries(characterOptions.mi_abilities.map(key => [key, abilityLabels[key]])));
     box.append(grid);
@@ -229,18 +258,16 @@ function updateCharacterChoices() {
     .map(([key, [, label]]) => [key, label])));
   const species = characterOptions.species_rules[fields.species.value];
   byId("lineage-field").hidden = !species.lineage;
-  fields.lineage.required = Boolean(species.lineage);
-  if (species.lineage) selectOptions(fields.lineage, species.lineage);
+  if (species.lineage) blankOptions(fields.lineage, species.lineage);
   else fields.lineage.replaceChildren();
   byId("size-field").hidden = !species.size;
-  if (species.feat && !fields.species_feat.options.length) selectOptions(fields.species_feat, characterOptions.feats);
+  if (species.feat && fields.species_feat.options.length < 2) blankOptions(fields.species_feat, characterOptions.feats);
   const background = characterOptions.background_rules[fields.background.value];
-  byId("background-summary").textContent = [background.summary,
-    "Origin feat: " + characterOptions.feats[background.feat], "Tool: " + background.tool].filter(Boolean).join(" · ");
+  byId("background-summary").textContent = ["Origin feat: " + characterOptions.feats[background.feat], "Tool: " + background.tool,
+    "Skill: " + background.skills.map(key => characterOptions.skills[key]).join(", ")].join(" · ");
   const choices = characterOptions.backgrounds[fields.background.value][1];
   const spread = fields.bonus_mode.value === "1-1-1";
   byId("bonus-pair").hidden = spread;
-  fields.boost.required = fields.minor.required = !spread;
   selectOptions(fields.boost, Object.fromEntries(choices.map(key => [key, abilityLabels[key]])));
   selectOptions(fields.minor, Object.fromEntries(choices.filter(key => key !== fields.boost.value)
     .map(key => [key, abilityLabels[key]])));
@@ -251,45 +278,53 @@ characterForm.addEventListener("input", event => {
   if (event.target.type === "number") updatePointBudget();
 });
 characterForm.addEventListener("change", event => {
-  if (["archetype", "background", "boost", "species", "bonus_mode"].includes(event.target.name)) updateCharacterChoices();
+  if (["archetype", "background", "boost", "species", "bonus_mode"].includes(event.target.name)) {
+    updateCharacterChoices();
+    updatePointBudget();
+  }
   else if ((event.target.name || "").startsWith("mi_")) return;
   else if (event.target.name === "method") updatePointBudget();
   else if (event.target.tagName === "SELECT" && /skill|species_feat/.test(event.target.name)) updateSkillChoices();
 });
 
 function renderCharacterCreator(options) {
-  characterForm.hidden = !options;
   byId("play-preset").hidden = !options || !state.local_room;
+  byId("party-open-creator").hidden = !state.local_room || !byId("lobby-panel").hidden;
+  byId("party-open-creator").textContent = options ? "Karakterini oluştur" : "Hikâyeni ve bağını düzenle";
   if (options && !characterOptions) {
     characterOptions = options;
     selectOptions(characterForm.elements.species, options.species);
-    selectOptions(characterForm.elements.species_feat, options.feats);
+    blankOptions(characterForm.elements.species_feat, options.feats);
     selectOptions(characterForm.elements.archetype, options.classes);
     selectOptions(characterForm.elements.background, Object.fromEntries(
       Object.entries(options.backgrounds).map(([key, [label]]) => [key, label])));
+    // A sensible first sheet instead of the alphabetical Barbarian + Acolyte.
+    for (const [name, value] of [["species", "human"], ["archetype", "fighter"], ["background", "soldier"]]) {
+      if ([...characterForm.elements[name].options].some(option => option.value === value)) characterForm.elements[name].value = value;
+    }
     updateCharacterChoices();
     updatePointBudget();
   }
   characterOptions = options;
+  announce("creator-options", options || null);
   const result = characterResult.get("character");
   if (result) {
     byId("character-feedback").textContent = result === "saved" ? "Karakter kaydedildi."
       : characterResult.get("reason") || "Karakter kaydedilemedi.";
-    if (byId("lobby-panel").hidden) {
+    announce("creator-result", { saved: result === "saved",
+      reason: characterResult.get("reason") || "" });
+    if (byId("lobby-panel").hidden && result === "saved") {
       byId("party-panel").open = true;
-      if (result === "saved") byId("character-sheet").open = true;
+      byId("character-sheet").open = true;
     }
     characterResult.delete("character");
     characterResult.delete("reason");
     history.replaceState(null, "", location.pathname);
   } else if (options && state.local_room && offerCharacter && byId("lobby-panel").hidden) {
-    // In the lobby the creator is Session 0's first step; the drawer stays shut.
-    byId("party-panel").open = true;
+    // A player who joins a table already playing gets the wizard straight away.
+    announce("creator-open", {});
   }
   offerCharacter = false;
-  if (options && !byId("character-feedback").textContent) {
-    byId("character-feedback").textContent = "Hazır karakterle oynayabilir veya kendi karakterini oluşturabilirsin.";
-  }
 }
 
 function renderParty(rules) {
@@ -429,6 +464,8 @@ byId("room-codes").addEventListener("click", async event => {
 // Every refused way into a table says which one it was; none of them pretends the
 // player is seated somewhere.
 const menuRefusals = {
+  "same-browser": "Bu tarayıcı bu masada zaten bir koltukta oturuyor (başka sekmede açık). Bir tarayıcı tek koltuk tutar: "
+    + "ikinci oyuncuyu denemek için gizli pencere, başka bir tarayıcı ya da başka bir cihaz kullan.",
   invalid: "Oda veya dönüş kodu geçersiz.",
   full: "Bu koltuk şu anda bağlı. Önce o cihazdan ayrıl, sonra aynı kodla dön.",
   "invalid-seats": "Masa 2, 3 veya 4 oyunculu olabilir.",
@@ -436,6 +473,13 @@ const menuRefusals = {
 };
 const menuRefusal = menuRefusals[characterResult.get("menu")];
 if (menuRefusal) byId("menu-feedback").textContent = menuRefusal;
+try {
+  if (sessionStorage.getItem("vaelthar:seat-switched")) {
+    sessionStorage.removeItem("vaelthar:seat-switched");
+    status.textContent = "Bu tarayıcıda başka bir sekme farklı bir koltuğa oturdu; sayfa o koltukla yenilendi. "
+      + "Aynı tarayıcı tek koltuk tutar: ikinci oyuncu için gizli pencere ya da başka tarayıcı kullan.";
+  }
+} catch { /* Private mode. */ }
 
 function renderLocalTable(scene) {
   const room = state.local_room;
@@ -526,6 +570,10 @@ function render() {
     return;
   }
   lobby?.render(state);
+  // The lobby is a page of its own that scrolls; the play screen is a fixed stage.
+  // A body class instead of :has() so older browsers scroll the lobby as well.
+  document.body?.classList?.toggle("in-lobby", !byId("lobby-panel").hidden);
+  window.vaelCreator?.render(state);
   dmBoard?.render(state);
   if (!currentScene()) sceneId = state.scenes[0]?.id;
   const scene = currentScene();
@@ -693,6 +741,14 @@ async function refresh() {
     if (current !== revision) return false;
     connected = false;
     if (error.status === 401) state = null;
+  }
+  if (previousSeat && state && previousSeat !== seatOf(state) && previousSeat.split("/")[0] === seatOf(state).split("/")[0]) {
+    // Another tab of this browser took a different seat at the same table: one cookie,
+    // one seat. Half-swapping the page into the other seat left stale forms behind, so
+    // the page starts over as that seat and says why.
+    try { sessionStorage.setItem("vaelthar:seat-switched", "1"); } catch { /* Private mode. */ }
+    location.reload();
+    return false;
   }
   if (previousSeat && previousSeat !== seatOf(state)) {
     // Another tab changed the session cookie, or this session expired.
@@ -940,6 +996,7 @@ async function sendTableTurn(text, speech = {}, input = byId("table-input"), pre
   busy = true;
   ++revision;
   feedback.textContent = "DM yanıtı bekleniyor…";
+  document.body?.classList?.add("dm-thinking");
   render();
   try {
     const result = await request(scenePath(scene) + "/table", { text: prefix + text, request_key: key, ...speech });
@@ -964,7 +1021,9 @@ async function sendTableTurn(text, speech = {}, input = byId("table-input"), pre
     status.textContent = "";
   } catch (error) {
     failedTableMessage = { signature, key };
-    feedback.textContent = error.status ? error.message : "Mesaj doğrulanamadı. Aynı metni yeniden gönderebilirsin.";
+    feedback.textContent = error.status ? error.message : "DM'den zamanında cevap gelmedi. Bağlantını kontrol et ve aynı metni yeniden gönder.";
+    // The status line sits under the dock; say it on the stage too, where the eye is.
+    stageNote(feedback.textContent);
     if (error.status === 503 && error.retryAfter && !autoRetry) {
       feedback.textContent = "Anlatım sağlayıcısı yoğun. Hamlen kayıtlı; " + error.retryAfter
         + " sn sonra otomatik yeniden denenecek.";
@@ -973,6 +1032,7 @@ async function sendTableTurn(text, speech = {}, input = byId("table-input"), pre
     }
   } finally {
     busy = false;
+    document.body?.classList?.remove("dm-thinking");
     try { await refresh(); } catch { render(); }
   }
 }

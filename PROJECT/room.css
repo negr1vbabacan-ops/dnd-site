@@ -1113,3 +1113,159 @@ details[open] > .panel-content { background: var(--corners), rgba(13, 11, 10, .9
   .voice-dock { position: sticky; bottom: 0; z-index: 10; padding: 10px 0 calc(8px + env(safe-area-inset-bottom));
     background: linear-gradient(0deg, #0D0B0A 82%, rgba(13, 11, 10, 0)); }
 }
+
+/* ===================================================== LB36 · lobi ve sihirbaz
+   Lobi ile karakter oluşturma ayrı ekranlardır. Kaydırma body sınıflarıyla açılır,
+   :has() desteği olmayan tarayıcıda da lobi ve sihirbaz kayar. */
+body.in-lobby #table { display: block; overflow-y: auto; padding: clamp(14px, 3vw, 40px) clamp(14px, 4vw, 56px); }
+body.in-lobby #table :is(.hud-top, .hud-stage, .hud-bottom, .hud-drawer) { display: none; }
+body.creating #table { overflow: hidden; }
+body.creating #table > :not(#creator):not(.drawer-switch) { visibility: hidden; }
+
+/* Lobide "karakterin" kartı: tek bakışta eksikler ve sihirbaza giden düğme. */
+.lobby-mine { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 28px;
+  padding: 22px 24px; background: rgba(20, 17, 15, .92); border: 1px solid var(--outline-variant); border-left: 2px solid var(--ember); }
+.lobby-mine.done { border-left-color: var(--secondary); }
+.lobby-mine > div { display: grid; gap: 8px; min-width: 0; flex: 1 1 22rem; }
+.lobby-mine .eyebrow { margin: 0; font: 600 12px/1.2 var(--font-label); letter-spacing: .22em; text-transform: uppercase; color: var(--ember); }
+.lobby-mine h3 { margin: 0; font: 600 28px/1.1 var(--font-display); color: var(--on-surface); }
+.lobby-mine #open-creator { min-height: 3.2rem; padding-inline: 28px; font-size: 16px; }
+.lobby-todo { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.lobby-todo li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px;
+  border: 1px solid rgba(236, 142, 126, .45); background: rgba(236, 142, 126, .06); color: var(--on-surface); font-size: 15px; }
+.lobby-todo li.soft { border-color: var(--outline-variant); background: transparent; color: var(--on-surface-variant); }
+.lobby-todo li button { min-height: 2rem; padding: 4px 12px; font-size: 13px; }
+.lobby .lobby-session-zero { grid-column: 1; }
+
+/* Sihirbaz: tam ekran, üstte adımlar, ortada tek adım, altta Geri / İleri. */
+.creator { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column;
+  background: radial-gradient(80% 50% at 50% 0%, rgba(42, 28, 18, .55), transparent 70%), #0D0B0A; color: var(--on-surface); }
+.creator-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px;
+  padding: clamp(14px, 2.4vw, 28px) clamp(14px, 4vw, 56px) 10px; }
+.creator-head .eyebrow { margin: 0 0 6px; font: 600 12px/1.2 var(--font-label); letter-spacing: .18em; text-transform: uppercase; color: var(--primary); }
+.creator-head h2 { margin: 0; font: 600 clamp(28px, 3.4vw, 44px)/1 var(--font-display); }
+.creator-close { background: transparent; border-color: var(--outline-variant); }
+.creator-nav { padding: 0 clamp(14px, 4vw, 56px); border-bottom: 1px solid var(--outline-variant); overflow-x: auto; }
+.creator-nav ol { list-style: none; margin: 0; padding: 0; display: flex; gap: 2px; }
+.creator-nav button { white-space: nowrap; background: transparent; border: 0; border-radius: 0; min-height: 2.8rem;
+  padding: 8px 14px; color: var(--on-surface-variant); font: 600 14px/1 var(--font-label); }
+.creator-nav li.current button { color: var(--on-surface); box-shadow: inset 0 -2px 0 var(--primary); }
+.creator-alert { margin: 12px clamp(14px, 4vw, 56px) 0; padding: 12px 16px; border: 1px solid var(--error);
+  background: rgba(236, 142, 126, .08); color: #FFD9D1; }
+.creator-alert ul { margin: 6px 0 0; padding-left: 18px; }
+.linkish { min-height: 0; padding: 2px 0; background: none; border: 0; color: #FFD9D1; text-decoration: underline; text-align: left; font: inherit; }
+.creator-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px clamp(14px, 4vw, 56px) 32px; }
+.creator-step { max-width: 72rem; margin: 0 auto; display: grid; gap: 18px; }
+.creator-step > h3 { margin: 0; font: 600 30px/1.1 var(--font-display); }
+.step-lede { margin: -8px 0 0; max-width: 52rem; color: var(--on-surface-variant); font-size: 16px; line-height: 1.5; }
+.creator-foot { display: flex; align-items: center; gap: 14px; padding: 12px clamp(14px, 4vw, 56px);
+  border-top: 1px solid var(--outline-variant); background: rgba(13, 11, 10, .96); }
+.creator-foot #character-feedback { flex: 1; margin: 0; color: var(--secondary); font-size: 14px; }
+.creator-foot button { min-height: 3rem; padding-inline: 26px; font-size: 15px; }
+
+.field { display: grid; gap: 8px; min-width: 0; }
+.field > label, .field-label, .field-pair label { font: 600 13px/1.3 var(--font-label); letter-spacing: .06em; color: var(--on-surface-variant); text-transform: none; }
+.field input:not([type=checkbox]), .field textarea, .creator textarea { font: 400 17px/1.5 var(--font-body); color: var(--on-surface);
+  background: rgba(13, 11, 10, .9); border: 1px solid var(--line-strong); border-radius: 3px; padding: 10px 12px; width: 100%; }
+.field textarea { resize: vertical; }
+.field.invalid > input, .field.invalid > textarea, .field.invalid .join-row input,
+.field.invalid > .choice-grid, label.invalid { border-color: var(--error) !important; box-shadow: 0 0 0 1px var(--error); }
+.field.invalid > .choice-grid { padding: 6px; }
+.field-error { margin: 0; color: var(--error); font: 600 14px/1.4 var(--font-label); }
+.field-error::before { content: "● "; }
+.field-hint, .creator-note { margin: 0; color: var(--on-surface-variant); font-size: 14px; }
+.field-group { display: grid; gap: 14px; padding: 14px; border-left: 2px solid var(--primary-container); background: rgba(20, 17, 15, .6); }
+.field-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 14px; }
+.creator-advice { margin: 0; padding: 10px 14px; border-left: 3px solid #E0B44C; background: rgba(224, 180, 76, .08); color: #F3DDA6; font-size: 15px; }
+
+/* Seçim kartı: kalın ad, küçük etiket, altında açıklama (native <select> yok). */
+.choice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 10px; }
+.choice-grid-tight { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
+.choice { display: grid; align-content: start; gap: 4px; min-height: 0; padding: 12px 14px; text-align: left; white-space: normal;
+  background: rgba(20, 17, 15, .88); border: 1px solid var(--outline-variant); border-radius: 3px; color: var(--on-surface);
+  text-transform: none; letter-spacing: 0; font: 400 14px/1.4 var(--font-body); cursor: pointer; transition: border-color .15s, background .15s; }
+.choice:hover:not(:disabled) { border-color: var(--primary-container); background: rgba(217, 170, 91, .06); }
+.choice.selected { border-color: var(--primary); background: rgba(217, 170, 91, .12); box-shadow: inset 0 0 0 1px var(--primary); }
+.choice:disabled { opacity: .38; cursor: not-allowed; }
+.choice-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.choice-title { font: 700 16px/1.25 var(--font-label); color: var(--on-surface); }
+.choice.selected .choice-title::before { content: "✓ "; color: var(--primary); }
+.choice-extra { font: 700 14px/1 var(--font-label); color: var(--primary); white-space: nowrap; }
+.choice-tag { font: 600 11px/1.3 var(--font-label); letter-spacing: .08em; text-transform: uppercase; color: var(--primary); }
+.choice-desc { color: var(--on-surface-variant); font-size: 14px; line-height: 1.45; }
+.pool-count { margin: 0; font: 600 14px/1 var(--font-label); color: var(--primary); }
+.skill-pool { display: grid; gap: 8px; }
+#magic-initiate { border: 1px solid var(--outline-variant); padding: 14px; display: grid; gap: 14px; }
+#magic-initiate-lists .creator-grid { display: grid; gap: 14px; grid-template-columns: 1fr; }
+#magic-initiate-lists label { display: grid; gap: 8px; font: 600 13px/1.3 var(--font-label); color: var(--on-surface-variant); text-transform: none; }
+
+/* Ability score: + / − ile, altta toplam ve değiştirici. */
+.budget-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+#point-budget { font: 700 18px/1 var(--font-label); color: var(--primary); }
+#point-budget[data-valid="false"] { color: var(--error); }
+.ability-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 10px; }
+.ability { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px; padding: 10px;
+  border: 1px solid var(--outline-variant); background: rgba(20, 17, 15, .88); text-transform: none; letter-spacing: 0; }
+.ability > span:first-child { grid-column: 1 / -1; font: 700 15px/1 var(--font-label); color: var(--on-surface); }
+.ability input { text-align: center; font: 700 22px/1 var(--font-label) !important; font-variant-numeric: lining-nums; padding: 6px 0 !important; -moz-appearance: textfield; }
+.ability input::-webkit-inner-spin-button, .ability input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.ability .stepper { min-height: 2.4rem; width: 2.4rem; padding: 0; font-size: 18px; }
+.ability-final { grid-column: 1 / -1; font: 600 13px/1 var(--font-label); color: var(--primary); }
+
+/* Uzun hikâye ekranı: geniş yazı alanı ve yanında soru listesi. */
+.story-layout { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; gap: 18px; align-items: start; }
+#creator-story { min-height: 22rem; font: 400 18px/1.65 var(--font-display) !important; }
+.story-meta { display: flex; gap: 12px; margin: 0; font-size: 13px; color: var(--on-surface-variant); }
+.story-prompts { padding: 14px; border: 1px solid var(--outline-variant); background: rgba(20, 17, 15, .7); }
+.story-prompts ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 8px; color: var(--on-surface-variant); font-size: 15px; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 14px !important; letter-spacing: 0 !important; }
+.ideas summary { cursor: pointer; color: var(--primary); font-size: 14px; }
+.ideas-theme { margin: 8px 0 0; font: 600 12px/1 var(--font-label); letter-spacing: .14em; text-transform: uppercase; color: var(--primary); }
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { min-height: 0; padding: 5px 10px; border-radius: 999px; font: 500 13px/1.2 var(--font-body); text-transform: none; letter-spacing: 0;
+  background: transparent; border: 1px solid var(--outline-variant); color: var(--on-surface-variant); }
+.chip:hover { border-color: var(--primary); color: var(--on-surface); }
+.summary-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 20px; margin: 0; font-size: 16px; }
+.summary-list dt { font: 700 14px/1.4 var(--font-label); color: var(--primary); }
+.summary-list dd { margin: 0; color: var(--on-surface); overflow-wrap: anywhere; }
+@media (max-width: 48rem) {
+  .story-layout { grid-template-columns: 1fr; }
+  .creator-foot { flex-wrap: wrap; }
+  .creator-foot #character-feedback { order: -1; flex-basis: 100%; }
+}
+
+/* Oyun ekranı: yazı kutusu DM anlatımının üstüne açılmaz, dock'un içinde durur;
+   DM düşünürken anlatım kutusu bunu söyler. */
+.voice-dock #writing { flex: 1 1 100%; }
+.voice-dock #writing[open] > .panel-content { position: static; width: 100%; max-height: none; box-shadow: none; margin-top: 6px; }
+body.dm-thinking .narration-body::after { content: "DM düşünüyor…"; display: block; margin-top: 10px;
+  font: italic 600 15px/1.3 var(--font-label); color: var(--primary); animation: crest 1.6s ease-in-out infinite; }
+
+/* Zar tepsisi (LB37): zar ızgarası, mod anahtarı, bonus, sonuç şeridi ve son atışlar. */
+.dice-tray-panel { display: grid; gap: 12px; }
+.dice-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.die-button { display: grid; justify-items: center; gap: 4px; min-height: 0; padding: 8px 2px 6px; border-radius: 3px;
+  background: rgba(20, 17, 15, .9); border: 1px solid var(--outline-variant); color: var(--on-surface-variant);
+  font: 700 13px/1 var(--font-label); text-transform: none; letter-spacing: .02em; }
+.die-button svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.4; }
+.die-button[aria-pressed="true"] { border-color: var(--primary); color: var(--primary); background: rgba(217, 170, 91, .1); }
+.dice-modes { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--outline-variant); }
+.dice-modes button { min-height: 2.4rem; border: 0; border-radius: 0; background: transparent; font: 600 13px/1 var(--font-label); text-transform: none; letter-spacing: 0; }
+.dice-modes button[aria-pressed="true"] { background: rgba(217, 170, 91, .14); color: var(--primary); box-shadow: inset 0 -2px 0 var(--primary); }
+.dice-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dice-controls label { display: flex; align-items: center; gap: 6px; margin: 0; font: 600 13px/1 var(--font-label); text-transform: none; letter-spacing: 0; color: var(--on-surface-variant); }
+.dice-controls input { width: 4.2rem; text-align: center; }
+#dice-roll-btn { flex: 1; min-height: 2.8rem; font-size: 15px; background: linear-gradient(180deg, #D9AA5B, #9B7233); color: var(--on-primary); border-color: #D9AA5B; }
+.dice-stage { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; gap: 12px; padding: 10px;
+  background: rgba(13, 11, 10, .9); border: 1px solid var(--outline-variant); border-radius: 3px; }
+#crystal-die-canvas { width: 120px; height: 120px; cursor: grab; touch-action: none; }
+#dice-tray-result { margin: 0; font: 600 15px/1.4 var(--font-label); color: var(--on-surface); }
+#dice-tray-total { display: block; font: 700 40px/1 var(--font-display); color: var(--on-surface); }
+.dice-stage.crit #dice-tray-total { color: #F2C25E; text-shadow: 0 0 18px rgba(242, 194, 94, .55); }
+.dice-stage.fumble #dice-tray-total { color: #E0604A; }
+.dice-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font: 500 13px/1.35 var(--font-label); color: var(--on-surface-variant); }
+.dice-history li:first-child { color: var(--on-surface); }
+#creator-next, #save-character { margin-left: auto; }
+.creator-foot #character-feedback:empty { display: block; }
+.creator > :not(.creator-body) { flex-shrink: 0; }
+.creator-alert { max-height: 30vh; overflow-y: auto; }
