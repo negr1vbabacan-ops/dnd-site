@@ -46,7 +46,7 @@ def speaker_note(name, card, *, with_habit=True):
     """Muhatabın kartından bu cevap için kısa oyunculuk notu; model uzun kartı değil bunu izliyor."""
     habit = f"Sözlü huy: {card['habit']}" if with_habit else "Sözlü huyunu bu cevapta kullanma, az önce duyuldu."
     return (
-        f"Bu cevapta {name} konuşuyor. Ritim: {card['rhythm']} {habit} "
+        f"Bu cevapta {name} konuşuyor; tırnak içinde en az bir kısa sözü olsun, yalnız jest yetmez. Ritim: {card['rhythm']} {habit} "
         f"Bilgi sınırı: {'; '.join(card['knows'])}. Bilmediği konu sorulursa açıklama yapmaz, bilmediğini kendi "
         f"üslubuyla söyler; sebep, mekanizma veya çözüm uydurmaz. Konu buna değerse kendi kesin inancı olarak "
         f"söylediği yanlış: {card['misbelief']} Bu notun cümlelerini aynen kullanma."
