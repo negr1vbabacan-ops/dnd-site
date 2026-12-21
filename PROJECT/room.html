@@ -17,6 +17,7 @@
   <script defer src="/room-prose.js"></script>
   <script defer src="/room-dice.js"></script>
   <script defer src="/room-survey.js"></script>
+  <script defer src="/room-data.js"></script>
   <script defer src="/room.js"></script>
 </head>
 <body>
@@ -89,6 +90,7 @@
         <div class="lobby-actions">
           <button type="button" id="lobby-ready" aria-pressed="false">Hazırım</button>
           <button type="button" id="lobby-start" class="button-primary" hidden disabled>Masayı aç</button>
+          <button type="button" id="lobby-data" data-open-data>Verilerim</button>
           <button type="button" id="lobby-leave">Masadan ayrıl</button>
         </div>
         <div id="lobby-leave-confirm" class="lobby-leave-confirm" role="group" aria-labelledby="lobby-leave-text" hidden>
@@ -453,6 +455,7 @@
                   <summary>Karakter kâğıdı</summary>
                   <dl id="character-stats"></dl>
                 </details>
+                <button type="button" id="party-data" data-open-data>Verilerim</button>
                 <button type="button" id="party-leave">Masadan ayrıl</button>
                 <div id="party-leave-confirm" class="lobby-leave-confirm" role="group" aria-labelledby="party-leave-text" hidden>
                   <p id="party-leave-text"></p>

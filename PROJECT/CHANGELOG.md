@@ -1,5 +1,9 @@
 # Değişiklik kaydı
 
+## 2026-12-21 · Oyuncu verisini dışa aktarma ve silme
+
+- **`player_data.py` + 6 rota + "Verilerim" penceresi:** oyuncu kendi verisini JSON/Markdown indirir ve siler (onay sözcüğü, silmeden önce doğrulanmış otomatik yedek, savaşta reddedilir); masa sahibi kampanyayı (kendi görebildiği kadarıyla) indirir ve odayla birlikte siler (tek işlem, sonunda kalıntı doğrulaması, hata olursa geri sarılır). DM sırları ve başka koltukların verisi hiçbir dışa aktarıma girmez (tohumlu sızıntı testleri). `SurveyLog.forget` anket satırlarını atomik siler; `PLAYTEST_LOGS/dm_turns.jsonl` oyuncuya bağlanamadığı için kapsam dışı. Ayrıntı: `PROJECT/PLAYER_DATA.md`. Testler: `test_player_data.py` (17), `room-data.test.cjs`, gerçek Chromium e2e `--only data`.
+
 ## 2026-12-21 · DM uydurma sayı, olay ve isim denetimi (yol haritası 3.9–3.11)
 
 - **Canonical world pack (YH12):** `WORLDS/vaelthar/CANON.md` (oyuncuya açık, elle yazılan tek tablo) + `PUBLIC_LORE.md` + `v4_world_lore.py` + `NPC_PROFILES.json` + sahne kişilerinden `python tools/build_world_pack.py` ile `world_pack.json` üretilir (kararlı id, `hard|soft` canon, `public|clue` reveal, `world_version`). Aynı id'de farklı bölge, ad çakışması, hard kayıtta emekli/sır sözcük, PUBLIC_LORE merkez/yıl çelişkisi üretimi durdurur. Sır ve emekli adlar pakete yazılmaz (`eval_adapter` tek kaynak).

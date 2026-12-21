@@ -90,6 +90,39 @@ class SurveyLog:
                     handle.write(json.dumps(row, ensure_ascii=False) + "\n")
         return row
 
+    def forget(self, *, room: str, seat: str | None = None) -> int:
+        """Oyuncunun (``seat``) ya da tüm odanın anket satırlarını siler; silinen sayısını verir.
+
+        Dosya atomik yeniden yazılır (geçici dosya + replace). Okunamayan/yeni biçimli
+        satırlar olduğu gibi korunur: yanlışlıkla başkasının verisi silinmez."""
+        def mine(row):
+            return isinstance(row, dict) and row.get("room") == room and (seat is None or row.get("seat") == seat)
+
+        with self._lock:
+            if self.path is None:
+                kept = [row for row in self._memory if not mine(row)]
+                removed, self._memory = len(self._memory) - len(kept), kept
+                return removed
+            try:
+                lines = self.path.read_text(encoding="utf-8").splitlines()
+            except FileNotFoundError:
+                return 0
+            kept, removed = [], 0
+            for line in lines:
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    row = None
+                if mine(row):
+                    removed += 1
+                else:
+                    kept.append(line)
+            if removed:
+                temp = self.path.with_suffix(self.path.suffix + ".tmp")
+                temp.write_text("".join(line + "\n" for line in kept), encoding="utf-8")
+                temp.replace(self.path)
+            return removed
+
     def rows(self) -> list[dict]:
         if self.path is None:
             return list(self._memory)

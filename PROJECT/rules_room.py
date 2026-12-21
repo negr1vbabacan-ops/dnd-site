@@ -162,6 +162,11 @@ class RulesRoom:
         row = db.execute("SELECT data FROM rules_encounters WHERE scope=?", (self._scope(scene),)).fetchone()
         return json.loads(row["data"]) if row else None
 
+    def fight_running(self, scene) -> bool:
+        with self.store._transaction() as db:
+            fight = self._load(db, scene)
+        return bool(fight and not fight["ended"])
+
     @staticmethod
     def _fresh(actor, sheet=None):
         sheet = sheet or SHEETS[actor]
