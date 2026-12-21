@@ -1,0 +1,20 @@
+{
+  "id": "GC-002",
+  "property": "kural_dogrulugu",
+  "title": "İki kez uydurma sayı: güvenli şablona düşer",
+  "steps": [
+    {
+      "player": "Geçidin ağzına bakıyorum.",
+      "model_reply": {
+        "narration": "DC on beş bir kontrol gerekecek, zar atılmalı.",
+        "intent": "action",
+        "target_id": null,
+        "allow_attack": false
+      },
+      "expect": {
+        "audit_retry": true,
+        "fallback": true
+      }
+    }
+  ]
+}

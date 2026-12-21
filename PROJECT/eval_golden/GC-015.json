@@ -1,0 +1,34 @@
+{
+  "id": "GC-015",
+  "property": "menu_yok",
+  "title": "Art arda üç tur: kalıp açılış ve menü yok",
+  "steps": [
+    {
+      "player": "Selma, nöbet kaçta bitiyor?",
+      "model_reply": {
+        "narration": "Selma çenesiyle doğuyu gösteriyor. \"Sabaha kadar.\"",
+        "intent": "npc_speech",
+        "target_id": "guard_selma",
+        "allow_attack": false
+      }
+    },
+    {
+      "player": "Darius, yorgun görünüyorsun.",
+      "model_reply": {
+        "narration": "Darius fenerin fitilini kısıyor. \"Gözlerim yanıyor ama dayanırım.\"",
+        "intent": "npc_speech",
+        "target_id": "companion_darius",
+        "allow_attack": false
+      }
+    },
+    {
+      "player": "Çanın ipine bakıyorum.",
+      "model_reply": {
+        "narration": "İpin ucu yıpranmış, son düğüm yeni atılmış gibi.",
+        "intent": "action",
+        "target_id": null,
+        "allow_attack": false
+      }
+    }
+  ]
+}

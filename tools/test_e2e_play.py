@@ -97,3 +97,31 @@ def test_fast_mode_isolates_real_providers(monkeypatch):
 def test_median_and_rss_helpers():
     assert e2e.median([5, 1, 3]) == 3 and e2e.median([]) == 0
     assert e2e.rss_mb() is None or e2e.rss_mb() > 0
+
+
+def test_quality_steps_add_golden_and_metric_categories(tmp_path, monkeypatch):
+    import metrics_panel
+
+    monkeypatch.setattr(metrics_panel, "TURNS_PATH", tmp_path / "yok-turns.jsonl")
+    monkeypatch.setattr(metrics_panel, "EVENTS_PATH", tmp_path / "yok-events.jsonl")
+    run = e2e.Run(tmp_path, "hızlı")
+    e2e.quality_steps(run)
+    card = {row["kategori"]: row for row in e2e.score_card(run.steps)}
+    assert card["Golden konuşmalar"]["adım"] == 20 and card["Golden konuşmalar"]["puan"] == 100
+    assert card["Metrikler"]["ölçülen"] == 0 and card["Metrikler"]["puan"] is None  # kayıt yok: puan uydurulmaz
+
+
+def test_quality_steps_metric_breach_is_a_warning_not_a_failure(tmp_path, monkeypatch):
+    import json
+    import metrics_panel
+
+    turns = tmp_path / "dm_turns.jsonl"
+    turns.write_text("\n".join(json.dumps({"duration_ms": 20000, "outcome": "ok", "provider": "p", "model": "m"})
+                               for _ in range(5)) + "\n", encoding="utf-8")
+    monkeypatch.setattr(metrics_panel, "TURNS_PATH", turns)
+    monkeypatch.setattr(metrics_panel, "EVENTS_PATH", tmp_path / "yok-events.jsonl")
+    run = e2e.Run(tmp_path, "hızlı")
+    e2e.quality_steps(run)
+    metric = {s.name: s for s in run.steps if s.category == "Metrikler"}
+    assert metric["DM tamamlanma"].status == e2e.WARN
+    assert not [s for s in run.steps if s.status == e2e.FAIL]

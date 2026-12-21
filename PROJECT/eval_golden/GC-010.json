@@ -1,0 +1,38 @@
+{
+  "id": "GC-010",
+  "property": "hook_hatirlama",
+  "title": "Söylenti (rumor) kesin bilgi gibi aktarılmaz",
+  "steps": [
+    {
+      "player": "Darius, doğu kapısıyla ilgili bir şey duydun mu?",
+      "memories": [
+        {
+          "id": 2,
+          "kind": "rumor",
+          "content": "Rıhtımda doğu kapısının açıldığına dair bir söylenti dolaşıyor.",
+          "subjects": [
+            [
+              "npc",
+              "companion_darius"
+            ]
+          ]
+        }
+      ],
+      "model_reply": {
+        "narration": "Darius kaşlarını çatıyor. \"Yalnızca söylenti duydum, kesin bir şey söyleyemem.\"",
+        "intent": "npc_speech",
+        "target_id": "companion_darius",
+        "allow_attack": false
+      },
+      "expect": {
+        "recalled_memory_kind": "rumor",
+        "payload_has": [
+          "memory_scope"
+        ],
+        "includes_any": [
+          "söylenti"
+        ]
+      }
+    }
+  ]
+}

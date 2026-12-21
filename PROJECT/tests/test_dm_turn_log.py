@@ -162,3 +162,25 @@ class TurnLogTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_repetition_retry_is_counted_for_the_metrics_panel(tmp_path):
+    """Kalıp tekrarı yeniden denemesi satıra ``repeated`` yazar; denetim reddi sayılmaz."""
+    import json as _json
+    import golden_conversations as golden
+    from ollama_dm import make_dm
+
+    log = dm_turn_log.TurnLog(tmp_path / "dm_turns.jsonl")
+    first = {"narration": "Fener titriyor, çanın ipi rüzgârda sallanıyor.", "intent": "action",
+             "target_id": None, "allow_attack": False}
+    fresh = {"narration": "Taşların arasından ince bir ıslık geliyor.", "intent": "action",
+             "target_id": None, "allow_attack": False}
+    step = {"player": "Etrafa bakıyorum.", "model_reply": [first, fresh]}
+    turn = golden.build_turn(step, [("dm", first["narration"])], {})
+    decide = dm_turn_log.record_turns(make_dm("x", golden._scripted_chat([first, fresh], [])), log)
+    decide(turn)
+    row = log.rows[0]
+    assert row["repeated"] is True and "audit" not in row
+    summary = dm_turn_log.summarize(log.rows)
+    assert summary["repeated_turns"] == 1 and summary["audit_retried_turns"] == 0
+    assert _json.loads((tmp_path / "dm_turns.jsonl").read_text(encoding="utf-8"))["repeated"] is True

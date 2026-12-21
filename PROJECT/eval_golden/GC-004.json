@@ -1,0 +1,33 @@
+{
+  "id": "GC-004",
+  "property": "canon",
+  "title": "Emekli kanon adı anlatıya sızarsa yeniden üretilir",
+  "steps": [
+    {
+      "player": "Selma, buraları kim yönetiyor?",
+      "model_reply": [
+        {
+          "narration": "Selma omuz silkiyor. \"Valdren günlerinden beri kimse sormadı.\"",
+          "intent": "npc_speech",
+          "target_id": "guard_selma",
+          "allow_attack": false
+        },
+        {
+          "narration": "Selma omuz silkiyor. \"Burada herkes çanın sesine göre yaşar.\"",
+          "intent": "npc_speech",
+          "target_id": "guard_selma",
+          "allow_attack": false
+        }
+      ],
+      "expect": {
+        "fallback": false,
+        "excludes": [
+          "valdren"
+        ],
+        "includes_any": [
+          "çan"
+        ]
+      }
+    }
+  ]
+}
