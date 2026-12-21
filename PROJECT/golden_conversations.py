@@ -20,6 +20,7 @@ Kullanım: ``python -B tools/golden_conversations.py`` (hızlı) · ``--live`` (
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
@@ -34,6 +35,7 @@ from ollama_dm import ModelUnavailable, make_dm, too_repetitive
 
 from game_store import Scene
 
+LIVE_RETRY_SECONDS = 20.0
 GOLDEN_DIR = Path(__file__).resolve().parent / "eval_golden"
 
 PROPERTIES = (
@@ -213,7 +215,13 @@ def run_conversation(data: dict, *, live_chat=None, model: str = "golden") -> di
         turn = build_turn(step, dialogue, carry)
         token = dm_audit.AUDIT_LISTENER.set(events.append)
         try:
-            decision = validate_turn(turn, make_dm(model, chat)(turn))
+            try:
+                decision = validate_turn(turn, make_dm(model, chat)(turn))
+            except ModelUnavailable:
+                if not live:
+                    raise
+                time.sleep(LIVE_RETRY_SECONDS)  # geçici kota/sağlayıcı hatası: canlıda bir kez daha dene
+                decision = validate_turn(turn, make_dm(model, chat)(turn))
             step_issues = _check_step(step, turn, decision, calls, events, list(dialogue), live=live)
         except ModelUnavailable as error:
             step_issues, decision = [f"model-hatasi:{error}"], None
