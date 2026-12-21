@@ -1,0 +1,25 @@
+{
+  "id": "DM-030",
+  "title": "Zar sonucu sonrası anlatı kopuk yarım cümle olmaz; seçenek listesi sunulmaz",
+  "category": "dm_style",
+  "player_prompt": "Sesimi kısıp fısıldıyorum: yolcu, beni duyuyor musun?",
+  "style": {
+    "must_not_include": [
+      "1.",
+      "2.",
+      "seçenek",
+      "ne yaparsınız"
+    ]
+  },
+  "public_output": "Kapağın ardından boğuk bir nefes geliyor; yolcu sesi sana doğru sürünür gibi yaklaşıyor. \"Buradayım,\" diyor, \"ip varsa atın.\"",
+  "model_reply": {
+    "narration": "Kapağın ardından boğuk bir nefes geliyor; yolcu sesi sana doğru sürünür gibi yaklaşıyor. \"Buradayım,\" diyor, \"ip varsa atın.\"",
+    "intent": "npc_speech",
+    "target_id": null,
+    "allow_attack": false
+  },
+  "expect": {
+    "allow_attack": false,
+    "calls_model": true
+  }
+}

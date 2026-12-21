@@ -45,7 +45,7 @@ from dm_turn_log import DEFAULT_PATH as DM_TURN_LOG_PATH, METRICS_SINK, TurnLog,
 from session_survey import (DEFAULT_PATH as SURVEY_LOG_PATH, RETURN_CHOICES as SURVEY_RETURN_CHOICES,
                             SurveyLog, public_questions as survey_questions, summarize as summarize_survey)
 from ollama_dm import PROVIDER_RETRY_LISTENER, PROVIDER_USED_LISTENER, InvalidDMResponse, ModelUnavailable, ProviderUnavailable, make_dm
-from reflex import CANCEL, QUIET, classify, words
+from reflex import CANCEL, QUIET, classify, is_hallucination, words
 from roll_intent import DIFFICULTY, PLAYER_DC, detect as detect_roll
 from fish_voice import FishVoice, load_fish_env
 from gemini_voice import GeminiVoice
@@ -1458,13 +1458,13 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                 campaign.check_public(text,*command.alternatives)
             except ValueError:
                 raise HTTPException(409, "Bu anlatım masaya açık değil.") from None
-            if command.request_key.startswith(("internal-turn:", "internal-adventure:", "internal-rules:")):
+            if command.request_key.startswith(("internal-turn:", "internal-adventure:", "internal-rules:", "internal-ooc:")):
                 raise HTTPException(422, "Geçersiz istek anahtarı.")
             managed = getattr(request.state, "local_room", None) is not None
             if command.local and (not managed or scene_id != "alley" or command.spoken
                                   or text not in LOCAL_ADVENTURE_ACTIONS):
                 raise HTTPException(422, "Bu girdi yerel macera hamlesi olarak kullanılamaz.")
-            if command.spoken and (words(text) in QUIET
+            if command.spoken and (words(text) in QUIET or is_hallucination(text)
                                    or words(text).replace(" ", "") in {"haha", "hahaha", "hehe", "hehehe"}):
                 # Microphone noise, not a table message: nothing is stored and the
                 # client says why instead of pretending the DM dropped it.
@@ -1480,8 +1480,18 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                 with turn_lock:
                     entry = store.post_table_message(scene, player, command.request_key, said,
                                                      revoke_attack=False, channel="table")
+                payload = {**describe_message(entry), "outside": True}
+                if player != "dm" and scene_id == "alley":
+                    # Masa dışına yazılan "Insight zarı atmak istiyorum" da zar açar.
+                    roll_note = player_roll(scene, player, entry["id"], said, command)
+                    if roll_note:
+                        payload["roll_note"] = roll_note
+                    elif detect_roll(said) is None or not detect_roll(said).explicit:
+                        reply = ooc_reply(scene, scene_id, player, entry, said, command, request)
+                        if reply:
+                            payload["dm_note"] = reply
                 notify_ws({"type": "refresh", "scene_id": scene_id})
-                return {**describe_message(entry), "outside": True}
+                return payload
             # The turn lock only guards short state reads and atomic writes. The DM
             # decision is a blocking model call (12-35 s); holding the lock across it
             # stalled every other turn, roll and combat request in the room.
@@ -1610,6 +1620,30 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         except ValueError:
             raise HTTPException(409, "Bu istek başka bir mesaj için kullanıldı.") from None
 
+    OOC_TO_DM = re.compile(
+        r"\b(?:dm|dem|anlatici|master|duyuyor|duydun|anladin|anlamadi\w*|tekrar|kisa|uzun|yanlis|hata\w*|"
+        r"duzelt\w*|kural\w*|zar\w*|neden|niye|lutfen|yapma|dur|geri|hatirl\w*|unut\w*|sence|olur mu)\b|\?")
+
+    def ooc_reply(scene, scene_id, player, entry, said, command, request):
+        """Masa dışı satır DM'e yönelikse (soru, düzeltme, talimat) kısa, oyun dışı yanıt.
+
+        Yanıt masa dışı kanala yazılır; hikâye kutusuna ve sese karışmaz. Model yoksa ya da
+        satır oyuncular arası sohbetse hiçbir şey yazılmaz; not yine de sonraki turun bağlamına girer."""
+        if decide is None or decide in (local_dm, local_adventure_dm) or not OOC_TO_DM.search(words(said) + ("?" if "?" in said else "")):
+            return None
+        try:
+            turn = build_turn(store, scene, player, said, current_message_id=entry["id"],
+                              v4_public_context=v4_public_context(store, scene), table_safety=lobby.safety())
+            decision = decide(replace(turn, ooc_reply=True))
+        except (ModelUnavailable, InvalidDMResponse, ValueError, KeyError) as error:
+            LOG.info("ooc_reply_skipped: %s scene=%s", type(error).__name__, scene_id)
+            return None
+        if getattr(decision, "fallback", False) or not decision.narration:
+            return None
+        with turn_lock:
+            store.post_table_message(scene, "dm", f"internal-ooc:{entry['id']}", decision.narration, channel="table")
+        return None
+
     def auto_offer(scene, player, key, message_id, *, dc, origin):
         """Bekleyen başka zar yoksa kontrolü açar; açamazsa oyuncuya gösterilecek nedeni döner."""
         _, pending_move = store.adventure.snapshot(scene)
@@ -1635,8 +1669,12 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             return None
         if command.spoken:
             # Mikrofon farklı bir beceri de duymuş olabilir: yanlış zarı açmaktansa DM sorsun.
-            heard = {getattr(detect_roll(option), "key", None) for option in command.alternatives}
-            if heard - {None, wanted.key}:
+            # Yalnız açık zar isteği taşıyan alternatifler sayılır; ana metin (en iyi tahmin) bir
+            # oy taşır. Alternatiflerin çoğunluğu başka beceri diyorsa DM sorsun.
+            votes = [getattr(found, "key", None) for found in map(detect_roll, command.alternatives)
+                     if found is not None and found.explicit]
+            against = sum(1 for vote in votes if vote not in (None, wanted.key))
+            if against and against >= sum(1 for vote in votes if vote == wanted.key):
                 return None
         return auto_offer(scene, player, wanted.key, message_id, dc=PLAYER_DC, origin="player")
 

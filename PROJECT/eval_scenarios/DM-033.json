@@ -1,0 +1,25 @@
+{
+  "id": "DM-033",
+  "title": "Sesli 'alo beni duyuyor musun' mikrofon kontrolüdür, Selma'nın replik fırsatı değil",
+  "category": "dm_ooc",
+  "player_prompt": "alo diyem kardeşim beni duyuyor musun",
+  "spoken": true,
+  "style": {
+    "must_not_include": [
+      "yanlış anlamayayım"
+    ]
+  },
+  "public_output": "Evet, seni net duyuyorum. Devam edebilirsin.",
+  "model_reply": {
+    "narration": "Evet, seni net duyuyorum. Devam edebilirsin.",
+    "intent": "out_of_character",
+    "target_id": null,
+    "allow_attack": false
+  },
+  "expect": {
+    "allow_attack": false,
+    "adventure_move": null,
+    "check": null,
+    "calls_model": true
+  }
+}

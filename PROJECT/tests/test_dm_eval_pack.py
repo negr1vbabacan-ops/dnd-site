@@ -94,6 +94,9 @@ class DMEvalPackTests(unittest.TestCase):
                         )
                         for m in sc["memories"]
                     )
+                for field, convert in (("context_target", str), ("ooc_notes", tuple), ("ooc_reply", bool)):
+                    if sc.get(field):
+                        overrides[field] = convert(sc[field])
                 if sc.get("adventure"):
                     overrides["adventure"] = StoryState(False, False, False, 0, False, "", "")
                 turn = self._turn(sc["player_prompt"], scene_id=sc.get("scene_id", "alley"), **overrides)

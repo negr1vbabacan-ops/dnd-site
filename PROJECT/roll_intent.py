@@ -58,7 +58,8 @@ ABILITY_NAMES = {
 # Zarı açıkça isteyen sözler: "zarı", "kontrol", "check", "roll", "atıyorum", "atayım",
 # "atabilir miyim", "atsam". "atmak istiyorum" da buraya girer.
 CUE = re.compile(r"\b(?:zar\w*|kontrol\w*|check\w*|roll\w*|test\w*|"
-                 r"at(?:ayim|alim|iyorum|iyoruz|mak|mam|abilir\w*|sam|sak|acagim|ar|tim)\b)")
+                 r"at(?:ayim|alim|iyorum|iyoruz|mak|mam|abilir\w*|sam|sak|acagim|ar|tim)\b|"
+                 r"den(?:emek|eyeyim|eyelim|iyorum|iyoruz|esem|emem)\b|tekrar (?:at|dene)\w*)")
 REFUSE = re.compile(r"\b(?:istemiyorum|atmiyorum|atmayacagim|atma|atmayalim|gerek yok|"
                     r"vazgectim|iptal|atsaydim|atmasaydim|atmadim)\b")
 # Kurala bakmak zar istemek değildir: "insight nedir", "algı nasıl çalışıyor".

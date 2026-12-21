@@ -30,8 +30,10 @@ class DMStyleTests(unittest.TestCase):
         turn = TurnContext("Ne olur?", Scene("world", "campaign", "session", "alley"),
                            "Selma, hazır mısın?", False, None, (("dm", repeated), ("dm", repeated)))
         self.assertEqual(make_dm("fixture", chat)(turn).narration, repeated)
-        self.assertEqual(len(calls), 1)
+        # Aynı kalıp bir kez uyarıyla yeniden sorulur; ikinci yanıt yine aynıysa kabul edilir (döngü yok).
+        self.assertEqual(len(calls), 2)
         self.assertTrue(calls[0]["recent_narrator_repetitions"])
+        self.assertIn("retry_note", calls[1])
 
     def test_single_verified_recall_does_not_invent_the_items_location(self):
         fact = "Darius eski bir harita getireceğine söz verdi."
