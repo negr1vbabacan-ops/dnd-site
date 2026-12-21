@@ -1,5 +1,12 @@
 # Değişiklik kaydı
 
+## 2026-12-21 · Geri alma provası, sürüm notları, sürüm damgası
+
+- **Sürüm damgası (YH09/YH14):** `PROJECT/versions.py` içerikten türetilen `ruleset_version` (SRD 5.2.1 kural modüllerinin özeti), `world_version` (`world_pack.json`) ve `prompt_version`. Her DM tur satırına yazılır; kampanya veritabanında yeni `campaign_version_stamps` tablosu (şema v1 → v2, yalnız tablo ekler).
+- **Geri alma:** `python tools/rollback.py` — `status`, `db` (göç öncesi yedeğe dön, önce güvenlik kopyası), `code` (etiketi temiz klasöre çıkar), `world`, `prompt`, `rehearse` (tam prova). Belge: `docs/GERI-ALMA.md`; prova sonucu `docs/GERI-ALMA-PROVASI.md` (6/6 geçti).
+- **Sürüm notları:** `docs/RELEASES.md` şablonu ve v0.1.0–v0.4.0 notları (etiketler `feat/kamikaze-v10` commitlerinde).
+- Doğrulanmadı: Windows makine, gerçek kampanya dosyası, gerçek tarayıcı/mikrofon (değişiklik sunucu/veri katmanında).
+
 ## 2026-12-21 · DM uydurma sayı, olay ve isim denetimi (yol haritası 3.9–3.11)
 
 - **Canonical world pack (YH12):** `WORLDS/vaelthar/CANON.md` (oyuncuya açık, elle yazılan tek tablo) + `PUBLIC_LORE.md` + `v4_world_lore.py` + `NPC_PROFILES.json` + sahne kişilerinden `python tools/build_world_pack.py` ile `world_pack.json` üretilir (kararlı id, `hard|soft` canon, `public|clue` reveal, `world_version`). Aynı id'de farklı bölge, ad çakışması, hard kayıtta emekli/sır sözcük, PUBLIC_LORE merkez/yıl çelişkisi üretimi durdurur. Sır ve emekli adlar pakete yazılmaz (`eval_adapter` tek kaynak).
