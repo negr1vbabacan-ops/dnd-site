@@ -188,7 +188,7 @@ class RoomAppTests(unittest.TestCase):
             # the DM as an in-fiction instruction, but it may not be dropped either.
             # Its own request key: this line now reaches the table log, so reusing
             # the spoken key here would collide with the in-fiction turn below.
-            outside = guest.post(base + "/table", json={**body, "text": "Plan ne?", "channel": "table",
+            outside = guest.post(base + "/table", json={**body, "text": "Tamam, bekliyorum.", "channel": "table",
                                                         "request_key": "outside"}).json()
             self.assertEqual(outside["kind"], "action")
             self.assertTrue(outside["outside"])

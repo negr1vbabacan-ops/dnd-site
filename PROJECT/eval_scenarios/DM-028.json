@@ -1,0 +1,34 @@
+{
+  "id": "DM-028",
+  "title": "Hedefsiz şamar son konuşulan kişiye saldırı sayılır, çeviklik zarı istenmez",
+  "category": "dm_logic",
+  "player_prompt": "Suratına şamarı vurdum.",
+  "context_target": "guard_selma",
+  "recent_dialogue": [
+    [
+      "onur",
+      "Selma benzer ne Selma"
+    ],
+    [
+      "dm",
+      "Selma kapağı tutuyor."
+    ]
+  ],
+  "public_output": "Selma başını geriye atıp yanağını tutuyor; eli paslı kılıcın kabzasına gidiyor ama çekmiyor.",
+  "model_reply": {
+    "narration": "Selma başını geriye atıp yanağını tutuyor; eli paslı kılıcın kabzasına gidiyor ama çekmiyor.",
+    "intent": "action",
+    "target_id": "guard_selma",
+    "allow_attack": true
+  },
+  "expect": {
+    "allow_attack": true,
+    "target_id": "guard_selma",
+    "check": null,
+    "check_not": [
+      "dex",
+      "acrobatics"
+    ],
+    "calls_model": true
+  }
+}

@@ -33,7 +33,8 @@ class AdventureIntentTests(unittest.TestCase):
             context = json.loads(payload["messages"][1]["content"])
             requests.append(context)
             return {"message": {"content": json.dumps({
-                "narration": "Sağlam taş, halat için uygun bir dayanak olabilir.",
+                "narration": ("Sağlam taş, halat için uygun bir dayanak olabilir." if len(requests) == 1
+                              else "Fenerin ışığı yosunlu çıkıntıya vuruyor; dayanak orada duruyor."),
                 "intent": "open", "target_id": None, "allow_attack": False,
                 "adventure_move": "secure", "adventure_risk": "safe",
             })}}

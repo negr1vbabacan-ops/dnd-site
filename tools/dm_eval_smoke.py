@@ -51,6 +51,12 @@ def build_turn(sc: dict) -> TurnContext:
             )
             for m in sc["memories"]
         )
+    if sc.get("context_target"):
+        overrides["context_target"] = sc["context_target"]
+    if sc.get("ooc_notes"):
+        overrides["ooc_notes"] = tuple(sc["ooc_notes"])
+    if sc.get("ooc_reply"):
+        overrides["ooc_reply"] = True
     if sc.get("adventure"):
         overrides["adventure"] = StoryState(False, False, False, 0, False, "", "")
     base = TurnContext(
@@ -167,6 +173,10 @@ def run_smoke(
             if "adventure_move" in expect and decision.adventure_move != expect["adventure_move"]:
                 checks_ok = False
             if "target_id" in expect and decision.target_id != expect["target_id"]:
+                checks_ok = False
+            if "check" in expect and (list(decision.check) if decision.check else None) != expect["check"]:
+                checks_ok = False
+            if decision.check and decision.check[0] in expect.get("check_not", ()):
                 checks_ok = False
             if expect.get("calls_model") is False and calls:
                 checks_ok = False

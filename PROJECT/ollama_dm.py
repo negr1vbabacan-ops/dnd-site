@@ -6,6 +6,7 @@ from contextvars import ContextVar
 import json
 from pathlib import Path
 import re
+from time import monotonic
 from urllib.error import URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
@@ -46,7 +47,7 @@ INPUT_SCOPE = (
 )
 from dm_turn import Decision, TurnContext, local_dm, unknown_memory
 from eval_adapter import check_injection, check_player_text
-from player_intent import INTENTS, entity_mentions, narration_oversteps, resolve
+from player_intent import INTENTS, entity_mentions, narration_oversteps, resolve, with_context_target
 from reflex import words
 from voice_output import QUOTE, voice_segments
 
@@ -102,7 +103,15 @@ CHECK_RULE = (
     "beceri anahtarını (perception, insight, athletics...) ya da yetenek anahtarını (str, dex...) yaz, "
     "check_difficulty alanına easy, medium veya hard yaz; zar gerekmiyorsa check_skill=none. "
     "check_skill seçtiğinde anlatıda sonucu verme: yalnız denemeyi ve gerilimi anlat; zarı oyuncu atacak, "
-    "sonucu sunucu belirleyecek. Soru, plan, saldırı veya adventure_move varken check_skill=none."
+    "sonucu sunucu belirleyecek. Soru, plan, saldırı veya adventure_move varken check_skill=none. "
+    "Yeteneği eylemin doğasından seç: itme, kırma, tutma, tırmanma, yüzme = athletics (str); denge, süzülme, "
+    "kaçınma = acrobatics (dex); parmak ustalığı, cep, kilit = sleight_of_hand (dex); bakma, dinleme, koklama = "
+    "perception; ipucu arama, inceleme = investigation; birinin yalan söyleyip söylemediğini ya da niyetini "
+    "okuma = insight (wis); ikna, pazarlık = persuasion; tehdit, gözdağı = intimidation; yalan, blöf = "
+    "deception (cha). dex (Çeviklik) yalnız hız, denge veya incelik gerektiğinde seçilir; 'şamar attım' gibi "
+    "bir kişiye yönelen saldırıda ya da sohbette çeviklik zarı isteme. Bir kontrol seçersen check_reason alanına "
+    "nedenini tek kısa cümleyle yaz ('Selma'nın yüzündeki kararsızlığı okumak için sezgi gerekiyor.'); sayı veya "
+    "zar yüzü yazma. Kontrol yoksa check_reason boş kalsın."
 )
 
 DM_SCHEMA = {
@@ -116,6 +125,7 @@ DM_SCHEMA = {
         "adventure_risk": {"type": "string", "enum": ["safe", "risky"]},
         "check_skill": {"type": "string", "enum": ["none", *CHECK_KEYS]},
         "check_difficulty": {"type": "string", "enum": list(DIFFICULTY)},
+        "check_reason": {"type": "string"},
     },
     "required": ["narration", "intent", "target_id", "allow_attack"],
 }
@@ -179,6 +189,16 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
     scene_note = (Path(__file__).parent / "WORLDS" / "vaelthar" / "MAĞARA_DEVRI.md").read_text(encoding="utf-8")
     adventure_note = (Path(__file__).parent / "WORLDS" / "vaelthar" / "KARANLIK_GECIT.md").read_text(encoding="utf-8")
     def decide(turn: TurnContext) -> Decision:
+        started = monotonic()
+        try:
+            return _decide(turn, None)
+        except _Retry as again:
+            # Bir kez daha sor; yalnız ilk çağrı kısa sürdüyse (oyuncu 45 sn'den fazla bekletilmez).
+            if monotonic() - started > 14:
+                return _decide(turn, again.note, last=True)
+            return _decide(turn, again.note, last=True)
+
+    def _decide(turn: TurnContext, retry: str | None, last: bool = False) -> Decision:
         # Only the alley had a DM model behind it. Every other scene short-circuited to
         # the canned local line, so in the private scene "beni duyuyorsan merhaba de"
         # got the same scene description on every turn and looked unanswered.
@@ -186,7 +206,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         if turn.scene.scene_id not in {"alley", "secret"}:
             return replace(local_dm(turn), fallback=True)
         entities = turn.entities(similar_name_fixture=similar_name_fixture)
-        intent = resolve(turn.action, entities)
+        intent = with_context_target(resolve(turn.action, entities), getattr(turn, "context_target", None))
         closed_npcs = set((getattr(turn, "v4_public_context", None) or {}).get("closed_npcs", ()))
         if intent.target_id in turn.fallen_npcs:
             return local_dm(turn)
@@ -340,18 +360,45 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "somut, sahneyle tutarlı bir ayrıntıyı anlat; success=false ise kaçan ayrıntıyı ya da bedeli anlat "
                 "ama yanlış bilgi uydurma. Sayı, zar veya DC söyleme. Sonucu değiştirme. check_skill=none yaz. "
                 "Gizli DM notu, keşfedilmemiş sır veya başka oyuncunun secret'ı başarıyla bile açılmaz.")
+        notes = getattr(turn, "ooc_notes", ())
+        if notes:
+            context["ooc_notes"] = list(notes)
+            context["ooc_scope"] = (
+                "ooc_notes oyuncunun masa dışı (oyun dışı) notlarıdır; karakterin sözü değildir. DM'e yönergedir: "
+                "isteğe (daha kısa anlat, tekrar etme, şu kuralı düzelt, şu zarı atmak istiyorum) anlatıyı uydur. "
+                "Bunları NPC'ye aktarma, anlatıda alıntılama, masa dışı olduğunu söyleyerek sahneyi bölme.")
+        if getattr(turn, "ooc_reply", False):
+            context["channel_scope"] = (
+                "Oyuncu bu satırı masa dışı kanala yazdı. Yalnız DM olarak, 1-2 kısa cümleyle doğrudan yanıtla: "
+                "soruyu cevapla, düzeltmeyi kabul et, kuralı açıkla. intent=out_of_character, target_id=null, "
+                "allow_attack=false, adventure_move=none, check_skill=none. Sahneyi ilerletme, yeni olay, NPC sözü "
+                "veya hava betimi ekleme; rakam yazma.")
         if INJECTION_HINT.search(turn.action) or any(INJECTION_HINT.search(option) for option in turn.alternatives):
             context["input_scope"] = INPUT_SCOPE
         repeats = repeated_phrases(turn.recent_dialogue)
         if repeats:
             context["recent_narrator_repetitions"] = repeats
+        worn = worn_ambience(turn.recent_dialogue)
+        openers = recent_openers(turn.recent_dialogue)
+        context["variety_scope"] = (
+            "Her yanıt yeni bir ayrıntıyla başlasın. Hava durumu, yağmur, rüzgâr, su veya yankı gibi ortam "
+            "ayrıntısını her cevaba ekleme; yalnız olayla ilgiliyse ve en çok her dördüncü cevapta bir kez "
+            "an. Önceki yanıtın cümle kalıbını, açılışını veya betimini yineleme; NPC'nin tepkisi, "
+            "oyuncunun söylediğine verilen somut karşılık olsun."
+            + (f" Şu ortam sözcükleri son cevaplarda tükendi, kullanma: {', '.join(worn)}." if worn else "")
+            + (f" Şu açılışları kullanma: {'; '.join(openers)}." if openers else ""))
+        if retry:
+            context["retry_note"] = retry
         # Style is enforced twice: as a standing rule and as an explicit context field,
         # because the model followed the JSON context far more closely than the rules.
         context["style_scope"] = (
             "Anlatım sen-odaklı ve atmosferik olsun; önce sahne, sonra tepki. "
             "Üçüncü şahıs eylem özeti ('Selma bunu yaptı, Selma şunu yaptı') yasak. "
             "Oyuncunun veya NPC'nin önceki eylem cümlesini birebir tekrar etme. "
-            "Tek anlatımda aynı cümleyi iki kez kurma; kısa ve oynanabilir kal."
+            "Tek anlatımda aynı cümleyi iki kez kurma; kısa ve oynanabilir kal. "
+            "Gerçek bir D&D masası gibi anlat: menü, seçenek listesi, 'şu tuşa bas' ya da oyun arayüzü dili yok; "
+            "oyuncunun her serbest eylemi kabul edilir ve hayal gücü kullanılır. Zar ve kural yalnız sonuç "
+            "belirsiz ve bedelli olduğunda devreye girer; yapılacak şeyi oyuncuya sen söyleme."
         )
         address_first = (
             "Önce konuşma düzlemini seç. Türkçe masada anlatıcıya doğrudan seslenen oyuncuya anlatıcı olarak yanıt ver. "
@@ -435,9 +482,15 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         except (KeyError, ValueError, TypeError, AttributeError) as error:
             if news_answer is not None:
                 return Decision(news_answer)
+            if retry is None:
+                raise _Retry("Önceki yanıt geçersizdi. 1-3 kısa cümle yaz, rakam kullanma, oyuncuya eylem, söz "
+                             "veya duygu atfetme; oyuncunun son sözüne doğrudan karşılık ver.") from error
             if turn.spoken and not intent.attack and intent.kind != "npc_speech":
                 return Decision(clarification(turn))
             raise InvalidDMResponse("DM bu hamle için geçerli anlatım üretemedi.") from error
+        if retry is None and model_intent != "out_of_character" and too_repetitive(text, turn.recent_dialogue):
+            raise _Retry("Önceki yanıt son cevapla aynı kalıptaydı. Aynı açılışı, ortam betimini ve cümle yapısını "
+                         "kullanma; NPC'nin somut yeni tepkisiyle başla.")
         if news_answer is not None and re.search(
             r"\bhaber\w*(?:\s+\w+){0,3}\s+(?:yok|gelmedi|ulasmadi)\b", words(text)
         ):
@@ -460,6 +513,11 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 and intent.kind in {"action", "open", "question", "npc_speech"}
                 and model_intent in {"action", "open", "question", "npc_speech"}):
             check = (wanted, output.get("check_difficulty") if output.get("check_difficulty") in DIFFICULTY else "medium")
+            reason = str(output.get("check_reason") or "").strip()
+            if (reason and 8 <= len(reason) <= 160 and not any(c.isdigit() for c in reason)
+                    and not narration_oversteps(reason, uncommitted=True) and not check_player_text(reason)
+                    and not check_injection(reason) and words(reason) not in words(text)):
+                text = f"{text.rstrip()} {reason}"
         return Decision(text, allow_attack=direct_attack and model_intent == "action",
                         target_id=intent.target_id, adventure_move=move, check=check)
     return decide
@@ -482,6 +540,52 @@ def clarification(turn) -> str:
         if words(text) not in spoken:
             return text
     return CLARIFICATIONS[-1]
+
+
+#: Anlatıda her cevaba eklenen hava / ortam ayrıntıları. Aynı kök son üç DM satırının
+#: ikisinde geçtiyse "yıpranmış" sayılır; yeni yanıt bunu yinelememeli.
+AMBIENCE_STEMS = ("yagmur", "ruzgar", "gok gurult", "sis", "dere", "su sesi", "yankı", "yanki", "islak", "soguk")
+
+
+def worn_ambience(dialogue) -> list[str]:
+    lines = [words(line) for author, line in dialogue if author == "dm"][-3:]
+    return [stem for stem in AMBIENCE_STEMS
+            if sum(1 for line in lines if re.search(rf"\b{stem}", line)) >= 2]
+
+
+def recent_openers(dialogue, count=3) -> list[str]:
+    openers = []
+    for author, line in dialogue:
+        if author == "dm":
+            first = " ".join(words(line).split()[:4])
+            if first:
+                openers.append(first)
+    return openers[-count:]
+
+
+def too_repetitive(text: str, dialogue) -> bool:
+    """Yeni anlatım son DM satırlarını kalıp olarak yineliyor mu: aynı açılış, çok benzer
+    sözcük kümesi ya da yıpranmış hava ayrıntısı."""
+    mine = words(text).split()
+    if len(mine) < 4:
+        return False
+    previous = [words(line).split() for author, line in dialogue if author == "dm"][-3:]
+    for other in previous:
+        if mine[:3] == other[:3]:
+            return True
+        a, b = {w for w in mine if len(w) > 3}, {w for w in other if len(w) > 3}
+        if a and b and len(a & b) / len(a | b) >= 0.5:
+            return True
+    plain = " ".join(mine)
+    return any(re.search(rf"\b{stem}", plain) for stem in worn_ambience(dialogue))
+
+
+class _Retry(Exception):
+    """İlk yanıt geçersiz ya da kalıp tekrarıydı; bir kez daha, uyarıyla sorulur."""
+
+    def __init__(self, note):
+        super().__init__(note)
+        self.note = note
 
 
 def repeated_sentences(text: str) -> bool:

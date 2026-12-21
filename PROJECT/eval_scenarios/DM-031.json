@@ -1,0 +1,26 @@
+{
+  "id": "DM-031",
+  "title": "Masa dışı: kısa anlat isteği DM'den kısa, oyun dışı yanıt alır",
+  "category": "dm_ooc",
+  "player_prompt": "bu kadar uzun anlatma lütfen, biraz daha kısa olsun",
+  "ooc_reply": true,
+  "style": {
+    "must_not_include": [
+      "yağmur",
+      "Selma"
+    ]
+  },
+  "public_output": "Tamam, bundan sonra daha kısa anlatacağım.",
+  "model_reply": {
+    "narration": "Tamam, bundan sonra daha kısa anlatacağım.",
+    "intent": "out_of_character",
+    "target_id": null,
+    "allow_attack": false
+  },
+  "expect": {
+    "allow_attack": false,
+    "adventure_move": null,
+    "check": null,
+    "calls_model": true
+  }
+}

@@ -13,7 +13,7 @@ from memory_store import EntityRef, MemoryRecord, terms
 from npc_profiles import active_profiles
 from reflex import words
 from rules_room import ABILITIES
-from player_intent import Intent, resolve, scene_entities
+from player_intent import Intent, recent_target, resolve, scene_entities, with_context_target
 from roll_intent import RollRequest, detect as detect_roll
 
 
@@ -50,6 +50,12 @@ class TurnContext:
     pending_check: dict | None = None
     #: Az önce motorun çözdüğü kontrol: {"label", "success", "natural"}. DM buna uyar.
     resolved_check: dict | None = None
+    #: Oyuncunun son konuştuğu kişi: "tokat attım" gibi hedefsiz saldırıyı ona bağlar.
+    context_target: str | None = None
+    #: Oyuncunun masa dışı (OOC) kanalına yazdığı son notlar; oyun içi söz değildir.
+    ooc_notes: tuple[str, ...] = ()
+    #: True: bu çağrı masa dışı kanalındaki satıra yanıt; DM kısa ve oyun dışı yanıt verir.
+    ooc_reply: bool = False
 
     def entities(self, *, similar_name_fixture=False):
         entities = scene_entities(self.scene.scene_id, self.target_fallen, similar_name_fixture=similar_name_fixture)
@@ -59,7 +65,7 @@ class TurnContext:
 
     @property
     def intent(self) -> Intent:
-        return resolve(self.action, self.entities())
+        return with_context_target(resolve(self.action, self.entities()), self.context_target)
 
     def asks_for_recall(self, intent: Intent) -> bool:
         return (intent.kind == "npc_speech" and bool(re.search(
@@ -71,6 +77,18 @@ class TurnContext:
         return not self.memories and self.asks_for_recall(intent)
 
 
+def ooc_notes_for(history, player) -> tuple[str, ...]:
+    """Oyuncunun masa dışı notları, son iki DM anlatımından bu yana (en çok 3).
+
+    Bunlar DM'e yönergedir ("kısa anlat", "o zarı yanlış açtın"); oyun içi söz sayılmaz."""
+    dm_lines = [entry["id"] for entry in history
+                if entry["author"] == "dm" and entry.get("channel", "character") != "table"]
+    floor = dm_lines[-2] if len(dm_lines) >= 2 else 0
+    notes = [entry["text"] for entry in history
+             if entry["id"] > floor and entry.get("channel") == "table" and entry["author"] == player]
+    return tuple(note[:300] for note in notes[-3:])
+
+
 def build_turn(store: GameStore, scene: Scene, player: str, action: str, *, memory_budget=1050,
                spoken=False, alternatives=(), current_message_id=None,
                v4_public_context=None, table_safety=None) -> TurnContext:
@@ -78,7 +96,11 @@ def build_turn(store: GameStore, scene: Scene, player: str, action: str, *, memo
     history = store.table_messages(scene, player)
     health = store.combat_status(scene, player)
     entities = scene_entities(scene.scene_id, state["hp"] == 0)
-    intent = resolve(action, entities)
+    channel_lines = [entry for entry in history if entry["id"] != current_message_id]
+    own_lines = [entry["text"] for entry in channel_lines
+                 if entry["author"] == player and entry.get("channel", "character") != "table"]
+    context_target = recent_target(own_lines[-4:], entities)
+    intent = with_context_target(resolve(action, entities), context_target)
     odds = (store.dm_attack_odds(scene, intent.target_id, player=player)
             if intent.attack and intent.target_id in health else None)
     if not intent.attack and state["can_attack"]:
@@ -130,6 +152,8 @@ def build_turn(store: GameStore, scene: Scene, player: str, action: str, *, memo
                      if pending and pending["player"] == player else None)
     return TurnContext(
         question="Bu duruma göre şu an ne yapılmalı?",
+        context_target=context_target,
+        ooc_notes=ooc_notes_for(channel_lines, player),
         scene=scene,
         action=action,
         target_fallen=state["hp"] == 0,

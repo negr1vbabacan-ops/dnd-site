@@ -1,0 +1,38 @@
+{
+  "id": "DM-029",
+  "title": "Hava cümlesi her cevaba eklenmez: yıpranmış yağmur/su sesi kullanılmaz",
+  "category": "dm_variety",
+  "player_prompt": "Selma, kapağı sen mi tutuyorsun?",
+  "style": {
+    "must_not_include": [
+      "yağmur",
+      "rüzgâr",
+      "yankı"
+    ]
+  },
+  "recent_dialogue": [
+    [
+      "onur",
+      "Selma benzer ne Selma"
+    ],
+    [
+      "dm",
+      "Yağmurun taşı döven sesi sürerken Selma sana döner. \"Soru sormayı bırak,\" der."
+    ],
+    [
+      "dm",
+      "Yağmur damlaları demir kapakta ritim tutarken Selma kollarını kavuşturur."
+    ]
+  ],
+  "public_output": "Selma omzunu kapağa dayayıp çenesiyle halkayı gösteriyor. \"Tutan ben değilim, paslı menteşe,\" diyor.",
+  "model_reply": {
+    "narration": "Selma omzunu kapağa dayayıp çenesiyle halkayı gösteriyor. \"Tutan ben değilim, paslı menteşe,\" diyor.",
+    "intent": "npc_speech",
+    "target_id": "guard_selma",
+    "allow_attack": false
+  },
+  "expect": {
+    "allow_attack": false,
+    "calls_model": true
+  }
+}

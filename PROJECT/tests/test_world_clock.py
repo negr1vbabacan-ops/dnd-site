@@ -127,10 +127,12 @@ class WorldClockTests(unittest.TestCase):
         self.assertTrue(any("Bakır çanın" in record["content"] for record in resumed["recalled_memory"]))
 
     def test_open_adventure_accepts_a_courier_mention_inside_the_correct_npc_replay(self):
-        replies = iter((
-            'Selma başını kaldırıyor. “Uyarıyı değirmen işçisi duymuş.”',
-            'Selma sustu. Değirmen işçisi, “Burada kimseyi görmedim,” diyor.',
-        ))
+        # Geçersiz yanıt bir kez uyarıyla yeniden sorulur: ikinci deneme de aynı geçersiz yanıtı verir.
+        def replies_gen():
+            yield 'Selma başını kaldırıyor. “Uyarıyı değirmen işçisi duymuş.”'
+            while True:
+                yield 'Selma sustu. Değirmen işçisi, “Burada kimseyi görmedim,” diyor.'
+        replies = replies_gen()
         def chat(_request):
             return {"message": {"content": json.dumps({
                 "narration": next(replies), "intent": "npc_speech",

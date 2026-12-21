@@ -49,6 +49,10 @@ INTENTS = ("question", "action", "hypothetical", "planning", "npc_speech",
 OOC = re.compile(r"^\s*(?:\(?ooc\)?\b|oyun dışı\b|masa dışı\b)", re.IGNORECASE)
 ATTACK = re.compile(r"\b(?:saldiriyor(?:um|uz)|saldiriyo[mz]|saldirdim)\b")
 STRIKE = re.compile(r"\b(?:vuruyor(?:um|uz)|vuruyo[mz]|vurdum)\b")
+# "Suratına şamar vurdum", "tokat attım": açıkça fiziksel saldırı; hedef sözde geçmese de
+# son konuşulan kişi hedef sayılır (``with_context_target``).
+BLOW = re.compile(r"\b(?:samar\w*|tokat\w*|yumruk\w*|tekme\w*)\b[^.!?]*\b"
+                  r"(?:vur\w*|at(?:iyorum|tim|ti|iyoruz)|indir\w*|patlat\w*|cak\w*|yapistir\w*)\b")
 DECLARED = re.compile(r"\b\w+(?:yorum|yoruz|yom|yoz)\b")
 CORRECTION = re.compile(r"\b(?:vazgectim|hayir demek istedigim|duzeltiyorum|saldirmiyorum|vurmuyorum)\b")
 QUESTION = re.compile(r"\b(?:mi|mu|nasil|nedir|nerede|kim|neden|ne olur|mumkun|duyarlar|duyulur)\b")
@@ -94,7 +98,7 @@ def resolve(raw: str, entities: tuple[Entity, ...]) -> Intent:
     first = mentions[0].id if mentions else None
     first_word = words(mentions[0].name) if mentions else ""
     candidates = [item for item in mentions if item.id in NPC_TARGETS or item.id in {DEFAULT_TARGET, "rescuer_selin"}]
-    is_attack = bool(ATTACK.search(phrase) or (candidates and STRIKE.search(phrase)))
+    is_attack = bool(ATTACK.search(phrase) or (candidates and STRIKE.search(phrase)) or BLOW.search(phrase))
     declared = DECLARED.search(phrase)
     if OOC.search(raw):
         return Intent("out_of_character")
@@ -129,6 +133,22 @@ def resolve(raw: str, entities: tuple[Entity, ...]) -> Intent:
     if declared:
         return Intent("action", first)
     return Intent("open", first)
+
+
+def recent_target(lines, entities) -> str | None:
+    """Oyuncunun en son söz ettiği saldırılabilir kişi (en yeni satırdan geriye)."""
+    for line in reversed(tuple(lines)):
+        for entity in entity_mentions(line, entities):
+            if entity.id in NPC_TARGETS or entity.id in {DEFAULT_TARGET, "rescuer_selin"}:
+                return entity.id
+    return None
+
+
+def with_context_target(intent: Intent, target_id: str | None) -> Intent:
+    """Hedefsiz saldırı ("tokat attım") son konuşulan kişiye bağlanır."""
+    if intent.attack and intent.target_id is None and target_id:
+        return Intent(intent.kind, target_id, attack=True)
+    return intent
 
 
 def narration_oversteps(text: str, *, uncommitted: bool = False) -> bool:
