@@ -1,5 +1,9 @@
 # Değişiklik kaydı
 
+## 2026-12-21 · Başlatıcı: ücretsiz hesap onayı kalıcı dosyadan okunur
+
+**Kök neden:** `tools/rehearsal_launcher.py` anahtarı ve `VAELTHAR_FREE_TIER` onayını yalnız eski bir özel dosyadan (`Documents\Codex\…\work\private\.env`) ya da ortam değişkeninden okuyordu; kullanıcının `PROJECT/.env`'e yazdığı satır hiç okunmuyordu, bu yüzden `BLOCKED` sürdü. Şimdi sırayla `PROJECT/.env`, kök `.env`, eski özel dosya okunur (ortam değişkeni hepsinden önce, ilk bulunan değer kazanır). Ayrıştırıcı `export` önekini, `KEY = value` boşluklarını, tırnağı, BOM'u ve `# not`u tanır. Ücretli hesap koruması aynen duruyor: onay hiçbir yerde yoksa sağlayıcı çağrılmaz; engel mesajı artık hangi dosyaya hangi satırın yazılacağını ve hangi dosyaların okunduğunu söyler (değer yazmaz).
+
 ## 2026-12-21 · Masa düzeltmeleri: STT toleransı, sürüm izi, Space, DM netleştirmesi
 
 **Kök neden (oynat/duraklat yok, Esc/Space işlemiyor, zar açılmıyor):** kullanıcının oynadığı klasörler (`vaelthar-ork`, `vaelthar-temiz`) PR 53 ve 54 birleşmeden önceki koddu; `room-prose.js`/`roll_intent.py` ya da yeni `room-voice.js` yoktu. Güncel kodda gerçek Chromium testinde (iki oyunculu masa, sahte ses dosyasıyla) oynat/duraklat/sürdür, "Tümünü göster", Space, Esc, metne tıklama ve "Insight zarı atmak istiyorum" çalışıyor. Bir daha aynı kaza olmasın diye: sunucu başlangıçta `Sürüm: <işaret> · dal@commit · klasör` yazar, ekranın sol altında soluk `masa-v3-… · dal@commit · klasör` görünür, `GET /api/build` aynısını verir (tam yol ve sır yok).

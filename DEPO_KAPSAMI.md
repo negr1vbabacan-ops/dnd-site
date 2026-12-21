@@ -42,7 +42,7 @@ bu tür adları engelliyor.
 | Eksik | Etkisi | Nasıl sağlanır |
 | --- | --- | --- |
 | `GEMINI_API_KEY` | Gemini DM/anlatım hattı devre dışı; yerel kurallar ve yerel Türkçe TTS çalışır | `.env.example` → `.env`, kendi anahtarınız |
-| `VAELTHAR_FREE_TIER=gemini` | Anahtar varsa başlatıcı onay olmadan **bilinçli olarak durur** (`BLOCKED`) | Ücretsiz kotalı hesap onayından sonra ortam değişkeni |
+| `VAELTHAR_FREE_TIER=gemini` | Anahtar varsa başlatıcı onay olmadan **bilinçli olarak durur** (`BLOCKED`) | Ücretsiz kotalı hesap onayından sonra `PROJECT/.env` içine `VAELTHAR_FREE_TIER=gemini` satırı (ya da ortam değişkeni); başlatıcı `PROJECT/.env`, kök `.env` ve eski özel dosyayı sırayla okur |
 | `PROJECT/art/*.png` | `/karanlik-gecit.png` ve `/oyuncu-portreleri.png` yolları 404 döner (arayüzde görsel boşluk) | Kendi görsellerinizi aynı adlarla `PROJECT/art/` altına koyun |
 | `PROJECT/REFERENCES/2026-12-08/V05.jpg` | `/scene-art.jpg` yolu 404 döner | Kendi sahne görselinizi aynı yola koyun |
 | Türkçe sistem ses paketi | `voice_output.speak_turkish` "No local Turkish voice" hatası verir | Windows Ayarlar → Dil → Türkçe konuşma paketi |

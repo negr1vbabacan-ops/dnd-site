@@ -114,6 +114,48 @@ class ProviderStatusTests(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             private = Path(tmp) / ".env"
             private.write_text('GROQ_API_KEY="q-file"\nOPENROUTER_API_KEY=\n', encoding="utf-8")
-            with patch.object(r, "PRIVATE_ENV", private), \
+            with patch.object(r, "env_files", return_value=[private]), \
                  patch.dict(r.os.environ, {"GEMINI_API_KEY": "g-env"}, clear=True):
                 self.assertEqual(r.load_provider_keys(), {"gemini": "g-env", "groq": "q-file"})
+
+
+class FreeTierConfirmationFileTests(unittest.TestCase):
+    """Kullanici VAELTHAR_FREE_TIER'i PROJECT/.env'e yazdi ama baslatici yalniz eski ozel dosyaya bakiyordu."""
+
+    def test_env_line_formats_the_user_may_type(self):
+        import tools.rehearsal_launcher as r
+        for line in ("VAELTHAR_FREE_TIER=gemini", "VAELTHAR_FREE_TIER = gemini", 'VAELTHAR_FREE_TIER="gemini"',
+                     "export VAELTHAR_FREE_TIER=gemini", "VAELTHAR_FREE_TIER='gemini'  # ucretsiz hesap",
+                     "\ufeffVAELTHAR_FREE_TIER=gemini", "  VAELTHAR_FREE_TIER=gemini  "):
+            self.assertEqual(r.parse_env_line(line), ("VAELTHAR_FREE_TIER", "gemini"), line)
+        for line in ("", "# VAELTHAR_FREE_TIER=gemini", "yorum satiri", "=x"):
+            self.assertIsNone(r.parse_env_line(line), line)
+
+    def test_confirmation_in_project_env_unblocks_the_launcher_and_first_file_wins(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        import tools.rehearsal_launcher as r
+        with TemporaryDirectory() as tmp:
+            project, old = Path(tmp) / "project.env", Path(tmp) / "old.env"
+            project.write_text("# yerel\r\nVAELTHAR_FREE_TIER = gemini,groq\r\n", encoding="utf-8")
+            old.write_text("GEMINI_API_KEY=g-old\nVAELTHAR_FREE_TIER=openrouter\n", encoding="utf-8")
+            with patch.object(r, "env_files", return_value=[project, old]), patch.dict(r.os.environ, {}, clear=True):
+                keys = r.load_provider_keys()
+                self.assertEqual(keys, {"gemini": "g-old"})
+                self.assertEqual(r.os.environ["VAELTHAR_FREE_TIER"], "gemini,groq")
+                self.assertEqual(r.provider_status(keys).count("ucretsiz onayli"), 1)
+
+    def test_lock_stays_when_no_file_confirms_and_names_the_fix(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        import tools.rehearsal_launcher as r
+        with TemporaryDirectory() as tmp:
+            env = Path(tmp) / ".env"
+            env.write_text("GEMINI_API_KEY=g-key\n", encoding="utf-8")
+            with patch.object(r, "env_files", return_value=[env]), patch.dict(r.os.environ, {}, clear=True):
+                keys = r.load_provider_keys()
+                from free_tier import confirmed
+                self.assertEqual(keys, {"gemini": "g-key"})
+                self.assertFalse(confirmed("gemini"))   # kilit kalkmadi: onay yoksa kullanilmaz
