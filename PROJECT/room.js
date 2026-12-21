@@ -781,7 +781,8 @@ function render() {
   const gameMaster = state.player === "dm" || state.local_room?.seat === "onur";
   const rulesPanel = byId("rules-controls");
   rulesPanel.hidden = !rules;
-  byId("rules-start").hidden = !rules || !gameMaster || rules.combat || rules.round !== null || scene.adventure?.closed;
+  byId("rules-start").hidden = !rules || !gameMaster || rules.combat || scene.target_fallen
+    || rules.foe === "opponent_bandit" || scene.adventure?.closed;
   byId("rules-offer").hidden = !rules || !gameMaster;
   byId("rules-check").hidden = !rules?.check;
   const checkText = rules?.check_label ? rules.check_label + " zarını at" : "Yetenek kontrolünü çöz";
@@ -803,12 +804,12 @@ function render() {
     action.dispatchEvent(new Event("change", { bubbles: true }));
   }
   const rulesParts = [rules?.combat ? "Sıra " + actorName[rules.turn] : "", condition,
-    rules?.enemy_distance ? "Haydut " + rules.enemy_distance + "." : "",
+    rules?.enemy_distance ? rules.foe_name + " " + rules.enemy_distance + "." : "",
     rules?.slots ? "Büyü yuvası var." : "", rules?.potions ? "İksir var." : "", rules?.proposed_stakes || ""];
   const rulesText = rulesParts.filter(Boolean).join(" · ");
   if (byId("rules-state").textContent !== rulesText) byId("rules-state").textContent = rulesText;
   if (rules?.check || rules?.combat) rulesPanel.open = true;
-  // Bağlantısı kopan oyuncunun sırası: herkes nedenini görür, yalnız öncü geçebilir. Süreyi sunucu tutar.
+  // Bağlantısı kopan oyuncunun sırası: herkes nedenini görür. Kimin, ne zaman geçebileceğini sunucu söyler.
   const stalled = rules?.stalled;
   byId("turn-stalled").hidden = !stalled;
   if (stalled) {
