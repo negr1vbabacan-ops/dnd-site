@@ -1,8 +1,14 @@
 {
   "guard_selma": {
     "voice_preset": "human",
+    "voice_provider": "gemini",
+    "voice_name": "Kore",
     "fish_voice": "https://api.fish.audio/model/bebebe57128a4a9b956ad00be07c8f7a",
-    "delivery": {"rate": 6, "pitch": 7, "direction": "firm"},
+    "delivery": {
+      "rate": 6,
+      "pitch": 7,
+      "direction": "firm"
+    },
     "goal": "Evleri koru. İşe yarayan plana, kimin önerdiğine bakmadan destek ver.",
     "past": "İlk nöbetinde değirmen bekçisi geç kalan uyarı yüzünden her şeyi kaybetti. Selma o günden beri tehdit yerine erken ve net uyarı vermeye çalışıyor.",
     "tension": "Sorumluluğu kendi üstüne yığar ama işi bilen birinin yardımına ihtiyacı var.",
@@ -10,8 +16,14 @@
   },
   "companion_darius": {
     "voice_preset": "human",
+    "voice_provider": "gemini",
+    "voice_name": "Sulafat",
     "fish_voice": "https://api.fish.audio/model/8ee27f84226c4a15881fa68e7b9a2b2a",
-    "delivery": {"rate": -9, "pitch": -16, "direction": "warm"},
+    "delivery": {
+      "rate": -9,
+      "pitch": -16,
+      "direction": "warm"
+    },
     "goal": "Yolcuyu çıkar, kurtarabilecek kişileri boş yere tehlikeye atma.",
     "past": "Gençken dere taşınca bir arkadaşına tuttuğu ip ellerinden kaydı. Hâlâ bir düğümü iki kez yoklar.",
     "tension": "Yardım etmek için acele eder ama güvenlik önlemlerini başkasından duymak gururuna dokunur.",
@@ -19,8 +31,14 @@
   },
   "opponent_bandit": {
     "voice_preset": "human",
+    "voice_provider": "fish",
+    "voice_name": "human",
     "fish_voice": "https://api.fish.audio/model/ca5f4f4492b041c7814d5cc93f314f11",
-    "delivery": {"rate": -3, "pitch": -7, "direction": "dry"},
+    "delivery": {
+      "rate": -3,
+      "pitch": -7,
+      "direction": "dry"
+    },
     "goal": "Kuru yere çık ve ıslanırsa değersizleşecek faturasını koru.",
     "past": "Bir yük kafilesinden kovuldu. Kendini bağımsız yol denetçisi sayması ona düzen ve geçim sağlıyor.",
     "tension": "Uydurduğu görevi çok ciddiye alır. Makul borç veya takas teklifini dinler, alaya karşı temkinli.",
@@ -28,8 +46,14 @@
   },
   "worker_mill": {
     "voice_preset": "human",
+    "voice_provider": "fish",
+    "voice_name": "human",
     "fish_voice": "https://api.fish.audio/model/bebebe57128a4a9b956ad00be07c8f7a",
-    "delivery": {"rate": 11, "pitch": 12, "direction": "urgent"},
+    "delivery": {
+      "rate": 11,
+      "pitch": 12,
+      "direction": "urgent"
+    },
     "goal": "Aşağıdaki insanları erkenden uyar ve elindeki araçlarla yardım et.",
     "past": "Değirmenin tamir işlerini görür. Kötü ölçü alınca hangi parçanın önce koptuğunu bilir.",
     "tension": "Gönüllü olmak ister ama evindeki çocuğa bu kez kuru dönmeye söz vermiştir.",
@@ -39,6 +63,8 @@
     "name": "Severin Vask",
     "visibility": "player",
     "voice_preset": "human",
+    "voice_provider": "gemini",
+    "voice_name": "Gacrux",
     "delivery": {
       "rate": -6,
       "pitch": -4,

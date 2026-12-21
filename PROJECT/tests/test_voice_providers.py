@@ -46,7 +46,7 @@ class VoiceProviderTests(unittest.IsolatedAsyncioTestCase):
             os.environ.update(CONFIG, VAELTHAR_FREE_TIER="")
             self.assertIsNone(await voice.synthesize(DM))
             os.environ.update(CONFIG)
-            self.assertIsNone(await voice.synthesize((("guard_selma", "Dur."),)))
+            self.assertIsNone(await voice.synthesize((("opponent_bandit", "Dur."),)))
             post.assert_not_called()
 
     async def test_timeout_quota_and_malformed_audio_back_off(self):

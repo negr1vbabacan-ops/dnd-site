@@ -9,7 +9,7 @@ import httpx
 
 import free_tier
 
-from voice_output import gemini_voice_name, playable_wav, profile
+from voice_output import delivery, gemini_catalog_name, gemini_voice_name, playable_wav, profile
 
 LOG = logging.getLogger("vaelthar.voice")
 
@@ -74,15 +74,28 @@ class GeminiVoice:
         key = os.environ.get("GEMINI_API_KEY")
         if (not key or not free_tier.confirmed("gemini")
                 or not charon_enabled() or monotonic() < self.retry_after
-                or not cues or any(cue[0] != "dm" for cue in cues)):
+                or not cues or len({cue[0] for cue in cues}) != 1):
             return None
+        speaker = cues[0][0]
+        if speaker == "dm":
+            voice_name = gemini_voice_name(voice if voice is not None else os.environ.get("VAELTHAR_GEMINI_VOICE"))
+            style = profile("dm")["design"]
+        else:
+            # An NPC only speaks here with a voice the caller resolved from its profile
+            # or the table's choice; no name means Fish, never a silent reassignment.
+            voice_name = gemini_catalog_name(voice)
+            if voice_name is None:
+                return None
+            direction = delivery(speaker, *cues[0][2:]).get("direction")
+            style = " ".join(part for part in (profile(speaker).get("design"),
+                                               f"Ton: {direction}." if direction else "") if part)
         body = {
             "model": "gemini-3.8-flash-lite-tts", "store": False,
             "input": [{"type":"user_input", "content":[{"type":"text", "text":" ".join(cue[1] for cue in cues),
-                        "annotations":[{"type":"speech_metadata","style":profile("dm")["design"]}]}]}],
+                        "annotations":[{"type":"speech_metadata","style":style}]}]}],
             "response_format": {"type":"audio", "mime_type":"audio/wav"},
             "generation_config": {"speech_config":[
-                {"voice": gemini_voice_name(voice if voice is not None else os.environ.get("VAELTHAR_GEMINI_VOICE"))}]},
+                {"voice": voice_name}]},
         }
         started = monotonic()
         try:
