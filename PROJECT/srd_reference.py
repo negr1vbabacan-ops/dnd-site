@@ -2,8 +2,7 @@
 
 Kural metni yalnız SRD 5.2.1'den (CC-BY-4.0, bkz. ``srd52.ATTRIBUTION``) özetlenir; telifli
 kitap metni kopyalanmaz, her madde kısa ve kendi sözlerimizle yazılmıştır. Terimler İngilizce
-kalır (Advantage, Prone, Concentration...). Canavar satırları SRD stat block'larından
-özetlenmiştir; fark görürsen SRD kazanır.
+kalır (Advantage, Prone, Concentration...). Canavar satırları SRD 5.2.1 stat block'larıyla karşılaştırılarak doğrulanmıştır (21.12); fark görürsen SRD kazanır.
 
 İki tüketici vardır ve ikisi de **yalnız DM tarafını** besler:
 
@@ -226,43 +225,56 @@ HAZARDS = (
 # ---------------------------------------------------------------------------
 #: ``xp`` SRD CR tablosundan; ``atk`` DM'in elinde doğrudan okuyacağı satırlar.
 MONSTERS = (
-    {"id": "commoner", "name": "Commoner", "type": "Medium Humanoid", "cr": "0", "xp": 10, "ac": 10, "hp": "4 (1d8)", "speed": "30 ft",
+    {"id": "commoner", "name": "Commoner", "type": "Small Humanoid", "cr": "0", "xp": 10, "ac": 10, "hp": "4 (1d8)", "speed": "30 ft",
      "abilities": "Str 10 Dex 10 Con 10 Int 10 Wis 10 Cha 10",
-     "atk": ["Club +2, 5 ft, 1d4 Bludgeoning."], "traits": []},
-    {"id": "giant-rat", "name": "Giant Rat", "type": "Small Beast", "cr": "1/8", "xp": 25, "ac": 12, "hp": "7 (2d6)", "speed": "30 ft",
-     "abilities": "Str 7 Dex 15 Con 11 Int 2 Wis 10 Cha 4",
-     "atk": ["Bite +4, 5 ft, 1d4+2 Piercing."], "traits": ["Darkvision 60 ft. Pack Tactics: müttefik 5 ft içindeyse saldırıda Advantage."]},
-    {"id": "bandit", "name": "Bandit", "type": "Medium Humanoid", "cr": "1/8", "xp": 25, "ac": 12, "hp": "11 (2d8+2)", "speed": "30 ft",
+     "atk": ["Club +2, 5 ft, 1d4 Bludgeoning."],
+     "traits": ["Training: DM'in seçtiği bir skill'de ability check'lerde Advantage."]},
+    {"id": "giant-rat", "name": "Giant Rat", "type": "Small Beast", "cr": "1/8", "xp": 25, "ac": 13, "hp": "7 (2d6)", "speed": "30 ft, tırmanış 30 ft",
+     "abilities": "Str 7 Dex 16 Con 11 Int 2 Wis 10 Cha 4",
+     "atk": ["Bite +5, 5 ft, 1d4+3 Piercing."],
+     "traits": ["Darkvision 60 ft. Pack Tactics: hedefin 5 ft içinde Incapacitated olmayan müttefik varsa saldırıda Advantage."]},
+    {"id": "bandit", "name": "Bandit", "type": "Small Humanoid", "cr": "1/8", "xp": 25, "ac": 12, "hp": "11 (2d8+2)", "speed": "30 ft",
      "abilities": "Str 11 Dex 12 Con 12 Int 10 Wis 10 Cha 10",
      "atk": ["Scimitar +3, 5 ft, 1d6+1 Slashing.", "Light Crossbow +3, 80/320 ft, 1d8+1 Piercing."], "traits": []},
-    {"id": "guard", "name": "Guard", "type": "Medium Humanoid", "cr": "1/8", "xp": 25, "ac": 16, "hp": "11 (2d8+2)", "speed": "30 ft",
+    {"id": "guard", "name": "Guard", "type": "Small Humanoid", "cr": "1/8", "xp": 25, "ac": 16, "hp": "11 (2d8+2)", "speed": "30 ft",
      "abilities": "Str 13 Dex 12 Con 12 Int 10 Wis 11 Cha 10",
-     "atk": ["Spear +3, 5 ft ya da 20/60 ft, 1d6+1 Piercing."], "traits": ["Perception: Passive 12."]},
-    {"id": "goblin-warrior", "name": "Goblin Warrior", "type": "Small Fey (Goblinoid)", "cr": "1/4", "xp": 50, "ac": 15, "hp": "10 (3d6)", "speed": "30 ft",
+     "atk": ["Spear +3, 5 ft ya da 20/60 ft, 1d6+1 Piercing."], "traits": ["Perception +2, Passive 12."]},
+    {"id": "goblin-warrior", "name": "Goblin Warrior", "type": "Small Fey", "cr": "1/4", "xp": 50, "ac": 15, "hp": "10 (3d6)", "speed": "30 ft",
      "abilities": "Str 8 Dex 15 Con 10 Int 10 Wis 8 Cha 8",
-     "atk": ["Scimitar +4, 5 ft, 1d6+2 Slashing.", "Shortbow +4, 80/320 ft, 1d6+2 Piercing."],
-     "traits": ["Darkvision 60 ft.", "Nimble Escape: Bonus Action ile Disengage ya da Hide."]},
-    {"id": "wolf", "name": "Wolf", "type": "Medium Beast", "cr": "1/4", "xp": 50, "ac": 13, "hp": "11 (2d8+2)", "speed": "40 ft",
+     "atk": ["Scimitar +4, 5 ft, 1d6+2 Slashing (+1d4 Slashing, saldırı Advantage'lıysa).",
+             "Shortbow +4, 80/320 ft, 1d6+2 Piercing (+1d4 Piercing, saldırı Advantage'lıysa)."],
+     "traits": ["Darkvision 60 ft. Stealth +6.", "Nimble Escape (Bonus Action): Disengage ya da Hide."]},
+    {"id": "wolf", "name": "Wolf", "type": "Medium Beast", "cr": "1/4", "xp": 50, "ac": 12, "hp": "11 (2d8+2)", "speed": "40 ft",
      "abilities": "Str 14 Dex 15 Con 12 Int 3 Wis 12 Cha 6",
      "atk": ["Bite +4, 5 ft, 1d6+2 Piercing; Medium ya da küçük hedef Prone olur."],
-     "traits": ["Pack Tactics: müttefik 5 ft içindeyse Advantage.", "Keen Hearing and Smell: koku ve işitmeye bağlı Perception'da Advantage."]},
+     "traits": ["Pack Tactics: hedefin 5 ft içinde Incapacitated olmayan müttefik varsa Advantage.", "Darkvision 60 ft. Perception +5, Stealth +4."]},
     {"id": "skeleton", "name": "Skeleton", "type": "Medium Undead", "cr": "1/4", "xp": 50, "ac": 14, "hp": "13 (2d8+4)", "speed": "30 ft",
-     "abilities": "Str 10 Dex 14 Con 15 Int 6 Wis 8 Cha 5",
-     "atk": ["Shortsword +4, 5 ft, 1d6+2 Piercing.", "Shortbow +4, 80/320 ft, 1d6+2 Piercing."],
-     "traits": ["Vulnerability: Bludgeoning.", "Immunity: Poison, Exhaustion, Poisoned.", "Darkvision 60 ft."]},
-    {"id": "zombie", "name": "Zombie", "type": "Medium Undead", "cr": "1/4", "xp": 50, "ac": 8, "hp": "22 (3d8+9)", "speed": "20 ft",
+     "abilities": "Str 10 Dex 16 Con 15 Int 6 Wis 8 Cha 5",
+     "atk": ["Shortsword +5, 5 ft, 1d6+3 Piercing.", "Shortbow +5, 80/320 ft, 1d6+3 Piercing."],
+     "traits": ["Immunity: Poison, Exhaustion, Poisoned.", "Darkvision 60 ft.", "Vulnerability: Bludgeoning (SRD veri setinde alan yok; masa kuralı olarak tut)."]},
+    {"id": "zombie", "name": "Zombie", "type": "Medium Undead", "cr": "1/4", "xp": 50, "ac": 8, "hp": "15 (2d8+6)", "speed": "20 ft",
      "abilities": "Str 13 Dex 6 Con 16 Int 3 Wis 6 Cha 5",
      "atk": ["Slam +3, 5 ft, 1d8+1 Bludgeoning."],
-     "traits": ["Immunity: Poison, Poisoned.", "Undead Fortitude: 0 HP'ye düşünce Con save (DC 5 + hasar); başarıda 1 HP'de kalır, Radiant ya da Critical Hit değilse."]},
+     "traits": ["Immunity: Poison, Exhaustion, Poisoned.", "Darkvision 60 ft.",
+                "Undead Fortitude: 0 HP'ye düşünce Con save (DC 5 + alınan hasar); Radiant ya da Critical Hit değilse başarıda 1 HP'de kalır."]},
     {"id": "brown-bear", "name": "Brown Bear", "type": "Large Beast", "cr": "1", "xp": 200, "ac": 11, "hp": "22 (3d10+6)", "speed": "40 ft, tırmanış 30 ft",
-     "abilities": "Str 19 Dex 10 Con 16 Int 2 Wis 13 Cha 7",
-     "atk": ["Multiattack: bir Bite + bir Claw.", "Bite +5, 5 ft, 1d8+4 Piercing.", "Claw +5, 5 ft, 1d6+4 Slashing."],
-     "traits": ["Keen Smell: koku Perception'ında Advantage."]},
+     "abilities": "Str 17 Dex 12 Con 15 Int 2 Wis 13 Cha 7",
+     "atk": ["Multiattack: bir Bite + bir Claw.", "Bite +5, 5 ft, 1d8+3 Piercing.",
+             "Claw +5, 5 ft, 1d4+3 Slashing; Large ya da küçük hedef Prone olur."],
+     "traits": ["Darkvision 60 ft. Perception +3."]},
     {"id": "giant-spider", "name": "Giant Spider", "type": "Large Beast", "cr": "1", "xp": 200, "ac": 14, "hp": "26 (4d10+4)", "speed": "30 ft, tırmanış 30 ft",
      "abilities": "Str 14 Dex 16 Con 12 Int 2 Wis 11 Cha 4",
-     "atk": ["Bite +5, 5 ft, 1d8+3 Piercing + 2d8 Poison (Con save DC 11, başarıda yarısı).",
-             "Web (Recharge 5–6): Dex save DC 12 ya da Restrained; 5 ft içinden tutulan ağdan kurtulmak Str check DC 12."],
-     "traits": ["Spider Climb. Web Walker. Darkvision 60 ft."]},
+     "atk": ["Bite +5, 5 ft, 1d8+3 Piercing + 2d6 Poison.",
+             "Web (Recharge 5–6): 60 ft içinde bir hedef, Dex save DC 13; başarısızlıkta Restrained (ağ yok edilene dek; ağ AC 10, HP 5, Fire'a Vulnerability, Poison/Psychic Immunity)."],
+     "traits": ["Spider Climb. Web Walker. Darkvision 60 ft. Perception +4, Stealth +7."]},
+    {"id": "ogre", "name": "Ogre", "type": "Large Giant", "cr": "2", "xp": 450, "ac": 11, "hp": "68 (8d10+24)", "speed": "40 ft",
+     "abilities": "Str 19 Dex 8 Con 16 Int 5 Wis 7 Cha 7",
+     "atk": ["Greatclub +6, 5 ft, 2d8+4 Bludgeoning.", "Javelin +6, 5 ft ya da 30/120 ft, 2d6+4 Piercing."],
+     "traits": ["Darkvision 60 ft."]},
+    {"id": "owlbear", "name": "Owlbear", "type": "Large Monstrosity", "cr": "3", "xp": 700, "ac": 13, "hp": "59 (7d10+21)", "speed": "40 ft, tırmanış 40 ft",
+     "abilities": "Str 20 Dex 12 Con 17 Int 3 Wis 12 Cha 7",
+     "atk": ["Multiattack: iki Rend.", "Rend +7, 5 ft, 2d8+5 Slashing."],
+     "traits": ["Darkvision 60 ft. Perception +5."]},
 )
 
 MONSTER_RULES = (
@@ -410,7 +422,7 @@ def _monsters():
         })
     entries.append({"id": "mon-rules", "title": "Canavar kurma ve bütçe", "lines": list(MONSTER_RULES)})
     return {"id": "monsters", "title": "Canavar statları",
-            "intro": "SRD 5.2.1 stat block'larından özetlenmiş sık kullanılan canavarlar.", "entries": entries}
+            "intro": "SRD 5.2.1 stat block'larından özetlenmiş sık kullanılan canavarlar (21.12'de SRD verisiyle karşılaştırıldı).", "entries": entries}
 
 
 def _names():
