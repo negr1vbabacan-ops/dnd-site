@@ -1,5 +1,11 @@
 # Değişiklik kaydı
 
+## 2026-12-21 · Boş koltuk savaşı kilitlemez
+
+- **Kök neden:** `rules_room.start` davetli her koltuğu inisiyatife koyuyordu; hiç oturulmamış koltuğun sırası bitmiyordu.
+- Savaşa yalnız sahibi olan koltuklar girer (bağlantısı kopan koltuğunu korur, LB06). Ayrılan oyuncu her masa türünde ve lobi evresinde de savaştan çekilir (LB30), açık kontrolü onunla kapanır; geri dönebilecek tek savaşçı kalmışsa savaş onu bekler.
+- Eskiden kilitlenmiş oda savaşları sayfa yenilenince açılır. Test: `test_empty_seat_fight.py`.
+
 ## 2026-12-21 · DM kanon sorularını world pack'ten cevaplar
 
 - **Kök neden:** `world_pack.lookup` yalnız denetimde kullanılıyordu; DM bağlamına dünya bilgisi girmiyordu.
