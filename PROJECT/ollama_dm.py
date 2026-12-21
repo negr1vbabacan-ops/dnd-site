@@ -48,6 +48,7 @@ import dm_audit
 import dm_style
 from dm_turn import Decision, TurnContext, local_dm, unknown_memory
 from eval_adapter import check_injection, check_player_text
+from npc_profiles import NPC_SCOPE, SHIFT_SCOPE, SHIFTS, extra_note, speaker_note
 from player_intent import INTENTS, entity_mentions, narration_oversteps, resolve, with_context_target
 from reflex import words
 from srd_reference import ai_digest
@@ -133,6 +134,7 @@ DM_SCHEMA = {
         "check_skill": {"type": "string", "enum": ["none", *CHECK_KEYS]},
         "check_difficulty": {"type": "string", "enum": list(DIFFICULTY)},
         "check_reason": {"type": "string"},
+        "npc_shift": {"type": "string", "enum": ["none", *SHIFTS]},
     },
     "required": ["narration", "intent", "target_id", "allow_attack"],
 }
@@ -439,6 +441,20 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "İlişki bir kararın nedenini değiştirir, koşulsuz itaat yaratmaz. Geçmişi açıklamak yerine "
                 "bugünkü davranışa yansıt. Espri üretme görevi yok. Çelişki varsa karakter onu ciddi yaşasın."
             )
+            context["npc_scope"] = NPC_SCOPE
+            speaker = turn.npc_context["profiles"].get(intent.target_id)
+            if (speaker or getattr(turn, "extra_target", False)) and not intent.attack:
+                addressee = next(entity for entity in entities if entity.id == intent.target_id)
+                addressed = sum(
+                    1 for who, line in turn.recent_dialogue if who != "dm" and entity_mentions(line, (addressee,))
+                )
+                context["speaker_note"] = (
+                    speaker_note(addressee.name, speaker, with_habit=addressed % 2 == 0)
+                    if speaker
+                    else extra_note(addressee.name)
+                )
+            if getattr(turn, "extra_target", False):
+                context["npc_shift_scope"] = SHIFT_SCOPE
         if getattr(turn, "table_safety", None):
             context["table_safety"] = turn.table_safety
             context["table_safety_scope"] = TABLE_SAFETY_SCOPE
@@ -668,6 +684,13 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "Önceki yanıt son cevapla aynı kalıptaydı. Aynı açılışı, ortam betimini ve cümle yapısını "
                 "kullanma; NPC'nin somut yeni tepkisiyle başla."
             )
+        if retry is None and intent.kind == "npc_speech" and "?" in turn.action and not QUOTE.search(text):
+            # Soruya yalnız jest geldi. Bir kez daha sorulur; ikinci yanıt da sözsüzse NPC susmuş sayılır.
+            dm_audit.emit({"stage": "silent", "kinds": ["npc_silent"]})
+            raise _Retry(
+                "Önceki yanıtta NPC soruya sözle karşılık vermedi. Muhatap NPC tırnak içinde kısa bir cevap versin; "
+                "bilmiyorsa ya da söylemek istemiyorsa bunu kendi ağzıyla söylesin."
+            )
         if news_answer is not None and re.search(
             r"\bhaber\w*(?:\s+\w+){0,3}\s+(?:yok|gelmedi|ulasmadi)\b", words(text)
         ):
@@ -730,6 +753,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             target_id=intent.target_id,
             adventure_move=move,
             check=check,
+            npc_shift=output.get("npc_shift") if output.get("npc_shift") in SHIFTS else None,
         )
 
     return decide

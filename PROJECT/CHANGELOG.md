@@ -5,6 +5,27 @@
 - Kimseye seslenmeyen soruda metin DM sesiyle yazılmış ama model yanlışlıkla NPC'yi hedef göstermişse yanıt reddedilmez, etiket düzeltilir. NPC'ye söyletilen cevap hâlâ reddedilir.
 - Gecikme ölçümü (12 tur, eski/yeni dönüşümlü): süreyi asıl belirleyen Gemini'nin yanıt süresi; yakın boyutta istekler yaklaşık 1 ile 8,6 sn arasında sürdü. Ret, ikinci çağrı demek.
 
+## 2026-12-22 · NPC kartları ve üç kademe
+
+- `NPC_PROFILES.json`: her kişiye kademe, konuşma ritmi, sözlü huy, küçük dert, bilgi sınırı ve içtenlikle inandığı bir yanlış eklendi. DM sırrı yok (public depo).
+- DM bağlamına yalnız sahnedeki, ayakta olan ve tanınmış en çok 2 kişinin kartı girer; adı geçen kişi önceliklidir. Figüran kartsız kalır, tek düz cümleyle konuşur.
+- Organik yükselme: borç, iyilik veya tehdit içeren kesin söz ilişki olayı olarak kaydolur ve figüranı Tanıdık yapar. Yanlış anlaşılmayı model yalnız figüran için önerir, sunucu denetler. Kaydı görmemiş oyuncuya yansımaz.
+- Kart cümlesi aynen okunursa `dm_audit` yanıtı reddeder (`card_leak`).
+- `entity_mentions` "-la/-le" ekini tanır ("Haydutla pazarlık yapıyorum"). Ölçüm aracı: `tools/npc_scene_eval.py`. Test: `test_npc_cards.py`.
+- İlk canlı ölçümden sonra: üslup kılavuzundaki Selma örneği kaldırıldı (model jesti aynen kopyalıyordu); muhataba bilgi sınırını ve huyunu hatırlatan `speaker_note` eklendi. Soruya yalnız jest gelirse bir kez daha sorulur; sözlü huy üst üste istenmez; figürandan uydurma tanıklık istenmez.
+
+## 2026-12-22 · Yeni macera eski masanın dönüş kodunu silmez
+
+- **Kök neden:** tarayıcı tek bir dönüş kodu tutuyordu; yeni masa eskisinin üstüne yazıyordu. Yanlış yazılan bir oda kodu da kaydı siliyordu.
+- Her masanın kodu ayrı durur (en çok 20); ana menüde "Önceki masaların" listesinden dönülür. Yalnız silinen kampanyanın ya da reddedilen kodun kaydı düşer. Eski kayıt taşınır.
+- Test: `tools/e2e_play.py --only return`. Açık: öncü olmayan oyuncu kendi masasını açarsa eski koltuğuna öncüden alacağı kodla döner.
+
+## 2026-12-21 · Boş koltuk savaşı kilitlemez
+
+- **Kök neden:** `rules_room.start` davetli her koltuğu inisiyatife koyuyordu; hiç oturulmamış koltuğun sırası bitmiyordu.
+- Savaşa yalnız sahibi olan koltuklar girer (bağlantısı kopan koltuğunu korur, LB06). Ayrılan oyuncu her masa türünde ve lobi evresinde de savaştan çekilir (LB30), açık kontrolü onunla kapanır; geri dönebilecek tek savaşçı kalmışsa savaş onu bekler.
+- Eskiden kilitlenmiş oda savaşları sayfa yenilenince açılır. Test: `test_empty_seat_fight.py`.
+
 ## 2026-12-21 · Özet isteği gerçekten özetlenir
 
 - "Özetler misin", "özet geç", "son dediğini tekrar et" sözlerinde DM'e özetlenecek son DM satırları verilir; bunlarla çelişen çeşitlilik ve betim yönergeleri o turda çıkar.
@@ -17,6 +38,14 @@
 - `CANON.md`: Vaelthar kaydı (dünyanın adı, bilinen tek kurucusu yok). Test: `test_world_facts.py`.
 - Canlı ölçüm (sürüm başına bir koşu, 5 kanon sorusu): "anlamadım" 2'den 0'a indi; kayda dayanan cevap 0'dan 5'e çıktı. Vaelthar kaydının son metni ölçümden sonra yazıldı, canlı denenmedi.
 - Açık: özet isteği hâlâ sahne betimlemesiyle geçiştiriliyor.
+
+## 2026-12-21 · Oynarken bulunan 3 hata (F5, zarda çift tıklama, masaya dönüş)
+
+- **F5:** adreste kalan tek seferlik `setup=1`/`character` bayrakları silinir (`?play=1`); yenileme masayı karakter ekranıyla kapatmaz, lobide ana menüye düşürmez.
+- **Zar:** "Fırlat"tan sonraki 0,6 sn içinde gelen ikinci tık pencereyi kapatmaz; uçuşta kapatınca sayfa hatası atılmaz (`room-dice.js`).
+- **Masaya dönüş:** öncünün dönüş kodu `localStorage`'da durur, oturumsuz ana menüde kod kutusuna hazır yazılır; kampanya silinince temizlenir.
+- **Test:** `tools/e2e_play.py --only return` (3 adım) ve zar birim testi.
+- **Açık:** "saldırıyorum" yazmak sıra tabanlı savaşı başlatmıyor.
 
 ## 2026-12-21 · Kod envanteri ve linter
 

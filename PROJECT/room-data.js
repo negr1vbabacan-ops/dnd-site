@@ -50,7 +50,10 @@
         if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "Silinemedi.");
         status.textContent = url.includes("campaign") ? "Kampanya silindi." : "Verin silindi.";
         input.value = "";
-        if (url.includes("campaign")) setTimeout(() => { location.href = "/"; }, 600);
+        if (url.includes("campaign")) {
+          window.vaelForgetTable?.(info.seat_key.split("/")[0]);
+          setTimeout(() => { location.href = "/"; }, 600);
+        }
       } catch (error) {
         status.textContent = error.message || "Silinemedi.";
         go.disabled = false;

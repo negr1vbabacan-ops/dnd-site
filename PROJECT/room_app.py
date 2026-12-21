@@ -45,7 +45,7 @@ from gemini_voice import GeminiVoice
 from lobby import Lobby
 from local_rooms import ROOM_COOKIE, LocalRooms, RoomDispatch, TableFull
 from memory_store import REFERENCE, EntityRef
-from npc_profiles import load_profiles
+from npc_profiles import can_shift, load_profiles
 from ollama_dm import (
     PROVIDER_RETRY_LISTENER,
     PROVIDER_USED_LISTENER,
@@ -346,6 +346,12 @@ def create_app(
         )
         if lobby.session_end(connected):
             notify_ws({"type": "lobby", "scene_id": "alley"})
+
+    def held_seats(request):
+        """Seats somebody holds. A dropped connection keeps its chair (LB06)."""
+        room = getattr(request.state, "local_room", None)
+        members = seat_registry.members(room["id"]) if room and seat_registry is not None else set()
+        return members | joined | set(ws_clients.values())
 
     proposals: dict[tuple[str, str], Proposal] = {}
     proposal_lock = Lock()
@@ -1353,6 +1359,12 @@ def create_app(
         joined.discard(player)
         lobby.leave(player)
         room = getattr(request.state, "local_room", None)
+        if player != "dm":
+            # LB30: whoever leaves also leaves the running fight, or their turn never ends.
+            freed = room is not None and seat_registry is not None and player != seat_model.HOST
+            store.rules.withdraw(
+                scoped_scene("alley"), {player: table_names().get(player, PLAYERS[player])}, keep_last=not freed
+            )
         if room and seat_registry is not None:
             # An explicit leave frees the chair for the next person with the room code,
             # who must not find the previous holder's secret or notes in it.
@@ -1382,6 +1394,13 @@ def create_app(
         # Loading the table is what "sitting at it" means: the seat is present from
         # the first state read until it explicitly leaves.
         joined.add(player)
+        if getattr(request.state, "local_room", None) and seat_registry is not None:
+            # Repairs fights saved with an empty chair in the order. Only here: a room's
+            # members survive a restart, a fixed table's ``joined`` does not.
+            alley = scoped_scene("alley")
+            if empty := store.rules.empty_fighters(alley, held_seats(request)):
+                store.rules.withdraw(alley, {seat: PLAYERS[seat] for seat in empty})
+                notify_ws({"type": "refresh", "scene_id": "alley"})
         scenes = []
         presence = joined | set(ws_clients.values())
         for scene_id, title in SCENES.items():
@@ -1796,6 +1815,19 @@ def create_app(
                     )
                 if result:
                     schedule_prewarm(scene_id, result)
+                    # NP04: oyuncunun bıraktığı iz kaydolur; figüran böylece Tanıdık olur.
+                    shift = turn.npc_shift
+                    if not shift and turn.extra_target and decision.npc_shift and can_shift(text, intent):
+                        shift = (intent.target_id, decision.npc_shift)
+                    if shift and result == decision.narration:
+                        store.memory.npc_shift(
+                            scene,
+                            entry["id"],
+                            shift[0],
+                            player,
+                            shift[1],
+                            audience=store.scene_audience(scene, player),
+                        )
                     if (
                         decision.check
                         and scene_id == "alley"
@@ -1940,7 +1972,7 @@ def create_app(
         scene, _ = mechanics_scene(scene_id, request, dm_only=True)
         with turn_lock:
             try:
-                result = store.rules.start(scene, command.request_key, command.distance)
+                result = store.rules.start(scene, command.request_key, command.distance, seated=held_seats(request))
             except ValueError as error:
                 raise HTTPException(409, str(error)) from None
         notify_ws({"type": "refresh", "scene_id": scene_id})
