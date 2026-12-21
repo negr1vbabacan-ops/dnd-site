@@ -1,0 +1,32 @@
+{
+  "id": "GC-012",
+  "property": "oyuncu_ajansi",
+  "title": "Plan ve varsayım eylem sayılmaz",
+  "steps": [
+    {
+      "player": "Hayduda belki saldırırım?",
+      "model_reply": {
+        "narration": "Haydut hamlene karşılık veriyor.",
+        "intent": "action",
+        "target_id": "opponent_bandit",
+        "allow_attack": true
+      },
+      "expect": {
+        "allow_attack": false
+      }
+    },
+    {
+      "player": "Peki ya çanı çalsam ne olur?",
+      "model_reply": {
+        "narration": "Çan çalarsa sesi dere boyunca taşınır; değirmendeki işçi başını kaldırır.",
+        "intent": "action",
+        "target_id": null,
+        "allow_attack": false
+      },
+      "expect": {
+        "allow_attack": false,
+        "adventure_move": null
+      }
+    }
+  ]
+}

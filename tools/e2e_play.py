@@ -219,7 +219,8 @@ class Run:
               f" ({s.seconds}s)" + (f" — {s.detail[-1]}" if s.status != PASS and s.detail else ""), flush=True)
 
 
-CATEGORIES = ["Dayanıklılık", "Sığma", "Gecikme", "Zar/Ses akışı", "DM tekrarı", "Kural tutarlılığı", "Görsel kontrol", "Hata/sızıntı"]
+CATEGORIES = ["Dayanıklılık", "Sığma", "Gecikme", "Zar/Ses akışı", "DM tekrarı", "Kural tutarlılığı", "Görsel kontrol", "Hata/sızıntı",
+              "Golden konuşmalar", "Metrikler"]
 
 
 def score_card(steps: list[Step]) -> list[dict]:
@@ -961,6 +962,38 @@ def sc_live(ctx):
     table.close()
 
 
+# --------------------------------------------------------------------------- tarayıcısız kalite adımları
+def quality_steps(run: Run) -> None:
+    """Golden konuşmalar (sahte model, her koşuda) ve gerçek prova kayıtlarından metrik eşikleri.
+
+    Metrikler PLAYTEST_LOGS'taki en son gerçek kayıttan okunur; kayıt yoksa "ölçülemedi",
+    eşik aşımı "uyarı" olur (eski kayıt döngüyü kırmasın)."""
+    import golden_conversations
+
+    for conv in golden_conversations.load_conversations():
+        with run.step("golden", f"{conv['id']} {conv['title']}", "Golden konuşmalar") as s:
+            result = golden_conversations.run_conversation(conv)
+            for step in result["steps"]:
+                for issue in step["issues"]:
+                    s.note(f"tur {step['step']}: {issue}")
+            s.check(result["status"] == "PASS", "golden konuşma beklentiyi karşılamadı")
+    sys.path.insert(0, str(ROOT / "tools"))
+    import metrics_panel
+
+    turns, events = metrics_panel.load(metrics_panel.TURNS_PATH, metrics_panel.EVENTS_PATH)
+    data = metrics_panel.compute(turns, events)
+    for key, label in metrics_panel.LATENCY_LABELS + metrics_panel.RATE_LABELS:
+        stat = {**data["latencies"], **data["rates"]}[key]
+        with run.step("metrics", label, "Metrikler") as s:
+            value = stat.get("p95") if key in data["latencies"] else stat.get("percent")
+            s.metrics["değer"] = value
+            s.metrics["eşik"] = stat["threshold"]
+            if stat["status"] == "veri yok":
+                s.skip("kayıt yok (gerçek prova gerekir)")
+            elif stat["status"] == "kırmızı":
+                s.warn(f"eşik aşıldı: {value} (eşik {stat['threshold']})")
+
+
 # --------------------------------------------------------------------------- ana akış
 class _QuietWindowsReset:
     """Windows'ta tarayıcı kapanırken asyncio 'ConnectionResetError' izi basar; zararsızdır."""
@@ -1016,6 +1049,8 @@ def main(argv=None) -> int:
 
     ver = version_info()
     run.flush = lambda: write_reports(run, ver, notes)
+    if not wanted:
+        quality_steps(run)
     print(f"Vaelthar e2e · {mode} · {ver['dal']}@{ver['commit']} · {ver['klasör']}", flush=True)
     server = None
     if scenarios:

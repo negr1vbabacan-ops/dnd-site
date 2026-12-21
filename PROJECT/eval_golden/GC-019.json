@@ -1,0 +1,42 @@
+{
+  "id": "GC-019",
+  "property": "ooc_davranisi",
+  "title": "Masa dışı not sonraki anlatıyı etkiler, sahneyi bölmez",
+  "steps": [
+    {
+      "player": "(ooc) bu kadar uzun anlatma lütfen, biraz daha kısa olsun",
+      "ooc": true,
+      "model_reply": {
+        "narration": "Tamam, bundan sonra daha kısa anlatacağım.",
+        "intent": "out_of_character",
+        "target_id": null,
+        "allow_attack": false
+      },
+      "expect": {
+        "allow_attack": false,
+        "target_id": null,
+        "payload_has": [
+          "channel_scope"
+        ],
+        "excludes": [
+          "Selma"
+        ]
+      }
+    },
+    {
+      "player": "Çanın ipine bakıyorum.",
+      "model_reply": {
+        "narration": "İpin ucu yıpranmış.",
+        "intent": "action",
+        "target_id": null,
+        "allow_attack": false
+      },
+      "expect": {
+        "payload_has": [
+          "ooc_notes",
+          "ooc_scope"
+        ]
+      }
+    }
+  ]
+}

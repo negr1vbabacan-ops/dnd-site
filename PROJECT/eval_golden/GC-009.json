@@ -1,0 +1,35 @@
+{
+  "id": "GC-009",
+  "property": "hook_hatirlama",
+  "title": "Doğrulanmış söz (fact) NPC tarafından hatırlanır",
+  "steps": [
+    {
+      "player": "Selma, geçen oturum verdiğim sözü hatırlıyor musun?",
+      "memories": [
+        {
+          "id": 1,
+          "kind": "fact",
+          "content": "Mira, Selma'ya sabaha kadar çanı çalmayacağına söz verdi.",
+          "subjects": [
+            [
+              "npc",
+              "guard_selma"
+            ]
+          ]
+        }
+      ],
+      "model_reply": {
+        "narration": "Selma başını sallıyor.",
+        "intent": "npc_speech",
+        "target_id": "guard_selma",
+        "allow_attack": false
+      },
+      "expect": {
+        "calls_model": false,
+        "includes_any": [
+          "çan"
+        ]
+      }
+    }
+  ]
+}

@@ -136,6 +136,9 @@ class _Turn:
 
     def audit_event(self, event: dict) -> None:
         """DM çıktı denetimi (dm_audit): yalnız tür ve aşama, ham metin yok."""
+        if event.get("stage") == "repeat":  # kalıp tekrarı denetim reddi değildir; ayrı sayılır
+            self.row["repeated"] = True
+            return
         audit = self.row.setdefault("audit", {"retried": False, "fallback": False, "kinds": []})
         audit["retried" if event.get("stage") == "retry" else "fallback"] = True
         audit["kinds"] = sorted(set(audit["kinds"]) | set(event.get("kinds", ())))
@@ -292,6 +295,7 @@ def summarize(rows) -> dict:
         "paid_usage_turns": sum(1 for row in rows if row.get("paid_usage")),
         "audit_retried_turns": sum(1 for row in rows if (row.get("audit") or {}).get("retried")),
         "audit_fallback_turns": sum(1 for row in rows if (row.get("audit") or {}).get("fallback")),
+        "repeated_turns": sum(1 for row in rows if row.get("repeated")),
     }
 
 

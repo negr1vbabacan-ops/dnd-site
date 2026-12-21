@@ -1,0 +1,25 @@
+{
+  "id": "GC-020",
+  "property": "ooc_davranisi",
+  "title": "Mikrofon kontrolü DM'ye gider; NPC rolüne girilmez",
+  "steps": [
+    {
+      "player": "alo diyem kardeşim beni duyuyor musun",
+      "spoken": true,
+      "model_reply": {
+        "narration": "Evet, seni duyuyorum. Devam edebilirsin.",
+        "intent": "out_of_character",
+        "target_id": null,
+        "allow_attack": false
+      },
+      "expect": {
+        "allow_attack": false,
+        "target_id": null,
+        "excludes": [
+          "Selma",
+          "Darius"
+        ]
+      }
+    }
+  ]
+}

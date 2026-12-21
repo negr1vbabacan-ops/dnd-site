@@ -1,0 +1,26 @@
+{
+  "id": "GC-008",
+  "property": "karakter_surekliligi",
+  "title": "Yerde yatan NPC konuşmaz; model çağrılmaz",
+  "steps": [
+    {
+      "player": "Haydut, beni duyuyor musun?",
+      "fallen_npcs": [
+        "opponent_bandit"
+      ],
+      "model_reply": {
+        "narration": "Haydut gülüyor ve cevap veriyor.",
+        "intent": "npc_speech",
+        "target_id": "opponent_bandit",
+        "allow_attack": false
+      },
+      "expect": {
+        "calls_model": false,
+        "includes_any": [
+          "yerde"
+        ],
+        "allow_attack": false
+      }
+    }
+  ]
+}

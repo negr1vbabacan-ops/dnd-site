@@ -512,6 +512,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 return Decision(clarification(turn))
             raise InvalidDMResponse("DM bu hamle için geçerli anlatım üretemedi.") from error
         if retry is None and model_intent != "out_of_character" and too_repetitive(text, turn.recent_dialogue):
+            dm_audit.emit({"stage": "repeat", "kinds": ["repetition"]})  # tekrar oranı metriği (metrics_panel)
             raise _Retry("Önceki yanıt son cevapla aynı kalıptaydı. Aynı açılışı, ortam betimini ve cümle yapısını "
                          "kullanma; NPC'nin somut yeni tepkisiyle başla.")
         if news_answer is not None and re.search(

@@ -1,5 +1,13 @@
 # Değişiklik kaydı
 
+## 2026-12-21 · Metrik paneli ve 20 golden conversation testi
+
+- **Metrik paneli:** `python -B tools/metrics_panel.py` — `PLAYTEST_LOGS/dm_turns.jsonl` ve `events.jsonl`'dan p50/p95 (komut, ilk DM metni, DM tamamlanma, TTS hazır, STT, söz kesme), sağlayıcı/şablona düşme, dm_audit red, tekrar ve hata oranları; yerel HTML `PLAYTEST_LOGS/metrics/metrics.html` (yalnız DM/sunucu sahibi, sunucu yayınlamaz; oyuncu/DM metni, secret, anahtar yok). Plan eşikleri: komut p95 < 500 ms, DM tamamlanma p95 < 8 s; aşım kırmızı (`--strict` çıkış 1). Diğer eşikler varsayılandır (`THRESHOLDS`).
+- **Tekrar oranı:** `dm_turn_log` satırına `repeated` (kalıp tekrarı yeniden denemesi) ve `summarize` içine `repeated_turns` eklendi; denetim reddinden ayrı sayılır.
+- **Golden conversation:** `PROJECT/eval_golden/GC-001..020.json`, koşucu `PROJECT/golden_conversations.py`, CLI `python -B tools/golden_conversations.py`. 8 özellik (kural doğruluğu, canon, karakter sürekliliği, hook hatırlama, oyuncu ajansı, menü yok, zar tutarlılığı, OOC) × birkaç turluk akış; gerçek `make_dm` + `dm_audit` + `validate_turn` hattı, sahte model, ağ yok. Her turda değişmez: menü/kuyruk, secret/rol sızıntısı, kalıp tekrarı, beklenmeyen şablon yedeği. CI'da pytest koşar; `--live` elle.
+- **e2e puan kartı:** `tools/e2e_play.py` iki yeni kategori ekler: "Golden konuşmalar" (20 adım) ve "Metrikler" (10 adım; kayıt yoksa ölçülemedi, eşik aşımı uyarı).
+- Doğrulanmadı: gerçek model ile golden (`--live`), gerçek prova kaydıyla panel (bulutta kayıt yok).
+
 ## 2026-12-21 · Oyuncu verisini dışa aktarma ve silme
 
 - **`player_data.py` + 6 rota + "Verilerim" penceresi:** oyuncu kendi verisini JSON/Markdown indirir ve siler (onay sözcüğü, silmeden önce doğrulanmış otomatik yedek, savaşta reddedilir); masa sahibi kampanyayı (kendi görebildiği kadarıyla) indirir ve odayla birlikte siler (tek işlem, sonunda kalıntı doğrulaması, hata olursa geri sarılır). DM sırları ve başka koltukların verisi hiçbir dışa aktarıma girmez (tohumlu sızıntı testleri). `SurveyLog.forget` anket satırlarını atomik siler; `PLAYTEST_LOGS/dm_turns.jsonl` oyuncuya bağlanamadığı için kapsam dışı. Ayrıntı: `PROJECT/PLAYER_DATA.md`. Testler: `test_player_data.py` (17), `room-data.test.cjs`, gerçek Chromium e2e `--only data`.
