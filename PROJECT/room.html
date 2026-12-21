@@ -12,6 +12,8 @@
   <script defer src="/room-lobby.js"></script>
   <script defer src="/room-creator.js"></script>
   <script defer src="/room-dm.js"></script>
+  <script defer src="/room-prose.js"></script>
+  <script defer src="/room-dice.js"></script>
   <script defer src="/room-survey.js"></script>
   <script defer src="/room.js"></script>
 </head>
@@ -584,7 +586,7 @@
           </section>
           <div class="narration-body">
             <h3 id="narration-heading" class="sr-only">DM anlatımı</h3>
-            <p id="scene-narration"></p>
+            <div id="scene-narration" class="prose" tabindex="-1"></div>
             <p id="stage-note" role="status" hidden></p>
             <p id="adventure-status" role="status" hidden></p>
           </div>
@@ -666,5 +668,35 @@
     <p id="status" role="status" aria-live="polite"></p>
     <p id="srd-attribution" class="srd-attribution">This work includes material from the System Reference Document 5.2.1 (&ldquo;SRD 5.2.1&rdquo;) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd" rel="noopener" target="_blank">https://www.dndbeyond.com/srd</a>. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at <a href="https://creativecommons.org/licenses/by/4.0/legalcode" rel="noopener" target="_blank">https://creativecommons.org/licenses/by/4.0/legalcode</a>.</p>
   </main>
+  <div id="dice-stage" class="dice-stage" role="dialog" aria-modal="true" aria-labelledby="dice-title" data-phase="closed" hidden>
+    <div class="dice-veil"></div>
+    <header class="dice-head">
+      <p class="dice-kicker">DM zar istedi</p>
+      <h2 id="dice-title">Zar</h2>
+      <p id="dice-hint" class="dice-hint" role="status"></p>
+    </header>
+    <div id="dice-shadow" class="dice-shadow" aria-hidden="true"></div>
+    <button id="dice-die" class="dice-die" type="button" aria-label="Zarı sürükleyip fırlat">
+      <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="dice-gold" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#F0CB82"/><stop offset=".55" stop-color="#D9AA5B"/><stop offset="1" stop-color="#7A5A28"/>
+          </linearGradient>
+        </defs>
+        <polygon points="50,3 91,26 91,74 50,97 9,74 9,26" fill="url(#dice-gold)" stroke="#2A1D0C" stroke-width="2.2" stroke-linejoin="round"/>
+        <polygon points="50,19 80,70 20,70" fill="rgba(28,18,8,.30)" stroke="#2A1D0C" stroke-width="1.4" stroke-linejoin="round"/>
+        <path d="M50 3V19M91 26L80 70M9 26L20 70M50 97V70M91 74L80 70M9 74L20 70M50 19L91 26M50 19L9 26" fill="none" stroke="#2A1D0C" stroke-width="1.2" stroke-linejoin="round" opacity=".7"/>
+        <text id="dice-face" x="50" y="58" text-anchor="middle" class="dice-face">20</text>
+      </svg>
+    </button>
+    <div id="dice-result" class="dice-result" role="status" hidden>
+      <p id="dice-verdict" class="dice-verdict"></p>
+      <p id="dice-line" class="dice-line"></p>
+    </div>
+    <div class="dice-actions">
+      <button id="dice-throw" type="button">Fırlat</button>
+      <button id="dice-close" type="button">Şimdi değil</button>
+    </div>
+  </div>
 </body>
 </html>

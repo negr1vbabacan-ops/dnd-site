@@ -615,9 +615,11 @@ function render() {
   byId("scene").dataset.scene = scene.id;
   const latestNarration = (scene.messages || []).findLast(message => message.author === "dm");
   const narrationText = latestNarration?.text || "DM anlatımı burada görünecek.";
-  if (byId("scene-narration").textContent !== narrationText) {
-    byId("scene-narration").textContent = narrationText;
-    reveal(byId("scene-narration"));
+  if (byId("scene-narration").dataset.raw !== narrationText) {
+    // Epik metin: paragraflar, yumuşak vurgu, kelime kelime belirme (atlanabilir).
+    if (window.roomProse) window.roomProse.render(byId("scene-narration"), narrationText);
+    else { byId("scene-narration").textContent = narrationText; reveal(byId("scene-narration")); }
+    byId("scene-narration").dataset.raw = narrationText;
   }
   byId("hp").hidden = !scene.target_fallen;
   byId("hp").textContent = scene.target_fallen ? (scene.id === "alley" ? "Haydut yerde" : "Hedef yerde") : "";
@@ -701,13 +703,20 @@ function render() {
   const diceCue = actionable ? scene.id + "/" + [
     pending, scene.can_attack, scene.adventure?.check_action, rules?.check, rules?.round, rules?.turn,
   ].join("/") : "";
-  if (diceCue && dice.dataset.cue !== diceCue) {
+  const freshCue = Boolean(diceCue) && dice.dataset.cue !== diceCue;
+  if (freshCue) {
     // Zar paneli "Daha fazla" altında: hamle sırası gelince ikisi birlikte açılır.
     const more = dice.closest("#more-panels");
     if (more) more.open = true;
     dice.open = true;
   }
-  dice.dataset.cue = diceCue;
+  // DM zar isteyince sinematik zar kendiliğinden açılır; oyuncu kapatırsa aynı istek için yeniden açılmaz.
+  const diceKind = ["attack", "adventure", "rules"].find(diceReady);
+  const diceBusy = Boolean(roomDice?.isOpen());
+  if (!(freshCue && diceBusy)) dice.dataset.cue = diceCue;
+  if (freshCue && !diceBusy && roomDice && diceKind) {
+    rollDie(diceKind, "DM bir zar istiyor.").then(() => { try { render(); } catch { /* Sahne kapandı. */ } });
+  }
   byId("dice-ready").hidden = !actionable;
 
 
@@ -771,6 +780,7 @@ async function refresh() {
     byId("friend-code").value = "";
     byId("resume-code").value = "";
     byId("scene-narration").textContent = "";
+    delete byId("scene-narration").dataset.raw;
     renderOoc(null);
     failedTableMessage = failedUtterance = null;
     byId("table-input").value = "";
@@ -782,8 +792,11 @@ async function refresh() {
 }
 
 
-attackButton.addEventListener("click", async () => {
-  if (attackButton.disabled || busy) return;
+/* Zar istekleri: asıl istek hep sunucuya gider ve sonucu sunucu belirler. Sinematik
+   zar penceresi (room-dice.js) yalnız bu cevabı gösterir; yoksa istek doğrudan atılır. */
+const roomDice = window.createDice ? window.createDice(document, window) : null;
+
+async function attackRequest() {
   const scene = currentScene();
   roomVoice.interrupt();
   const key = pendingKey(scene);
@@ -793,8 +806,9 @@ attackButton.addEventListener("click", async () => {
   ++revision;
   status.textContent = "";
   render();
+  let outcome = null;
   try {
-    await request("/api/scenes/" + encodeURIComponent(scene.id) + "/attack", { request_key: requestKey });
+    outcome = await request("/api/scenes/" + encodeURIComponent(scene.id) + "/attack", { request_key: requestKey });
     sessionStorage.removeItem(key);
     replies.delete(scene.id);
   } catch (error) {
@@ -809,15 +823,48 @@ attackButton.addEventListener("click", async () => {
     busy = false;
     try { await refresh(); } catch { render(); }
   }
-});
+  return outcome;
+}
 
-byId("adventure-check").addEventListener("click", async () => {
+/* talk() sonucu yutar; sinematik zar için cevabı yakalar. */
+async function captured(operation) {
+  let answer = null;
+  await talk(async scene => { answer = await operation(scene); return answer; });
+  return answer;
+}
+function adventureRequest() {
   const scene = currentScene();
   const action = scene?.adventure?.check_action;
-  if (!action || busy) return;
-  await talk(() => request(scenePath(scene) + "/adventure-check", {
+  if (!action || busy) return Promise.resolve(null);
+  return captured(() => request(scenePath(scene) + "/adventure-check", {
     action_id: action, request_key: "adventure-" + action,
   }));
+}
+
+const DICE = {
+  attack: { title: "Saldırı zarı", run: () => attackRequest() },
+  adventure: { title: "Riskli hamle", run: () => adventureRequest() },
+  rules: { title: "Kader zarı", run: () => rulesSend("check") },
+};
+function diceReady(kind) {
+  if (busy || !connected || roomMic.recording) return false;
+  if (kind === "attack") return !attackButton.hidden && !attackButton.disabled;
+  if (kind === "adventure") return !byId("adventure-check").hidden && !byId("adventure-check").disabled;
+  return !byId("rules-check").hidden;
+}
+function rollDie(kind, hint) {
+  const entry = DICE[kind];
+  if (!roomDice) return entry.run();
+  return roomDice.offer({ kind, title: entry.title, hint, run: entry.run, opener: document.activeElement });
+}
+
+attackButton.addEventListener("click", () => {
+  if (attackButton.disabled || busy) return;
+  rollDie("attack");
+});
+
+byId("adventure-check").addEventListener("click", () => {
+  if (!byId("adventure-check").disabled && !busy) rollDie("adventure");
 });
 
 async function rulesSend(path, body = {}) {
@@ -825,18 +872,18 @@ async function rulesSend(path, body = {}) {
   if (!scene || busy) return;
   const signature = "rules-" + JSON.stringify([state.player, scene.id, path, body]);
   const key = sessionStorage.getItem(signature) || crypto.randomUUID();
-  await talk(async () => {
+  return captured(async () => {
     sessionStorage.setItem(signature, key);
     const result = await request(scenePath(scene) + "/rules/" + path, { request_key: key, ...body });
     sessionStorage.removeItem(signature);
-    return { kind: "success", message: result.text };
+    return { kind: "success", message: result.text, success: result.success, roll: result.roll };
   });
 }
 byId("rules-start").addEventListener("submit", event => {
   event.preventDefault();
   rulesSend("start", { distance: Number(new FormData(event.currentTarget).get("distance")) });
 });
-byId("rules-check").addEventListener("click", () => rulesSend("check"));
+byId("rules-check").addEventListener("click", () => rollDie("rules"));
 byId("rules-rest").addEventListener("click", () => rulesSend("rest"));
 byId("rules-offer").addEventListener("submit", event => {
   event.preventDefault();

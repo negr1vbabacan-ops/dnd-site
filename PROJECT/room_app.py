@@ -988,6 +988,16 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         return FileResponse(ROOT / "room-survey.js", media_type="text/javascript",
                             headers={"Cache-Control":"no-store"})
 
+    @app.get("/room-dice.js")
+    def dice_js():
+        return FileResponse(ROOT / "room-dice.js", media_type="text/javascript",
+                            headers={"Cache-Control":"no-store"})
+
+    @app.get("/room-prose.js")
+    def prose_js():
+        return FileResponse(ROOT / "room-prose.js", media_type="text/javascript",
+                            headers={"Cache-Control":"no-store"})
+
     @app.get("/room-dm.js")
     def dm_board_js():
         return FileResponse(ROOT / "room-dm.js", media_type="text/javascript",

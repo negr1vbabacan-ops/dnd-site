@@ -1,5 +1,11 @@
 # Değişiklik kaydı
 
+## 2026-12-21 · Sinematik zar ve epik metin paneli
+
+**Zar:** DM bir zar istediğinde (saldırı, riskli hamle, kural check'i) oyuncunun ekranına tam ekran sinematik zar açılır (`room-dice.js`). Oyuncu zarı fare ya da parmakla sürükleyip bırakır (yavaş bırakış ve dokunuş varsayılan fırlatışı verir; klavyede Enter/Boşluk ya da "Fırlat"), zar duvarlardan yansıyıp döner ve yerleşince sunucunun sayısını, modifier'ı, zorluğu (DC) ve sonucu gösterir; kendiliğinden kapanır, Esc/"Kapat"/boşluğa tıklama hemen kapatır. Hareket sonucu etkilemez: asıl istek fırlatma anında gider, animasyon yalnız cevaba iner. Sunucu tarafında tek değişiklik: `adventure-check` cevabına oyuncunun kendi zarı (`roll`: die, modifier, total, dc) eklendi (kural check'i zaten taşıyordu); saldırı cevabının sözleşmesi (`event_id`, `text`, `cue`) bilerek aynı kaldı, saldırı zarı sayı yerine isabet/ıska işareti gösterir. `prefers-reduced-motion`'da dönme yok, sonuç doğrudan belirir. Oyuncu pencereyi atmadan kapatırsa aynı istek için yeniden açılmaz; panel düğmeleri yine çalışır.
+
+**Metin:** DM anlatımı (`room-prose.js`) paragraflara bölünür (uzun tek parça cümle sınırında), ilk paragrafta drop cap, sonrakilerde kitap girintisi, satır uzunluğu 35em, `*vurgu*` italik, “konuşma” sıcak tonda. Kelimeler CSS ile sırayla belirir; metin DOM'da baştan yerindedir, toplam süre en çok ~1,8 sn, tıklama ya da tuş hemen tamamlar, reduced-motion'da hiç oynamaz. 1366x768 ve 390x780'de tek ekrana sığar (ölçüldü), tooltip çerçevesiz kaldı.
+
 ## 2026-12-20 · NPC başına farklı ses
 
 Her NPC profiline kalıcı `voice_provider`/`voice_name` yazıldı: Darius (Sulafat), Selma (Kore) ve Severin Vask (Gacrux) Gemini TTS'ten, kalan NPC'ler profil tipine göre Fish'ten konuşur; DM Charon/Algenib seçimiyle devam eder. Bir sahne artık konuşmacı bazında "run"lara bölünür; her run kendi sesini kullanır, sonuç tek WAV'a birleştirilir (24 kHz ve 44,1 kHz örnekleme hızı eşitlenir). Gemini ve Fish dakikada ~3 istekle sınırlı olduğundan bir run kota beklemez: Gemini → Fish → yerel ses zinciri run başına işler, biri düşerse yalnız o run yedeğe geçer, sahne durmaz. Ses seçenekleri'ne "Karakter sesleri" eklendi (Otomatik veya 30 Gemini sesinden biri; `GET/POST /api/voice/npcs`). Barge-in ve Charon davranışı değişmedi.
