@@ -57,7 +57,7 @@ kural motoru çalışmaya devam eder.
 | Değişken | Amaç |
 | --- | --- |
 | `GEMINI_API_KEY` | Gemini DM/anlatım sağlayıcısı (isteğe bağlı) |
-| `VAELTHAR_FREE_TIER` | Ücretsiz hesap onayı, virgülle (`gemini,groq,openrouter`); listede olmayan sağlayıcı hiç çağrılmaz |
+| `VAELTHAR_FREE_TIER` | Ücretsiz hesap onayı, virgülle (`gemini,groq,openrouter`); listede olmayan sağlayıcı hiç çağrılmaz. Kalıcı yeri `PROJECT/.env` (ortam değişkeni, `PROJECT/.env`, kök `.env`, eski özel dosya sırasıyla okunur) |
 | `VAELTHAR_CHARON` | Charon anlatım hattı (`yes`) |
 | `GROQ_API_KEY` | Ücretsiz DM zincirinin 2. halkası (Groq ücretsiz plan) |
 | `OPENROUTER_API_KEY` | Ücretsiz DM zincirinin 3. halkası; yalnız `:free` modeller |
