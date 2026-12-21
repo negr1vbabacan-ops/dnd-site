@@ -6,6 +6,11 @@
 - Savaşa yalnız sahibi olan koltuklar girer (bağlantısı kopan koltuğunu korur, LB06). Ayrılan oyuncu her masa türünde ve lobi evresinde de savaştan çekilir (LB30), açık kontrolü onunla kapanır; geri dönebilecek tek savaşçı kalmışsa savaş onu bekler.
 - Eskiden kilitlenmiş oda savaşları sayfa yenilenince açılır. Test: `test_empty_seat_fight.py`.
 
+## 2026-12-21 · Özet isteği gerçekten özetlenir
+
+- "Özetler misin", "özet geç", "son dediğini tekrar et" sözlerinde DM'e özetlenecek son DM satırları verilir; bunlarla çelişen çeşitlilik ve betim yönergeleri o turda çıkar.
+- Özette NPC'ye yeni tırnaklı söz reddedilir. İki deneme de reddedilirse "anlamadım" yerine son bilgi yinelenir. Test: `test_dm_recap.py`.
+
 ## 2026-12-21 · DM kanon sorularını world pack'ten cevaplar
 
 - **Kök neden:** `world_pack.lookup` yalnız denetimde kullanılıyordu; DM bağlamına dünya bilgisi girmiyordu.
