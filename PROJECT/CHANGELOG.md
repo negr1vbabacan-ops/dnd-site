@@ -6,6 +6,7 @@
 - Başlatmaz: masa dışı, soru, plan, koşul, istek, şaka, rol yapma, aktarma, geçmiş zaman, belirsiz ya da başka hedef. Darius, Selma ve işçiye saldırı eski tek zarlı akışta kalır (motorun tek düşmanı haydut).
 - Hedefsiz "saldırıyorum" artık az önce konuşulan yoldaşa değil, hayduda yönelir.
 - Sırası gelen oyuncunun hamle formu her yeni sırada bir kez kendiliğinden açılır. Test: `test_combat_intent.py`, e2e `ooc_attack`.
+- Test takılması: `test_dm_board.py` WebSocket testi ara sıra sonsuza dek bekliyordu (test istemcilerinin ayrı event loop'ları); istemci sırası düzeltildi, sunucu değişmedi.
 
 ## 2026-12-21 · Boş koltuk savaşı kilitlemez
 

@@ -38,9 +38,11 @@ class DmBoardTests(unittest.TestCase):
             self_service=False,
         )
         self.host = TestClient(app, base_url="http://localhost").__enter__()
-        self.guest = TestClient(app, base_url="http://localhost").__enter__()
         self.dm = TestClient(app, base_url="http://localhost").__enter__()
         self.stranger = TestClient(app, base_url="http://localhost").__enter__()
+        # Son açılan istemcinin döngüsü sunucunun yayın döngüsü olur; soketi guest dinlediği için
+        # en son o açılır. Yoksa çerçeve başka döngüden gider ve test ara sıra sonsuza dek bekler.
+        self.guest = TestClient(app, base_url="http://localhost").__enter__()
         for client in (self.host, self.guest, self.dm, self.stranger):
             self.addCleanup(client.__exit__, None, None, None)
         self.host.post("/api/join", json={"code": "lead"}).raise_for_status()
