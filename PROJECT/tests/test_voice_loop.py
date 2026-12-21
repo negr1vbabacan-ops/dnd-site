@@ -67,7 +67,9 @@ class VoiceLoop(unittest.TestCase):
         self.assertEqual(self.peer.post(PRIVATE + "/voice-floor?through=1").status_code, 404)
         self.assertEqual([s["id"] for s in self.peer.get("/api/state").json()["scenes"]], ["alley"])
         url = PRIVATE + f"/narration/{final}.wav"
-        wav = (Path(__file__).resolve().parents[1] / "audio" / "dm.wav").read_bytes()
+        from voice_output import trim_silence
+
+        wav = trim_silence((Path(__file__).resolve().parents[1] / "audio" / "dm.wav").read_bytes())
         with (
             patch("room_app.GeminiVoice.synthesize", return_value=None) as gemini,
             patch("room_app.FishVoice.synthesize", return_value=None) as fish,
@@ -105,3 +107,27 @@ class VoiceLoop(unittest.TestCase):
                 view = client.get("/api/state").json()
                 self.assertEqual(view["local_room"], {"id": host["id"], "seat": "guest"})
                 self.assertEqual([s["id"] for s in view["scenes"]], ["alley"])
+
+
+def test_trim_silence_closes_padding_between_parts():
+    import array
+    import io
+    import wave
+
+    from voice_output import trim_silence
+
+    rate = 22050
+    tone = array.array("h", (int(9000 * (1 if (i // 40) % 2 else -1)) for i in range(rate // 2)))
+    padded = array.array("h", bytes(2 * rate // 10)) + tone + array.array("h", bytes(2 * rate))
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as wav:
+        wav.setparams((1, 2, rate, 0, "NONE", "NONE"))
+        wav.writeframes(padded.tobytes())
+    out = trim_silence(buffer.getvalue())
+    with wave.open(io.BytesIO(out)) as wav:
+        frames = wav.getnframes()
+    assert frames < len(padded) * 0.6
+    assert frames > len(tone)  # the voiced part and a short tail survive
+    silent = trim_silence(_silent := buffer.getvalue()[:44] + bytes(2000))
+    assert silent == _silent or len(silent) <= len(_silent)
+    assert trim_silence(b"not a wav") == b"not a wav"

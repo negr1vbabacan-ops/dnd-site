@@ -111,6 +111,7 @@ from voice_output import (
     playable_wav,
     speak_turkish,
     split_voice_chunks,
+    trim_silence,
     voice_runs,
     voice_segments,
 )
@@ -597,8 +598,10 @@ def create_app(
         runs = voice_runs(segments, npc_voice_overrides)
         if len(runs) <= 1:
             key = runs[0][0] if runs else ("gemini", "dm")
-            return await speak_run(key, segments, narrator)
+            audio, provider = await speak_run(key, segments, narrator)
+            return trim_silence(audio), provider
         clips = [await speak_run(key, items, narrator) for key, items in runs]
+        clips = [(trim_silence(audio), provider) for audio, provider in clips]
         providers = list(dict.fromkeys(provider for _, provider in clips))
         try:
             return join_wavs([audio for audio, _ in clips]), "+".join(providers)

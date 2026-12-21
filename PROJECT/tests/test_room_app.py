@@ -6,11 +6,13 @@ from unittest.mock import patch
 
 from dm_turn import Decision
 from fastapi.testclient import TestClient
+from voice_output import split_voice_chunks, trim_silence, voice_segments
 
 from game_store import GameStore
 from room_app import create_app, scene_for
 
-WAV = (Path(__file__).resolve().parents[1] / "audio" / "dm.wav").read_bytes()
+# The room trims TTS padding before serving, so the expected clip is the trimmed sample.
+WAV = trim_silence((Path(__file__).resolve().parents[1] / "audio" / "dm.wav").read_bytes())
 
 
 class RoomAppTests(unittest.TestCase):
@@ -619,7 +621,6 @@ class RoomAppTests(unittest.TestCase):
 
     def test_sentence_parts_and_websocket_floor_push(self):
         from dm_turn import Decision
-        from voice_output import split_voice_chunks, voice_segments
 
         narration = (
             'Selma fısıldayarak kapağa yaklaştı: "Bu açık kalırsa dere evlere dolacak. Çabuk olun!" Su yükseliyor.'

@@ -20,12 +20,12 @@ import httpx
 from dm_turn import Decision
 from fastapi.testclient import TestClient
 from fish_voice import FishVoice
-from voice_output import playable_wav, voice_presets
+from voice_output import playable_wav, trim_silence, voice_presets
 
 from game_store import GameStore
 from room_app import create_app
 
-WAV = (Path(__file__).resolve().parents[1] / "audio" / "dm.wav").read_bytes()
+WAV = trim_silence((Path(__file__).resolve().parents[1] / "audio" / "dm.wav").read_bytes())  # served clips are trimmed
 CONFIG = {"GEMINI_API_KEY": "fixture", "VAELTHAR_CHARON": "yes", "VAELTHAR_FREE_TIER": "gemini"}
 FISH = {"FISH_AUDIO_API_KEY": "fixture"}
 

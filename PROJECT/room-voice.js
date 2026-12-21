@@ -267,7 +267,9 @@
     };
     clip.onerror = unavailable;
     const clipUrl = parts > 1 ? message.url + "?part=" + partIndex : message.url;
-    if (partIndex + 1 < parts) prefetchUrl(message.url + "?part=" + (partIndex + 1));
+    // İki parça ileriyi birden hazırla: TTS gecikmesi (1-3 sn) bir parçanın süresini aşarsa
+    // cümleler arasında sessizlik kalır. Toplam istek sayısı değişmez, yalnız daha erken gider.
+    for (const ahead of [1, 2]) if (partIndex + ahead < parts) prefetchUrl(message.url + "?part=" + (partIndex + ahead));
     let resolvedUrl = clipUrl;
     if (prefetched.has(clipUrl)) {
       const cached = await prefetched.get(clipUrl);
