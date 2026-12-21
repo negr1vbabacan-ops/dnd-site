@@ -1,5 +1,9 @@
 # Değişiklik kaydı
 
+## 2026-12-21 · DM başvuru paneli (SRD 5.2.1)
+
+İnsan DM için masada aranabilir **DM başvurusu** paneli: zorluk dereceleri (DC merdiveni, CR/XP/PB, hızlı hasar), 15 durum (conditions), death saves ve 0 HP kuralları, 12 aksiyon, siper, etki alanları, yolculuk (pace, zorlu arazi, yiyecek), ışık ve görüş, çevre tehlikeleri, 10 sık canavar (stat satırları) ve Vaelthar'a özgü isim tabloları (rastgele seç düğmeli). Tek kaynak `srd_reference.py`; kural metni SRD 5.2.1'den kısa özetlerdir. `GET /api/dm/reference` yalnız DM kimliğine veri verir (oyuncu 403, yabancı 401); `room-reference.js` kural metni taşımaz, oyuncu durumunda panel gizli ve hiçbir şey çekilmez. AI DM için aynı kaynaktan sayısız `ai_digest()` istemin sabit kurallarına eklendi (durumların anlatıdaki sonucu; DC/sayı yok, oyuncuya kural söylememe kuralı korunur). Testler: `test_srd_reference.py`, `room-reference.test.cjs`.
+
 ## 2026-12-21 · Masa düzeltmeleri: STT toleransı, sürüm izi, Space, DM netleştirmesi
 
 **Kök neden (oynat/duraklat yok, Esc/Space işlemiyor, zar açılmıyor):** kullanıcının oynadığı klasörler (`vaelthar-ork`, `vaelthar-temiz`) PR 53 ve 54 birleşmeden önceki koddu; `room-prose.js`/`roll_intent.py` ya da yeni `room-voice.js` yoktu. Güncel kodda gerçek Chromium testinde (iki oyunculu masa, sahte ses dosyasıyla) oynat/duraklat/sürdür, "Tümünü göster", Space, Esc, metne tıklama ve "Insight zarı atmak istiyorum" çalışıyor. Bir daha aynı kaza olmasın diye: sunucu başlangıçta `Sürüm: <işaret> · dal@commit · klasör` yazar, ekranın sol altında soluk `masa-v3-… · dal@commit · klasör` görünür, `GET /api/build` aynısını verir (tam yol ve sır yok).

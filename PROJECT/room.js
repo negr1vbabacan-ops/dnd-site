@@ -602,6 +602,7 @@ function skipProse() {
 const journal = window.createJournal?.(request, () => seatOf(state));
 const lobby = window.createLobby?.(request, () => refresh());
 const dmBoard = window.createDmBoard?.(request, null);
+const dmReference = window.createDmReference?.(request);
 let seatConflict = null;
 function render() {
   if (seatConflict) return;
@@ -628,6 +629,7 @@ function render() {
   document.body?.classList?.toggle("in-lobby", !byId("lobby-panel").hidden);
   window.vaelCreator?.render(state);
   dmBoard?.render(state);
+  dmReference?.render(state);
   if (!currentScene()) sceneId = state.scenes[0]?.id;
   const scene = currentScene();
   if (!scene) {
