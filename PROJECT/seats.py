@@ -23,8 +23,12 @@ SEAT_ORDER = ("onur", "guest", "p3", "p4")
 #: Hard ceiling for one table. A fifth identity is refused instead of queued.
 MAX_SEATS = 4
 
-#: A table is a shared one: one seat alone is not a table.
+#: A table is built with at least two seats (the second one stays open for a friend).
 MIN_SEATS = 2
+
+#: Seated players needed to open the table. One player may play alone; the
+#: other seats stay free and can still be taken while the table plays (drop-in).
+MIN_PLAYERS_TO_START = 1
 
 #: Two seats are what every existing room was built with; a room that has no
 #: seat rows of its own (created before seats were explicit) still gets this.

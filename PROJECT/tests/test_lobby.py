@@ -1,9 +1,9 @@
-"""Lobby acceptance tests (DX09: 4 koltuk, 2 kişiyle başlanabilir).
+"""Lobby acceptance tests (DX09: 4 koltuk, tek kişiyle de başlanabilir).
 
 Pins the promises of the waiting room in front of the shared table:
     A. oda kodu     one shareable room code seats up to four people, each in their
                     own chair; a fifth is refused; the same browser never takes two
-    B. hazır        ready flags, host-only start, at least two ready seated players
+    B. hazır        ready flags, host-only start, at least one ready seated player (solo play allowed)
     C. yeniden bağlanma
                     a dropped socket keeps the chair, ready flag and notes; an
                     explicit leave frees the chair for the next person
@@ -159,12 +159,21 @@ class ReadyTests(unittest.TestCase):
     def setUp(self):
         self.room = Room(self)
 
-    def test_host_alone_cannot_open_the_table(self):
-        self.room.post("onur", "/api/lobby/ready", {"ready": True}).raise_for_status()
+    def test_host_alone_can_open_the_table_once_ready(self):
+        """Tek kişi de oynayabilir: tek hazır oyuncu masayı açar."""
         lobby = self.room.view("onur")["lobby"]
         self.assertFalse(lobby["can_start"])
-        self.assertIn("en az 2", lobby["start_blocker"])
+        self.assertIn("Hazır olmayan", lobby["start_blocker"])
         self.assertEqual(self.room.post("onur", "/api/lobby/start").status_code, 409)
+        self.room.post("onur", "/api/lobby/ready", {"ready": True}).raise_for_status()
+        lobby = self.room.view("onur")["lobby"]
+        self.assertTrue(lobby["can_start"])
+        self.assertEqual(lobby["min"], 1)
+        self.assertEqual(self.room.post("onur", "/api/lobby/start").json(), {"phase": "playing"})
+        self.assertEqual(self.room.view("onur")["lobby"]["phase"], "playing")
+        # The empty chair stays free: a friend can still drop in.
+        late, _ = self.room.seat()
+        self.assertEqual(late, "guest")
 
     def test_everyone_present_must_be_ready(self):
         guest, _ = self.room.seat()

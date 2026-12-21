@@ -2,7 +2,7 @@
 
     python tools/e2e_play.py                 # hızlı mod: sahte/kayıtlı DM, sahte TTS ve STT (kotasız)
     python tools/e2e_play.py --live          # yavaş mod: gerçek DM sağlayıcısı (yalnız elle; kota harcar)
-    python tools/e2e_play.py --only layout,dice
+    python tools/e2e_play.py --only layout,dice   # örn. --only solo: tek oyunculu masa
     python tools/e2e_play.py --headed        # tarayıcıyı göster
 
 Ne yapar:
@@ -364,11 +364,12 @@ class Server:
 class Table:
     """Bir oyun masası: host + yol arkadaşı, kendi bağlamlarında."""
 
-    def __init__(self, browser, base, run: Run, viewport=(1366, 768), audio_path: Path | None = None):
-        self.run, self.base = run, base
+    def __init__(self, browser, base, run: Run, viewport=(1366, 768), audio_path: Path | None = None,
+                 players: int = 2):
+        self.run, self.base, self.players = run, base, players
         self.ctxs = []
         self.pages = []
-        for _ in range(2):
+        for _ in range(players):
             ctx = browser.new_context(viewport={"width": viewport[0], "height": viewport[1]}, locale="tr-TR",
                                       permissions=["microphone"])
             page = ctx.new_page()
@@ -380,7 +381,8 @@ class Table:
                     if r.status >= 400 and not (r.status == 401 and r.url.replace(base, "") in BENIGN_401) else None)
             self.ctxs.append(ctx)
             self.pages.append(page)
-        self.h, self.g = self.pages
+        self.h = self.pages[0]
+        self.g = self.pages[1] if players > 1 else None
 
     def open(self):
         h, g = self.h, self.g
@@ -388,15 +390,16 @@ class Table:
         h.click("text=Yeni macera başlat")
         h.wait_for_selector("#lobby-code")
         code = h.input_value("#lobby-code")
-        g.goto(self.base)
-        g.fill("#code", code)
-        g.click("#join-button")
-        g.wait_for_selector("#lobby-ready")
-        g.click("#lobby-ready")
+        if g is not None:
+            g.goto(self.base)
+            g.fill("#code", code)
+            g.click("#join-button")
+            g.wait_for_selector("#lobby-ready")
+            g.click("#lobby-ready")
         h.click("#lobby-ready")
         h.wait_for_selector("#lobby-start:not([disabled])")
         h.click("#lobby-start")
-        for page in (h, g):
+        for page in self.pages:
             page.wait_for_selector("#utterance-text", state="attached")
         return code
 
@@ -446,6 +449,35 @@ def sc_lobby(ctx):
         table.open()
         s.check(table.h.is_visible("#utterance-text") or table.h.locator("#utterance-text").count() == 1, "masa ekranı açılmadı")
         s.check(table.g.locator("#utterance-text").count() == 1, "yol arkadaşı masaya geçmedi")
+    table.close()
+
+
+def sc_solo(ctx):
+    """Tek oyunculu masa: yalnız host hazır olur, masa açılır; yazılı tur, zar ve OOC çalışır."""
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    table = Table(browser, server.base, run, players=1)
+    h = table.h
+    with run.step("solo", "Tek oyuncu hazır olunca masa açılır", "Zar/Ses akışı", page=h) as s:
+        table.open()
+        s.check(h.locator("#utterance-text").count() == 1, "masa ekranı açılmadı")
+    with run.step("solo", "Tek oyunculu masada yazılı tur DM yanıtı alır", "Gecikme", page=h) as s:
+        before = narration(h)
+        say(h, "Hancıya kuzey kapısını soruyorum.")
+        wait_narration_change(h, before)
+        s.check(narration(h) != before, "DM yanıtı gelmedi")
+    with run.step("solo", "Tek oyunculu masada zar atılır", "Zar/Ses akışı", page=h) as s:
+        say(h, "Insight zarı atmak istiyorum")
+        h.wait_for_selector("#dice-throw", state="visible", timeout=8000)
+        h.click("#dice-throw")
+        h.wait_for_function("() => /\\d+ \\+ -?\\d+ = \\d+/.test(document.getElementById('dice-result').innerText)", timeout=15000)
+        h.wait_for_selector("#dice-stage", state="hidden", timeout=20000)
+    with run.step("solo", "Tek oyunculu masada masa dışı (OOC) mesaj çalışır", "Kural tutarlılığı", page=h) as s:
+        open_writing(h)
+        before = narration(h)
+        say(h, "Pizza söyleyelim mi, acıktım.", channel="table")
+        h.wait_for_function("() => document.getElementById('ooc-lines').textContent.toLowerCase().includes('pizza')",
+                            timeout=8000)
+        s.check(narration(h) == before, "masa dışı mesaj hikâye anlatısını değiştirdi")
     table.close()
 
 
@@ -832,7 +864,7 @@ def sc_errors(ctx):
         s.check(not uniq, f"{len(uniq)} farklı hata kaydı")
 
 
-FAST = [sc_lobby, sc_assets, sc_typed, sc_dice, sc_ooc_attack, sc_narration, sc_prose, sc_mic, sc_bargein, sc_layout, sc_soak]
+FAST = [sc_lobby, sc_solo, sc_assets, sc_typed, sc_dice, sc_ooc_attack, sc_narration, sc_prose, sc_mic, sc_bargein, sc_layout, sc_soak]
 NAMES = {f.__name__[3:]: f for f in FAST}
 
 

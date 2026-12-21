@@ -2,8 +2,8 @@
 
 The lobby is the waiting room in front of the shared scene (DX09): up to
 :data:`seats.MAX_SEATS` players gather, each marks themself ready, and the host
-(Öncü) opens the table once at least :data:`seats.MIN_SEATS` seated players are
-all ready. Players who arrive later still join while the table is playing
+(Öncü) opens the table once at least :data:`seats.MIN_PLAYERS_TO_START` seated player is
+ready (one player may play alone; the rest are all ready). Players who arrive later still join while the table is playing
 (drop-in), as long as a seat is free.
 
 Session 0 happens here too, in two kinds of data with one owner each:
@@ -398,8 +398,8 @@ class Lobby:
     def blocker(self, present):
         """Why the table cannot open yet, or None when it can."""
         seated = [seat for seat in self.roster if seat in present]
-        if len(seated) < seat_model.MIN_SEATS:
-            return f"Masayı açmak için en az {seat_model.MIN_SEATS} oyuncu gerekiyor."
+        if len(seated) < seat_model.MIN_PLAYERS_TO_START:
+            return "Masayı açmak için en az bir oyuncu gerekiyor."
         with self.transaction() as db:
             ready = {row["seat"] for row in db.execute(
                 "SELECT seat FROM table_lobby WHERE room_key=? AND ready=1", (self.room_key,))}
@@ -483,7 +483,7 @@ class Lobby:
             # The table's own width (2–4), not the widest possible table: a two-seat
             # room used to say "Masa dolu (4/4)".
             "max": len(self.roster),
-            "min": seat_model.MIN_SEATS,
+            "min": seat_model.MIN_PLAYERS_TO_START,
             "free": sum(1 for seat in seats if not seat["taken"]),
             "session_zero": {
                 "first_line": SESSION_ZERO_LINE,
