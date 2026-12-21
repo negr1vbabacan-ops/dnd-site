@@ -322,32 +322,65 @@ class RulesRoom:
             )
             # LB30: a fight in progress loses the departed character; the next holder
             # of the chair is not dropped into it (they join the next encounter).
-            fight = self._load(db, scene)
-            if fight and not fight["ended"] and actor in fight["position"]:
-                current = self._current(fight)
-                removed = fight["order"].index(actor) if actor in fight["order"] else None
-                if removed is not None:
-                    fight["order"].pop(removed)
-                    if removed < fight["index"]:
-                        fight["index"] -= 1
-                del fight["position"][actor]
+            self._drop(db, scene, {actor: name or "Bir yol arkadaşı"}, "retire:" + alias)
+
+    def withdraw(self, scene, leavers, *, keep_last=False):
+        """Take seats nobody holds out of the running fight; ``leavers`` maps seat -> name.
+
+        ``keep_last``: a seat its owner can come back to (the host's, or a fixed table's)
+        stays when no other fighter could go on, so the fight waits instead of ending.
+        """
+        with self.store._transaction(write=True) as db:
+            if keep_last:
+                fight = self._load(db, scene)
+                if not fight or fight["ended"]:
+                    return False
                 party = self._party(db, scene)
-                messages = [(name or "Bir yol arkadaşı") + " savaştan çekildi."]
-                if current == actor:
-                    # Their turn ends with them; the next in order acts now.
-                    if fight["index"] >= len(fight["order"]):
-                        fight["index"] = 0
-                        fight["round"] += 1
-                    nxt = self._current(fight)
-                    fight.update(
-                        action=False,
-                        bonus=False,
-                        death_roll=False,
-                        distance=speed(party[nxt].get("build", {})) if nxt in party else 30,
-                    )
-                    self._automatic(db, scene, fight, party, messages)
-                self._save(db, scene, fight, party)
-                self._log(db, scene, "dm:retire:" + alias, " ".join(messages))
+                if not any(
+                    seat not in leavers and not party[seat]["dead"] and not party[seat]["stable"]
+                    for seat in fight["position"]
+                    if seat in party
+                ):
+                    return False
+            return self._drop(db, scene, leavers, "withdraw:" + uuid4().hex)
+
+    def empty_fighters(self, scene, taken):
+        """Seats in the running fight that nobody at the table holds."""
+        with self.store._transaction() as db:
+            fight = self._load(db, scene)
+        if not fight or fight["ended"]:
+            return ()
+        return tuple(seat for seat in fight["position"] if seat != "enemy" and seat not in taken)
+
+    def _drop(self, db, scene, leavers, key):
+        # An open check of someone who left would block every later check at the table.
+        row = db.execute("SELECT data FROM rules_checks WHERE scope=?", (self._scope(scene),)).fetchone()
+        if row and json.loads(row[0])["player"] in leavers:
+            db.execute("DELETE FROM rules_checks WHERE scope=?", (self._scope(scene),))
+        fight = self._load(db, scene)
+        if not fight or fight["ended"]:
+            return False
+        gone = [seat for seat in leavers if seat in fight["position"]]
+        if not gone:
+            return False
+        current = self._current(fight)
+        for seat in gone:
+            if seat in fight["order"]:
+                removed = fight["order"].index(seat)
+                fight["order"].pop(removed)
+                if removed < fight["index"]:
+                    fight["index"] -= 1
+            del fight["position"][seat]
+        party = self._party(db, scene)
+        messages = [f"{leavers[seat]} savaştan çekildi." for seat in gone]
+        if current in gone:
+            # Their turn ends with them; the next in order acts now.
+            fight["index"] -= 1
+            self._next(fight, party)
+            self._automatic(db, scene, fight, party, messages)
+        self._save(db, scene, fight, party)
+        self._log(db, scene, "dm:" + key, " ".join(messages))
+        return True
 
     def _log(self, db, scene, key, text):
         db.execute(
@@ -396,7 +429,9 @@ class RulesRoom:
         row = self.store._load_scene(db, self._scope(scene))
         return self.store._load_combat_target(db, scene, row, self.store._primary_target(scene))
 
-    def start(self, scene, key, distance):
+    def start(self, scene, key, distance, seated=None):
+        """``seated``: seats somebody holds. An empty chair is never in the fight (its
+        turn would never end). None means every invited seat."""
         with self.store._transaction(write=True) as db:
 
             def start_once():
@@ -414,6 +449,8 @@ class RulesRoom:
                 ).fetchone():
                     raise ValueError("Bu kampanyada sürmekte olan bir karşılaşma var.")
                 party = self._party(db, scene)
+                if seated is not None:
+                    party = {seat: pc for seat, pc in party.items() if seat in seated}
                 if not any(p["hp"] for p in party.values()):
                     raise ValueError("Oyuncu karakterleri karşılaşmaya hazır değil.")
                 if (story and story["pending"]) or db.execute(
