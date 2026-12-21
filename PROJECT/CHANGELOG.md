@@ -1,5 +1,9 @@
 # Değişiklik kaydı
 
+## 2026-12-21 · Oyuncu verisini dışa aktarma ve silme
+
+- **`player_data.py` + 6 rota + "Verilerim" penceresi:** oyuncu kendi verisini JSON/Markdown indirir ve siler (onay sözcüğü, silmeden önce doğrulanmış otomatik yedek, savaşta reddedilir); masa sahibi kampanyayı (kendi görebildiği kadarıyla) indirir ve odayla birlikte siler (tek işlem, sonunda kalıntı doğrulaması, hata olursa geri sarılır). DM sırları ve başka koltukların verisi hiçbir dışa aktarıma girmez (tohumlu sızıntı testleri). `SurveyLog.forget` anket satırlarını atomik siler; `PLAYTEST_LOGS/dm_turns.jsonl` oyuncuya bağlanamadığı için kapsam dışı. Ayrıntı: `PROJECT/PLAYER_DATA.md`. Testler: `test_player_data.py` (17), `room-data.test.cjs`, gerçek Chromium e2e `--only data`.
+
 ## 2026-12-21 · Geri alma provası, sürüm notları, sürüm damgası
 
 - **Sürüm damgası (YH09/YH14):** `PROJECT/versions.py` içerikten türetilen `ruleset_version` (SRD 5.2.1 kural modüllerinin özeti), `world_version` (`world_pack.json`) ve `prompt_version`. Her DM tur satırına yazılır; kampanya veritabanında yeni `campaign_version_stamps` tablosu (şema v1 → v2, yalnız tablo ekler).
