@@ -1,5 +1,13 @@
 # Değişiklik kaydı
 
+## 2026-12-22 · Kopan oyuncunun savaş sırası geçilebilir
+
+- Savaşta sırası gelen oyuncunun bağlantısı koparsa masa kimi beklediğini görür; 60 sn sessizlikten sonra öncü (sabit masada DM de) "Sırayı geç" diyebilir (`POST /rules/skip`).
+- Kararı sunucu verir: canlı soketi olan ya da sayfası hâlâ istek atan oyuncunun sırası geçilemez. İstek görülen oyuncu ve raundu taşır; geç kalan tık başkasının sırasını yemez.
+- Geçilen karakter Dodge'da bekler, koltuğunu korur, dönünce sonraki turda oynar. Bilinçsizse yerine ölüm zarı atılmaz.
+- Test: `test_skip_turn.py`, `room-seats.test.cjs`, `tools/e2e_play.py --only stall`.
+- Açık: öncünün kendisi savaşta kopup dönmezse sırasını geçecek kimse yok.
+
 ## 2026-12-21 · Boş koltuk savaşı kilitlemez
 
 - **Kök neden:** `rules_room.start` davetli her koltuğu inisiyatife koyuyordu; hiç oturulmamış koltuğun sırası bitmiyordu.

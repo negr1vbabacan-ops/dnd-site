@@ -156,6 +156,13 @@ class JournalCommand(BaseModel):
     fields: dict[str, str] = Field(default_factory=dict, max_length=8)
 
 
+class TurnSkip(Attack):
+    """The turn the host saw: a click that arrives after it moved on skips nobody."""
+
+    player: Literal["onur", "guest", "p3", "p4"]
+    round: int = Field(ge=1)
+
+
 class CheckOffer(Attack):
     impossible: bool = False
     player: Literal["onur", "guest", "p3", "p4"]

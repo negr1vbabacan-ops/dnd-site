@@ -599,6 +599,41 @@ class RulesRoom:
 
             return self._record(db, scene, player, key, {"action": action, "target": target, "feet": feet}, once)
 
+    def skip_turn(self, scene, key, seat, round_number, *, away):
+        """The host passes the turn of a player who dropped and did not come back.
+
+        ``away`` is the server's own verdict that the seat is gone; without it nobody's
+        turn is ever taken from them. The character stands on Dodge while their player is
+        away. No die is rolled for them: a dying character's death save waits for its owner.
+        """
+        with self.store._transaction(write=True) as db:
+
+            def once():
+                fight = self._load(db, scene)
+                if not fight or fight["ended"] or self._current(fight) != seat or fight["round"] != round_number:
+                    raise ValueError("Sıra bu arada değişti; geçilecek bir sıra yok.")
+                if not away:
+                    raise ValueError("Bu oyuncu masada; sırasını yalnız kendisi bitirir.")
+                party = self._party(db, scene)
+                pc = party[seat]
+                name = character_name(party, seat)
+                if pc["hp"] and not fight["action"]:
+                    pc["dodge"] = True
+                messages = [
+                    f"{name} bağlı değil; savunmada bekliyor, sırası geçti."
+                    if pc["dodge"]
+                    else f"{name} bağlı değil; sırası geçti."
+                ]
+                row = db.execute("SELECT data FROM rules_checks WHERE scope=?", (self._scope(scene),)).fetchone()
+                if row and json.loads(row[0])["player"] == seat:
+                    db.execute("DELETE FROM rules_checks WHERE scope=?", (self._scope(scene),))
+                self._next(fight, party)
+                self._automatic(db, scene, fight, party, messages)
+                self._save(db, scene, fight, party)
+                return {"text": " ".join(messages)}
+
+            return self._record(db, scene, "dm", key, {"skip": seat, "round": round_number}, once)
+
     @staticmethod
     def _spells(pc, player):
         if "build" in pc:

@@ -750,6 +750,18 @@ function render() {
   const rulesText = rulesParts.filter(Boolean).join(" · ");
   if (byId("rules-state").textContent !== rulesText) byId("rules-state").textContent = rulesText;
   if (rules?.check || rules?.combat) rulesPanel.open = true;
+  // Bağlantısı kopan oyuncunun sırası: herkes nedenini görür, yalnız öncü geçebilir. Süreyi sunucu tutar.
+  const stalled = rules?.stalled;
+  byId("turn-stalled").hidden = !stalled;
+  if (stalled) {
+    const name = rules.party.find(member => member.id === stalled.player)?.name || actorName[stalled.player];
+    const text = name + " bağlı değil, savaş onun sırasını bekliyor.";
+    if (byId("turn-stalled-text").textContent !== text) byId("turn-stalled-text").textContent = text;
+    const skip = byId("turn-skip");
+    skip.hidden = !stalled.can_skip;
+    skip.disabled = busy || roomMic.recording || !connected || stalled.wait > 0;
+    skip.textContent = stalled.wait > 0 ? "Sırayı geç (" + stalled.wait + " sn)" : "Sırayı geç";
+  }
   adventureStatus.hidden = !scene.adventure;
   if (adventureStatus.textContent !== (scene.adventure?.message || "")) {
     adventureStatus.textContent = scene.adventure?.message || "";
@@ -978,6 +990,10 @@ byId("rules-start").addEventListener("submit", event => {
 });
 byId("rules-check").addEventListener("click", () => rollDie("rules"));
 byId("rules-check-cancel").addEventListener("click", () => rulesSend("check/cancel"));
+byId("turn-skip").addEventListener("click", () => {
+  const stalled = currentScene()?.rules?.stalled;
+  if (stalled) rulesSend("skip", { player: stalled.player, round: stalled.round });
+});
 byId("rules-rest").addEventListener("click", () => rulesSend("rest"));
 byId("rules-offer").addEventListener("submit", event => {
   event.preventDefault();
