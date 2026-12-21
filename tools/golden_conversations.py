@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -24,12 +25,29 @@ sys.path.insert(0, str(ROOT / "PROJECT"))
 import golden_conversations as golden  # noqa: E402
 
 
+def _load_env(path: Path) -> None:
+    """Yerel, git'e girmeyen .env'den KEY=VALUE yükler (room_app ile aynı kural). Değer asla yazdırılmaz."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError):
+        return
+    for line in lines:
+        name, sep, value = line.strip().partition("=")
+        name, value = name.strip(), value.strip().strip('"').strip("'")
+        if sep and value and not name.startswith("#") and name.replace("_", "").isalnum():
+            os.environ.setdefault(name, value)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--only")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--live", action="store_true", help="Gerçek model (elle; yerel Ollama, --model gerekir)")
-    ap.add_argument("--chain", action="store_true", help="Ücretsiz bulut zinciri (GEMINI_API_KEY + VAELTHAR_FREE_TIER)")
+    ap.add_argument(
+        "--chain",
+        action="store_true",
+        help="Ücretsiz bulut zinciri (GEMINI_API_KEY + VAELTHAR_FREE_TIER=gemini; .env okunur)",
+    )
     ap.add_argument("--max", type=int, default=0, help="--chain: en çok bu kadar konuşma (kotayı korur)")
     ap.add_argument("--pause", type=float, default=0.0, help="--chain: konuşmalar arası bekleme (sn)")
     ap.add_argument("--model", default="golden", help="--live için Ollama model adı")
@@ -39,8 +57,13 @@ def main(argv=None) -> int:
     if args.chain:
         from cloud_dm import chain_chat, chain_plan
 
+        for env_file in (ROOT / ".env", ROOT / "PROJECT" / ".env"):
+            _load_env(env_file)
         if not chain_plan():
-            print("ÖLÇÜLEMEDİ: ücretsiz DM anahtarı yok (GEMINI_API_KEY + VAELTHAR_FREE_TIER=1).", file=sys.stderr)
+            print(
+                "ÖLÇÜLEMEDİ: ücretsiz DM anahtarı yok (GEMINI_API_KEY + VAELTHAR_FREE_TIER=gemini; .env de okunur).",
+                file=sys.stderr,
+            )
             return 2
         chat = chain_chat()
         args.model = "chain"
