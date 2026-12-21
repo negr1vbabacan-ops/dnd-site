@@ -546,6 +546,12 @@ function renderOoc(scene) {
   byId("ooc-chip")?.setAttribute("aria-pressed", String(Boolean(panel?.open)));
 }
 
+/* Sürüm izi: hangi klasörden/commit'ten çalışıldığı köşede görünür (eski kopya kazasını yakalar). */
+fetch("/api/build").then(response => response.ok ? response.json() : null).then(info => {
+  const mark = byId("build-info");
+  if (info && mark) mark.textContent = `${info.mark} · ${info.branch}@${info.commit} · ${info.folder}`;
+}).catch(() => {});
+
 /* Anlatı metni: akış sürerken "Tümünü göster", Space ve Esc metni hemen tamamlar. Metin
    tamamsa hiçbir tıklama ya da tuş yutulmaz. "Metni anında göster" ayarı kalıcıdır. */
 let proseInstant = false;
@@ -567,14 +573,29 @@ function skipProse() {
   }
   byId("prose-skip")?.addEventListener("click", () => { skipProse(); });
   byId("scene-narration")?.addEventListener("click", () => { skipProse(); });
+  /* Space: belirme sürerken odak bir düğmede (örn. az önce basılan mikrofon) ya da boş bir yazı
+     kutusundaysa da metni açar; yazı yazılırken, seçim kutusunda, bağlantıda ve summary'de dokunmaz. */
+  let swallowSpaceUp = false;
   document.addEventListener("keydown", event => {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key !== " " && event.key !== "Escape") return;
     if (roomDice?.isOpen()) return;
     const target = event.target;
-    const typing = target?.closest?.("input, textarea, select, button, summary, a, [contenteditable='true']");
-    if (typing && event.key === " ") return;
-    if (skipProse() && event.key === " ") event.preventDefault();
+    if (event.key === " ") {
+      if (target?.closest?.("select, summary, a, [contenteditable='true']")) return;
+      const field = target?.closest?.("input, textarea");
+      if (field && String(field.value ?? "").length) return;
+    }
+    if (skipProse() && event.key === " ") {
+      event.preventDefault();
+      swallowSpaceUp = true;
+    }
+  });
+  // Düğmedeyken Space bırakılınca tıklama doğmasın (mikrofon yanlışlıkla açılıp kapanmasın).
+  document.addEventListener("keyup", event => {
+    if (event.key !== " " || !swallowSpaceUp) return;
+    swallowSpaceUp = false;
+    event.preventDefault();
   });
 }
 

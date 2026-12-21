@@ -113,3 +113,12 @@ test("sayfa sözleşmesi: Tümünü göster, Space/Esc, kalıcı anında göster
   assert.match(js, /event\.key !== " " && event\.key !== "Escape"/);
   assert.match(js, /animate: !proseInstant/);
 });
+
+test("Space odak düğmedeyken ya da boş kutudayken de metni açar; yazarken dokunmaz", () => {
+  // Mikrofon düğmesi odakta kalırsa eski kural Space'i yutuyordu ("hiçbir şey yapmıyor").
+  assert.match(js, /select, summary, a, \[contenteditable='true'\]/);
+  assert.match(js, /field && String\(field\.value \?\? ""\)\.length/);
+  assert.doesNotMatch(js, /input, textarea, select, button, summary/);
+  assert.match(js, /swallowSpaceUp/);
+  assert.match(js, /fetch\("\/api\/build"\)/);
+});

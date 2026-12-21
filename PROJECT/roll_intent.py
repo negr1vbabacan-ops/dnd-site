@@ -13,6 +13,7 @@ Zarın sonucunu bu modül hiçbir zaman belirlemez; yalnız hangi kontrolün
 istendiğini söyler. Sonuç, sunucudaki kural motorunun zarıdır.
 """
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 import re
 
 from reflex import words
@@ -95,6 +96,89 @@ HINTS = (
 )
 
 
+
+# --------------------------------------------------------------------------- STT toleransı
+# Türkçe tanıyıcı İngilizce ad söylenince bozuk yazım üretir: "insajt", "pörsepşın", "atletiks".
+# Yazım iki yandan aynı fonetik anahtara indirilir, sonra bulanık karşılaştırılır. Yanlış zarı
+# açmaktansa hiçbir şey açmamak tercih edilir: eşikler yüksek, kısa kelimeler katı.
+FUZZY_ALIASES = {
+    "acrobatics": ("acrobatics", "akrobasi", "akrobatik"),
+    "animal_handling": ("handling", "terbiye"),
+    "arcana": ("arcana", "arkana"),
+    "athletics": ("athletics", "atletizm", "atletik"),
+    "deception": ("deception", "aldatma", "kandirma"),
+    "history": ("history",),
+    "insight": ("insight", "sezgi", "icgoru"),
+    "intimidation": ("intimidation", "intimidate", "gozdagi", "yildirma", "korkutma"),
+    "investigation": ("investigation", "investigate", "arastirma", "sorusturma"),
+    "medicine": ("medicine", "hekimlik"),
+    "nature": ("nature", "doga"),
+    "perception": ("perception", "percept", "algi", "farkindalik"),
+    "performance": ("performance", "performans", "gosteri"),
+    "persuasion": ("persuasion", "persuade", "ikna"),
+    "religion": ("religion",),
+    "sleight_of_hand": ("sleight", "yankesicilik"),
+    "stealth": ("stealth", "gizlilik", "gizlenme", "saklanma"),
+    "survival": ("survival",),
+}
+FUZZY_ABILITIES = {
+    "str": ("strength",),
+    "dex": ("dexterity", "ceviklik"),
+    "con": ("constitution", "dayaniklilik"),
+    "int": ("intelligence", "zeka"),
+    "wis": ("wisdom", "bilgelik"),
+    "cha": ("charisma", "karizma"),
+}
+# Gündelik sözler beceri sanılmasın: aşağıdakiler bulanık eşleşmeden her zaman çıkarılır.
+FUZZY_STOP = frozenset((
+    "sonra", "sonday", "tamam", "evet", "hayir", "merhaba", "peki", "nedir", "dinle", "dinliyorum",
+    "bakiyorum", "gidiyorum", "tarih", "nasil", "neden", "kardes", "duyuyor", "musun", "yukari",
+    "asagi", "kapi", "kapiyi", "zorluyorum", "saldiriyorum", "konusuyorum", "soyluyorum",
+))
+
+
+def phonetic(word: str) -> str:
+    """İngilizce ve Türkçe yazımı ortak, kabaca fonetik bir anahtara indirger.
+
+    Ünlüler korunur (hepsini tek sınıfa indirmek "istiyorum"u "history"ye yaklaştırır);
+    yalnız STT'nin sık karıştırdığı çiftler birleştirilir: sesli/sessiz (g-k, d-t, b-p, z-s, v-w)."""
+    w = re.sub(r"[^a-z]", "", word)
+    w = re.sub(r"c(?=[eiy])", "s", w)   # perCeption, medICine
+    for old, new in (("tion", "sin"), ("sion", "sin"), ("ight", "ayt"), ("igh", "ay"), ("ph", "f"), ("ck", "k"),
+                     ("th", "t"), ("w", "v"), ("q", "k"), ("x", "ks"), ("j", "y"), ("c", "k"), ("y", "i"),
+                     ("g", "k"), ("d", "t"), ("b", "p"), ("z", "s"), ("v", "f")):
+        w = w.replace(old, new)
+    return re.sub(r"(.)\1+", r"\1", w)   # çift harf tek
+
+
+def _score(token: str, alias: str, strict: bool) -> float:
+    """0 = eşleşmedi; aksi halde benzerlik (yüksek = iyi)."""
+    if token in FUZZY_STOP or len(token) < 4:
+        return 0.0
+    target = phonetic(alias)
+    need = 0.88 if (strict or len(alias) <= 5) else 0.8
+    best = SequenceMatcher(None, phonetic(token), target).ratio()
+    # Türkçe ek: "sezgiyi", "algiyi", "insightla" kök üzerinden karşılaştırılır.
+    if len(token) > len(alias):
+        best = max(best, SequenceMatcher(None, phonetic(token[:len(alias) + 1]), target).ratio(),
+                   SequenceMatcher(None, phonetic(token[:len(alias)]), target).ratio())
+    return best if best >= need else 0.0
+
+
+def _fuzzy_first(phrase: str, table, strict: bool):
+    tokens = phrase.split()
+    # "in sight" gibi bölünmüş tanımayı da dene: ardışık iki sözcüğü birleştir.
+    candidates = [(i, tok) for i, tok in enumerate(tokens)]
+    candidates += [(i, tokens[i] + tokens[i + 1]) for i in range(len(tokens) - 1)]
+    best = None   # (puan, -sıra, anahtar): en benzer, eşitse sözün başındaki
+    for index, token in candidates:
+        for key, aliases in table.items():
+            score = max(_score(token, alias, strict) for alias in aliases)
+            if score and (best is None or (score, -index) > best[:2]):
+                best = (score, -index, key)
+    return best[2] if best else None
+
+
 @dataclass(frozen=True)
 class RollRequest:
     """``skill`` bir SRD becerisi anahtarıdır; yoksa ``ability`` ham yetenek kontrolüdür."""
@@ -127,10 +211,16 @@ def detect(text: str) -> RollRequest | None:
         return None
     skill = _first(phrase, SKILL_NAMES)
     ability = None if skill else _first(phrase, ABILITY_NAMES)
+    cue = bool(CUE.search(phrase))
+    single = len(phrase.split()) == 1
+    if not skill and not ability and (cue or single):
+        # STT bozuk yazdıysa ("insajt zaratmak"): bulanık eşleşme; tek başına sözde daha katı.
+        skill = _fuzzy_first(phrase, FUZZY_ALIASES, strict=not cue)
+        ability = None if skill or not cue else _fuzzy_first(phrase, FUZZY_ABILITIES, strict=False)
     named = skill or ability
     # Tek başına beceri adı ("perception", "algı zarı") da açık istektir.
-    alone = named is not None and len(phrase.split()) == 1
-    if named and (CUE.search(phrase) or alone):
+    alone = named is not None and single
+    if named and (cue or alone):
         # İngilizce üç harfli kısaltmalar (str, int, con) yalnız açık zar sözüyle sayılır.
         if ability and not skill and re.fullmatch(r"str|dex|con|int|wis|cha", ability) and not CUE.search(phrase):
             return None

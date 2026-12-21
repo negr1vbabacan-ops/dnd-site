@@ -54,6 +54,34 @@ TABLE = [
     ("merhaba Selma", None),
     ("Çanı çalıyorum.", None),
     ("", None),
+    # STT bozuk yazımları (kullanıcının gerçek oturumundan ve sık duyulanlar).
+    ("İnsajt zaratmak istiyorum.", ("explicit", "insight")),
+    ("insayt zarı atayım", ("explicit", "insight")),
+    ("in sight zar atmak istiyorum", ("explicit", "insight")),
+    ("inzayt zar atmak istiyorum", ("explicit", "insight")),
+    ("Insajt.", ("explicit", "insight")),
+    ("sezgiyi zar atıyorum", ("explicit", "insight")),
+    ("alkı zarı atayım", ("explicit", "perception")),
+    ("persepşın zarı atmak istiyorum", ("explicit", "perception")),
+    ("pörsepşın check", ("explicit", "perception")),
+    ("stelth zar atayım", ("explicit", "stealth")),
+    ("atletiks zarı", ("explicit", "athletics")),
+    ("atletizim kontrolü", ("explicit", "athletics")),
+    ("intimidasyon zarı atayım", ("explicit", "intimidation")),
+    ("investigeyşın zar atmak istiyorum", ("explicit", "investigation")),
+    ("wizdom zar atayım", ("explicit", "wis")),
+    ("kerizma zarı atayım", ("explicit", "cha")),
+    # Bulanık eşleşme gündelik sözü ya da ret/soruyu zara çevirmez.
+    ("Sonday.", None),
+    ("Merhaba, Angie.", None),
+    ("Kardeş beni duyuyor musun?", None),
+    ("insanlar nerede", None),
+    ("insan", None),
+    ("doğru", None),
+    ("istiyorum", None),
+    ("Darius sana güveniyorum", None),
+    ("insajt zarı istemiyorum", None),
+    ("insajt nedir", None),
 ]
 
 
@@ -190,6 +218,14 @@ def test_spoken_request_with_conflicting_alternatives_does_not_open(table):
     assert not rules_of(host)["check"]
     say(host, "t", "insight zarı atıyorum", spoken=True, alternatives=["insight zarı atıyorum"])
     assert rules_of(host)["check"]
+
+
+def test_garbled_speech_still_opens_the_check_the_player_meant(table):
+    # Gerçek oturum: STT "İnsajt zaratmak istiyorum" yazdı ve zar açılmadı.
+    host, *_ = table
+    say(host, "g", "İnsajt zaratmak istiyorum.", spoken=True,
+        alternatives=["İnsajt zaratmak istiyorum.", "insayt zar atmak istiyorum"])
+    assert rules_of(host)["check_label"].startswith("Insight")
 
 
 def test_non_roll_lines_leave_rules_untouched(table):

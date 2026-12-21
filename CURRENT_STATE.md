@@ -14,6 +14,7 @@ Bu dosya projenin tek yetkili operasyonel durum kaydıdır. Tarihsel ayrıntıla
 
 - **Sinematik zar + epik metin (21.12):** `room-dice.js`, `room-prose.js`; ayrıntı `PROJECT/CHANGELOG.md`. Gerçek dokunmatik cihazda ve gerçek DM isteğiyle oynanmadı; yalnız Chromium (masaüstü + 390 px) ve testlerle doğrulandı.
 - **Oyuncu niyetinden otomatik zar (21.12):** `PROJECT/roll_intent.py` + `rules_room.offer_auto`; "Insight zarı atmak istiyorum" gibi açık istek kontrolü hemen açar, eylem ipucunda zar kararını aynı DM çağrısı verir, sonucu motor belirler, zar sonrası DM tek ek çağrıyla anlatır. Test: kökten pytest **541 geçti, 1 atlandı**, node **99/99**. Gerçek sesle ve gerçek modelle oynanmadı.
+- **Masa düzeltmeleri (21.12):** PR 53/54 eski klasörlerde yoktu (kök neden); sürüm izi (`/api/build`, ekran köşesi, başlangıç satırı), STT toleranslı zar niyeti, Space odak düzeltmesi, DM netleştirme sırası. Chromium ile doğrulandı; gerçek sesle ve fiziksel cihazla denenmedi.
 
 ## Açık Blokajlar ve Doğrulanmamış Alanlar
 
