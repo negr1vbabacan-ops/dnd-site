@@ -16,6 +16,7 @@ from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
 from ipaddress import IPv4Address, IPv4Network
+from math import ceil
 from pathlib import Path
 from threading import Lock
 from time import monotonic
@@ -25,6 +26,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 import downtime as downtime_rules
 import player_data
 import srd_reference
+from combat_intent import opens_fight
 from dm_turn import (
     LOCAL_ADVENTURE_ACTIONS,
     Decision,
@@ -54,7 +56,7 @@ from ollama_dm import (
     ProviderUnavailable,
     make_dm,
 )
-from player_intent import NPC_TARGETS, OOC, resolve, scene_entities
+from player_intent import DEFAULT_TARGET, NPC_TARGETS, OOC, resolve, scene_entities
 from pydantic import BaseModel, ConfigDict, Field
 from reflex import CANCEL, QUIET, classify, is_hallucination, words
 from roll_intent import DIFFICULTY, PLAYER_DC
@@ -79,6 +81,7 @@ from room_models import (
     NpcVoice,
     SurveyAnswer,
     TableMessage,
+    TurnSkip,
     Utterance,
     WorldAdvance,
 )
@@ -100,6 +103,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import HTTPConnection
 from v4_campaign import Campaign
 from v4_campaign import public_context as v4_public_context
+from v4_turn import mentions
 from voice_output import (
     AUTO_VOICE,
     gemini_catalog_choices,
@@ -162,6 +166,10 @@ FONT_FILES = tuple(sorted(path.name for path in (ROOT / "fonts").glob("*.woff2")
 COOKIE = "vaelthar_session"
 #: Room key for a table that is not a self-service room (the fixed-code table).
 FIXED_ROOM_KEY = "fixed"
+#: A dropped player's turn: the table is told after a short blip has passed, and the
+#: host may skip it only after a silence no reconnect or throttled tab explains.
+STALL_NOTICE = 5
+SKIP_GRACE = 60
 #: Seat id -> label. The extra seats exist so a message author can always be named;
 #: which seats a *room* has is decided per app in :func:`create_app` (``roster``).
 PLAYERS = dict(seat_model.LABELS)
@@ -347,6 +355,20 @@ def create_app(
         if lobby.session_end(connected):
             notify_ws({"type": "lobby", "scene_id": "alley"})
 
+    def stalled_turn(request, viewer, rules):
+        """The running fight waits for a player who is not here: who, and when the host may skip."""
+        seat = rules["turn"]
+        if seat not in roster or (silent := seat_model.away_seconds(data_room(request), seat)) is None:
+            return None
+        if silent < STALL_NOTICE:
+            return None
+        return {
+            "player": seat,
+            "round": rules["round"],
+            "wait": max(0, ceil(SKIP_GRACE - silent)),
+            "can_skip": viewer in ("dm", seat_model.HOST),
+        }
+
     def held_seats(request):
         """Seats somebody holds. A dropped connection keeps its chair (LB06)."""
         room = getattr(request.state, "local_room", None)
@@ -517,6 +539,7 @@ def create_app(
         expected = request.headers.get("x-vaelthar-seat")
         if expected is not None and expected != (room["id"] if room else "fixed") + "/" + player:
             raise HTTPException(409, "Oturum değişti. Masayı kontrol edip yeniden dene.")
+        seat_model.touch(data_room(request), player)
         return player
 
     def track_task(coro) -> Task:
@@ -1445,6 +1468,7 @@ def create_app(
                     projection["can_attack"] = False
             if scene_id == "alley":
                 projection["rules"] = store.rules.projection(scene, player)
+                projection["rules"]["stalled"] = stalled_turn(request, player, projection["rules"])
             scenes.append(projection)
         with proposal_lock:
             if len(stalls) == 3:
@@ -1669,6 +1693,9 @@ def create_app(
                 # Kural katmanı: oyuncu zarı açıkça istediyse kontrol DM'i beklemeden açılır,
                 # pencere hemen belirir. Sonucu yine yalnız motor belirler (resolve_check).
                 roll_note = player_roll(scene, player, entry["id"], text, command)
+                # Açık saldırı da DM'i beklemez: inisiyatif hemen atılır, DM savaşı bilerek anlatır.
+                if not OOC.search(text):
+                    roll_note = open_fight(scene, scene_id, player, entry["id"], text, command, request) or roll_note
             note = None
             if not answered:
                 try:
@@ -1689,6 +1716,7 @@ def create_app(
                     alternates = (resolve(option, turn.entities()) for option in command.alternatives)
                     unclear_attack = (
                         command.spoken
+                        and not turn.combat  # sıra başladıysa hedefi savaş paneli belirler
                         and intent.attack
                         and any(
                             option.attack != intent.attack or option.target_id != intent.target_id
@@ -1930,6 +1958,37 @@ def create_app(
                 return None
         return auto_offer(scene, player, wanted.key, message_id, dc=PLAYER_DC, origin="player")
 
+    def open_fight(scene, scene_id, player, message_id, text, command, request):
+        """Haydutla savaşı oyuncunun kesin sözüyle başlatır; ekranda gösterilecek notu döner.
+
+        Mikrofonun duyduğu her seçenek aynı şeyi söylemeli: tek biri bile saldırı değilse
+        savaş açılmaz, DM kimi hedeflediğini sorar."""
+        entities = scene_entities(scene_id, False)
+        heard = (text, *(command.alternatives if command.spoken else ()))
+        if not all(opens_fight(option, entities) for option in heard) or mentions(text, campaign.canon.names):
+            return None
+        story, _ = store.adventure.snapshot(scene)
+        if story is None or story.ending or not store.combat_status(scene, player).get(DEFAULT_TARGET):
+            return None
+        if store.rules.projection(scene, player)["round"] is not None:
+            return None  # savaş zaten sürüyor ya da bu sahnede bitti
+        try:
+            with turn_lock:
+                store.rules.start(
+                    scene,
+                    f"auto-fight:{message_id}",
+                    EncounterStart.model_fields["distance"].default,
+                    seated=held_seats(request) | {player},
+                )
+        except ValueError as error:
+            return f"Savaş başlamadı. {error}"
+        # Sıra paneli DM'in yanıtını beklemeden açılır.
+        notify_ws({"type": "refresh", "scene_id": scene_id})
+        turn = store.rules.projection(scene, player)["turn"]
+        if turn == player:
+            return "Savaş başladı. Sıra sende."
+        return f"Savaş başladı. Sıra: {table_names().get(turn, PLAYERS.get(turn, 'Haydut'))}."
+
     @app.post("/api/scenes/{scene_id}/attack")
     def attack(scene_id: str, command: Attack, request: Request):
         player = player_for(request)
@@ -1985,6 +2044,25 @@ def create_app(
             try:
                 result = store.rules.act(
                     scene, player, command.request_key, command.action, command.target, command.feet
+                )
+            except ValueError as error:
+                raise HTTPException(409, str(error)) from None
+        background.add_task(index_memory)
+        notify_ws({"type": "refresh", "scene_id": scene_id})
+        return result
+
+    @app.post("/api/scenes/{scene_id}/rules/skip")
+    def skip_turn(scene_id: str, command: TurnSkip, request: Request, background: BackgroundTasks):
+        scene, _ = mechanics_scene(scene_id, request, dm_only=True)
+        with turn_lock:
+            silent = seat_model.away_seconds(data_room(request), command.player)
+            try:
+                result = store.rules.skip_turn(
+                    scene,
+                    command.request_key,
+                    command.player,
+                    command.round,
+                    away=silent is not None and silent >= SKIP_GRACE,
                 )
             except ValueError as error:
                 raise HTTPException(409, str(error)) from None

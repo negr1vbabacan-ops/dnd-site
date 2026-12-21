@@ -17,6 +17,7 @@ Karanlık Geçit’in isteğe bağlı savaş paneli, sunucu taraflı sıra ve ha
 - Ability check ve saving throw: d20 + ability modifier + PB (proficient ise). DM teklifi `skill` taşırsa ya da saving throw ise oluşturulmuş kâğıtta proficiency'yi kâğıt belirler (KR07).
 - Motorun uyguladıkları: Alert, Savage Attacker, Halfling Luck, Dwarven Toughness, Unarmored Defense, Speed (lineage ve heavy armor), class'ın spellcasting ability'si (KR08).
 - 4d6 skorlar sunucuda bir kez atılır (KR09). Magic Initiate büyüleri ve ücretsiz cast (KR10). Breath Weapon, Relentless Endurance (KR11). Uzun dinlenme DM/Öncü düğmesi (KR12).
+- Savaşta 60 sn bağlantısız kalan oyuncunun sırasını öncü geçer; karakter Dodge'da bekler, ölüm zarı onun yerine atılmaz (`rules_room.skip_turn`).
 
 ## Konuşma onayı, dil ve yoldaş kuralları
 

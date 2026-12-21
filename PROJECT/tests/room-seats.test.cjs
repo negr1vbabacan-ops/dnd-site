@@ -99,6 +99,31 @@ test("a waiting seat says so and keeps its own portrait", async () => {
   assert.equal(fourth.children[0].className, "avatar thorne");
 });
 
+function stalledState(stalled) {
+  const state = fourSeatState();
+  Object.assign(state.scenes[0].rules, {turn:"guest", combat:true, round:2, stalled});
+  return state;
+}
+
+test("the host may skip a dropped player's turn once the server's wait is over", async () => {
+  const waiting = await room(stalledState({player:"guest", round:2, wait:24, can_skip:true}));
+  assert.equal(waiting.elements.get("turn-stalled").hidden, false);
+  assert.equal(waiting.elements.get("turn-stalled-text").textContent, "Yol arkadaşı bağlı değil, savaş onun sırasını bekliyor.");
+  assert.equal(waiting.elements.get("turn-skip").disabled, true);
+  assert.equal(waiting.elements.get("turn-skip").textContent, "Sırayı geç (24 sn)");
+  const ready = await room(stalledState({player:"guest", round:2, wait:0, can_skip:true}));
+  assert.equal(ready.elements.get("turn-skip").hidden, false);
+  assert.equal(ready.elements.get("turn-skip").disabled, false);
+});
+
+test("other players see the reason but no skip button; a live turn shows neither", async () => {
+  const friend = await room(stalledState({player:"guest", round:2, wait:0, can_skip:false}));
+  assert.equal(friend.elements.get("turn-stalled").hidden, false);
+  assert.equal(friend.elements.get("turn-skip").hidden, true);
+  const live = await room(stalledState(null));
+  assert.equal(live.elements.get("turn-stalled").hidden, true);
+});
+
 test("the host sees one code per extra seat", async () => {
   const {elements} = await room(fourSeatState());
   assert.equal(elements.get("third-code").value, "third-code");

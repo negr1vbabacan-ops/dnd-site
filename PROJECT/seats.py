@@ -16,6 +16,7 @@ ids "onur" and "guest", so old rows, old cookies and old tests stay valid.
 """
 
 from threading import Lock
+from time import monotonic
 
 #: Canonical display/turn order. The host is always first.
 SEAT_ORDER = ("onur", "guest", "p3", "p4")
@@ -117,6 +118,11 @@ def known(scene_id: str, seats) -> bool:
 #: leave a seat stuck as "occupied" after both sockets are gone.
 _LIVE: dict[tuple[str, str], int] = {}
 _LIVE_LOCK = Lock()
+#: Last sign of life per (room key, seat): a request, or the moment a socket closed.
+#: A chair with no record yet (server just restarted) counts from process start, so
+#: nobody is called absent before they had time to reconnect.
+_SEEN: dict[tuple[str, str], float] = {}
+_STARTED = monotonic()
 
 
 def occupy(room_key: str, seat: str) -> None:
@@ -131,6 +137,21 @@ def release(room_key: str, seat: str) -> None:
             _LIVE[(room_key, seat)] = left
         else:
             _LIVE.pop((room_key, seat), None)
+        _SEEN[(room_key, seat)] = monotonic()
+
+
+def touch(room_key: str, seat: str) -> None:
+    """The seat's own browser just asked for something: it is here, socket or not."""
+    with _LIVE_LOCK:
+        _SEEN[(room_key, seat)] = monotonic()
+
+
+def away_seconds(room_key: str, seat: str) -> float | None:
+    """How long the seat has been silent; None while it holds a live socket."""
+    with _LIVE_LOCK:
+        if _LIVE.get((room_key, seat), 0) > 0:
+            return None
+        return monotonic() - _SEEN.get((room_key, seat), _STARTED)
 
 
 def occupied(room_key: str, seat: str) -> bool:

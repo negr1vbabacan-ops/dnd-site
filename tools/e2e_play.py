@@ -627,6 +627,57 @@ def sc_return(ctx):
     table.close()
 
 
+def sc_stall(ctx):
+    """Savaşta sırası gelen yol arkadaşının tarayıcısı kapanır; öncü sırayı geçer, arkadaş dönünce oynar."""
+    import room_app
+
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    table = Table(browser, server.base, run)
+    h, g = table.h, table.g
+    table.open()
+    grace = room_app.STALL_NOTICE, room_app.SKIP_GRACE
+    room_app.STALL_NOTICE, room_app.SKIP_GRACE = 1, 12
+    turn = "fetch('/api/state').then(r => r.json()).then(s => s.scenes.find(x => x.id === 'alley').rules.turn)"
+    panel = "for (const id of ['more-panels','dice-panel','rules-controls']) document.getElementById(id).open = true"
+
+    def end_turn(page):
+        page.evaluate(panel)
+        page.wait_for_selector("#rules-action", state="visible", timeout=10000)
+        page.select_option("#rules-action [name=action]", "end")
+        page.click("#rules-action button[type=submit]")
+        page.wait_for_selector("#rules-action", state="hidden", timeout=10000)
+
+    try:
+        with run.step("stall", "Bağlı oyuncunun sırasında geçme düğmesi çıkmaz", "Dayanıklılık", page=h) as s:
+            h.evaluate(panel)
+            h.fill("#rules-start [name=distance]", "120")
+            h.click("#rules-start button")
+            h.wait_for_selector("#rules-start", state="hidden", timeout=10000)
+            if h.evaluate(turn) == "onur":
+                end_turn(h)
+            s.check(h.evaluate(turn) == "guest", "sıra yol arkadaşına gelmedi")
+            h.wait_for_timeout(14000)
+            s.check(not h.is_visible("#turn-stalled"), "bağlı oyuncu için uyarı çıktı")
+        with run.step("stall", "Kopan oyuncunun sırasını öncü geçer", "Dayanıklılık", page=h) as s:
+            g.goto("about:blank")
+            h.wait_for_selector("#turn-skip", state="visible", timeout=10000)
+            s.check(h.is_disabled("#turn-skip"), "düğme bekleme süresi dolmadan açıldı")
+            h.wait_for_selector("#turn-skip:not([disabled])", timeout=20000)
+            h.screenshot(path=str(run.out / "stall-button.png"))
+            h.click("#turn-skip")
+            h.wait_for_selector("#turn-stalled", state="hidden", timeout=10000)
+            s.check(h.evaluate(turn) == "onur", "sıra öncüye gelmedi")
+        with run.step("stall", "Dönen oyuncu sonraki turda kendi sırasını oynar", "Dayanıklılık", page=g) as s:
+            g.goto(server.base + "/?play=1")
+            g.wait_for_selector("#utterance-text", state="attached", timeout=10000)
+            end_turn(h)
+            end_turn(g)
+            s.check(h.evaluate(turn) == "onur", "dönen oyuncunun hamlesi işlenmedi")
+    finally:
+        room_app.STALL_NOTICE, room_app.SKIP_GRACE = grace
+        table.close()
+
+
 def sc_typed(ctx):
     run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
     table = Table(browser, server.base, run)
@@ -706,6 +757,20 @@ def sc_ooc_attack(ctx):
         changed = narration(h) != before
         s.note("onay penceresi açıldı" if asked else "DM anlatısı değişti" if changed else "ikisi de olmadı")
         s.check(asked or changed, "saldırı hamlesi hiçbir görünür tepki üretmedi")
+    with run.step("attack", "\"Hayduda saldırıyorum\" savaşı kendiliğinden başlatır", "Kural tutarlılığı", page=h) as s:
+        say(h, "Hayduda saldırıyorum!")
+        h.wait_for_function("() => /^Sıra /.test(document.getElementById('rules-state').textContent)", timeout=8000)
+        s.note(h.text_content("#rules-state"))
+        s.check(not h.is_visible("#rules-start"), "savaş sürerken başlatma düğmesi hâlâ görünüyor")
+    with run.step(
+        "attack", "Sırası gelen oyuncunun hamle formu kendiliğinden açılır", "Kural tutarlılığı", page=h
+    ) as s:
+        mine = "() => !document.getElementById('rules-action').hidden"
+        page = h if h.evaluate(mine) else table.g
+        page.wait_for_selector("#rules-action", state="visible", timeout=8000)
+        page.click("#more-panels > summary")
+        page.wait_for_timeout(1500)
+        s.check(not page.is_visible("#rules-action"), "oyuncunun kapattığı panel aynı sırada yeniden açıldı")
     table.close()
 
 
@@ -1090,6 +1155,7 @@ FAST = [
     sc_lobby,
     sc_solo,
     sc_return,
+    sc_stall,
     sc_assets,
     sc_typed,
     sc_dice,

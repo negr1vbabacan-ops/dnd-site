@@ -5,6 +5,14 @@
 - Kimseye seslenmeyen soruda metin DM sesiyle yazılmış ama model yanlışlıkla NPC'yi hedef göstermişse yanıt reddedilmez, etiket düzeltilir. NPC'ye söyletilen cevap hâlâ reddedilir.
 - Gecikme ölçümü (12 tur, eski/yeni dönüşümlü): süreyi asıl belirleyen Gemini'nin yanıt süresi; yakın boyutta istekler yaklaşık 1 ile 8,6 sn arasında sürdü. Ret, ikinci çağrı demek.
 
+## 2026-12-21 · "Saldırıyorum" deyince savaş başlar
+
+- `combat_intent.opens_fight`: yazılan ya da söylenen kesin saldırı, sahnede ayakta haydut varsa inisiyatifi DM'i beklemeden başlatır. Oyunu kuran olmak gerekmez. Mikrofonda duyulan bütün seçenekler aynı saldırıyı söylemeli.
+- Başlatmaz: masa dışı, soru, plan, koşul, istek, şaka, rol yapma, aktarma, geçmiş zaman, belirsiz ya da başka hedef. Darius, Selma ve işçiye saldırı eski tek zarlı akışta kalır (motorun tek düşmanı haydut).
+- Hedefsiz "saldırıyorum" artık az önce konuşulan yoldaşa değil, hayduda yönelir.
+- Sırası gelen oyuncunun hamle formu her yeni sırada bir kez kendiliğinden açılır. Test: `test_combat_intent.py`, e2e `ooc_attack`.
+- Test takılması: `test_dm_board.py` WebSocket testi ara sıra sonsuza dek bekliyordu (test istemcilerinin ayrı event loop'ları); istemci sırası düzeltildi, sunucu değişmedi.
+
 ## 2026-12-22 · NPC kartları ve üç kademe
 
 - `NPC_PROFILES.json`: her kişiye kademe, konuşma ritmi, sözlü huy, küçük dert, bilgi sınırı ve içtenlikle inandığı bir yanlış eklendi. DM sırrı yok (public depo).
@@ -17,8 +25,17 @@
 ## 2026-12-22 · Yeni macera eski masanın dönüş kodunu silmez
 
 - **Kök neden:** tarayıcı tek bir dönüş kodu tutuyordu; yeni masa eskisinin üstüne yazıyordu. Yanlış yazılan bir oda kodu da kaydı siliyordu.
+- Silinen masanın kodu artık her zaman listeden düşer: silme bildirimi HTTP yanıtından önce gelince kod kalıyordu.
 - Her masanın kodu ayrı durur (en çok 20); ana menüde "Önceki masaların" listesinden dönülür. Yalnız silinen kampanyanın ya da reddedilen kodun kaydı düşer. Eski kayıt taşınır.
 - Test: `tools/e2e_play.py --only return`. Açık: öncü olmayan oyuncu kendi masasını açarsa eski koltuğuna öncüden alacağı kodla döner.
+
+## 2026-12-22 · Kopan oyuncunun savaş sırası geçilebilir
+
+- Savaşta sırası gelen oyuncunun bağlantısı koparsa masa kimi beklediğini görür; 60 sn sessizlikten sonra öncü (sabit masada DM de) "Sırayı geç" diyebilir (`POST /rules/skip`).
+- Kararı sunucu verir: canlı soketi olan ya da sayfası hâlâ istek atan oyuncunun sırası geçilemez. İstek görülen oyuncu ve raundu taşır; geç kalan tık başkasının sırasını yemez.
+- Geçilen karakter Dodge'da bekler, koltuğunu korur, dönünce sonraki turda oynar. Bilinçsizse yerine ölüm zarı atılmaz.
+- Test: `test_skip_turn.py`, `room-seats.test.cjs`, `tools/e2e_play.py --only stall`.
+- Açık: öncünün kendisi savaşta kopup dönmezse sırasını geçecek kimse yok.
 
 ## 2026-12-21 · Boş koltuk savaşı kilitlemez
 

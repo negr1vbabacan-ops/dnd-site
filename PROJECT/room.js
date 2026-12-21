@@ -808,6 +808,18 @@ function render() {
   const rulesText = rulesParts.filter(Boolean).join(" · ");
   if (byId("rules-state").textContent !== rulesText) byId("rules-state").textContent = rulesText;
   if (rules?.check || rules?.combat) rulesPanel.open = true;
+  // Bağlantısı kopan oyuncunun sırası: herkes nedenini görür, yalnız öncü geçebilir. Süreyi sunucu tutar.
+  const stalled = rules?.stalled;
+  byId("turn-stalled").hidden = !stalled;
+  if (stalled) {
+    const name = rules.party.find(member => member.id === stalled.player)?.name || actorName[stalled.player];
+    const text = name + " bağlı değil, savaş onun sırasını bekliyor.";
+    if (byId("turn-stalled-text").textContent !== text) byId("turn-stalled-text").textContent = text;
+    const skip = byId("turn-skip");
+    skip.hidden = !stalled.can_skip;
+    skip.disabled = busy || roomMic.recording || !connected || stalled.wait > 0;
+    skip.textContent = stalled.wait > 0 ? "Sırayı geç (" + stalled.wait + " sn)" : "Sırayı geç";
+  }
   adventureStatus.hidden = !scene.adventure;
   if (adventureStatus.textContent !== (scene.adventure?.message || "")) {
     adventureStatus.textContent = scene.adventure?.message || "";
@@ -843,8 +855,9 @@ function render() {
   attackButton.disabled = busy || roomMic.recording || !connected || (!scene.can_attack && !pending);
   attackButton.textContent = pending ? "Zar isteğini yeniden gönder" : "Saldırı zarını at";
   const dice = byId("dice-panel");
+  const ownTurn = Boolean(rules?.combat && rules.turn === state.player);
   const actionable = !attackButton.hidden || !adventureCheck.hidden || Boolean(rules?.check)
-    || (rules?.combat && rules.turn === state.player);
+    || ownTurn;
   const diceCue = actionable ? scene.id + "/" + [
     pending, scene.can_attack, scene.adventure?.check_action, rules?.check, rules?.round, rules?.turn,
   ].join("/") : "";
@@ -855,6 +868,14 @@ function render() {
     if (more) more.open = true;
     dice.open = true;
   }
+  // Savaşta sırası gelen oyuncunun hamle formu yalnız bu panelde: her yeni sırada bir kez açılır.
+  const turnCue = ownTurn ? scene.id + "/" + rules.round : "";
+  if (turnCue && dice.dataset.turnCue !== turnCue) {
+    const more = dice.closest("#more-panels");
+    if (more) more.open = true;
+    dice.open = true;
+  }
+  dice.dataset.turnCue = turnCue;
   // DM zar isteyince sinematik zar kendiliğinden açılır; oyuncu kapatırsa aynı istek için yeniden açılmaz.
   const diceKind = ["attack", "adventure", "rules"].find(diceReady);
   const diceBusy = Boolean(roomDice?.isOpen());
@@ -1036,6 +1057,10 @@ byId("rules-start").addEventListener("submit", event => {
 });
 byId("rules-check").addEventListener("click", () => rollDie("rules"));
 byId("rules-check-cancel").addEventListener("click", () => rulesSend("check/cancel"));
+byId("turn-skip").addEventListener("click", () => {
+  const stalled = currentScene()?.rules?.stalled;
+  if (stalled) rulesSend("skip", { player: stalled.player, round: stalled.round });
+});
 byId("rules-rest").addEventListener("click", () => rulesSend("rest"));
 byId("rules-offer").addEventListener("submit", event => {
   event.preventDefault();
@@ -1309,6 +1334,8 @@ function connectWs() {
           byId("turn-status").textContent = "Anlatım sağlayıcısı yoğun, DM turu yeniden deneniyor ("
             + msg.attempt + "/" + msg.attempts + ")…";
         } else if (msg.type === "campaign_deleted") {
+          // Bu çerçeve silme isteğinin yanıtından önce gelebilir; sayfa değişmeden kod burada da düşer.
+          window.vaelForgetTable(state?.local_room?.id);
           location.href = "/";
         } else if ((msg.type === "refresh" || msg.type === "lobby" || msg.type === "seats") && !busy) {
           refresh();
