@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from fastapi.testclient import TestClient
-from rules_room import RulesRoom, death_save, hurt, mode_roll
+from rules_room import SHEETS, RulesRoom, death_save, hurt, mode_roll
 from v4_turn import bounded_check
 
 from game_store import GameStore
@@ -526,6 +526,87 @@ class RulesRoomTests(unittest.TestCase):
         self.assertEqual(result["roll"]["total"], 8)
         self.assertEqual(result["roll"]["dc"], 30)
         self.assertEqual(result["roll"]["parts"], [{"label": "Temel", "value": 1}, {"label": "Ustalık", "value": 0}])
+
+    def _bare(self, rolls, die=lambda sides: 3):
+        stream = iter(rolls)
+        store = GameStore(self.path, roll_d20=lambda: next(stream), roll_die=die)
+        create_app(store, {"onur": "lead", "guest": "side", "dm": "guide"}, adventure=True)
+        return store
+
+    def test_fight_ends_when_last_fighter_falls_even_with_a_late_seat_alive(self):
+        # A chair that joined mid-fight (not a fighter) must not keep the fight alive:
+        # the enemy loop used to spin forever with nobody left to hit.
+        class Bounded(list):
+            def append(self, item):
+                if len(self) >= 20:
+                    raise AssertionError("fight loop does not end")
+                super().append(item)
+
+        store = self._bare([1, 1, 20] + [20] * 50, lambda sides: 6)
+        store.rules.start(self.scene, "start", 5)
+        with store._transaction(write=True) as db:
+            rules = store.rules
+            fight, party = rules._load(db, self.scene), rules._party(db, self.scene)
+            del fight["position"]["onur"]
+            fight["order"].remove("onur")
+            fight["index"] = 0
+            party["guest"].update(hp=1, dead=False, stable=False)
+            rules._automatic(db, self.scene, fight, party, Bounded())
+            self.assertTrue(fight["ended"])
+            self.assertTrue(party["guest"]["dead"])
+
+    def test_standing_up_costs_half_the_characters_speed(self):
+        store = self._bare([18, 12, 2])
+        with store._transaction(write=True) as db:
+            rules = store.rules
+            pc = rules._fresh("onur", {**SHEETS["onur"], "speed": 20, "stats": SHEETS["onur"]["stats"]})
+            pc["build"] = {**SHEETS["onur"], "speed": 20, "name": "Zırhlı"}
+            db.execute(
+                "INSERT INTO rules_characters VALUES (?,?,?,?)",
+                (self.scene.world_id, self.scene.campaign_id, "onur", json.dumps(pc)),
+            )
+        store.rules.start(self.scene, "start", 30)
+        with store._transaction(write=True) as db:
+            fight, party = store.rules._load(db, self.scene), store.rules._party(db, self.scene)
+            party["onur"]["prone"], fight["distance"], fight["index"] = True, 10, fight["order"].index("onur")
+            store.rules._save(db, self.scene, fight, party)
+        # Speed 20 (heavy armour) means standing costs 10 feet, not a flat 15.
+        store.rules.act(self.scene, "onur", "stand", "stand")
+        with store._transaction() as db:
+            self.assertEqual(store.rules._load(db, self.scene)["distance"], 0)
+
+    def test_halfling_luck_rerolls_a_one_on_initiative(self):
+        store = self._bare([1, 15, 1, 5, 5])
+        with store._transaction(write=True) as db:
+            pc = RulesRoom._fresh("onur")
+            pc["build"] = {**SHEETS["onur"], "species": "halfling", "edition": 2024, "name": "Pip", "speed": 30}
+            db.execute(
+                "INSERT INTO rules_characters VALUES (?,?,?,?)",
+                (self.scene.world_id, self.scene.campaign_id, "onur", json.dumps(pc)),
+            )
+        store.rules.start(self.scene, "start", 30)
+        with store._transaction() as db:
+            fight = store.rules._load(db, self.scene)
+        # onur: natural 1 rerolled to 15 (+1 Dex) = 16 beats guest 1+2 and the enemy's 1+1.
+        self.assertEqual(fight["order"][0], "onur")
+
+    def test_healing_a_seat_that_joined_mid_fight_does_not_crash(self):
+        store = self._bare([18, 12, 2, 18])
+        store.rules.start(self.scene, "start", 5)
+        with store._transaction(write=True) as db:
+            fight, party = store.rules._load(db, self.scene), store.rules._party(db, self.scene)
+            del fight["position"]["onur"]
+            fight["order"].remove("onur")
+            fight["index"] = fight["order"].index("guest")
+            fight["action"] = fight["bonus"] = False
+            party["onur"]["hp"] = 3
+            store.rules._save(db, self.scene, fight, party)
+            db.execute(
+                "INSERT OR REPLACE INTO rules_characters VALUES (?,?,?,?)",
+                (self.scene.world_id, self.scene.campaign_id, "onur", json.dumps(party["onur"])),
+            )
+        result = store.rules.act(self.scene, "guest", "drink", "potion", target="onur")
+        self.assertIn("iyileşti", result["text"])
 
     def test_death_save_and_massive_damage(self):
         pc = RulesRoom._fresh("onur")

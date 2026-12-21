@@ -434,7 +434,12 @@ class RulesRoom:
                 }
                 stats["enemy"] = ENEMY["initiative"]
                 initiative = {
-                    actor: (self.d20() + mod, mod)
+                    # Initiative is a Dexterity check, so Halfling Luck applies to it (KR08).
+                    actor: (
+                        (lucky(party[actor].get("build", {}), self.d20(), self.d20) if actor != "enemy" else self.d20())
+                        + mod,
+                        mod,
+                    )
                     for actor, mod in stats.items()
                     if actor == "enemy" or not party[actor]["dead"]
                 }
@@ -525,7 +530,9 @@ class RulesRoom:
                         messages.append("Haydut size doğru yaklaşıyor.")
                 else:
                     messages.append("Haydut ayakta kalan bir rakip görmeyince mesafesini koruyor.")
-            if all(pc["dead"] or pc["stable"] for pc in party.values()):
+            # Only fighters count here too: a chair that joined mid-fight must not keep an
+            # all-down fight alive (the loop would otherwise never find anyone to act).
+            if all(pc["dead"] or pc["stable"] for pc in fighters.values()):
                 fight["ended"] = True
                 return
             self._next(fight, party)
@@ -595,10 +602,12 @@ class RulesRoom:
                 raise ValueError("Önce ölüm zarını çöz.")
             return f"{character_name(party, player)} sırasını bitirdi."
         if action == "stand":
-            if not pc["prone"] or fight["distance"] < 15:
+            # SRD 5.2.1: standing up costs an amount of movement equal to half your Speed.
+            half = speed(sheet) // 2
+            if not pc["prone"] or fight["distance"] < half:
                 raise ValueError("Ayağa kalkmak için yeterli hareket yok.")
             pc["prone"] = False
-            fight["distance"] -= 15
+            fight["distance"] -= half
             return f"{character_name(party, player)} ayağa kalktı."
         positions = fight["position"]
         # A seat that joined while the fight was already running has no position yet.
@@ -709,7 +718,11 @@ class RulesRoom:
             text = f"{character_name(party, player)} savunmaya hazırlanıyor."
         elif action in {"cure_wounds", "potion"}:
             recipient = target or player
-            if recipient not in party or abs(positions[player] - positions[recipient]) > 5 or party[recipient]["dead"]:
+            if (
+                recipient not in party
+                or abs(positions[player] - positions.get(recipient, 0)) > 5
+                or party[recipient]["dead"]
+            ):
                 raise ValueError("İyileştirme hedefi geçersiz veya menzil dışında.")
             if action == "cure_wounds":
                 free = pc.get("free_casts", {})
