@@ -1,6 +1,7 @@
 """Launch a private Vaelthar table on the loopback interface."""
 
 import argparse
+from dataclasses import replace
 from asyncio import CancelledError, Event as AsyncEvent, Lock as AsyncLock, Task, create_task, gather, get_running_loop, shield, wait_for
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -42,7 +43,8 @@ from dm_turn_log import DEFAULT_PATH as DM_TURN_LOG_PATH, METRICS_SINK, TurnLog,
 from session_survey import (DEFAULT_PATH as SURVEY_LOG_PATH, RETURN_CHOICES as SURVEY_RETURN_CHOICES,
                             SurveyLog, public_questions as survey_questions, summarize as summarize_survey)
 from ollama_dm import PROVIDER_RETRY_LISTENER, PROVIDER_USED_LISTENER, InvalidDMResponse, ModelUnavailable, ProviderUnavailable, make_dm
-from reflex import QUIET, classify, words
+from reflex import CANCEL, QUIET, classify, words
+from roll_intent import DIFFICULTY, PLAYER_DC, detect as detect_roll
 from fish_voice import FishVoice, load_fish_env
 from gemini_voice import GeminiVoice
 from npc_profiles import load_profiles
@@ -396,6 +398,9 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                room_scope: Scene | None = None, adventure: bool = False, lan_ip: str | None = None,
                self_service: bool = True, room_key: str | None = None,
                seat_registry: LocalRooms | None = None, survey_log: SurveyLog | None = None) -> FastAPI:
+    #: Zar sonrası DM anlatısı zar başına bir ek model çağrısıdır; kota darsa 0 ile kapatılır.
+    narrate_rolls = os.environ.get("VAELTHAR_ROLL_NARRATION", "1") != "0"
+
     def scoped_scene(scene_id):
         return room_scope._replace(scene_id=scene_id) if room_scope is not None else scene_for(scene_id)
 
@@ -1451,6 +1456,11 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                                                  revoke_attack=decide is not None and player != "dm" and not OOC.search(text))
                 answered = (decide is None or player == "dm" or bool(OOC.search(text))
                             or store.has_table_reply(scene, f"internal-turn:{entry['id']}"))
+            roll_note = None
+            if player != "dm" and scene_id == "alley":
+                # Kural katmanı: oyuncu zarı açıkça istediyse kontrol DM'i beklemeden açılır,
+                # pencere hemen belirir. Sonucu yine yalnız motor belirler (resolve_check).
+                roll_note = player_roll(scene, player, entry["id"], text, command)
             note = None
             if not answered:
                 try:
@@ -1545,6 +1555,11 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                         adjudicate=lambda db, line: campaign.adjudicate(db, turn, line))
                 if result:
                     schedule_prewarm(scene_id, result)
+                    if (decision.check and scene_id == "alley" and not move and not permitted
+                            and not campaign.reserved(turn)):
+                        skill, difficulty = decision.check
+                        roll_note = auto_offer(scene, player, skill, entry["id"],
+                                               dc=DIFFICULTY.get(difficulty, 15), origin="dm") or roll_note
                 settle_session_clocks(request, player)
             notify_ws({"type": "refresh", "scene_id": scene_id})
             if hasattr(request.state, "playtest"):
@@ -1552,11 +1567,43 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             payload = describe_message(entry)
             if note:
                 payload["dm_note"] = note
+            if roll_note:
+                payload["roll_note"] = roll_note
             return payload
         except PermissionError:
             raise HTTPException(404, "Sahne bulunamadı.") from None
         except ValueError:
             raise HTTPException(409, "Bu istek başka bir mesaj için kullanıldı.") from None
+
+    def auto_offer(scene, player, key, message_id, *, dc, origin):
+        """Bekleyen başka zar yoksa kontrolü açar; açamazsa oyuncuya gösterilecek nedeni döner."""
+        _, pending_move = store.adventure.snapshot(scene)
+        if pending_move:
+            return "Önce bekleyen riskli hamlenin zarı atılmalı."
+        try:
+            with turn_lock:
+                store.rules.offer_auto(scene, player, key, f"auto-check:{message_id}", dc=dc, origin=origin)
+        except ValueError as error:
+            return str(error)
+        return None
+
+    def player_roll(scene, player, message_id, text, command):
+        if CANCEL.search(words(text)):
+            try:
+                with turn_lock:
+                    store.rules.cancel_check(scene, player)
+            except ValueError:
+                pass
+            return None
+        wanted = detect_roll(text)
+        if wanted is None or not wanted.explicit or wanted.key is None:
+            return None
+        if command.spoken:
+            # Mikrofon farklı bir beceri de duymuş olabilir: yanlış zarı açmaktansa DM sorsun.
+            heard = {getattr(detect_roll(option), "key", None) for option in command.alternatives}
+            if heard - {None, wanted.key}:
+                return None
+        return auto_offer(scene, player, wanted.key, message_id, dc=PLAYER_DC, origin="player")
 
     @app.post("/api/scenes/{scene_id}/attack")
     def attack(scene_id: str, command: Attack, request: Request):
@@ -1654,15 +1701,51 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         return result
 
     @app.post("/api/scenes/{scene_id}/rules/check")
-    def resolve_check(scene_id: str, command: Attack, request: Request):
+    def resolve_check(scene_id: str, command: Attack, request: Request, background: BackgroundTasks):
         scene, player = mechanics_scene(scene_id, request)
         with turn_lock:
+            pending = store.rules.pending_check(scene)
             try:
                 result = store.rules.resolve_check(scene, player, command.request_key)
             except ValueError as error:
                 raise HTTPException(409, str(error)) from None
         notify_ws({"type": "refresh", "scene_id": scene_id})
+        if (pending and pending.get("auto") and pending["player"] == player and narrate_rolls
+                and decide not in (None, local_dm, local_adventure_dm)):
+            # Zar sonucu hemen döner; DM'in sonucu anlatan cümlesi arkadan gelir (tek ek çağrı).
+            background.add_task(narrate_roll, scene_id, scene, player, pending, result, command.request_key)
         return result
+
+    @app.post("/api/scenes/{scene_id}/rules/check/cancel")
+    def cancel_check(scene_id: str, request: Request):
+        scene, player = mechanics_scene(scene_id, request)
+        with turn_lock:
+            try:
+                result = store.rules.cancel_check(scene, player)
+            except ValueError as error:
+                raise HTTPException(409, str(error)) from None
+        notify_ws({"type": "refresh", "scene_id": scene_id})
+        return result
+
+    def narrate_roll(scene_id, scene, player, check, result, request_key):
+        name = check.get("label") or check["ability"]
+        die = (result.get("roll") or {}).get("die")
+        try:
+            turn = build_turn(store, scene, player, f"{name} kontrolümün sonucu.",
+                              v4_public_context=v4_public_context(store, scene), table_safety=lobby.safety())
+            turn = replace(turn, pending_check=None, roll_request=None, resolved_check={
+                "label": name, "success": bool(result.get("success")),
+                "natural": "20" if die == 20 else "1" if die == 1 else None})
+            decision = validate_turn(turn, decide(turn))
+        except (ModelUnavailable, ValueError, KeyError) as error:
+            LOG.info("roll_narration_skipped: %s scene=%s", type(error).__name__, scene_id)
+            return
+        if getattr(decision, "fallback", False) or not decision.narration:
+            return
+        with turn_lock:
+            store.post_table_message(scene, "dm", "internal-rules:narrate:" + player + ":" + request_key,
+                                     decision.narration)
+        notify_ws({"type": "refresh", "scene_id": scene_id})
 
     @app.post("/api/world/advance")
     def advance_world(command: WorldAdvance, request: Request, background: BackgroundTasks):

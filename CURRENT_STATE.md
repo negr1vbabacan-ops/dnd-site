@@ -13,6 +13,7 @@ Bu dosya projenin tek yetkili operasyonel durum kaydıdır. Tarihsel ayrıntıla
 - **Şema sürümü ve göç (yol haritası 3.4, 20.12):** `PROJECT/schema.py` kampanya dosyasının sürümünü `PRAGMA user_version`'da tutar (şu an **1**). Göç adımları sıralı ve her biri tek işlemde; sürümlü dosya yükseltilmeden önce yanına `goc-yedekleri/` altına doğrulanmış yedek alınır; koddan yeni dosya açılmaz (`SchemaTooNew`). Anket JSONL satırları `format` alanı taşır. Eşzamanlı komut (1.12): iki/dört oyuncu aynı anda saldırınca olaylar boşluksuz sırayla kaydedilir, öldürücü çift vuruş tek ölüm yazar (`tests/test_concurrent_commands.py`).
 
 - **Sinematik zar + epik metin (21.12):** `room-dice.js`, `room-prose.js`; ayrıntı `PROJECT/CHANGELOG.md`. Gerçek dokunmatik cihazda ve gerçek DM isteğiyle oynanmadı; yalnız Chromium (masaüstü + 390 px) ve testlerle doğrulandı.
+- **Oyuncu niyetinden otomatik zar (21.12):** `PROJECT/roll_intent.py` + `rules_room.offer_auto`; "Insight zarı atmak istiyorum" gibi açık istek kontrolü hemen açar, eylem ipucunda zar kararını aynı DM çağrısı verir, sonucu motor belirler, zar sonrası DM tek ek çağrıyla anlatır. Test: kökten pytest **541 geçti, 1 atlandı**, node **99/99**. Gerçek sesle ve gerçek modelle oynanmadı.
 
 ## Açık Blokajlar ve Doğrulanmamış Alanlar
 

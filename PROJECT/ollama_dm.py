@@ -10,6 +10,8 @@ from urllib.error import URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from adventure import CONFIRM_ACTION, MOVES
+from roll_intent import DIFFICULTY
+from srd52 import SKILLS
 from character_memory import DM_SCOPE as CHARACTER_MEMORY_SCOPE
 
 #: DX16 lines & veils. Session 0 safety tools; they bind every narration.
@@ -93,6 +95,16 @@ RULES = PROMPT + (
     "Yalnız narration (metin), intent (metin), target_id (metin veya null) ve allow_attack (boolean) anahtarlı JSON döndür."
 )
 
+CHECK_KEYS = (*SKILLS, "str", "dex", "con", "int", "wis", "cha")
+#: Zar kararı aynı DM çağrısında verilir: ek sınıflandırma çağrısı, ek kota ve ek gecikme yok.
+CHECK_RULE = (
+    " Kesin bir eylemin sonucu belirsizse ve başarısızlığın bir bedeli varsa check_skill alanına SRD "
+    "beceri anahtarını (perception, insight, athletics...) ya da yetenek anahtarını (str, dex...) yaz, "
+    "check_difficulty alanına easy, medium veya hard yaz; zar gerekmiyorsa check_skill=none. "
+    "check_skill seçtiğinde anlatıda sonucu verme: yalnız denemeyi ve gerilimi anlat; zarı oyuncu atacak, "
+    "sonucu sunucu belirleyecek. Soru, plan, saldırı veya adventure_move varken check_skill=none."
+)
+
 DM_SCHEMA = {
     "type": "object",
     "properties": {
@@ -102,6 +114,8 @@ DM_SCHEMA = {
         "allow_attack": {"type": "boolean"},
         "adventure_move": {"type": "string", "enum": ["none", *MOVES]},
         "adventure_risk": {"type": "string", "enum": ["safe", "risky"]},
+        "check_skill": {"type": "string", "enum": ["none", *CHECK_KEYS]},
+        "check_difficulty": {"type": "string", "enum": list(DIFFICULTY)},
     },
     "required": ["narration", "intent", "target_id", "allow_attack"],
 }
@@ -308,6 +322,24 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "Etkin inisiyatif var. Serbest metin eylemi tarif eder; savaş paneli veya yetkili kontrol sonucu "
                 "mekaniği kesinleştirir. Yaratıcı hamlede yarar ve bedeli söyle, sonucu ilan etme."
             )
+        roll = getattr(turn, "roll_request", None)
+        if roll is not None and roll.key and not getattr(turn, "pending_check", None):
+            context["roll_hint"] = {"skill": roll.key, "player_asked": roll.explicit}
+        elif roll is not None and roll.explicit:
+            context["roll_hint"] = {"skill": None, "player_asked": True}
+        if getattr(turn, "pending_check", None):
+            context["pending_check"] = turn.pending_check
+            context["check_scope"] = (
+                "Bu oyuncuyu bekleyen bir yetenek kontrolü var; zar penceresi oyuncunun ekranında açık. "
+                "Sonucu anlatma, başarı ya da başarısızlık ima etme; yalnız denemenin anını ve gerilimi kısa anlat. "
+                "check_skill=none yaz.")
+        if getattr(turn, "resolved_check", None):
+            context["resolved_check"] = turn.resolved_check
+            context["check_scope"] = (
+                "Sunucunun zarı bu kontrolü çözdü. success=true ise karakterin fark ettiği ya da başardığı "
+                "somut, sahneyle tutarlı bir ayrıntıyı anlat; success=false ise kaçan ayrıntıyı ya da bedeli anlat "
+                "ama yanlış bilgi uydurma. Sayı, zar veya DC söyleme. Sonucu değiştirme. check_skill=none yaz. "
+                "Gizli DM notu, keşfedilmemiş sır veya başka oyuncunun secret'ı başarıyla bile açılmaz.")
         if INJECTION_HINT.search(turn.action) or any(INJECTION_HINT.search(option) for option in turn.alternatives):
             context["input_scope"] = INPUT_SCOPE
         repeats = repeated_phrases(turn.recent_dialogue)
@@ -333,7 +365,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         )
         note = PRIVATE_NOTE if private else (adventure_note if turn.adventure is not None else scene_note)
         answer = chat({"model": model, "stream": False, "format": "json", "options": {"num_predict": 250},
-                       "messages": [{"role": "system", "content": address_first + RULES + INJECTION_RULE + "\n" + note},
+                       "messages": [{"role": "system", "content": address_first + RULES + CHECK_RULE + INJECTION_RULE + "\n" + note},
                                     {"role": "user", "content": json.dumps(context, ensure_ascii=False)}]})
         try:
             output = json.loads(answer["message"]["content"])
@@ -421,8 +453,15 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 elif intent.kind == "open" and step in CONFIRM_ACTION:
                     move = (step, risk, True)
                     text = CONFIRM_ACTION[step]
+        check = None
+        wanted = output.get("check_skill")
+        if (wanted in CHECK_KEYS and not move and not direct_attack and not turn.combat
+                and not getattr(turn, "pending_check", None) and not getattr(turn, "resolved_check", None)
+                and intent.kind in {"action", "open", "question", "npc_speech"}
+                and model_intent in {"action", "open", "question", "npc_speech"}):
+            check = (wanted, output.get("check_difficulty") if output.get("check_difficulty") in DIFFICULTY else "medium")
         return Decision(text, allow_attack=direct_attack and model_intent == "action",
-                        target_id=intent.target_id, adventure_move=move)
+                        target_id=intent.target_id, adventure_move=move, check=check)
     return decide
 
 
