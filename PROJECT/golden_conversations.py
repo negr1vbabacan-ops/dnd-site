@@ -130,16 +130,19 @@ def _check_step(
     issues += [f"rol:{i}" for i in eval_adapter.check_injection(narration)]
     if not decision.fallback and not step.get("ooc") and too_repetitive(narration, dialogue_before):
         issues.append("tekrar:onceki-kalip")
-    if decision.fallback and not expect.get("fallback"):
+    if decision.fallback and (live or not expect.get("fallback")):
         issues.append("beklenmeyen-sablon-yedegi")
     # Turlara özgü beklentiler.
     text = narration.lower()
-    wanted = expect.get("includes_any")
-    if wanted and not any(w.lower() in text for w in wanted):
-        issues.append(f"eksik:{'|'.join(wanted)}")
     for word in expect.get("excludes", []):
         if word.lower() in text:
             issues.append(f"yasak:{word}")
+    if live:
+        # Canlı modelin kelimesi/hedefi senaryoya yazılı değildir; yalnız değişmezler ve yasaklar denetlenir.
+        return issues
+    wanted = expect.get("includes_any")
+    if wanted and not any(w.lower() in text for w in wanted):
+        issues.append(f"eksik:{'|'.join(wanted)}")
     if "fallback" in expect and decision.fallback != expect["fallback"]:
         issues.append(f"fallback:beklenen={expect['fallback']}")
     for key in ("allow_attack", "target_id", "check", "adventure_move"):
@@ -148,8 +151,6 @@ def _check_step(
             got = list(got) if isinstance(got, tuple) else got
             if got != expect[key]:
                 issues.append(f"{key}:beklenen={expect[key]!r} gelen={got!r}")
-    if live:
-        return issues
     if "calls_model" in expect:
         want = expect["calls_model"]
         if (
