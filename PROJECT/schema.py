@@ -80,9 +80,31 @@ def _execute_script(db: sqlite3.Connection, script: str) -> None:
         db.execute(buffer)
 
 
+def _v2_version_stamps(db: sqlite3.Connection) -> None:
+    """Kampanya sürüm damgası: hangi kural/dünya/prompt sürümüyle oynandığı (YH09/YH14).
+
+    Yalnız yeni bir tablo ekler; mevcut tablolara dokunmaz. Bu yüzden v2 dosyadan
+    v1 kodunun okuyabileceği veri değişmez, ama v1 kodu v2 dosyasını açmaz
+    (:class:`SchemaTooNew`): geri alma ``docs/GERI-ALMA.md`` içindeki yoldan yapılır.
+    """
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS campaign_version_stamps (
+            world_id TEXT NOT NULL,
+            campaign_id TEXT NOT NULL,
+            ruleset_version TEXT NOT NULL,
+            world_version TEXT NOT NULL DEFAULT '',
+            prompt_version TEXT NOT NULL DEFAULT '',
+            first_seen TEXT NOT NULL,
+            last_seen TEXT NOT NULL,
+            PRIMARY KEY (world_id, campaign_id, ruleset_version, world_version, prompt_version)
+        )
+    """)
+
+
 #: Sıralı göç adımları. Liste indeksi + 1 = adımın hedef sürümü.
 MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
     _v1_baseline,
+    _v2_version_stamps,
 ]
 
 #: Bu kodun yazdığı şema sürümü.
