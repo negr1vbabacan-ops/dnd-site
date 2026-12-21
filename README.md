@@ -40,6 +40,16 @@ Tek tık deneme (LAN HTTPS + geçici veritabanı + tarayıcı probu):
 .\tools\Start-Vaelthar-Playtest.cmd
 ```
 
+Tek tık güncelle + başlat (önerilen; eski sunucuyu kapatır, `git pull --ff-only`, bağımlılık ve `.env` denetimi, sürüm satırı, kapanınca yeniden başlat menüsü):
+
+```cmd
+cd /d "C:\Users\negr1\Documents\ChatGPT\vaelthar-temiz"
+tools\Vaelthar-Guncelle-Baslat.cmd
+tools\Masaustu-Kisayolu-Olustur.cmd
+```
+
+`--dry-run` hiçbir şey değiştirmeden raporlar, `--no-update` git adımını atlar. `tools\Vaelthar-Gelistirici-Modu.cmd` `.py` değişince sunucuyu yeniden başlatır; prova odaları geçici veritabanında olduğu için her yeniden başlatmada sıfırlanır, oyun sırasında kullanma.
+
 Doğrudan sunucu:
 
 ```powershell
