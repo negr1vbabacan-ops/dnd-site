@@ -1,5 +1,7 @@
 """Deterministic starter D&D rules and durable room encounters."""
 import json
+from functools import lru_cache
+from pathlib import Path
 from uuid import uuid4
 
 from d20_odds import attack_hits
@@ -52,6 +54,18 @@ from srd52 import (BACKGROUNDS, BREATH_DIE, BREATH_REACH, CLASSES, DAMAGE_LABELS
                    POINT_COSTS, SKILLS, SPECIES, SPELL_LISTS, build_character, creator_options, daily_uses,
                    SPECIES_RARITY, proficiency_bonus,
                    roll_scores)
+
+
+PEOPLES_PATH = Path(__file__).parent / "WORLDS" / "vaelthar" / "PEOPLES_REACTIONS.json"
+
+
+@lru_cache(maxsize=1)
+def peoples_lore():
+    """LB43: public first reactions and rumours for the 24 non-SRD peoples."""
+    try:
+        return json.loads(PEOPLES_PATH.read_text(encoding="utf-8")).get("halklar", {})
+    except (OSError, ValueError):
+        return {}
 
 
 def _label(table, key):
@@ -709,6 +723,8 @@ class RulesRoom:
                         "species": (sheet["species_label"] + " (temel: " + _label(SPECIES, sheet["species"]) + ")"
                                     if sheet.get("species_label") else _label(SPECIES, sheet["species"])),
                         **({"species_note": sheet["species_note"]} if sheet.get("species_note") else {}),
+                        **({"species_lore": peoples_lore()[sheet["species_label"]]}
+                           if sheet.get("species_label") in peoples_lore() else {}),
                         **({"species_rarity": sheet["species_rarity"],
                             "species_reaction": SPECIES_RARITY.get(sheet["species_rarity"], "")}
                            if sheet.get("species_rarity") else {}),
@@ -741,7 +757,7 @@ class RulesRoom:
             return {"party": public_party,
                     "npcs": [{"id": npc, "state": NPC_STATES[change]}
                              for npc, change in sorted(states.items()) if change in NPC_STATES],
-                    "creator": {**creator_options(), "rolled": json.loads(rolled[0]) if rolled else None}
+                    "creator": {**creator_options(), "peoples_lore": peoples_lore(), "rolled": json.loads(rolled[0]) if rolled else None}
                                if eligible else None,
                     "spells": self._spells(own, player) if own else [],
                     "sheet": {"hp": own["hp"], "max_hp": own["max_hp"], "armor": sheet["ac"],

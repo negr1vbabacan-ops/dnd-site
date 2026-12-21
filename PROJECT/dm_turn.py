@@ -143,7 +143,7 @@ def build_turn(store: GameStore, scene: Scene, player: str, action: str, *, memo
         # SRD 5.2.1 sheets: the DM names a skill the character really has (no guessing).
         # LB40: a non-SRD people also brings its look and how strangers react to it.
         for key in ("skills", "saves", "feats", "proficiency", "speed", "lineage",
-                    "species_note", "species_reaction"):
+                    "species_note", "species_reaction", "species_lore"):
             if sheet.get(key) is not None:
                 player_character[key] = sheet[key]
     character_memory = store.characters.dm_context(scene, player, audience, tuple(speakers)) or None

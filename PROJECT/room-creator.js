@@ -399,12 +399,19 @@
       })));
       byId("people-custom").hidden = peopleMode === "srd";
       byId("people-presets").hidden = peopleMode !== "nadir";
+      const lore = peopleMode === "nadir" ? opts()?.peoples_lore?.[sheetForm.elements.species_custom.value.trim()] : null;
+      const rumor = byId("people-rumor");
+      if (rumor) {
+        rumor.hidden = !lore;
+        rumor.textContent = lore ? "Vaelthar'da dolaşan söylenti: " + lore.rumor + " İlk karşılaşmada esnaf: \u201c" + lore.esnaf + "\u201d" : "";
+      }
       byId("people-presets-label").textContent = peopleMode === "nadir"
         ? "Nadir ve yabancı halklar · birini seç, adını istersen değiştir" : "Kendi halkın";
       byId("species-label").textContent = peopleMode === "srd" ? "Halk" : "Mekanik temel (SRD halkı)";
       const name = sheetForm.elements.species_custom.value.trim();
       byId("people-presets").replaceChildren(...(DATA.PEOPLES || []).map(people => card(
-        {title: people.name, tag: people.rarity + " · temel: " + (opts()?.species?.[people.base] || people.base), desc: people.about},
+        {title: people.name, tag: people.rarity + " · temel: " + (opts()?.species?.[people.base] || people.base)
+          + (opts()?.peoples_lore?.[people.name]?.where ? " · " + opts().peoples_lore[people.name].where : ""), desc: people.about},
         name === people.name, () => {
           sheetForm.elements.species_custom.value = people.name;
           sheetForm.elements.species_note.value = people.about;
