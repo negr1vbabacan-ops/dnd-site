@@ -1318,6 +1318,8 @@ function connectWs() {
           byId("turn-status").textContent = "Anlatım sağlayıcısı yoğun, DM turu yeniden deneniyor ("
             + msg.attempt + "/" + msg.attempts + ")…";
         } else if (msg.type === "campaign_deleted") {
+          // Bu çerçeve silme isteğinin yanıtından önce gelebilir; sayfa değişmeden kod burada da düşer.
+          window.vaelForgetTable(state?.local_room?.id);
           location.href = "/";
         } else if ((msg.type === "refresh" || msg.type === "lobby" || msg.type === "seats") && !busy) {
           refresh();

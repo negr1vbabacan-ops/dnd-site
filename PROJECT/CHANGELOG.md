@@ -11,6 +11,7 @@
 ## 2026-12-22 · Yeni macera eski masanın dönüş kodunu silmez
 
 - **Kök neden:** tarayıcı tek bir dönüş kodu tutuyordu; yeni masa eskisinin üstüne yazıyordu. Yanlış yazılan bir oda kodu da kaydı siliyordu.
+- Silinen masanın kodu artık her zaman listeden düşer: silme bildirimi HTTP yanıtından önce gelince kod kalıyordu.
 - Her masanın kodu ayrı durur (en çok 20); ana menüde "Önceki masaların" listesinden dönülür. Yalnız silinen kampanyanın ya da reddedilen kodun kaydı düşer. Eski kayıt taşınır.
 - Test: `tools/e2e_play.py --only return`. Açık: öncü olmayan oyuncu kendi masasını açarsa eski koltuğuna öncüden alacağı kodla döner.
 
