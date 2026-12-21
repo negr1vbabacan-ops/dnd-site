@@ -6,6 +6,10 @@
 
 **Metin:** DM anlatımı (`room-prose.js`) paragraflara bölünür (uzun tek parça cümle sınırında), ilk paragrafta drop cap, sonrakilerde kitap girintisi, satır uzunluğu 35em, `*vurgu*` italik, “konuşma” sıcak tonda. Kelimeler CSS ile sırayla belirir; metin DOM'da baştan yerindedir, toplam süre en çok ~1,8 sn, tıklama ya da tuş hemen tamamlar, reduced-motion'da hiç oynamaz. 1366x768 ve 390x780'de tek ekrana sığar (ölçüldü), tooltip çerçevesiz kaldı.
 
+## 2026-12-20 · Karakter sihirbazı: kural ve dil tutarlılığı
+
+Magic Initiate "Spellcasting ability" SRD 5.2.1'e göre oyuncunun seçimidir (Int/Wis/Cha), class'tan türemez; kart artık hiçbir değeri kendiliğinden seçmez ve yalnız büyücü class'ın kendi yeteneğini "Class'ının büyü yeteneği" diye işaretler (eskiden Barbarian'a bile "Class'ın için önerilir" yazıyordu). Species/Skillful skill kartları background, class ve Skilled'dan gelen skill'leri ikinci kez sunmaz (devre dışı). UI standardı: metin Türkçe, yerleşik terimler İngilizce (class, background, feat, bond, quest, hook, Hit Die, Point Buy); "species" yerine "halk". Kart açıklamaları tek satırlık tagline, tam metin hover/odakta (dokunmatikte açık). Ability score adımında kalan puan, background bonusu ve altı modifier tek yapışkan şeritte canlı. Seçili kart hover'da bile aynı stilde kalır. Tasarım değişmedi; `name`, `id`, `data-*` öznitelikleri aynı.
+
 ## 2026-12-20 · NPC başına farklı ses
 
 Her NPC profiline kalıcı `voice_provider`/`voice_name` yazıldı: Darius (Sulafat), Selma (Kore) ve Severin Vask (Gacrux) Gemini TTS'ten, kalan NPC'ler profil tipine göre Fish'ten konuşur; DM Charon/Algenib seçimiyle devam eder. Bir sahne artık konuşmacı bazında "run"lara bölünür; her run kendi sesini kullanır, sonuç tek WAV'a birleştirilir (24 kHz ve 44,1 kHz örnekleme hızı eşitlenir). Gemini ve Fish dakikada ~3 istekle sınırlı olduğundan bir run kota beklemez: Gemini → Fish → yerel ses zinciri run başına işler, biri düşerse yalnız o run yedeğe geçer, sahne durmaz. Ses seçenekleri'ne "Karakter sesleri" eklendi (Otomatik veya 30 Gemini sesinden biri; `GET/POST /api/voice/npcs`). Barge-in ve Charon davranışı değişmedi.

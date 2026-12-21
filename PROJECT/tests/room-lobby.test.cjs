@@ -242,3 +242,25 @@ test("karakter sihirbazı klavye yığınını bond/hook alanında reddeder", ()
   assert.equal(plausible("Ablam Mirela, Sump'ta demirci", 1), true);
   assert.equal(plausible("Hayatımı kurtardı", 1), true);
 });
+
+test("Magic Initiate büyü yeteneği oyuncu seçimidir: yalnızca büyücü class'ın kendi yeteneği önerilir", () => {
+  const {miAbilityTag} = require("../room-creator.js");
+  assert.equal(miAbilityTag("bard", "cha"), "Class'ının büyü yeteneği");
+  assert.equal(miAbilityTag("cleric", "wis"), "Class'ının büyü yeteneği");
+  assert.equal(miAbilityTag("wizard", "int"), "Class'ının büyü yeteneği");
+  assert.equal(miAbilityTag("cleric", "cha"), "");
+  // Büyücü olmayan class: hiçbir yetenek önerilmez (CHA da değil).
+  for (const key of ["int", "wis", "cha"]) assert.equal(miAbilityTag("fighter", key), "");
+  assert.equal(miAbilityTag("barbarian", "cha"), "");
+});
+
+test("sihirbaz arayüzünde halk için 'species' kelimesi kalmaz, Magic Initiate kartı class'tan değil seçimden gelir", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const html = fs.readFileSync(path.join(__dirname, "../room.html"), "utf8");
+  const creator = html.slice(html.indexOf('id="creator"'), html.indexOf('data-step="ozet"'));
+  assert.doesNotMatch(creator.replace(/name="species[^"]*"|id="species[^"]*"|for="species[^"]*"|data-[a-z-]+="[^"]*"/g, ""), /[Ss]pecies/);
+  assert.match(creator, /id="score-strip"/);
+  const room = fs.readFileSync(path.join(__dirname, "../room.js"), "utf8");
+  assert.doesNotMatch(room, /"Spellcasting ability"/);
+});

@@ -127,12 +127,12 @@
         <div id="creator-alert" class="creator-alert" role="alert" hidden></div>
         <div class="creator-body">
           <form id="character-create" method="post" action="/" novalidate>
-            <section class="creator-step" data-step="kimlik" data-title="Kimlik ve species">
+            <section class="creator-step" data-step="kimlik" data-title="Kimlik ve halk">
               <h3>Kimsin?</h3>
-              <p class="step-lede">Adını ve species'ini seç. Vaelthar'da her halk yaşar: SRD species'leri olduğu gibi gelir, nadir ya da kendi uydurduğun halklar kurallarını bir SRD species'ten ödünç alır.</p>
+              <p class="step-lede">Adını ve halkını seç. Vaelthar'da her halk yaşar: SRD halkları olduğu gibi gelir, nadir ya da kendi uydurduğun halklar kurallarını bir SRD halkından ödünç alır.</p>
               <details id="pregen-box" class="pregen-box">
                 <summary>Acele mi var? Hazır karakterle başla</summary>
-                <p class="field-hint">Bir karakter seç: ad, species, class, puanlar ve skill'ler dolar, hook ve kişiliği taslak olarak gelir. Her şeyi sonra değiştirebilirsin; hikâyeni yine sen yazarsın.</p>
+                <p class="field-hint">Bir karakter seç: ad, halk, class, puanlar ve skill'ler dolar, hook ve kişiliği taslak olarak gelir. Her şeyi sonra değiştirebilirsin; hikâyeni yine sen yazarsın.</p>
                 <div id="pregens" class="choice-grid"></div>
               </details>
               <div class="field" data-field="name">
@@ -143,8 +143,8 @@
                 </div>
               </div>
               <div class="field" data-field="people">
-                <span class="field-label">Species kaynağı</span>
-                <div id="people-mode" class="choice-grid choice-grid-tight" role="radiogroup" aria-label="Species kaynağı"></div>
+                <span class="field-label">Halk kaynağı</span>
+                <div id="people-mode" class="choice-grid choice-grid-tight" role="radiogroup" aria-label="Halk kaynağı"></div>
               </div>
               <div id="people-custom" class="field-group" hidden>
                 <div class="field" data-field="species_custom">
@@ -166,7 +166,7 @@
                 <p class="field-hint">Aşağıdan bu halkın kurallarını ödünç alacağı SRD halkını seç (mekanik temel). Kendi uydurduğun halkı DM ilk sahnede dünyaya yerleştirir.</p>
               </div>
               <div class="field" data-field="species">
-                <span class="field-label" id="species-label">Species</span>
+                <span class="field-label" id="species-label">Halk</span>
                 <select name="species" data-cards="species"></select>
               </div>
               <div class="field" id="lineage-field" data-field="lineage" hidden>
@@ -174,7 +174,7 @@
                 <select name="lineage" data-cards="lineage"></select>
               </div>
               <div class="field" id="size-field" data-field="size" hidden>
-                <span class="field-label">Size</span>
+                <span class="field-label">Boy (size)</span>
                 <select name="size" data-cards="size"><option value="Medium">Medium</option><option value="Small">Small</option></select>
               </div>
             </section>
@@ -192,7 +192,7 @@
                 <p id="background-advice" class="creator-advice" hidden></p>
               </div>
               <div class="field" data-field="equipment">
-                <span class="field-label">Starting equipment</span>
+                <span class="field-label">Başlangıç ekipmanı</span>
                 <select name="equipment" data-cards="equipment"></select>
               </div>
             </section>
@@ -205,8 +205,12 @@
                 <select name="method" data-cards="method"><option value="point_buy">Point Buy (27)</option><option value="standard_array">Standard Array</option><option value="rolled">4d6 (sunucu atar)</option></select>
               </div>
               <div class="budget-row">
-                <output id="point-budget">27 / 27</output>
                 <button type="button" id="creator-suggest-scores">Class'ıma göre öner</button>
+              </div>
+              <div id="score-strip" class="score-strip" aria-label="Puan özeti" aria-live="polite">
+                <output id="point-budget">27 / 27</output>
+                <span id="score-bonus" class="score-bonus"></span>
+                <span id="score-mods" class="score-mods"></span>
               </div>
               <p id="class-advice" class="creator-advice" hidden></p>
               <p id="rolled-scores" class="creator-note" hidden><button id="roll-scores" type="button">4d6 zarlarını at</button> <output id="rolled-values"></output></p>
