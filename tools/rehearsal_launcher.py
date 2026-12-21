@@ -272,14 +272,44 @@ def ensure_tls(host: str, directory=TLS_DIR, public_ca=PUBLIC_CA) -> None:
 KEY_NAMES = {"gemini": "GEMINI_API_KEY", "groq": "GROQ_API_KEY", "openrouter": "OPENROUTER_API_KEY"}
 
 
+def env_files() -> list[Path]:
+    """Anahtar/onay dosyalari, oncelik sirasiyla. Ilk bulunan deger kazanir; ortam degiskeni hepsinden once gelir.
+
+    PROJECT/.env (room_app.py'nin de okudugu yerel dosya) once gelir: kullanicinin elle ekledigi
+    satir burada olur. Eski ozel dosya (PRIVATE_ENV) son yedek olarak kalir."""
+    return [PROJECT / ".env", ROOT / ".env", PRIVATE_ENV]
+
+
+def parse_env_line(line: str):
+    """``KEY=value`` satiri -> (ad, deger) ya da None. ``export`` oneki, bosluk, tirnak ve ``# not`` desteklenir."""
+    text = line.strip().lstrip("\ufeff")
+    if not text or text.startswith("#") or "=" not in text:
+        return None
+    if text.lower().startswith("export "):
+        text = text[7:].lstrip()
+    key, _, value = text.partition("=")
+    key, value = key.strip(), value.strip()
+    if value[:1] and value[:1] in "\"'" and value.count(value[0]) >= 2:
+        value = value[1:value.index(value[0], 1)]
+    else:
+        value = re.split(r"\s+#", value, maxsplit=1)[0].strip().strip("\"'")
+    return (key, value) if key else None
+
+
 def _load_key(name: str) -> str:
     if os.environ.get(name):
         return os.environ[name].strip()
-    if PRIVATE_ENV.is_file():
-        for line in PRIVATE_ENV.read_text(encoding="utf-8-sig").splitlines():
-            key, sep, value = line.partition("=")
-            if sep and key.strip() == name:
-                return value.strip().strip("\"'")
+    for path in env_files():
+        try:
+            if not path.is_file():
+                continue
+            lines = path.read_text(encoding="utf-8-sig").splitlines()
+        except (OSError, UnicodeError):
+            continue
+        for line in lines:
+            parsed = parse_env_line(line)
+            if parsed and parsed[0] == name and parsed[1]:
+                return parsed[1]
     return ""
 
 
@@ -385,8 +415,12 @@ def serve(check: bool = False) -> None:
         from free_tier import confirmed
         usable = {provider: value for provider, value in keys.items() if confirmed(provider)}
         if not usable:
+            found = [str(path) for path in env_files() if path.is_file()]
             raise SystemExit("BLOCKED: VAELTHAR_FREE_TIER onayi yok (or. gemini,groq,openrouter). "
-                             "Ucretli hesap kullanmayin.")
+                             "Ucretli hesap kullanmayin.\n"
+                             f"Cozum: {PROJECT / '.env'} dosyasina su satiri ekle ve kaydet:\n"
+                             "VAELTHAR_FREE_TIER=gemini\n"
+                             "Okunan dosyalar: " + (", ".join(found) or "hicbiri (dosya yok)"))
         for provider, value in usable.items():
             os.environ[KEY_NAMES[provider]] = value
         if "gemini" in usable:

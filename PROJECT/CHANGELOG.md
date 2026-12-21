@@ -1,5 +1,8 @@
 # Değişiklik kaydı
 
+## 2026-12-21 · Başlatıcı: ücretsiz hesap onayı kalıcı dosyadan okunur
+
+**Kök neden:** `tools/rehearsal_launcher.py` anahtarı ve `VAELTHAR_FREE_TIER` onayını yalnız eski bir özel dosyadan (`Documents\Codex\…\work\private\.env`) ya da ortam değişkeninden okuyordu; kullanıcının `PROJECT/.env`'e yazdığı satır hiç okunmuyordu, bu yüzden `BLOCKED` sürdü. Şimdi sırayla `PROJECT/.env`, kök `.env`, eski özel dosya okunur (ortam değişkeni hepsinden önce, ilk bulunan değer kazanır). Ayrıştırıcı `export` önekini, `KEY = value` boşluklarını, tırnağı, BOM'u ve `# not`u tanır. Ücretli hesap koruması aynen duruyor: onay hiçbir yerde yoksa sağlayıcı çağrılmaz; engel mesajı artık hangi dosyaya hangi satırın yazılacağını ve hangi dosyaların okunduğunu söyler (değer yazmaz).
 ## 2026-12-21 · DM başvuru paneli (SRD 5.2.1)
 
 İnsan DM için masada aranabilir **DM başvurusu** paneli: zorluk dereceleri (DC merdiveni, CR/XP/PB, hızlı hasar), 15 durum (conditions), death saves ve 0 HP kuralları, 12 aksiyon, siper, etki alanları, yolculuk (pace, zorlu arazi, yiyecek), ışık ve görüş, çevre tehlikeleri, 12 sık canavar (stat satırları) ve Vaelthar'a özgü isim tabloları (rastgele seç düğmeli). Tek kaynak `srd_reference.py`; kural metni SRD 5.2.1'den kısa özetlerdir. `GET /api/dm/reference` yalnız DM kimliğine veri verir (oyuncu 403, yabancı 401); `room-reference.js` kural metni taşımaz, oyuncu durumunda panel gizli ve hiçbir şey çekilmez. AI DM için aynı kaynaktan sayısız `ai_digest()` istemin sabit kurallarına eklendi (durumların anlatıdaki sonucu; DC/sayı yok, oyuncuya kural söylememe kuralı korunur). Testler: `test_srd_reference.py`, `room-reference.test.cjs`.
