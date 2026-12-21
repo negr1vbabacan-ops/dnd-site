@@ -26,8 +26,17 @@
   // table has a key: it is faster, it keeps working while the tab is in the
   // background and it hears Turkish correctly. `stt` caches the answer per page load.
   const stt = { checked: false, available: false };
-  const SILENCE_MS = 800;      // end of utterance: a 700-900 ms pause closes the clip
+  // Susma süresi cümlenin uzunluğuna uyar (OpenAI server_vad varsayılanı 500 ms, ChatGPT
+  // sesi benzer): kısa komut ("zar atıyorum") çabuk kapanır, uzun anlatıda duraksama payı
+  // kalır. Çok kısa tutmak bir cümleyi ikiye böler ve ücretsiz kotadan (günde 100 istek)
+  // fazla istek harcar; bu yüzden alt sınır 520 ms.
+  const TICK_MS = 20;          // VAD dilimi; söz kesme gecikmesinin ana kaynağı
   const MIN_SPEECH_MS = 250;   // a cough or a door slam is not a sentence
+  const MIN_VOICED_MS = 160;   // gerçekten sesli kalan süre; altındaki kayıt yüklenmez
+  const silenceMs = current => {
+    const voiced = (current.voicedTicks || 0) * TICK_MS;
+    return voiced < 1200 ? 520 : voiced < 8000 ? 650 : 800;
+  };
   const CAPTURE_CAP_MS = 60000;
   const MIN_PEAK_RMS = 0.004;  // below this the device sent silence, not a sentence
 
@@ -390,6 +399,13 @@
         if (!loud) current.floor = current.floor * 0.95 + rms * 0.05;
         current.loudTicks = loud ? (current.loudTicks || 0) + 1 : 0;
         if (loud && !current.firstLoudAt) current.firstLoudAt = clock();
+        if (loud) current.voicedTicks = (current.voicedTicks || 0) + 1;
+        // Ön kısma: ilk yüksek dilimde DM sesi hemen kısılır, onay (2 dilim) gelince kesilir;
+        // gelmezse (klavye tıkı, öksürük) ses geri açılır. Kulağa gecikme yerine anında tepki.
+        if (dmSpeaking && !current.heard) {
+          if (loud && !current.ducked) { current.ducked = true; try { window.roomVoice?.duck?.(true); } catch { /* Ses katmanı yok. */ } }
+          else if (!loud && current.ducked) { current.ducked = false; try { window.roomVoice?.duck?.(false); } catch { /* Ses katmanı yok. */ } }
+        }
         if (!loud) current.firstLoudAt = current.heard ? current.firstLoudAt : 0;
         const confident = rms > threshold * 2;
         current.lastRms = rms;
@@ -403,7 +419,7 @@
           }
           current.heardAt = now;
           if (!current.bargeNote) status.textContent = "Seni duyuyorum…";
-        } else if (current.heard && now - current.heardAt >= SILENCE_MS && now - current.startedAt >= MIN_SPEECH_MS) {
+        } else if (current.heard && now - current.heardAt >= silenceMs(current) && now - current.startedAt >= MIN_SPEECH_MS) {
           finishServer(current);
           return;
         } else if (!current.heard && now - current.startedAt >= CAPTURE_CAP_MS) {
@@ -413,7 +429,7 @@
           return;
         }
         if (current.heard && now - current.startedAt >= CAPTURE_CAP_MS) end(current, "Kayıt süresi doldu.", null, true);
-      }, 40);
+      }, TICK_MS);
     } catch { /* Level metering is a diagnostic, never a requirement. */ }
   }
 
@@ -490,6 +506,11 @@
       end(current, "Ses algılanmadı; bu kayıt masaya gönderilmedi.");
       return;
     }
+    // Öksürük/kapı sesi: yeterince uzun sesli kısım yoksa kota harcanmaz.
+    if ((current.voicedTicks || 0) * TICK_MS < MIN_VOICED_MS) {
+      end(current, "Çok kısa bir ses duydum; cümle sayılmadı.");
+      return;
+    }
     try {
       const headers = { "Content-Type": type };
       if (current.seat) headers["X-Vaelthar-Seat"] = current.seat;
@@ -502,6 +523,12 @@
       if (response.status === 422) {
         // Server-side no-speech guard (silence artefacts): benign, not a failure.
         throw Object.assign(new Error(data.detail || "Konuşma algılanmadı."), { benign: true });
+      }
+      if (response.status === 429) {
+        // Ücretsiz kota doldu: bu sayfa açık kaldıkça tarayıcı tanımasına geçilir.
+        stt.available = false;
+        stt.checked = true;
+        throw Object.assign(new Error((data.detail || "Konuşma tanıma kotası doldu.") + " Tarayıcı tanımasına geçildi; tekrar söyle."), { benign: true });
       }
       if (!response.ok) throw new Error(data.detail || "Konuşma çözülemedi.");
       const text = String(data.text || "").trim();

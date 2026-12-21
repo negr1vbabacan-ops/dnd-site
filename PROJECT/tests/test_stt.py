@@ -36,7 +36,7 @@ class SttEndpointTests(unittest.TestCase):
                 with patch.dict(os.environ, {"GROQ_API_KEY": "fixture"}, clear=True):
                     body = client.get("/api/stt").json()
                     self.assertTrue(body["available"])
-                    self.assertEqual(body["model"], "whisper-large-v3-turbo")
+                    self.assertEqual(body["model"], "whisper-large-v3")
                     self.assertEqual(body["language"], "tr")
 
     def test_only_audio_from_this_table_is_accepted(self):
@@ -153,3 +153,97 @@ class SttAdapterTests(unittest.TestCase):
     def test_space_noise_is_collapsed(self):
         from server_stt import clean
         self.assertEqual(clean("  Mağaranın   ağzından\n soğuk hava.  "), "Mağaranın ağzından soğuk hava.")
+
+
+class SttQualityTests(unittest.TestCase):
+    """Prompt biasing, segment guard, term repair and the free-quota lanes."""
+
+    def setUp(self):
+        from server_stt import LANES
+        LANES.reset()
+
+    def run_clip(self, handler):
+        import httpx
+        from server_stt import transcribe
+        actual = httpx.Client
+        calls = []
+
+        def fake(**kwargs):
+            def wrapped(request):
+                calls.append(request)
+                return handler(request)
+            return actual(transport=httpx.MockTransport(wrapped), **kwargs)
+
+        with patch.dict(os.environ, {"GROQ_API_KEY": "fixture"}, clear=True), \
+             patch("server_stt.http_client", side_effect=fake):
+            try:
+                return transcribe(CLIP, "audio/webm"), calls
+            except Exception as error:  # the tests inspect the error and the calls
+                return error, calls
+
+    def test_the_request_carries_language_and_vocabulary_prompt(self):
+        import httpx
+        body = {"text": "Insight zarı atıyorum.", "segments": [
+            {"text": "Insight zarı atıyorum.", "no_speech_prob": 0.01, "avg_logprob": -0.2, "compression_ratio": 1.1}]}
+        text, calls = self.run_clip(lambda request: httpx.Response(200, json=body))
+        self.assertEqual(text, "Insight zarı atıyorum.")
+        raw = calls[0].content.decode("utf-8", "ignore")
+        self.assertIn('name="language"', raw)
+        self.assertIn("Perception", raw)
+        self.assertIn("whisper-large-v3", raw)
+
+    def test_a_hallucinated_outro_is_cut_off_a_real_sentence(self):
+        import httpx
+        body = {"text": "x", "segments": [
+            {"text": " Kapıyı yavaşça açıyorum.", "no_speech_prob": 0.02, "avg_logprob": -0.3, "compression_ratio": 1.2},
+            {"text": " İzlediğiniz için teşekkürler.", "no_speech_prob": 0.3, "avg_logprob": -0.5, "compression_ratio": 1.0}]}
+        text, _ = self.run_clip(lambda request: httpx.Response(200, json=body))
+        self.assertEqual(text, "Kapıyı yavaşça açıyorum.")
+
+    def test_garbage_segments_are_dropped_and_an_empty_result_is_no_speech(self):
+        import httpx
+        from server_stt import STTNoSpeech
+        body = {"text": "alo diyem", "segments": [
+            {"text": "alo diyem", "no_speech_prob": 0.45, "avg_logprob": -1.2, "compression_ratio": 1.0}]}
+        result, _ = self.run_clip(lambda request: httpx.Response(200, json=body))
+        self.assertIsInstance(result, STTNoSpeech)
+
+    def test_the_prompt_read_back_on_an_empty_clip_is_refused(self):
+        import httpx
+        from server_stt import STTNoSpeech, build_prompt
+        echo = "Darius ve Selma konuşuyor"
+        self.assertIn(echo, build_prompt())
+        body = {"text": echo, "segments": [
+            {"text": echo, "no_speech_prob": 0.1, "avg_logprob": -0.4, "compression_ratio": 1.0}]}
+        result, _ = self.run_clip(lambda request: httpx.Response(200, json=body))
+        self.assertIsInstance(result, STTNoSpeech)
+
+    def test_phonetic_dnd_terms_are_repaired(self):
+        from server_stt import repair_terms
+        self.assertEqual(repair_terms("insajt zaratmak istiyorum"), "Insight zar atmak istiyorum")
+        self.assertEqual(repair_terms("pörsepşın kontrolü"), "Perception kontrolü")
+        self.assertEqual(repair_terms("d yirmi atıyorum"), "d20 atıyorum")
+        self.assertEqual(repair_terms("Selma kapıyı açtı"), "Selma kapıyı açtı")
+
+    def test_a_429_falls_to_the_second_lane_then_to_the_browser_engine(self):
+        import httpx
+        from server_stt import STTQuota, LANES
+        ok = {"text": "Tamam.", "segments": [{"text": "Tamam.", "no_speech_prob": 0.0, "avg_logprob": -0.2}]}
+
+        def only_turbo(request):
+            if b"whisper-large-v3-turbo" in request.content:
+                return httpx.Response(200, json=ok)
+            return httpx.Response(429, headers={"retry-after": "120"}, json={})
+
+        text, calls = self.run_clip(only_turbo)
+        self.assertEqual(text, "Tamam.")
+        self.assertEqual(len(calls), 2)
+        self.assertFalse(LANES.ready("whisper-large-v3"))
+        # The cooled lane is skipped without spending a request.
+        text, calls = self.run_clip(only_turbo)
+        self.assertEqual(len(calls), 1)
+        result, _ = self.run_clip(lambda request: httpx.Response(429, json={}))
+        self.assertEqual(text, "Tamam.")
+        LANES.reset()
+        result, _ = self.run_clip(lambda request: httpx.Response(429, json={}))
+        self.assertIsInstance(result, STTQuota)
