@@ -19,7 +19,7 @@ async function room(occupied=false) {
       if (!elements.has(id)) elements.set(id,{...element(),elements:{action:element(),target:element(),spell:element()}});
       return elements.get(id);
     },
-    querySelectorAll:()=>[], createElement:element,
+    querySelectorAll:()=>[], createElement:element, addEventListener(){},
   };
   let id = "A";
   const context = {

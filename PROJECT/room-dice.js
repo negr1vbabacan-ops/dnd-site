@@ -123,6 +123,8 @@
       cancelAnimationFrame(frame);
       clearTimeout(lingerTimer);
       frame = 0;
+      watch(false);
+      activePointer = null;
       setPhase("closed");
       stage.hidden = true;
       die.style.transform = "";
@@ -216,17 +218,32 @@
       fly(performance.now());
     }
 
+    /* Fare, kalem ve parmak aynı yoldan gider (pointer olayları). Sürükleme başlayınca
+       move/up dinleyicileri pencereye bağlanır: imleç zarın dışına çıksa, zar küçük ya da
+       tarayıcı yakalamayı vermese bile bırakış kaçmaz. Düğmenin kendi sürükle-bırak ve
+       metin seçimi davranışı kapatılır. */
+    let activePointer = null;
+    function watch(on) {
+      const method = on ? "addEventListener" : "removeEventListener";
+      win[method]("pointermove", onPointerMove);
+      win[method]("pointerup", onPointerUp);
+      win[method]("pointercancel", onPointerCancel);
+    }
     function onPointerDown(event) {
       if (phase !== "idle" || (event.button !== undefined && event.button > 0)) return;
+      if (event.isPrimary === false) return;
       event.preventDefault();
-      die.setPointerCapture?.(event.pointerId);
+      try { die.setPointerCapture?.(event.pointerId); } catch { /* Yakalama yoksa pencere dinleyicisi yeter. */ }
+      activePointer = event.pointerId;
       const rect = die.getBoundingClientRect();
       grab = { x: event.clientX - (rect.left + rect.width / 2), y: event.clientY - (rect.top + rect.height / 2) };
       samples = [{ x: event.clientX, y: event.clientY, t: event.timeStamp }];
       setPhase("dragging");
+      watch(true);
     }
+    function mine(event) { return activePointer === null || event.pointerId === undefined || event.pointerId === activePointer; }
     function onPointerMove(event) {
-      if (phase !== "dragging") return;
+      if (phase !== "dragging" || !mine(event)) return;
       samples.push({ x: event.clientX, y: event.clientY, t: event.timeStamp });
       if (samples.length > 24) samples.shift();
       const next = {
@@ -237,19 +254,24 @@
       place(next);
     }
     function onPointerUp(event) {
-      if (phase !== "dragging") return;
+      if (phase !== "dragging" || !mine(event)) return;
+      watch(false);
+      activePointer = null;
       samples.push({ x: event.clientX, y: event.clientY, t: event.timeStamp });
       const velocity = launchVelocity(flingFrom(samples));
       launch(velocity);
     }
-    function onPointerCancel() {
+    function onPointerCancel(event) {
+      if (!mine(event)) return;
+      watch(false);
+      activePointer = null;
       if (phase === "dragging") { setPhase("idle"); place({ ...center(), vx: 0, vy: 0, angle: 0, spin: 0 }); }
     }
 
+    die.draggable = false;
+    die.addEventListener("dragstart", event => event.preventDefault());
     die.addEventListener("pointerdown", onPointerDown);
-    die.addEventListener("pointermove", onPointerMove);
-    die.addEventListener("pointerup", onPointerUp);
-    die.addEventListener("pointercancel", onPointerCancel);
+    die.addEventListener("lostpointercapture", event => { if (phase === "dragging" && mine(event) && !event.buttons) onPointerCancel(event); });
     die.addEventListener("keydown", event => {
       if (phase === "idle" && (event.key === "Enter" || event.key === " ")) {
         event.preventDefault();

@@ -72,3 +72,76 @@ test("sayfa bağlantısı: pencere, kapatma yolu, hareket azaltma, sunucu isteğ
   // Meşgulken (DM yanıtı beklenirken) gelen zar isteği tüketilmez; sonra açılır.
   assert.match(js, /if \(!freshCue \|\| canOpen \|\| !roomDice\) dice\.dataset\.cue = diceCue;/);
 });
+
+/* Gerçek createDice, sahte DOM ile: fare (pointerType "mouse") masaüstünde de sürükle-fırlat çalışır. */
+function fakeStage() {
+  const make = () => {
+    const listeners = {};
+    return {
+      listeners, dataset: {}, style: {}, hidden: false, textContent: "", draggable: true,
+      classList: {add() {}, remove() {}, contains: () => false},
+      addEventListener(name, fn) { (listeners[name] ||= []).push(fn); },
+      removeEventListener(name, fn) { listeners[name] = (listeners[name] || []).filter(item => item !== fn); },
+      getBoundingClientRect: () => ({left: 600, top: 300, width: 120, height: 120}),
+      setPointerCapture() {}, focus() {},
+    };
+  };
+  const ids = ["dice-stage", "dice-die", "dice-face", "dice-shadow", "dice-title", "dice-hint", "dice-result",
+    "dice-verdict", "dice-line", "dice-throw", "dice-close"];
+  const nodes = Object.fromEntries(ids.map(id => [id, make()]));
+  const doc = make();
+  doc.getElementById = id => nodes[id];
+  const win = make();
+  win.innerWidth = 1366; win.innerHeight = 768; win.matchMedia = () => ({matches: false});
+  const fire = (target, name, event) => (target.listeners[name] || []).slice().forEach(fn => fn(event));
+  return {nodes, doc, win, fire};
+}
+
+test("fare: sürükle, bırak, zar atılır ve yalnız sunucu sayısı gösterilir", async () => {
+  const kit = fakeStage();
+  const frames = [];
+  const context = {window: {}, document: kit.doc, performance: {now: () => 0}, Math, Promise, setTimeout, clearTimeout,
+    requestAnimationFrame: fn => frames.push(fn) , cancelAnimationFrame() {}};
+  runInNewContext(source, context);
+  const dice = context.window.createDice(kit.doc, kit.win);
+  let runs = 0;
+  const offered = dice.offer({kind: "rules", run: async () => { runs += 1; return {success: true, roll: {die: 14, modifier: 1, total: 15, dc: 10}}; }});
+  assert.equal(dice.phase(), "idle");
+  const event = (x, y, t) => ({pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, buttons: 1, clientX: x, clientY: y,
+    timeStamp: t, preventDefault() {}});
+  kit.fire(kit.nodes["dice-die"], "pointerdown", event(660, 360, 0));
+  assert.equal(dice.phase(), "dragging");
+  // Hareket ve bırakış pencereye gider (imleç zarın dışına çıksa da kaçmaz).
+  kit.fire(kit.win, "pointermove", event(700, 300, 40));
+  kit.fire(kit.win, "pointermove", event(800, 200, 80));
+  kit.fire(kit.win, "pointerup", event(900, 120, 100));
+  assert.equal(dice.phase(), "flying");
+  await new Promise(setImmediate);
+  assert.equal(runs, 1, "asıl istek tam bir kez gider");
+  assert.equal((kit.win.listeners.pointermove || []).length, 0, "bırakınca pencere dinleyicileri kalkar");
+  dice.close();
+  await offered;
+  assert.equal(dice.phase(), "closed");
+});
+
+test("fare: ikinci bir işaretçi ya da sağ tuş sürüklemeyi başlatmaz; iptal zarı geri koyar", () => {
+  const kit = fakeStage();
+  const context = {window: {}, document: kit.doc, performance: {now: () => 0}, Math, Promise, setTimeout, clearTimeout,
+    requestAnimationFrame: () => 0, cancelAnimationFrame() {}};
+  runInNewContext(source, context);
+  const dice = context.window.createDice(kit.doc, kit.win);
+  dice.offer({kind: "rules", run: async () => null});
+  const base = {pointerId: 1, pointerType: "mouse", clientX: 650, clientY: 350, timeStamp: 0, preventDefault() {}};
+  kit.fire(kit.nodes["dice-die"], "pointerdown", {...base, button: 2, isPrimary: true});
+  assert.equal(dice.phase(), "idle");
+  kit.fire(kit.nodes["dice-die"], "pointerdown", {...base, button: 0, isPrimary: true});
+  assert.equal(dice.phase(), "dragging");
+  kit.fire(kit.win, "pointerup", {...base, pointerId: 9, timeStamp: 50});
+  assert.equal(dice.phase(), "dragging", "başka işaretçinin bırakışı sayılmaz");
+  kit.fire(kit.win, "pointercancel", base);
+  assert.equal(dice.phase(), "idle");
+  // Klavye ve düğme yolu bozulmadı.
+  assert.ok(kit.nodes["dice-throw"].listeners.click.length > 0);
+  assert.ok(kit.nodes["dice-die"].listeners.keydown.length > 0);
+  assert.match(css, /\.dice-die \{[^}]*user-select: none/);
+});

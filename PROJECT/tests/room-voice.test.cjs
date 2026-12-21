@@ -599,3 +599,48 @@ test("konuşma başlar başlamaz DM sesi bu tarayıcıda yerelde kesilir", async
   assert.equal(cuts, 1);
   assert.equal(seat.events["room-mic-floor"].length, 1);
 });
+
+test("tek düğme: çalarken duraklatır, aynı düğme kaldığı yerden sürdürür", async () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  seat.voice.readMessages(path, messages, null);
+  const button = seat.elements.get("narration-stop");
+  const attrs = {};
+  button.setAttribute = (name, value) => { attrs[name] = value; };
+  assert.equal(seat.played, path + "/narration/3.wav");
+  const src = seat.player.src;
+  seat.events["narration-stopclick"]();
+  assert.equal(seat.played, undefined, "duraklatınca ses durur");
+  assert.equal(seat.voice.paused, true);
+  assert.equal(attrs["data-state"], "paused");
+  assert.equal(attrs["aria-label"], "DM sesini sürdür");
+  assert.notEqual(button.hidden, true, "düğme duraklatılmışken de görünür kalır");
+  assert.equal(seat.player.src, src, "parça kaynağı korunur, konum baştan başlamaz");
+  seat.events["narration-stopclick"]();
+  await new Promise(setImmediate);
+  assert.equal(seat.voice.paused, false);
+  assert.equal(seat.played, path + "/narration/3.wav", "kaldığı yerden sürer");
+  assert.equal(attrs["data-state"], "playing");
+  assert.equal(attrs["aria-label"], "DM’i duraklat");
+});
+
+test("duraklatılmışken parça bitişi/zaman aşımı sesi öldürmez; yeni DM yanıtı temiz başlar", async () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  seat.voice.readMessages(path, messages, null);
+  seat.events["narration-stopclick"]();
+  assert.equal(seat.timers.size, 0, "duraklatınca 30 sn bekçisi kurulu kalmaz");
+  seat.voice.readMessages(path, [...messages, {id: 4, author: "dm"}], null);
+  assert.equal(seat.voice.paused, false, "yeni yanıt duraklatmayı sıfırlar");
+  assert.equal(seat.played, path + "/narration/4.wav");
+});
+
+test("oyuncu söz alınca duraklatılmış ses de tamamen kesilir", async () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  seat.voice.readMessages(path, messages, null);
+  seat.events["narration-stopclick"]();
+  seat.voice.onFloor({token: "mic", after: 3});
+  assert.equal(seat.voice.paused, false);
+  assert.equal(seat.voice.playing, false);
+});

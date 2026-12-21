@@ -3,6 +3,13 @@
 ## 2026-12-21 · Oyuncu niyetinden otomatik zar
 
 Oyuncu "Insight zarı atmak istiyorum", "algı atayım", "perception check" dediğinde (yazarak ya da sesle) sunucu yetenek kontrolünü DM'i beklemeden açar; DM yanıtı gelir gelmez oyuncunun ekranında sinematik zar penceresi beceri adıyla ("Insight (Wisdom)") açılır. Kural katmanı `roll_intent.py`: Türkçe ve İngilizce 18 SRD skill ve 6 ability adı, "zar/kontrol/check/roll/atıyorum/atayım/atabilir miyim/atsam" kalıpları; ret ("istemiyorum", "vazgeçtim", "atsaydım") ve kural sorusu ("insight nedir") zar açmaz. Satır başına ~0,02 ms, ücretsiz. Eylemden ipucu ("etrafa bakıyorum" → Perception, "kapıyı zorluyorum" → Athletics, "yalan söylüyor mu" → Insight) yalnız DM'e gider; zarın gerekip gerekmediğine aynı DM çağrısı `check_skill`/`check_difficulty` alanlarıyla karar verir (ek çağrı yok). Sonucu yalnız motor belirler (`resolve_check`); kontrol açıkken DM'e "sonucu anlatma" denir, zar atılınca DM sonucu tek ek çağrıyla anlatır (`VAELTHAR_ROLL_NARRATION=0` kapatır). Korumalar: tek bekleyen zar; adventure_move veya saldırı izni varken ikinci zar yok; aynı oyuncu aynı beceriyi 2 DM anlatısı geçmeden kendiliğinden yeniden açamaz; sesli girdide alternatifler farklı beceri duyduysa zar açılmaz; oyuncu kendi istediği zarı "Zar isteğini geri al" düğmesi ya da "vazgeçtim" ile geri alır, DM'in istediği zarı geri alamaz. İstemci: DM yanıtı beklenirken gelen zar isteği artık tüketilmiyor, engel kalkınca pencere açılıyor.
+## 2026-12-21 · DM sesi oynat/durdur, metin atlama, masaüstü zar
+
+**Ses:** "DM'i durdur" düğmesi artık tek düğmeli oynat/duraklat (YouTube gibi): çalarken duraklatır, aynı yerdeki düğme (ikon pause/play arasında döner) kaldığı yerden sürdürür. Parça ve NPC parçaları için konum korunur (`audio.pause()`/`play()`, kaynak silinmez); duraklatınca 30 sn bekçisi kurulmaz. Oyuncu söz alırsa, sahne değişirse ya da yeni DM yanıtı gelirse duraklatma sıfırlanır. "Son DM yanıtını tekrar dinle" ayrı kalır.
+
+**Metin:** akış sürerken sağ altta küçük "Tümünü göster"; Space ve Esc de anında tamamlar (yazı alanındayken Space yazıya gider, zar penceresi açıkken dokunmaz). Metin tamamsa tıklama/tuş yutulmaz. Gelişmiş ayarlar'a kalıcı "Metni anında göster" (`localStorage`). Paragraf ritmi: diyalog sol çubukla, aksiyon ◆ işaretiyle, çevre betimi düz akışla ayrışır (`kindOf`, yalnız sunum).
+
+**Zar:** sürükle-fırlat masaüstünde fareyle de çalışır: sürükleme başlayınca move/up/cancel pencereye bağlanır (imleç zardan çıksa ya da yakalama verilmese bırakış kaçmaz), çoklu işaretçi/sağ tuş yok sayılır, düğmenin kendi sürükle-bırak/metin seçimi kapatıldı. Klavye ve "Fırlat" yolu aynı.
 
 ## 2026-12-21 · Sinematik zar ve epik metin paneli
 
