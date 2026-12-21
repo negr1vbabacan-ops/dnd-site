@@ -470,5 +470,7 @@ def ai_digest() -> str:
         " Kural hatırlatması (yalnız tutarlı anlatmak için; oyuncuya kural, sayı veya zar söyleme): "
         "bir yaratığa durum verilmişse anlatı bunu yansıtsın. " + states + ". "
         "Canı sıfıra inen oyuncu karakteri bilinçsizdir; ölüm ve kurtulma sonucunu sunucu belirler, anlatıcı kesinleştirmez. "
-        "Siper, ışık ve zorlu arazi anlatıda hissedilsin ama bonusu ya da zorluğu sayıyla anılmasın."
+        "Siper, ışık ve zorlu arazi anlatıda hissedilsin ama bonusu ya da zorluğu sayıyla anılmasın. "
+        "Kurallar arka planda tutarlı kalsın; oyuncuya oyun arayüzü, menü ya da hazır eylem listesi sunma. "
+        "Oyuncunun hayal gücüyle bulduğu çözümü kurallara oturtup ciddiye al."
     )

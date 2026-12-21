@@ -122,5 +122,10 @@ class AiDigestTests(unittest.TestCase):
         self.assertIn("Prone", digest)
         self.assertIsNone(re.search(r"\d|\bDC\b", digest))
 
+    def test_digest_keeps_the_table_free_of_game_ui(self):
+        digest = srd_reference.ai_digest()
+        self.assertIn("menü", digest)
+        self.assertIn("hayal gücü", digest)
+
     def test_digest_stays_short(self):
         self.assertLess(len(srd_reference.ai_digest()), 1800)
