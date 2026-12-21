@@ -475,25 +475,83 @@ const menuRefusals = {
 };
 const menuRefusal = menuRefusals[characterResult.get("menu")];
 if (menuRefusal) byId("menu-feedback").textContent = menuRefusal;
-/* Masadan ayrılan öncü oda koduyla dönerse boş bir koltuğa yabancı olarak otururdu. Dönüş
-   kodu bu tarayıcıda durur ve oturumsuz ana menüde kod kutusuna hazır yazılır. */
-const returnCodeKey = "vaelthar:return-code";
-function rememberReturnCode(code) {
-  try { if (code) localStorage.setItem(returnCodeKey, code); } catch { /* Private mode. */ }
+/* Masadan ayrılan öncü oda koduyla dönerse boş bir koltuğa yabancı olarak otururdu. Her masanın
+   dönüş kodu bu tarayıcıda ayrı durur: yeni macera açmak eskisini silmez, ana menü hepsini listeler. */
+const returnCodesKey = "vaelthar:return-codes";
+const oldReturnCodeKey = "vaelthar:return-code";
+const triedCodeKey = "vaelthar:tried-code";
+const returnCodeLimit = 20;
+let rememberedCode = null;
+function savedTables() {
+  try {
+    const list = JSON.parse(localStorage.getItem(returnCodesKey) || "[]");
+    const tables = Array.isArray(list) ? list.filter(item => typeof item?.code === "string" && item.code) : [];
+    // Tek kod tutan eski sürümden kalan kayıt.
+    const old = localStorage.getItem(oldReturnCodeKey);
+    if (old && !tables.some(item => item.code === old)) tables.push({ code: old });
+    return tables;
+  } catch { return []; }
+}
+function saveTables(tables) {
+  try {
+    localStorage.setItem(returnCodesKey, JSON.stringify(tables.slice(0, returnCodeLimit)));
+    localStorage.removeItem(oldReturnCodeKey);
+  } catch { /* Private mode. */ }
+}
+function rememberTable(room) {
+  if (!room?.host_code || room.host_code === rememberedCode) return;
+  rememberedCode = room.host_code;
+  saveTables([
+    { code: room.host_code, id: room.id, name: room.room_code, at: Date.now() },
+    ...savedTables().filter(item => item.code !== room.host_code),
+  ]);
+}
+window.vaelForgetTable = roomId => {
+  const code = state?.local_room?.id === roomId ? state.local_room.host_code : null;
+  saveTables(savedTables().filter(item => item.id !== roomId && item.code !== code));
+};
+byId("join-form")?.addEventListener("submit", () => {
+  try { sessionStorage.setItem(triedCodeKey, byId("code").value.trim()); } catch { /* Private mode. */ }
+});
+if (characterResult.get("menu") === "invalid") {
+  // Yalnız az önce denenip reddedilen kod düşer; yanlış yazılan bir oda kodu diğerlerini silmez.
+  try {
+    const tried = sessionStorage.getItem(triedCodeKey);
+    const tables = savedTables();
+    if (tried && tables.some(item => item.code === tried)) saveTables(tables.filter(item => item.code !== tried));
+  } catch { /* Private mode. */ }
 }
 function offerReturnCode() {
+  const tables = savedTables();
+  const others = tables.filter(item => item.code !== state?.local_room?.host_code);
+  // Tek kayıt ve boş koltuk: kod zaten kutuda, liste aynı şeyi ikinci kez söylemez.
+  const listed = state || others.length > 1 ? others : [];
+  const list = byId("saved-table-list");
+  const shown = listed.map(item => item.code).join(",");
+  byId("saved-tables").hidden = listed.length === 0;
+  if (list.dataset.shown !== shown) {
+    list.dataset.shown = shown;
+    list.replaceChildren(...listed.map(item => {
+      const row = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      const when = item.at ? new Date(item.at).toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" }) : "";
+      button.textContent = [item.name ? "Masa " + item.name : "Önceki masa", when].filter(Boolean).join(" · ");
+      button.addEventListener("click", () => {
+        byId("code").value = item.code;
+        byId("join-form").requestSubmit();
+      });
+      row.append(button);
+      return row;
+    }));
+  }
   const field = byId("code");
-  if (state || field.value || field.dataset.offered) return;
+  if (state || !tables.length || field.value || field.dataset.offered) return;
   field.dataset.offered = "1";
-  try {
-    if (characterResult.get("menu") === "invalid") localStorage.removeItem(returnCodeKey);
-    const code = localStorage.getItem(returnCodeKey);
-    if (!code) return;
-    field.value = code;
-    field.addEventListener("focus", () => field.select(), { once: true });
-    if (!menuRefusal) byId("menu-feedback").textContent =
-      "Son masanın dönüş kodu kutuda hazır: katıl düğmesine basınca kendi koltuğuna dönersin.";
-  } catch { /* Private mode. */ }
+  field.value = tables[0].code;
+  field.addEventListener("focus", () => field.select(), { once: true });
+  if (!menuRefusal) byId("menu-feedback").textContent =
+    "Son masanın dönüş kodu kutuda hazır: katıl düğmesine basınca kendi koltuğuna dönersin.";
 }
 try {
   if (sessionStorage.getItem("vaelthar:seat-switched")) {
@@ -634,7 +692,7 @@ function render() {
   joining.hidden = !showingMenu;
   table.hidden = showingMenu;
   byId("continue-adventure").hidden = !state?.local_room;
-  rememberReturnCode(state?.local_room?.host_code);
+  rememberTable(state?.local_room);
   if (showingMenu) offerReturnCode();
   if (showingMenu) {
     roomMic.setRoom(null, false);

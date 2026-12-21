@@ -596,6 +596,34 @@ def sc_return(ctx):
         h.click("#join-button")
         h.wait_for_selector("#scene-narration", state="visible", timeout=10000)
         s.check(h.evaluate(seat) == mine, "öncü başka bir koltuğa oturdu")
+    with run.step("return", "Yeni macera eski masanın dönüş kodunu silmez", "Dayanıklılık", page=h) as s:
+        room = "fetch('/api/state').then(r => r.json()).then(s => s.local_room.id)"
+        first = h.evaluate(room)
+        h.goto(server.base)
+        h.click("text=Yeni macera başlat")
+        h.wait_for_selector("#lobby-code")
+        s.check(h.evaluate(room) != first, "yeni macera yeni masa açmadı")
+        h.goto(server.base)
+        h.fill("#code", "YANLIS-KOD")
+        h.click("#join-button")
+        h.wait_for_url("**/?menu=invalid")
+        h.wait_for_selector("#saved-table-list button", state="visible", timeout=5000)
+        s.check(h.locator("#saved-table-list button").count() == 1, "listede yalnız eski masa olmalıydı")
+        h.click("#saved-table-list button")
+        h.wait_for_selector("#scene-narration", state="visible", timeout=10000)
+        s.check(h.evaluate(room) == first, "eski masaya dönülemedi")
+        s.check(h.evaluate(seat) == mine, "öncü eski masada başka bir koltuğa oturdu")
+    with run.step("return", "Silinen kampanyanın kodu gider, diğeri kalır", "Hata/sızıntı", page=h) as s:
+        h.evaluate("document.getElementById('party-panel').open = true")
+        h.click("#party-data")
+        h.fill("#data-dialog input >> nth=1", "kampanyayı sil")
+        h.locator("#data-dialog button:has-text('Kampanyayı ve odayı sil')").click()
+        h.wait_for_url(lambda url: url.rstrip("/") == server.base, timeout=10000)
+        h.wait_for_function("() => document.getElementById('code').value !== ''", timeout=5000)
+        s.check(not h.is_visible("#saved-tables"), "silinen masa listede kaldı")
+        h.click("#join-button")
+        h.wait_for_selector("#lobby-code", timeout=10000)
+        s.check(h.evaluate(room) != first, "silinen masaya dönüldü")
     table.close()
 
 
@@ -1034,12 +1062,14 @@ def sc_data(ctx):
         g.fill("#data-dialog input >> nth=0", "sil")
         s.check(button.is_enabled(), "onay yazılınca düğme açılmadı")
     with run.step("data", "Oyuncu verisini siler; sunucu yedek alır", "Hata/sızıntı", page=g) as s:
+        folder = Path(server.dir.name) / "yedekler"
+        earlier = len(list(folder.glob("vaelthar-campaign-*.sqlite")))  # önceki senaryolar da silmiş olabilir
         button.click()
         g.wait_for_function(
             "() => document.getElementById('data-status').textContent.includes('silindi')", timeout=10000
         )
-        backups = list((Path(server.dir.name) / "yedekler").glob("vaelthar-campaign-*.sqlite"))
-        s.check(len(backups) == 1, f"yedek sayısı {len(backups)}")
+        made = len(list(folder.glob("vaelthar-campaign-*.sqlite"))) - earlier
+        s.check(made == 1, f"yeni yedek sayısı {made}")
         again = g.evaluate("fetch('/api/me/export').then(r => r.json())")
         s.check(again["background"]["hook"] is None, "silinen hook hâlâ dışa aktarımda")
     with run.step("data", "Masa sahibi kampanyayı siler ve ana menüye döner", "Hata/sızıntı", page=h) as s:
