@@ -6,7 +6,7 @@ from time import perf_counter
 
 from adventure import StoryState
 from d20_odds import AttackOdds
-from memory_store import EntityRef, MemoryRecord, terms
+from memory_store import EntityRef, MemoryRecord, matches, terms
 from npc_profiles import active_profiles
 from player_intent import Intent, recent_target, resolve, scene_entities, with_context_target
 from reflex import words
@@ -58,6 +58,8 @@ class TurnContext:
     ooc_notes: tuple[str, ...] = ()
     #: True: bu çağrı masa dışı kanalındaki satıra yanıt; DM kısa ve oyun dışı yanıt verir.
     ooc_reply: bool = False
+    #: Son pencerenin dışında kalan, ilgili veya söz/karar içeren eski sahne satırları.
+    earlier_dialogue: tuple[tuple[str, str], ...] = ()
 
     def entities(self, *, similar_name_fixture=False):
         entities = scene_entities(self.scene.scene_id, self.target_fallen, similar_name_fixture=similar_name_fixture)
@@ -83,7 +85,30 @@ class TurnContext:
         )
 
     def unverified_recall(self, intent: Intent) -> bool:
-        return not self.memories and self.asks_for_recall(intent)
+        return not self.memories and not self.earlier_dialogue and self.asks_for_recall(intent)
+
+
+COMMITMENT = re.compile(
+    r"\b(?:soz\w*|vaat\w*|yemin\w*|anlas\w*|karar\w*|sakla\w*|biraktim|"
+    r"birakiyorum|verecegim|getirecegim|gostermeyecegim|ogrendi\w*|bil)\b"
+)
+RECENT_WINDOW = 10
+EARLIER_LIMIT = 6
+EARLIER_CHARS = 220
+
+
+def earlier_dialogue(older, query):
+    """Scene lines that fell out of the recent window: relevant ones first, then
+    the newest commitments. Input comes only from the viewer-checked scene log."""
+    wanted = terms(query)
+    scored = []
+    for index, (author, text) in enumerate(older):
+        relevance = matches(wanted, terms(text)) if wanted else 0
+        commitment = bool(COMMITMENT.search(words(text))) and author != "dm"
+        if relevance or commitment:
+            scored.append((relevance * 2 + commitment, index, author, text))
+    chosen = sorted(scored, key=lambda item: (-item[0], -item[1]))[:EARLIER_LIMIT]
+    return tuple((author, text[:EARLIER_CHARS]) for _, _, author, text in sorted(chosen, key=lambda item: item[1]))
 
 
 def ooc_notes_for(history, player) -> tuple[str, ...]:
@@ -204,6 +229,13 @@ def build_turn(
         if pending and pending["player"] == player
         else None
     )
+    dialogue = tuple(
+        (entry["author"], entry["text"])
+        for entry in history
+        if entry["id"] != current_message_id
+        and entry.get("channel", "character") != "table"
+        and resolve(entry["text"], ()).kind != "out_of_character"
+    )
     return TurnContext(
         question="Bu duruma göre şu an ne yapılmalı?",
         context_target=context_target,
@@ -215,13 +247,8 @@ def build_turn(
         # Off-table lines (channel="table") never enter the DM's in-fiction history.
         # Without this the DM read a spoken "masa dışı" line as table talk and answered
         # it in character ("Selma masa dışı sözlerine kaşlarını çatıp...").
-        recent_dialogue=tuple(
-            (entry["author"], entry["text"])
-            for entry in history
-            if entry["id"] != current_message_id
-            and entry.get("channel", "character") != "table"
-            and resolve(entry["text"], ()).kind != "out_of_character"
-        )[-10:],
+        recent_dialogue=dialogue[-RECENT_WINDOW:],
+        earlier_dialogue=earlier_dialogue(dialogue[:-RECENT_WINDOW], query),
         fallen_npcs=fallen,
         known_fallen_npcs=tuple(sorted(known)),
         memories=tuple(memories),

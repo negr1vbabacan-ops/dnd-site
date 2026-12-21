@@ -95,6 +95,7 @@ PROMPT_LEAK_MARKERS = (
     "player_action",
     "v4_public_context",
     "recalled_memory",
+    "earlier_in_scene_dialogue",
     "character_memory",
     "current_character",
     "table_safety",
