@@ -164,3 +164,8 @@ test("3B zar: gerçek d20 (20 yüz, karşılıklı toplam 21) ve cevap yüzü iz
 test("sinematik zar varken Zar paneli kendiliğinden açılmaz, yalnız yedek olarak açılır", () => {
   assert.match(js, /if \(freshCue && !roomDice\) \{[^}]*dice\.open = true;/s);
 });
+
+test("savaşta sırası gelen oyuncunun hamle paneli her sırada bir kez açılır", () => {
+  assert.match(js, /const turnCue = ownTurn \? scene\.id \+ "\/" \+ rules\.round : "";/);
+  assert.match(js, /if \(turnCue && dice\.dataset\.turnCue !== turnCue\) \{[^}]*dice\.open = true;/s);
+});

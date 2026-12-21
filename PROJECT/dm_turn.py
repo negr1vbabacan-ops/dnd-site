@@ -5,10 +5,11 @@ from dataclasses import dataclass, replace
 from time import perf_counter
 
 from adventure import StoryState
+from combat_intent import opens_fight
 from d20_odds import AttackOdds
 from memory_store import EntityRef, MemoryRecord, matches, terms
 from npc_profiles import active_profiles
-from player_intent import Intent, recent_target, resolve, scene_entities, with_context_target
+from player_intent import DEFAULT_TARGET, Intent, recent_target, resolve, scene_entities, with_context_target
 from reflex import words
 from roll_intent import RollRequest
 from roll_intent import detect as detect_roll
@@ -150,7 +151,8 @@ def build_turn(
         for entry in channel_lines
         if entry["author"] == player and entry.get("channel", "character") != "table"
     ]
-    context_target = recent_target(own_lines[-4:], entities)
+    # "Saldırıyorum!" sahnedeki düşmanadır; az önce konuşulan yoldaşa değil.
+    context_target = DEFAULT_TARGET if opens_fight(action, entities) else recent_target(own_lines[-4:], entities)
     intent = with_context_target(resolve(action, entities), context_target)
     odds = (
         store.dm_attack_odds(scene, intent.target_id, player=player)
@@ -326,6 +328,8 @@ def local_dm(turn: TurnContext) -> Decision:
         return Decision(
             f"{target.name} yaklaşan hamleye karşı savunmaya geçiyor.", allow_attack=True, target_id=intent.target_id
         )
+    if intent.attack and turn.combat and intent.target_id == DEFAULT_TARGET:
+        return Decision("Haydut silahını kaldırıp size dönüyor. Savaş başladı.")
     if turn.target_fallen:
         return Decision("Geçitteki haydut yerde hareketsiz. Suyun sesi taşların arasında yankılanıyor.")
     if turn.scene.scene_id == "secret":

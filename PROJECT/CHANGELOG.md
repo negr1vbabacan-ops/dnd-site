@@ -1,5 +1,12 @@
 # Değişiklik kaydı
 
+## 2026-12-21 · "Saldırıyorum" deyince savaş başlar
+
+- `combat_intent.opens_fight`: yazılan ya da söylenen kesin saldırı, sahnede ayakta haydut varsa inisiyatifi DM'i beklemeden başlatır. Oyunu kuran olmak gerekmez. Mikrofonda duyulan bütün seçenekler aynı saldırıyı söylemeli.
+- Başlatmaz: masa dışı, soru, plan, koşul, istek, şaka, rol yapma, aktarma, geçmiş zaman, belirsiz ya da başka hedef. Darius, Selma ve işçiye saldırı eski tek zarlı akışta kalır (motorun tek düşmanı haydut).
+- Hedefsiz "saldırıyorum" artık az önce konuşulan yoldaşa değil, hayduda yönelir.
+- Sırası gelen oyuncunun hamle formu her yeni sırada bir kez kendiliğinden açılır. Test: `test_combat_intent.py`, e2e `ooc_attack`.
+
 ## 2026-12-21 · Boş koltuk savaşı kilitlemez
 
 - **Kök neden:** `rules_room.start` davetli her koltuğu inisiyatife koyuyordu; hiç oturulmamış koltuğun sırası bitmiyordu.

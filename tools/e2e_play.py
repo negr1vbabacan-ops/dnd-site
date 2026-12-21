@@ -637,6 +637,20 @@ def sc_ooc_attack(ctx):
         changed = narration(h) != before
         s.note("onay penceresi açıldı" if asked else "DM anlatısı değişti" if changed else "ikisi de olmadı")
         s.check(asked or changed, "saldırı hamlesi hiçbir görünür tepki üretmedi")
+    with run.step("attack", "\"Hayduda saldırıyorum\" savaşı kendiliğinden başlatır", "Kural tutarlılığı", page=h) as s:
+        say(h, "Hayduda saldırıyorum!")
+        h.wait_for_function("() => /^Sıra /.test(document.getElementById('rules-state').textContent)", timeout=8000)
+        s.note(h.text_content("#rules-state"))
+        s.check(not h.is_visible("#rules-start"), "savaş sürerken başlatma düğmesi hâlâ görünüyor")
+    with run.step(
+        "attack", "Sırası gelen oyuncunun hamle formu kendiliğinden açılır", "Kural tutarlılığı", page=h
+    ) as s:
+        mine = "() => !document.getElementById('rules-action').hidden"
+        page = h if h.evaluate(mine) else table.g
+        page.wait_for_selector("#rules-action", state="visible", timeout=8000)
+        page.click("#more-panels > summary")
+        page.wait_for_timeout(1500)
+        s.check(not page.is_visible("#rules-action"), "oyuncunun kapattığı panel aynı sırada yeniden açıldı")
     table.close()
 
 

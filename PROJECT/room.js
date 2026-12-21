@@ -761,8 +761,9 @@ function render() {
   attackButton.disabled = busy || roomMic.recording || !connected || (!scene.can_attack && !pending);
   attackButton.textContent = pending ? "Zar isteğini yeniden gönder" : "Saldırı zarını at";
   const dice = byId("dice-panel");
+  const ownTurn = Boolean(rules?.combat && rules.turn === state.player);
   const actionable = !attackButton.hidden || !adventureCheck.hidden || Boolean(rules?.check)
-    || (rules?.combat && rules.turn === state.player);
+    || ownTurn;
   const diceCue = actionable ? scene.id + "/" + [
     pending, scene.can_attack, scene.adventure?.check_action, rules?.check, rules?.round, rules?.turn,
   ].join("/") : "";
@@ -773,6 +774,14 @@ function render() {
     if (more) more.open = true;
     dice.open = true;
   }
+  // Savaşta sırası gelen oyuncunun hamle formu yalnız bu panelde: her yeni sırada bir kez açılır.
+  const turnCue = ownTurn ? scene.id + "/" + rules.round : "";
+  if (turnCue && dice.dataset.turnCue !== turnCue) {
+    const more = dice.closest("#more-panels");
+    if (more) more.open = true;
+    dice.open = true;
+  }
+  dice.dataset.turnCue = turnCue;
   // DM zar isteyince sinematik zar kendiliğinden açılır; oyuncu kapatırsa aynı istek için yeniden açılmaz.
   const diceKind = ["attack", "adventure", "rules"].find(diceReady);
   const diceBusy = Boolean(roomDice?.isOpen());
