@@ -1,5 +1,13 @@
 # Değişiklik kaydı
 
+## 2026-12-21 · "Saldırıyorum" deyince savaş başlar
+
+- `combat_intent.opens_fight`: yazılan ya da söylenen kesin saldırı, sahnede ayakta haydut varsa inisiyatifi DM'i beklemeden başlatır. Oyunu kuran olmak gerekmez. Mikrofonda duyulan bütün seçenekler aynı saldırıyı söylemeli.
+- Başlatmaz: masa dışı, soru, plan, koşul, istek, şaka, rol yapma, aktarma, geçmiş zaman, belirsiz ya da başka hedef. Darius, Selma ve işçiye saldırı eski tek zarlı akışta kalır (motorun tek düşmanı haydut).
+- Hedefsiz "saldırıyorum" artık az önce konuşulan yoldaşa değil, hayduda yönelir.
+- Sırası gelen oyuncunun hamle formu her yeni sırada bir kez kendiliğinden açılır. Test: `test_combat_intent.py`, e2e `ooc_attack`.
+- Test takılması: `test_dm_board.py` WebSocket testi ara sıra sonsuza dek bekliyordu (test istemcilerinin ayrı event loop'ları); istemci sırası düzeltildi, sunucu değişmedi.
+
 ## 2026-12-22 · NPC kartları ve üç kademe
 
 - `NPC_PROFILES.json`: her kişiye kademe, konuşma ritmi, sözlü huy, küçük dert, bilgi sınırı ve içtenlikle inandığı bir yanlış eklendi. DM sırrı yok (public depo).
@@ -12,6 +20,7 @@
 ## 2026-12-22 · Yeni macera eski masanın dönüş kodunu silmez
 
 - **Kök neden:** tarayıcı tek bir dönüş kodu tutuyordu; yeni masa eskisinin üstüne yazıyordu. Yanlış yazılan bir oda kodu da kaydı siliyordu.
+- Silinen masanın kodu artık her zaman listeden düşer: silme bildirimi HTTP yanıtından önce gelince kod kalıyordu.
 - Her masanın kodu ayrı durur (en çok 20); ana menüde "Önceki masaların" listesinden dönülür. Yalnız silinen kampanyanın ya da reddedilen kodun kaydı düşer. Eski kayıt taşınır.
 - Test: `tools/e2e_play.py --only return`. Açık: öncü olmayan oyuncu kendi masasını açarsa eski koltuğuna öncüden alacağı kodla döner.
 

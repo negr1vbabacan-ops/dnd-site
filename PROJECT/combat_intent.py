@@ -1,0 +1,100 @@
+"""Oyuncunun sözünden savaş niyeti: kural tabanlı, yerel, ücretsiz katman.
+
+Yalnız şimdi ve kesin olarak haydudu (motorun tek düşmanı) hedefleyen saldırı savaşı açar.
+Emin olunamayan söz savaş açmaz; olağan DM akışında kalır ve DM ne yapıldığını sorabilir.
+"""
+
+import re
+
+from player_intent import DEFAULT_TARGET, NPC_TARGETS, Entity, resolve
+from reflex import words
+
+# Tek başına yeterli beyanlar: hedef söylenmese de sahnedeki düşmana yönelir.
+CHARGE = re.compile(
+    r"\b(?:saldiriyo(?:rum|ruz|m|z)|saldiriya geciyo(?:rum|ruz|m|z)|"
+    r"savasa gir(?:iyorum|iyoruz)|savasi baslatiyo(?:rum|ruz))\b"
+)
+_NOW = r"[iu]yo(?:rum|ruz|m|z)"
+_SWING = rf"(?:sall|savur|sapl|indir|gecir|firlat|at){_NOW}"
+# Bu fiiller ancak haydut da anılırsa saldırıdır ("kapıya vuruyorum" değildir).
+AIMED = re.compile(
+    rf"\b(?:(?:vur|oldur|yumrukl|tekmel|tokatl|bicakl|ates ed|uzerine atl|uzerine atil){_NOW}|"
+    r"(?:ok|kilic|hancer|bicag|bicak|balta|mizrag|mizrak|gurz|topuz|yumru|tekme|tokat|samar|fire bolt)\w*"
+    rf"(?: \w+)? (?:{_SWING}))\b"
+)
+# Şimdi olmayan, koşullu, şaka, aktarma ya da rol yapma sözleri.
+NOT_NOW = re.compile(
+    r"\b(?:gecen (?:oturum|sefer|gece|hafta|gun|yil|kez)\w*|dun|eskiden|gecmiste|ruya\w*|hayal\w*|"
+    r"yarin|birazdan|az sonra|ileride|eger|belki|acaba|galiba|sanki|sayet|"
+    r"\w{2,}(?:arsa|erse|irsa|irse|ursa|urse|mazsa|mezse|inca|ince|unca|unce)(?:niz|n|lar|ler)?|"
+    r"saka|sakadan|sakaciktan|sakasina|yalandan|sozde|guya|diyelim|farz\w*|mis gibi|gibi yap\w*|numarasi|"
+    r"ha(?:ha)+|he(?:he)+|nasil|neden|niye|nicin|ne zaman|kime|"
+    r"(?:diye|diyorum|diyoruz|dedim|demistim|derken|demek|desem|dersem|sanip|saniyo\w*|saniyor\w*)|"
+    r"istiyor\w*|dusunuyor\w*|planliyor\w*)\b"
+)
+JOINED = re.compile(r"\b(?:ve|veya|ya da|yada|yahut|hem)\b")
+# Hedefsiz saldırıda fiilden önceki yönelme hâli başka bir hedefi gösterir ("yemeğe saldırıyorum").
+OPEN_TARGET = {
+    "ona", "onlara", "suna", "buna", "adama", "herife", "alcaga", "serefsize", "dusmana", "dusmanlara",
+    "rakibe", "rakibime", "karsimdakine", "uzerine", "ustune", "hepsine",
+    "yine", "gene", "hala", "daha", "once", "birlikte", "beraberce", "aniden", "derhal", "hemen", "ileriye",
+}  # fmt: skip
+BODY = re.compile(
+    r"^(?:kafa|yuz|surat|karn|gogs|gogus|kolu|baca|bacag|omz|boyn|sirt|cene|dizi|eli|bogaz|burn|ense|govde|bileg|sakag|agz|goz)"
+)
+QUOTED = re.compile(r'"[^"]*"|“[^”]*”|«[^»]*»')
+
+
+def _positions(phrase: str, entity: Entity) -> list[int]:
+    return [
+        match.start()
+        for name in (entity.name, *entity.aliases)
+        for match in re.finditer(
+            rf"\b{re.escape(words(name))}(?:lar|ler)?(?:ya|ye|yu|yi|a|e|u|i|in|un|nin|nun|dan|den)?\b", phrase
+        )
+    ]
+
+
+def _other_object(phrase: str, verb: int) -> bool:
+    """Fiilden hemen önceki yönelme hâlli sözcük düşmanı göstermiyor mu?"""
+    before = phrase[:verb].split()
+    if not before:
+        return False
+    word = before[-1]
+    if word in OPEN_TARGET or BODY.match(word) or re.search(r"(?:la|le|ca|ce)$", word):
+        return False
+    return word.endswith(("a", "e"))
+
+
+def opens_fight(raw: str, entities: tuple[Entity, ...]) -> bool:
+    """Bu söz, sahnede ayakta duran haydutla savaşı şimdi başlatıyor mu?"""
+    spoken = QUOTED.sub(" ", raw)
+    phrase = words(re.sub(r"(?<=\w)['’](?=\w)", "", spoken))  # Haydut'a -> hayduta
+    if resolve(spoken, entities).kind != "action" or NOT_NOW.search(phrase):
+        return False
+    foe = next((entity for entity in entities if entity.id == DEFAULT_TARGET), None)
+    if foe is None:
+        return False
+    charge = CHARGE.search(phrase)
+    verb = charge or AIMED.search(phrase)
+    if not verb:
+        return False
+    people = [
+        (position, entity.id)
+        for entity in entities
+        if entity.id == DEFAULT_TARGET or entity.id in NPC_TARGETS or entity.id == "rescuer_selin"
+        for position in _positions(phrase, entity)
+    ]
+    if not people:
+        return bool(charge) and not _other_object(phrase, verb.start())
+    # "Selma'yı korumak için hayduda saldırıyorum": hedef, fiile en yakın kişidir.
+    before = sorted(item for item in people if item[0] < verb.start())
+    position, target = before[-1] if before else min(people)
+    if target != DEFAULT_TARGET:
+        return False
+    others = [item[0] for item in before if item[1] != DEFAULT_TARGET]
+    if others and JOINED.search(phrase[max(others) : position]):
+        return False  # "Selma'ya ve hayduda": kimin hedef olduğu belli değil
+    last = phrase[: verb.start()].split()[-1:]
+    named = last and any(start == phrase[: verb.start()].rstrip().rfind(last[0]) for start, _ in before)
+    return bool(named) or not _other_object(phrase, verb.start())

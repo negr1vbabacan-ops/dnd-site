@@ -25,6 +25,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 import downtime as downtime_rules
 import player_data
 import srd_reference
+from combat_intent import opens_fight
 from dm_turn import (
     LOCAL_ADVENTURE_ACTIONS,
     Decision,
@@ -54,7 +55,7 @@ from ollama_dm import (
     ProviderUnavailable,
     make_dm,
 )
-from player_intent import NPC_TARGETS, OOC, resolve, scene_entities
+from player_intent import DEFAULT_TARGET, NPC_TARGETS, OOC, resolve, scene_entities
 from pydantic import BaseModel, ConfigDict, Field
 from reflex import CANCEL, QUIET, classify, is_hallucination, words
 from roll_intent import DIFFICULTY, PLAYER_DC
@@ -100,6 +101,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import HTTPConnection
 from v4_campaign import Campaign
 from v4_campaign import public_context as v4_public_context
+from v4_turn import mentions
 from voice_output import (
     AUTO_VOICE,
     gemini_catalog_choices,
@@ -1669,6 +1671,9 @@ def create_app(
                 # Kural katmanı: oyuncu zarı açıkça istediyse kontrol DM'i beklemeden açılır,
                 # pencere hemen belirir. Sonucu yine yalnız motor belirler (resolve_check).
                 roll_note = player_roll(scene, player, entry["id"], text, command)
+                # Açık saldırı da DM'i beklemez: inisiyatif hemen atılır, DM savaşı bilerek anlatır.
+                if not OOC.search(text):
+                    roll_note = open_fight(scene, scene_id, player, entry["id"], text, command, request) or roll_note
             note = None
             if not answered:
                 try:
@@ -1689,6 +1694,7 @@ def create_app(
                     alternates = (resolve(option, turn.entities()) for option in command.alternatives)
                     unclear_attack = (
                         command.spoken
+                        and not turn.combat  # sıra başladıysa hedefi savaş paneli belirler
                         and intent.attack
                         and any(
                             option.attack != intent.attack or option.target_id != intent.target_id
@@ -1929,6 +1935,37 @@ def create_app(
             if against and against >= sum(1 for vote in votes if vote == wanted.key):
                 return None
         return auto_offer(scene, player, wanted.key, message_id, dc=PLAYER_DC, origin="player")
+
+    def open_fight(scene, scene_id, player, message_id, text, command, request):
+        """Haydutla savaşı oyuncunun kesin sözüyle başlatır; ekranda gösterilecek notu döner.
+
+        Mikrofonun duyduğu her seçenek aynı şeyi söylemeli: tek biri bile saldırı değilse
+        savaş açılmaz, DM kimi hedeflediğini sorar."""
+        entities = scene_entities(scene_id, False)
+        heard = (text, *(command.alternatives if command.spoken else ()))
+        if not all(opens_fight(option, entities) for option in heard) or mentions(text, campaign.canon.names):
+            return None
+        story, _ = store.adventure.snapshot(scene)
+        if story is None or story.ending or not store.combat_status(scene, player).get(DEFAULT_TARGET):
+            return None
+        if store.rules.projection(scene, player)["round"] is not None:
+            return None  # savaş zaten sürüyor ya da bu sahnede bitti
+        try:
+            with turn_lock:
+                store.rules.start(
+                    scene,
+                    f"auto-fight:{message_id}",
+                    EncounterStart.model_fields["distance"].default,
+                    seated=held_seats(request) | {player},
+                )
+        except ValueError as error:
+            return f"Savaş başlamadı. {error}"
+        # Sıra paneli DM'in yanıtını beklemeden açılır.
+        notify_ws({"type": "refresh", "scene_id": scene_id})
+        turn = store.rules.projection(scene, player)["turn"]
+        if turn == player:
+            return "Savaş başladı. Sıra sende."
+        return f"Savaş başladı. Sıra: {table_names().get(turn, PLAYERS.get(turn, 'Haydut'))}."
 
     @app.post("/api/scenes/{scene_id}/attack")
     def attack(scene_id: str, command: Attack, request: Request):
