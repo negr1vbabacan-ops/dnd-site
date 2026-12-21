@@ -1,5 +1,11 @@
 # Değişiklik kaydı
 
+## 2026-12-21 · Otomatik uçtan uca oyun testi (`tools/e2e_play.py`)
+
+Gerçek Chromium'da iki sanal oyuncu masaya girer; yazılı/sesli girdi (sahte mikrofon + sahte STT, bozuk yazım varyantları), zar, OOC, saldırı, DM sesi oynat/duraklat/devam/tekrar/sessiz, Space/Esc metin atlama, söz kesme, 6 çözünürlükte sığma ve öğe çakışması, konsol/HTTP hataları, DM sırrı sızıntısı. Çıktı: `PLAYTEST_LOGS/e2e/<zaman>-<mod>/report.html|md|json` (sürüm, süre, ekran görüntüsü, nesnel puan kartı, "kullanıcı oynayarak bakacak" listesi).
+Hızlı mod (varsayılan) DM/TTS/STT'yi taklit eder, kotasızdır, CI'da koşar; `--live` yalnız elle çağrılır, sağlayıcı yoksa "ölçülemedi". Çift tıklama: `tools/Vaelthar-Oyun-Testi.cmd`. Belge ve Faz 2 tasarımı: `docs/E2E-OYUN-TESTI.md`.
+İlk koşuda bulunan gerçek bulgu: 390 px genişlikte durum satırı (`#adventure-status`) ses düğmelerinin altında kalıyor (uyarı).
+
 ## 2026-12-21 · Başlatıcı: ücretsiz hesap onayı kalıcı dosyadan okunur
 
 **Kök neden:** `tools/rehearsal_launcher.py` anahtarı ve `VAELTHAR_FREE_TIER` onayını yalnız eski bir özel dosyadan (`Documents\Codex\…\work\private\.env`) ya da ortam değişkeninden okuyordu; kullanıcının `PROJECT/.env`'e yazdığı satır hiç okunmuyordu, bu yüzden `BLOCKED` sürdü. Şimdi sırayla `PROJECT/.env`, kök `.env`, eski özel dosya okunur (ortam değişkeni hepsinden önce, ilk bulunan değer kazanır). Ayrıştırıcı `export` önekini, `KEY = value` boşluklarını, tırnağı, BOM'u ve `# not`u tanır. Ücretli hesap koruması aynen duruyor: onay hiçbir yerde yoksa sağlayıcı çağrılmaz; engel mesajı artık hangi dosyaya hangi satırın yazılacağını ve hangi dosyaların okunduğunu söyler (değer yazmaz).
