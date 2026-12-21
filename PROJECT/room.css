@@ -1388,6 +1388,21 @@ body.dm-thinking .narration-body::after { content: "DM düşünüyor…"; displa
   font-family: var(--font-display); text-wrap: pretty; hyphens: manual; overflow-wrap: break-word; }
 .prose .prose-p { margin: 0; line-height: 1.52; letter-spacing: .005em; }
 .prose .prose-p + .prose-p { margin-top: .5em; text-indent: 1.1em; }
+/* Paragraf ritmi: sahne betimi akar, diyalog çubukla öne çıkar, aksiyon kısa ve vurgulu durur. */
+.prose .prose-p.is-dialogue { margin-top: .7em; padding-left: .8em; border-left: 2px solid rgba(212, 163, 89, .55); text-indent: 0; }
+.prose .prose-p.is-action { margin-top: .7em; font-size: .96em; letter-spacing: .02em; color: var(--on-surface); text-indent: 0; }
+.prose .prose-p.is-action::before { content: "◆"; margin-right: .5em; font-size: .6em; vertical-align: .18em; color: var(--primary); }
+.prose .prose-p.is-scene + .prose-p.is-scene { margin-top: .5em; }
+.prose .prose-p.is-action:first-child::before { content: none; }
+.prose .prose-p.is-dialogue:first-child::first-letter { font-size: 1em; line-height: inherit; float: none; margin: 0; color: inherit; font-weight: inherit; }
+.narration-body { position: relative; }
+.prose-skip { position: absolute; right: 0; bottom: 0; z-index: 2; min-height: 0; padding: 3px 10px; font-size: 11px; letter-spacing: .06em;
+  border-radius: 999px; background: rgba(20, 14, 8, .78); color: var(--on-surface-variant); border: 1px solid var(--line-strong); cursor: pointer; }
+.prose-skip:hover { color: var(--on-surface); border-color: var(--primary); }
+.prose-skip[hidden] { display: none; }
+#narration-stop .ico-play { display: none; fill: currentColor; }
+#narration-stop[data-state="paused"] .ico-pause { display: none; }
+#narration-stop[data-state="paused"] .ico-play { display: inline; }
 /* İlk harf süsü yalnız ilk paragrafta; satır yüksekliğini şişirmeyecek kadar küçük. */
 .prose .prose-p:first-child::first-letter { font-size: 2.45em; line-height: .86; float: left;
   margin: .05em .09em 0 0; color: var(--primary); font-weight: 600; text-indent: 0; }
@@ -1416,7 +1431,7 @@ body.dm-thinking .narration-body::after { content: "DM düşünüyor…"; displa
 .dice-kicker { margin: 0; font: 600 12px/1.2 var(--font-label); letter-spacing: .26em; text-transform: uppercase; color: var(--primary); }
 .dice-head h2 { margin: 8px 0 4px; font: 600 clamp(30px, 6vw, 52px)/1 var(--font-display); color: #F4ECDF; }
 .dice-hint { margin: 0; min-height: 1.4em; font: 400 15px/1.4 var(--font-label); color: var(--on-surface-variant); }
-.dice-die { position: fixed; left: 0; top: 0; z-index: 3; width: clamp(112px, 26vmin, 190px); aspect-ratio: 1;
+.dice-die { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; position: fixed; left: 0; top: 0; z-index: 3; width: clamp(112px, 26vmin, 190px); aspect-ratio: 1;
   padding: 0; border: 0; background: none; cursor: grab; touch-action: none; transform-style: preserve-3d;
   perspective: 700px; filter: drop-shadow(0 14px 22px rgba(0, 0, 0, .6)); will-change: transform; }
 .dice-stage[data-phase="dragging"] .dice-die { cursor: grabbing; }

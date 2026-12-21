@@ -1,5 +1,13 @@
 # Değişiklik kaydı
 
+## 2026-12-21 · DM sesi oynat/durdur, metin atlama, masaüstü zar
+
+**Ses:** "DM'i durdur" düğmesi artık tek düğmeli oynat/duraklat (YouTube gibi): çalarken duraklatır, aynı yerdeki düğme (ikon pause/play arasında döner) kaldığı yerden sürdürür. Parça ve NPC parçaları için konum korunur (`audio.pause()`/`play()`, kaynak silinmez); duraklatınca 30 sn bekçisi kurulmaz. Oyuncu söz alırsa, sahne değişirse ya da yeni DM yanıtı gelirse duraklatma sıfırlanır. "Son DM yanıtını tekrar dinle" ayrı kalır.
+
+**Metin:** akış sürerken sağ altta küçük "Tümünü göster"; Space ve Esc de anında tamamlar (yazı alanındayken Space yazıya gider, zar penceresi açıkken dokunmaz). Metin tamamsa tıklama/tuş yutulmaz. Gelişmiş ayarlar'a kalıcı "Metni anında göster" (`localStorage`). Paragraf ritmi: diyalog sol çubukla, aksiyon ◆ işaretiyle, çevre betimi düz akışla ayrışır (`kindOf`, yalnız sunum).
+
+**Zar:** sürükle-fırlat masaüstünde fareyle de çalışır: sürükleme başlayınca move/up/cancel pencereye bağlanır (imleç zardan çıksa ya da yakalama verilmese bırakış kaçmaz), çoklu işaretçi/sağ tuş yok sayılır, düğmenin kendi sürükle-bırak/metin seçimi kapatıldı. Klavye ve "Fırlat" yolu aynı.
+
 ## 2026-12-21 · Sinematik zar ve epik metin paneli
 
 **Zar:** DM bir zar istediğinde (saldırı, riskli hamle, kural check'i) oyuncunun ekranına tam ekran sinematik zar açılır (`room-dice.js`). Oyuncu zarı fare ya da parmakla sürükleyip bırakır (yavaş bırakış ve dokunuş varsayılan fırlatışı verir; klavyede Enter/Boşluk ya da "Fırlat"), zar duvarlardan yansıyıp döner ve yerleşince sunucunun sayısını, modifier'ı, zorluğu (DC) ve sonucu gösterir; kendiliğinden kapanır, Esc/"Kapat"/boşluğa tıklama hemen kapatır. Hareket sonucu etkilemez: asıl istek fırlatma anında gider, animasyon yalnız cevaba iner. Sunucu tarafında tek değişiklik: `adventure-check` cevabına oyuncunun kendi zarı (`roll`: die, modifier, total, dc) eklendi (kural check'i zaten taşıyordu); saldırı cevabının sözleşmesi (`event_id`, `text`, `cue`) bilerek aynı kaldı, saldırı zarı sayı yerine isabet/ıska işareti gösterir. `prefers-reduced-motion`'da dönme yok, sonuç doğrudan belirir. Oyuncu pencereyi atmadan kapatırsa aynı istek için yeniden açılmaz; panel düğmeleri yine çalışır.
