@@ -767,8 +767,8 @@ function render() {
     pending, scene.can_attack, scene.adventure?.check_action, rules?.check, rules?.round, rules?.turn,
   ].join("/") : "";
   const freshCue = Boolean(diceCue) && dice.dataset.cue !== diceCue;
-  if (freshCue) {
-    // Zar paneli "Daha fazla" altında: hamle sırası gelince ikisi birlikte açılır.
+  if (freshCue && !roomDice) {
+    // Sinematik zar varken yan panel kendiliğinden açılmaz (elle açılabilir); yalnız zar penceresi yoksa yedek olarak açılır.
     const more = dice.closest("#more-panels");
     if (more) more.open = true;
     dice.open = true;
