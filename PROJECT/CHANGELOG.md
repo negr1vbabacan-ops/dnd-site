@@ -1,5 +1,11 @@
 # Değişiklik kaydı
 
+## 2026-12-21 · Faz 2 döngüsü, soak testi, favicon
+
+`tools/e2e_loop.py`: puan geçmişi + dur/devam kararı kodda (tur sınırı 5, gerileme > 3 puan ya da yeni kaldı → tur reddedilir, iki tur iyileşme yok → dur, hedef ≥ 90 ve kaldı/uyarı yok). Hızlı mod artık gerçek sağlayıcılara hiç gitmez (anahtarlar ortamdan silinir, Gemini/Fish TTS taklit; kullanıcının koşusunda `gemini_tts_failed: http 429` çıkmıştı). Rapor adım adım yazılır (yarım kalırsa "KOŞU TAMAMLANMADI"), başlıkta repo klasörü, Windows asyncio `ConnectionResetError` izi bastırıldı.
+Yeni senaryolar: soak (30 ardışık tur; gecikme kayması, tarayıcı/sunucu bellek ve DOM büyümesi, yenileyince masa), assets (sekme ikonu, kırık görsel/yazı tipi). Sığma testindeki 390 px "çakışma" uyarısı ölçüm hatasıydı (alttaki panel `sticky`); ölçüm düzeltildi.
+**Düzeltme (tur 1):** `/favicon.svg` ve `/favicon.ico` yoktu (404); amber elmas içinde "V" ikonu eklendi, `room.html` bağlandı.
+
 ## 2026-12-21 · Otomatik uçtan uca oyun testi (`tools/e2e_play.py`)
 
 Gerçek Chromium'da iki sanal oyuncu masaya girer; yazılı/sesli girdi (sahte mikrofon + sahte STT, bozuk yazım varyantları), zar, OOC, saldırı, DM sesi oynat/duraklat/devam/tekrar/sessiz, Space/Esc metin atlama, söz kesme, 6 çözünürlükte sığma ve öğe çakışması, konsol/HTTP hataları, DM sırrı sızıntısı. Çıktı: `PLAYTEST_LOGS/e2e/<zaman>-<mod>/report.html|md|json` (sürüm, süre, ekran görüntüsü, nesnel puan kartı, "kullanıcı oynayarak bakacak" listesi).

@@ -961,6 +961,18 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         return {"text": text, "provider": "groq", "model": STT_MODEL,
                 "seconds": round(monotonic() - started, 3)}
 
+    #: Sekme ikonu: amber elmas içinde "V" (masa ekranındaki işaretle aynı dil). Dosya gerekmez.
+    favicon_svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+                   '<rect width="64" height="64" rx="10" fill="#14110F"/>'
+                   '<path d="M32 6 58 32 32 58 6 32Z" fill="none" stroke="#D9A441" stroke-width="3"/>'
+                   '<path d="M21 23l11 20 11-20" fill="none" stroke="#D9A441" stroke-width="4" stroke-linecap="round" '
+                   'stroke-linejoin="round"/></svg>')
+
+    @app.get("/favicon.svg")
+    @app.get("/favicon.ico")
+    def favicon():
+        return Response(favicon_svg, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
+
     @app.get("/scene-art.jpg")
     def scene_art():
         return FileResponse(ROOT / "REFERENCES" / "2026-12-08" / "V05.jpg")

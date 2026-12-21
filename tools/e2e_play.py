@@ -58,10 +58,10 @@ HUMAN_ONLY = [
     "DM sesinin kalitesi, doğallığı, tonu ve hızı (hızlı mod sahte bir ton çalar).",
     "Gerçek Türkçe konuşma tanıma: aksan, gürültü, hızlı konuşma, gerçek mikrofon (hızlı mod STT'yi taklit eder).",
     "DM anlatısının edebi kalitesi, tutarlılığı, sürükleyiciliği ve oyun hissi (hızlı mod kayıtlı yanıt döndürür).",
-    "Gerçek iki cihaz, Wi-Fi/LAN HTTPS, telefon tarayıcısı ve dokunmatik his (burada yalnız ekran boyutu taklidi var).",
+    "Gerçek iki cihaz ve Wi-Fi/LAN HTTPS; telefonda zar ve dokunmatik his (öncelik PC; telefon yalnız oturumu başlatıp hazır olmalı, mobil optimizasyon en son).",
     "Zar fırlatma animasyonunun hissi, ses efektleri, atmosfer, görsel zevk ve genel profesyonellik izlenimi.",
     "Söz kesmenin kulakla algılanan gecikmesi (burada yalnız mantık doğrulanır, süre ms olarak raporlanır).",
-    "Uzun oturum (2-3 saat) dayanıklılığı, bellek ve kararların hatırlanması hissi.",
+    "Gerçek 2-3 saatlik oturum: soak senaryosu yalnız kısa ardışık turları (varsayılan 30) ölçer; saatler süren bellek/his ve kararların hatırlanması hissi elle denenmeli.",
 ]
 
 
@@ -185,6 +185,8 @@ class Run:
         self.page = None  # ekran görüntüsü alınacak sayfa
         self.started = time.time()
         self.console: list[str] = []
+        self.finished = False
+        self.flush = None  # her adımdan sonra rapor dosyalarını yeniden yazar
 
     @contextmanager
     def step(self, scenario: str, name: str, category: str, page=None):
@@ -208,11 +210,16 @@ class Run:
             except Exception:
                 pass
         self.steps.append(s)
+        if self.flush:
+            try:
+                self.flush()
+            except Exception:
+                pass
         print(f"{ {PASS: 'PASS', FAIL: 'FAIL', WARN: 'WARN', SKIP: 'SKIP'}[s.status] }  [{scenario}] {name}"
               f" ({s.seconds}s)" + (f" — {s.detail[-1]}" if s.status != PASS and s.detail else ""), flush=True)
 
 
-CATEGORIES = ["Sığma", "Gecikme", "Zar/Ses akışı", "DM tekrarı", "Kural tutarlılığı", "Görsel kontrol", "Hata/sızıntı"]
+CATEGORIES = ["Dayanıklılık", "Sığma", "Gecikme", "Zar/Ses akışı", "DM tekrarı", "Kural tutarlılığı", "Görsel kontrol", "Hata/sızıntı"]
 
 
 def score_card(steps: list[Step]) -> list[dict]:
@@ -234,13 +241,14 @@ def version_info() -> dict:
     import room_app
 
     info = room_app.build_info()
-    return {"klasör": str(ROOT.parent), "mark": info.get("mark"), "dal": info.get("branch"),
+    return {"klasör": str(ROOT), "mark": info.get("mark"), "dal": info.get("branch"),
             "commit": info.get("commit"), "runner": RUNNER_VERSION}
 
 
 def render_md(run: Run, ver: dict, notes: list[str]) -> str:
     counts = {k: sum(1 for s in run.steps if s.status == k) for k in (PASS, FAIL, WARN, SKIP)}
     lines = [f"# Vaelthar otomatik oyun testi — {run.mode} mod", "",
+             *([] if run.finished else ["> **KOŞU TAMAMLANMADI**: bu rapor yarım; koşu sürüyor ya da yarıda kesildi.", ""]),
              f"- Sürüm: `{ver['mark']}` · `{ver['dal']}@{ver['commit']}` · klasör: `{ver['klasör']}`",
              f"- Tarih: {datetime.fromtimestamp(run.started):%Y-%m-%d %H:%M:%S} · süre {round(time.time() - run.started)} sn",
              f"- Sonuç: {counts[PASS]} geçti · {counts[FAIL]} kaldı · {counts[WARN]} uyarı · {counts[SKIP]} ölçülemedi", ""]
@@ -276,6 +284,7 @@ def render_html(run: Run, ver: dict, notes: list[str]) -> str:
 table{{border-collapse:collapse;width:100%;margin:12px 0}}td,th{{border:1px solid #d9d2c2;padding:6px 8px;vertical-align:top;text-align:left}}
 th{{background:#efe8d6}}h1,h2{{font-family:Georgia,serif}}.sum span{{display:inline-block;margin-right:18px;font-weight:700}}</style>
 <h1>Vaelthar otomatik oyun testi — {esc(run.mode)} mod</h1>
+{'' if run.finished else '<p><b style="color:#b3261e">KOŞU TAMAMLANMADI: bu rapor yarım; koşu sürüyor ya da yarıda kesildi.</b></p>'}
 <p>Sürüm <code>{esc(str(ver['mark']))}</code> · <code>{esc(str(ver['dal']))}@{esc(str(ver['commit']))}</code> · klasör <code>{esc(ver['klasör'])}</code><br>
 {datetime.fromtimestamp(run.started):%Y-%m-%d %H:%M:%S} · süre {round(time.time() - run.started)} sn · koşucu {esc(ver['runner'])}</p>
 <p class="sum"><span style="color:{color[PASS]}">{counts[PASS]} geçti</span><span style="color:{color[FAIL]}">{counts[FAIL]} kaldı</span>
@@ -294,9 +303,32 @@ def free_port() -> int:
         return sock.getsockname()[1]
 
 
+def isolate_providers(keep_env: bool = False):
+    """Hızlı mod HİÇBİR gerçek sağlayıcıya (Gemini/Fish TTS, Groq STT, bulut DM) gitmez.
+
+    Anahtarlar ortamdan silinir ve ses sağlayıcı sınıfları taklit edilir: yerel makinedeki
+    .env/ortam anahtarı olsa bile kota harcanmaz (kullanıcı koşusunda gemini_tts 429 çıkmıştı).
+    """
+    for name in ([] if keep_env else list(os.environ)):  # canlı modda DM anahtarı kalır
+        if name.endswith("_API_KEY") or name.startswith(("VAELTHAR_", "FISH_AUDIO_")):
+            if name != "VAELTHAR_BLOCK_NETWORK" and not name.startswith("VAELTHAR_E2E_"):
+                os.environ.pop(name, None)
+    import fish_voice
+    import gemini_voice
+
+    async def no_provider(self, *args, **kwargs):
+        return None
+
+    gemini_voice.GeminiVoice.synthesize = no_provider
+    fish_voice.FishVoice.synthesize = no_provider
+
+
 class Server:
-    def __init__(self, decide, stt: FakeStt | None, fake_voice: bool):
+    def __init__(self, decide, stt: FakeStt | None, fake_voice: bool, keep_env: bool = False):
         import room_app
+
+        if fake_voice:
+            isolate_providers(keep_env)
         import uvicorn
         from game_store import GameStore
 
@@ -643,7 +675,20 @@ OVERLAP_PAIRS = [("#adventure-status", "#mic-start"), ("#adventure-status", "#na
 
 
 def overlaps(page) -> list[str]:
-    """Görünür iki öğenin dikdörtgenleri kesişiyorsa (4 px²'den fazla) adını döndürür."""
+    """Görünür iki öğenin dikdörtgenleri kesişiyorsa (4 px²'den fazla) adını döndürür.
+
+    Alttaki ses paneli `position: sticky` olduğundan içerik uzunken üstündekini kaydırma
+    sırasında geçici örter; bu tasarım gereğidir. Bu yüzden önce her kaydırılabilir kap
+    sonuna kaydırılır: o durumda hâlâ kesişiyorsa kullanıcı onu hiç kurtaramıyor demektir.
+    """
+    page.evaluate("""() => {
+      window.scrollTo(0, 1e6);
+      for (const e of document.querySelectorAll('*')) {
+        const o = getComputedStyle(e).overflowY;
+        if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight) e.scrollTop = 1e6;
+      }
+    }""")
+    page.wait_for_timeout(200)
     return page.evaluate("""(pairs) => {
       const box = sel => { const e = document.querySelector(sel); if (!e || e.hidden) return null;
         const r = e.getBoundingClientRect(); return r.width && r.height ? r : null; };
@@ -689,6 +734,94 @@ def sc_layout(ctx):
     table.close()
 
 
+def sc_assets(ctx):
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    table = Table(browser, server.base, run)
+    table.open()
+    h = table.h
+    with run.step("assets", "Sekme ikonu (favicon) tanımlı ve açılıyor", "Görsel kontrol", page=h) as s:
+        link = h.evaluate("(document.querySelector('link[rel~=icon]') || {}).href || ''")
+        status = h.request.get(server.base + (link.replace(server.base, "") if link else "/favicon.ico")).status
+        s.metrics["ikon"] = f"{link or '/favicon.ico'} → {status}"
+        s.check(status == 200, f"sekme ikonu açılmıyor (HTTP {status}); tarayıcı konsolunda 404 görünür")
+    with run.step("assets", "Masadaki görseller yüklendi, yazı tipleri hazır", "Görsel kontrol", page=h) as s:
+        h.wait_for_timeout(800)
+        broken = h.evaluate("[...document.images].filter(i => i.offsetParent !== null && !(i.complete && i.naturalWidth > 0)).map(i => i.src.slice(-40))")
+        fonts = h.evaluate("document.fonts.ready.then(() => [...document.fonts].filter(f => f.status === 'error').map(f => f.family))")
+        s.metrics["görsel"] = h.evaluate("document.images.length")
+        s.check(not broken, f"kırık görsel: {broken}")
+        s.check(not fonts, f"yüklenemeyen yazı tipi: {fonts}")
+    table.close()
+
+
+SOAK_TURNS = 30  # hızlı modda kısa tutulur; gerçek 2-3 saatlik oturum yine elle denenir
+
+
+def rss_mb() -> float | None:
+    """Bu sürecin (sunucu) bellek kullanımı; yalnız Linux'ta /proc'tan okunur."""
+    try:
+        for line in Path("/proc/self/status").read_text().splitlines():
+            if line.startswith("VmRSS:"):
+                return round(int(line.split()[1]) / 1024, 1)
+    except OSError:
+        pass
+    return None
+
+
+def median(values):
+    values = sorted(values)
+    return values[len(values) // 2] if values else 0
+
+
+def sc_soak(ctx):
+    """Kısa dayanıklılık turu: çok sayıda tur sonrası gecikme kayması, bellek/DOM büyümesi, hatırlama."""
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    turns = ctx.get("soak_turns", SOAK_TURNS)
+    table = Table(browser, server.base, run)
+    table.open()
+    h = table.h
+    latencies: list[int] = []
+    heap0 = h.evaluate("performance.memory ? performance.memory.usedJSHeapSize : 0")
+    dom0 = h.evaluate("document.querySelectorAll('*').length")
+    rss0 = rss_mb()
+    with run.step("soak", f"{turns} ardışık tur: gecikme kaymıyor", "Dayanıklılık", page=h) as s:
+        for i in range(turns):
+            before = narration(h)
+            t0 = time.perf_counter()
+            say(h, f"Soak turu {i + 1}: etrafa bakıp hancıya bir şey soruyorum.")
+            wait_narration_change(h, before, timeout=20000)
+            latencies.append(round((time.perf_counter() - t0) * 1000))
+        head, tail = median(latencies[:5]), median(latencies[-5:])
+        s.metrics["ilk5_medyan_ms"], s.metrics["son5_medyan_ms"] = head, tail
+        s.metrics["en_yavaş_ms"] = max(latencies)
+        s.check(tail <= 2 * head + 500, f"gecikme kaydı: ilk 5 medyan {head} ms, son 5 medyan {tail} ms")
+    with run.step("soak", "Bellek ve DOM büyümesi sınırlı", "Dayanıklılık", page=h) as s:
+        h.evaluate("window.gc && window.gc()")
+        heap1 = h.evaluate("performance.memory ? performance.memory.usedJSHeapSize : 0")
+        dom1 = h.evaluate("document.querySelectorAll('*').length")
+        rss1 = rss_mb()
+        s.metrics["dom"] = f"{dom0} → {dom1}"
+        if heap0 and heap1:
+            s.metrics["tarayıcı_heap_MB"] = f"{heap0 / 1e6:.0f} → {heap1 / 1e6:.0f}"
+            s.check(heap1 < heap0 * 4 + 30e6, f"tarayıcı belleği şişti: {heap0 / 1e6:.0f} → {heap1 / 1e6:.0f} MB")
+        else:
+            s.warn("tarayıcı heap ölçümü yok")
+        if rss0 and rss1:
+            s.metrics["sunucu_rss_MB"] = f"{rss0} → {rss1}"
+            s.check(rss1 < rss0 * 2 + 150, f"sunucu belleği şişti: {rss0} → {rss1} MB")
+        s.check(dom1 < dom0 * 3 + 500, f"DOM düğümü şişti: {dom0} → {dom1}")
+    with run.step("soak", "İlk turlar sunucuda hâlâ kayıtlı ve sayfa yenilenince masa geri geliyor", "Dayanıklılık", page=h) as s:
+        state = h.request.get(server.base + "/api/state").text()
+        s.check("Soak turu 1:" in state, "ilk tur sunucu kaydında yok (kararlar hatırlanmıyor)")
+        last = narration(h)
+        # Dönen oyuncu "?play=1" ile gelir; yenilemedeki "&setup=1" ilk-kez karakter ekranını açar.
+        h.goto(server.base + "/?play=1")
+        h.wait_for_selector("#utterance-text", state="attached", timeout=15000)
+        h.wait_for_timeout(1500)
+        s.check(narration(h) == last, "yenilemeden sonra son anlatı geri gelmedi")
+    table.close()
+
+
 def sc_errors(ctx):
     run = ctx["run"]
     with run.step("errors", "Tüm koşu boyunca konsol hatası, sayfa istisnası ve HTTP 4xx/5xx yok", "Hata/sızıntı") as s:
@@ -699,7 +832,7 @@ def sc_errors(ctx):
         s.check(not uniq, f"{len(uniq)} farklı hata kaydı")
 
 
-FAST = [sc_lobby, sc_typed, sc_dice, sc_ooc_attack, sc_narration, sc_prose, sc_mic, sc_bargein, sc_layout]
+FAST = [sc_lobby, sc_assets, sc_typed, sc_dice, sc_ooc_attack, sc_narration, sc_prose, sc_mic, sc_bargein, sc_layout, sc_soak]
 NAMES = {f.__name__[3:]: f for f in FAST}
 
 
@@ -754,13 +887,25 @@ def sc_live(ctx):
 
 
 # --------------------------------------------------------------------------- ana akış
+class _QuietWindowsReset:
+    """Windows'ta tarayıcı kapanırken asyncio 'ConnectionResetError' izi basar; zararsızdır."""
+
+    def filter(self, record):
+        info = record.exc_info
+        return not (info and isinstance(info[1], ConnectionResetError))
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--live", action="store_true", help="Yavaş mod: gerçek DM sağlayıcısı (kota harcar, yalnız elle)")
     ap.add_argument("--only", default="", help="Virgülle senaryo adları: " + ",".join(NAMES))
+    ap.add_argument("--soak-turns", type=int, default=SOAK_TURNS, help="Dayanıklılık turunda ardışık tur sayısı")
     ap.add_argument("--headed", action="store_true", help="Tarayıcıyı göster")
     ap.add_argument("--out", type=Path, default=None, help="Rapor klasörü (varsayılan PLAYTEST_LOGS/e2e/<zaman>-<mod>)")
     args = ap.parse_args(argv)
+    import logging
+
+    logging.getLogger("asyncio").addFilter(_QuietWindowsReset())
     if os.environ.get("VAELTHAR_BLOCK_NETWORK") != "1" and not args.live:
         os.environ["VAELTHAR_BLOCK_NETWORK"] = "1"
     try:
@@ -795,22 +940,24 @@ def main(argv=None) -> int:
         decide, scenarios = make_fake_dm(load_recordings()), [NAMES[n] for n in wanted] if wanted else list(FAST)
 
     ver = version_info()
+    run.flush = lambda: write_reports(run, ver, notes)
     print(f"Vaelthar e2e · {mode} · {ver['dal']}@{ver['commit']} · {ver['klasör']}", flush=True)
     server = None
     if scenarios:
         audio = out / "fake-mic.wav"
         audio.write_bytes(tone_wav(7.0, 16000, speech_from=0.6, speech_to=3.0))
-        server = Server(decide, stt, fake_voice=True)
+        server = Server(decide, stt, fake_voice=True, keep_env=args.live)
         launch = {"headless": not args.headed, "args": [
             "--no-sandbox", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
-            f"--use-file-for-fake-audio-capture={audio}", "--autoplay-policy=no-user-gesture-required"]}
+            f"--use-file-for-fake-audio-capture={audio}", "--autoplay-policy=no-user-gesture-required",
+            "--enable-precise-memory-info", "--js-flags=--expose-gc"]}
         exe = os.environ.get("VAELTHAR_E2E_CHROMIUM")
         if exe:
             launch["executable_path"] = exe
         try:
             with sync_playwright() as pw:
                 browser = pw.chromium.launch(**launch)
-                ctx = {"run": run, "server": server, "browser": browser, "stt": stt}
+                ctx = {"run": run, "server": server, "browser": browser, "stt": stt, "soak_turns": args.soak_turns}
                 for fn in scenarios:
                     try:
                         fn(ctx)
@@ -823,19 +970,26 @@ def main(argv=None) -> int:
                 browser.close()
         finally:
             server.close()
+    run.finished = True
+    write_reports(run, ver, notes)
+    failed = [s for s in run.steps if s.status == FAIL]
+    print(f"\nSONUÇ: {sum(s.status == PASS for s in run.steps)} geçti · {len(failed)} kaldı · "
+          f"{sum(s.status == WARN for s in run.steps)} uyarı · {sum(s.status == SKIP for s in run.steps)} ölçülemedi")
+    print("Rapor:", out / "report.html")
+    return 1 if failed else 0
+
+
+def write_reports(run: Run, ver: dict, notes: list[str]):
+    out = run.out
     (out / "report.json").write_text(json.dumps({
-        "sürüm": ver, "mod": mode, "tarih": datetime.fromtimestamp(run.started).isoformat(timespec="seconds"),
+        "sürüm": ver, "mod": run.mode, "tamamlandı": run.finished,
+        "tarih": datetime.fromtimestamp(run.started).isoformat(timespec="seconds"),
         "puan_kartı": score_card(run.steps),
         "adımlar": [{"durum": s.status, "senaryo": s.scenario, "ad": s.name, "kategori": s.category, "sn": s.seconds,
                      "ayrıntı": s.detail, "ölçüm": s.metrics, "ekran": s.shot} for s in run.steps]},
         ensure_ascii=False, indent=2), encoding="utf-8")
     (out / "report.md").write_text(render_md(run, ver, notes), encoding="utf-8")
     (out / "report.html").write_text(render_html(run, ver, notes), encoding="utf-8")
-    failed = [s for s in run.steps if s.status == FAIL]
-    print(f"\nSONUÇ: {sum(s.status == PASS for s in run.steps)} geçti · {len(failed)} kaldı · "
-          f"{sum(s.status == WARN for s in run.steps)} uyarı · {sum(s.status == SKIP for s in run.steps)} ölçülemedi")
-    print("Rapor:", out / "report.html")
-    return 1 if failed else 0
 
 
 def _skipped(scenario, name, category, why):
