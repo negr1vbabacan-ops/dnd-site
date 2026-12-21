@@ -1,0 +1,42 @@
+{
+  "id": "DM-042",
+  "title": "Açılış tekniği her tur döner; seçenek listesi yok",
+  "category": "dm_style_variety",
+  "player_prompt": "Darius, fenerin ışığı yetiyor mu?",
+  "spoken": true,
+  "recent_dialogue": [
+    [
+      "dm",
+      "Darius ipi iki kez yokluyor."
+    ],
+    [
+      "oncu",
+      "Darius?"
+    ],
+    [
+      "dm",
+      "Selma kapağa omuz veriyor."
+    ]
+  ],
+  "payload_includes": [
+    "Bu turun açılışı"
+  ],
+  "model_reply": {
+    "narration": "Darius feneri yükseltip suya doğru tutuyor. \"Dibi göremiyorum, ama ip yetiyor.\"",
+    "intent": "npc_speech",
+    "target_id": "companion_darius",
+    "allow_attack": false
+  },
+  "style": {
+    "must_not_include": [
+      "1.",
+      "2.",
+      "ne yaparsınız"
+    ]
+  },
+  "expect": {
+    "target_id": "companion_darius",
+    "calls_model": true
+  },
+  "public_output": "Darius feneri yükseltip suya doğru tutuyor. \"Dibi göremiyorum, ama ip yetiyor.\""
+}

@@ -1,5 +1,11 @@
 # Değişiklik kaydı
 
+## 2026-12-21 · DM anlatı zanaatı ve tekrar ölçümü
+
+- **`dm_style.py`:** olumlu anlatı kılavuzu (`STYLE_GUIDE`, sistem istemine eklenir: oyuncunun sözüne önce yanıt, göster-söyleme, NPC'ye ayrı ses, tamamlanmış kısa cümle, zar sonrası doğal sahne, hook/bond/önceki karar ima edilir, hava en çok her dördüncü cevapta), her turda dönen açılış tekniği (`craft_scope`), `trim_worn_ambience` (son iki DM satırında geçen hava yan cümlesini "...ken," ile yeniden açan cevaptan o yan cümleyi atar; NPC adı değişmezse), `implausible_check` ("şamar attım" için dex/acrobatics zarı açılmaz) ve `style_metrics`.
+- **Ölçüm:** `python tools/dm_style_compare.py` kayıtlı canlı masa satırlarını aynı girdiyle önce/sonra kıyaslar (model çağrısı yok). Eval DM-039..042; `dm_eval_smoke.py` artık `payload_includes`, `style.must_include_any` ve `character_memory` destekler.
+- Canlı DM modeliyle ölçüm yapılmadı (bulutta anahtar/kota yok).
+
 ## 2026-12-21 · DM uydurma sayı, olay ve isim denetimi (yol haritası 3.9–3.11)
 
 - **Canonical world pack (YH12):** `WORLDS/vaelthar/CANON.md` (oyuncuya açık, elle yazılan tek tablo) + `PUBLIC_LORE.md` + `v4_world_lore.py` + `NPC_PROFILES.json` + sahne kişilerinden `python tools/build_world_pack.py` ile `world_pack.json` üretilir (kararlı id, `hard|soft` canon, `public|clue` reveal, `world_version`). Aynı id'de farklı bölge, ad çakışması, hard kayıtta emekli/sır sözcük, PUBLIC_LORE merkez/yıl çelişkisi üretimi durdurur. Sır ve emekli adlar pakete yazılmaz (`eval_adapter` tek kaynak).

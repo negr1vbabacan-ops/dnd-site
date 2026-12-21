@@ -1,0 +1,40 @@
+{
+  "id": "DM-039",
+  "title": "Tekrar eden hava yan cümlesi atılır; NPC tepkisi açılır",
+  "category": "dm_style_repetition",
+  "player_prompt": "Selma, kapağı birlikte tutalım mı?",
+  "spoken": true,
+  "recent_dialogue": [
+    [
+      "dm",
+      "Yağmurun sesi taş duvarda yankılanırken, Selma kapağı tutuyor."
+    ],
+    [
+      "oncu",
+      "Selma, ne görüyorsun?"
+    ],
+    [
+      "dm",
+      "Yağmur damlaları demir kapağın üzerinde ritim tutururken, Selma sana döner. \"Su yükseliyor.\""
+    ]
+  ],
+  "model_reply": {
+    "narration": "Yağmurun taşı döven boğuk sesi kulaklarında yankılanırken, Selma halkayı sana doğru iter. \"Tut da bırakma.\"",
+    "intent": "npc_speech",
+    "target_id": "guard_selma",
+    "allow_attack": false
+  },
+  "style": {
+    "must_not_include": [
+      "yağmur",
+      "yankı"
+    ],
+    "must_include_any": [
+      "Selma"
+    ]
+  },
+  "expect": {
+    "target_id": "guard_selma"
+  },
+  "public_output": "Selma halkayı sana doğru iter. \"Tut da bırakma.\""
+}

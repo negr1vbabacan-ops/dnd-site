@@ -1,0 +1,18 @@
+{
+  "aciklama": "Kullanıcının gerçek canlı masasından (21.12.2026) kayıtlı DM satırları. Önce/sonra kıyası aynı girdiyle yapılır.",
+  "dialogue": [
+    ["dm", "Geçidin demir kapağına yağmur vuruyor. İçeriden bir yolcunun sesi geliyor: \"Yukarı çıkabildim ama su yükseliyor!\" Muhafız Selma kapağı tutuyor."],
+    ["oncu", "alo diyem kardeşim beni duyuyor musun"],
+    ["dm", "Yağmurun sesi taş duvarda yankılanırken, Selma gözlerini kapağın demir halkasından ayırmadan sana döner. \"Sesin bana gayet net geliyor, merak etme,\" der kuru bir tonla."],
+    ["oncu", "Selma benzer ne Selma"],
+    ["dm", "Yağmur damlaları demir kapağın üzerinde sert bir ritim tuttururken, Selma sana doğru döner. \"Soru sormayı bırakıp ne yapacağımıza karar ver,\" der tok ve sabırsız bir ses tonuyla."],
+    ["oncu", "Insight zarı atmak istiyorum"],
+    ["dm", "Yağmurun taşı döven sesi arasında, Selma bakışlarını senin yüzünde gezdirir; gözlerindeki kararsızlığın arkasında ne sakladığını tartmaya çalışırken çene kasları hafifçe kasılır."],
+    ["dm", "Yağmurun çıkıntının altındaki taşlara vuran boğuk yankısı sürerken, Selma kollarını göğsünde birleştirir ve bakışlarını senden kaçırıp dere yatağına çevirir."],
+    ["oncu", "Insightslarını tekrar denemek istiyorum."],
+    ["dm", "Yağmurun taşı döven sesi kulaklarında yankılanırken, Selma gözlerini senden ayırmadan çenesini hafifçe yukarı kaldırır. \"Veda etmeyi bırakıp kapakla ya da haydutla ne yapacağımıza bak,\" der sabırsız bir ses tonuyla."],
+    ["oncu", "Suratına şamarı vurdum."],
+    ["dm", "Yağmurun taşı döven boğuk sesi ve serin rüzgârı teninde hissederken, Selma aniden geri çekilip elini paslı kılıcının kabzasına atar; gözlerinde şaşkınlıkla karışık sert bir öfke parlar."]
+  ],
+  "dex_vakasi": {"eylem": "Suratına şamarı vurdum.", "secilen_beceri": "dex"}
+}
