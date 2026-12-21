@@ -587,8 +587,7 @@ def sc_return(ctx):
     with run.step("return", "Öncü masadan ayrılıp kendi koltuğuna döner", "Dayanıklılık", page=h) as s:
         mine = h.evaluate(seat)
         h.evaluate(
-            "document.getElementById('party-panel').open = true;"
-            "document.getElementById('character-sheet').open = true"
+            "document.getElementById('party-panel').open = true;document.getElementById('character-sheet').open = true"
         )
         h.click("#party-leave")
         h.click("#party-leave-yes")
