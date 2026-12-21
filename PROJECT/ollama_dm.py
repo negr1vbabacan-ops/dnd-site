@@ -566,13 +566,22 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                         ):
                             raise ValueError("additional NPC was described in the combat role")
         except (KeyError, ValueError, TypeError, AttributeError) as error:
+            # Neden reddedildi: sabit iç ileti (oyuncu metni değil); metrik panelinde "anlamadım" kökünü gösterir.
+            dm_audit.emit({"stage": "invalid", "kinds": [], "reason": f"{type(error).__name__}:{str(error)[:70]}"})
             if news_answer is not None:
                 return Decision(news_answer)
             if retry is None:
-                raise _Retry(
+                note = (
                     "Önceki yanıt geçersizdi. 1-3 kısa cümle yaz, rakam kullanma, oyuncuya eylem, söz "
                     "veya duygu atfetme; oyuncunun son sözüne doğrudan karşılık ver."
-                ) from error
+                )
+                if "attributed dialogue" in str(error):
+                    note += (
+                        " Oyuncu bir NPC'ye seslenmedi: hiçbir NPC'ye yeni tırnaklı söz yazma. Soruyu DM olarak, "
+                        "anlatıcı sesiyle ve tırnaksız cevapla (bildiğin kanon ya da son olaylar); sahnedeki "
+                        "kişileri yalnızca ne yaptıklarıyla an."
+                    )
+                raise _Retry(note) from error
             if turn.spoken and not intent.attack and intent.kind != "npc_speech":
                 return Decision(clarification(turn))
             raise InvalidDMResponse("DM bu hamle için geçerli anlatım üretemedi.") from error
