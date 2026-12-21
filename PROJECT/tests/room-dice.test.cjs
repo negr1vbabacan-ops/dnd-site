@@ -160,3 +160,7 @@ test("3B zar: gerçek d20 (20 yüz, karşılıklı toplam 21) ve cevap yüzü iz
   assert.match(source, /canvas/);
   assert.match(html, /<canvas id="dice-canvas"/);
 });
+
+test("sinematik zar varken Zar paneli kendiliğinden açılmaz, yalnız yedek olarak açılır", () => {
+  assert.match(js, /if \(freshCue && !roomDice\) \{[^}]*dice\.open = true;/s);
+});

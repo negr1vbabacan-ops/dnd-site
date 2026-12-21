@@ -1424,8 +1424,9 @@ body.dm-thinking .narration-body::after { content: "DM düşünüyor…"; displa
    Sinematik zar (room-dice.js): tam ekran, DM zar isteyince açılır.
    ====================================================================== */
 .dice-stage { position: fixed; inset: 0; z-index: 400; touch-action: none; overscroll-behavior: contain;
-  display: grid; grid-template-rows: auto 1fr auto; justify-items: center; padding: 6dvh 16px 5dvh; color: var(--on-surface); }
-.dice-veil { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 46%, rgba(40, 24, 10, .8), rgba(5, 4, 3, .96) 72%);
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; justify-items: center; padding: 6dvh 16px 5dvh; color: var(--on-surface);
+  --die: clamp(112px, 26vmin, 190px); }
+.dice-veil { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, rgba(58, 36, 14, .93), rgba(5, 4, 3, .985) 70%);
   animation: dice-veil-in 320ms ease-out both; }
 .dice-head, .dice-result, .dice-actions { position: relative; z-index: 2; text-align: center; }
 .dice-kicker { margin: 0; font: 600 12px/1.2 var(--font-label); letter-spacing: .26em; text-transform: uppercase; color: var(--primary); }
@@ -1437,12 +1438,14 @@ body.dm-thinking .narration-body::after { content: "DM düşünüyor…"; displa
   will-change: transform; }
 .dice-stage[data-phase="dragging"] .dice-die { cursor: grabbing; }
 .dice-die:focus-visible { outline: 2px solid var(--primary); outline-offset: 6px; border-radius: 18px; }
-.dice-result { align-self: end; margin-bottom: 14px; animation: fade-in 380ms ease-out both; }
+.dice-result { grid-row: 2; grid-column: 1; align-self: center; transform: translateY(calc(var(--die) / 2 + 56px)); animation: fade-in 380ms ease-out both; }
 .dice-verdict { margin: 0; font: 600 clamp(26px, 5vw, 40px)/1.1 var(--font-display); }
 .dice-result[data-tone="good"] .dice-verdict { color: var(--secondary); }
 .dice-result[data-tone="bad"] .dice-verdict { color: var(--error); }
 .dice-line { margin: 6px 0 0; font: 500 17px/1.4 var(--font-label); color: var(--on-surface); }
-.dice-actions { grid-row: 3; display: flex; gap: 10px; justify-content: center; align-self: end; }
+.dice-actions { grid-row: 2; grid-column: 1; display: flex; gap: 10px; justify-content: center; align-self: center; transform: translateY(calc(var(--die) / 2 + 64px)); }
+/* Sonuç görününce düğme sonucun altına iner: zar, karar ve düğme tek küme olarak kalır. */
+.dice-result:not([hidden]) ~ .dice-actions { transform: translateY(calc(var(--die) / 2 + 150px)); }
 .dice-actions button { min-height: 2.75rem; padding-inline: 18px; }
 .dice-stage:not([data-phase="idle"]) #dice-throw { display: none; }
 @keyframes dice-veil-in { from { opacity: 0; } to { opacity: 1; } }
@@ -1471,3 +1474,14 @@ body.dm-thinking .narration-body::after { content: "DM düşünüyor…"; displa
 .dm-ref-stats { font-size: 12px; color: var(--outline); margin: 0 0 6px; }
 .dm-ref-roll { margin-top: 6px; }
 .dm-ref-intro { grid-column: 1 / -1; font-size: 13px; color: var(--on-surface-variant); margin: 0; }
+
+/* Büyük PC ekranı (1080p ve üstü): sahne plakası ekranın alt yarısını boş bırakmasın.
+   Plaka genişler, anlatım büyür, blok dikeyde ortaya yaklaşır (GD01, GD04). */
+@media (min-width: 80rem) and (min-height: 860px) {
+  #table:has(#lobby-panel[hidden]) .hud-bottom { justify-content: center; padding-bottom: 8dvh; gap: 16px; }
+  .dialogue-dock, .voice-dock { max-width: 62rem; }
+  #scene-title { font-size: clamp(54px, 6.4dvh, 72px); }
+  #scene-narration { font-size: clamp(26px, 3.1dvh, 34px); }
+  #scene-narration.prose { max-width: 40em; }
+  .dialogue-dock { padding-top: 32px; padding-bottom: 26px; }
+}
