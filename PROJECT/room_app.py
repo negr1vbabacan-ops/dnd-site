@@ -16,6 +16,7 @@ from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
 from ipaddress import IPv4Address, IPv4Network
+from math import ceil
 from pathlib import Path
 from threading import Lock
 from time import monotonic
@@ -80,6 +81,7 @@ from room_models import (
     NpcVoice,
     SurveyAnswer,
     TableMessage,
+    TurnSkip,
     Utterance,
     WorldAdvance,
 )
@@ -164,6 +166,10 @@ FONT_FILES = tuple(sorted(path.name for path in (ROOT / "fonts").glob("*.woff2")
 COOKIE = "vaelthar_session"
 #: Room key for a table that is not a self-service room (the fixed-code table).
 FIXED_ROOM_KEY = "fixed"
+#: A dropped player's turn: the table is told after a short blip has passed, and the
+#: host may skip it only after a silence no reconnect or throttled tab explains.
+STALL_NOTICE = 5
+SKIP_GRACE = 60
 #: Seat id -> label. The extra seats exist so a message author can always be named;
 #: which seats a *room* has is decided per app in :func:`create_app` (``roster``).
 PLAYERS = dict(seat_model.LABELS)
@@ -349,6 +355,20 @@ def create_app(
         if lobby.session_end(connected):
             notify_ws({"type": "lobby", "scene_id": "alley"})
 
+    def stalled_turn(request, viewer, rules):
+        """The running fight waits for a player who is not here: who, and when the host may skip."""
+        seat = rules["turn"]
+        if seat not in roster or (silent := seat_model.away_seconds(data_room(request), seat)) is None:
+            return None
+        if silent < STALL_NOTICE:
+            return None
+        return {
+            "player": seat,
+            "round": rules["round"],
+            "wait": max(0, ceil(SKIP_GRACE - silent)),
+            "can_skip": viewer in ("dm", seat_model.HOST),
+        }
+
     def held_seats(request):
         """Seats somebody holds. A dropped connection keeps its chair (LB06)."""
         room = getattr(request.state, "local_room", None)
@@ -519,6 +539,7 @@ def create_app(
         expected = request.headers.get("x-vaelthar-seat")
         if expected is not None and expected != (room["id"] if room else "fixed") + "/" + player:
             raise HTTPException(409, "Oturum değişti. Masayı kontrol edip yeniden dene.")
+        seat_model.touch(data_room(request), player)
         return player
 
     def track_task(coro) -> Task:
@@ -1447,6 +1468,7 @@ def create_app(
                     projection["can_attack"] = False
             if scene_id == "alley":
                 projection["rules"] = store.rules.projection(scene, player)
+                projection["rules"]["stalled"] = stalled_turn(request, player, projection["rules"])
             scenes.append(projection)
         with proposal_lock:
             if len(stalls) == 3:
@@ -2022,6 +2044,25 @@ def create_app(
             try:
                 result = store.rules.act(
                     scene, player, command.request_key, command.action, command.target, command.feet
+                )
+            except ValueError as error:
+                raise HTTPException(409, str(error)) from None
+        background.add_task(index_memory)
+        notify_ws({"type": "refresh", "scene_id": scene_id})
+        return result
+
+    @app.post("/api/scenes/{scene_id}/rules/skip")
+    def skip_turn(scene_id: str, command: TurnSkip, request: Request, background: BackgroundTasks):
+        scene, _ = mechanics_scene(scene_id, request, dm_only=True)
+        with turn_lock:
+            silent = seat_model.away_seconds(data_room(request), command.player)
+            try:
+                result = store.rules.skip_turn(
+                    scene,
+                    command.request_key,
+                    command.player,
+                    command.round,
+                    away=silent is not None and silent >= SKIP_GRACE,
                 )
             except ValueError as error:
                 raise HTTPException(409, str(error)) from None
