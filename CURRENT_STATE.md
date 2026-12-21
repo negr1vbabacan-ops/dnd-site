@@ -18,6 +18,8 @@ Bu dosya projenin tek yetkili operasyonel durum kaydıdır. Tarihsel ayrıntıla
 - **Masa düzeltmeleri (21.12):** PR 53/54 eski klasörlerde yoktu (kök neden); sürüm izi (`/api/build`, ekran köşesi, başlangıç satırı), STT toleranslı zar niyeti, Space odak düzeltmesi, DM netleştirme sırası. Chromium ile doğrulandı; gerçek sesle ve fiziksel cihazla denenmedi.
 - **Metrik paneli + golden conversation (21.12):** `tools/metrics_panel.py` (p50/p95, yedek/audit/tekrar/hata oranları, kırmızı eşik; yerel HTML, yalnız DM) ve `PROJECT/eval_golden/GC-001..020` (`tools/golden_conversations.py`, sahte model, her CI'da pytest). `tools/e2e_play.py` puan kartına "Golden konuşmalar" ve "Metrikler" kategorileri eklendi. Gerçek prova kaydıyla panel ve gerçek modelle golden (`--live`) henüz koşulmadı.
 
+- **Oyuncu verisi dışa aktarma/silme (21.12):** `PROJECT/player_data.py`, `PROJECT/PLAYER_DATA.md`; lobi ve masadaki "Verilerim" düğmesi. Gerçek Chromium e2e (`--only data`) geçti; gerçek iki cihazla ve gerçek oyuncuyla denenmedi. Yedek geri yükleme provası ayrı iş.
+
 ## Açık Blokajlar ve Doğrulanmamış Alanlar
 
 - **Fiziksel iki cihaz ses kabulü (EN YÜKSEK ÖNCELİK):** `vaelthar-retest-654d` kaydında mikrofon isteği 10,48 sn’de 200 dönmesine rağmen otomatik ses başlamamış ve kontroller kilitlenmişti. `ANTIGRAVITY-002` düzeltmesi sonrası iki fiziksel cihazda (LAN HTTPS + geçici SQLite) yeniden doğrulama henüz yapılmadı.

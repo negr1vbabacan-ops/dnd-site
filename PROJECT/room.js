@@ -1226,6 +1226,8 @@ function connectWs() {
                    && msg.player === state?.player && busy) {
           byId("turn-status").textContent = "Anlatım sağlayıcısı yoğun, DM turu yeniden deneniyor ("
             + msg.attempt + "/" + msg.attempts + ")…";
+        } else if (msg.type === "campaign_deleted") {
+          location.href = "/";
         } else if ((msg.type === "refresh" || msg.type === "lobby" || msg.type === "seats") && !busy) {
           refresh();
         }

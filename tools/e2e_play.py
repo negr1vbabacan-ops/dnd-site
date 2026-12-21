@@ -334,6 +334,8 @@ class Server:
         from game_store import GameStore
 
         self.dir = TemporaryDirectory()
+        # Silme öncesi otomatik yedek geçici klasöre gider (gerçek ~/Vaelthar-Backups'a değil).
+        os.environ["VAELTHAR_BACKUP_DIR"] = str(Path(self.dir.name) / "yedekler")
         if fake_voice:
             async def fake_tts(text, segments=()):
                 return tone_wav(6.0, 22050, speech_from=0.2)
@@ -865,7 +867,48 @@ def sc_errors(ctx):
         s.check(not uniq, f"{len(uniq)} farklı hata kaydı")
 
 
-FAST = [sc_lobby, sc_solo, sc_assets, sc_typed, sc_dice, sc_ooc_attack, sc_narration, sc_prose, sc_mic, sc_bargein, sc_layout, sc_soak]
+def sc_data(ctx):
+    """Oyuncu verisi: JSON indir, kendi verini sil (yedek alınır), masa sahibi kampanyayı siler."""
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    table = Table(browser, server.base, run)
+    table.open()
+    h, g = table.h, table.g
+    g.evaluate("document.getElementById('party-panel').open = true")
+    with run.step("data", "Verilerim penceresi açılır ve JSON iner", "Hata/sızıntı", page=g) as s:
+        g.click("#party-data")
+        g.wait_for_selector("#data-dialog[open]")
+        with g.expect_download() as dl:
+            g.click("a.data-download[data-format=json]")
+        data = json.loads(Path(dl.value.path()).read_text(encoding="utf-8"))
+        s.check(data.get("tur") == "vaelthar-oyuncu-verisi" and data.get("koltuk") == "guest", "indirilen JSON yanlış")
+        s.check("onur" not in json.dumps(data.get("background")), "başka koltuğun verisi sızdı")
+    with run.step("data", "Onay sözcüğü yazılmadan silme düğmesi kilitli", "Hata/sızıntı", page=g) as s:
+        button = g.locator("#data-dialog button:has-text('Verimi kalıcı olarak sil')")
+        s.check(button.is_disabled(), "silme düğmesi onaysız açık")
+        g.fill("#data-dialog input >> nth=0", "sil")
+        s.check(button.is_enabled(), "onay yazılınca düğme açılmadı")
+    with run.step("data", "Oyuncu verisini siler; sunucu yedek alır", "Hata/sızıntı", page=g) as s:
+        button.click()
+        g.wait_for_function("() => document.getElementById('data-status').textContent.includes('silindi')", timeout=10000)
+        backups = list((Path(server.dir.name) / "yedekler").glob("vaelthar-campaign-*.sqlite"))
+        s.check(len(backups) == 1, f"yedek sayısı {len(backups)}")
+        again = g.evaluate("fetch('/api/me/export').then(r => r.json())")
+        s.check(again["background"]["hook"] is None, "silinen hook hâlâ dışa aktarımda")
+    with run.step("data", "Masa sahibi kampanyayı siler ve ana menüye döner", "Hata/sızıntı", page=h) as s:
+        h.evaluate("document.getElementById('party-panel').open = true")
+        h.click("#party-data")
+        h.wait_for_selector("#data-dialog[open]")
+        h.fill("#data-dialog input >> nth=1", "kampanyayı sil")
+        h.locator("#data-dialog button:has-text('Kampanyayı ve odayı sil')").click()
+        h.wait_for_url(lambda url: url.rstrip("/") == server.base, timeout=10000)
+        status = h.evaluate("fetch('/api/state').then(r => r.status)")
+        s.check(status == 401, f"kampanya silindikten sonra durum {status}")
+        late = g.evaluate("fetch('/api/state').then(r => r.status)")
+        s.check(late == 401, f"diğer oyuncu hâlâ içeride ({late})")
+    table.close()
+
+
+FAST = [sc_lobby, sc_solo, sc_assets, sc_typed, sc_dice, sc_ooc_attack, sc_narration, sc_prose, sc_mic, sc_bargein, sc_layout, sc_data, sc_soak]
 NAMES = {f.__name__[3:]: f for f in FAST}
 
 

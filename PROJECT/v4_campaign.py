@@ -129,6 +129,16 @@ class Campaign:
             return True
         return False
 
+    def forget_player(self, player):
+        """Oyuncunun kartı, bond'u ve ekonomi günlüğü satırları silinir (veri silme talebi)."""
+        with self.store._transaction(write=True) as db:
+            data = self.load(db)
+            data["cards"].pop(player, None)
+            for session in data["sessions"].values():
+                session.get("bonds", {}).pop(player, None)
+            data["economy_log"] = [e for e in data.get("economy_log", []) if e.get("player") != player]
+            self.save(db, data)
+
     def projection(self, player):
         with self.store._transaction(write=True) as db:
             data = self.load(db)

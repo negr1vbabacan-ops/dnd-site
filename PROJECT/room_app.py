@@ -42,6 +42,7 @@ from v4_campaign import Campaign, public_context as v4_public_context
 from dm_turn import validate_turn
 from player_intent import NPC_TARGETS, OOC, resolve, scene_entities
 from dm_turn_log import DEFAULT_PATH as DM_TURN_LOG_PATH, METRICS_SINK, TurnLog, record_turns
+import player_data
 from session_survey import (DEFAULT_PATH as SURVEY_LOG_PATH, RETURN_CHOICES as SURVEY_RETURN_CHOICES,
                             SurveyLog, public_questions as survey_questions, summarize as summarize_survey)
 from ollama_dm import PROVIDER_RETRY_LISTENER, PROVIDER_USED_LISTENER, InvalidDMResponse, ModelUnavailable, ProviderUnavailable, make_dm
@@ -1029,6 +1030,11 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         return FileResponse(ROOT / "room-creator-data.js", media_type="text/javascript",
                             headers={"Cache-Control":"no-store"})
 
+    @app.get("/room-data.js")
+    def data_js():
+        return FileResponse(ROOT / "room-data.js", media_type="text/javascript",
+                            headers={"Cache-Control":"no-store"})
+
     @app.get("/room-survey.js")
     def survey_js():
         return FileResponse(ROOT / "room-survey.js", media_type="text/javascript",
@@ -1179,6 +1185,93 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             LOG.exception("survey: kayıt yazılamadı")
             raise HTTPException(503, "Anket kaydedilemedi. Birazdan yeniden dene.") from None
         return {"saved": True}
+
+    # ------------------------------------------------------------ Oyuncu verisi: dışa aktar / sil
+    class DeleteData(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        confirm: str = Field(max_length=60)
+
+    def data_actor(request: Request, *, write=False) -> str:
+        actor = player_for(request)
+        if actor == "dm":
+            raise HTTPException(403, "Bu işlem oyuncuların kendi verisi içindir.")
+        if write and (not same_origin(request) or not request.headers.get("x-vaelthar-seat")):
+            raise HTTPException(403, "Bu masada oturum açmalısın.")
+        return actor
+
+    def data_room(request):
+        room = getattr(request.state, "local_room", None)
+        return (room or {}).get("id") or FIXED_ROOM_KEY
+
+    def data_response(data: dict, fmt: str, name: str):
+        if fmt == "md":
+            body, media, ext = player_data.render_markdown(data), "text/markdown; charset=utf-8", "md"
+        elif fmt == "json":
+            body, media, ext = json.dumps(data, ensure_ascii=False, indent=2), "application/json", "json"
+        else:
+            raise HTTPException(422, "Biçim json ya da md olmalı.")
+        return Response(body, media_type=media, headers={
+            "Content-Disposition": f'attachment; filename="{name}.{ext}"', "Cache-Control": "no-store"})
+
+    @app.get("/api/me/data")
+    def my_data_info(request: Request):
+        actor = data_actor(request)
+        room = getattr(request.state, "local_room", None)
+        return JSONResponse({
+            "seat": actor, "seat_key": data_room(request) + "/" + actor, "label": table_names().get(actor) or PLAYERS[actor],
+            "owner": actor == seat_model.HOST and room is not None and seat_registry is not None,
+            "seat_phrase": player_data.SEAT_PHRASE, "campaign_phrase": player_data.CAMPAIGN_PHRASE,
+            "out_of_scope": player_data.OUT_OF_SCOPE}, headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/me/export")
+    def my_export(request: Request, format: str = "json"):
+        actor = data_actor(request)
+        data = player_data.export_seat(store, scoped_scene("alley"), actor, surveys=surveys,
+                                       room=data_room(request), names=table_names(), campaign=campaign)
+        return data_response(data, format, f"vaelthar-{actor}-verim")
+
+    @app.post("/api/me/delete")
+    def my_delete(command: DeleteData, request: Request):
+        actor = data_actor(request, write=True)
+        if not player_data.phrase_ok(command.confirm, player_data.SEAT_PHRASE):
+            raise HTTPException(422, f"Onay için “{player_data.SEAT_PHRASE}” yaz.")
+        try:
+            result = player_data.delete_seat(store, scoped_scene("alley"), actor, lobby=lobby, surveys=surveys,
+                                             room=data_room(request), campaign=campaign)
+        except player_data.DeleteRefused as error:
+            raise HTTPException(error.status, str(error)) from None
+        notify_ws({"type": "lobby", "scene_id": "alley"})
+        notify_ws({"type": "refresh", "scene_id": "alley"})
+        return result
+
+    def owner_actor(request: Request, *, write=False) -> str:
+        actor = data_actor(request, write=write)
+        if actor != seat_model.HOST:
+            raise HTTPException(403, "Kampanyayı yalnız masa sahibi dışa aktarır ve siler.")
+        return actor
+
+    @app.get("/api/campaign/export")
+    def campaign_export(request: Request, format: str = "json"):
+        actor = owner_actor(request)
+        data = player_data.export_campaign(store, scoped_scene("alley"), actor, room=data_room(request),
+                                           names=table_names(), campaign=campaign, surveys=surveys)
+        return data_response(data, format, "vaelthar-kampanya")
+
+    @app.post("/api/campaign/delete")
+    def campaign_delete(command: DeleteData, request: Request):
+        owner_actor(request, write=True)
+        room = getattr(request.state, "local_room", None)
+        if room is None or seat_registry is None:
+            raise HTTPException(409, "Sabit masanın kampanyası bu ekrandan silinmez; veritabanı dosyası sahibindedir.")
+        if not player_data.phrase_ok(command.confirm, player_data.CAMPAIGN_PHRASE):
+            raise HTTPException(422, f"Onay için “{player_data.CAMPAIGN_PHRASE}” yaz.")
+        try:
+            result = player_data.delete_campaign(store, scoped_scene("alley"), room_key=room["id"],
+                                                 rooms=seat_registry, room_id=room["id"], surveys=surveys)
+        except player_data.DeleteRefused as error:
+            raise HTTPException(error.status, str(error)) from None
+        notify_ws({"type": "campaign_deleted", "scene_id": "alley"})
+        return result
 
     @app.get("/api/dm/survey")
     def dm_survey(request: Request):
