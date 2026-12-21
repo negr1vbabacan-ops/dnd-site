@@ -1460,3 +1460,7 @@ body.dm-thinking .narration-body::after { content: "DM düşünüyor…"; displa
 .dice-stage .dice-die { min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .dice-stage .dice-die:hover, .dice-stage .dice-die:active { background: none; box-shadow: none; }
 .dice-stage:not([data-phase="idle"]) .dice-die { outline: none; }
+
+/* Sürüm izi: çalışan kod ekranda okunur ama oyunu bozmaz. */
+.build-info { position: fixed; left: 6px; bottom: 4px; z-index: 1; margin: 0; font: 400 10px/1.2 var(--font-label);
+  letter-spacing: .04em; color: var(--on-surface-variant); opacity: .45; pointer-events: none; }

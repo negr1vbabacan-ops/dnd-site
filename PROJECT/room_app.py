@@ -11,6 +11,7 @@ import logging
 import os
 from pathlib import Path
 import secrets
+import subprocess
 import sqlite3
 import wave
 from threading import Lock
@@ -56,6 +57,21 @@ from voice_output import (AUTO_VOICE, gemini_catalog_choices, gemini_catalog_nam
                           split_voice_chunks, voice_runs, voice_segments)
 
 ROOT = Path(__file__).resolve().parent
+#: Elle artırılan işaret: sunucu hangi kodla çalışıyor, ekrandan ve başlangıç satırından okunur.
+#: Git yoksa (zip kopyası) bile eski/yeni klasör ayırt edilir.
+BUILD_MARK = "masa-v3-2026-12-21"
+
+
+def build_info() -> dict:
+    """Çalışan kodun kimliği: klasör adı, dal, commit. Eski bir klasörden açılma kazasını görünür kılar."""
+    def git(*args):
+        try:
+            done = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, timeout=3)
+            return done.stdout.strip() if done.returncode == 0 else ""
+        except (OSError, subprocess.SubprocessError):
+            return ""
+    return {"mark": BUILD_MARK, "folder": ROOT.parent.name, "branch": git("rev-parse", "--abbrev-ref", "HEAD") or "?",
+            "commit": git("rev-parse", "--short", "HEAD") or "?"}
 #: Oyuncuya açık vitrin: statik site + wiki (yalnız `gorunurluk: player` sayfaların üretilmiş HTML'i).
 SITE_DIR = ROOT / "site"
 # Stitch V7+ artwork for the V9 main screen: the tavern backdrop first, then the
@@ -904,6 +920,13 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         else:
             raise HTTPException(422, "Bilinmeyen ses.")
         return npc_voice_listing()
+
+    build = build_info()
+
+    @app.get("/api/build")
+    def build_status():
+        """Herkese açık, sırsız: hangi klasör/commit çalışıyor (ekranın köşesinde gösterilir)."""
+        return build
 
     @app.get("/api/stt")
     def stt_status(request: Request):
@@ -2102,6 +2125,8 @@ def main():
                      lan_ip=lan_ip, survey_log=SurveyLog(args.survey_log))
     host, scheme = (lan_ip, "https") if lan_ip else ("127.0.0.1", "http")
     print(f"Vaelthar {scheme}://{host}:{args.port}", flush=True)
+    info = build_info()
+    print(f"Sürüm: {info['mark']} · {info['branch']}@{info['commit']} · klasör: {ROOT.parent}", flush=True)
     if applied:
         # Names only: a value must never reach a terminal or a log file.
         print("Yerel .env: " + ", ".join(sorted(applied)), flush=True)

@@ -43,6 +43,16 @@ class RoomAppTests(unittest.TestCase):
         self.assertEqual(self.first.get("/fonts/../room_app.py").status_code, 404)
         self.assertEqual(self.first.get("/fonts/OFL-SourceSans3.txt").status_code, 404)
 
+    def test_build_endpoint_names_the_running_code_without_secrets(self):
+        # Kullanıcı eski klasörden (vaelthar-ork) açılan sunucuyla oynadı: sürüm ekranda okunmalı.
+        response = self.first.get("/api/build")
+        self.assertEqual(response.status_code, 200)
+        info = response.json()
+        self.assertEqual(set(info), {"mark", "folder", "branch", "commit"})
+        self.assertTrue(info["mark"])
+        self.assertNotIn("/", info["folder"])   # yalnız klasör adı, tam yol değil
+        self.assertIn('id="build-info"', self.first.get("/").text)
+
     def test_scene_art_is_optional_and_falls_back_to_the_tavern(self):
         # GD15: a scene image the stylesheet names may be missing; the tavern stays underneath.
         css = self.first.get("/room.css").text

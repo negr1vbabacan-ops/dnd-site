@@ -436,7 +436,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             if news_answer is not None:
                 return Decision(news_answer)
             if turn.spoken and not intent.attack and intent.kind != "npc_speech":
-                return Decision("Bir saniye, yanlış anlamayayım. Son dediğinle neyi kastettin?")
+                return Decision(clarification(turn))
             raise InvalidDMResponse("DM bu hamle için geçerli anlatım üretemedi.") from error
         if news_answer is not None and re.search(
             r"\bhaber\w*(?:\s+\w+){0,3}\s+(?:yok|gelmedi|ulasmadi)\b", words(text)
@@ -463,6 +463,25 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         return Decision(text, allow_attack=direct_attack and model_intent == "action",
                         target_id=intent.target_id, adventure_move=move, check=check)
     return decide
+
+
+#: Model geçerli yanıt veremediğinde söylenen netleştirme. Aynı cümle üst üste gelirse masa
+#: "DM takıldı" der; bu yüzden sırayla ilerler ve her adım biraz daha yol gösterir.
+CLARIFICATIONS = (
+    "Bir saniye, yanlış anlamayayım. Son dediğinle neyi kastettin?",
+    "Seni tam yakalayamadım. Karakterin olarak ne yaptığını ya da kime ne dediğini kısaca tekrar eder misin?",
+    "Hâlâ netleşmedi. Bir eylem söyle, örneğin kapıyı tutuyorum, ya da bir karaktere seslen, örneğin Selma, ne görüyorsun. "
+    "Masa dışı konuşuyorsan söze masa dışı diye başla.",
+)
+
+
+def clarification(turn) -> str:
+    """Henüz yakın geçmişte söylenmemiş ilk netleştirme cümlesi; hepsi söylendiyse sonuncusu."""
+    spoken = {words(line) for speaker, line in turn.recent_dialogue[-6:] if speaker == "dm"}
+    for text in CLARIFICATIONS:
+        if words(text) not in spoken:
+            return text
+    return CLARIFICATIONS[-1]
 
 
 def repeated_sentences(text: str) -> bool:

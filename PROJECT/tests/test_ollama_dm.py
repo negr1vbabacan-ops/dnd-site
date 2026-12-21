@@ -119,6 +119,16 @@ class OllamaDMTests(unittest.TestCase):
         self.assertFalse(result.allow_attack)
         self.assertIsNone(result.adventure_move)
 
+    def test_clarification_does_not_repeat_the_same_sentence_in_a_row(self):
+        said = []
+        for _ in range(4):
+            turn = replace(self.turn("Sonday."), spoken=True,
+                           recent_dialogue=tuple(("dm", line) for line in said))
+            said.append(make_dm("test", lambda _: {"message": {"content": "{}"}})(turn).narration)
+        self.assertEqual(len(set(said[:3])), 3, said)
+        self.assertEqual(said[3], said[2])   # hepsi söylendiyse en yol gösterici olan kalır
+        self.assertIn("masa dışı", said[2].lower())
+
     def test_bystander_may_react_to_scene_without_becoming_defender(self):
         def decision(narration):
             reply = {"narration": narration, "intent": "action", "target_id": "opponent_bandit", "allow_attack": True}
