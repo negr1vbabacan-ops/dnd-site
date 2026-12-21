@@ -432,8 +432,10 @@
       const start = body || fresh();
       // Gerçek istek hareketten bağımsız olarak şimdi gider; sonuç yalnız göstermeye iner.
       session.promise = Promise.resolve().then(session.run);
-      flight = { start: performance.now(), ready: false, failed: false, outcome: undefined, settle: null };
-      session.promise.then(value => { flight.ready = true; flight.outcome = value; }, () => { flight.failed = true; });
+      // Pencere uçuş bitmeden kapanabilir (flight = null): cevap kendi uçuşuna yazılır.
+      const current = { start: performance.now(), ready: false, failed: false, outcome: undefined, settle: null };
+      flight = current;
+      session.promise.then(value => { current.ready = true; current.outcome = value; }, () => { current.failed = true; });
       if (reduced()) {
         body = { ...start, ...center(), h: 0, vx: 0, vy: 0, vh: 0, w: [0, 0, 0] };
         sync(); draw(performance.now());
@@ -510,8 +512,11 @@
       }
     });
     throwButton.addEventListener("click", () => launch(launchVelocity({ speed: 0 })));
-    closeButton.addEventListener("click", () => close());
+    // "Fırlat"a çift tıklayınca ikinci tık yerine kayan "Gizle"ye düşer; sonucu saklamasın.
+    const justThrown = () => Boolean(flight) && performance.now() - flight.start < 600;
+    closeButton.addEventListener("click", () => { if (!justThrown()) close(); });
     stage.addEventListener("click", event => {
+      if (justThrown()) return;
       if (event.target === stage || event.target.classList?.contains("dice-veil")) close();
     });
     doc.addEventListener("keydown", event => {

@@ -319,11 +319,13 @@ function renderCharacterCreator(options) {
     }
     characterResult.delete("character");
     characterResult.delete("reason");
-    history.replaceState(null, "", location.pathname);
   } else if (options && state.local_room && offerCharacter && byId("lobby-panel").hidden) {
     // A player who joins a table already playing gets the wizard straight away.
     announce("creator-open", {});
   }
+  // Tek seferlik "setup"/"character" bayrakları adreste kalmasın: yenileme (F5) oyuncuyu
+  // karakter ekranına ya da ana menüye değil, oturduğu masaya geri getirsin.
+  if (result || offerCharacter) history.replaceState(null, "", location.pathname + "?play=1");
   offerCharacter = false;
 }
 
@@ -473,6 +475,26 @@ const menuRefusals = {
 };
 const menuRefusal = menuRefusals[characterResult.get("menu")];
 if (menuRefusal) byId("menu-feedback").textContent = menuRefusal;
+/* Masadan ayrılan öncü oda koduyla dönerse boş bir koltuğa yabancı olarak otururdu. Dönüş
+   kodu bu tarayıcıda durur ve oturumsuz ana menüde kod kutusuna hazır yazılır. */
+const returnCodeKey = "vaelthar:return-code";
+function rememberReturnCode(code) {
+  try { if (code) localStorage.setItem(returnCodeKey, code); } catch { /* Private mode. */ }
+}
+function offerReturnCode() {
+  const field = byId("code");
+  if (state || field.value || field.dataset.offered) return;
+  field.dataset.offered = "1";
+  try {
+    if (characterResult.get("menu") === "invalid") localStorage.removeItem(returnCodeKey);
+    const code = localStorage.getItem(returnCodeKey);
+    if (!code) return;
+    field.value = code;
+    field.addEventListener("focus", () => field.select(), { once: true });
+    if (!menuRefusal) byId("menu-feedback").textContent =
+      "Son masanın dönüş kodu kutuda hazır: katıl düğmesine basınca kendi koltuğuna dönersin.";
+  } catch { /* Private mode. */ }
+}
 try {
   if (sessionStorage.getItem("vaelthar:seat-switched")) {
     sessionStorage.removeItem("vaelthar:seat-switched");
@@ -612,6 +634,8 @@ function render() {
   joining.hidden = !showingMenu;
   table.hidden = showingMenu;
   byId("continue-adventure").hidden = !state?.local_room;
+  rememberReturnCode(state?.local_room?.host_code);
+  if (showingMenu) offerReturnCode();
   if (showingMenu) {
     roomMic.setRoom(null, false);
     roomVoice.setRoom(null, false);
