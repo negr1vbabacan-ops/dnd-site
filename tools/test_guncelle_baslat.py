@@ -146,6 +146,32 @@ class GitTests(unittest.TestCase):
             self.assertEqual((clone / "a.txt").read_text(), "2")
             self.assertEqual(g.update_code(), (True, False))
 
+    def test_manifest_only_dirty_restored(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(g, "ROOT", Path(tmp) / "clone"):
+            origin, clone = self.repo(tmp)
+            env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+                   "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+            (clone / "MANIFEST.sha256").write_text("v1")
+            subprocess.run(["git", "add", "."], cwd=clone, check=True)
+            subprocess.run(["git", "commit", "-qm", "manifest"], cwd=clone, check=True, env=env)
+            subprocess.run(["git", "push", "-q", "origin", f"HEAD:refs/heads/{g.BRANCH}-x"], cwd=clone, check=True)
+            subprocess.run(["git", "reset", "-q", "--hard", "HEAD~1"], cwd=clone, check=True, env=env)
+            # origin'e MANIFEST ekle (clone'da yok -> once clone'a cek, sonra bozdur)
+            (origin / "MANIFEST.sha256").write_text("v1")
+            subprocess.run(["git", "add", "."], cwd=origin, check=True)
+            subprocess.run(["git", "commit", "-qm", "m"], cwd=origin, check=True, env=env)
+            self.assertEqual(g.update_code(), (True, False))
+            (clone / "MANIFEST.sha256").write_text("backup yazdi")
+            (origin / "MANIFEST.sha256").write_text("v2")
+            subprocess.run(["git", "commit", "-qam", "m2"], cwd=origin, check=True, env=env)
+            self.assertEqual(g.update_code(), (True, False))
+            self.assertEqual((clone / "MANIFEST.sha256").read_text(), "v2")
+            (clone / "MANIFEST.sha256").write_text("backup")
+            (clone / "a.txt").write_text("gercek degisiklik")
+            self.assertEqual(g.update_code(), (False, False))
+            self.assertEqual((clone / "a.txt").read_text(), "gercek degisiklik")
+
 
 if __name__ == "__main__":
     unittest.main()

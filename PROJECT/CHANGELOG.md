@@ -1,5 +1,9 @@
 # Değişiklik kaydı
 
+## 2026-12-21 · Güncelle aracı: yedeğin yazdığı `MANIFEST.sha256` artık engellemez
+
+Gerçek Windows çalıştırmasında `tools\backup.py` izlenen `MANIFEST.sha256`'ı yeniden yazdığı için güncelleme "yerel değişiklik var" diye duruyordu. Artık yalnızca bu üretilen dosya değişmişse `git restore` ile geri alınır (bir sonraki yedek yeniden üretir) ve güncelleme sürer; başka izlenen dosyada değişiklik varsa eskisi gibi durur. Depoda izlenen başka üretilen dosya yok (`build_*` betikleri elle çalışır, başlatmayla ilgisiz).
+
 ## 2026-12-21 · Tek tık güncelle + başlat (`tools/Vaelthar-Guncelle-Baslat.cmd`)
 
 **Sorun:** her turda sunucu elle kapatılıp açılıyor, eski süreç 8765'i tuttuğu için bind hatası alınıyor, `git pull` ve `.env` elle yapılıyordu. **Çözüm:** `tools/guncelle_baslat.py` (yalnız stdlib) sırayla: 8765'i tutan *Vaelthar* sunucusunu (komut satırı `rehearsal_launcher`/`room_app`) kapatır, başka programa dokunmaz; `feat/kamikaze-v10`'da `git fetch` + `merge --ff-only` (izlenen dosyada yerel değişiklik ya da yerel-only commit varsa durur ve söyler); `.venv`'i yoksa kurar, `requirements.txt` özeti değişince `pip install` yapar; `.env`'i yalnız anahtar *adları* ve `VAELTHAR_FREE_TIER` onayı olarak raporlar; `klasör | dal@commit | konu` sürüm satırını yazar; sunucuyu açar. Sunucu kapanınca/çökünce "Press any key" yerine R (yeniden başlat) / G (güncelle+başlat) / Q menüsü çıkar. Yardımcılar: `Masaustu-Kisayolu-Olustur.cmd` (OneDrive masaüstü dahil), `Vaelthar-Gelistirici-Modu.cmd` (`PROJECT/*.py` değişince yeniden başlatır; varsayılan kapalı, oda sıfırlanır). `--dry-run` hiçbir şey değiştirmez. Testler: `tools/test_guncelle_baslat.py`.
