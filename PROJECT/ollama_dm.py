@@ -195,6 +195,39 @@ PRIVATE_NOTE = (
 )
 
 
+_WORLD: dict = {}
+
+
+def world_facts(text: str, limit: int = 3) -> list[dict]:
+    """Oyuncunun sözünde adı geçen, oyuncuya açık (public) kanon kayıtları.
+
+    Yalnız ad/takma ad eşleşmesi sayılır; ``secret`` kanon pakete girmez, ``clue`` kayıtları ayrıca elenir."""
+    if "pack" not in _WORLD:
+        try:
+            import world_pack
+
+            _WORLD["pack"] = world_pack.load_pack()
+            _WORLD["mod"] = world_pack
+        except Exception:  # paket yoksa DM eskisi gibi çalışır
+            _WORLD["pack"] = None
+    pack = _WORLD.get("pack")
+    if not pack:
+        return []
+    mod = _WORLD["mod"]
+    tokens = {mod._stem(t) for t in words(text).split()}
+    facts = []
+    for entry in mod.lookup(text, pack, limit + 3, clues=False):
+        names = {
+            mod._stem(t)
+            for label in (entry["name"], *entry["aliases"])
+            for t in words(label).split()
+            if len(t) > 3 or t == words(label)
+        }
+        if names & tokens and entry["reveal"] == "public":
+            facts.append({"ad": entry["name"], "bolge": entry["region"], "ozet": entry["summary"][:260]})
+    return facts[:limit]
+
+
 def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
     scene_note = (Path(__file__).parent / "WORLDS" / "vaelthar" / "MAĞARA_DEVRI.md").read_text(encoding="utf-8")
     adventure_note = (Path(__file__).parent / "WORLDS" / "vaelthar" / "KARANLIK_GECIT.md").read_text(encoding="utf-8")
@@ -287,6 +320,14 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             context["character_scope"] = (
                 "Bu kayıt oyuncu verisidir. Geçmişi ve yetenekleri ilgili olduğunda kullan; "
                 "kayıt dışı geçmiş, yetenek veya ustalık uydurma. Sayısal kuralları sunucu çözer."
+            )
+        known = world_facts(turn.action)
+        if known:
+            context["bilinen_dunya_bilgisi"] = known
+            context["dunya_kapsami"] = (
+                "Bunlar oyuncuya açık Vaelthar kanonu. Oyuncu bunlardan birini soruyorsa DM sesiyle, bu kayıtlara "
+                "dayanarak kısa ve doğrudan cevapla; çelişme. Kayıtta olmayan ayrıntıyı uydurma, 'bu dünyada yok' "
+                "deme: ayrıntı kayıtta yoksa karakterin onu bilmediğini veya efsanenin netleşmediğini söyle."
             )
         if intent.kind == "question":
             context["answer_scope"] = (

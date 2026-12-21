@@ -1,5 +1,13 @@
 # Değişiklik kaydı
 
+## 2026-12-21 · DM kanon sorularını world pack'ten cevaplar
+
+- **Kök neden:** `world_pack.lookup` yalnız denetimde kullanılıyordu; DM bağlamına dünya bilgisi girmiyordu.
+- `ollama_dm.world_facts`: oyuncunun sözünde adı geçen en çok 3 public kayıt `bilinen_dunya_bilgisi` olarak bağlama girer; `clue` ve `secret` girmez.
+- `CANON.md`: Vaelthar kaydı (dünyanın adı, bilinen tek kurucusu yok). Test: `test_world_facts.py`.
+- Canlı ölçüm (sürüm başına bir koşu, 5 kanon sorusu): "anlamadım" 2'den 0'a indi; kayda dayanan cevap 0'dan 5'e çıktı. Vaelthar kaydının son metni ölçümden sonra yazıldı, canlı denenmedi.
+- Açık: özet isteği hâlâ sahne betimlemesiyle geçiştiriliyor.
+
 ## 2026-12-21 · Kod envanteri ve linter
 
 - **Envanter:** `docs/KOD-ENVANTERI.md` — ekranlar, rotalar, tablolar, DM modülleri, model çağrıları, state sahipleri, testler, keep/fix/refactor/defer/delete/unknown etiketli backlog ve `room_app.py` bölünme planı.

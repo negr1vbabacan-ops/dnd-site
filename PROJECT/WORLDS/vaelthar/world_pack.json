@@ -172,6 +172,19 @@
   {
    "aliases": [],
    "canon": "hard",
+   "id": "cosmos_vaelthar",
+   "kind": "cosmos",
+   "name": "Vaelthar",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Şehir değil, dünyanın adı. Krallıklar Büyük Kırılma'dan sonra eski kalıntıların çevresinde yükseldi; bilinen tek bir kurucusu yok, adın kökeni de bilinmiyor."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
    "id": "cosmos_veyra",
    "kind": "cosmos",
    "name": "Veyra",
@@ -1205,12 +1218,12 @@
  "retired_terms": 6,
  "secret_terms": 15,
  "sources": {
-  "CANON.md": "30693db49b6d",
+  "CANON.md": "87c86d68598f",
   "NPC_PROFILES.json": "d86d6a389972",
   "PUBLIC_LORE.md": "572d1c31c257",
   "v4_world_lore.py": "3583e6fb3309"
  },
  "world": "vaelthar",
- "world_version": "1328KS-7a16a272f9ab",
+ "world_version": "1328KS-198d36717ebe",
  "year": 1328
 }
