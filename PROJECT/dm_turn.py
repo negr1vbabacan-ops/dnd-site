@@ -7,7 +7,7 @@ from time import perf_counter
 from adventure import StoryState
 from d20_odds import AttackOdds
 from game_store import GameStore, Scene
-from memory_store import EntityRef, MemoryRecord, terms
+from memory_store import EntityRef, MemoryRecord, matches, terms
 from npc_profiles import active_profiles
 from reflex import words
 from rules_room import ABILITIES
@@ -35,6 +35,7 @@ class TurnContext:
     player: str | None = None
     alternatives: tuple[str, ...] = ()
     player_character: dict | None = None
+    earlier_dialogue: tuple[tuple[str, str], ...] = ()
 
     def entities(self, *, similar_name_fixture=False):
         entities = scene_entities(self.scene.scene_id, self.target_fallen, similar_name_fixture=similar_name_fixture)
@@ -53,7 +54,28 @@ class TurnContext:
         )))
 
     def unverified_recall(self, intent: Intent) -> bool:
-        return not self.memories and self.asks_for_recall(intent)
+        return not self.memories and not self.earlier_dialogue and self.asks_for_recall(intent)
+
+
+COMMITMENT = re.compile(r"\b(?:soz\w*|vaat\w*|yemin\w*|anlas\w*|karar\w*|sakla\w*|biraktim|"
+                        r"birakiyorum|verecegim|getirecegim|gostermeyecegim|ogrendi\w*|bil)\b")
+RECENT_WINDOW = 10
+EARLIER_LIMIT = 6
+EARLIER_CHARS = 220
+
+
+def earlier_dialogue(older, query):
+    """Scene lines that fell out of the recent window: relevant ones first, then
+    the newest commitments. Input comes only from the viewer-checked scene log."""
+    wanted = terms(query)
+    scored = []
+    for index, (author, text) in enumerate(older):
+        relevance = matches(wanted, terms(text)) if wanted else 0
+        commitment = bool(COMMITMENT.search(words(text))) and author != "dm"
+        if relevance or commitment:
+            scored.append((relevance * 2 + commitment, index, author, text))
+    chosen = sorted(scored, key=lambda item: (-item[0], -item[1]))[:EARLIER_LIMIT]
+    return tuple((author, text[:EARLIER_CHARS]) for _, _, author, text in sorted(chosen, key=lambda item: item[1]))
 
 
 def build_turn(store: GameStore, scene: Scene, player: str, action: str, *, memory_budget=1050,
@@ -102,15 +124,17 @@ def build_turn(store: GameStore, scene: Scene, player: str, action: str, *, memo
         player_character = {key: sheet[key] for key in ("name", "species", "archetype", "background", "equipment")}
         player_character["ability_scores"] = dict(zip(ABILITIES, sheet["scores"]))
         player_character["ability_modifiers"] = dict(zip(ABILITIES, sheet["modifiers"]))
+    dialogue = tuple((entry["author"], entry["text"]) for entry in history
+                     if entry["id"] != current_message_id
+                     and resolve(entry["text"], ()).kind != "out_of_character")
     return TurnContext(
         question="Bu duruma göre şu an ne yapılmalı?",
         scene=scene,
         action=action,
         target_fallen=state["hp"] == 0,
         attack_odds=odds,
-        recent_dialogue=tuple((entry["author"], entry["text"]) for entry in history
-                              if entry["id"] != current_message_id
-                              and resolve(entry["text"], ()).kind != "out_of_character")[-10:],
+        recent_dialogue=dialogue[-RECENT_WINDOW:],
+        earlier_dialogue=earlier_dialogue(dialogue[:-RECENT_WINDOW], query),
         fallen_npcs=fallen, known_fallen_npcs=tuple(sorted(known)),
         memories=tuple(memories), memory_lookup_ms=memory_lookup_ms, adventure=adventure, npc_context=npc_context,
         world_minute=store.world.minute(scene) if adventure is not None else None,

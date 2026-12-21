@@ -148,6 +148,12 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "Alternatifler yalnız işitme ipucudur. Muhatap veya eylem hâlâ belirsizse, uncertain seç, "
                 "mekanik alanları boş bırak ve yalnız bir kısa açıklama sorusu sor."
             )
+        if turn.earlier_dialogue:
+            context["earlier_in_scene_dialogue"] = turn.earlier_dialogue
+            context["earlier_scope"] = (
+                "Bunlar bu sahnede daha önce söylenen sözler ve kararlar. Verilen söz ve yapılan seçim geçerlidir; "
+                "çelişme, kayıtta olmayanı ekleme."
+            )
         if turn.memories:
             context["recalled_memory"] = [record.context() for record in turn.memories]
             context["memory_scope"] = (
