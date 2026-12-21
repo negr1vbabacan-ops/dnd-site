@@ -7,8 +7,8 @@ from time import perf_counter
 from adventure import StoryState
 from d20_odds import AttackOdds
 from memory_store import EntityRef, MemoryRecord, matches, terms
-from npc_profiles import active_profiles
-from player_intent import Intent, recent_target, resolve, scene_entities, with_context_target
+from npc_profiles import SHIFTS, detect_shift, is_extra, scene_cast
+from player_intent import Intent, entity_mentions, recent_target, resolve, scene_entities, with_context_target
 from reflex import words
 from roll_intent import RollRequest
 from roll_intent import detect as detect_roll
@@ -60,6 +60,10 @@ class TurnContext:
     ooc_reply: bool = False
     #: Son pencerenin dışında kalan, ilgili veya söz/karar içeren eski sahne satırları.
     earlier_dialogue: tuple[tuple[str, str], ...] = ()
+    #: Oyuncunun bu turda bir NPC'de bıraktığı iz: (npc, tür). Sunucu yanıttan sonra kaydeder.
+    npc_shift: tuple[str, str] | None = None
+    #: Muhatap hâlâ kartsız bir figüran; model npc_shift önerebilir.
+    extra_target: bool = False
 
     def entities(self, *, similar_name_fixture=False):
         entities = scene_entities(self.scene.scene_id, self.target_fallen, similar_name_fixture=similar_name_fixture)
@@ -192,14 +196,28 @@ def build_turn(
     memory_lookup_ms = (perf_counter() - started) * 1000
     adventure, _ = store.adventure.snapshot(scene)
     npc_context = None
+    npc_shift = None
+    extra_target = False
     if adventure is not None:
-        cast = active_profiles(speakers)
-        if cast:
-            npc_context = {
-                "profiles": cast,
-                "current_player": player,
-                "relationship_events": store.memory.relationship_context(scene, tuple(cast), player, audience),
-            }
+        present = {entity.id for entity in people}
+        kind = detect_shift(action, intent) if intent.target_id in present else None
+        npc_shift = (intent.target_id, kind) if kind else None
+        promoted = store.memory.npcs_with_history(scene, audience) | ({intent.target_id} if kind else set())
+        focus = dict.fromkeys(
+            entity_id
+            for entity_id in (intent.target_id, *(e.id for e in entity_mentions(action, people)), context_target)
+            if entity_id in present
+        )
+        cast, extras = scene_cast(addressed or people, tuple(focus), promoted)
+        extra_target = intent.target_id in present and is_extra(intent.target_id, promoted)
+        if cast or extras:
+            events = store.memory.relationship_context(scene, tuple(cast), player, audience)
+            if npc_shift:
+                change, line = SHIFTS[kind]
+                events.setdefault(npc_shift[0], []).append({"change": change, "event": f"Şu an: {line}"})
+            npc_context = {"profiles": cast, "current_player": player, "relationship_events": events}
+            if extras:
+                npc_context["figuranlar"] = extras
     rules = store.rules.projection(scene, player) if scene.scene_id == "alley" else {}
     sheet = rules.get("sheet")
     player_character = None
@@ -255,6 +273,8 @@ def build_turn(
         memory_lookup_ms=memory_lookup_ms,
         adventure=adventure,
         npc_context=npc_context,
+        npc_shift=npc_shift,
+        extra_target=extra_target,
         world_minute=store.world.minute(scene) if adventure is not None else None,
         combat=rules.get("combat", False),
         player_character=player_character,
@@ -279,6 +299,8 @@ class Decision:
     adventure_move: tuple[str, str, bool] | None = None
     #: DM'in istediği yetenek kontrolü: (SRD beceri ya da yetenek anahtarı, zorluk).
     check: tuple[str, str] | None = None
+    #: Figüranda kalan iz için modelin önerisi; sunucu yalnız figüran muhatapta kabul eder.
+    npc_shift: str | None = None
     # True when the line did not come from the DM model but from a canned local
     # fallback. The table has to say that instead of presenting it as a reply.
     fallback: bool = False

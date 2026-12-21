@@ -46,7 +46,7 @@ from gemini_voice import GeminiVoice
 from lobby import Lobby
 from local_rooms import ROOM_COOKIE, LocalRooms, RoomDispatch, TableFull
 from memory_store import REFERENCE, EntityRef
-from npc_profiles import load_profiles
+from npc_profiles import can_shift, load_profiles
 from ollama_dm import (
     PROVIDER_RETRY_LISTENER,
     PROVIDER_USED_LISTENER,
@@ -1837,6 +1837,19 @@ def create_app(
                     )
                 if result:
                     schedule_prewarm(scene_id, result)
+                    # NP04: oyuncunun bıraktığı iz kaydolur; figüran böylece Tanıdık olur.
+                    shift = turn.npc_shift
+                    if not shift and turn.extra_target and decision.npc_shift and can_shift(text, intent):
+                        shift = (intent.target_id, decision.npc_shift)
+                    if shift and result == decision.narration:
+                        store.memory.npc_shift(
+                            scene,
+                            entry["id"],
+                            shift[0],
+                            player,
+                            shift[1],
+                            audience=store.scene_audience(scene, player),
+                        )
                     if (
                         decision.check
                         and scene_id == "alley"

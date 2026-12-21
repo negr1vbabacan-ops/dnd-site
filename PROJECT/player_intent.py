@@ -106,7 +106,8 @@ def entity_mentions(raw: str, entities: tuple[Entity, ...]):
             alias = words(name)
             # Match complete names and common Turkish case endings.
             match = re.search(
-                rf"\b{re.escape(alias)}(?:ya|ye|yu|yi|a|e|u|i|in|un|nin|nun|dan|den|sina|sine|sini)?\b", phrase
+                rf"\b{re.escape(alias)}(?:ya|ye|yu|yi|a|e|u|i|in|un|nin|nun|dan|den|la|le|yla|yle|sina|sine|sini)?\b",
+                phrase,
             )
             if match:
                 positions.append(match.start())
