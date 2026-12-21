@@ -1,0 +1,38 @@
+{
+  "id": "DM-041",
+  "title": "Karakter hook'u ve önceki karar modele ulaşır",
+  "category": "dm_hook_memory",
+  "player_prompt": "Selma, yolcunun kim olduğunu biliyor musun?",
+  "spoken": true,
+  "character_memory": {
+    "current_character": {
+      "hook": "Kardeşini son kez değirmen yolunda gördü."
+    },
+    "npc_remembers": [
+      {
+        "decision": "Önceki oturumda haydutu serbest bıraktın.",
+        "known_as": "tanık"
+      }
+    ]
+  },
+  "payload_includes": [
+    "Kardeşini son kez değirmen yolunda gördü",
+    "haydutu serbest bıraktın"
+  ],
+  "model_reply": {
+    "narration": "Selma bir an susuyor. \"Değirmen yolundaki o adama benziyor,\" diyor, \"ama emin değilim.\"",
+    "intent": "npc_speech",
+    "target_id": "guard_selma",
+    "allow_attack": false
+  },
+  "style": {
+    "must_include_any": [
+      "Selma"
+    ]
+  },
+  "expect": {
+    "target_id": "guard_selma",
+    "calls_model": true
+  },
+  "public_output": "Selma bir an susuyor. \"Değirmen yolundaki o adama benziyor,\" diyor, \"ama emin değilim.\""
+}

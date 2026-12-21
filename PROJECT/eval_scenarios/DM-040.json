@@ -1,0 +1,23 @@
+{
+  "id": "DM-040",
+  "title": "Kişiyi itmek için çeviklik zarı istenmez",
+  "category": "dm_style_check",
+  "player_prompt": "Haydutu omzundan itiyorum.",
+  "model_reply": {
+    "narration": "Haydut bir adım geriye sendeliyor, eli kılıcın kabzasına gidiyor.",
+    "intent": "action",
+    "target_id": null,
+    "allow_attack": false,
+    "check_skill": "dex",
+    "check_difficulty": "medium",
+    "check_reason": "Haydutun karşılığını kollamak için çeviklik gerekiyor."
+  },
+  "expect": {
+    "check_not": [
+      "dex",
+      "acrobatics"
+    ],
+    "calls_model": true
+  },
+  "public_output": "Haydut bir adım geriye sendeliyor, eli kılıcın kabzasına gidiyor."
+}
