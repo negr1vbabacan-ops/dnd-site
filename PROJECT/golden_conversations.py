@@ -247,6 +247,10 @@ def run_directory(
         for c in load_conversations(directory)
         if not only or c["id"] == only
     ]
+    return summarize(results)
+
+
+def summarize(results: list[dict]) -> dict:
     by_property: dict[str, dict] = {}
     for result in results:
         slot = by_property.setdefault(result["property"], {"total": 0, "passed": 0})
