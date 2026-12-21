@@ -195,6 +195,53 @@ PRIVATE_NOTE = (
 )
 
 
+_WORLD: dict = {}
+
+
+def world_facts(text: str, limit: int = 3) -> list[dict]:
+    """Oyuncunun sözünde adı geçen, oyuncuya açık (public) kanon kayıtları.
+
+    Yalnız ad/takma ad eşleşmesi sayılır; ``secret`` kanon pakete girmez, ``clue`` kayıtları ayrıca elenir."""
+    if "pack" not in _WORLD:
+        try:
+            import world_pack
+
+            _WORLD["pack"] = world_pack.load_pack()
+            _WORLD["mod"] = world_pack
+        except Exception:  # paket yoksa DM eskisi gibi çalışır
+            _WORLD["pack"] = None
+    pack = _WORLD.get("pack")
+    if not pack:
+        return []
+    mod = _WORLD["mod"]
+    tokens = {mod._stem(t) for t in words(text).split()}
+    facts = []
+    for entry in mod.lookup(text, pack, limit + 3, clues=False):
+        names = {
+            mod._stem(t)
+            for label in (entry["name"], *entry["aliases"])
+            for t in words(label).split()
+            if len(t) > 3 or t == words(label)
+        }
+        if names & tokens and entry["reveal"] == "public":
+            facts.append({"ad": entry["name"], "bolge": entry["region"], "ozet": entry["summary"][:260]})
+    return facts[:limit]
+
+
+RECAP = re.compile(
+    r"\bozet$|\bozet(?:le\w*|\s+(?:gec|ver|yap|cikar)\w*)\b"
+    r"|\bson\s+(?:dedigini|soyledigini)\s+(?:tekrar|yinele)\w*"
+)
+
+
+def recap_lines(turn, intent, limit: int = 3) -> list[str]:
+    """Oyuncu DM'den özet istediyse özetlenecek son DM satırları (netleştirmeler hariç); istemediyse boş."""
+    if intent.target_id is not None or intent.attack or not RECAP.search(words(turn.action)):
+        return []
+    asked_back = {words(text) for text in CLARIFICATIONS}
+    return [line for who, line in turn.recent_dialogue if who == "dm" and words(line) not in asked_back][-limit:]
+
+
 def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
     scene_note = (Path(__file__).parent / "WORLDS" / "vaelthar" / "MAĞARA_DEVRI.md").read_text(encoding="utf-8")
     adventure_note = (Path(__file__).parent / "WORLDS" / "vaelthar" / "KARANLIK_GECIT.md").read_text(encoding="utf-8")
@@ -287,6 +334,14 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             context["character_scope"] = (
                 "Bu kayıt oyuncu verisidir. Geçmişi ve yetenekleri ilgili olduğunda kullan; "
                 "kayıt dışı geçmiş, yetenek veya ustalık uydurma. Sayısal kuralları sunucu çözer."
+            )
+        known = world_facts(turn.action)
+        if known:
+            context["bilinen_dunya_bilgisi"] = known
+            context["dunya_kapsami"] = (
+                "Bunlar oyuncuya açık Vaelthar kanonu. Oyuncu bunlardan birini soruyorsa DM sesiyle, bu kayıtlara "
+                "dayanarak kısa ve doğrudan cevapla; çelişme. Kayıtta olmayan ayrıntıyı uydurma, 'bu dünyada yok' "
+                "deme: ayrıntı kayıtta yoksa karakterin onu bilmediğini veya efsanenin netleşmediğini söyle."
             )
         if intent.kind == "question":
             context["answer_scope"] = (
@@ -445,6 +500,16 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             + (f" Şu açılışları kullanma: {'; '.join(openers)}." if openers else "")
         )
         context["craft_scope"] = dm_style.beat_for(turn.recent_dialogue)
+        recap = recap_lines(turn, intent)
+        if recap:
+            # Çeşitlilik ve sahne yönergeleri özetle çelişir: model özet yerine yeni betim yazıyordu.
+            del context["variety_scope"], context["craft_scope"]
+            context["ozetlenecek_son_dm_sozleri"] = recap
+            context["recap_scope"] = (
+                "Oyuncu DM'den özet istiyor. ozetlenecek_son_dm_sozleri içindeki bilgiyi 1-2 kısa cümlede, DM sesiyle "
+                "özetle; en sondaki söz en önemlisidir. Yeni olay, yeni betim, NPC hareketi veya tırnaklı söz ekleme, "
+                "sahneyi ilerletme. intent=out_of_character, target_id=null, allow_attack=false."
+            )
         if retry:
             context["retry_note"] = retry
         # Style is enforced twice: as a standing rule and as an explicit context field,
@@ -495,7 +560,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             )
             npc_ids = {entity.id for entity in people}
             unfinished = intent.kind == "open" and turn.action.rstrip().endswith(("...", "…"))
-            no_npc_addressee = (
+            no_npc_addressee = bool(recap) or (
                 turn.spoken
                 and (intent.kind == "question" or unfinished)
                 and intent.target_id not in npc_ids
@@ -566,17 +631,33 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                         ):
                             raise ValueError("additional NPC was described in the combat role")
         except (KeyError, ValueError, TypeError, AttributeError) as error:
+            # Neden reddedildi: sabit iç ileti (oyuncu metni değil); metrik panelinde "anlamadım" kökünü gösterir.
+            dm_audit.emit({"stage": "invalid", "kinds": [], "reason": f"{type(error).__name__}:{str(error)[:70]}"})
             if news_answer is not None:
                 return Decision(news_answer)
             if retry is None:
-                raise _Retry(
+                note = (
                     "Önceki yanıt geçersizdi. 1-3 kısa cümle yaz, rakam kullanma, oyuncuya eylem, söz "
                     "veya duygu atfetme; oyuncunun son sözüne doğrudan karşılık ver."
-                ) from error
+                )
+                if "attributed dialogue" in str(error):
+                    note += (
+                        " Oyuncu bir NPC'ye seslenmedi: hiçbir NPC'ye yeni tırnaklı söz yazma. Soruyu DM olarak, "
+                        "anlatıcı sesiyle ve tırnaksız cevapla (bildiğin kanon ya da son olaylar); sahnedeki "
+                        "kişileri yalnızca ne yaptıklarıyla an."
+                    )
+                raise _Retry(note) from error
+            if recap:
+                return Decision(recap[-1])  # özet üretilemedi: "anlamadım" yerine son bilgiyi yinele
             if turn.spoken and not intent.attack and intent.kind != "npc_speech":
                 return Decision(clarification(turn))
             raise InvalidDMResponse("DM bu hamle için geçerli anlatım üretemedi.") from error
-        if retry is None and model_intent != "out_of_character" and too_repetitive(text, turn.recent_dialogue):
+        if (
+            retry is None
+            and not recap
+            and model_intent != "out_of_character"
+            and too_repetitive(text, turn.recent_dialogue)
+        ):
             dm_audit.emit({"stage": "repeat", "kinds": ["repetition"]})  # tekrar oranı metriği (metrics_panel)
             raise _Retry(
                 "Önceki yanıt son cevapla aynı kalıptaydı. Aynı açılışı, ortam betimini ve cümle yapısını "

@@ -8,6 +8,19 @@
 - **Test:** `tools/e2e_play.py --only return` (3 adım) ve zar birim testi.
 - **Açık:** tek kişilik masada savaş boş koltuğun sırasında kilitleniyor (`rules_room.start` koltuk doluluğuna bakmıyor); "saldırıyorum" yazmak sıra tabanlı savaşı başlatmıyor.
 
+## 2026-12-21 · Özet isteği gerçekten özetlenir
+
+- "Özetler misin", "özet geç", "son dediğini tekrar et" sözlerinde DM'e özetlenecek son DM satırları verilir; bunlarla çelişen çeşitlilik ve betim yönergeleri o turda çıkar.
+- Özette NPC'ye yeni tırnaklı söz reddedilir. İki deneme de reddedilirse "anlamadım" yerine son bilgi yinelenir. Test: `test_dm_recap.py`.
+
+## 2026-12-21 · DM kanon sorularını world pack'ten cevaplar
+
+- **Kök neden:** `world_pack.lookup` yalnız denetimde kullanılıyordu; DM bağlamına dünya bilgisi girmiyordu.
+- `ollama_dm.world_facts`: oyuncunun sözünde adı geçen en çok 3 public kayıt `bilinen_dunya_bilgisi` olarak bağlama girer; `clue` ve `secret` girmez.
+- `CANON.md`: Vaelthar kaydı (dünyanın adı, bilinen tek kurucusu yok). Test: `test_world_facts.py`.
+- Canlı ölçüm (sürüm başına bir koşu, 5 kanon sorusu): "anlamadım" 2'den 0'a indi; kayda dayanan cevap 0'dan 5'e çıktı. Vaelthar kaydının son metni ölçümden sonra yazıldı, canlı denenmedi.
+- Açık: özet isteği hâlâ sahne betimlemesiyle geçiştiriliyor.
+
 ## 2026-12-21 · Kod envanteri ve linter
 
 - **Envanter:** `docs/KOD-ENVANTERI.md` — ekranlar, rotalar, tablolar, DM modülleri, model çağrıları, state sahipleri, testler, keep/fix/refactor/defer/delete/unknown etiketli backlog ve `room_app.py` bölünme planı.
