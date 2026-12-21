@@ -124,6 +124,29 @@ test("fare: sürükle, bırak, zar atılır ve yalnız sunucu sayısı gösteril
   assert.equal(dice.phase(), "closed");
 });
 
+test("çift tıklama sonucu gizlemez; uçuşta kapatmak hata atmaz", async () => {
+  const kit = fakeStage();
+  let now = 0;
+  const context = {window: {}, document: kit.doc, performance: {now: () => now}, Math, Promise, setTimeout, clearTimeout,
+    requestAnimationFrame: () => 0, cancelAnimationFrame() {}};
+  runInNewContext(source, context);
+  const dice = context.window.createDice(kit.doc, kit.win);
+  let answer;
+  const offered = dice.offer({kind: "rules", run: () => new Promise(resolve => { answer = resolve; })});
+  kit.fire(kit.nodes["dice-throw"], "click", {});
+  await new Promise(setImmediate);
+  now = 150;
+  kit.fire(kit.nodes["dice-close"], "click", {});
+  assert.equal(dice.phase(), "flying", "ikinci tık pencereyi kapatmaz");
+  now = 900;
+  kit.fire(kit.nodes["dice-close"], "click", {});
+  assert.equal(dice.phase(), "closed", "bilerek Gizle hâlâ çalışır");
+  // Cevap pencere kapandıktan sonra gelir: yakalanmamış hata olursa node testi düşürür.
+  answer({success: true, roll: {die: 14, modifier: 1, total: 15, dc: 10}});
+  await offered;
+  await new Promise(setImmediate);
+});
+
 test("fare: ikinci bir işaretçi ya da sağ tuş sürüklemeyi başlatmaz; iptal zarı geri koyar", () => {
   const kit = fakeStage();
   const context = {window: {}, document: kit.doc, performance: {now: () => 0}, Math, Promise, setTimeout, clearTimeout,
