@@ -23,6 +23,29 @@ jobs:
       - name: private/, .env, .sqlite/.db, ses kayıtları repoda olmamalı
         run: python3 tools/check_forbidden_files.py
 
+  lint:
+    name: Lint (ruff + eslint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: ruff (lint + format kontrolü)
+        run: |
+          pip install "ruff==0.16.9"
+          ruff check .
+          ruff format --check .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: eslint (hafif JS kontrolü)
+        run: |
+          npm ci
+          npm run lint:js
+
   assets:
     name: Asset lisans kaydı (uyarı)
     runs-on: ubuntu-latest

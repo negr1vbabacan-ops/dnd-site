@@ -1,5 +1,12 @@
 # Değişiklik kaydı
 
+## 2026-12-21 · Kod envanteri ve linter
+
+- **Envanter:** `docs/KOD-ENVANTERI.md` — ekranlar, rotalar, tablolar, DM modülleri, model çağrıları, state sahipleri, testler, keep/fix/refactor/defer/delete/unknown etiketli backlog ve `room_app.py` bölünme planı.
+- **Linter:** `ruff.toml` (lint + format), `eslint.config.mjs` + `package.json` (yalnız dev aracı), CI'da yeni "Lint" işi. Toplu biçimlendirme ayrı commit; `.git-blame-ignore-revs`.
+- **Temizlik:** ölü `split_narration_sentences` ve olmayan `room-hud.js` rotası silindi; pydantic istek modelleri `room_models.py`'ye taşındı; kullanılmayan importlar temizlendi. Davranış değişmedi.
+- `world_pack.json` yeniden üretildi (kaynak özetleri biçimlendirmeyle değişti).
+
 ## 2026-12-21 · Metrik paneli ve 20 golden conversation testi
 
 - **Metrik paneli:** `python -B tools/metrics_panel.py` — `PLAYTEST_LOGS/dm_turns.jsonl` ve `events.jsonl`'dan p50/p95 (komut, ilk DM metni, DM tamamlanma, TTS hazır, STT, söz kesme), sağlayıcı/şablona düşme, dm_audit red, tekrar ve hata oranları; yerel HTML `PLAYTEST_LOGS/metrics/metrics.html` (yalnız DM/sunucu sahibi, sunucu yayınlamaz; oyuncu/DM metni, secret, anahtar yok). Plan eşikleri: komut p95 < 500 ms, DM tamamlanma p95 < 8 s; aşım kırmızı (`--strict` çıkış 1). Diğer eşikler varsayılandır (`THRESHOLDS`).
