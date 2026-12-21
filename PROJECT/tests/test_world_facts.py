@@ -5,7 +5,6 @@ from fractions import Fraction
 
 import ollama_dm
 import world_pack
-from adventure import StoryState  # noqa: F401
 from d20_odds import AttackOdds
 from dm_turn import TurnContext
 
@@ -15,12 +14,13 @@ from game_store import Scene
 def test_ad_gecen_kanon_kaydi_gelir():
     assert [f["ad"] for f in ollama_dm.world_facts("Veyra neden parçalandı?")] == ["Veyra"]
     assert ollama_dm.world_facts("Korvath nasıl bir yer?")[0]["ad"] == "Korvath"
+    assert ollama_dm.world_facts("Ael hâlâ gökte mi?")[0]["ad"] == "Ael"
     assert ollama_dm.world_facts("merhaba") == []
 
 
 def test_dunya_adi_sorusunda_kurucu_uydurulmaz():
     fact = ollama_dm.world_facts("Vaelthar'ın kurucusu kimdi?")[0]
-    assert fact["ad"] == "Vaelthar" and "kayıtlı bir kurucu yoktur" in fact["ozet"]
+    assert fact["ad"] == "Vaelthar" and "kurucusu yok" in fact["ozet"]
 
 
 def test_hicbir_kayit_secret_veya_clue_sizdirmaz():

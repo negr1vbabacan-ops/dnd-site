@@ -63,6 +63,7 @@ Sütunlar: `canon` = `hard` (değişmez, çelişen anlatı reddedilir) veya `sof
 | faith_yildiz | Yıldız Gözlemcileri | | faith | hard | | public | Gerçekleri gökte arar. |
 | faith_atalar | Ataların Yemini | | faith | hard | | public | Ölülerin yaşayanları izlediğini söyler. |
 | faith_sessiz_yol | Sessiz Yol | | faith | hard | | public | Kişinin kendi kaderinden sorumlu olduğunu savunur. |
+| cosmos_vaelthar | Vaelthar | | cosmos | hard | | public | Şehir değil, dünyanın adı. Krallıklar Büyük Kırılma'dan sonra eski kalıntıların çevresinde yükseldi; bilinen tek bir kurucusu yok, adın kökeni de bilinmiyor. |
 | cosmos_ael | Ael | | cosmos | hard | | public | Gökteki beyaz ay. |
 | cosmos_veyra | Veyra | | cosmos | hard | | public | Gökteki altın ay; 1328 yıl önce parçalandı. |
 | era_kirilma | Büyük Kırılma | Kırılma | era | hard | | public | Yıl 0, Veyra'nın parçalanması. |

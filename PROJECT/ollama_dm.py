@@ -218,21 +218,13 @@ def world_facts(text: str, limit: int = 3) -> list[dict]:
     facts = []
     for entry in mod.lookup(text, pack, limit + 3, clues=False):
         names = {
-            mod._stem(t) for label in (entry["name"], *entry["aliases"]) for t in words(label).split() if len(t) > 3
+            mod._stem(t)
+            for label in (entry["name"], *entry["aliases"])
+            for t in words(label).split()
+            if len(t) > 3 or t == words(label)
         }
         if names & tokens and entry["reveal"] == "public":
             facts.append({"ad": entry["name"], "bolge": entry["region"], "ozet": entry["summary"][:260]})
-    if mod._stem("vaelthar") in tokens:
-        facts.insert(
-            0,
-            {
-                "ad": "Vaelthar",
-                "bolge": "",
-                "ozet": f"{pack['era']}, {pack['year']} KS. Veyra'nın parçalandığı Büyük Kırılma'dan sonra krallıklar "
-                "kalıntıların çevresinde yükseldi. Kıtanın adı ve kurucusu halk arasında net değildir; "
-                "kayıtlı bir kurucu yoktur.",
-            },
-        )
     return facts[:limit]
 
 
