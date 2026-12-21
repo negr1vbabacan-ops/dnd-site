@@ -1,0 +1,170 @@
+[
+ {
+  "q": "Saltholm Korvath'a kaç saat uzaklıkta?",
+  "id": "loc_saltholm"
+ },
+ {
+  "q": "Marrowfen nerede, ne kadar uzak?",
+  "id": "loc_marrowfen"
+ },
+ {
+  "q": "Hallwyn Manastırı'na yürüyerek ne kadar?",
+  "id": "loc_hallwyn"
+ },
+ {
+  "q": "Draskeld nasıl bir yer, havası nasıl?",
+  "id": "loc_draskeld"
+ },
+ {
+  "q": "Halcyon Collegium hangi şehirde?",
+  "id": "loc_halcyon"
+ },
+ {
+  "q": "Caelmont neresi?",
+  "id": "loc_caelmont"
+ },
+ {
+  "q": "Veradan'ın başkenti hangisi?",
+  "id": "loc_aurelion"
+ },
+ {
+  "q": "Skarvheim'ın dağ kalesi neresi?",
+  "id": "loc_hrafnvik"
+ },
+ {
+  "q": "Caerwen'in halklar meclisi nerede toplanır?",
+  "id": "loc_lethariel"
+ },
+ {
+  "q": "Mirzahar'ın merkezi neresi?",
+  "id": "loc_marhaal"
+ },
+ {
+  "q": "Drael'in yıkık eski başkenti hangisi?",
+  "id": "loc_ashkeld"
+ },
+ {
+  "q": "Altın Limanlar nerede?",
+  "id": "reg_mirzahar"
+ },
+ {
+  "q": "Severin Vask kim?",
+  "id": "npc_severin_vask"
+ },
+ {
+  "q": "Tuz Ortaklığı'nın defter ustası kimdir?",
+  "id": "npc_severin_vask"
+ },
+ {
+  "q": "Korvath'ın kapı çancısı kim?",
+  "id": "npc_orrin_pike"
+ },
+ {
+  "q": "Tuz Ortaklığı delegesi kim?",
+  "id": "npc_orrell"
+ },
+ {
+  "q": "Tuz Ortaklığı ne yapar?",
+  "id": "fac_tuz"
+ },
+ {
+  "q": "Tollrest ne zaman kutlanır?",
+  "id": "fest_tollrest"
+ },
+ {
+  "q": "Longquiet kaç gün sürer?",
+  "id": "fest_longquiet"
+ },
+ {
+  "q": "Sealfast hangi ayda?",
+  "id": "fest_sealfast"
+ },
+ {
+  "q": "Hollowtide hangi ayda ve nerede?",
+  "id": "fest_hollowtide"
+ },
+ {
+  "q": "Yılın ilk ayı hangisi?",
+  "id": "cal_01"
+ },
+ {
+  "q": "Frostwake hangi mevsim?",
+  "id": "cal_01"
+ },
+ {
+  "q": "Saltwind hangi mevsimin ayı?",
+  "id": "cal_12"
+ },
+ {
+  "q": "Ael nedir?",
+  "id": "cosmos_ael"
+ },
+ {
+  "q": "Veyra'ya ne oldu?",
+  "id": "cosmos_veyra"
+ },
+ {
+  "q": "Büyük Kırılma ne zaman oldu?",
+  "id": "era_kirilma"
+ },
+ {
+  "q": "Solan Taçlar Çağı ne zaman başladı?",
+  "id": "era_solan"
+ },
+ {
+  "q": "Ayrılık Çağı hangi yıllar?",
+  "id": "era_ayrilik"
+ },
+ {
+  "q": "Küller Çağı kaç yıl sürdü?",
+  "id": "era_kuller"
+ },
+ {
+  "q": "Altın Taç Kilisesi ne öğretir?",
+  "id": "faith_altin_tac"
+ },
+ {
+  "q": "Köklerin Öğretisi neye inanır?",
+  "id": "faith_kokler"
+ },
+ {
+  "q": "Yıldız Gözlemcileri gerçeği nerede arar?",
+  "id": "faith_yildiz"
+ },
+ {
+  "q": "Ataların Yemini neyi savunur?",
+  "id": "faith_atalar"
+ },
+ {
+  "q": "Sessiz Yol'un inancı ne?",
+  "id": "faith_sessiz_yol"
+ },
+ {
+  "q": "Ashkin kimdir?",
+  "id": "people_ashkin"
+ },
+ {
+  "q": "Sovrel kaç mark eder?",
+  "id": "cur_sovrel"
+ },
+ {
+  "q": "Mark kaç chime eder?",
+  "id": "cur_mark"
+ },
+ {
+  "q": "Stillgard hangi bölgede?",
+  "id": "loc_stillgard"
+ },
+ {
+  "q": "Hollowspire nedir?",
+  "id": "loc_hollowspire"
+ },
+ {
+  "q": "Soy Tanıkları nerede çalışır?",
+  "id": "fac_soy_taniklari"
+ },
+ {
+  "q": "Slips neresi?",
+  "id": "loc_slips"
+ }
+]

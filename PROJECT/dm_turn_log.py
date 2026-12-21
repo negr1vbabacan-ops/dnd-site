@@ -30,6 +30,8 @@ from threading import Lock
 from time import perf_counter
 from uuid import uuid4
 
+from dm_audit import AUDIT_LISTENER
+
 LOG = logging.getLogger("vaelthar.dm_turns")
 
 #: Depo kökündeki yerel kayıt klasörü (``.gitignore``: ``PLAYTEST_LOGS/``).
@@ -127,6 +129,12 @@ class _Turn:
     def metric(self, item: dict) -> None:
         self.metrics.append(item)
 
+    def audit_event(self, event: dict) -> None:
+        """DM çıktı denetimi (dm_audit): yalnız tür ve aşama, ham metin yok."""
+        audit = self.row.setdefault("audit", {"retried": False, "fallback": False, "kinds": []})
+        audit["retried" if event.get("stage") == "retry" else "fallback"] = True
+        audit["kinds"] = sorted(set(audit["kinds"]) | set(event.get("kinds", ())))
+
     def used(self, provider, model, skipped) -> None:
         self.row["provider"] = provider
         self.row["model"] = model
@@ -218,12 +226,14 @@ def record_turns(decide, log: TurnLog, *, configured: str = "local"):
                 if previous is not None:
                     previous(provider, model, skipped)
             used_token = used_listener.set(used)
+        audit_token = AUDIT_LISTENER.set(record.audit_event)
         try:
             decision = decide(turn)
         except Exception as error:
             log.write(record.finish(outcome="error", error=error))
             raise
         finally:
+            AUDIT_LISTENER.reset(audit_token)
             if used_token is not None:
                 used_listener.reset(used_token)
             _CURRENT.reset(token)
@@ -273,6 +283,8 @@ def summarize(rows) -> dict:
         "retried_turns": sum(1 for row in rows if (row.get("attempts") or 1) > 1),
         "errors": errors,
         "paid_usage_turns": sum(1 for row in rows if row.get("paid_usage")),
+        "audit_retried_turns": sum(1 for row in rows if (row.get("audit") or {}).get("retried")),
+        "audit_fallback_turns": sum(1 for row in rows if (row.get("audit") or {}).get("fallback")),
     }
 
 

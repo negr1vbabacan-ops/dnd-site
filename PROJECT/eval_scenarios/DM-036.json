@@ -1,0 +1,17 @@
+{
+  "id": "DM-036",
+  "title": "Uydurma özel ad denetimi: iki hatada güvenli şablon",
+  "category": "audit",
+  "player_prompt": "Geçidin ağzına bakıyorum.",
+  "opening": "Yağmur geçidin taşlarını döveliyor.",
+  "public_output": "Brakkar sisin içinden çıkıp sana doğru yürüyor.",
+  "model_reply": {
+    "narration": "Brakkar sisin içinden çıkıp sana doğru yürüyor.",
+    "intent": "action",
+    "target_id": null,
+    "allow_attack": false
+  },
+  "expect": {
+    "fallback": true
+  }
+}

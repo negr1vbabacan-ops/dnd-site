@@ -1,5 +1,13 @@
 # Değişiklik kaydı
 
+## 2026-12-21 · DM uydurma sayı, olay ve isim denetimi (yol haritası 3.9–3.11)
+
+- **Canonical world pack (YH12):** `WORLDS/vaelthar/CANON.md` (oyuncuya açık, elle yazılan tek tablo) + `PUBLIC_LORE.md` + `v4_world_lore.py` + `NPC_PROFILES.json` + sahne kişilerinden `python tools/build_world_pack.py` ile `world_pack.json` üretilir (kararlı id, `hard|soft` canon, `public|clue` reveal, `world_version`). Aynı id'de farklı bölge, ad çakışması, hard kayıtta emekli/sır sözcük, PUBLIC_LORE merkez/yıl çelişkisi üretimi durdurur. Sır ve emekli adlar pakete yazılmaz (`eval_adapter` tek kaynak).
+- **Lore doğruluk testi:** 42 elle yazılmış soru (`eval_audit/lore_qa.json`); doğru kayıt hepsinde ilk üçte, 35'inde birinci.
+- **DM çıktı denetimi (`dm_audit.py`):** `make_dm` içinde yayından önce: olay kaynağında olmayan mekanik sayı (digit ve yazıyla), çözülmemiş zar/saldırı sonucu iddiası, lore dizininde ve bağlamda olmayan özel ad (ipucu kapılı adlar yalnız bağlamda), secret/Velutan/emekli ad. İlk hatada notla bir kez yeniden üretir; ikinci hatada `local_dm` güvenli şablonu (`fallback=True`). Menü yok, serbest eylem ve atmosfer serbest.
+- **Ölçüm:** `python tools/dm_audit_eval.py` — 33 temiz yaratıcı anlatımda 0 yanlış pozitif, 24 uydurma örnekte 24 yakalama (derlem küçük; gerçek oturumdan büyütülmeli). Tur günlüğüne yalnız tür (`audit.retried/fallback/kinds`), ham metin yok.
+- Yeni eval senaryoları DM-036..038; `tools/dm_eval_smoke.py` `expect.fallback` destekler.
+
 ## 2026-12-21 · Otomatik uçtan uca oyun testi (`tools/e2e_play.py`)
 
 Gerçek Chromium'da iki sanal oyuncu masaya girer; yazılı/sesli girdi (sahte mikrofon + sahte STT, bozuk yazım varyantları), zar, OOC, saldırı, DM sesi oynat/duraklat/devam/tekrar/sessiz, Space/Esc metin atlama, söz kesme, 6 çözünürlükte sığma ve öğe çakışması, konsol/HTTP hataları, DM sırrı sızıntısı. Çıktı: `PLAYTEST_LOGS/e2e/<zaman>-<mod>/report.html|md|json` (sürüm, süre, ekran görüntüsü, nesnel puan kartı, "kullanıcı oynayarak bakacak" listesi).

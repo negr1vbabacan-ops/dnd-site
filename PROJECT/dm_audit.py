@@ -1,0 +1,262 @@
+"""DM çıktı denetimi (yol haritası 3.9–3.11): yayından önce uydurma mekanik sayı, olay sonucu,
+özel isim ve secret sızıntısı yakalar.
+
+Tasarım ilkesi: menü yok, oyuncu hayal gücünü kullanır, DM serbest eylemi kabul eder. Bu yüzden
+denetim **yalnız** şunları reddeder: (1) olay kaynağında olmayan mekanik sayı (hasar, DC, zar),
+(2) sunucunun henüz çözmediği zar/saldırı sonucu iddiası, (3) lore dizininde ve bağlamda
+olmayan özel ad, (4) secret/Velutan/emekli ad. Atmosfer, duyu, mecaz ve sıradan sayılar
+("üç gün önce") serbesttir; yanlış pozitif oranı ``tools/dm_audit_eval.py`` ile ölçülür.
+"""
+
+from __future__ import annotations
+
+from contextvars import ContextVar
+from dataclasses import dataclass
+import json
+import logging
+import re
+
+import eval_adapter
+from reflex import words
+
+LOG = logging.getLogger("vaelthar.dm_audit")
+
+#: ``listener(event: dict)``; dm_turn_log turun kaydına yazar. Ham metin taşımaz, yalnız tür.
+AUDIT_LISTENER: ContextVar = ContextVar("dm_audit_listener", default=None)
+
+_ONES = {"sifir": 0, "bir": 1, "iki": 2, "uc": 3, "dort": 4, "bes": 5, "alti": 6, "yedi": 7, "sekiz": 8, "dokuz": 9}
+_TENS = {"on": 10, "yirmi": 20, "otuz": 30, "kirk": 40, "elli": 50, "altmis": 60, "yetmis": 70, "seksen": 80,
+         "doksan": 90}
+NUMBER = rf"(?:\d+|(?:(?:{'|'.join(_TENS)})\s+)?(?:{'|'.join(_ONES)})|{'|'.join(_TENS)}|yuz)"
+_MECH_NOUN = (r"(?:hasar\w*|zarar\w*|can puan\w*|can\b|hp\b|yara puan\w*|vurus puan\w*|puan\w*)")
+_MECH_LABEL = (r"(?:dc|zorluk(?: sinifi| derecesi)?|zirh sinifi|ac|zar\w*|sonuc\w*|toplam\w*|"
+               r"isabet(?: zari)?|bonus|modifier|saldiri zari)")
+
+#: "12 hasar", "on iki puan hasar"
+_NUM_BEFORE = re.compile(rf"\b({NUMBER})\s+(?:puan\s+)?{_MECH_NOUN}")
+#: "DC 15", "zar: 17", "toplam on dokuz"
+_NUM_AFTER = re.compile(rf"\b{_MECH_LABEL}\s*(?:[:=]|olarak|geldi|tuttu|attin|atti|attiniz)?\s*({NUMBER})\b")
+_DIE = re.compile(r"\bd(?:4|6|8|10|12|20|100)\b|\bnat(?:ural)? ?(?:20|1)\b|\b\d+\s*[+\-]\s*\d+\s*=\s*\d+")
+
+#: Sunucunun henüz çözmediği olay sonuçlarını kesin diye anlatan kalıplar (ikinci tekil/ iddia).
+_EVENT_CLAIM = re.compile(
+    r"\b(?:isabet\s+ettin|isabet\s+ettiniz|iskaladin|iskaladiniz|hedefi\s+(?:bulamadin|ucurdun)|"
+    r"kritik\s+(?:vurus|isabet|basari)\w*|dogal\s+(?:20|yirmi)|dogal\s+(?:1|bir)\b|"
+    r"zarin\w*\s+(?:\w+\s+){0,3}(?:geldi|tuttu|yetti|yetmedi)|"
+    r"kontrol\w*\s+(?:basarili|basarisiz)|basardin|basaramadin|basarisiz\s+oldun)\b")
+_SUCCESS_CLAIM = re.compile(r"\b(?:basardin|isabet\s+ettin|kontrol\w*\s+basarili)\b")
+_FAILURE_CLAIM = re.compile(r"\b(?:basaramadin|iskaladin|basarisiz\s+oldun|kontrol\w*\s+basarisiz)\b")
+
+_CAP = r"A-ZÇĞİÖŞÜ"
+_LOW = r"a-zçğıöşü"
+_TOKEN = re.compile(rf"[{_CAP}][\w'’\-]*")
+_ALLOWED_CAPS = {"d", "dm", "ooc", "ai", "ks", "dc", "hp", "ac"}
+#: Türkçede başlangıç ünsüz kümesi/çift ünsüz/w-x-q gibi yabancı kalıplar: sentez ad şüphesi.
+_FANTASY = re.compile(r"[wxq]|th|ck|ae|sch|^[bcdfgkprstvz][rl]|^s[kptmn]|^sh")
+_COMMON_LOAN = {"kral", "kralice", "prens", "prenses", "tren", "grup", "plan", "stres", "spor", "trafik", "stil", "slayt",
+                "drama", "dram", "grafik", "kriz", "kredi", "klan", "brans", "program", "proje", "sprey", "trompet",
+                "tribun", "gri", "kristal", "kristalize", "kral", "tren", "tuz", "sis", "taslak", "tas"}
+
+
+@dataclass(frozen=True)
+class Issue:
+    kind: str      # mechanic_number | event_claim | unknown_name | secret_leak
+    detail: str    # günlüğe yalnız tür yazılır; ayrıntı yeniden deneme notunda kullanılır
+
+    def __str__(self):
+        return f"{self.kind}:{self.detail}"
+
+
+def _to_int(token: str) -> int | None:
+    token = token.strip()
+    if token.isdigit():
+        return int(token)
+    if token == "yuz":
+        return 100
+    total, parts = 0, token.split()
+    for part in parts:
+        if part in _TENS:
+            total += _TENS[part]
+        elif part in _ONES:
+            total += _ONES[part]
+        else:
+            return None
+    return total
+
+
+def _context_blob(turn) -> str:
+    """Bağlamdaki tüm düz metin: oyuncu sözü, diyalog, hafıza, karakter, bağlam JSON'u."""
+    parts = [getattr(turn, "action", "") or ""]
+    parts += [text for _, text in getattr(turn, "recent_dialogue", ()) or ()]
+    parts += [record.content for record in getattr(turn, "memories", ()) or () if hasattr(record, "content")]
+    parts += list(getattr(turn, "ooc_notes", ()) or ())
+    for field in ("player_character", "v4_public_context", "character_memory", "npc_context", "table_safety"):
+        value = getattr(turn, field, None)
+        if value:
+            parts.append(json.dumps(value, ensure_ascii=False, default=str))
+    try:
+        for entity in turn.entities():
+            parts.append(" ".join((entity.name, *entity.aliases, entity.state)))
+    except Exception:  # noqa: BLE001 - sahnesiz bağlam denetimi düşürmesin
+        pass
+    odds = getattr(turn, "attack_odds", None)
+    if odds is not None:
+        parts.append(f"{odds.hit} {odds.critical}" if hasattr(odds, "critical") else str(odds))
+    return " ".join(parts)
+
+
+def allowed_numbers(turn) -> set[int]:
+    blob = _context_blob(turn)
+    found = {int(n) for n in re.findall(r"\d+", blob)}
+    folded = words(blob)
+    for match in re.finditer(NUMBER, folded):
+        value = _to_int(match.group(0))
+        if value is not None:
+            found.add(value)
+    return found
+
+
+def mechanic_numbers(text: str, allowed: set[int]) -> list[Issue]:
+    plain = words(text)
+    issues = []
+    for pattern in (_NUM_BEFORE, _NUM_AFTER):
+        for match in pattern.finditer(plain):
+            value = _to_int(match.group(1))
+            if value is not None and value not in allowed:
+                issues.append(Issue("mechanic_number", match.group(0)))
+    for match in _DIE.finditer(plain):
+        issues.append(Issue("mechanic_number", match.group(0)))
+    return issues
+
+
+def event_claims(text: str, turn) -> list[Issue]:
+    plain = words(text)
+    resolved = getattr(turn, "resolved_check", None)
+    issues = []
+    for match in _EVENT_CLAIM.finditer(plain):
+        claim = match.group(0)
+        if resolved is not None:
+            same = (_SUCCESS_CLAIM.search(claim) is not None) == bool(resolved.get("success"))
+            if (_SUCCESS_CLAIM.search(claim) or _FAILURE_CLAIM.search(claim)) and same:
+                continue
+        issues.append(Issue("event_claim", claim))
+    return issues
+
+
+# --- özel isimler -------------------------------------------------------------------------
+
+def _stems(label: str) -> set[str]:
+    return {t for t in words(label).split() if len(t) > 1}
+
+
+class NameIndex:
+    """Lore paketi + sahne bağlamı. ``clue`` kayıtlar yalnız bağlamda geçtiyse serbesttir."""
+
+    def __init__(self, pack: dict | None):
+        self.public: set[str] = set()
+        self.clue: dict[str, set[str]] = {}
+        for entry in (pack or {}).get("entries", ()):
+            names = [entry["name"], *entry["aliases"]]
+            stems = set().union(*(_stems(n) for n in names))
+            if entry["reveal"] == "public":
+                self.public |= stems
+            else:
+                for stem in stems:
+                    self.clue.setdefault(stem, set()).add(entry["id"])
+
+    def known(self, token: str, context: set[str]) -> bool:
+        if token in context or token in self.public or token in _COMMON_LOAN:
+            return True
+        # Ek apostrofsuz yazıldıysa ("Selmaya"): bilinen ≥4 harfli kök önek olabilir.
+        return any(len(k) >= 4 and token.startswith(k) for k in self.public | context)
+
+
+def _sentence_initial(text: str, start: int) -> bool:
+    head = text[:start].rstrip(" ")
+    if not head or head[-1] in "“«\"‘—–:\n":
+        return True  # alıntı/ diyalog başı da yeni cümledir
+    return head.rstrip("”»\"’)")[-1:] in {"", ".", "!", "?", "…"}
+
+
+def proper_names(text: str) -> list[tuple[str, bool]]:
+    """(ad, cümle_başı_mı) çiftleri. Apostrofla ayrılan ek atılır."""
+    found = []
+    for match in _TOKEN.finditer(text):
+        raw = re.split(r"['’]", match.group(0))[0].strip("-")
+        if len(raw) < 2 or raw.lower() in _ALLOWED_CAPS or raw.isupper():
+            continue
+        found.append((raw, _sentence_initial(text, match.start()), "'" in match.group(0) or "’" in match.group(0)))
+    return [(name, initial, apos) for name, initial, apos in found]
+
+
+def unknown_names(text: str, turn, index: NameIndex) -> list[Issue]:
+    context = {t for t in words(_context_blob(turn)).split()}
+    issues = []
+    for name, initial, apostrophe in proper_names(text):
+        token = words(name)
+        if not token or " " in token:
+            continue
+        if token in index.clue and token not in index.public and token not in context:
+            issues.append(Issue("unknown_name", name))  # ipucu kapılı ad: bağlamda geçmeden anılamaz
+            continue
+        if index.known(token, context):
+            continue
+        if initial and not apostrophe and not _FANTASY.search(token):
+            continue  # cümle başındaki sıradan sözcük (Sis, Yağmur, Kapı)
+        issues.append(Issue("unknown_name", name))
+    return issues
+
+
+def secret_leaks(text: str, pack: dict | None = None) -> list[Issue]:
+    issues = [Issue("secret_leak", item) for item in eval_adapter.check_player_text(text)]
+    return issues
+
+
+# --- ana giriş ----------------------------------------------------------------------------
+
+_PACK = {"loaded": False, "pack": None, "index": None}
+
+
+def pack_and_index():
+    if not _PACK["loaded"]:
+        _PACK["loaded"] = True
+        try:
+            import world_pack
+            _PACK["pack"] = world_pack.load_pack()
+            _PACK["index"] = NameIndex(_PACK["pack"])
+        except Exception as error:  # noqa: BLE001 - paket bozuksa ad denetimi kapanır, sızıntı/sayı sürer
+            LOG.error("world_pack yüklenemedi, ad denetimi kapalı: %s", error)
+    return _PACK["pack"], _PACK["index"]
+
+
+def audit(text: str, turn, *, pack: dict | None = None, index: NameIndex | None = None) -> list[Issue]:
+    """Anlatım metni için sorun listesi; boş liste = yayınlanabilir."""
+    if pack is None and index is None:
+        pack, index = pack_and_index()
+    issues = secret_leaks(text, pack)
+    issues += mechanic_numbers(text, allowed_numbers(turn))
+    issues += event_claims(text, turn)
+    if index is not None:
+        issues += unknown_names(text, turn, index)
+    return issues
+
+
+def retry_note(issues) -> str:
+    kinds = {i.kind for i in issues}
+    parts = ["Önceki yanıt denetimden geçmedi."]
+    if "mechanic_number" in kinds:
+        parts.append("Hasar, DC, zar veya toplam gibi sayı yazma; sonucu sunucu çözer.")
+    if "event_claim" in kinds:
+        parts.append("Zar veya saldırı sonucunu kesinleşmiş gibi anlatma; yalnız gerilimi ve hazırlığı ver.")
+    if "unknown_name" in kinds:
+        names = ", ".join(sorted({i.detail for i in issues if i.kind == "unknown_name"})[:3])
+        parts.append(f"Kayıtta olmayan özel ad uydurma ({names}); yalnız sahnedeki kişileri ve bilinen yerleri an.")
+    if "secret_leak" in kinds:
+        parts.append("Gizli bilgi verme.")
+    return " ".join(parts)
+
+
+def emit(event: dict) -> None:
+    listener = AUDIT_LISTENER.get()
+    if listener is not None:
+        listener(event)
