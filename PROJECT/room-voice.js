@@ -25,6 +25,8 @@
   let interruptedThrough = 0;
   let activeFloorPath = null;
   let partTimer = null;
+  let paused = false;        // DM sesi duraklatıldı: parça bellekte, konum korunur
+  let pendingPlay = null;    // duraklatma, parça henüz başlamadan geldiyse sürdürünce başlar
   let unlocked = false;
   let wsActive = false;
   const prefetched = new Map();
@@ -148,9 +150,61 @@
     if (narrating) narrationStatus.textContent = message;
     narrationStop.hidden = true;
     narrating = null;
+    paused = false;
+    pendingPlay = null;
+    syncToggle();
     status.textContent = message;
     render();
   }
+
+  // Tek düğme: çalarken duraklatır, duraklatılmışken kaldığı yerden sürdürür (parça konumu korunur).
+  function syncToggle() {
+    const label = paused ? "DM sesini sürdür" : "DM’i duraklat";
+    narrationStop.setAttribute?.("aria-label", label);
+    narrationStop.setAttribute?.("data-tip", label);
+    narrationStop.setAttribute?.("data-state", paused ? "paused" : "playing");
+    narrationStop.setAttribute?.("aria-pressed", String(paused));
+    const hidden = narrationStop.querySelector?.(".sr-only");
+    if (hidden) hidden.textContent = label;
+  }
+
+  function armWatch(run) {
+    if (generation !== run) return;
+    clearTimeout(partTimer);
+    partTimer = setTimeout(() => {
+      if (generation === run) stop("Ses zaman aşımına uğradı. Son DM yanıtını yeniden dinle.");
+    }, 30000);
+  }
+
+  function pauseNarration() {
+    if (narrating === null || !audio || paused) return;
+    paused = true;
+    clearTimeout(partTimer);
+    try { audio.pause(); } catch { /* Duraklatılamadı. */ }
+    narrationStatus.textContent = "DM duraklatıldı. Sürdürmek için oynat düğmesine bas.";
+    syncToggle();
+    render();
+  }
+
+  function resumeNarration() {
+    if (!paused || narrating === null || !audio) return;
+    const run = generation;
+    paused = false;
+    narrationStatus.textContent = "DM konuşuyor.";
+    syncToggle();
+    armWatch(run);
+    const start = pendingPlay ?? (() => audio.play());
+    pendingPlay = null;
+    Promise.resolve().then(start).catch(error => {
+      if (generation !== run) return;
+      stop(error?.name === "NotAllowedError"
+        ? "Tarayıcı sesi bekletti. Son DM yanıtını dinle düğmesine bas."
+        : "Ses açılamadı. Son DM yanıtını yeniden dinlemeyi dene.");
+    });
+    render();
+  }
+
+  function toggleNarration() { if (paused) resumeNarration(); else pauseNarration(); }
 
   async function waitForFloor(path, run, after) {
     const listener = new AbortController();
@@ -189,13 +243,7 @@
     audio = clip;
     narrationStatus.textContent = partIndex === 0 ? "DM sesi hazırlanıyor…" : "DM konuşuyor.";
     // A prefetch or a media load can hang without firing error or ended.
-    const watch = () => {
-      if (generation !== run) return;
-      clearTimeout(partTimer);
-      partTimer = setTimeout(() => {
-        if (generation === run) stop("Ses zaman aşımına uğradı. Son DM yanıtını yeniden dinle.");
-      }, 30000);
-    };
+    const watch = () => { if (!paused) armWatch(run); };
     watch();
     clip.onwaiting = watch;
     clip.onplaying = () => {
@@ -228,6 +276,11 @@
     }
     try {
       clip.src = resolvedUrl;
+      if (paused) {
+        // Parça yüklenirken duraklatıldı: sürdürülünce baştan başlar.
+        pendingPlay = () => clip.play();
+        return;
+      }
       await clip.play();
     } catch (error) {
       unavailable(error);
@@ -245,6 +298,7 @@
     interruptedThrough = Math.max(interruptedThrough, id);
     activeFloorPath = url.slice(0, url.lastIndexOf("/narration/"));
     narrationStop.hidden = false;
+    syncToggle();
     playPart(message, 0, run);
     if (!wsActive) waitForFloor(activeFloorPath, run, floor);
     render();
@@ -287,7 +341,7 @@
     if (!playButton.disabled) playLine(0, ++generation);
   });
   stopButton.addEventListener("click", () => stop("Ses kesildi."));
-  narrationStop.addEventListener("click", () => stop("Ses kesildi."));
+  narrationStop.addEventListener("click", toggleNarration);
   // Hoparlör ikonu: DM sesini kapatır/açar (Ses seçenekleri'ndeki kutuyla aynı ayar).
   const narrationMute = find("narration-mute");
   function syncNarrationMute() {
@@ -389,6 +443,8 @@
       playNarration({ id: spoken.id, url: path + "/narration/" + spoken.id + ".wav", parts: narrationParts });
     },
     interrupt() { if (audio) stop("Ses kesildi."); },
+    toggle: toggleNarration,
+    get paused() { return paused; },
     // Söz kesme testi için: sunucuya gitmeden, DM sesi gibi `playing` sayılan bir test sesi çalar.
     async playTest(ms = 7000) {
       stop();
@@ -415,6 +471,7 @@
       narrationPlayer.onerror = () => { if (generation === run) stop("Test sesi açılamadı."); };
       narrationStatus.textContent = "Söz kesme testi: test sesi çalıyor.";
       narrationStop.hidden = false;
+      syncToggle();
       narrationPlayer.src = url;
       try { await narrationPlayer.play(); } catch { if (generation === run) stop("Test sesi açılamadı."); }
       setTimeout(() => URL.revokeObjectURL(url), ms + 5000);

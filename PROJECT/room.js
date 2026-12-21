@@ -546,6 +546,38 @@ function renderOoc(scene) {
   byId("ooc-chip")?.setAttribute("aria-pressed", String(Boolean(panel?.open)));
 }
 
+/* Anlatı metni: akış sürerken "Tümünü göster", Space ve Esc metni hemen tamamlar. Metin
+   tamamsa hiçbir tıklama ya da tuş yutulmaz. "Metni anında göster" ayarı kalıcıdır. */
+let proseInstant = false;
+try { proseInstant = localStorage.getItem("vaelthar:prose-instant") === "1"; } catch { proseInstant = false; }
+function skipProse() {
+  const done = Boolean(window.roomProse?.skip(byId("scene-narration")));
+  if (done) byId("prose-skip").hidden = true;
+  return done;
+}
+{
+  const toggle = byId("prose-instant");
+  if (toggle) {
+    toggle.checked = proseInstant;
+    toggle.addEventListener("change", () => {
+      proseInstant = toggle.checked;
+      try { localStorage.setItem("vaelthar:prose-instant", proseInstant ? "1" : "0"); } catch { /* Private mode. */ }
+      if (proseInstant) skipProse();
+    });
+  }
+  byId("prose-skip")?.addEventListener("click", () => { skipProse(); });
+  byId("scene-narration")?.addEventListener("click", () => { skipProse(); });
+  document.addEventListener("keydown", event => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key !== " " && event.key !== "Escape") return;
+    if (roomDice?.isOpen()) return;
+    const target = event.target;
+    const typing = target?.closest?.("input, textarea, select, button, summary, a, [contenteditable='true']");
+    if (typing && event.key === " ") return;
+    if (skipProse() && event.key === " ") event.preventDefault();
+  });
+}
+
 const journal = window.createJournal?.(request, () => seatOf(state));
 const lobby = window.createLobby?.(request, () => refresh());
 const dmBoard = window.createDmBoard?.(request, null);
@@ -617,7 +649,11 @@ function render() {
   const narrationText = latestNarration?.text || "DM anlatımı burada görünecek.";
   if (byId("scene-narration").dataset.raw !== narrationText) {
     // Epik metin: paragraflar, yumuşak vurgu, kelime kelime belirme (atlanabilir).
-    if (window.roomProse) window.roomProse.render(byId("scene-narration"), narrationText);
+    if (window.roomProse) window.roomProse.render(byId("scene-narration"), narrationText, {
+      animate: !proseInstant,
+      onStart: () => { byId("prose-skip").hidden = false; },
+      onDone: () => { byId("prose-skip").hidden = true; },
+    });
     else { byId("scene-narration").textContent = narrationText; reveal(byId("scene-narration")); }
     byId("scene-narration").dataset.raw = narrationText;
   }

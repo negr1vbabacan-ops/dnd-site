@@ -39,6 +39,19 @@
     return out;
   }
 
+  /* Paragrafın görsel türü: konuşma (diyalog), aksiyon (kısa vuruş ya da vurgu ağırlıklı)
+     veya sahne (çevre betimi). Yalnız sunum; metin değişmez. */
+  function kindOf(segs) {
+    const total = segs.reduce((sum, seg) => sum + seg.text.length, 0);
+    if (!total) return "scene";
+    const sum = kind => segs.filter(seg => seg.kind === kind).reduce((n, seg) => n + seg.text.length, 0);
+    const say = sum("say");
+    const first = segs[0];
+    if (say / total >= .5 || (first.kind === "say" && say / total >= .3) || /^\s*[—–-]\s*\S/.test(first.text) && first.kind === "plain") return "dialogue";
+    if (sum("em") / total >= .6 || (total <= 110 && !say)) return "action";
+    return "scene";
+  }
+
   /* Her kelimenin gecikmesi (ms). Toplam süre BUDGET_MS'i geçmez; kısa metin hızlı, uzun metin sıkışık. */
   function delays(counts) {
     const words = counts.reduce((sum, count) => sum + count, 0);
@@ -55,17 +68,34 @@
     return out;
   }
 
+  const pending = new WeakMap();   // container -> { timer, onDone }
+
+  function finishReveal(container) {
+    const entry = pending.get(container);
+    if (!entry) return false;
+    clearTimeout(entry.timer);
+    pending.delete(container);
+    container.classList.remove("revealing");
+    entry.onDone?.();
+    return true;
+  }
+
+  /* Belirme sürüyor mu (kelimeler hâlâ geliyor)? */
+  function isRevealing(container) { return pending.has(container); }
+
   function render(container, text, options = {}) {
+    finishReveal(container);
     const doc = container.ownerDocument;
     const parts = paragraphs(text).map(segments);
     const counts = parts.map(list => list.reduce((sum, seg) => sum + seg.text.split(/\s+/).filter(Boolean).length, 0));
     const plan = delays(counts);
+    const animate = options.animate !== false;
     container.dataset.raw = String(text || "");
     container.classList.remove("skip");
-    container.classList.toggle("animate", options.animate !== false);
+    container.classList.toggle("animate", animate);
     const nodes = parts.map((list, paragraphIndex) => {
       const p = doc.createElement("p");
-      p.className = "prose-p";
+      p.className = "prose-p is-" + kindOf(list);
       let word = 0;
       for (const seg of list) {
         const holder = seg.kind === "plain" ? p : doc.createElement("span");
@@ -89,9 +119,25 @@
     container.classList.remove("reveal");
     void container.offsetWidth;
     container.classList.add("reveal");
+    if (animate && nodes.length) {
+      const lastWord = plan.flat().at(-1) || 0;
+      container.classList.add("revealing");
+      const timer = setTimeout(() => finishReveal(container), lastWord + 460);
+      pending.set(container, { timer, onDone: options.onDone });
+      options.onStart?.();
+    } else {
+      container.classList.remove("revealing");
+      options.onDone?.();
+    }
   }
 
-  function skip(container) { container.classList.add("skip"); }
+  /* Kalan belirmeyi hemen tamamlar. Belirme sürmüyorsa hiçbir şey yapmaz ve false döner. */
+  function skip(container) {
+    if (!isRevealing(container)) return false;
+    container.classList.add("skip");
+    finishReveal(container);
+    return true;
+  }
 
-  window.roomProse = { paragraphs, segments, delays, render, skip, BUDGET_MS };
+  window.roomProse = { paragraphs, segments, kindOf, delays, render, skip, isRevealing, BUDGET_MS };
 })();
