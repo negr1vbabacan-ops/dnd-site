@@ -14,12 +14,13 @@ import httpx
 from dm_turn import Decision
 from fastapi.testclient import TestClient
 from gemini_voice import GeminiVoice
-from voice_output import gemini_voice_choices, gemini_voice_name, playable_wav
+from voice_output import gemini_voice_choices, gemini_voice_name, playable_wav, trim_silence
 
 from game_store import GameStore
 from room_app import create_app
 
-WAV = (Path(__file__).resolve().parents[1] / "audio" / "dm.wav").read_bytes()
+# The room trims TTS padding before serving, so the expected clip is the trimmed sample.
+WAV = trim_silence((Path(__file__).resolve().parents[1] / "audio" / "dm.wav").read_bytes())
 DM = (("dm", "Yağmur yağıyor."),)
 CONFIG = {"GEMINI_API_KEY": "fixture", "VAELTHAR_CHARON": "yes", "VAELTHAR_FREE_TIER": "gemini"}
 

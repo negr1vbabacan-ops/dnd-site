@@ -18,11 +18,12 @@ from unittest.mock import patch
 
 from dm_turn import Decision
 from fastapi.testclient import TestClient
+from voice_output import trim_silence
 
 from game_store import GameStore, Scene
 from room_app import create_app
 
-WAV = (Path(__file__).resolve().parents[1] / "audio" / "dm.wav").read_bytes()
+WAV = trim_silence((Path(__file__).resolve().parents[1] / "audio" / "dm.wav").read_bytes())  # served clips are trimmed
 ORIGIN = {"origin": "http://localhost"}
 
 
