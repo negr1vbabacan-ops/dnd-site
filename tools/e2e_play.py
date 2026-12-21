@@ -558,6 +558,48 @@ def sc_solo(ctx):
     table.close()
 
 
+def sc_return(ctx):
+    """Yenileme, zarda çift tıklama ve öncünün masadan çıkıp kendi koltuğuna dönmesi."""
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    table = Table(browser, server.base, run, players=1)
+    h = table.h
+    table.open()
+    seat = "fetch('/api/state').then(r => r.json()).then(s => s.player)"
+    with run.step("return", "F5 oyuncuyu masada tutar (karakter ekranı açılmaz)", "Dayanıklılık", page=h) as s:
+        before = narration(h)
+        say(h, "Hancıya kuzey kapısını soruyorum.")
+        wait_narration_change(h, before)
+        h.wait_for_timeout(1500)
+        last = narration(h)
+        h.reload()
+        h.wait_for_selector("#scene-narration", state="visible", timeout=10000)
+        h.wait_for_timeout(1500)
+        s.check(not h.is_visible("#creator"), "yenileyince karakter ekranı masayı kapattı")
+        s.check(narration(h) == last, "yenileyince son anlatı kayboldu")
+    with run.step("return", "Fırlat'a çift tıklayınca zar sonucu yine görünür", "Zar/Ses akışı", page=h) as s:
+        say(h, "Insight zarı atmak istiyorum")
+        h.wait_for_selector("#dice-throw", state="visible", timeout=8000)
+        h.dblclick("#dice-throw")
+        h.wait_for_function(
+            "() => /\\d+ \\+ -?\\d+ = \\d+/.test(document.getElementById('dice-result').innerText)", timeout=15000
+        )
+        h.wait_for_selector("#dice-stage", state="hidden", timeout=20000)
+    with run.step("return", "Öncü masadan ayrılıp kendi koltuğuna döner", "Dayanıklılık", page=h) as s:
+        mine = h.evaluate(seat)
+        h.evaluate(
+            "document.getElementById('party-panel').open = true;"
+            "document.getElementById('character-sheet').open = true"
+        )
+        h.click("#party-leave")
+        h.click("#party-leave-yes")
+        h.wait_for_selector("#join-button", state="visible", timeout=10000)
+        h.wait_for_function("() => document.getElementById('code').value !== ''", timeout=5000)
+        h.click("#join-button")
+        h.wait_for_selector("#scene-narration", state="visible", timeout=10000)
+        s.check(h.evaluate(seat) == mine, "öncü başka bir koltuğa oturdu")
+    table.close()
+
+
 def sc_typed(ctx):
     run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
     table = Table(browser, server.base, run)
@@ -1018,6 +1060,7 @@ def sc_data(ctx):
 FAST = [
     sc_lobby,
     sc_solo,
+    sc_return,
     sc_assets,
     sc_typed,
     sc_dice,
