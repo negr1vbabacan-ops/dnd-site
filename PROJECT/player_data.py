@@ -261,7 +261,7 @@ _SCOPE_TABLES = ("adventure_rolls", "adventure_runs", "attack_permissions", "com
                  "rules_auto_checks", "rules_checks", "rules_commands", "rules_encounters", "table_messages",
                  "campaign_deaths", "scenes")
 _WORLD_CAMPAIGN = ("campaign_sessions", "character_backstories", "character_retirements", "clock_session_ticks",
-                   "decision_callbacks", "downtime_choices", "memory_records", "player_bonds", "decisions")
+                   "decision_callbacks", "downtime_choices", "memory_records", "player_bonds", "decisions", "campaign_version_stamps")
 _WORLD_CAMPAIGN_SHORT = ("rules_characters", "rules_score_rolls", "world_advances", "world_clock", "world_events")
 
 
