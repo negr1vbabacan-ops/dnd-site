@@ -737,6 +737,11 @@ main.app:has(#joining:not([hidden])) { padding: 0; }
 .menu-actions .menu-resume { grid-column: 1 / -1; text-align: center; padding: 12px 16px; font-size: 14px; color: var(--primary); border-color: var(--primary-container); }
 .menu-actions .seat-choice { margin: 0; }
 #new-adventure button { grid-column: 1 / -1; min-height: 3rem; font-size: 16px; }
+#saved-tables { max-width: 30rem; }
+#saved-tables h3 { margin: 0 0 8px; font: 600 11px/16px var(--font-label); letter-spacing: .4px; color: var(--on-surface-variant); text-transform: uppercase; }
+#saved-table-list { display: grid; gap: 6px; max-height: 9.5rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+#saved-table-list button { width: 100%; text-align: left; background: transparent; color: var(--on-surface); border-color: var(--line-strong); box-shadow: none; }
+#saved-table-list button:hover { background: var(--surface-high); border-color: var(--primary); }
 #join-form { border-top: 1px solid var(--outline-variant); padding-top: 18px; max-width: 30rem; }
 #join-form .join-row { flex-wrap: nowrap; }
 #join-form input { letter-spacing: .12em; font-weight: 600; }

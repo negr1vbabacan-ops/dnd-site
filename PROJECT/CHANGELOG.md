@@ -9,6 +9,12 @@
 - `entity_mentions` "-la/-le" ekini tanır ("Haydutla pazarlık yapıyorum"). Ölçüm aracı: `tools/npc_scene_eval.py`. Test: `test_npc_cards.py`.
 - İlk canlı ölçümden sonra: üslup kılavuzundaki Selma örneği kaldırıldı (model jesti aynen kopyalıyordu); muhataba bilgi sınırını ve huyunu hatırlatan `speaker_note` eklendi. Soruya yalnız jest gelirse bir kez daha sorulur; sözlü huy üst üste istenmez; figürandan uydurma tanıklık istenmez.
 
+## 2026-12-22 · Yeni macera eski masanın dönüş kodunu silmez
+
+- **Kök neden:** tarayıcı tek bir dönüş kodu tutuyordu; yeni masa eskisinin üstüne yazıyordu. Yanlış yazılan bir oda kodu da kaydı siliyordu.
+- Her masanın kodu ayrı durur (en çok 20); ana menüde "Önceki masaların" listesinden dönülür. Yalnız silinen kampanyanın ya da reddedilen kodun kaydı düşer. Eski kayıt taşınır.
+- Test: `tools/e2e_play.py --only return`. Açık: öncü olmayan oyuncu kendi masasını açarsa eski koltuğuna öncüden alacağı kodla döner.
+
 ## 2026-12-21 · Boş koltuk savaşı kilitlemez
 
 - **Kök neden:** `rules_room.start` davetli her koltuğu inisiyatife koyuyordu; hiç oturulmamış koltuğun sırası bitmiyordu.
