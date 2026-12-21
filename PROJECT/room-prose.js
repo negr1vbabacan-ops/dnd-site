@@ -1,12 +1,12 @@
 /* Epik anlatı metni: DM satırını paragraflara böler, konuşma ve vurguyu yumuşakça ayırır,
    kelimeleri CSS ile sırayla belirtir. Metin DOM'da baştan yerindedir (okuyucu, ses ve
-   arama bozulmaz); belirme yalnız görseldir, en geç ~1,8 sn'de biter ve tıklayınca ya da
+   arama bozulmaz); belirme yalnız görseldir (daktilo gibi kelime kelime), en geç ~9 sn'de biter ve tıklayınca ya da
    tuşa basınca hemen tamamlanır. Metin yalnız textContent ile yazılır. */
 (function () {
   const CHUNK = 230;      // uzun, satır sonsuz metni bu uzunlukta cümle sınırında böler
-  const BUDGET_MS = 1800; // belirmenin toplam üst sınırı
-  const STEP_MS = 34;     // kelime başına en çok gecikme artışı
-  const PARAGRAPH_GAP_MS = 140;
+  const BUDGET_MS = 9000; // belirmenin toplam üst sınırı
+  const STEP_MS = 75;     // kelime başına en çok gecikme artışı
+  const PARAGRAPH_GAP_MS = 260;
 
   /* Satır sonlarında böler; tek parça uzun metni cümle sınırlarında 2-3 cümlelik paragraflara ayırır. */
   function paragraphs(text) {
@@ -122,7 +122,7 @@
     if (animate && nodes.length) {
       const lastWord = plan.flat().at(-1) || 0;
       container.classList.add("revealing");
-      const timer = setTimeout(() => finishReveal(container), lastWord + 460);
+      const timer = setTimeout(() => finishReveal(container), lastWord + 360);
       pending.set(container, { timer, onDone: options.onDone });
       options.onStart?.();
     } else {

@@ -644,3 +644,24 @@ test("oyuncu söz alınca duraklatılmış ses de tamamen kesilir", async () => 
   assert.equal(seat.voice.paused, false);
   assert.equal(seat.voice.playing, false);
 });
+
+test("parça yüklenirken duraklatmak (play AbortError) sesi öldürmez; sürdürünce çalar", async () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  let abort;
+  seat.player.play = function () { return new Promise((_, reject) => { abort = reject; }); };
+  seat.voice.readMessages(path, messages, null);
+  const button = seat.elements.get("narration-stop");
+  button.setAttribute = () => {};
+  seat.events["narration-stopclick"]();
+  abort({ name: "AbortError" });
+  await new Promise(setImmediate);
+  assert.equal(seat.voice.paused, true, "duraklatma korunur");
+  assert.notEqual(button.hidden, true, "düğme kaybolmaz");
+  let played = false;
+  seat.player.play = function () { played = true; return Promise.resolve(); };
+  seat.events["narration-stopclick"]();
+  await new Promise(setImmediate);
+  assert.equal(played, true, "sürdürünce yüklenen parça çalar");
+  assert.equal(seat.voice.paused, false);
+});

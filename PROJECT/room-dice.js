@@ -1,10 +1,13 @@
 /* Sinematik zar (görsel katman). Sonucu her zaman sunucu belirler: oyuncu zarı
    sürükleyip bırakınca asıl istek gider, zar yalnızca o cevabın sayısına iner.
    Hareket (sürükleme, fırlatma, dönme) sonucu hiçbir biçimde etkilemez.
-   Gizli veri yok: ekrana yalnız oyuncunun kendi zarı ve cevabın metni gelir. */
+   Gizli veri yok: ekrana yalnız oyuncunun kendi zarı ve cevabın metni gelir.
+   Zar gerçek bir 3B d20'dir (ikosahedron): canvas'ta yazılım 3B ile çizilir, harici kütüphane yok. */
 (function () {
-  const FLIGHT_MS = 1300;   // en az bu kadar havada kalır, istek daha geç dönerse döner
-  const SETTLE_MS = 460;
+  const FLIGHT_MS = 1500;   // en az bu kadar yuvarlanır, istek daha geç dönerse döner
+  const SETTLE_MS = 720;
+  const GRAVITY = 3200;     // px/sn²: ekran piksel dünyasında zarın yere düşüşü
+  const BOUNCE = .5;        // her sekmede dikey hızın korunan oranı
   const LINGER_MS = 2600;   // sonuç göründükten sonra kendiliğinden kapanma
   const MIN_FLING = 380;    // px/sn: bundan yavaş bırakış "dokunuş" sayılır, varsayılan fırlatış
 
@@ -55,6 +58,87 @@
     };
   }
 
+
+  /* ---- Küçük 3B matematik: vektör [x,y,z], kuaterniyon [x,y,z,w]. Sağ elli: x sağ, y yukarı, z izleyiciye. ---- */
+  const vsub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const vadd = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const vmul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+  const vdot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const vcross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const vlen = a => Math.hypot(a[0], a[1], a[2]);
+  const vunit = a => { const l = vlen(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+  const qmul = (a, b) => [
+    a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+    a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+    a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+    a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+  ];
+  const qnorm = q => { const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1; return [q[0] / l, q[1] / l, q[2] / l, q[3] / l]; };
+  const qaxis = (axis, angle) => { const s = Math.sin(angle / 2), u = vunit(axis); return [u[0] * s, u[1] * s, u[2] * s, Math.cos(angle / 2)]; };
+  function qrotate(q, v) {
+    const u = [q[0], q[1], q[2]];
+    const t = vmul(vcross(u, v), 2);
+    return vadd(vadd(v, vmul(t, q[3])), vcross(u, t));
+  }
+  /* a'yı b'ye çeviren en kısa dönüş. */
+  function qfromto(a, b) {
+    const d = vdot(a, b);
+    if (d < -.999999) {
+      const axis = Math.abs(a[0]) < .9 ? vcross(a, [1, 0, 0]) : vcross(a, [0, 1, 0]);
+      return qaxis(axis, Math.PI);
+    }
+    const c = vcross(a, b);
+    return qnorm([c[0], c[1], c[2], 1 + d]);
+  }
+  function qslerp(a, b, t) {
+    let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+    if (d < 0) { b = [-b[0], -b[1], -b[2], -b[3]]; d = -d; }
+    if (d > .9995) return qnorm(a.map((v, i) => v + (b[i] - v) * t));
+    const theta = Math.acos(d), s = Math.sin(theta);
+    const wa = Math.sin((1 - t) * theta) / s, wb = Math.sin(t * theta) / s;
+    return qnorm(a.map((v, i) => v * wa + b[i] * wb));
+  }
+  /* w açısal hız vektörüyle (rad/sn) dt kadar döndürür. */
+  function qintegrate(q, w, dt) {
+    const speed = vlen(w);
+    if (speed < 1e-6) return q;
+    return qnorm(qmul(qaxis(w, speed * dt), q));
+  }
+
+  /* d20 = ikosahedron: 12 köşe, 20 üçgen yüz. Karşılıklı yüzlerin toplamı 21'dir (gerçek zar gibi). */
+  function buildDie() {
+    const phi = (1 + Math.sqrt(5)) / 2;
+    const verts = [[0, 1, phi], [0, -1, phi], [0, 1, -phi], [0, -1, -phi], [1, phi, 0], [-1, phi, 0],
+      [1, -phi, 0], [-1, -phi, 0], [phi, 0, 1], [-phi, 0, 1], [phi, 0, -1], [-phi, 0, -1]].map(vunit);
+    const edge = vlen(vsub(verts[0], verts[1]));
+    const near = (i, j) => Math.abs(vlen(vsub(verts[i], verts[j])) - edge) < 1e-6;
+    const faces = [];
+    for (let i = 0; i < 12; i += 1) for (let j = i + 1; j < 12; j += 1) for (let k = j + 1; k < 12; k += 1) {
+      if (!(near(i, j) && near(j, k) && near(i, k))) continue;
+      const c = vmul(vadd(vadd(verts[i], verts[j]), verts[k]), 1 / 3);
+      let order = [i, j, k];
+      if (vdot(vcross(vsub(verts[j], verts[i]), vsub(verts[k], verts[i])), c) < 0) order = [i, k, j];
+      faces.push({ idx: order, c, n: vunit(c), up: vunit(vsub(verts[order[0]], c)), value: 0 });
+    }
+    let next = 1;
+    for (const face of faces) {
+      if (face.value) continue;
+      const opposite = faces.find(other => !other.value && other !== face && vdot(other.n, face.n) < -.999);
+      face.value = next; if (opposite) opposite.value = 21 - next;
+      next += 1;
+    }
+    return { verts, faces, edge, inradius: vlen(faces[0].c), faceRadius: edge / (2 * Math.sqrt(3)) };
+  }
+
+  /* Üst yüzü izleyiciye çeviren duruş: sayı dik okunur, hafif eğim yan yüzleri de gösterir. */
+  function restingQuat(face) {
+    const toViewer = qfromto(face.n, [0, 0, 1]);
+    const up = qrotate(toViewer, face.up);
+    const roll = qaxis([0, 0, 1], Math.PI / 2 - Math.atan2(up[1], up[0]));
+    return qnorm(qmul(qaxis([1, 0, 0], -.3), qmul(roll, toViewer)));
+  }
+
   /* Duvara çarpınca yansıyan, sürtünmeyle yavaşlayan tek adım. Saf fonksiyon. */
   function step(body, dt, bounds) {
     const drag = Math.exp(-1.7 * dt);
@@ -71,13 +155,15 @@
 
   const ease = t => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
 
+
+  const DIE = buildDie();
+
   function createDice(doc = document, win = window) {
     const byId = id => doc.getElementById(id);
     const stage = byId("dice-stage");
     if (!stage) return { offer: async () => null, isOpen: () => false, close() {} };
     const die = byId("dice-die");
-    const face = byId("dice-face");
-    const shadow = byId("dice-shadow");
+    const canvas = byId("dice-canvas");
     const title = byId("dice-title");
     const hint = byId("dice-hint");
     const result = byId("dice-result");
@@ -86,32 +172,123 @@
     const throwButton = byId("dice-throw");
     const closeButton = byId("dice-close");
     const reduced = () => Boolean(win.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+    const ctx = canvas?.getContext?.("2d") || null;
 
     let phase = "closed";            // closed | idle | dragging | flying | settled
     let session = null;
-    let body = null;
+    let body = null;                 // {x, y, h, vx, vy, vh, q, w}: y yerdeki nokta, h yerden yükseklik
     let frame = 0;
+    let lastTick = 0;
     let lingerTimer = 0;
     let samples = [];
     let grab = { x: 0, y: 0 };
     let opener = null;
+    let flight = null;               // uçuş durumu: başlangıç, cevap, yerleşme
+    let label = null;                // inen yüzün yazısı (sayı değilse ✦ ya da ×)
+    let landedAt = 0;
+    let dpr = 1;
+    let fontFamily = "Georgia, serif";
 
     const size = () => die.getBoundingClientRect().width || 120;
-    const center = () => ({ x: win.innerWidth / 2, y: win.innerHeight * .46 });
+    const center = () => ({ x: win.innerWidth / 2, y: win.innerHeight * .5 });
     const bounds = () => {
       const half = size() / 2 + 10;
-      return { minX: half, maxX: win.innerWidth - half, minY: half + 40, maxY: win.innerHeight - half - 70 };
+      return { minX: half, maxX: win.innerWidth - half, minY: half + 60, maxY: win.innerHeight - half - 40 };
     };
+    const fresh = (at = center()) => ({ x: at.x, y: at.y, h: 0, vx: 0, vy: 0, vh: 0, q: restingQuat(DIE.faces.find(face => face.value === 20)), w: [0, 0, 0] });
 
-    function place(next) {
-      body = next;
+    function fit() {
+      if (!canvas || !ctx) return;
+      dpr = Math.min(2, win.devicePixelRatio || 1);
+      try { fontFamily = win.getComputedStyle(stage).getPropertyValue("--font-display").trim() || fontFamily; } catch { /* Varsayılan yazı tipi. */ }
+      const w = Math.round(win.innerWidth * dpr), h = Math.round(win.innerHeight * dpr);
+      if (canvas.width !== w) canvas.width = w;
+      if (canvas.height !== h) canvas.height = h;
+    }
+
+    /* Zar düğmesi (sürükleme ve klavye hedefi) görünmez, ama zarın bulunduğu yerde durur. */
+    function sync() {
       const half = size() / 2;
-      // Perspektifli devrilme: düz SVG yüzü üç eksende döndürerek zar gibi görünür.
-      const tilt = Math.sin(next.angle * 2.1) * 38;
-      die.style.transform = "translate3d(" + (next.x - half) + "px," + (next.y - half) + "px,0) perspective(700px) rotateX(" + tilt
-        + "deg) rotateY(" + (Math.cos(next.angle * 1.3) * 34) + "deg) rotateZ(" + next.angle + "rad)";
-      shadow.style.transform = "translate3d(" + (next.x - half) + "px," + (next.y + half * .9) + "px,0) scale(" +
-        (.8 + Math.abs(Math.sin(next.angle)) * .25) + ")";
+      die.style.transform = "translate3d(" + (body.x - half) + "px," + (body.y - body.h - half) + "px,0)";
+    }
+
+    function projector(cx, cy, radius) {
+      const focal = radius * 6;
+      return v => { const k = focal / (focal - v[2] * radius); return [cx + v[0] * radius * k, cy - v[1] * radius * k]; };
+    }
+
+    function draw(now) {
+      if (!ctx || !body) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, win.innerWidth, win.innerHeight);
+      const radius = size() * .5;
+      const lift = Math.min(1, body.h / 260);
+      // Yer gölgesi: zar yükseldikçe küçülür ve silikleşir.
+      ctx.save();
+      ctx.translate(body.x, body.y + radius * .88);
+      ctx.scale(1, .24);
+      const sr = radius * (1.05 - lift * .35);
+      const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, sr);
+      shade.addColorStop(0, "rgba(0,0,0," + (.62 - lift * .3).toFixed(3) + ")");
+      shade.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = shade;
+      ctx.beginPath(); ctx.arc(0, 0, sr, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      const pulse = landedAt ? 1 + Math.max(0, 1 - (now - landedAt) / 520) * .14 * Math.cos((now - landedAt) / 70) : 1;
+      const R = radius * .98 * pulse;
+      const P = projector(body.x, body.y - body.h, R);
+      const lightDir = vunit([-.45, .65, .62]);
+      const drawn = [];
+      for (const face of DIE.faces) {
+        const n = qrotate(body.q, face.n);
+        if (n[2] <= .02) continue;           // arka yüzler çizilmez (dışbükey gövde)
+        drawn.push({ face, n, depth: qrotate(body.q, face.c)[2] });
+      }
+      drawn.sort((a, b) => a.depth - b.depth);
+      ctx.lineJoin = "round";
+      if (landedAt) { ctx.shadowColor = "rgba(232,116,58,.55)"; ctx.shadowBlur = 28 * dpr; }
+      for (const { face, n } of drawn) {
+        const pts = face.idx.map(i => P(qrotate(body.q, DIE.verts[i])));
+        const lit = .2 + .8 * Math.max(0, vdot(n, lightDir));
+        const spec = Math.pow(Math.max(0, vdot(n, vunit([-.2, .5, 1]))), 14) * .35;
+        const mix = Math.min(1, lit + spec);
+        const col = [58 + (238 - 58) * mix, 38 + (202 - 38) * mix, 18 + (122 - 18) * mix].map(Math.round);
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]); ctx.lineTo(pts[1][0], pts[1][1]); ctx.lineTo(pts[2][0], pts[2][1]); ctx.closePath();
+        ctx.fillStyle = "rgb(" + col[0] + "," + col[1] + "," + col[2] + ")";
+        ctx.fill();
+        ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
+        ctx.strokeStyle = "rgba(34,22,8,.92)"; ctx.lineWidth = Math.max(1.2, R / 55);
+        ctx.stroke();
+        // Yüz numarası: yüzün kendi düzleminde, perspektifle birlikte eğilir.
+        const c = qrotate(body.q, face.c);
+        const up = qrotate(body.q, face.up);
+        const right = vcross(up, n);
+        const k = DIE.faceRadius * .9;
+        const o = P(c);
+        const pr = P(vadd(c, vmul(right, k))), pd = P(vadd(c, vmul(up, -k)));
+        ctx.save();
+        ctx.setTransform(dpr * (pr[0] - o[0]) / 1, dpr * (pr[1] - o[1]) / 1, dpr * (pd[0] - o[0]) / 1, dpr * (pd[1] - o[1]) / 1, dpr * o[0], dpr * o[1]);
+        // Bu uzayda 1 birim = k; yazıyı yüzün iç çemberine sığdır.
+        const text = face === DIE.target && label != null ? label : String(face.value);
+        ctx.font = "700 " + (text.length > 1 ? 1.05 : 1.3) + "px " + fontFamily;
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillStyle = "rgba(28,18,8," + (.35 + .6 * n[2]).toFixed(2) + ")";
+        ctx.strokeStyle = "rgba(255,226,160," + (.25 * n[2]).toFixed(2) + ")"; ctx.lineWidth = .03;
+        ctx.strokeText(text, 0, .12); ctx.fillText(text, 0, .12);
+        ctx.restore();
+        if (face.value === 6 || face.value === 9) {
+          // 6 ile 9 karışmasın: alt çizgi.
+          ctx.save();
+          ctx.setTransform(dpr * (pr[0] - o[0]), dpr * (pr[1] - o[1]), dpr * (pd[0] - o[0]), dpr * (pd[1] - o[1]), dpr * o[0], dpr * o[1]);
+          ctx.fillStyle = "rgba(28,18,8," + (.35 + .6 * n[2]).toFixed(2) + ")";
+          ctx.fillRect(-.22, .62, .44, .07);
+          ctx.restore();
+        }
+        if (landedAt) { ctx.shadowColor = "rgba(232,116,58,.55)"; ctx.shadowBlur = 28 * dpr; }
+      }
+      ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
     }
 
     function setPhase(next) {
@@ -128,7 +305,8 @@
       setPhase("closed");
       stage.hidden = true;
       die.style.transform = "";
-      shadow.style.transform = "";
+      if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+      body = null; flight = null; landedAt = 0; label = null; DIE.target = null;
       const done = session?.done;
       session = null;
       try { opener?.focus?.({ preventScroll: true }); } catch { /* Odak taşınamadı. */ }
@@ -136,9 +314,21 @@
       done?.();
     }
 
+    /* Cevabın zarı: gösterilen sayıyı sunucu belirler; hareket yalnız oraya iner. */
+    function pickFace(info) {
+      const number = Number(info.face);
+      const real = Number.isInteger(number) && number >= 1 && number <= 20;
+      const value = real ? number : info.tone === "good" ? 20 : 1;
+      DIE.target = DIE.faces.find(face => face.value === value);
+      label = real ? null : info.face;
+    }
+
     function show(outcome) {
       const info = describeRoll(session.kind, outcome);
-      face.textContent = info.face;
+      if (!DIE.target) pickFace(info);
+      body = { ...body, ...center(), h: 0, vx: 0, vy: 0, vh: 0, w: [0, 0, 0], q: restingQuat(DIE.target) };
+      sync();
+      landedAt = performance.now();
       verdict.textContent = info.natural ? info.natural + " · " + info.verdict : info.verdict;
       line.textContent = info.line;
       result.dataset.tone = info.tone;
@@ -150,51 +340,86 @@
       closeButton.textContent = "Kapat";
       clearTimeout(lingerTimer);
       lingerTimer = setTimeout(finish, LINGER_MS);
+      draw(landedAt);
     }
 
-    function fly(startedAt) {
-      let last = startedAt;
-      let ready = false;
-      let outcome;
-      let failed = false;
-      session.promise.then(value => { ready = true; outcome = value; }, () => { failed = true; });
-      let settleFrom = null;
-      const home = center();
-      const loop = now => {
-        if (phase !== "flying") return;
-        const dt = Math.min(.05, (now - last) / 1000);
-        last = now;
-        const elapsed = now - startedAt;
-        if (failed || (ready && outcome == null)) { finish(); return; }
-        if (settleFrom === null) {
-          let next = step(body, dt, bounds());
-          // Süre dolmuşsa ve cevap yoksa zar merkeze doğru yavaşça döner.
-          if (elapsed > FLIGHT_MS) {
-            next = { ...next, x: next.x + (home.x - next.x) * Math.min(1, dt * 4), y: next.y + (home.y - next.y) * Math.min(1, dt * 4) };
-          }
-          place(next);
-          if (Math.floor(elapsed / 70) !== Math.floor((elapsed - dt * 1000) / 70)) {
-            face.textContent = String(1 + Math.floor(Math.random() * 20));
-          }
-          if (elapsed >= FLIGHT_MS && ready) settleFrom = { at: now, from: { ...body } };
-        } else {
-          const t = (now - settleFrom.at) / SETTLE_MS;
-          const k = ease(t);
-          const turns = Math.round(settleFrom.from.angle / (Math.PI * 2)) * Math.PI * 2;
-          place({
-            ...settleFrom.from,
-            x: settleFrom.from.x + (home.x - settleFrom.from.x) * k,
-            y: settleFrom.from.y + (home.y - settleFrom.from.y) * k,
-            angle: settleFrom.from.angle + (turns - settleFrom.from.angle) * k,
-          });
-          if (t >= 1) {
-            show(outcome);
-            place({ ...body, x: home.x, y: home.y, angle: 0, vx: 0, vy: 0, spin: 0 });
-            return;
+    /* Tek rAF döngüsü: her evrede zarı günceller ve çizer. */
+    function update(dt, now) {
+      if (phase === "idle") {
+        body.q = qintegrate(body.q, [0, .55, 0], dt);
+        body.h = 16 + Math.sin(now / 420) * 7;
+        sync();
+      } else if (phase === "dragging") {
+        // Havada tutulan zar, imleç hızıyla savrulur ve yavaşça kendi etrafında döner.
+        const fling = flingFrom(samples);
+        const target = [fling.vy * .012, fling.vx * .012, 0];
+        body.w = body.w.map((v, i) => v + (target[i] + (i === 1 ? .6 : 0) - v) * Math.min(1, dt * 10));
+        body.q = qintegrate(body.q, body.w, dt);
+        body.h += (70 - body.h) * Math.min(1, dt * 12);
+        sync();
+      } else if (phase === "flying") {
+        fly(dt, now);
+      }
+    }
+
+    function fly(dt, now) {
+      if (flight.failed || (flight.ready && flight.outcome == null)) { finish(); return; }
+      const elapsed = now - flight.start;
+      if (!flight.settle) {
+        // Yatay hareket duvardan yansır; dikey hareket yerçekimi ve sekmeyle.
+        const moved = step({ x: body.x, y: body.y, vx: body.vx, vy: body.vy, angle: 0, spin: 0 }, dt, bounds());
+        body.x = moved.x; body.y = moved.y; body.vx = moved.vx; body.vy = moved.vy;
+        body.h += body.vh * dt;
+        body.vh -= GRAVITY * dt;
+        if (body.h <= 0) {
+          body.h = 0;
+          if (Math.abs(body.vh) > 160) {
+            body.vh = -body.vh * BOUNCE;
+            body.vx *= .82; body.vy *= .82;
+            // Sekme zarın dönüşünü bozar: her çarpışmada hafif yön değiştirir, hız düşer.
+            body.w = vadd(vmul(body.w, .72), [(Math.random() - .5) * 7, (Math.random() - .5) * 7, (Math.random() - .5) * 5]);
+          } else {
+            body.vh = 0;
+            const roll = Math.exp(-3.2 * dt);
+            body.vx *= roll; body.vy *= roll;
+            body.w = vmul(body.w, Math.exp(-2.6 * dt));
           }
         }
-        frame = requestAnimationFrame(loop);
-      };
+        body.q = qintegrate(body.q, body.w, dt);
+        sync();
+        const grounded = body.h < 6 && Math.abs(body.vh) < 200;
+        if (flight.ready && elapsed >= FLIGHT_MS && (grounded || elapsed > FLIGHT_MS + 1400)) {
+          if (!DIE.target) pickFace(describeRoll(session.kind, flight.outcome));
+          flight.settle = { at: now, from: { x: body.x, y: body.y, h: body.h, q: body.q }, target: restingQuat(DIE.target) };
+        }
+      } else {
+        const t = (now - flight.settle.at) / SETTLE_MS;
+        const k = ease(t);
+        const home = center();
+        const from = flight.settle.from;
+        // Dönüş sürer ama sönümlenir; yerleşme duruşuna yumuşakça kilitlenir.
+        body.w = vmul(body.w, Math.exp(-5 * dt));
+        flight.settle.free = qintegrate(flight.settle.free || from.q, body.w, dt);
+        body.q = qslerp(flight.settle.free, flight.settle.target, k * k);
+        body.x = from.x + (home.x - from.x) * k;
+        body.y = from.y + (home.y - from.y) * k;
+        body.h = from.h * (1 - k);
+        sync();
+        if (t >= 1) { show(flight.outcome); }
+      }
+    }
+
+    function loop(now) {
+      if (phase === "closed") return;
+      frame = requestAnimationFrame(loop);
+      const dt = Math.min(.05, Math.max(0, (now - lastTick) / 1000));
+      lastTick = now;
+      update(dt, now);
+      if (body) draw(now);
+    }
+    function startLoop() {
+      cancelAnimationFrame(frame);
+      lastTick = performance.now();
       frame = requestAnimationFrame(loop);
     }
 
@@ -204,18 +429,26 @@
       hint.textContent = "";
       throwButton.hidden = true;
       closeButton.textContent = "Gizle";
-      const start = body || { ...center(), vx: 0, vy: 0, angle: 0, spin: 0 };
+      const start = body || fresh();
       // Gerçek istek hareketten bağımsız olarak şimdi gider; sonuç yalnız göstermeye iner.
       session.promise = Promise.resolve().then(session.run);
+      flight = { start: performance.now(), ready: false, failed: false, outcome: undefined, settle: null };
+      session.promise.then(value => { flight.ready = true; flight.outcome = value; }, () => { flight.failed = true; });
       if (reduced()) {
-        face.textContent = "…";
-        place({ ...start, ...center(), vx: 0, vy: 0, angle: 0, spin: 0 });
+        body = { ...start, ...center(), h: 0, vx: 0, vy: 0, vh: 0, w: [0, 0, 0] };
+        sync(); draw(performance.now());
         session.promise.then(outcome => { if (phase === "flying") (outcome == null ? finish() : show(outcome)); }, finish);
         return;
       }
-      const spin = (velocity.vx >= 0 ? 1 : -1) * (9 + Math.min(14, Math.hypot(velocity.vx, velocity.vy) / 120));
-      body = { ...start, vx: velocity.vx, vy: velocity.vy, spin };
-      fly(performance.now());
+      const speed = Math.hypot(velocity.vx, velocity.vy);
+      const dir = speed > 0 ? [velocity.vx / speed, velocity.vy / speed] : [0, -1];
+      const spinRate = 14 + Math.min(16, speed / 130);
+      body = {
+        ...start, h: Math.max(start.h, 40), vx: velocity.vx * .8, vy: velocity.vy * .8,
+        vh: 760 + Math.min(340, speed * .12),
+        w: vmul(vunit([dir[1] + (Math.random() - .5) * .6, dir[0] + (Math.random() - .5) * .6, (Math.random() - .5) * .9]), spinRate),
+      };
+      startLoop();
     }
 
     /* Fare, kalem ve parmak aynı yoldan gider (pointer olayları). Sürükleme başlayınca
@@ -237,6 +470,7 @@
       activePointer = event.pointerId;
       const rect = die.getBoundingClientRect();
       grab = { x: event.clientX - (rect.left + rect.width / 2), y: event.clientY - (rect.top + rect.height / 2) };
+      body.w = [0, 0, 0];
       samples = [{ x: event.clientX, y: event.clientY, t: event.timeStamp }];
       setPhase("dragging");
       watch(true);
@@ -246,12 +480,9 @@
       if (phase !== "dragging" || !mine(event)) return;
       samples.push({ x: event.clientX, y: event.clientY, t: event.timeStamp });
       if (samples.length > 24) samples.shift();
-      const next = {
-        x: Math.min(win.innerWidth - 30, Math.max(30, event.clientX - grab.x)),
-        y: Math.min(win.innerHeight - 30, Math.max(30, event.clientY - grab.y)),
-        vx: 0, vy: 0, angle: (body?.angle || 0) + .06, spin: 0,
-      };
-      place(next);
+      body.x = Math.min(win.innerWidth - 30, Math.max(30, event.clientX - grab.x));
+      body.y = Math.min(win.innerHeight - 30, Math.max(30, event.clientY - grab.y)) + body.h;
+      sync();
     }
     function onPointerUp(event) {
       if (phase !== "dragging" || !mine(event)) return;
@@ -265,7 +496,7 @@
       if (!mine(event)) return;
       watch(false);
       activePointer = null;
-      if (phase === "dragging") { setPhase("idle"); place({ ...center(), vx: 0, vy: 0, angle: 0, spin: 0 }); }
+      if (phase === "dragging") { setPhase("idle"); body = { ...fresh(), q: body.q }; sync(); }
     }
 
     die.draggable = false;
@@ -310,12 +541,15 @@
         result.hidden = true;
         result.dataset.tone = "";
         stage.classList.remove("landed");
-        face.textContent = "20";
+        landedAt = 0; label = null; DIE.target = null;
         throwButton.hidden = false;
         closeButton.textContent = "Şimdi değil";
         stage.hidden = false;
         setPhase("idle");
-        place({ ...center(), vx: 0, vy: 0, angle: 0, spin: 0 });
+        fit();
+        body = fresh();
+        sync();
+        if (reduced()) draw(0); else startLoop();
         (reduced() ? throwButton : die).focus?.({ preventScroll: true });
       });
     }
@@ -324,5 +558,5 @@
   }
 
   window.createDice = createDice;
-  window.roomDiceMath = { flingFrom, launchVelocity, describeRoll, step };
+  window.roomDiceMath = { flingFrom, launchVelocity, describeRoll, step, buildDie, restingQuat, qrotate, qslerp, qfromto };
 })();
