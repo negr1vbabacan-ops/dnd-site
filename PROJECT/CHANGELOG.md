@@ -7,6 +7,11 @@
 - Organik yükselme: borç, iyilik veya tehdit içeren kesin söz ilişki olayı olarak kaydolur ve figüranı Tanıdık yapar. Yanlış anlaşılmayı model yalnız figüran için önerir, sunucu denetler. Kaydı görmemiş oyuncuya yansımaz.
 - Kart cümlesi aynen okunursa `dm_audit` yanıtı reddeder (`card_leak`).
 - `entity_mentions` "-la/-le" ekini tanır ("Haydutla pazarlık yapıyorum"). Ölçüm aracı: `tools/npc_scene_eval.py`. Test: `test_npc_cards.py`.
+## 2026-12-21 · Boş koltuk savaşı kilitlemez
+
+- **Kök neden:** `rules_room.start` davetli her koltuğu inisiyatife koyuyordu; hiç oturulmamış koltuğun sırası bitmiyordu.
+- Savaşa yalnız sahibi olan koltuklar girer (bağlantısı kopan koltuğunu korur, LB06). Ayrılan oyuncu her masa türünde ve lobi evresinde de savaştan çekilir (LB30), açık kontrolü onunla kapanır; geri dönebilecek tek savaşçı kalmışsa savaş onu bekler.
+- Eskiden kilitlenmiş oda savaşları sayfa yenilenince açılır. Test: `test_empty_seat_fight.py`.
 
 ## 2026-12-21 · Özet isteği gerçekten özetlenir
 
@@ -20,6 +25,14 @@
 - `CANON.md`: Vaelthar kaydı (dünyanın adı, bilinen tek kurucusu yok). Test: `test_world_facts.py`.
 - Canlı ölçüm (sürüm başına bir koşu, 5 kanon sorusu): "anlamadım" 2'den 0'a indi; kayda dayanan cevap 0'dan 5'e çıktı. Vaelthar kaydının son metni ölçümden sonra yazıldı, canlı denenmedi.
 - Açık: özet isteği hâlâ sahne betimlemesiyle geçiştiriliyor.
+
+## 2026-12-21 · Oynarken bulunan 3 hata (F5, zarda çift tıklama, masaya dönüş)
+
+- **F5:** adreste kalan tek seferlik `setup=1`/`character` bayrakları silinir (`?play=1`); yenileme masayı karakter ekranıyla kapatmaz, lobide ana menüye düşürmez.
+- **Zar:** "Fırlat"tan sonraki 0,6 sn içinde gelen ikinci tık pencereyi kapatmaz; uçuşta kapatınca sayfa hatası atılmaz (`room-dice.js`).
+- **Masaya dönüş:** öncünün dönüş kodu `localStorage`'da durur, oturumsuz ana menüde kod kutusuna hazır yazılır; kampanya silinince temizlenir.
+- **Test:** `tools/e2e_play.py --only return` (3 adım) ve zar birim testi.
+- **Açık:** "saldırıyorum" yazmak sıra tabanlı savaşı başlatmıyor.
 
 ## 2026-12-21 · Kod envanteri ve linter
 
