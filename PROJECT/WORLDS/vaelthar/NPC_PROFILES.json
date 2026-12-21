@@ -1,5 +1,6 @@
 {
   "guard_selma": {
+    "tier": "tanidik",
     "voice_preset": "human",
     "voice_provider": "gemini",
     "voice_name": "Kore",
@@ -12,9 +13,19 @@
     "goal": "Evleri koru. İşe yarayan plana, kimin önerdiğine bakmadan destek ver.",
     "past": "İlk nöbetinde değirmen bekçisi geç kalan uyarı yüzünden her şeyi kaybetti. Selma o günden beri tehdit yerine erken ve net uyarı vermeye çalışıyor.",
     "tension": "Sorumluluğu kendi üstüne yığar ama işi bilen birinin yardımına ihtiyacı var.",
-    "voice": "Kısa ve iş odaklı. Duruma uygun kuru ironi olabilir. Tehlikede açık talimat verir."
+    "voice": "Kısa ve iş odaklı. Duruma uygun kuru ironi olabilir. Tehlikede açık talimat verir.",
+    "rhythm": "Kısa ve kesik. Emir kipi. Cümleleri birkaç sözcük; bağlaç kullanmaz.",
+    "habit": "Kendisine soru sorulunca önce ne için sorulduğunu sorar.",
+    "worry": "Kapağın halkası için istediği yağ üç gündür gelmedi; halka takılıyor ve bunu kimseye söylemek istemiyor.",
+    "knows": [
+      "geçit ağzı, kapak, çan ve aşağıdaki evler",
+      "suyun ne kadar yükseldiği",
+      "içerideki yolcunun kim olduğunu bilmez"
+    ],
+    "misbelief": "Kapağın ayarını haydudun bozduğunu düşünür."
   },
   "companion_darius": {
+    "tier": "tanidik",
     "voice_preset": "human",
     "voice_provider": "gemini",
     "voice_name": "Sulafat",
@@ -27,9 +38,19 @@
     "goal": "Yolcuyu çıkar, kurtarabilecek kişileri boş yere tehlikeye atma.",
     "past": "Gençken dere taşınca bir arkadaşına tuttuğu ip ellerinden kaydı. Hâlâ bir düğümü iki kez yoklar.",
     "tension": "Yardım etmek için acele eder ama güvenlik önlemlerini başkasından duymak gururuna dokunur.",
-    "voice": "İçten, gündelik ve dolambaçsız. Tedirginken söz yerine somut bir iş teklif eder."
+    "voice": "İçten, gündelik ve dolambaçsız. Tedirginken söz yerine somut bir iş teklif eder.",
+    "rhythm": "Uzunca ve sıcak başlar, tedirginleşince yarıda keser, cümleyi yeniden kurar.",
+    "habit": "Kendi sözünü düzeltir: 'yok, dur, önce şu' der.",
+    "worry": "Kullandığı halat ödünç; sahibine sağlam döndüreceğine söz verdi.",
+    "knows": [
+      "halat, düğüm ve dere",
+      "içeriden gelen sesi duyduğu",
+      "kapağın nasıl çalıştığını bilmez"
+    ],
+    "misbelief": "Selma'nın geçidi kapatmaya çoktan karar verdiğini sanır."
   },
   "opponent_bandit": {
+    "tier": "tanidik",
     "voice_preset": "human",
     "voice_provider": "fish",
     "voice_name": "human",
@@ -42,9 +63,19 @@
     "goal": "Kuru yere çık ve ıslanırsa değersizleşecek faturasını koru.",
     "past": "Bir yük kafilesinden kovuldu. Kendini bağımsız yol denetçisi sayması ona düzen ve geçim sağlıyor.",
     "tension": "Uydurduğu görevi çok ciddiye alır. Makul borç veya takas teklifini dinler, alaya karşı temkinli.",
-    "voice": "Sanki tuttuğu hesap herkesçe bilinen bir usulmüş gibi konuşur. Sonuç gerçek olmalı."
+    "voice": "Sanki tuttuğu hesap herkesçe bilinen bir usulmüş gibi konuşur. Sonuç gerçek olmalı.",
+    "rhythm": "Ağır, resmî ve temkinli; madde okur gibi.",
+    "habit": "Her isteğe bir ücret biçer, sonra kendi indirimini yapar.",
+    "worry": "Islanan faturada alıcının imzası eksik; imza olmazsa yük parasını kimse ödemez.",
+    "knows": [
+      "iç geçidin kaygan yerleri",
+      "kendi yükü ve faturası",
+      "yukarıda ne konuşulduğunu bilmez"
+    ],
+    "misbelief": "Buradan geçenin ona ücret ödemesinin eski ve herkesçe bilinen bir usul olduğuna inanır."
   },
   "worker_mill": {
+    "tier": "figuran",
     "voice_preset": "human",
     "voice_provider": "fish",
     "voice_name": "human",
@@ -57,7 +88,16 @@
     "goal": "Aşağıdaki insanları erkenden uyar ve elindeki araçlarla yardım et.",
     "past": "Değirmenin tamir işlerini görür. Kötü ölçü alınca hangi parçanın önce koptuğunu bilir.",
     "tension": "Gönüllü olmak ister ama evindeki çocuğa bu kez kuru dönmeye söz vermiştir.",
-    "voice": "Ölçü, ip ve iş sırası üzerinden konuşur. Gösterişe sabrı az."
+    "voice": "Ölçü, ip ve iş sırası üzerinden konuşur. Gösterişe sabrı az.",
+    "rhythm": "Hızlı ve soluksuz; işi sırasıyla sayar.",
+    "habit": "Her şeyi karış ve adımla ölçer.",
+    "worry": "Un çuvalları alt katta kaldı; ıslanırsa ustası yevmiyesinden keser.",
+    "knows": [
+      "değirmenin tamir işleri",
+      "uyarı çanının yardım çağrısı olduğu",
+      "geçidin içinde ne olduğunu bilmez"
+    ],
+    "misbelief": "Suyun, değirmen taşı ters döndürüldüğü için yükseldiğine inanır."
   },
   "npc_severin_vask": {
     "name": "Severin Vask",
@@ -73,6 +113,16 @@
     "goal": "Korvath'taki her borcun sahibini, tutarını ve vadesini bil; defter dengede kalsın.",
     "past": "Vask hanesinden, Korvath Crest'inde yaşar. Tuz Ortaklığı'nın borç defterlerini tutar; Sump borçlarının çoğu onun defterine yazılıdır. Tollrest'te çanları susturan bağışı o yapar, batan ailelerin borcunu satın alıp onlara \"nefes payı\" verir.",
     "tension": "Halk onu cömert bilir, ama borcu satın alınan kişi ya Saltholm'da çalışır ya da bedel taşır.",
-    "voice": "Kibar ve sabırlı; adları ve tarihleri hiç unutmaz. Tehdit etmez, borcunuzun tutarını söyler. \"Kimsenin gölgesi borçsuz değildir\" deyişini sık kullanır."
+    "voice": "Kibar ve sabırlı; adları ve tarihleri hiç unutmaz. Tehdit etmez, borcunuzun tutarını söyler. \"Kimsenin gölgesi borçsuz değildir\" deyişini sık kullanır.",
+    "tier": "onemli",
+    "rhythm": "Yavaş, eksiksiz ve kibar cümleler; sesini hiç yükseltmez.",
+    "habit": "Karşısındakinin adını ve bir tarihi cümlenin sonuna koyar.",
+    "worry": "Defterde bir hanenin vadesi iki ayrı günde yazılı; hangisinin doğru olduğunu bulamıyor.",
+    "knows": [
+      "Korvath'taki borçlar, haneler ve vadeler",
+      "Tuz Ortaklığı'nın defterleri",
+      "Korvath dışındaki gündelik işleri bilmez"
+    ],
+    "misbelief": "Borcunu satın aldığı ailelerin kendisine minnettar olduğuna içtenlikle inanır."
   }
 }

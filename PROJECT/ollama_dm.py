@@ -48,6 +48,7 @@ import dm_audit
 import dm_style
 from dm_turn import Decision, TurnContext, local_dm, unknown_memory
 from eval_adapter import check_injection, check_player_text
+from npc_profiles import NPC_SCOPE, SHIFT_SCOPE, SHIFTS
 from player_intent import INTENTS, entity_mentions, narration_oversteps, resolve, with_context_target
 from reflex import words
 from srd_reference import ai_digest
@@ -133,6 +134,7 @@ DM_SCHEMA = {
         "check_skill": {"type": "string", "enum": ["none", *CHECK_KEYS]},
         "check_difficulty": {"type": "string", "enum": list(DIFFICULTY)},
         "check_reason": {"type": "string"},
+        "npc_shift": {"type": "string", "enum": ["none", *SHIFTS]},
     },
     "required": ["narration", "intent", "target_id", "allow_attack"],
 }
@@ -438,6 +440,9 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "İlişki bir kararın nedenini değiştirir, koşulsuz itaat yaratmaz. Geçmişi açıklamak yerine "
                 "bugünkü davranışa yansıt. Espri üretme görevi yok. Çelişki varsa karakter onu ciddi yaşasın."
             )
+            context["npc_scope"] = NPC_SCOPE
+            if getattr(turn, "extra_target", False):
+                context["npc_shift_scope"] = SHIFT_SCOPE
         if getattr(turn, "table_safety", None):
             context["table_safety"] = turn.table_safety
             context["table_safety_scope"] = TABLE_SAFETY_SCOPE
@@ -725,6 +730,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             target_id=intent.target_id,
             adventure_move=move,
             check=check,
+            npc_shift=output.get("npc_shift") if output.get("npc_shift") in SHIFTS else None,
         )
 
     return decide

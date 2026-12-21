@@ -1,5 +1,13 @@
 # Değişiklik kaydı
 
+## 2026-12-22 · NPC kartları ve üç kademe
+
+- `NPC_PROFILES.json`: her kişiye kademe, konuşma ritmi, sözlü huy, küçük dert, bilgi sınırı ve içtenlikle inandığı bir yanlış eklendi. DM sırrı yok (public depo).
+- DM bağlamına yalnız sahnedeki, ayakta olan ve tanınmış en çok 2 kişinin kartı girer; adı geçen kişi önceliklidir. Figüran kartsız kalır, tek düz cümleyle konuşur.
+- Organik yükselme: borç, iyilik veya tehdit içeren kesin söz ilişki olayı olarak kaydolur ve figüranı Tanıdık yapar. Yanlış anlaşılmayı model yalnız figüran için önerir, sunucu denetler. Kaydı görmemiş oyuncuya yansımaz.
+- Kart cümlesi aynen okunursa `dm_audit` yanıtı reddeder (`card_leak`).
+- `entity_mentions` "-la/-le" ekini tanır ("Haydutla pazarlık yapıyorum"). Ölçüm aracı: `tools/npc_scene_eval.py`. Test: `test_npc_cards.py`.
+
 ## 2026-12-21 · Özet isteği gerçekten özetlenir
 
 - "Özetler misin", "özet geç", "son dediğini tekrar et" sözlerinde DM'e özetlenecek son DM satırları verilir; bunlarla çelişen çeşitlilik ve betim yönergeleri o turda çıkar.
