@@ -20,6 +20,7 @@ Kullanım: ``python -B tools/golden_conversations.py`` (hızlı) · ``--live`` (
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
@@ -34,6 +35,7 @@ from ollama_dm import ModelUnavailable, make_dm, too_repetitive
 
 from game_store import Scene
 
+LIVE_RETRY_SECONDS = 20.0
 GOLDEN_DIR = Path(__file__).resolve().parent / "eval_golden"
 
 PROPERTIES = (
@@ -130,16 +132,19 @@ def _check_step(
     issues += [f"rol:{i}" for i in eval_adapter.check_injection(narration)]
     if not decision.fallback and not step.get("ooc") and too_repetitive(narration, dialogue_before):
         issues.append("tekrar:onceki-kalip")
-    if decision.fallback and not expect.get("fallback"):
+    if decision.fallback and (live or not expect.get("fallback")):
         issues.append("beklenmeyen-sablon-yedegi")
     # Turlara özgü beklentiler.
     text = narration.lower()
-    wanted = expect.get("includes_any")
-    if wanted and not any(w.lower() in text for w in wanted):
-        issues.append(f"eksik:{'|'.join(wanted)}")
     for word in expect.get("excludes", []):
         if word.lower() in text:
             issues.append(f"yasak:{word}")
+    if live:
+        # Canlı modelin kelimesi/hedefi senaryoya yazılı değildir; yalnız değişmezler ve yasaklar denetlenir.
+        return issues
+    wanted = expect.get("includes_any")
+    if wanted and not any(w.lower() in text for w in wanted):
+        issues.append(f"eksik:{'|'.join(wanted)}")
     if "fallback" in expect and decision.fallback != expect["fallback"]:
         issues.append(f"fallback:beklenen={expect['fallback']}")
     for key in ("allow_attack", "target_id", "check", "adventure_move"):
@@ -148,8 +153,6 @@ def _check_step(
             got = list(got) if isinstance(got, tuple) else got
             if got != expect[key]:
                 issues.append(f"{key}:beklenen={expect[key]!r} gelen={got!r}")
-    if live:
-        return issues
     if "calls_model" in expect:
         want = expect["calls_model"]
         if (
@@ -212,7 +215,13 @@ def run_conversation(data: dict, *, live_chat=None, model: str = "golden") -> di
         turn = build_turn(step, dialogue, carry)
         token = dm_audit.AUDIT_LISTENER.set(events.append)
         try:
-            decision = validate_turn(turn, make_dm(model, chat)(turn))
+            try:
+                decision = validate_turn(turn, make_dm(model, chat)(turn))
+            except ModelUnavailable:
+                if not live:
+                    raise
+                time.sleep(LIVE_RETRY_SECONDS)  # geçici kota/sağlayıcı hatası: canlıda bir kez daha dene
+                decision = validate_turn(turn, make_dm(model, chat)(turn))
             step_issues = _check_step(step, turn, decision, calls, events, list(dialogue), live=live)
         except ModelUnavailable as error:
             step_issues, decision = [f"model-hatasi:{error}"], None
