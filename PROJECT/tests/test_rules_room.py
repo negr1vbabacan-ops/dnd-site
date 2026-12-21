@@ -536,7 +536,11 @@ class RulesRoomTests(unittest.TestCase):
     def test_fight_ends_when_last_fighter_falls_even_with_a_late_seat_alive(self):
         # A chair that joined mid-fight (not a fighter) must not keep the fight alive:
         # the enemy loop used to spin forever with nobody left to hit.
-        import signal
+        class Bounded(list):
+            def append(self, item):
+                if len(self) >= 20:
+                    raise AssertionError("fight loop does not end")
+                super().append(item)
 
         store = self._bare([1, 1, 20] + [20] * 50, lambda sides: 6)
         store.rules.start(self.scene, "start", 5)
@@ -547,11 +551,7 @@ class RulesRoomTests(unittest.TestCase):
             fight["order"].remove("onur")
             fight["index"] = 0
             party["guest"].update(hp=1, dead=False, stable=False)
-            signal.alarm(10)
-            try:
-                rules._automatic(db, self.scene, fight, party, [])
-            finally:
-                signal.alarm(0)
+            rules._automatic(db, self.scene, fight, party, Bounded())
             self.assertTrue(fight["ended"])
             self.assertTrue(party["guest"]["dead"])
 
