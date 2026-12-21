@@ -1,0 +1,505 @@
+{
+  "surum": 1,
+  "guncelleme": "2026-12-21",
+  "aciklama": "Üçüncü taraf varlık ve bağımlılık lisans kaydı. tools/check_asset_register.py bu dosyayı repo içeriğiyle karşılaştırır. Yeni görsel/ses/font/paket eklerken buraya girdi ekle.",
+  "varliklar": [
+    {
+      "id": "font-cormorant-garamond",
+      "kategori": "font",
+      "ad": "Cormorant Garamond (latin, latin-ext, italic)",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://github.com/CatharsisFonts/Cormorant",
+      "yaratici": "Christian Thalmann (Catharsis Fonts), Cormorant Project Authors",
+      "lisans": "OFL-1.1",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "evet",
+      "dosyalar": [
+        "PROJECT/fonts/cormorant-garamond-*.woff2",
+        "PROJECT/fonts/OFL-CormorantGaramond.txt"
+      ],
+      "kullanim": "Arayüz başlık fontu (kendi sunucumuzdan, room.css @font-face)",
+      "not": "OFL metni ve telif satırı font dosyalarıyla birlikte dağıtılıyor; bu yeterli. Fontu tek başına satmak yasak, sitede kullanmak serbest.",
+      "durum": "tamam"
+    },
+    {
+      "id": "font-source-sans-3",
+      "kategori": "font",
+      "ad": "Source Sans 3 (latin, latin-ext)",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://github.com/adobe-fonts/source-sans",
+      "yaratici": "Adobe (Paul D. Hunt)",
+      "lisans": "OFL-1.1",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "evet",
+      "dosyalar": [
+        "PROJECT/fonts/source-sans-3-*.woff2",
+        "PROJECT/fonts/OFL-SourceSans3.txt"
+      ],
+      "kullanim": "Arayüz gövde fontu",
+      "not": "Adobe 'Source' Reserved Font Name taşır: fontu değiştirip aynı adla dağıtma. Mevcut kullanım (olduğu gibi woff2) uygun.",
+      "durum": "tamam"
+    },
+    {
+      "id": "gorsel-stitch-img",
+      "kategori": "image",
+      "ad": "Stitch V7+ ana ekran görselleri (img-04/06/09/11/13/16)",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://stitch.withgoogle.com/",
+      "yaratici": "Google Stitch ile üretildi (kodda: room_app.py ART_FILES yorumu); istem ve tarih kayıtsız",
+      "lisans": "Google Stitch / Google Generative AI kullanım koşulları",
+      "ticari_kullanim": "belirsiz",
+      "atif_gerekli": "belirsiz",
+      "dosyalar": [
+        "PROJECT/art/img-*.jpg",
+        "PROJECT/site/img/*.jpg"
+      ],
+      "kullanim": "Ana ekran tavern arka planı, site vitrin görselleri (site/img boyutlandırılmış kopya)",
+      "not": "Üretim istemi, tarih ve sürüm kaydı yok. Stitch çıktısının ticari kullanım hakkı kullanıcı koşullarına bağlı ve burada doğrulanmadı. Dışa açmadan önce koşul sayfası sürüm/tarihiyle kaydedilmeli.",
+      "alternatif": "Üretim aracı, istem (prompt) ve kullanım koşulunu kaydederek yeniden üret (ör. Gemini görsel üretimi, çıktı hakları Google şartlarında yazılı), ya da CC0 kaynaklardan (Wikimedia Commons CC0/PD, Openverse CC0 filtresi) seç ya da sanatçı sipariş et ve yazılı lisans al.",
+      "durum": "sorunlu"
+    },
+    {
+      "id": "gorsel-sahne",
+      "kategori": "image",
+      "ad": "Sahne görselleri (scene-alley/hallwyn/korvath/saltholm/secret)",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "bilinmiyor",
+      "yaratici": "Yaratıcı/araç kayıtsız (commit mesajı: 'GD15 yuvaları')",
+      "lisans": "bilinmiyor",
+      "ticari_kullanim": "belirsiz",
+      "atif_gerekli": "belirsiz",
+      "dosyalar": [
+        "PROJECT/art/scene-*.jpg"
+      ],
+      "kullanim": "Kampanya sahne arka planları",
+      "not": "Kaynak, araç ve hak durumu hiçbir yerde yazılı değil. DEPO_KAPSAMI.md'deki 'emin değilsen dışarıda bırak' kuralı bu dosyalar için de geçerli.",
+      "alternatif": "Üretim aracı, istem (prompt) ve kullanım koşulunu kaydederek yeniden üret (ör. Gemini görsel üretimi, çıktı hakları Google şartlarında yazılı), ya da CC0 kaynaklardan (Wikimedia Commons CC0/PD, Openverse CC0 filtresi) seç ya da sanatçı sipariş et ve yazılı lisans al.",
+      "durum": "sorunlu"
+    },
+    {
+      "id": "gorsel-ekran-goruntusu",
+      "kategori": "image",
+      "ad": "layout-1366x768.png (arayüz ekran görüntüsü)",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "yerel",
+      "yaratici": "Vaelthar projesi (kendi ekran görüntüsü)",
+      "lisans": "Proje içi (telif: proje sahibi)",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "hayir",
+      "dosyalar": [
+        "layout-1366x768.png"
+      ],
+      "kullanim": "Yerleşim doğrulama referansı, oyuncuya sunulmaz",
+      "not": "İçinde üçüncü taraf görseli varsa (img-*.jpg) onların durumunu miras alır; dışa açılmayan dahili dosya.",
+      "durum": "tamam"
+    },
+    {
+      "id": "ses-test-ornekleri",
+      "kategori": "audio",
+      "ad": "dm.wav ve darius.wav (test örnek sesleri)",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "yerel",
+      "yaratici": "Üretim yolu kayıtsız (muhtemelen yerel Windows TTS ya da Gemini TTS çıktısı)",
+      "lisans": "bilinmiyor",
+      "ticari_kullanim": "belirsiz",
+      "atif_gerekli": "belirsiz",
+      "dosyalar": [
+        "PROJECT/audio/*.wav"
+      ],
+      "kullanim": "Yalnız testler/voice_loop_check (check_forbidden_files izinli listesi); oyuncuya sunulmaz",
+      "not": "Hangi motordan çıktığı kayıtlı değil. Windows SAPI/WinRT sesleri için yeniden dağıtım koşulları kısıtlı olabilir. Sunulmadığı sürece risk düşük, ama kayıt eksik.",
+      "alternatif": "Piper tr_TR Fahrettin/Fettah (CC0 model kartı) ile yeniden üretip kaynağını bu kayda yaz.",
+      "durum": "sorunlu"
+    },
+    {
+      "id": "kod-stitch-d20",
+      "kategori": "code",
+      "ad": "Stitch 3D kristal D20 referansı",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://stitch.withgoogle.com/",
+      "yaratici": "Google Stitch çıktısından uyarlandı",
+      "lisans": "Google Stitch koşulları",
+      "ticari_kullanim": "belirsiz",
+      "atif_gerekli": "belirsiz",
+      "dosyalar": [
+        "stitch_d20_ref.js"
+      ],
+      "kullanim": "PROJECT/room-dice.js zar tepsisinin tasarım referansı",
+      "not": "Stitch çıktısı; hak durumu görsellerle aynı belirsizlikte.",
+      "alternatif": "Zar geometrisini kendi koduyla yeniden yaz (standart çokyüzlü, telif konusu değil).",
+      "durum": "sorunlu"
+    },
+    {
+      "id": "icerik-srd-521",
+      "kategori": "content",
+      "ad": "SRD 5.2.1 (D&D 5.5e kural metni)",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://www.dndbeyond.com/srd",
+      "yaratici": "Wizards of the Coast LLC",
+      "lisans": "CC-BY-4.0",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "evet",
+      "dosyalar": [
+        "PROJECT/srd52.py",
+        "PROJECT/srd_reference.py",
+        "PROJECT/room-reference.js"
+      ],
+      "kullanim": "Karakter yaratma (species/class/background/feat) ve zar kuralları",
+      "not": "Zorunlu atıf metni room.html #srd-attribution içinde zaten var; belge: SRD_ATTRIBUTION.md ve docs/ASSET-LICENSES.md. SRD dışı 2024 içerik (ör. SRD'de olmayan subclass/background adları) kullanılmamalı.\"D&D\" adı ve logosu markada yok.",
+      "durum": "tamam"
+    },
+    {
+      "id": "icerik-vaelthar-ozgun",
+      "kategori": "content",
+      "ad": "Vaelthar evreni özgün içeriği (lore, NPC, background, wiki)",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "yerel",
+      "yaratici": "Proje sahipleri + yapay zeka yardımlı yazım",
+      "lisans": "Proje içi (tüm hakları saklı)",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "hayir",
+      "dosyalar": [
+        "PROJECT/WORLDS/**",
+        "PROJECT/site/*.html",
+        "PROJECT/site/site.css",
+        "PROJECT/site/wiki/**"
+      ],
+      "kullanim": "Dünya, lore, wiki sitesi",
+      "not": "Forgotten Realms/Eberron gibi kapalı IP adları, canavar ve büyü adları SRD dışındaysa kullanılmamalı. İleride açılırsa kendi içerik lisansı (ör. CC-BY-NC) kararı gerekir.",
+      "durum": "tamam"
+    },
+    {
+      "id": "pip-fastapi",
+      "kategori": "dependency",
+      "ad": "fastapi",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://pypi.org/project/fastapi/",
+      "yaratici": "Sebastián Ramírez",
+      "lisans": "MIT",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "hayir",
+      "dosyalar": [
+        "PROJECT/requirements.txt"
+      ],
+      "kullanim": "pip bağımlılığı",
+      "not": "Ticari kullanım ve kapalı kaynak dağıtım serbest; geçişli bağımlılıklar (pydantic MIT, starlette BSD, anyio MIT, certifi MPL-2.0) da izinli. MPL-2.0 (certifi) dosya düzeyinde copyleft; değiştirmeden kullanıldığı için sorun yok.",
+      "paket": "fastapi",
+      "durum": "tamam"
+    },
+    {
+      "id": "pip-uvicorn",
+      "kategori": "dependency",
+      "ad": "uvicorn",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://pypi.org/project/uvicorn/",
+      "yaratici": "Encode",
+      "lisans": "BSD-3-Clause",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "hayir",
+      "dosyalar": [
+        "PROJECT/requirements.txt"
+      ],
+      "kullanim": "pip bağımlılığı",
+      "not": "Ticari kullanım ve kapalı kaynak dağıtım serbest; geçişli bağımlılıklar (pydantic MIT, starlette BSD, anyio MIT, certifi MPL-2.0) da izinli. MPL-2.0 (certifi) dosya düzeyinde copyleft; değiştirmeden kullanıldığı için sorun yok.",
+      "paket": "uvicorn",
+      "durum": "tamam"
+    },
+    {
+      "id": "pip-httpx",
+      "kategori": "dependency",
+      "ad": "httpx",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://pypi.org/project/httpx/",
+      "yaratici": "Encode",
+      "lisans": "BSD-3-Clause",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "hayir",
+      "dosyalar": [
+        "PROJECT/requirements.txt"
+      ],
+      "kullanim": "pip bağımlılığı",
+      "not": "Ticari kullanım ve kapalı kaynak dağıtım serbest; geçişli bağımlılıklar (pydantic MIT, starlette BSD, anyio MIT, certifi MPL-2.0) da izinli. MPL-2.0 (certifi) dosya düzeyinde copyleft; değiştirmeden kullanıldığı için sorun yok.",
+      "paket": "httpx",
+      "durum": "tamam"
+    },
+    {
+      "id": "pip-cryptography",
+      "kategori": "dependency",
+      "ad": "cryptography",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://pypi.org/project/cryptography/",
+      "yaratici": "PyCA",
+      "lisans": "Apache-2.0 OR BSD-3-Clause",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "hayir",
+      "dosyalar": [
+        "PROJECT/requirements.txt"
+      ],
+      "kullanim": "pip bağımlılığı",
+      "not": "Ticari kullanım ve kapalı kaynak dağıtım serbest; geçişli bağımlılıklar (pydantic MIT, starlette BSD, anyio MIT, certifi MPL-2.0) da izinli. MPL-2.0 (certifi) dosya düzeyinde copyleft; değiştirmeden kullanıldığı için sorun yok.",
+      "paket": "cryptography",
+      "durum": "tamam"
+    },
+    {
+      "id": "pip-websockets",
+      "kategori": "dependency",
+      "ad": "websockets",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://pypi.org/project/websockets/",
+      "yaratici": "Aymeric Augustin",
+      "lisans": "BSD-3-Clause",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "hayir",
+      "dosyalar": [
+        "PROJECT/requirements.txt"
+      ],
+      "kullanim": "pip bağımlılığı",
+      "not": "Ticari kullanım ve kapalı kaynak dağıtım serbest; geçişli bağımlılıklar (pydantic MIT, starlette BSD, anyio MIT, certifi MPL-2.0) da izinli. MPL-2.0 (certifi) dosya düzeyinde copyleft; değiştirmeden kullanıldığı için sorun yok.",
+      "paket": "websockets",
+      "durum": "tamam"
+    },
+    {
+      "id": "pip-playwright",
+      "kategori": "dependency",
+      "ad": "playwright",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://pypi.org/project/playwright/",
+      "yaratici": "Microsoft",
+      "lisans": "Apache-2.0",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "hayir",
+      "dosyalar": [
+        "tools/requirements-e2e.txt"
+      ],
+      "kullanim": "pip bağımlılığı (yalnız geliştirme/CI testi)",
+      "not": "Ticari kullanım ve kapalı kaynak dağıtım serbest; geçişli bağımlılıklar (pydantic MIT, starlette BSD, anyio MIT, certifi MPL-2.0) da izinli. MPL-2.0 (certifi) dosya düzeyinde copyleft; değiştirmeden kullanıldığı için sorun yok.",
+      "paket": "playwright",
+      "durum": "tamam"
+    },
+    {
+      "id": "pip-winrt-windows-media-speechsynthesis",
+      "kategori": "dependency",
+      "ad": "winrt-Windows.Media.SpeechSynthesis",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://pypi.org/project/winrt-Windows.Media.SpeechSynthesis/",
+      "yaratici": "Microsoft / pywinrt (Windows SDK projeksiyonu)",
+      "lisans": "MIT",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "hayir",
+      "dosyalar": [
+        "PROJECT/requirements.txt"
+      ],
+      "kullanim": "Yalnız Windows'ta yerel acil durum Türkçe ses",
+      "not": "Paket MIT. Ama onun ürettiği Microsoft sistem sesleri ayrı bir konu: bkz. servis-windows-tts.",
+      "paket": "winrt-windows.media.speechsynthesis",
+      "durum": "tamam"
+    },
+    {
+      "id": "servis-gemini",
+      "kategori": "service",
+      "ad": "Google Gemini API (DM metni, Live, TTS 'Charon')",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://ai.google.dev/gemini-api/terms",
+      "yaratici": "Google",
+      "lisans": "Gemini API Additional Terms of Service",
+      "ticari_kullanim": "kosullu",
+      "atif_gerekli": "hayir",
+      "dosyalar": [
+        "PROJECT/cloud_dm.py",
+        "PROJECT/gemini_voice.py"
+      ],
+      "kullanim": "Ana DM modeli ve anlatıcı sesi",
+      "not": "Çıktının ticari kullanımı genelde serbest. Ancak ÜCRETSİZ katmanda gönderilen istekler Google tarafından ürün iyileştirme için kullanılabilir: oyuncu verisi/ses içeriği dışarı açılırsa ücretli katmana geçilmeli ve gizlilik metni yazılmalı. Ücretsiz katman çocuklara/AB-İngiltere-İsviçre'de sunulan uygulamalarda kısıtlıdır.",
+      "alternatif": "Dışa açılmadan önce ücretli Gemini katmanı (veri eğitimde kullanılmaz) ya da yerel model.",
+      "durum": "sorunlu"
+    },
+    {
+      "id": "servis-groq",
+      "kategori": "service",
+      "ad": "Groq API (Whisper STT, yedek metin modelleri)",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://groq.com/terms-of-use/",
+      "yaratici": "Groq Inc.",
+      "lisans": "Groq Hizmet Şartları",
+      "ticari_kullanim": "kosullu",
+      "atif_gerekli": "hayir",
+      "dosyalar": [
+        "PROJECT/cloud_dm.py",
+        "PROJECT/server_stt.py"
+      ],
+      "kullanim": "Yedek STT/metin",
+      "not": "Ücretsiz katman geliştirme/kişisel kullanım hızı sınırlı; kamuya açık üründe geliştirici katmanı ve şartlar yeniden okunmalı.",
+      "alternatif": "Yerel faster-whisper (MIT).",
+      "durum": "sorunlu"
+    },
+    {
+      "id": "servis-openrouter",
+      "kategori": "service",
+      "ad": "OpenRouter ücretsiz modeller (Gemma, GLM)",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://openrouter.ai/terms",
+      "yaratici": "OpenRouter, Inc.; model sahipleri",
+      "lisans": "OpenRouter şartları + her modelin kendi lisansı",
+      "ticari_kullanim": "belirsiz",
+      "atif_gerekli": "belirsiz",
+      "dosyalar": [
+        "PROJECT/cloud_dm.py"
+      ],
+      "kullanim": "Yedek DM metni (:free modeller)",
+      "not": "Ücretsiz modellerde sağlayıcı istemleri kayda alıp eğitimde kullanabilir; model lisansları (Gemma Terms of Use, GLM) tek tek kaydedilmeli.",
+      "alternatif": "Ücretli OpenRouter modeli ya da kapalı bırak.",
+      "durum": "sorunlu"
+    },
+    {
+      "id": "servis-fish-audio",
+      "kategori": "service",
+      "ad": "Fish Audio S3 Pro Free (TTS)",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://fish.audio/terms/",
+      "yaratici": "Fish Audio",
+      "lisans": "Fish Audio şartları (ücretsiz pencere 2026-12-31'e kadar)",
+      "ticari_kullanim": "belirsiz",
+      "atif_gerekli": "belirsiz",
+      "dosyalar": [
+        "PROJECT/fish_voice.py"
+      ],
+      "kullanim": "Brian/NPC sesi (isteğe bağlı)",
+      "not": "Kodda FREE_THROUGH = 2026-12-31. Ücretsiz modelin ticari kullanım hakkı doğrulanmadı; pencere sonrası ücretli olur. Klonlanan seslerin sahibinden yazılı izin gerekir (Onur'un izni notlarda kayıtlı).",
+      "alternatif": "Piper (CC0 ses kartları) ya da Chatterbox (MIT) yerel.",
+      "durum": "sorunlu"
+    },
+    {
+      "id": "servis-windows-tts",
+      "kategori": "service",
+      "ad": "Windows yerel Türkçe ses (SAPI/WinRT)",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://www.microsoft.com/servicesagreement",
+      "yaratici": "Microsoft",
+      "lisans": "Microsoft hizmet/Windows lisansı",
+      "ticari_kullanim": "belirsiz",
+      "atif_gerekli": "belirsiz",
+      "dosyalar": [
+        "PROJECT/voice_output.py"
+      ],
+      "kullanim": "Acil durum ses yedeği, yalnız kullanıcının kendi bilgisayarında",
+      "not": "Sesi canlı üretip kullanıcıya çalmak sorun değil; ama üretilen kaydı paket içinde yeniden dağıtmak sistem sesinin koşullarına tabi. Kayıt dağıtılmıyor, ses yerelde sentezleniyor.",
+      "alternatif": "Piper tr_TR Fahrettin.",
+      "durum": "tamam"
+    },
+    {
+      "id": "model-xtts-v2",
+      "kategori": "model",
+      "ad": "XTTS-v2 (yerel TTS adayı)",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://huggingface.co/coqui/XTTS-v2/raw/main/LICENSE.txt",
+      "yaratici": "Coqui",
+      "lisans": "CPML (Coqui Public Model License)",
+      "ticari_kullanim": "hayir",
+      "atif_gerekli": "evet",
+      "dosyalar": [],
+      "kullanim": "Aday; kurulmadı",
+      "not": "Model ve çıktıları ticari olmayan kullanım için. Ticari kullanıma KAPALI.",
+      "alternatif": "Chatterbox Multilingual (MIT) ya da Piper.",
+      "durum": "sorunlu"
+    },
+    {
+      "id": "model-f5-tr",
+      "kategori": "model",
+      "ad": "F5-TR (yerel TTS adayı)",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://huggingface.co/mrsdbro/F5-TTS-TR",
+      "yaratici": "Topluluk ince ayarı (F5-TTS tabanlı)",
+      "lisans": "CC-BY-NC (taban model ağırlıkları ticari olmayan)",
+      "ticari_kullanim": "hayir",
+      "atif_gerekli": "evet",
+      "dosyalar": [],
+      "kullanim": "Aday; kurulmadı",
+      "not": "F5-TTS ağırlıkları CC-BY-NC; türevi de ticari kullanıma kapalı sayılmalı. Kaynak sayfası bu kayıtta sürümle doğrulanmadı.",
+      "alternatif": "Chatterbox Multilingual (MIT) ya da Piper.",
+      "durum": "sorunlu"
+    },
+    {
+      "id": "model-chatterbox",
+      "kategori": "model",
+      "ad": "Chatterbox Multilingual V3 (yerel TTS adayı)",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://github.com/resemble-ai/chatterbox",
+      "yaratici": "Resemble AI",
+      "lisans": "MIT",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "evet",
+      "dosyalar": [],
+      "kullanim": "Aday; kurulmadı",
+      "not": "Kod ve ağırlıklar MIT beyan ediliyor; kurulmadan önce model kartındaki lisans sürümle tekrar doğrulanmalı. Üretimde Resemble 'Perth' filigranı ekler. Ses klonlama için referans sesin sahibinin izni şart.",
+      "durum": "tamam"
+    },
+    {
+      "id": "model-piper-tr",
+      "kategori": "model",
+      "ad": "Piper + Türkçe sesler (Fahrettin, Fettah)",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://huggingface.co/rhasspy/piper-voices/tree/v1.0.0/tr/tr_TR",
+      "yaratici": "Rhasspy/OHF-Voice; ses verisi sahipleri",
+      "lisans": "Motor: GPL-3.0 (piper1-gpl); Fahrettin ve Fettah model kartı: CC0",
+      "ticari_kullanim": "kosullu",
+      "atif_gerekli": "hayir",
+      "dosyalar": [],
+      "kullanim": "Aday; kurulmadı",
+      "not": "Sesler CC0 (kart); motor GPL-3.0: ayrı süreç/komut olarak çağrılırsa site kodunu GPL yapmaz, ama kütüphane olarak içe aktarmak yapar. DFKI sesi CC-BY-NC-SA, KULLANMA.",
+      "alternatif": "Motoru alt süreç olarak çağır ya da Chatterbox.",
+      "durum": "tamam"
+    },
+    {
+      "id": "model-dfki-tr",
+      "kategori": "model",
+      "ad": "Piper DFKI Türkçe sesi",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://huggingface.co/rhasspy/piper-voices/blob/v1.0.0/tr/tr_TR/dfki/medium/MODEL_CARD",
+      "yaratici": "DFKI",
+      "lisans": "CC-BY-NC-SA-4.0",
+      "ticari_kullanim": "hayir",
+      "atif_gerekli": "evet",
+      "dosyalar": [],
+      "kullanim": "Kullanılmıyor",
+      "not": "Kaynak veri ticari olmayan. Listelenmesinin nedeni yanlışlıkla seçilmesini önlemek.",
+      "alternatif": "Fahrettin/Fettah.",
+      "durum": "sorunlu"
+    },
+    {
+      "id": "model-ollama-yerel",
+      "kategori": "model",
+      "ad": "Ollama / llama.cpp yerel DM modelleri",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://ollama.com/",
+      "yaratici": "Ollama (MIT); model sahipleri (Gemma, Qwen, Llama...)",
+      "lisans": "Motor MIT; her modelin kendi lisansı",
+      "ticari_kullanim": "belirsiz",
+      "atif_gerekli": "belirsiz",
+      "dosyalar": [
+        "PROJECT/ollama_dm.py",
+        "PROJECT/local_model.py"
+      ],
+      "kullanim": "Yerel yedek DM",
+      "not": "Model seçildiğinde adı, sürümü ve lisansı (Gemma Terms, Apache-2.0 Qwen, Llama Community License vb.) bu kayda eklenmeli; şimdilik model sabitlenmediği için belirsiz.",
+      "alternatif": "Apache-2.0/MIT lisanslı model (ör. Qwen, Mistral Apache) seç.",
+      "durum": "sorunlu"
+    },
+    {
+      "id": "model-whisper-yerel",
+      "kategori": "model",
+      "ad": "Whisper (yerel STT)",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://github.com/openai/whisper",
+      "yaratici": "OpenAI",
+      "lisans": "MIT",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "hayir",
+      "dosyalar": [
+        "PROJECT/server_stt.py"
+      ],
+      "kullanim": "Yerel konuşma tanıma",
+      "not": "Kod ve ağırlıklar MIT.",
+      "durum": "tamam"
+    }
+  ]
+}

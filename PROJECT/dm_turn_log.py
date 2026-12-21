@@ -14,6 +14,9 @@ Tasarım:
   yazan sağlayıcı/model ve atlanan halkalar da aynı satıra eklenir. Önceki dinleyici
   (olay günlüğüne yazan) yine çağrılır.
 
+Her satır ``ruleset_version``, ``world_version`` ve ``prompt_version`` damgasını taşır
+(``versions.py``); geri alma ve karşılaştırma için hangi sürümle oynandığı kayıtta kalır.
+
 Ham model yanıtı, oyuncu ve DM metni, secret, lines/veils ve anahtarlar kayda girmez;
 bağlama giren hafıza ve kararlar yalnız kimlikleriyle yazılır (YH09).
 """
@@ -31,6 +34,7 @@ from time import perf_counter
 from uuid import uuid4
 
 from dm_audit import AUDIT_LISTENER
+from versions import ruleset_version, world_version
 
 LOG = logging.getLogger("vaelthar.dm_turns")
 
@@ -109,7 +113,7 @@ def context_ids(turn) -> dict:
 
 
 class _Turn:
-    def __init__(self, turn, configured: str, version: str | None):
+    def __init__(self, turn, configured: str, version: str | None, stamps: dict | None = None):
         self.started = perf_counter()
         self.metrics: list[dict] = []
         scene = getattr(turn, "scene", None)
@@ -123,6 +127,7 @@ class _Turn:
             "spoken": bool(getattr(turn, "spoken", False)),
             "configured": configured,
             "prompt_version": version,
+            **(stamps or {}),
             **context_ids(turn),
         }
 
@@ -213,9 +218,11 @@ def record_turns(decide, log: TurnLog, *, configured: str = "local"):
     """``decide``'ı saran, her çağrıyı ``log``'a tek satır olarak yazan fonksiyon döndürür."""
     used_listener = _provider_listener()
     version = prompt_version() if configured != "local" else None
+    # Kural ve dünya sürümü yerel DM'de de yazılır: kayıt hangi kanonla oynandığını söyler.
+    stamps = {"ruleset_version": ruleset_version(), "world_version": world_version()}
 
     def recorded(turn):
-        record = _Turn(turn, configured, version)
+        record = _Turn(turn, configured, version, stamps)
         token = _CURRENT.set(record)
         used_token = None
         if used_listener is not None:

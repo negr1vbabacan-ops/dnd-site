@@ -23,6 +23,17 @@ jobs:
       - name: private/, .env, .sqlite/.db, ses kayıtları repoda olmamalı
         run: python3 tools/check_forbidden_files.py
 
+  assets:
+    name: Asset lisans kaydı (uyarı)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Uyarı niteliğinde: kayıtsız varlık/lisanssız bağımlılık işi durdurmaz, sarı işaretlenir.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: docs/asset-register.json ile repo içeriğini karşılaştır
+        run: python3 tools/check_asset_register.py
+
   python:
     name: Python (pytest)
     runs-on: ubuntu-latest

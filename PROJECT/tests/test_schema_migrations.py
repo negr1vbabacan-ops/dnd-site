@@ -109,15 +109,16 @@ class SchemaMigrationTests(unittest.TestCase):
         def v3(db):
             calls.append(3)
 
+        base = schema.SCHEMA_VERSION
         steps = [*schema.MIGRATIONS, v2, v3]
         with closing(sqlite3.connect(self.path, isolation_level=None)) as db:
-            self.assertEqual(schema.migrate(db, path=self.path, migrations=steps), (1, 3))
+            self.assertEqual(schema.migrate(db, path=self.path, migrations=steps), (base, base + 2))
         self.assertEqual(calls, [2, 3])
-        self.assertEqual(_version(self.path), 3)
+        self.assertEqual(_version(self.path), base + 2)
         self.assertIn("v2_note", _columns(self.path, "downtime_choices"))
         backups = list((self.dir / schema.BACKUP_DIR_NAME).glob("*.sqlite"))
         self.assertEqual(len(backups), 1)
-        self.assertEqual(_version(backups[0]), 1)
+        self.assertEqual(_version(backups[0]), base)
         self.assertNotIn("v2_note", _columns(backups[0], "downtime_choices"))
 
     def test_failed_step_rolls_back_schema_and_version(self):
@@ -130,7 +131,7 @@ class SchemaMigrationTests(unittest.TestCase):
         with closing(sqlite3.connect(self.path, isolation_level=None)) as db, \
                 self.assertRaises(RuntimeError):
             schema.migrate(db, path=self.path, migrations=[*schema.MIGRATIONS, v2])
-        self.assertEqual(_version(self.path), 1)
+        self.assertEqual(_version(self.path), schema.SCHEMA_VERSION)
         self.assertNotIn("half_done", _columns(self.path, "downtime_choices"))
 
 

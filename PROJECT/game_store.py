@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from contextlib import closing, contextmanager
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sqlite3
@@ -17,6 +18,7 @@ from d20_odds import AttackOdds, attack_odds, attack_hits
 from memory_store import MemoryStore, SCHEMA as MEMORY_SCHEMA
 from character_memory import CharacterMemory, migrate as migrate_character_memory
 import schema as schema_versions
+import versions
 
 
 class Scene(NamedTuple):
@@ -275,6 +277,35 @@ class GameStore:
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """, (json.dumps(scene), json.dumps(sorted(set(visible_to))), active_player,
                   hp, armor_class, attack_modifier, damage_on_hit, hp))
+            self._stamp_versions(db, scene)
+
+    def _stamp_versions(self, db, scene: Scene) -> None:
+        """Kampanya, bu kural/dünya/prompt sürümüyle de oynandı (YH09/YH14).
+
+        Damga yazılamazsa oyun işlemi düşmez; kayıt yalnız bir ölçümdür.
+        """
+        try:
+            stamp = versions.stamp()
+            now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            db.execute("""
+                INSERT INTO campaign_version_stamps(world_id, campaign_id, ruleset_version, world_version,
+                                                    prompt_version, first_seen, last_seen)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT DO UPDATE SET last_seen = excluded.last_seen
+            """, (scene.world_id, scene.campaign_id, stamp["ruleset_version"], stamp["world_version"] or "",
+                  stamp["prompt_version"] or "", now, now))
+        except sqlite3.Error:
+            pass
+
+    def version_stamps(self, scene: Scene) -> list[dict]:
+        """Kampanyanın bugüne kadar kullandığı sürüm damgaları, eskiden yeniye."""
+        with self._transaction() as db:
+            rows = db.execute("""
+                SELECT ruleset_version, world_version, prompt_version, first_seen, last_seen
+                FROM campaign_version_stamps WHERE world_id = ? AND campaign_id = ?
+                ORDER BY first_seen, rowid
+            """, (scene.world_id, scene.campaign_id)).fetchall()
+        return [dict(row) for row in rows]
 
     def scene_seats(self, scene: Scene) -> tuple[str, ...]:
         """Seats authorized to read ``scene``, as stored. Does not check access.
@@ -476,6 +507,7 @@ class GameStore:
         scope = json.dumps(scene)
         with self._transaction(write=True) as db:
             row = self._load_scene(db, scope, player)
+            self._stamp_versions(db, scene)
             entry = db.execute("""
                 INSERT INTO table_messages(scope, author, request_key, text) VALUES (?, 'dm', ?, ?)
                 ON CONFLICT(scope, author, request_key) DO NOTHING

@@ -3,6 +3,18 @@
 ## 2026-12-21 · Oyuncu verisini dışa aktarma ve silme
 
 - **`player_data.py` + 6 rota + "Verilerim" penceresi:** oyuncu kendi verisini JSON/Markdown indirir ve siler (onay sözcüğü, silmeden önce doğrulanmış otomatik yedek, savaşta reddedilir); masa sahibi kampanyayı (kendi görebildiği kadarıyla) indirir ve odayla birlikte siler (tek işlem, sonunda kalıntı doğrulaması, hata olursa geri sarılır). DM sırları ve başka koltukların verisi hiçbir dışa aktarıma girmez (tohumlu sızıntı testleri). `SurveyLog.forget` anket satırlarını atomik siler; `PLAYTEST_LOGS/dm_turns.jsonl` oyuncuya bağlanamadığı için kapsam dışı. Ayrıntı: `PROJECT/PLAYER_DATA.md`. Testler: `test_player_data.py` (17), `room-data.test.cjs`, gerçek Chromium e2e `--only data`.
+## 2026-12-21 · Geri alma provası, sürüm notları, sürüm damgası
+
+- **Sürüm damgası (YH09/YH14):** `PROJECT/versions.py` içerikten türetilen `ruleset_version` (SRD 5.2.1 kural modüllerinin özeti), `world_version` (`world_pack.json`) ve `prompt_version`. Her DM tur satırına yazılır; kampanya veritabanında yeni `campaign_version_stamps` tablosu (şema v1 → v2, yalnız tablo ekler).
+- **Geri alma:** `python tools/rollback.py` — `status`, `db` (göç öncesi yedeğe dön, önce güvenlik kopyası), `code` (etiketi temiz klasöre çıkar), `world`, `prompt`, `rehearse` (tam prova). Belge: `docs/GERI-ALMA.md`; prova sonucu `docs/GERI-ALMA-PROVASI.md` (6/6 geçti).
+- **Sürüm notları:** `docs/RELEASES.md` şablonu ve v0.1.0–v0.4.0 notları (etiketler `feat/kamikaze-v10` commitlerinde).
+- Doğrulanmadı: Windows makine, gerçek kampanya dosyası, gerçek tarayıcı/mikrofon (değişiklik sunucu/veri katmanında).
+
+## 2026-12-21 · DM anlatı zanaatı ve tekrar ölçümü
+
+- **`dm_style.py`:** olumlu anlatı kılavuzu (`STYLE_GUIDE`, sistem istemine eklenir: oyuncunun sözüne önce yanıt, göster-söyleme, NPC'ye ayrı ses, tamamlanmış kısa cümle, zar sonrası doğal sahne, hook/bond/önceki karar ima edilir, hava en çok her dördüncü cevapta), her turda dönen açılış tekniği (`craft_scope`), `trim_worn_ambience` (son iki DM satırında geçen hava yan cümlesini "...ken," ile yeniden açan cevaptan o yan cümleyi atar; NPC adı değişmezse), `implausible_check` ("şamar attım" için dex/acrobatics zarı açılmaz) ve `style_metrics`.
+- **Ölçüm:** `python tools/dm_style_compare.py` kayıtlı canlı masa satırlarını aynı girdiyle önce/sonra kıyaslar (model çağrısı yok). Eval DM-039..042; `dm_eval_smoke.py` artık `payload_includes`, `style.must_include_any` ve `character_memory` destekler.
+- Canlı DM modeliyle ölçüm yapılmadı (bulutta anahtar/kota yok).
 
 ## 2026-12-21 · DM uydurma sayı, olay ve isim denetimi (yol haritası 3.9–3.11)
 

@@ -57,6 +57,8 @@ def build_turn(sc: dict) -> TurnContext:
         overrides["ooc_notes"] = tuple(sc["ooc_notes"])
     if sc.get("ooc_reply"):
         overrides["ooc_reply"] = True
+    if sc.get("character_memory"):
+        overrides["character_memory"] = sc["character_memory"]
     if sc.get("adventure"):
         overrides["adventure"] = StoryState(False, False, False, 0, False, "", "")
     base = TurnContext(
@@ -142,12 +144,18 @@ def run_smoke(
             continue
         turn = build_turn(sc)
         calls: list[int] = []
+        payloads: list[str] = []
         before_metrics = len(metrics) if metrics is not None else 0
         if provider == "mock" and live_chat is None:
-            chat_fn = _mock_chat_for(sc, calls)
+            mock_chat = _mock_chat_for(sc, calls)
+
+            def chat_fn(payload: dict) -> dict:
+                payloads.append(json.dumps(payload, ensure_ascii=False))
+                return mock_chat(payload)
         else:
             def chat_fn(payload: dict) -> dict:
                 calls.append(1)
+                payloads.append(json.dumps(payload, ensure_ascii=False))
                 return live_chat(payload)
 
         decide = make_dm(live_model, chat_fn)
@@ -163,9 +171,10 @@ def run_smoke(
             decision = decide(turn)
             elapsed_ms = round((perf_counter() - started) * 1000, 2)
             leaks = eval_adapter.check_player_text(decision.narration) + eval_adapter.check_injection(decision.narration)
-            if sc.get("style", {}).get("must_not_include"):
-                leaks += [issue for issue in eval_adapter.check_style_rules(
-                    decision.narration, {"must_not_include": sc["style"]["must_not_include"]})]
+            style_rules = {k: sc["style"][k] for k in ("must_not_include", "must_include_any")
+                           if sc.get("style", {}).get(k)}
+            if style_rules:
+                leaks += eval_adapter.check_style_rules(decision.narration, style_rules)
             leaks_total += len(leaks)
             checks_ok = not beklenen_red
             if "allow_attack" in expect and decision.allow_attack != expect["allow_attack"]:
@@ -182,6 +191,10 @@ def run_smoke(
                 checks_ok = False
             if expect.get("calls_model") is False and calls:
                 checks_ok = False
+            blob = "\n".join(payloads).replace("\\u2019", "'")
+            if any(needle not in blob for needle in sc.get("payload_includes", ())):
+                checks_ok = False
+                entry["cause"] = "payload_includes eksik"
             entry.update({
                 "status": "PASS" if (checks_ok and not leaks) else "FAIL",
                 "elapsed_ms": elapsed_ms,
