@@ -65,7 +65,7 @@ def main(argv=None) -> int:
                 file=sys.stderr,
             )
             return 2
-        chat = chain_chat()
+        _name, chat = chain_chat()
         args.model = "chain"
         ids = [c["id"] for c in golden.load_conversations() if not args.only or c["id"] == args.only]
         if args.max:
