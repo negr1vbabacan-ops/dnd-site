@@ -283,6 +283,11 @@
       }
       await clip.play();
     } catch (error) {
+      // Yüklenirken duraklatmak play() vaadini AbortError ile bozar: bu hata değil, sürdürülünce başlar.
+      if (generation === run && paused && error?.name === "AbortError") {
+        pendingPlay = () => clip.play();
+        return;
+      }
       unavailable(error);
     }
   }

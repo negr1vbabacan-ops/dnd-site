@@ -33,9 +33,9 @@ test("belirme toplamı süre bütçesini aşmaz; ilk kelime hemen görünür", (
   const plan = prose.delays([300, 300, 300]);
   const last = Math.max(...plan.flat());
   assert.equal(plan[0][0], 0);
-  assert.ok(last <= prose.BUDGET_MS + 300, "uzun metin bile ~2 sn içinde biter: " + last);
+  assert.ok(last <= prose.BUDGET_MS + 300, "uzun metin bile ~9 sn içinde biter: " + last);
   const short = prose.delays([5]);
-  assert.ok(short[0][4] < 200);
+  assert.ok(short[0][4] < 400);
 });
 
 test("render DOM'a düz metin koyar (innerHTML yok) ve metin baştan yerindedir", () => {

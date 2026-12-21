@@ -145,3 +145,18 @@ test("fare: ikinci bir işaretçi ya da sağ tuş sürüklemeyi başlatmaz; ipta
   assert.ok(kit.nodes["dice-die"].listeners.keydown.length > 0);
   assert.match(css, /\.dice-die \{[^}]*user-select: none/);
 });
+
+test("3B zar: gerçek d20 (20 yüz, karşılıklı toplam 21) ve cevap yüzü izleyiciye döner", () => {
+  const die = math.buildDie();
+  assert.equal(die.faces.length, 20);
+  assert.equal(die.faces.map(face => face.value).sort((a, b) => a - b).join(), Array.from({length: 20}, (_, i) => i + 1).join());
+  for (const face of die.faces) {
+    const opposite = die.faces.find(other => other.n.every((v, i) => Math.abs(v + face.n[i]) < 1e-6));
+    assert.equal(face.value + opposite.value, 21);
+    // Duruş: bu yüzün normali izleyiciye bakar.
+    const normal = math.qrotate(math.restingQuat(face), face.n);
+    assert.ok(normal[2] > .9, "yüz " + face.value + " ön yüz olmalı: " + normal[2]);
+  }
+  assert.match(source, /canvas/);
+  assert.match(html, /<canvas id="dice-canvas"/);
+});
