@@ -560,6 +560,8 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                         ):
                             raise ValueError("additional NPC was described in the combat role")
         except (KeyError, ValueError, TypeError, AttributeError) as error:
+            # Neden reddedildi: sabit iç ileti (oyuncu metni değil); metrik panelinde "anlamadım" kökünü gösterir.
+            dm_audit.emit({"stage": "invalid", "kinds": [], "reason": f"{type(error).__name__}:{str(error)[:70]}"})
             if news_answer is not None:
                 return Decision(news_answer)
             if retry is None:
