@@ -1,5 +1,10 @@
 # Değişiklik kaydı
 
+## 2026-12-21 · Gereksiz ikinci DM çağrısı kalktı
+
+- Kimseye seslenmeyen soruda metin DM sesiyle yazılmış ama model yanlışlıkla NPC'yi hedef göstermişse yanıt reddedilmez, etiket düzeltilir. NPC'ye söyletilen cevap hâlâ reddedilir.
+- Gecikme ölçümü (12 tur, eski/yeni dönüşümlü): süreyi asıl belirleyen Gemini'nin yanıt süresi; yakın boyutta istekler yaklaşık 1 ile 8,6 sn arasında sürdü. Ret, ikinci çağrı demek.
+
 ## 2026-12-21 · "Saldırıyorum" deyince savaş başlar
 
 - `combat_intent.opens_fight`: yazılan ya da söylenen kesin saldırı, sahnede ayakta haydut varsa inisiyatifi DM'i beklemeden başlatır. Oyunu kuran olmak gerekmez. Mikrofonda duyulan bütün seçenekler aynı saldırıyı söylemeli.

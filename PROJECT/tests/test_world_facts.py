@@ -57,3 +57,41 @@ def test_baglam_modele_gider():
     )
     ollama_dm.make_dm("x", chat)(turn)
     assert "bilinen_dunya_bilgisi" in seen[0] and "Veyra" in seen[0]
+
+
+def _ask(*texts):
+    calls, queue = [], list(texts)
+
+    def chat(payload):
+        calls.append(payload)
+        reply = {
+            "narration": queue.pop(0),
+            "intent": "npc_speech",
+            "target_id": "guard_selma",
+            "allow_attack": False,
+        }
+        return {"message": {"content": json.dumps(reply, ensure_ascii=False)}}
+
+    turn = TurnContext(
+        "Bu duruma göre şu an ne yapılmalı?",
+        Scene("vaelthar", "camp", "session", "alley"),
+        "Korvath nasıl bir yer?",
+        False,
+        AttackOdds(Fraction(1, 2), Fraction(1, 20)),
+        (),
+        player="Mira",
+        spoken=True,
+    )
+    return ollama_dm.make_dm("x", chat)(turn), calls
+
+
+def test_yalniz_etiket_yanlissa_ikinci_cagri_yapilmaz():
+    text = "Korvath, çanlarıyla ünlü bir geçiş kentidir."
+    decision, calls = _ask(text)
+    assert decision.narration == text and decision.target_id is None and len(calls) == 1
+
+
+def test_npcye_soyletilen_cevap_hala_reddedilir():
+    bad = 'Selma omuz silker. "Korvath çanlarıyla ünlüdür."'
+    decision, calls = _ask(bad, bad)
+    assert len(calls) == 2 and decision.narration in ollama_dm.CLARIFICATIONS
