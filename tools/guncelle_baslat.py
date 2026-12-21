@@ -25,6 +25,9 @@ DEFAULT_PORT = 8765
 #: Portu tutan surecin komut satirinda bunlardan biri varsa "Vaelthar sunucusu" sayilir.
 OWN_MARKERS = ("rehearsal_launcher", "room_app", "guncelle_baslat")
 WINDOWS = os.name == "nt"
+#: tools/backup.py her calistiginda yeniden yazdigi, ama depoda izlenen dosyalar: yerel degisiklik sayilmaz,
+#: guncellemeden once guvenle geri alinir (bir sonraki yedek yeniden uretir).
+GENERATED_TRACKED = ("MANIFEST.sha256",)
 STAMP_NAME = ".vaelthar-requirements.sha256"
 
 
@@ -205,7 +208,9 @@ def update_code(dry_run=False):
         say(f"  Istersen: git checkout {BRANCH}")
         return True, False
     # Takip edilen dosyalarda degisiklik varsa ff-only guvenli degil: dur ve soyle (izlenmeyenler engellemez).
-    dirty = [line for line in git("status", "--porcelain", "--untracked-files=no").stdout.splitlines() if line.strip()]
+    status = [line for line in git("status", "--porcelain", "--untracked-files=no").stdout.splitlines() if line.strip()]
+    generated = [line for line in status if line[3:].strip().strip('"') in GENERATED_TRACKED]
+    dirty = [line for line in status if line not in generated]
     if dirty:
         say(f"  DURDUM: {len(dirty)} dosyada yerel degisiklik var, uzerine yazmamak icin guncellemedim:")
         for line in dirty[:8]:
@@ -214,6 +219,13 @@ def update_code(dry_run=False):
             say(f"    ... ve {len(dirty) - 8} dosya daha")
         say("  Cozum: degisiklikleri sakla/at (git stash  ya da  git restore .) ve tekrar calistir.")
         return False, False
+    if generated and not dirty:
+        names = [line[3:].strip().strip('"') for line in generated]
+        if dry_run:
+            say("  [dry-run] Yedek ciktisi geri alinacak: " + ", ".join(names))
+        else:
+            git("restore", "--staged", "--worktree", "--", *names)
+            say("  Yedegin urettigi dosya geri alindi (yerel degisiklik sayilmaz): " + ", ".join(names))
     fetched = git("fetch", "origin", BRANCH)
     if fetched.returncode != 0:
         say("  UYARI: git fetch basarisiz (ag yok mu?). Mevcut kodla devam ediyorum.")
