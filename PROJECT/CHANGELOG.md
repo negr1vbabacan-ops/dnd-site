@@ -1,5 +1,11 @@
 # Değişiklik kaydı
 
+## 2026-12-21 · Türkçe STT doğruluğu ve daha hızlı söz kesme
+
+**Sunucu STT (`server_stt.py`):** Whisper'a Türkçe `prompt` ile D&D sözlüğü (Insight, Perception, d20, Selma, Darius…; ek terim: `VAELTHAR_STT_TERMS`) verilir. Her segment ayrı süzülür (`no_speech_prob`, `avg_logprob`, `compression_ratio`, altyazı/outro kalıpları, prompt yankısı); gerçek cümleye yapışan uydurma "izlediğiniz için teşekkürler" kesilir. "insajt zaratmak" → "Insight zar atmak". Varsayılan model `whisper-large-v3`; kotası dolunca ayrı kotalı `turbo` şeridi, o da dolunca 429 → istemci sayfa açık kaldıkça tarayıcı tanımasına geçer. Groq ücretsiz plan: model başına 10 istek/dk, 100/gün.
+**İstemci (`room-mic.js`):** VAD dilimi 40→20 ms; söz kesmede ilk yüksek dilimde DM sesi kısılır (duck), onayla kesilir; susma süresi cümle uzunluğuna göre 520/650/800 ms (eskiden sabit 800); 160 ms'den az gerçek ses yüklenmez (kota + uydurma önleme).
+**Ölçüm:** `python tools/stt_benchmark.py` (çevrimdışı koruma tablosu; `--audio-dir` ile anahtarlı sağlayıcı kıyası). Gerçek mikrofon/kulak doğrulaması yapılmadı.
+
 ## 2026-12-21 · Otomatik uçtan uca oyun testi (`tools/e2e_play.py`)
 
 Gerçek Chromium'da iki sanal oyuncu masaya girer; yazılı/sesli girdi (sahte mikrofon + sahte STT, bozuk yazım varyantları), zar, OOC, saldırı, DM sesi oynat/duraklat/devam/tekrar/sessiz, Space/Esc metin atlama, söz kesme, 6 çözünürlükte sığma ve öğe çakışması, konsol/HTTP hataları, DM sırrı sızıntısı. Çıktı: `PLAYTEST_LOGS/e2e/<zaman>-<mod>/report.html|md|json` (sürüm, süre, ekran görüntüsü, nesnel puan kartı, "kullanıcı oynayarak bakacak" listesi).

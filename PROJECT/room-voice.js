@@ -448,6 +448,8 @@
       playNarration({ id: spoken.id, url: path + "/narration/" + spoken.id + ".wav", parts: narrationParts });
     },
     interrupt() { if (audio) stop("Ses kesildi."); },
+    // Söz kesme ön tepkisi: konuşma ilk algılandığında ses kısılır, onaylanmazsa geri açılır.
+    duck(on) { if (audio) { try { audio.volume = on ? 0.15 : 1; } catch { /* Salt okunur. */ } } },
     toggle: toggleNarration,
     get paused() { return paused; },
     // Söz kesme testi için: sunucuya gitmeden, DM sesi gibi `playing` sayılan bir test sesi çalar.

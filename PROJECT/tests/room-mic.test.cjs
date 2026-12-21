@@ -167,11 +167,11 @@ test("a worker ticker keeps the VAD running and the clip is uploaded on silence"
     await room.byId("mic-start").dispatch("click");
     // The VAD timer runs inside a worker, not in the throttled page timer.
     assert.equal(room.workers.length, 1);
-    assert.equal(room.workers[0].posted[0], 40);
+    assert.equal(room.workers[0].posted[0], 20);
     assert.ok(room.byId("mic-status").textContent.includes("sunucu tanıması"));
 
     room.setLevel(0.05);
-    room.workers[0].tick();
+    room.workers[0].tick(10);            // ≈200 ms gerçek ses
     assert.match(room.byId("mic-status").textContent, /Seni duyuyorum/);
 
     room.advance(900);
@@ -270,6 +270,89 @@ test("sürekli dinlemede sessizlik mikrofonu kapatmaz, kayıt yenilenir", async 
   }
 });
 
+test("a cough shorter than 160 ms voiced is never uploaded", async () => {
+  const room = harness();
+  try {
+    room.window.roomMic.setRoom("A/onur/alley", true, "A/onur");
+    await room.byId("mic-start").dispatch("click");
+    room.setLevel(0.05);
+    room.workers[0].tick(3);             // 60 ms
+    room.advance(900);
+    room.setLevel(0);
+    room.workers[0].tick();
+    await settle();
+    assert.equal(room.requests.filter(item => item.options.method === "POST").length, 0);
+    assert.match(room.byId("mic-status").textContent, /Çok kısa/);
+  } finally {
+    room.stop();
+  }
+});
+
+test("a short command closes after 520 ms of silence, a long story waits longer", async () => {
+  async function clipClosesAfter(voicedTicks, pause) {
+    const room = harness();
+    try {
+      room.window.roomMic.setRoom("A/onur/alley", true, "A/onur");
+      await room.byId("mic-start").dispatch("click");
+      room.setLevel(0.05);
+      room.workers[0].tick(voicedTicks);
+      room.setLevel(0);
+      room.advance(pause);
+      room.workers[0].tick();
+      await settle();
+      return room.requests.some(item => item.options.method === "POST");
+    } finally {
+      room.stop();
+    }
+  }
+  assert.equal(await clipClosesAfter(20, 560), true, "0.4 s komut, 560 ms sonra kapanır");
+  assert.equal(await clipClosesAfter(20, 400), false, "400 ms susma cümle sonu sayılmaz");
+  assert.equal(await clipClosesAfter(500, 560), false, "10 s anlatıda 560 ms duraksama kapatmaz");
+  assert.equal(await clipClosesAfter(500, 820), true);
+});
+
+test("DM sesi ilk yüksek dilimde kısılır, onaylanmayan ses geri açılır", async () => {
+  const room = harness();
+  try {
+    const ducks = [];
+    room.window.roomVoice = { playing: true, interrupt() {}, duck(on) { ducks.push(on); } };
+    room.window.roomMic.setRoom("A/onur/alley", true, "A/onur");
+    await room.byId("mic-start").dispatch("click");
+    room.setLevel(0.002);
+    room.workers[0].tick();
+    room.setLevel(0.015);                // sınırda tek dilim: kısılır, kesilmez
+    room.workers[0].tick();
+    room.setLevel(0.002);
+    room.workers[0].tick();              // ses gitti: geri açılır
+    assert.deepEqual(ducks, [true, false]);
+  } finally {
+    room.stop();
+  }
+});
+
+test("a 429 from the server switches this page to the browser engine", async () => {
+  const room = harness();
+  try {
+    const original = room.sandbox.fetch;
+    room.sandbox.fetch = async (path, options = {}) => options.method === "POST"
+      ? { ok: false, status: 429, json: async () => ({ detail: "Kota dolu." }) }
+      : original(path, options);
+    room.window.roomMic.setRoom("A/onur/alley", true, "A/onur");
+    await room.byId("mic-start").dispatch("click");
+    room.setLevel(0.05);
+    room.workers[0].tick(10);
+    room.advance(900);
+    room.setLevel(0);
+    room.workers[0].tick();
+    await settle();
+    assert.match(room.byId("mic-status").textContent, /Tarayıcı tanımasına geçildi/);
+    await room.byId("mic-start").dispatch("click");
+    assert.equal(room.workers.length, 1, "ikinci başlatma sunucu hattını (worker) kurmaz");
+  } finally {
+    room.stop();
+  }
+});
+
 test("a clip with no speech is never uploaded", async () => {
   const room = harness();
   try {
@@ -314,7 +397,7 @@ test("a server no-speech answer is reported calmly, not as a failure", async () 
     room.window.roomMic.setRoom("alley", true);
     await room.byId("mic-start").dispatch("click");
     room.setLevel(0.05);
-    room.workers[0].tick();
+    room.workers[0].tick(10);
     // The table answers 422 for a clip that carried no speech.
     room.sandbox.fetch = async (path, options = {}) => {
       if (!options.method) return { ok: true, status: 200, json: async () => ({ available: true }) };
