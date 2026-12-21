@@ -179,7 +179,7 @@ function updateSkillChoices() {
   byId("species-skill-field").hidden = !species.skill;
   if (species.skill) {
     const before = keep("species_skill");
-    byId("species-skill-label").textContent = fields.species.value === "elf" ? "Keen Senses" : "Skillful";
+    byId("species-skill-label").textContent = fields.species.value === "elf" ? "Keen Senses: bir skill" : "Skillful: istediğin bir skill";
     blankOptions(fields.species_skill, Object.fromEntries(species.skill.filter(key => !taken.has(key))
       .map(key => [key, characterOptions.skills[key]])));
     if ([...fields.species_skill.options].some(option => option.value === before)) fields.species_skill.value = before;
@@ -232,7 +232,7 @@ function renderMagicInitiate(feats) {
     const first = field("cantrip_1", title + " cantrip 1", spells.cantrips);
     const second = field("cantrip_2", title + " cantrip 2", spells.cantrips);
     field("spell", title + " level 1 spell", spells.level1);
-    field("ability", "Spellcasting ability", Object.fromEntries(characterOptions.mi_abilities.map(key => [key, abilityLabels[key]])));
+    field("ability", "Büyü yeteneği (spellcasting ability)", Object.fromEntries(characterOptions.mi_abilities.map(key => [key, abilityLabels[key]])));
     box.append(grid);
   }
 }

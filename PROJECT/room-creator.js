@@ -29,6 +29,15 @@
     return true;
   }
 
+  /* Magic Initiate (SRD 5.2.1): Int, Wis ya da Cha oyuncunun SEÇİMİDİR, class'tan türemez.
+     Kart yalnızca bir class'ın kendi büyü yeteneğini "öneri" olarak işaretler; hiçbiri
+     kendiliğinden seçilmez. Büyücü olmayan class'larda öneri yoktur. */
+  const CASTING_ABILITY = {bard: "cha", cleric: "wis", druid: "wis", paladin: "cha", ranger: "wis",
+    sorcerer: "cha", warlock: "cha", wizard: "int"};
+  function miAbilityTag(archetype, ability) {
+    return CASTING_ABILITY[archetype] === ability ? "Class'ının büyü yeteneği" : "";
+  }
+
   const STEPS = ["kimlik", "sinif", "puan", "beceri", "kagit", "hikaye", "bag", "ozet"];
   const MECHANICAL = new Set(["kimlik", "sinif", "puan", "beceri"]);
   const STORY_MIN = 200;
@@ -106,7 +115,7 @@
         + "Hikâyen için bilerek seçtiysen sorun yok; daha güçlü başlangıç için: " + better.join(", ") + ".";
     }
 
-    function describe(kind, value, label) {
+    function describe(kind, value, label, select) {
       const o = opts();
       if (kind === "species") {
         const [tag, desc] = DATA.SPECIES?.[label] || ["", ""];
@@ -141,6 +150,9 @@
       }
       if (kind === "feat") return {title: label, desc: DATA.FEATS?.[label] || ""};
       if (kind === "spell") return {title: label, desc: DATA.SPELLS?.[label] || ""};
+      if (kind === "ability" && /^mi_/.test(select?.name || "")) {
+        return {title: label, tag: miAbilityTag(sheetForm.elements.archetype?.value, value), desc: ""};
+      }
       if (kind === "ability") {
         const primary = o?.class_rules?.[sheetForm.elements.archetype?.value]?.primary || [];
         return {title: label, tag: primary.includes(value) ? "Class'ın için önerilir" : "", desc: ""};
@@ -157,10 +169,10 @@
       return {title: label};
     }
 
-    function card(info, checked, onPick, {disabled = false} = {}) {
+    function card(info, checked, onPick, {disabled = false, role = "radio"} = {}) {
       const button = el("button", "choice" + (checked ? " selected" : ""));
       button.type = "button";
-      button.setAttribute("role", "radio");
+      button.setAttribute("role", role);
       button.setAttribute("aria-checked", String(checked));
       button.disabled = disabled;
       const head = el("span", "choice-head");
@@ -168,7 +180,13 @@
       if (info.extra) head.append(el("span", "choice-extra", info.extra));
       button.append(head);
       if (info.tag) button.append(el("span", "choice-tag", info.tag));
-      if (info.desc) button.append(el("span", "choice-desc", info.desc));
+      /* Kartta tek satırlık tagline; tam metin hover/odakta açılan alanda (dokunmatikte açık). */
+      if (info.desc) {
+        button.append(el("span", "choice-desc", info.desc));
+        const more = el("span", "choice-more", info.desc);
+        more.setAttribute("role", "tooltip");
+        button.append(more);
+      }
       button.addEventListener("click", onPick);
       return button;
     }
@@ -190,12 +208,22 @@
       const kind = select.dataset.cards;
       grid.classList.toggle("choice-grid-tight", ["method", "bonus_mode", "size", "ability", "equipment", "rarity"].includes(kind));
       grid.replaceChildren(...[...select.options].filter(option => option.value).map(option =>
-        card(describe(kind, option.value, option.text), select.value === option.value, () => {
+        card(describe(kind, option.value, option.text, select), select.value === option.value, () => {
           select.value = option.value;
           fire(select);
           clearError(select.closest(".field"));
           sync();
-        })));
+        }, {disabled: kind === "skill" && select.value !== option.value && skillTaken(select).has(option.value)})));
+    }
+
+    /* Skills already held by the background, class picks, Skilled or the species pick:
+       no card offers them a second time (SRD 5.2.1: proficiencies do not stack). */
+    function skillTaken(except) {
+      const taken = new Set(opts()?.background_rules?.[sheetForm.elements.background?.value]?.skills || []);
+      for (const select of sheetForm.querySelectorAll("select[data-cards=skill]")) {
+        if (select !== except && select.value) taken.add(select.value);
+      }
+      return taken;
     }
 
     /* Several selects of one pool (class skills, Skilled): one grid, N picks. */
@@ -228,7 +256,7 @@
           fire(selects[0]);
           clearError(box.closest(".field"));
           sync();
-        }, {disabled: blocked});
+        }, {disabled: blocked, role: "checkbox"});
       }));
     }
 
@@ -295,6 +323,7 @@
         const final = scores[key];
         box.querySelector(".ability-final").textContent = "Toplam " + final + " (" + signed(mod(final)) + ")";
       }
+      drawScoreStrip(scores);
       const o = opts();
       const klass = o?.class_rules?.[sheetForm.elements.archetype?.value];
       const advice = byId("class-advice");
@@ -306,6 +335,27 @@
           + " önemlidir; şu an " + weak.map(key => ABILITY[key] + " " + scores[key]).join(", ")
           + ". \"Class'ıma göre öner\" düğmesi dengeli bir dağılım yapar." : "";
       }
+    }
+
+    /* Tek şerit: kalan puan, background bonusu ve altı modifier, hepsi canlı. */
+    function drawScoreStrip(scores) {
+      const bonus = byId("score-bonus");
+      const mods = byId("score-mods");
+      if (!bonus || !mods) return;
+      const f = sheetForm.elements;
+      const background = opts()?.backgrounds?.[f.background?.value];
+      let parts = [];
+      if (background) {
+        if (f.bonus_mode?.value === "1-1-1") parts = background[1].map(key => "+1 " + ABILITY[key]);
+        else {
+          if (f.boost?.value) parts.push("+2 " + ABILITY[f.boost.value]);
+          if (f.minor?.value) parts.push("+1 " + ABILITY[f.minor.value]);
+        }
+      }
+      bonus.textContent = "Background bonusu: " + (parts.join(" · ") || "seçilmedi");
+      const total = ABILITY_KEYS.reduce((sum, key) => sum + mod(scores[key]), 0);
+      mods.replaceChildren(...ABILITY_KEYS.map(key => el("span", "score-mod", ABILITY[key] + " " + signed(mod(scores[key])))),
+        el("strong", "score-mod-total", "Σ " + signed(total)));
     }
 
     function suggestScores() {
@@ -333,9 +383,9 @@
 
     /* ----------------------------------------------------------- peoples (LB35) */
     function drawPeople() {
-      const modes = [["srd", "Vaelthar'ın yaygın halkları", "SRD species: Dragonborn, Dwarf, Elf, Gnome, Goliath, Halfling, Human, Orc, Tiefling."],
-        ["nadir", "Nadir ve yabancı halklar", (DATA.PEOPLES || []).length + " hazır fikir: kedi halkı, minotor, yarı-elf… Kuralları bir SRD species'ten gelir."],
-        ["custom", "Kendi halkın · DM yerleştirir", "Adını ve görünüşünü sen yazarsın; kurallar bir SRD species'ten, yeri dünyada DM'den."]];
+      const modes = [["srd", "Vaelthar'ın yaygın halkları", "SRD halkları: Dragonborn, Dwarf, Elf, Gnome, Goliath, Halfling, Human, Orc, Tiefling."],
+        ["nadir", "Nadir ve yabancı halklar", (DATA.PEOPLES || []).length + " hazır fikir: kedi halkı, minotor, yarı-elf… Kuralları bir SRD halkından gelir."],
+        ["custom", "Kendi halkın · DM yerleştirir", "Adını ve görünüşünü sen yazarsın; kurallar bir SRD halkından, yeri dünyada DM'den."]];
       byId("people-mode").replaceChildren(...modes.map(([id, title, desc]) => card({title, desc}, peopleMode === id, () => {
         const presetName = (DATA.PEOPLES || []).some(people => people.name === sheetForm.elements.species_custom.value.trim());
         peopleMode = id;
@@ -351,7 +401,7 @@
       byId("people-presets").hidden = peopleMode !== "nadir";
       byId("people-presets-label").textContent = peopleMode === "nadir"
         ? "Nadir ve yabancı halklar · birini seç, adını istersen değiştir" : "Kendi halkın";
-      byId("species-label").textContent = peopleMode === "srd" ? "Species" : "Mekanik temel (SRD species)";
+      byId("species-label").textContent = peopleMode === "srd" ? "Halk" : "Mekanik temel (SRD halkı)";
       const name = sheetForm.elements.species_custom.value.trim();
       byId("people-presets").replaceChildren(...(DATA.PEOPLES || []).map(people => card(
         {title: people.name, tag: people.rarity + " · temel: " + (opts()?.species?.[people.base] || people.base), desc: people.about},
@@ -560,7 +610,7 @@
           need(f.species_custom.value.trim().length > 0, fieldOf(f.species_custom),
             peopleMode === "nadir" ? "Listeden bir halk seç ya da adını yaz." : "Halkının adını yaz.");
         }
-        need(Boolean(f.species.value), fieldOf(f.species), "Bir species seç.");
+        need(Boolean(f.species.value), fieldOf(f.species), "Bir halk seç.");
         if (!byId("lineage-field").hidden) need(Boolean(f.lineage.value), byId("lineage-field"), "Bir lineage seç.");
       }
       if (step === "sinif") {
@@ -723,7 +773,7 @@
       if (o) {
         const scores = finalScores();
         rows.push(["Ad", f.name.value.trim() || "—"],
-          ["Species", (peopleMode !== "srd" && f.species_custom.value.trim() ? f.species_custom.value.trim() + " (temel: " + label(f.species) + ")" : label(f.species))
+          ["Halk", (peopleMode !== "srd" && f.species_custom.value.trim() ? f.species_custom.value.trim() + " (temel: " + label(f.species) + ")" : label(f.species))
             + (f.lineage.value ? " · " + label(f.lineage) : "")],
           ["Class", label(f.archetype)], ["Background", label(f.background)],
           ["Ability score'lar", ABILITY_KEYS.map(key => ABILITY[key] + " " + scores[key]).join(" · ")],
@@ -952,5 +1002,5 @@
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
     else start();
   }
-  if (typeof module !== "undefined") module.exports = {createCreator};
+  if (typeof module !== "undefined") module.exports = {createCreator, miAbilityTag};
 })();
