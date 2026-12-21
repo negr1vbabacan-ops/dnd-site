@@ -64,5 +64,11 @@ test("sayfa bağlantısı: pencere, kapatma yolu, hareket azaltma, sunucu isteğ
   assert.match(js, /rollDie\("attack"\)/);
   assert.match(js, /rollDie\("adventure"\)/);
   assert.match(js, /rollDie\("rules"\)/);
-  assert.match(js, /rollDie\(diceKind, "DM bir zar istiyor\."\)/);
+  assert.match(js, /rollDie\(diceKind, asked \? "İstediğin zar hazır[^"]*"\s*: "DM bir zar istiyor\."\)/);
+  // Oyuncunun kendi istediği zarda pencere başlığı beceri adıdır; geri alma yolu vardır.
+  assert.match(js, /check_label \|\| "Kader zarı"/);
+  assert.match(js, /rulesSend\("check\/cancel"\)/);
+  assert.match(html, /id="rules-check-cancel"/);
+  // Meşgulken (DM yanıtı beklenirken) gelen zar isteği tüketilmez; sonra açılır.
+  assert.match(js, /if \(!freshCue \|\| canOpen \|\| !roomDice\) dice\.dataset\.cue = diceCue;/);
 });

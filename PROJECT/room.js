@@ -643,6 +643,10 @@ function render() {
   byId("rules-start").hidden = !rules || !gameMaster || rules.combat || rules.round !== null || scene.adventure?.closed;
   byId("rules-offer").hidden = !rules || !gameMaster;
   byId("rules-check").hidden = !rules?.check;
+  const checkText = rules?.check_label ? rules.check_label + " zarını at" : "Yetenek kontrolünü çöz";
+  if (byId("rules-check").textContent !== checkText) byId("rules-check").textContent = checkText;
+  // Oyuncunun kendi isteğiyle açılan zar geri alınabilir; DM'in istediği zar kalır.
+  byId("rules-check-cancel").hidden = !rules?.check_cancellable;
   byId("rules-action").hidden = !(rules?.combat && rules.turn === state.player);
   const actorName = Object.fromEntries((state.seats || []).map(seat => [seat.id, seat.label]));
   const condition = !rules ? "" : rules.dead ? "Ölü" : rules.stable ? "Dengelenmiş"
@@ -713,9 +717,14 @@ function render() {
   // DM zar isteyince sinematik zar kendiliğinden açılır; oyuncu kapatırsa aynı istek için yeniden açılmaz.
   const diceKind = ["attack", "adventure", "rules"].find(diceReady);
   const diceBusy = Boolean(roomDice?.isOpen());
-  if (!(freshCue && diceBusy)) dice.dataset.cue = diceCue;
-  if (freshCue && !diceBusy && roomDice && diceKind) {
-    rollDie(diceKind, "DM bir zar istiyor.").then(() => { try { render(); } catch { /* Sahne kapandı. */ } });
+  // DM yanıtı beklenirken (busy) ya da mikrofon açıkken zar açılamaz; istek o zaman
+  // tüketilmez ki engel kalkınca pencere yine kendiliğinden açılsın.
+  const canOpen = freshCue && !diceBusy && roomDice && diceKind;
+  if (!freshCue || canOpen || !roomDice) dice.dataset.cue = diceCue;
+  if (canOpen) {
+    const asked = diceKind === "rules" && rules?.check_cancellable;
+    rollDie(diceKind, asked ? "İstediğin zar hazır. Sürükleyip fırlat; vazgeçersen “Şimdi değil”."
+      : "DM bir zar istiyor.").then(() => { try { render(); } catch { /* Sahne kapandı. */ } });
   }
   byId("dice-ready").hidden = !actionable;
 
@@ -844,7 +853,7 @@ function adventureRequest() {
 const DICE = {
   attack: { title: "Saldırı zarı", run: () => attackRequest() },
   adventure: { title: "Riskli hamle", run: () => adventureRequest() },
-  rules: { title: "Kader zarı", run: () => rulesSend("check") },
+  rules: { title: () => currentScene()?.rules?.check_label || "Kader zarı", run: () => rulesSend("check") },
 };
 function diceReady(kind) {
   if (busy || !connected || roomMic.recording) return false;
@@ -855,7 +864,8 @@ function diceReady(kind) {
 function rollDie(kind, hint) {
   const entry = DICE[kind];
   if (!roomDice) return entry.run();
-  return roomDice.offer({ kind, title: entry.title, hint, run: entry.run, opener: document.activeElement });
+  const title = typeof entry.title === "function" ? entry.title() : entry.title;
+  return roomDice.offer({ kind, title, hint, run: entry.run, opener: document.activeElement });
 }
 
 attackButton.addEventListener("click", () => {
@@ -884,6 +894,7 @@ byId("rules-start").addEventListener("submit", event => {
   rulesSend("start", { distance: Number(new FormData(event.currentTarget).get("distance")) });
 });
 byId("rules-check").addEventListener("click", () => rollDie("rules"));
+byId("rules-check-cancel").addEventListener("click", () => rulesSend("check/cancel"));
 byId("rules-rest").addEventListener("click", () => rulesSend("rest"));
 byId("rules-offer").addEventListener("submit", event => {
   event.preventDefault();
@@ -1069,6 +1080,11 @@ async function sendTableTurn(text, speech = {}, input = byId("table-input"), pre
       feedback.textContent = result.message
         || (result.kind === "ignored" ? "DM’ye gönderilmedi." : "Mesaj masaya ulaştı.");
       if (result.kind === "ignored" && result.message) stageNote(result.message);
+    }
+    if (result.roll_note) {
+      // Zar açılamadı (aynı zar tekrarı, bekleyen başka zar, sıra değil): nedeni söylenir.
+      feedback.textContent = result.roll_note;
+      stageNote(result.roll_note);
     }
     status.textContent = "";
   } catch (error) {

@@ -14,6 +14,7 @@ from npc_profiles import active_profiles
 from reflex import words
 from rules_room import ABILITIES
 from player_intent import Intent, resolve, scene_entities
+from roll_intent import RollRequest, detect as detect_roll
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,12 @@ class TurnContext:
     table_safety: dict | None = None
     #: Masadaki oyuncu satırının id'si; yalnız sunucu kayıtları (DM tur kaydı) için.
     message_id: int | None = None
+    #: Oyuncu satırından çıkan zar niyeti (roll_intent.detect); yalnız ipucu/teyit.
+    roll_request: RollRequest | None = None
+    #: Masada bu oyuncuyu bekleyen kontrol: {"label", "origin"}. DM sonucu anlatmaz.
+    pending_check: dict | None = None
+    #: Az önce motorun çözdüğü kontrol: {"label", "success", "natural"}. DM buna uyar.
+    resolved_check: dict | None = None
 
     def entities(self, *, similar_name_fixture=False):
         entities = scene_entities(self.scene.scene_id, self.target_fallen, similar_name_fixture=similar_name_fixture)
@@ -118,6 +125,9 @@ def build_turn(store: GameStore, scene: Scene, player: str, action: str, *, memo
             if sheet.get(key) is not None:
                 player_character[key] = sheet[key]
     character_memory = store.characters.dm_context(scene, player, audience, tuple(speakers)) or None
+    pending = store.rules.pending_check(scene) if scene.scene_id == "alley" else None
+    pending_check = ({"label": pending.get("label") or pending["ability"], "origin": pending.get("auto") or "dm"}
+                     if pending and pending["player"] == player else None)
     return TurnContext(
         question="Bu duruma göre şu an ne yapılmalı?",
         scene=scene,
@@ -140,6 +150,8 @@ def build_turn(store: GameStore, scene: Scene, player: str, action: str, *, memo
         character_memory=character_memory,
         table_safety=table_safety or None,
         message_id=current_message_id,
+        roll_request=detect_roll(action),
+        pending_check=pending_check,
         v4_public_context=(v4_public_context if v4_public_context is not None
                            else v4_public_snapshot(store, scene)),
     )
@@ -151,6 +163,8 @@ class Decision:
     allow_attack: bool = False
     target_id: str | None = None
     adventure_move: tuple[str, str, bool] | None = None
+    #: DM'in istediği yetenek kontrolü: (SRD beceri ya da yetenek anahtarı, zorluk).
+    check: tuple[str, str] | None = None
     # True when the line did not come from the DM model but from a canned local
     # fallback. The table has to say that instead of presenting it as a reply.
     fallback: bool = False

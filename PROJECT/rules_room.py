@@ -1,5 +1,6 @@
 """Deterministic starter D&D rules and durable room encounters."""
 import json
+from uuid import uuid4
 
 from d20_odds import attack_hits
 from dice import crypto
@@ -24,6 +25,10 @@ CREATE TABLE IF NOT EXISTS rules_score_rolls (
 );
 CREATE TABLE IF NOT EXISTS rules_checks (
  scope TEXT PRIMARY KEY REFERENCES scenes(scope), data TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS rules_auto_checks (
+ scope TEXT NOT NULL REFERENCES scenes(scope), player TEXT NOT NULL, skill TEXT NOT NULL,
+ after_id INTEGER NOT NULL, PRIMARY KEY(scope,player,skill)
 );
 """
 LABELS = {**SEAT_LABELS, "enemy": "Haydut"}
@@ -585,6 +590,57 @@ class RulesRoom:
                 return {"text": data["stakes"]}
             return self._record(db, scene, "dm", key, dict(data), once)
 
+    #: Aynı oyuncu aynı beceriyi, sonuç çıktıktan sonra bu kadar DM anlatısı geçmeden
+    #: kendiliğinden yeniden açamaz (SRD: durum değişmeden aynı kontrol tekrarlanmaz).
+    AUTO_COOLDOWN = 2
+
+    def offer_auto(self, scene, player, key, request_key, *, dc, origin):
+        """Oyuncu niyetinden (``origin``: "player" ya da "dm") yetenek kontrolü açar.
+
+        Zarı yine ``resolve_check`` atar; burada yalnız bekleyen kontrol yazılır.
+        Açılamıyorsa ValueError ile oyuncuya söylenebilir bir neden döner.
+        """
+        from roll_intent import label
+        skill = key if key in SKILLS else None
+        ability = SKILLS[key][1] if skill else key
+        if ability not in ABILITIES:
+            raise ValueError("Bilinmeyen kontrol.")
+        with self.store._transaction() as db:
+            last = db.execute("SELECT after_id FROM rules_auto_checks WHERE scope=? AND player=? AND skill=?",
+                              (self._scope(scene), player, key)).fetchone()
+            if last is not None:
+                turns = db.execute("""SELECT COUNT(*) FROM table_messages WHERE scope=? AND author='dm'
+                    AND request_key LIKE 'internal-turn:%' AND id>?""", (self._scope(scene), last[0])).fetchone()[0]
+                if turns < self.AUTO_COOLDOWN:
+                    raise ValueError("Aynı durumda aynı zar yeniden atılmaz. Durum değişince yeniden deneyebilirsin.")
+        name = label(key)
+        who = SEAT_LABELS.get(player, player)
+        data = {"impossible": False, "player": player, "ability": ability, "dc": int(dc),
+                "proficient": False, "skill": skill, "save": False,
+                "advantage": False, "disadvantage": False,
+                "stakes": f"{who} için {name} kontrolü.",
+                "success": f"{name} kontrolü başarılı.", "failure": f"{name} kontrolü başarısız.",
+                "auto": origin, "label": name}
+        return self.offer(scene, request_key, data)
+
+    def cancel_check(self, scene, player):
+        """Oyuncu yalnız kendi niyetinden açılan kontrolü geri alabilir; DM'in istediği zar kalır."""
+        with self.store._transaction(write=True) as db:
+            self.store._load_scene(db, self._scope(scene), player)
+            row = db.execute("SELECT data FROM rules_checks WHERE scope=?", (self._scope(scene),)).fetchone()
+            check = json.loads(row[0]) if row else None
+            if not check or check["player"] != player or check.get("auto") != "player":
+                raise ValueError("Geri alınabilecek bir zar isteğin yok.")
+            db.execute("DELETE FROM rules_checks WHERE scope=?", (self._scope(scene),))
+            self._log(db, scene, f"{player}:cancel:{uuid4().hex}",
+                      f"{check['label']} zarı geri alındı.")
+            return {"text": f"{check['label']} zarı geri alındı."}
+
+    def pending_check(self, scene):
+        with self.store._transaction() as db:
+            row = db.execute("SELECT data FROM rules_checks WHERE scope=?", (self._scope(scene),)).fetchone()
+            return json.loads(row[0]) if row else None
+
     def resolve_check(self, scene, player, key):
         with self.store._transaction(write=True) as db:
             self.store._load_scene(db, self._scope(scene), player)
@@ -622,6 +678,12 @@ class RulesRoom:
                         else "disadvantage" if check["disadvantage"] and not check["advantage"]
                         else "normal")
                 db.execute("DELETE FROM rules_checks WHERE scope=?", (self._scope(scene),))
+                if check.get("auto"):
+                    latest = db.execute("SELECT MAX(id) FROM table_messages WHERE scope=?",
+                                        (self._scope(scene),)).fetchone()[0] or 0
+                    db.execute("""INSERT INTO rules_auto_checks VALUES (?,?,?,?)
+                        ON CONFLICT(scope,player,skill) DO UPDATE SET after_id=excluded.after_id""",
+                               (self._scope(scene), player, check.get("skill") or check["ability"], latest))
                 # The breakdown travels with the answer so the table can show where the
                 # modifier came from. No check has an equipment component today: armour
                 # and weapon dice come from EQUIPMENT, they never touch ability modifiers.
@@ -698,4 +760,6 @@ class RulesRoom:
                     "enemy_distance": ("yakınında" if gap <= 5 else "uzakta" if gap <= 120 else "çok uzakta")
                                       if gap is not None else None,
                     "check": bool(check and player == check["player"]),
-                    "proposed_stakes": check["stakes"] if check else None}
+                    "proposed_stakes": check["stakes"] if check else None,
+                    "check_label": check.get("label") if check and player == check["player"] else None,
+                    "check_cancellable": bool(check and player == check["player"] and check.get("auto") == "player")}
