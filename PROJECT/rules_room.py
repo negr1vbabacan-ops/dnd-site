@@ -718,7 +718,11 @@ class RulesRoom:
             text = f"{character_name(party, player)} savunmaya hazırlanıyor."
         elif action in {"cure_wounds", "potion"}:
             recipient = target or player
-            if recipient not in party or abs(positions[player] - positions.get(recipient, 0)) > 5 or party[recipient]["dead"]:
+            if (
+                recipient not in party
+                or abs(positions[player] - positions.get(recipient, 0)) > 5
+                or party[recipient]["dead"]
+            ):
                 raise ValueError("İyileştirme hedefi geçersiz veya menzil dışında.")
             if action == "cure_wounds":
                 free = pc.get("free_casts", {})
