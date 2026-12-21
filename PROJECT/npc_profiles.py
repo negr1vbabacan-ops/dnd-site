@@ -13,6 +13,6 @@ def load_profiles():
 def active_profiles(npcs):
     profiles = load_profiles()
     return {npc: {key: value for key, value in profiles[npc].items()
-                  if key not in {"delivery", "voice_preset", "fish_voice"}}
+                  if key not in {"delivery", "voice_preset", "fish_voice", "voice_provider", "voice_name"}}
             for npc in npcs[:2] if npc in profiles}
 

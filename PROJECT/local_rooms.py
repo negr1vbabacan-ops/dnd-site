@@ -80,30 +80,38 @@ def codes_for(host_code, seats=None):
     return {seat: seat_code(host_code, seat) for seat in table}
 
 
+#: Room and seat credentials. ``schema.py`` creates these too, so a campaign file
+#: is complete at its version even before a self-service room is opened.
+SCHEMA = (
+    """CREATE TABLE IF NOT EXISTS local_rooms (
+        id TEXT PRIMARY KEY, host_hash TEXT NOT NULL UNIQUE, guest_hash TEXT NOT NULL UNIQUE
+    )""",
+    # Additive: a room's seats and their code hashes. Legacy rooms have no
+    # row here and are read through local_rooms exactly as before.
+    """CREATE TABLE IF NOT EXISTS local_room_seats (
+        room_id TEXT NOT NULL, seat TEXT NOT NULL, code_hash TEXT NOT NULL UNIQUE,
+        PRIMARY KEY (room_id, seat)
+    )""",
+    # The room code (hashed, normalized) that hands out free seats.
+    """CREATE TABLE IF NOT EXISTS local_room_lobby (
+        room_id TEXT PRIMARY KEY, lobby_hash TEXT NOT NULL UNIQUE
+    )""",
+    # Who holds which seat. A row with a code_hash was claimed through the
+    # room code and that hash is the holder's own credential; a row without
+    # one was entered with a host-shared seat code. No row: the seat is free.
+    """CREATE TABLE IF NOT EXISTS local_room_members (
+        room_id TEXT NOT NULL, seat TEXT NOT NULL, code_hash TEXT UNIQUE,
+        PRIMARY KEY (room_id, seat)
+    )""",
+)
+
+
 class LocalRooms:
     def __init__(self, transaction):
         self.transaction = transaction
         with transaction(write=True) as db:
-            db.execute("""CREATE TABLE IF NOT EXISTS local_rooms (
-                id TEXT PRIMARY KEY, host_hash TEXT NOT NULL UNIQUE, guest_hash TEXT NOT NULL UNIQUE
-            )""")
-            # Additive: a room's seats and their code hashes. Legacy rooms have no
-            # row here and are read through local_rooms exactly as before.
-            db.execute("""CREATE TABLE IF NOT EXISTS local_room_seats (
-                room_id TEXT NOT NULL, seat TEXT NOT NULL, code_hash TEXT NOT NULL UNIQUE,
-                PRIMARY KEY (room_id, seat)
-            )""")
-            # The room code (hashed, normalized) that hands out free seats.
-            db.execute("""CREATE TABLE IF NOT EXISTS local_room_lobby (
-                room_id TEXT PRIMARY KEY, lobby_hash TEXT NOT NULL UNIQUE
-            )""")
-            # Who holds which seat. A row with a code_hash was claimed through the
-            # room code and that hash is the holder's own credential; a row without
-            # one was entered with a host-shared seat code. No row: the seat is free.
-            db.execute("""CREATE TABLE IF NOT EXISTS local_room_members (
-                room_id TEXT NOT NULL, seat TEXT NOT NULL, code_hash TEXT UNIQUE,
-                PRIMARY KEY (room_id, seat)
-            )""")
+            for statement in SCHEMA:
+                db.execute(statement)
 
     def start(self, table=seat_model.SEAT_ORDER):
         """Create a table and return its host code.

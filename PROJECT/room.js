@@ -179,7 +179,7 @@ function updateSkillChoices() {
   byId("species-skill-field").hidden = !species.skill;
   if (species.skill) {
     const before = keep("species_skill");
-    byId("species-skill-label").textContent = fields.species.value === "elf" ? "Keen Senses" : "Skillful";
+    byId("species-skill-label").textContent = fields.species.value === "elf" ? "Keen Senses: bir skill" : "Skillful: istediğin bir skill";
     blankOptions(fields.species_skill, Object.fromEntries(species.skill.filter(key => !taken.has(key))
       .map(key => [key, characterOptions.skills[key]])));
     if ([...fields.species_skill.options].some(option => option.value === before)) fields.species_skill.value = before;
@@ -232,7 +232,7 @@ function renderMagicInitiate(feats) {
     const first = field("cantrip_1", title + " cantrip 1", spells.cantrips);
     const second = field("cantrip_2", title + " cantrip 2", spells.cantrips);
     field("spell", title + " level 1 spell", spells.level1);
-    field("ability", "Spellcasting ability", Object.fromEntries(characterOptions.mi_abilities.map(key => [key, abilityLabels[key]])));
+    field("ability", "Büyü yeteneği (spellcasting ability)", Object.fromEntries(characterOptions.mi_abilities.map(key => [key, abilityLabels[key]])));
     box.append(grid);
   }
 }
@@ -546,9 +546,63 @@ function renderOoc(scene) {
   byId("ooc-chip")?.setAttribute("aria-pressed", String(Boolean(panel?.open)));
 }
 
+/* Sürüm izi: hangi klasörden/commit'ten çalışıldığı köşede görünür (eski kopya kazasını yakalar). */
+fetch("/api/build").then(response => response.ok ? response.json() : null).then(info => {
+  const mark = byId("build-info");
+  if (info && mark) mark.textContent = `${info.mark} · ${info.branch}@${info.commit} · ${info.folder}`;
+}).catch(() => {});
+
+/* Anlatı metni: akış sürerken "Tümünü göster", Space ve Esc metni hemen tamamlar. Metin
+   tamamsa hiçbir tıklama ya da tuş yutulmaz. "Metni anında göster" ayarı kalıcıdır. */
+let proseInstant = false;
+try { proseInstant = localStorage.getItem("vaelthar:prose-instant") === "1"; } catch { proseInstant = false; }
+function skipProse() {
+  const done = Boolean(window.roomProse?.skip(byId("scene-narration")));
+  if (done) byId("prose-skip").hidden = true;
+  return done;
+}
+{
+  const toggle = byId("prose-instant");
+  if (toggle) {
+    toggle.checked = proseInstant;
+    toggle.addEventListener("change", () => {
+      proseInstant = toggle.checked;
+      try { localStorage.setItem("vaelthar:prose-instant", proseInstant ? "1" : "0"); } catch { /* Private mode. */ }
+      if (proseInstant) skipProse();
+    });
+  }
+  byId("prose-skip")?.addEventListener("click", () => { skipProse(); });
+  byId("scene-narration")?.addEventListener("click", () => { skipProse(); });
+  /* Space: belirme sürerken odak bir düğmede (örn. az önce basılan mikrofon) ya da boş bir yazı
+     kutusundaysa da metni açar; yazı yazılırken, seçim kutusunda, bağlantıda ve summary'de dokunmaz. */
+  let swallowSpaceUp = false;
+  document.addEventListener("keydown", event => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key !== " " && event.key !== "Escape") return;
+    if (roomDice?.isOpen()) return;
+    const target = event.target;
+    if (event.key === " ") {
+      if (target?.closest?.("select, summary, a, [contenteditable='true']")) return;
+      const field = target?.closest?.("input, textarea");
+      if (field && String(field.value ?? "").length) return;
+    }
+    if (skipProse() && event.key === " ") {
+      event.preventDefault();
+      swallowSpaceUp = true;
+    }
+  });
+  // Düğmedeyken Space bırakılınca tıklama doğmasın (mikrofon yanlışlıkla açılıp kapanmasın).
+  document.addEventListener("keyup", event => {
+    if (event.key !== " " || !swallowSpaceUp) return;
+    swallowSpaceUp = false;
+    event.preventDefault();
+  });
+}
+
 const journal = window.createJournal?.(request, () => seatOf(state));
 const lobby = window.createLobby?.(request, () => refresh());
 const dmBoard = window.createDmBoard?.(request, null);
+const dmReference = window.createDmReference?.(request);
 let seatConflict = null;
 function render() {
   if (seatConflict) return;
@@ -575,6 +629,7 @@ function render() {
   document.body?.classList?.toggle("in-lobby", !byId("lobby-panel").hidden);
   window.vaelCreator?.render(state);
   dmBoard?.render(state);
+  dmReference?.render(state);
   if (!currentScene()) sceneId = state.scenes[0]?.id;
   const scene = currentScene();
   if (!scene) {
@@ -615,9 +670,15 @@ function render() {
   byId("scene").dataset.scene = scene.id;
   const latestNarration = (scene.messages || []).findLast(message => message.author === "dm");
   const narrationText = latestNarration?.text || "DM anlatımı burada görünecek.";
-  if (byId("scene-narration").textContent !== narrationText) {
-    byId("scene-narration").textContent = narrationText;
-    reveal(byId("scene-narration"));
+  if (byId("scene-narration").dataset.raw !== narrationText) {
+    // Epik metin: paragraflar, yumuşak vurgu, kelime kelime belirme (atlanabilir).
+    if (window.roomProse) window.roomProse.render(byId("scene-narration"), narrationText, {
+      animate: !proseInstant,
+      onStart: () => { byId("prose-skip").hidden = false; },
+      onDone: () => { byId("prose-skip").hidden = true; },
+    });
+    else { byId("scene-narration").textContent = narrationText; reveal(byId("scene-narration")); }
+    byId("scene-narration").dataset.raw = narrationText;
   }
   byId("hp").hidden = !scene.target_fallen;
   byId("hp").textContent = scene.target_fallen ? (scene.id === "alley" ? "Haydut yerde" : "Hedef yerde") : "";
@@ -641,6 +702,10 @@ function render() {
   byId("rules-start").hidden = !rules || !gameMaster || rules.combat || rules.round !== null || scene.adventure?.closed;
   byId("rules-offer").hidden = !rules || !gameMaster;
   byId("rules-check").hidden = !rules?.check;
+  const checkText = rules?.check_label ? rules.check_label + " zarını at" : "Yetenek kontrolünü çöz";
+  if (byId("rules-check").textContent !== checkText) byId("rules-check").textContent = checkText;
+  // Oyuncunun kendi isteğiyle açılan zar geri alınabilir; DM'in istediği zar kalır.
+  byId("rules-check-cancel").hidden = !rules?.check_cancellable;
   byId("rules-action").hidden = !(rules?.combat && rules.turn === state.player);
   const actorName = Object.fromEntries((state.seats || []).map(seat => [seat.id, seat.label]));
   const condition = !rules ? "" : rules.dead ? "Ölü" : rules.stable ? "Dengelenmiş"
@@ -701,8 +766,25 @@ function render() {
   const diceCue = actionable ? scene.id + "/" + [
     pending, scene.can_attack, scene.adventure?.check_action, rules?.check, rules?.round, rules?.turn,
   ].join("/") : "";
-  if (diceCue && dice.dataset.cue !== diceCue) dice.open = true;
-  dice.dataset.cue = diceCue;
+  const freshCue = Boolean(diceCue) && dice.dataset.cue !== diceCue;
+  if (freshCue) {
+    // Zar paneli "Daha fazla" altında: hamle sırası gelince ikisi birlikte açılır.
+    const more = dice.closest("#more-panels");
+    if (more) more.open = true;
+    dice.open = true;
+  }
+  // DM zar isteyince sinematik zar kendiliğinden açılır; oyuncu kapatırsa aynı istek için yeniden açılmaz.
+  const diceKind = ["attack", "adventure", "rules"].find(diceReady);
+  const diceBusy = Boolean(roomDice?.isOpen());
+  // DM yanıtı beklenirken (busy) ya da mikrofon açıkken zar açılamaz; istek o zaman
+  // tüketilmez ki engel kalkınca pencere yine kendiliğinden açılsın.
+  const canOpen = freshCue && !diceBusy && roomDice && diceKind;
+  if (!freshCue || canOpen || !roomDice) dice.dataset.cue = diceCue;
+  if (canOpen) {
+    const asked = diceKind === "rules" && rules?.check_cancellable;
+    rollDie(diceKind, asked ? "İstediğin zar hazır. Sürükleyip fırlat; vazgeçersen “Şimdi değil”."
+      : "DM bir zar istiyor.").then(() => { try { render(); } catch { /* Sahne kapandı. */ } });
+  }
   byId("dice-ready").hidden = !actionable;
 
 
@@ -766,6 +848,7 @@ async function refresh() {
     byId("friend-code").value = "";
     byId("resume-code").value = "";
     byId("scene-narration").textContent = "";
+    delete byId("scene-narration").dataset.raw;
     renderOoc(null);
     failedTableMessage = failedUtterance = null;
     byId("table-input").value = "";
@@ -777,8 +860,11 @@ async function refresh() {
 }
 
 
-attackButton.addEventListener("click", async () => {
-  if (attackButton.disabled || busy) return;
+/* Zar istekleri: asıl istek hep sunucuya gider ve sonucu sunucu belirler. Sinematik
+   zar penceresi (room-dice.js) yalnız bu cevabı gösterir; yoksa istek doğrudan atılır. */
+const roomDice = window.createDice ? window.createDice(document, window) : null;
+
+async function attackRequest() {
   const scene = currentScene();
   roomVoice.interrupt();
   const key = pendingKey(scene);
@@ -788,8 +874,9 @@ attackButton.addEventListener("click", async () => {
   ++revision;
   status.textContent = "";
   render();
+  let outcome = null;
   try {
-    await request("/api/scenes/" + encodeURIComponent(scene.id) + "/attack", { request_key: requestKey });
+    outcome = await request("/api/scenes/" + encodeURIComponent(scene.id) + "/attack", { request_key: requestKey });
     sessionStorage.removeItem(key);
     replies.delete(scene.id);
   } catch (error) {
@@ -804,15 +891,49 @@ attackButton.addEventListener("click", async () => {
     busy = false;
     try { await refresh(); } catch { render(); }
   }
-});
+  return outcome;
+}
 
-byId("adventure-check").addEventListener("click", async () => {
+/* talk() sonucu yutar; sinematik zar için cevabı yakalar. */
+async function captured(operation) {
+  let answer = null;
+  await talk(async scene => { answer = await operation(scene); return answer; });
+  return answer;
+}
+function adventureRequest() {
   const scene = currentScene();
   const action = scene?.adventure?.check_action;
-  if (!action || busy) return;
-  await talk(() => request(scenePath(scene) + "/adventure-check", {
+  if (!action || busy) return Promise.resolve(null);
+  return captured(() => request(scenePath(scene) + "/adventure-check", {
     action_id: action, request_key: "adventure-" + action,
   }));
+}
+
+const DICE = {
+  attack: { title: "Saldırı zarı", run: () => attackRequest() },
+  adventure: { title: "Riskli hamle", run: () => adventureRequest() },
+  rules: { title: () => currentScene()?.rules?.check_label || "Kader zarı", run: () => rulesSend("check") },
+};
+function diceReady(kind) {
+  if (busy || !connected || roomMic.recording) return false;
+  if (kind === "attack") return !attackButton.hidden && !attackButton.disabled;
+  if (kind === "adventure") return !byId("adventure-check").hidden && !byId("adventure-check").disabled;
+  return !byId("rules-check").hidden;
+}
+function rollDie(kind, hint) {
+  const entry = DICE[kind];
+  if (!roomDice) return entry.run();
+  const title = typeof entry.title === "function" ? entry.title() : entry.title;
+  return roomDice.offer({ kind, title, hint, run: entry.run, opener: document.activeElement });
+}
+
+attackButton.addEventListener("click", () => {
+  if (attackButton.disabled || busy) return;
+  rollDie("attack");
+});
+
+byId("adventure-check").addEventListener("click", () => {
+  if (!byId("adventure-check").disabled && !busy) rollDie("adventure");
 });
 
 async function rulesSend(path, body = {}) {
@@ -820,18 +941,19 @@ async function rulesSend(path, body = {}) {
   if (!scene || busy) return;
   const signature = "rules-" + JSON.stringify([state.player, scene.id, path, body]);
   const key = sessionStorage.getItem(signature) || crypto.randomUUID();
-  await talk(async () => {
+  return captured(async () => {
     sessionStorage.setItem(signature, key);
     const result = await request(scenePath(scene) + "/rules/" + path, { request_key: key, ...body });
     sessionStorage.removeItem(signature);
-    return { kind: "success", message: result.text };
+    return { kind: "success", message: result.text, success: result.success, roll: result.roll };
   });
 }
 byId("rules-start").addEventListener("submit", event => {
   event.preventDefault();
   rulesSend("start", { distance: Number(new FormData(event.currentTarget).get("distance")) });
 });
-byId("rules-check").addEventListener("click", () => rulesSend("check"));
+byId("rules-check").addEventListener("click", () => rollDie("rules"));
+byId("rules-check-cancel").addEventListener("click", () => rulesSend("check/cancel"));
 byId("rules-rest").addEventListener("click", () => rulesSend("rest"));
 byId("rules-offer").addEventListener("submit", event => {
   event.preventDefault();
@@ -1018,6 +1140,11 @@ async function sendTableTurn(text, speech = {}, input = byId("table-input"), pre
         || (result.kind === "ignored" ? "DM’ye gönderilmedi." : "Mesaj masaya ulaştı.");
       if (result.kind === "ignored" && result.message) stageNote(result.message);
     }
+    if (result.roll_note) {
+      // Zar açılamadı (aynı zar tekrarı, bekleyen başka zar, sıra değil): nedeni söylenir.
+      feedback.textContent = result.roll_note;
+      stageNote(result.roll_note);
+    }
     status.textContent = "";
   } catch (error) {
     failedTableMessage = { signature, key };
@@ -1161,6 +1288,16 @@ function applyVoiceChoice(name, choices) {
   if (name) voiceChoice.value = String(name).toLowerCase();
 }
 
+/* The narrator used to fall back to the local voice with no sign at all, which read as
+   "Charon is not working". The table now says why the Gemini voice is not speaking. */
+function showVoiceEngine(result) {
+  if (!voiceChoiceStatus || !result) return;
+  const engine = result.engine;
+  voiceChoiceStatus.textContent = engine && engine.available === false
+    ? "Anlatıcı: " + result.name + " · şu an yedek ses çalıyor (" + engine.reason + ")."
+    : "Anlatıcı: " + result.name;
+}
+
 async function sendVoiceChoice(name) {
   if (!state || !voiceChoice) return;
   try {
@@ -1168,7 +1305,7 @@ async function sendVoiceChoice(name) {
     const result = await request("/api/voice/narrator", { name });
     if (seatOf(state) !== seat) return;
     applyVoiceChoice(result.name, result.choices);
-    if (voiceChoiceStatus) voiceChoiceStatus.textContent = "Anlatıcı: " + result.name;
+    showVoiceEngine(result);
   } catch {
     if (voiceChoiceStatus) voiceChoiceStatus.textContent = "Anlatıcı sesi kaydedilemedi.";
   }
@@ -1189,13 +1326,58 @@ async function loadVoiceChoice() {
     const result = await request("/api/voice/narrator");
     if (seat !== seatOf(state)) return;
     applyVoiceChoice(result.name, result.choices);
+    showVoiceEngine(result);
     let stored = null;
     try { stored = localStorage.getItem("vaelthar:narrator"); } catch { stored = null; }
     if (stored && stored !== String(result.name).toLowerCase()) await sendVoiceChoice(stored);
   } catch { /* Offline: the selector keeps the default until the table answers. */ }
 }
 
-refresh().then(() => { loadVoiceChoice(); connectWs(); });
+/* Character voices. Every NPC already has a saved voice; "Otomatik" keeps it. Picking a
+   name only changes how this table hears that character. */
+const npcVoiceList = byId("npc-voice-list");
+const npcVoiceStatus = byId("npc-voice-status");
+let npcVoicesSynced = false;
+
+function renderNpcVoices(result) {
+  if (!npcVoiceList || !result || !Array.isArray(result.npcs)) return;
+  npcVoiceList.replaceChildren(...result.npcs.map(npc => {
+    const row = document.createElement("div");
+    row.className = "npc-voice-row";
+    const name = document.createElement("span");
+    name.textContent = npc.name;
+    const select = document.createElement("select");
+    select.setAttribute("aria-label", npc.name + " sesi");
+    const auto = new Option(npc.provider === "gemini" ? "Otomatik · " + npc.voice : "Otomatik", "auto");
+    select.append(auto, ...result.choices.map(item => new Option(
+      item.name + " · " + item.label, String(item.name).toLowerCase())));
+    select.value = npc.auto ? "auto" : String(npc.voice).toLowerCase();
+    select.addEventListener("change", () => sendNpcVoice(npc.id, select.value));
+    row.append(name, select);
+    return row;
+  }));
+}
+
+async function sendNpcVoice(npc, voice) {
+  try {
+    renderNpcVoices(await request("/api/voice/npcs", { npc, voice }));
+    if (npcVoiceStatus) npcVoiceStatus.textContent = "";
+  } catch {
+    if (npcVoiceStatus) npcVoiceStatus.textContent = "Karakter sesi kaydedilemedi.";
+  }
+}
+
+async function loadNpcVoices() {
+  if (npcVoicesSynced || !state || !npcVoiceList) return;
+  npcVoicesSynced = true;
+  try {
+    const seat = seatOf(state);
+    const result = await request("/api/voice/npcs");
+    if (seat === seatOf(state)) renderNpcVoices(result);
+  } catch { /* Offline: the list stays empty until the table answers. */ }
+}
+
+refresh().then(() => { loadVoiceChoice(); loadNpcVoices(); connectWs(); });
 async function pollRoom() {
   if (state && !busy && !seatConflict) {
     if (!wsReady && !wsTimer) connectWs();
@@ -1220,6 +1402,8 @@ setTimeout(pollRoom, 800);
         return;
       }
       drawer.checked = true;
+      const more = panel.closest("#more-panels");
+      if (more) more.open = true;
       panel.open = true;
       panel.scrollIntoView({ block: "start", behavior: "smooth" });
       const summary = panel.querySelector(":scope > summary");

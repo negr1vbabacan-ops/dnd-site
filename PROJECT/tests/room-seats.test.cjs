@@ -52,6 +52,7 @@ function element() {
 async function room(state) {
   const elements = new Map();
   const document = {
+    addEventListener(){},
     getElementById(id) {
       if (!elements.has(id)) elements.set(id,{...element(), elements:{action:element(), target:element(), spell:element()}});
       return elements.get(id);

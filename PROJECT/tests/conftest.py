@@ -1,6 +1,8 @@
 import os
 from pathlib import Path
 
+import pytest
+
 _PROJECT_DIR = str(Path(__file__).resolve().parents[1])
 _current = os.environ.get("PYTHONPATH", "")
 _parts = [p for p in _current.split(os.pathsep) if p] if _current else []
@@ -33,3 +35,19 @@ if os.environ.get("VAELTHAR_BLOCK_NETWORK") == "1":
 
     socket.socket.connect = _guarded_connect
     socket.getaddrinfo = _guarded_getaddrinfo
+
+
+# Geliştiricinin kendi makinesinde .env'den gelen gerçek anahtarlar (GEMINI_API_KEY,
+# FISH_AUDIO_API_KEY, VAELTHAR_FREE_TIER...) testlere sızmasın. Charon varsayılan açık
+# olduğundan, anahtar varken "yerel sesi taklit et" diyen testler gerçek Gemini'ye gidip
+# gerçek ses dönüyordu (yerelde kırmızı, CI'da yeşil). Her test temiz ortamla başlar;
+# ortam isteyen testler kendi `patch.dict(os.environ, ...)` çağrısını yapar.
+_KEEP = {"VAELTHAR_BLOCK_NETWORK"}
+
+
+@pytest.fixture(autouse=True)
+def _clean_provider_environment(monkeypatch):
+    for name in list(os.environ):
+        if name not in _KEEP and (name.endswith("_API_KEY") or name.startswith("VAELTHAR_")
+                                  or name.startswith("FISH_AUDIO_")):
+            monkeypatch.delenv(name, raising=False)

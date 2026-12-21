@@ -33,7 +33,8 @@ class AdventureIntentTests(unittest.TestCase):
             context = json.loads(payload["messages"][1]["content"])
             requests.append(context)
             return {"message": {"content": json.dumps({
-                "narration": "Sağlam taş, halat için uygun bir dayanak olabilir.",
+                "narration": ("Sağlam taş, halat için uygun bir dayanak olabilir." if len(requests) == 1
+                              else "Fenerin ışığı yosunlu çıkıntıya vuruyor; dayanak orada duruyor."),
                 "intent": "open", "target_id": None, "allow_attack": False,
                 "adventure_move": "secure", "adventure_risk": "safe",
             })}}
@@ -118,6 +119,8 @@ class AdventureIntentTests(unittest.TestCase):
                 self.assertEqual(guest.post(base + "/adventure-check", json=check).status_code, 409)
                 result = lead.post(base + "/adventure-check", json=check).json()
                 self.assertTrue(result["success"])  # natural 9 + Ada's Strength 3 against DC 12
+                # The roller's own die rides along so the cinematic die can land on it.
+                self.assertEqual(result["roll"], {"die": 9, "modifier": 3, "total": 12, "dc": 12})
                 self.assertEqual(lead.post(base + "/adventure-check", json=check).json(), result)
                 dm.post(base + "/rules/start", json={"request_key": "fight", "distance": 5}).raise_for_status()
                 self.assertEqual(room(lead)["rules"]["turn"], "onur")
@@ -166,6 +169,7 @@ class AdventureIntentTests(unittest.TestCase):
                                          None, ("secure", "risky", False))
                 result = store.adventure.resolve(scene, "onur", str(index), note["id"])
                 self.assertFalse(result["success"])
+                self.assertEqual(result["roll"]["die"], 2)
                 self.assertEqual(store.adventure.resolve(scene, "onur", str(index), note["id"]), result)
             fresh = GameStore(Path(tmp) / "test.sqlite")
             state, pending = fresh.adventure.snapshot(scene)

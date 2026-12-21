@@ -16,6 +16,7 @@ from rules_room import RulesRoom, SCHEMA as RULES_SCHEMA
 from d20_odds import AttackOdds, attack_odds, attack_hits
 from memory_store import MemoryStore, SCHEMA as MEMORY_SCHEMA
 from character_memory import CharacterMemory, migrate as migrate_character_memory
+import schema as schema_versions
 
 
 class Scene(NamedTuple):
@@ -152,6 +153,11 @@ class GameStore:
                 UPDATE table_messages SET text = ltrim(substr(text, 4), ' :')
                 WHERE channel = 'table' AND (lower(text) GLOB 'ooc *' OR lower(text) GLOB 'ooc:*')
             """)
+        # 3.4: şema sürümü (PRAGMA user_version) ve sıralı göçler. Kodun bildiğinden
+        # yeni bir dosyada SchemaTooNew yükselir ve hiçbir şey yazılmaz.
+        with closing(self._connect()) as db:
+            self.schema_versions = schema_versions.migrate(
+                db, path=path if self._file_backed else None)
         self._track_version = True
 
     @staticmethod

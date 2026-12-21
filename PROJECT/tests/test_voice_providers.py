@@ -46,7 +46,7 @@ class VoiceProviderTests(unittest.IsolatedAsyncioTestCase):
             os.environ.update(CONFIG, VAELTHAR_FREE_TIER="")
             self.assertIsNone(await voice.synthesize(DM))
             os.environ.update(CONFIG)
-            self.assertIsNone(await voice.synthesize((("guard_selma", "Dur."),)))
+            self.assertIsNone(await voice.synthesize((("opponent_bandit", "Dur."),)))
             post.assert_not_called()
 
     async def test_timeout_quota_and_malformed_audio_back_off(self):
@@ -66,6 +66,22 @@ class VoiceProviderTests(unittest.IsolatedAsyncioTestCase):
             body = post.await_args.kwargs["json"]
             self.assertEqual(body["model"], "gemini-3.8-flash-lite-tts")
             self.assertEqual(body["generation_config"]["speech_config"], [{"voice": "Charon"}])
+
+    async def test_charon_is_on_without_the_old_opt_in_flag(self):
+        env = {"GEMINI_API_KEY": "fixture", "VAELTHAR_FREE_TIER": "gemini"}
+        with patch.dict(os.environ, env), patch.object(httpx.AsyncClient, "post",
+                AsyncMock(return_value=response(base64.b64encode(WAV).decode()))):
+            os.environ.pop("VAELTHAR_CHARON", None)
+            voice = GeminiVoice()
+            self.assertTrue(voice.status()["available"])
+            self.assertEqual(await voice.synthesize(DM), WAV)
+        with patch.dict(os.environ, {**env, "VAELTHAR_CHARON": "no"}):
+            voice = GeminiVoice()
+            self.assertFalse(voice.status()["available"])
+            self.assertIn("VAELTHAR_CHARON", voice.status()["reason"])
+            self.assertIsNone(await voice.synthesize(DM))
+        with patch.dict(os.environ, {"GEMINI_API_KEY": ""}):
+            self.assertIn("GEMINI_API_KEY", GeminiVoice().status()["reason"])
 
     def test_narrator_names_resolve_to_supported_voices(self):
         # Gemini TTS rejects "Brian" with 400, so the selector offers catalog voices

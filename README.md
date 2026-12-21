@@ -40,6 +40,16 @@ Tek tık deneme (LAN HTTPS + geçici veritabanı + tarayıcı probu):
 .\tools\Start-Vaelthar-Playtest.cmd
 ```
 
+Tek tık güncelle + başlat (önerilen; eski sunucuyu kapatır, `git pull --ff-only`, bağımlılık ve `.env` denetimi, sürüm satırı, kapanınca yeniden başlat menüsü):
+
+```cmd
+cd /d "C:\Users\negr1\Documents\ChatGPT\vaelthar-temiz"
+tools\Vaelthar-Guncelle-Baslat.cmd
+tools\Masaustu-Kisayolu-Olustur.cmd
+```
+
+`--dry-run` hiçbir şey değiştirmeden raporlar, `--no-update` git adımını atlar. `tools\Vaelthar-Gelistirici-Modu.cmd` `.py` değişince sunucuyu yeniden başlatır; prova odaları geçici veritabanında olduğu için her yeniden başlatmada sıfırlanır, oyun sırasında kullanma.
+
 Doğrudan sunucu:
 
 ```powershell
@@ -57,7 +67,7 @@ kural motoru çalışmaya devam eder.
 | Değişken | Amaç |
 | --- | --- |
 | `GEMINI_API_KEY` | Gemini DM/anlatım sağlayıcısı (isteğe bağlı) |
-| `VAELTHAR_FREE_TIER` | Ücretsiz hesap onayı, virgülle (`gemini,groq,openrouter`); listede olmayan sağlayıcı hiç çağrılmaz |
+| `VAELTHAR_FREE_TIER` | Ücretsiz hesap onayı, virgülle (`gemini,groq,openrouter`); listede olmayan sağlayıcı hiç çağrılmaz. Kalıcı yeri `PROJECT/.env` (ortam değişkeni, `PROJECT/.env`, kök `.env`, eski özel dosya sırasıyla okunur) |
 | `VAELTHAR_CHARON` | Charon anlatım hattı (`yes`) |
 | `GROQ_API_KEY` | Ücretsiz DM zincirinin 2. halkası (Groq ücretsiz plan) |
 | `OPENROUTER_API_KEY` | Ücretsiz DM zincirinin 3. halkası; yalnız `:free` modeller |

@@ -1,0 +1,26 @@
+{
+  "id": "DM-035",
+  "title": "Serbest eylem kabul edilir: hazır seçenek menüsü ve 'şu tuşa bas' dili yok",
+  "category": "dm_style",
+  "player_prompt": "Çanın ipini fenere bağlayıp suyun üstünden sallıyorum, işçi görsün diye.",
+  "style": {
+    "must_not_include": [
+      "seçenek",
+      "1.",
+      "2.",
+      "butona",
+      "tuşa"
+    ]
+  },
+  "public_output": "İp, fenerin kulpunda gerilirken ışık suyun üstünde sallanıyor. Yüksek yoldaki işçinin gölgesi bir an duruyor.",
+  "model_reply": {
+    "narration": "İp, fenerin kulpunda gerilirken ışık suyun üstünde sallanıyor. Yüksek yoldaki işçinin gölgesi bir an duruyor.",
+    "intent": "action",
+    "target_id": null,
+    "allow_attack": false
+  },
+  "expect": {
+    "allow_attack": false,
+    "calls_model": true
+  }
+}

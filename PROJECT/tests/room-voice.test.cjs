@@ -179,6 +179,7 @@ function micSeat(denied = false) {
         if (!elements.has(id)) elements.set(id, {
           value: id === "mic-mode" ? "live" : "",
           addEventListener(type, fn) { (this._l ??= {})[type] = fn; },
+          setAttribute(name, value) { (this.attrs ??= {})[name] = value; },
         });
         return elements.get(id);
       },
@@ -583,5 +584,84 @@ test("hands-free mode defers barge-in until speech starts and toggles mute", asy
   assert.equal(seat.events["room-mic-floor"].length, 1);
   seat.elements.get("mic-mute")._l.click();
   assert.equal(seat.win.roomMic.recording, false);
-  assert.match(seat.elements.get("mic-mute").textContent, /Sesi aç/i);
+  assert.equal(seat.elements.get("mic-mute").attrs["aria-label"], "Mikrofonu aç");
+});
+
+test("konuşma başlar başlamaz DM sesi bu tarayıcıda yerelde kesilir", async () => {
+  const seat = micSeat();
+  let cuts = 0;
+  seat.win.roomVoice = { interrupt() { cuts += 1; }, playing: true };
+  seat.elements.get("mic-always-on").checked = true;
+  await seat.mic();
+  seat.speech.onstart();
+  assert.equal(cuts, 0);
+  seat.speech.onspeechstart();
+  assert.equal(cuts, 1);
+  assert.equal(seat.events["room-mic-floor"].length, 1);
+});
+
+test("tek düğme: çalarken duraklatır, aynı düğme kaldığı yerden sürdürür", async () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  seat.voice.readMessages(path, messages, null);
+  const button = seat.elements.get("narration-stop");
+  const attrs = {};
+  button.setAttribute = (name, value) => { attrs[name] = value; };
+  assert.equal(seat.played, path + "/narration/3.wav");
+  const src = seat.player.src;
+  seat.events["narration-stopclick"]();
+  assert.equal(seat.played, undefined, "duraklatınca ses durur");
+  assert.equal(seat.voice.paused, true);
+  assert.equal(attrs["data-state"], "paused");
+  assert.equal(attrs["aria-label"], "DM sesini sürdür");
+  assert.notEqual(button.hidden, true, "düğme duraklatılmışken de görünür kalır");
+  assert.equal(seat.player.src, src, "parça kaynağı korunur, konum baştan başlamaz");
+  seat.events["narration-stopclick"]();
+  await new Promise(setImmediate);
+  assert.equal(seat.voice.paused, false);
+  assert.equal(seat.played, path + "/narration/3.wav", "kaldığı yerden sürer");
+  assert.equal(attrs["data-state"], "playing");
+  assert.equal(attrs["aria-label"], "DM’i duraklat");
+});
+
+test("duraklatılmışken parça bitişi/zaman aşımı sesi öldürmez; yeni DM yanıtı temiz başlar", async () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  seat.voice.readMessages(path, messages, null);
+  seat.events["narration-stopclick"]();
+  assert.equal(seat.timers.size, 0, "duraklatınca 30 sn bekçisi kurulu kalmaz");
+  seat.voice.readMessages(path, [...messages, {id: 4, author: "dm"}], null);
+  assert.equal(seat.voice.paused, false, "yeni yanıt duraklatmayı sıfırlar");
+  assert.equal(seat.played, path + "/narration/4.wav");
+});
+
+test("oyuncu söz alınca duraklatılmış ses de tamamen kesilir", async () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  seat.voice.readMessages(path, messages, null);
+  seat.events["narration-stopclick"]();
+  seat.voice.onFloor({token: "mic", after: 3});
+  assert.equal(seat.voice.paused, false);
+  assert.equal(seat.voice.playing, false);
+});
+
+test("parça yüklenirken duraklatmak (play AbortError) sesi öldürmez; sürdürünce çalar", async () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  let abort;
+  seat.player.play = function () { return new Promise((_, reject) => { abort = reject; }); };
+  seat.voice.readMessages(path, messages, null);
+  const button = seat.elements.get("narration-stop");
+  button.setAttribute = () => {};
+  seat.events["narration-stopclick"]();
+  abort({ name: "AbortError" });
+  await new Promise(setImmediate);
+  assert.equal(seat.voice.paused, true, "duraklatma korunur");
+  assert.notEqual(button.hidden, true, "düğme kaybolmaz");
+  let played = false;
+  seat.player.play = function () { played = true; return Promise.resolve(); };
+  seat.events["narration-stopclick"]();
+  await new Promise(setImmediate);
+  assert.equal(played, true, "sürdürünce yüklenen parça çalar");
+  assert.equal(seat.voice.paused, false);
 });

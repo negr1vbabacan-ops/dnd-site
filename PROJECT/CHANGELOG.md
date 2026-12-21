@@ -1,5 +1,88 @@
 # Değişiklik kaydı
 
+## 2026-12-21 · Türkçe STT doğruluğu ve daha hızlı söz kesme
+
+**Sunucu STT (`server_stt.py`):** Whisper'a Türkçe `prompt` ile D&D sözlüğü (Insight, Perception, d20, Selma, Darius…; ek terim: `VAELTHAR_STT_TERMS`) verilir. Her segment ayrı süzülür (`no_speech_prob`, `avg_logprob`, `compression_ratio`, altyazı/outro kalıpları, prompt yankısı); gerçek cümleye yapışan uydurma "izlediğiniz için teşekkürler" kesilir. "insajt zaratmak" → "Insight zar atmak". Varsayılan model `whisper-large-v3`; kotası dolunca ayrı kotalı `turbo` şeridi, o da dolunca 429 → istemci sayfa açık kaldıkça tarayıcı tanımasına geçer. Groq ücretsiz plan: model başına 10 istek/dk, 100/gün.
+**İstemci (`room-mic.js`):** VAD dilimi 40→20 ms; söz kesmede ilk yüksek dilimde DM sesi kısılır (duck), onayla kesilir; susma süresi cümle uzunluğuna göre 520/650/800 ms (eskiden sabit 800); 160 ms'den az gerçek ses yüklenmez (kota + uydurma önleme).
+**Ölçüm:** `python tools/stt_benchmark.py` (çevrimdışı koruma tablosu; `--audio-dir` ile anahtarlı sağlayıcı kıyası). Gerçek mikrofon/kulak doğrulaması yapılmadı.
+## 2026-12-21 · Faz 2 döngüsü, soak testi, favicon
+
+`tools/e2e_loop.py`: puan geçmişi + dur/devam kararı kodda (tur sınırı 5, gerileme > 3 puan ya da yeni kaldı → tur reddedilir, iki tur iyileşme yok → dur, hedef ≥ 90 ve kaldı/uyarı yok). Hızlı mod artık gerçek sağlayıcılara hiç gitmez (anahtarlar ortamdan silinir, Gemini/Fish TTS taklit; kullanıcının koşusunda `gemini_tts_failed: http 429` çıkmıştı). Rapor adım adım yazılır (yarım kalırsa "KOŞU TAMAMLANMADI"), başlıkta repo klasörü, Windows asyncio `ConnectionResetError` izi bastırıldı.
+Yeni senaryolar: soak (30 ardışık tur; gecikme kayması, tarayıcı/sunucu bellek ve DOM büyümesi, yenileyince masa), assets (sekme ikonu, kırık görsel/yazı tipi). Sığma testindeki 390 px "çakışma" uyarısı ölçüm hatasıydı (alttaki panel `sticky`); ölçüm düzeltildi.
+**Düzeltme (tur 1):** `/favicon.svg` ve `/favicon.ico` yoktu (404); amber elmas içinde "V" ikonu eklendi, `room.html` bağlandı.
+**CI kırmızısı (tabanda):** `test_detection_is_fast_enough_to_run_on_every_line` 2 ms/satır sınırında gidip geliyordu (ölçüm 1.6-2.2 ms; `feat/kamikaze-v10` push CI'ı bu yüzden kırmızıydı). Kök neden: `roll_intent.phonetic` her sözcük/takma ad çiftinde yeniden hesaplanıyordu; `lru_cache` ile gerçek maliyet ≈ 2.2 → 1.3 ms/satır. Test eşiği gevşetilmedi.
+## 2026-12-21 · Güncelle aracı: yedeğin yazdığı `MANIFEST.sha256` artık engellemez
+
+Gerçek Windows çalıştırmasında `tools\backup.py` izlenen `MANIFEST.sha256`'ı yeniden yazdığı için güncelleme "yerel değişiklik var" diye duruyordu. Artık yalnızca bu üretilen dosya değişmişse `git restore` ile geri alınır (bir sonraki yedek yeniden üretir) ve güncelleme sürer; başka izlenen dosyada değişiklik varsa eskisi gibi durur. Depoda izlenen başka üretilen dosya yok (`build_*` betikleri elle çalışır, başlatmayla ilgisiz).
+
+## 2026-12-21 · Tek tık güncelle + başlat (`tools/Vaelthar-Guncelle-Baslat.cmd`)
+
+**Sorun:** her turda sunucu elle kapatılıp açılıyor, eski süreç 8765'i tuttuğu için bind hatası alınıyor, `git pull` ve `.env` elle yapılıyordu. **Çözüm:** `tools/guncelle_baslat.py` (yalnız stdlib) sırayla: 8765'i tutan *Vaelthar* sunucusunu (komut satırı `rehearsal_launcher`/`room_app`) kapatır, başka programa dokunmaz; `feat/kamikaze-v10`'da `git fetch` + `merge --ff-only` (izlenen dosyada yerel değişiklik ya da yerel-only commit varsa durur ve söyler); `.venv`'i yoksa kurar, `requirements.txt` özeti değişince `pip install` yapar; `.env`'i yalnız anahtar *adları* ve `VAELTHAR_FREE_TIER` onayı olarak raporlar; `klasör | dal@commit | konu` sürüm satırını yazar; sunucuyu açar. Sunucu kapanınca/çökünce "Press any key" yerine R (yeniden başlat) / G (güncelle+başlat) / Q menüsü çıkar. Yardımcılar: `Masaustu-Kisayolu-Olustur.cmd` (OneDrive masaüstü dahil), `Vaelthar-Gelistirici-Modu.cmd` (`PROJECT/*.py` değişince yeniden başlatır; varsayılan kapalı, oda sıfırlanır). `--dry-run` hiçbir şey değiştirmez. Testler: `tools/test_guncelle_baslat.py`.
+
+## 2026-12-21 · Otomatik uçtan uca oyun testi (`tools/e2e_play.py`)
+
+Gerçek Chromium'da iki sanal oyuncu masaya girer; yazılı/sesli girdi (sahte mikrofon + sahte STT, bozuk yazım varyantları), zar, OOC, saldırı, DM sesi oynat/duraklat/devam/tekrar/sessiz, Space/Esc metin atlama, söz kesme, 6 çözünürlükte sığma ve öğe çakışması, konsol/HTTP hataları, DM sırrı sızıntısı. Çıktı: `PLAYTEST_LOGS/e2e/<zaman>-<mod>/report.html|md|json` (sürüm, süre, ekran görüntüsü, nesnel puan kartı, "kullanıcı oynayarak bakacak" listesi).
+Hızlı mod (varsayılan) DM/TTS/STT'yi taklit eder, kotasızdır, CI'da koşar; `--live` yalnız elle çağrılır, sağlayıcı yoksa "ölçülemedi". Çift tıklama: `tools/Vaelthar-Oyun-Testi.cmd`. Belge ve Faz 2 tasarımı: `docs/E2E-OYUN-TESTI.md`.
+İlk koşuda bulunan gerçek bulgu: 390 px genişlikte durum satırı (`#adventure-status`) ses düğmelerinin altında kalıyor (uyarı).
+
+## 2026-12-21 · Başlatıcı: ücretsiz hesap onayı kalıcı dosyadan okunur
+
+**Kök neden:** `tools/rehearsal_launcher.py` anahtarı ve `VAELTHAR_FREE_TIER` onayını yalnız eski bir özel dosyadan (`Documents\Codex\…\work\private\.env`) ya da ortam değişkeninden okuyordu; kullanıcının `PROJECT/.env`'e yazdığı satır hiç okunmuyordu, bu yüzden `BLOCKED` sürdü. Şimdi sırayla `PROJECT/.env`, kök `.env`, eski özel dosya okunur (ortam değişkeni hepsinden önce, ilk bulunan değer kazanır). Ayrıştırıcı `export` önekini, `KEY = value` boşluklarını, tırnağı, BOM'u ve `# not`u tanır. Ücretli hesap koruması aynen duruyor: onay hiçbir yerde yoksa sağlayıcı çağrılmaz; engel mesajı artık hangi dosyaya hangi satırın yazılacağını ve hangi dosyaların okunduğunu söyler (değer yazmaz).
+## 2026-12-21 · DM başvuru paneli (SRD 5.2.1)
+
+İnsan DM için masada aranabilir **DM başvurusu** paneli: zorluk dereceleri (DC merdiveni, CR/XP/PB, hızlı hasar), 15 durum (conditions), death saves ve 0 HP kuralları, 12 aksiyon, siper, etki alanları, yolculuk (pace, zorlu arazi, yiyecek), ışık ve görüş, çevre tehlikeleri, 12 sık canavar (stat satırları) ve Vaelthar'a özgü isim tabloları (rastgele seç düğmeli). Tek kaynak `srd_reference.py`; kural metni SRD 5.2.1'den kısa özetlerdir. `GET /api/dm/reference` yalnız DM kimliğine veri verir (oyuncu 403, yabancı 401); `room-reference.js` kural metni taşımaz, oyuncu durumunda panel gizli ve hiçbir şey çekilmez. AI DM için aynı kaynaktan sayısız `ai_digest()` istemin sabit kurallarına eklendi (durumların anlatıdaki sonucu; DC/sayı yok, oyuncuya kural söylememe kuralı korunur). Testler: `test_srd_reference.py`, `room-reference.test.cjs`.
+
+## 2026-12-21 · Masa düzeltmeleri: STT toleransı, sürüm izi, Space, DM netleştirmesi
+
+**Kök neden (oynat/duraklat yok, Esc/Space işlemiyor, zar açılmıyor):** kullanıcının oynadığı klasörler (`vaelthar-ork`, `vaelthar-temiz`) PR 53 ve 54 birleşmeden önceki koddu; `room-prose.js`/`roll_intent.py` ya da yeni `room-voice.js` yoktu. Güncel kodda gerçek Chromium testinde (iki oyunculu masa, sahte ses dosyasıyla) oynat/duraklat/sürdür, "Tümünü göster", Space, Esc, metne tıklama ve "Insight zarı atmak istiyorum" çalışıyor. Bir daha aynı kaza olmasın diye: sunucu başlangıçta `Sürüm: <işaret> · dal@commit · klasör` yazar, ekranın sol altında soluk `masa-v3-… · dal@commit · klasör` görünür, `GET /api/build` aynısını verir (tam yol ve sır yok).
+
+**STT toleransı (`roll_intent.py`):** "İnsajt zaratmak istiyorum" artık Insight zarını açar. Beceri/yetenek adları fonetik anahtara (ight→ayt, j→y, c→s/k, tion→sin, g-k/d-t/b-p/z-s/v-w eşleştirmesi) indirilip bulanık karşılaştırılır; ek ("sezgiyi", "insaytı") ve bölünmüş tanıma ("in sight") desteklenir. Tek başına sözde eşik daha katıdır; "sonday", "merhaba", "insan", "doğru", ret ve kural sorusu zar açmaz. Sesli girdide alternatifler farklı beceri duyduysa yine DM sorar.
+
+**Space:** metin açılırken odak mikrofon gibi bir düğmedeyse ya da yazı kutusu boşsa Space artık metni açar (eskiden düğme/kutu Space'i yutuyordu); yazı yazılırken, seçim kutusunda, bağlantı ve summary'de dokunmaz. Düğmedeyken bırakılan Space tıklama doğurmaz.
+
+**DM "Bir saniye, yanlış anlamayayım" döngüsü (`ollama_dm.clarification`):** model geçerli yanıt veremediğinde aynı cümle üst üste gelmez; üç adımlı, her biri biraz daha yol gösterir (eylem söyle, karaktere seslen, "masa dışı" diye başla).
+
+## 2026-12-21 · Oyuncu niyetinden otomatik zar
+
+Oyuncu "Insight zarı atmak istiyorum", "algı atayım", "perception check" dediğinde (yazarak ya da sesle) sunucu yetenek kontrolünü DM'i beklemeden açar; DM yanıtı gelir gelmez oyuncunun ekranında sinematik zar penceresi beceri adıyla ("Insight (Wisdom)") açılır. Kural katmanı `roll_intent.py`: Türkçe ve İngilizce 18 SRD skill ve 6 ability adı, "zar/kontrol/check/roll/atıyorum/atayım/atabilir miyim/atsam" kalıpları; ret ("istemiyorum", "vazgeçtim", "atsaydım") ve kural sorusu ("insight nedir") zar açmaz. Satır başına ~0,02 ms, ücretsiz. Eylemden ipucu ("etrafa bakıyorum" → Perception, "kapıyı zorluyorum" → Athletics, "yalan söylüyor mu" → Insight) yalnız DM'e gider; zarın gerekip gerekmediğine aynı DM çağrısı `check_skill`/`check_difficulty` alanlarıyla karar verir (ek çağrı yok). Sonucu yalnız motor belirler (`resolve_check`); kontrol açıkken DM'e "sonucu anlatma" denir, zar atılınca DM sonucu tek ek çağrıyla anlatır (`VAELTHAR_ROLL_NARRATION=0` kapatır). Korumalar: tek bekleyen zar; adventure_move veya saldırı izni varken ikinci zar yok; aynı oyuncu aynı beceriyi 2 DM anlatısı geçmeden kendiliğinden yeniden açamaz; sesli girdide alternatifler farklı beceri duyduysa zar açılmaz; oyuncu kendi istediği zarı "Zar isteğini geri al" düğmesi ya da "vazgeçtim" ile geri alır, DM'in istediği zarı geri alamaz. İstemci: DM yanıtı beklenirken gelen zar isteği artık tüketilmiyor, engel kalkınca pencere açılıyor.
+## 2026-12-21 · DM sesi oynat/durdur, metin atlama, masaüstü zar
+
+**Ses:** "DM'i durdur" düğmesi artık tek düğmeli oynat/duraklat (YouTube gibi): çalarken duraklatır, aynı yerdeki düğme (ikon pause/play arasında döner) kaldığı yerden sürdürür. Parça ve NPC parçaları için konum korunur (`audio.pause()`/`play()`, kaynak silinmez); duraklatınca 30 sn bekçisi kurulmaz. Oyuncu söz alırsa, sahne değişirse ya da yeni DM yanıtı gelirse duraklatma sıfırlanır. "Son DM yanıtını tekrar dinle" ayrı kalır.
+
+**Metin:** akış sürerken sağ altta küçük "Tümünü göster"; Space ve Esc de anında tamamlar (yazı alanındayken Space yazıya gider, zar penceresi açıkken dokunmaz). Metin tamamsa tıklama/tuş yutulmaz. Gelişmiş ayarlar'a kalıcı "Metni anında göster" (`localStorage`). Paragraf ritmi: diyalog sol çubukla, aksiyon ◆ işaretiyle, çevre betimi düz akışla ayrışır (`kindOf`, yalnız sunum).
+
+**Zar:** sürükle-fırlat masaüstünde fareyle de çalışır: sürükleme başlayınca move/up/cancel pencereye bağlanır (imleç zardan çıksa ya da yakalama verilmese bırakış kaçmaz), çoklu işaretçi/sağ tuş yok sayılır, düğmenin kendi sürükle-bırak/metin seçimi kapatıldı. Klavye ve "Fırlat" yolu aynı.
+
+## 2026-12-21 · Sinematik zar ve epik metin paneli
+
+**Zar:** DM bir zar istediğinde (saldırı, riskli hamle, kural check'i) oyuncunun ekranına tam ekran sinematik zar açılır (`room-dice.js`). Oyuncu zarı fare ya da parmakla sürükleyip bırakır (yavaş bırakış ve dokunuş varsayılan fırlatışı verir; klavyede Enter/Boşluk ya da "Fırlat"), zar duvarlardan yansıyıp döner ve yerleşince sunucunun sayısını, modifier'ı, zorluğu (DC) ve sonucu gösterir; kendiliğinden kapanır, Esc/"Kapat"/boşluğa tıklama hemen kapatır. Hareket sonucu etkilemez: asıl istek fırlatma anında gider, animasyon yalnız cevaba iner. Sunucu tarafında tek değişiklik: `adventure-check` cevabına oyuncunun kendi zarı (`roll`: die, modifier, total, dc) eklendi (kural check'i zaten taşıyordu); saldırı cevabının sözleşmesi (`event_id`, `text`, `cue`) bilerek aynı kaldı, saldırı zarı sayı yerine isabet/ıska işareti gösterir. `prefers-reduced-motion`'da dönme yok, sonuç doğrudan belirir. Oyuncu pencereyi atmadan kapatırsa aynı istek için yeniden açılmaz; panel düğmeleri yine çalışır.
+
+**Metin:** DM anlatımı (`room-prose.js`) paragraflara bölünür (uzun tek parça cümle sınırında), ilk paragrafta drop cap, sonrakilerde kitap girintisi, satır uzunluğu 35em, `*vurgu*` italik, “konuşma” sıcak tonda. Kelimeler CSS ile sırayla belirir; metin DOM'da baştan yerindedir, toplam süre en çok ~1,8 sn, tıklama ya da tuş hemen tamamlar, reduced-motion'da hiç oynamaz. 1366x768 ve 390x780'de tek ekrana sığar (ölçüldü), tooltip çerçevesiz kaldı.
+
+## 2026-12-20 · Karakter sihirbazı: kural ve dil tutarlılığı
+
+Magic Initiate "Spellcasting ability" SRD 5.2.1'e göre oyuncunun seçimidir (Int/Wis/Cha), class'tan türemez; kart artık hiçbir değeri kendiliğinden seçmez ve yalnız büyücü class'ın kendi yeteneğini "Class'ının büyü yeteneği" diye işaretler (eskiden Barbarian'a bile "Class'ın için önerilir" yazıyordu). Species/Skillful skill kartları background, class ve Skilled'dan gelen skill'leri ikinci kez sunmaz (devre dışı). UI standardı: metin Türkçe, yerleşik terimler İngilizce (class, background, feat, bond, quest, hook, Hit Die, Point Buy); "species" yerine "halk". Kart açıklamaları tek satırlık tagline, tam metin hover/odakta (dokunmatikte açık). Ability score adımında kalan puan, background bonusu ve altı modifier tek yapışkan şeritte canlı. Seçili kart hover'da bile aynı stilde kalır. Tasarım değişmedi; `name`, `id`, `data-*` öznitelikleri aynı.
+
+## 2026-12-20 · NPC başına farklı ses
+
+Her NPC profiline kalıcı `voice_provider`/`voice_name` yazıldı: Darius (Sulafat), Selma (Kore) ve Severin Vask (Gacrux) Gemini TTS'ten, kalan NPC'ler profil tipine göre Fish'ten konuşur; DM Charon/Algenib seçimiyle devam eder. Bir sahne artık konuşmacı bazında "run"lara bölünür; her run kendi sesini kullanır, sonuç tek WAV'a birleştirilir (24 kHz ve 44,1 kHz örnekleme hızı eşitlenir). Gemini ve Fish dakikada ~3 istekle sınırlı olduğundan bir run kota beklemez: Gemini → Fish → yerel ses zinciri run başına işler, biri düşerse yalnız o run yedeğe geçer, sahne durmaz. Ses seçenekleri'ne "Karakter sesleri" eklendi (Otomatik veya 30 Gemini sesinden biri; `GET/POST /api/voice/npcs`). Barge-in ve Charon davranışı değişmedi.
+
+## 2026-12-20 · Söz kesme teşhisi ve sessizlikte mikrofonun kapanmaması
+
+Gerçek Chromium + sahte mikrofonla ölçüldü: yeterli seviyede konuşma DM sesini ~50 ms'de kesiyor; yani kod yolu çalışıyor, kullanıcıdaki hata ortama bağlı. Bulunan iki gerçek sorun düzeltildi: (1) sürekli dinlemede 60 sn sessizlik mikrofonu sessizce kapatıyor ve yeniden başlatmıyordu (arayüz "açık" gösterirken dinleme yoktu), şimdi kayıt yenileniyor; (2) DM çalarken eşik çok yüksekti (kısık konuşma kaçıyordu), şimdi `max(0.009, taban×2.2)`, en çok 0.025. Gelişmiş ayarlar'a canlı seviye ölçer ve "Söz kesme testi" eklendi; konsolda `roomMic.diag` ve `vaelBargeInTest()` var.
+
+## 2026-12-20 · Söz kesme (tam çift yönlü), tek ipucu bileşeni, sade yan panel
+
+Söz kesmenin kök nedeni: sürekli dinleme açıkken mikrofon "söz aldı" sayılıyor ve DM sesi hem hiç başlamıyor hem de `room-mic-change` ile durduruluyordu; yani mikrofon açıkken DM konuşamadığı için araya girme anı hiç doğmuyordu. Şimdi mikrofon yalnız gerçekten konuşma duyulunca (`holdsFloor`) sesi bırakıyor. Seviye ölçümü 100 ms yerine 40 ms'de bir yapılıyor, DM çalarken eşik hoparlör sızıntısına göre ayarlanıyor (belirgin ses tek dilimde, sınırdaki iki dilimde kesiyor), ses önce `volume=0` yapılıp sonra duruyor. Her kesme konsola `[barge-in]` olarak ve mikrofon durum satırına "Araya girdin · DM sesi X ms'de kesildi" olarak yazılıyor. Tarayıcının kare `title` kutusu kalktı: tüm ipuçları tek `[data-tip]` bileşeninden (küçük, çerçevesiz, yarı saydam, hafif fade). Yan panel oyuncuya Defter, Karakter, Envanter gösteriyor; geri kalanı "Daha fazla" altında.
+
+## 2026-12-20 · Arayüz sadeleştirme (ilk oturum öncesi)
+
+Masa ekranından oyuncunun kendi başına attığı "Zar tepsisi" kaldırıldı (kural zarlarını sunucu atar; tepsi masa dışı bir oyuncaktı, `room-dice.js` ve testi git geçmişinde). DM sesi için ayrı onay kutusu kalktı, hoparlör ikonu aynı ayarı yönetir. "Masa akışı" varsayılan kapalı (anlatımı ikinci kez göstermesin), "Geliştirici paneli" "Gelişmiş ayarlar" oldu. Zar animasyonu ve epik metin paneli bu turda yok.
+
+## 2026-12-20 · Kampanya verisi için şema sürümü ve göç zinciri (3.4), eşzamanlı saldırı testi (1.12)
+
+Kampanya dosyası artık şema sürümü taşır (`PRAGMA user_version`, `PROJECT/schema.py`). Eski sürümsüz dosyalar açılınca satırlarına dokunulmadan sürüm 1'e (taban: oyun çekirdeği, sihirbaz/`rules_characters`, Session 0 hikâyesi, oturum arası, karar defteri, lobi ve oda tabloları) taşınır. Sonraki göçler sıralı ve tek işlemlidir; yarıda kalan adım şemayı da sürümü de geri alır; sürümlü dosya yükseltilmeden önce yedeklenir; koddan yeni dosya açılmaz. Anket JSONL satırları `format` alanı taşır, tanınmayan biçim atlanır. Yeni test: iki ve dört oyuncu aynı anda saldırınca olaylar 1, 2, … sırasıyla ve kayıp güncelleme olmadan kaydedilir.
+
 ## 2026-12-20 · 24 nadir halk için NPC tepkileri ve söylentiler
 
 Gemini'nin taslağı (orkestra kartı ORK-20261220-104732) düzeltilerek `WORLDS/vaelthar/PEOPLES_REACTIONS.json` oldu: her nadir halkın en çok görüldüğü yer, Korvath esnafı/muhafızı/rahibinin ilk sözü ve kamusal bir söylenti. Tuz Ortaklığı'na dokunan söylentiler (Yarı-elf, Gölge-doğan, Yılan halkı, Deniz halkı, Hobgoblin, Kaplumbağa halkı) ve Yüzsüz söylentisi yeniden yazıldı; rahipler oyuncuya açık inançlara (Altın Taç Kilisesi, Köklerin Öğretisi, Yıldız Gözlemcileri, Ataların Yemini, Sessiz Yol) bağlandı; Türkçe karakterler düzeltildi. Halk kartında yer ve söylenti görünür; DM bağlamına `species_lore` gider (LB43).

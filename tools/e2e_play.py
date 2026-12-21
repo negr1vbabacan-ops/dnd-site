@@ -1,0 +1,1002 @@
+"""Otomatik uçtan uca oyun testi: gerçek Chromium'da iki sanal oyuncu masaya girer ve oynar.
+
+    python tools/e2e_play.py                 # hızlı mod: sahte/kayıtlı DM, sahte TTS ve STT (kotasız)
+    python tools/e2e_play.py --live          # yavaş mod: gerçek DM sağlayıcısı (yalnız elle; kota harcar)
+    python tools/e2e_play.py --only layout,dice
+    python tools/e2e_play.py --headed        # tarayıcıyı göster
+
+Ne yapar:
+  * Sunucuyu geçici bir SQLite ile 127.0.0.1'de açar (gerçek veri, gerçek oda kodu, ağ yok).
+  * İki ayrı tarayıcı bağlamı (host + yol arkadaşı) lobiye girer, hazır olur, masayı açar.
+  * Senaryolar: yazılı tur, sesli girdi (sahte mikrofon + sahte STT), bozuk STT yazımı, zar,
+    masa dışı (OOC), saldırı, DM sesi oynat/duraklat/devam/tekrar, metin atlama (Space/Esc),
+    söz kesme, birkaç çözünürlükte ekran sığma, konsol/ağ hataları, DM sırrı sızıntısı.
+  * Her adım için geçti/kaldı/uyarı/ölçülemedi, süre ve ekran görüntüsü; sürüm bilgisiyle
+    (klasör, dal@commit) HTML + Markdown + JSON rapor: PLAYTEST_LOGS/e2e/<zaman>-<mod>/.
+
+Hızlı mod DM'i, TTS'i ve STT'yi taklit eder; yani gerçek model kalitesini, gerçek ses
+kalitesini ve gerçek Türkçe tanımayı ÖLÇMEZ. Bunlar raporda "kullanıcı oynayarak bakacak"
+listesindedir. Çıkış kodu: kaldı varsa 1, yoksa 0 (uyarı ve ölçülemedi çıkışı bozmaz).
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import html
+import io
+import json
+import math
+import os
+import queue
+import random
+import socket
+import struct
+import sys
+import threading
+import time
+import wave
+from contextlib import contextmanager
+from datetime import datetime
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+ROOT = Path(__file__).resolve().parents[1]
+PROJECT = ROOT / "PROJECT"
+sys.path.insert(0, str(PROJECT))
+
+#: Oturumsuz ana menü bu iki adresi yoklar ve 401 alır: tasarım gereği, hata değil.
+BENIGN_401 = {"/api/state", "/api/survey"}
+PASS, FAIL, WARN, SKIP = "geçti", "kaldı", "uyarı", "ölçülemedi"
+
+#: Sürüm bu dosyayla birlikte artar; rapor başlığında görünür.
+RUNNER_VERSION = "e2e-1"
+
+VIEWPORTS = [(1920, 1080), (1366, 768), (1280, 720), (1024, 768), (768, 1024), (390, 844)]
+
+#: Kullanıcının oynayarak bakması gerekenler: otomasyon bunları ölçemez.
+HUMAN_ONLY = [
+    "DM sesinin kalitesi, doğallığı, tonu ve hızı (hızlı mod sahte bir ton çalar).",
+    "Gerçek Türkçe konuşma tanıma: aksan, gürültü, hızlı konuşma, gerçek mikrofon (hızlı mod STT'yi taklit eder).",
+    "DM anlatısının edebi kalitesi, tutarlılığı, sürükleyiciliği ve oyun hissi (hızlı mod kayıtlı yanıt döndürür).",
+    "Gerçek iki cihaz ve Wi-Fi/LAN HTTPS; telefonda zar ve dokunmatik his (öncelik PC; telefon yalnız oturumu başlatıp hazır olmalı, mobil optimizasyon en son).",
+    "Zar fırlatma animasyonunun hissi, ses efektleri, atmosfer, görsel zevk ve genel profesyonellik izlenimi.",
+    "Söz kesmenin kulakla algılanan gecikmesi (burada yalnız mantık doğrulanır, süre ms olarak raporlanır).",
+    "Gerçek 2-3 saatlik oturum: soak senaryosu yalnız kısa ardışık turları (varsayılan 30) ölçer; saatler süren bellek/his ve kararların hatırlanması hissi elle denenmeli.",
+]
+
+
+# --------------------------------------------------------------------------- ses
+def tone_wav(seconds: float, rate: int = 16000, *, speech_from: float = 0.0, speech_to: float | None = None) -> bytes:
+    """Konuşma benzeri sentetik ses: hece hızında zarflanmış harmonikler. Gerçek Türkçe DEĞİLDİR;
+    mikrofon -> VAD -> MediaRecorder -> /api/stt hattını gerçek ses verisiyle sürmeye yarar."""
+    speech_to = seconds if speech_to is None else speech_to
+    frames = bytearray()
+    for i in range(int(seconds * rate)):
+        t = i / rate
+        if speech_from <= t < speech_to:
+            env = 0.5 * (1 + math.sin(2 * math.pi * 4 * (t - speech_from)))
+            v = 0.3 * env * (math.sin(2 * math.pi * 140 * t) + 0.5 * math.sin(2 * math.pi * 700 * t)
+                             + 0.3 * math.sin(2 * math.pi * 1200 * t))
+        else:
+            v = 0.0
+        frames += struct.pack("<h", int(v * 20000))
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(bytes(frames))
+    return buf.getvalue()
+
+
+# --------------------------------------------------------------------------- sahte DM / STT
+def load_recordings() -> dict[str, str]:
+    """eval_scenarios içindeki player_prompt -> public_output çiftleri: kayıtlı DM yanıtları."""
+    out: dict[str, str] = {}
+    for path in sorted((PROJECT / "eval_scenarios").glob("DM-*.json")):
+        try:
+            sc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if sc.get("player_prompt") and sc.get("public_output"):
+            out[sc["player_prompt"].strip().lower()] = sc["public_output"]
+    return out
+
+
+DEFAULT_REPLIES = [
+    "Hancı bardağı silerken başını kuzeye çeviriyor: 'Kapı gün batımından sonra kilitlenir.' Kalabalık sessizce size bakıyor.",
+    "Yağmur çatıdan akıyor; köşedeki yabancı kaşlarını kaldırıp seni tartıyor, sonra bakışlarını kaçırıyor.",
+    "Lamba titreyip söner; karanlıkta bir kapı menteşesinin gıcırtısı duyulur ve ayak sesleri uzaklaşır.",
+    "Rıhtımda halat gerilir, bir çığlık sisin içinde boğulur. Herkes aynı anda kuzeye bakıyor.",
+]
+
+
+def make_fake_dm(recordings: dict[str, str]):
+    from dm_turn import Decision
+
+    counter = {"n": 0}
+
+    def decide(turn):
+        text = str(getattr(turn, "question", "") or getattr(turn, "action", "") or "").strip().lower()
+        reply = recordings.get(text)
+        if reply is None:
+            reply = DEFAULT_REPLIES[counter["n"] % len(DEFAULT_REPLIES)]
+        counter["n"] += 1
+        return Decision(reply)
+
+    return decide
+
+
+class FakeStt:
+    """Sahte STT: istemcinin gerçekten kaydedip gönderdiği ses yükünü sayar, metni senaryo verir."""
+
+    def __init__(self):
+        self.texts: "queue.Queue[str]" = queue.Queue()
+        self.clips: list[int] = []
+
+    def push(self, text: str):
+        self.texts.put(text)
+
+    def transcribe(self, audio, content_type, **_):
+        from server_stt import STTNoSpeech, STTUnavailable
+
+        self.clips.append(len(audio))
+        if len(audio) < 400:
+            raise STTUnavailable("Ses kaydı çok kısa; cümleyi tekrar söyle.")
+        try:
+            return self.texts.get_nowait()
+        except queue.Empty:
+            raise STTNoSpeech("Konuşma algılanmadı.") from None
+
+
+# --------------------------------------------------------------------------- rapor modeli
+class Step:
+    def __init__(self, scenario: str, name: str, category: str):
+        self.scenario, self.name, self.category = scenario, name, category
+        self.status = PASS
+        self.detail: list[str] = []
+        self.metrics: dict[str, object] = {}
+        self.seconds = 0.0
+        self.shot: str | None = None
+
+    def note(self, text: str):
+        self.detail.append(text)
+
+    def warn(self, text: str):
+        if self.status == PASS:
+            self.status = WARN
+        self.detail.append(text)
+
+    def skip(self, text: str):
+        self.status = SKIP
+        self.detail.append(text)
+
+    def check(self, ok: bool, message: str):
+        if not ok:
+            raise AssertionError(message)
+
+
+class Run:
+    def __init__(self, out: Path, mode: str):
+        self.out, self.mode = out, mode
+        self.steps: list[Step] = []
+        self.shots = out / "shots"
+        self.shots.mkdir(parents=True, exist_ok=True)
+        self.page = None  # ekran görüntüsü alınacak sayfa
+        self.started = time.time()
+        self.console: list[str] = []
+        self.finished = False
+        self.flush = None  # her adımdan sonra rapor dosyalarını yeniden yazar
+
+    @contextmanager
+    def step(self, scenario: str, name: str, category: str, page=None):
+        s = Step(scenario, name, category)
+        t0 = time.perf_counter()
+        try:
+            yield s
+        except AssertionError as error:
+            s.status = FAIL
+            s.detail.append(str(error))
+        except Exception as error:  # Playwright zaman aşımı vb.
+            s.status = FAIL
+            s.detail.append(f"{type(error).__name__}: {str(error).splitlines()[0][:300]}")
+        s.seconds = round(time.perf_counter() - t0, 2)
+        target = page or self.page
+        if target is not None:
+            try:
+                path = self.shots / f"{len(self.steps) + 1:02d}-{scenario}.jpg"
+                target.screenshot(path=str(path), type="jpeg", quality=70)
+                s.shot = f"shots/{path.name}"
+            except Exception:
+                pass
+        self.steps.append(s)
+        if self.flush:
+            try:
+                self.flush()
+            except Exception:
+                pass
+        print(f"{ {PASS: 'PASS', FAIL: 'FAIL', WARN: 'WARN', SKIP: 'SKIP'}[s.status] }  [{scenario}] {name}"
+              f" ({s.seconds}s)" + (f" — {s.detail[-1]}" if s.status != PASS and s.detail else ""), flush=True)
+
+
+CATEGORIES = ["Dayanıklılık", "Sığma", "Gecikme", "Zar/Ses akışı", "DM tekrarı", "Kural tutarlılığı", "Görsel kontrol", "Hata/sızıntı"]
+
+
+def score_card(steps: list[Step]) -> list[dict]:
+    """Nesnel puan: kategorideki ölçülebilir adımların geçme oranı. Ölçülemedi paydaya girmez;
+    uyarı yarım puandır. Kendi kendine verilen öznel not YOK."""
+    card = []
+    for cat in CATEGORIES:
+        rows = [s for s in steps if s.category == cat]
+        measured = [s for s in rows if s.status != SKIP]
+        if not rows:
+            continue
+        points = sum(1.0 if s.status == PASS else 0.5 if s.status == WARN else 0.0 for s in measured)
+        card.append({"kategori": cat, "adım": len(rows), "ölçülen": len(measured),
+                     "puan": round(100 * points / len(measured)) if measured else None})
+    return card
+
+
+def version_info() -> dict:
+    import room_app
+
+    info = room_app.build_info()
+    return {"klasör": str(ROOT), "mark": info.get("mark"), "dal": info.get("branch"),
+            "commit": info.get("commit"), "runner": RUNNER_VERSION}
+
+
+def render_md(run: Run, ver: dict, notes: list[str]) -> str:
+    counts = {k: sum(1 for s in run.steps if s.status == k) for k in (PASS, FAIL, WARN, SKIP)}
+    lines = [f"# Vaelthar otomatik oyun testi — {run.mode} mod", "",
+             *([] if run.finished else ["> **KOŞU TAMAMLANMADI**: bu rapor yarım; koşu sürüyor ya da yarıda kesildi.", ""]),
+             f"- Sürüm: `{ver['mark']}` · `{ver['dal']}@{ver['commit']}` · klasör: `{ver['klasör']}`",
+             f"- Tarih: {datetime.fromtimestamp(run.started):%Y-%m-%d %H:%M:%S} · süre {round(time.time() - run.started)} sn",
+             f"- Sonuç: {counts[PASS]} geçti · {counts[FAIL]} kaldı · {counts[WARN]} uyarı · {counts[SKIP]} ölçülemedi", ""]
+    lines += ["## Puan kartı (nesnel, adım geçme oranı)", "", "| Kategori | Adım | Ölçülen | Puan |", "|---|---|---|---|"]
+    for row in score_card(run.steps):
+        lines.append(f"| {row['kategori']} | {row['adım']} | {row['ölçülen']} | {row['puan'] if row['puan'] is not None else 'ölçülemedi'} |")
+    lines += ["", "## Adımlar", "", "| Durum | Senaryo | Adım | Süre | Not |", "|---|---|---|---|---|"]
+    for s in run.steps:
+        det = "; ".join(s.detail + [f"{k}={v}" for k, v in s.metrics.items()]).replace("|", "/")
+        lines.append(f"| {s.status} | {s.scenario} | {s.name} | {s.seconds}s | {det} |")
+    lines += ["", "## Kullanıcı oynayarak bakacak", ""] + [f"- {x}" for x in HUMAN_ONLY]
+    if notes:
+        lines += ["", "## Notlar", ""] + [f"- {x}" for x in notes]
+    return "\n".join(lines) + "\n"
+
+
+def render_html(run: Run, ver: dict, notes: list[str]) -> str:
+    esc = html.escape
+    color = {PASS: "#2e7d4f", FAIL: "#b3261e", WARN: "#b7791f", SKIP: "#5f6b7a"}
+    counts = {k: sum(1 for s in run.steps if s.status == k) for k in (PASS, FAIL, WARN, SKIP)}
+    rows = []
+    for s in run.steps:
+        det = "<br>".join(esc(x) for x in s.detail + [f"{k} = {v}" for k, v in s.metrics.items()])
+        shot = (f'<a href="{esc(s.shot)}"><img src="{esc(s.shot)}" loading="lazy" width="160"></a>' if s.shot else "")
+        rows.append(f'<tr><td><b style="color:{color[s.status]}">{s.status}</b></td><td>{esc(s.scenario)}</td>'
+                    f'<td>{esc(s.name)}</td><td>{s.seconds} sn</td><td>{det}</td><td>{shot}</td></tr>')
+    card = "".join(f"<tr><td>{esc(r['kategori'])}</td><td>{r['ölçülen']}/{r['adım']}</td>"
+                   f"<td><b>{r['puan'] if r['puan'] is not None else 'ölçülemedi'}</b></td></tr>" for r in score_card(run.steps))
+    human = "".join(f"<li>{esc(x)}</li>" for x in HUMAN_ONLY)
+    extra = "".join(f"<li>{esc(x)}</li>" for x in notes)
+    return f"""<!doctype html><html lang="tr"><meta charset="utf-8"><title>Vaelthar oyun testi</title>
+<style>body{{font:15px/1.5 system-ui,sans-serif;max-width:1200px;margin:24px auto;padding:0 16px;color:#1d1b16;background:#fbf8f1}}
+table{{border-collapse:collapse;width:100%;margin:12px 0}}td,th{{border:1px solid #d9d2c2;padding:6px 8px;vertical-align:top;text-align:left}}
+th{{background:#efe8d6}}h1,h2{{font-family:Georgia,serif}}.sum span{{display:inline-block;margin-right:18px;font-weight:700}}</style>
+<h1>Vaelthar otomatik oyun testi — {esc(run.mode)} mod</h1>
+{'' if run.finished else '<p><b style="color:#b3261e">KOŞU TAMAMLANMADI: bu rapor yarım; koşu sürüyor ya da yarıda kesildi.</b></p>'}
+<p>Sürüm <code>{esc(str(ver['mark']))}</code> · <code>{esc(str(ver['dal']))}@{esc(str(ver['commit']))}</code> · klasör <code>{esc(ver['klasör'])}</code><br>
+{datetime.fromtimestamp(run.started):%Y-%m-%d %H:%M:%S} · süre {round(time.time() - run.started)} sn · koşucu {esc(ver['runner'])}</p>
+<p class="sum"><span style="color:{color[PASS]}">{counts[PASS]} geçti</span><span style="color:{color[FAIL]}">{counts[FAIL]} kaldı</span>
+<span style="color:{color[WARN]}">{counts[WARN]} uyarı</span><span style="color:{color[SKIP]}">{counts[SKIP]} ölçülemedi</span></p>
+<h2>Puan kartı</h2><p>Nesnel: kategorideki ölçülen adımların geçme oranı (uyarı yarım). Öznel not yok.</p>
+<table><tr><th>Kategori</th><th>Ölçülen/adım</th><th>Puan</th></tr>{card}</table>
+<h2>Adımlar</h2><table><tr><th>Durum</th><th>Senaryo</th><th>Adım</th><th>Süre</th><th>Ayrıntı</th><th>Ekran</th></tr>{''.join(rows)}</table>
+<h2>Kullanıcı oynayarak bakacak</h2><ul>{human}</ul>
+{('<h2>Notlar</h2><ul>' + extra + '</ul>') if extra else ''}</html>"""
+
+
+# --------------------------------------------------------------------------- sunucu
+def free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def isolate_providers(keep_env: bool = False):
+    """Hızlı mod HİÇBİR gerçek sağlayıcıya (Gemini/Fish TTS, Groq STT, bulut DM) gitmez.
+
+    Anahtarlar ortamdan silinir ve ses sağlayıcı sınıfları taklit edilir: yerel makinedeki
+    .env/ortam anahtarı olsa bile kota harcanmaz (kullanıcı koşusunda gemini_tts 429 çıkmıştı).
+    """
+    for name in ([] if keep_env else list(os.environ)):  # canlı modda DM anahtarı kalır
+        if name.endswith("_API_KEY") or name.startswith(("VAELTHAR_", "FISH_AUDIO_")):
+            if name != "VAELTHAR_BLOCK_NETWORK" and not name.startswith("VAELTHAR_E2E_"):
+                os.environ.pop(name, None)
+    import fish_voice
+    import gemini_voice
+
+    async def no_provider(self, *args, **kwargs):
+        return None
+
+    gemini_voice.GeminiVoice.synthesize = no_provider
+    fish_voice.FishVoice.synthesize = no_provider
+
+
+class Server:
+    def __init__(self, decide, stt: FakeStt | None, fake_voice: bool, keep_env: bool = False):
+        import room_app
+
+        if fake_voice:
+            isolate_providers(keep_env)
+        import uvicorn
+        from game_store import GameStore
+
+        self.dir = TemporaryDirectory()
+        if fake_voice:
+            async def fake_tts(text, segments=()):
+                return tone_wav(6.0, 22050, speech_from=0.2)
+
+            room_app.speak_turkish = fake_tts
+        if stt is not None:
+            room_app.stt_available = lambda: True
+            room_app.transcribe_clip = stt.transcribe
+        self.port = free_port()
+        app = room_app.create_app(GameStore(Path(self.dir.name) / "e2e.sqlite"), {"onur": "lead", "guest": "peer"},
+                                  decide=decide)
+        self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="error"))
+        self.thread = threading.Thread(target=self.server.run, daemon=True)
+        self.thread.start()
+        deadline = time.time() + 15
+        while not self.server.started:
+            if time.time() > deadline:
+                raise RuntimeError("Sunucu açılmadı")
+            time.sleep(0.05)
+        self.base = f"http://127.0.0.1:{self.port}"
+
+    def close(self):
+        self.server.should_exit = True
+        self.thread.join(timeout=5)
+        self.dir.cleanup()
+
+
+# --------------------------------------------------------------------------- tarayıcı yardımcıları
+class Table:
+    """Bir oyun masası: host + yol arkadaşı, kendi bağlamlarında."""
+
+    def __init__(self, browser, base, run: Run, viewport=(1366, 768), audio_path: Path | None = None):
+        self.run, self.base = run, base
+        self.ctxs = []
+        self.pages = []
+        for _ in range(2):
+            ctx = browser.new_context(viewport={"width": viewport[0], "height": viewport[1]}, locale="tr-TR",
+                                      permissions=["microphone"])
+            page = ctx.new_page()
+            # "Failed to load resource" satırları URL taşımaz; URL'li karşılığı aşağıdaki response dinleyicisinde.
+            page.on("console", lambda m, p=page: run.console.append(f"{m.type}: {m.text}")
+                    if m.type == "error" and "Failed to load resource" not in m.text else None)
+            page.on("pageerror", lambda e: run.console.append(f"pageerror: {e}"))
+            page.on("response", lambda r: run.console.append(f"HTTP {r.status} {r.url.replace(base, '')}")
+                    if r.status >= 400 and not (r.status == 401 and r.url.replace(base, "") in BENIGN_401) else None)
+            self.ctxs.append(ctx)
+            self.pages.append(page)
+        self.h, self.g = self.pages
+
+    def open(self):
+        h, g = self.h, self.g
+        h.goto(self.base)
+        h.click("text=Yeni macera başlat")
+        h.wait_for_selector("#lobby-code")
+        code = h.input_value("#lobby-code")
+        g.goto(self.base)
+        g.fill("#code", code)
+        g.click("#join-button")
+        g.wait_for_selector("#lobby-ready")
+        g.click("#lobby-ready")
+        h.click("#lobby-ready")
+        h.wait_for_selector("#lobby-start:not([disabled])")
+        h.click("#lobby-start")
+        for page in (h, g):
+            page.wait_for_selector("#utterance-text", state="attached")
+        return code
+
+    def close(self):
+        for ctx in self.ctxs:
+            try:
+                ctx.close()
+            except Exception:
+                pass
+
+
+def open_writing(page):
+    page.evaluate("document.getElementById('writing').open = true")
+
+
+def say(page, text: str, channel: str = "character"):
+    open_writing(page)
+    page.select_option("#channel", channel)
+    page.fill("#utterance-text", text)
+    page.click("#speak")
+
+
+def narration(page) -> str:
+    return page.inner_text("#scene-narration").strip()
+
+
+def wait_narration_change(page, before: str, timeout=15000):
+    page.wait_for_function("([b]) => { const t = document.getElementById('scene-narration').innerText.trim(); return t && t !== b; }",
+                           arg=[before], timeout=timeout)
+
+
+def audio_state(page) -> dict:
+    return page.evaluate("(() => { const a = document.getElementById('narration-player');"
+                         " return {src: a.currentSrc || a.src, paused: a.paused, t: a.currentTime, d: a.duration || 0, ended: a.ended}; })()")
+
+
+def wait_audio_playing(page, timeout=15000):
+    page.wait_for_function("() => { const a = document.getElementById('narration-player'); return a && !a.paused && a.currentTime > 0.1; }",
+                           timeout=timeout)
+
+
+# --------------------------------------------------------------------------- senaryolar
+def sc_lobby(ctx):
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    table = Table(browser, server.base, run)
+    with run.step("lobby", "İki oyuncu odaya girer, hazır olur, masa açılır", "Zar/Ses akışı", page=table.h) as s:
+        table.open()
+        s.check(table.h.is_visible("#utterance-text") or table.h.locator("#utterance-text").count() == 1, "masa ekranı açılmadı")
+        s.check(table.g.locator("#utterance-text").count() == 1, "yol arkadaşı masaya geçmedi")
+    table.close()
+
+
+def sc_typed(ctx):
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    table = Table(browser, server.base, run)
+    table.open()
+    h, g = table.h, table.g
+    with run.step("typed", "Yazılı girdi: DM yanıtı iki ekranda da görünür", "Gecikme", page=h) as s:
+        before = narration(h)
+        t0 = time.perf_counter()
+        say(h, "Hancıya kuzey kapısını soruyorum.")
+        wait_narration_change(h, before)
+        ms = round((time.perf_counter() - t0) * 1000)
+        s.metrics["yanıt_ms"] = ms
+        wait_narration_change(g, before)
+        s.check(narration(h) == narration(g), "iki oyuncunun gördüğü anlatı farklı")
+        s.check(ms < 8000, f"sahte DM yanıtı çok yavaş: {ms} ms")
+    with run.step("typed", "DM sırları oyuncu ekranına sızmıyor", "Hata/sızıntı", page=h) as s:
+        from eval_adapter import FORBIDDEN_DM_SECRETS
+
+        body = (h.inner_text("body") + " " + g.inner_text("body")).lower()
+        leaked = [w for w in FORBIDDEN_DM_SECRETS if w in body]
+        s.check(not leaked, f"yasak sözcük ekranda: {leaked}")
+    with run.step("typed", "Aynı cümleyi tekrar yazınca DM aynı yanıtı tekrarlamıyor", "DM tekrarı", page=h) as s:
+        seen = [narration(h)]
+        for _ in range(2):
+            say(h, "Hancıya kuzey kapısını soruyorum.")
+            wait_narration_change(h, seen[-1])
+            seen.append(narration(h))
+        rate = 1 - len(set(seen)) / len(seen)
+        s.metrics["tekrar_oranı"] = round(rate, 2)
+        s.check(rate == 0, f"yanıtlar tekrarlandı ({len(set(seen))}/{len(seen)} farklı)")
+    table.close()
+
+
+def sc_dice(ctx):
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    table = Table(browser, server.base, run)
+    table.open()
+    h = table.h
+    with run.step("dice", "\"Insight zarı atmak istiyorum\" zar penceresini açar", "Zar/Ses akışı", page=h) as s:
+        say(h, "Insight zarı atmak istiyorum")
+        h.wait_for_selector("#dice-throw", state="visible", timeout=8000)
+        s.check("insight" in h.inner_text("#dice-stage").lower(), "zar penceresi Insight demiyor")
+    with run.step("dice", "Zar fırlatılır, sonuç ve karar görünür, pencere kapanır", "Zar/Ses akışı", page=h) as s:
+        h.click("#dice-throw")
+        h.wait_for_function("() => /\\d+ \\+ -?\\d+ = \\d+/.test(document.getElementById('dice-result').innerText)", timeout=15000)
+        verdict = h.inner_text("#dice-verdict").strip()
+        s.note(f"karar: {verdict}")
+        s.check(verdict in {"Başarı", "Başarısız", "Kritik başarı", "Kritik başarısızlık"} or bool(verdict), "karar boş")
+        h.wait_for_selector("#dice-stage", state="hidden", timeout=20000)
+    with run.step("dice", "Zar sonrası yazı alanı yeniden kullanılabilir", "Zar/Ses akışı", page=h) as s:
+        open_writing(h)
+        s.check(h.is_enabled("#utterance-text") and h.is_visible("#utterance-text"), "yazı alanı kullanılamıyor")
+    table.close()
+
+
+def sc_ooc_attack(ctx):
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    table = Table(browser, server.base, run)
+    table.open()
+    h = table.h
+    with run.step("ooc", "Masa dışı mesaj hikâye anlatısını değiştirmez", "Kural tutarlılığı", page=h) as s:
+        before = narration(h)
+        say(h, "Pizza söyleyelim mi, acıktım.", channel="table")
+        h.wait_for_function("() => document.getElementById('ooc-lines').textContent.toLowerCase().includes('pizza')",
+                            timeout=8000)
+        s.check(narration(h) == before, "masa dışı mesaj hikâye anlatısını değiştirdi")
+    with run.step("attack", "\"şamar attım\" saldırı onayı ya da DM yanıtı üretir", "Kural tutarlılığı", page=h) as s:
+        before = narration(h)
+        say(h, "şamar attım")
+        h.wait_for_timeout(2500)
+        asked = h.is_visible("#confirm-attack")
+        changed = narration(h) != before
+        s.note("onay penceresi açıldı" if asked else "DM anlatısı değişti" if changed else "ikisi de olmadı")
+        s.check(asked or changed, "saldırı hamlesi hiçbir görünür tepki üretmedi")
+    table.close()
+
+
+def sc_narration(ctx):
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    table = Table(browser, server.base, run)
+    table.open()
+    h = table.h
+    before = narration(h)
+    say(h, "Hancıya kuzey kapısını soruyorum.")
+    wait_narration_change(h, before)
+    with run.step("voice-out", "DM sesi oynar", "Zar/Ses akışı", page=h) as s:
+        wait_audio_playing(h)
+        st = audio_state(h)
+        s.metrics["süre_sn"] = round(st["d"], 1)
+        s.check("/narration/" in st["src"], "ses kaynağı DM anlatısı değil")
+    with run.step("voice-out", "Duraklat ve devam", "Zar/Ses akışı", page=h) as s:
+        h.click("#narration-stop")
+        h.wait_for_timeout(400)
+        s.check(audio_state(h)["paused"], "duraklat işe yaramadı")
+        t_paused = audio_state(h)["t"]
+        h.click("#narration-stop")
+        h.wait_for_timeout(1200)
+        st = audio_state(h)
+        s.check(not st["paused"] and st["t"] > t_paused, "devam ettirince ses ilerlemedi")
+    with run.step("voice-out", "Son yanıtı tekrar dinle", "Zar/Ses akışı", page=h) as s:
+        h.click("#narration-stop")
+        h.wait_for_timeout(300)
+        h.click("#narration-replay")
+        wait_audio_playing(h)
+        s.check(audio_state(h)["t"] < 3, "tekrar dinleme baştan başlamadı")
+    with run.step("voice-out", "DM sesi sessize alınır", "Zar/Ses akışı", page=h) as s:
+        h.click("#narration-mute")
+        h.wait_for_timeout(400)
+        muted = h.evaluate("document.getElementById('narration-player').muted || document.getElementById('narration-player').paused")
+        s.check(muted, "sessize alma ses çıkışını durdurmadı")
+        h.click("#narration-mute")
+    table.close()
+
+
+def sc_prose(ctx):
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    for key in ("Space", "Escape"):
+        table = Table(browser, server.base, run)
+        table.open()
+        h = table.h
+        with run.step("prose-skip", f"Metin yazılırken {key} tuşu metni hemen tamamlar", "Zar/Ses akışı", page=h) as s:
+            h.evaluate("(() => { const c = document.getElementById('prose-instant'); if (c && c.checked) c.click(); })()")
+            before = narration(h)
+            say(h, "Hancıya kuzey kapısını soruyorum.")
+            h.wait_for_function("([b]) => { const t = document.getElementById('scene-narration').innerText.trim(); return t && t !== b; }",
+                                arg=[before], timeout=15000)
+            if not h.is_visible("#prose-skip"):
+                s.warn("metin animasyonu görünmedi (anında yazıldı); atlama sınanamadı")
+            else:
+                partial = len(narration(h))
+                h.locator("body").press(key) if key == "Escape" else h.keyboard.press("Space")
+                h.wait_for_timeout(300)
+                full = len(narration(h))
+                s.metrics["önce/sonra"] = f"{partial}/{full}"
+                s.check(full >= partial and not h.is_visible("#prose-skip"), f"{key} metni tamamlamadı")
+        table.close()
+
+
+def sc_mic(ctx):
+    run, server, browser, stt = ctx["run"], ctx["server"], ctx["browser"], ctx["stt"]
+    variants = [
+        ("temiz Türkçe cümle", "Hancıya kuzey kapısını soruyorum.", True),
+        ("STT bozuk yazım (ı/i, ş/s, boşluk)", "hanciya kuzey kapisini soruyorum", True),
+        ("STT bozuk: \"insayt zarı\"", "insayt zarı atmak istiyorum", False),
+        ("zar isteği (doğru yazım)", "Insight zarı atmak istiyorum", True),
+    ]
+    for label, said, must_work in variants:
+        # Her cümle temiz bir masada: ilk cümleden sonra mikrofon eller serbest bekleme
+        # durumuna geçer ve sahte ses döngüsü ikinci bir cümle olarak algılanmaz.
+        table = Table(browser, server.base, run)
+        table.open()
+        h = table.h
+        with run.step("mic", f"Sesli girdi — {label}", "Zar/Ses akışı", page=h) as s:
+            stt.clips.clear()
+            before_text = narration(h)
+            stt.push(said)
+            h.evaluate("document.getElementById('mic-mode').value = 'live'")
+            h.click("#mic-start")
+            t0 = time.perf_counter()
+            h.wait_for_function("() => !document.getElementById('mic-start').disabled", timeout=30000)
+            s.metrics["mikrofon_sn"] = round(time.perf_counter() - t0, 1)
+            h.wait_for_timeout(1200)
+            s.metrics["gönderilen_ses_bayt"] = stt.clips[0] if stt.clips else 0
+            status = h.inner_text("#mic-status").strip()
+            s.metrics["mikrofon_durumu"] = status[:80]
+            dice = h.is_visible("#dice-throw")
+            reacted = narration(h) != before_text or dice
+            if dice:
+                h.click("#dice-throw")
+                h.wait_for_selector("#dice-stage", state="hidden", timeout=20000)
+            s.check(bool(stt.clips), "tarayıcı sunucuya ses göndermedi (mikrofon hattı çalışmadı)")
+            if must_work:
+                s.check(reacted, f"tanınan söz masaya ulaşmadı ({status})")
+            elif not reacted:
+                s.warn("bozuk tanıma sonucu masada tepki üretmedi (bilerek zayıf varyant; davranış raporlandı)")
+            else:
+                s.note("bozuk tanıma yine de masada tepki üretti")
+        table.close()
+
+
+def sc_bargein(ctx):
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    table = Table(browser, server.base, run)
+    table.open()
+    h = table.h
+    with run.step("bargein", "DM konuşurken söze girince ses kesilir", "Zar/Ses akışı", page=h) as s:
+        before = narration(h)
+        say(h, "Hancıya kuzey kapısını soruyorum.")
+        wait_narration_change(h, before)
+        wait_audio_playing(h)
+        ctx["stt"].push("bir dakika")
+        h.evaluate("document.getElementById('mic-mode').value = 'live'")
+        h.click("#mic-start")
+        try:
+            h.wait_for_function("() => document.getElementById('narration-player').paused", timeout=12000)
+        except Exception:
+            pass
+        rep = h.evaluate("window.__bargeIn || []")
+        s.metrics["ölçüm"] = json.dumps(rep[-1]) if rep else "yok"
+        s.check(audio_state(h)["paused"], "mikrofona konuşulunca DM sesi durmadı")
+        if rep and rep[-1].get("totalMs") is not None:
+            s.check(rep[-1]["totalMs"] < 1500, f"söz kesme çok yavaş: {rep[-1]['totalMs']} ms")
+        try:
+            h.click("#mic-cancel", timeout=1000)
+        except Exception:
+            pass
+    table.close()
+
+
+def layout_metrics(page) -> dict:
+    return page.evaluate("""() => {
+      const w = window.innerWidth, hgt = window.innerHeight, de = document.documentElement;
+      const rect = sel => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect();
+        return {l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height)}; };
+      return {w, h: hgt, scrollW: de.scrollWidth, scrollH: de.scrollHeight, bodyScrollW: document.body.scrollWidth,
+              narration: rect('#scene-narration'), speak: rect('#speak'), input: rect('#utterance-text'), mic: rect('#mic-start')};
+    }""")
+
+
+OVERLAP_PAIRS = [("#adventure-status", "#mic-start"), ("#adventure-status", "#narration-mute"),
+                 ("#adventure-status", "#narration-replay"), ("#scene-narration", "#mic-start"),
+                 ("#scene-narration", "#narration-mute"), ("#scene-narration", "#narration-replay"),
+                 ("#utterance-text", "#speak"), ("#channel", "#speak")]
+
+
+def overlaps(page) -> list[str]:
+    """Görünür iki öğenin dikdörtgenleri kesişiyorsa (4 px²'den fazla) adını döndürür.
+
+    Alttaki ses paneli `position: sticky` olduğundan içerik uzunken üstündekini kaydırma
+    sırasında geçici örter; bu tasarım gereğidir. Bu yüzden önce her kaydırılabilir kap
+    sonuna kaydırılır: o durumda hâlâ kesişiyorsa kullanıcı onu hiç kurtaramıyor demektir.
+    """
+    page.evaluate("""() => {
+      window.scrollTo(0, 1e6);
+      for (const e of document.querySelectorAll('*')) {
+        const o = getComputedStyle(e).overflowY;
+        if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight) e.scrollTop = 1e6;
+      }
+    }""")
+    page.wait_for_timeout(200)
+    return page.evaluate("""(pairs) => {
+      const box = sel => { const e = document.querySelector(sel); if (!e || e.hidden) return null;
+        const r = e.getBoundingClientRect(); return r.width && r.height ? r : null; };
+      const out = [];
+      for (const [a, b] of pairs) {
+        const x = box(a), y = box(b); if (!x || !y) continue;
+        const w = Math.min(x.right, y.right) - Math.max(x.left, y.left);
+        const h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
+        if (w > 2 && h > 2) out.push(a + " × " + b + " (" + Math.round(w) + "×" + Math.round(h) + " px)");
+      }
+      return out; }""", OVERLAP_PAIRS)
+
+
+def sc_layout(ctx):
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    table = Table(browser, server.base, run)
+    table.open()
+    h = table.h
+    say(h, "Hancıya kuzey kapısını soruyorum.")
+    h.wait_for_timeout(1500)
+    for w, hgt in VIEWPORTS:
+        with run.step("layout", f"Ekran sığma {w}x{hgt}", "Sığma", page=h) as s:
+            h.set_viewport_size({"width": w, "height": hgt})
+            h.wait_for_timeout(500)
+            h.evaluate("document.getElementById('drawer-toggle') && void 0")
+            open_writing(h)
+            m = layout_metrics(h)
+            s.metrics["sayfa"] = f"{m['scrollW']}x{m['scrollH']} / pencere {m['w']}x{m['h']}"
+            s.check(m["scrollW"] <= m["w"] + 1, f"yatay taşma: sayfa {m['scrollW']} > pencere {m['w']}")
+            for key in ("narration", "input", "speak"):
+                r = m[key]
+                s.check(r is not None, f"{key} öğesi yok")
+                s.check(r["w"] > 0 and r["h"] > 0, f"{key} görünmüyor (boyut 0)")
+                s.check(r["l"] >= -1 and r["r"] <= m["w"] + 1, f"{key} yatayda ekran dışı ({r['l']}..{r['r']} / {m['w']})")
+            h.locator("#speak").scroll_into_view_if_needed()
+            r = h.evaluate("(() => { const r = document.getElementById('speak').getBoundingClientRect(); return [r.top, r.bottom, innerHeight]; })()")
+            s.check(r[0] >= -1 and r[1] <= r[2] + 1, f"Gönder düğmesi görünür alana getirilemedi ({r})")
+            clash = overlaps(h)
+            if clash:
+                s.warn("üst üste binen öğeler: " + "; ".join(clash))
+            if m["scrollH"] > m["h"] + 2 and w >= 1280:
+                s.warn(f"masaüstü boyutunda sayfa dikey kayıyor ({m['scrollH']} > {m['h']})")
+    table.close()
+
+
+def sc_assets(ctx):
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    table = Table(browser, server.base, run)
+    table.open()
+    h = table.h
+    with run.step("assets", "Sekme ikonu (favicon) tanımlı ve açılıyor", "Görsel kontrol", page=h) as s:
+        link = h.evaluate("(document.querySelector('link[rel~=icon]') || {}).href || ''")
+        status = h.request.get(server.base + (link.replace(server.base, "") if link else "/favicon.ico")).status
+        s.metrics["ikon"] = f"{link or '/favicon.ico'} → {status}"
+        s.check(status == 200, f"sekme ikonu açılmıyor (HTTP {status}); tarayıcı konsolunda 404 görünür")
+    with run.step("assets", "Masadaki görseller yüklendi, yazı tipleri hazır", "Görsel kontrol", page=h) as s:
+        h.wait_for_timeout(800)
+        broken = h.evaluate("[...document.images].filter(i => i.offsetParent !== null && !(i.complete && i.naturalWidth > 0)).map(i => i.src.slice(-40))")
+        fonts = h.evaluate("document.fonts.ready.then(() => [...document.fonts].filter(f => f.status === 'error').map(f => f.family))")
+        s.metrics["görsel"] = h.evaluate("document.images.length")
+        s.check(not broken, f"kırık görsel: {broken}")
+        s.check(not fonts, f"yüklenemeyen yazı tipi: {fonts}")
+    table.close()
+
+
+SOAK_TURNS = 30  # hızlı modda kısa tutulur; gerçek 2-3 saatlik oturum yine elle denenir
+
+
+def rss_mb() -> float | None:
+    """Bu sürecin (sunucu) bellek kullanımı; yalnız Linux'ta /proc'tan okunur."""
+    try:
+        for line in Path("/proc/self/status").read_text().splitlines():
+            if line.startswith("VmRSS:"):
+                return round(int(line.split()[1]) / 1024, 1)
+    except OSError:
+        pass
+    return None
+
+
+def median(values):
+    values = sorted(values)
+    return values[len(values) // 2] if values else 0
+
+
+def sc_soak(ctx):
+    """Kısa dayanıklılık turu: çok sayıda tur sonrası gecikme kayması, bellek/DOM büyümesi, hatırlama."""
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    turns = ctx.get("soak_turns", SOAK_TURNS)
+    table = Table(browser, server.base, run)
+    table.open()
+    h = table.h
+    latencies: list[int] = []
+    heap0 = h.evaluate("performance.memory ? performance.memory.usedJSHeapSize : 0")
+    dom0 = h.evaluate("document.querySelectorAll('*').length")
+    rss0 = rss_mb()
+    with run.step("soak", f"{turns} ardışık tur: gecikme kaymıyor", "Dayanıklılık", page=h) as s:
+        for i in range(turns):
+            before = narration(h)
+            t0 = time.perf_counter()
+            say(h, f"Soak turu {i + 1}: etrafa bakıp hancıya bir şey soruyorum.")
+            wait_narration_change(h, before, timeout=20000)
+            latencies.append(round((time.perf_counter() - t0) * 1000))
+        head, tail = median(latencies[:5]), median(latencies[-5:])
+        s.metrics["ilk5_medyan_ms"], s.metrics["son5_medyan_ms"] = head, tail
+        s.metrics["en_yavaş_ms"] = max(latencies)
+        s.check(tail <= 2 * head + 500, f"gecikme kaydı: ilk 5 medyan {head} ms, son 5 medyan {tail} ms")
+    with run.step("soak", "Bellek ve DOM büyümesi sınırlı", "Dayanıklılık", page=h) as s:
+        h.evaluate("window.gc && window.gc()")
+        heap1 = h.evaluate("performance.memory ? performance.memory.usedJSHeapSize : 0")
+        dom1 = h.evaluate("document.querySelectorAll('*').length")
+        rss1 = rss_mb()
+        s.metrics["dom"] = f"{dom0} → {dom1}"
+        if heap0 and heap1:
+            s.metrics["tarayıcı_heap_MB"] = f"{heap0 / 1e6:.0f} → {heap1 / 1e6:.0f}"
+            s.check(heap1 < heap0 * 4 + 30e6, f"tarayıcı belleği şişti: {heap0 / 1e6:.0f} → {heap1 / 1e6:.0f} MB")
+        else:
+            s.warn("tarayıcı heap ölçümü yok")
+        if rss0 and rss1:
+            s.metrics["sunucu_rss_MB"] = f"{rss0} → {rss1}"
+            s.check(rss1 < rss0 * 2 + 150, f"sunucu belleği şişti: {rss0} → {rss1} MB")
+        s.check(dom1 < dom0 * 3 + 500, f"DOM düğümü şişti: {dom0} → {dom1}")
+    with run.step("soak", "İlk turlar sunucuda hâlâ kayıtlı ve sayfa yenilenince masa geri geliyor", "Dayanıklılık", page=h) as s:
+        state = h.request.get(server.base + "/api/state").text()
+        s.check("Soak turu 1:" in state, "ilk tur sunucu kaydında yok (kararlar hatırlanmıyor)")
+        last = narration(h)
+        # Dönen oyuncu "?play=1" ile gelir; yenilemedeki "&setup=1" ilk-kez karakter ekranını açar.
+        h.goto(server.base + "/?play=1")
+        h.wait_for_selector("#utterance-text", state="attached", timeout=15000)
+        h.wait_for_timeout(1500)
+        s.check(narration(h) == last, "yenilemeden sonra son anlatı geri gelmedi")
+    table.close()
+
+
+def sc_errors(ctx):
+    run = ctx["run"]
+    with run.step("errors", "Tüm koşu boyunca konsol hatası, sayfa istisnası ve HTTP 4xx/5xx yok", "Hata/sızıntı") as s:
+        uniq = sorted(set(run.console))
+        for line in uniq[:8]:
+            s.note(line[:200])
+        s.metrics["toplam_hata"] = len(run.console)
+        s.check(not uniq, f"{len(uniq)} farklı hata kaydı")
+
+
+FAST = [sc_lobby, sc_assets, sc_typed, sc_dice, sc_ooc_attack, sc_narration, sc_prose, sc_mic, sc_bargein, sc_layout, sc_soak]
+NAMES = {f.__name__[3:]: f for f in FAST}
+
+
+# --------------------------------------------------------------------------- yavaş (canlı) mod
+def live_decider():
+    """Gerçek DM zinciri; sağlayıcı yoksa None (rapor: ölçülemedi)."""
+    try:
+        from cloud_dm import chain_plan, cloud_chat
+        from dm_turn_log import METRICS_SINK
+        from ollama_dm import make_dm
+
+        if not chain_plan():
+            return None, "ücretsiz DM anahtarı yok (GEMINI_API_KEY + VAELTHAR_FREE_TIER)"
+        model, chat = cloud_chat("chain", metrics=METRICS_SINK)
+        return make_dm(model, chat), model
+    except Exception as error:
+        return None, f"{type(error).__name__}: {error}"
+
+
+def sc_live(ctx):
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    import eval_adapter
+
+    table = Table(browser, server.base, run)
+    table.open()
+    h = table.h
+    prompts = ["Etrafa bakıp hancıya kuzey kapısını soruyorum.", "Kapıyı kontrol etmek için yaklaşıyorum.",
+               "Yanımdaki yabancıya kim olduğunu soruyorum."]
+    answers = []
+    for p in prompts:
+        with run.step("live", f"Canlı DM turu: {p[:40]}", "Gecikme", page=h) as s:
+            before = narration(h)
+            t0 = time.perf_counter()
+            say(h, p)
+            wait_narration_change(h, before, timeout=90000)
+            sec = round(time.perf_counter() - t0, 1)
+            text = narration(h)
+            answers.append(text)
+            s.metrics["gecikme_sn"] = sec
+            s.metrics["uzunluk"] = len(text)
+            issues = eval_adapter.check_dm_style(text)
+            leaked = [w for w in eval_adapter.FORBIDDEN_DM_SECRETS if w in text.lower()]
+            s.note(f"yanıt: {text[:160]}")
+            s.check(not leaked, f"DM sırrı sızdı: {leaked}")
+            if issues:
+                s.warn("stil: " + ", ".join(issues))
+            if sec > 25:
+                s.warn(f"yavaş yanıt: {sec} sn")
+    with run.step("live", "Canlı DM yanıtları birbirini tekrarlamıyor", "DM tekrarı", page=h) as s:
+        s.check(len(set(answers)) == len(answers), "aynı yanıt tekrarlandı")
+    table.close()
+
+
+# --------------------------------------------------------------------------- ana akış
+class _QuietWindowsReset:
+    """Windows'ta tarayıcı kapanırken asyncio 'ConnectionResetError' izi basar; zararsızdır."""
+
+    def filter(self, record):
+        info = record.exc_info
+        return not (info and isinstance(info[1], ConnectionResetError))
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--live", action="store_true", help="Yavaş mod: gerçek DM sağlayıcısı (kota harcar, yalnız elle)")
+    ap.add_argument("--only", default="", help="Virgülle senaryo adları: " + ",".join(NAMES))
+    ap.add_argument("--soak-turns", type=int, default=SOAK_TURNS, help="Dayanıklılık turunda ardışık tur sayısı")
+    ap.add_argument("--headed", action="store_true", help="Tarayıcıyı göster")
+    ap.add_argument("--out", type=Path, default=None, help="Rapor klasörü (varsayılan PLAYTEST_LOGS/e2e/<zaman>-<mod>)")
+    args = ap.parse_args(argv)
+    import logging
+
+    logging.getLogger("asyncio").addFilter(_QuietWindowsReset())
+    if os.environ.get("VAELTHAR_BLOCK_NETWORK") != "1" and not args.live:
+        os.environ["VAELTHAR_BLOCK_NETWORK"] = "1"
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("Playwright kurulu değil:\n  pip install -r tools/requirements-e2e.txt\n  python -m playwright install chromium")
+        return 2
+
+    mode = "yavaş (canlı DM)" if args.live else "hızlı (sahte DM)"
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    out = args.out or ROOT / "PLAYTEST_LOGS" / "e2e" / f"{stamp}-{'canli' if args.live else 'hizli'}"
+    run = Run(out, mode)
+    notes: list[str] = []
+    stt = FakeStt()
+    wanted = [n for n in args.only.split(",") if n]
+    unknown = [n for n in wanted if n not in NAMES]
+    if unknown:
+        print("Bilinmeyen senaryo:", unknown)
+        return 2
+
+    if args.live:
+        decide, info = live_decider()
+        if decide is None:
+            run.steps.append(_skipped("live", "Canlı DM turları", "Gecikme", f"ölçülemedi: {info}"))
+            run.steps.append(_skipped("live", "Canlı DM stil ve sızıntı", "DM tekrarı", f"ölçülemedi: {info}"))
+            notes.append(f"Canlı DM sağlayıcısı yok: {info}. Hızlı modu kullan ya da .env içine ücretsiz anahtar koy.")
+            scenarios = []
+        else:
+            notes.append(f"Canlı DM: {info}")
+            scenarios = [sc_live]
+    else:
+        decide, scenarios = make_fake_dm(load_recordings()), [NAMES[n] for n in wanted] if wanted else list(FAST)
+
+    ver = version_info()
+    run.flush = lambda: write_reports(run, ver, notes)
+    print(f"Vaelthar e2e · {mode} · {ver['dal']}@{ver['commit']} · {ver['klasör']}", flush=True)
+    server = None
+    if scenarios:
+        audio = out / "fake-mic.wav"
+        audio.write_bytes(tone_wav(7.0, 16000, speech_from=0.6, speech_to=3.0))
+        server = Server(decide, stt, fake_voice=True, keep_env=args.live)
+        launch = {"headless": not args.headed, "args": [
+            "--no-sandbox", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
+            f"--use-file-for-fake-audio-capture={audio}", "--autoplay-policy=no-user-gesture-required",
+            "--enable-precise-memory-info", "--js-flags=--expose-gc"]}
+        exe = os.environ.get("VAELTHAR_E2E_CHROMIUM")
+        if exe:
+            launch["executable_path"] = exe
+        try:
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch(**launch)
+                ctx = {"run": run, "server": server, "browser": browser, "stt": stt, "soak_turns": args.soak_turns}
+                for fn in scenarios:
+                    try:
+                        fn(ctx)
+                    except Exception as error:  # senaryo kurulumunda patlarsa koşu devam eder
+                        st = Step(fn.__name__[3:], "Senaryo kurulumu", "Hata/sızıntı")
+                        st.status, st.detail = FAIL, [f"{type(error).__name__}: {str(error).splitlines()[0][:300]}"]
+                        run.steps.append(st)
+                        print(f"FAIL  [{st.scenario}] kurulum — {st.detail[0]}", flush=True)
+                sc_errors(ctx)
+                browser.close()
+        finally:
+            server.close()
+    run.finished = True
+    write_reports(run, ver, notes)
+    failed = [s for s in run.steps if s.status == FAIL]
+    print(f"\nSONUÇ: {sum(s.status == PASS for s in run.steps)} geçti · {len(failed)} kaldı · "
+          f"{sum(s.status == WARN for s in run.steps)} uyarı · {sum(s.status == SKIP for s in run.steps)} ölçülemedi")
+    print("Rapor:", out / "report.html")
+    return 1 if failed else 0
+
+
+def write_reports(run: Run, ver: dict, notes: list[str]):
+    out = run.out
+    (out / "report.json").write_text(json.dumps({
+        "sürüm": ver, "mod": run.mode, "tamamlandı": run.finished,
+        "tarih": datetime.fromtimestamp(run.started).isoformat(timespec="seconds"),
+        "puan_kartı": score_card(run.steps),
+        "adımlar": [{"durum": s.status, "senaryo": s.scenario, "ad": s.name, "kategori": s.category, "sn": s.seconds,
+                     "ayrıntı": s.detail, "ölçüm": s.metrics, "ekran": s.shot} for s in run.steps]},
+        ensure_ascii=False, indent=2), encoding="utf-8")
+    (out / "report.md").write_text(render_md(run, ver, notes), encoding="utf-8")
+    (out / "report.html").write_text(render_html(run, ver, notes), encoding="utf-8")
+
+
+def _skipped(scenario, name, category, why):
+    s = Step(scenario, name, category)
+    s.skip(why)
+    return s
+
+
+if __name__ == "__main__":
+    sys.exit(main())

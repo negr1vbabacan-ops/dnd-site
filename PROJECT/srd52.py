@@ -372,7 +372,7 @@ def _magic_initiate(form, feat):
         raise CharacterError(f"{label}: listeden bir level 1 spell seç.")
     ability = form.get(prefix + "ability") or ""
     if ability not in MAGIC_INITIATE_ABILITIES:
-        raise CharacterError(f"{label}: spellcasting ability olarak Int, Wis ya da Cha seç.")
+        raise CharacterError(f"{label}: büyü yeteneği (spellcasting ability) olarak Int, Wis ya da Cha seç.")
     return spell_list, {"cantrips": cantrips, "spell": spell, "ability": ability}
 
 
@@ -386,7 +386,7 @@ def build_character(form, rolled=None):
     name = (form.get("name") or "").strip()
     if not 1 <= len(name) <= 36 or not name.isprintable():
         raise CharacterError("Geçerli bir karakter adı yaz (1–36 karakter).")
-    species_key = _pick(form, "species", SPECIES, "Geçerli bir species")
+    species_key = _pick(form, "species", SPECIES, "Geçerli bir halk")
     archetype = _pick(form, "archetype", CLASSES, "Geçerli bir class")
     background_key = _pick(form, "background", BACKGROUNDS, "Geçerli bir background")
     gear = form.get("equipment")

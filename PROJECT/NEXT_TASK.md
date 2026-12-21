@@ -1,6 +1,8 @@
 # Sıradaki Görev — Fiziksel Ses Döngüsü ve Kabul
 
 **Aktif Hedef (`ANTIGRAVITY-005` fiziksel kabulü):**
+*Uygulayıcı: Claude. Kimlik adı geçmiş kayıtlarla bağ için korunur (K92); Antigravity kullanılmıyor.*
+
 WebSocket + cümle bazlı TTS ön-sentez + autoplay kilidi açma düzeltmeleri sonrası iki fiziksel cihazda (PC + telefon veya iki PC, geçerli LAN HTTPS + geçici SQLite + `DM sesli yanıt versin` açık) tam ses döngüsünü doğrulamak.
 
 ## Kabul Ölçütleri

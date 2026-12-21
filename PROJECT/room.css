@@ -438,6 +438,12 @@ dd { margin: 0; font-family: var(--font-mono); font-size: 11px; }
 #voice-choice { min-height: 2.1rem; font-size: 12px; }
 #voice-choice-status { margin-top: 6px; font-size: 11px; line-height: 15px; color: var(--secondary); }
 #voice-choice-status:empty { display: none; }
+.npc-voice-list { display: grid; gap: 6px; }
+.npc-voice-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 8px; align-items: center; font-size: 12px; }
+.npc-voice-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.npc-voice-row select { min-height: 2.1rem; font-size: 12px; }
+#npc-voice-status { margin-top: 6px; font-size: 11px; line-height: 15px; color: var(--secondary); }
+#npc-voice-status:empty { display: none; }
 .voice-dock details[open] > .panel-content {
   position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 25;
   width: min(34rem, calc(100vw - 2 * var(--edge))); max-height: min(54dvh, 30rem); overflow: auto;
@@ -554,11 +560,6 @@ dd { margin: 0; font-family: var(--font-mono); font-size: 11px; }
 #developer-panel { color: var(--on-surface-variant); }
 #developer-panel p { font-size: 12px; }
 #main-menu { color: var(--on-surface-variant); }
-.drawer-note {
-  margin: 10px 2px 0; padding: 8px 10px; border-left: 2px solid rgba(212, 163, 89, .5);
-  font-size: 11px; line-height: 16px; color: var(--on-surface-variant);
-  background: rgba(212, 163, 89, .05);
-}
 /* V9 journal stays inside the existing drawer. */
 .journal, .journal form, .journal label, .journal-network {display:grid;gap:.65rem;min-width:0}
 .journal {overflow-wrap:anywhere;line-height:1.5}
@@ -579,10 +580,6 @@ dd { margin: 0; font-family: var(--font-mono); font-size: 11px; }
 
 #mic-preview:not(:empty) {padding:.5rem .75rem;border-radius:6px;background:var(--surface-high);border-inline-start:3px solid var(--primary);font-size:1rem;color:var(--on-surface, #e5e1e4)}
 #mic-preview:not(:empty)::before {content:"Sen: ";color:var(--primary);font-weight:600}
-.dice-tray-panel {display:grid;gap:.65rem}
-.dice-stage {display:flex;align-items:center;gap:1rem;justify-content:center;padding:.5rem;background:var(--surface-high);border-radius:8px}
-#crystal-die-canvas {display:block;flex:0 0 auto;touch-action:none;cursor:grab}
-#crystal-die-canvas:active {cursor:grabbing}
 
 /* ---------------------------------------------------------------- lobby */
 .lobby {
@@ -851,6 +848,9 @@ body:has(#lobby-panel:not([hidden])) .scene-canvas::after {
    so the tavern underneath stays the fallback. */
 body:has(#scene[data-scene^="alley"]) { --scene-art: url('/art/scene-alley.jpg'); }
 body:has(#scene[data-scene^="secret"]) { --scene-art: url('/art/scene-secret.jpg'); }
+body:has(#scene[data-scene^="korvath"]) { --scene-art: url('/art/scene-korvath.jpg'); }
+body:has(#scene[data-scene^="saltholm"]) { --scene-art: url('/art/scene-saltholm.jpg'); }
+body:has(#scene[data-scene^="hallwyn"]) { --scene-art: url('/art/scene-hallwyn.jpg'); }
 body:has(#table:not([hidden]) #lobby-panel[hidden]) .scene-canvas { background: #0D0B0A; }
 body:has(#table:not([hidden]) #lobby-panel[hidden]) .scene-canvas::after {
   content: "";
@@ -867,7 +867,6 @@ body:has(#table:not([hidden]) #lobby-panel[hidden]) .scene-canvas::after {
 #scene .mono { font: 400 15px/1.4 var(--font-label); color: var(--on-surface-variant); }
 #hp { color: var(--error); }
 #scene-narration { font: 500 clamp(21px, 1.9vw, 26px)/1.5 var(--font-display); color: #F4ECDF; letter-spacing: 0; }
-#scene-narration::first-letter { font-size: 2.6em; line-height: .9; float: left; margin: .06em .08em 0 0; color: var(--primary); }
 #adventure-status { font-size: 15px; color: var(--secondary); margin-top: 12px; }
 #stage-note { font: 600 13px/18px var(--font-label); letter-spacing: .02em; }
 .voice-dock { width: 100%; max-width: 48rem; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 0 2px; border-top: 1px solid var(--outline-variant); }
@@ -900,7 +899,6 @@ details[open] > summary { color: var(--on-surface); border-color: var(--primary-
 #table-messages li { padding: 10px 0; border-bottom: 1px solid #2A231E; color: var(--on-surface-variant); }
 #table-messages li strong { color: var(--on-surface); }
 .journal h3 { font: 600 20px/1.2 var(--font-display); }
-.drawer-note { font-size: 13px; }
 
 /* Wide: portrait rail on the left, the table log docked on the right. */
 @media (min-width: 60rem) {
@@ -1184,7 +1182,8 @@ body.creating #table > :not(#creator):not(.drawer-switch) { visibility: hidden; 
 .choice { display: grid; align-content: start; gap: 4px; min-height: 0; padding: 12px 14px; text-align: left; white-space: normal;
   background: rgba(20, 17, 15, .88); border: 1px solid var(--outline-variant); border-radius: 3px; color: var(--on-surface);
   text-transform: none; letter-spacing: 0; font: 400 14px/1.4 var(--font-body); cursor: pointer; transition: border-color .15s, background .15s; }
-.choice:hover:not(:disabled) { border-color: var(--primary-container); background: rgba(217, 170, 91, .06); }
+.choice:hover:not(:disabled):not(.selected) { border-color: var(--primary-container); background: rgba(217, 170, 91, .06); }
+.choice:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .choice.selected { border-color: var(--primary); background: rgba(217, 170, 91, .12); box-shadow: inset 0 0 0 1px var(--primary); }
 .choice:disabled { opacity: .38; cursor: not-allowed; }
 .choice-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
@@ -1192,7 +1191,17 @@ body.creating #table > :not(#creator):not(.drawer-switch) { visibility: hidden; 
 .choice.selected .choice-title::before { content: "✓ "; color: var(--primary); }
 .choice-extra { font: 700 14px/1 var(--font-label); color: var(--primary); white-space: nowrap; }
 .choice-tag { font: 600 11px/1.3 var(--font-label); letter-spacing: .08em; text-transform: uppercase; color: var(--primary); }
-.choice-desc { color: var(--on-surface-variant); font-size: 14px; line-height: 1.45; }
+.choice { position: relative; }
+.choice-desc { color: var(--on-surface-variant); font-size: 14px; line-height: 1.45;
+  display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.choice-more { display: none; position: absolute; left: 0; right: 0; top: calc(100% - 4px); z-index: 5; padding: 10px 14px;
+  background: #1B1713; border: 1px solid var(--primary-container); border-radius: 3px; box-shadow: 0 10px 24px rgba(0, 0, 0, .55);
+  color: var(--on-surface); font-size: 14px; line-height: 1.45; pointer-events: none; }
+.choice:hover:not(:disabled) .choice-more, .choice:focus-visible .choice-more { display: block; }
+@media (hover: none) {
+  .choice-desc { display: block; -webkit-line-clamp: unset; overflow: visible; }
+  .choice-more { display: none !important; }
+}
 .pool-count { margin: 0; font: 600 14px/1 var(--font-label); color: var(--primary); }
 .skill-pool { display: grid; gap: 8px; }
 #magic-initiate { border: 1px solid var(--outline-variant); padding: 14px; display: grid; gap: 14px; }
@@ -1203,6 +1212,12 @@ body.creating #table > :not(#creator):not(.drawer-switch) { visibility: hidden; 
 .budget-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 #point-budget { font: 700 18px/1 var(--font-label); color: var(--primary); }
 #point-budget[data-valid="false"] { color: var(--error); }
+.score-strip { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px;
+  padding: 10px 14px; background: rgba(14, 12, 10, .96); border: 1px solid var(--outline-variant); border-left: 3px solid var(--primary); border-radius: 3px; }
+.score-strip #point-budget { margin: 0; }
+.score-bonus { font: 600 14px/1.3 var(--font-label); color: var(--on-surface-variant); }
+.score-mods { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-left: auto; font: 600 13px/1.3 var(--font-label); color: var(--on-surface); font-variant-numeric: lining-nums; }
+.score-mod-total { color: var(--primary); }
 .ability-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 10px; }
 .ability { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px; padding: 10px;
   border: 1px solid var(--outline-variant); background: rgba(20, 17, 15, .88); text-transform: none; letter-spacing: 0; }
@@ -1241,30 +1256,6 @@ body.creating #table > :not(#creator):not(.drawer-switch) { visibility: hidden; 
 body.dm-thinking .narration-body::after { content: "DM düşünüyor…"; display: block; margin-top: 10px;
   font: italic 600 15px/1.3 var(--font-label); color: var(--primary); animation: crest 1.6s ease-in-out infinite; }
 
-/* Zar tepsisi (LB37): zar ızgarası, mod anahtarı, bonus, sonuç şeridi ve son atışlar. */
-.dice-tray-panel { display: grid; gap: 12px; }
-.dice-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-.die-button { display: grid; justify-items: center; gap: 4px; min-height: 0; padding: 8px 2px 6px; border-radius: 3px;
-  background: rgba(20, 17, 15, .9); border: 1px solid var(--outline-variant); color: var(--on-surface-variant);
-  font: 700 13px/1 var(--font-label); text-transform: none; letter-spacing: .02em; }
-.die-button svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.4; }
-.die-button[aria-pressed="true"] { border-color: var(--primary); color: var(--primary); background: rgba(217, 170, 91, .1); }
-.dice-modes { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--outline-variant); }
-.dice-modes button { min-height: 2.4rem; border: 0; border-radius: 0; background: transparent; font: 600 13px/1 var(--font-label); text-transform: none; letter-spacing: 0; }
-.dice-modes button[aria-pressed="true"] { background: rgba(217, 170, 91, .14); color: var(--primary); box-shadow: inset 0 -2px 0 var(--primary); }
-.dice-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.dice-controls label { display: flex; align-items: center; gap: 6px; margin: 0; font: 600 13px/1 var(--font-label); text-transform: none; letter-spacing: 0; color: var(--on-surface-variant); }
-.dice-controls input { width: 4.2rem; text-align: center; }
-#dice-roll-btn { flex: 1; min-height: 2.8rem; font-size: 15px; background: linear-gradient(180deg, #D9AA5B, #9B7233); color: var(--on-primary); border-color: #D9AA5B; }
-.dice-stage { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; gap: 12px; padding: 10px;
-  background: rgba(13, 11, 10, .9); border: 1px solid var(--outline-variant); border-radius: 3px; }
-#crystal-die-canvas { width: 120px; height: 120px; cursor: grab; touch-action: none; }
-#dice-tray-result { margin: 0; font: 600 15px/1.4 var(--font-label); color: var(--on-surface); }
-#dice-tray-total { display: block; font: 700 40px/1 var(--font-display); color: var(--on-surface); }
-.dice-stage.crit #dice-tray-total { color: #F2C25E; text-shadow: 0 0 18px rgba(242, 194, 94, .55); }
-.dice-stage.fumble #dice-tray-total { color: #E0604A; }
-.dice-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font: 500 13px/1.35 var(--font-label); color: var(--on-surface-variant); }
-.dice-history li:first-child { color: var(--on-surface); }
 #creator-next, #save-character { margin-left: auto; }
 .creator-foot #character-feedback:empty { display: block; }
 .creator > :not(.creator-body) { flex-shrink: 0; }
@@ -1296,3 +1287,187 @@ body.dm-thinking .narration-body::after { content: "DM düşünüyor…"; displa
 #background-advice { margin-top: .6rem; }
 /* Büyük harf dönüşümü Türkçe sayfada İngilizce terimleri bozuyordu ("FİGHTER"). */
 .choice-tag { text-transform: none; letter-spacing: .02em; font-size: 12px; }
+
+/* ======================================================================
+   Tek ekrana sığma (20.12). Eskiden anlatım kutusu 46dvh sınırıyla, altındaki ses
+   şeridi ise yükseklik sınırı olmadan büyüyordu; toplam ekranı aşınca alt blok
+   yukarı taşıp üst menüyle üst üste biniyordu. Şimdi alt blok 2. ve 3. satırı
+   birlikte kaplar: ses şeridi kendi boyunda kalır, anlatım kutusu kalan yüksekliği
+   alır ve gerekirse kendi içinde kayar.
+   ====================================================================== */
+@media (min-width: 60rem) {
+  #table:has(#lobby-panel[hidden]) { grid-template-rows: auto minmax(0, 1fr); }
+  #table:has(#lobby-panel[hidden]) .hud-stage { display: none; }
+  #table:has(#lobby-panel[hidden]) .hud-bottom {
+    grid-row: 2; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+  .hud-bottom .dialogue-dock { flex: 0 1 auto; min-height: 0; max-height: none; width: 100%; overflow-y: auto; scrollbar-width: thin; }
+  .hud-bottom .voice-dock, .hud-bottom .control-status { flex: none; }
+  /* Başlık ekran yüksekliğiyle küçülür: 768px'te 58px başlık yarım ekranı yiyordu. */
+  #scene-title { font-size: clamp(30px, 6.2dvh, 54px); }
+  #scene-narration { font-size: clamp(19px, 2.9dvh, 26px); }
+  .dialogue-dock { padding-top: clamp(14px, 2.6dvh, 26px); padding-bottom: clamp(12px, 2.2dvh, 22px); }
+  .scene-copy { margin-bottom: 8px; padding-bottom: 8px; }
+  /* Yazma kutusu sekme düğmesi olmadan, mikrofonla aynı satırda açık durur. */
+  .voice-dock { align-items: flex-start; padding-top: 8px; }
+  .voice-dock .dock-forms { flex: 1 1 24rem; flex-wrap: wrap; align-items: flex-start; justify-content: flex-end; }
+  .voice-dock #writing { flex: 1 1 100%; min-width: 0; order: 2; }
+  .voice-dock #writing > summary { display: none; }
+  .voice-dock #writing > .panel-content { margin: 0; padding: 0; border: 0; background: none; }
+  .voice-dock #writing label[for="utterance-text"] { display: none; }
+  .voice-dock #writing form + form { margin-top: 6px; }
+  .voice-dock #writing .join-row { flex-wrap: nowrap; }
+  .voice-dock #writing .join-row > input { flex: 1 1 14rem; min-width: 8rem; }
+  .voice-dock #writing .join-row > select { flex: 0 0 9.5rem; }
+  .voice-dock #sound-options > summary { white-space: nowrap; }
+  .voice-dock .control-status { margin: 0; }
+  .voice-dock #mic-status { flex-basis: 100%; margin-top: -2px; }
+}
+/* Yan panel açıkken kalıcı menü iki kez durmasın: yan panel zaten her bölümü taşıyor. */
+@media (min-width: 80rem) {
+  #table:has(#lobby-panel[hidden]) #cap-nav,
+  #table:has(#lobby-panel[hidden]) .sigil-sep { display: none; }
+}
+@media (min-width: 60rem) and (max-height: 700px) {
+  .control-status p { padding: 2px 8px; }
+}
+
+/* ======================================================================
+   Ses kontrolleri: Discord tarzı küçük ikon düğmeleri (mikrofon aç/kapa, DM sesi,
+   DM'i durdur, yanıtı tekrar dinle). Metin yok; etiket aria-label ve tooltip'te.
+   ====================================================================== */
+.dock-row { gap: 8px; flex-wrap: nowrap; }
+.icon-btn { display: inline-grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; min-height: 0; padding: 0;
+  border-radius: 50%; background: rgba(20, 17, 15, .92); border: 1px solid var(--line-strong); color: var(--on-surface-variant); }
+.icon-btn .ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn .slash { display: none; stroke: var(--error); }
+.icon-btn[data-state="off"] .slash { display: block; }
+.icon-btn:not(:disabled):hover { color: var(--on-surface); border-color: var(--primary); }
+#mic-start.icon-btn, #mic-mute.icon-btn { width: 3.2rem; height: 3.2rem; padding: 0; gap: 0; }
+#mic-mute[data-state="on"] { color: #FFE2CF; border-color: var(--ember); background: radial-gradient(circle at 30% 30%, rgba(232, 116, 58, .28), rgba(232, 116, 58, .08) 70%);
+  box-shadow: 0 0 0 5px rgba(232, 116, 58, .08), 0 0 26px -8px var(--ember); }
+#mic-start { color: var(--on-surface); border-color: var(--line-strong); box-shadow: none; background: rgba(20, 17, 15, .92); }
+#mic-stop, #mic-cancel, #narration-stop, #narration-replay, #mic-mute { min-height: 0; }
+#mic-stop { color: var(--secondary); border-color: rgba(159, 191, 143, .5); }
+#narration-replay { color: var(--on-surface-variant); border-color: var(--line-strong); }
+#narration-mute[data-state="off"] { color: var(--error); border-color: rgba(236, 142, 126, .5); }
+.voice-dock:has(#mic-stop:not([hidden])) #mic-stop { animation: none; }
+#mic-start.icon-btn, #mic-mute.icon-btn { display: inline-grid; place-items: center; width: 3.4rem; height: 3.4rem; min-height: 0; padding: 0; gap: 0; }
+
+/* Tek ipucu bileşeni: [data-tip]. Tarayıcının kare, çerçeveli title kutusu yerine küçük,
+   çerçevesiz, yarı saydam, yumuşak köşeli ve hafif fade ile açılan bir etiket.
+   Metin her zaman aria-label'da da durur; ipucu yalnız fare/klavye odağında görünür. */
+[data-tip] { position: relative; }
+[data-tip]::after {
+  content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px); z-index: 50;
+  transform: translate(-50%, 3px); width: max-content; max-width: 14rem; padding: 4px 10px;
+  border-radius: 9px; background: rgba(13, 11, 10, .72); color: var(--on-surface);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  font: 500 12px/1.3 var(--font-label); letter-spacing: .01em; text-align: center; white-space: normal;
+  opacity: 0; pointer-events: none; transition: opacity 140ms ease-out, transform 140ms ease-out;
+}
+[data-tip]:hover::after, [data-tip]:focus-visible::after { opacity: 1; transform: translate(-50%, 0); transition-delay: 320ms; }
+@media (hover: none) { [data-tip]::after { display: none; } }
+@media (prefers-reduced-motion: reduce) { [data-tip]::after { transition: none; } }
+
+/* Yan panel: oyuncuya Defter, Karakter, Envanter; geri kalanı "Daha fazla" altında. */
+.more-panels > .more-list { margin-top: 6px; padding-left: 10px; border-left: 1px solid var(--outline-variant); }
+.more-panels > summary { color: var(--on-surface-variant); background: transparent; }
+
+.bargein-test { display: grid; gap: .35rem; margin-block: .5rem; }
+.bargein-test output { font: 500 .8rem/1.3 var(--font-label); opacity: .8; }
+.bargein-test p { margin: 0; font-size: .85rem; }
+#npc-voice-title { margin: 10px 0 6px; font-size: 12px; }
+
+/* ======================================================================
+   Epik anlatı metni (room-prose.js): kitap ritmi, ölçülü satır uzunluğu,
+   yumuşak vurgu. Metin DOM'da baştan yerindedir; belirme yalnız görseldir,
+   tıklayınca / tuşa basınca tamamlanır, reduced-motion'da hiç oynamaz.
+   ====================================================================== */
+#scene-narration.prose { max-width: 35em; margin: 2px 0 0; cursor: default; outline: none;
+  font-family: var(--font-display); text-wrap: pretty; hyphens: manual; overflow-wrap: break-word; }
+.prose .prose-p { margin: 0; line-height: 1.52; letter-spacing: .005em; }
+.prose .prose-p + .prose-p { margin-top: .5em; text-indent: 1.1em; }
+/* Paragraf ritmi: sahne betimi akar, diyalog çubukla öne çıkar, aksiyon kısa ve vurgulu durur. */
+.prose .prose-p.is-dialogue { margin-top: .7em; padding-left: .8em; border-left: 2px solid rgba(212, 163, 89, .55); text-indent: 0; }
+.prose .prose-p.is-action { margin-top: .7em; font-size: .96em; letter-spacing: .02em; color: var(--on-surface); text-indent: 0; }
+.prose .prose-p.is-action::before { content: "◆"; margin-right: .5em; font-size: .6em; vertical-align: .18em; color: var(--primary); }
+.prose .prose-p.is-scene + .prose-p.is-scene { margin-top: .5em; }
+.prose .prose-p.is-action:first-child::before { content: none; }
+.prose .prose-p.is-dialogue:first-child::first-letter { font-size: 1em; line-height: inherit; float: none; margin: 0; color: inherit; font-weight: inherit; }
+.narration-body { position: relative; }
+.prose-skip { position: absolute; right: 0; bottom: 0; z-index: 2; min-height: 0; padding: 3px 10px; font-size: 11px; letter-spacing: .06em;
+  border-radius: 999px; background: rgba(20, 14, 8, .78); color: var(--on-surface-variant); border: 1px solid var(--line-strong); cursor: pointer; }
+.prose-skip:hover { color: var(--on-surface); border-color: var(--primary); }
+.prose-skip[hidden] { display: none; }
+#narration-stop .ico-play { display: none; fill: currentColor; }
+#narration-stop[data-state="paused"] .ico-pause { display: none; }
+#narration-stop[data-state="paused"] .ico-play { display: inline; }
+/* İlk harf süsü yalnız ilk paragrafta; satır yüksekliğini şişirmeyecek kadar küçük. */
+.prose .prose-p:first-child::first-letter { font-size: 2.45em; line-height: .86; float: left;
+  margin: .05em .09em 0 0; color: var(--primary); font-weight: 600; text-indent: 0; }
+.prose .prose-say { color: #F7E6C4; }
+.prose .prose-em { font-style: italic; color: var(--tertiary); }
+.prose.reveal.animate .w { animation: word-in 260ms ease-out both; animation-delay: var(--d, 0ms); }
+.prose.skip .w { animation: none !important; opacity: 1 !important; filter: none !important; }
+@keyframes word-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; filter: none; transform: none; } }
+#scene-narration.prose.reveal { animation: none; }
+@media (max-height: 800px) and (min-width: 60rem) {
+  .prose .prose-p:first-child::first-letter { font-size: 2.2em; }
+  .prose .prose-p { line-height: 1.46; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .prose.reveal.animate .w { animation: none !important; }
+}
+
+/* ======================================================================
+   Sinematik zar (room-dice.js): tam ekran, DM zar isteyince açılır.
+   ====================================================================== */
+.dice-stage { position: fixed; inset: 0; z-index: 400; touch-action: none; overscroll-behavior: contain;
+  display: grid; grid-template-rows: auto 1fr auto; justify-items: center; padding: 6dvh 16px 5dvh; color: var(--on-surface); }
+.dice-veil { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 46%, rgba(40, 24, 10, .8), rgba(5, 4, 3, .96) 72%);
+  animation: dice-veil-in 320ms ease-out both; }
+.dice-head, .dice-result, .dice-actions { position: relative; z-index: 2; text-align: center; }
+.dice-kicker { margin: 0; font: 600 12px/1.2 var(--font-label); letter-spacing: .26em; text-transform: uppercase; color: var(--primary); }
+.dice-head h2 { margin: 8px 0 4px; font: 600 clamp(30px, 6vw, 52px)/1 var(--font-display); color: #F4ECDF; }
+.dice-hint { margin: 0; min-height: 1.4em; font: 400 15px/1.4 var(--font-label); color: var(--on-surface-variant); }
+.dice-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+.dice-die { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; position: fixed; left: 0; top: 0; z-index: 3; width: clamp(112px, 26vmin, 190px); aspect-ratio: 1;
+  padding: 0; border: 0; background: none; cursor: grab; touch-action: none; transform-style: preserve-3d;
+  will-change: transform; }
+.dice-stage[data-phase="dragging"] .dice-die { cursor: grabbing; }
+.dice-die:focus-visible { outline: 2px solid var(--primary); outline-offset: 6px; border-radius: 18px; }
+.dice-result { align-self: end; margin-bottom: 14px; animation: fade-in 380ms ease-out both; }
+.dice-verdict { margin: 0; font: 600 clamp(26px, 5vw, 40px)/1.1 var(--font-display); }
+.dice-result[data-tone="good"] .dice-verdict { color: var(--secondary); }
+.dice-result[data-tone="bad"] .dice-verdict { color: var(--error); }
+.dice-line { margin: 6px 0 0; font: 500 17px/1.4 var(--font-label); color: var(--on-surface); }
+.dice-actions { grid-row: 3; display: flex; gap: 10px; justify-content: center; align-self: end; }
+.dice-actions button { min-height: 2.75rem; padding-inline: 18px; }
+.dice-stage:not([data-phase="idle"]) #dice-throw { display: none; }
+@keyframes dice-veil-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .dice-veil, .dice-result { animation: none !important; }
+  .dice-stage[data-phase="idle"] .dice-die, .dice-stage.landed .dice-die { animation: none !important; }
+}
+.dice-stage .dice-die { min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.dice-stage .dice-die:hover, .dice-stage .dice-die:active { background: none; box-shadow: none; }
+.dice-stage:not([data-phase="idle"]) .dice-die { outline: none; }
+
+/* Sürüm izi: çalışan kod ekranda okunur ama oyunu bozmaz. */
+.build-info { position: fixed; left: 6px; bottom: 4px; z-index: 1; margin: 0; font: 400 10px/1.2 var(--font-label);
+  letter-spacing: .04em; color: var(--on-surface-variant); opacity: .45; pointer-events: none; }
+/* DM reference: search + tabs; DM-only panel. */
+.dm-ref-search { display: grid; gap: 4px; margin: 8px 0; font-size: 13px; color: var(--on-surface-variant); }
+.dm-ref-search input { width: 100%; }
+.dm-ref-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.dm-ref-tabs button[aria-selected="true"] { border-color: var(--primary); color: var(--primary); }
+.dm-ref-body { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.dm-ref-entry { border: 1px solid var(--primary-container); border-radius: 6px; padding: 10px 12px; }
+.dm-ref-entry h4 { margin: 0 0 6px; font-size: 14px; color: var(--primary); }
+.dm-ref-entry ul { margin: 0; padding-left: 18px; font-size: 13px; }
+.dm-ref-entry table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 6px; }
+.dm-ref-entry th, .dm-ref-entry td { text-align: left; padding: 3px 6px; border-bottom: 1px solid rgba(212, 163, 89, .15); }
+.dm-ref-stats { font-size: 12px; color: var(--outline); margin: 0 0 6px; }
+.dm-ref-roll { margin-top: 6px; }
+.dm-ref-intro { grid-column: 1 / -1; font-size: 13px; color: var(--on-surface-variant); margin: 0; }

@@ -172,7 +172,7 @@ class Adventure:
                 result = json.loads(prior["result"])
                 if result["action_id"] != action_id:
                     raise ValueError("Request belongs to another check")
-                return {"success": result["success"], "action_id": action_id}
+                return self._answer(result)
             row = self._row(db, scene)
             if row is None or not row["pending"]:
                 raise ValueError("No check is pending")
@@ -194,7 +194,17 @@ class Adventure:
             db.execute("INSERT INTO adventure_rolls VALUES (?,?,?,?)",
                        (scope, player, request_key, json.dumps(result)))
             self._apply(db, scene, state, f"check:{action_id}", pending["step"], success)
-            return {"success": result["success"], "action_id": action_id}
+            return self._answer(result)
+
+    @staticmethod
+    def _answer(result):
+        """The roller's own die travels with the verdict so the table can show it."""
+        answer = {"success": result["success"], "action_id": result["action_id"]}
+        if result.get("modifier") is not None:
+            modifier = result["modifier"]
+            answer["roll"] = {"die": result["roll"], "modifier": modifier,
+                              "total": result["roll"] + modifier, "dc": result["dc"]}
+        return answer
 
     def combat(self, db, scene, event_id):
         row = self._row(db, scene)

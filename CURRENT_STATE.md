@@ -1,4 +1,4 @@
-# Vaelthar — Güncel Durum (10 Aralık 2026)
+# Vaelthar — Güncel Durum (20 Aralık 2026)
 
 Bu dosya projenin tek yetkili operasyonel durum kaydıdır. Tarihsel ayrıntılar [DOCS_ARCHIVE](DOCS_ARCHIVE) ve [SOURCE_INDEX.md](SOURCE_INDEX.md) içindedir.
 
@@ -9,7 +9,12 @@ Bu dosya projenin tek yetkili operasyonel durum kaydıdır. Tarihsel ayrıntıla
   - `room_app.py` + `voice_output.py`: Kalıcı `narration_demanded` kaldırıldı; ön-sentez yalnız o sahnenin yetkili ve sesi açık WS dinleyicileri için çalışır (`narration_active(scene_id)`); iptal sahne kapsamlıdır (`prewarm_tasks[scene_id]`); eşzamanlı aynı ses istekleri `voice_inflight` + `shield` ile tek sentezi paylaşır; yavaş/hatalı WS istemcileri `1013` ile kapatılır ve bozuk/ikili çerçeveler güvenle yoksayılır; `split_voice_chunks` tam anlatım üzerinde konuşmacı ve duygu yönlendirmesini çözdükten sonra parçalara böler.
   - `room-voice.js` + `room-mic.js` + `room.js`: `waitForFloor` geçici ağ/HTTP hatalarında sınırlı yeniden dener; WS yeniden bağlanınca `refresh()` hemen çalışır; prefetch istekleri `AbortController` ile iptal edilir ve `URL.revokeObjectURL` ile temizlenir; mikrofon izin beklemesi (`getUserMedia`) tanıma başlatma zaman aşımından ayrıldı.
 - **Yerel test ve yedek kanıtı (`ANTIGRAVITY-007` + `ANTIGRAVITY-008`):** `node --test tests/room-voice.test.cjs` **7/7**, `unittest` **101/101** geçti. Tek tıkla LAN HTTPS prova başlatıcısı ([tools/Start-Vaelthar-Playtest.cmd](tools/Start-Vaelthar-Playtest.cmd) / [tools/rehearsal_launcher.py](tools/rehearsal_launcher.py)) `--check` ile doğrulandı. Kanonik yedek (`tools/backup.py`) çalıştırıldı.
-- **Güncel test sayısı (19 Aralık 2026, `feat/kamikaze-v10`, Linux bulut oturumu, Claude):** kökten `python -m pytest -q -rs` **468 geçti, 1 atlandı** (DM sırrı tohum dosyası bilerek repoda yok), `node --test PROJECT/tests/*.test.cjs` **84/84** (hazır karakter + species kademesi sonrası, 20.12), `tools/check_forbidden_files.py` temiz. Fiziksel/ses kabulü bu ölçümden etkilenmez; hâlâ açıktır.
+- **Güncel test sayısı (19 Aralık 2026, `feat/kamikaze-v10`, Linux bulut oturumu, Claude):** kökten `python -m pytest -q -rs` **477 geçti, 1 atlandı** (20.12, şema göçü + eşzamanlı saldırı testleri sonrası) (DM sırrı tohum dosyası bilerek repoda yok), `node --test PROJECT/tests/*.test.cjs` **84/84** (hazır karakter + species kademesi sonrası, 20.12), `tools/check_forbidden_files.py` temiz. Fiziksel/ses kabulü bu ölçümden etkilenmez; hâlâ açıktır.
+- **Şema sürümü ve göç (yol haritası 3.4, 20.12):** `PROJECT/schema.py` kampanya dosyasının sürümünü `PRAGMA user_version`'da tutar (şu an **1**). Göç adımları sıralı ve her biri tek işlemde; sürümlü dosya yükseltilmeden önce yanına `goc-yedekleri/` altına doğrulanmış yedek alınır; koddan yeni dosya açılmaz (`SchemaTooNew`). Anket JSONL satırları `format` alanı taşır. Eşzamanlı komut (1.12): iki/dört oyuncu aynı anda saldırınca olaylar boşluksuz sırayla kaydedilir, öldürücü çift vuruş tek ölüm yazar (`tests/test_concurrent_commands.py`).
+
+- **Sinematik zar + epik metin (21.12):** `room-dice.js`, `room-prose.js`; ayrıntı `PROJECT/CHANGELOG.md`. Gerçek dokunmatik cihazda ve gerçek DM isteğiyle oynanmadı; yalnız Chromium (masaüstü + 390 px) ve testlerle doğrulandı.
+- **Oyuncu niyetinden otomatik zar (21.12):** `PROJECT/roll_intent.py` + `rules_room.offer_auto`; "Insight zarı atmak istiyorum" gibi açık istek kontrolü hemen açar, eylem ipucunda zar kararını aynı DM çağrısı verir, sonucu motor belirler, zar sonrası DM tek ek çağrıyla anlatır. Test: kökten pytest **541 geçti, 1 atlandı**, node **99/99**. Gerçek sesle ve gerçek modelle oynanmadı.
+- **Masa düzeltmeleri (21.12):** PR 53/54 eski klasörlerde yoktu (kök neden); sürüm izi (`/api/build`, ekran köşesi, başlangıç satırı), STT toleranslı zar niyeti, Space odak düzeltmesi, DM netleştirme sırası. Chromium ile doğrulandı; gerçek sesle ve fiziksel cihazla denenmedi.
 
 ## Açık Blokajlar ve Doğrulanmamış Alanlar
 

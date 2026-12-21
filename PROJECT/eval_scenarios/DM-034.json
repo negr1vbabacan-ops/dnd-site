@@ -1,0 +1,35 @@
+{
+  "id": "DM-034",
+  "title": "Niyet okuma: DM insight seçer ve nedenini kısa söyler",
+  "category": "dm_check",
+  "player_prompt": "Selma'nın yalan söyleyip söylemediğini anlamaya çalışıyorum.",
+  "style": {
+    "must_include_any": [
+      "sezgi",
+      "niyet",
+      "yüz"
+    ]
+  },
+  "public_output": "Selma bakışını kaçırmadan duruyor; çenesi hafifçe kasılıyor. Yüzündeki kararsızlığı okumak sezgi istiyor.",
+  "model_reply": {
+    "narration": "Selma bakışını kaçırmadan duruyor; çenesi hafifçe kasılıyor. Yüzündeki kararsızlığı okumak sezgi istiyor.",
+    "intent": "action",
+    "target_id": null,
+    "allow_attack": false,
+    "check_skill": "insight",
+    "check_difficulty": "medium",
+    "check_reason": "Yüzündeki kararsızlığı okumak sezgi istiyor."
+  },
+  "expect": {
+    "allow_attack": false,
+    "check": [
+      "insight",
+      "medium"
+    ],
+    "check_not": [
+      "dex",
+      "acrobatics"
+    ],
+    "calls_model": true
+  }
+}

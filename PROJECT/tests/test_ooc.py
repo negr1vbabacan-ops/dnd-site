@@ -44,21 +44,25 @@ class OocIsolationTests(unittest.TestCase):
                 body = outside.json()
                 self.assertTrue(body["outside"])
                 self.assertEqual(body["kind"], "action")
-                # A spoken off-table line is not an in-fiction instruction.
-                self.assertEqual(seen, [])
+                # Masa dışı satır DM'e ulaşır ama yalnız masa dışı yanıt için (oyun içi talimat değil).
+                self.assertEqual(len(seen), 1)
+                self.assertEqual(seen[0][0], OOC_LINE)
 
                 scene = client.get("/api/state").json()["scenes"][0]
                 self.assertEqual(scene["ooc"][0]["text"], OOC_LINE)
+                # DM'in yanıtı da masa dışı kanalda kalır, hikâye kutusuna girmez.
+                self.assertEqual(scene["ooc"][1]["text"], "Yağmur yağıyor.")
                 self.assertNotIn(OOC_LINE, [message["text"] for message in scene["messages"]])
+                self.assertNotIn("Yağmur yağıyor.", [message["text"] for message in scene["messages"]])
 
                 # The next in-character turn must not see the off-table line either.
                 client.post(BASE + "/table", json={
                     "text": "Feneri kaldırıyorum.", "request_key": "turn-1",
                 }).raise_for_status()
-                self.assertEqual(len(seen), 1)
-                history = [text for _, text in seen[0][1]]
+                self.assertEqual(len(seen), 2)
+                history = [text for _, text in seen[1][1]]
                 self.assertNotIn(OOC_LINE, history)
-                self.assertIn("Feneri kaldırıyorum.", seen[0][0])
+                self.assertIn("Feneri kaldırıyorum.", seen[1][0])
 
     def test_a_typed_off_table_line_is_stored_without_the_legacy_prefix(self):
         with TemporaryDirectory() as tmp:
@@ -71,7 +75,7 @@ class OocIsolationTests(unittest.TestCase):
                 self.assertTrue(body["outside"])
                 self.assertEqual(body["text"], "kısa geçer misin?")
                 scene = client.get("/api/state").json()["scenes"][0]
-                self.assertEqual([message["text"] for message in scene["ooc"]], ["kısa geçer misin?"])
+                self.assertEqual([message["text"] for message in scene["ooc"]], ["kısa geçer misin?", "Yağmur yağıyor."])
                 self.assertFalse(any(m["text"].startswith("OOC") for m in scene["messages"]))
 
     def test_the_store_keeps_the_channel_and_rejects_an_unknown_one(self):
