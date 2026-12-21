@@ -8,6 +8,12 @@
 - Sırası gelen oyuncunun hamle formu her yeni sırada bir kez kendiliğinden açılır. Test: `test_combat_intent.py`, e2e `ooc_attack`.
 - Test takılması: `test_dm_board.py` WebSocket testi ara sıra sonsuza dek bekliyordu (test istemcilerinin ayrı event loop'ları); istemci sırası düzeltildi, sunucu değişmedi.
 
+## 2026-12-22 · Yeni macera eski masanın dönüş kodunu silmez
+
+- **Kök neden:** tarayıcı tek bir dönüş kodu tutuyordu; yeni masa eskisinin üstüne yazıyordu. Yanlış yazılan bir oda kodu da kaydı siliyordu.
+- Her masanın kodu ayrı durur (en çok 20); ana menüde "Önceki masaların" listesinden dönülür. Yalnız silinen kampanyanın ya da reddedilen kodun kaydı düşer. Eski kayıt taşınır.
+- Test: `tools/e2e_play.py --only return`. Açık: öncü olmayan oyuncu kendi masasını açarsa eski koltuğuna öncüden alacağı kodla döner.
+
 ## 2026-12-21 · Boş koltuk savaşı kilitlemez
 
 - **Kök neden:** `rules_room.start` davetli her koltuğu inisiyatife koyuyordu; hiç oturulmamış koltuğun sırası bitmiyordu.

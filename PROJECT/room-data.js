@@ -51,7 +51,7 @@
         status.textContent = url.includes("campaign") ? "Kampanya silindi." : "Verin silindi.";
         input.value = "";
         if (url.includes("campaign")) {
-          try { localStorage.removeItem("vaelthar:return-code"); } catch { /* Private mode. */ }
+          window.vaelForgetTable?.(info.seat_key.split("/")[0]);
           setTimeout(() => { location.href = "/"; }, 600);
         }
       } catch (error) {
