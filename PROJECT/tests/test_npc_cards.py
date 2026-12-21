@@ -211,10 +211,53 @@ def test_muhatap_notu_yalniz_tanidik_muhatapta_gider(store):
     decide(build_turn(store, SCENE, "onur", "Darius, bu kapak nasıl çalışıyor?"))
     decide(build_turn(store, SCENE, "onur", "Değirmen işçisi, buradan kimler geçti?"))
     assert "kapağın nasıl çalıştığını bilmez" in sent[0]["speaker_note"]
-    assert "speaker_note" not in sent[1]
+    assert "sıradan biri" in sent[1]["speaker_note"]
+
+
+def answering(*narrations):
+    sent, queue = [], list(narrations)
+
+    def chat(payload):
+        sent.append(json.loads(payload["messages"][1]["content"]))
+        reply = {
+            "narration": queue.pop(0),
+            "intent": sent[-1]["intent"],
+            "target_id": sent[-1]["target_id"],
+            "allow_attack": False,
+        }
+        return {"message": {"content": json.dumps(reply, ensure_ascii=False)}}
+
+    return make_dm("x", chat), sent
+
+
+def test_soruya_sozsuz_jest_bir_kez_daha_sorulur(store):
+    turn = build_turn(store, SCENE, "onur", "Selma, senin derdin ne?")
+    decide, sent = answering("Selma yüzünü sana çevirir.", 'Selma: "Ne için soruyorsun?"')
+    assert decide(turn).narration.endswith('soruyorsun?"') and len(sent) == 2
+    # NPC susmakta diretebilir: ikinci sözsüz yanıt kabul edilir, sonsuz döngü yok.
+    decide, sent = answering("Selma yüzünü sana çevirir.", "Selma sırtını dönüyor, cevap vermiyor.")
+    assert "cevap vermiyor" in decide(turn).narration and len(sent) == 2
+
+
+def test_sozlu_huy_ust_uste_istenmez(store):
+    entry = store.post_table_message(SCENE, "onur", "h1", "Selma, dinle.")
+    store.record_dm_decision(SCENE, "onur", entry["id"], 'Selma: "Ne için?"', None)
+    decide, sent = answering('Selma: "Kapağı indireceğim."')
+    decide(build_turn(store, SCENE, "onur", "Selma, planın ne?"))
+    assert load_profiles()[SELMA]["habit"] not in sent[0]["speaker_note"]
 
 
 def test_uslup_ornegi_sahnedeki_kisiyi_kopyalatmaz():
     from dm_style import STYLE_GUIDE
 
     assert "omzunun üstünden" not in STYLE_GUIDE
+
+
+def test_sozsuz_yanit_tur_kaydinda_yedek_sayilmaz():
+    from types import SimpleNamespace
+
+    from dm_turn_log import _Turn
+
+    recorder = SimpleNamespace(row={})
+    _Turn.audit_event(recorder, {"stage": "silent", "kinds": ["npc_silent"]})
+    assert recorder.row == {"npc_silent": True}

@@ -7,7 +7,7 @@
 - Organik yükselme: borç, iyilik veya tehdit içeren kesin söz ilişki olayı olarak kaydolur ve figüranı Tanıdık yapar. Yanlış anlaşılmayı model yalnız figüran için önerir, sunucu denetler. Kaydı görmemiş oyuncuya yansımaz.
 - Kart cümlesi aynen okunursa `dm_audit` yanıtı reddeder (`card_leak`).
 - `entity_mentions` "-la/-le" ekini tanır ("Haydutla pazarlık yapıyorum"). Ölçüm aracı: `tools/npc_scene_eval.py`. Test: `test_npc_cards.py`.
-- İlk canlı ölçümden sonra: üslup kılavuzundaki Selma örneği kaldırıldı (model jesti aynen kopyalıyordu); muhataba bilgi sınırını ve huyunu hatırlatan `speaker_note` eklendi.
+- İlk canlı ölçümden sonra: üslup kılavuzundaki Selma örneği kaldırıldı (model jesti aynen kopyalıyordu); muhataba bilgi sınırını ve huyunu hatırlatan `speaker_note` eklendi. Soruya yalnız jest gelirse bir kez daha sorulur; sözlü huy üst üste istenmez; figürandan uydurma tanıklık istenmez.
 
 ## 2026-12-21 · Boş koltuk savaşı kilitlemez
 

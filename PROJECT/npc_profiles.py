@@ -34,10 +34,19 @@ NPC_SCOPE = (
 )
 
 
-def speaker_note(name, card):
-    """Muhatabın kartından bu cevap için kısa oyunculuk notu; model uzun kartı değil bunu izliyor."""
+def extra_note(name):
+    """Kartsız figüran muhatap için not: düz cevap, uydurma tanıklık yok."""
     return (
-        f"Bu cevapta {name} konuşuyor. Ritim: {card['rhythm']} Sözlü huy: {card['habit']} "
+        f"Bu cevapta {name} konuşuyor; sıradan biri. Tek kısa, düz cümleyle sözlü cevap verir. Kimin geçtiği, kaç kişi "
+        "olduğu veya ne zaman olduğu bağlamda yazmıyorsa görmediğini ya da bilmediğini söyler, yolcu veya olay uydurmaz."
+    )
+
+
+def speaker_note(name, card, *, with_habit=True):
+    """Muhatabın kartından bu cevap için kısa oyunculuk notu; model uzun kartı değil bunu izliyor."""
+    habit = f"Sözlü huy: {card['habit']}" if with_habit else "Sözlü huyunu bu cevapta kullanma, az önce duyuldu."
+    return (
+        f"Bu cevapta {name} konuşuyor. Ritim: {card['rhythm']} {habit} "
         f"Bilgi sınırı: {'; '.join(card['knows'])}. Bilmediği konu sorulursa açıklama yapmaz, bilmediğini kendi "
         f"üslubuyla söyler; sebep, mekanizma veya çözüm uydurmaz. Konu buna değerse kendi kesin inancı olarak "
         f"söylediği yanlış: {card['misbelief']} Bu notun cümlelerini aynen kullanma."
