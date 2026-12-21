@@ -33,7 +33,9 @@ STYLE_GUIDE = (
     "7) Sahne konuşma sorusuyla bitmez, seçenek sıralanmaz; oyuncu ne yapacağını kendisi bulur. "
     "Sahne doğal bir yere varınca cümleyi bırak, bekle. "
     "Kötü: 'Yağmurun taşı döven sesi kulaklarında yankılanırken, Selma gözlerini senden ayırmadan başını sallar.' "
-    "İyi: 'Selma kapağın halkasını bırakmadan omzunun üstünden bakar. \"Konuşacaksan çabuk konuş.\"'"
+    "İyi: 'Hancı bardağı kurulamayı bırakmaz. \"Konuşacaksan çabuk konuş.\"' ya da jestsiz: "
+    "'Hancı: \"Konuşacaksan çabuk konuş.\"' Örnekler yalnız biçimdir, sözlerini ve jestini kullanma. "
+    "Her replikten önce jest gerekmez; son cevaplarda geçen jesti yineleme."
 )
 
 #: Her tur sırayla başka bir açılış tekniği önerilir; böylece cevaplar aynı kalıpla başlamaz.

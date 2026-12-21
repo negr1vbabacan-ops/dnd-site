@@ -25,12 +25,24 @@ NPC_SCOPE = (
     "goal ve worry kişinin kendi derdidir: oyuncuyu bilgilendirmek için değil, bunun için konuşur; reddedebilir, "
     "pazarlık edebilir, lafı kesip işine dönebilir. rhythm cümlelerinin ritmidir, her replikte duyulsun. habit "
     "sözlü huyudur, birkaç replikte bir geçsin, her cevapta değil. knows bildiğinin sınırıdır; dışını sorarlarsa "
-    "bilmediğini kendi ağzıyla söyler ya da tahmin eder. misbelief içtenlikle inandığı yanlıştır: konusu açılırsa "
+    "bilmediğini kendi ağzıyla söyler. misbelief içtenlikle inandığı yanlıştır: konusu açılırsa "
     "kendi iddiası olarak söyler; anlatıcı bunu ne doğrular ne düzeltir ne de yanıldığını sezdirir. "
     "Derdini ve geçmişini sorulmadan anlatmaz. "
     "figuranlar sıradan insanlardır: sorulana tek kısa, düz cümleyle cevap verirler; hikâye, sır, gizemli bakış, "
-    "espri ve süslü jest ekleme. Duyduklarını abartabilirler, emin olmadıkları şeyi de söyleyebilirler."
+    "espri ve süslü jest ekleme. Görmediklerini kesin bilgi gibi söylemezler: kim geçti, kaç kişiydi, ne zaman "
+    "oldu gibi kayıtta olmayan olguyu uydurma; 'ben görmedim' ya da 'öyle diyorlar' yeter."
 )
+
+
+def speaker_note(name, card):
+    """Muhatabın kartından bu cevap için kısa oyunculuk notu; model uzun kartı değil bunu izliyor."""
+    return (
+        f"Bu cevapta {name} konuşuyor. Ritim: {card['rhythm']} Sözlü huy: {card['habit']} "
+        f"Bilgi sınırı: {'; '.join(card['knows'])}. Bilmediği konu sorulursa açıklama yapmaz, bilmediğini kendi "
+        f"üslubuyla söyler; sebep, mekanizma veya çözüm uydurmaz. Konu buna değerse kendi kesin inancı olarak "
+        f"söylediği yanlış: {card['misbelief']} Bu notun cümlelerini aynen kullanma."
+    )
+
 
 SHIFT_SCOPE = (
     "Oyuncu bir figüranla uğraşıyor. Oyuncunun bu sözü ya da hareketi o kişide gerçekten iz bırakıyorsa npc_shift "

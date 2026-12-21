@@ -48,7 +48,7 @@ import dm_audit
 import dm_style
 from dm_turn import Decision, TurnContext, local_dm, unknown_memory
 from eval_adapter import check_injection, check_player_text
-from npc_profiles import NPC_SCOPE, SHIFT_SCOPE, SHIFTS
+from npc_profiles import NPC_SCOPE, SHIFT_SCOPE, SHIFTS, speaker_note
 from player_intent import INTENTS, entity_mentions, narration_oversteps, resolve, with_context_target
 from reflex import words
 from srd_reference import ai_digest
@@ -441,6 +441,10 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "bugünkü davranışa yansıt. Espri üretme görevi yok. Çelişki varsa karakter onu ciddi yaşasın."
             )
             context["npc_scope"] = NPC_SCOPE
+            speaker = turn.npc_context["profiles"].get(intent.target_id)
+            if speaker and not intent.attack:
+                name = next(entity.name for entity in entities if entity.id == intent.target_id)
+                context["speaker_note"] = speaker_note(name, speaker)
             if getattr(turn, "extra_target", False):
                 context["npc_shift_scope"] = SHIFT_SCOPE
         if getattr(turn, "table_safety", None):

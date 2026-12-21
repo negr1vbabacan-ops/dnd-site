@@ -191,3 +191,30 @@ def test_canli_olcum_araci_sahneyi_bastan_sona_oynar():
     asked, owed, after = 1, 4, 5  # işçiye soru, borç, sonraki soru
     assert WORKER not in seen[asked]
     assert WORKER in seen[owed] and WORKER in seen[after]
+
+
+def test_muhatap_notu_yalniz_tanidik_muhatapta_gider(store):
+    sent = []
+
+    def chat(payload):
+        sent.append(json.loads(payload["messages"][1]["content"]))
+        name = {SELMA: "Selma", WORKER: "Değirmen işçisi", DARIUS: "Darius"}[sent[-1]["target_id"]]
+        reply = {
+            "narration": f'{name}: "Bilmem, bana sorma."',
+            "intent": sent[-1]["intent"],
+            "target_id": sent[-1]["target_id"],
+            "allow_attack": False,
+        }
+        return {"message": {"content": json.dumps(reply, ensure_ascii=False)}}
+
+    decide = make_dm("x", chat)
+    decide(build_turn(store, SCENE, "onur", "Darius, bu kapak nasıl çalışıyor?"))
+    decide(build_turn(store, SCENE, "onur", "Değirmen işçisi, buradan kimler geçti?"))
+    assert "kapağın nasıl çalıştığını bilmez" in sent[0]["speaker_note"]
+    assert "speaker_note" not in sent[1]
+
+
+def test_uslup_ornegi_sahnedeki_kisiyi_kopyalatmaz():
+    from dm_style import STYLE_GUIDE
+
+    assert "omzunun üstünden" not in STYLE_GUIDE
