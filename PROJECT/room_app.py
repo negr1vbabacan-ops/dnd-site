@@ -36,6 +36,7 @@ from dm_turn import Decision, LOCAL_ADVENTURE_ACTIONS, build_turn, local_adventu
 from local_rooms import LocalRooms, ROOM_COOKIE, RoomDispatch, TableFull
 from lobby import Lobby
 import downtime as downtime_rules
+import srd_reference
 from srd52 import SKILLS
 from v4_campaign import Campaign, public_context as v4_public_context
 from dm_turn import validate_turn
@@ -1026,6 +1027,11 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         return FileResponse(ROOT / "room-prose.js", media_type="text/javascript",
                             headers={"Cache-Control":"no-store"})
 
+    @app.get("/room-reference.js")
+    def dm_reference_js():
+        return FileResponse(ROOT / "room-reference.js", media_type="text/javascript",
+                            headers={"Cache-Control":"no-store"})
+
     @app.get("/room-dm.js")
     def dm_board_js():
         return FileResponse(ROOT / "room-dm.js", media_type="text/javascript",
@@ -1173,6 +1179,12 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         taken = seat_registry.members(room["id"]) if room and seat_registry is not None else set(joined)
         return JSONResponse(lobby.dm_board(taken=taken, present=presence, names=table_names()),
                             headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/dm/reference")
+    def dm_reference(request: Request):
+        """DM kural başvurusu (SRD 5.2.1 özeti). Yalnız DM kimliği; oyuncu görünümüne hiçbir şey girmez."""
+        dm_actor(request)
+        return JSONResponse(srd_reference.reference(), headers={"Cache-Control": "no-store"})
 
     @app.post("/api/dm/clock")
     def dm_clock(command: DmClock, request: Request):

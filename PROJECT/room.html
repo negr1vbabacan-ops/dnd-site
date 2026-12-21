@@ -12,6 +12,7 @@
   <script defer src="/room-lobby.js"></script>
   <script defer src="/room-creator.js"></script>
   <script defer src="/room-dm.js"></script>
+  <script defer src="/room-reference.js"></script>
   <script defer src="/room-prose.js"></script>
   <script defer src="/room-dice.js"></script>
   <script defer src="/room-survey.js"></script>
@@ -362,6 +363,21 @@
           </section>
         </div>
         <p id="dm-board-feedback" role="status"></p>
+      </details>
+
+      <details id="dm-reference" class="panel dm-board dm-reference" hidden>
+        <summary>
+          <span class="dm-board-title">DM başvurusu · SRD 5.2.1</span>
+          <span class="dm-note">Zorluk, durumlar, death saves, canavarlar, yolculuk, ışık, isimler</span>
+        </summary>
+        <p class="hint">Bu panel yalnız DM'e açıktır; oyuncular göremez.</p>
+        <label class="dm-ref-search">Ara
+          <input id="dm-ref-search" type="search" placeholder="Ör. prone, DC 15, cover, wolf" autocomplete="off">
+        </label>
+        <div id="dm-ref-tabs" class="dm-ref-tabs" role="tablist"></div>
+        <div id="dm-ref-body" class="dm-ref-body"></div>
+        <p id="dm-ref-feedback" role="status"></p>
+        <p id="dm-ref-attribution" class="dm-note"></p>
       </details>
 
       <header class="hud-top">

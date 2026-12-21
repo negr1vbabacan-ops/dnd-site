@@ -1464,3 +1464,17 @@ body.dm-thinking .narration-body::after { content: "DM düşünüyor…"; displa
 /* Sürüm izi: çalışan kod ekranda okunur ama oyunu bozmaz. */
 .build-info { position: fixed; left: 6px; bottom: 4px; z-index: 1; margin: 0; font: 400 10px/1.2 var(--font-label);
   letter-spacing: .04em; color: var(--on-surface-variant); opacity: .45; pointer-events: none; }
+/* DM reference: search + tabs; DM-only panel. */
+.dm-ref-search { display: grid; gap: 4px; margin: 8px 0; font-size: 13px; color: var(--on-surface-variant); }
+.dm-ref-search input { width: 100%; }
+.dm-ref-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.dm-ref-tabs button[aria-selected="true"] { border-color: var(--primary); color: var(--primary); }
+.dm-ref-body { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.dm-ref-entry { border: 1px solid var(--primary-container); border-radius: 6px; padding: 10px 12px; }
+.dm-ref-entry h4 { margin: 0 0 6px; font-size: 14px; color: var(--primary); }
+.dm-ref-entry ul { margin: 0; padding-left: 18px; font-size: 13px; }
+.dm-ref-entry table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 6px; }
+.dm-ref-entry th, .dm-ref-entry td { text-align: left; padding: 3px 6px; border-bottom: 1px solid rgba(212, 163, 89, .15); }
+.dm-ref-stats { font-size: 12px; color: var(--outline); margin: 0 0 6px; }
+.dm-ref-roll { margin-top: 6px; }
+.dm-ref-intro { grid-column: 1 / -1; font-size: 13px; color: var(--on-surface-variant); margin: 0; }
