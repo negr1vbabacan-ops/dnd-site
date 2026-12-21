@@ -15,6 +15,7 @@ istendiğini söyler. Sonuç, sunucudaki kural motorunun zarıdır.
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 import re
+from functools import lru_cache
 
 from reflex import words
 from srd52 import SKILLS
@@ -138,6 +139,7 @@ FUZZY_STOP = frozenset((
 ))
 
 
+@lru_cache(maxsize=4096)
 def phonetic(word: str) -> str:
     """İngilizce ve Türkçe yazımı ortak, kabaca fonetik bir anahtara indirger.
 

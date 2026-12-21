@@ -26,7 +26,11 @@ Rapor: `PLAYTEST_LOGS/e2e/<zaman>-<mod>/report.html` (+ `.md`, `.json`, `shots/`
 
 lobby · yazılı tur (iki ekranda aynı anlatı, DM sırrı sızıntısı, tekrar) · zar (Insight, fırlat, sonuç, kapanış) ·
 OOC ve "şamar attım" · DM sesi oynat/duraklat/devam/tekrar/sessiz · metin atlama (Space/Esc) ·
-sesli girdi (temiz, bozuk STT yazımı, "insayt zarı") · söz kesme (ms ölçümü) · ekran sığma (6 çözünürlük) · konsol/HTTP hataları.
+sesli girdi (temiz, bozuk STT yazımı, "insayt zarı") · söz kesme (ms ölçümü) · ekran sığma (6 çözünürlük, öncelik PC) · sekme ikonu, kırık görsel/yazı tipi · soak (`--soak-turns N`, varsayılan 30: gecikme kayması, tarayıcı/sunucu bellek ve DOM büyümesi, yenileyince masanın geri gelmesi) · konsol/HTTP hataları.
+
+## Öncelik (kullanıcı kararı, 21.12.2026)
+
+Önce PC'de oynanış. Telefon yalnız oturumu başlatıp hazır olmalı; mobil optimizasyon ve 390 px bulguları "en son". Zar, söz kesme ve DM sesi için gecikme/his iyileştirmesinde internetteki örneklerden (sesli sohbet ürünlerinin söz kesme ve gecikme ayarları) yararlanılacak.
 
 ## Ölçemedikleri (kullanıcı oynayarak bakacak)
 
@@ -40,7 +44,19 @@ Kategori başına ölçülen adımların geçme oranı (uyarı yarım puan; öl�
 
 ---
 
-# Faz 2 — Sistemin siteyi kendisi değerlendirip düzeltmesi (tasarım, henüz yapılmadı)
+# Faz 2 — Sistemin siteyi kendisi değerlendirip düzeltmesi (21.12.2026'dan itibaren çalışıyor)
+
+Karar kodu `tools/e2e_loop.py` içindedir (testi `tools/test_e2e_loop.py`); düzeltmeyi Claude yapar, betik yalnız ölçer ve **dur/devam kararını kodla verir**.
+
+```bat
+cd /d "C:\Users\negr1\Documents\ChatGPT\vaelthar-temiz"
+.venv\Scripts\python tools\e2e_loop.py start
+.venv\Scripts\python tools\e2e_loop.py round --label "ne düzeltildi"
+.venv\Scripts\python tools\e2e_loop.py status
+```
+
+Çıkış kodları: 0 devam · 3 gerileme (tur kabul edilmez, geri al) · 4 tur sınırı (5) · 5 hedef (kullanıcıya "oynayıp bak") · 6 iki tur iyileşme yok.
+Kullanıcı izni (21.12.2026): Claude bu komutları ve PR birleştirmeyi kendisi yapabilir; her tur ayrı PR, CI yeşil olmadan birleştirme yok.
 
 Amaç: "kalite çok yükselene kadar bul, düzelt, tekrarla" döngüsü. Önce neler gerektiği:
 

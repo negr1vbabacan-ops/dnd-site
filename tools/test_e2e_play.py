@@ -71,3 +71,29 @@ def test_fake_dm_returns_recorded_answer_for_known_prompt():
     decide = e2e.make_fake_dm(recs)
     assert decide(SimpleNamespace(question="Merhaba hancı")).narration == "Hancı başını kaldırır."
     assert decide(SimpleNamespace(question="bilinmeyen")).narration in e2e.DEFAULT_REPLIES
+
+
+def test_fast_mode_isolates_real_providers(monkeypatch):
+    import asyncio
+
+    monkeypatch.setenv("GEMINI_API_KEY", "gizli")
+    monkeypatch.setenv("FISH_AUDIO_API_KEY", "gizli")
+    monkeypatch.setenv("VAELTHAR_E2E_CHROMIUM", "/x")
+    import os
+    import gemini_voice
+    import fish_voice
+
+    # Sınıf yamasını test sonunda geri al: aynı pytest sürecindeki ses testleri etkilenmesin.
+    monkeypatch.setattr(gemini_voice.GeminiVoice, "synthesize", gemini_voice.GeminiVoice.synthesize)
+    monkeypatch.setattr(fish_voice.FishVoice, "synthesize", fish_voice.FishVoice.synthesize)
+    e2e.isolate_providers()
+
+    assert "GEMINI_API_KEY" not in os.environ and "FISH_AUDIO_API_KEY" not in os.environ
+    assert os.environ["VAELTHAR_E2E_CHROMIUM"] == "/x"
+    assert asyncio.run(gemini_voice.GeminiVoice().synthesize([], None)) is None
+    assert asyncio.run(fish_voice.FishVoice().synthesize([])) is None
+
+
+def test_median_and_rss_helpers():
+    assert e2e.median([5, 1, 3]) == 3 and e2e.median([]) == 0
+    assert e2e.rss_mb() is None or e2e.rss_mb() > 0
