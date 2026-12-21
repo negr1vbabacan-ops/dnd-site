@@ -867,7 +867,6 @@ body:has(#table:not([hidden]) #lobby-panel[hidden]) .scene-canvas::after {
 #scene .mono { font: 400 15px/1.4 var(--font-label); color: var(--on-surface-variant); }
 #hp { color: var(--error); }
 #scene-narration { font: 500 clamp(21px, 1.9vw, 26px)/1.5 var(--font-display); color: #F4ECDF; letter-spacing: 0; }
-#scene-narration::first-letter { font-size: 2.6em; line-height: .9; float: left; margin: .06em .08em 0 0; color: var(--primary); }
 #adventure-status { font-size: 15px; color: var(--secondary); margin-top: 12px; }
 #stage-note { font: 600 13px/18px var(--font-label); letter-spacing: .02em; }
 .voice-dock { width: 100%; max-width: 48rem; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 0 2px; border-top: 1px solid var(--outline-variant); }
@@ -1379,3 +1378,70 @@ body.dm-thinking .narration-body::after { content: "DM düşünüyor…"; displa
 .bargein-test output { font: 500 .8rem/1.3 var(--font-label); opacity: .8; }
 .bargein-test p { margin: 0; font-size: .85rem; }
 #npc-voice-title { margin: 10px 0 6px; font-size: 12px; }
+
+/* ======================================================================
+   Epik anlatı metni (room-prose.js): kitap ritmi, ölçülü satır uzunluğu,
+   yumuşak vurgu. Metin DOM'da baştan yerindedir; belirme yalnız görseldir,
+   tıklayınca / tuşa basınca tamamlanır, reduced-motion'da hiç oynamaz.
+   ====================================================================== */
+#scene-narration.prose { max-width: 35em; margin: 2px 0 0; cursor: default; outline: none;
+  font-family: var(--font-display); text-wrap: pretty; hyphens: manual; overflow-wrap: break-word; }
+.prose .prose-p { margin: 0; line-height: 1.52; letter-spacing: .005em; }
+.prose .prose-p + .prose-p { margin-top: .5em; text-indent: 1.1em; }
+/* İlk harf süsü yalnız ilk paragrafta; satır yüksekliğini şişirmeyecek kadar küçük. */
+.prose .prose-p:first-child::first-letter { font-size: 2.45em; line-height: .86; float: left;
+  margin: .05em .09em 0 0; color: var(--primary); font-weight: 600; text-indent: 0; }
+.prose .prose-say { color: #F7E6C4; }
+.prose .prose-em { font-style: italic; color: var(--tertiary); }
+.prose.reveal.animate .w { animation: word-in 420ms ease-out both; animation-delay: var(--d, 0ms); }
+.prose.skip .w { animation: none !important; opacity: 1 !important; filter: none !important; }
+@keyframes word-in { from { opacity: 0; filter: blur(2px); transform: translateY(3px); } to { opacity: 1; filter: none; transform: none; } }
+#scene-narration.prose.reveal { animation: none; }
+@media (max-height: 800px) and (min-width: 60rem) {
+  .prose .prose-p:first-child::first-letter { font-size: 2.2em; }
+  .prose .prose-p { line-height: 1.46; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .prose.reveal.animate .w { animation: none !important; }
+}
+
+/* ======================================================================
+   Sinematik zar (room-dice.js): tam ekran, DM zar isteyince açılır.
+   ====================================================================== */
+.dice-stage { position: fixed; inset: 0; z-index: 400; touch-action: none; overscroll-behavior: contain;
+  display: grid; grid-template-rows: auto 1fr auto; justify-items: center; padding: 6dvh 16px 5dvh; color: var(--on-surface); }
+.dice-veil { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 46%, rgba(40, 24, 10, .72), rgba(5, 4, 3, .94) 72%);
+  -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); animation: dice-veil-in 320ms ease-out both; }
+.dice-head, .dice-result, .dice-actions { position: relative; z-index: 2; text-align: center; }
+.dice-kicker { margin: 0; font: 600 12px/1.2 var(--font-label); letter-spacing: .26em; text-transform: uppercase; color: var(--primary); }
+.dice-head h2 { margin: 8px 0 4px; font: 600 clamp(30px, 6vw, 52px)/1 var(--font-display); color: #F4ECDF; }
+.dice-hint { margin: 0; min-height: 1.4em; font: 400 15px/1.4 var(--font-label); color: var(--on-surface-variant); }
+.dice-die { position: fixed; left: 0; top: 0; z-index: 3; width: clamp(112px, 26vmin, 190px); aspect-ratio: 1;
+  padding: 0; border: 0; background: none; cursor: grab; touch-action: none; transform-style: preserve-3d;
+  perspective: 700px; filter: drop-shadow(0 14px 22px rgba(0, 0, 0, .6)); will-change: transform; }
+.dice-stage[data-phase="dragging"] .dice-die { cursor: grabbing; }
+.dice-stage[data-phase="idle"] .dice-die { animation: dice-idle 2.4s ease-in-out infinite; }
+.dice-die:focus-visible { outline: 2px solid var(--primary); outline-offset: 6px; border-radius: 18px; }
+.dice-die svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.dice-face { font: 700 30px/1 var(--font-display); fill: #1C1208; paint-order: stroke; stroke: rgba(240, 203, 130, .55); stroke-width: 1px; }
+.dice-shadow { position: fixed; left: 0; top: 0; z-index: 1; width: clamp(112px, 26vmin, 190px); height: 26px; border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(0, 0, 0, .55), transparent 70%); pointer-events: none; }
+.dice-stage.landed .dice-die { animation: dice-land 520ms cubic-bezier(.2, .8, .2, 1) both; filter: drop-shadow(0 0 28px rgba(232, 116, 58, .55)); }
+.dice-result { align-self: end; margin-bottom: 14px; animation: fade-in 380ms ease-out both; }
+.dice-verdict { margin: 0; font: 600 clamp(26px, 5vw, 40px)/1.1 var(--font-display); }
+.dice-result[data-tone="good"] .dice-verdict { color: var(--secondary); }
+.dice-result[data-tone="bad"] .dice-verdict { color: var(--error); }
+.dice-line { margin: 6px 0 0; font: 500 17px/1.4 var(--font-label); color: var(--on-surface); }
+.dice-actions { grid-row: 3; display: flex; gap: 10px; justify-content: center; align-self: end; }
+.dice-actions button { min-height: 2.75rem; padding-inline: 18px; }
+.dice-stage:not([data-phase="idle"]) #dice-throw { display: none; }
+@keyframes dice-veil-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dice-idle { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
+@keyframes dice-land { 0% { scale: 1.18; } 60% { scale: .96; } 100% { scale: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .dice-veil, .dice-result, .dice-stage[data-phase="idle"] .dice-die, .dice-stage.landed .dice-die { animation: none !important; }
+  .dice-veil { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+.dice-stage .dice-die { min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.dice-stage .dice-die:hover, .dice-stage .dice-die:active { background: none; box-shadow: none; }
+.dice-stage:not([data-phase="idle"]) .dice-die { outline: none; }

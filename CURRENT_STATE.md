@@ -12,6 +12,8 @@ Bu dosya projenin tek yetkili operasyonel durum kaydıdır. Tarihsel ayrıntıla
 - **Güncel test sayısı (19 Aralık 2026, `feat/kamikaze-v10`, Linux bulut oturumu, Claude):** kökten `python -m pytest -q -rs` **477 geçti, 1 atlandı** (20.12, şema göçü + eşzamanlı saldırı testleri sonrası) (DM sırrı tohum dosyası bilerek repoda yok), `node --test PROJECT/tests/*.test.cjs` **84/84** (hazır karakter + species kademesi sonrası, 20.12), `tools/check_forbidden_files.py` temiz. Fiziksel/ses kabulü bu ölçümden etkilenmez; hâlâ açıktır.
 - **Şema sürümü ve göç (yol haritası 3.4, 20.12):** `PROJECT/schema.py` kampanya dosyasının sürümünü `PRAGMA user_version`'da tutar (şu an **1**). Göç adımları sıralı ve her biri tek işlemde; sürümlü dosya yükseltilmeden önce yanına `goc-yedekleri/` altına doğrulanmış yedek alınır; koddan yeni dosya açılmaz (`SchemaTooNew`). Anket JSONL satırları `format` alanı taşır. Eşzamanlı komut (1.12): iki/dört oyuncu aynı anda saldırınca olaylar boşluksuz sırayla kaydedilir, öldürücü çift vuruş tek ölüm yazar (`tests/test_concurrent_commands.py`).
 
+- **Sinematik zar + epik metin (21.12):** `room-dice.js`, `room-prose.js`; ayrıntı `PROJECT/CHANGELOG.md`. Gerçek dokunmatik cihazda ve gerçek DM isteğiyle oynanmadı; yalnız Chromium (masaüstü + 390 px) ve testlerle doğrulandı.
+
 ## Açık Blokajlar ve Doğrulanmamış Alanlar
 
 - **Fiziksel iki cihaz ses kabulü (EN YÜKSEK ÖNCELİK):** `vaelthar-retest-654d` kaydında mikrofon isteği 10,48 sn’de 200 dönmesine rağmen otomatik ses başlamamış ve kontroller kilitlenmişti. `ANTIGRAVITY-002` düzeltmesi sonrası iki fiziksel cihazda (LAN HTTPS + geçici SQLite) yeniden doğrulama henüz yapılmadı.
