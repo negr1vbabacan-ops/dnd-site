@@ -144,6 +144,9 @@ class _Turn:
         if event.get("stage") == "invalid":  # ret nedeni; deneme/yedek sayılmaz
             self.row.setdefault("invalid_reasons", []).append(event.get("reason", ""))
             return
+        if event.get("stage") == "silent":  # NPC soruya sözsüz kaldı, yeniden soruldu; denetim reddi değil
+            self.row["npc_silent"] = True
+            return
         audit = self.row.setdefault("audit", {"retried": False, "fallback": False, "kinds": []})
         audit["retried" if event.get("stage") == "retry" else "fallback"] = True
         audit["kinds"] = sorted(set(audit["kinds"]) | set(event.get("kinds", ())))

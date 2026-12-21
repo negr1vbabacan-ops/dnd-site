@@ -6,6 +6,7 @@ from contextlib import nullcontext
 from dataclasses import asdict, dataclass
 from time import time_ns
 
+from npc_profiles import SHIFTS
 from reflex import words
 
 KINDS = frozenset({"fact", "rumor", "belief", "false"})
@@ -256,6 +257,22 @@ class MemoryStore:
                 },
             ).fetchall()
         return {row["npc"]: row["identity"].rsplit(":", 1)[-1] for row in rows}
+
+    def npcs_with_history(self, scene, audience):
+        """NPCs that share a relationship event with someone here, as everyone present may know it."""
+        return {npc for player in audience for npc in self.relationship_states(scene, player, audience)}
+
+    def npc_shift(self, scene, action_id, npc, player, kind, *, audience):
+        """Record what a player's committed line left on an NPC; an identical latest event is not repeated."""
+        change, content = SHIFTS[kind]
+        events = self.relationship_context(scene, (npc,), player, audience).get(npc, [])
+        if events and events[-1]["event"] == content:
+            return None
+        if kind == "iyilik" and events and events[-1]["change"] in {"strain", "boundary"}:
+            change = "repair"
+        return self.relationship(
+            scene, f"internal-relation:turn:{action_id}", npc, player, change, content, audience=audience
+        )
 
     def remember(
         self,

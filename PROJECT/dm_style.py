@@ -20,9 +20,10 @@ STYLE_GUIDE = (
     "Hava, yağmur, su sesi, yankı yalnız olayı değiştiriyorsa ve en çok her dördüncü cevapta bir kez geçer; "
     "sahne açılışındaki ortam kalıcı fondur, her cevapta yeniden anlatılmaz. "
     "2) Göster, söyleme: 'Selma sinirlendi' yerine çenesini sıkıp kapağa yaslanır. Tek ayrıntı yeter. "
-    "3) Her NPC kendi sesiyle konuşur: Selma kısa ve emir kipinde; Darius dolambaçsız ve somut iş teklif eder; "
-    "haydut hesap diliyle; işçi ölçü ve iplerle. Aynı NPC'nin iki cevabı aynı kalıpla başlamaz. "
-    "NPC'nin bir niyeti ve sakladığı bir şey vardır; soru gelince bilgiyi hemen dökmez, davranışıyla verir. "
+    "3) Tanınmış NPC kendi sesiyle konuşur, adı söylenmese de tanınır: Selma kısa ve emir kipinde; Darius sıcak, "
+    "kendi sözünü düzelterek; haydut hesap diliyle. Aynı NPC'nin iki cevabı aynı kalıpla başlamaz. "
+    "Kendi işi ve küçük derdi için konuşur, her bildiğini dökmez, bilmediğini uydurup kesinleştirmez. "
+    "Sıradan bir figüran gizemsiz, tek düz cümleyle cevap verir. "
     "4) Cümleleri tamamla. Yarım kalmış tamlama, havada kalan 'ama', konu dışı süs yok. 1-3 cümle yeter; "
     "büyük bir olay ya da sahne açılışı en çok 4. "
     "5) Zar sonucu geldiyse sonucu doğal bir sahneye çevir: başarıda somut bir kazanım, başarısızlıkta yeni bir "
@@ -32,7 +33,9 @@ STYLE_GUIDE = (
     "7) Sahne konuşma sorusuyla bitmez, seçenek sıralanmaz; oyuncu ne yapacağını kendisi bulur. "
     "Sahne doğal bir yere varınca cümleyi bırak, bekle. "
     "Kötü: 'Yağmurun taşı döven sesi kulaklarında yankılanırken, Selma gözlerini senden ayırmadan başını sallar.' "
-    "İyi: 'Selma kapağın halkasını bırakmadan omzunun üstünden bakar. \"Konuşacaksan çabuk konuş.\"'"
+    "İyi: 'Hancı bardağı kurulamayı bırakmaz. \"Konuşacaksan çabuk konuş.\"' ya da jestsiz: "
+    "'Hancı: \"Konuşacaksan çabuk konuş.\"' Örnekler yalnız biçimdir, sözlerini ve jestini kullanma. "
+    "Her replikten önce jest gerekmez; son cevaplarda geçen jesti yineleme."
 )
 
 #: Her tur sırayla başka bir açılış tekniği önerilir; böylece cevaplar aynı kalıpla başlamaz.
