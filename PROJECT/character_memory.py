@@ -17,9 +17,9 @@ başına en fazla 2 karar geri döner (vade, §5.4).
 Bu modül oda/lobi koduna dokunmaz; ``GameStore`` şemayı göç eder, ``dm_turn`` DM
 bağlamını buradan okur.
 """
-from contextlib import nullcontext
 import json
 import re
+from contextlib import nullcontext
 from time import time_ns
 
 KINDS = frozenset({"söz", "kurtarma", "bırakma", "öldürme", "bağışlama", "ihanet",

@@ -1,16 +1,15 @@
 """Optional Fish S3 Pro Free adapter. Free-window and local fallback are mandatory."""
 
-from asyncio import wait_for
-from datetime import date, datetime, timezone
 import json
 import logging
 import os
 import re
 import struct
+from asyncio import wait_for
+from datetime import UTC, date, datetime
 from time import monotonic
 
 import httpx
-
 from voice_output import delivery, playable_wav, profile
 
 FREE_THROUGH = date(2026, 12, 31)
@@ -75,7 +74,7 @@ class FishVoice:
         self.retry_after = 0
 
     async def synthesize(self, segments):
-        if (datetime.now(timezone.utc).date() > FREE_THROUGH
+        if (datetime.now(UTC).date() > FREE_THROUGH
                 or monotonic() < self.retry_after):
             return None
         # The key alone is enough: the operator attestation flag is optional because

@@ -1,15 +1,15 @@
 """Oturum sonu anketi (YH13 + B6): 7 başlık 1–5, kalıcı JSONL kaydı, oyuncular birbirini görmez."""
 import json
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 
+import session_survey
 from fastapi.testclient import TestClient
+from session_survey import KEYS, SurveyLog
 
 from game_store import GameStore
 from room_app import create_app
-import session_survey
-from session_survey import KEYS, SurveyLog
 
 ORIGIN = {"origin": "http://localhost"}
 FULL = {key: 4 for key in KEYS}

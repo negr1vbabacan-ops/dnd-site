@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Yedekleme ve geri yükleme doğrulaması.
 
 Her test kendi geçici dizininde çalışır; canlı kampanya veritabanına hiç
@@ -8,13 +7,14 @@ dokunulmaz. Gerçek veritabanı yolu bu dosyada hiçbir yerde sabit değildir.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import db_backup
+
 from game_store import GameStore
 
 

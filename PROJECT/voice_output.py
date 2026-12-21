@@ -1,14 +1,14 @@
 """Stable narration and NPC delivery with a local Windows voice."""
 
-from array import array
-from functools import lru_cache
 import io
 import json
+import re
 import struct
 import sys
 import wave
+from array import array
+from functools import lru_cache
 from pathlib import Path
-import re
 from xml.sax.saxutils import escape
 
 from npc_profiles import load_profiles

@@ -11,7 +11,6 @@ Sağlayıcı kıyası (kendi makinende, ücretsiz Groq anahtarınla; günlük 10
   ve prompt açık/kapalı için WER ve gecikme (ms) tablosu çıkar. Ses kaydı commit edilmez.
 """
 import argparse
-import os
 import statistics
 import sys
 import time

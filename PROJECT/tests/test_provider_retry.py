@@ -7,21 +7,21 @@ import base64
 import io
 import json
 import os
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 from unittest.mock import AsyncMock, patch
 from urllib.error import HTTPError
 
-import httpx
-from fastapi.testclient import TestClient
-
 import cloud_dm
+import httpx
 from cloud_dm import cloud_chat
 from dm_turn import Decision
-from game_store import GameStore
+from fastapi.testclient import TestClient
 from gemini_voice import GeminiVoice
 from ollama_dm import PROVIDER_RETRY_LISTENER, ModelUnavailable, ProviderUnavailable
+
+from game_store import GameStore
 from room_app import PROVIDER_RETRY_AFTER_SECONDS, create_app
 
 ENV = {"GEMINI_API_KEY": "test", "VAELTHAR_FREE_TIER": "gemini"}

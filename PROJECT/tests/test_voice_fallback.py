@@ -7,22 +7,22 @@ the measured Fish behaviour without any live request.
 """
 import json
 import os
+import unittest
+from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
-from unittest.mock import AsyncMock, patch
-from datetime import datetime, timezone
 from time import monotonic
-
-import httpx
-from fastapi.testclient import TestClient
+from unittest.mock import AsyncMock, patch
 
 import fish_voice
+import httpx
 from dm_turn import Decision
+from fastapi.testclient import TestClient
 from fish_voice import FishVoice
+from voice_output import playable_wav, voice_presets
+
 from game_store import GameStore
 from room_app import create_app
-from voice_output import playable_wav, voice_presets
 
 WAV = (Path(__file__).resolve().parents[1] / "audio" / "dm.wav").read_bytes()
 CONFIG = {"GEMINI_API_KEY": "fixture", "VAELTHAR_CHARON": "yes", "VAELTHAR_FREE_TIER": "gemini"}
@@ -136,7 +136,7 @@ class FishCooldownTests(unittest.IsolatedAsyncioTestCase):
         voice = FishVoice()
         with patch.dict(os.environ, FISH, clear=True), patch("fish_voice.datetime") as now, \
              patch.object(FishVoice, "_request", AsyncMock(side_effect=error)):
-            now.now.return_value = datetime(2026, 12, 14, tzinfo=timezone.utc)
+            now.now.return_value = datetime(2026, 12, 14, tzinfo=UTC)
             started = monotonic()
             self.assertIsNone(await voice.synthesize((("dm", "Su yükseliyor."),)))
         return voice.retry_after - started
@@ -180,7 +180,7 @@ class FishAdapterTests(unittest.IsolatedAsyncioTestCase):
 
         with patch.dict(os.environ, FISH, clear=True), patch("fish_voice.datetime") as now, \
              patch("fish_voice.httpx.AsyncClient", side_effect=client):
-            now.now.return_value = datetime(2026, 12, 14, tzinfo=timezone.utc)
+            now.now.return_value = datetime(2026, 12, 14, tzinfo=UTC)
             audio = await FishVoice().synthesize((("dm", "Su yükseliyor."),))
         self.assertTrue(audio and audio.startswith(b"RIFF"))
         self.assertEqual(seen[0].headers["model"], "s3-pro-free")
@@ -201,7 +201,7 @@ class FishAdapterTests(unittest.IsolatedAsyncioTestCase):
 
         with patch.dict(os.environ, FISH, clear=True), patch("fish_voice.datetime") as now, \
              patch("fish_voice.httpx.AsyncClient", side_effect=client):
-            now.now.return_value = datetime(2026, 12, 14, tzinfo=timezone.utc)
+            now.now.return_value = datetime(2026, 12, 14, tzinfo=UTC)
             audio = await FishVoice().synthesize((("dm", "Su yükseliyor."),))
         self.assertTrue(playable_wav(audio))
         self.assertEqual(len(audio), len(PLACEHOLDER))
@@ -221,7 +221,7 @@ class FishAdapterTests(unittest.IsolatedAsyncioTestCase):
         with patch.dict(os.environ, {**FISH, "FISH_AUDIO_VOICE_IDS": json.dumps({"dm": "not-a-model-id"})},
                         clear=True), patch("fish_voice.datetime") as now, \
              patch("fish_voice.httpx.AsyncClient", side_effect=client):
-            now.now.return_value = datetime(2026, 12, 14, tzinfo=timezone.utc)
+            now.now.return_value = datetime(2026, 12, 14, tzinfo=UTC)
             audio = await FishVoice().synthesize((("dm", "Su yükseliyor."),))
         self.assertTrue(playable_wav(audio))
         self.assertNotIn("reference_id", json.loads(seen[0].content))

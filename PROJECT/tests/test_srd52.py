@@ -1,11 +1,11 @@
 """SRD 5.2.1 (D&D 5.5e) character rules: data shape, validation and the engine hooks."""
-from pathlib import Path
 import re
 import unittest
+from pathlib import Path
 
 import srd52
-from srd52 import BACKGROUNDS, CLASSES, EQUIPMENT, SPECIES, CharacterError, build_character
 from rules_room import lucky
+from srd52 import BACKGROUNDS, CLASSES, EQUIPMENT, SPECIES, CharacterError, build_character
 
 ROOT = Path(__file__).resolve().parents[1]
 

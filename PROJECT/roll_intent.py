@@ -12,9 +12,9 @@
 Zarın sonucunu bu modül hiçbir zaman belirlemez; yalnız hangi kontrolün
 istendiğini söyler. Sonuç, sunucudaki kural motorunun zarıdır.
 """
+import re
 from dataclasses import dataclass
 from difflib import SequenceMatcher
-import re
 from functools import lru_cache
 
 from reflex import words

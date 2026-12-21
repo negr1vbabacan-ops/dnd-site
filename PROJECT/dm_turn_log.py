@@ -23,11 +23,11 @@ bağlama giren hafıza ve kararlar yalnız kimlikleriyle yazılır (YH09).
 
 from __future__ import annotations
 
-from contextvars import ContextVar
-from datetime import datetime, timezone
-from hashlib import sha256
 import json
 import logging
+from contextvars import ContextVar
+from datetime import UTC, datetime
+from hashlib import sha256
 from pathlib import Path
 from threading import Lock
 from time import perf_counter
@@ -119,7 +119,7 @@ class _Turn:
         scene = getattr(turn, "scene", None)
         self.row = {
             "turn": uuid4().hex[:12],
-            "ts": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+            "ts": datetime.now(UTC).isoformat(timespec="milliseconds"),
             "session": getattr(scene, "session_id", None),
             "scene": getattr(scene, "scene_id", None),
             "message": getattr(turn, "message_id", None),

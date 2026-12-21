@@ -1,12 +1,12 @@
 """Plan 1.12: iki oyuncu aynı anda saldırınca iki olay da sırayla kaydedilir."""
 
+import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Barrier
-import unittest
 
-from game_store import GameStore, Scene, TABLE_TURN
+from game_store import TABLE_TURN, GameStore, Scene
 
 SEATS = ("onur", "guest", "third", "fourth")
 

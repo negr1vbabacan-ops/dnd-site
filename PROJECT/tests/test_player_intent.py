@@ -1,14 +1,14 @@
 
 import json
 import unittest
-
-from fastapi.testclient import TestClient
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from game_store import GameStore
+from fastapi.testclient import TestClient
 from ollama_dm import make_dm
 from player_intent import Intent, narration_oversteps, resolve, scene_entities
+
+from game_store import GameStore
 from room_app import create_app, scene_for
 
 
@@ -154,8 +154,9 @@ class PlayerIntentTests(unittest.TestCase):
 
     def test_named_interlocutor_cannot_be_replaced_in_prose(self):
         from dm_turn import TurnContext
-        from game_store import Scene
         from ollama_dm import ModelUnavailable
+
+        from game_store import Scene
 
         def chat(_payload):
             return {"message": {"content": json.dumps({

@@ -8,16 +8,15 @@ instead of an answer. These tests pin the model path for the private scene and t
 honest `dm_note` the table now gets when a canned line is used instead.
 """
 import json
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
-from unittest.mock import patch
-
-from fastapi.testclient import TestClient
 
 from dm_turn import Decision, TurnContext, local_dm
-from game_store import GameStore, Scene
+from fastapi.testclient import TestClient
 from ollama_dm import PRIVATE_NOTE, make_dm
+
+from game_store import GameStore, Scene
 from room_app import create_app
 
 SECRET = "/api/scenes/secret"

@@ -2,13 +2,13 @@
 their personal clock back one slice. Fixed hidden difficulty (K31); failure costs
 nothing; only the seat itself sees the outcome; the DM's reason never leaks."""
 import json
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
-
-from fastapi.testclient import TestClient
 
 from character_memory import PURSUE_DC
+from fastapi.testclient import TestClient
+
 from game_store import GameStore
 from room_app import create_app, scene_for
 

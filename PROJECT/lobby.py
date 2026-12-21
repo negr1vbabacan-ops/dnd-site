@@ -24,8 +24,9 @@ Player bonds are table knowledge (P3) and every seat sees them.
 import json
 import time
 
-import seats as seat_model
 from character_memory import BOND_QUESTIONS, CLOCK_SIZE, NPC_BOND_KINDS
+
+import seats as seat_model
 
 # No secret column: the character's secret belongs to character_memory alone.
 SCHEMA = (

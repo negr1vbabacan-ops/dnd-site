@@ -1,13 +1,14 @@
 """Sürüm damgası: ruleset/world/prompt sürümü DM tur kaydına ve kampanya verisine yazılır."""
 import json
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 from unittest.mock import patch
 
 import dm_turn_log
 import versions
 from dm_turn import Decision
+
 from game_store import GameStore, Scene
 
 SCENE = Scene("vaelthar", "kampanya-1", "s1", "alley")

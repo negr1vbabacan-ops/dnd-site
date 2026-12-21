@@ -1,7 +1,7 @@
 """Conservative local cues for agency and stable scene identity."""
 
-from dataclasses import dataclass
 import re
+from dataclasses import dataclass
 
 from reflex import words
 

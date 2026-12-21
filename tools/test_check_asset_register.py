@@ -1,7 +1,6 @@
 """check_asset_register: kayıtsız varlık ve lisanssız bağımlılık yakalama."""
 import json
 import unittest
-from pathlib import Path
 
 import check_asset_register as car
 

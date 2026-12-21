@@ -5,8 +5,9 @@ from fractions import Fraction
 
 from d20_odds import AttackOdds
 from dm_turn import TurnContext
-from game_store import Scene
 from ollama_dm import ModelUnavailable, make_dm
+
+from game_store import Scene
 
 
 class OllamaDMTests(unittest.TestCase):

@@ -4,14 +4,15 @@ Covers article 9 of the table UI plan against AUTHENTICITY D01-D30: the label
 carries no score, appears only after an event the player could witness, and
 never guesses a state for an NPC with no history.
 """
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 
 from eval_adapter import check_projection_visibility
+from rules_room import NPC_STATES
+
 from game_store import GameStore
 from room_app import scene_for
-from rules_room import NPC_STATES
 
 
 class NpcMoodTests(unittest.TestCase):

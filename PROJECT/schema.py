@@ -37,9 +37,9 @@ dosyasındadır; onun satır sürümü :data:`session_survey.ROW_FORMAT` ile tut
 
 from __future__ import annotations
 
-from pathlib import Path
 import sqlite3
-from typing import Callable
+from collections.abc import Callable
+from pathlib import Path
 
 
 class SchemaTooNew(RuntimeError):

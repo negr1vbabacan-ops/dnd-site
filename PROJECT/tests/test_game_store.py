@@ -1,16 +1,15 @@
-from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
-from fractions import Fraction
 import json
-from pathlib import Path
 import sqlite3
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from fractions import Fraction
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from game_store import GameStore, Scene
-
 
 SCENE = Scene("vaelthar", "ashes", "session-1", "alley")
 

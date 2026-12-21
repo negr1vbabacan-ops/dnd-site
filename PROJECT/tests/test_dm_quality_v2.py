@@ -4,15 +4,15 @@ from contextlib import ExitStack
 from fractions import Fraction
 
 import pytest
-from fastapi.testclient import TestClient
-
 from d20_odds import AttackOdds
 from dm_turn import Decision, TurnContext, ooc_notes_for
-from game_store import GameStore, Scene
+from fastapi.testclient import TestClient
 from ollama_dm import make_dm, too_repetitive, worn_ambience
 from player_intent import recent_target, resolve, scene_entities, with_context_target
 from reflex import is_hallucination
 from roll_intent import detect
+
+from game_store import GameStore, Scene
 from room_app import create_app
 
 BASE = "/api/scenes/alley"

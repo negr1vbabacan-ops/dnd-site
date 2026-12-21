@@ -1,19 +1,18 @@
 """Create and verify a portable Vaelthar backup using the Python standard library."""
 
 import argparse
-from contextlib import closing
-from datetime import datetime
 import hashlib
 import msvcrt
 import os
-from pathlib import Path, PurePosixPath
 import re
 import shutil
 import sqlite3
 import stat
 import tempfile
 import zipfile
-
+from contextlib import closing
+from datetime import datetime
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parent.parent
 BACKUPS = ROOT / "BACKUPS"

@@ -14,6 +14,7 @@ if str(PROJECT_DIR) not in sys.path:
     sys.path.insert(0, str(PROJECT_DIR))
 
 import eval_adapter  # noqa: E402
+
 from game_store import GameStore  # noqa: E402
 from room_app import SITE_DIR, create_app  # noqa: E402
 

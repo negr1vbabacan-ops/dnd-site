@@ -2,9 +2,9 @@
 import contextlib
 import io
 import json
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 
 import dm_turn_report
 import survey_report

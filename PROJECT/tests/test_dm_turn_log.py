@@ -2,18 +2,18 @@
 import io
 import json
 import os
+import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from urllib.error import HTTPError
-from tempfile import TemporaryDirectory
-import unittest
-
-from fastapi.testclient import TestClient
 
 import dm_turn_log
 from dm_turn import Decision
-from game_store import GameStore
+from fastapi.testclient import TestClient
 from ollama_dm import ProviderUnavailable
+
+from game_store import GameStore
 from room_app import create_app
 
 ORIGIN = {"origin": "http://localhost"}
@@ -167,6 +167,7 @@ if __name__ == "__main__":
 def test_repetition_retry_is_counted_for_the_metrics_panel(tmp_path):
     """Kalıp tekrarı yeniden denemesi satıra ``repeated`` yazar; denetim reddi sayılmaz."""
     import json as _json
+
     import golden_conversations as golden
     from ollama_dm import make_dm
 

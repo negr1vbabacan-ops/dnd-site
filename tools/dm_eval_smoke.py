@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import json
+import sys
 from dataclasses import replace
 from fractions import Fraction
-import json
 from pathlib import Path
-import sys
 from time import perf_counter
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,14 +15,15 @@ PROJECT_DIR = ROOT / "PROJECT"
 if str(PROJECT_DIR) not in sys.path:
     sys.path.insert(0, str(PROJECT_DIR))
 
+import eval_adapter  # noqa: E402
 from adventure import StoryState  # noqa: E402
 from cloud_dm import cloud_chat, link_chat  # noqa: E402
 from d20_odds import AttackOdds  # noqa: E402
 from dm_turn import TurnContext  # noqa: E402
-import eval_adapter  # noqa: E402
-from game_store import Scene  # noqa: E402
 from memory_store import EntityRef, MemoryRecord  # noqa: E402
 from ollama_dm import ModelUnavailable, local_chat, make_dm  # noqa: E402
+
+from game_store import Scene  # noqa: E402
 
 
 def build_turn(sc: dict) -> TurnContext:

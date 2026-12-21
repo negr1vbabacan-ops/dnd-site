@@ -4,8 +4,6 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
-import pytest
-
 import dm_audit
 from dm_turn_log import TurnLog, record_turns
 from memory_store import EntityRef, MemoryRecord

@@ -1,8 +1,6 @@
 """metrics_panel: yüzdelikler, eşikler, gizlilik ve CLI."""
 import json
 
-import pytest
-
 import metrics_panel as mp
 
 

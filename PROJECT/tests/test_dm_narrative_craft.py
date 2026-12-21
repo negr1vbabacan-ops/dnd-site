@@ -6,8 +6,8 @@ for extra in (ROOT / "tools", ROOT / "PROJECT"):
     if str(extra) not in sys.path:
         sys.path.insert(0, str(extra))
 
-import dm_style  # noqa: E402
 import dm_eval_smoke  # noqa: E402
+import dm_style  # noqa: E402
 import dm_style_compare  # noqa: E402
 from ollama_dm import RULES  # noqa: E402
 

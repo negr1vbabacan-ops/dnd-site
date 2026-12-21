@@ -13,18 +13,18 @@ geri alınan şeyin önceki hâli her zaman yanına saklanır.
 from __future__ import annotations
 
 import argparse
-from contextlib import closing
-from datetime import datetime
 import io
 import json
 import os
-from pathlib import Path
 import shutil
 import sqlite3
 import subprocess
 import sys
 import tarfile
 import tempfile
+from contextlib import closing
+from datetime import datetime
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "PROJECT"))

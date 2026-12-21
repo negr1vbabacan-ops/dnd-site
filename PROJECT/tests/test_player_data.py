@@ -6,9 +6,10 @@ import unittest
 from unittest import mock
 
 import player_data
-from game_store import GameStore, Scene
 from session_survey import SurveyLog
-from tests.test_lobby import ORIGIN, Room
+from tests.test_lobby import Room
+
+from game_store import GameStore, Scene
 
 DM_SECRET = "Kelm Borric gizli mührü taşıyor DM-SIRRI"
 OTHER_SECRET = "Misafirin sırrı BASKA-SIR"
@@ -66,7 +67,6 @@ class ExportTests(PlayerDataCase):
         self.assertEqual(self.get("onur", "/api/me/export?format=xml").status_code, 422)
 
     def test_requires_a_seat(self):
-        from fastapi.testclient import TestClient
         anonymous = self.room.client()
         self.assertEqual(anonymous.get("/api/me/export").status_code, 401)
 

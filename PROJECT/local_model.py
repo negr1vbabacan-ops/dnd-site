@@ -4,8 +4,8 @@ from pathlib import Path
 
 
 def transformers_chat(path: Path):
-    from transformers import AutoModelForCausalLM, AutoTokenizer
     import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer
 
     torch.set_num_threads(min(torch.get_num_threads(), 4))
     tokenizer = AutoTokenizer.from_pretrained(path, local_files_only=True)

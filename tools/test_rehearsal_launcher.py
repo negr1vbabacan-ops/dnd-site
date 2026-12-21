@@ -1,9 +1,11 @@
+import json
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
+
 from cryptography import x509
 from cryptography.hazmat.primitives.serialization import Encoding
-import json
+
 from tools.rehearsal_launcher import ensure_tls, read_session, session_log, watched_scene
 
 
@@ -98,6 +100,7 @@ class MeasurementLogTests(unittest.TestCase):
 class ProviderStatusTests(unittest.TestCase):
     def test_check_line_names_keys_and_attestation_but_never_values(self):
         from unittest.mock import patch
+
         import tools.rehearsal_launcher as r
         with patch.dict(r.os.environ, {"VAELTHAR_FREE_TIER": "gemini,openrouter"}, clear=True):
             line = r.provider_status({"gemini": "g-secret-value", "groq": "q-secret-value"})
@@ -110,6 +113,7 @@ class ProviderStatusTests(unittest.TestCase):
         from pathlib import Path
         from tempfile import TemporaryDirectory
         from unittest.mock import patch
+
         import tools.rehearsal_launcher as r
         with TemporaryDirectory() as tmp:
             private = Path(tmp) / ".env"
@@ -135,6 +139,7 @@ class FreeTierConfirmationFileTests(unittest.TestCase):
         from pathlib import Path
         from tempfile import TemporaryDirectory
         from unittest.mock import patch
+
         import tools.rehearsal_launcher as r
         with TemporaryDirectory() as tmp:
             project, old = Path(tmp) / "project.env", Path(tmp) / "old.env"
@@ -150,6 +155,7 @@ class FreeTierConfirmationFileTests(unittest.TestCase):
         from pathlib import Path
         from tempfile import TemporaryDirectory
         from unittest.mock import patch
+
         import tools.rehearsal_launcher as r
         with TemporaryDirectory() as tmp:
             env = Path(tmp) / ".env"

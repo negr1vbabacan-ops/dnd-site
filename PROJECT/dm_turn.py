@@ -1,20 +1,22 @@
 """Server-only scene context and replaceable DM decision seam."""
 
-from dataclasses import dataclass, replace
 import re
+from dataclasses import dataclass, replace
 from time import perf_counter
 
-from v4_campaign import public_context as v4_public_snapshot
-from v4_turn import committed, FORBIDDEN, PARTIAL
 from adventure import StoryState
 from d20_odds import AttackOdds
-from game_store import GameStore, Scene
 from memory_store import EntityRef, MemoryRecord, terms
 from npc_profiles import active_profiles
-from reflex import words
-from rules_room import ABILITIES
 from player_intent import Intent, recent_target, resolve, scene_entities, with_context_target
-from roll_intent import RollRequest, detect as detect_roll
+from reflex import words
+from roll_intent import RollRequest
+from roll_intent import detect as detect_roll
+from rules_room import ABILITIES
+from v4_campaign import public_context as v4_public_snapshot
+from v4_turn import FORBIDDEN, PARTIAL, committed
+
+from game_store import GameStore, Scene
 
 
 @dataclass(frozen=True)

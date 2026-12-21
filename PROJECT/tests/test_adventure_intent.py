@@ -1,15 +1,16 @@
 import json
 import sqlite3
-from contextlib import closing
 import unittest
+from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from fastapi.testclient import TestClient
 
 from dm_turn import Decision
-from game_store import GameStore
+from fastapi.testclient import TestClient
 from ollama_dm import make_dm
 from player_intent import resolve, scene_entities
+
+from game_store import GameStore
 from room_app import create_app, scene_for
 
 

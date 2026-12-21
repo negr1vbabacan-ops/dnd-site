@@ -2,9 +2,10 @@ import json
 import unittest
 
 from dm_turn import TurnContext
-from game_store import Scene
-from ollama_dm import make_dm, repeated_phrases
 from memory_store import MemoryRecord
+from ollama_dm import make_dm, repeated_phrases
+
+from game_store import Scene
 
 
 class DMStyleTests(unittest.TestCase):

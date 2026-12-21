@@ -5,10 +5,8 @@ import os
 from asyncio import sleep, wait_for
 from time import monotonic
 
-import httpx
-
 import free_tier
-
+import httpx
 from voice_output import delivery, gemini_catalog_name, gemini_voice_name, playable_wav, profile
 
 LOG = logging.getLogger("vaelthar.voice")

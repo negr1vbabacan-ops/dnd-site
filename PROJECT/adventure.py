@@ -1,10 +1,10 @@
 
 """Authoritative in-room state for the Karanlık Geçit one-shot."""
-from dataclasses import asdict, dataclass, replace
 import json
+from dataclasses import asdict, dataclass, replace
 
-from rules_room import check_success
 from memory_store import EntityRef
+from rules_room import check_success
 
 OPENING = (
     "Geçidin demir kapağına yağmur vuruyor. İçeriden bir yolcunun sesi geliyor: "

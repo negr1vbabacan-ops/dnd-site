@@ -1,63 +1,122 @@
 """Launch a private Vaelthar table on the loopback interface."""
 
 import argparse
-from dataclasses import replace
-from asyncio import CancelledError, Event as AsyncEvent, Lock as AsyncLock, Task, create_task, gather, get_running_loop, shield, wait_for
-from contextlib import asynccontextmanager
-from datetime import datetime, timezone
-from ipaddress import IPv4Address, IPv4Network
 import json
 import logging
 import os
-from pathlib import Path
+import re
 import secrets
-import subprocess
 import sqlite3
+import subprocess
 import wave
+from asyncio import CancelledError, Task, create_task, gather, get_running_loop, shield, wait_for
+from asyncio import Event as AsyncEvent
+from asyncio import Lock as AsyncLock
+from contextlib import asynccontextmanager
+from dataclasses import replace
+from datetime import UTC, datetime
+from ipaddress import IPv4Address, IPv4Network
+from pathlib import Path
 from threading import Lock
 from time import monotonic
-from typing import Annotated, Literal, NamedTuple
+from typing import Annotated, NamedTuple
 from urllib.parse import parse_qs, urlencode, urlparse
 
+import downtime as downtime_rules
+import player_data
+import srd_reference
+from dm_turn import (
+    LOCAL_ADVENTURE_ACTIONS,
+    Decision,
+    build_turn,
+    local_adventure_dm,
+    local_dm,
+    public_outcome,
+    validate_turn,
+)
+from dm_turn_log import DEFAULT_PATH as DM_TURN_LOG_PATH
+from dm_turn_log import METRICS_SINK, TurnLog, record_turns
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field
-import re
-from starlette.middleware.trustedhost import TrustedHostMiddleware
-from starlette.requests import HTTPConnection
-from starlette.concurrency import run_in_threadpool
-
-import seats as seat_model
-from game_store import TABLE_TURN, ApprovalRequired, GameStore, Scene
-from memory_store import EntityRef, REFERENCE
-from dm_turn import Decision, LOCAL_ADVENTURE_ACTIONS, build_turn, local_adventure_dm, local_dm, public_outcome
-from local_rooms import LocalRooms, ROOM_COOKIE, RoomDispatch, TableFull
-from lobby import Lobby
-import downtime as downtime_rules
-import srd_reference
-from srd52 import SKILLS
-from v4_campaign import Campaign, public_context as v4_public_context
-from dm_turn import validate_turn
-from player_intent import NPC_TARGETS, OOC, resolve, scene_entities
-from dm_turn_log import DEFAULT_PATH as DM_TURN_LOG_PATH, METRICS_SINK, TurnLog, record_turns
-import player_data
-from session_survey import (DEFAULT_PATH as SURVEY_LOG_PATH, RETURN_CHOICES as SURVEY_RETURN_CHOICES,
-                            SurveyLog, public_questions as survey_questions, summarize as summarize_survey)
-from ollama_dm import PROVIDER_RETRY_LISTENER, PROVIDER_USED_LISTENER, InvalidDMResponse, ModelUnavailable, ProviderUnavailable, make_dm
-from reflex import CANCEL, QUIET, classify, is_hallucination, words
-from roll_intent import DIFFICULTY, PLAYER_DC, detect as detect_roll
 from fish_voice import FishVoice, load_fish_env
 from gemini_voice import GeminiVoice
+from lobby import Lobby
+from local_rooms import ROOM_COOKIE, LocalRooms, RoomDispatch, TableFull
+from memory_store import REFERENCE, EntityRef
 from npc_profiles import load_profiles
-from server_stt import (MAX_AUDIO_BYTES as STT_MAX_AUDIO_BYTES, LANGUAGE as STT_LANGUAGE,
-                        MODEL as STT_MODEL, STTNoSpeech, STTQuota, STTUnavailable,
-                        LANES as STT_LANES, available as stt_available,
-                        base_type as stt_base_type, transcribe as transcribe_clip)
-from voice_output import (AUTO_VOICE, gemini_catalog_choices, gemini_catalog_name, gemini_voice_choices,
-                          gemini_voice_name, join_wavs, npc_voice, playable_wav, speak_turkish,
-                          split_voice_chunks, voice_runs, voice_segments)
+from ollama_dm import (
+    PROVIDER_RETRY_LISTENER,
+    PROVIDER_USED_LISTENER,
+    InvalidDMResponse,
+    ModelUnavailable,
+    ProviderUnavailable,
+    make_dm,
+)
+from player_intent import NPC_TARGETS, OOC, resolve, scene_entities
+from pydantic import BaseModel, ConfigDict, Field
+from reflex import CANCEL, QUIET, classify, is_hallucination, words
+from roll_intent import DIFFICULTY, PLAYER_DC
+from roll_intent import detect as detect_roll
+from room_models import (
+    AdventureCheck,
+    Attack,
+    CheckOffer,
+    CombatInput,
+    Confirmation,
+    DmClock,
+    Downtime,
+    EncounterStart,
+    Join,
+    JournalCommand,
+    LobbyBond,
+    LobbyCharacter,
+    LobbyPrivate,
+    LobbyReady,
+    MemoryInput,
+    Narrator,
+    NpcVoice,
+    SurveyAnswer,
+    TableMessage,
+    Utterance,
+    WorldAdvance,
+)
+from server_stt import LANES as STT_LANES
+from server_stt import LANGUAGE as STT_LANGUAGE
+from server_stt import MAX_AUDIO_BYTES as STT_MAX_AUDIO_BYTES
+from server_stt import MODEL as STT_MODEL
+from server_stt import STTNoSpeech, STTQuota, STTUnavailable
+from server_stt import available as stt_available
+from server_stt import base_type as stt_base_type
+from server_stt import transcribe as transcribe_clip
+from session_survey import DEFAULT_PATH as SURVEY_LOG_PATH
+from session_survey import RETURN_CHOICES as SURVEY_RETURN_CHOICES
+from session_survey import SurveyLog
+from session_survey import public_questions as survey_questions
+from session_survey import summarize as summarize_survey
+from starlette.concurrency import run_in_threadpool
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.requests import HTTPConnection
+from v4_campaign import Campaign
+from v4_campaign import public_context as v4_public_context
+from voice_output import (
+    AUTO_VOICE,
+    gemini_catalog_choices,
+    gemini_catalog_name,
+    gemini_voice_choices,
+    gemini_voice_name,
+    join_wavs,
+    npc_voice,
+    playable_wav,
+    speak_turkish,
+    split_voice_chunks,
+    voice_runs,
+    voice_segments,
+)
+
+import seats as seat_model
+from game_store import ApprovalRequired, GameStore, Scene
 
 ROOT = Path(__file__).resolve().parent
 #: Elle artırılan işaret: sunucu hangi kodla çalışıyor, ekrandan ve başlangıç satırından okunur.
@@ -117,28 +176,6 @@ DIALOGUE = (
 )
 
 
-SENTENCE_BREAK = re.compile(r'(?<=[.!?…]["”’)])\s+|(?<=[.!?…])\s+')
-
-
-def split_narration_sentences(text: str) -> list[str]:
-    cleaned = text.strip()
-    if not cleaned:
-        return []
-    raw = [part.strip() for part in SENTENCE_BREAK.split(cleaned) if part.strip()]
-    if len(raw) <= 1:
-        return [cleaned]
-    merged = []
-    for chunk in raw:
-        starts_quote = chunk[0] in ('“', '"', '«')
-        if merged and (starts_quote or len(merged[-1]) < 24):
-            merged[-1] = merged[-1] + " " + chunk
-        elif len(merged) >= 3:
-            merged[-1] = merged[-1] + " " + chunk
-        else:
-            merged.append(chunk)
-    return merged
-
-
 def has_darius_dialogue(scene_id, events):
     return scene_id == "alley" and not any(event.get("target_id") == "companion_darius" for event in events)
 
@@ -151,208 +188,9 @@ def dialogue():
     ]}
 
 
-class Join(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    code: str = Field(min_length=1, max_length=128)
-
-
-class LobbyReady(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    ready: bool
-
-
-class LobbyPrivate(BaseModel):
-    """A seat's own table-safety notes (lines & veils). Seen by that seat and the DM."""
-    model_config = ConfigDict(extra="forbid")
-    lines: str | None = Field(default=None, max_length=300)
-    veils: str | None = Field(default=None, max_length=300)
-
-
-class LobbyNpcBond(BaseModel):
-    """LB34: a public NPC, another character at the table (``seat:<id>``) or a person the
-    player names (``custom``). The relation (``kind``) is the player's own words."""
-    model_config = ConfigDict(extra="forbid")
-    npc: str = Field(min_length=1, max_length=40)
-    kind: str = Field(min_length=1, max_length=40)
-    text: str = Field(max_length=240)
-    name: str | None = Field(default=None, max_length=40)
-    quest: str | None = Field(default=None, max_length=240)
-
-
-class LobbyTraits(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    look: str | None = Field(default=None, max_length=300)
-    personality: str | None = Field(default=None, max_length=300)
-    ideal: str | None = Field(default=None, max_length=200)
-    flaw: str | None = Field(default=None, max_length=200)
-
-
-class LobbyCharacter(BaseModel):
-    """Session 0 character package. Hook, secret and NPC bond: that seat and the DM only."""
-    model_config = ConfigDict(extra="forbid")
-    hook: str | None = Field(default=None, max_length=240)
-    secret: str | None = Field(default=None, max_length=240)
-    npc_bond: LobbyNpcBond | None = None
-    #: LB33: the long backstory and personality notes (None keeps what is saved).
-    story: str | None = Field(default=None, max_length=6000)
-    traits: LobbyTraits | None = None
-
-
-class SurveyScores(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    mechanics: int = Field(ge=1, le=5)
-    world: int = Field(ge=1, le=5)
-    continuity: int = Field(ge=1, le=5)
-    agency: int = Field(ge=1, le=5)
-    narration: int = Field(ge=1, le=5)
-    pacing: int = Field(ge=1, le=5)
-    recovery: int = Field(ge=1, le=5)
-
-
-class SurveyAnswer(BaseModel):
-    """Oturum sonu anketi (YH13 + B6). Yalnız sunucu kaydına gider; masaya açılmaz."""
-    model_config = ConfigDict(extra="forbid")
-    scores: SurveyScores
-    come_back: Literal["yes", "maybe", "no"]
-    favorite_moment: str | None = Field(default=None, max_length=400)
-    note: str | None = Field(default=None, max_length=400)
-
-
-class LobbyBond(BaseModel):
-    """Bond round answer: ``asker`` asked this seat ``question``; open to the table (P3)."""
-    model_config = ConfigDict(extra="forbid")
-    asker: str = Field(min_length=1, max_length=40)
-    question: int = Field(ge=0, le=3)
-    answer: str = Field(min_length=1, max_length=240)
-
-
-class Downtime(BaseModel):
-    """DX15 downtime between sessions (LB31, LB32)."""
-    model_config = ConfigDict(extra="forbid")
-    activity: Literal["pursue_hook", "work", "research", "bond", "recover"]
-    npc: str | None = Field(default=None, max_length=40)
-
-
-class DmClock(BaseModel):
-    """DM screen: set, tick, roll back (intervene) or clear a seat's personal clock."""
-    model_config = ConfigDict(extra="forbid")
-    seat: str = Field(min_length=1, max_length=40)
-    op: Literal["set", "tick", "intervene", "clear"]
-    name: str | None = Field(default=None, max_length=60)
-    detail: str | None = Field(default=None, max_length=240)
-
-
-class Attack(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    request_key: str = Field(min_length=1, max_length=80)
-
-
-class AdventureCheck(Attack):
-    action_id: int = Field(gt=0)
-
-
-class NpcVoice(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    npc: str = Field(min_length=1, max_length=64)
-    voice: str = Field(min_length=1, max_length=32)
-
-
-class Narrator(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    name: str = Field(min_length=1, max_length=32)
-
-
-class EncounterStart(Attack):
-    distance: int = Field(default=5, ge=5, le=120)
-
-
-class CombatInput(Attack):
-    action: Literal["attack", "fire_bolt", "cure_wounds", "potion", "dodge", "shove", "breath_weapon",
-                    "stand", "move", "death_save", "end"]
-    target: Literal["onur", "guest", "p3", "p4"] | None = None
-    feet: int | None = Field(default=None, ge=-30, le=30)
-
-
-class JournalCommand(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-    panel: Literal["dm", "player"]
-    op: str = Field(default="read", max_length=20)
-    key: str = Field(default="", max_length=64)
-    value: str = Field(default="", max_length=1000)
-    version: int = -1
-    fields: dict[str,str] = Field(default_factory=dict, max_length=8)
-
-
-class CheckOffer(Attack):
-    impossible: bool = False
-    player: Literal["onur", "guest", "p3", "p4"]
-    ability: Literal["str", "dex", "con", "int", "wis", "cha"]
-    dc: int = Field(ge=5, le=30)
-    proficient: bool = False
-    #: SRD 5.2.1 skill; on a created sheet the sheet decides proficiency.
-    skill: Literal[tuple(SKILLS)] | None = None
-    #: Saving throw: on a created sheet the class's saves decide proficiency.
-    save: bool = False
-    advantage: bool = False
-    disadvantage: bool = False
-    stakes: str = Field(min_length=1, max_length=240)
-    success: str = Field(min_length=1, max_length=240)
-    failure: str = Field(min_length=1, max_length=240)
-
-
-class WorldAdvance(Attack):
-    minutes: int = Field(ge=1, le=120)
-
-
-class Utterance(Attack):
-    text: str = Field(min_length=1, max_length=400)
-    alternatives: list[Annotated[str, Field(max_length=400)]] = Field(default_factory=list, max_length=3)
-    channel: Literal["character", "table"] = "character"
-    final: bool = True
-
-
-class TableMessage(Attack):
-    local: bool = False
-    text: str = Field(min_length=1, max_length=600)
-    spoken: bool = False
-    channel: Literal["character", "table"] = "character"
-    alternatives: list[Annotated[str, Field(min_length=1, max_length=400)]] = Field(default_factory=list, max_length=3)
-
-
 def describe_message(message: dict) -> dict:
     author = message["author"]
     return {**message, "speaker": PLAYERS[author], "kind": "narration" if author == "dm" else "action"}
-
-
-class MemorySubject(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    kind: Literal["player", "npc", "location", "event", "relationship"]
-    id: str = Field(min_length=1, max_length=96)
-
-
-class RelationshipInput(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    npc_id: str = Field(min_length=1, max_length=64)
-    player_id: Literal["onur", "guest"]
-    change: Literal["trust", "strain", "boundary", "repair"]
-
-
-class MemoryInput(Attack):
-    level: int = Field(ge=0, le=5)
-    kind: Literal["fact", "rumor", "belief", "false"]
-    content: str = Field(min_length=1, max_length=1000)
-    subjects: list[MemorySubject] = Field(default_factory=list, max_length=20)
-    audience: list[str] | None = Field(default_factory=list, max_length=20)
-    known_by: list[str] | None = Field(default_factory=list, max_length=20)
-    canon_key: str | None = Field(default=None, max_length=96)
-    event_key: str | None = Field(default=None, max_length=96)
-    world_shared: bool = False
-    relationship: RelationshipInput | None = None
-
-
-class Confirmation(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    token: str = Field(min_length=1, max_length=80)
 
 
 class Proposal(NamedTuple):
@@ -1010,11 +848,6 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         return FileResponse(ROOT / "room-journal.js", media_type="text/javascript",
                             headers={"Cache-Control":"no-store"})
 
-    @app.get("/room-hud.js")
-    def hud_code():
-        return FileResponse(ROOT / "room-hud.js", media_type="text/javascript",
-                            headers={"Cache-Control":"no-store"})
-
     @app.get("/room-lobby.js")
     def lobby_code_js():
         return FileResponse(ROOT / "room-lobby.js", media_type="text/javascript",
@@ -1145,7 +978,7 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
 
     # ------------------------------------------------------------ Oturum sonu anketi
     surveys = survey_log if survey_log is not None else SurveyLog(None)
-    survey_run = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    survey_run = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
 
     def survey_scope(request):
         room = getattr(request.state, "local_room", None)

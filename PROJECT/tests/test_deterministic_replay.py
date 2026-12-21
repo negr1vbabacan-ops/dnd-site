@@ -8,11 +8,12 @@ What is compared is the *mechanics*: initiative, roll, hit, damage, resulting hp
 `event_id` is deliberately excluded -- a replay is a new event with the same
 outcome, not the same row copied, and that distinction is the point.
 """
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 
 from dice import crypto, seeded
+
 from game_store import GameStore
 from room_app import scene_for
 

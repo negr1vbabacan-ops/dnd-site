@@ -24,15 +24,16 @@ import argparse
 import html
 import json
 import math
-from pathlib import Path
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "PROJECT"))
 sys.path.insert(0, str(ROOT / "tools"))
 
 import voice_latency_report as vlr  # noqa: E402
-from dm_turn_log import DEFAULT_PATH as TURNS_PATH, read_rows  # noqa: E402
+from dm_turn_log import DEFAULT_PATH as TURNS_PATH  # noqa: E402
+from dm_turn_log import read_rows
 
 LOG_DIR = ROOT / "PLAYTEST_LOGS"
 EVENTS_PATH = LOG_DIR / "events.jsonl"

@@ -1,13 +1,12 @@
 
 """Persistent, scoped memory. Audience and learned knowledge are independent."""
-from contextlib import nullcontext
-from dataclasses import asdict, dataclass
 import json
 import re
+from contextlib import nullcontext
+from dataclasses import asdict, dataclass
 from time import time_ns
 
 from reflex import words
-
 
 KINDS = frozenset({"fact", "rumor", "belief", "false"})
 ENTITY_TYPES = frozenset({"player", "npc", "location", "event", "relationship"})

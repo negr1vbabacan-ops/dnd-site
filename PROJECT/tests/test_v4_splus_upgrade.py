@@ -1,10 +1,9 @@
 import json
 import sqlite3
 import sys
-from contextlib import contextmanager
-from hashlib import sha256
-from pathlib import Path
 import unittest
+from contextlib import contextmanager
+from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
 if str(PROJECT_DIR) not in sys.path:

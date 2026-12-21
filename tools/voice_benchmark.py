@@ -3,12 +3,12 @@ import argparse
 import asyncio
 import json
 import os
-from pathlib import Path
 import random
 import sys
 import time
 import tracemalloc
 import wave
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PROJECT = ROOT / "PROJECT"

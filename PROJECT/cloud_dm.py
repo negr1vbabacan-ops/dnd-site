@@ -3,9 +3,9 @@
 import json
 import os
 import re
+import threading
 from http.client import HTTPException
 from random import uniform
-import threading
 from time import monotonic, sleep
 from urllib.error import HTTPError, URLError
 
@@ -68,8 +68,14 @@ def _stream_retry_delay(meta: dict, attempt: int) -> float | None:
 from urllib.request import ProxyHandler, Request, build_opener
 
 from free_tier import confirmed
-from ollama_dm import (DM_SCHEMA, PROVIDER_RETRY_LISTENER, PROVIDER_USED_LISTENER, ModelUnavailable, NoRedirect,
-                       ProviderUnavailable)
+from ollama_dm import (
+    DM_SCHEMA,
+    PROVIDER_RETRY_LISTENER,
+    PROVIDER_USED_LISTENER,
+    ModelUnavailable,
+    NoRedirect,
+    ProviderUnavailable,
+)
 
 # Default model for a single-provider run (``--cloud-dm gemini`` etc.).
 PROVIDERS = {

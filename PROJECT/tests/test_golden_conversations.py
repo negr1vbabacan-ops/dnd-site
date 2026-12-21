@@ -1,9 +1,8 @@
 """20 golden conversation: sabit olay akışı + beklenen DM özellikleri (hızlı, sahte model)."""
 import copy
 
-import pytest
-
 import golden_conversations as golden
+import pytest
 
 CONVERSATIONS = golden.load_conversations()
 

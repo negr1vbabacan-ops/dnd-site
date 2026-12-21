@@ -13,9 +13,9 @@ already holds its own code, so it can always recompute and share the other seats
 codes, and the database keeps containing only SHA-256 hashes.
 """
 
+import secrets
 from functools import lru_cache
 from hashlib import sha256
-import secrets
 from threading import Lock
 
 from starlette.concurrency import run_in_threadpool

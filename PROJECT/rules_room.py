@@ -6,7 +6,9 @@ from uuid import uuid4
 
 from d20_odds import attack_hits
 from dice import crypto
-from seats import SEAT_ORDER, LABELS as SEAT_LABELS
+
+from seats import LABELS as SEAT_LABELS
+from seats import SEAT_ORDER
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS rules_encounters (
@@ -50,11 +52,23 @@ SHEETS = {
 }
 # Character creation lives in srd52 (SRD 5.2.1, D&D 5.5e). The names below stay
 # importable for older callers.
-from srd52 import (BACKGROUNDS, BREATH_DIE, BREATH_REACH, CLASSES, DAMAGE_LABELS, EQUIPMENT, ORIGIN_FEATS,
-                   POINT_COSTS, SKILLS, SPECIES, SPELL_LISTS, build_character, creator_options, daily_uses,
-                   SPECIES_RARITY, proficiency_bonus,
-                   roll_scores)
-
+from srd52 import (
+    BACKGROUNDS,
+    BREATH_DIE,
+    BREATH_REACH,
+    CLASSES,
+    DAMAGE_LABELS,
+    EQUIPMENT,
+    ORIGIN_FEATS,
+    SKILLS,
+    SPECIES,
+    SPECIES_RARITY,
+    SPELL_LISTS,
+    build_character,
+    creator_options,
+    daily_uses,
+    roll_scores,
+)
 
 PEOPLES_PATH = Path(__file__).parent / "WORLDS" / "vaelthar" / "PEOPLES_REACTIONS.json"
 

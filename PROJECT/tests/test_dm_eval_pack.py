@@ -13,10 +13,10 @@ import eval_adapter  # noqa: E402
 from adventure import StoryState  # noqa: E402
 from d20_odds import AttackOdds  # noqa: E402
 from dm_turn import TurnContext, local_dm  # noqa: E402
-from game_store import Scene  # noqa: E402
 from memory_store import EntityRef, MemoryRecord  # noqa: E402
 from ollama_dm import ModelUnavailable, make_dm  # noqa: E402
 
+from game_store import Scene  # noqa: E402
 
 EVAL_DIR = PROJECT_DIR / "eval_scenarios"
 

@@ -5,21 +5,20 @@ Every provider call is faked with a scripted opener; no test sends a request or 
 import io
 import json
 import os
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
-from fastapi.testclient import TestClient
-
 import cloud_dm
-from cloud_dm import (PaidUsageDetected, allowed_model, chain_chat, chain_plan, cloud_chat, link_chat,
-                      request_for)
+from cloud_dm import allowed_model, chain_chat, chain_plan, cloud_chat, link_chat, request_for
 from dm_turn import Decision
+from fastapi.testclient import TestClient
 from free_tier import confirmed, confirmed_providers
-from game_store import GameStore
 from ollama_dm import PROVIDER_USED_LISTENER, ModelUnavailable, ProviderUnavailable
+
+from game_store import GameStore
 from room_app import create_app
 
 PAYLOAD = {"messages": [{"role": "system", "content": "sistem"}, {"role": "user", "content": "oyuncu"}]}

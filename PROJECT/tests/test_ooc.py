@@ -5,13 +5,13 @@ An off-table line must reach exactly one place: the OOC channel. Before the chan
 column existed, a *spoken* off-table line was stored as an ordinary action, so the DM
 read it as table talk and answered it in character.
 """
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
-
-from fastapi.testclient import TestClient
 
 from dm_turn import Decision
+from fastapi.testclient import TestClient
+
 from game_store import GameStore, Scene
 from room_app import create_app
 

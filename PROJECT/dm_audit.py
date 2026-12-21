@@ -10,11 +10,11 @@ olmayan özel ad, (4) secret/Velutan/emekli ad. Atmosfer, duyu, mecaz ve sırada
 
 from __future__ import annotations
 
-from contextvars import ContextVar
-from dataclasses import dataclass
 import json
 import logging
 import re
+from contextvars import ContextVar
+from dataclasses import dataclass
 
 import eval_adapter
 from reflex import words
@@ -55,7 +55,7 @@ _ALLOWED_CAPS = {"d", "dm", "ooc", "ai", "ks", "dc", "hp", "ac"}
 _FANTASY = re.compile(r"[wxq]|th|ck|ae|sch|^[bcdfgkprstvz][rl]|^s[kptmn]|^sh")
 _COMMON_LOAN = {"kral", "kralice", "prens", "prenses", "tren", "grup", "plan", "stres", "spor", "trafik", "stil", "slayt",
                 "drama", "dram", "grafik", "kriz", "kredi", "klan", "brans", "program", "proje", "sprey", "trompet",
-                "tribun", "gri", "kristal", "kristalize", "kral", "tren", "tuz", "sis", "taslak", "tas"}
+                "tribun", "gri", "kristal", "kristalize", "tuz", "sis", "taslak", "tas"}
 
 
 @dataclass(frozen=True)

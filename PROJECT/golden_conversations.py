@@ -19,9 +19,9 @@ Kullanım: ``python -B tools/golden_conversations.py`` (hızlı) · ``--live`` (
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from fractions import Fraction
-import json
 from pathlib import Path
 
 import dm_audit
@@ -29,9 +29,10 @@ import eval_adapter
 from adventure import StoryState
 from d20_odds import AttackOdds
 from dm_turn import TurnContext, validate_turn
-from game_store import Scene
 from memory_store import EntityRef, MemoryRecord
 from ollama_dm import ModelUnavailable, make_dm, too_repetitive
+
+from game_store import Scene
 
 GOLDEN_DIR = Path(__file__).resolve().parent / "eval_golden"
 

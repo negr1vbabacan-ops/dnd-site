@@ -21,14 +21,12 @@ listesindedir. Çıkış kodu: kaldı varsa 1, yoksa 0 (uyarı ve ölçülemedi 
 from __future__ import annotations
 
 import argparse
-import base64
 import html
 import io
 import json
 import math
 import os
 import queue
-import random
 import socket
 import struct
 import sys
@@ -131,7 +129,7 @@ class FakeStt:
     """Sahte STT: istemcinin gerçekten kaydedip gönderdiği ses yükünü sayar, metni senaryo verir."""
 
     def __init__(self):
-        self.texts: "queue.Queue[str]" = queue.Queue()
+        self.texts: queue.Queue[str] = queue.Queue()
         self.clips: list[int] = []
 
     def push(self, text: str):
@@ -331,6 +329,7 @@ class Server:
         if fake_voice:
             isolate_providers(keep_env)
         import uvicorn
+
         from game_store import GameStore
 
         self.dir = TemporaryDirectory()

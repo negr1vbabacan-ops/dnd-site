@@ -12,17 +12,17 @@ Pins the promises of the waiting room in front of the shared table:
     E. Session 0    the character package lives in character_memory alone (one
                     source); the lobby writes and reads it there; bonds are public
 """
-from contextlib import ExitStack
 import json
+import unittest
+from contextlib import ExitStack
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 
 from fastapi.testclient import TestClient
+from local_rooms import ROOM_COOKIE, LocalRooms, TableFull, lobby_code, normalize_lobby
 
 import seats as seat_model
 from game_store import GameStore, Scene
-from local_rooms import ROOM_COOKIE, LocalRooms, TableFull, lobby_code, normalize_lobby
 from room_app import create_app
 
 ORIGIN = {"origin": "http://localhost"}
@@ -647,7 +647,7 @@ class PregenAndRarityTests(unittest.TestCase):
                     self.assertTrue(pregen["story"][key].strip())
 
     def test_rarity_is_kept_and_checked(self):
-        from srd52 import CharacterError, SPECIES_RARITY, build_character
+        from srd52 import SPECIES_RARITY, CharacterError, build_character
         base = dict(self._pregens()[0]["values"], species_custom="Minotor halkı")
         sheet = build_character(dict(base, species_rarity="çok nadir"))
         self.assertEqual(sheet["species_rarity"], "çok nadir")
@@ -663,6 +663,7 @@ class PeoplesLoreTests(unittest.TestCase):
 
     def test_every_preset_has_lore_and_no_secret_faction_rumour(self):
         import re
+
         from rules_room import peoples_lore
         lore = peoples_lore()
         text = (Path(__file__).resolve().parents[1] / "room-creator-data.js").read_text(encoding="utf-8")

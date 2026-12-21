@@ -14,9 +14,9 @@ server binds the loopback interface and the database lives in a temp directory.
 import argparse
 import asyncio
 import json
-from pathlib import Path
 import socket
 import sys
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import httpx
@@ -130,7 +130,7 @@ async def main(seats):
                     try:
                         frame = json.loads(await asyncio.wait_for(sockets[seat].recv(), 0.6))
                         others_ok = others_ok and frame.get("scene_id") != "secret"
-                    except asyncio.TimeoutError:
+                    except TimeoutError:
                         continue
                 check("özel sahne sırası diğer koltuklara sızmadı", others_ok)
             finally:

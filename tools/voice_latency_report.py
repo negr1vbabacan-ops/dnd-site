@@ -30,10 +30,10 @@ Usage::
 """
 import argparse
 import json
-from pathlib import Path
 import re
 import statistics
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 #: rehearsal_launcher.LOG_DIR / LOG_NAME ile ayni yer (launcher import edilmeden).

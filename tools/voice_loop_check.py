@@ -15,9 +15,10 @@ from websockets.sync.client import connect
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "PROJECT"))
-from rehearsal_launcher import ensure_tls
-from game_store import GameStore
 from dm_turn import local_dm
+from rehearsal_launcher import ensure_tls
+
+from game_store import GameStore
 from room_app import create_app
 
 

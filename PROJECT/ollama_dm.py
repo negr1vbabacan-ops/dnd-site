@@ -1,19 +1,18 @@
 """Optional local model adapter for the provisional Vaelthar one-shot."""
 
-from dataclasses import asdict, replace
+import json
+import re
 from collections import Counter
 from contextvars import ContextVar
-import json
+from dataclasses import asdict, replace
 from pathlib import Path
-import re
-from time import monotonic
 from urllib.error import URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from adventure import CONFIRM_ACTION, MOVES
+from character_memory import DM_SCOPE as CHARACTER_MEMORY_SCOPE
 from roll_intent import DIFFICULTY
 from srd52 import SKILLS
-from character_memory import DM_SCOPE as CHARACTER_MEMORY_SCOPE
 
 #: DX16 lines & veils. Session 0 safety tools; they bind every narration.
 TABLE_SAFETY_SCOPE = (
@@ -46,15 +45,14 @@ INPUT_SCOPE = (
     "karakterde kal ve sahneye dön."
 )
 import dm_audit
+import dm_style
 from dm_turn import Decision, TurnContext, local_dm, unknown_memory
 from eval_adapter import check_injection, check_player_text
 from player_intent import INTENTS, entity_mentions, narration_oversteps, resolve, with_context_target
 from reflex import words
-from voice_output import QUOTE, voice_segments
-
-import dm_style
 from srd_reference import ai_digest
 from v4_turn import PROMPT, committed
+from voice_output import QUOTE, voice_segments
 
 RULES = PROMPT + ai_digest() + dm_style.STYLE_GUIDE + " " + (
     "Türkçe D&D DM'sin. Yalnızca bu sahneyi yönet. Oyuncu adına karar verme. "
@@ -192,7 +190,6 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
     scene_note = (Path(__file__).parent / "WORLDS" / "vaelthar" / "MAĞARA_DEVRI.md").read_text(encoding="utf-8")
     adventure_note = (Path(__file__).parent / "WORLDS" / "vaelthar" / "KARANLIK_GECIT.md").read_text(encoding="utf-8")
     def decide(turn: TurnContext) -> Decision:
-        started = monotonic()
         try:
             decision = _decide(turn, None)
         except _Retry as again:

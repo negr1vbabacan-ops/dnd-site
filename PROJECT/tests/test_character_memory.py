@@ -1,15 +1,16 @@
 """Karakter geçmişi paketi ve kalıcı karar hafızası (DX10, DX11, DENEYIM-TASARIMI §4-§5)."""
-from contextlib import closing
 import json
-from pathlib import Path
 import sqlite3
-from tempfile import TemporaryDirectory
 import unittest
+from contextlib import closing
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from character_memory import BOND_QUESTIONS, migrate
 from dm_turn import TurnContext, build_turn
-from game_store import GameStore, Scene
 from ollama_dm import make_dm
+
+from game_store import GameStore, Scene
 
 SEATS = ("onur", "guest", "p3", "p4")
 S1 = Scene("vaelthar", "korvath", "s1", "alley")

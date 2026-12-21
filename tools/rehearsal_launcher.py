@@ -1,17 +1,17 @@
 """One-click LAN HTTPS physical playtest launcher with lightweight voice diagnostics."""
 import contextlib
-from datetime import datetime, timedelta, timezone
-from ipaddress import ip_address
 import json
 import math
 import os
-from pathlib import Path
 import re
 import socket
 import sys
 import tempfile
 import threading
 import time
+from datetime import UTC, datetime, timedelta
+from ipaddress import ip_address
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PROJECT = ROOT / "PROJECT"
@@ -132,7 +132,7 @@ def session_log(directory, **meta):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / LOG_NAME
-    session = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ") + f"-{os.getpid()}"
+    session = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ") + f"-{os.getpid()}"
     with path.open("a", encoding="utf-8", buffering=1) as log:
         lock = threading.Lock()
 
@@ -185,10 +185,10 @@ def ensure_tls(host: str, directory=TLS_DIR, public_ca=PUBLIC_CA) -> None:
     server_key_path = directory / "server-key.pem"
     root_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Vaelthar Playtest CA")])
     server_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, host)])
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     def expires_at(cert):
-        return getattr(cert, "not_valid_after_utc", None) or cert.not_valid_after.replace(tzinfo=timezone.utc)
+        return getattr(cert, "not_valid_after_utc", None) or cert.not_valid_after.replace(tzinfo=UTC)
 
     def load_cert(path, min_days):
         try:
@@ -395,7 +395,6 @@ def serve(check: bool = False) -> None:
     import uvicorn
     from fastapi import Request
     from starlette.responses import HTMLResponse, PlainTextResponse, Response
-
     from uvicorn.protocols.websockets.auto import AutoWebSocketsProtocol
     if AutoWebSocketsProtocol is None:
         raise SystemExit("WebSocket eksik. .venv icinde PROJECT/requirements.txt bagimliliklarini kurun.")
@@ -515,7 +514,8 @@ def serve(check: bool = False) -> None:
                 if check:
                     from ssl import create_default_context
                     from subprocess import run as subprocess_run
-                    from urllib.request import Request as HTTPSRequest, urlopen
+                    from urllib.request import Request as HTTPSRequest
+                    from urllib.request import urlopen
 
                     worker = threading.Thread(target=server.run, daemon=True)
                     worker.start()

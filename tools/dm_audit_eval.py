@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from fractions import Fraction
 import json
-from pathlib import Path
 import sys
+from fractions import Fraction
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "PROJECT"))
@@ -14,6 +13,7 @@ sys.path.insert(0, str(ROOT / "PROJECT"))
 import dm_audit  # noqa: E402
 from d20_odds import AttackOdds  # noqa: E402
 from dm_turn import TurnContext  # noqa: E402
+
 from game_store import Scene  # noqa: E402
 
 CORPUS = ROOT / "PROJECT" / "eval_audit"

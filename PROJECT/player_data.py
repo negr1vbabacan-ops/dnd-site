@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Oyuncu verisini dışa aktarma ve silme (yol haritası: oyuncunun verisi oyuncuya aittir).
 
 İki kapsam vardır:
@@ -27,10 +26,8 @@ süre, token); bu yüzden oyuncuya bağlanamaz ve dışa aktarıma/silmeye girme
 
 from __future__ import annotations
 
-from contextlib import closing
-from datetime import datetime, timezone
 import json
-import sqlite3
+from datetime import UTC, datetime
 
 import db_backup
 
@@ -66,7 +63,7 @@ def phrase_ok(value, phrase) -> bool:
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def _campaign_scopes(db, scene):

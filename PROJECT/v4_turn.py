@@ -1,5 +1,6 @@
 """Vaelthar rules shared by the local and model-backed narrators."""
 import re
+
 from reflex import words
 from srd52 import daily_uses
 

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Kampanya veritabanı için güvenli yedekleme ve geri yükleme.
 
 Neden ``Connection.backup``?
@@ -22,12 +21,12 @@ Kurallar
 
 from __future__ import annotations
 
-from contextlib import closing
-from datetime import datetime
 import os
-from pathlib import Path
 import re
 import sqlite3
+from contextlib import closing
+from datetime import datetime
+from pathlib import Path
 
 #: Bu modülün ürettiği yedek adları. Döndürme yalnızca bu desene uyanları görür.
 AD_DESENI = re.compile(r"^vaelthar-campaign-\d{8}-\d{6}(-\d{2})?\.sqlite$")
@@ -151,7 +150,7 @@ def dondur(hedef_dizin: str | Path, tut: int = VARSAYILAN_TUT) -> list[Path]:
             varis = arsiv / (yol.stem + f"-{datetime.now():%H%M%S%f}" + yol.suffix)
         try:
             yol.replace(varis)
-        except OSError as error:
+        except OSError:
             # Windows'ta açık bir tanıtıcı taşımayı engeller. Dosya silinmez,
             # yerinde bırakılır; çağıran taraf durumu görsün diye hata toplanır.
             takilan.append(yol.name)

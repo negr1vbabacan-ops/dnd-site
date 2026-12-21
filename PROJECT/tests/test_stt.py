@@ -1,16 +1,16 @@
 """Server STT endpoint contract: routing, validation, provider failure."""
 import os
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 from unittest.mock import patch
 
-from fastapi.testclient import TestClient
-
 from dm_turn import Decision
+from fastapi.testclient import TestClient
+from server_stt import MAX_AUDIO_BYTES, STTNoSpeech, STTUnavailable
+
 from game_store import GameStore
 from room_app import create_app
-from server_stt import STTNoSpeech, STTUnavailable, MAX_AUDIO_BYTES
 
 CLIP = b"RIFF" + bytes(1200)
 ORIGIN = {"origin": "http://localhost"}
@@ -227,7 +227,7 @@ class SttQualityTests(unittest.TestCase):
 
     def test_a_429_falls_to_the_second_lane_then_to_the_browser_engine(self):
         import httpx
-        from server_stt import STTQuota, LANES
+        from server_stt import LANES, STTQuota
         ok = {"text": "Tamam.", "segments": [{"text": "Tamam.", "no_speech_prob": 0.0, "avg_logprob": -0.2}]}
 
         def only_turbo(request):

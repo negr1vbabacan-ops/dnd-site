@@ -1,12 +1,11 @@
 import json
-from pathlib import Path
 import os
 import unittest
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+from pathlib import Path
 from unittest.mock import patch
 
 import httpx
-
 from fish_voice import FishVoice
 from voice_output import delivery, profile, voice_segments
 
@@ -43,7 +42,7 @@ class VoiceDirectorTests(unittest.IsolatedAsyncioTestCase):
         with patch.dict(os.environ, {"FISH_AUDIO_FREE_CONFIRMED": "yes", "FISH_AUDIO_API_KEY": "test",
                                      "FISH_AUDIO_VOICE_IDS": json.dumps({"dm": "a"*32, "guard_selma": "b"*32})}), \
              patch("fish_voice.datetime") as now, patch("fish_voice.httpx.AsyncClient", side_effect=client):
-            now.now.return_value = datetime(2026, 12, 9, tzinfo=timezone.utc)
+            now.now.return_value = datetime(2026, 12, 9, tzinfo=UTC)
             fish = FishVoice()
             audio = await fish.synthesize((("dm", "<|speaker:99|> Su yükseliyor."), ("guard_selma", "Buradan!")))
             self.assertTrue(audio.startswith(b"RIFF"))
@@ -53,7 +52,7 @@ class VoiceDirectorTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("<|speaker:1|>", body["text"])
             self.assertNotIn("<|speaker:99|>", body["text"])
             self.assertNotIn("latency", body)
-            now.now.return_value = datetime(2027, 1, 1, tzinfo=timezone.utc)
+            now.now.return_value = datetime(2027, 1, 1, tzinfo=UTC)
             self.assertIsNone(await fish.synthesize((("dm", "Su."),)))
             self.assertEqual(len(seen), 1)
 
@@ -64,7 +63,7 @@ class VoiceDirectorTests(unittest.IsolatedAsyncioTestCase):
                                      "FISH_AUDIO_VOICE_IDS": json.dumps({"dm": "a"*32})}), \
              patch("fish_voice.datetime") as now, patch.object(voice, "_request", side_effect=(
                  httpx.HTTPStatusError("Quota", request=response.request, response=response))) as call:
-            now.now.return_value = datetime(2026, 12, 9, tzinfo=timezone.utc)
+            now.now.return_value = datetime(2026, 12, 9, tzinfo=UTC)
             self.assertIsNone(await voice.synthesize((("dm", "İlk."),)))
             self.assertIsNone(await voice.synthesize((("dm", "İkinci."),)))
             call.assert_awaited_once()

@@ -1,9 +1,8 @@
 """Campaign clock and a small durable causal agenda."""
-from contextlib import nullcontext
 import json
+from contextlib import nullcontext
 
 from memory_store import EntityRef
-
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS world_clock (

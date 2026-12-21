@@ -1,15 +1,14 @@
-from pathlib import Path
-from tempfile import TemporaryDirectory
 import re
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from dm_turn import Decision
 from fastapi.testclient import TestClient
 
 from game_store import GameStore
-from dm_turn import Decision
 from room_app import create_app, scene_for
-
 
 WAV = (Path(__file__).resolve().parents[1] / "audio" / "dm.wav").read_bytes()
 
@@ -867,6 +866,7 @@ class RoomAppTests(unittest.TestCase):
 
     def test_state_version_atomic_with_store_rollback(self):
         import json
+
         from game_store import Scene
 
         store = GameStore(self.path)

@@ -15,16 +15,16 @@ Coverage map (task VAELTHAR-MULTIPLAYER-003):
     D. arayüz/veri   four seats in the party + initiative, per-seat characters,
                      a two-seat room widened to four keeps its rows
 """
+import unittest
 from contextlib import ExitStack
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 
 from fastapi.testclient import TestClient
+from local_rooms import ROOM_COOKIE
 
 import seats as seat_model
 from game_store import GameStore
-from local_rooms import ROOM_COOKIE
 from room_app import create_app, scene_for
 
 ORIGIN = {"origin": "http://localhost"}

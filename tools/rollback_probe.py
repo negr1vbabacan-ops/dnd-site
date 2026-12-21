@@ -9,12 +9,12 @@ Komutlar: ``open`` (aç, göç et, özet ver) ve ``play`` (``--n`` masa mesajı 
 from __future__ import annotations
 
 import argparse
-from contextlib import closing
-from hashlib import sha256
 import json
-from pathlib import Path
 import sqlite3
 import sys
+from contextlib import closing
+from hashlib import sha256
+from pathlib import Path
 
 #: Karşılaştırmada yok sayılan tablolar: göçle yeni gelen ölçüm tabloları.
 IGNORED_TABLES = {"campaign_version_stamps"}

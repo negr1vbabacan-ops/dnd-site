@@ -11,9 +11,9 @@ masada DM masası varsa ``/api/dm/survey`` yalnız ortalamaları gösterir.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
 import json
 import logging
+from datetime import UTC, datetime
 from pathlib import Path
 from threading import Lock
 
@@ -77,7 +77,7 @@ class SurveyLog:
 
     def submit(self, *, run: str, room: str, session: str, seat: str, name: str | None, answer: dict,
                ending: bool) -> dict:
-        row = {"format": ROW_FORMAT, "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "run": run,
+        row = {"format": ROW_FORMAT, "ts": datetime.now(UTC).isoformat(timespec="seconds"), "run": run,
                "room": room, "session": session, "seat": seat, "name": name,
                "after_ending": bool(ending), **validate(answer)}
         row = {key: value for key, value in row.items() if value is not None}

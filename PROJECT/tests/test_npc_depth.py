@@ -1,10 +1,10 @@
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
-
-from fastapi.testclient import TestClient
 
 from dm_turn import build_turn
+from fastapi.testclient import TestClient
+
 from game_store import GameStore
 from room_app import create_app, scene_for
 

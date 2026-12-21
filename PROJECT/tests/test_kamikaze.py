@@ -1,19 +1,19 @@
 """Run against local offline stores. No real invites, conversations, providers or microphones."""
-from contextlib import ExitStack
 import json
 import os
+from contextlib import ExitStack
 from unittest.mock import patch
 
 import pytest
-from fastapi.testclient import TestClient
-from starlette.websockets import WebSocketDisconnect
-
 import v4_campaign
 from dm_turn import Decision
+from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+from v4_campaign import TYPES, Campaign, Canon, entity, load_canon
+from v4_turn import PARTIAL, bond
+
 from game_store import GameStore
 from room_app import create_app, scene_for
-from v4_campaign import Campaign, Canon, entity, load_canon, TYPES
-from v4_turn import PARTIAL, bond
 
 ORIGIN = {"origin":"http://localhost"}
 BASE = "/api/scenes/alley"

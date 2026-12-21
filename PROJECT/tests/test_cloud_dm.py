@@ -48,7 +48,7 @@ class CloudDMTests(unittest.TestCase):
         sse_payload = json.dumps({
             "candidates": [{"content": {"parts": [{"text": json.dumps({"narration": "Tamam."})}]}, "finishReason": "STOP"}]
         })
-        stream = io.BytesIO(f"data: {sse_payload}\n".encode("utf-8"))
+        stream = io.BytesIO(f"data: {sse_payload}\n".encode())
 
         class FakeOpener:
             def open(self, _req, timeout=12):
@@ -87,7 +87,7 @@ class CloudDMTests(unittest.TestCase):
         sse_payload = json.dumps({
             "candidates": [{"content": {"parts": [{"text": json.dumps({"narration": "Tamam."})}]}, "finishReason": "STOP"}]
         })
-        return io.BytesIO(f"data: {sse_payload}\n".encode("utf-8"))
+        return io.BytesIO(f"data: {sse_payload}\n".encode())
 
     def test_429_respects_retry_after_header(self):
         from urllib.error import HTTPError
@@ -189,7 +189,7 @@ class CloudDMTests(unittest.TestCase):
 
         class FakeOpener:
             def open(self, _req, timeout=12):
-                return io.BytesIO(f"data: {payload}\n".encode("utf-8"))
+                return io.BytesIO(f"data: {payload}\n".encode())
 
         with patch.dict(os.environ, {"GEMINI_API_KEY": "test", "VAELTHAR_FREE_TIER": "gemini"}, clear=True),              patch("cloud_dm.build_opener", return_value=FakeOpener()),              patch("cloud_dm.sleep") as sleep_mock:
             _model, chat = cloud_chat("gemini", metrics=metrics)
@@ -206,7 +206,7 @@ class CloudDMTests(unittest.TestCase):
     def test_stream_error_handles_missing_fields_safely(self):
         for raw_error in ({}, "opaque error", None):
             payload = json.dumps({"error": raw_error})
-            stream = io.BytesIO(f"data: {payload}\n".encode("utf-8"))
+            stream = io.BytesIO(f"data: {payload}\n".encode())
             metrics = []
 
             class FakeOpener:
@@ -234,7 +234,7 @@ class CloudDMTests(unittest.TestCase):
                 "retry_after": "invalid",
             }
         })
-        stream = io.BytesIO(f"data: {payload}\n".encode("utf-8"))
+        stream = io.BytesIO(f"data: {payload}\n".encode())
         metrics = []
 
         class FakeOpener:

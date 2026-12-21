@@ -1,0 +1,33 @@
+# Vaelthar — Python lint + format (ruff). CI: .github/workflows/tests.yml → "Lint" işi.
+# Amaç davranış değiştirmeden gerçek hataları (kullanılmayan import, tanımsız ad, vb.) yakalamak.
+target-version = "py313"
+line-length = 120
+extend-exclude = [".pytest_tmp_vaelthar", "PLAYTEST_LOGS", "PROJECT/private"]
+
+[lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+ignore = [
+    "B905",  # zip(strict=) — mevcut davranışı değiştirir; backlog (KOD-ENVANTERI §9)
+    "B023",  # döngü değişkeni kapanışı — tek tek inceleme gerekir; backlog
+    "B007",  # kullanılmayan döngü değişkeni — gürültü
+    "E731",  # lambda atama — gürültü
+    "E741",  # belirsiz ad (l, I) — gürültü
+    "UP031", # % biçimlendirme — davranış riski yok ama gürültü
+    "UP036", # eski sürüm bloğu — elle bakılacak
+    "B017",  # assertRaises(Exception) — test gevşekliği, backlog
+    "B034",  # re.sub konumsal bayrak — backlog
+]
+
+[lint.isort]
+known-first-party = ["seats", "game_store", "room_app"]
+
+[lint.per-file-ignores]
+"PROJECT/tests/*" = ["E402"]
+"tools/*" = ["E402"]
+# Döngüsel içe aktarma yüzünden bilerek dosya ortasında içe aktaran modüller (backlog: KOD-ENVANTERI §9)
+"PROJECT/cloud_dm.py" = ["E402"]
+"PROJECT/ollama_dm.py" = ["E402"]
+"PROJECT/rules_room.py" = ["E402"]
+
+[format]
+quote-style = "preserve"

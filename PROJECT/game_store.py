@@ -1,24 +1,28 @@
 """Local, target-bound combat recording with scoped views and SQLite recovery."""
 
+import json
+import sqlite3
 from collections.abc import Callable
 from contextlib import closing, contextmanager
-from datetime import datetime, timezone
-import json
+from datetime import UTC, datetime
 from pathlib import Path
-import sqlite3
 from typing import NamedTuple
 from uuid import uuid4
 
-from dice import crypto, seeded
-
-from adventure import Adventure, SCHEMA as ADVENTURE_SCHEMA
-from world_clock import WorldClock, SCHEMA as WORLD_SCHEMA
-from rules_room import RulesRoom, SCHEMA as RULES_SCHEMA
-from d20_odds import AttackOdds, attack_odds, attack_hits
-from memory_store import MemoryStore, SCHEMA as MEMORY_SCHEMA
-from character_memory import CharacterMemory, migrate as migrate_character_memory
 import schema as schema_versions
 import versions
+from adventure import SCHEMA as ADVENTURE_SCHEMA
+from adventure import Adventure
+from character_memory import CharacterMemory
+from character_memory import migrate as migrate_character_memory
+from d20_odds import AttackOdds, attack_hits, attack_odds
+from dice import crypto, seeded
+from memory_store import SCHEMA as MEMORY_SCHEMA
+from memory_store import MemoryStore
+from rules_room import SCHEMA as RULES_SCHEMA
+from rules_room import RulesRoom
+from world_clock import SCHEMA as WORLD_SCHEMA
+from world_clock import WorldClock
 
 
 class Scene(NamedTuple):
@@ -286,7 +290,7 @@ class GameStore:
         """
         try:
             stamp = versions.stamp()
-            now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            now = datetime.now(UTC).isoformat(timespec="seconds")
             db.execute("""
                 INSERT INTO campaign_version_stamps(world_id, campaign_id, ruleset_version, world_version,
                                                     prompt_version, first_seen, last_seen)

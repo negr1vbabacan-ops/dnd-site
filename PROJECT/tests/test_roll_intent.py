@@ -3,12 +3,12 @@ import json
 from contextlib import ExitStack
 
 import pytest
-from fastapi.testclient import TestClient
-
 from dm_turn import Decision
-from game_store import GameStore
+from fastapi.testclient import TestClient
 from ollama_dm import make_dm
 from roll_intent import PLAYER_DC, RollRequest, detect, label
+
+from game_store import GameStore
 from room_app import create_app, scene_for
 
 BASE = "/api/scenes/alley"

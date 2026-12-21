@@ -10,14 +10,14 @@
                    overwriting one the DM set
 """
 import json
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 
 from fastapi.testclient import TestClient
+from lobby import CLOCK_SUGGESTIONS, clock_suggestion
 
 from game_store import GameStore
-from lobby import CLOCK_SUGGESTIONS, clock_suggestion
 from room_app import create_app
 
 ORIGIN = {"origin": "http://localhost"}

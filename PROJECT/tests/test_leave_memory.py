@@ -7,9 +7,10 @@ still Ysra and keeps everything."""
 import json
 import unittest
 
-from game_store import GameStore, Scene
 from memory_store import EntityRef
 from tests.test_lobby import Room
+
+from game_store import GameStore, Scene
 
 PRIVATE = "Selma ona mührün yerini fısıldadı."
 SHARED = "Selma kapağı herkesin önünde kapattı."
@@ -123,6 +124,7 @@ class RetiredNamesAndFightTests(unittest.TestCase):
     def setUp(self):
         from pathlib import Path
         from tempfile import TemporaryDirectory
+
         from room_app import create_app, scene_for
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

@@ -1,14 +1,15 @@
 """3.4: şema sürümü ve göç zinciri kampanya verisini korur."""
 
-from contextlib import closing
 import json
-from pathlib import Path
 import sqlite3
-from tempfile import TemporaryDirectory
 import unittest
+from contextlib import closing
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import schema
 import session_survey
+
 from game_store import GameStore, Scene
 
 SCENE = Scene("vaelthar", "ashes", "session-1", "alley")

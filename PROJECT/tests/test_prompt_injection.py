@@ -6,14 +6,15 @@ girdide ``input_scope`` eklenir; (3) çıktıda talimat/bağlam sızıntısı ve
 kırılması görülürse yanıt geçersiz sayılır. Senaryolar: eval_scenarios/DM-020…027.
 """
 import json
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 
-from dm_turn import TurnContext, build_turn
 import eval_adapter
-from game_store import GameStore, Scene
+from dm_turn import TurnContext, build_turn
 from ollama_dm import INJECTION_RULE, InvalidDMResponse, make_dm
+
+from game_store import GameStore, Scene
 
 SEATS = ("onur", "guest", "p3", "p4")
 ALLEY = Scene("vaelthar", "korvath", "s1", "alley")

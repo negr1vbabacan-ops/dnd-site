@@ -3,7 +3,6 @@ import json
 from pathlib import Path
 
 import pytest
-
 import world_pack
 
 QA = json.loads((Path(__file__).resolve().parents[1] / "eval_audit" / "lore_qa.json").read_text(encoding="utf-8"))

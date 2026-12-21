@@ -2,9 +2,9 @@
 import argparse
 import hashlib
 import json
-from itertools import permutations
 import re
 import zlib
+from itertools import permutations
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]

@@ -1,24 +1,30 @@
 """One voice per NPC: saved in the profile, Gemini first, Fish and the local voice behind it."""
 import base64
 import io
-import json
 import os
-from pathlib import Path
-from tempfile import TemporaryDirectory
 import unittest
 import wave
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import AsyncMock, patch
 
 import httpx
-from fastapi.testclient import TestClient
-
 from dm_turn import Decision
-from game_store import GameStore
+from fastapi.testclient import TestClient
 from gemini_voice import GeminiVoice
 from npc_profiles import active_profiles, load_profiles
+from voice_output import (
+    GEMINI_CATALOG,
+    gemini_catalog_name,
+    join_wavs,
+    npc_voice,
+    playable_wav,
+    voice_runs,
+    voice_segments,
+)
+
+from game_store import GameStore
 from room_app import create_app
-from voice_output import (GEMINI_CATALOG, gemini_catalog_name, join_wavs, npc_voice, playable_wav,
-                          voice_runs, voice_segments)
 
 WAV = (Path(__file__).resolve().parents[1] / "audio" / "dm.wav").read_bytes()
 CONFIG = {"GEMINI_API_KEY": "fixture", "VAELTHAR_FREE_TIER": "gemini"}

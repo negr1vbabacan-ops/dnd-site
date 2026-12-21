@@ -2,16 +2,16 @@
 ticks once when the session's adventure reaches an ending, and the DM says one
 nameless line that something is coming. Settled once per session; a table with a
 human DM desk keeps the clocks in the DM's hands."""
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
-
-from fastapi.testclient import TestClient
 
 from dm_turn import local_adventure_dm
-from game_store import GameStore
-from local_rooms import ROOM_COOKIE
+from fastapi.testclient import TestClient
 from lobby import CLOCK_OMEN, CLOCK_OMEN_FULL
+from local_rooms import ROOM_COOKIE
+
+from game_store import GameStore
 from room_app import create_app, scene_for
 
 ORIGIN = {"origin": "http://localhost"}
