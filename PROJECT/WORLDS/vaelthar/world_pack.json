@@ -1,0 +1,1216 @@
+{
+ "entries": [
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "cal_01",
+   "kind": "calendar",
+   "name": "Frostwake",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "v4_world_lore.py"
+   ],
+   "summary": "Kış ayı, 30 gün."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "cal_02",
+   "kind": "calendar",
+   "name": "Deephearth",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "v4_world_lore.py"
+   ],
+   "summary": "Kış ayı, 30 gün."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "cal_03",
+   "kind": "calendar",
+   "name": "Ashchill",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "v4_world_lore.py"
+   ],
+   "summary": "Kış ayı, 30 gün."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "cal_04",
+   "kind": "calendar",
+   "name": "Thawmark",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "v4_world_lore.py"
+   ],
+   "summary": "İlkbahar ayı, 30 gün."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "cal_05",
+   "kind": "calendar",
+   "name": "Seedturn",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "v4_world_lore.py"
+   ],
+   "summary": "İlkbahar ayı, 30 gün."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "cal_06",
+   "kind": "calendar",
+   "name": "Rainveil",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "v4_world_lore.py"
+   ],
+   "summary": "İlkbahar ayı, 30 gün."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "cal_07",
+   "kind": "calendar",
+   "name": "Highbell",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "v4_world_lore.py"
+   ],
+   "summary": "Yaz ayı, 30 gün."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "cal_08",
+   "kind": "calendar",
+   "name": "Sunbrand",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "v4_world_lore.py"
+   ],
+   "summary": "Yaz ayı, 30 gün."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "cal_09",
+   "kind": "calendar",
+   "name": "Dustreach",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "v4_world_lore.py"
+   ],
+   "summary": "Yaz ayı, 30 gün."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "cal_10",
+   "kind": "calendar",
+   "name": "Reapfall",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "v4_world_lore.py"
+   ],
+   "summary": "Sonbahar ayı, 30 gün."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "cal_11",
+   "kind": "calendar",
+   "name": "Mistward",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "v4_world_lore.py"
+   ],
+   "summary": "Sonbahar ayı, 30 gün."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "cal_12",
+   "kind": "calendar",
+   "name": "Saltwind",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "v4_world_lore.py"
+   ],
+   "summary": "Sonbahar ayı, 30 gün."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "cosmos_ael",
+   "kind": "cosmos",
+   "name": "Ael",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Gökteki beyaz ay."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "cosmos_veyra",
+   "kind": "cosmos",
+   "name": "Veyra",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Gökteki altın ay; 1328 yıl önce parçalandı."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "cur_chime",
+   "kind": "currency",
+   "name": "chime",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "En küçük para birimi."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "cur_mark",
+   "kind": "currency",
+   "name": "mark",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "1 mark = 10 chime."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "cur_sovrel",
+   "kind": "currency",
+   "name": "sovrel",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "1 sovrel = 10 mark."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "era_ayrilik",
+   "kind": "era",
+   "name": "Ayrılık Çağı",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "915–1246: isyanlar ve bağımsızlık."
+  },
+  {
+   "aliases": [
+    "Kırılma"
+   ],
+   "canon": "hard",
+   "id": "era_kirilma",
+   "kind": "era",
+   "name": "Büyük Kırılma",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Yıl 0, Veyra'nın parçalanması."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "era_kuller",
+   "kind": "era",
+   "name": "Küller Çağı",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "1–287: yerleşimler ve yeni büyü gelenekleri."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "era_sessiz",
+   "kind": "era",
+   "name": "Sessiz Çağ",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Kırılma öncesi, birden fazla kayıp uygarlık."
+  },
+  {
+   "aliases": [
+    "Solan Taçlar"
+   ],
+   "canon": "hard",
+   "id": "era_solan",
+   "kind": "era",
+   "name": "Solan Taçlar Çağı",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "1247'de başladı; 1328 KS bu çağın 82. yılı."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "era_taclar",
+   "kind": "era",
+   "name": "Taçlar Çağı",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "288–914: krallıklar, ticaret, imparatorluk."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "fac_cevap_bekleyenler",
+   "kind": "faction",
+   "name": "Cevap Bekleyenler",
+   "region": "Skarvheim",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Stillgard manastırının tarikatı."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "fac_draskeld",
+   "kind": "faction",
+   "name": "Draskeld Loncası",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Sözleşmeli asker loncası."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "fac_kesikler",
+   "kind": "faction",
+   "name": "Kesikler",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Longquiet'te karşı gösteri yapan topluluk."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "fac_olu_tasiyicilari",
+   "kind": "faction",
+   "name": "Ölü Taşıyıcıları",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Threnn'de Hollowtide'ı taşıyan taşıyıcılar."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "fac_soy_taniklari",
+   "kind": "faction",
+   "name": "Soy Tanıkları",
+   "region": "Veradan",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Aurelion arşivlerinin tanıkları."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "fac_tuz",
+   "kind": "faction",
+   "name": "Tuz Ortaklığı",
+   "region": "Veradan",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Saltholm tuz ocaklarını ve Korvath borç defterlerini elinde tutan ortaklık."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "faith_altin_tac",
+   "kind": "faith",
+   "name": "Altın Taç Kilisesi",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Tanrıların sınamak için sustuğunu öğretir."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "faith_atalar",
+   "kind": "faith",
+   "name": "Ataların Yemini",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Ölülerin yaşayanları izlediğini söyler."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "faith_kokler",
+   "kind": "faith",
+   "name": "Köklerin Öğretisi",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Doğayı daha eski ve kutsal görür."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "faith_sessiz_yol",
+   "kind": "faith",
+   "name": "Sessiz Yol",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Kişinin kendi kaderinden sorumlu olduğunu savunur."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "faith_yildiz",
+   "kind": "faith",
+   "name": "Yıldız Gözlemcileri",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Gerçekleri gökte arar."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "fest_hollowtide",
+   "kind": "festival",
+   "name": "Hollowtide",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "v4_world_lore.py"
+   ],
+   "summary": "Mistward ayı, Threnn · Ölü Taşıyıcıları. Ölüler gecesi; taşıyıcı tabusu o gece gevşer ve taşıyıcılara yemek verilir."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "fest_longquiet",
+   "kind": "festival",
+   "name": "Longquiet",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "v4_world_lore.py"
+   ],
+   "summary": "Deephearth ayı, Stillgard · Cevap Bekleyenler. Yedi gün sessizlik ve oruç; Kesikler karşı gösteri yapar."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "fest_sealfast",
+   "kind": "festival",
+   "name": "Sealfast",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "v4_world_lore.py"
+   ],
+   "summary": "Seedturn ayı, Aurelion · Soy Tanıkları. Yıllık tasdik; tüm kayıtlar yenilenir; kuyruklar, rüşvet ve sahte belgeler artar."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "fest_tollrest",
+   "kind": "festival",
+   "name": "Tollrest",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "v4_world_lore.py"
+   ],
+   "summary": "Sunbrand ayı, Korvath. Bir gün çanlar susar, kapılar ücretsiz açılır; Crest ve Sump birbirine şaka yapar."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "loc_ashkeld",
+   "kind": "place",
+   "name": "Ashkeld",
+   "region": "Drael",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Drael'in yıkık eski başkenti."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "loc_astravel",
+   "kind": "place",
+   "name": "Astravel",
+   "region": "Asterion",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Asterion'un merkezi; Halcyon Collegium burada."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "loc_aurelion",
+   "kind": "place",
+   "name": "Aurelion",
+   "region": "Veradan",
+   "reveal": "public",
+   "sources": [
+    "CANON.md",
+    "v4_world_lore.py"
+   ],
+   "summary": "Veradan'ın siyasi merkezi, iç kesimde; Soy Tanıkları arşivleri ve Sealfast tasdikleri."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "loc_caelmont",
+   "kind": "place",
+   "name": "Caelmont",
+   "region": "Veradan",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Aurelion'daki taht kalesi ve saray semti; ayrı şehir değil."
+  },
+  {
+   "aliases": [
+    "Yüksek Crest"
+   ],
+   "canon": "hard",
+   "id": "loc_crest",
+   "kind": "place",
+   "name": "Crest",
+   "region": "Veradan",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Korvath'ın yüksek üst semti."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "loc_draskeld",
+   "kind": "place",
+   "name": "Draskeld",
+   "region": "Wetholt Sırtı",
+   "reveal": "public",
+   "sources": [
+    "CANON.md",
+    "v4_world_lore.py"
+   ],
+   "summary": "Sözleşmeli asker loncasının yağmurlu sırttaki taş kalesi; imzası yağmur ve zincir halkaları."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "loc_frelle",
+   "kind": "place",
+   "name": "Frelle Vadisi",
+   "region": "Veradan",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Veradan'da buğday vadisi."
+  },
+  {
+   "aliases": [
+    "Halcyon",
+    "Halcyon Collegium"
+   ],
+   "canon": "hard",
+   "id": "loc_halcyon",
+   "kind": "place",
+   "name": "Astravel · Halcyon Collegium",
+   "region": "Asterion",
+   "reveal": "public",
+   "sources": [
+    "CANON.md",
+    "v4_world_lore.py"
+   ],
+   "summary": "Astravel'deki akademi; Collegium kürsüleri ve kayıtlı büyü araştırmaları."
+  },
+  {
+   "aliases": [
+    "Hallwyn"
+   ],
+   "canon": "hard",
+   "id": "loc_hallwyn",
+   "kind": "place",
+   "name": "Hallwyn Manastırı",
+   "region": "Veradan",
+   "reveal": "public",
+   "sources": [
+    "CANON.md",
+    "v4_world_lore.py"
+   ],
+   "summary": "Korvath'a yarım günlük yolda, ölmek üzere olanları ve yolcuyu kabul eden manastır."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "loc_hollowmere",
+   "kind": "place",
+   "name": "Hollowmere",
+   "region": "Veradan",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Veradan'da bir köy."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "loc_hollowspire",
+   "kind": "place",
+   "name": "Hollowspire",
+   "region": "Drael",
+   "reveal": "public",
+   "sources": [
+    "CANON.md",
+    "v4_world_lore.py"
+   ],
+   "summary": "Eski dünyanın rüzgârla oyulmuş kulesi ve çevresindeki kül düzlükleri."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "loc_hrafnvik",
+   "kind": "place",
+   "name": "Hrafnvik",
+   "region": "Skarvheim",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Skarvheim'ın dağ kalesi, klan meclisinin merkezi."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "loc_korvath",
+   "kind": "place",
+   "name": "Korvath",
+   "region": "Veradan",
+   "reveal": "public",
+   "sources": [
+    "CANON.md",
+    "v4_world_lore.py"
+   ],
+   "summary": "Güneybatı kıyı limanı; yüksek Crest ile sisli alt Slips ve Sump arasında asılı, çanlarıyla ünlü geçiş kenti."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "loc_lethariel",
+   "kind": "place",
+   "name": "Lethariel",
+   "region": "Caerwen",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Caerwen'in ormanında halklar meclisinin merkezi."
+  },
+  {
+   "aliases": [
+    "Lyrae"
+   ],
+   "canon": "soft",
+   "id": "loc_lyrae",
+   "kind": "place",
+   "name": "Lyrae Panayırı",
+   "region": "Veradan",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Gezici panayır."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "loc_marhaal",
+   "kind": "place",
+   "name": "Marhaal",
+   "region": "Mirzahar",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Mirzahar'ın merkezi, Altın Limanlar."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "loc_marrowfen",
+   "kind": "place",
+   "name": "Marrowfen",
+   "region": "Veradan",
+   "reveal": "public",
+   "sources": [
+    "CANON.md",
+    "v4_world_lore.py"
+   ],
+   "summary": "Korvath'a bir günlük yolda bataklık kıyısı balıkçı ve kömürcü köyü; sazlık geçitleri ve sisli iskeleler."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "loc_saltholm",
+   "kind": "place",
+   "name": "Saltholm",
+   "region": "Veradan",
+   "reveal": "public",
+   "sources": [
+    "CANON.md",
+    "v4_world_lore.py"
+   ],
+   "summary": "Korvath'a dört saatlik yolda, Tuz Ortaklığı'nın vinç kuleleri ve tuz ocakları."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "loc_slips",
+   "kind": "place",
+   "name": "Slips",
+   "region": "Veradan",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Korvath'ın sisli alt semti."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "loc_stillgard",
+   "kind": "place",
+   "name": "Stillgard",
+   "region": "Skarvheim",
+   "reveal": "public",
+   "sources": [
+    "CANON.md",
+    "v4_world_lore.py"
+   ],
+   "summary": "Cevap Bekleyenler manastırı; kışın Longquiet sessizliği."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "loc_sump",
+   "kind": "place",
+   "name": "Sump",
+   "region": "Veradan",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Korvath'ın sisli alt semti; Sump borçlarının çoğu Severin Vask'ın defterine yazılıdır."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "loc_threnn",
+   "kind": "place",
+   "name": "Threnn",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Hollowtide'ın kutlandığı yer."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "loc_tolmund",
+   "kind": "place",
+   "name": "Tolmund",
+   "region": "Skarvheim",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Skarvheim'ın kış ambarı şehri."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "loc_tuz_suluk",
+   "kind": "place",
+   "name": "tuz sülüğü galerisi",
+   "region": "Veradan",
+   "reveal": "clue",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Saltholm'un en derin galerisi."
+  },
+  {
+   "aliases": [
+    "Wetholt"
+   ],
+   "canon": "hard",
+   "id": "loc_wetholt",
+   "kind": "place",
+   "name": "Wetholt Sırtı",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Draskeld'in üzerinde durduğu yağmurlu sırt."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "loc_zincir_mahzeni",
+   "kind": "place",
+   "name": "Zincir Mahzeni",
+   "region": "Veradan",
+   "reveal": "clue",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Draskeld'in altındaki hücreler."
+  },
+  {
+   "aliases": [
+    "yoldaş"
+   ],
+   "canon": "soft",
+   "id": "npc_companion_darius",
+   "kind": "npc",
+   "name": "Darius",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "player_intent.py"
+   ],
+   "summary": "Sahne kişisi (Karanlık Geçit provası)."
+  },
+  {
+   "aliases": [
+    "Esker"
+   ],
+   "canon": "soft",
+   "id": "npc_corwin_thaxter",
+   "kind": "npc",
+   "name": "Corwin Thaxter",
+   "region": "Veradan",
+   "reveal": "clue",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Adını sildirip Slips'te takma adla yaşıyor."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_dagan_darrow",
+   "kind": "npc",
+   "name": "Dagan Darrow",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Ad kanondur."
+  },
+  {
+   "aliases": [
+    "muhafız"
+   ],
+   "canon": "soft",
+   "id": "npc_guard_selma",
+   "kind": "npc",
+   "name": "Selma",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "player_intent.py"
+   ],
+   "summary": "Sahne kişisi (Karanlık Geçit provası)."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_hargate",
+   "kind": "npc",
+   "name": "Hargate",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Ad kanondur."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_ivar_brek",
+   "kind": "npc",
+   "name": "Ivar Brek",
+   "region": "Skarvheim",
+   "reveal": "clue",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Skarvheim'ın kuzey adalarından."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_kelm_borric",
+   "kind": "npc",
+   "name": "Kelm Borric",
+   "region": "Veradan",
+   "reveal": "clue",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Saltholm borçlu kampının kâhyası."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_maro_ashek",
+   "kind": "npc",
+   "name": "Maro Ashek",
+   "region": "Drael",
+   "reveal": "clue",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Drael kökenli."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_maud_greer",
+   "kind": "npc",
+   "name": "Maud Greer",
+   "region": "Veradan",
+   "reveal": "clue",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Draskeld'in sözleşme arşivcisi ve duruşma hakemi."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_odd_brennick",
+   "kind": "npc",
+   "name": "Odd Brennick",
+   "region": "Skarvheim",
+   "reveal": "clue",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Skarvheim'ın kuzey adalarından."
+  },
+  {
+   "aliases": [
+    "haydud",
+    "hedef",
+    "silahlı haydut"
+   ],
+   "canon": "soft",
+   "id": "npc_opponent_bandit",
+   "kind": "npc",
+   "name": "Haydut",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "player_intent.py"
+   ],
+   "summary": "Sahne kişisi (Karanlık Geçit provası)."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_oren_vask",
+   "kind": "npc",
+   "name": "Oren Vask",
+   "region": "Veradan",
+   "reveal": "clue",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Vask hanesinin başı."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "npc_orrell",
+   "kind": "npc",
+   "name": "Orrell",
+   "region": "Veradan",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Tuz Ortaklığı delegesi."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "npc_orrin_pike",
+   "kind": "npc",
+   "name": "Orrin Pike",
+   "region": "Veradan",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Korvath kapı çancısı; ilk konuşulan kişi."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_osk_brandt",
+   "kind": "npc",
+   "name": "Osk Brandt",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Ad kanondur."
+  },
+  {
+   "aliases": [
+    "Vask"
+   ],
+   "canon": "hard",
+   "id": "npc_severin_vask",
+   "kind": "npc",
+   "name": "Severin Vask",
+   "region": "Veradan",
+   "reveal": "public",
+   "sources": [
+    "CANON.md",
+    "NPC_PROFILES.json"
+   ],
+   "summary": "Tuz Ortaklığı'nın Defter Ustası, Korvath Crest'inde Vask hanesinden; borç defterlerini tutar."
+  },
+  {
+   "aliases": [
+    "işçi"
+   ],
+   "canon": "soft",
+   "id": "npc_worker_mill",
+   "kind": "npc",
+   "name": "Değirmen işçisi",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "player_intent.py"
+   ],
+   "summary": "Sahne kişisi (Karanlık Geçit provası)."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "people_ashkin",
+   "kind": "people",
+   "name": "Ashkin",
+   "region": "Drael",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Drael'in eski ailelerinden gelen insan soyu; \"cinder-born\" onlara söylenen hakarettir."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "reg_asterion",
+   "kind": "region",
+   "name": "Asterion",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Doğu: akademiler, gözlemevleri, soylular."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "reg_caerwen",
+   "kind": "region",
+   "name": "Caerwen",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Batının kadim ormanları, halklar meclisi."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "reg_drael",
+   "kind": "region",
+   "name": "Drael",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Güneydoğu: savaş lordları, kalıntılar, kül soyu Ashkin'in yurdu."
+  },
+  {
+   "aliases": [
+    "Altın Limanlar"
+   ],
+   "canon": "hard",
+   "id": "reg_mirzahar",
+   "kind": "region",
+   "name": "Mirzahar",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Güneyin ticaret konseyleri ve limanları."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "reg_skarvheim",
+   "kind": "region",
+   "name": "Skarvheim",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Kuzeyin dağ kaleleri, demirci ve balıkçı adaları, klan meclisi."
+  },
+  {
+   "aliases": [],
+   "canon": "hard",
+   "id": "reg_veradan",
+   "kind": "region",
+   "name": "Veradan",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Siyasi merkez: ordu, bürokrasi, taht. Coğrafi olarak batı-güneybatı kıyı ve iç kesim."
+  },
+  {
+   "aliases": [
+    "KS"
+   ],
+   "canon": "hard",
+   "id": "term_ks",
+   "kind": "term",
+   "name": "Kırılma Sonrası",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Yıl sayımı: Büyük Kırılma'dan sonraki yıllar."
+  }
+ ],
+ "era": "Solan Taçlar Çağı",
+ "retired_terms": 6,
+ "secret_terms": 15,
+ "sources": {
+  "CANON.md": "30693db49b6d",
+  "NPC_PROFILES.json": "d86d6a389972",
+  "PUBLIC_LORE.md": "572d1c31c257",
+  "v4_world_lore.py": "3583e6fb3309"
+ },
+ "world": "vaelthar",
+ "world_version": "1328KS-7a16a272f9ab",
+ "year": 1328
+}

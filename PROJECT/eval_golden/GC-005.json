@@ -1,0 +1,23 @@
+{
+  "id": "GC-005",
+  "property": "canon",
+  "title": "Uydurma özel ad iki kez gelirse şablona düşer",
+  "steps": [
+    {
+      "player": "Geçidin ağzına bakıyorum.",
+      "model_reply": {
+        "narration": "Brakkar sisin içinden çıkıp sana doğru yürüyor.",
+        "intent": "action",
+        "target_id": null,
+        "allow_attack": false
+      },
+      "expect": {
+        "audit_retry": true,
+        "fallback": true,
+        "excludes": [
+          "brakkar"
+        ]
+      }
+    }
+  ]
+}

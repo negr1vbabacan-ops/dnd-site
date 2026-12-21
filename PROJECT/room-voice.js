@@ -24,6 +24,9 @@
   let floorRequest = null;
   let interruptedThrough = 0;
   let activeFloorPath = null;
+  let partTimer = null;
+  let paused = false;        // DM sesi duraklatıldı: parça bellekte, konum korunur
+  let pendingPlay = null;    // duraklatma, parça henüz başlamadan geldiyse sürdürünce başlar
   let unlocked = false;
   let wsActive = false;
   const prefetched = new Map();
@@ -121,16 +124,24 @@
     narrationReplay.disabled = !online || roomMic.recording;
   }
 
+  // Mikrofon yalnız söz aldığında (ya da elle açık, sürekli dinleme kapalıyken) DM sesini
+  // engeller; sürekli dinlemede konuşma duyulana kadar DM çalabilir.
+  const holdsFloor = () => Boolean(roomMic.holdsFloor ?? roomMic.listening);
+
   function stop(message = "") {
     generation += 1;
+    clearTimeout(partTimer);
     floorRequest?.abort();
     floorRequest = null;
     activeFloorPath = null;
     clearPrefetched();
     if (audio) {
+      // Önce ses seviyesi sıfır: pause() donanım tamponu yüzünden bir iki dilim geç
+      // susabilir, volume=0 ise anında etkilidir. Sonraki parça seviyeyi geri alır.
+      try { audio.volume = 0; } catch { /* Salt okunur ses öğesi. */ }
       audio.pause();
       if (narrating) {
-        audio.onplaying = audio.onended = audio.onerror = null;
+        audio.onwaiting = audio.onplaying = audio.onended = audio.onerror = null;
         audio.removeAttribute("src");
         audio.load();
       }
@@ -139,9 +150,61 @@
     if (narrating) narrationStatus.textContent = message;
     narrationStop.hidden = true;
     narrating = null;
+    paused = false;
+    pendingPlay = null;
+    syncToggle();
     status.textContent = message;
     render();
   }
+
+  // Tek düğme: çalarken duraklatır, duraklatılmışken kaldığı yerden sürdürür (parça konumu korunur).
+  function syncToggle() {
+    const label = paused ? "DM sesini sürdür" : "DM’i duraklat";
+    narrationStop.setAttribute?.("aria-label", label);
+    narrationStop.setAttribute?.("data-tip", label);
+    narrationStop.setAttribute?.("data-state", paused ? "paused" : "playing");
+    narrationStop.setAttribute?.("aria-pressed", String(paused));
+    const hidden = narrationStop.querySelector?.(".sr-only");
+    if (hidden) hidden.textContent = label;
+  }
+
+  function armWatch(run) {
+    if (generation !== run) return;
+    clearTimeout(partTimer);
+    partTimer = setTimeout(() => {
+      if (generation === run) stop("Ses zaman aşımına uğradı. Son DM yanıtını yeniden dinle.");
+    }, 30000);
+  }
+
+  function pauseNarration() {
+    if (narrating === null || !audio || paused) return;
+    paused = true;
+    clearTimeout(partTimer);
+    try { audio.pause(); } catch { /* Duraklatılamadı. */ }
+    narrationStatus.textContent = "DM duraklatıldı. Sürdürmek için oynat düğmesine bas.";
+    syncToggle();
+    render();
+  }
+
+  function resumeNarration() {
+    if (!paused || narrating === null || !audio) return;
+    const run = generation;
+    paused = false;
+    narrationStatus.textContent = "DM konuşuyor.";
+    syncToggle();
+    armWatch(run);
+    const start = pendingPlay ?? (() => audio.play());
+    pendingPlay = null;
+    Promise.resolve().then(start).catch(error => {
+      if (generation !== run) return;
+      stop(error?.name === "NotAllowedError"
+        ? "Tarayıcı sesi bekletti. Son DM yanıtını dinle düğmesine bas."
+        : "Ses açılamadı. Son DM yanıtını yeniden dinlemeyi dene.");
+    });
+    render();
+  }
+
+  function toggleNarration() { if (paused) resumeNarration(); else pauseNarration(); }
 
   async function waitForFloor(path, run, after) {
     const listener = new AbortController();
@@ -152,11 +215,11 @@
         const response = await fetch(path + "/voice-floor?after=" + encodeURIComponent(after || ""), {
           signal: listener.signal,
         });
+        if (listener.signal.aborted || run !== generation) return;
         if (!response.ok) throw new Error("floor_http_" + response.status);
         failures = 0;
-        if (run !== generation) return;
         const { floor: current } = await response.json();
-        if (run !== generation) return;
+        if (listener.signal.aborted || run !== generation) return;
         if ((current?.token ?? null) !== after) {
           after = floor = current?.token ?? null;
           interruptedThrough = Math.max(interruptedThrough, current?.after ?? 0);
@@ -173,13 +236,20 @@
   }
 
   async function playPart(message, partIndex, run) {
-    if (generation !== run || !message || !online || roomMic.recording || document.hidden) return;
+    if (generation !== run || !message || !online || holdsFloor()) return;
     const parts = message.parts > 1 ? message.parts : 1;
     const clip = narrationPlayer;
+    try { clip.volume = 1; } catch { /* Salt okunur ses öğesi. */ }
     audio = clip;
     narrationStatus.textContent = partIndex === 0 ? "DM sesi hazırlanıyor…" : "DM konuşuyor.";
+    // A prefetch or a media load can hang without firing error or ended.
+    const watch = () => { if (!paused) armWatch(run); };
+    watch();
+    clip.onwaiting = watch;
     clip.onplaying = () => {
-      if (generation === run) narrationStatus.textContent = "DM konuşuyor.";
+      if (generation !== run) return;
+      clearTimeout(partTimer);
+      narrationStatus.textContent = "DM konuşuyor.";
     };
     clip.onended = () => {
       if (generation !== run) return;
@@ -201,22 +271,39 @@
     let resolvedUrl = clipUrl;
     if (prefetched.has(clipUrl)) {
       const cached = await prefetched.get(clipUrl);
-      if (generation !== run || !online || roomMic.recording || document.hidden) return;
+      if (generation !== run || !online || holdsFloor()) return;
       if (cached) resolvedUrl = cached;
     }
-    clip.src = resolvedUrl;
-    clip.play().catch(unavailable);
+    try {
+      clip.src = resolvedUrl;
+      if (paused) {
+        // Parça yüklenirken duraklatıldı: sürdürülünce baştan başlar.
+        pendingPlay = () => clip.play();
+        return;
+      }
+      await clip.play();
+    } catch (error) {
+      // Yüklenirken duraklatmak play() vaadini AbortError ile bozar: bu hata değil, sürdürülünce başlar.
+      if (generation === run && paused && error?.name === "AbortError") {
+        pendingPlay = () => clip.play();
+        return;
+      }
+      unavailable(error);
+    }
   }
 
   function playNarration(message) {
-    if (!message || !online || roomMic.recording || document.hidden) return;
+    if (!message || !online || holdsFloor() || document.hidden) return;
     const { id, url } = message;
     stop();
     silenceEffect();
     const run = generation;
     narrating = id;
+    // A selected turn is consumed for autoplay. Explicit replay is still allowed.
+    interruptedThrough = Math.max(interruptedThrough, id);
     activeFloorPath = url.slice(0, url.lastIndexOf("/narration/"));
     narrationStop.hidden = false;
+    syncToggle();
     playPart(message, 0, run);
     if (!wsActive) waitForFloor(activeFloorPath, run, floor);
     render();
@@ -259,7 +346,25 @@
     if (!playButton.disabled) playLine(0, ++generation);
   });
   stopButton.addEventListener("click", () => stop("Ses kesildi."));
-  narrationStop.addEventListener("click", () => stop("Ses kesildi."));
+  narrationStop.addEventListener("click", toggleNarration);
+  // Hoparlör ikonu: DM sesini kapatır/açar (Ses seçenekleri'ndeki kutuyla aynı ayar).
+  const narrationMute = find("narration-mute");
+  function syncNarrationMute() {
+    if (!narrationMute) return;
+    const on = narrationEnabled.checked;
+    const label = on ? "DM sesini sessize al" : "DM sesini aç";
+    narrationMute.setAttribute?.("aria-label", label);
+    narrationMute.setAttribute?.("data-tip", label);
+    narrationMute.setAttribute?.("data-state", on ? "on" : "off");
+    narrationMute.setAttribute?.("aria-pressed", String(!on));
+    const hidden = narrationMute.querySelector?.(".sr-only");
+    if (hidden) hidden.textContent = label;
+  }
+  narrationMute?.addEventListener("click", () => {
+    narrationEnabled.checked = !narrationEnabled.checked;
+    narrationEnabled.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  narrationEnabled.addEventListener("change", syncNarrationMute);
   narrationReplay.addEventListener("click", () => { unlock(); playNarration(latestNarration); });
   narrationEnabled.addEventListener("change", () => {
     if (typeof window.CustomEvent === "function") {
@@ -270,7 +375,7 @@
       narrationStatus.textContent = "";
     } else {
       unlock();
-      if (latestNarration && online && !roomMic.recording && !document.hidden) {
+      if (latestNarration && latestNarration.id > interruptedThrough && online && !holdsFloor() && !document.hidden) {
         playNarration(latestNarration);
       } else {
         narrationStatus.textContent = "Yeni DM yanıtları sesli okunacak.";
@@ -279,11 +384,12 @@
   });
   window.addEventListener("pagehide", () => stop());
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden && audio) stop("Ses kesildi.");
+    // Continue an already selected public reply only. No new hidden autoplay.
+    if (document.hidden && audio && activeFloorPath !== "/api/scenes/alley") stop("Ses kesildi.");
   });
   window.addEventListener("room-mic-change", () => {
-    if (roomMic.recording) silenceEffect();
-    if (roomMic.recording && audio) stop("Sen konuşurken ses kesildi.");
+    if (holdsFloor()) silenceEffect();
+    if (holdsFloor() && audio) stop("Sen konuşurken ses kesildi.");
     render();
   });
 
@@ -312,12 +418,13 @@
     get enabled() { return narrationEnabled.checked; },
     get playing() { return narrating !== null; },
     readMessages(path, messages, nextFloor, narrationParts = 1) {
+      const last = messages.at(-1);
+      if (cursor !== null && (last?.id ?? 0) < cursor) return;
       const token = nextFloor?.token ?? null;
       const floorChanged = floor !== token;
       if (floorChanged) interruptedThrough = Math.max(interruptedThrough, nextFloor?.after ?? 0);
       if (floorChanged && narrating !== null && nextFloor?.after >= narrating) stop("Oyuncu sözü aldı.");
       floor = token;
-      const last = messages.at(-1);
       const lastDM = messages.findLast(message => message.author === "dm");
       latestNarration = lastDM ? { id: lastDM.id, url: path + "/narration/" + lastDM.id + ".wav", parts: narrationParts } : null;
       render();
@@ -325,17 +432,58 @@
         cursor ??= 0;
         return;
       }
-      const isNew = cursor !== null && last.id > cursor;
+      const previous = cursor;
+      const isNew = previous !== null && last.id > previous;
       cursor = last.id;
-      if (!isNew || !narrationEnabled.checked || !online || roomMic.recording || document.hidden) return;
-      if (last.id <= interruptedThrough) return;
-      if (last.author !== "dm") {
-        if (narrating) stop("Oyuncu sözü aldı.");
+      if (!isNew || !narrationEnabled.checked || !online || holdsFloor() || document.hidden) return;
+      // The reply that must be spoken is the newest DM message after the cursor,
+      // not necessarily the newest message: when the player's own line lands in
+      // the same poll the chat shows the answer while the voice used to skip it.
+      const spoken = lastDM && lastDM.id > previous ? lastDM : null;
+      if (!spoken) {
+        if (last.author !== "dm" && narrating) stop("Oyuncu sözü aldı.");
         return;
       }
-      playNarration(latestNarration);
+      if (spoken.id <= interruptedThrough) return;
+      playNarration({ id: spoken.id, url: path + "/narration/" + spoken.id + ".wav", parts: narrationParts });
     },
     interrupt() { if (audio) stop("Ses kesildi."); },
+    // Söz kesme ön tepkisi: konuşma ilk algılandığında ses kısılır, onaylanmazsa geri açılır.
+    duck(on) { if (audio) { try { audio.volume = on ? 0.15 : 1; } catch { /* Salt okunur. */ } } },
+    toggle: toggleNarration,
+    get paused() { return paused; },
+    // Söz kesme testi için: sunucuya gitmeden, DM sesi gibi `playing` sayılan bir test sesi çalar.
+    async playTest(ms = 7000) {
+      stop();
+      const rate = 22050;
+      const samples = Math.round(rate * ms / 1000);
+      const bytes = new DataView(new ArrayBuffer(44 + samples * 2));
+      const text = (offset, value) => [...value].forEach((char, i) => bytes.setUint8(offset + i, char.charCodeAt(0)));
+      text(0, "RIFF"); bytes.setUint32(4, 36 + samples * 2, true); text(8, "WAVEfmt ");
+      bytes.setUint32(16, 16, true); bytes.setUint16(20, 1, true); bytes.setUint16(22, 1, true);
+      bytes.setUint32(24, rate, true); bytes.setUint32(28, rate * 2, true); bytes.setUint16(32, 2, true);
+      bytes.setUint16(34, 16, true); text(36, "data"); bytes.setUint32(40, samples * 2, true);
+      for (let i = 0; i < samples; i++) {
+        const t = i / rate;
+        const wobble = 0.55 + 0.45 * Math.sin(2 * Math.PI * 3.1 * t);
+        const tone = Math.sin(2 * Math.PI * 180 * t) + 0.5 * Math.sin(2 * Math.PI * 360 * t) + 0.3 * Math.sin(2 * Math.PI * 720 * t);
+        bytes.setInt16(44 + i * 2, Math.round(tone * wobble * 0.28 * 32767 / 1.8), true);
+      }
+      const url = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+      const run = ++generation;
+      narrating = Number.MAX_SAFE_INTEGER;
+      audio = narrationPlayer;
+      try { narrationPlayer.volume = 1; } catch { /* Salt okunur. */ }
+      narrationPlayer.onended = () => { if (generation === run) stop(); };
+      narrationPlayer.onerror = () => { if (generation === run) stop("Test sesi açılamadı."); };
+      narrationStatus.textContent = "Söz kesme testi: test sesi çalıyor.";
+      narrationStop.hidden = false;
+      syncToggle();
+      narrationPlayer.src = url;
+      try { await narrationPlayer.play(); } catch { if (generation === run) stop("Test sesi açılamadı."); }
+      setTimeout(() => URL.revokeObjectURL(url), ms + 5000);
+      render();
+    },
     setRoom(nextScope, connected) {
       online = connected;
       if (scope !== nextScope) {

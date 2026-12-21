@@ -1,254 +1,719 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="tr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Vaelthar · Oyun Masası</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/room.css">
   <script defer src="/room-mic.js"></script>
   <script defer src="/room-voice.js"></script>
+  <script defer src="/room-journal.js"></script>
+  <script defer src="/room-creator-data.js"></script>
+  <script defer src="/room-lobby.js"></script>
+  <script defer src="/room-creator.js"></script>
+  <script defer src="/room-dm.js"></script>
+  <script defer src="/room-reference.js"></script>
+  <script defer src="/room-prose.js"></script>
+  <script defer src="/room-dice.js"></script>
+  <script defer src="/room-survey.js"></script>
+  <script defer src="/room-data.js"></script>
   <script defer src="/room.js"></script>
 </head>
 <body>
-  <main>
-    <header class="hero">
-      <h1>Vaelthar</h1>
-      <p>Küllerin Mirası</p>
-    </header>
-    <section class="panel" id="joining" aria-labelledby="menu-title">
+  <div class="scene-canvas" aria-hidden="true"></div>
+  <main class="app">
+    <section class="panel gate" id="joining" aria-labelledby="menu-title">
+      <div class="brand-lockup">
+        <span class="brand-sigil" aria-hidden="true">V</span>
+        <div>
+          <h1 class="brand-name">Vaelthar</h1>
+          <p class="brand-sub">Küllerin Mirası</p>
+        </div>
+      </div>
       <div class="menu-intro">
-        <h2 id="menu-title">Karanlık Geçit</h2>
-        <p>Macera masanı aç veya bir arkadaşının oyununa katıl.</p>
+        <p class="eyebrow">Dört kişilik masa · <span lang="en">AI DM</span></p>
+        <h2 id="menu-title">Küllerin <em>Mirası</em></h2>
+        <p class="lede">Veyra 1328 yıl önce gökte parçalandı; Veradan bugün çözülüyor. Macera masanı kur ya da bir arkadaşının masasına otur.</p>
       </div>
       <p id="menu-feedback" role="status"></p>
       <div class="menu-actions">
         <a class="menu-resume" id="continue-adventure" href="/?play=1" hidden>Kayıtlı maceraya devam et</a>
         <form method="post" action="/?menu=start" id="new-adventure">
-          <button type="submit">Yeni macera başlat</button>
+          <label class="seat-choice" for="seat-count">Masa kaç kişilik?</label>
+          <select id="seat-count" name="seats">
+            <option value="2" selected>2 oyunculu (sen + 1 arkadaş)</option>
+            <option value="3">3 oyunculu (sen + 2 arkadaş)</option>
+            <option value="4">4 oyunculu (sen + 3 arkadaş)</option>
+          </select>
+          <button class="button-primary" type="submit">Yeni macera başlat</button>
         </form>
       </div>
       <form id="join-form" method="post" action="/?menu=join">
         <label for="code">Oda kodu</label>
         <div class="join-row">
-          <input id="code" name="code" type="password" maxlength="128" autocomplete="off" required>
+          <input id="code" name="code" type="text" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ABC-DEF" required>
           <button id="join-button" type="submit">Arkadaşının masasına katıl</button>
         </div>
-        <p>Başka bir cihazdaki kaydına dönmek için kendi dönüş kodunu gir.</p>
+        <p class="hint">Öncünün paylaştığı 6 harfli oda kodunu gir; ilk boş koltuk senin olur. Başka bir cihazdaki kaydına dönmek için kendi dönüş kodunu gir.</p>
       </form>
+      <ul class="home-facts">
+        <li>Kararların hatırlanır</li>
+        <li>Sesle ya da yazarak oyna</li>
+        <li>D&amp;D 5.5e · SRD 5.2.1</li>
+      </ul>
     </section>
-    <section class="panel" id="table" hidden>
-      <div class="table-top">
-        <div id="scene-tabs" class="tabs" aria-label="Sahneler"></div>
-        <a id="main-menu" href="/" hidden>Ana menü</a>
-        <div id="party" aria-label="Oyuncular"></div>
-      </div>
-      <section class="scene" id="scene" aria-labelledby="scene-title">
-        <div class="scene-copy">
-          <p class="subtitle" id="role"></p>
-          <h2 id="scene-title"></h2>
-          <p class="hp" id="hp" hidden></p>
-          <p id="world-clock" hidden></p>
+
+    <section id="table" hidden>
+      <input type="checkbox" id="drawer-toggle" class="drawer-switch" aria-label="Panelleri aç veya kapat">
+
+      <section id="lobby-panel" class="panel lobby" aria-labelledby="lobby-title" hidden>
+        <p id="lobby-first-line" class="lobby-hook">Dünyayı ayakta tutan şey, kimsenin bilmediği bir bedel.</p>
+        <h2 id="lobby-title">Masa toplanıyor</h2>
+        <div id="lobby-code-row" class="join-row" hidden>
+          <label for="lobby-code">Oda kodu</label>
+          <input id="lobby-code" readonly>
+          <button type="button" id="lobby-code-copy">Kopyala</button>
         </div>
-      </section>
-      <section class="narrative" aria-labelledby="narration-heading">
-        <div class="narration-header">
-          <h3 id="narration-heading">DM anlatımı</h3>
-          <span id="speaker-status"></span>
-        </div>
-        <p id="scene-narration"></p>
-        <p id="adventure-status" role="status" hidden></p>
-      </section>
-      <div class="controls" aria-label="Masa kontrolleri">
-      <section class="voice-dock" aria-label="DM’ye konuş">
-        <div class="primary-actions">
-          <button id="mic-start" type="button"><span aria-hidden="true">●</span> Mikrofonu aç</button>
-          <button id="mic-stop" type="button" hidden>Dinlemeyi bitir</button>
-          <button id="mic-cancel" type="button" hidden>İptal</button>
-        </div>
-        <div class="listen-actions">
-          <button id="narration-stop" type="button" hidden>Sesi kes</button>
-          <button id="narration-replay" type="button" hidden>Son DM yanıtını dinle</button>
-        </div>
-        <audio id="narration-player" preload="none" hidden></audio>
-        <details id="writing">
-          <summary>Yazarak katıl</summary>
-          <div class="panel-content">
-          <form id="utterance-form">
-          <label for="utterance-text">DM’ye yaz veya konuş</label>
-          <div class="join-row">
-          <input id="utterance-text" maxlength="400" autocomplete="off" placeholder="Çan, buradan duyulur mu?" required>
-          <select id="channel" aria-label="Konuşma türü">
-          <option value="character">Karakter içi</option>
-          <option value="table">Masa dışı</option>
-          </select>
-          <button id="speak" type="submit">Gönder</button>
-          </div>
-          </form>
-          <form id="table-form">
-          <label for="table-input" id="table-label">Oyuncu hamlesi</label>
-          <div class="join-row">
-          <input id="table-input" maxlength="600" required>
-          <button id="table-send" type="submit">Masaya gönder</button>
-          </div>
-          </form>
-        </div>
-        </details>
-        <details id="sound-options">
-          <summary>Ses seçenekleri</summary>
-          <div class="panel-content">
-          <label><input id="narration-enabled" type="checkbox"> DM sesli yanıt versin</label>
-        </div>
-        </details>
-      </section>
-      <div class="foldouts">
-        <details id="party-panel">
-          <summary>Karakter</summary>
-          <div class="panel-content">
+        <ul id="lobby-seats" class="lobby-seats" aria-label="Koltuklar"></ul>
+        <p id="lobby-count" class="hint"></p>
+        <section id="lobby-mine" class="lobby-mine" aria-labelledby="lobby-mine-title">
           <div>
-            <p id="character-feedback" role="status"></p>
-            <button id="play-preset" type="button" hidden>Hazır karakterle başla</button>
-            <form id="character-create" method="post" action="/" hidden>
-              <h3>Karakter oluştur</h3>
-              <div class="creator-grid">
-                <label>Karakter adı<input name="name" maxlength="36" autocomplete="off" required></label>
-                <label>Tür<select name="species" required></select></label>
-                <label>Sınıf<select name="archetype" required></select></label>
-                <label>Geçmiş<select name="background" required></select></label>
-                <label>Başlangıç ekipmanı<select name="equipment" required></select></label>
+            <p class="eyebrow"><span lang="en">Session 0</span> · Karakterin</p>
+            <h3 id="lobby-mine-title">Karakterini hazırla</h3>
+            <p id="lobby-sheet-summary" class="hint"></p>
+            <ul id="lobby-todo" class="lobby-todo" aria-label="Eksikler"></ul>
+            <p id="lobby-clock" class="hint" hidden></p>
+          </div>
+          <button type="button" id="open-creator" class="button-primary">Karakterini oluştur</button>
+        </section>
+        <div class="lobby-actions">
+          <button type="button" id="lobby-ready" aria-pressed="false">Hazırım</button>
+          <button type="button" id="lobby-start" class="button-primary" hidden disabled>Masayı aç</button>
+          <button type="button" id="lobby-data" data-open-data>Verilerim</button>
+          <button type="button" id="lobby-leave">Masadan ayrıl</button>
+        </div>
+        <div id="lobby-leave-confirm" class="lobby-leave-confirm" role="group" aria-labelledby="lobby-leave-text" hidden>
+          <p id="lobby-leave-text"></p>
+          <button type="button" id="lobby-leave-yes">Evet, ayrıl ve sil</button>
+          <button type="button" id="lobby-leave-no">Vazgeç</button>
+        </div>
+        <p id="lobby-blocker" class="hint"></p>
+        <section id="lobby-bond-round" class="lobby-session-zero" aria-labelledby="lobby-bond-title">
+          <form id="lobby-bond" class="lobby-private">
+            <h3 id="lobby-bond-title">Bond turu · masaya açık</h3>
+            <p id="lobby-bond-hint" class="hint"></p>
+            <label>Soran karakter<select name="asker"></select></label>
+            <label>Soru<select name="question"></select></label>
+            <label>Cevabın<textarea name="answer" maxlength="240" rows="2" required></textarea></label>
+            <button type="submit">Bond'u yaz</button>
+          </form>
+          <ul id="lobby-bonds" class="lobby-bonds" aria-label="Masadaki bond'lar"></ul>
+        </section>
+        <form id="lobby-private" class="lobby-private">
+          <h3>Masa güvenliği · yalnız sen ve DM</h3>
+          <label>Lines (hiç olmayacaklar)<textarea name="lines" maxlength="300" rows="2"></textarea></label>
+          <label>Veils (sahne dışında kalacaklar)<textarea name="veils" maxlength="300" rows="2"></textarea></label>
+          <button type="submit">Notlarımı kaydet</button>
+        </form>
+        <p id="lobby-feedback" role="status"></p>
+      </section>
+
+      <section id="creator" class="creator" aria-labelledby="creator-title" hidden>
+        <header class="creator-head">
+          <div>
+            <p class="eyebrow"><span lang="en">Session 0 · D&amp;D 5.5e (SRD 5.2.1)</span> · 1. seviye</p>
+            <h2 id="creator-title">Karakterini oluştur</h2>
+          </div>
+          <button type="button" id="creator-close" class="creator-close">Lobiye dön</button>
+        </header>
+        <nav class="creator-nav" aria-label="Adımlar"><ol id="creator-nav"></ol></nav>
+        <div id="creator-alert" class="creator-alert" role="alert" hidden></div>
+        <div class="creator-body">
+          <form id="character-create" method="post" action="/" novalidate>
+            <section class="creator-step" data-step="kimlik" data-title="Kimlik ve halk">
+              <h3>Kimsin?</h3>
+              <p class="step-lede">Adını ve halkını seç. Vaelthar'da her halk yaşar: SRD halkları olduğu gibi gelir, nadir ya da kendi uydurduğun halklar kurallarını bir SRD halkından ödünç alır.</p>
+              <details id="pregen-box" class="pregen-box">
+                <summary>Acele mi var? Hazır karakterle başla</summary>
+                <p class="field-hint">Bir karakter seç: ad, halk, class, puanlar ve skill'ler dolar, hook ve kişiliği taslak olarak gelir. Her şeyi sonra değiştirebilirsin; hikâyeni yine sen yazarsın.</p>
+                <div id="pregens" class="choice-grid"></div>
+              </details>
+              <div class="field" data-field="name">
+                <label for="creator-name">Karakter adı</label>
+                <div class="join-row">
+                  <input id="creator-name" name="name" maxlength="36" autocomplete="off" placeholder="ör. Ysra Tuzbilen">
+                  <button type="button" id="creator-random-name">Rastgele ad</button>
+                </div>
               </div>
-              <fieldset>
-                <legend>Özellik puanları <output id="point-budget">27 / 27</output></legend>
-                <div class="creator-grid ability-grid">
-                  <label>Güç<input name="str" type="number" min="8" max="15" value="15" required></label><label>Çeviklik<input name="dex" type="number" min="8" max="15" value="14" required></label><label>Dayanıklılık<input name="con" type="number" min="8" max="15" value="13" required></label><label>Zekâ<input name="int" type="number" min="8" max="15" value="10" required></label><label>Bilgelik<input name="wis" type="number" min="8" max="15" value="12" required></label><label>Karizma<input name="cha" type="number" min="8" max="15" value="8" required></label>
+              <div class="field" data-field="people">
+                <span class="field-label">Halk kaynağı</span>
+                <div id="people-mode" class="choice-grid choice-grid-tight" role="radiogroup" aria-label="Halk kaynağı"></div>
+              </div>
+              <div id="people-custom" class="field-group" hidden>
+                <div class="field" data-field="species_custom">
+                  <span class="field-label" id="people-presets-label">Nadir ve yabancı halklar · birini seç, adını istersen değiştir</span>
+                  <div id="people-presets" class="choice-grid"></div>
+                  <p id="people-rumor" class="creator-note" hidden></p>
+                  <label for="species-custom">Halkının adı</label>
+                  <input id="species-custom" name="species_custom" maxlength="40" autocomplete="off" placeholder="ör. Kedi halkı">
                 </div>
-                <div class="creator-grid">
-                  <label>Geçmiş bonusu +2<select name="boost" required></select></label>
-                  <label>Geçmiş bonusu +1<select name="minor" required></select></label>
+                <div class="field" data-field="species_note">
+                  <label for="species-note">Nasıl görünürler, nasıl yaşarlar? (isteğe bağlı)</label>
+                  <textarea id="species-note" name="species_note" maxlength="300" rows="2"></textarea>
                 </div>
+                <div class="field" id="rarity-field" data-field="species_rarity">
+                  <span class="field-label">Vaelthar'da ne kadar görülür?</span>
+                  <select name="species_rarity" data-cards="rarity">
+                    <option value="yaygın">Yaygın</option><option value="nadir" selected>Nadir</option><option value="çok nadir">Çok nadir</option>
+                  </select>
+                </div>
+                <p class="field-hint">Aşağıdan bu halkın kurallarını ödünç alacağı SRD halkını seç (mekanik temel). Kendi uydurduğun halkı DM ilk sahnede dünyaya yerleştirir.</p>
+              </div>
+              <div class="field" data-field="species">
+                <span class="field-label" id="species-label">Halk</span>
+                <select name="species" data-cards="species"></select>
+              </div>
+              <div class="field" id="lineage-field" data-field="lineage" hidden>
+                <span class="field-label" id="lineage-label">Lineage</span>
+                <select name="lineage" data-cards="lineage"></select>
+              </div>
+              <div class="field" id="size-field" data-field="size" hidden>
+                <span class="field-label">Boy (size)</span>
+                <select name="size" data-cards="size"><option value="Medium">Medium</option><option value="Small">Small</option></select>
+              </div>
+            </section>
+
+            <section class="creator-step" data-step="sinif" data-title="Class ve background" hidden>
+              <h3>Ne yaparsın, nereden geldin?</h3>
+              <div class="field" data-field="archetype">
+                <span class="field-label">Class</span>
+                <select name="archetype" data-cards="class"></select>
+              </div>
+              <div class="field" data-field="background">
+                <span class="field-label">Background</span>
+                <select name="background" data-cards="background"></select>
+                <p id="background-summary" class="creator-note"></p>
+                <p id="background-advice" class="creator-advice" hidden></p>
+              </div>
+              <div class="field" data-field="equipment">
+                <span class="field-label">Başlangıç ekipmanı</span>
+                <select name="equipment" data-cards="equipment"></select>
+              </div>
+            </section>
+
+            <section class="creator-step" data-step="puan" data-title="Ability score" hidden>
+              <h3>Ability score'ların</h3>
+              <p class="step-lede">Yöntemi seç, puanları + / − ile dağıt. Background'ın puanlara bonus verir.</p>
+              <div class="field" data-field="method">
+                <span class="field-label">Yöntem</span>
+                <select name="method" data-cards="method"><option value="point_buy">Point Buy (27)</option><option value="standard_array">Standard Array</option><option value="rolled">4d6 (sunucu atar)</option></select>
+              </div>
+              <div class="budget-row">
+                <button type="button" id="creator-suggest-scores">Class'ıma göre öner</button>
+              </div>
+              <div id="score-strip" class="score-strip" aria-label="Puan özeti" aria-live="polite">
+                <output id="point-budget">27 / 27</output>
+                <span id="score-bonus" class="score-bonus"></span>
+                <span id="score-mods" class="score-mods"></span>
+              </div>
+              <p id="class-advice" class="creator-advice" hidden></p>
+              <p id="rolled-scores" class="creator-note" hidden><button id="roll-scores" type="button">4d6 zarlarını at</button> <output id="rolled-values"></output></p>
+              <div class="ability-grid field" data-field="scores">
+                <label class="ability"><span>STR <small>Güç</small></span><input name="str" type="number" min="8" max="15" value="15"></label>
+                <label class="ability"><span>DEX <small>Çeviklik</small></span><input name="dex" type="number" min="8" max="15" value="14"></label>
+                <label class="ability"><span>CON <small>Dayanıklılık</small></span><input name="con" type="number" min="8" max="15" value="13"></label>
+                <label class="ability"><span>INT <small>Zekâ</small></span><input name="int" type="number" min="8" max="15" value="10"></label>
+                <label class="ability"><span>WIS <small>Bilgelik</small></span><input name="wis" type="number" min="8" max="15" value="12"></label>
+                <label class="ability"><span>CHA <small>Karizma</small></span><input name="cha" type="number" min="8" max="15" value="8"></label>
+              </div>
+              <div class="field" data-field="bonus_mode">
+                <span class="field-label">Background bonusu</span>
+                <select name="bonus_mode" data-cards="bonus_mode"><option value="2-1">+2 / +1</option><option value="1-1-1">+1 / +1 / +1</option></select>
+              </div>
+              <div id="bonus-pair" class="field-pair">
+                <div class="field" data-field="boost"><span class="field-label">+2 alacak ability</span><select name="boost" data-cards="ability"></select></div>
+                <div class="field" data-field="minor"><span class="field-label">+1 alacak ability</span><select name="minor" data-cards="ability"></select></div>
+              </div>
+            </section>
+
+            <section class="creator-step" data-step="beceri" data-title="Skill ve büyüler" hidden>
+              <h3>Neyi iyi yaparsın?</h3>
+              <p id="fixed-skills" class="creator-note"></p>
+              <div class="field" data-field="class_skills">
+                <span class="field-label" id="class-skills-label">Class skill'leri</span>
+                <div id="class-skills" class="skill-pool"></div>
+              </div>
+              <div class="field" id="species-skill-field" data-field="species_skill" hidden>
+                <span class="field-label" id="species-skill-label">Skill</span>
+                <select name="species_skill" data-cards="skill"></select>
+              </div>
+              <div class="field" id="species-feat-field" data-field="species_feat" hidden>
+                <span class="field-label">Versatile: ek origin feat</span>
+                <select name="species_feat" data-cards="feat"></select>
+              </div>
+              <div class="field" data-field="feat_skills">
+                <span class="field-label" id="feat-skills-label" hidden>Skilled: 3 skill</span>
+                <div id="feat-skills" class="skill-pool"></div>
+              </div>
+              <fieldset id="magic-initiate" hidden>
+                <legend lang="en">Magic Initiate</legend>
+                <div id="magic-initiate-lists"></div>
               </fieldset>
-              <button id="save-character" type="submit">Karakteri kaydet</button>
-            </form>
-            <details id="character-sheet" hidden>
-            <summary>Karakter kâğıdı</summary>
-            <dl id="character-stats"></dl>
+            </section>
+          </form>
+
+          <section id="creator-sheet-saved" class="creator-step creator-saved" data-step="kagit" data-title="Karakter kâğıdı" hidden>
+            <h3>Karakter kâğıdın kayıtlı</h3>
+            <p class="step-lede">Ad, halk, sınıf ve puanlar kampanya boyunca sabittir. Hikâyeni, bond'unu, hook'unu ve secret'ını istediğin zaman düzenleyebilirsin.</p>
+            <dl id="creator-sheet-stats" class="summary-list"></dl>
+          </section>
+
+          <form id="lobby-character" novalidate>
+            <section class="creator-step creator-story" data-step="hikaye" data-title="Hikâye" hidden>
+              <h3>Hikâyen</h3>
+              <p class="step-lede">Karakterinin geçmişini acele etmeden yaz. DM bunu okuyarak seni tanır ve uygun anda sahneye taşır. Taslağın bu cihazda kendiliğinden saklanır.</p>
+              <div class="story-layout">
+                <div class="field" data-field="story">
+                  <label for="creator-story">Geçmiş hikâyen</label>
+                  <textarea id="creator-story" name="story" maxlength="6000" rows="16" placeholder="Doğduğum yer, beni büyütenler, kaybettiklerim, neden yola çıktığım…"></textarea>
+                  <p class="story-meta"><output id="story-count">0 kelime · 0 / 6000</output> <span id="story-saved" class="hint"></span></p>
+                  <label class="check"><input type="checkbox" name="story_later" id="story-later"> Hikâyemi sonra yazacağım</label>
+                </div>
+                <aside class="story-prompts">
+                  <p class="field-label">Takılırsan şu sorulara cevap ver</p>
+                  <ul id="story-prompts"></ul>
+                </aside>
+              </div>
+              <div class="field-pair">
+                <div class="field"><label for="trait-look">Görünüş</label><textarea id="trait-look" name="look" maxlength="300" rows="2"></textarea></div>
+                <div class="field"><label for="trait-personality">Kişilik</label><textarea id="trait-personality" name="personality" maxlength="300" rows="2"></textarea></div>
+                <div class="field"><label for="trait-ideal">İdeal · neye inanırsın?</label><textarea id="trait-ideal" name="ideal" maxlength="200" rows="2"></textarea></div>
+                <div class="field"><label for="trait-flaw">Kusur · seni ne zayıflatır?</label><textarea id="trait-flaw" name="flaw" maxlength="200" rows="2"></textarea></div>
+              </div>
+            </section>
+
+            <section class="creator-step" data-step="bag" data-title="Hook, secret ve bond" hidden>
+              <h3>Neden buradasın?</h3>
+              <p class="step-lede">Hook, secret ve bond yalnız sana ve DM'e görünür. Masadakiler yalnız yazıp yazmadığını görür.</p>
+              <div class="field" data-field="hook">
+                <label for="creator-hook">Hook · seni bugün Korvath'a getiren şey (tek cümle, somut)</label>
+                <textarea id="creator-hook" name="hook" maxlength="240" rows="2"></textarea>
+                <details class="ideas"><summary>Hook fikirleri</summary><div id="lobby-hook-suggestions" class="lobby-suggestions"></div></details>
+              </div>
+              <div class="field" data-field="secret">
+                <label for="creator-secret">Secret · kimsenin bilmediği gerçek</label>
+                <textarea id="creator-secret" name="secret" maxlength="240" rows="2"></textarea>
+              </div>
+              <div class="field" data-field="bond_mode">
+                <span class="field-label">Bond ve quest</span>
+                <div id="bond-mode" class="choice-grid choice-grid-tight" role="radiogroup" aria-label="Bond seçeneği"></div>
+              </div>
+              <div id="bond-target-box" class="field" data-field="bond_target" hidden>
+                <span class="field-label">Kiminle? Masadaki karakterler ve güvenli başlangıç NPC'leri</span>
+                <div id="bond-targets" class="choice-grid"></div>
+              </div>
+              <div id="bond-custom-box" class="field" data-field="bond_name" hidden>
+                <label for="bond-name">Kişinin adı ve kim olduğu</label>
+                <input id="bond-name" name="bond_name" maxlength="40" autocomplete="off" placeholder="ör. Ablam Mirela, Sump'ta demirci">
+              </div>
+              <div id="bond-detail-box" class="field-group" hidden>
+                <div class="field" data-field="bond_kind">
+                  <label for="bond-kind">Bond türü · kendi sözlerinle</label>
+                  <input id="bond-kind" name="bond_kind" maxlength="40" autocomplete="off" placeholder="ör. Hayatımı kurtardı">
+                  <div id="bond-kind-ideas" class="chip-row" aria-label="Örnekler"></div>
+                </div>
+                <div class="field" data-field="bond_text">
+                  <label for="bond-text">Bond'u tek cümleyle anlat</label>
+                  <textarea id="bond-text" name="bond_text" maxlength="240" rows="2"></textarea>
+                </div>
+                <div class="field" data-field="bond_quest">
+                  <label for="bond-quest">Quest · ona ne borçlusun ya da onun için ne yapmalısın? (isteğe bağlı)</label>
+                  <textarea id="bond-quest" name="bond_quest" maxlength="240" rows="2"></textarea>
+                </div>
+              </div>
+            </section>
+          </form>
+
+          <section class="creator-step" data-step="ozet" data-title="Özet ve kayıt" hidden>
+            <h3>Son bakış</h3>
+            <p class="step-lede">Her şey yerindeyse kaydet. Ad, halk, sınıf ve puanlar kayıttan sonra değişmez.</p>
+            <dl id="creator-summary" class="summary-list"></dl>
+          </section>
+        </div>
+        <footer class="creator-foot">
+          <button type="button" id="creator-back">Geri</button>
+          <p id="character-feedback" role="status"></p>
+          <button type="button" id="creator-next" class="button-primary">İleri</button>
+          <button type="button" id="save-character" class="button-primary" hidden>Karakteri kaydet</button>
+        </footer>
+      </section>
+
+      <details id="dm-board" class="panel dm-board" open hidden>
+        <summary>
+          <span class="dm-board-title">DM ekranı · Session 0</span>
+          <span id="dm-board-phase" class="dm-note"></span>
+        </summary>
+        <p class="hint">Bu ekranı yalnız sen görürsün. Oyuncu kendi clock'unun yalnız adını ve dolu dilimlerini görür; nedeni sende kalır.</p>
+        <div id="dm-board-seats" class="dm-board-seats"></div>
+        <div class="dm-board-table">
+          <section aria-labelledby="dm-bonds-title">
+            <h3 id="dm-bonds-title">Bond'lar · masaya açık</h3>
+            <ul id="dm-board-bonds" class="lobby-bonds"></ul>
+          </section>
+          <section aria-labelledby="dm-safety-title">
+            <h3 id="dm-safety-title">Masa güvenliği · isimsiz</h3>
+            <ul id="dm-board-safety" class="dm-safety"></ul>
+          </section>
+        </div>
+        <p id="dm-board-feedback" role="status"></p>
+      </details>
+
+      <details id="dm-reference" class="panel dm-board dm-reference" hidden>
+        <summary>
+          <span class="dm-board-title">DM başvurusu · SRD 5.2.1</span>
+          <span class="dm-note">Zorluk, durumlar, death saves, canavarlar, yolculuk, ışık, isimler</span>
+        </summary>
+        <p class="hint">Bu panel yalnız DM'e açıktır; oyuncular göremez.</p>
+        <label class="dm-ref-search">Ara
+          <input id="dm-ref-search" type="search" placeholder="Ör. prone, DC 15, cover, wolf" autocomplete="off">
+        </label>
+        <div id="dm-ref-tabs" class="dm-ref-tabs" role="tablist"></div>
+        <div id="dm-ref-body" class="dm-ref-body"></div>
+        <p id="dm-ref-feedback" role="status"></p>
+        <p id="dm-ref-attribution" class="dm-note"></p>
+      </details>
+
+      <header class="hud-top">
+        <div class="hud-left">
+          <div class="brand-chip">
+            <span class="brand-sigil" aria-hidden="true">V</span>
+            <div class="brand-text">
+              <span class="label">VAELTHAR</span>
+              <span class="brand-sub">Küllerin Mirası</span>
+            </div>
+          </div>
+          <nav class="sigil-nav" aria-label="Oyun gezintisi">
+            <span id="scene-tabs" class="sigil-group" role="group" aria-label="Sahneler"></span>
+            <span class="sigil-sep" aria-hidden="true"></span>
+            <span id="cap-nav" class="sigil-group sigil-nav-quiet" role="group" aria-label="Masa panelleri">
+              <button type="button" data-panel="party-panel">Karakter</button>
+              <button type="button" data-panel="journal-panel">Defter</button>
+              <button type="button" data-panel="inventory">Eşyalar</button>
+              <button type="button" data-panel="dice-panel">Zar</button>
+              <button type="button" data-panel="session-log">Günlük</button>
+              <button type="button" data-panel="ooc-panel" id="ooc-chip">Masa dışı<span id="ooc-badge" class="ooc-badge" hidden>0</span></button>
+            </span>
+          </nav>
+          <label for="drawer-toggle" class="sigil-button">
+            <span aria-hidden="true">☰</span>
+            <span class="sigil-text">Paneller</span>
+          </label>
+          <a id="main-menu" class="sigil-button" href="/" hidden>Ana menü</a>
+        </div>
+
+        <div class="dm-medallion">
+          <span class="dm-crest" aria-hidden="true">OY</span>
+          <span class="dm-copy">
+            <span class="label label-bronze">Oyun Yöneticisi</span>
+            <span id="speaker-status" class="dm-line"></span>
+          </span>
+        </div>
+
+        <div class="hud-right">
+          <div id="party" class="party-strip" aria-label="Oyuncular"></div>
+        </div>
+      </header>
+
+      <div class="hud-stage" aria-hidden="true"></div>
+
+      <aside id="hud-drawer" class="hud-drawer controls" aria-label="Masa panelleri">
+        <label for="drawer-toggle" class="drawer-close">Kapat ✕</label>
+        <div class="foldouts">
+          <details id="journal-panel">
+            <summary id="journal-label">Oturum 0 · Defter</summary>
+            <div class="panel-content">
+              <section id="journal-body" class="journal" aria-label="Oturum defteri"></section>
+            </div>
+          </details>
+          <details id="party-panel">
+            <summary>Karakter</summary>
+            <div class="panel-content">
+              <div>
+                <p id="play-clock" class="hint play-clock" hidden></p>
+                <div id="play-downtime" class="play-downtime" hidden>
+                  <p id="play-downtime-result" class="hint" role="status"></p>
+                  <div id="play-downtime-form" class="play-downtime-form">
+                    <label>Etkinlik<select id="play-downtime-activity"></select></label>
+                    <label id="play-downtime-npc-row" hidden>Kiminle<select id="play-downtime-npc"></select></label>
+                    <button type="button" id="play-downtime-go">Seç</button>
+                  </div>
+                </div>
+                <button id="play-preset" type="button" hidden>Hazır karakterle başla</button>
+                <button id="party-open-creator" type="button" class="button-primary" hidden>Karakterini oluştur</button>
+                <details id="character-sheet" hidden>
+                  <summary>Karakter kâğıdı</summary>
+                  <dl id="character-stats"></dl>
+                </details>
+                <button type="button" id="party-data" data-open-data>Verilerim</button>
+                <button type="button" id="party-leave">Masadan ayrıl</button>
+                <div id="party-leave-confirm" class="lobby-leave-confirm" role="group" aria-labelledby="party-leave-text" hidden>
+                  <p id="party-leave-text"></p>
+                  <button type="button" id="party-leave-yes">Evet, ayrıl ve sil</button>
+                  <button type="button" id="party-leave-no">Vazgeç</button>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <details id="inventory" hidden>
+            <summary>Envanter</summary>
+            <div class="panel-content">
+              <dl id="inventory-items"></dl>
+            </div>
+          </details>
+
+          <details id="more-panels" class="more-panels">
+            <summary>Daha fazla</summary>
+            <div class="foldouts more-list">
+          <details id="dice-panel">
+            <summary>Zar <span id="dice-ready" hidden>· Hamle hazır</span></summary>
+            <div class="panel-content">
+              <p id="turn" class="mono"></p>
+              <p id="initiative-line" role="status" hidden></p>
+              <button type="button" id="attack" hidden disabled>Saldırı zarını at</button>
+              <button id="advance-world" type="button" hidden>Dünya saatini 15 dakika ilerlet</button>
+              <button id="adventure-check" type="button" hidden>Riskli hamlenin zarını at</button>
+              <details id="rules-controls" hidden>
+                <summary>D&amp;D kuralları</summary>
+                <p id="rules-state" role="status"></p>
+                <form id="rules-start" hidden>
+                  <label>Başlangıç uzaklığı (fit) <input name="distance" type="number" min="5" max="120" value="5" required></label>
+                  <button type="submit">İnisiyatif at ve savaşı başlat</button>
+                </form>
+                <form id="rules-offer" hidden>
+                  <label>Oyuncu <select name="player"><option value="onur">Öncü</option><option value="guest">Yol arkadaşı</option><option value="p3">3. koltuk</option><option value="p4">4. koltuk</option></select></label>
+                  <label>Ability <select name="ability"><option value="str">STR</option><option value="dex">DEX</option><option value="con">CON</option><option value="int">INT</option><option value="wis">WIS</option><option value="cha">CHA</option></select></label>
+                  <label>Zorluk (DM) <input name="dc" type="number" min="5" max="30" value="12" required></label>
+                  <label><span lang="en">Skill</span> <select name="skill" lang="en"><option value="">Yok (salt ability check)</option><option value="acrobatics">Acrobatics</option><option value="animal_handling">Animal Handling</option><option value="arcana">Arcana</option><option value="athletics">Athletics</option><option value="deception">Deception</option><option value="history">History</option><option value="insight">Insight</option><option value="intimidation">Intimidation</option><option value="investigation">Investigation</option><option value="medicine">Medicine</option><option value="nature">Nature</option><option value="perception">Perception</option><option value="performance">Performance</option><option value="persuasion">Persuasion</option><option value="religion">Religion</option><option value="sleight_of_hand">Sleight of Hand</option><option value="stealth">Stealth</option><option value="survival">Survival</option></select></label>
+                  <label><input name="save" type="checkbox"> <span lang="en">Saving throw</span></label>
+                  <label><input name="proficient" type="checkbox"> Ustalık geçerli (hazır karakter için)</label>
+                  <label><input name="advantage" type="checkbox"> Avantaj</label>
+                  <label><input name="disadvantage" type="checkbox"> Dezavantaj</label>
+                  <label>Risk <input name="stakes" maxlength="240" required></label>
+                  <label>Başarı <input name="success" maxlength="240" required></label>
+                  <label>Başarısızlık <input name="failure" maxlength="240" required></label>
+                  <button type="submit">Kontrol öner</button>
+                </form>
+                <button id="rules-rest" type="button" hidden>Uzun dinlenme (Long Rest)</button>
+                <button id="rules-check" type="button" hidden>Yetenek kontrolünü çöz</button>
+                <button id="rules-check-cancel" type="button" hidden>Zar isteğini geri al</button>
+                <form id="rules-action" hidden>
+                  <label>Eylem <select name="action">
+                      <option value="attack">Silahla saldır</option><option value="fire_bolt">Alev Oku</option>
+                      <option value="cure_wounds">Yaraları İyileştir</option><option value="potion">İyileştirme iksiri</option>
+                      <option value="breath_weapon" lang="en">Breath Weapon</option><option value="shove">Yere it</option><option value="dodge">Savunmaya geç</option>
+                      <option value="stand">Ayağa kalk</option><option value="move">Konum değiştir</option>
+                      <option value="death_save">Ölüm zarı</option><option value="end">Sırayı bitir</option>
+                    </select></label>
+                  <label data-rules-target hidden>İyileştirme hedefi <select name="target"><option value="">Kendim</option><option value="onur">Öncü</option><option value="guest">Yol arkadaşı</option><option value="p3">3. koltuk</option><option value="p4">4. koltuk</option></select></label>
+                  <label data-rules-feet hidden>Adım (fit) <input name="feet" type="number" min="-30" max="30" value="5"></label>
+                  <button type="submit">Hamleyi uygula</button>
+                </form>
+              </details>
+              <h3>Hamle sonuçları</h3>
+              <ol id="events"></ol>
+              <p id="empty-events">Henüz sonuçlanmış hamle yok.</p>
+            </div>
+          </details>
+
+          <details class="history" id="session-log">
+            <summary>Masa akışı</summary>
+            <div class="panel-content">
+              <ol id="table-messages"></ol>
+            </div>
+          </details>
+
+          <details id="ooc-panel">
+            <summary>Masa Dışı (OOC) <span id="ooc-count" class="ooc-count"></span></summary>
+            <div class="panel-content">
+              <p class="panel-note">Bu kanal hikâyenin dışında. Buradaki sözler DM anlatımına girmez,
+                oyun içi bir talimat sayılmaz.</p>
+              <p id="ooc-empty">Henüz masa dışı söz yok.</p>
+              <ol id="ooc-lines"></ol>
+            </div>
+          </details>
+
+          <details id="developer-panel">
+            <summary>Gelişmiş ayarlar</summary>
+            <div class="panel-content">
+              <p id="reflex-help">Canlı modda mikrofonu açmak DM sesini keser. Ses taslağı, metni göndermeden önce kontrol etmeni sağlar.</p>
+              <div class="join-row">
+                <label for="mic-mode">Mikrofon modu</label>
+                <select id="mic-mode">
+                  <option value="live">DM ile Türkçe konuş</option>
+                  <option value="device">Yalnız cihazda Türkçe tanıma</option>
+                  <option value="local">Türkçe ses taslağı</option>
+                  <option value="sample">Mikrofon denemesi</option>
+                </select>
+              </div>
+              <div class="bargein-test">
+                <button id="bargein-test" type="button">Söz kesme testi</button>
+                <output id="bargein-meter" aria-live="off">mikrofon dinlemiyor</output>
+                <p id="bargein-result" role="status"></p>
+              </div>
+              <label><input type="checkbox" id="effects-enabled"> Sahne efektleri</label>
+              <label><input type="checkbox" id="prose-instant"> Metni anında göster (kelime kelime belirme kapalı)</label>
+              <button id="load-dialogue" type="button" hidden>Darius’un hazır ses örneği</button>
+              <section id="scene-dialogue" class="dialogue" aria-labelledby="dialogue-heading" hidden>
+                <h4 id="dialogue-heading">Hazır ses örneği · Mağara girişi</h4>
+                <ol id="dialogue-lines"></ol>
+                <div class="join-row">
+                  <button id="dialogue-play" type="button">Diyaloğu dinle</button>
+                  <button id="dialogue-stop" type="button" disabled>Sesi durdur</button>
+                </div>
+                <p id="dialogue-status" role="status"></p>
+              </section>
+            </div>
+          </details>
+
+          <details id="ready-moves" hidden>
+            <summary>Yerel hamleler</summary>
+            <div class="panel-content" id="local-move-list"></div>
+          </details>
+
+          <details id="room-codes" hidden>
+            <summary>Oda kodları</summary>
+            <div class="panel-content room-codes-content">
+              <label>Arkadaşına gönderilecek kod<input id="friend-code" readonly></label>
+              <button type="button" data-copy="friend-code">Oda kodunu kopyala</button>
+              <label id="third-code-label" hidden>Üçüncü oyuncunun kodu<input id="third-code" readonly></label>
+              <button type="button" id="third-code-copy" data-copy="third-code" hidden>Üçüncü kodu kopyala</button>
+              <label id="fourth-code-label" hidden>Dördüncü oyuncunun kodu<input id="fourth-code" readonly></label>
+              <button type="button" id="fourth-code-copy" data-copy="fourth-code" hidden>Dördüncü kodu kopyala</button>
+              <label>Kendi dönüş kodun<input id="resume-code" readonly></label>
+              <button type="button" data-copy="resume-code">Dönüş kodunu kopyala</button>
+              <p id="seat-count-note" class="hint"></p>
+              <p id="copy-feedback" role="status"></p>
+            </div>
+          </details>
+            </div>
+          </details>
+
+        </div>
+      </aside>
+
+      <footer class="hud-bottom">
+        <section class="dialogue-dock" aria-labelledby="narration-heading">
+          <section id="scene" class="scene-copy" aria-labelledby="scene-title">
+            <p class="scene-label" id="role"></p>
+            <h2 id="scene-title"></h2>
+            <p class="mono" id="hp" hidden></p>
+            <p class="mono" id="world-clock" hidden></p>
+          </section>
+          <div class="narration-body">
+            <h3 id="narration-heading" class="sr-only">DM anlatımı</h3>
+            <div id="scene-narration" class="prose" tabindex="-1"></div>
+            <button id="prose-skip" class="prose-skip" type="button" hidden aria-keyshortcuts="Space Escape" title="Boşluk veya Esc">Tümünü göster</button>
+            <p id="stage-note" role="status" hidden></p>
+            <p id="adventure-status" role="status" hidden></p>
+          </div>
+          <span class="corner corner-tl" aria-hidden="true"></span>
+          <span class="corner corner-tr" aria-hidden="true"></span>
+        </section>
+
+        <section class="voice-dock controls" aria-label="DM’ye konuş">
+          <div class="dock-row" role="toolbar" aria-label="Ses kontrolleri">
+            <button id="mic-start" class="icon-btn icon-mic button-mic" type="button" data-tip="Mikrofonu aç" aria-label="Mikrofonu aç" data-state="off"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="slash" d="M4 4l16 16"/></svg><span class="sr-only">Mikrofonu aç</span></button>
+            <button id="mic-mute" class="icon-btn icon-mic button-mic" type="button" data-tip="Mikrofonu kapat" aria-label="Mikrofonu kapat" hidden data-state="on"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="slash" d="M4 4l16 16"/></svg><span class="sr-only">Mikrofonu kapat</span></button>
+            <button id="mic-stop" class="icon-btn" type="button" data-tip="Cümleyi şimdi gönder" aria-label="Cümleyi şimdi gönder" hidden ><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span class="sr-only">Cümleyi şimdi gönder</span></button>
+            <button id="mic-cancel" class="icon-btn" type="button" data-tip="Dinlemeyi iptal et" aria-label="Dinlemeyi iptal et" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span class="sr-only">Dinlemeyi iptal et</span></button>
+            <button id="mic-install" type="button" hidden>Türkçe paketi kur</button>
+            <button id="narration-mute" class="icon-btn" type="button" data-tip="DM sesini sessize al" aria-label="DM sesini sessize al" data-state="on" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="slash" d="M4 4l16 16"/></svg><span class="sr-only">DM sesini sessize al</span></button>
+            <button id="narration-stop" class="icon-btn" type="button" data-tip="DM’i duraklat" aria-label="DM’i duraklat" data-state="playing" aria-pressed="false" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path class="ico-pause" d="M8 6v12M16 6v12"/><path class="ico-play" d="M8 5.5v13l11-6.5z"/></svg><span class="sr-only">DM’i duraklat</span></button>
+            <button id="narration-replay" class="icon-btn" type="button" data-tip="Son DM yanıtını tekrar dinle" aria-label="Son DM yanıtını tekrar dinle" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4.5h4.5"/><path d="M10.5 9.5v5l4-2.5z"/></svg><span class="sr-only">Son DM yanıtını tekrar dinle</span></button>
+          </div>
+          <audio id="narration-player" preload="none" hidden></audio>
+          <div class="dock-forms">
+            <details id="writing" open>
+              <summary>Yazarak katıl</summary>
+              <div class="panel-content">
+                <form id="utterance-form">
+                  <label for="utterance-text">DM’ye yaz veya konuş</label>
+                  <div class="join-row">
+                    <input id="utterance-text" maxlength="400" autocomplete="off" placeholder="Çan, buradan duyulur mu?" required>
+                    <select id="channel" aria-label="Konuşma türü">
+                      <option value="character">Karakter içi</option>
+                      <option value="table">Masa dışı</option>
+                    </select>
+                    <button id="speak" type="submit">Gönder</button>
+                  </div>
+                </form>
+                <form id="table-form">
+                  <label for="table-input" id="table-label">Oyuncu hamlesi</label>
+                  <div class="join-row">
+                    <input id="table-input" maxlength="600" required>
+                    <button id="table-send" type="submit">Masaya gönder</button>
+                  </div>
+                </form>
+              </div>
+            </details>
+
+            
+            <details id="sound-options">
+              <summary>Ses seçenekleri</summary>
+              <div class="panel-content">
+                <input id="narration-enabled" type="checkbox" checked hidden>
+                <label><input id="mic-always-on" type="checkbox" checked> Mikrofon açıkken sürekli dinle (DM konuşurken araya girebilirsin)</label>
+                <label for="voice-choice">Anlatıcı sesi</label>
+                <select id="voice-choice">
+                   <option value="charon">Charon · derin anlatıcı</option>
+                   <option value="algenib">Algenib · parlak anlatıcı</option>
+                </select>
+                <p id="voice-choice-status" role="status"></p>
+                <p id="npc-voice-title">Karakter sesleri</p>
+                <div id="npc-voice-list" class="npc-voice-list" role="group" aria-labelledby="npc-voice-title"></div>
+                <p id="npc-voice-status" role="status"></p>
+              </div>
             </details>
           </div>
-        </div>
-        </details>
-        <details id="inventory" hidden>
-        <summary>Envanter</summary>
-          <div class="panel-content">
-        <dl id="inventory-items"></dl>
-        </div>
-        </details>
-        <details id="dice-panel">
-          <summary>Zar <span id="dice-ready" hidden>· Hamle hazır</span></summary>
-          <div class="panel-content">
-          <p id="turn"></p>
-          <p id="initiative-line" role="status" hidden></p>
-          <button type="button" id="attack" hidden disabled>Saldırı zarını at</button>
-          <button id="advance-world" type="button" hidden>Dünya saatini 15 dakika ilerlet</button>
-          <button id="adventure-check" type="button" hidden>Riskli hamlenin zarını at</button>
-          <details id="rules-controls" hidden>
-          <summary>D&D kuralları</summary>
-          <p id="rules-state" role="status"></p>
-          <form id="rules-start" hidden>
-          <label>Başlangıç uzaklığı (fit) <input name="distance" type="number" min="5" max="120" value="5" required></label>
-          <button type="submit">İnisiyatif at ve savaşı başlat</button>
-          </form>
-          <form id="rules-offer" hidden>
-          <label>Oyuncu <select name="player"><option value="onur">Öncü</option><option value="guest">Yol arkadaşı</option></select></label>
-          <label>Yetenek <select name="ability"><option value="str">Güç</option><option value="dex">Çeviklik</option><option value="con">Dayanıklılık</option><option value="int">Zekâ</option><option value="wis">Bilgelik</option><option value="cha">Karizma</option></select></label>
-          <label>Zorluk (DM) <input name="dc" type="number" min="5" max="30" value="12" required></label>
-          <label><input name="proficient" type="checkbox"> Ustalık geçerli</label>
-          <label><input name="advantage" type="checkbox"> Avantaj</label>
-          <label><input name="disadvantage" type="checkbox"> Dezavantaj</label>
-          <label>Risk <input name="stakes" maxlength="240" required></label>
-          <label>Başarı <input name="success" maxlength="240" required></label>
-          <label>Başarısızlık <input name="failure" maxlength="240" required></label>
-          <button type="submit">Kontrol öner</button>
-          </form>
-          <button id="rules-check" type="button" hidden>Yetenek kontrolünü çöz</button>
-          <form id="rules-action" hidden>
-          <label>Eylem <select name="action">
-          <option value="attack">Silahla saldır</option><option value="fire_bolt">Alev Oku</option>
-          <option value="cure_wounds">Yaraları İyileştir</option><option value="potion">İyileştirme iksiri</option>
-          <option value="shove">Yere it</option><option value="dodge">Savunmaya geç</option>
-          <option value="stand">Ayağa kalk</option><option value="move">Konum değiştir</option>
-          <option value="death_save">Ölüm zarı</option><option value="end">Sırayı bitir</option>
-          </select></label>
-          <label data-rules-target hidden>İyileştirme hedefi <select name="target"><option value="">Kendim</option><option value="onur">Öncü</option><option value="guest">Yol arkadaşı</option></select></label>
-          <label data-rules-feet hidden>Adım (fit) <input name="feet" type="number" min="-30" max="30" value="5"></label>
-          <button type="submit">Hamleyi uygula</button>
-          </form>
-          </details>
-          <h3>Hamle sonuçları</h3>
-          <ol id="events"></ol>
-          <p id="empty-events">Henüz sonuçlanmış hamle yok.</p>
-        </div>
-        </details>
-        <details class="history">
-        <summary>Masa akışı</summary>
-          <div class="panel-content">
-        <ol id="table-messages"></ol>
-        </div>
-        </details>
-      </div>
-      <details id="developer-panel">
-        <summary>Geliştirici paneli</summary>
-          <div class="panel-content">
-        <p id="reflex-help">Canlı modda mikrofonu açmak DM sesini keser. Ses taslağı, metni göndermeden önce kontrol etmeni sağlar.</p>
-        <div class="join-row">
-          <label for="mic-mode">Mikrofon modu</label>
-          <select id="mic-mode">
-          <option value="live">DM ile Türkçe konuş</option>
-          <option value="local">Türkçe ses taslağı</option>
-          <option value="sample">Mikrofon denemesi</option>
-          </select>
-          <button id="mic-install" type="button" hidden>Türkçe paketi kur</button>
-        </div>
-        <label><input type="checkbox" id="effects-enabled"> Sahne efektleri</label>
-        <button id="load-dialogue" type="button" hidden>Darius’un hazır ses örneği</button>
-        <section id="scene-dialogue" class="dialogue" aria-labelledby="dialogue-heading" hidden>
-        <h4 id="dialogue-heading">Hazır ses örneği · Mağara girişi</h4>
-        <ol id="dialogue-lines"></ol>
-        <div class="join-row">
-        <button id="dialogue-play" type="button">Diyaloğu dinle</button>
-        <button id="dialogue-stop" type="button" disabled>Sesi durdur</button>
-        </div>
-        <p id="dialogue-status" role="status"></p>
+          <p id="mic-status" class="status-line" role="status">Mikrofon kapalı.</p>
         </section>
-      </div>
-        </details>
 
-      <details id="ready-moves" hidden>
-        <summary>Yerel hamleler</summary>
-        <div class="panel-content" id="local-move-list"></div>
-      </details>
-      <details id="room-codes" hidden>
-        <summary>Oda kodları</summary>
-        <div class="panel-content room-codes-content">
-          <label>Arkadaşına gönderilecek kod<input id="friend-code" readonly></label>
-          <button type="button" data-copy="friend-code">Oda kodunu kopyala</button>
-          <label>Kendi dönüş kodun<input id="resume-code" readonly></label>
-          <button type="button" data-copy="resume-code">Dönüş kodunu kopyala</button>
-          <p id="copy-feedback" role="status"></p>
+        <div class="control-status">
+          <p id="narration-status" class="status-line" role="status"></p>
+          <p id="mic-preview" class="status-preview"></p>
+          <p id="turn-status" class="status-line" role="status"></p>
+          <p id="dm-reply" class="status-line" role="status"></p>
+          <div id="decision" class="join-row" hidden>
+            <button id="confirm-attack" type="button">Saldırıyı onayla</button>
+            <button id="cancel-attack" type="button">Vazgeç</button>
+          </div>
         </div>
-      </details>
-      <div class="control-status">
-        <p id="mic-status" role="status">Mikrofon kapalı.</p>
-        <p id="mic-preview"></p>
-        <p id="turn-status" role="status"></p>
-        <p id="dm-reply" role="status"></p>
-        <div id="decision" class="join-row" hidden>
-        <button id="confirm-attack" type="button">Saldırıyı onayla</button>
-        <button id="cancel-attack" type="button">Vazgeç</button>
-        </div>
-        <p id="narration-status" role="status"></p>
-      </div>
-      </div>
+      </footer>
     </section>
+    <p id="seat-conflict" role="alert" hidden></p>
     <p id="status" role="status" aria-live="polite"></p>
+    <p id="srd-attribution" class="srd-attribution">This work includes material from the System Reference Document 5.2.1 (&ldquo;SRD 5.2.1&rdquo;) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd" rel="noopener" target="_blank">https://www.dndbeyond.com/srd</a>. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at <a href="https://creativecommons.org/licenses/by/4.0/legalcode" rel="noopener" target="_blank">https://creativecommons.org/licenses/by/4.0/legalcode</a>.</p>
   </main>
+  <div id="dice-stage" class="dice-stage" role="dialog" aria-modal="true" aria-labelledby="dice-title" data-phase="closed" hidden>
+    <div class="dice-veil"></div>
+    <header class="dice-head">
+      <p class="dice-kicker">DM zar istedi</p>
+      <h2 id="dice-title">Zar</h2>
+      <p id="dice-hint" class="dice-hint" role="status"></p>
+    </header>
+    <canvas id="dice-canvas" class="dice-canvas" aria-hidden="true"></canvas>
+    <button id="dice-die" class="dice-die" type="button" aria-label="Zarı sürükleyip fırlat"></button>
+    <div id="dice-result" class="dice-result" role="status" hidden>
+      <p id="dice-verdict" class="dice-verdict"></p>
+      <p id="dice-line" class="dice-line"></p>
+    </div>
+    <div class="dice-actions">
+      <button id="dice-throw" type="button">Fırlat</button>
+      <button id="dice-close" type="button">Şimdi değil</button>
+    </div>
+  </div>
+  <p id="build-info" class="build-info" aria-hidden="true"></p>
 </body>
 </html>

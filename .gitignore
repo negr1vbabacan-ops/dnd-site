@@ -2,6 +2,7 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.pytest_tmp_vaelthar/
 .venv/
 venv/
 node_modules/
@@ -12,6 +13,7 @@ node_modules/
 *.sqlite-shm
 *.db
 events*.jsonl
+PLAYTEST_LOGS/
 
 # Anahtarlar, sertifikalar, ortam dosyaları
 .env
@@ -29,3 +31,7 @@ BACKUPS/
 *.log
 .idea/
 .vscode/
+.pytest_tmp/
+
+# Kullanıcının kendi karakter sesleri (Charon, Brian vb.): yerelde kalır, depoya girmez
+PROJECT/audio/voices/

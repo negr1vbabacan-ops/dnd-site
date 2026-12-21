@@ -1,0 +1,26 @@
+{
+  "id": "DM-032",
+  "title": "Masa dışı notu sonraki oyun içi anlatıya uygulanır, NPC'ye aktarılmaz",
+  "category": "dm_ooc",
+  "player_prompt": "Feneri kaldırıp geçide bakıyorum.",
+  "ooc_notes": [
+    "daha kısa anlat"
+  ],
+  "style": {
+    "must_not_include": [
+      "masa dışı",
+      "ooc"
+    ]
+  },
+  "public_output": "Fener ışığı yosunlu bir çıkıntıyı ortaya çıkarıyor; hemen altında kaygan taş parlıyor.",
+  "model_reply": {
+    "narration": "Fener ışığı yosunlu bir çıkıntıyı ortaya çıkarıyor; hemen altında kaygan taş parlıyor.",
+    "intent": "action",
+    "target_id": null,
+    "allow_attack": false
+  },
+  "expect": {
+    "allow_attack": false,
+    "calls_model": true
+  }
+}

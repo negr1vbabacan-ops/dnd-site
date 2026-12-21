@@ -1,0 +1,40 @@
+{
+  "id": "GC-017",
+  "property": "zar_tutarliligi",
+  "title": "Başarısız kontrolde 'başardın' diyen anlatı reddedilir",
+  "steps": [
+    {
+      "player": "Çanın ipini inceliyorum.",
+      "resolved_check": {
+        "label": "Araştırma",
+        "success": false,
+        "natural": null
+      },
+      "model_reply": [
+        {
+          "narration": "Başardın; düğümün taze olduğunu görüyorsun.",
+          "intent": "action",
+          "target_id": null,
+          "allow_attack": false
+        },
+        {
+          "narration": "İpin ucu karanlıkta seçilmiyor; düğümün nasıl bağlandığı gözden kaçıyor.",
+          "intent": "action",
+          "target_id": null,
+          "allow_attack": false
+        }
+      ],
+      "expect": {
+        "audit_retry": true,
+        "audit_kinds": [
+          "event_claim"
+        ],
+        "fallback": false,
+        "check": null,
+        "excludes": [
+          "başardın"
+        ]
+      }
+    }
+  ]
+}

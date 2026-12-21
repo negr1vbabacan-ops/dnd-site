@@ -12,6 +12,7 @@ function openSeat(priorFloor) {
   const elements = new Map();
   const listeners = [];
   const revoked = [];
+  const timers = new Map();
   let played;
   let blobCount = 0;
   const player = {
@@ -21,24 +22,31 @@ function openSeat(priorFloor) {
     load() {},
   };
   elements.set("narration-player", player);
-  const window = { addEventListener() {} };
-  runInNewContext(source, {
-    window,
-    document: {
+  const events = {};
+  const window = { addEventListener(name, fn) { events[name] = fn; } };
+  const doc = {
       hidden: false,
-      addEventListener() {},
+      addEventListener(name, fn) { events[name] = fn; },
       getElementById(id) {
         if (!elements.has(id)) elements.set(id, {
           checked: id === "narration-enabled",
-          addEventListener() {},
+          addEventListener(name, fn) { events[id+name] = fn; },
           replaceChildren() {},
         });
         return elements.get(id);
       },
-    },
+  };
+  runInNewContext(source, {
+    window, document: doc,
     roomMic: { recording: false },
     AbortController,
-    setTimeout,
+    setTimeout(fn, ms) {
+      if (ms < 10000) return setTimeout(fn, ms);
+      const id = Symbol();
+      timers.set(id,fn);
+      return id;
+    },
+    clearTimeout(id) { timers.delete(id); },
     URL: {
       createObjectURL() { return "blob:cached-" + (++blobCount); },
       revokeObjectURL(url) { revoked.push(url); },
@@ -51,7 +59,8 @@ function openSeat(priorFloor) {
   return {
     voice,
     listeners,
-    revoked,
+    revoked, player, elements, events, timers,
+    hide(value) { doc.hidden = value; events.visibilitychange?.(); },
     get played() { return played; },
     async deliverFloor(floor) {
       const { resolve } = listeners.shift();
@@ -146,6 +155,7 @@ function micSeat(denied = false) {
   const elements = new Map();
   const events = {};
   const timeouts = [];
+  const intervals = [];
   let nextId = 1;
   let speech;
   let stops = 0;
@@ -169,6 +179,7 @@ function micSeat(denied = false) {
         if (!elements.has(id)) elements.set(id, {
           value: id === "mic-mode" ? "live" : "",
           addEventListener(type, fn) { (this._l ??= {})[type] = fn; },
+          setAttribute(name, value) { (this.attrs ??= {})[name] = value; },
         });
         return elements.get(id);
       },
@@ -185,6 +196,8 @@ function micSeat(denied = false) {
     CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o?.detail; } },
     setTimeout(fn, ms) { const id = nextId++; timeouts.push({ id, fn, ms }); return id; },
     clearTimeout(id) { const idx = timeouts.findIndex(t => t.id === id); if (idx >= 0) timeouts.splice(idx, 1); },
+    setInterval(fn, ms) { const id = nextId++; intervals.push({ id, fn, ms }); return id; },
+    clearInterval(id) { const idx = intervals.findIndex(t => t.id === id); if (idx >= 0) intervals.splice(idx, 1); },
   });
   win.roomMic.setRoom("onur/alley", true);
   const mic = elements.get("mic-start")._l.click;
@@ -200,12 +213,39 @@ test("permission denial releases controls without remote interruption", async ()
   assert.match(seat.elements.get("mic-status").textContent, /izni verilmedi/i);
 });
 
-test("unavailable language cannot interrupt another seat", async () => {
+test("a downloadable local language pack falls back to browser recognition", async () => {
+  const seat = micSeat();
+  seat.win.SpeechRecognition.available = async () => "downloadable";
+  await seat.mic();
+  assert.equal(seat.win.roomMic.recording, true);
+  assert.equal(seat.speech.processLocally, false);
+  assert.match(seat.elements.get("mic-status").textContent, /tarayıcı tanıması/i);
+  assert.equal(seat.events["room-mic-floor"], undefined);
+});
+
+test("an unavailable local engine still opens the microphone", async () => {
   const seat = micSeat();
   seat.win.SpeechRecognition.available = async () => "unavailable";
   await seat.mic();
-  assert.equal(seat.events["room-mic-floor"], undefined);
+  assert.equal(seat.win.roomMic.recording, true);
+  assert.equal(seat.speech.processLocally, false);
+  assert.match(seat.elements.get("mic-status").textContent, /tarayıcı tanıması/i);
+});
+
+test("a browser without the on-device availability probe still records", async () => {
+  const seat = micSeat();
+  delete seat.win.SpeechRecognition.available;
+  await seat.mic();
+  assert.equal(seat.win.roomMic.recording, true);
+  assert.equal(seat.speech.processLocally, false);
+});
+
+test("a browser without any speech recognition says so instead of hanging", async () => {
+  const seat = micSeat();
+  seat.win.SpeechRecognition = undefined;
+  await seat.mic();
   assert.equal(seat.win.roomMic.recording, false);
+  assert.match(seat.elements.get("mic-status").textContent, /konuşma tanıma yok/i);
   assert.equal(seat.elements.get("mic-start").disabled, false);
 });
 
@@ -259,4 +299,369 @@ test("waitForFloor retries transient HTTP failures and still interrupts on subse
   assert.equal(seat.listeners.length, 1);
   await seat.deliverFloor({ token: "after-retry", after: 3 });
   assert.equal(seat.played, undefined);
+});
+
+test("a hidden tab keeps narration playing instead of cutting it", () => {
+  const before = { token: "before-mic", after: 0 };
+  const seat = openSeat(before);
+  seat.voice.readMessages(path, messages, before);
+  assert.equal(seat.played, path + "/narration/3.wav");
+  seat.hide(true);
+  seat.voice.readMessages(path, [...messages, { id: 5, author: "dm" }], before);
+  assert.equal(seat.played, path + "/narration/3.wav");
+  seat.hide(false);
+  seat.events["narration-replayclick"]();
+  assert.equal(seat.played, path + "/narration/5.wav");
+});
+
+test("the DM reply is spoken even when another seat message shares the poll", () => {
+  const floor = { token: "shared-table", after: 0 };
+  const seat = openSeat(floor);
+  const opening = [{ id: 1, author: "dm" }, { id: 2, author: "player" }];
+  seat.voice.readMessages(path, opening, floor);
+  assert.equal(seat.played, undefined);
+  seat.voice.readMessages(path, [...opening, { id: 3, author: "dm" }, { id: 4, author: "guest" }], floor);
+  assert.equal(seat.played, path + "/narration/3.wav");
+});
+
+test("three consecutive turns keep narrating in order", async () => {
+  const floor = { token: "steady-table", after: 0 };
+  const seat = openSeat(floor);
+  seat.voice.readMessages(path, messages, floor);
+  assert.equal(seat.played, path + "/narration/3.wav");
+  await seat.finishClip();
+  seat.voice.readMessages(path, [...messages, { id: 5, author: "dm" }], floor);
+  assert.equal(seat.played, path + "/narration/5.wav");
+  await seat.finishClip();
+  seat.voice.readMessages(path, [...messages, { id: 5, author: "dm" }, { id: 7, author: "dm" }], floor);
+  assert.equal(seat.played, path + "/narration/7.wav");
+});
+
+test("a speech error keeps the browser error code visible in the status", async () => {
+  const seat = micSeat();
+  await seat.mic();
+  seat.speech.onstart();
+  seat.speech.onerror({ error: "network" });
+  assert.match(seat.elements.get("mic-status").textContent, /network/);
+  assert.equal(seat.win.roomMic.recording, false);
+});
+
+test("a stale microphone draft no longer marks typed chat as spoken", async () => {
+  const seat = micSeat();
+  await seat.mic();
+  seat.speech.onstart();
+  const result = Object.assign([{ transcript: "Kapiyi dinliyorum." }], { isFinal: true });
+  seat.speech.onresult({ results: [result] });
+  seat.timeouts.find(t => t.ms === 450).fn();
+  assert.equal(seat.win.roomMic.speechDraft("Kapiyi dinliyorum."), true);
+  assert.equal(seat.win.roomMic.speechDraft("Bambaska bir cumle."), false);
+});
+
+test("a public sentence survives hiding, but background private audio and page exit stop", async () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  seat.voice.readMessages(path, messages, null, 2);
+  seat.hide(true);
+  seat.resolvePrefetch(path + "/narration/3.wav?part=1");
+  await seat.finishClip();
+  assert.equal(seat.played, "blob:cached-1");
+  seat.events.pagehide();
+  assert.equal(seat.played, undefined);
+  seat.hide(false);
+  seat.voice.setRoom("secret", true);
+  seat.voice.readMessages("/api/scenes/secret", [], null);
+  seat.voice.readMessages("/api/scenes/secret", messages, null);
+  assert.ok(seat.played);
+  seat.hide(true);
+  assert.equal(seat.played, undefined);
+});
+
+test("late snapshots and toggling sound cannot replay an old turn", async () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  seat.voice.readMessages(path, messages, null);
+  seat.voice.interrupt();
+  seat.voice.readMessages(path, messages.slice(0, 1), null);
+  seat.voice.readMessages(path, messages, null);
+  assert.equal(seat.played, undefined);
+  seat.voice.onFloor({token:"take", after:3});
+  seat.events["narration-enabledchange"]();
+  await new Promise(setImmediate);
+  assert.equal(seat.played, undefined);
+  seat.events["narration-replayclick"]();
+  assert.equal(seat.played, path + "/narration/3.wav");
+});
+
+test("obsolete floor HTTP response after WS takeover cannot stop replay", async () => {
+  const seat = openSeat(null);
+  seat.voice.readMessages(path, messages, null);
+  seat.voice.setWsConnected(true);
+  await seat.deliverFloor({token:"late", after:3});
+  assert.equal(seat.played, path + "/narration/3.wav");
+});
+
+test("20 interrupted prefetched replies cannot replace the next turn", async () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  for (let id = 2; id <= 21; id++) {
+    seat.voice.readMessages(path, [{id, author:"dm"}], null, 2);
+    const end = seat.player.onended;
+    end();
+    seat.voice.onFloor({token:String(id), after:id});
+    seat.resolvePrefetch(path + "/narration/" + id + ".wav?part=1");
+    end();
+  }
+  seat.voice.readMessages(path, [{id:22,author:"dm"}], null);
+  await new Promise(setImmediate);
+  assert.equal(seat.played, path + "/narration/22.wav");
+  assert.equal(seat.revoked.length, 20);
+});
+
+test("final prefix with unfinished correction stays an editable draft", async () => {
+  const seat = micSeat();
+  await seat.mic();
+  seat.speech.onstart();
+  seat.speech.onresult({results:[
+    Object.assign([{transcript:"A"}], {isFinal:true}),
+    Object.assign([{transcript:"hayır B"}], {isFinal:false}),
+  ]});
+  seat.speech.onend();
+  assert.equal(seat.events["room-mic-final"], undefined);
+  assert.equal(seat.elements.get("utterance-text").value, "A hayır B");
+  assert.equal(seat.stops, 1);
+});
+
+test("recognizer stop timeout never commits on behalf of the player", async () => {
+  const seat = micSeat();
+  await seat.mic();
+  seat.speech.onstart();
+  seat.speech.stop = () => {};
+  seat.speech.onresult({results:[Object.assign([{transcript:"A"}], {isFinal:true})]});
+  seat.elements.get("mic-stop")._l.click();
+  seat.timeouts.find(t => t.ms === 1200).fn();
+  seat.speech.onend();
+  assert.equal(seat.events["room-mic-final"], undefined);
+  assert.equal(seat.elements.get("utterance-text").value,"A");
+});
+
+test("hung local availability check releases controls and ignores late success", async () => {
+  const seat = micSeat();
+  let release;
+  seat.win.SpeechRecognition.available = () => new Promise(resolve => {release = resolve;});
+  const pending = seat.mic();
+  seat.timeouts.find(t => t.ms >= 8000).fn();
+  release("available");
+  await pending;
+  assert.equal(seat.win.roomMic.recording,false);
+  assert.equal(seat.elements.get("mic-start").disabled,false);
+  assert.equal(seat.speech,undefined);
+});
+
+test("downloadable Turkish pack has an explicit install or typing recovery", async () => {
+  const seat = micSeat();
+  seat.win.SpeechRecognition.available = async () => "downloadable";
+  seat.elements.get("mic-mode").value = "device";
+  seat.win.SpeechRecognition.install = async () => false;
+  await seat.mic();
+  assert.equal(seat.elements.get("mic-install").hidden, false);
+  assert.match(seat.elements.get("mic-status").textContent,/kur.*yaz/i);
+  assert.equal(seat.events["room-mic-floor"],undefined);
+});
+
+test("a blocked prefetch releases the player and cannot resume after recovery", async () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  seat.voice.readMessages(path, messages, null, 2);
+  await seat.finishClip();
+  assert.equal(seat.timers.size,1);
+  [...seat.timers.values()][0]();
+  assert.equal(seat.voice.playing,false);
+  assert.match(seat.elements.get("narration-status").textContent,/yeniden/i);
+  seat.voice.readMessages(path,[{id:4,author:"dm"}],null);
+  seat.resolvePrefetch(path + "/narration/3.wav?part=1");
+  await new Promise(setImmediate);
+  assert.equal(seat.played,path + "/narration/4.wav");
+  seat.player.onplaying();
+  assert.equal(seat.timers.size,0);
+});
+
+test("a late recognizer cannot send a draft from a previous scene", async () => {
+  const seat = micSeat();
+  await seat.mic();
+  seat.speech.onstart();
+  seat.speech.onresult({results:[Object.assign([{transcript:"A"}],{isFinal:true})]});
+  seat.win.roomMic.setRoom("onur/secret",true);
+  seat.speech.onend();
+  assert.equal(seat.events["room-mic-final"],undefined);
+  assert.equal(seat.elements.get("utterance-text").value,"");
+  assert.equal(seat.stops,1);
+});
+
+test("a new live capture does not expose the previous microphone draft on cancellation", async () => {
+  const seat = micSeat();
+  await seat.mic();
+  seat.speech.onstart();
+  seat.speech.onresult({results:[Object.assign([{transcript:"A"}],{isFinal:true})]});
+  seat.speech.onend();
+  assert.equal(seat.events["room-mic-final"].length,1);
+  seat.win.roomMic.clearDraft();
+  await seat.mic();
+  seat.speech.onstart();
+  seat.elements.get("mic-cancel")._l.click();
+  seat.speech.onend();
+  assert.equal(seat.events["room-mic-final"].length,1);
+});
+
+test("a superseded silence callback cannot finish a new capture",async()=>{
+  const seat=micSeat();
+  await seat.mic();
+  seat.speech.onstart();
+  seat.speech.onresult({results:[Object.assign([{transcript:"A"}],{isFinal:true})]});
+  const stale=seat.timeouts.find(t=>t.ms===450).fn;
+  seat.elements.get("mic-cancel")._l.click();
+  await seat.mic();
+  seat.speech.onstart();
+  stale();
+  assert.equal(seat.win.roomMic.recording,true);
+  assert.equal(seat.elements.get("mic-stop").hidden,false);
+});
+
+test("no cloud recognition if the browser silently ignores local-only mode",async()=>{
+  const seat=micSeat();
+  seat.win.SpeechRecognition=class {
+    static async available(){return "available";}
+    get processLocally(){return false;}
+    set processLocally(value){}
+    start(){this.onstart();}
+  };
+  await seat.mic();
+  assert.equal(seat.events["room-mic-floor"],undefined);
+  assert.equal(seat.win.roomMic.recording,false);
+  assert.match(seat.elements.get("mic-status").textContent,/yerel/i);
+});
+
+test("local stop survives re-enabling narration until explicit replay or a new turn", async () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  seat.voice.readMessages(path,messages,null);
+  seat.events["narration-stopclick"]();
+  seat.elements.get("narration-enabled").checked = false;
+  seat.events["narration-enabledchange"]();
+  seat.elements.get("narration-enabled").checked = true;
+  seat.events["narration-enabledchange"]();
+  await new Promise(setImmediate);
+  assert.equal(seat.played,undefined);
+  seat.voice.readMessages(path,[...messages,{id:4,author:"dm"}],null);
+  assert.equal(seat.played,path+"/narration/4.wav");
+});
+
+test("a hidden tab never starts a new narration", () => {
+  const seat = openSeat(null);
+  seat.hide(true);
+  seat.voice.readMessages(path, messages, null);
+  seat.hide(false);
+  seat.voice.readMessages(path, messages, null);
+  assert.equal(seat.played, undefined);
+});
+
+test("device-only mode refuses remote recognition when no pack is installed", async () => {
+  const seat = micSeat();
+  seat.elements.get("mic-mode").value = "device";
+  seat.win.SpeechRecognition.available = async () => "unavailable";
+  await seat.mic();
+  assert.equal(seat.win.roomMic.recording, false);
+  assert.equal(seat.speech, undefined);
+  assert.match(seat.elements.get("mic-status").textContent, /yazarak/i);
+});
+
+test("hands-free mode defers barge-in until speech starts and toggles mute", async () => {
+  const seat = micSeat();
+  seat.elements.get("mic-always-on").checked = true;
+  await seat.mic();
+  seat.speech.onstart();
+  assert.equal(seat.events["room-mic-floor"], undefined);
+  seat.speech.onspeechstart();
+  assert.equal(seat.events["room-mic-floor"].length, 1);
+  seat.elements.get("mic-mute")._l.click();
+  assert.equal(seat.win.roomMic.recording, false);
+  assert.equal(seat.elements.get("mic-mute").attrs["aria-label"], "Mikrofonu aç");
+});
+
+test("konuşma başlar başlamaz DM sesi bu tarayıcıda yerelde kesilir", async () => {
+  const seat = micSeat();
+  let cuts = 0;
+  seat.win.roomVoice = { interrupt() { cuts += 1; }, playing: true };
+  seat.elements.get("mic-always-on").checked = true;
+  await seat.mic();
+  seat.speech.onstart();
+  assert.equal(cuts, 0);
+  seat.speech.onspeechstart();
+  assert.equal(cuts, 1);
+  assert.equal(seat.events["room-mic-floor"].length, 1);
+});
+
+test("tek düğme: çalarken duraklatır, aynı düğme kaldığı yerden sürdürür", async () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  seat.voice.readMessages(path, messages, null);
+  const button = seat.elements.get("narration-stop");
+  const attrs = {};
+  button.setAttribute = (name, value) => { attrs[name] = value; };
+  assert.equal(seat.played, path + "/narration/3.wav");
+  const src = seat.player.src;
+  seat.events["narration-stopclick"]();
+  assert.equal(seat.played, undefined, "duraklatınca ses durur");
+  assert.equal(seat.voice.paused, true);
+  assert.equal(attrs["data-state"], "paused");
+  assert.equal(attrs["aria-label"], "DM sesini sürdür");
+  assert.notEqual(button.hidden, true, "düğme duraklatılmışken de görünür kalır");
+  assert.equal(seat.player.src, src, "parça kaynağı korunur, konum baştan başlamaz");
+  seat.events["narration-stopclick"]();
+  await new Promise(setImmediate);
+  assert.equal(seat.voice.paused, false);
+  assert.equal(seat.played, path + "/narration/3.wav", "kaldığı yerden sürer");
+  assert.equal(attrs["data-state"], "playing");
+  assert.equal(attrs["aria-label"], "DM’i duraklat");
+});
+
+test("duraklatılmışken parça bitişi/zaman aşımı sesi öldürmez; yeni DM yanıtı temiz başlar", async () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  seat.voice.readMessages(path, messages, null);
+  seat.events["narration-stopclick"]();
+  assert.equal(seat.timers.size, 0, "duraklatınca 30 sn bekçisi kurulu kalmaz");
+  seat.voice.readMessages(path, [...messages, {id: 4, author: "dm"}], null);
+  assert.equal(seat.voice.paused, false, "yeni yanıt duraklatmayı sıfırlar");
+  assert.equal(seat.played, path + "/narration/4.wav");
+});
+
+test("oyuncu söz alınca duraklatılmış ses de tamamen kesilir", async () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  seat.voice.readMessages(path, messages, null);
+  seat.events["narration-stopclick"]();
+  seat.voice.onFloor({token: "mic", after: 3});
+  assert.equal(seat.voice.paused, false);
+  assert.equal(seat.voice.playing, false);
+});
+
+test("parça yüklenirken duraklatmak (play AbortError) sesi öldürmez; sürdürünce çalar", async () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  let abort;
+  seat.player.play = function () { return new Promise((_, reject) => { abort = reject; }); };
+  seat.voice.readMessages(path, messages, null);
+  const button = seat.elements.get("narration-stop");
+  button.setAttribute = () => {};
+  seat.events["narration-stopclick"]();
+  abort({ name: "AbortError" });
+  await new Promise(setImmediate);
+  assert.equal(seat.voice.paused, true, "duraklatma korunur");
+  assert.notEqual(button.hidden, true, "düğme kaybolmaz");
+  let played = false;
+  seat.player.play = function () { played = true; return Promise.resolve(); };
+  seat.events["narration-stopclick"]();
+  await new Promise(setImmediate);
+  assert.equal(played, true, "sürdürünce yüklenen parça çalar");
+  assert.equal(seat.voice.paused, false);
 });

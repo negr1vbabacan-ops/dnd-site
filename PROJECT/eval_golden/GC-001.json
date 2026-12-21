@@ -1,0 +1,34 @@
+{
+  "id": "GC-001",
+  "property": "kural_dogrulugu",
+  "title": "DM uydurma hasar sayısı yazar; denetim bir kez yeniden üretir",
+  "steps": [
+    {
+      "player": "Etrafa bakıyorum.",
+      "model_reply": [
+        {
+          "narration": "Haydut sana on iki hasar verecek gibi duruyor.",
+          "intent": "action",
+          "target_id": null,
+          "allow_attack": false
+        },
+        {
+          "narration": "Haydut kaygan taşlarda dengesini arıyor, bakışı sende.",
+          "intent": "action",
+          "target_id": null,
+          "allow_attack": false
+        }
+      ],
+      "expect": {
+        "audit_retry": true,
+        "audit_kinds": [
+          "mechanic_number"
+        ],
+        "fallback": false,
+        "excludes": [
+          "hasar"
+        ]
+      }
+    }
+  ]
+}

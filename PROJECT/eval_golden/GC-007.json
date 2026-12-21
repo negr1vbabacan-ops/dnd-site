@@ -1,0 +1,57 @@
+{
+  "id": "GC-007",
+  "property": "karakter_surekliligi",
+  "title": "Her oyuncunun kendi background'u bağlama girer",
+  "steps": [
+    {
+      "player": "Rıhtımın çanına bakıyorum.",
+      "player_name": "Mira",
+      "player_character": {
+        "name": "Mira",
+        "species": "İnsan",
+        "archetype": "Haydut",
+        "background": "Rıhtım hırsızı",
+        "equipment": [
+          "hırsız aletleri"
+        ],
+        "skills": [
+          "gizlilik"
+        ]
+      },
+      "model_reply": {
+        "narration": "Mira çanın ipindeki düğümü hırsız gözüyle tanıyor; biri bunu sonradan bağlamış.",
+        "intent": "action",
+        "target_id": null,
+        "allow_attack": false
+      },
+      "expect": {
+        "payload_character": "Mira"
+      }
+    },
+    {
+      "player": "Ben de duvarı yokluyorum.",
+      "player_name": "Tavin",
+      "player_character": {
+        "name": "Tavin",
+        "species": "Cüce",
+        "archetype": "Savaşçı",
+        "background": "Eski nöbetçi",
+        "equipment": [
+          "kalkan"
+        ],
+        "skills": [
+          "atletizm"
+        ]
+      },
+      "model_reply": {
+        "narration": "Tavin nöbetçi alışkanlığıyla taşın aralığını yoklarken harcın taze olduğunu fark ediyor.",
+        "intent": "action",
+        "target_id": null,
+        "allow_attack": false
+      },
+      "expect": {
+        "payload_character": "Tavin"
+      }
+    }
+  ]
+}

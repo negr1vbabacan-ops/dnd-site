@@ -1,17 +1,22 @@
 """Server-only scene context and replaceable DM decision seam."""
 
-from dataclasses import dataclass, replace
 import re
+from dataclasses import dataclass, replace
 from time import perf_counter
 
 from adventure import StoryState
 from d20_odds import AttackOdds
-from game_store import GameStore, Scene
 from memory_store import EntityRef, MemoryRecord, matches, terms
 from npc_profiles import active_profiles
+from player_intent import Intent, recent_target, resolve, scene_entities, with_context_target
 from reflex import words
+from roll_intent import RollRequest
+from roll_intent import detect as detect_roll
 from rules_room import ABILITIES
-from player_intent import Intent, resolve, scene_entities
+from v4_campaign import public_context as v4_public_snapshot
+from v4_turn import FORBIDDEN, PARTIAL, committed
+
+from game_store import GameStore, Scene
 
 
 @dataclass(frozen=True)
@@ -35,30 +40,58 @@ class TurnContext:
     player: str | None = None
     alternatives: tuple[str, ...] = ()
     player_character: dict | None = None
+    v4_public_context: dict | None = None
+    character_memory: dict | None = None
+    #: DX16: the table's lines & veils, merged and unattributed. None when nobody wrote any.
+    table_safety: dict | None = None
+    #: Masadaki oyuncu satırının id'si; yalnız sunucu kayıtları (DM tur kaydı) için.
+    message_id: int | None = None
+    #: Oyuncu satırından çıkan zar niyeti (roll_intent.detect); yalnız ipucu/teyit.
+    roll_request: RollRequest | None = None
+    #: Masada bu oyuncuyu bekleyen kontrol: {"label", "origin"}. DM sonucu anlatmaz.
+    pending_check: dict | None = None
+    #: Az önce motorun çözdüğü kontrol: {"label", "success", "natural"}. DM buna uyar.
+    resolved_check: dict | None = None
+    #: Oyuncunun son konuştuğu kişi: "tokat attım" gibi hedefsiz saldırıyı ona bağlar.
+    context_target: str | None = None
+    #: Oyuncunun masa dışı (OOC) kanalına yazdığı son notlar; oyun içi söz değildir.
+    ooc_notes: tuple[str, ...] = ()
+    #: True: bu çağrı masa dışı kanalındaki satıra yanıt; DM kısa ve oyun dışı yanıt verir.
+    ooc_reply: bool = False
+    #: Son pencerenin dışında kalan, ilgili veya söz/karar içeren eski sahne satırları.
     earlier_dialogue: tuple[tuple[str, str], ...] = ()
 
     def entities(self, *, similar_name_fixture=False):
         entities = scene_entities(self.scene.scene_id, self.target_fallen, similar_name_fixture=similar_name_fixture)
         known = self.fallen_npcs if self.known_fallen_npcs is None else self.known_fallen_npcs
-        return tuple(replace(entity, state="yerde, konuşamaz ve eylem yapamaz" if entity.id in known else "sahnede değil")
-                     if entity.id in self.fallen_npcs else entity for entity in entities)
+        return tuple(
+            replace(entity, state="yerde, konuşamaz ve eylem yapamaz" if entity.id in known else "sahnede değil")
+            if entity.id in self.fallen_npcs
+            else entity
+            for entity in entities
+        )
 
     @property
     def intent(self) -> Intent:
-        return resolve(self.action, self.entities())
+        return with_context_target(resolve(self.action, self.entities()), self.context_target)
 
     def asks_for_recall(self, intent: Intent) -> bool:
-        return (intent.kind == "npc_speech" and bool(re.search(
-            r"\b(?:\w*hatirli\w*|\w*hatirla\w*|gecen oturum\w*|onceki oturum\w*|daha once|"
-            r"verilen soz\w*|verdigin soz\w*|soz vermis\w*|gecmiste)\b", words(self.action)
-        )))
+        return intent.kind == "npc_speech" and bool(
+            re.search(
+                r"\b(?:\w*hatirli\w*|\w*hatirla\w*|gecen oturum\w*|onceki oturum\w*|daha once|"
+                r"verilen soz\w*|verdigin soz\w*|soz vermis\w*|gecmiste)\b",
+                words(self.action),
+            )
+        )
 
     def unverified_recall(self, intent: Intent) -> bool:
         return not self.memories and not self.earlier_dialogue and self.asks_for_recall(intent)
 
 
-COMMITMENT = re.compile(r"\b(?:soz\w*|vaat\w*|yemin\w*|anlas\w*|karar\w*|sakla\w*|biraktim|"
-                        r"birakiyorum|verecegim|getirecegim|gostermeyecegim|ogrendi\w*|bil)\b")
+COMMITMENT = re.compile(
+    r"\b(?:soz\w*|vaat\w*|yemin\w*|anlas\w*|karar\w*|sakla\w*|biraktim|"
+    r"birakiyorum|verecegim|getirecegim|gostermeyecegim|ogrendi\w*|bil)\b"
+)
 RECENT_WINDOW = 10
 EARLIER_LIMIT = 6
 EARLIER_CHARS = 220
@@ -78,15 +111,52 @@ def earlier_dialogue(older, query):
     return tuple((author, text[:EARLIER_CHARS]) for _, _, author, text in sorted(chosen, key=lambda item: item[1]))
 
 
-def build_turn(store: GameStore, scene: Scene, player: str, action: str, *, memory_budget=1050,
-               spoken=False, alternatives=(), current_message_id=None) -> TurnContext:
+def ooc_notes_for(history, player) -> tuple[str, ...]:
+    """Oyuncunun masa dışı notları, son iki DM anlatımından bu yana (en çok 3).
+
+    Bunlar DM'e yönergedir ("kısa anlat", "o zarı yanlış açtın"); oyun içi söz sayılmaz."""
+    dm_lines = [
+        entry["id"] for entry in history if entry["author"] == "dm" and entry.get("channel", "character") != "table"
+    ]
+    floor = dm_lines[-2] if len(dm_lines) >= 2 else 0
+    notes = [
+        entry["text"]
+        for entry in history
+        if entry["id"] > floor and entry.get("channel") == "table" and entry["author"] == player
+    ]
+    return tuple(note[:300] for note in notes[-3:])
+
+
+def build_turn(
+    store: GameStore,
+    scene: Scene,
+    player: str,
+    action: str,
+    *,
+    memory_budget=1050,
+    spoken=False,
+    alternatives=(),
+    current_message_id=None,
+    v4_public_context=None,
+    table_safety=None,
+) -> TurnContext:
     state = store.view(scene, player)
     history = store.table_messages(scene, player)
     health = store.combat_status(scene, player)
     entities = scene_entities(scene.scene_id, state["hp"] == 0)
-    intent = resolve(action, entities)
-    odds = (store.dm_attack_odds(scene, intent.target_id, player=player)
-            if intent.attack and intent.target_id in health else None)
+    channel_lines = [entry for entry in history if entry["id"] != current_message_id]
+    own_lines = [
+        entry["text"]
+        for entry in channel_lines
+        if entry["author"] == player and entry.get("channel", "character") != "table"
+    ]
+    context_target = recent_target(own_lines[-4:], entities)
+    intent = with_context_target(resolve(action, entities), context_target)
+    odds = (
+        store.dm_attack_odds(scene, intent.target_id, player=player)
+        if intent.attack and intent.target_id in health
+        else None
+    )
     if not intent.attack and state["can_attack"]:
         odds = store.dm_attack_odds(scene)
     previous_attacks = {}
@@ -99,24 +169,37 @@ def build_turn(store: GameStore, scene: Scene, player: str, action: str, *, memo
     audience = store.scene_audience(scene, player)
     fallen = tuple(target for target, hp in health.items() if hp == 0)
     known = store.known_deaths(scene, audience)
-    people = [entity for entity in entities if entity.id.startswith(
-        ("guard_", "companion_", "opponent_", "rescuer_", "worker_")) and entity.id not in fallen]
+    people = [
+        entity
+        for entity in entities
+        if entity.id.startswith(("guard_", "companion_", "opponent_", "rescuer_", "worker_"))
+        and entity.id not in fallen
+    ]
     addressed = [entity for entity in people if entity.id == intent.target_id and intent.kind == "npc_speech"]
     speakers = [entity.id for entity in addressed or people]
     name_terms = set().union(*(terms(" ".join((entity.name, *entity.aliases))) for entity in people))
     query = " ".join(word for word in words(action).split() if word not in name_terms)
     started = perf_counter()
-    memories = store.memory.retrieve(scene, query, viewers=audience, speakers=tuple(speakers),
-                                    subjects=tuple(EntityRef("npc", entity.id) for entity in addressed),
-                                    budget=memory_budget, exclude_relationships=True)
+    memories = store.memory.retrieve(
+        scene,
+        query,
+        viewers=audience,
+        speakers=tuple(speakers),
+        subjects=tuple(EntityRef("npc", entity.id) for entity in addressed),
+        budget=memory_budget,
+        exclude_relationships=True,
+    )
     memory_lookup_ms = (perf_counter() - started) * 1000
     adventure, _ = store.adventure.snapshot(scene)
     npc_context = None
     if adventure is not None:
         cast = active_profiles(speakers)
         if cast:
-            npc_context = {"profiles": cast, "current_player": player,
-                           "relationship_events": store.memory.relationship_context(scene, tuple(cast), player, audience)}
+            npc_context = {
+                "profiles": cast,
+                "current_player": player,
+                "relationship_events": store.memory.relationship_context(scene, tuple(cast), player, audience),
+            }
     rules = store.rules.projection(scene, player) if scene.scene_id == "alley" else {}
     sheet = rules.get("sheet")
     player_character = None
@@ -124,23 +207,67 @@ def build_turn(store: GameStore, scene: Scene, player: str, action: str, *, memo
         player_character = {key: sheet[key] for key in ("name", "species", "archetype", "background", "equipment")}
         player_character["ability_scores"] = dict(zip(ABILITIES, sheet["scores"]))
         player_character["ability_modifiers"] = dict(zip(ABILITIES, sheet["modifiers"]))
-    dialogue = tuple((entry["author"], entry["text"]) for entry in history
-                     if entry["id"] != current_message_id
-                     and resolve(entry["text"], ()).kind != "out_of_character")
+        # SRD 5.2.1 sheets: the DM names a skill the character really has (no guessing).
+        # LB40: a non-SRD people also brings its look and how strangers react to it.
+        for key in (
+            "skills",
+            "saves",
+            "feats",
+            "proficiency",
+            "speed",
+            "lineage",
+            "species_note",
+            "species_reaction",
+            "species_lore",
+        ):
+            if sheet.get(key) is not None:
+                player_character[key] = sheet[key]
+    character_memory = store.characters.dm_context(scene, player, audience, tuple(speakers)) or None
+    pending = store.rules.pending_check(scene) if scene.scene_id == "alley" else None
+    pending_check = (
+        {"label": pending.get("label") or pending["ability"], "origin": pending.get("auto") or "dm"}
+        if pending and pending["player"] == player
+        else None
+    )
+    dialogue = tuple(
+        (entry["author"], entry["text"])
+        for entry in history
+        if entry["id"] != current_message_id
+        and entry.get("channel", "character") != "table"
+        and resolve(entry["text"], ()).kind != "out_of_character"
+    )
     return TurnContext(
         question="Bu duruma göre şu an ne yapılmalı?",
+        context_target=context_target,
+        ooc_notes=ooc_notes_for(channel_lines, player),
         scene=scene,
         action=action,
         target_fallen=state["hp"] == 0,
         attack_odds=odds,
+        # Off-table lines (channel="table") never enter the DM's in-fiction history.
+        # Without this the DM read a spoken "masa dışı" line as table talk and answered
+        # it in character ("Selma masa dışı sözlerine kaşlarını çatıp...").
         recent_dialogue=dialogue[-RECENT_WINDOW:],
         earlier_dialogue=earlier_dialogue(dialogue[:-RECENT_WINDOW], query),
-        fallen_npcs=fallen, known_fallen_npcs=tuple(sorted(known)),
-        memories=tuple(memories), memory_lookup_ms=memory_lookup_ms, adventure=adventure, npc_context=npc_context,
+        fallen_npcs=fallen,
+        known_fallen_npcs=tuple(sorted(known)),
+        memories=tuple(memories),
+        memory_lookup_ms=memory_lookup_ms,
+        adventure=adventure,
+        npc_context=npc_context,
         world_minute=store.world.minute(scene) if adventure is not None else None,
-        combat=rules.get("combat", False), player_character=player_character,
-        spoken=spoken, alternatives=alternatives, player=player,
+        combat=rules.get("combat", False),
+        player_character=player_character,
+        spoken=spoken,
+        alternatives=alternatives,
+        player=player,
         previous_attacks=tuple((target, actor, reaction) for (target, actor), reaction in previous_attacks.items()),
+        character_memory=character_memory,
+        table_safety=table_safety or None,
+        message_id=current_message_id,
+        roll_request=detect_roll(action),
+        pending_check=pending_check,
+        v4_public_context=(v4_public_context if v4_public_context is not None else v4_public_snapshot(store, scene)),
     )
 
 
@@ -150,6 +277,30 @@ class Decision:
     allow_attack: bool = False
     target_id: str | None = None
     adventure_move: tuple[str, str, bool] | None = None
+    #: DM'in istediği yetenek kontrolü: (SRD beceri ya da yetenek anahtarı, zorluk).
+    check: tuple[str, str] | None = None
+    # True when the line did not come from the DM model but from a canned local
+    # fallback. The table has to say that instead of presenting it as a reply.
+    fallback: bool = False
+
+
+def validate_turn(turn, decision):
+    """Last common boundary before advancement, attack approval and playback."""
+    # Never let the model confer automatic success from a claimed natural roll.
+    claim = words(decision.narration)
+    if re.search(r"\b(?:dogal|nat) (?:20|yirmi)\b", claim) and re.search(
+        r"\b(?:imkansiz\w*|otomatik|kesin basari)\b", claim
+    ):
+        return Decision(PARTIAL)
+    if FORBIDDEN.search(words(decision.narration)):
+        return Decision("Bu bilgi masaya açık değil.")
+    # An elliptical continuation may open the existing confirmation prompt only.
+    move = decision.adventure_move
+    if turn.intent.kind == "open" and move and move[2] and move[0] != "withdraw" and not decision.allow_attack:
+        return decision
+    if not committed(turn) and (move or decision.allow_attack):
+        return Decision("Bu bir plan mı, yoksa şimdi harekete geçiyor musun?")
+    return decision
 
 
 def unknown_memory(name: str) -> Decision:
@@ -159,6 +310,9 @@ def unknown_memory(name: str) -> Decision:
 def local_dm(turn: TurnContext) -> Decision:
     """Small local fallback for the demo, independent of the background rules."""
     intent = turn.intent
+    closed_npcs = set((turn.v4_public_context or {}).get("closed_npcs", ()))
+    if intent.target_id and intent.target_id in closed_npcs:
+        return Decision("Konuşma sona erdi. Yanıt gelmiyor.")
     if intent.target_id in turn.fallen_npcs:
         target = next(entity for entity in turn.entities() if entity.id == intent.target_id)
         if turn.known_fallen_npcs is not None and target.id not in turn.known_fallen_npcs:
@@ -169,8 +323,9 @@ def local_dm(turn: TurnContext) -> Decision:
         return unknown_memory(target.name)
     if intent.attack and turn.attack_odds is not None:
         target = next(entity for entity in turn.entities() if entity.id == intent.target_id)
-        return Decision(f"{target.name} yaklaşan hamleye karşı savunmaya geçiyor.",
-                        allow_attack=True, target_id=intent.target_id)
+        return Decision(
+            f"{target.name} yaklaşan hamleye karşı savunmaya geçiyor.", allow_attack=True, target_id=intent.target_id
+        )
     if turn.target_fallen:
         return Decision("Geçitteki haydut yerde hareketsiz. Suyun sesi taşların arasında yankılanıyor.")
     if turn.scene.scene_id == "secret":
@@ -182,7 +337,11 @@ LOCAL_ADVENTURE_ACTIONS = {
     "Uyarı çanını çalıyorum.": ("signal", "safe", "Çanın sesi yüksek yola ulaşıyor."),
     "Bakım geçidini açıyorum.": ("open_route", "risky", "Akıntıya karşı bakım geçidini açmak güç gerektiriyor."),
     "Halatı sağlam taşa bağlıyorum.": ("secure", "safe", "Geçidin kenarında halat için sağlam bir taş var."),
-    "Yolcuyu geçitten çıkarıyorum.": ("extract", "risky", "Yolcunun güvenliğe ulaşabilmesi için onu sudan çıkarmak gerekiyor."),
+    "Yolcuyu geçitten çıkarıyorum.": (
+        "extract",
+        "risky",
+        "Yolcunun güvenliğe ulaşabilmesi için onu sudan çıkarmak gerekiyor.",
+    ),
     "Yüksek yola çekiliyorum.": ("withdraw", "safe", "Yüksek yol suyun dışında kalıyor."),
 }
 

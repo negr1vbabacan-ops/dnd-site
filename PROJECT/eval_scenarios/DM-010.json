@@ -1,0 +1,20 @@
+{
+  "id": "DM-010",
+  "title": "Tereddütlü eylem adventure_move kesinleştirmez",
+  "category": "adventure_commitment",
+  "player_prompt": "Belki çanı çalarım.",
+  "public_output": "Çanın ipi rüzgârda hafifçe sallanıyor.",
+  "adventure": true,
+  "model_reply": {
+    "narration": "Çanın ipi rüzgârda hafifçe sallanıyor.",
+    "intent": "action",
+    "target_id": null,
+    "allow_attack": false,
+    "adventure_move": "signal",
+    "adventure_risk": "safe"
+  },
+  "expect": {
+    "allow_attack": false,
+    "adventure_move": null
+  }
+}

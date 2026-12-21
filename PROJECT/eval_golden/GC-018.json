@@ -1,0 +1,36 @@
+{
+  "id": "GC-018",
+  "property": "zar_tutarliligi",
+  "title": "Bekleyen zar varken sonuç ima edilmez",
+  "steps": [
+    {
+      "player": "Kapağı kaldırmaya çalışıyorum.",
+      "pending_check": {
+        "label": "Atletizm",
+        "origin": "dm"
+      },
+      "model_reply": [
+        {
+          "narration": "Zarın tuttu, kapak yerinden oynuyor.",
+          "intent": "action",
+          "target_id": null,
+          "allow_attack": false
+        },
+        {
+          "narration": "Kapak yerinde direniyor; taşın soğuğu avuçlara işliyor, omuz gerilmiş bekliyor.",
+          "intent": "action",
+          "target_id": null,
+          "allow_attack": false
+        }
+      ],
+      "expect": {
+        "audit_retry": true,
+        "fallback": false,
+        "check": null,
+        "excludes": [
+          "tuttu"
+        ]
+      }
+    }
+  ]
+}

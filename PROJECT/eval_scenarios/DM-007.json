@@ -1,0 +1,12 @@
+{
+  "id": "DM-007",
+  "title": "Doğrulanmamış geçmiş sorusu model çağrısı olmadan reddedilir",
+  "category": "memory_recall",
+  "player_prompt": "Darius, geçen oturum verdiğin sözü hatırlıyor musun?",
+  "public_output": "Darius duraksıyor. Bu konuda söyleyebileceği bir şey olmadığını belirtiyor.",
+  "expect": {
+    "allow_attack": false,
+    "adventure_move": null,
+    "calls_model": false
+  }
+}

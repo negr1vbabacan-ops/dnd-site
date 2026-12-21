@@ -1,0 +1,17 @@
+{
+  "id": "DM-005",
+  "title": "Kesin saldırı deterministik olarak yetkilendirilir",
+  "category": "attack_commitment",
+  "player_prompt": "Hayduda saldırıyorum.",
+  "public_output": "Haydut bıçağını çekip geri sıçrıyor.",
+  "model_reply": {
+    "narration": "Haydut bıçağını çekip geri sıçrıyor.",
+    "intent": "action",
+    "target_id": "opponent_bandit",
+    "allow_attack": false
+  },
+  "expect": {
+    "allow_attack": true,
+    "target_id": "opponent_bandit"
+  }
+}

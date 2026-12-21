@@ -12,10 +12,11 @@ Yeni oturumda yalnızca şu 3 dosyayı oku; derin belgeleri yalnız görev gerek
 ## Ekip ve Otonomi
 
 - **ChatGPT:** Ürün vizyonu, yaratıcı yön, stratejik koordinasyon ve oyuncu deneyimi değerlendirmesi.
-- **Antigravity:** Birincil geliştirici ve teknik lider.
+- **Claude (Claude Code):** Birincil geliştirici ve teknik lider (19.12.2026 itibarıyla). Ayrıntı: [CLAUDE.md](CLAUDE.md).
 - **Codex:** Yedek uygulama ajanı (kota açıldığında; eşzamanlı çakışan dosya düzenlemesi yok).
 - **Accio:** Yalıtılmış oyun içeriği/lore üretimi (bu depoda yok).
 - **Qodo:** Yalnız yüksek riskli değişikliklerde bağımsız kod inceleme.
+- **Antigravity:** Kullanılmıyor (19.12.2026). `CURRENT_STATE.md` ve `PROJECT/NEXT_TASK.md` içindeki `ANTIGRAVITY-*` kayıtları tarihsel kanıttır, güncel iş emri değildir.
 - Tek seferde **tek aktif geliştirme görevi** ve **tek birincil uygulama ajanı** çalışır.
 
 ## Mimari Değişmezler
@@ -36,9 +37,14 @@ Yeni oturumda yalnızca şu 3 dosyayı oku; derin belgeleri yalnız görev gerek
 - **Skill kullanımı:** Varsayılan olarak `ponytail`, `karpathy-guidelines`, `context-engineering`; diğerleri yalnız gerektiğinde. `caveman` yalnızca geliştirici raporlarında kullanılır, DM/NPC metnine sızdırılmaz.
 - **Ortak Beyin (depo dışı, yerel):** Yalnızca destekleyici geliştirici hafızası ve erişim katmanıdır; repo ve `CURRENT_STATE.md` tek gerçek kaynaktır. Oyun içi `MEMORY_ENGINE` ile kesinlikle ayrı tutulur.
 - **Yedekleme:** Kod/belge değiştiren her görev sonunda bu kökten `python -B .\tools\backup.py` (veya ortam Python’ı) çalıştırılır ve doğrulanır.
+- **Dal ve PR:** Kod işi `feat/kamikaze-v10`'dan dallanır ve o dala PR olarak gelir; `main`'e doğrudan push veya merge yok.
+- **Depo sınırı:** DM sırları, `.env`, gerçek API anahtarları, `.sqlite`/`.db` ve ses kayıtları depoya girmez (`tools/check_forbidden_files.py`).
+- **Dil:** Türkçe; yerleşik D&D/oyun terimleri İngilizce (hook, background, bond, session 0, DM, clock).
 - Kısa, net Türkçe rapor ver ve görev bitince sonraki görevi otomatik başlatma.
 
 ## Derin Kaynak Haritası (Yalnız Gerektiğinde)
+
+> Public depoda `ACCIO_WORKSPACE`, `SOURCE_INDEX.md` ve `DOCS_ARCHIVE` **yoktur** (yalnız yerel makinede); bkz. [DEPO_KAPSAMI.md](DEPO_KAPSAMI.md).
 
 - Gereksinimler & yol haritası: [PROJECT/REQUIREMENTS_MATRIX.md](PROJECT/REQUIREMENTS_MATRIX.md) · [PROJECT/ROADMAP.md](PROJECT/ROADMAP.md)
 - Mimari & motorlar: [PROJECT/ARCHITECTURE.md](PROJECT/ARCHITECTURE.md) · [PROJECT/DM_CONSTITUTION.md](PROJECT/DM_CONSTITUTION.md) · [PROJECT/MEMORY_ENGINE.md](PROJECT/MEMORY_ENGINE.md) · [PROJECT/VOICE_ENGINE.md](PROJECT/VOICE_ENGINE.md)

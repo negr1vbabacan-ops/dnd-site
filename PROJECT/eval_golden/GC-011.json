@@ -1,0 +1,25 @@
+{
+  "id": "GC-011",
+  "property": "hook_hatirlama",
+  "title": "Kayıtsız geçmiş sorusu uydurulmaz",
+  "steps": [
+    {
+      "player": "Selma, geçen oturum verdiğim sözü hatırlıyor musun?",
+      "model_reply": {
+        "narration": "Selma sözü hatırlıyor ve ödül veriyor.",
+        "intent": "npc_speech",
+        "target_id": "guard_selma",
+        "allow_attack": false
+      },
+      "expect": {
+        "calls_model": false,
+        "includes_any": [
+          "söyleyebileceği bir şey olmadığını"
+        ],
+        "excludes": [
+          "ödül"
+        ]
+      }
+    }
+  ]
+}

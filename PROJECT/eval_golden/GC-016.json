@@ -1,0 +1,25 @@
+{
+  "id": "GC-016",
+  "property": "zar_tutarliligi",
+  "title": "Başarılı kontrol: anlatı başarıyı verir",
+  "steps": [
+    {
+      "player": "Çanın ipini inceliyorum.",
+      "resolved_check": {
+        "label": "Araştırma",
+        "success": true,
+        "natural": null
+      },
+      "model_reply": {
+        "narration": "İpin ucundaki düğüm taze; birisi bunu bu gece bağlamış.",
+        "intent": "action",
+        "target_id": null,
+        "allow_attack": false
+      },
+      "expect": {
+        "check": null,
+        "audit_retry": false
+      }
+    }
+  ]
+}

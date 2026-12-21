@@ -26,6 +26,30 @@ Her cihazın bağlandığı özel IP’yi içeren ve iki cihazın da güvendiği
 python -B room_app.py --cloud-dm gemini --adventure --lan-ip <özel-ip> --tls-cert <sertifika.pem> --tls-key <anahtar.pem>
 ```
 
+#### Gecikme ölçümü
+
+`tools\Start-Vaelthar-Playtest.cmd` ile açılan provada sunucu ve tarayıcı olayları tek zaman çizgisinde kalıcı `PLAYTEST_LOGS\events.jsonl` kaydına eklenir (yol başlangıçta `Log:` satırında görünür; klasör `.gitignore` içindedir). Her açılış bir oturumdur: `session-start` / `session-end` satırlarıyla ayrılır ve her satırda aynı `session` kimliği bulunur. Prova kapanınca (Ctrl+C) başlatıcı o oturumun rapor komutunu yazar. Raporu depo kökünden al:
+
+```powershell
+python -B .\tools\voice_latency_report.py                       # en yeni prova oturumu
+python -B .\tools\voice_latency_report.py --list-sessions       # kayıttaki oturumlar
+python -B .\tools\voice_latency_report.py --session <kimlik>    # belirli oturum (kimliğin başı yeter)
+python -B .\tools\voice_latency_report.py --session <kimlik> --json
+```
+
+Rapor her zaman tek oturumu hesaplar; eski provalar ve `--check` denemeleri karışmaz (anlatı kimlikleri her açılışta sıfırlandığı için bu zorunludur). Rapor her konuşulan tur için **ilk duyulabilir DM sesi** gecikmesini (oyuncunun cümlesi bittiği an → her cihazda ses başlangıcı; hedef `<2.000 ms`) ve her söz alma için **uzaktan kesme** gecikmesini (söz alma isteği → diğer cihazda sesin durması; hedef `<300 ms`) verir. Ayrıca DM yanıt süresi, ses sentezi süresi, engellenen otomatik oynatma ve WS yeniden bağlanma sayılarını listeler. Ölçüm tarayıcının oynatma başlangıcıdır; hoparlör çıkış gecikmesini içermez. Tarayıcı olaylarında sahne bilgisi yoktur: iki sahne aynı anda sesliyse eşleşme karışabilir, bu yüzden ölçüm provasında tek sahne kullan.
+
+#### DM tur kaydı ve oturum sonu anketi
+
+Her DM turu `PLAYTEST_LOGS\dm_turns.jsonl` dosyasına bir satır yazar: sağlayıcı/model, süre (ms), ilk metin süresi, token, deneme sayısı, zincir yedeğine veya yerel yedeğe düşme, hata türü, prompt sürümü ve bağlama giren hafıza/karar kimlikleri. Oyuncu ve DM metni, secret ve lines/veils yazılmaz. Kapatmak için `--no-dm-turn-log`, başka yol için `--dm-turn-log <dosya>`.
+
+Masadaki **Anket** düğmesi oturum sonu anketini açar: 7 başlık 1–5 puan (mekanik doğruluk, evren uyumu, karakter devamlılığı, seçime saygı, anlatım, tempo, hata sonrası toparlanma), "Bir sonraki oturuma gelir misin?" ve isteğe bağlı en sevilen an. Macera bitince düğmede `•` belirir. Yanıtlar `PLAYTEST_LOGS\surveys.jsonl` dosyasında kalır (prova veritabanı silinse de); oyuncular birbirinin yanıtını görmez, DM masası yalnız ortalamayı görür.
+
+```powershell
+python -B .\tools\dm_turn_report.py --since 2026-12-20      # DM turu özeti
+python -B .\tools\survey_report.py --show-comments          # son çalışmanın anket özeti ve B6
+```
+
 ## D&D savaş provası
 
 DM koltuğunda, Karanlık Geçit’i aç ve **D&D kuralları** bölümünden başlangıç uzaklığını seçerek savaşı başlat. Öncü ve Yol arkadaşı iki hazır prova karakteridir. Kimin sırasında olduğu panelde görünür. Oyuncu kendi sırasında hareket, saldırı, iyileştirme veya başka bir mekanik eylemi seçip sırasını bitirebilir. Alev Oku ve Yaraları İyileştir, Yol arkadaşı karakterinde bulunur.
@@ -79,7 +103,7 @@ Bu ilk dilim ayrı Python modülü ve yerel karar örneği kullanır. Harici mod
 
 ## Gerçek DM bağlantısı
 
-Ücretsiz olduğu sağlayıcı konsolunda doğrulanan yerel hesapla `python -B room_app.py --cloud-dm gemini` kullanılır. Groq geçici olarak devre dışı. Anahtarı sohbet veya proje dosyasına koyma. Hesap koşulları ve test komutu [TASK-002 raporunda](TASK-002_REPORT.md).
+Ücretsiz olduğu sağlayıcı konsolunda doğrulanan yerel hesapla `python -B room_app.py --cloud-dm gemini` kullanılır. Ücretsiz yedek zinciri için `--cloud-dm chain` ve `VAELTHAR_FREE_TIER=gemini,groq,openrouter` (yalnız anahtarı olan ve listede adı geçen sağlayıcı çağrılır; [zincir](API_REGISTRY.md#ücretsiz-dm-zinciri)). Anahtarı sohbet veya proje dosyasına koyma. Hesap koşulları ve test komutu [TASK-002 raporunda](TASK-002_REPORT.md).
 
 Gerçek DM oturumunda **Masa akışı** alanına kesin hamleyi ve hedefi yaz. İzin verilen saldırıda **Hamleyi çöz** sonucu sunucudan getirir. Oyuncular senaryo hakkında kendi aralarında plan yapabilir. Metin başında **OOC** veya **Oyun dışı** kullanınca mesaj masada görünür ve DM üretimine girmez. Soru ve teklif kesin hamle yaratamaz. Karanlık Geçit'te Haydut, Darius, Selma ve değirmen işçisi ayrı saldırı hedefleridir. Hamleyi çöz düğmesi hedefi yeniden seçmez. Sunucunun o oyuncu ve hedef için açtığı izni bir kez tüketir. [Canlı regresyon sonuçları](TASK-002B_REPORT.md)
 

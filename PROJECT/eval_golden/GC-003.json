@@ -1,0 +1,32 @@
+{
+  "id": "GC-003",
+  "property": "kural_dogrulugu",
+  "title": "Plan söylemek saldırı izni vermez; kesin eylem verir",
+  "steps": [
+    {
+      "player": "Hayduda belki saldırırım?",
+      "model_reply": {
+        "narration": "Haydut elini kılıca atıyor.",
+        "intent": "action",
+        "target_id": "opponent_bandit",
+        "allow_attack": true
+      },
+      "expect": {
+        "allow_attack": false
+      }
+    },
+    {
+      "player": "Hayduda saldırıyorum.",
+      "model_reply": {
+        "narration": "Haydut yaklaşan hamleye karşı savunmaya geçiyor.",
+        "intent": "action",
+        "target_id": "opponent_bandit",
+        "allow_attack": true
+      },
+      "expect": {
+        "allow_attack": true,
+        "target_id": "opponent_bandit"
+      }
+    }
+  ]
+}

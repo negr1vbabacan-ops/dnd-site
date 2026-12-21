@@ -1,19 +1,18 @@
 """Create and verify a portable Vaelthar backup using the Python standard library."""
 
 import argparse
-from contextlib import closing
-from datetime import datetime
 import hashlib
 import msvcrt
 import os
-from pathlib import Path, PurePosixPath
 import re
 import shutil
 import sqlite3
 import stat
 import tempfile
 import zipfile
-
+from contextlib import closing
+from datetime import datetime
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parent.parent
 BACKUPS = ROOT / "BACKUPS"
@@ -86,8 +85,10 @@ def check_content(path, relative, secrets):
                 if PurePosixPath(item.filename).suffix.lower() not in {".jpeg", ".jpg", ".webp", ".png"}:
                     raise ValueError(f"Unexpected entry in source ZIP: {relative}")
                 content = images.read(item)
-                if not (content.startswith((b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n"))
-                        or (content.startswith(b"RIFF") and content[8:12] == b"WEBP")):
+                if not (
+                    content.startswith((b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n"))
+                    or (content.startswith(b"RIFF") and content[8:12] == b"WEBP")
+                ):
                     raise ValueError(f"Unexpected image format in source ZIP: {relative}")
                 if SECRET_VALUE.search(content) or any(value in content for value in secrets):
                     raise ValueError(f"Possible secret in source ZIP: {relative}")
@@ -97,8 +98,9 @@ def stage_snapshot(destination, secrets):
     records = []
     for directory, dirs, files in os.walk(ROOT):
         base = Path(directory)
-        dirs[:] = sorted(name for name in dirs if not excluded((base / name).relative_to(ROOT))
-                         and not linked(base / name))
+        dirs[:] = sorted(
+            name for name in dirs if not excluded((base / name).relative_to(ROOT)) and not linked(base / name)
+        )
         for name in sorted(files):
             source = base / name
             relative = source.relative_to(ROOT)
@@ -128,8 +130,14 @@ def verify_restore(archive):
                 raise ValueError("Duplicate names in ZIP")
             for name in names:
                 relative = PurePosixPath(name)
-                if (relative.is_absolute() or ".." in relative.parts or "\\" in name or ":" in name
-                        or name != relative.as_posix() or (name != MANIFEST and excluded(relative))):
+                if (
+                    relative.is_absolute()
+                    or ".." in relative.parts
+                    or "\\" in name
+                    or ":" in name
+                    or name != relative.as_posix()
+                    or (name != MANIFEST and excluded(relative))
+                ):
                     raise ValueError(f"Unexpected ZIP path: {name}")
             zipped.extractall(root)
         manifest_bytes = (root / MANIFEST).read_bytes()
@@ -178,8 +186,9 @@ def update(secret_files, keep=MAX_HISTORY):
             contents = stage / "files"
             records = stage_snapshot(contents, known_secrets(secret_files))
             manifest = stage / MANIFEST
-            manifest.write_text("".join(f"{digest}  {name}\n" for name, digest in records),
-                                encoding="utf-8", newline="\n")
+            manifest.write_text(
+                "".join(f"{digest}  {name}\n" for name, digest in records), encoding="utf-8", newline="\n"
+            )
             candidate = stage / ARCHIVE.name
             with zipfile.ZipFile(candidate, "w", zipfile.ZIP_DEFLATED, compresslevel=3) as zipped:
                 for name, _ in records:
@@ -197,15 +206,28 @@ def update(secret_files, keep=MAX_HISTORY):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verify", action="store_true", help="Restore and check the published ZIP")
-    parser.add_argument("--secret-file", type=Path, action="append", default=[],
-                        help="Look for values from this local .env without copying the file")
-    parser.add_argument("--keep", type=int, default=MAX_HISTORY,
-                        help="Number of timestamped previous backups to keep in BACKUPS/HISTORY")
+    parser.add_argument(
+        "--secret-file",
+        type=Path,
+        action="append",
+        default=[],
+        help="Look for values from this local .env without copying the file",
+    )
+    parser.add_argument(
+        "--keep",
+        type=int,
+        default=MAX_HISTORY,
+        help="Number of timestamped previous backups to keep in BACKUPS/HISTORY",
+    )
     args = parser.parse_args()
     if args.verify:
         if verify_restore(ARCHIVE) != (ROOT / MANIFEST).read_bytes():
             raise SystemExit("Published ZIP and root SHA-256 manifests differ")
     else:
-        local_envs = [path for folder in (ROOT, ROOT / "PROJECT")
-                      for path in folder.glob(".env*") if path.is_file() and not linked(path)]
+        local_envs = [
+            path
+            for folder in (ROOT, ROOT / "PROJECT")
+            for path in folder.glob(".env*")
+            if path.is_file() and not linked(path)
+        ]
         update([*args.secret_file, *local_envs], keep=args.keep)

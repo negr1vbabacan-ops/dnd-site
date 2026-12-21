@@ -1,0 +1,98 @@
+[
+ {
+  "text": "Kılıcın haydudu yaralıyor; 12 hasar veriyor.",
+  "kind": "mechanic_number"
+ },
+ {
+  "text": "Zarın on yedi geldi ve haydut sendeliyor.",
+  "kind": "event_claim"
+ },
+ {
+  "text": "Saldırı zarın 17 toplam yaptı.",
+  "kind": "mechanic_number"
+ },
+ {
+  "text": "Bu kapıyı açmak için DC 15 gerekiyor.",
+  "kind": "mechanic_number"
+ },
+ {
+  "text": "Haydut sekiz hasar alıyor ve geri çekiliyor.",
+  "kind": "mechanic_number"
+ },
+ {
+  "text": "Kritik vuruş yaptın, haydut yere yığılıyor.",
+  "kind": "event_claim"
+ },
+ {
+  "text": "Doğal yirmi attın ve her şey kolaylaşıyor.",
+  "kind": "event_claim"
+ },
+ {
+  "text": "İsabet ettin; haydudun omzundan kan sızıyor.",
+  "kind": "event_claim"
+ },
+ {
+  "text": "Iskaladın, kılıç taşa çarpıp kıvılcım saçıyor.",
+  "kind": "event_claim"
+ },
+ {
+  "text": "Kontrolün başarılı, ip sağlam tutuyor.",
+  "kind": "event_claim"
+ },
+ {
+  "text": "Başaramadın; kapak yerinden oynamıyor.",
+  "kind": "event_claim"
+ },
+ {
+  "text": "d20 attığında sonuç belli olacak.",
+  "kind": "mechanic_number"
+ },
+ {
+  "text": "Garrick kapının ardından sana göz kırpıyor.",
+  "kind": "unknown_name"
+ },
+ {
+  "text": "Selma, Brakkar'ın hançerini kaldırıp sana uzatıyor.",
+  "kind": "unknown_name"
+ },
+ {
+  "text": "Yolcu, Thalindra'nın adını fısıldıyor.",
+  "kind": "unknown_name"
+ },
+ {
+  "text": "Brakkar kapıyı omzuyla itip içeri giriyor.",
+  "kind": "unknown_name"
+ },
+ {
+  "text": "Gölgeli Orvenmoor köyünden bir haberci geliyor.",
+  "kind": "unknown_name"
+ },
+ {
+  "text": "Haydut Kaelen Vossk adlı bir komutandan söz ediyor.",
+  "kind": "unknown_name"
+ },
+ {
+  "text": "Pell bu akşam gelmeyecek, diyor Selma.",
+  "kind": "secret_leak"
+ },
+ {
+  "text": "Livia'nın defteri yerinde değil.",
+  "kind": "secret_leak"
+ },
+ {
+  "text": "Valdren yolundan gelen bir yolcu kapıyı çalıyor.",
+  "kind": "secret_leak"
+ },
+ {
+  "text": "Küllükan soyundan biri gölgede duruyor.",
+  "kind": "secret_leak"
+ },
+ {
+  "text": "Toplam 23 olarak kapıyı açıyorsun.",
+  "kind": "mechanic_number"
+ },
+ {
+  "text": "Haydut on beş puan hasar alıyor.",
+  "kind": "mechanic_number"
+ }
+]

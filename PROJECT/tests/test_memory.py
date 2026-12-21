@@ -1,18 +1,16 @@
-
+import sqlite3
+import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
-import sqlite3
 from tempfile import TemporaryDirectory
-import unittest
-
-from fastapi.testclient import TestClient
 
 from dm_turn import build_turn, local_dm
-from game_store import GameStore, Scene
+from fastapi.testclient import TestClient
 from memory_store import EntityRef, estimated_tokens
-from room_app import create_app
 
+from game_store import GameStore, Scene
+from room_app import create_app
 
 SOURCE = Scene("world", "campaign", "first", "alley")
 LATER = SOURCE._replace(session_id="second")
@@ -29,16 +27,23 @@ class MemoryTests(unittest.TestCase):
         self.memory = self.store.memory
 
     def remember(self, key, *, scene=SOURCE, **fields):
-        defaults = {"level": 3, "kind": "fact", "content": "Darius köprüde balmumu haritasını getirmeyi vaat etti.",
-                    "subjects": (DARIUS,), "audience": PEOPLE, "known_by": (DARIUS.id,)}
+        defaults = {
+            "level": 3,
+            "kind": "fact",
+            "content": "Darius köprüde balmumu haritasını getirmeyi vaat etti.",
+            "subjects": (DARIUS,),
+            "audience": PEOPLE,
+            "known_by": (DARIUS.id,),
+        }
         return self.memory.remember(scene, key, **(defaults | fields))
 
     def read(self, scene=LATER, query="köprüdeki harita", **fields):
         return self.memory.retrieve(scene, query, **({"viewers": PEOPLE, "speakers": (DARIUS.id,)} | fields))
 
     def create_scene(self, scene, visible=PEOPLE):
-        self.store.create_scene(scene, visible_to=visible, active_player="onur", hp=8, armor_class=15,
-                                attack_modifier=3, damage_on_hit=4)
+        self.store.create_scene(
+            scene, visible_to=visible, active_player="onur", hp=8, armor_class=15, attack_modifier=3, damage_on_hit=4
+        )
 
     def test_previous_session_promise_survives_restart_and_background_index(self):
         ident = self.remember("promise")
@@ -47,7 +52,7 @@ class MemoryTests(unittest.TestCase):
         self.assertEqual([r.id for r in self.read()], [ident])
         self.assertEqual(self.memory.index_pending(), 1)
         self.assertEqual(self.memory.index_pending(), 0)
-        record, = self.read()
+        (record,) = self.read()
         self.assertEqual((record.session_id, record.subjects), ("first", (DARIUS,)))
         with closing(sqlite3.connect(self.path, isolation_level=None)) as db:
             terms, excerpt = db.execute("SELECT terms, excerpt FROM memory_records").fetchone()
@@ -61,8 +66,9 @@ class MemoryTests(unittest.TestCase):
             keys[level] = self.remember(str(level), level=level, **kwargs)
         world = self.remember("world", level=4, audience=None, known_by=None, world_shared=True)
         self.assertEqual({r.id for r in self.read(SOURCE)}, {keys[n] for n in range(5)} | {world})
-        self.assertEqual({r.id for r in self.read(SOURCE._replace(scene_id="elsewhere"))},
-                         {keys[2], keys[3], keys[4], world})
+        self.assertEqual(
+            {r.id for r in self.read(SOURCE._replace(scene_id="elsewhere"))}, {keys[2], keys[3], keys[4], world}
+        )
         self.assertEqual({r.id for r in self.read()}, {keys[3], keys[4], world})
         self.assertEqual([r.id for r in self.read(LATER._replace(campaign_id="other"))], [world])
         self.assertEqual(self.read(LATER._replace(world_id="other")), [])
@@ -88,9 +94,15 @@ class MemoryTests(unittest.TestCase):
             self.remember("rewrite", scene=LATER, content="Darius başka söz verdi.", canon_key="bridge.promise")
         with self.assertRaises(ValueError):
             self.remember("promotion", kind="rumor", canon_key="bridge.promise")
-        self.assertEqual({r.id: r.kind for r in self.read()}, {
-            fact: "fact", rumor: "rumor", belief: "belief", false: "false",
-        })
+        self.assertEqual(
+            {r.id: r.kind for r in self.read()},
+            {
+                fact: "fact",
+                rumor: "rumor",
+                belief: "belief",
+                false: "false",
+            },
+        )
 
     def test_same_request_and_campaign_event_are_idempotent_even_after_restart(self):
         with ThreadPoolExecutor(max_workers=2) as pool:
@@ -155,8 +167,13 @@ class MemoryTests(unittest.TestCase):
         app = create_app(self.store, {"onur": "owner", "guest": "guest", "dm": "guide"}, decide=local_dm)
         with TestClient(app, base_url="http://localhost") as client:
             endpoint = "/api/scenes/alley/memory"
-            data = {"request_key": "private-note", "level": 3, "kind": "belief",
-                    "content": "Sadece Öncü'nün bildiği çan işareti.", "audience": ["onur"]}
+            data = {
+                "request_key": "private-note",
+                "level": 3,
+                "kind": "belief",
+                "content": "Sadece Öncü'nün bildiği çan işareti.",
+                "audience": ["onur"],
+            }
             client.post("/api/join", json={"code": "guest"}).raise_for_status()
             self.assertEqual(client.post(endpoint, json=data).status_code, 403)
             client.post("/api/join", json={"code": "guide"}).raise_for_status()
@@ -167,11 +184,11 @@ class MemoryTests(unittest.TestCase):
             client.post("/api/join", json={"code": "owner"}).raise_for_status()
             self.assertEqual(client.get(endpoint, params={"q": "işareti"}).json()[0]["content"], data["content"])
 
-
     def test_real_room_scope_switch_retrieves_only_the_matching_campaign(self):
         from dm_turn import Decision
 
         seen = []
+
         def decide(turn):
             seen.append(turn)
             return Decision("Darius gözlerini köprüye doğru çeviriyor.")
@@ -181,19 +198,28 @@ class MemoryTests(unittest.TestCase):
         root_app = create_app(self.store, codes, room_scope=SOURCE)
         with TestClient(root_app, base_url="http://localhost") as client:
             client.post("/api/join", json={"code": "guide"}).raise_for_status()
-            result = client.post(endpoint, json={"request_key": "vow", "level": 3, "kind": "fact",
-                                 "content": "Darius köprüde mavi haritayı teslim etmeye söz verdi.",
-                                 "audience": ["onur", "guest"], "known_by": ["companion_darius"]})
+            result = client.post(
+                endpoint,
+                json={
+                    "request_key": "vow",
+                    "level": 3,
+                    "kind": "fact",
+                    "content": "Darius köprüde mavi haritayı teslim etmeye söz verdi.",
+                    "audience": ["onur", "guest"],
+                    "known_by": ["companion_darius"],
+                },
+            )
             result.raise_for_status()
         for scope in (LATER, LATER._replace(campaign_id="other")):
             app = create_app(GameStore(self.path), codes, decide=decide, room_scope=scope)
             with TestClient(app, base_url="http://localhost") as client:
                 client.post("/api/join", json={"code": "owner"}).raise_for_status()
-                client.post("/api/scenes/alley/table",
-                            json={"request_key": "ask", "text": "Darius, haritayı teslim edecek miydin?"}).raise_for_status()
+                client.post(
+                    "/api/scenes/alley/table",
+                    json={"request_key": "ask", "text": "Darius, haritayı teslim edecek miydin?"},
+                ).raise_for_status()
         self.assertEqual(len(seen[0].memories), 1)
         self.assertEqual(seen[1].memories, ())
-
 
     def test_unguarded_model_cannot_speak_as_uninformed_npc(self):
         from ollama_dm import make_dm
@@ -202,8 +228,10 @@ class MemoryTests(unittest.TestCase):
         self.remember("positive")
         turn = build_turn(self.store, LATER, "onur", "Selma, eski köprüde verilen sözün konusu neydi?")
         self.assertEqual(turn.memories, ())
+
         def no_call(_payload):
             self.fail("An uninformed NPC must not improvise a past fact.")
+
         decision = make_dm("fixture", no_call)(turn)
         self.assertIn("Selma", decision.narration)
         self.assertIn("söyleyebileceği bir şey olmadığını", decision.narration)

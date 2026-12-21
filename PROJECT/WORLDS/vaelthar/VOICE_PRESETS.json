@@ -1,6 +1,6 @@
 {
   "dm": {
-    "fish_voice": "https://api.fish.audio/model/8257f4d6d6334d9bb1603bfcd815e707",
+    "fish_voice": "https://api.fish.audio/model/256661d57dac41e49d2e2e584f0532b4",
     "delivery": {"rate": -4, "pitch": -4, "direction": "calm, mature narrator"},
     "design": "Tok ve karizmatik, olgun bir anlatıcı. Günlük İstanbul Türkçesi, berrak ünsüzler, konuşma dili, kısa düşünme durakları. Tehlikede sakin ve net, hayranlıkta sıcak, gizemde yavaş ve alçak sesli."
   },

@@ -1,14 +1,13 @@
-
 import json
 import unittest
-
-from fastapi.testclient import TestClient
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from game_store import GameStore
+from fastapi.testclient import TestClient
 from ollama_dm import make_dm
 from player_intent import Intent, narration_oversteps, resolve, scene_entities
+
+from game_store import GameStore
 from room_app import create_app, scene_for
 
 
@@ -35,7 +34,9 @@ class PlayerIntentTests(unittest.TestCase):
                 self.assertEqual(resolve(text, entities), expected)
 
     def test_observable_cues_and_dialogue_are_allowed_but_assigned_acts_are_blocked(self):
-        self.assertFalse(narration_oversteps('Çanın hemen altında bir ip görüyorsun. Selma, “Dışarı çıkacaksın!” diye bağırıyor.'))
+        self.assertFalse(
+            narration_oversteps('Çanın hemen altında bir ip görüyorsun. Selma, “Dışarı çıkacaksın!” diye bağırıyor.')
+        )
         self.assertFalse(narration_oversteps("Silahlı haydut geçidin önünde duruyor."))
         self.assertTrue(narration_oversteps("Elini uzatıp çanın ipini çekiyorsun."))
         self.assertTrue(narration_oversteps("Çanın ipini çektin."))
@@ -47,13 +48,22 @@ class PlayerIntentTests(unittest.TestCase):
     def test_server_rejects_swapped_defender_and_never_rolls_ally_into_bandit(self):
         contexts = []
         narration = ["Selma silahını kaldırıyor."]
+
         def chat(payload):
             context = json.loads(payload["messages"][1]["content"])
             contexts.append(context)
-            return {"message": {"content": json.dumps({
-                "narration": narration[0], "intent": context["intent"], "target_id": context["target_id"],
-                "allow_attack": True,
-            })}}
+            return {
+                "message": {
+                    "content": json.dumps(
+                        {
+                            "narration": narration[0],
+                            "intent": context["intent"],
+                            "target_id": context["target_id"],
+                            "allow_attack": True,
+                        }
+                    )
+                }
+            }
 
         with TemporaryDirectory() as directory:
             store = GameStore(Path(directory) / "scene.sqlite", roll_d20=lambda: 17)
@@ -61,8 +71,10 @@ class PlayerIntentTests(unittest.TestCase):
             with TestClient(app, base_url="http://localhost") as player:
                 player.post("/api/join", json={"code": "lead-fixture"}).raise_for_status()
                 base = "/api/scenes/alley"
+
                 def turn(key, text):
                     return player.post(base + "/table", json={"request_key": key, "text": text})
+
                 ooc = "(OOC) Kimse hamle yapmadı."
                 self.assertEqual(turn("ooc", ooc).status_code, 200)
                 self.assertEqual(contexts, [])
@@ -74,9 +86,13 @@ class PlayerIntentTests(unittest.TestCase):
                 self.assertTrue(contexts[-1]["direct_attack_available"])
                 self.assertTrue(player.get("/api/state").json()["scenes"][0]["can_attack"])
                 # The public button accepts a request key only; callers cannot swap the approved target.
-                swapped = player.post(base + "/attack", json={
-                    "request_key": "resolve", "target_id": "opponent_bandit",
-                })
+                swapped = player.post(
+                    base + "/attack",
+                    json={
+                        "request_key": "resolve",
+                        "target_id": "opponent_bandit",
+                    },
+                )
                 self.assertEqual(swapped.status_code, 422)
                 strike = player.post(base + "/attack", json={"request_key": "resolve"})
                 strike.raise_for_status()
@@ -93,33 +109,48 @@ class PlayerIntentTests(unittest.TestCase):
                 world = persisted.combat_status(scene_for("alley"), "onur")
                 self.assertEqual((world["companion_darius"], world["opponent_bandit"]), (8, 8))
                 [event] = persisted.view(scene_for("alley"), "onur")["events"]
-                self.assertEqual((event["target_id"], event["damage"], event["reaction"]),
-                                 ("companion_darius", 4, "wounded"))
+                self.assertEqual(
+                    (event["target_id"], event["damage"], event["reaction"]), ("companion_darius", 4, "wounded")
+                )
                 narration[0] = "Çanın ipini çekiyorsun. Ses avluya yayılıyor."
                 self.assertEqual(turn("assigned", "Çanı çalsak köylüler duyar mı?").status_code, 503)
                 self.assertEqual(contexts[-1]["intent"], "question")
                 self.assertFalse(contexts[-1]["direct_attack_available"])
-                self.assertEqual(contexts[-1]["previous_attacks"], [
-                    {"target_id": "companion_darius", "actor": "onur", "reaction": "wounded"},
-                ])
+                self.assertEqual(
+                    contexts[-1]["previous_attacks"],
+                    [
+                        {"target_id": "companion_darius", "actor": "onur", "reaction": "wounded"},
+                    ],
+                )
 
     def test_voice_correction_revokes_a_confirmed_text_attack(self):
         from dm_turn import Decision
 
         with TemporaryDirectory() as directory:
             store = GameStore(Path(directory) / "scene.sqlite", roll_d20=lambda: 17)
-            app = create_app(store, {"onur": "lead", "guest": "guest"},
-                             decide=lambda _turn: Decision("Haydut savunmaya geçiyor.", True, "opponent_bandit"))
+            app = create_app(
+                store,
+                {"onur": "lead", "guest": "guest"},
+                decide=lambda _turn: Decision("Haydut savunmaya geçiyor.", True, "opponent_bandit"),
+            )
             with TestClient(app, base_url="http://localhost") as player:
                 player.post("/api/join", json={"code": "lead"}).raise_for_status()
                 base = "/api/scenes/alley"
-                player.post(base + "/table", json={
-                    "request_key": "attack", "text": "Hayduda saldırıyorum.",
-                }).raise_for_status()
+                player.post(
+                    base + "/table",
+                    json={
+                        "request_key": "attack",
+                        "text": "Hayduda saldırıyorum.",
+                    },
+                ).raise_for_status()
                 self.assertTrue(player.get("/api/state").json()["scenes"][0]["can_attack"])
-                player.post(base + "/utterance", json={
-                    "request_key": "cancel", "text": "Yok, vazgeçtim.",
-                }).raise_for_status()
+                player.post(
+                    base + "/utterance",
+                    json={
+                        "request_key": "cancel",
+                        "text": "Yok, vazgeçtim.",
+                    },
+                ).raise_for_status()
                 self.assertEqual(player.post(base + "/attack", json={"request_key": "blocked"}).status_code, 409)
                 self.assertEqual(player.get("/api/state").json()["scenes"][0]["events"], [])
 
@@ -133,9 +164,13 @@ class PlayerIntentTests(unittest.TestCase):
             with TestClient(app, base_url="http://localhost") as player:
                 player.post("/api/join", json={"code": "lead"}).raise_for_status()
                 base = "/api/scenes/alley"
+
                 def act(number, text):
-                    player.post(base + "/table", json={"request_key": f"turn-{number}", "text": text}).raise_for_status()
+                    player.post(
+                        base + "/table", json={"request_key": f"turn-{number}", "text": text}
+                    ).raise_for_status()
                     return player.post(base + "/attack", json={"request_key": f"strike-{number}"})
+
                 for number in range(3):
                     result = act(number, "Darius'a saldırıyorum.")
                     result.raise_for_status()
@@ -149,23 +184,36 @@ class PlayerIntentTests(unittest.TestCase):
                 act(7, "Değirmen işçisine saldırıyorum.").raise_for_status()
             restored = GameStore(path)
             status = restored.combat_status(scene_for("alley"), "onur")
-            self.assertEqual(status, {"companion_darius": 0, "guard_selma": 8,
-                                      "worker_mill": 2, "opponent_bandit": 0})
+            self.assertEqual(status, {"companion_darius": 0, "guard_selma": 8, "worker_mill": 2, "opponent_bandit": 0})
 
     def test_named_interlocutor_cannot_be_replaced_in_prose(self):
         from dm_turn import TurnContext
-        from game_store import Scene
         from ollama_dm import ModelUnavailable
 
+        from game_store import Scene
+
         def chat(_payload):
-            return {"message": {"content": json.dumps({
-                "narration": "Selma, yaralıları kilerde toplayacağını söylüyor.",
-                "intent": "npc_speech", "target_id": "rescuer_selin", "allow_attack": False,
-            })}}
+            return {
+                "message": {
+                    "content": json.dumps(
+                        {
+                            "narration": "Selma, yaralıları kilerde toplayacağını söylüyor.",
+                            "intent": "npc_speech",
+                            "target_id": "rescuer_selin",
+                            "allow_attack": False,
+                        }
+                    )
+                }
+            }
 
         decide = make_dm("fixture", chat, similar_name_fixture=True)
-        turn = TurnContext("Bu duruma göre şu an ne yapılmalı?",
-                           Scene("vaelthar", "campaign", "session", "alley"),
-                           "Selin'e yaralıları nereye götüreceğini soruyorum.", False, None, ())
+        turn = TurnContext(
+            "Bu duruma göre şu an ne yapılmalı?",
+            Scene("vaelthar", "campaign", "session", "alley"),
+            "Selin'e yaralıları nereye götüreceğini soruyorum.",
+            False,
+            None,
+            (),
+        )
         with self.assertRaises(ModelUnavailable):
             decide(turn)

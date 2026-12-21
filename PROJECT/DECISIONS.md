@@ -117,7 +117,7 @@ Kullanıcı onaylı oynanış gereksinimleri. Teknik/davranışsal ayrıntı ve 
 - **K57 · Vaelthar birincil evren.** El yapımı birincil evren: kullanıcı ve arkadaşlarının ilk evreni, ürünleştirmede varsayılan önerilen evren, geniş ve tarihsel olarak tutarlı, kültür/dil/coğrafya/tür/ekosistem/uygarlık bakımından zengin, çoklu kampanyayı taşıyan, derin gizemli. Bu kayıt yeni kanon üretmez.
 - **K58 · Ertelenen ürünleştirme (K44 genişletmesi).** Onaylı ama ertelenmiş: insan DM modu, yapay zekâ destekli insan DM modu, prosedürel evren üretimi, prosedürel kampanya üretimi, belirgin üretilmiş karakter/geçmişler, farklı dünya tarihleri ve ana hikâyeler, isteğe bağlı özel evrenler. Üretilen evrenler rastgele isim değil anlamlı farklılık taşımalıdır. Çekirdek DM mimarisi evrene özgü içerikten bağımsız tutulur, erken soyutlama yapılmaz.
 - **K59 · Araştırma ve genelleme.** Önerilen inceleme kaynakları: Velutan/SwaggyBark masa dinamiği, Critical Role duygusal anlatım, Dimension 20 doğaçlama, deneyimli DM tartışmaları, resmî D&D 2024 mekanikleri. Araştırma yapılmış sayılmaz; sahne/karakter/diyalog kopyalanmaz, ilke çıkarılır. Gelecek benchmark'lar görülmemiş kombinasyonları sınamalı, ezber değil genelleme aramalıdır.
-- **K60 · Sahiplik ve model ayrımı.** K45 korunur: kullanıcı+ChatGPT felsefe/yaratıcı gereksinim, Gemini araştırma/mimari/koordinasyon, Codex veya Antigravity gerekçelendirildiğinde karmaşık DM zekâsı uygulaması, Accio dokümantasyon/rutin uygulama/doğrulama. Kodlayan modelin çalışma zamanı DM modeli olacağı varsayılmaz; runtime DM modelleri eşdeğer benchmark senaryolarıyla değerlendirilir. Bu görevde ajan görevi atanmadı.
+- **K60 · Sahiplik ve model ayrımı.** K45 korunur: kullanıcı+ChatGPT felsefe/yaratıcı gereksinim, Gemini araştırma/mimari/koordinasyon, Codex veya Antigravity gerekçelendirildiğinde karmaşık DM zekâsı uygulaması (**K92 ile güncellendi: Claude; Antigravity kullanılmıyor**), Accio dokümantasyon/rutin uygulama/doğrulama. Kodlayan modelin çalışma zamanı DM modeli olacağı varsayılmaz; runtime DM modelleri eşdeğer benchmark senaryolarıyla değerlendirilir. Bu görevde ajan görevi atanmadı.
 
 ### Yürürlükten kaldırılan / düzeltilen maddeler
 
@@ -164,7 +164,7 @@ Kullanıcı onaylı sunum ve etkileşim gereksinimleri. Teknik ayrıntı: [ARCHI
 
 ## 2026-12-12 · Görsel yön — arayüz/sanat ayrımı, dinamik sahne, çeşitlilik, zar (K75–K78)
 
-- **K75 Arayüz ve sanat eseri ayrımı:** Stitch öncelikle UI/UX tasarım aracıdır. Stitch'in ürettiği çevre ve karakter görselleri geçici ve değiştirilebilir referanstır. Nihai çevre görselleri, NPC portreleri, yaratıklar, ekipman ve sinematik illüstrasyonlar yüksek kaliteli görsel üretim modelleriyle üretilir. Yalnızca sanat kalitesini artırmak için ek Stitch iterasyonu istenmez. Premium frontend uygulaması Codex, Antigravity ve diğer yetkin uygulama ajanlarında kalır; Accio yürürlükteki görsel tasarım sahipliği politikasına uyar (`Beyin/ORCHESTRATOR_POLITIKA.md`: görsel karar Gemini Master / Codex / Antigravity'de, Accio onaylanmış tasarımı uygular).
+- **K75 Arayüz ve sanat eseri ayrımı:** Stitch öncelikle UI/UX tasarım aracıdır. Stitch'in ürettiği çevre ve karakter görselleri geçici ve değiştirilebilir referanstır. Nihai çevre görselleri, NPC portreleri, yaratıklar, ekipman ve sinematik illüstrasyonlar yüksek kaliteli görsel üretim modelleriyle üretilir. Yalnızca sanat kalitesini artırmak için ek Stitch iterasyonu istenmez. Premium frontend uygulaması Codex, Antigravity ve diğer yetkin uygulama ajanlarında kalır (**K92 ile güncellendi: Claude; Antigravity kullanılmıyor**); Accio yürürlükteki görsel tasarım sahipliği politikasına uyar (`Beyin/ORCHESTRATOR_POLITIKA.md`: görsel karar Gemini Master / Codex / Antigravity'de, Accio onaylanmış tasarımı uygular).
 - **K76 Dinamik sahne görselleri:** Sahne görseli bir UI şablonuna kalıcı bağlanmaz; aynı oynanış arayüzü farklı mekân, hava, günün saati, nüfus ve anlatı durumlarını destekler. Gelecekte yetkilendirilmiş manuel sahne görseli içe aktarma/değiştirme kontrolü sağlanır; kampanya sahibi arayüzü yeniden tasarlamadan dışarıda üretilmiş görseli verebilir. Manuel değişim kanonik dünya durumunu değiştirmez, gizli bilgi açığa çıkarmaz ve anlatıyı kesmez; anlatı güdümlü sunum senkronizasyonu (K61–K63) korunur.
 - **K77 Dünya tutarlı görsel çeşitlilik:** Çevre görselleri yerleşik bölgesel demografi, kültür, mimari, meslek, refah, hava ve güncel dünya durumunu yansıtır. Bir şehir meyhanesi otomatik olarak yalnız insan nüfusuyla açılmaz; aynı şekilde her fantastik tür her mekâna zorla yerleştirilmez. Tür dağılımı dünya mantığı, göç, ticaret, yerel tarih ve yerleşik nüfusa uyar. Tekrar eden yüzler, birbirinin aynı meyhane kompozisyonları ve jenerik fantastik klişeler kabul edilmez. K67 ve K56 yürürlükte kalır; K56'nın "kanon değil" kaydı korunur.
 - **K78 Premium zar (K69'u rafine eder):** Stitch V7 zar görseli nihai kalite hedefi değildir. Nihai uygulama gerçek, hafif, animasyonlu 3B zarı desteklemelidir: fiziksel olarak inandırıcı kristal malzeme, okunabilir yüzler, doğru sonuç ve avantaj/dezavantaj için bağımsız zarlar. Görsel animasyon yetkili zar sonucunu asla değiştirmez. Fiziksel zar girişi ve sesle sonuç bildirme korunur. Render teknolojisi ölçülen performans ve uygulama fizibilitesine göre sonra seçilir; K69'un "ağır 3B zorunlu değil" kuralı yürürlükte kalır.
@@ -194,4 +194,29 @@ Kullanıcı onaylı görsel yön. Kanonik ayrıntı: [ARCHITECTURE.md](ARCHITECT
 - **U06 · Sınır.** Kayıt kararı, uygulama değil. **Rezerve K84–K89 kimlikleri kullanılmadı ve içerikleri üretilmedi** (bu kimlikler 2026-12-12 taramasında hiçbir dokümanda bulunmuyor).
 
 **Uygulama durumu:** kayıt kararı. Arayüz kodu, render, animasyon ve varlık üretimi yapılmadı; `ANTIGRAVITY-005` aktif uygulama gereksinimi olarak korunur; G3 ve MASTER TASK 009 başlatılmadı.
+
+## 2026-12-20 · Ajan sahipliği güncellemesi (K92)
+
+Kullanıcı kararı 19.12.2026, kanona işlenmesi onayı 20.12.2026.
+
+- **K92 · Claude birincil geliştirici; Antigravity kullanılmıyor.** Claude (Claude Code) birincil geliştirici ve teknik liderdir: kod uygulama, karmaşık DM zekâsı uygulaması, premium frontend uygulaması, test ve kod incelemesi. Antigravity kullanılmaz; Codex yalnız kota açıldığında yedek uygulayıcıdır. K45/K60/K74/K75'teki diğer roller (kullanıcı+ChatGPT felsefe ve bağımsız denetim, Gemini araştırma/mimari/tasarım, Accio doküman/rutin/doğrulama) değişmez. Aktif görev kimliği `ANTIGRAVITY-005` geçmiş kayıtlarla bağ kopmasın diye **ad olarak korunur**; uygulayıcısı Claude'dur ve kimlik bir ajana atama anlamı taşımaz. Eski kayıtlardaki `ANTIGRAVITY-*` kimlikleri tarihsel kanıttır.
+
+### İlişki
+
+- **Daraltma (iptal değil):** K60 ve K75'teki "Codex/Antigravity" uygulama sahipliği Claude'a geçer. K45 ve K74'teki koordinasyon ve denetim modeli aynen geçerlidir. Ekip listesi: [AGENTS.md](../AGENTS.md).
+
+## 2026-12-19 · Ücretsiz DM sağlayıcı zinciri (K91)
+
+- **K91 · DM metni ücretsiz zincirle üretilir: Gemini → Groq → OpenRouter `:free`.** Gemini birincil kalır (Türkçe kabulü ve en yüksek günlük kota); Groq 8K TPM sınırı nedeniyle yedektir; OpenRouter günde 50 istekle son çaredir. Sağlayıcı ancak anahtar + `VAELTHAR_FREE_TIER` onayıyla çağrılır, ücretli modele asla düşülmez. K28'deki Groq kapatması kaldırıldı; 403 yine aşılmaz, yalnız atlanır. Ayrıntı: [API_REGISTRY](API_REGISTRY.md#ücretsiz-dm-zinciri).
+
+## 2026-12-19 · Ses yayın sınırı (K90)
+
+Kullanıcı onayı 19.12.2026. Kaynak: eski `Beyin\Vaelthar-Kararlari.md` (434 b sürüm, arşiv raporu `Beyin\gorevler\ANA-BEYIN\TEMIZLIK-RAPORU-20261219.md` §"Tek satıra indirilen"). Rezerve K84–K89 bloğuna dokunulmadı; kimlik bloğun ardından verildi.
+
+- **K90 · Erken sesle yayın yok.** Doğrulanmamış kanon veya kesinleşmemiş mekanik sonuç (zar, DC, hasar, durum değişikliği) oyuncuya sesle yayınlanmaz. Ses, metin ve görsel aynı yetkili açığa çıkış kuralına bağlıdır: önce sunucuda doğrulama ve kalıcı yazım, sonra yayın.
+
+### İlişki
+
+- **Genişletme (iptal değil):** K61–K62 görsel için koyduğu "yetkili açığa çıkıştan önce görünmez" sınırı ses kanalına taşınır. ARCHITECTURE "Tur akışı" 4. adımındaki "kesinleşmiş sonuç ancak kalıcı yazımdan sonra ses/metin olarak bildirilir" mekanik sonuç için zaten bunu söyler; K90 doğrulanmamış kanonu da kapsar.
+- **Durum:** kayıt kararı, uygulama değil. Ses hattı kodu bu görevde değiştirilmedi.
 

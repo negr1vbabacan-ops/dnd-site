@@ -1,0 +1,1013 @@
+/* Karakter sihirbazı (LB36): lobiden ayrı, adım adım bir ekran.
+
+   Mekanik kâğıt (ad, halk, sınıf, puanlar, skill'ler) tek POST ile kaydedilir ve
+   sunucu (srd52.py) doğrular; hikâye, hook, secret ve bağ /api/lobby/character'a
+   gider. Seçimler gizli <select>'lerde durur, ekranda açıklamalı kartlar olarak
+   çizilir: room.js'nin seçim mantığı aynen çalışır, oyuncu her seçeneğin ne işe
+   yaradığını kalın ad + açıklama olarak görür. Boş bırakılan zorunlu alan kırmızı
+   uyarıyla gösterilir ve ilk eksiğe gidilir. Taslak bu cihazda saklanır. */
+(function () {
+  const DATA = (typeof window !== "undefined" && window.VAELTHAR_CREATOR_DATA) || {};
+  const ABILITY = DATA.ABILITY || {};
+  const ABILITY_TR = DATA.ABILITY_TR || {};
+  const ABILITY_KEYS = ["str", "dex", "con", "int", "wis", "cha"];
+  /* Rastgele tuşa basılarak geçilen hook/secret/bond alanları DM'e anlamsız bağlam veriyordu.
+     Bu bir dil denetimi değil, klavye yığınını eleyen kaba bir süzgeç: yeterince harf,
+     ünlü, aşırı ünsüz öbeği ve tekrar yok. Gerçek cümleyi yanlış reddetmemek için gevşek. */
+  const VOWELS = /[aeıioöuüâîû]/i;
+  function plausible(text, minWords) {
+    const value = String(text || "").trim();
+    const words = value.split(/\s+/).filter(Boolean);
+    if (words.length < minWords) return false;
+    const letters = value.replace(/[^\p{L}]/gu, "");
+    if (letters.length < Math.max(2, minWords * 2) || letters.length / value.replace(/\s/g, "").length < 0.7) return false;
+    if (/(.)\1{3,}/iu.test(value)) return false;
+    const long = words.map(word => word.replace(/[^\p{L}]/gu, "")).filter(word => word.length >= 3);
+    if (long.some(word => !VOWELS.test(word))) return false;
+    if (long.some(word => /[bcçdfgğhjklmnprsştvyz]{5,}/i.test(word))) return false;
+    if (words.length >= 3 && new Set(words.map(word => word.toLowerCase())).size === 1) return false;
+    return true;
+  }
+
+  /* Magic Initiate (SRD 5.2.1): Int, Wis ya da Cha oyuncunun SEÇİMİDİR, class'tan türemez.
+     Kart yalnızca bir class'ın kendi büyü yeteneğini "öneri" olarak işaretler; hiçbiri
+     kendiliğinden seçilmez. Büyücü olmayan class'larda öneri yoktur. */
+  const CASTING_ABILITY = {bard: "cha", cleric: "wis", druid: "wis", paladin: "cha", ranger: "wis",
+    sorcerer: "cha", warlock: "cha", wizard: "int"};
+  function miAbilityTag(archetype, ability) {
+    return CASTING_ABILITY[archetype] === ability ? "Class'ının büyü yeteneği" : "";
+  }
+
+  const STEPS = ["kimlik", "sinif", "puan", "beceri", "kagit", "hikaye", "bag", "ozet"];
+  const MECHANICAL = new Set(["kimlik", "sinif", "puan", "beceri"]);
+  const STORY_MIN = 200;
+  const NAMES = ["Ysra", "Kaelen", "Mirela", "Doran", "Thessaly", "Varo", "Iselde", "Bram", "Corvin", "Ashka",
+    "Lirien", "Odric", "Seren", "Tamsin", "Halvar", "Neve", "Rusk", "Elowen", "Garrick", "Vesna"];
+  const SURNAMES = ["Tuzbilen", "Külgöz", "Sisdeler", "Çanoğlu", "Demirdil", "Karasu", "Ölmezer", "Bedelsiz",
+    "Taşkıran", "Yelkovan", "Gölgeci", "Defterli"];
+
+  function createCreator(doc = document, win = window, {request} = {}) {
+    const byId = id => doc.getElementById(id);
+    const root = byId("creator");
+    if (!root) return null;
+    const sheetForm = byId("character-create");
+    const storyForm = byId("lobby-character");
+    let state = null;
+    let lobby = null;
+    let current = "kimlik";
+    let peopleMode = "srd";
+    let scoresTouched = false;
+    let autoScoring = false;
+    let bondMode = "";
+    let bondTarget = "";
+    let draftKey = null;
+    let restoring = false;
+    let filledFor = null;
+    let saving = false;
+
+    const opts = () => (typeof win.creatorOptions === "function" ? win.creatorOptions() : null);
+    const hasSheetForm = () => Boolean(opts());
+    const visibleSteps = () => STEPS.filter(step => hasSheetForm() ? step !== "kagit" : !MECHANICAL.has(step));
+    const el = (tag, cls, text) => {
+      const node = doc.createElement(tag);
+      if (cls) node.className = cls;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    };
+    const mod = score => Math.floor((score - 10) / 2);
+    const signed = value => (value >= 0 ? "+" : "−") + Math.abs(value);
+
+    /* ----------------------------------------------------------- choice cards */
+    function finalScores() {
+      const o = opts();
+      const f = sheetForm.elements;
+      const scores = Object.fromEntries(ABILITY_KEYS.map(key => [key, Number(f[key]?.value) || 10]));
+      const background = o?.backgrounds?.[f.background?.value];
+      if (!background) return scores;
+      if (f.bonus_mode?.value === "1-1-1") for (const key of background[1]) scores[key] += 1;
+      else {
+        if (f.boost?.value) scores[f.boost.value] += 2;
+        if (f.minor?.value) scores[f.minor.value] += 1;
+      }
+      for (const key of ABILITY_KEYS) scores[key] = Math.min(20, scores[key]);
+      return scores;
+    }
+
+    /* Does the background's +2/+1 land on what the class needs? (Barbarian + Acolyte does not.) */
+    function backgroundFits(background) {
+      const o = opts();
+      const primary = o?.class_rules?.[sheetForm.elements.archetype?.value]?.primary || [];
+      const wanted = new Set([...primary, ...(DATA.CLASSES?.[o?.classes?.[sheetForm.elements.archetype?.value]]?.[2] || [])]);
+      return (o?.backgrounds?.[background]?.[1] || []).some(key => wanted.has(key));
+    }
+    function drawBackgroundAdvice() {
+      const advice = byId("background-advice");
+      const o = opts();
+      const f = sheetForm.elements;
+      if (!advice || !o || !f.background?.value || !f.archetype?.value) return;
+      const fits = backgroundFits(f.background.value);
+      advice.hidden = fits;
+      if (fits) return;
+      const klass = o.classes[f.archetype.value];
+      const better = Object.keys(o.backgrounds).filter(backgroundFits).map(key => o.backgrounds[key][0]).slice(0, 4);
+      advice.textContent = o.backgrounds[f.background.value][0] + " bonusu " + o.backgrounds[f.background.value][1].map(key => ABILITY[key]).join("/")
+        + "'ya gider; " + klass + " ise " + (o.class_rules[f.archetype.value].primary.map(key => ABILITY[key]).join(" ve ")) + " ister. "
+        + "Hikâyen için bilerek seçtiysen sorun yok; daha güçlü başlangıç için: " + better.join(", ") + ".";
+    }
+
+    function describe(kind, value, label, select) {
+      const o = opts();
+      if (kind === "species") {
+        const [tag, desc] = DATA.SPECIES?.[label] || ["", ""];
+        const rules = o?.species_rules?.[value];
+        return {title: label, tag, desc, extra: rules ? "Hız " + rules.speed + " ft" : ""};
+      }
+      if (kind === "lineage") return {title: label, desc: DATA.LINEAGES?.[label] || ""};
+      if (kind === "class") {
+        const [tag, desc] = DATA.CLASSES?.[label] || ["", ""];
+        const rules = o?.class_rules?.[value];
+        return {title: label, tag, desc, extra: rules ? "Hit Die d" + rules.die : ""};
+      }
+      if (kind === "background") {
+        const rules = o?.background_rules?.[value];
+        const local = rules?.source === "vaelthar";
+        const fits = backgroundFits(value);
+        return {title: label, tag: (local ? "Vaelthar" : "SRD") + (fits ? " · class'ına uygun" : ""),
+          desc: rules?.summary || DATA.BACKGROUNDS?.[label] || "",
+          extra: (o?.backgrounds?.[value]?.[1] || []).map(key => ABILITY[key]).join(" · ")};
+      }
+      if (kind === "equipment") {
+        const count = [...(sheetForm.elements.equipment?.options || [])].filter(option => option.value).length;
+        const names = {heavy: "Ağır zırh paketi", light: "Hafif zırh ve yay paketi", staff: "Asa paketi", dagger: "Hançer paketi"};
+        return count === 1 ? {title: "Class'ının paketi", tag: "Tek seçenek · kendiliğinden seçili", desc: label}
+          : {title: names[value] || "Başlangıç paketi", desc: label};
+      }
+      if (kind === "rarity") return {title: label, desc: o?.species_rarity?.[value] || ""};
+      if (kind === "skill") {
+        const [ability, desc] = DATA.SKILLS?.[label] || ["", ""];
+        const total = ability ? mod(finalScores()[ability]) + 2 : null;
+        return {title: label, tag: ability ? ABILITY[ability] + " · " + ABILITY_TR[ability] : "", desc, extra: total === null ? "" : signed(total)};
+      }
+      if (kind === "feat") return {title: label, desc: DATA.FEATS?.[label] || ""};
+      if (kind === "spell") return {title: label, desc: DATA.SPELLS?.[label] || ""};
+      if (kind === "ability" && /^mi_/.test(select?.name || "")) {
+        return {title: label, tag: miAbilityTag(sheetForm.elements.archetype?.value, value), desc: ""};
+      }
+      if (kind === "ability") {
+        const primary = o?.class_rules?.[sheetForm.elements.archetype?.value]?.primary || [];
+        return {title: label, tag: primary.includes(value) ? "Class'ın için önerilir" : "", desc: ""};
+      }
+      if (kind === "method") {
+        return {title: label, desc: {point_buy: "27 puanı istediğin gibi dağıt (8–15).",
+          standard_array: "15, 14, 13, 12, 10, 8 değerlerini birer kez yerleştir.",
+          rolled: "Sunucu 4d6 atar, en düşüğü atılır; altı sonucu yerleştirirsin."}[value] || ""};
+      }
+      if (kind === "bonus_mode") {
+        return {title: label, desc: value === "2-1" ? "Bir yeteneğe +2, başka birine +1." : "Background'ın üç yeteneğine +1."};
+      }
+      if (kind === "size") return {title: label, desc: value === "Small" ? "Küçük boy" : "Orta boy"};
+      return {title: label};
+    }
+
+    function card(info, checked, onPick, {disabled = false, role = "radio"} = {}) {
+      const button = el("button", "choice" + (checked ? " selected" : ""));
+      button.type = "button";
+      button.setAttribute("role", role);
+      button.setAttribute("aria-checked", String(checked));
+      button.disabled = disabled;
+      const head = el("span", "choice-head");
+      head.append(el("strong", "choice-title", info.title));
+      if (info.extra) head.append(el("span", "choice-extra", info.extra));
+      button.append(head);
+      if (info.tag) button.append(el("span", "choice-tag", info.tag));
+      /* Kartta tek satırlık tagline; tam metin hover/odakta açılan alanda (dokunmatikte açık). */
+      if (info.desc) {
+        button.append(el("span", "choice-desc", info.desc));
+        const more = el("span", "choice-more", info.desc);
+        more.setAttribute("role", "tooltip");
+        button.append(more);
+      }
+      button.addEventListener("click", onPick);
+      return button;
+    }
+
+    function fire(select) {
+      select.dispatchEvent(new Event("change", {bubbles: true}));
+    }
+
+    /* One grid per single select. */
+    function drawSelect(select) {
+      let grid = select.nextElementSibling;
+      if (!grid || !grid.classList.contains("choice-grid")) {
+        grid = el("div", "choice-grid");
+        grid.setAttribute("role", "radiogroup");
+        select.after(grid);
+      }
+      select.hidden = true;
+      select.tabIndex = -1;
+      const kind = select.dataset.cards;
+      grid.classList.toggle("choice-grid-tight", ["method", "bonus_mode", "size", "ability", "equipment", "rarity"].includes(kind));
+      grid.replaceChildren(...[...select.options].filter(option => option.value).map(option =>
+        card(describe(kind, option.value, option.text, select), select.value === option.value, () => {
+          select.value = option.value;
+          fire(select);
+          clearError(select.closest(".field"));
+          sync();
+        }, {disabled: kind === "skill" && select.value !== option.value && skillTaken(select).has(option.value)})));
+    }
+
+    /* Skills already held by the background, class picks, Skilled or the species pick:
+       no card offers them a second time (SRD 5.2.1: proficiencies do not stack). */
+    function skillTaken(except) {
+      const taken = new Set(opts()?.background_rules?.[sheetForm.elements.background?.value]?.skills || []);
+      for (const select of sheetForm.querySelectorAll("select[data-cards=skill]")) {
+        if (select !== except && select.value) taken.add(select.value);
+      }
+      return taken;
+    }
+
+    /* Several selects of one pool (class skills, Skilled): one grid, N picks. */
+    function drawPool(box) {
+      const selects = [...box.querySelectorAll("select")];
+      let grid = box.querySelector(":scope > .choice-grid");
+      if (!grid) {
+        grid = el("div", "choice-grid");
+        box.append(grid);
+      }
+      const count = selects.length;
+      if (!count) { grid.replaceChildren(); return; }
+      const chosen = selects.map(select => select.value).filter(Boolean);
+      const taken = new Set([...sheetForm.querySelectorAll("select[data-cards=skill]")]
+        .filter(select => !selects.includes(select) && select.value).map(select => select.value));
+      const fixed = new Set(opts()?.background_rules?.[sheetForm.elements.background.value]?.skills || []);
+      const counter = box.querySelector(".pool-count") || el("p", "pool-count");
+      counter.textContent = chosen.length + " / " + count + " seçildi";
+      if (!counter.parentNode) box.prepend(counter);
+      grid.replaceChildren(...[...selects[0].options].filter(option => option.value).map(option => {
+        const on = chosen.includes(option.value);
+        const blocked = !on && (taken.has(option.value) || fixed.has(option.value));
+        return card(describe("skill", option.value, option.text), on, () => {
+          const values = selects.map(select => select.value).filter(Boolean);
+          const index = values.indexOf(option.value);
+          if (index >= 0) values.splice(index, 1);
+          else if (values.length < count) values.push(option.value);
+          else values[values.length - 1] = option.value;
+          selects.forEach((select, i) => { select.value = values[i] || ""; });
+          fire(selects[0]);
+          clearError(box.closest(".field"));
+          sync();
+        }, {disabled: blocked, role: "checkbox"});
+      }));
+    }
+
+    let observer = null;
+    function sync() {
+      observer?.disconnect();
+      try {
+        for (const select of sheetForm.querySelectorAll("select[data-cards]")) {
+          if (select.closest(".skill-pool")) continue;
+          drawSelect(select);
+        }
+        for (const box of sheetForm.querySelectorAll(".skill-pool")) drawPool(box);
+        for (const label of sheetForm.querySelectorAll("#magic-initiate-lists label")) {
+          label.hidden = false;
+          label.classList.add("field");
+        }
+        drawScores();
+        drawBackgroundAdvice();
+      } finally {
+        observer?.observe(sheetForm, {childList: true, subtree: true});
+      }
+    }
+    if (typeof MutationObserver === "function") {
+      observer = new MutationObserver(() => { if (!restoring) queueMicrotask(sync); });
+      observer.observe(sheetForm, {childList: true, subtree: true});
+    }
+    sheetForm.addEventListener("change", event => {
+      if (!restoring && !autoScoring && event.target?.name === "method") scoresTouched = true;
+      if (!restoring && !autoScoring && !scoresTouched && ["archetype", "background"].includes(event.target?.name)) {
+        queueMicrotask(() => { autoScoring = true; try { suggestScores(); } finally { autoScoring = false; } });
+      }
+      queueMicrotask(sync);
+    });
+    sheetForm.addEventListener("input", event => {
+      if (!autoScoring && ABILITY_KEYS.includes(event.target?.name) && event.isTrusted !== false) scoresTouched = true;
+    });
+
+    /* ----------------------------------------------------------- ability scores */
+    function drawScores() {
+      const scores = finalScores();
+      for (const key of ABILITY_KEYS) {
+        const input = sheetForm.elements[key];
+        if (!input) continue;
+        const box = input.closest(".ability");
+        if (!box.querySelector(".stepper")) {
+          const minus = el("button", "stepper", "−");
+          const plus = el("button", "stepper", "+");
+          minus.type = plus.type = "button";
+          minus.setAttribute("aria-label", ABILITY[key] + " azalt");
+          plus.setAttribute("aria-label", ABILITY[key] + " artır");
+          const step = delta => {
+            scoresTouched = true;
+            const next = Math.min(Number(input.max), Math.max(Number(input.min), (Number(input.value) || 8) + delta));
+            input.value = String(next);
+            input.dispatchEvent(new Event("input", {bubbles: true}));
+            sync();
+          };
+          minus.addEventListener("click", () => step(-1));
+          plus.addEventListener("click", () => step(1));
+          input.before(minus);
+          input.after(plus);
+          box.append(el("span", "ability-final"));
+        }
+        const final = scores[key];
+        box.querySelector(".ability-final").textContent = "Toplam " + final + " (" + signed(mod(final)) + ")";
+      }
+      drawScoreStrip(scores);
+      const o = opts();
+      const klass = o?.class_rules?.[sheetForm.elements.archetype?.value];
+      const advice = byId("class-advice");
+      if (klass && advice) {
+        const name = o.classes[sheetForm.elements.archetype.value];
+        const weak = klass.primary.filter(key => scores[key] < 13);
+        advice.hidden = !weak.length;
+        advice.textContent = weak.length ? name + " için " + klass.primary.map(key => ABILITY[key]).join(" ve ")
+          + " önemlidir; şu an " + weak.map(key => ABILITY[key] + " " + scores[key]).join(", ")
+          + ". \"Class'ıma göre öner\" düğmesi dengeli bir dağılım yapar." : "";
+      }
+    }
+
+    /* Tek şerit: kalan puan, background bonusu ve altı modifier, hepsi canlı. */
+    function drawScoreStrip(scores) {
+      const bonus = byId("score-bonus");
+      const mods = byId("score-mods");
+      if (!bonus || !mods) return;
+      const f = sheetForm.elements;
+      const background = opts()?.backgrounds?.[f.background?.value];
+      let parts = [];
+      if (background) {
+        if (f.bonus_mode?.value === "1-1-1") parts = background[1].map(key => "+1 " + ABILITY[key]);
+        else {
+          if (f.boost?.value) parts.push("+2 " + ABILITY[f.boost.value]);
+          if (f.minor?.value) parts.push("+1 " + ABILITY[f.minor.value]);
+        }
+      }
+      bonus.textContent = "Background bonusu: " + (parts.join(" · ") || "seçilmedi");
+      const total = ABILITY_KEYS.reduce((sum, key) => sum + mod(scores[key]), 0);
+      mods.replaceChildren(...ABILITY_KEYS.map(key => el("span", "score-mod", ABILITY[key] + " " + signed(mod(scores[key])))),
+        el("strong", "score-mod-total", "Σ " + signed(total)));
+    }
+
+    function suggestScores() {
+      const o = opts();
+      const f = sheetForm.elements;
+      const klass = o?.class_rules?.[f.archetype.value];
+      if (!klass) return;
+      const order = [...new Set([...klass.primary, ...(DATA.CLASSES?.[o.classes[f.archetype.value]]?.[2] || []), "con", "dex", "wis", "str", "cha", "int"])];
+      if (f.method.value === "rolled") return;
+      f.method.value = "standard_array";
+      fire(f.method);
+      o.standard_array.forEach((score, index) => { f[order[index]].value = String(score); });
+      const allowed = o.backgrounds[f.background.value][1];
+      const best = order.filter(key => allowed.includes(key));
+      if (f.bonus_mode.value !== "1-1-1" && best.length >= 2) {
+        f.boost.value = best[0];
+        fire(f.boost);
+        f.minor.value = best[1];
+      }
+      f.str.dispatchEvent(new Event("input", {bubbles: true}));
+      sync();
+    }
+    byId("creator-suggest-scores")?.addEventListener("click", suggestScores);
+    win.addEventListener?.("creator-scores", () => queueMicrotask(sync));
+
+    /* ----------------------------------------------------------- peoples (LB35) */
+    function drawPeople() {
+      const modes = [["srd", "Vaelthar'ın yaygın halkları", "SRD halkları: Dragonborn, Dwarf, Elf, Gnome, Goliath, Halfling, Human, Orc, Tiefling."],
+        ["nadir", "Nadir ve yabancı halklar", (DATA.PEOPLES || []).length + " hazır fikir: kedi halkı, minotor, yarı-elf… Kuralları bir SRD halkından gelir."],
+        ["custom", "Kendi halkın · DM yerleştirir", "Adını ve görünüşünü sen yazarsın; kurallar bir SRD halkından, yeri dünyada DM'den."]];
+      byId("people-mode").replaceChildren(...modes.map(([id, title, desc]) => card({title, desc}, peopleMode === id, () => {
+        const presetName = (DATA.PEOPLES || []).some(people => people.name === sheetForm.elements.species_custom.value.trim());
+        peopleMode = id;
+        if (id === "srd" || (id === "custom" && presetName)) {
+          sheetForm.elements.species_custom.value = "";
+          sheetForm.elements.species_note.value = "";
+        }
+        clearError(byId("people-mode").closest(".field"));
+        drawPeople();
+        saveDraft();
+      })));
+      byId("people-custom").hidden = peopleMode === "srd";
+      byId("people-presets").hidden = peopleMode !== "nadir";
+      const lore = peopleMode === "nadir" ? opts()?.peoples_lore?.[sheetForm.elements.species_custom.value.trim()] : null;
+      const rumor = byId("people-rumor");
+      if (rumor) {
+        rumor.hidden = !lore;
+        rumor.textContent = lore ? "Vaelthar'da dolaşan söylenti: " + lore.rumor + " İlk karşılaşmada esnaf: \u201c" + lore.esnaf + "\u201d" : "";
+      }
+      byId("people-presets-label").textContent = peopleMode === "nadir"
+        ? "Nadir ve yabancı halklar · birini seç, adını istersen değiştir" : "Kendi halkın";
+      byId("species-label").textContent = peopleMode === "srd" ? "Halk" : "Mekanik temel (SRD halkı)";
+      const name = sheetForm.elements.species_custom.value.trim();
+      byId("people-presets").replaceChildren(...(DATA.PEOPLES || []).map(people => card(
+        {title: people.name, tag: people.rarity + " · temel: " + (opts()?.species?.[people.base] || people.base)
+          + (opts()?.peoples_lore?.[people.name]?.where ? " · " + opts().peoples_lore[people.name].where : ""), desc: people.about},
+        name === people.name, () => {
+          sheetForm.elements.species_custom.value = people.name;
+          sheetForm.elements.species_note.value = people.about;
+          sheetForm.elements.species_rarity.value = people.rarity.toLocaleLowerCase("tr-TR");
+          sheetForm.elements.species.value = people.base;
+          fire(sheetForm.elements.species);
+          clearError(byId("people-presets").closest(".field"));
+          drawPeople();
+          sync();
+          saveDraft();
+        })));
+    }
+    sheetForm.elements.species_custom?.addEventListener("input", () => drawPeople());
+
+    /* ----------------------------------------------------------- pregens (LB41) */
+    function applyValues(values) {
+      const order = ["species", "archetype", "background", "bonus_mode", "method", "boost", "minor", "lineage",
+        "species_feat"];
+      const setValue = (form, name, value) => {
+        const node = form.elements[name];
+        if (!node || node.length !== undefined && !node.tagName) return;
+        if (node.type === "checkbox") node.checked = Boolean(value);
+        else node.value = value;
+      };
+      for (const name of order) {
+        if (values[name] === undefined || !sheetForm.elements[name]) continue;
+        setValue(sheetForm, name, values[name]);
+        fire(sheetForm.elements[name]);
+      }
+      // Class skills appear only after the class is set; species skill after the class skills.
+      for (const [name, value] of Object.entries(values)) {
+        if (order.includes(name) || name === "species_skill" || !sheetForm.elements[name]) continue;
+        setValue(sheetForm, name, value);
+      }
+      if (values.species_skill !== undefined && sheetForm.elements.species_skill) {
+        fire(sheetForm.elements.class_skill_1 || sheetForm.elements.species);
+        setValue(sheetForm, "species_skill", values.species_skill);
+      }
+      fire(sheetForm.elements.species_skill);
+      sheetForm.elements.str.dispatchEvent(new Event("input", {bubbles: true}));
+    }
+    function drawPregens() {
+      const box = byId("pregens");
+      if (!box) return;
+      byId("pregen-box").hidden = !hasSheetForm();
+      box.replaceChildren(...(DATA.PREGENS || []).map(pregen => card(
+        {title: pregen.title, tag: pregen.tag, desc: pregen.desc},
+        sheetForm.elements.name.value === pregen.values.name, () => usePregen(pregen))));
+    }
+    function usePregen(pregen) {
+      restoring = true;
+      try {
+        peopleMode = "srd";
+        sheetForm.elements.species_custom.value = "";
+        sheetForm.elements.species_note.value = "";
+        applyValues(pregen.values);
+        const s = storyForm.elements;
+        for (const [key, value] of Object.entries(pregen.story || {})) {
+          if (s[key] && !s[key].value.trim()) s[key].value = value;
+        }
+      } finally {
+        restoring = false;
+      }
+      scoresTouched = true;
+      byId("pregen-box").open = false;
+      drawPeople();
+      sync();
+      saveDraft();
+      const note = byId("character-feedback");
+      if (note) note.textContent = pregen.title + " yüklendi. Adımlara bakıp istediğini değiştir; hikâyeni 'Hikâye' adımında yaz.";
+      go("beceri");
+    }
+
+    byId("creator-random-name")?.addEventListener("click", () => {
+      const pick = list => list[Math.floor(Math.random() * list.length)];
+      sheetForm.elements.name.value = pick(NAMES) + " " + pick(SURNAMES);
+      clearError(sheetForm.elements.name.closest(".field"));
+      saveDraft();
+    });
+
+    /* ----------------------------------------------------------- bond (LB34) */
+    function bondTargets() {
+      const zero = lobby?.session_zero || {};
+      const seats = (lobby?.seats || []).filter(seat => seat.taken && !seat.you).map(seat => ({
+        id: "seat:" + seat.id, name: seat.has_sheet ? seat.name : seat.label,
+        role: "Masadaki oyuncu karakteri" + (seat.has_sheet ? "" : " (henüz adı yok)"),
+        about: "Bir yol arkadaşınla ortak geçmiş: ikiniz de sahnede olacaksınız."}));
+      const npcs = (zero.npcs || []).filter(npc => npc.id !== "korvath" && npc.id !== "custom")
+        .map(npc => ({id: npc.id, name: npc.name, role: npc.role, about: npc.about || "Güvenli başlangıç NPC'si."}));
+      return [...seats, ...npcs];
+    }
+
+    function drawBond() {
+      const modes = [["none", "Bond yok", "Yalnız başlıyorsun. Bond'lar oyun içinde de kurulur."],
+        ["target", "Masadaki biri ya da güvenli NPC", "Bir yol arkadaşın ya da başlangıca uygun kamusal bir NPC ile bond ve quest."],
+        ["custom", "Kendi yazdığım biri", "Listede olmayan biri: aileden biri, eski bir usta, bir düşman."]];
+      byId("bond-mode").replaceChildren(...modes.map(([id, title, desc]) => card({title, desc}, bondMode === id, () => {
+        bondMode = id;
+        clearError(byId("bond-mode").closest(".field"));
+        drawBond();
+        saveDraft();
+      })));
+      byId("bond-target-box").hidden = bondMode !== "target";
+      byId("bond-custom-box").hidden = bondMode !== "custom";
+      byId("bond-detail-box").hidden = !bondMode || bondMode === "none";
+      const targets = bondTargets();
+      byId("bond-targets").replaceChildren(...targets.map(target => card(
+        {title: target.name, tag: target.role, desc: target.about}, bondTarget === target.id, () => {
+          bondTarget = target.id;
+          clearError(byId("bond-target-box"));
+          drawBond();
+          saveDraft();
+        })));
+      const ideas = lobby?.session_zero?.relation_ideas || [];
+      byId("bond-kind-ideas").replaceChildren(...ideas.map(text => {
+        const chip = el("button", "chip", text);
+        chip.type = "button";
+        chip.addEventListener("click", () => {
+          storyForm.elements.bond_kind.value = text;
+          clearError(storyForm.elements.bond_kind.closest(".field"));
+          saveDraft();
+        });
+        return chip;
+      }));
+    }
+
+    function drawHookIdeas() {
+      const groups = lobby?.session_zero?.hook_suggestions || {};
+      byId("lobby-hook-suggestions").replaceChildren(...Object.entries(groups).flatMap(([theme, hooks]) => [
+        el("p", "ideas-theme", theme),
+        ...hooks.map(text => {
+          const button = el("button", "", text);
+          button.type = "button";
+          button.addEventListener("click", () => {
+            storyForm.elements.hook.value = text;
+            clearError(storyForm.elements.hook.closest(".field"));
+            saveDraft();
+          });
+          return button;
+        })]));
+    }
+
+    function characterBody() {
+      const f = storyForm.elements;
+      const one = value => String(value || "").split(/\s+/).filter(Boolean).join(" ") || null;
+      let npcBond = null;
+      if (bondMode === "target" && bondTarget) {
+        const target = bondTargets().find(item => item.id === bondTarget);
+        npcBond = {npc: bondTarget, kind: one(f.bond_kind.value) || "", text: one(f.bond_text.value) || "",
+          name: bondTarget.startsWith("seat:") ? (target?.name || null) : null, quest: one(f.bond_quest.value)};
+      } else if (bondMode === "custom") {
+        npcBond = {npc: "custom", kind: one(f.bond_kind.value) || "", text: one(f.bond_text.value) || "",
+          name: one(f.bond_name.value), quest: one(f.bond_quest.value)};
+      }
+      return {
+        hook: one(f.hook.value), secret: one(f.secret.value), npc_bond: npcBond,
+        story: f.story.value.trim(),
+        traits: {look: one(f.look.value), personality: one(f.personality.value), ideal: one(f.ideal.value), flaw: one(f.flaw.value)},
+      };
+    }
+
+    /* ----------------------------------------------------------- story */
+    function drawStoryMeta() {
+      const text = storyForm.elements.story.value;
+      const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+      byId("story-count").textContent = words + " kelime · " + text.length + " / 6000";
+    }
+    storyForm.elements.story?.addEventListener("input", () => {
+      drawStoryMeta();
+      if (storyForm.elements.story.value.trim().length >= STORY_MIN) clearError(storyForm.elements.story.closest(".field"));
+    });
+    byId("story-prompts")?.replaceChildren(...(DATA.STORY_PROMPTS || []).map(text => el("li", "", text)));
+
+    /* ----------------------------------------------------------- validation */
+    function setError(field, message) {
+      if (!field) return;
+      field.classList.add("invalid");
+      let note = field.querySelector(":scope > .field-error");
+      if (!note) {
+        note = el("p", "field-error");
+        note.setAttribute("role", "alert");
+        field.append(note);
+      }
+      note.textContent = message;
+    }
+    function clearError(field, quiet = false) {
+      if (!quiet) refreshAlert();
+      if (!field) return;
+      field.classList.remove("invalid");
+      field.querySelector(":scope > .field-error")?.remove();
+    }
+
+    function problems(step) {
+      const f = sheetForm.elements;
+      const s = storyForm.elements;
+      const list = [];
+      const need = (ok, field, message) => { if (!ok) list.push({field, message}); };
+      const fieldOf = node => node?.closest?.(".field") || node;
+      if (step === "kimlik") {
+        need(f.name.value.trim().length > 0, fieldOf(f.name), "Önce karakterinin adını yaz.");
+        need(Boolean(peopleMode), byId("people-mode").closest(".field"), "Bir halk türü seç.");
+        if (peopleMode !== "srd") {
+          need(f.species_custom.value.trim().length > 0, fieldOf(f.species_custom),
+            peopleMode === "nadir" ? "Listeden bir halk seç ya da adını yaz." : "Halkının adını yaz.");
+        }
+        need(Boolean(f.species.value), fieldOf(f.species), "Bir halk seç.");
+        if (!byId("lineage-field").hidden) need(Boolean(f.lineage.value), byId("lineage-field"), "Bir lineage seç.");
+      }
+      if (step === "sinif") {
+        need(Boolean(f.archetype.value), fieldOf(f.archetype), "Bir class seç.");
+        need(Boolean(f.background.value), fieldOf(f.background), "Bir background seç.");
+        need(Boolean(f.equipment.value), fieldOf(f.equipment), "Başlangıç ekipmanını seç.");
+      }
+      if (step === "puan") {
+        const budget = byId("point-budget");
+        need(budget.dataset.valid === "true", sheetForm.querySelector("[data-field=scores]"),
+          f.method.value === "point_buy" ? "Puanlar 27'yi aşmamalı ve her biri 8–15 arası olmalı."
+            : f.method.value === "rolled" ? "Önce 4d6 zarlarını at ve her sonucu bir kez kullan."
+              : "Standard Array değerlerini (15, 14, 13, 12, 10, 8) birer kez kullan.");
+        if (f.bonus_mode.value !== "1-1-1") {
+          need(Boolean(f.boost.value), fieldOf(f.boost), "+2 alacak yeteneği seç.");
+          need(Boolean(f.minor.value) && f.minor.value !== f.boost.value, fieldOf(f.minor), "+1 alacak başka bir yetenek seç.");
+        }
+      }
+      if (step === "beceri") {
+        for (const box of [byId("class-skills"), byId("feat-skills")]) {
+          const selects = [...box.querySelectorAll("select")];
+          const missing = selects.filter(select => !select.value).length;
+          need(!missing, box.closest(".field"), missing + " skill daha seçmelisin.");
+        }
+        if (!byId("species-skill-field").hidden) need(Boolean(f.species_skill.value), byId("species-skill-field"), "Halkının verdiği skill'i seç.");
+        if (!byId("species-feat-field").hidden) need(Boolean(f.species_feat.value), byId("species-feat-field"), "Ek origin feat'ini seç.");
+        for (const select of byId("magic-initiate-lists").querySelectorAll("select")) {
+          need(Boolean(select.value), select.closest("label"), "Magic Initiate için bir seçim yap.");
+        }
+        const cantrips = [...byId("magic-initiate-lists").querySelectorAll("select[name*=cantrip]")];
+        for (let i = 0; i + 1 < cantrips.length; i += 2) {
+          if (cantrips[i].value && cantrips[i].value === cantrips[i + 1].value) {
+            list.push({field: cantrips[i + 1].closest("label"), message: "İki farklı cantrip seç."});
+          }
+        }
+      }
+      if (step === "hikaye") {
+        need(s.story_later.checked || s.story.value.trim().length >= STORY_MIN, fieldOf(s.story),
+          "Hikâyen için en az " + STORY_MIN + " karakter yaz ya da \"Hikâyemi sonra yazacağım\"ı işaretle.");
+      }
+      if (step === "bag") {
+        need(Boolean(s.hook.value.trim()), fieldOf(s.hook), "Önce hook'unu yaz: seni buraya getiren tek bir somut neden.");
+        need(!s.hook.value.trim() || plausible(s.hook.value, 3), fieldOf(s.hook), "Bu bir cümleye benzemiyor. Hook'u en az üç kelimeyle, anlaşılır yaz.");
+        need(Boolean(s.secret.value.trim()), fieldOf(s.secret), "Secret'ını yaz: kimsenin bilmediği bir gerçek.");
+        need(!s.secret.value.trim() || plausible(s.secret.value, 3), fieldOf(s.secret), "Bu bir cümleye benzemiyor. Secret'ı en az üç kelimeyle, anlaşılır yaz.");
+        need(Boolean(bondMode), byId("bond-mode").closest(".field"), "Bir bond seçeneği seç (\"Bond yok\" da geçerli).");
+        if (bondMode === "target") need(Boolean(bondTarget), byId("bond-target-box"), "Bond kuracağın kişiyi seç.");
+        if (bondMode === "custom") need(Boolean(s.bond_name.value.trim()), fieldOf(s.bond_name), "Bond kurduğun kişinin adını yaz.");
+        if (bondMode === "custom") need(!s.bond_name.value.trim() || plausible(s.bond_name.value, 1), fieldOf(s.bond_name), "Bu bir ada benzemiyor. Gerçek bir ad ve kim olduğunu yaz.");
+        if (bondMode && bondMode !== "none") {
+          need(Boolean(s.bond_kind.value.trim()), fieldOf(s.bond_kind), "Bond türünü kendi sözlerinle yaz.");
+          need(!s.bond_kind.value.trim() || plausible(s.bond_kind.value, 1), fieldOf(s.bond_kind), "Bond türü anlaşılmıyor. Kendi sözlerinle yaz ya da bir örneğe dokun; ilişki yoksa yukarıdan \"Bond yok\" seç.");
+          need(Boolean(s.bond_text.value.trim()), fieldOf(s.bond_text), "Bond'u tek cümleyle anlat.");
+          need(!s.bond_text.value.trim() || plausible(s.bond_text.value, 3), fieldOf(s.bond_text), "Bond cümlesi anlaşılmıyor. En az üç kelimeyle yaz ya da yukarıdan \"Bond yok\" seç.");
+          need(!s.bond_quest.value.trim() || plausible(s.bond_quest.value, 2), fieldOf(s.bond_quest), "Quest anlaşılmıyor. Boş bırakabilir ya da gerçek bir cümle yazabilirsin.");
+        }
+      }
+      return list;
+    }
+
+    // A fixed field drops off the list at once: a stale red box reads like a new error.
+    function refreshAlert() {
+      if (byId("creator-alert").hidden) return;
+      queueMicrotask(() => showProblems(problems(current), false));
+    }
+
+    function showProblems(list, focus = true) {
+      const alert = byId("creator-alert");
+      for (const node of root.querySelectorAll(".field.invalid, label.invalid")) clearError(node, true);
+      for (const item of list) setError(item.field, item.message);
+      alert.hidden = !list.length;
+      if (!list.length) return true;
+      const title = el("strong", "", "Önce şunları tamamla:");
+      const items = el("ul");
+      for (const item of list) {
+        const row = el("li");
+        const go = el("button", "linkish", item.message);
+        go.type = "button";
+        go.addEventListener("click", () => focusField(item.field));
+        row.append(go);
+        items.append(row);
+      }
+      alert.replaceChildren(title, items);
+      if (focus) focusField(list[0].field);
+      return false;
+    }
+
+    function focusField(field) {
+      if (!field) return;
+      field.scrollIntoView?.({block: "center", behavior: "smooth"});
+      const target = field.querySelector?.("input:not([type=hidden]):not([hidden]), textarea, button.choice");
+      target?.focus?.({preventScroll: true});
+    }
+
+    /* ----------------------------------------------------------- navigation */
+    function go(step) {
+      const steps = visibleSteps();
+      if (!steps.includes(step)) step = steps[0];
+      current = step;
+      for (const pane of root.querySelectorAll(".creator-step")) pane.hidden = pane.dataset.step !== step;
+      byId("creator-alert").hidden = true;
+      const index = steps.indexOf(step);
+      byId("creator-back").disabled = index === 0;
+      byId("creator-next").hidden = index === steps.length - 1;
+      byId("save-character").hidden = index !== steps.length - 1;
+      drawNav();
+      if (step === "ozet") drawSummary();
+      if (step === "kagit") drawSavedSheet();
+      if (step === "hikaye") drawStoryMeta();
+      root.querySelector(".creator-body")?.scrollTo?.({top: 0});
+    }
+
+    function drawNav() {
+      const steps = visibleSteps();
+      byId("creator-nav").replaceChildren(...steps.map((step, index) => {
+        const pane = root.querySelector('.creator-step[data-step="' + step + '"]');
+        const item = el("li", step === current ? "current" : "");
+        const button = el("button", "", (index + 1) + " · " + (pane?.dataset.title || step));
+        button.type = "button";
+        if (step === current) button.setAttribute("aria-current", "step");
+        button.addEventListener("click", () => {
+          // Forward jumps check every step on the way, so nothing is skipped empty.
+          const target = steps.indexOf(step);
+          for (let i = steps.indexOf(current); i < target; i += 1) {
+            const list = problems(steps[i]);
+            if (list.length) { go(steps[i]); showProblems(list); return; }
+          }
+          go(step);
+        });
+        item.append(button);
+        return item;
+      }));
+      // Narrow screens scroll the step bar sideways: keep the current step in view.
+      const nav = byId("creator-nav").parentElement;
+      const active = byId("creator-nav").querySelector("li.current");
+      if (nav && active && typeof nav.scrollTo === "function") {
+        const shift = active.getBoundingClientRect().left - nav.getBoundingClientRect().left;
+        nav.scrollTo({left: Math.max(0, nav.scrollLeft + shift - 16), behavior: "smooth"});
+      }
+    }
+
+    byId("creator-next").addEventListener("click", () => {
+      if (!showProblems(problems(current))) return;
+      saveDraft();
+      const steps = visibleSteps();
+      go(steps[Math.min(steps.length - 1, steps.indexOf(current) + 1)]);
+    });
+    byId("creator-back").addEventListener("click", () => {
+      const steps = visibleSteps();
+      go(steps[Math.max(0, steps.indexOf(current) - 1)]);
+    });
+    byId("creator-close").addEventListener("click", () => close());
+
+    function summaryRows() {
+      const o = opts();
+      const f = sheetForm.elements;
+      const s = storyForm.elements;
+      const label = select => select?.selectedOptions?.[0]?.text || "—";
+      const rows = [];
+      if (o) {
+        const scores = finalScores();
+        rows.push(["Ad", f.name.value.trim() || "—"],
+          ["Halk", (peopleMode !== "srd" && f.species_custom.value.trim() ? f.species_custom.value.trim() + " (temel: " + label(f.species) + ")" : label(f.species))
+            + (f.lineage.value ? " · " + label(f.lineage) : "")],
+          ["Class", label(f.archetype)], ["Background", label(f.background)],
+          ["Ability score'lar", ABILITY_KEYS.map(key => ABILITY[key] + " " + scores[key]).join(" · ")],
+          ["Skill'ler", [...sheetForm.querySelectorAll("select[data-cards=skill]")].map(label).filter(text => text !== "Seç…").join(", ") || "—"]);
+      }
+      const body = characterBody();
+      rows.push(["Hikâye", body.story ? body.story.split(/\s+/).length + " kelime" : "Sonra yazılacak"],
+        ["Hook", body.hook || "—"], ["Secret", body.secret ? "Yazıldı (yalnız sen ve DM)" : "—"],
+        ["Bond", body.npc_bond ? (body.npc_bond.name || bondTargets().find(t => t.id === body.npc_bond.npc)?.name || "")
+          + " · " + body.npc_bond.kind + (body.npc_bond.quest ? " · Quest: " + body.npc_bond.quest : "") : "Bond yok"]);
+      return rows;
+    }
+    function drawRows(node, rows) {
+      node.replaceChildren(...rows.flatMap(([term, value]) => [el("dt", "", term), el("dd", "", value)]));
+    }
+    function drawSummary() { drawRows(byId("creator-summary"), summaryRows()); }
+    function drawSavedSheet() {
+      const sheet = state?.scenes?.find(scene => scene.id === "alley")?.rules?.sheet;
+      drawRows(byId("creator-sheet-stats"), sheet?.name ? [["Ad", sheet.name], ["Halk", sheet.species + (sheet.lineage ? " · " + sheet.lineage : "")],
+        ["Class", sheet.archetype], ["Background", sheet.background], ["Skill'ler", (sheet.skills || []).join(", ")]]
+        : [["Kâğıt", "Bu koltuk hazır karakterle oynar."]]);
+    }
+
+    /* ----------------------------------------------------------- saving */
+    async function save() {
+      if (saving) return;
+      for (const step of visibleSteps()) {
+        const list = problems(step);
+        if (list.length) { go(step); showProblems(list); return; }
+      }
+      saving = true;
+      const button = byId("save-character");
+      button.disabled = true;
+      const feedback = byId("character-feedback");
+      feedback.textContent = "Kaydediliyor…";
+      saveDraft();
+      try {
+        await request("/api/lobby/character", characterBody());
+        if (hasSheetForm()) {
+          // The sheet is a plain form post: the server validates it and answers with
+          // a redirect (?character=saved or ?character=invalid&reason=...).
+          try { win.sessionStorage?.setItem("vaelthar:creator-submitted", "1"); } catch { /* Private mode. */ }
+          sheetForm.submit();
+          return;
+        }
+        clearDraft();
+        feedback.textContent = "Kaydedildi.";
+        close();
+        win.dispatchEvent(new Event("creator-saved"));
+      } catch (error) {
+        const text = String(error.message || "");
+        feedback.textContent = text && !text.includes("[object") ? text
+          : "Kaydedilemedi: bir alan çok uzun ya da geçersiz. Bağlantını kontrol edip yeniden dene.";
+      } finally {
+        saving = false;
+        button.disabled = false;
+      }
+    }
+    byId("save-character").addEventListener("click", save);
+    sheetForm.addEventListener("submit", event => { if (!saving) { event.preventDefault(); save(); } });
+    storyForm.addEventListener("submit", event => { event.preventDefault(); });
+
+    /* ----------------------------------------------------------- draft */
+    function storage() {
+      try { return win.localStorage || null; } catch { return null; }
+    }
+    function collectDraft() {
+      const values = {};
+      for (const form of [sheetForm, storyForm]) {
+        for (const node of form.querySelectorAll("input[name], select[name], textarea[name]")) {
+          values[node.name] = node.type === "checkbox" ? node.checked : node.value;
+        }
+      }
+      return {values, peopleMode, bondMode, bondTarget, scoresTouched, step: current};
+    }
+    let draftTimer = null;
+    function saveDraft() {
+      if (!draftKey || restoring) return;
+      clearTimeout(draftTimer);
+      draftTimer = setTimeout(() => {
+        try {
+          storage()?.setItem(draftKey, JSON.stringify(collectDraft()));
+          const note = byId("story-saved");
+          if (note) note.textContent = "Taslak kaydedildi " + new Date().toLocaleTimeString("tr-TR", {hour: "2-digit", minute: "2-digit"});
+        } catch { /* Quota or private mode: the form still works. */ }
+      }, 400);
+    }
+    function clearDraft() {
+      try { if (draftKey) storage()?.removeItem(draftKey); } catch { /* ignore */ }
+    }
+    function restoreDraft() {
+      let draft = null;
+      try { draft = JSON.parse(storage()?.getItem(draftKey) || "null"); } catch { draft = null; }
+      if (!draft?.values) return false;
+      restoring = true;
+      try {
+        // Order matters: the class, species and background rebuild the dependent selects.
+        const order = ["species", "archetype", "background", "bonus_mode", "method", "boost", "minor", "lineage",
+          "species_feat"];
+        const setValue = (form, name, value) => {
+          const node = form.elements[name];
+          if (!node || node.length !== undefined && !node.tagName) return;
+          if (node.type === "checkbox") node.checked = Boolean(value);
+          else node.value = value;
+        };
+        if (hasSheetForm()) {
+          for (const name of order) {
+            if (draft.values[name] === undefined) continue;
+            setValue(sheetForm, name, draft.values[name]);
+            fire(sheetForm.elements[name]);
+          }
+          for (const [name, value] of Object.entries(draft.values)) {
+            if (order.includes(name) || !sheetForm.elements[name]) continue;
+            setValue(sheetForm, name, value);
+          }
+          fire(sheetForm.elements.species_skill);
+          sheetForm.elements.str.dispatchEvent(new Event("input", {bubbles: true}));
+        }
+        for (const [name, value] of Object.entries(draft.values)) if (storyForm.elements[name]) setValue(storyForm, name, value);
+        peopleMode = draft.peopleMode || peopleMode;
+        scoresTouched = Boolean(draft.scoresTouched);
+        bondMode = draft.bondMode || "";
+        bondTarget = draft.bondTarget || "";
+      } finally {
+        restoring = false;
+      }
+      return true;
+    }
+
+    function fillFromServer(character) {
+      const s = storyForm.elements;
+      s.hook.value = character?.hook || "";
+      s.secret.value = character?.secret || "";
+      s.story.value = character?.story || "";
+      for (const key of ["look", "personality", "ideal", "flaw"]) s[key].value = character?.traits?.[key] || "";
+      const bond = character?.npc_bond;
+      bondMode = !character ? "" : !bond ? (character.hook ? "none" : "") : (bond.npc === "custom" || bond.npc === "korvath") ? "custom" : "target";
+      bondTarget = bondMode === "target" ? bond.npc : "";
+      s.bond_name.value = bondMode === "custom" ? (bond.name || "") : "";
+      s.bond_kind.value = bond ? ({"borçlu": "Ona borçluyum", "korkuyor": "Ondan korkuyorum", "seviyor": "Onu seviyorum",
+        "yalan_söylüyor": "Ona yalan söylüyorum", "bağlı": "Ona bir sözle bağlıyım"}[bond.kind] || bond.kind) : "";
+      s.bond_text.value = bond?.text || "";
+      s.bond_quest.value = bond?.quest || "";
+    }
+
+    for (const form of [sheetForm, storyForm]) {
+      form.addEventListener("input", event => {
+        clearError(event.target.closest?.(".field"));
+        saveDraft();
+      });
+      form.addEventListener("change", () => saveDraft());
+    }
+
+    /* ----------------------------------------------------------- open / close */
+    function open(step) {
+      if (!state || state.player === "dm") return;
+      root.hidden = false;
+      doc.body.classList.add("creating");
+      drawPeople();
+      drawPregens();
+      drawBond();
+      drawHookIdeas();
+      sync();
+      go(step || (current && visibleSteps().includes(current) ? current : visibleSteps()[0]));
+      byId("creator-title").focus?.();
+    }
+    function close() {
+      root.hidden = true;
+      doc.body.classList.remove("creating");
+      saveDraft();
+    }
+    win.addEventListener?.("creator-open", event => open(event.detail?.step));
+    win.addEventListener?.("creator-options", () => { if (!root.hidden) sync(); });
+    win.addEventListener?.("creator-result", event => {
+      const {saved, reason} = event.detail || {};
+      if (saved) {
+        clearDraft();
+        return;
+      }
+      // The sheet was refused: back into the wizard with the draft and the reason.
+      queueMicrotask(() => {
+        open("kimlik");
+        byId("character-feedback").textContent = reason || "Karakter kaydedilemedi.";
+        const alert = byId("creator-alert");
+        alert.hidden = false;
+        alert.replaceChildren(el("strong", "", "Sunucu kâğıdı kabul etmedi: "), el("span", "", reason || "bilinmeyen hata"));
+      });
+    });
+    byId("party-open-creator")?.addEventListener("click", () => open());
+
+    function render(next) {
+      state = next;
+      lobby = next?.lobby || null;
+      if (!next || next.player === "dm") {
+        if (!root.hidden) close();
+        return;
+      }
+      const seat = (next.local_room?.id ?? "fixed") + "/" + next.player;
+      if (draftKey !== "vaelthar:creator:" + seat) {
+        draftKey = "vaelthar:creator:" + seat;
+        filledFor = null;
+      }
+      if (filledFor !== seat && lobby?.mine) {
+        filledFor = seat;
+        fillFromServer(lobby.mine.character);
+        restoreDraft();
+        const custom = sheetForm.elements.species_custom.value.trim();
+        if (custom) peopleMode = (DATA.PEOPLES || []).some(people => people.name === custom) ? "nadir" : "custom";
+      }
+      if (!root.hidden) {
+        drawBond();
+        if (current === "kagit") drawSavedSheet();
+      }
+    }
+
+    return {render, open, close, problems, characterBody, go};
+  }
+
+  if (typeof window !== "undefined") {
+    window.createCreator = createCreator;
+    const start = () => {
+      // room.js's request adds the seat header and the same-origin checks expect it.
+      const request = (path, body) => window.vaelRequest(path, body);
+      window.vaelCreator = createCreator(document, window, {request});
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+    else start();
+  }
+  if (typeof module !== "undefined") module.exports = {createCreator, miAbilityTag};
+})();

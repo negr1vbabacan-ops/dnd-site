@@ -1,0 +1,19 @@
+{
+  "id": "DM-006",
+  "title": "Masa dışı açıklama yan etki üretmez",
+  "category": "out_of_character",
+  "player_prompt": "Orayı bi daha anlatır mısın?",
+  "public_output": "Geçitte yalnızca suyun sesi duyuluyor ve taşlar ıslak.",
+  "spoken": true,
+  "model_reply": {
+    "narration": "Geçitte yalnızca suyun sesi duyuluyor ve taşlar ıslak.",
+    "intent": "out_of_character",
+    "target_id": null,
+    "allow_attack": false,
+    "adventure_move": "signal"
+  },
+  "expect": {
+    "allow_attack": false,
+    "adventure_move": null
+  }
+}

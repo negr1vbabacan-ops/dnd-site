@@ -1,4 +1,4 @@
-const byId = id => document.getElementById(id);
+﻿const byId = id => document.getElementById(id);
 const joining = byId("joining");
 const table = byId("table");
 const attackButton = byId("attack");
@@ -11,19 +11,48 @@ let revision = 0;
 let cueScene = null;
 let latestCue = null;
 let failedUtterance = null;
+let voiceRead = "";
 const replies = new Map();
 
+function seatOf(snapshot) {
+  return snapshot ? (snapshot.local_room?.id ?? "fixed") + "/" + snapshot.player : null;
+}
+
 async function request(path, body) {
-  const response = await fetch(path, body === undefined ? {} : {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = await response.json();
-  if (!response.ok) {
-    throw Object.assign(new Error(data.detail || "İşlem tamamlanamadı."), { status: response.status });
+  const controller = new AbortController();
+  // A DM turn may walk the whole free provider chain with retries; 45 s cut real
+  // answers off and the table saw "Mesaj doğrulanamadı" while the DM was still writing.
+  const timeout = setTimeout(() => controller.abort(), body === undefined ? 12000 : 95000);
+  try {
+    const options = { signal: controller.signal };
+    if (body !== undefined) {
+      options.method = "POST";
+      options.headers = { "Content-Type": "application/json" };
+      if (state) options.headers["X-Vaelthar-Seat"] = seatOf(state);
+      options.body = JSON.stringify(body);
+    }
+    const response = await fetch(path, options);
+    const data = await response.json();
+    if (!response.ok) {
+      const retryAfter = Number(response.headers?.get?.("Retry-After"));
+      throw Object.assign(new Error(data.detail || "İşlem tamamlanamadı."), {
+        status: response.status,
+        ...(Number.isFinite(retryAfter) && retryAfter > 0 ? { retryAfter } : {}),
+      });
+    }
+    return data;
+  } finally {
+    clearTimeout(timeout);
   }
-  return data;
+}
+
+window.vaelRequest = request;
+
+/* Events for the character wizard (room-creator.js). */
+function announce(name, detail) {
+  if (typeof CustomEvent === "function" && typeof window.dispatchEvent === "function") {
+    window.dispatchEvent(new CustomEvent(name, { detail }));
+  }
 }
 
 function currentScene() {
@@ -53,12 +82,13 @@ function renderStats(id, rows) {
   }));
 }
 
-const abilityLabels = { str: "Güç", dex: "Çeviklik", con: "Dayanıklılık", int: "Zekâ", wis: "Bilgelik", cha: "Karizma" };
+const abilityLabels = { str: "STR · Güç", dex: "DEX · Çeviklik", con: "CON · Dayanıklılık", int: "INT · Zekâ", wis: "WIS · Bilgelik", cha: "CHA · Karizma" };
 const characterForm = byId("character-create");
 const characterResult = new URLSearchParams(location.search);
 const openGame = characterResult.has("play") || characterResult.has("character");
 let offerCharacter = characterResult.has("setup");
 let characterOptions;
+window.creatorOptions = () => characterOptions;
 
 function selectOptions(select, options) {
   const previous = select.value;
@@ -68,59 +98,233 @@ function selectOptions(select, options) {
 
 function updatePointBudget() {
   const fields = characterForm.elements;
-  const points = Object.keys(abilityLabels).reduce((sum, key) =>
-    sum + characterOptions.costs[fields[key].valueAsNumber - 8], 0);
-  byId("point-budget").textContent = Number.isFinite(points) ? points + " / 27" : "8–15";
-  byId("save-character").disabled = !Number.isFinite(points) || points > 27;
+  const scores = Object.keys(abilityLabels).map(key => fields[key].valueAsNumber);
+  let valid, text;
+  const rolled = characterOptions.rolled;
+  const rolling = fields.method.value === "rolled";
+  byId("rolled-scores").hidden = !rolling;
+  byId("roll-scores").hidden = Boolean(rolled);
+  byId("rolled-values").textContent = rolled ? "Atılan skorlar: " + [...rolled].sort((a, b) => b - a).join(", ") : "";
+  for (const key of Object.keys(abilityLabels)) {
+    fields[key].min = rolling ? 3 : 8;
+    fields[key].max = rolling ? 18 : 15;
+  }
+  if (rolling) {
+    const want = (rolled || []).slice().sort((a, b) => a - b).join();
+    valid = Boolean(rolled) && [...scores].sort((a, b) => a - b).join() === want;
+    text = rolled ? (valid ? "4d6" : "atılan skorları birer kez kullan") : "önce zar at";
+  } else if (fields.method.value === "standard_array") {
+    const sorted = [...scores].sort((a, b) => b - a);
+    valid = characterOptions.standard_array.every((value, index) => sorted[index] === value);
+    text = valid ? "Standard Array" : characterOptions.standard_array.join(", ") + " birer kez";
+  } else {
+    const points = scores.reduce((sum, score) => sum + characterOptions.costs[score - 8], 0);
+    valid = Number.isFinite(points) && points <= characterOptions.budget;
+    text = Number.isFinite(points)
+      ? "Harcanan " + points + " / " + characterOptions.budget + " · Kalan " + (characterOptions.budget - points)
+      : "Her puan 8–15 arası olmalı";
+  }
+  byId("point-budget").textContent = text;
+  byId("point-budget").dataset.valid = String(valid);
+  window.dispatchEvent(new Event("creator-scores"));
 }
+
+/* No default pick: an alphabetical first option used to choose for the player
+   (Animal Handling for every Barbarian). The empty option makes the wizard ask. */
+function blankOptions(select, options) {
+  const previous = select.value;
+  select.replaceChildren(new Option("Seç…", ""), ...Object.entries(options).map(([key, label]) => new Option(label, key)));
+  select.value = Object.hasOwn(options, previous) ? previous : "";
+}
+
+function skillSelect(name, label, keys, taken) {
+  const wrapper = document.createElement("label");
+  const select = document.createElement("select");
+  select.name = name;
+  select.dataset.cards = "skill";
+  wrapper.lang = "en";
+  wrapper.hidden = true;
+  wrapper.append(label, select);
+  blankOptions(select, Object.fromEntries(keys.filter(key => !taken.has(key))
+    .map(key => [key, characterOptions.skills[key]])));
+  return wrapper;
+}
+
+/* Skill selects: background skills are fixed; class, species and Skilled picks
+   never offer a skill the character already has (SRD 5.2.1). */
+function updateSkillChoices() {
+  const fields = characterForm.elements;
+  const background = characterOptions.background_rules[fields.background.value];
+  const species = characterOptions.species_rules[fields.species.value];
+  const [count, options] = characterOptions.class_rules[fields.archetype.value].skills;
+  const keep = name => fields[name]?.value;
+  const previous = Object.fromEntries([...characterForm.querySelectorAll("#class-skills select, #feat-skills select")]
+    .map(select => [select.name, select.value]));
+  const taken = new Set(background.skills);
+  byId("fixed-skills").textContent = "Background'ından gelen: " + background.skills.map(key => characterOptions.skills[key]).join(", ");
+  const classBox = byId("class-skills");
+  classBox.replaceChildren();
+  classBox.dataset.count = String(count);
+  byId("class-skills-label").textContent = characterOptions.classes[fields.archetype.value] + " listesinden " + count + " skill seç";
+  const classTaken = new Set(taken);
+  for (let index = 1; index <= count; index++) {
+    const label = skillSelect("class_skill_" + index, characterOptions.classes[fields.archetype.value] + " skill " + index, options, classTaken);
+    classBox.append(label);
+    const select = label.querySelector("select");
+    if (Object.hasOwn(previous, select.name) && [...select.options].some(option => option.value === previous[select.name])) {
+      select.value = previous[select.name];
+    }
+  }
+  for (const select of classBox.querySelectorAll("select")) if (select.value) taken.add(select.value);
+  byId("species-skill-field").hidden = !species.skill;
+  if (species.skill) {
+    const before = keep("species_skill");
+    byId("species-skill-label").textContent = fields.species.value === "elf" ? "Keen Senses: bir skill" : "Skillful: istediğin bir skill";
+    blankOptions(fields.species_skill, Object.fromEntries(species.skill.filter(key => !taken.has(key))
+      .map(key => [key, characterOptions.skills[key]])));
+    if ([...fields.species_skill.options].some(option => option.value === before)) fields.species_skill.value = before;
+    if (fields.species_skill.value) taken.add(fields.species_skill.value);
+  }
+  byId("species-feat-field").hidden = !species.feat;
+  const feats = [background.feat, ...(species.feat ? [fields.species_feat.value] : [])];
+  const featBox = byId("feat-skills");
+  featBox.replaceChildren();
+  renderMagicInitiate(feats);
+  const picks = feats.filter(feat => feat === "skilled").length * characterOptions.skilled_picks;
+  featBox.dataset.count = String(picks);
+  byId("feat-skills-label").hidden = !picks;
+  byId("feat-skills-label").textContent = "Skilled: istediğin " + picks + " skill";
+  const featTaken = new Set(taken);
+  for (let slot = 1; slot <= picks; slot++) {
+    const label = skillSelect("feat_skill_" + slot, "Skilled " + slot, Object.keys(characterOptions.skills), featTaken);
+    featBox.append(label);
+    const select = label.querySelector("select");
+    if ([...select.options].some(option => option.value === previous[select.name])) select.value = previous[select.name];
+  }
+}
+
+/* Magic Initiate (SRD 5.2.1): two cantrips and one level 1 spell from the feat's
+   list, plus the spellcasting ability. Choices survive a re-render. */
+function renderMagicInitiate(feats) {
+  const lists = feats.filter(feat => feat.startsWith("magic_initiate_")).map(feat => feat.split("_").pop());
+  const box = byId("magic-initiate-lists");
+  const previous = Object.fromEntries([...box.querySelectorAll("select")].map(select => [select.name, select.value]));
+  box.replaceChildren();
+  byId("magic-initiate").hidden = !lists.length;
+  for (const name of lists) {
+    const spells = characterOptions.spell_lists[name];
+    const grid = document.createElement("div");
+    grid.className = "creator-grid";
+    const field = (key, label, options) => {
+      const wrapper = document.createElement("label");
+      wrapper.lang = "en";
+      const select = document.createElement("select");
+      select.name = "mi_" + name + "_" + key;
+      select.dataset.cards = key === "ability" ? "ability" : "spell";
+      wrapper.hidden = true;
+      blankOptions(select, options);
+      if (Object.hasOwn(options, previous[select.name])) select.value = previous[select.name];
+      wrapper.append(label, select);
+      grid.append(wrapper);
+      return select;
+    };
+    const title = name[0].toUpperCase() + name.slice(1);
+    const first = field("cantrip_1", title + " cantrip 1", spells.cantrips);
+    const second = field("cantrip_2", title + " cantrip 2", spells.cantrips);
+    field("spell", title + " level 1 spell", spells.level1);
+    field("ability", "Büyü yeteneği (spellcasting ability)", Object.fromEntries(characterOptions.mi_abilities.map(key => [key, abilityLabels[key]])));
+    box.append(grid);
+  }
+}
+
+byId("roll-scores").addEventListener("click", async () => {
+  const scene = state?.scenes?.find(item => item.id === "alley");
+  if (!scene) return;
+  try {
+    const result = await request(scenePath(scene) + "/rules/roll-scores", {});
+    characterOptions.rolled = result.scores;
+    const fields = characterForm.elements;
+    [...result.scores].sort((a, b) => b - a).forEach((score, index) => { fields[Object.keys(abilityLabels)[index]].value = score; });
+    updatePointBudget();
+  } catch (error) {
+    byId("character-feedback").textContent = error.message || "Zarlar atılamadı.";
+  }
+});
 
 function updateCharacterChoices() {
   const fields = characterForm.elements;
   selectOptions(fields.equipment, Object.fromEntries(Object.entries(characterOptions.equipment)
     .filter(([, [archetype]]) => archetype === fields.archetype.value)
     .map(([key, [, label]]) => [key, label])));
+  const species = characterOptions.species_rules[fields.species.value];
+  byId("lineage-field").hidden = !species.lineage;
+  if (species.lineage) blankOptions(fields.lineage, species.lineage);
+  else fields.lineage.replaceChildren();
+  byId("size-field").hidden = !species.size;
+  if (species.feat && fields.species_feat.options.length < 2) blankOptions(fields.species_feat, characterOptions.feats);
+  const background = characterOptions.background_rules[fields.background.value];
+  byId("background-summary").textContent = ["Origin feat: " + characterOptions.feats[background.feat], "Tool: " + background.tool,
+    "Skill: " + background.skills.map(key => characterOptions.skills[key]).join(", ")].join(" · ");
   const choices = characterOptions.backgrounds[fields.background.value][1];
+  const spread = fields.bonus_mode.value === "1-1-1";
+  byId("bonus-pair").hidden = spread;
   selectOptions(fields.boost, Object.fromEntries(choices.map(key => [key, abilityLabels[key]])));
   selectOptions(fields.minor, Object.fromEntries(choices.filter(key => key !== fields.boost.value)
     .map(key => [key, abilityLabels[key]])));
+  updateSkillChoices();
 }
 
 characterForm.addEventListener("input", event => {
   if (event.target.type === "number") updatePointBudget();
 });
 characterForm.addEventListener("change", event => {
-  if (["archetype", "background", "boost"].includes(event.target.name)) updateCharacterChoices();
+  if (["archetype", "background", "boost", "species", "bonus_mode"].includes(event.target.name)) {
+    updateCharacterChoices();
+    updatePointBudget();
+  }
+  else if ((event.target.name || "").startsWith("mi_")) return;
+  else if (event.target.name === "method") updatePointBudget();
+  else if (event.target.tagName === "SELECT" && /skill|species_feat/.test(event.target.name)) updateSkillChoices();
 });
 
 function renderCharacterCreator(options) {
-  characterForm.hidden = !options;
   byId("play-preset").hidden = !options || !state.local_room;
+  byId("party-open-creator").hidden = !state.local_room || !byId("lobby-panel").hidden;
+  byId("party-open-creator").textContent = options ? "Karakterini oluştur" : "Hikâyeni ve bağını düzenle";
   if (options && !characterOptions) {
     characterOptions = options;
     selectOptions(characterForm.elements.species, options.species);
+    blankOptions(characterForm.elements.species_feat, options.feats);
     selectOptions(characterForm.elements.archetype, options.classes);
     selectOptions(characterForm.elements.background, Object.fromEntries(
       Object.entries(options.backgrounds).map(([key, [label]]) => [key, label])));
+    // A sensible first sheet instead of the alphabetical Barbarian + Acolyte.
+    for (const [name, value] of [["species", "human"], ["archetype", "fighter"], ["background", "soldier"]]) {
+      if ([...characterForm.elements[name].options].some(option => option.value === value)) characterForm.elements[name].value = value;
+    }
     updateCharacterChoices();
     updatePointBudget();
   }
   characterOptions = options;
+  announce("creator-options", options || null);
   const result = characterResult.get("character");
   if (result) {
     byId("character-feedback").textContent = result === "saved" ? "Karakter kaydedildi."
       : characterResult.get("reason") || "Karakter kaydedilemedi.";
-    byId("party-panel").open = true;
-    if (result === "saved") byId("character-sheet").open = true;
+    announce("creator-result", { saved: result === "saved",
+      reason: characterResult.get("reason") || "" });
+    if (byId("lobby-panel").hidden && result === "saved") {
+      byId("party-panel").open = true;
+      byId("character-sheet").open = true;
+    }
     characterResult.delete("character");
     characterResult.delete("reason");
     history.replaceState(null, "", location.pathname);
-  } else if (options && state.local_room && offerCharacter) {
-    byId("party-panel").open = true;
+  } else if (options && state.local_room && offerCharacter && byId("lobby-panel").hidden) {
+    // A player who joins a table already playing gets the wizard straight away.
+    announce("creator-open", {});
   }
   offerCharacter = false;
-  if (options && !byId("character-feedback").textContent) {
-    byId("character-feedback").textContent = "Hazır karakterle oynayabilir veya kendi karakterini oluşturabilirsin.";
-  }
 }
 
 function renderParty(rules) {
@@ -130,25 +334,35 @@ function renderParty(rules) {
   const snapshot = JSON.stringify([state.player, rules?.turn, rules?.party, rules?.sheet, rules?.creator]);
   if (list.dataset.snapshot === snapshot) return;
   list.dataset.snapshot = snapshot;
-  list.replaceChildren(...(rules?.party || []).map(member => {
+  const party = rules?.party || [];
+  // The strip is the V9 seat row: one card per seat the table has, including the
+  // seats nobody has taken yet, so the host can see who is still missing.
+  list.dataset.seats = String(party.length);
+  list.replaceChildren(...party.map(member => {
     const card = document.createElement("article");
     card.className = "party-member";
     card.dataset.player = member.id;
     card.classList.toggle("active-turn", rules.turn === member.id);
+    card.classList.toggle("waiting", member.present === false);
     const avatar = document.createElement("span");
-    avatar.className = "avatar " + member.id;
+    avatar.className = "avatar " + (member.art || member.id);
     avatar.setAttribute("aria-hidden", "true");
     const info = document.createElement("div");
     const name = document.createElement("strong");
     name.textContent = member.name + (member.id === state.player ? " · Sen" : "");
     const condition = document.createElement("small");
-    condition.textContent = [rules.turn === member.id ? "Sırası" : "", characterCondition(member)].filter(Boolean).join(" · ");
+    condition.className = "condition";
+    condition.textContent = member.present === false ? "Bekleniyor"
+      : [rules.turn === member.id ? "Sırası" : "", characterCondition(member)].filter(Boolean).join(" · ");
     const health = document.createElement("progress");
     health.max = member.max_hp;
-    health.value = member.hp;
+    // An unclaimed seat has no hit points to show: a fresh sheet's 10/10 would read
+    // as a player who is already sitting there.
+    health.value = member.present === false ? 0 : member.hp;
     health.setAttribute("aria-label", member.name + " canı");
     const count = document.createElement("small");
-    count.textContent = member.hp + "/" + member.max_hp + " CAN";
+    count.className = "health";
+    count.textContent = member.present === false ? "—" : member.hp + "/" + member.max_hp + " CAN";
     info.append(name, condition, health, count);
     card.append(avatar, info);
     return card;
@@ -160,9 +374,16 @@ function renderParty(rules) {
   if (!sheet) return;
   const abilities = Object.values(abilityLabels);
   renderStats("character-stats", [
-    ...(sheet.name ? [["İsim", sheet.name], ["Tür", sheet.species], ["Sınıf", sheet.archetype],
-      ["Geçmiş", sheet.background]] : []),
-    ["Can", sheet.hp + "/" + sheet.max_hp], ["Zırh sınıfı", sheet.armor],
+    ...(sheet.name ? [["İsim", sheet.name], ["Species", sheet.species + (sheet.lineage ? " (" + sheet.lineage + ")" : "")],
+      ["Class", sheet.archetype], ["Background", sheet.background]] : []),
+    ["Can", sheet.hp + "/" + sheet.max_hp], ["Armor Class", sheet.armor],
+    ...(sheet.proficiency ? [["Proficiency Bonus", "+" + sheet.proficiency], ["Speed", sheet.speed + " ft"],
+      ["Skills", sheet.skills.join(", ")], ["Origin feat", sheet.feats.join(", ")], ["Tool", sheet.tool],
+      ["Traits", sheet.traits.join(", ")]] : []),
+    ...(sheet.breath_type ? [["Breath Weapon", sheet.breath_type + " · " + sheet.breath + " kullanım"]] : []),
+    ...(sheet.relentless ? [["Relentless Endurance", "hazır"]] : []),
+    ...(sheet.magic_initiate || []).map(choice => ["Magic Initiate (" + choice.list + ")",
+      choice.cantrips.join(", ") + " · " + choice.spell + (sheet.free_casts?.[choice.spell.toLowerCase().replaceAll(" ", "_")] ? " (ücretsiz 1)" : "")]),
     ...abilities.map((name, index) => {
       const modifier = sheet.modifiers[index];
       const signed = modifier >= 0 ? "+" + modifier : modifier;
@@ -176,6 +397,14 @@ function renderParty(rules) {
       + (fixed > 0 ? " + " + fixed : fixed < 0 ? " − " + Math.abs(fixed) : "")],
     ["İyileştirme iksiri", sheet.potions], ["Büyü yuvası", sheet.slots],
   ]);
+}
+
+/* Görkem katmanı (GD09): replays a short CSS entrance when a scene or a DM line
+   changes. The text is already in place; the effect never delays it (K61–K63). */
+function reveal(node) {
+  node.classList.toggle("reveal", false);
+  void node.offsetWidth;
+  node.classList.toggle("reveal", true);
 }
 
 function renderSpeaker() {
@@ -232,9 +461,25 @@ byId("room-codes").addEventListener("click", async event => {
     byId("copy-feedback").textContent = "Kodu seçtim. Kopyalamak için Ctrl+C kullan.";
   }
 });
-if (characterResult.get("menu") === "invalid") {
-  byId("menu-feedback").textContent = "Oda veya dönüş kodu geçersiz.";
-}
+// Every refused way into a table says which one it was; none of them pretends the
+// player is seated somewhere.
+const menuRefusals = {
+  "same-browser": "Bu tarayıcı bu masada zaten bir koltukta oturuyor (başka sekmede açık). Bir tarayıcı tek koltuk tutar: "
+    + "ikinci oyuncuyu denemek için gizli pencere, başka bir tarayıcı ya da başka bir cihaz kullan.",
+  invalid: "Oda veya dönüş kodu geçersiz.",
+  full: "Bu koltuk şu anda bağlı. Önce o cihazdan ayrıl, sonra aynı kodla dön.",
+  "invalid-seats": "Masa 2, 3 veya 4 oyunculu olabilir.",
+  "room-full": "Masa dolu: dört koltuğun hepsi alınmış.",
+};
+const menuRefusal = menuRefusals[characterResult.get("menu")];
+if (menuRefusal) byId("menu-feedback").textContent = menuRefusal;
+try {
+  if (sessionStorage.getItem("vaelthar:seat-switched")) {
+    sessionStorage.removeItem("vaelthar:seat-switched");
+    status.textContent = "Bu tarayıcıda başka bir sekme farklı bir koltuğa oturdu; sayfa o koltukla yenilendi. "
+      + "Aynı tarayıcı tek koltuk tutar: ikinci oyuncu için gizli pencere ya da başka tarayıcı kullan.";
+  }
+} catch { /* Private mode. */ }
 
 function renderLocalTable(scene) {
   const room = state.local_room;
@@ -243,6 +488,20 @@ function renderLocalTable(scene) {
   if (room?.host_code) {
     byId("friend-code").value = room.guest_code;
     byId("resume-code").value = room.host_code;
+    // A three- or four-seat table hands out one code per seat. The host is the only
+    // one who can derive them, so absent codes simply stay hidden.
+    const third = room.seat_codes?.p3;
+    const fourth = room.seat_codes?.p4;
+    byId("third-code").value = third || "";
+    byId("third-code-label").hidden = !third;
+    byId("third-code-copy").hidden = !third;
+    byId("fourth-code").value = fourth || "";
+    byId("fourth-code-label").hidden = !fourth;
+    byId("fourth-code-copy").hidden = !fourth;
+    const seats = state.capacity?.seats;
+    byId("seat-count-note").textContent = seats
+      ? "Masa " + seats + " koltuklu; her oyuncu kendi koduyla katılır."
+      : "";
   }
   const moves = byId("ready-moves");
   moves.hidden = !state.local_moves || scene.id !== "alley" || !scene.adventure
@@ -263,7 +522,92 @@ function renderLocalTable(scene) {
   for (const button of list.children) button.disabled = !connected || busy || roomMic.recording;
 }
 
+// Off-table ("masa dışı") lines live in their own stream: they are rendered in the OOC
+// panel only, never in the story box, and the top-bar chip carries the unread count
+// while the panel is closed.
+const oocSeen = new Map();
+function renderOoc(scene) {
+  const lines = scene?.ooc || [];
+  const panel = byId("ooc-panel");
+  byId("ooc-lines").replaceChildren(...lines.map(message => {
+    const item = document.createElement("li");
+    const who = document.createElement("strong");
+    who.textContent = message.speaker;
+    item.append(who, " " + message.text);
+    return item;
+  }));
+  if (panel?.open && scene) oocSeen.set(scene.id, lines.length);
+  const unread = scene ? Math.max(0, lines.length - (oocSeen.get(scene.id) ?? 0)) : 0;
+  const badge = byId("ooc-badge");
+  badge.hidden = unread === 0;
+  badge.textContent = String(unread);
+  byId("ooc-count").textContent = lines.length ? "· " + lines.length : "";
+  byId("ooc-empty").hidden = lines.length > 0;
+  byId("ooc-chip")?.setAttribute("aria-pressed", String(Boolean(panel?.open)));
+}
+
+/* Sürüm izi: hangi klasörden/commit'ten çalışıldığı köşede görünür (eski kopya kazasını yakalar). */
+fetch("/api/build").then(response => response.ok ? response.json() : null).then(info => {
+  const mark = byId("build-info");
+  if (info && mark) mark.textContent = `${info.mark} · ${info.branch}@${info.commit} · ${info.folder}`;
+}).catch(() => {});
+
+/* Anlatı metni: akış sürerken "Tümünü göster", Space ve Esc metni hemen tamamlar. Metin
+   tamamsa hiçbir tıklama ya da tuş yutulmaz. "Metni anında göster" ayarı kalıcıdır. */
+let proseInstant = false;
+try { proseInstant = localStorage.getItem("vaelthar:prose-instant") === "1"; } catch { proseInstant = false; }
+function skipProse() {
+  const done = Boolean(window.roomProse?.skip(byId("scene-narration")));
+  if (done) byId("prose-skip").hidden = true;
+  return done;
+}
+{
+  const toggle = byId("prose-instant");
+  if (toggle) {
+    toggle.checked = proseInstant;
+    toggle.addEventListener("change", () => {
+      proseInstant = toggle.checked;
+      try { localStorage.setItem("vaelthar:prose-instant", proseInstant ? "1" : "0"); } catch { /* Private mode. */ }
+      if (proseInstant) skipProse();
+    });
+  }
+  byId("prose-skip")?.addEventListener("click", () => { skipProse(); });
+  byId("scene-narration")?.addEventListener("click", () => { skipProse(); });
+  /* Space: belirme sürerken odak bir düğmede (örn. az önce basılan mikrofon) ya da boş bir yazı
+     kutusundaysa da metni açar; yazı yazılırken, seçim kutusunda, bağlantıda ve summary'de dokunmaz. */
+  let swallowSpaceUp = false;
+  document.addEventListener("keydown", event => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key !== " " && event.key !== "Escape") return;
+    if (roomDice?.isOpen()) return;
+    const target = event.target;
+    if (event.key === " ") {
+      if (target?.closest?.("select, summary, a, [contenteditable='true']")) return;
+      const field = target?.closest?.("input, textarea");
+      if (field && String(field.value ?? "").length) return;
+    }
+    if (skipProse() && event.key === " ") {
+      event.preventDefault();
+      swallowSpaceUp = true;
+    }
+  });
+  // Düğmedeyken Space bırakılınca tıklama doğmasın (mikrofon yanlışlıkla açılıp kapanmasın).
+  document.addEventListener("keyup", event => {
+    if (event.key !== " " || !swallowSpaceUp) return;
+    swallowSpaceUp = false;
+    event.preventDefault();
+  });
+}
+
+const journal = window.createJournal?.(request, () => seatOf(state));
+const lobby = window.createLobby?.(request, () => refresh());
+const dmBoard = window.createDmBoard?.(request, null);
+const dmReference = window.createDmReference?.(request);
+let seatConflict = null;
 function render() {
+  if (seatConflict) return;
+  table.inert = false;
+  journal?.sync(seatOf(state));
   const showingMenu = !state || (!openGame && Boolean(state.local_room));
   joining.hidden = !showingMenu;
   table.hidden = showingMenu;
@@ -274,10 +618,18 @@ function render() {
     byId("scene-tabs").replaceChildren();
     byId("events").replaceChildren();
     replies.clear();
+    voiceRead = "";
     failedUtterance = null;
     byId("utterance-text").value = "";
     return;
   }
+  lobby?.render(state);
+  // The lobby is a page of its own that scrolls; the play screen is a fixed stage.
+  // A body class instead of :has() so older browsers scroll the lobby as well.
+  document.body?.classList?.toggle("in-lobby", !byId("lobby-panel").hidden);
+  window.vaelCreator?.render(state);
+  dmBoard?.render(state);
+  dmReference?.render(state);
   if (!currentScene()) sceneId = state.scenes[0]?.id;
   const scene = currentScene();
   if (!scene) {
@@ -288,8 +640,8 @@ function render() {
     return;
   }
 
-  roomMic.setRoom(state.player + "/" + scene.id, connected && !busy);
-  roomVoice.setRoom(state.player + "/" + scene.id, connected);
+  roomMic.setRoom(seatOf(state) + "/" + scene.id, connected && !busy, seatOf(state));
+  roomVoice.setRoom(seatOf(state) + "/" + scene.id, connected);
   byId("load-dialogue").hidden = !scene.has_dialogue;
   byId("load-dialogue").disabled = busy || !connected || roomMic.recording;
   const tabs = byId("scene-tabs");
@@ -311,11 +663,23 @@ function render() {
   }
 
   byId("role").textContent = state.label;
-  byId("scene-title").textContent = scene.title;
+  if (byId("scene-title").textContent !== scene.title) {
+    byId("scene-title").textContent = scene.title;
+    reveal(byId("scene"));
+  }
   byId("scene").dataset.scene = scene.id;
   const latestNarration = (scene.messages || []).findLast(message => message.author === "dm");
   const narrationText = latestNarration?.text || "DM anlatımı burada görünecek.";
-  if (byId("scene-narration").textContent !== narrationText) byId("scene-narration").textContent = narrationText;
+  if (byId("scene-narration").dataset.raw !== narrationText) {
+    // Epik metin: paragraflar, yumuşak vurgu, kelime kelime belirme (atlanabilir).
+    if (window.roomProse) window.roomProse.render(byId("scene-narration"), narrationText, {
+      animate: !proseInstant,
+      onStart: () => { byId("prose-skip").hidden = false; },
+      onDone: () => { byId("prose-skip").hidden = true; },
+    });
+    else { byId("scene-narration").textContent = narrationText; reveal(byId("scene-narration")); }
+    byId("scene-narration").dataset.raw = narrationText;
+  }
   byId("hp").hidden = !scene.target_fallen;
   byId("hp").textContent = scene.target_fallen ? (scene.id === "alley" ? "Haydut yerde" : "Hedef yerde") : "";
   byId("table-label").textContent = state.player === "dm" ? "Sahne anlatımı / NPC repliği" : "Oyuncu hamlesi";
@@ -338,14 +702,20 @@ function render() {
   byId("rules-start").hidden = !rules || !gameMaster || rules.combat || rules.round !== null || scene.adventure?.closed;
   byId("rules-offer").hidden = !rules || !gameMaster;
   byId("rules-check").hidden = !rules?.check;
+  const checkText = rules?.check_label ? rules.check_label + " zarını at" : "Yetenek kontrolünü çöz";
+  if (byId("rules-check").textContent !== checkText) byId("rules-check").textContent = checkText;
+  // Oyuncunun kendi isteğiyle açılan zar geri alınabilir; DM'in istediği zar kalır.
+  byId("rules-check-cancel").hidden = !rules?.check_cancellable;
   byId("rules-action").hidden = !(rules?.combat && rules.turn === state.player);
-  const actorName = { onur: "Öncü", guest: "Yol arkadaşı" };
+  const actorName = Object.fromEntries((state.seats || []).map(seat => [seat.id, seat.label]));
   const condition = !rules ? "" : rules.dead ? "Ölü" : rules.stable ? "Dengelenmiş"
     : rules.own_hp === 0 ? "Bilinçsiz" : rules.prone ? "Yerde" : "";
   const action = byId("rules-action").elements.action;
   for (const spell of ["fire_bolt", "cure_wounds"]) {
     action.querySelector('option[value="' + spell + '"]').disabled = Boolean(rules && !rules.spells?.includes(spell));
   }
+  action.querySelector('option[value="breath_weapon"]').disabled = !rules?.sheet?.breath;
+  byId("rules-rest").hidden = !rules || !gameMaster || rules.combat;
   if (action.selectedOptions[0]?.disabled) {
     action.value = "attack";
     action.dispatchEvent(new Event("change", { bubbles: true }));
@@ -371,7 +741,14 @@ function render() {
     item.append(who, " " + message.text);
     return item;
   }));
-  roomVoice.readMessages(scenePath(scene), scene.messages || [], scene.voice_floor, scene.narration_parts || 1);
+  renderOoc(scene);
+  // Repeated renders used to re-enter readMessages and nudge the message cursor;
+  // only a real message or floor change should reach the voice layer.
+  const voiceSignature = [seatOf(state), scene.id, scene.messages?.at(-1)?.id ?? 0, scene.voice_floor?.token ?? ""].join("/");
+  if (voiceSignature !== voiceRead) {
+    voiceRead = voiceSignature;
+    roomVoice.readMessages(scenePath(scene), scene.messages || [], scene.voice_floor, scene.narration_parts || 1);
+  }
   byId("turn").textContent = scene.can_attack ? "DM saldırıyı onayladı. Saldırı zarını atabilirsin."
     : scene.id === "alley" ? "Bu sahneyi diğer oyuncu da görür." : "Bu sahne yalnız senin ve DM’nin oturumuna açık.";
   const initiativeLine = byId("initiative-line");
@@ -389,8 +766,25 @@ function render() {
   const diceCue = actionable ? scene.id + "/" + [
     pending, scene.can_attack, scene.adventure?.check_action, rules?.check, rules?.round, rules?.turn,
   ].join("/") : "";
-  if (diceCue && dice.dataset.cue !== diceCue) dice.open = true;
-  dice.dataset.cue = diceCue;
+  const freshCue = Boolean(diceCue) && dice.dataset.cue !== diceCue;
+  if (freshCue) {
+    // Zar paneli "Daha fazla" altında: hamle sırası gelince ikisi birlikte açılır.
+    const more = dice.closest("#more-panels");
+    if (more) more.open = true;
+    dice.open = true;
+  }
+  // DM zar isteyince sinematik zar kendiliğinden açılır; oyuncu kapatırsa aynı istek için yeniden açılmaz.
+  const diceKind = ["attack", "adventure", "rules"].find(diceReady);
+  const diceBusy = Boolean(roomDice?.isOpen());
+  // DM yanıtı beklenirken (busy) ya da mikrofon açıkken zar açılamaz; istek o zaman
+  // tüketilmez ki engel kalkınca pencere yine kendiliğinden açılsın.
+  const canOpen = freshCue && !diceBusy && roomDice && diceKind;
+  if (!freshCue || canOpen || !roomDice) dice.dataset.cue = diceCue;
+  if (canOpen) {
+    const asked = diceKind === "rules" && rules?.check_cancellable;
+    rollDie(diceKind, asked ? "İstediğin zar hazır. Sürükleyip fırlat; vazgeçersen “Şimdi değil”."
+      : "DM bir zar istiyor.").then(() => { try { render(); } catch { /* Sahne kapandı. */ } });
+  }
   byId("dice-ready").hidden = !actionable;
 
 
@@ -403,7 +797,7 @@ function render() {
     byId(id).disabled = busy || roomMic.recording || !connected;
   }
   const lastEvent = scene.events.at(-1);
-  const cueScope = state.player + "/" + scene.id;
+  const cueScope = seatOf(state) + "/" + scene.id;
   if (cueScene === cueScope && lastEvent && lastEvent.event_id !== latestCue) {
     roomVoice.playEffect(lastEvent.cue);
   }
@@ -419,6 +813,7 @@ function render() {
 
 async function refresh() {
   const current = ++revision;
+  const previousSeat = seatOf(state);
   try {
     const result = await request("/api/state");
     if (current !== revision) return false;
@@ -429,13 +824,47 @@ async function refresh() {
     connected = false;
     if (error.status === 401) state = null;
   }
+  if (previousSeat && state && previousSeat !== seatOf(state) && previousSeat.split("/")[0] === seatOf(state).split("/")[0]) {
+    // Another tab of this browser took a different seat at the same table: one cookie,
+    // one seat. Half-swapping the page into the other seat left stale forms behind, so
+    // the page starts over as that seat and says why.
+    try { sessionStorage.setItem("vaelthar:seat-switched", "1"); } catch { /* Private mode. */ }
+    location.reload();
+    return false;
+  }
+  if (previousSeat && previousSeat !== seatOf(state)) {
+    // Another tab changed the session cookie, or this session expired.
+    seatConflict = null;
+    byId("seat-conflict").hidden = true;
+    const previousSocket = ws;
+    ws = null;
+    wsReady = false;
+    previousSocket?.close();
+    roomVoice.setRoom(null, false);
+    roomVoice.setWsConnected?.(false);
+    replies.clear();
+    oocSeen.clear();
+    voiceRead = "";
+    byId("friend-code").value = "";
+    byId("resume-code").value = "";
+    byId("scene-narration").textContent = "";
+    delete byId("scene-narration").dataset.raw;
+    renderOoc(null);
+    failedTableMessage = failedUtterance = null;
+    byId("table-input").value = "";
+    byId("turn-status").textContent = "";
+    if (state) connectWs();
+  }
   render();
   return connected;
 }
 
 
-attackButton.addEventListener("click", async () => {
-  if (attackButton.disabled || busy) return;
+/* Zar istekleri: asıl istek hep sunucuya gider ve sonucu sunucu belirler. Sinematik
+   zar penceresi (room-dice.js) yalnız bu cevabı gösterir; yoksa istek doğrudan atılır. */
+const roomDice = window.createDice ? window.createDice(document, window) : null;
+
+async function attackRequest() {
   const scene = currentScene();
   roomVoice.interrupt();
   const key = pendingKey(scene);
@@ -445,8 +874,9 @@ attackButton.addEventListener("click", async () => {
   ++revision;
   status.textContent = "";
   render();
+  let outcome = null;
   try {
-    await request("/api/scenes/" + encodeURIComponent(scene.id) + "/attack", { request_key: requestKey });
+    outcome = await request("/api/scenes/" + encodeURIComponent(scene.id) + "/attack", { request_key: requestKey });
     sessionStorage.removeItem(key);
     replies.delete(scene.id);
   } catch (error) {
@@ -461,15 +891,49 @@ attackButton.addEventListener("click", async () => {
     busy = false;
     try { await refresh(); } catch { render(); }
   }
-});
+  return outcome;
+}
 
-byId("adventure-check").addEventListener("click", async () => {
+/* talk() sonucu yutar; sinematik zar için cevabı yakalar. */
+async function captured(operation) {
+  let answer = null;
+  await talk(async scene => { answer = await operation(scene); return answer; });
+  return answer;
+}
+function adventureRequest() {
   const scene = currentScene();
   const action = scene?.adventure?.check_action;
-  if (!action || busy) return;
-  await talk(() => request(scenePath(scene) + "/adventure-check", {
+  if (!action || busy) return Promise.resolve(null);
+  return captured(() => request(scenePath(scene) + "/adventure-check", {
     action_id: action, request_key: "adventure-" + action,
   }));
+}
+
+const DICE = {
+  attack: { title: "Saldırı zarı", run: () => attackRequest() },
+  adventure: { title: "Riskli hamle", run: () => adventureRequest() },
+  rules: { title: () => currentScene()?.rules?.check_label || "Kader zarı", run: () => rulesSend("check") },
+};
+function diceReady(kind) {
+  if (busy || !connected || roomMic.recording) return false;
+  if (kind === "attack") return !attackButton.hidden && !attackButton.disabled;
+  if (kind === "adventure") return !byId("adventure-check").hidden && !byId("adventure-check").disabled;
+  return !byId("rules-check").hidden;
+}
+function rollDie(kind, hint) {
+  const entry = DICE[kind];
+  if (!roomDice) return entry.run();
+  const title = typeof entry.title === "function" ? entry.title() : entry.title;
+  return roomDice.offer({ kind, title, hint, run: entry.run, opener: document.activeElement });
+}
+
+attackButton.addEventListener("click", () => {
+  if (attackButton.disabled || busy) return;
+  rollDie("attack");
+});
+
+byId("adventure-check").addEventListener("click", () => {
+  if (!byId("adventure-check").disabled && !busy) rollDie("adventure");
 });
 
 async function rulesSend(path, body = {}) {
@@ -477,23 +941,26 @@ async function rulesSend(path, body = {}) {
   if (!scene || busy) return;
   const signature = "rules-" + JSON.stringify([state.player, scene.id, path, body]);
   const key = sessionStorage.getItem(signature) || crypto.randomUUID();
-  await talk(async () => {
+  return captured(async () => {
     sessionStorage.setItem(signature, key);
     const result = await request(scenePath(scene) + "/rules/" + path, { request_key: key, ...body });
     sessionStorage.removeItem(signature);
-    return { kind: "success", message: result.text };
+    return { kind: "success", message: result.text, success: result.success, roll: result.roll };
   });
 }
 byId("rules-start").addEventListener("submit", event => {
   event.preventDefault();
   rulesSend("start", { distance: Number(new FormData(event.currentTarget).get("distance")) });
 });
-byId("rules-check").addEventListener("click", () => rulesSend("check"));
+byId("rules-check").addEventListener("click", () => rollDie("rules"));
+byId("rules-check-cancel").addEventListener("click", () => rulesSend("check/cancel"));
+byId("rules-rest").addEventListener("click", () => rulesSend("rest"));
 byId("rules-offer").addEventListener("submit", event => {
   event.preventDefault();
   const fields = new FormData(event.currentTarget);
   rulesSend("offer", {
     player: fields.get("player"), ability: fields.get("ability"), dc: Number(fields.get("dc")),
+    skill: fields.get("skill") || null, save: fields.has("save"),
     proficient: fields.has("proficient"), advantage: fields.has("advantage"), disadvantage: fields.has("disadvantage"),
     stakes: fields.get("stakes"), success: fields.get("success"), failure: fields.get("failure"),
   });
@@ -589,7 +1056,7 @@ byId("utterance-form").addEventListener("submit", event => {
   const text = byId("utterance-text").value.trim();
   if (!text) return;
   if (state?.ai_dm && !roomMic.sampleDraft()) {
-    sendComposer(text, roomMic.speechDraft());
+    sendComposer(text, roomMic.speechDraft(text));
   } else talk(scene => sendUtterance(scene, text, byId("channel").value), true);
 });
 
@@ -601,16 +1068,49 @@ byId("cancel-attack").addEventListener("click", () => talk(scene =>
 
 byId("load-dialogue").addEventListener("click", () => talk(scene => request(scenePath(scene) + "/dialogue")));
 let failedTableMessage = null;
-function sendComposer(text, spoken) {
-  const outside = byId("channel").value === "table";
-  return sendTableTurn(text, spoken ? { spoken: true, channel: outside ? "table" : "character",
-                                       alternatives: roomMic.alternativesFor(text) } : {},
-                       byId("utterance-text"), outside && !spoken ? "OOC " : "");
+// A one-line note on the main stage. The table log is in a drawer, so an off-table
+// message that only reached the log looked like it had been dropped.
+let stageNoteTimer = null;
+function stageNote(text) {
+  const note = byId("stage-note");
+  if (!note) return;
+  clearTimeout(stageNoteTimer);
+  note.textContent = text;
+  note.hidden = false;
+  stageNoteTimer = setTimeout(() => { note.hidden = true; note.textContent = ""; }, 4500);
 }
 
-async function sendTableTurn(text, speech = {}, input = byId("table-input"), prefix = "") {
+// Opening the panel clears its unread badge; render() recomputes the count.
+byId("ooc-panel").addEventListener("toggle", render);
+
+function sendComposer(text, spoken) {
+  // The channel field is authoritative on the server; the old "OOC " text prefix is
+  // gone so the panel shows the sentence the player actually wrote.
+  const outside = byId("channel").value === "table";
+  return sendTableTurn(text, { channel: outside ? "table" : "character",
+                               ...(spoken ? { spoken: true, alternatives: roomMic.alternativesFor(text) } : {}) },
+                       byId("utterance-text"), "");
+}
+
+// A provider outage (Gemini 503) is retried once by the page itself after the
+// server's Retry-After. The room stays usable while it waits: busy is released and
+// a newer turn, a scene change or a manual resend cancels the automatic one.
+let providerRetryTimer = null;
+
+function scheduleProviderRetry(seconds, signature, sceneKey, run) {
+  clearTimeout(providerRetryTimer);
+  providerRetryTimer = setTimeout(() => {
+    providerRetryTimer = null;
+    if (busy || failedTableMessage?.signature !== signature || currentScene()?.id !== sceneKey) return;
+    run();
+  }, Math.min(seconds, 30) * 1000);
+}
+
+async function sendTableTurn(text, speech = {}, input = byId("table-input"), prefix = "", autoRetry = false) {
   const scene = currentScene();
   if (!scene || !text || busy || !connected || roomMic.recording) return;
+  clearTimeout(providerRetryTimer);
+  providerRetryTimer = null;
   const signature = JSON.stringify([state.player, scene.id, prefix + text, speech]);
   const key = failedTableMessage?.signature === signature ? failedTableMessage.key : crypto.randomUUID();
   const feedback = byId("turn-status");
@@ -618,19 +1118,48 @@ async function sendTableTurn(text, speech = {}, input = byId("table-input"), pre
   busy = true;
   ++revision;
   feedback.textContent = "DM yanıtı bekleniyor…";
+  document.body?.classList?.add("dm-thinking");
   render();
   try {
     const result = await request(scenePath(scene) + "/table", { text: prefix + text, request_key: key, ...speech });
     failedTableMessage = null;
     if (input.value.trim() === text) input.value = "";
     if (input.id === "utterance-text") roomMic.clearDraft();
-    feedback.textContent = result.kind === "ignored" ? "DM’ye gönderilmedi." : "Mesaj masaya ulaştı.";
+    if (result.dm_note) {
+      // The DM answered from a canned fallback (or repeated itself): say so instead of
+      // letting the table think the line was a real reply.
+      feedback.textContent = result.dm_note;
+      stageNote(result.dm_note);
+    } else if (result.outside) {
+      // Stored in the off-table channel, out of the story box, so the screen has to
+      // say where it went and that the DM will not narrate it.
+      feedback.textContent = "Masa dışı mesaj OOC paneline eklendi.";
+      stageNote("Masa dışı · OOC paneline eklendi (anlatıma girmez)");
+    } else {
+      feedback.textContent = result.message
+        || (result.kind === "ignored" ? "DM’ye gönderilmedi." : "Mesaj masaya ulaştı.");
+      if (result.kind === "ignored" && result.message) stageNote(result.message);
+    }
+    if (result.roll_note) {
+      // Zar açılamadı (aynı zar tekrarı, bekleyen başka zar, sıra değil): nedeni söylenir.
+      feedback.textContent = result.roll_note;
+      stageNote(result.roll_note);
+    }
     status.textContent = "";
   } catch (error) {
     failedTableMessage = { signature, key };
-    feedback.textContent = error.status ? error.message : "Mesaj doğrulanamadı. Aynı metni yeniden gönderebilirsin.";
+    feedback.textContent = error.status ? error.message : "DM'den zamanında cevap gelmedi. Bağlantını kontrol et ve aynı metni yeniden gönder.";
+    // The status line sits under the dock; say it on the stage too, where the eye is.
+    stageNote(feedback.textContent);
+    if (error.status === 503 && error.retryAfter && !autoRetry) {
+      feedback.textContent = "Anlatım sağlayıcısı yoğun. Hamlen kayıtlı; " + error.retryAfter
+        + " sn sonra otomatik yeniden denenecek.";
+      scheduleProviderRetry(error.retryAfter, signature, scene.id,
+                            () => sendTableTurn(text, speech, input, prefix, true));
+    }
   } finally {
     busy = false;
+    document.body?.classList?.remove("dm-thinking");
     try { await refresh(); } catch { render(); }
   }
 }
@@ -648,7 +1177,14 @@ window.addEventListener("room-mic-final", event => {
 });
 window.addEventListener("room-mic-floor", () => {
   const scene = currentScene();
-  if (scene && connected) request(scenePath(scene) + "/voice-floor", {}).catch(() => {});
+  if (!scene || !connected || byId("channel").value === "table") return;
+  const through = scene.messages?.at(-1)?.id ?? 0;
+  const scope = pendingKey(scene);
+  request(scenePath(scene) + "/voice-floor?through=" + through, {}).catch(() => {
+    if (currentScene() && pendingKey(currentScene()) === scope) {
+      byId("turn-status").textContent = "Diğer cihazlarda sesin kesildiği doğrulanamadı.";
+    }
+  });
 });
 window.addEventListener("room-mic-change", render);
 let ws = null;
@@ -663,12 +1199,16 @@ function syncNarrationDemand() {
 }
 
 function connectWs() {
-  if (typeof WebSocket !== "function" || ws || wsTimer || !state) return;
+  if (typeof WebSocket !== "function" || ws || wsTimer || !state || seatConflict === seatOf(state)) return;
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   try {
     const socket = new WebSocket(proto + "//" + location.host + "/api/ws");
+    const openingSeat = seatOf(state);
+    let opened = false;
     ws = socket;
     socket.addEventListener("open", () => {
+      if (ws !== socket) return;
+      opened = true;
       wsReady = true;
       wsDelay = 1000;
       roomVoice.setWsConnected?.(true);
@@ -676,20 +1216,48 @@ function connectWs() {
       if (state && !busy) refresh();
     });
     socket.addEventListener("message", event => {
+      if (ws !== socket) return;
       try {
         const msg = JSON.parse(event.data);
         const scene = currentScene();
         if (msg.type === "voice_floor" && scene && msg.scene_id === scene.id) {
           roomVoice.onFloor?.(msg.floor);
-        } else if (msg.type === "refresh" && !busy) {
+        } else if (msg.type === "dm_retry" && scene && msg.scene_id === scene.id
+                   && msg.player === state?.player && busy) {
+          byId("turn-status").textContent = "Anlatım sağlayıcısı yoğun, DM turu yeniden deneniyor ("
+            + msg.attempt + "/" + msg.attempts + ")…";
+        } else if (msg.type === "campaign_deleted") {
+          location.href = "/";
+        } else if ((msg.type === "refresh" || msg.type === "lobby" || msg.type === "seats") && !busy) {
           refresh();
         }
       } catch { /* Ignore malformed push frames. */ }
     });
-    const closed = () => {
-      if (ws === socket) ws = null;
+    const closed = async event => {
+      if (ws !== socket) return;
+      let conflict = event?.code === 4409;
+      if (!opened && event?.code === 1006) {
+        // A failed handshake hides the application close code in Chrome.
+        try {
+          const probe = await request("/api/seat-live");
+          conflict = probe.occupied === true;
+        } catch { /* Offline: leave the normal reconnect timer in charge. */ }
+        if (ws !== socket || seatOf(state) !== openingSeat) return;
+      }
+      ws = null;
       wsReady = false;
       roomVoice.setWsConnected?.(false);
+      if (conflict) {
+        seatConflict = seatOf(state);
+        const alert = byId("seat-conflict");
+        alert.textContent = "Bu koltuk başka sekmede veya cihazda açık (4409). Önce orayı kapat, ardından bu sayfayı yenile.";
+        alert.hidden = false;
+        roomMic.setRoom(null, false);
+        roomVoice.setRoom(null, false);
+        journal?.sync(null);
+        table.inert = true;
+        return;
+      }
       if (!wsTimer) {
         wsTimer = setTimeout(() => {
           wsTimer = null;
@@ -706,9 +1274,114 @@ function connectWs() {
 }
 
 window.addEventListener("room-narration-change", syncNarrationDemand);
-refresh().then(() => connectWs());
+
+/* Narrator voice. The server owns the value; the browser only remembers which
+   one this table picked, so a reload keeps the same narrator. */
+const voiceChoice = byId("voice-choice");
+const voiceChoiceStatus = byId("voice-choice-status");
+let voiceSynced = false;
+
+function applyVoiceChoice(name, choices) {
+  if (!voiceChoice) return;
+  if (Array.isArray(choices) && choices.length) {
+    voiceChoice.replaceChildren(...choices.map(item => new Option(
+      item.label ? item.name + " · " + item.label : item.name, String(item.name).toLowerCase())));
+  }
+  if (name) voiceChoice.value = String(name).toLowerCase();
+}
+
+/* The narrator used to fall back to the local voice with no sign at all, which read as
+   "Charon is not working". The table now says why the Gemini voice is not speaking. */
+function showVoiceEngine(result) {
+  if (!voiceChoiceStatus || !result) return;
+  const engine = result.engine;
+  voiceChoiceStatus.textContent = engine && engine.available === false
+    ? "Anlatıcı: " + result.name + " · şu an yedek ses çalıyor (" + engine.reason + ")."
+    : "Anlatıcı: " + result.name;
+}
+
+async function sendVoiceChoice(name) {
+  if (!state || !voiceChoice) return;
+  try {
+    const seat = seatOf(state);
+    const result = await request("/api/voice/narrator", { name });
+    if (seatOf(state) !== seat) return;
+    applyVoiceChoice(result.name, result.choices);
+    showVoiceEngine(result);
+  } catch {
+    if (voiceChoiceStatus) voiceChoiceStatus.textContent = "Anlatıcı sesi kaydedilemedi.";
+  }
+}
+
+if (voiceChoice) {
+  voiceChoice.addEventListener("change", () => {
+    try { localStorage.setItem("vaelthar:narrator", voiceChoice.value); } catch { /* Private mode. */ }
+    sendVoiceChoice(voiceChoice.value);
+  });
+}
+
+async function loadVoiceChoice() {
+  if (voiceSynced || !state || !voiceChoice) return;
+  voiceSynced = true;
+  try {
+    const seat = seatOf(state);
+    const result = await request("/api/voice/narrator");
+    if (seat !== seatOf(state)) return;
+    applyVoiceChoice(result.name, result.choices);
+    showVoiceEngine(result);
+    let stored = null;
+    try { stored = localStorage.getItem("vaelthar:narrator"); } catch { stored = null; }
+    if (stored && stored !== String(result.name).toLowerCase()) await sendVoiceChoice(stored);
+  } catch { /* Offline: the selector keeps the default until the table answers. */ }
+}
+
+/* Character voices. Every NPC already has a saved voice; "Otomatik" keeps it. Picking a
+   name only changes how this table hears that character. */
+const npcVoiceList = byId("npc-voice-list");
+const npcVoiceStatus = byId("npc-voice-status");
+let npcVoicesSynced = false;
+
+function renderNpcVoices(result) {
+  if (!npcVoiceList || !result || !Array.isArray(result.npcs)) return;
+  npcVoiceList.replaceChildren(...result.npcs.map(npc => {
+    const row = document.createElement("div");
+    row.className = "npc-voice-row";
+    const name = document.createElement("span");
+    name.textContent = npc.name;
+    const select = document.createElement("select");
+    select.setAttribute("aria-label", npc.name + " sesi");
+    const auto = new Option(npc.provider === "gemini" ? "Otomatik · " + npc.voice : "Otomatik", "auto");
+    select.append(auto, ...result.choices.map(item => new Option(
+      item.name + " · " + item.label, String(item.name).toLowerCase())));
+    select.value = npc.auto ? "auto" : String(npc.voice).toLowerCase();
+    select.addEventListener("change", () => sendNpcVoice(npc.id, select.value));
+    row.append(name, select);
+    return row;
+  }));
+}
+
+async function sendNpcVoice(npc, voice) {
+  try {
+    renderNpcVoices(await request("/api/voice/npcs", { npc, voice }));
+    if (npcVoiceStatus) npcVoiceStatus.textContent = "";
+  } catch {
+    if (npcVoiceStatus) npcVoiceStatus.textContent = "Karakter sesi kaydedilemedi.";
+  }
+}
+
+async function loadNpcVoices() {
+  if (npcVoicesSynced || !state || !npcVoiceList) return;
+  npcVoicesSynced = true;
+  try {
+    const seat = seatOf(state);
+    const result = await request("/api/voice/npcs");
+    if (seat === seatOf(state)) renderNpcVoices(result);
+  } catch { /* Offline: the list stays empty until the table answers. */ }
+}
+
+refresh().then(() => { loadVoiceChoice(); loadNpcVoices(); connectWs(); });
 async function pollRoom() {
-  if (state && !busy) {
+  if (state && !busy && !seatConflict) {
     if (!wsReady && !wsTimer) connectWs();
     await refresh();
   }
@@ -716,3 +1389,27 @@ async function pollRoom() {
   setTimeout(pollRoom, delay);
 }
 setTimeout(pollRoom, 800);
+/* V9 capability navigation: opens an existing panel inside the drawer.
+   Controls with no panel of their own are intentionally left out. */
+(() => {
+  const nav = byId("cap-nav");
+  if (!nav) return;
+  const drawer = byId("drawer-toggle");
+  for (const button of nav.querySelectorAll("[data-panel]")) {
+    button.addEventListener("click", () => {
+      const panel = byId(button.dataset.panel);
+      if (!panel) return;
+      if (panel.hidden) {
+        status.textContent = "Bu panel bu sahnede kullanılamıyor.";
+        return;
+      }
+      drawer.checked = true;
+      const more = panel.closest("#more-panels");
+      if (more) more.open = true;
+      panel.open = true;
+      panel.scrollIntoView({ block: "start", behavior: "smooth" });
+      const summary = panel.querySelector(":scope > summary");
+      if (summary) summary.focus({ preventScroll: true });
+    });
+  }
+})();

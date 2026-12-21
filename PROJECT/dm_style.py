@@ -1,0 +1,139 @@
+"""Anlatı zanaatı: DM üslup kılavuzu, sahne ritmi, hava dolgusu temizliği ve ölçüm.
+
+Araştırma özeti (kaynaklar PR açıklamasında): iyi AI DM istemleri (a) kuralları olumsuz yasak
+listesi yerine kısa, olumlu zanaat ilkeleri ve iyi/kötü örnek çiftleriyle verir, (b) her NPC'ye
+ayrı konuşma kalıbı ve niyet verir, (c) her turda hangi tür bilgiyle açılacağını döndürür,
+(d) gözlenen her hatayı denetlenebilir bir kurala çevirir. Burada (a)-(d) uygulanır; model
+çağrısı sayısı artmaz.
+"""
+
+from __future__ import annotations
+
+import re
+
+from reflex import words
+
+#: Anlatı stil kılavuzu. Sistem istemine eklenir; kısa ve olumlu tutuldu.
+STYLE_GUIDE = (
+    "ANLATI ZANAATI. Gerçek bir masa DM'i gibi konuş: kısa, somut, oyuncunun söylediğine yanıt veren. "
+    "1) Önce oyuncunun sözüne ya da eylemine cevap ver; ilk cümle yeni bir bilgi, tepki veya replik olsun. "
+    "Hava, yağmur, su sesi, yankı yalnız olayı değiştiriyorsa ve en çok her dördüncü cevapta bir kez geçer; "
+    "sahne açılışındaki ortam kalıcı fondur, her cevapta yeniden anlatılmaz. "
+    "2) Göster, söyleme: 'Selma sinirlendi' yerine çenesini sıkıp kapağa yaslanır. Tek ayrıntı yeter. "
+    "3) Her NPC kendi sesiyle konuşur: Selma kısa ve emir kipinde; Darius dolambaçsız ve somut iş teklif eder; "
+    "haydut hesap diliyle; işçi ölçü ve iplerle. Aynı NPC'nin iki cevabı aynı kalıpla başlamaz. "
+    "NPC'nin bir niyeti ve sakladığı bir şey vardır; soru gelince bilgiyi hemen dökmez, davranışıyla verir. "
+    "4) Cümleleri tamamla. Yarım kalmış tamlama, havada kalan 'ama', konu dışı süs yok. 1-3 cümle yeter; "
+    "büyük bir olay ya da sahne açılışı en çok 4. "
+    "5) Zar sonucu geldiyse sonucu doğal bir sahneye çevir: başarıda somut bir kazanım, başarısızlıkta yeni bir "
+    "sorun ya da kaçan bir ayrıntı; 'kontrol başarısız' gibi sistem cümlesi yazma. "
+    "6) Oyuncunun karakter geçmişi (hook, background, bond) ve önceki kararlar, uygun olduğunda bir NPC'nin "
+    "tavrında ya da bir ayrıntıda görünür; özetlenip geri okunmaz. "
+    "7) Sahne konuşma sorusuyla bitmez, seçenek sıralanmaz; oyuncu ne yapacağını kendisi bulur. "
+    "Sahne doğal bir yere varınca cümleyi bırak, bekle. "
+    "Kötü: 'Yağmurun taşı döven sesi kulaklarında yankılanırken, Selma gözlerini senden ayırmadan başını sallar.' "
+    "İyi: 'Selma kapağın halkasını bırakmadan omzunun üstünden bakar. \"Konuşacaksan çabuk konuş.\"'"
+)
+
+#: Her tur sırayla başka bir açılış tekniği önerilir; böylece cevaplar aynı kalıpla başlamaz.
+BEATS = (
+    "Bu turun açılışı: muhatap NPC'nin doğrudan tek replikle yanıtı.",
+    "Bu turun açılışı: oyuncunun söylediğinin ya da yaptığının sahnede bıraktığı somut iz (bir nesne, bir hareket).",
+    "Bu turun açılışı: NPC'nin elindeki ya da bedenindeki küçük bir iş; ardından kısa bir söz.",
+    "Bu turun açılışı: sahnede yeni bir bilgi ya da küçük bir gelişme; ortam betimi olmadan.",
+    "Bu turun açılışı: NPC'nin yanıt vermeyi nasıl geciktirdiği ya da yanıtın neden eksik kaldığı; ardından replik.",
+)
+
+
+def beat_for(dialogue) -> str:
+    """Geçmişteki DM satırı sayısına göre dönen açılış önerisi (deterministik)."""
+    count = sum(1 for author, _ in dialogue if author == "dm")
+    return BEATS[count % len(BEATS)]
+
+
+#: Ortam dolgusu kökleri (ascii-katlanmış). ``ollama_dm.AMBIENCE_STEMS`` ile aynı küme.
+AMBIENCE = ("yagmur", "ruzgar", "gok gurult", "sis", "dere", "su sesi", "yanki", "islak", "soguk")
+_CLAUSE = re.compile(r"^(?P<clause>[^,.;:!?\"“]{8,160}?(?:ken|erek|arak|ip|ıp|up|üp)),\s+(?P<rest>\S.*)$", re.S)
+
+
+def _ambient(text: str) -> bool:
+    plain = words(text)
+    return any(re.search(rf"\b{stem}", plain) for stem in AMBIENCE)
+
+
+def trim_worn_ambience(text: str, dialogue) -> str:
+    """Hava cümlesi son iki DM satırında zaten geçtiyse ve yeni cevap onu '...ken,' yan cümlesiyle
+    yeniden açıyorsa, yan cümleyi at. Kalan ana cümle yeterince uzun değilse metne dokunma.
+
+    Kullanıcının canlı masasında her cevap 'Yağmurun ... sesi ... yankılanırken, Selma ...' diye
+    açılıyordu; model uyarılsa da döndürüyordu. Bu, deterministik son güvenlik ağıdır."""
+    recent = [line for author, line in dialogue if author == "dm"][-2:]
+    if not recent or not any(_ambient(line) for line in recent):
+        return text
+    first, sep, tail = text.partition(". ")
+    match = _CLAUSE.match(first)
+    if not match or not _ambient(match["clause"]):
+        return text
+    rest = match["rest"]
+    if len(rest.split()) < 3:
+        return text
+    rest = rest[0].upper() + rest[1:]
+    return rest + (sep + tail if sep else "")
+
+
+#: Sohbet ya da kişiye yönelik saldırıda çeviklik (dex) zarı anlamsızdır.
+_PHYSICAL_AT_PERSON = re.compile(r"\b(?:samar|tokat|yumruk|vur\w*|sille|tekme|it\w*|yakas\w*)\b")
+_NIMBLE = re.compile(r"\b(?:denge|kac\w*|sizil\w*|surun\w*|atla\w*|tirman\w*|sicra\w*|yuvarlan\w*|egil\w*|kilit|cep)\b")
+_DEX_KEYS = {"dex", "acrobatics", "sleight_of_hand", "stealth"}
+
+
+def implausible_check(action: str, skill: str) -> bool:
+    """True: seçilen yetenek eylemin doğasına uymuyor ('şamar attım' -> dex)."""
+    if skill not in _DEX_KEYS:
+        return False
+    plain = words(action)
+    return bool(_PHYSICAL_AT_PERSON.search(plain)) and not _NIMBLE.search(plain)
+
+
+# ---- Ölçüm -----------------------------------------------------------------
+
+_FILLER = (
+    "sert bir ritim",
+    "tok ve sabırsız",
+    "kuru bir tonla",
+    "yankılanırken",
+    "yankısı sürerken",
+    "boğuk sesi",
+    "taşı döven",
+    "sabırsız bir ses tonuyla",
+)
+
+
+def style_metrics(lines) -> dict:
+    """DM satırları üzerinde tekrar ve dolgu ölçüsü (düşük = iyi).
+
+    opener_repeat: aynı ilk üç sözcükle başlayan satır oranı. ambience_rate: hava köküyle başlayan/içeren
+    satır oranı. max_jaccard: iki satır arası en yüksek sözcük örtüşmesi. filler_rate: bilinen dolgu
+    kalıbı içeren satır oranı. avg_words: ortalama uzunluk."""
+    lines = [line for line in lines if line.strip()]
+    n = len(lines) or 1
+    tokens = [words(line).split() for line in lines]
+    openers = [" ".join(t[:3]) for t in tokens if t]
+    opener_repeat = (len(openers) - len(set(openers))) / n
+    ambience = sum(1 for line in lines if _ambient(line)) / n
+    best = 0.0
+    sets = [{w for w in t if len(w) > 3} for t in tokens]
+    for i in range(len(sets)):
+        for j in range(i + 1, len(sets)):
+            union = sets[i] | sets[j]
+            if union:
+                best = max(best, len(sets[i] & sets[j]) / len(union))
+    filler = sum(1 for line in lines if any(f in line.lower() for f in _FILLER)) / n
+    return {
+        "lines": len(lines),
+        "opener_repeat": round(opener_repeat, 3),
+        "ambience_rate": round(ambience, 3),
+        "max_jaccard": round(best, 3),
+        "filler_rate": round(filler, 3),
+        "avg_words": round(sum(len(t) for t in tokens) / n, 1),
+    }

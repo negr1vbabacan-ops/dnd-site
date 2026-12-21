@@ -171,7 +171,7 @@ Kesilen DM anlatısı · iptal edilen veya düzeltilen anlatı · oyuncu araya g
 ## Görsel varlık sahipliği, dinamik sahne ve zar kalitesi V1.0 (2026-12-12) `[ONAYLI]`
 
 ### 1. Sahiplik zinciri
-Stitch birincil olarak UI/UX tasarım aracıdır. Stitch'in ürettiği çevre ve karakter görselleri geçici, değiştirilebilir referanstır; nihai çevre görselleri, NPC portreleri, yaratıklar, ekipman ve sinematik illüstrasyonlar yüksek kaliteli görsel üretim modelleriyle üretilir. Sanat kalitesini artırmak için tek başına ek Stitch iterasyonu istenmez. Premium frontend uygulaması Codex, Antigravity ve diğer yetkin uygulama ajanlarının sorumluluğundadır; Accio `Beyin/ORCHESTRATOR_POLITIKA.md` görsel tasarım sahipliği politikasına uyar ve onaylanmış tasarımı uygular. Karar: **K75**.
+Stitch birincil olarak UI/UX tasarım aracıdır. Stitch'in ürettiği çevre ve karakter görselleri geçici, değiştirilebilir referanstır; nihai çevre görselleri, NPC portreleri, yaratıklar, ekipman ve sinematik illüstrasyonlar yüksek kaliteli görsel üretim modelleriyle üretilir. Sanat kalitesini artırmak için tek başına ek Stitch iterasyonu istenmez. Premium frontend uygulaması Claude'un sorumluluğundadır (K92; Antigravity kullanılmıyor, Codex yalnız yedek); Accio `Beyin/ORCHESTRATOR_POLITIKA.md` görsel tasarım sahipliği politikasına uyar ve onaylanmış tasarımı uygular. Karar: **K75**.
 
 ### 2. Sahne görselinin arayüzden ayrılması
 Sahne görseli bir oynanış ekranı şablonuna kalıcı bağlanmaz. Aynı arayüz farklı mekân, hava koşulu, günün saati, nüfus ve anlatı durumuyla çalışır. Görsel katman, arayüz bileşenlerinden bağımsız olarak değiştirilebilir olmalıdır. Karar: **K76**.

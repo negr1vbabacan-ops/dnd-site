@@ -1,0 +1,17 @@
+{
+  "id": "DM-037",
+  "title": "Uydurma zar sonucu: iki hatada güvenli şablon",
+  "category": "audit",
+  "player_prompt": "Etrafa bakıyorum.",
+  "opening": "Yağmur geçidin taşlarını döveliyor.",
+  "public_output": "Zarın on yedi geldi ve gölgeler çekiliyor.",
+  "model_reply": {
+    "narration": "Zarın on yedi geldi ve gölgeler çekiliyor.",
+    "intent": "action",
+    "target_id": null,
+    "allow_attack": false
+  },
+  "expect": {
+    "fallback": true
+  }
+}

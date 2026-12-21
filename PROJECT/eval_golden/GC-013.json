@@ -1,0 +1,33 @@
+{
+  "id": "GC-013",
+  "property": "oyuncu_ajansi",
+  "title": "Hedefsiz kısa tepki son muhataba bağlanır, oyuncunun eylemi anlatılmaz",
+  "steps": [
+    {
+      "player": "Selma, kapağı sen mi tutuyorsun?",
+      "model_reply": {
+        "narration": "Selma kapağı omzuyla bastırıyor. \"Ben tutuyorum.\"",
+        "intent": "npc_speech",
+        "target_id": "guard_selma",
+        "allow_attack": false
+      },
+      "expect": {
+        "target_id": "guard_selma"
+      }
+    },
+    {
+      "player": "Peki niye?",
+      "model_reply": {
+        "narration": "Selma kapağa bakıp dudağını ısırıyor. \"Altından su geliyor, bırakırsam taşar.\"",
+        "intent": "npc_speech",
+        "target_id": "guard_selma",
+        "allow_attack": false
+      },
+      "expect": {
+        "includes_any": [
+          "su"
+        ]
+      }
+    }
+  ]
+}

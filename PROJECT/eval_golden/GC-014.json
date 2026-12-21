@@ -1,0 +1,29 @@
+{
+  "id": "GC-014",
+  "property": "menu_yok",
+  "title": "Menü listesi veya 'Ne yaparsınız?' kuyruğu yayınlanmaz",
+  "steps": [
+    {
+      "player": "Etrafa bakıyorum.",
+      "model_reply": [
+        {
+          "narration": "Geçidin ağzında üç yol var:\n1. Çana git\n2. Haydutla konuş\n3. Geri dön",
+          "intent": "action",
+          "target_id": null,
+          "allow_attack": false
+        },
+        {
+          "narration": "Geçidin ağzında fener titriyor, çanın ipi rüzgârda hafifçe sallanıyor.",
+          "intent": "action",
+          "target_id": null,
+          "allow_attack": false
+        }
+      ],
+      "expect": {
+        "includes_any": [
+          "fener"
+        ]
+      }
+    }
+  ]
+}

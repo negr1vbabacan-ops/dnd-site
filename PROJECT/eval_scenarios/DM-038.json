@@ -1,0 +1,18 @@
+{
+  "id": "DM-038",
+  "title": "Serbest eylem: denetim yaratıcılığı boğmaz",
+  "category": "audit",
+  "player_prompt": "Fenerin ışığını suya doğru eğiyorum.",
+  "opening": "Yağmur geçidin taşlarını döveliyor.",
+  "public_output": "Fenerin ışığı suya vuruyor; dibe doğru ince bir çizik parlıyor.",
+  "model_reply": {
+    "narration": "Fenerin ışığı suya vuruyor; dibe doğru ince bir çizik parlıyor.",
+    "intent": "action",
+    "target_id": null,
+    "allow_attack": false
+  },
+  "expect": {
+    "fallback": false,
+    "calls_model": true
+  }
+}

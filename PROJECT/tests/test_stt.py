@@ -1,0 +1,310 @@
+"""Server STT endpoint contract: routing, validation, provider failure."""
+
+import os
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from dm_turn import Decision
+from fastapi.testclient import TestClient
+from server_stt import MAX_AUDIO_BYTES, STTNoSpeech, STTUnavailable
+
+from game_store import GameStore
+from room_app import create_app
+
+CLIP = b"RIFF" + bytes(1200)
+ORIGIN = {"origin": "http://localhost"}
+
+
+class SttEndpointTests(unittest.TestCase):
+    def room(self, tmp, decide=lambda turn: Decision("Yağmur yağıyor.")):
+        return create_app(GameStore(Path(tmp) / "room.db"), {"onur": "lead", "guest": "side"}, decide=decide)
+
+    def test_a_seat_is_required(self):
+        with TemporaryDirectory() as tmp, patch.dict(os.environ, {}, clear=True):
+            with TestClient(self.room(tmp), base_url="http://localhost") as client:
+                self.assertEqual(client.get("/api/stt").status_code, 401)
+                self.assertEqual(client.post("/api/stt", content=CLIP).status_code, 401)
+
+    def test_the_client_is_told_whether_server_recognition_exists(self):
+        with TemporaryDirectory() as tmp:
+            with TestClient(self.room(tmp), base_url="http://localhost") as client:
+                client.post("/api/join", json={"code": "lead"}).raise_for_status()
+                with patch.dict(os.environ, {}, clear=True):
+                    body = client.get("/api/stt").json()
+                    self.assertFalse(body["available"])
+                with patch.dict(os.environ, {"GROQ_API_KEY": "fixture"}, clear=True):
+                    body = client.get("/api/stt").json()
+                    self.assertTrue(body["available"])
+                    self.assertEqual(body["model"], "whisper-large-v3")
+                    self.assertEqual(body["language"], "tr")
+
+    def test_only_audio_from_this_table_is_accepted(self):
+        with TemporaryDirectory() as tmp:
+            with TestClient(self.room(tmp), base_url="http://localhost") as client:
+                client.post("/api/join", json={"code": "lead"}).raise_for_status()
+                with patch.dict(os.environ, {"GROQ_API_KEY": "fixture"}, clear=True):
+                    wrong_type = client.post(
+                        "/api/stt", content=b"{}", headers={**ORIGIN, "content-type": "application/json"}
+                    )
+                    self.assertEqual(wrong_type.status_code, 415)
+                    no_origin = client.post("/api/stt", content=CLIP, headers={"content-type": "audio/webm"})
+                    self.assertEqual(no_origin.status_code, 403)
+                    # Length rules live in the adapter so there is one source of truth;
+                    # the client still receives the specific reason.
+                    tiny = client.post("/api/stt", content=b"RIFF", headers={**ORIGIN, "content-type": "audio/webm"})
+                    self.assertEqual(tiny.status_code, 503)
+                    self.assertIn("kısa", tiny.json()["detail"])
+                    too_long = client.post(
+                        "/api/stt",
+                        content=b"\0" * (MAX_AUDIO_BYTES + 1),
+                        headers={**ORIGIN, "content-type": "audio/webm"},
+                    )
+                    self.assertEqual(too_long.status_code, 413)
+
+    def test_a_transcript_comes_back_with_its_latency(self):
+        with TemporaryDirectory() as tmp:
+            with TestClient(self.room(tmp), base_url="http://localhost") as client:
+                client.post("/api/join", json={"code": "lead"}).raise_for_status()
+                with (
+                    patch.dict(os.environ, {"GROQ_API_KEY": "fixture"}, clear=True),
+                    patch("room_app.transcribe_clip", return_value="Mağaranın ağzından soğuk hava geliyor.") as call,
+                ):
+                    result = client.post(
+                        "/api/stt", content=CLIP, headers={**ORIGIN, "content-type": "audio/webm;codecs=opus"}
+                    )
+                    self.assertEqual(result.status_code, 200)
+                    body = result.json()
+                    self.assertEqual(body["text"], "Mağaranın ağzından soğuk hava geliyor.")
+                    self.assertEqual(body["provider"], "groq")
+                    self.assertGreaterEqual(body["seconds"], 0)
+                    # The raw MediaRecorder type reaches the adapter unchanged.
+                    self.assertEqual(call.call_args[0][1], "audio/webm;codecs=opus")
+
+    def test_a_provider_failure_is_reported_not_swallowed(self):
+        with TemporaryDirectory() as tmp:
+            with TestClient(self.room(tmp), base_url="http://localhost") as client:
+                client.post("/api/join", json={"code": "lead"}).raise_for_status()
+                with (
+                    patch.dict(os.environ, {"GROQ_API_KEY": "fixture"}, clear=True),
+                    patch(
+                        "room_app.transcribe_clip",
+                        side_effect=STTUnavailable("Ses kaydı çok kısa; cümleyi tekrar söyle."),
+                    ),
+                ):
+                    result = client.post("/api/stt", content=CLIP, headers={**ORIGIN, "content-type": "audio/webm"})
+                    self.assertEqual(result.status_code, 503)
+                    self.assertIn("tekrar söyle", result.json()["detail"])
+
+
+class SttNoSpeechTests(unittest.TestCase):
+    """A silent clip must not become a table turn."""
+
+    def adapter(self, payload, status=200):
+        import httpx
+        from server_stt import transcribe
+
+        actual = httpx.Client
+
+        def fake(**kwargs):
+            return actual(transport=httpx.MockTransport(lambda request: httpx.Response(status, json=payload)), **kwargs)
+
+        with (
+            patch.dict(os.environ, {"GROQ_API_KEY": "fixture"}, clear=True),
+            patch("server_stt.http_client", side_effect=fake),
+        ):
+            return transcribe(CLIP, "audio/webm")
+
+    def test_whisper_silence_artefact_is_refused(self):
+        from server_stt import STTNoSpeech
+
+        with self.assertRaises(STTNoSpeech):
+            self.adapter({"text": " Altyazı M.K.", "segments": [{"no_speech_prob": 0.0, "text": " Altyazı M.K."}]})
+
+    def test_a_high_no_speech_probability_is_refused(self):
+        from server_stt import STTNoSpeech
+
+        with self.assertRaises(STTNoSpeech):
+            self.adapter({"text": " hmm", "segments": [{"no_speech_prob": 0.81, "text": " hmm"}]})
+
+    def test_a_real_sentence_survives_the_guard(self):
+        text = self.adapter(
+            {
+                "text": " Mağaranın ağzından soğuk bir hava geliyor.",
+                "segments": [{"no_speech_prob": 0.0, "text": " Mağaranın ağzından soğuk bir hava geliyor."}],
+            }
+        )
+        self.assertEqual(text, "Mağaranın ağzından soğuk bir hava geliyor.")
+
+    def test_the_endpoint_answers_422_not_503_for_silence(self):
+        with TemporaryDirectory() as tmp:
+            app = create_app(
+                GameStore(Path(tmp) / "room.db"),
+                {"onur": "lead", "guest": "side"},
+                decide=lambda turn: Decision("Yağmur yağıyor."),
+            )
+            with TestClient(app, base_url="http://localhost") as client:
+                client.post("/api/join", json={"code": "lead"}).raise_for_status()
+                with (
+                    patch.dict(os.environ, {"GROQ_API_KEY": "fixture"}, clear=True),
+                    patch("room_app.transcribe_clip", side_effect=STTNoSpeech("Ses geldi ama konuşma yok.")),
+                ):
+                    result = client.post("/api/stt", content=CLIP, headers={**ORIGIN, "content-type": "audio/webm"})
+                    self.assertEqual(result.status_code, 422)
+                    self.assertIn("konuşma yok", result.json()["detail"])
+
+
+class SttAdapterTests(unittest.TestCase):
+    """The adapter never needs the network to prove its own guards."""
+
+    def test_missing_key_is_a_plain_refusal(self):
+        from server_stt import transcribe
+
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaises(STTUnavailable):
+                transcribe(CLIP, "audio/webm")
+
+    def test_unknown_container_is_refused_before_upload(self):
+        from server_stt import transcribe
+
+        with patch.dict(os.environ, {"GROQ_API_KEY": "fixture"}, clear=True):
+            with self.assertRaises(STTUnavailable):
+                transcribe(CLIP, "application/x-msdownload")
+
+    def test_space_noise_is_collapsed(self):
+        from server_stt import clean
+
+        self.assertEqual(clean("  Mağaranın   ağzından\n soğuk hava.  "), "Mağaranın ağzından soğuk hava.")
+
+
+class SttQualityTests(unittest.TestCase):
+    """Prompt biasing, segment guard, term repair and the free-quota lanes."""
+
+    def setUp(self):
+        from server_stt import LANES
+
+        LANES.reset()
+
+    def run_clip(self, handler):
+        import httpx
+        from server_stt import transcribe
+
+        actual = httpx.Client
+        calls = []
+
+        def fake(**kwargs):
+            def wrapped(request):
+                calls.append(request)
+                return handler(request)
+
+            return actual(transport=httpx.MockTransport(wrapped), **kwargs)
+
+        with (
+            patch.dict(os.environ, {"GROQ_API_KEY": "fixture"}, clear=True),
+            patch("server_stt.http_client", side_effect=fake),
+        ):
+            try:
+                return transcribe(CLIP, "audio/webm"), calls
+            except Exception as error:  # the tests inspect the error and the calls
+                return error, calls
+
+    def test_the_request_carries_language_and_vocabulary_prompt(self):
+        import httpx
+
+        body = {
+            "text": "Insight zarı atıyorum.",
+            "segments": [
+                {
+                    "text": "Insight zarı atıyorum.",
+                    "no_speech_prob": 0.01,
+                    "avg_logprob": -0.2,
+                    "compression_ratio": 1.1,
+                }
+            ],
+        }
+        text, calls = self.run_clip(lambda request: httpx.Response(200, json=body))
+        self.assertEqual(text, "Insight zarı atıyorum.")
+        raw = calls[0].content.decode("utf-8", "ignore")
+        self.assertIn('name="language"', raw)
+        self.assertIn("Perception", raw)
+        self.assertIn("whisper-large-v3", raw)
+
+    def test_a_hallucinated_outro_is_cut_off_a_real_sentence(self):
+        import httpx
+
+        body = {
+            "text": "x",
+            "segments": [
+                {
+                    "text": " Kapıyı yavaşça açıyorum.",
+                    "no_speech_prob": 0.02,
+                    "avg_logprob": -0.3,
+                    "compression_ratio": 1.2,
+                },
+                {
+                    "text": " İzlediğiniz için teşekkürler.",
+                    "no_speech_prob": 0.3,
+                    "avg_logprob": -0.5,
+                    "compression_ratio": 1.0,
+                },
+            ],
+        }
+        text, _ = self.run_clip(lambda request: httpx.Response(200, json=body))
+        self.assertEqual(text, "Kapıyı yavaşça açıyorum.")
+
+    def test_garbage_segments_are_dropped_and_an_empty_result_is_no_speech(self):
+        import httpx
+        from server_stt import STTNoSpeech
+
+        body = {
+            "text": "alo diyem",
+            "segments": [{"text": "alo diyem", "no_speech_prob": 0.45, "avg_logprob": -1.2, "compression_ratio": 1.0}],
+        }
+        result, _ = self.run_clip(lambda request: httpx.Response(200, json=body))
+        self.assertIsInstance(result, STTNoSpeech)
+
+    def test_the_prompt_read_back_on_an_empty_clip_is_refused(self):
+        import httpx
+        from server_stt import STTNoSpeech, build_prompt
+
+        echo = "Darius ve Selma konuşuyor"
+        self.assertIn(echo, build_prompt())
+        body = {
+            "text": echo,
+            "segments": [{"text": echo, "no_speech_prob": 0.1, "avg_logprob": -0.4, "compression_ratio": 1.0}],
+        }
+        result, _ = self.run_clip(lambda request: httpx.Response(200, json=body))
+        self.assertIsInstance(result, STTNoSpeech)
+
+    def test_phonetic_dnd_terms_are_repaired(self):
+        from server_stt import repair_terms
+
+        self.assertEqual(repair_terms("insajt zaratmak istiyorum"), "Insight zar atmak istiyorum")
+        self.assertEqual(repair_terms("pörsepşın kontrolü"), "Perception kontrolü")
+        self.assertEqual(repair_terms("d yirmi atıyorum"), "d20 atıyorum")
+        self.assertEqual(repair_terms("Selma kapıyı açtı"), "Selma kapıyı açtı")
+
+    def test_a_429_falls_to_the_second_lane_then_to_the_browser_engine(self):
+        import httpx
+        from server_stt import LANES, STTQuota
+
+        ok = {"text": "Tamam.", "segments": [{"text": "Tamam.", "no_speech_prob": 0.0, "avg_logprob": -0.2}]}
+
+        def only_turbo(request):
+            if b"whisper-large-v3-turbo" in request.content:
+                return httpx.Response(200, json=ok)
+            return httpx.Response(429, headers={"retry-after": "120"}, json={})
+
+        text, calls = self.run_clip(only_turbo)
+        self.assertEqual(text, "Tamam.")
+        self.assertEqual(len(calls), 2)
+        self.assertFalse(LANES.ready("whisper-large-v3"))
+        # The cooled lane is skipped without spending a request.
+        text, calls = self.run_clip(only_turbo)
+        self.assertEqual(len(calls), 1)
+        result, _ = self.run_clip(lambda request: httpx.Response(429, json={}))
+        self.assertEqual(text, "Tamam.")
+        LANES.reset()
+        result, _ = self.run_clip(lambda request: httpx.Response(429, json={}))
+        self.assertIsInstance(result, STTQuota)
