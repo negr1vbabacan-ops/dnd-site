@@ -22,6 +22,7 @@ Bu dosya projenin tek yetkili operasyonel durum kaydıdır. Tarihsel ayrıntıla
 
 - **Oyuncu verisi dışa aktarma/silme (21.12):** `PROJECT/player_data.py`, `PROJECT/PLAYER_DATA.md`; lobi ve masadaki "Verilerim" düğmesi. Gerçek Chromium e2e (`--only data`) geçti; gerçek iki cihazla ve gerçek oyuncuyla denenmedi. Yedek geri yükleme provası ayrı iş.
 - **Kod envanteri + linter (21.12):** `docs/KOD-ENVANTERI.md`, `ruff.toml`, `eslint.config.mjs`, CI "Lint" işi; `room_models.py` ayrıldı. Python dosyası değişince `python tools/build_world_pack.py` gerekir.
+- **NPC kartları (22.12):** `npc_profiles.py`, `NPC_PROFILES.json`; üç kademe, muhatap notu, figürandan Tanıdık'a yükselme. Canlı karşılaştırma: `tools/npc_scene_eval.py`. Açık: sahnede kayıtlı olmayan kişi yükselemez; NPC'ler zamanla yer değiştirmez; oyuncu kabulü yok.
 
 ## Açık Blokajlar ve Doğrulanmamış Alanlar
 

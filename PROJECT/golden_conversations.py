@@ -31,7 +31,9 @@ from adventure import StoryState
 from d20_odds import AttackOdds
 from dm_turn import TurnContext, validate_turn
 from memory_store import EntityRef, MemoryRecord
+from npc_profiles import scene_cast
 from ollama_dm import ModelUnavailable, make_dm, too_repetitive
+from player_intent import DEFAULT_TARGET, NPC_TARGETS
 
 from game_store import Scene
 
@@ -64,6 +66,9 @@ def _memories(items) -> tuple[MemoryRecord, ...]:
         )
         for m in items or ()
     )
+
+
+PEOPLE = {DEFAULT_TARGET, *NPC_TARGETS}
 
 
 def build_turn(step: dict, dialogue: list[tuple[str, str]], carry: dict) -> TurnContext:
@@ -103,7 +108,20 @@ def build_turn(step: dict, dialogue: list[tuple[str, str]], carry: dict) -> Turn
         overrides["ooc_notes"] = tuple(carry["ooc_notes"][-3:])
     if step.get("adventure"):
         overrides["adventure"] = StoryState(False, False, False, 0, False, "", "")
-    return replace(base, **overrides)
+    turn = replace(base, **overrides)
+    if turn.scene.scene_id != "alley":
+        return turn
+    people = [entity for entity in turn.entities() if entity.id in PEOPLE and entity.id not in turn.fallen_npcs]
+    cast, extras = scene_cast(people, (turn.intent.target_id,))
+    return replace(
+        turn,
+        npc_context={
+            "profiles": cast,
+            "current_player": player,
+            "relationship_events": {},
+            "figuranlar": extras,
+        },
+    )
 
 
 def _scripted_chat(reply, captured: list):

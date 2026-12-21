@@ -8,6 +8,15 @@
 - Sırası gelen oyuncunun hamle formu her yeni sırada bir kez kendiliğinden açılır. Test: `test_combat_intent.py`, e2e `ooc_attack`.
 - Test takılması: `test_dm_board.py` WebSocket testi ara sıra sonsuza dek bekliyordu (test istemcilerinin ayrı event loop'ları); istemci sırası düzeltildi, sunucu değişmedi.
 
+## 2026-12-22 · NPC kartları ve üç kademe
+
+- `NPC_PROFILES.json`: her kişiye kademe, konuşma ritmi, sözlü huy, küçük dert, bilgi sınırı ve içtenlikle inandığı bir yanlış eklendi. DM sırrı yok (public depo).
+- DM bağlamına yalnız sahnedeki, ayakta olan ve tanınmış en çok 2 kişinin kartı girer; adı geçen kişi önceliklidir. Figüran kartsız kalır, tek düz cümleyle konuşur.
+- Organik yükselme: borç, iyilik veya tehdit içeren kesin söz ilişki olayı olarak kaydolur ve figüranı Tanıdık yapar. Yanlış anlaşılmayı model yalnız figüran için önerir, sunucu denetler. Kaydı görmemiş oyuncuya yansımaz.
+- Kart cümlesi aynen okunursa `dm_audit` yanıtı reddeder (`card_leak`).
+- `entity_mentions` "-la/-le" ekini tanır ("Haydutla pazarlık yapıyorum"). Ölçüm aracı: `tools/npc_scene_eval.py`. Test: `test_npc_cards.py`.
+- İlk canlı ölçümden sonra: üslup kılavuzundaki Selma örneği kaldırıldı (model jesti aynen kopyalıyordu); muhataba bilgi sınırını ve huyunu hatırlatan `speaker_note` eklendi. Soruya yalnız jest gelirse bir kez daha sorulur; sözlü huy üst üste istenmez; figürandan uydurma tanıklık istenmez.
+
 ## 2026-12-22 · Yeni macera eski masanın dönüş kodunu silmez
 
 - **Kök neden:** tarayıcı tek bir dönüş kodu tutuyordu; yeni masa eskisinin üstüne yazıyordu. Yanlış yazılan bir oda kodu da kaydı siliyordu.
