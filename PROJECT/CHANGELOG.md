@@ -8,6 +8,25 @@
 - **Ölçüm:** `python tools/dm_audit_eval.py` — 33 temiz yaratıcı anlatımda 0 yanlış pozitif, 24 uydurma örnekte 24 yakalama (derlem küçük; gerçek oturumdan büyütülmeli). Tur günlüğüne yalnız tür (`audit.retried/fallback/kinds`), ham metin yok.
 - Yeni eval senaryoları DM-036..038; `tools/dm_eval_smoke.py` `expect.fallback` destekler.
 
+## 2026-12-21 · Türkçe STT doğruluğu ve daha hızlı söz kesme
+
+**Sunucu STT (`server_stt.py`):** Whisper'a Türkçe `prompt` ile D&D sözlüğü (Insight, Perception, d20, Selma, Darius…; ek terim: `VAELTHAR_STT_TERMS`) verilir. Her segment ayrı süzülür (`no_speech_prob`, `avg_logprob`, `compression_ratio`, altyazı/outro kalıpları, prompt yankısı); gerçek cümleye yapışan uydurma "izlediğiniz için teşekkürler" kesilir. "insajt zaratmak" → "Insight zar atmak". Varsayılan model `whisper-large-v3`; kotası dolunca ayrı kotalı `turbo` şeridi, o da dolunca 429 → istemci sayfa açık kaldıkça tarayıcı tanımasına geçer. Groq ücretsiz plan: model başına 10 istek/dk, 100/gün.
+**İstemci (`room-mic.js`):** VAD dilimi 40→20 ms; söz kesmede ilk yüksek dilimde DM sesi kısılır (duck), onayla kesilir; susma süresi cümle uzunluğuna göre 520/650/800 ms (eskiden sabit 800); 160 ms'den az gerçek ses yüklenmez (kota + uydurma önleme).
+**Ölçüm:** `python tools/stt_benchmark.py` (çevrimdışı koruma tablosu; `--audio-dir` ile anahtarlı sağlayıcı kıyası). Gerçek mikrofon/kulak doğrulaması yapılmadı.
+## 2026-12-21 · Faz 2 döngüsü, soak testi, favicon
+
+`tools/e2e_loop.py`: puan geçmişi + dur/devam kararı kodda (tur sınırı 5, gerileme > 3 puan ya da yeni kaldı → tur reddedilir, iki tur iyileşme yok → dur, hedef ≥ 90 ve kaldı/uyarı yok). Hızlı mod artık gerçek sağlayıcılara hiç gitmez (anahtarlar ortamdan silinir, Gemini/Fish TTS taklit; kullanıcının koşusunda `gemini_tts_failed: http 429` çıkmıştı). Rapor adım adım yazılır (yarım kalırsa "KOŞU TAMAMLANMADI"), başlıkta repo klasörü, Windows asyncio `ConnectionResetError` izi bastırıldı.
+Yeni senaryolar: soak (30 ardışık tur; gecikme kayması, tarayıcı/sunucu bellek ve DOM büyümesi, yenileyince masa), assets (sekme ikonu, kırık görsel/yazı tipi). Sığma testindeki 390 px "çakışma" uyarısı ölçüm hatasıydı (alttaki panel `sticky`); ölçüm düzeltildi.
+**Düzeltme (tur 1):** `/favicon.svg` ve `/favicon.ico` yoktu (404); amber elmas içinde "V" ikonu eklendi, `room.html` bağlandı.
+**CI kırmızısı (tabanda):** `test_detection_is_fast_enough_to_run_on_every_line` 2 ms/satır sınırında gidip geliyordu (ölçüm 1.6-2.2 ms; `feat/kamikaze-v10` push CI'ı bu yüzden kırmızıydı). Kök neden: `roll_intent.phonetic` her sözcük/takma ad çiftinde yeniden hesaplanıyordu; `lru_cache` ile gerçek maliyet ≈ 2.2 → 1.3 ms/satır. Test eşiği gevşetilmedi.
+## 2026-12-21 · Güncelle aracı: yedeğin yazdığı `MANIFEST.sha256` artık engellemez
+
+Gerçek Windows çalıştırmasında `tools\backup.py` izlenen `MANIFEST.sha256`'ı yeniden yazdığı için güncelleme "yerel değişiklik var" diye duruyordu. Artık yalnızca bu üretilen dosya değişmişse `git restore` ile geri alınır (bir sonraki yedek yeniden üretir) ve güncelleme sürer; başka izlenen dosyada değişiklik varsa eskisi gibi durur. Depoda izlenen başka üretilen dosya yok (`build_*` betikleri elle çalışır, başlatmayla ilgisiz).
+
+## 2026-12-21 · Tek tık güncelle + başlat (`tools/Vaelthar-Guncelle-Baslat.cmd`)
+
+**Sorun:** her turda sunucu elle kapatılıp açılıyor, eski süreç 8765'i tuttuğu için bind hatası alınıyor, `git pull` ve `.env` elle yapılıyordu. **Çözüm:** `tools/guncelle_baslat.py` (yalnız stdlib) sırayla: 8765'i tutan *Vaelthar* sunucusunu (komut satırı `rehearsal_launcher`/`room_app`) kapatır, başka programa dokunmaz; `feat/kamikaze-v10`'da `git fetch` + `merge --ff-only` (izlenen dosyada yerel değişiklik ya da yerel-only commit varsa durur ve söyler); `.venv`'i yoksa kurar, `requirements.txt` özeti değişince `pip install` yapar; `.env`'i yalnız anahtar *adları* ve `VAELTHAR_FREE_TIER` onayı olarak raporlar; `klasör | dal@commit | konu` sürüm satırını yazar; sunucuyu açar. Sunucu kapanınca/çökünce "Press any key" yerine R (yeniden başlat) / G (güncelle+başlat) / Q menüsü çıkar. Yardımcılar: `Masaustu-Kisayolu-Olustur.cmd` (OneDrive masaüstü dahil), `Vaelthar-Gelistirici-Modu.cmd` (`PROJECT/*.py` değişince yeniden başlatır; varsayılan kapalı, oda sıfırlanır). `--dry-run` hiçbir şey değiştirmez. Testler: `tools/test_guncelle_baslat.py`.
+
 ## 2026-12-21 · Otomatik uçtan uca oyun testi (`tools/e2e_play.py`)
 
 Gerçek Chromium'da iki sanal oyuncu masaya girer; yazılı/sesli girdi (sahte mikrofon + sahte STT, bozuk yazım varyantları), zar, OOC, saldırı, DM sesi oynat/duraklat/devam/tekrar/sessiz, Space/Esc metin atlama, söz kesme, 6 çözünürlükte sığma ve öğe çakışması, konsol/HTTP hataları, DM sırrı sızıntısı. Çıktı: `PLAYTEST_LOGS/e2e/<zaman>-<mod>/report.html|md|json` (sürüm, süre, ekran görüntüsü, nesnel puan kartı, "kullanıcı oynayarak bakacak" listesi).

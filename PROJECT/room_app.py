@@ -51,7 +51,8 @@ from fish_voice import FishVoice, load_fish_env
 from gemini_voice import GeminiVoice
 from npc_profiles import load_profiles
 from server_stt import (MAX_AUDIO_BYTES as STT_MAX_AUDIO_BYTES, LANGUAGE as STT_LANGUAGE,
-                        MODEL as STT_MODEL, STTNoSpeech, STTUnavailable, available as stt_available,
+                        MODEL as STT_MODEL, STTNoSpeech, STTQuota, STTUnavailable,
+                        LANES as STT_LANES, available as stt_available,
                         base_type as stt_base_type, transcribe as transcribe_clip)
 from voice_output import (AUTO_VOICE, gemini_catalog_choices, gemini_catalog_name, gemini_voice_choices,
                           gemini_voice_name, join_wavs, npc_voice, playable_wav, speak_turkish,
@@ -933,7 +934,8 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
     def stt_status(request: Request):
         """Tell the client which microphone engine to use before it opens a device."""
         player_for(request)
-        return {"available": stt_available(), "model": STT_MODEL, "language": STT_LANGUAGE}
+        return {"available": stt_available(), "model": STT_MODEL, "language": STT_LANGUAGE,
+                "usage": STT_LANES.usage()}
 
     @app.post("/api/stt")
     async def stt_clip(request: Request):
@@ -956,10 +958,25 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         except STTNoSpeech as error:
             # 422, not 503: an empty clip is a normal outcome, not a service failure.
             raise HTTPException(422, str(error)) from error
+        except STTQuota as error:
+            # 429: the client drops to the browser engine for the rest of the page load.
+            raise HTTPException(429, str(error)) from error
         except STTUnavailable as error:
             raise HTTPException(503, str(error)) from error
         return {"text": text, "provider": "groq", "model": STT_MODEL,
                 "seconds": round(monotonic() - started, 3)}
+
+    #: Sekme ikonu: amber elmas içinde "V" (masa ekranındaki işaretle aynı dil). Dosya gerekmez.
+    favicon_svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+                   '<rect width="64" height="64" rx="10" fill="#14110F"/>'
+                   '<path d="M32 6 58 32 32 58 6 32Z" fill="none" stroke="#D9A441" stroke-width="3"/>'
+                   '<path d="M21 23l11 20 11-20" fill="none" stroke="#D9A441" stroke-width="4" stroke-linecap="round" '
+                   'stroke-linejoin="round"/></svg>')
+
+    @app.get("/favicon.svg")
+    @app.get("/favicon.ico")
+    def favicon():
+        return Response(favicon_svg, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
 
     @app.get("/scene-art.jpg")
     def scene_art():
