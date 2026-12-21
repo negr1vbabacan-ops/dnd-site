@@ -341,7 +341,8 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             context["dunya_kapsami"] = (
                 "Bunlar oyuncuya açık Vaelthar kanonu. Oyuncu bunlardan birini soruyorsa DM sesiyle, bu kayıtlara "
                 "dayanarak kısa ve doğrudan cevapla; çelişme. Kayıtta olmayan ayrıntıyı uydurma, 'bu dünyada yok' "
-                "deme: ayrıntı kayıtta yoksa karakterin onu bilmediğini veya efsanenin netleşmediğini söyle."
+                "deme: ayrıntı kayıtta yoksa karakterin onu bilmediğini veya efsanenin netleşmediğini söyle. "
+                "Oyuncu bir NPC'ye adıyla seslenmediyse cevabı NPC'ye söyletme, NPC adı anma: target_id=null."
             )
         if intent.kind == "question":
             context["answer_scope"] = (
@@ -568,7 +569,11 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             )
             if no_npc_addressee:
                 if output["target_id"] in npc_ids or model_intent == "npc_speech":
-                    raise ValueError("no conversational evidence for NPC addressee")
+                    if not entity_mentions(text, people) and not re.search(r'["“”]', text):
+                        # Metin DM sesiyle; yalnız etiket yanlış. İkinci model çağrısı yerine etiketi düzelt.
+                        output["target_id"], model_intent = None, "question"
+                    else:
+                        raise ValueError("no conversational evidence for NPC addressee")
                 if (unfinished or model_intent == "out_of_character") and entity_mentions(text, people):
                     quotes = re.findall(r'"([^"]+)"|“([^”]+)”', text)
                     history = tuple(words(line) for _, line in turn.recent_dialogue)

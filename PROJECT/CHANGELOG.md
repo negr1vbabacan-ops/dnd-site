@@ -1,5 +1,10 @@
 # Değişiklik kaydı
 
+## 2026-12-21 · Gereksiz ikinci DM çağrısı kalktı
+
+- Kimseye seslenmeyen soruda metin DM sesiyle yazılmış ama model yanlışlıkla NPC'yi hedef göstermişse yanıt reddedilmez, etiket düzeltilir. NPC'ye söyletilen cevap hâlâ reddedilir.
+- Gecikme ölçümü (12 tur, eski/yeni dönüşümlü): süreyi asıl belirleyen Gemini'nin yanıt süresi; yakın boyutta istekler yaklaşık 1 ile 8,6 sn arasında sürdü. Ret, ikinci çağrı demek.
+
 ## 2026-12-21 · Özet isteği gerçekten özetlenir
 
 - "Özetler misin", "özet geç", "son dediğini tekrar et" sözlerinde DM'e özetlenecek son DM satırları verilir; bunlarla çelişen çeşitlilik ve betim yönergeleri o turda çıkar.
