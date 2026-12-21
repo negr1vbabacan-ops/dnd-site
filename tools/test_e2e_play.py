@@ -1,4 +1,5 @@
 """e2e_play'in tarayıcısız parçaları: rapor, puan kartı, sahte DM/STT, ses üretimi."""
+
 import io
 import wave
 
@@ -117,8 +118,11 @@ def test_quality_steps_metric_breach_is_a_warning_not_a_failure(tmp_path, monkey
     import metrics_panel
 
     turns = tmp_path / "dm_turns.jsonl"
-    turns.write_text("\n".join(json.dumps({"duration_ms": 20000, "outcome": "ok", "provider": "p", "model": "m"})
-                               for _ in range(5)) + "\n", encoding="utf-8")
+    turns.write_text(
+        "\n".join(json.dumps({"duration_ms": 20000, "outcome": "ok", "provider": "p", "model": "m"}) for _ in range(5))
+        + "\n",
+        encoding="utf-8",
+    )
     monkeypatch.setattr(metrics_panel, "TURNS_PATH", turns)
     monkeypatch.setattr(metrics_panel, "EVENTS_PATH", tmp_path / "yok-events.jsonl")
     run = e2e.Run(tmp_path, "hızlı")

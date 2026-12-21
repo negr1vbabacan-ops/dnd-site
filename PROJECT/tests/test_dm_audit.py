@@ -1,4 +1,5 @@
 """DM çıktı denetimi: uydurma sayı, olay sonucu, özel ad, secret; yeniden dene ve şablon fallback."""
+
 import json
 import sys
 from dataclasses import replace
@@ -38,8 +39,12 @@ def test_player_named_entity_is_not_an_invention():
 
 def test_clue_gated_names_need_context():
     assert "unknown_name" in kinds("Oren Vask kapıyı kapatıyor.")
-    memory = MemoryRecord(1, "fact", "Oren Vask Vask hanesinin başı.", "public", (EntityRef("npc", "x"),), "s", "alley", 1)
-    assert "unknown_name" not in kinds("Oren Vask kapıyı kapatıyor.", replace(dm_audit_eval.blank_turn(), memories=(memory,)))
+    memory = MemoryRecord(
+        1, "fact", "Oren Vask Vask hanesinin başı.", "public", (EntityRef("npc", "x"),), "s", "alley", 1
+    )
+    assert "unknown_name" not in kinds(
+        "Oren Vask kapıyı kapatıyor.", replace(dm_audit_eval.blank_turn(), memories=(memory,))
+    )
 
 
 def test_resolved_check_allows_matching_outcome_only():
@@ -55,8 +60,15 @@ def chat_sequence(*narrations):
     def chat(_payload):
         calls.append(1)
         text = narrations[min(len(calls), len(narrations)) - 1]
-        return {"message": {"content": json.dumps(
-            {"narration": text, "intent": "action", "target_id": None, "allow_attack": False}, ensure_ascii=False)}}
+        return {
+            "message": {
+                "content": json.dumps(
+                    {"narration": text, "intent": "action", "target_id": None, "allow_attack": False},
+                    ensure_ascii=False,
+                )
+            }
+        }
+
     chat.calls = calls
     return chat
 

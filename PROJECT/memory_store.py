@@ -1,5 +1,5 @@
-
 """Persistent, scoped memory. Audience and learned knowledge are independent."""
+
 import json
 import re
 from contextlib import nullcontext
@@ -11,7 +11,9 @@ from reflex import words
 KINDS = frozenset({"fact", "rumor", "belief", "false"})
 ENTITY_TYPES = frozenset({"player", "npc", "location", "event", "relationship"})
 REFERENCE = re.compile(r"[a-z0-9][a-z0-9_.:-]{0,95}\Z")
-STOP = set("acaba ama bana beni ben bir biz bu bunlar da de diye daha eski onceki oturum icin ise mi mu ne oldu olan onu su ve veya ya yani".split())
+STOP = set(
+    "acaba ama bana beni ben bir biz bu bunlar da de diye daha eski onceki oturum icin ise mi mu ne oldu olan onu su ve veya ya yani".split()
+)
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS memory_records (
     id INTEGER PRIMARY KEY,
@@ -66,8 +68,12 @@ class MemoryRecord:
     recorded_ns: int
 
     def context(self):
-        return {"kind": self.kind, "content": self.content, "level": self.level,
-                "subjects": [asdict(subject) for subject in self.subjects]}
+        return {
+            "kind": self.kind,
+            "content": self.content,
+            "level": self.level,
+            "subjects": [asdict(subject) for subject in self.subjects],
+        }
 
 
 def terms(text):
@@ -76,8 +82,9 @@ def terms(text):
 
 def matches(query, index):
     # Short Turkish inflections can share a root without a language-specific dependency.
-    return sum(any(a == b or (min(len(a), len(b)) >= 4 and (a.startswith(b) or b.startswith(a)))
-                   for b in index) for a in query)
+    return sum(
+        any(a == b or (min(len(a), len(b)) >= 4 and (a.startswith(b) or b.startswith(a))) for b in index) for a in query
+    )
 
 
 def estimated_tokens(records):
@@ -90,13 +97,27 @@ class MemoryStore:
         self._transaction = transaction
 
     def relationship(self, scene, request_key, npc, player, change, content, *, audience, database=None):
-        if (change not in {"trust", "strain", "boundary", "repair"} or player not in audience
-                or len(content.strip()) > 240):
+        if (
+            change not in {"trust", "strain", "boundary", "repair"}
+            or player not in audience
+            or len(content.strip()) > 240
+        ):
             raise ValueError("Invalid relationship event")
-        return self.remember(scene, request_key, level=3, kind="fact", content=content,
-                             subjects=(EntityRef("npc", npc), EntityRef("player", player),
-                                       EntityRef("relationship", f"{npc}:{player}:{change}")),
-                             audience=audience, known_by=(npc,), database=database)
+        return self.remember(
+            scene,
+            request_key,
+            level=3,
+            kind="fact",
+            content=content,
+            subjects=(
+                EntityRef("npc", npc),
+                EntityRef("player", player),
+                EntityRef("relationship", f"{npc}:{player}:{change}"),
+            ),
+            audience=audience,
+            known_by=(npc,),
+            database=database,
+        )
 
     def retire_seat(self, scene, seat, alias):
         """LB29: memory belongs to the character, not to the chair.
@@ -107,6 +128,7 @@ class MemoryStore:
         the DM and the other seats who were there keep the memory, NPCs still
         remember the departed character, but the chair's next holder never matches
         it (an audience must contain every viewer). Returns how many records moved."""
+
         def swap(values):
             return sorted({alias if value == seat else value for value in values})
 
@@ -122,13 +144,17 @@ class MemoryStore:
         moved = 0
         needle = json.dumps(seat)
         with self._transaction(write=True) as db:
-            rows = db.execute("""SELECT id, audience, known_by, subjects FROM memory_records
+            rows = db.execute(
+                """SELECT id, audience, known_by, subjects FROM memory_records
                 WHERE world_id=? AND campaign_id=? AND (instr(COALESCE(audience,''), ?) OR
                       instr(COALESCE(known_by,''), ?) OR instr(subjects, ?))""",
-                (scene.world_id, scene.campaign_id, needle, needle, ":" + seat + ":")).fetchall()
-            rows += db.execute("""SELECT id, audience, known_by, subjects FROM memory_records
+                (scene.world_id, scene.campaign_id, needle, needle, ":" + seat + ":"),
+            ).fetchall()
+            rows += db.execute(
+                """SELECT id, audience, known_by, subjects FROM memory_records
                 WHERE world_id=? AND campaign_id=? AND instr(subjects, ?)""",
-                (scene.world_id, scene.campaign_id, needle)).fetchall()
+                (scene.world_id, scene.campaign_id, needle),
+            ).fetchall()
             seen = set()
             for row in rows:
                 if row["id"] in seen:
@@ -138,8 +164,10 @@ class MemoryStore:
                 known_by = None if row["known_by"] is None else json.dumps(swap(json.loads(row["known_by"])))
                 subjects = json.dumps([swap_ref(ref) for ref in json.loads(row["subjects"])])
                 if (audience, known_by, subjects) != (row["audience"], row["known_by"], row["subjects"]):
-                    db.execute("UPDATE memory_records SET audience=?, known_by=?, subjects=? WHERE id=?",
-                               (audience, known_by, subjects, row["id"]))
+                    db.execute(
+                        "UPDATE memory_records SET audience=?, known_by=?, subjects=? WHERE id=?",
+                        (audience, known_by, subjects, row["id"]),
+                    )
                     moved += 1
         return moved
 
@@ -147,7 +175,8 @@ class MemoryStore:
         if not npcs or not viewers:
             return {}
         with self._transaction() as db:
-            rows = db.execute("""
+            rows = db.execute(
+                """
                 WITH visible AS (
                     SELECT npc.value AS npc, record.content, ref.value ->> '$.id' AS identity,
                            ROW_NUMBER() OVER (PARTITION BY npc.value ORDER BY record.id DESC) AS rank
@@ -162,13 +191,23 @@ class MemoryStore:
                           (SELECT value FROM json_each(record.audience))))
                 )
                 SELECT npc, content, identity FROM visible WHERE rank<=2 ORDER BY rank DESC
-            """, {"world":scene.world_id, "campaign":scene.campaign_id, "npcs":json.dumps(npcs),
-                  "player":player, "viewers":json.dumps(viewers)}).fetchall()
+            """,
+                {
+                    "world": scene.world_id,
+                    "campaign": scene.campaign_id,
+                    "npcs": json.dumps(npcs),
+                    "player": player,
+                    "viewers": json.dumps(viewers),
+                },
+            ).fetchall()
         result = {}
         for row in rows:
-            result.setdefault(row["npc"], []).append({
-                "change": row["identity"].rsplit(":", 1)[-1], "event": row["content"],
-            })
+            result.setdefault(row["npc"], []).append(
+                {
+                    "change": row["identity"].rsplit(":", 1)[-1],
+                    "event": row["content"],
+                }
+            )
         return result
 
     def relationship_states(self, scene, player, viewers, *, database=None):
@@ -182,8 +221,9 @@ class MemoryStore:
         """
         if not player or not viewers:
             return {}
-        with (nullcontext(database) if database is not None else self._transaction()) as db:
-            rows = db.execute("""
+        with nullcontext(database) if database is not None else self._transaction() as db:
+            rows = db.execute(
+                """
                 WITH seen AS (
                     SELECT npc.value ->> '$.id' AS npc, record.id AS rid,
                            rel.value ->> '$.id' AS identity
@@ -207,14 +247,40 @@ class MemoryStore:
                     FROM seen
                 )
                 SELECT npc, identity FROM latest WHERE rank=1
-            """, {"world": scene.world_id, "campaign": scene.campaign_id,
-                  "player": player, "viewers": json.dumps(list(viewers))}).fetchall()
+            """,
+                {
+                    "world": scene.world_id,
+                    "campaign": scene.campaign_id,
+                    "player": player,
+                    "viewers": json.dumps(list(viewers)),
+                },
+            ).fetchall()
         return {row["npc"]: row["identity"].rsplit(":", 1)[-1] for row in rows}
 
-    def remember(self, scene, request_key, *, level, kind, content, subjects=(),
-                 audience=(), known_by=(), canon_key=None, event_key=None, world_shared=False, database=None):
-        if (not all(scene) or not 1 <= len(request_key) <= 80 or type(level) is not int
-                or not 0 <= level <= 5 or kind not in KINDS or not 1 <= len(content.strip()) <= 1000):
+    def remember(
+        self,
+        scene,
+        request_key,
+        *,
+        level,
+        kind,
+        content,
+        subjects=(),
+        audience=(),
+        known_by=(),
+        canon_key=None,
+        event_key=None,
+        world_shared=False,
+        database=None,
+    ):
+        if (
+            not all(scene)
+            or not 1 <= len(request_key) <= 80
+            or type(level) is not int
+            or not 0 <= level <= 5
+            or kind not in KINDS
+            or not 1 <= len(content.strip()) <= 1000
+        ):
             raise ValueError("Invalid memory record")
         if canon_key is not None and (kind != "fact" or level < 3 or not REFERENCE.fullmatch(canon_key)):
             raise ValueError("Only persistent facts may claim a canon key")
@@ -228,67 +294,107 @@ class MemoryStore:
             if principals is not None and any(not REFERENCE.fullmatch(name) for name in principals):
                 raise ValueError("Invalid principal")
 
-        scope = (scene.world_id, "" if world_shared else scene.campaign_id,
-                 scene.session_id, scene.scene_id, request_key)
+        scope = (
+            scene.world_id,
+            "" if world_shared else scene.campaign_id,
+            scene.session_id,
+            scene.scene_id,
+            request_key,
+        )
         allowed = None if audience is None else json.dumps(sorted(set(audience)))
         witnesses = None if known_by is None else json.dumps(sorted(set(known_by)))
         refs = json.dumps([asdict(ref) for ref in sorted(set(subjects), key=lambda ref: (ref.kind, ref.id))])
         values = (level, kind, content.strip(), refs, allowed, witnesses, canon_key, event_key)
-        with (nullcontext(database) if database is not None else self._transaction(write=True)) as db:
-            previous = db.execute("""
+        with nullcontext(database) if database is not None else self._transaction(write=True) as db:
+            previous = db.execute(
+                """
                 SELECT id, level, kind, content, subjects, audience, known_by, canon_key, event_key
                 FROM memory_records WHERE world_id=? AND campaign_id=? AND session_id=? AND scene_id=? AND request_key=?
-            """, scope).fetchone()
+            """,
+                scope,
+            ).fetchone()
             if previous:
                 if tuple(previous)[1:] != values:
                     raise ValueError("Memory request key already used with different content")
                 return previous["id"]
             if event_key is not None:
-                replay = db.execute("""
+                replay = db.execute(
+                    """
                     SELECT id, level, kind, content, subjects, audience, known_by, canon_key, event_key
                     FROM memory_records WHERE world_id=? AND campaign_id=? AND event_key=?
-                """, (scope[0], scope[1], event_key)).fetchone()
+                """,
+                    (scope[0], scope[1], event_key),
+                ).fetchone()
                 if replay:
                     if tuple(replay)[1:] != values:
                         raise ValueError("Event key conflicts with a recorded event")
                     return replay["id"]
-            if canon_key is not None and db.execute("""
+            if (
+                canon_key is not None
+                and db.execute(
+                    """
                 SELECT 1 FROM memory_records WHERE world_id=? AND kind='fact' AND canon_key=?
                 AND (campaign_id=? OR campaign_id='' OR ?='')
-            """, (scope[0], canon_key, scope[1], scope[1])).fetchone():
+            """,
+                    (scope[0], canon_key, scope[1], scope[1]),
+                ).fetchone()
+            ):
                 raise ValueError("Canon fact already established")
-            cursor = db.execute("""
+            cursor = db.execute(
+                """
                 INSERT INTO memory_records(world_id,campaign_id,session_id,scene_id,request_key,
                     level,kind,content,subjects,audience,known_by,canon_key,event_key,recorded_ns)
                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-            """, (*scope, *values, time_ns()))
+            """,
+                (*scope, *values, time_ns()),
+            )
             return cursor.lastrowid
 
     def index_pending(self, limit=64):
         """Durable secondary work. Missing excerpts never delay critical reads."""
         with self._transaction(write=True) as db:
-            pending = db.execute("""
+            pending = db.execute(
+                """
                 SELECT id, content FROM memory_records WHERE terms IS NULL ORDER BY id LIMIT ?
-            """, (limit,)).fetchall()
-            db.executemany("UPDATE memory_records SET terms=?, excerpt=? WHERE id=?",
-                           [(json.dumps(sorted(terms(row["content"]))), " ".join(row["content"].split())[:180],
-                             row["id"]) for row in pending])
+            """,
+                (limit,),
+            ).fetchall()
+            db.executemany(
+                "UPDATE memory_records SET terms=?, excerpt=? WHERE id=?",
+                [
+                    (json.dumps(sorted(terms(row["content"]))), " ".join(row["content"].split())[:180], row["id"])
+                    for row in pending
+                ],
+            )
             return len(pending)
 
-    def retrieve(self, scene, query="", *, viewers=(), speakers=(), subjects=(), local_dm=False,
-                 budget=1050, exclude_relationships=False):
+    def retrieve(
+        self,
+        scene,
+        query="",
+        *,
+        viewers=(),
+        speakers=(),
+        subjects=(),
+        local_dm=False,
+        budget=1050,
+        exclude_relationships=False,
+    ):
         if not local_dm and not viewers:
             raise ValueError("An audience is required")
         wanted = terms(query)
         subjects = {(ref.kind, ref.id) for ref in subjects}
         # Scope and visibility must pass before ranking or producing any snippets.
         with self._transaction() as db:
+
             def relevance(content, indexed, stored_subjects):
                 refs = {(ref["kind"], ref["id"]) for ref in json.loads(stored_subjects)}
                 overlap = matches(wanted, json.loads(indexed) if indexed else terms(content))
                 return overlap + 4 * len(subjects & refs) if overlap else 0
+
             db.create_function("memory_relevance", 3, relevance, deterministic=True)
-            rows = db.execute("""
+            rows = db.execute(
+                """
                 WITH permitted AS MATERIALIZED (
                     SELECT * FROM memory_records WHERE world_id=:world AND
                       (campaign_id=:campaign OR (campaign_id='' AND level=4))
@@ -311,16 +417,32 @@ class MemoryStore:
                 SELECT *, memory_relevance(content,terms,subjects) AS rank FROM permitted
                 WHERE (:local AND :unfiltered) OR rank>0
                 ORDER BY rank DESC, id DESC LIMIT 32
-            """, {"world": scene.world_id, "campaign": scene.campaign_id, "session": scene.session_id,
-                  "scene": scene.scene_id, "local": local_dm, "unfiltered": not wanted and not subjects,
-                  "viewers": json.dumps(viewers), "speakers": json.dumps(speakers),
-                  "exclude_relationships": exclude_relationships}).fetchall()
+            """,
+                {
+                    "world": scene.world_id,
+                    "campaign": scene.campaign_id,
+                    "session": scene.session_id,
+                    "scene": scene.scene_id,
+                    "local": local_dm,
+                    "unfiltered": not wanted and not subjects,
+                    "viewers": json.dumps(viewers),
+                    "speakers": json.dumps(speakers),
+                    "exclude_relationships": exclude_relationships,
+                },
+            ).fetchall()
         records = []
         payload = []
         for row in rows:
-            record = MemoryRecord(row["id"], row["kind"], row["content"], row["level"],
-                                  tuple(EntityRef(**ref) for ref in json.loads(row["subjects"])),
-                                  row["session_id"], row["scene_id"], row["recorded_ns"])
+            record = MemoryRecord(
+                row["id"],
+                row["kind"],
+                row["content"],
+                row["level"],
+                tuple(EntityRef(**ref) for ref in json.loads(row["subjects"])),
+                row["session_id"],
+                row["scene_id"],
+                row["recorded_ns"],
+            )
             entry = record.context()
             if estimated_tokens([*payload, entry]) <= budget:
                 records.append(record)

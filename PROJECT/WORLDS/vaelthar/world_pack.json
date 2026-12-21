@@ -1208,9 +1208,9 @@
   "CANON.md": "30693db49b6d",
   "NPC_PROFILES.json": "d86d6a389972",
   "PUBLIC_LORE.md": "572d1c31c257",
-  "v4_world_lore.py": "40a762322cb5"
+  "v4_world_lore.py": "3583e6fb3309"
  },
  "world": "vaelthar",
- "world_version": "1328KS-7c3a135a89c8",
+ "world_version": "1328KS-7a16a272f9ab",
  "year": 1328
 }

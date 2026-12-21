@@ -18,6 +18,7 @@ diğerleri bu dosyada karar verilmiş varsayılanlardır, ``THRESHOLDS`` içinde
     python -B tools/metrics_panel.py --strict        # kırmızı eşik varsa çıkış kodu 1
     python -B tools/metrics_panel.py --since 2026-12-20 --session ID
 """
+
 from __future__ import annotations
 
 import argparse
@@ -44,12 +45,12 @@ STT_WINDOW_MS = 20_000
 
 #: (anahtar, etiket, birim, eşik, kaynak notu). Gecikmeler p95 ile, oranlar yüzde ile kıyaslanır.
 THRESHOLDS = {
-    "command_ms": 500,        # plan: komut p95 < 500 ms
-    "dm_total_ms": 8000,      # plan: DM tamamlanma p95 < 8 s
+    "command_ms": 500,  # plan: komut p95 < 500 ms
+    "dm_total_ms": 8000,  # plan: DM tamamlanma p95 < 8 s
     "dm_first_text_ms": 3000,
     "tts_ready_ms": 3000,
     "stt_ms": 2500,
-    "interrupt_ms": 300,      # uzaktan söz kesme (voice_latency_report ile aynı hedef)
+    "interrupt_ms": 300,  # uzaktan söz kesme (voice_latency_report ile aynı hedef)
     "fallback_rate": 25.0,
     "audit_reject_rate": 15.0,
     "repeat_rate": 10.0,
@@ -84,8 +85,14 @@ def latency_stat(values, key: str) -> dict:
     values = [v for v in values if isinstance(v, (int, float)) and not isinstance(v, bool)]
     p95 = percentile(values, 95)
     limit = THRESHOLDS[key]
-    return {"n": len(values), "p50": _r(percentile(values, 50)), "p95": _r(p95), "max": _r(max(values)) if values else None,
-            "threshold": limit, "status": "veri yok" if p95 is None else ("kırmızı" if p95 >= limit else "yeşil")}
+    return {
+        "n": len(values),
+        "p50": _r(percentile(values, 50)),
+        "p95": _r(p95),
+        "max": _r(max(values)) if values else None,
+        "threshold": limit,
+        "status": "veri yok" if p95 is None else ("kırmızı" if p95 >= limit else "yeşil"),
+    }
 
 
 def rate_stat(count: int, total: int, key: str) -> dict:
@@ -93,8 +100,13 @@ def rate_stat(count: int, total: int, key: str) -> dict:
     if not total:
         return {"count": 0, "total": 0, "percent": None, "threshold": limit, "status": "veri yok"}
     percent = round(100 * count / total, 1)
-    return {"count": count, "total": total, "percent": percent, "threshold": limit,
-            "status": "kırmızı" if percent > limit else "yeşil"}
+    return {
+        "count": count,
+        "total": total,
+        "percent": percent,
+        "threshold": limit,
+        "status": "kırmızı" if percent > limit else "yeşil",
+    }
 
 
 def _r(value):
@@ -106,8 +118,13 @@ def stt_latencies(rows: list[dict]) -> list[float]:
     browser = sorted((r for r in rows if r.get("layer") == "browser" and vlr.at(r) is not None), key=vlr.at)
     values = []
     for final in (r for r in browser if r.get("name") == "stt-final"):
-        ends = [r for r in browser if r.get("seat") == final.get("seat") and r.get("name") in {"speech-end", "mic-final"}
-                and 0 <= vlr.at(final) - vlr.at(r) <= STT_WINDOW_MS]
+        ends = [
+            r
+            for r in browser
+            if r.get("seat") == final.get("seat")
+            and r.get("name") in {"speech-end", "mic-final"}
+            and 0 <= vlr.at(final) - vlr.at(r) <= STT_WINDOW_MS
+        ]
         if ends:
             values.append(vlr.at(final) - max(vlr.at(r) for r in ends))
     return values
@@ -115,18 +132,33 @@ def stt_latencies(rows: list[dict]) -> list[float]:
 
 def event_metrics(rows: list[dict]) -> dict:
     server = [r for r in rows if r.get("layer") == "server" and isinstance(r.get("elapsed_ms"), (int, float))]
-    command = [r["elapsed_ms"] for r in server if r.get("method") == "POST" and r.get("path", "").endswith("/voice-floor")
-               and r.get("status") == 200]
+    command = [
+        r["elapsed_ms"]
+        for r in server
+        if r.get("method") == "POST" and r.get("path", "").endswith("/voice-floor") and r.get("status") == 200
+    ]
     tts = [r["elapsed_ms"] for r in server if vlr.NARRATION.search(r.get("path", "")) and r.get("status") == 200]
-    table = [r["elapsed_ms"] for r in server if r.get("method") == "POST" and r.get("path", "").endswith("/table")
-             and r.get("status") == 200]
+    table = [
+        r["elapsed_ms"]
+        for r in server
+        if r.get("method") == "POST" and r.get("path", "").endswith("/table") and r.get("status") == 200
+    ]
     remote = [item["ms"] for floor in vlr.interrupts(rows) for item in floor["remote"]]
     first_audio = [item["ms"] for turn in vlr.first_audio(rows) for item in turn["listeners"]]
-    return {"command_ms": command, "tts_ready_ms": tts, "table_ms": table, "interrupt_ms": remote,
-            "stt_ms": stt_latencies(rows), "first_audio_ms": first_audio,
-            "failed_narration": sum(1 for r in rows if r.get("layer") == "server" and vlr.NARRATION.search(r.get("path", ""))
-                                    and r.get("status") != 200),
-            "ws_reconnects": sum(r.get("name") == "ws-reconnect" for r in rows)}
+    return {
+        "command_ms": command,
+        "tts_ready_ms": tts,
+        "table_ms": table,
+        "interrupt_ms": remote,
+        "stt_ms": stt_latencies(rows),
+        "first_audio_ms": first_audio,
+        "failed_narration": sum(
+            1
+            for r in rows
+            if r.get("layer") == "server" and vlr.NARRATION.search(r.get("path", "")) and r.get("status") != 200
+        ),
+        "ws_reconnects": sum(r.get("name") == "ws-reconnect" for r in rows),
+    }
 
 
 def compute(turn_rows: list[dict], event_rows: list[dict]) -> dict:
@@ -134,9 +166,12 @@ def compute(turn_rows: list[dict], event_rows: list[dict]) -> dict:
     total = len(turn_rows)
     durations = [r.get("duration_ms") for r in turn_rows if r.get("outcome") != "error" or r.get("duration_ms")]
     first_text = [r.get("first_text_ms") for r in turn_rows]
-    fallbacks = sum(1 for r in turn_rows if r.get("outcome") == "fallback" or r.get("chain_fallback") or r.get("skipped"))
-    audit_rejects = sum(1 for r in turn_rows
-                        if (r.get("audit") or {}).get("retried") or (r.get("audit") or {}).get("fallback"))
+    fallbacks = sum(
+        1 for r in turn_rows if r.get("outcome") == "fallback" or r.get("chain_fallback") or r.get("skipped")
+    )
+    audit_rejects = sum(
+        1 for r in turn_rows if (r.get("audit") or {}).get("retried") or (r.get("audit") or {}).get("fallback")
+    )
     repeats = sum(1 for r in turn_rows if r.get("repeated"))
     errors = sum(1 for r in turn_rows if r.get("outcome") == "error" or r.get("error"))
     ev = event_metrics(event_rows)
@@ -168,13 +203,21 @@ def compute(turn_rows: list[dict], event_rows: list[dict]) -> dict:
         "error_rate": rate_stat(errors, total, "error_rate"),
     }
     red = [k for k, v in {**latencies, **rates}.items() if v["status"] == "kırmızı"]
-    return {"turns": total, "events": len(event_rows), "latencies": latencies, "rates": rates,
-            "first_audio_p95_ms": _r(percentile(ev["first_audio_ms"], 95)),
-            "providers": dict(sorted(providers.items())), "errors": dict(sorted(error_kinds.items())),
-            "audit_kinds": dict(sorted(audit_kinds.items())),
-            "failed_narration": ev["failed_narration"], "ws_reconnects": ev["ws_reconnects"],
-            "paid_usage_turns": sum(1 for r in turn_rows if r.get("paid_usage")),
-            "red": red, "has_data": bool(total or event_rows)}
+    return {
+        "turns": total,
+        "events": len(event_rows),
+        "latencies": latencies,
+        "rates": rates,
+        "first_audio_p95_ms": _r(percentile(ev["first_audio_ms"], 95)),
+        "providers": dict(sorted(providers.items())),
+        "errors": dict(sorted(error_kinds.items())),
+        "audit_kinds": dict(sorted(audit_kinds.items())),
+        "failed_narration": ev["failed_narration"],
+        "ws_reconnects": ev["ws_reconnects"],
+        "paid_usage_turns": sum(1 for r in turn_rows if r.get("paid_usage")),
+        "red": red,
+        "has_data": bool(total or event_rows),
+    }
 
 
 def load(turns_path: Path, events_path: Path, *, session: str | None = None, since: str | None = None):
@@ -201,10 +244,14 @@ def render_text(data: dict) -> str:
     lines = [f"Vaelthar metrik paneli · DM turu {data['turns']} · olay {data['events']}"]
     for key, label in LATENCY_LABELS:
         s = data["latencies"][key]
-        lines.append(f"  {label}: n={s['n']} p50={_fmt(s['p50'])} p95={_fmt(s['p95'])} ms (eşik {s['threshold']}) [{s['status']}]")
+        lines.append(
+            f"  {label}: n={s['n']} p50={_fmt(s['p50'])} p95={_fmt(s['p95'])} ms (eşik {s['threshold']}) [{s['status']}]"
+        )
     for key, label in RATE_LABELS:
         s = data["rates"][key]
-        lines.append(f"  {label}: {_fmt(s['percent'], '%')} ({s['count']}/{s['total']}) (eşik %{s['threshold']:g}) [{s['status']}]")
+        lines.append(
+            f"  {label}: {_fmt(s['percent'], '%')} ({s['count']}/{s['total']}) (eşik %{s['threshold']:g}) [{s['status']}]"
+        )
     lines.append("KIRMIZI: " + (", ".join(data["red"]) if data["red"] else "yok"))
     return "\n".join(lines)
 
@@ -236,23 +283,38 @@ def render_html(data: dict, generated: str) -> str:
     rows = []
     for key, label in LATENCY_LABELS:
         s = data["latencies"][key]
-        rows.append(f"<tr><td>{e(label)}</td><td class=n>{s['n']}</td><td class=n>{_fmt(s['p50'])}</td>"
-                    f"<td class=n><b>{_fmt(s['p95'])}</b></td><td class=n>{_fmt(s['max'])}</td><td class=n>&lt; {s['threshold']}</td>"
-                    f"<td>{_bar(s['p95'], s['threshold'], s['status'])}</td>"
-                    f"<td><span class='pill {_slug(s['status'])}'>{e(s['status'])}</span></td></tr>")
+        rows.append(
+            f"<tr><td>{e(label)}</td><td class=n>{s['n']}</td><td class=n>{_fmt(s['p50'])}</td>"
+            f"<td class=n><b>{_fmt(s['p95'])}</b></td><td class=n>{_fmt(s['max'])}</td><td class=n>&lt; {s['threshold']}</td>"
+            f"<td>{_bar(s['p95'], s['threshold'], s['status'])}</td>"
+            f"<td><span class='pill {_slug(s['status'])}'>{e(s['status'])}</span></td></tr>"
+        )
     rate_rows = []
     for key, label in RATE_LABELS:
         s = data["rates"][key]
-        rate_rows.append(f"<tr><td>{e(label)}</td><td class=n>{s['count']}/{s['total']}</td>"
-                         f"<td class=n><b>{_fmt(s['percent'], '%')}</b></td><td class=n>≤ %{s['threshold']:g}</td>"
-                         f"<td>{_bar(s['percent'], s['threshold'], s['status'])}</td>"
-                         f"<td><span class='pill {_slug(s['status'])}'>{e(s['status'])}</span></td></tr>")
-    providers = "".join(f"<tr><td>{e(k)}</td><td class=n>{v}</td></tr>" for k, v in data["providers"].items()) \
+        rate_rows.append(
+            f"<tr><td>{e(label)}</td><td class=n>{s['count']}/{s['total']}</td>"
+            f"<td class=n><b>{_fmt(s['percent'], '%')}</b></td><td class=n>≤ %{s['threshold']:g}</td>"
+            f"<td>{_bar(s['percent'], s['threshold'], s['status'])}</td>"
+            f"<td><span class='pill {_slug(s['status'])}'>{e(s['status'])}</span></td></tr>"
+        )
+    providers = (
+        "".join(f"<tr><td>{e(k)}</td><td class=n>{v}</td></tr>" for k, v in data["providers"].items())
         or "<tr><td colspan=2>kayıt yok</td></tr>"
-    errors = "".join(f"<tr><td>{e(k)}</td><td class=n>{v}</td></tr>" for k, v in data["errors"].items()) \
+    )
+    errors = (
+        "".join(f"<tr><td>{e(k)}</td><td class=n>{v}</td></tr>" for k, v in data["errors"].items())
         or "<tr><td colspan=2>yok</td></tr>"
-    verdict = ("<span class='pill kirmizi'>KIRMIZI: " + e(", ".join(data["red"])) + "</span>") if data["red"] \
-        else ("<span class='pill yesil'>eşik aşımı yok</span>" if data["has_data"] else "<span class='pill yok'>veri yok</span>")
+    )
+    verdict = (
+        ("<span class='pill kirmizi'>KIRMIZI: " + e(", ".join(data["red"])) + "</span>")
+        if data["red"]
+        else (
+            "<span class='pill yesil'>eşik aşımı yok</span>"
+            if data["has_data"]
+            else "<span class='pill yok'>veri yok</span>"
+        )
+    )
     return f"""<!doctype html><html lang="tr"><meta charset="utf-8"><title>Vaelthar · metrik paneli</title>
 <style>{CSS}</style><body>
 <h1>Metrik paneli</h1>
@@ -283,6 +345,7 @@ def main(argv=None) -> int:
     turn_rows, event_rows = load(args.turns, args.events, session=args.session, since=args.since)
     data = compute(turn_rows, event_rows)
     from datetime import datetime
+
     generated = datetime.now().strftime("%Y-%m-%d %H:%M")
     if args.json:
         print(json.dumps(data, ensure_ascii=False, indent=2))
@@ -292,7 +355,9 @@ def main(argv=None) -> int:
         print(render_text(data))
         print("Rapor:", args.out)
     if not data["has_data"]:
-        print("Uyarı: kayıt yok (PLAYTEST_LOGS/dm_turns.jsonl, events.jsonl). Bir prova oynayınca dolar.", file=sys.stderr)
+        print(
+            "Uyarı: kayıt yok (PLAYTEST_LOGS/dm_turns.jsonl, events.jsonl). Bir prova oynayınca dolar.", file=sys.stderr
+        )
     return 1 if args.strict and data["red"] else 0
 
 

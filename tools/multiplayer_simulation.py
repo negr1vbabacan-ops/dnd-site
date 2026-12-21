@@ -11,6 +11,7 @@ attempt. Prints one line per claim and exits non-zero when a claim fails.
 It never touches a real database, a real room code or the network card: the
 server binds the loopback interface and the database lives in a temp directory.
 """
+
 import argparse
 import asyncio
 import json
@@ -78,21 +79,25 @@ async def main(seats):
             check(f"masa açıldı ({seats} koltuk)", start.status_code == 303, str(start.status_code))
             room = (await host.get("/api/state")).json()["local_room"]
             codes = room["seat_codes"]
-            check("dört ayrı kod var", len(codes) == seats and len(set(codes.values())) == seats,
-                  str(len(codes)))
+            check("dört ayrı kod var", len(codes) == seats and len(set(codes.values())) == seats, str(len(codes)))
             cookies, clients = {"onur": host.cookies.get("vaelthar_local_room")}, {}
             for seat in names[1:]:
                 client = httpx.AsyncClient(base_url=base, headers=origin, timeout=30, follow_redirects=False)
                 joined = await client.post("/?menu=join", data={"code": codes[seat]})
                 view = (await client.get("/api/state")).json()
-                check(f"{SEAT_LABELS[seat]} kendi koltuğuna katıldı",
-                      joined.status_code == 303 and view["player"] == seat,
-                      f"{joined.status_code}/{view.get('player')}")
+                check(
+                    f"{SEAT_LABELS[seat]} kendi koltuğuna katıldı",
+                    joined.status_code == 303 and view["player"] == seat,
+                    f"{joined.status_code}/{view.get('player')}",
+                )
                 clients[seat] = client
                 cookies[seat] = client.cookies.get("vaelthar_local_room")
             host_view = (await host.get("/api/state")).json()
-            check("koltuk listesi dolu", [item["id"] for item in host_view["seats"]] == names,
-                  str([item["id"] for item in host_view["seats"]]))
+            check(
+                "koltuk listesi dolu",
+                [item["id"] for item in host_view["seats"]] == names,
+                str([item["id"] for item in host_view["seats"]]),
+            )
             scene_ids = {}
             for seat in names[1:]:
                 state_of_seat = (await clients[seat].get("/api/state")).json()
@@ -103,24 +108,32 @@ async def main(seats):
             for seat in names:
                 sockets[seat] = await open_seat(port, cookies[seat])
             try:
-                await host.post("/api/scenes/alley/table", json={"text": "Feneri kaldırıyorum.", "request_key": "sim-1"})
+                await host.post(
+                    "/api/scenes/alley/table", json={"text": "Feneri kaldırıyorum.", "request_key": "sim-1"}
+                )
                 heard = {}
                 for seat in names:
                     frame = json.loads(await asyncio.wait_for(sockets[seat].recv(), 5))
                     heard[seat] = frame
-                check("ortak sahne tüm koltuklara ulaştı",
-                      all(frame.get("scene_id") == "alley" for frame in heard.values()),
-                      str({seat: frame.get("scene_id") for seat, frame in heard.items()}))
+                check(
+                    "ortak sahne tüm koltuklara ulaştı",
+                    all(frame.get("scene_id") == "alley" for frame in heard.values()),
+                    str({seat: frame.get("scene_id") for seat, frame in heard.items()}),
+                )
 
                 await host.post("/api/scenes/alley/voice-floor")
                 floors = {}
                 for seat in names:
                     frame = json.loads(await asyncio.wait_for(sockets[seat].recv(), 5))
                     floors[seat] = frame
-                check("ses sırası tüm masaya duyuruldu",
-                      all(frame.get("type") == "voice_floor" for frame in floors.values()))
-                check("ses sırasının sahibi host",
-                      all(frame.get("floor", {}).get("seat") == "onur" for frame in floors.values()))
+                check(
+                    "ses sırası tüm masaya duyuruldu",
+                    all(frame.get("type") == "voice_floor" for frame in floors.values()),
+                )
+                check(
+                    "ses sırasının sahibi host",
+                    all(frame.get("floor", {}).get("seat") == "onur" for frame in floors.values()),
+                )
 
                 await host.post("/api/scenes/secret/voice-floor")
                 seen = json.loads(await asyncio.wait_for(sockets["onur"].recv(), 5))
@@ -139,20 +152,32 @@ async def main(seats):
 
             for seat in names[1:]:
                 response = await clients[seat].get("/api/scenes/secret/dialogue")
-                check(f"{SEAT_LABELS[seat]} özel sahneyi göremiyor", response.status_code == 404, str(response.status_code))
+                check(
+                    f"{SEAT_LABELS[seat]} özel sahneyi göremiyor",
+                    response.status_code == 404,
+                    str(response.status_code),
+                )
 
             async with httpx.AsyncClient(base_url=base, headers=origin, timeout=30, follow_redirects=False) as extra:
                 fifth = await extra.post("/?menu=join", data={"code": "besinci-koltuk"})
-                check("beşinci oyuncu reddedildi", fifth.headers.get("location") == "/?menu=invalid",
-                      str(fifth.headers.get("location")))
-                check("beşinci oyuncuya oturum verilmedi", fifth.status_code == 303 and not extra.cookies.get("vaelthar_local_room"))
+                check(
+                    "beşinci oyuncu reddedildi",
+                    fifth.headers.get("location") == "/?menu=invalid",
+                    str(fifth.headers.get("location")),
+                )
+                check(
+                    "beşinci oyuncuya oturum verilmedi",
+                    fifth.status_code == 303 and not extra.cookies.get("vaelthar_local_room"),
+                )
 
             p3 = clients.get("p3") or clients[names[-1]]
             await p3.post("/api/leave")
             check("ayrılan koltuk oturumu kapatıldı", (await p3.get("/api/state")).status_code == 401)
             again = await p3.post("/?menu=join", data={"code": codes[names[-1]]})
-            check("aynı kodla yeniden bağlanıldı",
-                  again.status_code == 303 and (await p3.get("/api/state")).json()["player"] == names[-1])
+            check(
+                "aynı kodla yeniden bağlanıldı",
+                again.status_code == 303 and (await p3.get("/api/state")).json()["player"] == names[-1],
+            )
             for client in clients.values():
                 await client.aclose()
     finally:

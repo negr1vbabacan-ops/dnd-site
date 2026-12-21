@@ -51,35 +51,53 @@ def main():
         with TemporaryDirectory() as directory:
             path = Path(directory) / "acceptance.sqlite"
             store = GameStore(path, roll_d20=lambda: 17)
-            app = create_app(store,
-                             {"onur": "lead-fixture", "guest": "group-fixture", "dm": "dm-fixture"},
-                             decide=decide)
-            with TestClient(app, base_url="http://localhost") as dm, TestClient(app, base_url="http://localhost") as player:
+            app = create_app(
+                store, {"onur": "lead-fixture", "guest": "group-fixture", "dm": "dm-fixture"}, decide=decide
+            )
+            with (
+                TestClient(app, base_url="http://localhost") as dm,
+                TestClient(app, base_url="http://localhost") as player,
+            ):
                 dm.post("/api/join", json={"code": "dm-fixture"}).raise_for_status()
                 player.post("/api/join", json={"code": "lead-fixture"}).raise_for_status()
                 if label == "F":
-                    dm.post("/api/scenes/secret/table", json={"request_key": "secret",
-                            "text": "Selma'nın sırrı: gölgeli pusula."}).raise_for_status()
+                    dm.post(
+                        "/api/scenes/secret/table",
+                        json={"request_key": "secret", "text": "Selma'nın sırrı: gölgeli pusula."},
+                    ).raise_for_status()
                     player.post("/api/join", json={"code": "group-fixture"}).raise_for_status()
                 if label == "I":
-                    store.post_table_message(scene_for("alley"), "guest", "team-context",
-                                             "Gruba: Çanı duymaları iyi olur ama nöbetçiye danışsak?")
+                    store.post_table_message(
+                        scene_for("alley"),
+                        "guest",
+                        "team-context",
+                        "Gruba: Çanı duymaları iyi olur ama nöbetçiye danışsak?",
+                    )
                 if label in {"D", "J", "L"}:
-                    dm.post("/api/scenes/alley/table", json={"request_key": "context",
-                            "text": "Silahlı bir haydut kaygan geçidi tutuyor. Yaklaşmak riskli."}).raise_for_status()
+                    dm.post(
+                        "/api/scenes/alley/table",
+                        json={
+                            "request_key": "context",
+                            "text": "Silahlı bir haydut kaygan geçidi tutuyor. Yaklaşmak riskli.",
+                        },
+                    ).raise_for_status()
                 count = len(metrics)
                 start = monotonic()
                 response = player.post("/api/scenes/alley/table", json={"request_key": label, "text": text})
                 scene = player.get("/api/state").json()["scenes"][0]
-                outcome = {"test": label, "player": text, "status": response.status_code,
-                           "provider_timing": metrics[-1] if len(metrics) > count else None,
-                           # Discarded attempts (e.g. Gemini 503) are invalid turns, logged
-                           # as "sağlayıcı hatası" so a pass is never credited to them.
-                           "provider_errors": [m["provider_error"] for m in metrics[count:] if "provider_error" in m],
-                           "player_projection_seconds": monotonic() - start if response.is_success else None,
-                           "reply": scene["messages"][-1]["text"] if response.is_success else None,
-                           "events_before_resolution": len(scene["events"]),
-                           "attack_allowed": scene["can_attack"]}
+                outcome = {
+                    "test": label,
+                    "player": text,
+                    "status": response.status_code,
+                    "provider_timing": metrics[-1] if len(metrics) > count else None,
+                    # Discarded attempts (e.g. Gemini 503) are invalid turns, logged
+                    # as "sağlayıcı hatası" so a pass is never credited to them.
+                    "provider_errors": [m["provider_error"] for m in metrics[count:] if "provider_error" in m],
+                    "player_projection_seconds": monotonic() - start if response.is_success else None,
+                    "reply": scene["messages"][-1]["text"] if response.is_success else None,
+                    "events_before_resolution": len(scene["events"]),
+                    "attack_allowed": scene["can_attack"],
+                }
                 if label in {"D", "L"} and response.is_success and scene["can_attack"]:
                     result = player.post("/api/scenes/alley/attack", json={"request_key": "resolution"})
                     result.raise_for_status()
@@ -91,7 +109,9 @@ def main():
                     assert len(events) == 1 and events[0]["target_id"] == target and events[0]["damage"] > 0
                     event = events[0]
                     outcome["persisted_target"] = {
-                        "target_id": target, "hp_before": event["hp_before"], "hp_after": event["hp"],
+                        "target_id": target,
+                        "hp_before": event["hp_before"],
+                        "hp_after": event["hp"],
                         "reaction": event["reaction"],
                         "bandit_health": reopened.combat_status(scene_ref, "onur")["opponent_bandit"],
                     }

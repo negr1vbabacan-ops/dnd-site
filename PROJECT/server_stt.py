@@ -56,10 +56,27 @@ SPACE = re.compile(r"\s+")
 # Whisper reads at most 224 prompt tokens and treats the text as "what was said just
 # before", so it is written as natural table talk rather than a bare word list.
 DEFAULT_TERMS = (
-    "Insight", "Perception", "Investigation", "Stealth", "Athletics", "Acrobatics",
-    "Persuasion", "Deception", "Intimidation", "Arcana", "Survival", "Medicine",
-    "Sleight of Hand", "initiative", "advantage", "disadvantage", "d20", "DM", "Vaelthar",
-    "Selma", "Darius",
+    "Insight",
+    "Perception",
+    "Investigation",
+    "Stealth",
+    "Athletics",
+    "Acrobatics",
+    "Persuasion",
+    "Deception",
+    "Intimidation",
+    "Arcana",
+    "Survival",
+    "Medicine",
+    "Sleight of Hand",
+    "initiative",
+    "advantage",
+    "disadvantage",
+    "d20",
+    "DM",
+    "Vaelthar",
+    "Selma",
+    "Darius",
 )
 PROMPT_BASE = "Vaelthar masasında Dungeons & Dragons oturumu. Darius ve Selma konuşuyor. "
 MAX_PROMPT_CHARS = 420
@@ -95,11 +112,29 @@ def fold(text: str) -> str:
 # Whisper's silent-clip hallucinations, seen in Turkish on this account. A segment that
 # is exactly one of these (folded) is dropped.
 SILENCE_ARTIFACTS = {
-    "altyazi m k", "altyazi mk", "altyazilar m k", "ceviri m k", "altyazi ekibi",
-    "izlediginiz icin tesekkurler", "izlediginiz icin tesekkur ederim", "izlediginiz icin sagolun",
-    "abone olun", "abone olmayi unutmayin", "kanala abone olun", "tesekkurler", "tesekkur ederim",
-    "sagolun", "iyi seyirler", "gorusmek uzere", "hoscakalin", "muzik", "alkis", "sessizlik",
-    "bir sonraki videoda gorusmek uzere", "videoyu begenmeyi unutmayin", "sesli betimleme",
+    "altyazi m k",
+    "altyazi mk",
+    "altyazilar m k",
+    "ceviri m k",
+    "altyazi ekibi",
+    "izlediginiz icin tesekkurler",
+    "izlediginiz icin tesekkur ederim",
+    "izlediginiz icin sagolun",
+    "abone olun",
+    "abone olmayi unutmayin",
+    "kanala abone olun",
+    "tesekkurler",
+    "tesekkur ederim",
+    "sagolun",
+    "iyi seyirler",
+    "gorusmek uzere",
+    "hoscakalin",
+    "muzik",
+    "alkis",
+    "sessizlik",
+    "bir sonraki videoda gorusmek uzere",
+    "videoyu begenmeyi unutmayin",
+    "sesli betimleme",
 }
 # Anything this short that merely *contains* one of these is a video outro, not play talk.
 ARTIFACT_PATTERNS = (
@@ -116,27 +151,53 @@ ARTIFACT_MAX_WORDS = 8
 # table is stricter on emptiness and looser on logprob: a quiet, accented sentence is
 # real speech and must not be thrown away for a mediocre score.
 NO_SPEECH_PROB = 0.6
-NO_SPEECH_WITH_LOW_LOGPROB = (0.4, -0.9)   # (no_speech_prob >=, avg_logprob <)
+NO_SPEECH_WITH_LOW_LOGPROB = (0.4, -0.9)  # (no_speech_prob >=, avg_logprob <)
 MIN_AVG_LOGPROB = -1.6
 MAX_COMPRESSION_RATIO = 2.4
 
 # English D&D words as a Turkish ear writes them, plus the glued "zar atmak".
 TERM_REPAIRS = {
-    "insajt": "Insight", "insayt": "Insight", "insait": "Insight", "insight": "Insight",
-    "insaytı": "Insight", "insajtı": "Insight",
-    "persepsin": "Perception", "persepşın": "Perception", "porsepsin": "Perception",
-    "pörsepşın": "Perception", "persepsiyon": "Perception", "pörsepsiyon": "Perception",
-    "stelt": "Stealth", "stels": "Stealth", "stealt": "Stealth",
-    "atletiks": "Athletics", "atletik": "Athletics", "atletics": "Athletics",
-    "akrobatiks": "Acrobatics", "akrobatik": "Acrobatics",
-    "investigeyşın": "Investigation", "envestigeyşın": "Investigation", "investigasyon": "Investigation",
-    "persuejın": "Persuasion", "persueyjın": "Persuasion", "pörsuejın": "Persuasion",
-    "intimideyşın": "Intimidation", "intimidasyon": "Intimidation",
-    "dissepşın": "Deception", "desepşın": "Deception", "diseptiv": "Deception",
-    "advantaj": "advantage", "edvantaj": "advantage", "ödvantaj": "advantage",
-    "dezedvantaj": "disadvantage", "disedvantaj": "disadvantage",
-    "inisiyetiv": "initiative", "inişiyetiv": "initiative",
-    "dm'e": "DM'e", "dm'i": "DM'i", "dm'in": "DM'in",
+    "insajt": "Insight",
+    "insayt": "Insight",
+    "insait": "Insight",
+    "insight": "Insight",
+    "insaytı": "Insight",
+    "insajtı": "Insight",
+    "persepsin": "Perception",
+    "persepşın": "Perception",
+    "porsepsin": "Perception",
+    "pörsepşın": "Perception",
+    "persepsiyon": "Perception",
+    "pörsepsiyon": "Perception",
+    "stelt": "Stealth",
+    "stels": "Stealth",
+    "stealt": "Stealth",
+    "atletiks": "Athletics",
+    "atletik": "Athletics",
+    "atletics": "Athletics",
+    "akrobatiks": "Acrobatics",
+    "akrobatik": "Acrobatics",
+    "investigeyşın": "Investigation",
+    "envestigeyşın": "Investigation",
+    "investigasyon": "Investigation",
+    "persuejın": "Persuasion",
+    "persueyjın": "Persuasion",
+    "pörsuejın": "Persuasion",
+    "intimideyşın": "Intimidation",
+    "intimidasyon": "Intimidation",
+    "dissepşın": "Deception",
+    "desepşın": "Deception",
+    "diseptiv": "Deception",
+    "advantaj": "advantage",
+    "edvantaj": "advantage",
+    "ödvantaj": "advantage",
+    "dezedvantaj": "disadvantage",
+    "disedvantaj": "disadvantage",
+    "inisiyetiv": "initiative",
+    "inişiyetiv": "initiative",
+    "dm'e": "DM'e",
+    "dm'i": "DM'i",
+    "dm'in": "DM'in",
 }
 TOKEN = re.compile(r"[\wçğıöşüÇĞİÖŞÜ]+(?:['’][\wçğıöşüÇĞİÖŞÜ]+)?", re.UNICODE)
 GLUED_ROLL = re.compile(r"\bzarat(?=(?:mak|mayı|ayım|alım|ıyorum|iyorum|acağım|ıcam|ıyom|mam|ar|ıp)\b)", re.IGNORECASE)
@@ -183,6 +244,7 @@ def models() -> tuple[str, ...]:
 
 # --- prompt ---------------------------------------------------------------------------
 
+
 def build_prompt(extra_terms=()) -> str:
     """The vocabulary hint sent as Whisper's `prompt`, capped well under 224 tokens."""
     env = [term.strip() for term in os.environ.get("VAELTHAR_STT_TERMS", "").split(",")]
@@ -202,6 +264,7 @@ def build_prompt(extra_terms=()) -> str:
 
 
 # --- guards ---------------------------------------------------------------------------
+
 
 def is_silence_artifact(text: str) -> bool:
     key = fold(text)
@@ -224,8 +287,12 @@ def segment_is_garbage(segment: dict) -> bool:
     ratio = segment.get("compression_ratio")
     if isinstance(no_speech, (int, float)) and no_speech >= NO_SPEECH_PROB:
         return True
-    if (isinstance(no_speech, (int, float)) and isinstance(logprob, (int, float))
-            and no_speech >= NO_SPEECH_WITH_LOW_LOGPROB[0] and logprob < NO_SPEECH_WITH_LOW_LOGPROB[1]):
+    if (
+        isinstance(no_speech, (int, float))
+        and isinstance(logprob, (int, float))
+        and no_speech >= NO_SPEECH_WITH_LOW_LOGPROB[0]
+        and logprob < NO_SPEECH_WITH_LOW_LOGPROB[1]
+    ):
         return True
     if isinstance(logprob, (int, float)) and logprob < MIN_AVG_LOGPROB:
         return True
@@ -261,8 +328,10 @@ def trusted_text(text: str, segments, prompt: str = "") -> str:
 
 # --- repair ---------------------------------------------------------------------------
 
+
 def repair_terms(text: str) -> str:
     """Put D&D words back where a Turkish ear wrote them phonetically."""
+
     def swap(match):
         word = match.group(0)
         key = word.lower().replace("’", "'")
@@ -273,7 +342,11 @@ def repair_terms(text: str) -> str:
             fixed = f"{stem_fixed}'{suffix}" if stem_fixed else None
         if fixed is None:
             return word
-        return fixed[0].upper() + fixed[1:] if word[:1].isupper() and fixed[:1].islower() and " " not in fixed and fixed.lower() != fixed else fixed
+        return (
+            fixed[0].upper() + fixed[1:]
+            if word[:1].isupper() and fixed[:1].islower() and " " not in fixed and fixed.lower() != fixed
+            else fixed
+        )
 
     text = TOKEN.sub(swap, text)
     text = GLUED_ROLL.sub("zar at", text)
@@ -283,6 +356,7 @@ def repair_terms(text: str) -> str:
 
 
 # --- quota ----------------------------------------------------------------------------
+
 
 class Lanes:
     """Remembers which free lane is cooling down, and how many clips went out today.
@@ -316,9 +390,13 @@ class Lanes:
     def usage(self) -> dict:
         now = time.time()
         with self.lock:
-            return {model: {"last_minute": sum(1 for stamp in stamps if now - stamp < 60),
-                            "last_day": sum(1 for stamp in stamps if now - stamp < 86400)}
-                    for model, stamps in self.sent.items()}
+            return {
+                model: {
+                    "last_minute": sum(1 for stamp in stamps if now - stamp < 60),
+                    "last_day": sum(1 for stamp in stamps if now - stamp < 86400),
+                }
+                for model, stamps in self.sent.items()
+            }
 
     def reset(self) -> None:
         with self.lock:
@@ -336,8 +414,7 @@ def retry_after(response) -> float:
         return 60.0
 
 
-def transcribe(audio: bytes, content_type: str, *, timeout: float = REQUEST_TIMEOUT,
-               extra_terms=()) -> str:
+def transcribe(audio: bytes, content_type: str, *, timeout: float = REQUEST_TIMEOUT, extra_terms=()) -> str:
     """Return the Turkish sentence in `audio`, or raise STTUnavailable."""
     key = api_key()
     if not key:
@@ -373,8 +450,7 @@ def transcribe(audio: bytes, content_type: str, *, timeout: float = REQUEST_TIME
     raise STTUnavailable("Konuşma servisi kullanılamıyor.")
 
 
-def _transcribe_with(model: str, key: str, audio: bytes, kind: str, suffix: str,
-                     prompt: str, timeout: float) -> str:
+def _transcribe_with(model: str, key: str, audio: bytes, kind: str, suffix: str, prompt: str, timeout: float) -> str:
     LANES.count(model)
     try:
         response = http_client().post(
@@ -382,8 +458,13 @@ def _transcribe_with(model: str, key: str, audio: bytes, kind: str, suffix: str,
             timeout=timeout,
             headers={"Authorization": f"Bearer {key}"},
             files={"file": (f"speech.{suffix}", audio, kind if kind != "application/octet-stream" else "audio/webm")},
-            data={"model": model, "language": LANGUAGE, "response_format": "verbose_json",
-                  "temperature": "0", "prompt": prompt},
+            data={
+                "model": model,
+                "language": LANGUAGE,
+                "response_format": "verbose_json",
+                "temperature": "0",
+                "prompt": prompt,
+            },
         )
     except (httpx.HTTPError, OSError, TimeoutError) as error:
         status = getattr(getattr(error, "response", None), "status_code", None)

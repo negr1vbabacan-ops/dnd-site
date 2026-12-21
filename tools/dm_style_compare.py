@@ -4,6 +4,7 @@
 (sonrası) geçmişle ``dm_style.trim_worn_ambience`` süzgecinden geçirilmiş hâlde.
 Kullanım: python tools/dm_style_compare.py [--json]
 """
+
 from __future__ import annotations
 
 import argparse

@@ -10,6 +10,7 @@ Sağlayıcı kıyası (kendi makinende, ücretsiz Groq anahtarınla; günlük 10
   Klasörde `ad.wav` + `ad.txt` (beklenen cümle) çiftleri olmalı. Her model (large-v3, turbo)
   ve prompt açık/kapalı için WER ve gecikme (ms) tablosu çıkar. Ses kaydı commit edilmez.
 """
+
 import argparse
 import statistics
 import sys
@@ -21,21 +22,49 @@ import server_stt as stt  # noqa: E402
 
 # (Whisper'ın döndürdüğü metin + segmentler, oyuncunun gerçekte söylediği)
 CASES = [
-    ("insajt zaratmak istiyorum", [{"text": "insajt zaratmak istiyorum", "no_speech_prob": 0.05, "avg_logprob": -0.5}],
-     "Insight zar atmak istiyorum"),
-    ("pörsepşın zarı atayım", [{"text": "pörsepşın zarı atayım", "no_speech_prob": 0.05, "avg_logprob": -0.6}],
-     "Perception zarı atayım"),
+    (
+        "insajt zaratmak istiyorum",
+        [{"text": "insajt zaratmak istiyorum", "no_speech_prob": 0.05, "avg_logprob": -0.5}],
+        "Insight zar atmak istiyorum",
+    ),
+    (
+        "pörsepşın zarı atayım",
+        [{"text": "pörsepşın zarı atayım", "no_speech_prob": 0.05, "avg_logprob": -0.6}],
+        "Perception zarı atayım",
+    ),
     ("d yirmi atıyorum", [{"text": "d yirmi atıyorum", "no_speech_prob": 0.02, "avg_logprob": -0.3}], "d20 atıyorum"),
-    ("Kapıyı açıyorum. İzlediğiniz için teşekkürler.",
-     [{"text": "Kapıyı açıyorum.", "no_speech_prob": 0.02, "avg_logprob": -0.3},
-      {"text": "İzlediğiniz için teşekkürler.", "no_speech_prob": 0.35, "avg_logprob": -0.6}], "Kapıyı açıyorum."),
-    ("İzlediğiniz için teşekkür ederim.", [{"text": "İzlediğiniz için teşekkür ederim.", "no_speech_prob": 0.1, "avg_logprob": -0.4}], ""),
+    (
+        "Kapıyı açıyorum. İzlediğiniz için teşekkürler.",
+        [
+            {"text": "Kapıyı açıyorum.", "no_speech_prob": 0.02, "avg_logprob": -0.3},
+            {"text": "İzlediğiniz için teşekkürler.", "no_speech_prob": 0.35, "avg_logprob": -0.6},
+        ],
+        "Kapıyı açıyorum.",
+    ),
+    (
+        "İzlediğiniz için teşekkür ederim.",
+        [{"text": "İzlediğiniz için teşekkür ederim.", "no_speech_prob": 0.1, "avg_logprob": -0.4}],
+        "",
+    ),
     ("Altyazı M.K.", [{"text": "Altyazı M.K.", "no_speech_prob": 0.0, "avg_logprob": -0.4}], ""),
-    ("evet evet evet evet evet evet", [{"text": "evet evet evet evet evet evet", "no_speech_prob": 0.3,
-                                        "avg_logprob": -0.4, "compression_ratio": 3.1}], ""),
+    (
+        "evet evet evet evet evet evet",
+        [
+            {
+                "text": "evet evet evet evet evet evet",
+                "no_speech_prob": 0.3,
+                "avg_logprob": -0.4,
+                "compression_ratio": 3.1,
+            }
+        ],
+        "",
+    ),
     ("alo diyem kardeşim", [{"text": "alo diyem kardeşim", "no_speech_prob": 0.5, "avg_logprob": -1.3}], ""),
-    ("Selma kapıyı yavaşça itiyor.", [{"text": "Selma kapıyı yavaşça itiyor.", "no_speech_prob": 0.01, "avg_logprob": -0.2}],
-     "Selma kapıyı yavaşça itiyor."),
+    (
+        "Selma kapıyı yavaşça itiyor.",
+        [{"text": "Selma kapıyı yavaşça itiyor.", "no_speech_prob": 0.01, "avg_logprob": -0.2}],
+        "Selma kapıyı yavaşça itiyor.",
+    ),
 ]
 
 
@@ -90,10 +119,17 @@ def online(folder):
                 started = time.perf_counter()
                 try:
                     response = stt.http_client().post(
-                        stt.ENDPOINT, headers={"Authorization": f"Bearer {stt.api_key()}"},
+                        stt.ENDPOINT,
+                        headers={"Authorization": f"Bearer {stt.api_key()}"},
                         files={"file": (clip.name, clip.read_bytes(), "audio/wav")},
-                        data={"model": model, "language": "tr", "response_format": "verbose_json",
-                              "temperature": "0", **({"prompt": stt.build_prompt()} if use_prompt else {})})
+                        data={
+                            "model": model,
+                            "language": "tr",
+                            "response_format": "verbose_json",
+                            "temperature": "0",
+                            **({"prompt": stt.build_prompt()} if use_prompt else {}),
+                        },
+                    )
                     body = response.json()
                 except Exception as error:  # ölçüm aracı: hatayı yazıp sürdür
                     print("hata:", clip.name, type(error).__name__)
@@ -104,8 +140,10 @@ def online(folder):
                 time.sleep(6.5)  # ücretsiz plan: dakikada 10 istek
             if scores:
                 times.sort()
-                print(f"{model:28} {'evet' if use_prompt else 'hayır':7} {statistics.mean(scores):6.2%} "
-                      f"{statistics.median(times):10.0f} {times[int(len(times) * 0.95) - 1]:8.0f}")
+                print(
+                    f"{model:28} {'evet' if use_prompt else 'hayır':7} {statistics.mean(scores):6.2%} "
+                    f"{statistics.median(times):10.0f} {times[int(len(times) * 0.95) - 1]:8.0f}"
+                )
     return 0
 
 

@@ -1,10 +1,11 @@
 """DM başvurusu: veri bütünlüğü, arama, yalnız-DM erişimi, AI DM özeti.
 
-    A. veri      15 durum, 12 aksiyon, DC merdiveni 5..30, death save sayıları, tüm bölümler dolu
-    B. arama     AND araması, büyük/küçük harf yok sayılır
-    C. erişim    yalnız DM kimliği veri alır (oyuncu 403, yabancı 401); oyuncu durumunda başvuru yok
-    D. AI DM     özet istemde durur, sayı ya da DC içermez
+A. veri      15 durum, 12 aksiyon, DC merdiveni 5..30, death save sayıları, tüm bölümler dolu
+B. arama     AND araması, büyük/küçük harf yok sayılır
+C. erişim    yalnız DM kimliği veri alır (oyuncu 403, yabancı 401); oyuncu durumunda başvuru yok
+D. AI DM     özet istemde durur, sayı ya da DC içermez
 """
+
 import re
 import unittest
 from pathlib import Path
@@ -23,9 +24,26 @@ ORIGIN = {"origin": "http://localhost"}
 class DataTests(unittest.TestCase):
     def test_conditions_are_the_srd_fifteen(self):
         names = {c["name"] for c in srd_reference.CONDITIONS}
-        self.assertEqual(names, {"Blinded", "Charmed", "Deafened", "Exhaustion", "Frightened", "Grappled",
-                                 "Incapacitated", "Invisible", "Paralyzed", "Petrified", "Poisoned", "Prone",
-                                 "Restrained", "Stunned", "Unconscious"})
+        self.assertEqual(
+            names,
+            {
+                "Blinded",
+                "Charmed",
+                "Deafened",
+                "Exhaustion",
+                "Frightened",
+                "Grappled",
+                "Incapacitated",
+                "Invisible",
+                "Paralyzed",
+                "Petrified",
+                "Poisoned",
+                "Prone",
+                "Restrained",
+                "Stunned",
+                "Unconscious",
+            },
+        )
         self.assertTrue(all(c["lines"] and c["ai"] for c in srd_reference.CONDITIONS))
 
     def test_twelve_actions_and_dc_ladder(self):
@@ -84,8 +102,11 @@ class AccessTests(unittest.TestCase):
     def setUp(self):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        app = create_app(GameStore(Path(directory.name) / "ref.sqlite"),
-                         {"onur": "lead", "guest": "peer", "dm": "watch-desk"}, self_service=False)
+        app = create_app(
+            GameStore(Path(directory.name) / "ref.sqlite"),
+            {"onur": "lead", "guest": "peer", "dm": "watch-desk"},
+            self_service=False,
+        )
         self.clients = {}
         for name, code in (("host", "lead"), ("guest", "peer"), ("dm", "watch-desk"), ("stranger", None)):
             client = TestClient(app, base_url="http://localhost").__enter__()

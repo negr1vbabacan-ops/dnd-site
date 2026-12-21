@@ -12,8 +12,14 @@ from game_store import Scene
 
 class OllamaDMTests(unittest.TestCase):
     def turn(self, action):
-        return TurnContext("Bu duruma göre şu an ne yapılmalı?", Scene("vaelthar", "camp", "session", "alley"),
-                           action, False, AttackOdds(Fraction(1, 2), Fraction(1, 20)), ())
+        return TurnContext(
+            "Bu duruma göre şu an ne yapılmalı?",
+            Scene("vaelthar", "camp", "session", "alley"),
+            action,
+            False,
+            AttackOdds(Fraction(1, 2), Fraction(1, 20)),
+            (),
+        )
 
     def test_three_unexpected_plans_get_context_without_authorizing_attacks(self):
         plans = {
@@ -21,15 +27,25 @@ class OllamaDMTests(unittest.TestCase):
             "Feneri söndürüp dere yatağını dinliyorum.": "Karanlıkta dere yatağından boğuk bir çınlama geliyor.",
             "Darius'u halkı uyarmaya gönderip ana kapıyı açık tutmayı öneriyorum.": "Darius uyarıya razı, Selma ise kapının güvenliğini soruyor.",
         }
+
         def chat(request):
             context = json.loads(request["messages"][1]["content"])
             self.assertIn("Darius", request["messages"][0]["content"])
             self.assertEqual(context["question"], "Bu duruma göre şu an ne yapılmalı?")
             self.assertIsNone(context["attack_odds_for_dm"])
-            return {"message": {"content": json.dumps({
-                "narration": plans[context["player_action"]], "allow_attack": True,
-                "intent": context["intent"], "target_id": context["target_id"],
-            })}}
+            return {
+                "message": {
+                    "content": json.dumps(
+                        {
+                            "narration": plans[context["player_action"]],
+                            "allow_attack": True,
+                            "intent": context["intent"],
+                            "target_id": context["target_id"],
+                        }
+                    )
+                }
+            }
+
         decide = make_dm("test-model", chat)
         for action, reply in plans.items():
             with self.subTest(action=action):
@@ -44,27 +60,48 @@ class OllamaDMTests(unittest.TestCase):
                 decide(self.turn("Hedefe saldırıyorum"))
 
     def test_spoken_turn_keeps_addressee_as_context_and_table_reply_has_no_action(self):
-        turn = replace(self.turn("Orayı bi daha anlatır mısın?"), spoken=True, player="onur",
-                       recent_dialogue=(("onur", "Darius, ipi nerede buldun?"), ("dm", "Darius ipi gösteriyor.")))
+        turn = replace(
+            self.turn("Orayı bi daha anlatır mısın?"),
+            spoken=True,
+            player="onur",
+            recent_dialogue=(("onur", "Darius, ipi nerede buldun?"), ("dm", "Darius ipi gösteriyor.")),
+        )
+
         def chat(request):
             context = json.loads(request["messages"][1]["content"])
             self.assertEqual(context["previous_explicit_addressee"], "companion_darius")
-            return {"message": {"content": json.dumps({
-                "narration": "Darius ipin yerini gösterdi.", "intent": "out_of_character",
-                "target_id": None, "allow_attack": False, "adventure_move": "signal",
-            })}}
+            return {
+                "message": {
+                    "content": json.dumps(
+                        {
+                            "narration": "Darius ipin yerini gösterdi.",
+                            "intent": "out_of_character",
+                            "target_id": None,
+                            "allow_attack": False,
+                            "adventure_move": "signal",
+                        }
+                    )
+                }
+            }
+
         result = make_dm("test", chat)(turn)
         self.assertFalse(result.allow_attack)
         self.assertIsNone(result.adventure_move)
 
     def test_spoken_question_asks_before_assigning_an_unaddressed_npc(self):
-        for text in ("Bunu nasıl çözüyorsunuz, biraz açar mısın?", "Çanı niye tutmuyor, biraz anlatır mısın?", "Şey, biz dereye..."):
+        for text in (
+            "Bunu nasıl çözüyorsunuz, biraz açar mısın?",
+            "Çanı niye tutmuyor, biraz anlatır mısın?",
+            "Şey, biz dereye...",
+        ):
             turn = replace(self.turn(text), spoken=True, player="onur")
             for kind, target in (("question", "companion_darius"), ("out_of_character", None)):
                 with self.subTest(text=text, kind=kind):
                     reply = {
                         "narration": "Darius öne eğiliyor. “Düğümü ben çözerim.”",
-                        "intent": kind, "target_id": target, "allow_attack": False,
+                        "intent": kind,
+                        "target_id": target,
+                        "allow_attack": False,
                     }
                     decision = make_dm("fixture", lambda _: {"message": {"content": json.dumps(reply)}})(turn)
                     self.assertTrue(decision.narration.endswith("?"))
@@ -90,8 +127,12 @@ class OllamaDMTests(unittest.TestCase):
 
         def chat(request):
             self.assertNotIn("Oyuncuyu duyduğunu", request["messages"][0]["content"])
-            reply = {"narration": "Geçitten suyun sesi geliyor.", "intent": "out_of_character",
-                     "target_id": None, "allow_attack": False}
+            reply = {
+                "narration": "Geçitten suyun sesi geliyor.",
+                "intent": "out_of_character",
+                "target_id": None,
+                "allow_attack": False,
+            }
             return {"message": {"content": json.dumps(reply)}}
 
         self.assertEqual(make_dm("fixture", chat)(turn).narration, "Geçitten suyun sesi geliyor.")
@@ -101,10 +142,18 @@ class OllamaDMTests(unittest.TestCase):
 
         def chat(request):
             captured.append(json.loads(request["messages"][1]["content"]))
-            return {"message": {"content": json.dumps({
-                "narration": "İçeride bir yolcu var.", "intent": "question",
-                "target_id": None, "allow_attack": False,
-            })}}
+            return {
+                "message": {
+                    "content": json.dumps(
+                        {
+                            "narration": "İçeride bir yolcu var.",
+                            "intent": "question",
+                            "target_id": None,
+                            "allow_attack": False,
+                        }
+                    )
+                }
+            }
 
         decide = make_dm("fixture", chat)
         decide(replace(self.turn("Anlatıcı, içerideki ses kime ait?"), spoken=True))
@@ -123,11 +172,10 @@ class OllamaDMTests(unittest.TestCase):
     def test_clarification_does_not_repeat_the_same_sentence_in_a_row(self):
         said = []
         for _ in range(4):
-            turn = replace(self.turn("Sonday."), spoken=True,
-                           recent_dialogue=tuple(("dm", line) for line in said))
+            turn = replace(self.turn("Sonday."), spoken=True, recent_dialogue=tuple(("dm", line) for line in said))
             said.append(make_dm("test", lambda _: {"message": {"content": "{}"}})(turn).narration)
         self.assertEqual(len(set(said[:3])), 3, said)
-        self.assertEqual(said[3], said[2])   # hepsi söylendiyse en yol gösterici olan kalır
+        self.assertEqual(said[3], said[2])  # hepsi söylendiyse en yol gösterici olan kalır
         self.assertIn("masa dışı", said[2].lower())
 
     def test_bystander_may_react_to_scene_without_becoming_defender(self):
@@ -136,6 +184,7 @@ class OllamaDMTests(unittest.TestCase):
             return make_dm("fixture", lambda _: {"message": {"content": json.dumps(reply)}})(
                 self.turn("Hayduda saldırıyorum.")
             )
+
         safe = decision("Haydut bıçağını sıkıca kavrıyor. Selma yükselen suya doğru bir adım atıyor.")
         self.assertTrue(safe.allow_attack)
         self.assertEqual(safe.target_id, "opponent_bandit")
@@ -154,12 +203,21 @@ class OllamaDMTests(unittest.TestCase):
 
     def test_closed_or_fallen_npc_cannot_speak_in_model_narration(self):
         captured = []
+
         def chat(payload):
             captured.append(json.loads(payload["messages"][1]["content"]))
-            return {"message": {"content": json.dumps({
-                "narration": 'Selma "Buradayım." diye sesleniyor.',
-                "intent": "action", "target_id": None, "allow_attack": False,
-            })}}
+            return {
+                "message": {
+                    "content": json.dumps(
+                        {
+                            "narration": 'Selma "Buradayım." diye sesleniyor.',
+                            "intent": "action",
+                            "target_id": None,
+                            "allow_attack": False,
+                        }
+                    )
+                }
+            }
 
         turn = replace(
             self.turn("Etrafa bakıyorum."),
@@ -193,6 +251,7 @@ class OllamaDMTests(unittest.TestCase):
 
     def test_uncommitted_hedged_action_never_commits_adventure_move(self):
         from adventure import StoryState
+
         reply = {
             "narration": "Çanın ipi rüzgârda hafifçe sallanıyor.",
             "intent": "action",
@@ -217,19 +276,27 @@ class OllamaDMTests(unittest.TestCase):
                 "allow_attack": True,
             }
             with self.subTest(action=action):
-                decision = make_dm("fixture", lambda _: {"message": {"content": json.dumps(reply)}})(
-                    self.turn(action)
-                )
+                decision = make_dm("fixture", lambda _: {"message": {"content": json.dumps(reply)}})(self.turn(action))
                 self.assertFalse(decision.allow_attack)
 
     def test_v4_public_context_strips_dm_only_keys_and_leaks(self):
         captured = []
+
         def chat(payload):
             captured.append(json.loads(payload["messages"][1]["content"]))
-            return {"message": {"content": json.dumps({
-                "narration": "Sis rıhtım taşlarının arasından yükseliyor.",
-                "intent": "action", "target_id": None, "allow_attack": False,
-            })}}
+            return {
+                "message": {
+                    "content": json.dumps(
+                        {
+                            "narration": "Sis rıhtım taşlarının arasından yükseliyor.",
+                            "intent": "action",
+                            "target_id": None,
+                            "allow_attack": False,
+                        }
+                    )
+                }
+            }
+
         dirty_ctx = {
             "site": "Korvath",
             "notes": {"dm": "Gizli not"},
@@ -258,12 +325,22 @@ class OllamaDMTests(unittest.TestCase):
 
     def test_stale_previous_addressee_dropped_when_npc_closed_or_fallen(self):
         captured = []
+
         def chat(payload):
             captured.append(json.loads(payload["messages"][1]["content"]))
-            return {"message": {"content": json.dumps({
-                "narration": "Geçitte yalnızca suyun sesi yankılanıyor.",
-                "intent": "question", "target_id": None, "allow_attack": False,
-            })}}
+            return {
+                "message": {
+                    "content": json.dumps(
+                        {
+                            "narration": "Geçitte yalnızca suyun sesi yankılanıyor.",
+                            "intent": "question",
+                            "target_id": None,
+                            "allow_attack": False,
+                        }
+                    )
+                }
+            }
+
         turn = replace(
             self.turn("Peki şimdi ne olacak?"),
             spoken=True,
@@ -282,9 +359,7 @@ class OllamaDMTests(unittest.TestCase):
             "allow_attack": False,
         }
         with self.assertRaises(ModelUnavailable):
-            make_dm("fixture", lambda _: {"message": {"content": json.dumps(reply)}})(
-                self.turn("Etrafa bakıyorum.")
-            )
+            make_dm("fixture", lambda _: {"message": {"content": json.dumps(reply)}})(self.turn("Etrafa bakıyorum."))
 
     def test_model_cannot_target_closed_or_fallen_npc_when_player_omits_target(self):
         reply = {

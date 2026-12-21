@@ -56,12 +56,12 @@ def normalized_wav(audio: bytes) -> bytes:
         return audio
     position = 12
     while position + 8 <= len(audio):
-        chunk = audio[position:position + 4]
-        size = struct.unpack("<I", audio[position + 4:position + 8])[0]
+        chunk = audio[position : position + 4]
+        size = struct.unpack("<I", audio[position + 4 : position + 8])[0]
         if chunk == b"data":
-            body = audio[position + 8:]
-            fixed = bytearray(audio[:position + 8])
-            fixed[position + 4:position + 8] = struct.pack("<I", len(body))
+            body = audio[position + 8 :]
+            fixed = bytearray(audio[: position + 8])
+            fixed[position + 4 : position + 8] = struct.pack("<I", len(body))
             fixed.extend(body)
             fixed[4:8] = struct.pack("<I", len(fixed) - 8)
             return bytes(fixed)
@@ -74,8 +74,7 @@ class FishVoice:
         self.retry_after = 0
 
     async def synthesize(self, segments):
-        if (datetime.now(UTC).date() > FREE_THROUGH
-                or monotonic() < self.retry_after):
+        if datetime.now(UTC).date() > FREE_THROUGH or monotonic() < self.retry_after:
             return None
         # The key alone is enough: the operator attestation flag is optional because
         # the request is pinned to the free model and the API itself refuses a paid
@@ -89,8 +88,10 @@ class FishVoice:
             voices = {}
         if not isinstance(voices, dict):
             voices = {}
-        refs = [voices.get(segment[0], profile(segment[0]).get("fish_voice", "").removeprefix(PUBLIC_MODEL_ENDPOINT))
-                for segment in segments]
+        refs = [
+            voices.get(segment[0], profile(segment[0]).get("fish_voice", "").removeprefix(PUBLIC_MODEL_ENDPOINT))
+            for segment in segments
+        ]
         # A missing or stale reference id must not disable the provider: the free
         # model also speaks with its own default voice when no reference is sent.
         if any(not isinstance(ref, str) or not re.fullmatch(r"[a-f0-9]{32}", ref) for ref in refs):
@@ -125,8 +126,9 @@ class FishVoice:
 
     async def _request(self, key, body):
         async with httpx.AsyncClient(trust_env=False, follow_redirects=False) as client:
-            async with client.stream("POST", ENDPOINT, headers={"Authorization": f"Bearer {key}", "model": FREE_MODEL},
-                                     json=body) as result:
+            async with client.stream(
+                "POST", ENDPOINT, headers={"Authorization": f"Bearer {key}", "model": FREE_MODEL}, json=body
+            ) as result:
                 result.raise_for_status()
                 audio = bytearray()
                 async for chunk in result.aiter_bytes():
@@ -137,4 +139,3 @@ class FishVoice:
         if not playable_wav(audio):
             raise ValueError("Invalid voice response")
         return audio
-

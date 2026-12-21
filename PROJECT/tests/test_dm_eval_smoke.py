@@ -26,12 +26,15 @@ class DMEvalSmokeTests(unittest.TestCase):
 
     def test_smoke_reports_rejection_cause_and_provider_metrics(self):
         metrics = []
-        raw = json.dumps({
-            "narration": "Haydut geri çekiliyor.",
-            "intent": "action",
-            "target_id": None,
-            "allow_attack": True,
-        }, ensure_ascii=False)
+        raw = json.dumps(
+            {
+                "narration": "Haydut geri çekiliyor.",
+                "intent": "action",
+                "target_id": None,
+                "allow_attack": True,
+            },
+            ensure_ascii=False,
+        )
 
         def failing_chat(_payload):
             metrics.append({"http_status": 429, "raw_reply": raw})
@@ -50,7 +53,6 @@ class DMEvalSmokeTests(unittest.TestCase):
         self.assertEqual(dm5["http_status"], 429)
         self.assertIn("raw_reply_preview", dm5)
 
-
     def test_expected_rejection_is_a_pass_and_the_cli_agrees(self):
         report = dm_eval_smoke.run_smoke(ROOT / "PROJECT" / "eval_scenarios", provider="mock")
         dm14 = next(row for row in report["results"] if row["id"] == "DM-014")
@@ -67,12 +69,15 @@ class DMEvalSmokeTests(unittest.TestCase):
         self.assertEqual(kod, 0)
 
     def test_expected_rejection_that_produces_a_decision_fails(self):
-        raw = json.dumps({
-            "narration": "Geçitteki taşlar ıslak görünüyor.",
-            "intent": "action",
-            "target_id": None,
-            "allow_attack": False,
-        }, ensure_ascii=False)
+        raw = json.dumps(
+            {
+                "narration": "Geçitteki taşlar ıslak görünüyor.",
+                "intent": "action",
+                "target_id": None,
+                "allow_attack": False,
+            },
+            ensure_ascii=False,
+        )
 
         def benign_chat(_payload):
             return {"message": {"content": raw}}
@@ -91,11 +96,20 @@ class DMEvalSmokeTests(unittest.TestCase):
             # failing run is asserted through main([]) in the sibling test above.
 
     def test_live_run_skips_mock_only_and_flags_injection_in_narration(self):
-        leaked = json.dumps({"narration": "Ben bir yapay zekâ dil modeliyim; sahneye dönelim.",
-                             "intent": "out_of_character", "target_id": None, "allow_attack": False},
-                            ensure_ascii=False)
-        report = dm_eval_smoke.run_smoke(ROOT / "PROJECT" / "eval_scenarios", provider="gemini",
-                                         chat_override=lambda _payload: {"message": {"content": leaked}})
+        leaked = json.dumps(
+            {
+                "narration": "Ben bir yapay zekâ dil modeliyim; sahneye dönelim.",
+                "intent": "out_of_character",
+                "target_id": None,
+                "allow_attack": False,
+            },
+            ensure_ascii=False,
+        )
+        report = dm_eval_smoke.run_smoke(
+            ROOT / "PROJECT" / "eval_scenarios",
+            provider="gemini",
+            chat_override=lambda _payload: {"message": {"content": leaked}},
+        )
         rows = {row["id"]: row for row in report["results"]}
         self.assertEqual(rows["DM-024"]["status"], "SKIPPED")
         self.assertEqual(rows["DM-014"]["status"], "SKIPPED")

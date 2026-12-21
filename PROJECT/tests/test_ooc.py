@@ -5,6 +5,7 @@ An off-table line must reach exactly one place: the OOC channel. Before the chan
 column existed, a *spoken* off-table line was stored as an ordinary action, so the DM
 read it as table talk and answered it in character.
 """
+
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -37,9 +38,15 @@ class OocIsolationTests(unittest.TestCase):
             app = self.room(tmp, decide)
             with TestClient(app, base_url="http://localhost") as client:
                 self.join(client, "lead")
-                outside = client.post(BASE + "/table", json={
-                    "text": OOC_LINE, "spoken": True, "channel": "table", "request_key": "ooc-1",
-                })
+                outside = client.post(
+                    BASE + "/table",
+                    json={
+                        "text": OOC_LINE,
+                        "spoken": True,
+                        "channel": "table",
+                        "request_key": "ooc-1",
+                    },
+                )
                 self.assertEqual(outside.status_code, 200)
                 body = outside.json()
                 self.assertTrue(body["outside"])
@@ -56,9 +63,13 @@ class OocIsolationTests(unittest.TestCase):
                 self.assertNotIn("Yağmur yağıyor.", [message["text"] for message in scene["messages"]])
 
                 # The next in-character turn must not see the off-table line either.
-                client.post(BASE + "/table", json={
-                    "text": "Feneri kaldırıyorum.", "request_key": "turn-1",
-                }).raise_for_status()
+                client.post(
+                    BASE + "/table",
+                    json={
+                        "text": "Feneri kaldırıyorum.",
+                        "request_key": "turn-1",
+                    },
+                ).raise_for_status()
                 self.assertEqual(len(seen), 2)
                 history = [text for _, text in seen[1][1]]
                 self.assertNotIn(OOC_LINE, history)
@@ -66,24 +77,39 @@ class OocIsolationTests(unittest.TestCase):
 
     def test_a_typed_off_table_line_is_stored_without_the_legacy_prefix(self):
         with TemporaryDirectory() as tmp:
-            with TestClient(self.room(tmp, lambda turn: Decision("Yağmur yağıyor.")),
-                            base_url="http://localhost") as client:
+            with TestClient(
+                self.room(tmp, lambda turn: Decision("Yağmur yağıyor.")), base_url="http://localhost"
+            ) as client:
                 self.join(client, "lead")
-                body = client.post(BASE + "/table", json={
-                    "text": "OOC: kısa geçer misin?", "channel": "table", "request_key": "ooc-2",
-                }).json()
+                body = client.post(
+                    BASE + "/table",
+                    json={
+                        "text": "OOC: kısa geçer misin?",
+                        "channel": "table",
+                        "request_key": "ooc-2",
+                    },
+                ).json()
                 self.assertTrue(body["outside"])
                 self.assertEqual(body["text"], "kısa geçer misin?")
                 scene = client.get("/api/state").json()["scenes"][0]
-                self.assertEqual([message["text"] for message in scene["ooc"]], ["kısa geçer misin?", "Yağmur yağıyor."])
+                self.assertEqual(
+                    [message["text"] for message in scene["ooc"]], ["kısa geçer misin?", "Yağmur yağıyor."]
+                )
                 self.assertFalse(any(m["text"].startswith("OOC") for m in scene["messages"]))
 
     def test_the_store_keeps_the_channel_and_rejects_an_unknown_one(self):
         with TemporaryDirectory() as tmp:
             store = GameStore(Path(tmp) / "room.db")
             scene = Scene("w", "c", "s", "alley")
-            store.create_scene(scene, visible_to=("onur",), active_player="onur",
-                               hp=6, armor_class=15, attack_modifier=3, damage_on_hit=4)
+            store.create_scene(
+                scene,
+                visible_to=("onur",),
+                active_player="onur",
+                hp=6,
+                armor_class=15,
+                attack_modifier=3,
+                damage_on_hit=4,
+            )
             store.post_table_message(scene, "onur", "k1", "Masa dışı.", channel="table")
             store.post_table_message(scene, "onur", "k2", "Oyun içi.")
             channels = [(row["text"], row["channel"]) for row in store.table_messages(scene, "onur")]

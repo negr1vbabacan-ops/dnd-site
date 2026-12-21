@@ -1,16 +1,54 @@
 """check_asset_register: kayıtsız varlık ve lisanssız bağımlılık yakalama."""
+
 import json
 import unittest
 
 import check_asset_register as car
 
-REG = {"varliklar": [
-    {"id": "a", "kategori": "font", "ad": "A", "kayit_tarihi": "2026-12-21", "kaynak_url": "u", "yaratici": "x",
-     "lisans": "OFL-1.1", "ticari_kullanim": "evet", "atif_gerekli": "evet", "dosyalar": ["fonts/*.woff2"], "durum": "tamam"},
-    {"id": "p", "kategori": "dependency", "ad": "fastapi", "kayit_tarihi": "2026-12-21", "kaynak_url": "u", "yaratici": "x",
-     "lisans": "MIT", "ticari_kullanim": "evet", "atif_gerekli": "hayir", "dosyalar": [], "durum": "tamam", "paket": "fastapi"},
-    {"id": "m", "kategori": "model", "ad": "M", "kayit_tarihi": "2026-12-21", "kaynak_url": "u", "yaratici": "x",
-     "lisans": "CPML", "ticari_kullanim": "hayir", "atif_gerekli": "evet", "dosyalar": [], "durum": "sorunlu"}]}
+REG = {
+    "varliklar": [
+        {
+            "id": "a",
+            "kategori": "font",
+            "ad": "A",
+            "kayit_tarihi": "2026-12-21",
+            "kaynak_url": "u",
+            "yaratici": "x",
+            "lisans": "OFL-1.1",
+            "ticari_kullanim": "evet",
+            "atif_gerekli": "evet",
+            "dosyalar": ["fonts/*.woff2"],
+            "durum": "tamam",
+        },
+        {
+            "id": "p",
+            "kategori": "dependency",
+            "ad": "fastapi",
+            "kayit_tarihi": "2026-12-21",
+            "kaynak_url": "u",
+            "yaratici": "x",
+            "lisans": "MIT",
+            "ticari_kullanim": "evet",
+            "atif_gerekli": "hayir",
+            "dosyalar": [],
+            "durum": "tamam",
+            "paket": "fastapi",
+        },
+        {
+            "id": "m",
+            "kategori": "model",
+            "ad": "M",
+            "kayit_tarihi": "2026-12-21",
+            "kaynak_url": "u",
+            "yaratici": "x",
+            "lisans": "CPML",
+            "ticari_kullanim": "hayir",
+            "atif_gerekli": "evet",
+            "dosyalar": [],
+            "durum": "sorunlu",
+        },
+    ]
+}
 
 
 class AssetRegisterTests(unittest.TestCase):

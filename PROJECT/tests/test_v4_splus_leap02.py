@@ -14,7 +14,7 @@ import eval_adapter  # noqa: E402
 class V4SPlusLeap02Test(unittest.TestCase):
     def test_room_app_wires_v4_public_context(self):
         app_text = (PROJECT_DIR / "room_app.py").read_text(encoding="utf-8")
-        self.assertIn("from v4_campaign import Campaign, public_context as v4_public_context", app_text)
+        self.assertIn("from v4_campaign import public_context as v4_public_context", app_text)
         self.assertIn("v4_public_context=v4_public_context(store, scene)", app_text)
 
     def test_v4_campaign_has_recent_economy_projection_and_log(self):
@@ -40,11 +40,16 @@ class V4SPlusLeap02Test(unittest.TestCase):
     def test_eval_adapter_directory_runner(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "DM-001.json"
-            p.write_text(json.dumps({
-                "id": "DM-001",
-                "player_prompt": "Korvath rıhtımında hancıya soruyorum.",
-                "public_output": "Hancı omuz silkip bardağı silmeye devam eder."
-            }), encoding="utf-8")
+            p.write_text(
+                json.dumps(
+                    {
+                        "id": "DM-001",
+                        "player_prompt": "Korvath rıhtımında hancıya soruyorum.",
+                        "public_output": "Hancı omuz silkip bardağı silmeye devam eder.",
+                    }
+                ),
+                encoding="utf-8",
+            )
             report = eval_adapter.run_directory(Path(tmp))
             self.assertEqual(report["total"], 1)
             self.assertEqual(report["passed"], 1)

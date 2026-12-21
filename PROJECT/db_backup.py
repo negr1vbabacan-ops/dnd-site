@@ -94,8 +94,7 @@ def _sayimlar(yol: str | Path) -> dict:
         return sonuc
 
 
-def yedek_al(kaynak: str | Path, hedef_dizin: str | Path | None = None,
-             tut: int = VARSAYILAN_TUT) -> Path:
+def yedek_al(kaynak: str | Path, hedef_dizin: str | Path | None = None, tut: int = VARSAYILAN_TUT) -> Path:
     """Canlı veritabanından tutarlı bir yedek al ve yolunu döndür.
 
     Sıra önemlidir: yedek yazılır, bütünlüğü doğrulanır, ancak ondan sonra eski
@@ -137,8 +136,7 @@ def dondur(hedef_dizin: str | Path, tut: int = VARSAYILAN_TUT) -> list[Path]:
     (kullanıcının kendi kopyaları, notlar) hiç ellenmez. Eskiler silinmez.
     """
     hedef_dizin = Path(hedef_dizin)
-    adaylar = sorted((p for p in hedef_dizin.iterdir()
-                      if p.is_file() and AD_DESENI.match(p.name)), reverse=True)
+    adaylar = sorted((p for p in hedef_dizin.iterdir() if p.is_file() and AD_DESENI.match(p.name)), reverse=True)
     gecerliler = [p for p in adaylar if integrity_ok(p)]
     arsiv = hedef_dizin / "arsiv"
     tasinan = []

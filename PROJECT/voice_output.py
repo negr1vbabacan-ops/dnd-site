@@ -32,17 +32,36 @@ GEMINI_VOICE_ALIASES = {"brian": "algenib"}
 # The full prebuilt Gemini TTS catalog (30 voices). An NPC may be given any of them by
 # name; anything else is rejected so a typo can never reach the provider.
 GEMINI_CATALOG = {
-    "zephyr": ("Zephyr", "Parlak"), "puck": ("Puck", "Neşeli"), "charon": ("Charon", "Bilgilendirici"),
-    "kore": ("Kore", "Kararlı"), "fenrir": ("Fenrir", "Coşkulu"), "leda": ("Leda", "Genç"),
-    "orus": ("Orus", "Sağlam"), "aoede": ("Aoede", "Esintili"), "callirrhoe": ("Callirrhoe", "Rahat"),
-    "autonoe": ("Autonoe", "Berrak ve parlak"), "enceladus": ("Enceladus", "Nefesli"),
-    "iapetus": ("Iapetus", "Net"), "umbriel": ("Umbriel", "Rahat"), "algieba": ("Algieba", "Pürüzsüz"),
-    "despina": ("Despina", "Pürüzsüz"), "erinome": ("Erinome", "Net"), "algenib": ("Algenib", "Kısık"),
-    "rasalgethi": ("Rasalgethi", "Bilgilendirici"), "laomedeia": ("Laomedeia", "Neşeli"),
-    "achernar": ("Achernar", "Yumuşak"), "alnilam": ("Alnilam", "Kararlı"), "schedar": ("Schedar", "Dengeli"),
-    "gacrux": ("Gacrux", "Olgun"), "pulcherrima": ("Pulcherrima", "Dobra"), "achird": ("Achird", "Dostça"),
-    "zubenelgenubi": ("Zubenelgenubi", "Gündelik"), "vindemiatrix": ("Vindemiatrix", "Nazik"),
-    "sadachbia": ("Sadachbia", "Canlı"), "sadaltager": ("Sadaltager", "Bilgili"), "sulafat": ("Sulafat", "Sıcak"),
+    "zephyr": ("Zephyr", "Parlak"),
+    "puck": ("Puck", "Neşeli"),
+    "charon": ("Charon", "Bilgilendirici"),
+    "kore": ("Kore", "Kararlı"),
+    "fenrir": ("Fenrir", "Coşkulu"),
+    "leda": ("Leda", "Genç"),
+    "orus": ("Orus", "Sağlam"),
+    "aoede": ("Aoede", "Esintili"),
+    "callirrhoe": ("Callirrhoe", "Rahat"),
+    "autonoe": ("Autonoe", "Berrak ve parlak"),
+    "enceladus": ("Enceladus", "Nefesli"),
+    "iapetus": ("Iapetus", "Net"),
+    "umbriel": ("Umbriel", "Rahat"),
+    "algieba": ("Algieba", "Pürüzsüz"),
+    "despina": ("Despina", "Pürüzsüz"),
+    "erinome": ("Erinome", "Net"),
+    "algenib": ("Algenib", "Kısık"),
+    "rasalgethi": ("Rasalgethi", "Bilgilendirici"),
+    "laomedeia": ("Laomedeia", "Neşeli"),
+    "achernar": ("Achernar", "Yumuşak"),
+    "alnilam": ("Alnilam", "Kararlı"),
+    "schedar": ("Schedar", "Dengeli"),
+    "gacrux": ("Gacrux", "Olgun"),
+    "pulcherrima": ("Pulcherrima", "Dobra"),
+    "achird": ("Achird", "Dostça"),
+    "zubenelgenubi": ("Zubenelgenubi", "Gündelik"),
+    "vindemiatrix": ("Vindemiatrix", "Nazik"),
+    "sadachbia": ("Sadachbia", "Canlı"),
+    "sadaltager": ("Sadaltager", "Bilgili"),
+    "sulafat": ("Sulafat", "Sıcak"),
 }
 AUTO_VOICE = "auto"
 QUOTE = re.compile(r'“([^”]+)”|"([^"]+)"|«([^»]+)»')
@@ -174,7 +193,7 @@ def voice_segments(text: str, scene_id: str, *, directed=False):
     segments = []
     start = 0
     for quote in QUOTE.finditer(text):
-        narration = text[start:quote.start()]
+        narration = text[start : quote.start()]
         # Only use a single attribution from the immediately preceding clause.
         clause = re.split(r"[.!?;\n]", narration)[-1]
         mentions = entity_mentions(clause, cast)
@@ -211,8 +230,7 @@ def delivery(actor: str, mood=""):
     _, direction, rate, pitch = change
     base_direction = style.get("direction")
     combined = f"{base_direction}, {direction}" if base_direction and base_direction != direction else direction
-    return {**style, "direction": combined, "rate": style.get("rate", 0) + rate,
-            "pitch": style.get("pitch", 0) + pitch}
+    return {**style, "direction": combined, "rate": style.get("rate", 0) + rate, "pitch": style.get("pitch", 0) + pitch}
 
 
 def _ssml(segments, voice_name):
@@ -220,12 +238,14 @@ def _ssml(segments, voice_name):
     for actor, line, *mood in segments:
         style = delivery(actor, *mood)
         parts.append(
-            f'<prosody rate="{style.get("rate", 0):+d}%" pitch="{style.get("pitch", 0):+d}%">'
-            f'{escape(line)}</prosody>'
+            f'<prosody rate="{style.get("rate", 0):+d}%" pitch="{style.get("pitch", 0):+d}%">{escape(line)}</prosody>'
         )
-    return ('<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="tr-TR">'
-            f'<voice name="{escape(voice_name, {chr(34): "&quot;"})}">'
-            + '<break time="75ms"/>'.join(parts) + '</voice></speak>')
+    return (
+        '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="tr-TR">'
+        f'<voice name="{escape(voice_name, {chr(34): "&quot;"})}">'
+        + '<break time="75ms"/>'.join(parts)
+        + '</voice></speak>'
+    )
 
 
 def split_voice_chunks(text: str, scene_id: str, *, directed: bool = True) -> list[tuple[str, tuple]]:
@@ -240,7 +260,7 @@ def split_voice_chunks(text: str, scene_id: str, *, directed: bool = True) -> li
     for seg in segments:
         actor, line, *mood = seg
         parts = [p.strip() for p in re.split(r'(?<=[.!?…])\s+', line.strip()) if p.strip()]
-        for part in (parts or [line.strip()]):
+        for part in parts or [line.strip()]:
             expanded.append((actor, part, *mood))
     chunks: list[list[tuple]] = []
     for item in expanded:
@@ -274,15 +294,16 @@ async def speak_turkish(text: str, segments=()) -> bytes:
     from winrt.windows.media.speechsynthesis import SpeechSynthesizer
     from winrt.windows.storage.streams import DataReader
 
-    voice = next((voice for voice in SpeechSynthesizer.all_voices
-                  if voice.language.lower().startswith("tr")), None)
+    voice = next((voice for voice in SpeechSynthesizer.all_voices if voice.language.lower().startswith("tr")), None)
     if voice is None:
         raise RuntimeError("No local Turkish voice")
     with SpeechSynthesizer() as synth:
         synth.voice = voice
-        operation = (synth.synthesize_ssml_to_stream_async(_ssml(segments, voice.display_name))
-                     if any(segment[0] != NARRATOR for segment in segments)
-                     else synth.synthesize_text_to_stream_async(text))
+        operation = (
+            synth.synthesize_ssml_to_stream_async(_ssml(segments, voice.display_name))
+            if any(segment[0] != NARRATOR for segment in segments)
+            else synth.synthesize_text_to_stream_async(text)
+        )
         with await operation as stream:
             with DataReader(stream.get_input_stream_at(0)) as reader:
                 size = await reader.load_async(stream.size)

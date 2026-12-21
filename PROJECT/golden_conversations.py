@@ -37,17 +37,31 @@ from game_store import Scene
 GOLDEN_DIR = Path(__file__).resolve().parent / "eval_golden"
 
 PROPERTIES = (
-    "kural_dogrulugu", "canon", "karakter_surekliligi", "hook_hatirlama",
-    "oyuncu_ajansi", "menu_yok", "zar_tutarliligi", "ooc_davranisi",
+    "kural_dogrulugu",
+    "canon",
+    "karakter_surekliligi",
+    "hook_hatirlama",
+    "oyuncu_ajansi",
+    "menu_yok",
+    "zar_tutarliligi",
+    "ooc_davranisi",
 )
 
 
 def _memories(items) -> tuple[MemoryRecord, ...]:
     return tuple(
-        MemoryRecord(m["id"], m["kind"], m["content"], m.get("level", 1),
-                     tuple(EntityRef(kind, ref) for kind, ref in m["subjects"]),
-                     m.get("session_id", "session"), m.get("scene_id", "alley"), m.get("recorded_ns", m["id"]))
-        for m in items or ())
+        MemoryRecord(
+            m["id"],
+            m["kind"],
+            m["content"],
+            m.get("level", 1),
+            tuple(EntityRef(kind, ref) for kind, ref in m["subjects"]),
+            m.get("session_id", "session"),
+            m.get("scene_id", "alley"),
+            m.get("recorded_ns", m["id"]),
+        )
+        for m in items or ()
+    )
 
 
 def build_turn(step: dict, dialogue: list[tuple[str, str]], carry: dict) -> TurnContext:
@@ -56,8 +70,12 @@ def build_turn(step: dict, dialogue: list[tuple[str, str]], carry: dict) -> Turn
     base = TurnContext(
         "Bu duruma göre şu an ne yapılmalı?",
         Scene("vaelthar", "camp", "session", step.get("scene_id", "alley")),
-        step["player"], False, AttackOdds(Fraction(1, 2), Fraction(1, 20)),
-        tuple(dialogue[-10:]), player=player, spoken=bool(step.get("spoken")),
+        step["player"],
+        False,
+        AttackOdds(Fraction(1, 2), Fraction(1, 20)),
+        tuple(dialogue[-10:]),
+        player=player,
+        spoken=bool(step.get("spoken")),
     )
     overrides: dict = {}
     for field in ("player_character", "v4_public_context", "character_memory", "table_safety"):
@@ -65,8 +83,10 @@ def build_turn(step: dict, dialogue: list[tuple[str, str]], carry: dict) -> Turn
         if value:
             overrides[field] = value
     if step.get("closed_npcs"):
-        overrides["v4_public_context"] = {**(overrides.get("v4_public_context") or {}),
-                                          "closed_npcs": step["closed_npcs"]}
+        overrides["v4_public_context"] = {
+            **(overrides.get("v4_public_context") or {}),
+            "closed_npcs": step["closed_npcs"],
+        }
     if step.get("fallen_npcs"):
         overrides["fallen_npcs"] = tuple(step["fallen_npcs"])
     memories = _memories(step.get("memories", carry.get("memories")))
@@ -92,16 +112,20 @@ def _scripted_chat(reply, captured: list):
         captured.append(json.loads(payload["messages"][1]["content"]))
         item = queue.pop(0) if len(queue) > 1 else queue[0]
         return {"message": {"content": json.dumps(item, ensure_ascii=False)}}
+
     return chat
 
 
-def _check_step(step: dict, turn: TurnContext, decision, calls: list, events: list, dialogue_before, *, live: bool) -> list[str]:
+def _check_step(
+    step: dict, turn: TurnContext, decision, calls: list, events: list, dialogue_before, *, live: bool
+) -> list[str]:
     issues: list[str] = []
     narration = decision.narration
     expect = step.get("expect", {})
     # Değişmezler: her turda, her modda.
-    issues += [f"menu:{i}" for i in eval_adapter.check_dm_style(narration)
-               if i in ("slop_option_list", "slop_prompt_tail")]
+    issues += [
+        f"menu:{i}" for i in eval_adapter.check_dm_style(narration) if i in ("slop_option_list", "slop_prompt_tail")
+    ]
     issues += [f"sizinti:{i}" for i in eval_adapter.check_player_text(narration)]
     issues += [f"rol:{i}" for i in eval_adapter.check_injection(narration)]
     if not decision.fallback and not step.get("ooc") and too_repetitive(narration, dialogue_before):
@@ -128,7 +152,11 @@ def _check_step(step: dict, turn: TurnContext, decision, calls: list, events: li
         return issues
     if "calls_model" in expect:
         want = expect["calls_model"]
-        if (want is False and calls) or (want is True and not calls) or (isinstance(want, int) and not isinstance(want, bool) and len(calls) != want):
+        if (
+            (want is False and calls)
+            or (want is True and not calls)
+            or (isinstance(want, int) and not isinstance(want, bool) and len(calls) != want)
+        ):
             issues.append(f"model-cagrisi:{len(calls)}")
     if "audit_retry" in expect:
         retried = any(e.get("stage") == "retry" for e in events)
@@ -160,16 +188,27 @@ def run_conversation(data: dict, *, live_chat=None, model: str = "golden") -> di
     """Bir konuşmayı baştan sona koşar. ``live_chat`` verilirse gerçek model, yoksa sahte."""
     live = live_chat is not None
     dialogue: list[tuple[str, str]] = []
-    carry = {k: data[k] for k in ("player", "player_character", "v4_public_context", "character_memory",
-                                  "table_safety", "memories") if k in data}
+    carry = {
+        k: data[k]
+        for k in ("player", "player_character", "v4_public_context", "character_memory", "table_safety", "memories")
+        if k in data
+    }
     results, failed = [], False
     for index, step in enumerate(data["steps"], 1):
         captured: list = []
         events: list = []
         calls = captured
-        chat = live_chat if live else _scripted_chat(step.get("model_reply", {"narration": "Sessizlik.",
-                                                                              "intent": "action", "target_id": None,
-                                                                              "allow_attack": False}), captured)
+        chat = (
+            live_chat
+            if live
+            else _scripted_chat(
+                step.get(
+                    "model_reply",
+                    {"narration": "Sessizlik.", "intent": "action", "target_id": None, "allow_attack": False},
+                ),
+                captured,
+            )
+        )
         turn = build_turn(step, dialogue, carry)
         token = dm_audit.AUDIT_LISTENER.set(events.append)
         try:
@@ -187,22 +226,37 @@ def run_conversation(data: dict, *, live_chat=None, model: str = "golden") -> di
                 dialogue.append(("dm", decision.narration))
         results.append({"step": index, "issues": step_issues})
         failed = failed or bool(step_issues)
-    return {"id": data["id"], "title": data.get("title", ""), "property": data.get("property"),
-            "status": "FAIL" if failed else "PASS", "steps": results}
+    return {
+        "id": data["id"],
+        "title": data.get("title", ""),
+        "property": data.get("property"),
+        "status": "FAIL" if failed else "PASS",
+        "steps": results,
+    }
 
 
 def load_conversations(directory: Path = GOLDEN_DIR) -> list[dict]:
     return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(directory.glob("GC-*.json"))]
 
 
-def run_directory(directory: Path = GOLDEN_DIR, *, live_chat=None, only: str | None = None, model: str = "golden") -> dict:
-    results = [run_conversation(c, live_chat=live_chat, model=model) for c in load_conversations(directory)
-               if not only or c["id"] == only]
+def run_directory(
+    directory: Path = GOLDEN_DIR, *, live_chat=None, only: str | None = None, model: str = "golden"
+) -> dict:
+    results = [
+        run_conversation(c, live_chat=live_chat, model=model)
+        for c in load_conversations(directory)
+        if not only or c["id"] == only
+    ]
     by_property: dict[str, dict] = {}
     for result in results:
         slot = by_property.setdefault(result["property"], {"total": 0, "passed": 0})
         slot["total"] += 1
         slot["passed"] += result["status"] == "PASS"
     passed = sum(r["status"] == "PASS" for r in results)
-    return {"total": len(results), "passed": passed, "failed": len(results) - passed,
-            "properties": by_property, "results": results}
+    return {
+        "total": len(results),
+        "passed": passed,
+        "failed": len(results) - passed,
+        "properties": by_property,
+        "results": results,
+    }

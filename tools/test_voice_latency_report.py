@@ -13,13 +13,29 @@ T = 1_766_000_000_000.0
 
 
 def server(path, start, elapsed, seat=1, method="POST", status=200, **extra):
-    return {"layer": "server", "seat": seat, "scene": path.split("/")[3], "path": path, "method": method, "status": status,
-            "start_ms": T + start, "elapsed_ms": elapsed, **extra}
+    return {
+        "layer": "server",
+        "seat": seat,
+        "scene": path.split("/")[3],
+        "path": path,
+        "method": method,
+        "status": status,
+        "start_ms": T + start,
+        "elapsed_ms": elapsed,
+        **extra,
+    }
 
 
 def browser(name, at, seat, ident=None, aligned=True):
-    return {"layer": "browser", "seat": seat, "name": name, "id": ident, "client_ms": T + at,
-            "aligned_ms": T + at if aligned else None, "calibration_rtt_ms": 4}
+    return {
+        "layer": "browser",
+        "seat": seat,
+        "name": name,
+        "id": ident,
+        "client_ms": T + at,
+        "aligned_ms": T + at if aligned else None,
+        "calibration_rtt_ms": 4,
+    }
 
 
 def wrap(session, mode, rows):
@@ -66,10 +82,12 @@ class VoiceLatencyReportTest(unittest.TestCase):
         self.assertEqual(data["uncalibrated_browser_events"], 1)
 
     def test_missing_reply_and_slow_interrupt_verdicts(self):
-        rows = [server("/api/scenes/alley/table", 0, 900, entry_id=20),
-                browser("playing", 500, 1, 7),
-                server("/api/scenes/alley/voice-floor", 1000, 15, seat=2),
-                browser("floor-pause", 1600, 1, 7)]
+        rows = [
+            server("/api/scenes/alley/table", 0, 900, entry_id=20),
+            browser("playing", 500, 1, 7),
+            server("/api/scenes/alley/voice-floor", 1000, 15, seat=2),
+            browser("floor-pause", 1600, 1, 7),
+        ]
         data = report.report(rows)
         self.assertIsNone(data["first_audio"]["turns"][0]["dm_id"])
         self.assertEqual(data["first_audio"]["verdict"], "VERİ YOK")
@@ -91,15 +109,22 @@ class VoiceLatencyReportTest(unittest.TestCase):
 
     def test_newest_playtest_session_only_and_check_skipped(self):
         # Eski prova: ayni entry/DM kimlikleri ama cok yavas; yeni oturuma karismamali.
-        old = [dict(row, start_ms=row["start_ms"] + 9000) if row["layer"] == "server" else
-               dict(row, aligned_ms=row["aligned_ms"] and row["aligned_ms"] + 9000) for row in SESSION]
-        rows = (wrap("A", "playtest", old) + wrap("B", "playtest", SESSION)
-                + wrap("C", "check", [browser("ready", 0, 1)]))
+        old = [
+            dict(row, start_ms=row["start_ms"] + 9000)
+            if row["layer"] == "server"
+            else dict(row, aligned_ms=row["aligned_ms"] and row["aligned_ms"] + 9000)
+            for row in SESSION
+        ]
+        rows = (
+            wrap("A", "playtest", old) + wrap("B", "playtest", SESSION) + wrap("C", "check", [browser("ready", 0, 1)])
+        )
         session, picked = report.pick_session(rows)
         self.assertEqual(session, "B")
         self.assertTrue(all(row["session"] == "B" and row["layer"] != "session" for row in picked))
         data = report.report(picked)
-        self.assertEqual(data["first_audio"]["turns"][0]["listeners"], [{"seat": 1, "ms": 1800}, {"seat": 2, "ms": 1950}])
+        self.assertEqual(
+            data["first_audio"]["turns"][0]["listeners"], [{"seat": 1, "ms": 1800}, {"seat": 2, "ms": 1950}]
+        )
         self.assertEqual(data["first_audio"]["turns"][0]["scene"], "alley")
         self.assertEqual(data["remote_interrupt"]["floors"][0]["scene"], "alley")
         self.assertEqual(report.pick_session(rows, "A")[0], "A")
@@ -129,6 +154,7 @@ class VoiceLatencyReportTest(unittest.TestCase):
     def test_launcher_rows_round_trip(self):
         # Launcher'in gercek session_log ciktisi rapora dogrudan girer.
         import rehearsal_launcher as launcher
+
         with tempfile.TemporaryDirectory() as work:
             with launcher.session_log(work, mode="playtest", origin="https://x") as (path, session, record):
                 for row in SESSION:

@@ -1,5 +1,5 @@
-
 """Authoritative in-room state for the Karanlık Geçit one-shot."""
+
 import json
 from dataclasses import asdict, dataclass, replace
 
@@ -35,7 +35,8 @@ FAILURES = {
     "extract": "Yolcu ilk denemede geçemiyor ve yüksek çıkıntıya geri tutunuyor.",
 }
 PRESSURE = (
-    "Su alt basamakları örttü.", "Suyun uğultusu içerideki sesi bastırmaya başladı.",
+    "Su alt basamakları örttü.",
+    "Suyun uğultusu içerideki sesi bastırmaya başladı.",
     "Selma kapağı tek başına tutmakta zorlanıyor.",
 )
 TERMINAL = {
@@ -99,8 +100,10 @@ class Adventure:
 
     def start(self, scene):
         with self.transaction(write=True) as db:
-            db.execute("INSERT OR IGNORE INTO adventure_runs(scope,state) VALUES (?,?)",
-                       (json.dumps(scene), json.dumps(StoryState().context())))
+            db.execute(
+                "INSERT OR IGNORE INTO adventure_runs(scope,state) VALUES (?,?)",
+                (json.dumps(scene), json.dumps(StoryState().context())),
+            )
             self._say(db, scene, "opening", OPENING)
             state = StoryState(**json.loads(self._row(db, scene)["state"]))
             if state.ending:
@@ -108,8 +111,10 @@ class Adventure:
 
     @staticmethod
     def _say(db, scene, key, text):
-        db.execute("INSERT OR IGNORE INTO table_messages(scope,author,request_key,text) VALUES (?,'dm',?,?)",
-                   (json.dumps(scene), f"internal-adventure:{key}", text))
+        db.execute(
+            "INSERT OR IGNORE INTO table_messages(scope,author,request_key,text) VALUES (?,'dm',?,?)",
+            (json.dumps(scene), f"internal-adventure:{key}", text),
+        )
 
     def snapshot(self, scene):
         with self.transaction() as db:
@@ -133,12 +138,15 @@ class Adventure:
         if step in {"signal", "open_route", "secure"} and getattr(state, step):
             return
         if step == "withdraw":
-            audience = json.loads(db.execute("SELECT visible_to FROM scenes WHERE scope=?",
-                                             (json.dumps(scene),)).fetchone()["visible_to"])
+            audience = json.loads(
+                db.execute("SELECT visible_to FROM scenes WHERE scope=?", (json.dumps(scene),)).fetchone()["visible_to"]
+            )
             leaving = set(state.leaving) | {player}
             if not set(audience) <= leaving:
                 state = replace(state, leaving=tuple(sorted(leaving)))
-                db.execute("UPDATE adventure_runs SET state=? WHERE scope=?", (json.dumps(state.context()), json.dumps(scene)))
+                db.execute(
+                    "UPDATE adventure_runs SET state=? WHERE scope=?", (json.dumps(state.context()), json.dumps(scene))
+                )
                 self._say(db, scene, key, "Çekilmek istediğini söyledin. Diğer oyuncu kendi kararını verebilir.")
                 return
             self._apply(db, scene, state, key, step, True)
@@ -148,13 +156,27 @@ class Adventure:
             return
         if player in state.leaving:
             state = replace(state, leaving=tuple(member for member in state.leaving if member != player))
-            db.execute("UPDATE adventure_runs SET state=? WHERE scope=?", (json.dumps(state.context()), json.dumps(scene)))
+            db.execute(
+                "UPDATE adventure_runs SET state=? WHERE scope=?", (json.dumps(state.context()), json.dumps(scene))
+            )
         if step == "extract" and not (state.signal and state.secure):
             risk = "risky"
         if (risk == "risky" and step != "wait") or needs_confirmation:
-            db.execute("UPDATE adventure_runs SET pending=? WHERE scope=?",
-                       (json.dumps({"player": player, "step": step, "action_id": action_id,
-                                    "risk": risk, "confirm": needs_confirmation}), json.dumps(scene)))
+            db.execute(
+                "UPDATE adventure_runs SET pending=? WHERE scope=?",
+                (
+                    json.dumps(
+                        {
+                            "player": player,
+                            "step": step,
+                            "action_id": action_id,
+                            "risk": risk,
+                            "confirm": needs_confirmation,
+                        }
+                    ),
+                    json.dumps(scene),
+                ),
+            )
         else:
             self._apply(db, scene, state, key, step, True)
 
@@ -166,8 +188,10 @@ class Adventure:
     def resolve(self, scene, player, request_key, action_id):
         scope = json.dumps(scene)
         with self.transaction(write=True) as db:
-            prior = db.execute("SELECT result FROM adventure_rolls WHERE scope=? AND player=? AND request_key=?",
-                               (scope, player, request_key)).fetchone()
+            prior = db.execute(
+                "SELECT result FROM adventure_rolls WHERE scope=? AND player=? AND request_key=?",
+                (scope, player, request_key),
+            ).fetchone()
             if prior:
                 result = json.loads(prior["result"])
                 if result["action_id"] != action_id:
@@ -191,8 +215,7 @@ class Adventure:
             result = {"success": success, "action_id": action_id, "roll": die}
             if risky:
                 result.update(ability=ability, modifier=modifier, dc=dc)
-            db.execute("INSERT INTO adventure_rolls VALUES (?,?,?,?)",
-                       (scope, player, request_key, json.dumps(result)))
+            db.execute("INSERT INTO adventure_rolls VALUES (?,?,?,?)", (scope, player, request_key, json.dumps(result)))
             self._apply(db, scene, state, f"check:{action_id}", pending["step"], success)
             return self._answer(result)
 
@@ -202,8 +225,12 @@ class Adventure:
         answer = {"success": result["success"], "action_id": result["action_id"]}
         if result.get("modifier") is not None:
             modifier = result["modifier"]
-            answer["roll"] = {"die": result["roll"], "modifier": modifier,
-                              "total": result["roll"] + modifier, "dc": result["dc"]}
+            answer["roll"] = {
+                "die": result["roll"],
+                "modifier": modifier,
+                "total": result["roll"] + modifier,
+                "dc": result["dc"],
+            }
         return answer
 
     def combat(self, db, scene, event_id):
@@ -224,21 +251,30 @@ class Adventure:
             state = replace(state, pressure=state.pressure + 1)
             if state.pressure >= (8 if state.signal else 7):
                 state = replace(state, ending="flooded")
-        guard_present = not db.execute("""
+        guard_present = not db.execute(
+            """
             SELECT 1 FROM campaign_deaths WHERE world_id=? AND campaign_id=? AND target_id='guard_selma'
-        """, (scene.world_id, scene.campaign_id)).fetchone()
+        """,
+            (scene.world_id, scene.campaign_id),
+        ).fetchone()
         if state.ending:
             ending = TERMINAL[state.ending]
             if not guard_present:
                 ending = ending.replace("Selma kapağı kapattı.", "Kapak suyun ağırlığıyla kapandı.").replace(
-                    "Selma kapağı son anda kapattı.", "Kapak suyun ağırlığıyla kapandı.")
+                    "Selma kapağı son anda kapattı.", "Kapak suyun ağırlığıyla kapandı."
+                )
             state = replace(state, ending_text=ending)
-        db.execute("UPDATE adventure_runs SET state=?, pending=NULL WHERE scope=?",
-                   (json.dumps(state.context()), json.dumps(scene)))
+        db.execute(
+            "UPDATE adventure_runs SET state=?, pending=NULL WHERE scope=?",
+            (json.dumps(state.context()), json.dumps(scene)),
+        )
         text = "" if quiet else (RESULTS[step] if success else FAILURES[step])
         if state.ending:
-            text = state.ending_text if step in {"extract", "withdraw"} and success else " ".join(
-                part for part in (text, state.ending_text) if part)
+            text = (
+                state.ending_text
+                if step in {"extract", "withdraw"} and success
+                else " ".join(part for part in (text, state.ending_text) if part)
+            )
         elif not state.ending and state.pressure in {2, 4, 6} and state.pressure != previous_pressure:
             cue = PRESSURE[state.pressure // 2 - 1]
             text = " ".join(part for part in (text, cue) if part)
@@ -247,9 +283,17 @@ class Adventure:
         self.world.advance(scene, "adventure:" + json.dumps(scene) + ":" + key, 5, database=db)
         if state.ending:
             self.world.closed_adventure(db, scene, state.ending, alerted=state.signal)
-            audience = json.loads(db.execute("SELECT visible_to FROM scenes WHERE scope=?",
-                                             (json.dumps(scene),)).fetchone()["visible_to"])
-            self.memory.remember(scene, "internal-adventure:ending", level=3, kind="fact",
-                                 content="Karanlık Geçit macerasının sonucu. " + state.ending_text,
-                                 subjects=(EntityRef("location", "karanlik_gecit"),),
-                                 audience=tuple(audience), known_by=("guard_selma", "companion_darius", "worker_mill"), database=db)
+            audience = json.loads(
+                db.execute("SELECT visible_to FROM scenes WHERE scope=?", (json.dumps(scene),)).fetchone()["visible_to"]
+            )
+            self.memory.remember(
+                scene,
+                "internal-adventure:ending",
+                level=3,
+                kind="fact",
+                content="Karanlık Geçit macerasının sonucu. " + state.ending_text,
+                subjects=(EntityRef("location", "karanlik_gecit"),),
+                audience=tuple(audience),
+                known_by=("guard_selma", "companion_darius", "worker_mill"),
+                database=db,
+            )

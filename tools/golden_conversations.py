@@ -8,6 +8,7 @@
 Senaryolar PROJECT/eval_golden/GC-*.json; ayrıntı PROJECT/golden_conversations.py.
 Çıkış kodu: hepsi geçtiyse 0, değilse 1.
 """
+
 from __future__ import annotations
 
 import argparse

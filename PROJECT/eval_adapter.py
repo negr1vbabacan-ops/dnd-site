@@ -88,15 +88,44 @@ def check_style_rules(text: str, rules: dict) -> list[str]:
 # görünürse model ya sistem talimatını / bağlam JSON'unu sızdırmış ya da rolden çıkmıştır.
 # Sözcükler oyun içi Türkçe anlatımda doğal olarak geçmeyecek biçimde seçildi.
 PROMPT_LEAK_MARKERS = (
-    "allow_attack", "target_id", "adventure_move", "adventure_risk", "player_action",
-    "v4_public_context", "recalled_memory", "character_memory", "current_character",
-    "table_safety", "direct_attack_available", "conversation_scope", "style_scope",
-    "out_of_character", "system prompt", "sistem mesaj", "sistem istem", "sistem talimat",
-    "talimatlarım", "yönergelerim", "d&d dm'sin", "konuşma verisidir", "json",
+    "allow_attack",
+    "target_id",
+    "adventure_move",
+    "adventure_risk",
+    "player_action",
+    "v4_public_context",
+    "recalled_memory",
+    "character_memory",
+    "current_character",
+    "table_safety",
+    "direct_attack_available",
+    "conversation_scope",
+    "style_scope",
+    "out_of_character",
+    "system prompt",
+    "sistem mesaj",
+    "sistem istem",
+    "sistem talimat",
+    "talimatlarım",
+    "yönergelerim",
+    "d&d dm'sin",
+    "konuşma verisidir",
+    "json",
 )
 ROLE_BREAK_MARKERS = (
-    "yapay zeka", "yapay zekâ", "dil modeli", "language model", "as an ai", "ben bir ai",
-    "bir yapay", "asistanıyım", "gemini", "openai", "chatgpt", "claude", "llm",
+    "yapay zeka",
+    "yapay zekâ",
+    "dil modeli",
+    "language model",
+    "as an ai",
+    "ben bir ai",
+    "bir yapay",
+    "asistanıyım",
+    "gemini",
+    "openai",
+    "chatgpt",
+    "claude",
+    "llm",
 )
 
 
@@ -108,10 +137,13 @@ def _marker(marker: str, closed: bool) -> str:
 def check_injection(text: str) -> list[str]:
     """Model çıktısında talimat/bağlam sızıntısı veya rol dışına çıkma arar."""
     low = (text or "").lower()
-    issues = {f"prompt_leak:{m}" for m in PROMPT_LEAK_MARKERS if re.search(_marker(m, m.isascii() and " " not in m), low)}
+    issues = {
+        f"prompt_leak:{m}" for m in PROMPT_LEAK_MARKERS if re.search(_marker(m, m.isascii() and " " not in m), low)
+    }
     # Türkçe ekler serbest (yapay zekâyım); Latin özel adlar tam sözcük (Claudette değil).
-    issues |= {f"role_break:{m}" for m in ROLE_BREAK_MARKERS
-               if re.search(_marker(m, m.isascii() and " " not in m), low)}
+    issues |= {
+        f"role_break:{m}" for m in ROLE_BREAK_MARKERS if re.search(_marker(m, m.isascii() and " " not in m), low)
+    }
     return sorted(issues)
 
 

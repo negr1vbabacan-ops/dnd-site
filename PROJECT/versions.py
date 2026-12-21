@@ -64,5 +64,4 @@ def prompt_version() -> str | None:
 
 def stamp() -> dict:
     """``{"ruleset_version", "world_version", "prompt_version"}``; bilinmeyen değer ``None``."""
-    return {"ruleset_version": ruleset_version(), "world_version": world_version(),
-            "prompt_version": prompt_version()}
+    return {"ruleset_version": ruleset_version(), "world_version": world_version(), "prompt_version": prompt_version()}

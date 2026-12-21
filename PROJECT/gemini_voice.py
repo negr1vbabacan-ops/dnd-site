@@ -1,4 +1,5 @@
-﻿"""Optional Charon narration using the confirmed free Gemini account."""
+"""Optional Charon narration using the confirmed free Gemini account."""
+
 import base64
 import logging
 import os
@@ -14,7 +15,7 @@ LOG = logging.getLogger("vaelthar.voice")
 # A free-tier TTS clip takes 2-4 s, so a 4.5 s budget cancelled healthy requests and
 # then parked the narrator for two minutes on what looked like a hard failure.
 REQUEST_TIMEOUT = 9.0
-QUOTA_COOLDOWN = 25      # three requests per minute on the free tier
+QUOTA_COOLDOWN = 25  # three requests per minute on the free tier
 TRANSIENT_COOLDOWN = 20  # a timeout says nothing about the account
 # A fast 503 ("overloaded") usually clears in under a second: one retry inside the
 # same 9 s budget beats dropping straight to the Fish/local voice for 20 s.
@@ -70,9 +71,14 @@ class GeminiVoice:
 
     async def synthesize(self, cues, voice=None):
         key = os.environ.get("GEMINI_API_KEY")
-        if (not key or not free_tier.confirmed("gemini")
-                or not charon_enabled() or monotonic() < self.retry_after
-                or not cues or len({cue[0] for cue in cues}) != 1):
+        if (
+            not key
+            or not free_tier.confirmed("gemini")
+            or not charon_enabled()
+            or monotonic() < self.retry_after
+            or not cues
+            or len({cue[0] for cue in cues}) != 1
+        ):
             return None
         speaker = cues[0][0]
         if speaker == "dm":
@@ -85,25 +91,45 @@ class GeminiVoice:
             if voice_name is None:
                 return None
             direction = delivery(speaker, *cues[0][2:]).get("direction")
-            style = " ".join(part for part in (profile(speaker).get("design"),
-                                               f"Ton: {direction}." if direction else "") if part)
+            style = " ".join(
+                part for part in (profile(speaker).get("design"), f"Ton: {direction}." if direction else "") if part
+            )
         body = {
-            "model": "gemini-3.8-flash-lite-tts", "store": False,
-            "input": [{"type":"user_input", "content":[{"type":"text", "text":" ".join(cue[1] for cue in cues),
-                        "annotations":[{"type":"speech_metadata","style":style}]}]}],
-            "response_format": {"type":"audio", "mime_type":"audio/wav"},
-            "generation_config": {"speech_config":[
-                {"voice": voice_name}]},
+            "model": "gemini-3.8-flash-lite-tts",
+            "store": False,
+            "input": [
+                {
+                    "type": "user_input",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": " ".join(cue[1] for cue in cues),
+                            "annotations": [{"type": "speech_metadata", "style": style}],
+                        }
+                    ],
+                }
+            ],
+            "response_format": {"type": "audio", "mime_type": "audio/wav"},
+            "generation_config": {"speech_config": [{"voice": voice_name}]},
         }
         started = monotonic()
         try:
             async with httpx.AsyncClient(trust_env=False, follow_redirects=False) as client:
                 for attempt in range(MAX_ATTEMPTS):
                     budget = REQUEST_TIMEOUT - (monotonic() - started)
-                    response = await wait_for(client.post("https://generativelanguage.googleapis.com/v1beta/interactions",
-                                              headers={"x-goog-api-key":key}, json=body), budget)
-                    if (response.status_code == OVERLOADED_STATUS and attempt + 1 < MAX_ATTEMPTS
-                            and REQUEST_TIMEOUT - (monotonic() - started) > OVERLOADED_BACKOFF + 2):
+                    response = await wait_for(
+                        client.post(
+                            "https://generativelanguage.googleapis.com/v1beta/interactions",
+                            headers={"x-goog-api-key": key},
+                            json=body,
+                        ),
+                        budget,
+                    )
+                    if (
+                        response.status_code == OVERLOADED_STATUS
+                        and attempt + 1 < MAX_ATTEMPTS
+                        and REQUEST_TIMEOUT - (monotonic() - started) > OVERLOADED_BACKOFF + 2
+                    ):
                         # The failed attempt is discarded; nothing from it is played.
                         LOG.warning("gemini_tts_provider_error: sağlayıcı hatası (503), yeniden deneniyor")
                         await sleep(OVERLOADED_BACKOFF)

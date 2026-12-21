@@ -18,6 +18,7 @@ class LobbyReady(BaseModel):
 
 class LobbyPrivate(BaseModel):
     """A seat's own table-safety notes (lines & veils). Seen by that seat and the DM."""
+
     model_config = ConfigDict(extra="forbid")
     lines: str | None = Field(default=None, max_length=300)
     veils: str | None = Field(default=None, max_length=300)
@@ -26,6 +27,7 @@ class LobbyPrivate(BaseModel):
 class LobbyNpcBond(BaseModel):
     """LB34: a public NPC, another character at the table (``seat:<id>``) or a person the
     player names (``custom``). The relation (``kind``) is the player's own words."""
+
     model_config = ConfigDict(extra="forbid")
     npc: str = Field(min_length=1, max_length=40)
     kind: str = Field(min_length=1, max_length=40)
@@ -44,6 +46,7 @@ class LobbyTraits(BaseModel):
 
 class LobbyCharacter(BaseModel):
     """Session 0 character package. Hook, secret and NPC bond: that seat and the DM only."""
+
     model_config = ConfigDict(extra="forbid")
     hook: str | None = Field(default=None, max_length=240)
     secret: str | None = Field(default=None, max_length=240)
@@ -66,6 +69,7 @@ class SurveyScores(BaseModel):
 
 class SurveyAnswer(BaseModel):
     """Oturum sonu anketi (YH13 + B6). Yalnız sunucu kaydına gider; masaya açılmaz."""
+
     model_config = ConfigDict(extra="forbid")
     scores: SurveyScores
     come_back: Literal["yes", "maybe", "no"]
@@ -75,6 +79,7 @@ class SurveyAnswer(BaseModel):
 
 class LobbyBond(BaseModel):
     """Bond round answer: ``asker`` asked this seat ``question``; open to the table (P3)."""
+
     model_config = ConfigDict(extra="forbid")
     asker: str = Field(min_length=1, max_length=40)
     question: int = Field(ge=0, le=3)
@@ -83,6 +88,7 @@ class LobbyBond(BaseModel):
 
 class Downtime(BaseModel):
     """DX15 downtime between sessions (LB31, LB32)."""
+
     model_config = ConfigDict(extra="forbid")
     activity: Literal["pursue_hook", "work", "research", "bond", "recover"]
     npc: str | None = Field(default=None, max_length=40)
@@ -90,6 +96,7 @@ class Downtime(BaseModel):
 
 class DmClock(BaseModel):
     """DM screen: set, tick, roll back (intervene) or clear a seat's personal clock."""
+
     model_config = ConfigDict(extra="forbid")
     seat: str = Field(min_length=1, max_length=40)
     op: Literal["set", "tick", "intervene", "clear"]
@@ -122,8 +129,19 @@ class EncounterStart(Attack):
 
 
 class CombatInput(Attack):
-    action: Literal["attack", "fire_bolt", "cure_wounds", "potion", "dodge", "shove", "breath_weapon",
-                    "stand", "move", "death_save", "end"]
+    action: Literal[
+        "attack",
+        "fire_bolt",
+        "cure_wounds",
+        "potion",
+        "dodge",
+        "shove",
+        "breath_weapon",
+        "stand",
+        "move",
+        "death_save",
+        "end",
+    ]
     target: Literal["onur", "guest", "p3", "p4"] | None = None
     feet: int | None = Field(default=None, ge=-30, le=30)
 
@@ -135,7 +153,7 @@ class JournalCommand(BaseModel):
     key: str = Field(default="", max_length=64)
     value: str = Field(default="", max_length=1000)
     version: int = -1
-    fields: dict[str,str] = Field(default_factory=dict, max_length=8)
+    fields: dict[str, str] = Field(default_factory=dict, max_length=8)
 
 
 class CheckOffer(Attack):

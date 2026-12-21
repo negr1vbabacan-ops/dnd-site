@@ -1,4 +1,5 @@
 """One voice per NPC: saved in the profile, Gemini first, Fish and the local voice behind it."""
+
 import base64
 import io
 import os
@@ -36,8 +37,9 @@ def wav_at(rate: int, seconds: float = 0.2) -> bytes:
     out = io.BytesIO()
     with wave.open(out, "wb") as wav:
         wav.setparams((1, 2, rate, 0, "NONE", "NONE"))
-        wav.writeframes(b"".join((1000 * (i % 50 - 25)).to_bytes(2, "little", signed=True)
-                                 for i in range(int(rate * seconds))))
+        wav.writeframes(
+            b"".join((1000 * (i % 50 - 25)).to_bytes(2, "little", signed=True) for i in range(int(rate * seconds)))
+        )
     return out.getvalue()
 
 
@@ -77,11 +79,18 @@ class ProfileTests(unittest.TestCase):
         self.assertFalse({"voice_provider", "voice_name", "fish_voice"} & set(brief))
 
     def test_runs_split_by_voice_and_keep_fish_npcs_together(self):
-        segments = (("dm", "a"), ("guard_selma", "b"), ("guard_selma", "c"), ("dm", "d"),
-                    ("opponent_bandit", "e"), ("worker_mill", "f"))
+        segments = (
+            ("dm", "a"),
+            ("guard_selma", "b"),
+            ("guard_selma", "c"),
+            ("dm", "d"),
+            ("opponent_bandit", "e"),
+            ("worker_mill", "f"),
+        )
         runs = voice_runs(segments)
-        self.assertEqual([key for key, _ in runs],
-                         [("gemini", "dm"), ("gemini", "guard_selma"), ("gemini", "dm"), ("fish", "")])
+        self.assertEqual(
+            [key for key, _ in runs], [("gemini", "dm"), ("gemini", "guard_selma"), ("gemini", "dm"), ("fish", "")]
+        )
         self.assertEqual(runs[1][1], (("guard_selma", "b"), ("guard_selma", "c")))
         self.assertEqual(len(runs[3][1]), 2)
 
@@ -107,12 +116,17 @@ class JoinTests(unittest.TestCase):
 class GeminiNpcTests(unittest.IsolatedAsyncioTestCase):
     @staticmethod
     def answer():
-        return httpx.Response(200, json={"outputs": [{"mime_type": "audio/wav", "data": base64.b64encode(WAV).decode()}]},
-                              request=httpx.Request("POST", "https://test.invalid"))
+        return httpx.Response(
+            200,
+            json={"outputs": [{"mime_type": "audio/wav", "data": base64.b64encode(WAV).decode()}]},
+            request=httpx.Request("POST", "https://test.invalid"),
+        )
 
     async def test_npc_is_sent_with_its_own_voice_and_style(self):
-        with patch.dict(os.environ, CONFIG, clear=True), patch.object(
-                httpx.AsyncClient, "post", AsyncMock(return_value=self.answer())) as post:
+        with (
+            patch.dict(os.environ, CONFIG, clear=True),
+            patch.object(httpx.AsyncClient, "post", AsyncMock(return_value=self.answer())) as post,
+        ):
             self.assertEqual(await GeminiVoice().synthesize((("guard_selma", "Dur.", "urgent"),), "Kore"), WAV)
             body = post.await_args.kwargs["json"]
             self.assertEqual(body["generation_config"]["speech_config"], [{"voice": "Kore"}])
@@ -144,14 +158,15 @@ class RoomTests(unittest.TestCase):
         return create_app(GameStore(Path(tmp) / "room.db"), {"onur": "lead", "guest": "side"}, decide=Narrate())
 
     def test_each_speaker_gets_their_own_gemini_voice_in_one_clip(self):
-        self.assertEqual([s[0] for s in voice_segments(TEXT, "alley")],
-                         ["dm", "guard_selma", "dm", "companion_darius"])
+        self.assertEqual([s[0] for s in voice_segments(TEXT, "alley")], ["dm", "guard_selma", "dm", "companion_darius"])
         with TemporaryDirectory() as tmp, patch.dict(os.environ, {**CONFIG, **FISH}, clear=True):
             with TestClient(self.room(tmp), base_url="http://localhost") as client:
                 client.post("/api/join", json={"code": "lead"}).raise_for_status()
                 url = narration_url(client)
-                with patch("gemini_voice.GeminiVoice.synthesize", AsyncMock(return_value=WAV)) as gemini, \
-                     patch("fish_voice.FishVoice.synthesize", AsyncMock(return_value=None)) as fish:
+                with (
+                    patch("gemini_voice.GeminiVoice.synthesize", AsyncMock(return_value=WAV)) as gemini,
+                    patch("fish_voice.FishVoice.synthesize", AsyncMock(return_value=None)) as fish,
+                ):
                     result = client.get(url)
                     self.assertEqual(result.status_code, 200)
                     self.assertEqual(result.headers["x-voice-provider"], "charon")
@@ -162,13 +177,16 @@ class RoomTests(unittest.TestCase):
     def test_a_failing_npc_run_falls_back_alone_and_the_scene_still_plays(self):
         async def gemini(self_, cues, voice=None):
             return None if cues[0][0] == "guard_selma" else WAV
+
         with TemporaryDirectory() as tmp, patch.dict(os.environ, {**CONFIG, **FISH}, clear=True):
             with TestClient(self.room(tmp), base_url="http://localhost") as client:
                 client.post("/api/join", json={"code": "lead"}).raise_for_status()
                 url = narration_url(client)
-                with patch("gemini_voice.GeminiVoice.synthesize", gemini), \
-                     patch("fish_voice.FishVoice.synthesize", AsyncMock(return_value=wav_at(44100))) as fish, \
-                     patch("room_app.speak_turkish", AsyncMock(return_value=WAV)) as local:
+                with (
+                    patch("gemini_voice.GeminiVoice.synthesize", gemini),
+                    patch("fish_voice.FishVoice.synthesize", AsyncMock(return_value=wav_at(44100))) as fish,
+                    patch("room_app.speak_turkish", AsyncMock(return_value=WAV)) as local,
+                ):
                     result = client.get(url)
                     self.assertEqual(result.status_code, 200)
                     self.assertEqual(result.headers["x-voice-provider"], "charon+fish")
@@ -182,9 +200,11 @@ class RoomTests(unittest.TestCase):
             with TestClient(self.room(tmp), base_url="http://localhost") as client:
                 client.post("/api/join", json={"code": "lead"}).raise_for_status()
                 url = narration_url(client)
-                with patch("gemini_voice.GeminiVoice.synthesize", AsyncMock(return_value=None)), \
-                     patch("fish_voice.FishVoice.synthesize", AsyncMock(return_value=None)), \
-                     patch("room_app.speak_turkish", AsyncMock(return_value=WAV)) as local:
+                with (
+                    patch("gemini_voice.GeminiVoice.synthesize", AsyncMock(return_value=None)),
+                    patch("fish_voice.FishVoice.synthesize", AsyncMock(return_value=None)),
+                    patch("room_app.speak_turkish", AsyncMock(return_value=WAV)) as local,
+                ):
                     result = client.get(url)
                     self.assertEqual(result.status_code, 200)
                     self.assertEqual(result.headers["x-voice-provider"], "local")
@@ -207,5 +227,9 @@ class RoomTests(unittest.TestCase):
                     self.assertIn("Puck", [call.args[1] for call in gemini.await_args_list])
                 reset = client.post("/api/voice/npcs", json={"npc": "guard_selma", "voice": "auto"}).json()
                 self.assertTrue(next(row for row in reset["npcs"] if row["id"] == "guard_selma")["auto"])
-                self.assertEqual(client.post("/api/voice/npcs", json={"npc": "nobody", "voice": "puck"}).status_code, 404)
-                self.assertEqual(client.post("/api/voice/npcs", json={"npc": "guard_selma", "voice": "brian"}).status_code, 422)
+                self.assertEqual(
+                    client.post("/api/voice/npcs", json={"npc": "nobody", "voice": "puck"}).status_code, 404
+                )
+                self.assertEqual(
+                    client.post("/api/voice/npcs", json={"npc": "guard_selma", "voice": "brian"}).status_code, 422
+                )

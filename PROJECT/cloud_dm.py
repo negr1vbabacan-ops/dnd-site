@@ -27,7 +27,7 @@ RETRYABLE_STREAM_STATUS = {"UNAVAILABLE", "INTERNAL"}
 
 def backoff_delay(attempt: int) -> float:
     """Exponential backoff with a little jitter, never above MAX_RETRY_DELAY_SECONDS."""
-    return min(MAX_RETRY_DELAY_SECONDS, BACKOFF_BASE_SECONDS * 2 ** attempt + uniform(0, BACKOFF_JITTER_SECONDS))
+    return min(MAX_RETRY_DELAY_SECONDS, BACKOFF_BASE_SECONDS * 2**attempt + uniform(0, BACKOFF_JITTER_SECONDS))
 
 
 def _retry_delay(error: HTTPError, attempt: int = 0) -> float | None:
@@ -65,6 +65,8 @@ def _stream_retry_delay(meta: dict, attempt: int) -> float | None:
     if hint is not None:
         return hint if hint <= MAX_RETRY_DELAY_SECONDS else None
     return backoff_delay(attempt)
+
+
 from urllib.request import ProxyHandler, Request, build_opener
 
 from free_tier import confirmed
@@ -122,8 +124,10 @@ def allowed_model(provider: str, model: str) -> bool:
 
 def _openai_messages(messages):
     system, *rest = messages
-    return [{"role": "system", "content": system["content"] + JSON_INSTRUCTION},
-            *({"role": item.get("role", "user"), "content": item["content"]} for item in rest)]
+    return [
+        {"role": "system", "content": system["content"] + JSON_INSTRUCTION},
+        *({"role": item.get("role", "user"), "content": item["content"]} for item in rest),
+    ]
 
 
 def request_for(provider, model, key, messages):
@@ -135,28 +139,51 @@ def request_for(provider, model, key, messages):
         body = {
             "systemInstruction": {"parts": [{"text": messages[0]["content"]}]},
             "contents": [{"role": "user", "parts": [{"text": messages[1]["content"]}]}],
-            "generationConfig": {"responseMimeType": "application/json", "responseJsonSchema": DM_SCHEMA,
-                                 "maxOutputTokens": 600, "temperature": 0.65,
-                                 "thinkingConfig": {"thinkingLevel": GEMINI_THINKING[model]}},
+            "generationConfig": {
+                "responseMimeType": "application/json",
+                "responseJsonSchema": DM_SCHEMA,
+                "maxOutputTokens": 600,
+                "temperature": 0.65,
+                "thinkingConfig": {"thinkingLevel": GEMINI_THINKING[model]},
+            },
         }
     elif provider == "groq":
         endpoint = "https://api.groq.com/openai/v1/chat/completions"
         headers = {"Authorization": f"Bearer {key}"}
-        body = {"model": model, "messages": _openai_messages(messages), "stream": True,
-                "max_completion_tokens": 900, "response_format": {"type": "json_object"}, "temperature": 0.65,
-                **GROQ_MODELS[model]}
+        body = {
+            "model": model,
+            "messages": _openai_messages(messages),
+            "stream": True,
+            "max_completion_tokens": 900,
+            "response_format": {"type": "json_object"},
+            "temperature": 0.65,
+            **GROQ_MODELS[model],
+        }
     else:
         endpoint = "https://openrouter.ai/api/v1/chat/completions"
         headers = {"Authorization": f"Bearer {key}", "X-Title": "Vaelthar"}
         # No "models" list and no router id: OpenRouter must never pick a paid model
         # on its own. Free models mostly reason first, so max_tokens has headroom and
         # the reasoning stays out of the visible text.
-        body = {"model": model, "messages": _openai_messages(messages), "stream": True, "max_tokens": 1500,
-                "temperature": 0.65, "response_format": {"type": "json_object"},
-                "reasoning": {"effort": "low", "exclude": True}, "usage": {"include": True}}
-    return Request(endpoint, json.dumps(body).encode(), {
-        **headers, "Content-Type": "application/json", "Accept": "text/event-stream",
-    })
+        body = {
+            "model": model,
+            "messages": _openai_messages(messages),
+            "stream": True,
+            "max_tokens": 1500,
+            "temperature": 0.65,
+            "response_format": {"type": "json_object"},
+            "reasoning": {"effort": "low", "exclude": True},
+            "usage": {"include": True},
+        }
+    return Request(
+        endpoint,
+        json.dumps(body).encode(),
+        {
+            **headers,
+            "Content-Type": "application/json",
+            "Accept": "text/event-stream",
+        },
+    )
 
 
 class PaidUsageDetected(ModelUnavailable):
@@ -238,7 +265,9 @@ def collect_stream(response, provider, started, usage=None, error_meta=None):
                             first = monotonic() - started
                 finish = candidate.get("finishReason") or finish
     if first is None or finish not in {"stop", "STOP"}:
-        raise ModelUnavailable("Incomplete provider stream" + (" (token limit)" if finish in {"length", "MAX_TOKENS"} else ""))
+        raise ModelUnavailable(
+            "Incomplete provider stream" + (" (token limit)" if finish in {"length", "MAX_TOKENS"} else "")
+        )
     return "".join(chunks), first, monotonic() - started
 
 
@@ -285,8 +314,14 @@ def link_chat(provider, model, metrics=None):
                 cause, message = error, "Cloud DM unavailable"
             except PaidUsageDetected:
                 if metrics is not None:
-                    metrics.append({"provider": provider, "model": model, "paid_usage": True,
-                                    "elapsed_seconds": monotonic() - started})
+                    metrics.append(
+                        {
+                            "provider": provider,
+                            "model": model,
+                            "paid_usage": True,
+                            "elapsed_seconds": monotonic() - started,
+                        }
+                    )
                 raise
             except ModelUnavailable as error:
                 status = error_meta.get("stream_error_code") or error_meta.get("stream_error_status")
@@ -301,7 +336,9 @@ def link_chat(provider, model, metrics=None):
                     raise
             except (URLError, OSError, HTTPException, ValueError, TypeError, AttributeError) as error:
                 if metrics is not None:
-                    metrics.append({"http_status": getattr(error, "code", None), "elapsed_seconds": monotonic() - started})
+                    metrics.append(
+                        {"http_status": getattr(error, "code", None), "elapsed_seconds": monotonic() - started}
+                    )
                 raise ModelUnavailable("Cloud DM unavailable") from error
             attempt += 1
             elapsed = monotonic() - started
@@ -309,13 +346,26 @@ def link_chat(provider, model, metrics=None):
                 delay = None
             if delay is None:
                 if metrics is not None:
-                    metrics.append({**failure, "elapsed_seconds": elapsed, "attempts": attempt,
-                                    "provider_error": f"sağlayıcı hatası ({status})"})
+                    metrics.append(
+                        {
+                            **failure,
+                            "elapsed_seconds": elapsed,
+                            "attempts": attempt,
+                            "provider_error": f"sağlayıcı hatası ({status})",
+                        }
+                    )
                 raise ProviderUnavailable(message, status=status, attempts=attempt) from cause
             if metrics is not None:
-                metrics.append({**failure, "elapsed_seconds": elapsed, "attempt": attempt, "discarded": True,
-                                "retry_in_seconds": round(delay, 2),
-                                "provider_error": f"sağlayıcı hatası ({status})"})
+                metrics.append(
+                    {
+                        **failure,
+                        "elapsed_seconds": elapsed,
+                        "attempt": attempt,
+                        "discarded": True,
+                        "retry_in_seconds": round(delay, 2),
+                        "provider_error": f"sağlayıcı hatası ({status})",
+                    }
+                )
             listener = PROVIDER_RETRY_LISTENER.get()
             if listener is not None:
                 try:
@@ -324,9 +374,19 @@ def link_chat(provider, model, metrics=None):
                     pass  # A UI notice must never break the turn itself.
             sleep(delay)
         if metrics is not None:
-            metrics.append({"first_text_seconds": first, "total_seconds": total, "raw_reply": content,
-                            "usage": usage, "attempts": attempt + 1, "provider": provider, "model": model})
+            metrics.append(
+                {
+                    "first_text_seconds": first,
+                    "total_seconds": total,
+                    "raw_reply": content,
+                    "usage": usage,
+                    "attempts": attempt + 1,
+                    "provider": provider,
+                    "model": model,
+                }
+            )
         return {"message": {"content": content}}
+
     return model, chat
 
 
@@ -451,13 +511,23 @@ def chain_chat(metrics=None, *, plan=None):
                                 shut.add((other, other_model))
                 skipped.append(f"{name} ({status if status is not None else type(error).__name__})")
                 if metrics is not None:
-                    metrics.append({"provider": provider, "model": model, "chain_fallback": True,
-                                    "status": status, "cooldown_seconds": None if wait == float("inf") else wait})
+                    metrics.append(
+                        {
+                            "provider": provider,
+                            "model": model,
+                            "chain_fallback": True,
+                            "status": status,
+                            "cooldown_seconds": None if wait == float("inf") else wait,
+                        }
+                    )
                 continue
             return _report(provider, model, skipped, answer)
         if isinstance(last, ProviderUnavailable) or last is None:
-            raise ProviderUnavailable("Ücretsiz sağlayıcıların hepsi şu an kullanılamıyor",
-                                      status=getattr(last, "status", None) or "cooldown",
-                                      attempts=len(skipped))
+            raise ProviderUnavailable(
+                "Ücretsiz sağlayıcıların hepsi şu an kullanılamıyor",
+                status=getattr(last, "status", None) or "cooldown",
+                attempts=len(skipped),
+            )
         raise last
+
     return "chain", chat

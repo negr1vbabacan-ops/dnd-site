@@ -124,23 +124,27 @@ class LocalRooms:
         code = secrets.token_urlsafe(18)
         room_id = secrets.token_hex(12)
         with self.transaction(write=True) as db:
-            db.execute("INSERT INTO local_rooms VALUES (?, ?, ?)",
-                       (room_id, digest(code), digest(seat_code(code, "guest"))))
+            db.execute(
+                "INSERT INTO local_rooms VALUES (?, ?, ?)", (room_id, digest(code), digest(seat_code(code, "guest")))
+            )
             for seat in roster:
-                db.execute("INSERT INTO local_room_seats VALUES (?, ?, ?)",
-                           (room_id, seat, digest(seat_code(code, seat))))
-            db.execute("INSERT INTO local_room_lobby VALUES (?, ?)",
-                       (room_id, digest(normalize_lobby(lobby_code(code)))))
+                db.execute(
+                    "INSERT INTO local_room_seats VALUES (?, ?, ?)", (room_id, seat, digest(seat_code(code, seat)))
+                )
+            db.execute(
+                "INSERT INTO local_room_lobby VALUES (?, ?)", (room_id, digest(normalize_lobby(lobby_code(code))))
+            )
             db.execute("INSERT INTO local_room_members VALUES (?, ?, NULL)", (room_id, seat_model.HOST))
         return code
 
     def ensure_lobby(self, room_id, host_code):
         """Give a room created before room codes existed its room code (idempotent)."""
         with self.transaction(write=True) as db:
-            db.execute("INSERT OR IGNORE INTO local_room_lobby VALUES (?, ?)",
-                       (room_id, digest(normalize_lobby(lobby_code(host_code)))))
-            db.execute("INSERT OR IGNORE INTO local_room_members VALUES (?, ?, NULL)",
-                       (room_id, seat_model.HOST))
+            db.execute(
+                "INSERT OR IGNORE INTO local_room_lobby VALUES (?, ?)",
+                (room_id, digest(normalize_lobby(lobby_code(host_code)))),
+            )
+            db.execute("INSERT OR IGNORE INTO local_room_members VALUES (?, ?, NULL)", (room_id, seat_model.HOST))
 
     def lobby_room(self, code):
         """Room id behind a room code, or None."""
@@ -148,8 +152,7 @@ class LocalRooms:
         if raw is None:
             return None
         with self.transaction() as db:
-            row = db.execute("SELECT room_id FROM local_room_lobby WHERE lobby_hash=?",
-                             (digest(raw),)).fetchone()
+            row = db.execute("SELECT room_id FROM local_room_lobby WHERE lobby_hash=?", (digest(raw),)).fetchone()
         return row["room_id"] if row else None
 
     def claim(self, code):
@@ -169,20 +172,26 @@ class LocalRooms:
         # BEGIN IMMEDIATE: two friends typing the code at the same moment are
         # serialized here and cannot both land in the same chair.
         with self.transaction(write=True) as db:
-            row = db.execute("SELECT room_id FROM local_room_lobby WHERE lobby_hash=?",
-                             (digest(raw),)).fetchone()
+            row = db.execute("SELECT room_id FROM local_room_lobby WHERE lobby_hash=?", (digest(raw),)).fetchone()
             if row is None:
                 return None
             room_id = row["room_id"]
-            table = self._order({item["seat"] for item in db.execute(
-                "SELECT seat FROM local_room_seats WHERE room_id=?", (room_id,))}) or seat_model.LEGACY_SEATS
-            taken = {item["seat"] for item in db.execute(
-                "SELECT seat FROM local_room_members WHERE room_id=?", (room_id,))}
+            table = (
+                self._order(
+                    {
+                        item["seat"]
+                        for item in db.execute("SELECT seat FROM local_room_seats WHERE room_id=?", (room_id,))
+                    }
+                )
+                or seat_model.LEGACY_SEATS
+            )
+            taken = {
+                item["seat"] for item in db.execute("SELECT seat FROM local_room_members WHERE room_id=?", (room_id,))
+            }
             free = [seat for seat in table if seat != seat_model.HOST and seat not in taken]
             if not free:
                 raise TableFull(room_id)
-            db.execute("INSERT INTO local_room_members VALUES (?, ?, ?)",
-                       (room_id, free[0], digest(credential)))
+            db.execute("INSERT INTO local_room_members VALUES (?, ?, ?)", (room_id, free[0], digest(credential)))
         return credential, room_id, free[0]
 
     def mark_member(self, room_id, seat):
@@ -203,8 +212,9 @@ class LocalRooms:
 
     def members(self, room_id):
         with self.transaction() as db:
-            return {row["seat"] for row in db.execute(
-                "SELECT seat FROM local_room_members WHERE room_id=?", (room_id,))}
+            return {
+                row["seat"] for row in db.execute("SELECT seat FROM local_room_members WHERE room_id=?", (room_id,))
+            }
 
     def lookup(self, code):
         """Resolve a code to ``(room_id, seat, seats)``; None when it matches nothing."""
@@ -212,22 +222,25 @@ class LocalRooms:
             return None
         key = digest(code)
         with self.transaction() as db:
-            row = db.execute("SELECT id, host_hash FROM local_rooms WHERE host_hash=? OR guest_hash=?",
-                             (key, key)).fetchone()
+            row = db.execute(
+                "SELECT id, host_hash FROM local_rooms WHERE host_hash=? OR guest_hash=?", (key, key)
+            ).fetchone()
             if row:
                 seat = seat_model.HOST if row["host_hash"] == key else "guest"
-                found = {item["seat"] for item in
-                         db.execute("SELECT seat FROM local_room_seats WHERE room_id=?", (row["id"],))}
+                found = {
+                    item["seat"]
+                    for item in db.execute("SELECT seat FROM local_room_seats WHERE room_id=?", (row["id"],))
+                }
                 return row["id"], seat, self._order(found) if found else seat_model.LEGACY_SEATS
-            row = db.execute("SELECT room_id, seat FROM local_room_seats WHERE code_hash=?",
-                             (key,)).fetchone()
+            row = db.execute("SELECT room_id, seat FROM local_room_seats WHERE code_hash=?", (key,)).fetchone()
             if row is None:
-                row = db.execute("SELECT room_id, seat FROM local_room_members WHERE code_hash=?",
-                                 (key,)).fetchone()
+                row = db.execute("SELECT room_id, seat FROM local_room_members WHERE code_hash=?", (key,)).fetchone()
             if row is None:
                 return None
-            found = {item["seat"] for item in
-                     db.execute("SELECT seat FROM local_room_seats WHERE room_id=?", (row["room_id"],))}
+            found = {
+                item["seat"]
+                for item in db.execute("SELECT seat FROM local_room_seats WHERE room_id=?", (row["room_id"],))
+            }
         return row["room_id"], row["seat"], self._order(found)
 
     @staticmethod
@@ -259,12 +272,12 @@ class RoomDispatch:
         if scope["type"] in {"http", "websocket"}:
             request = HTTPConnection(scope)
             path = scope["path"]
-            game_request = (
-                (scope["type"] == "websocket" and path == "/api/ws")
-                or (scope["type"] == "http" and (
+            game_request = (scope["type"] == "websocket" and path == "/api/ws") or (
+                scope["type"] == "http"
+                and (
                     (path.startswith("/api/") and path != "/api/join")
                     or (path == "/" and scope.get("method") == "POST" and "menu" not in request.query_params)
-                ))
+                )
             )
             code = request.cookies.get(ROOM_COOKIE) if game_request else None
             access = await run_in_threadpool(self.rooms.lookup, code) if code else None
@@ -278,8 +291,12 @@ class RoomDispatch:
                 if seat == seat_model.HOST:
                     # Only the host holds the room code, so only the host can derive
                     # (and therefore share) the other seats' codes.
-                    room.update(host_code=code, seat_codes=codes_for(code, seats), guest_code=guest_code(code),
-                                room_code=lobby_code(code))
+                    room.update(
+                        host_code=code,
+                        seat_codes=codes_for(code, seats),
+                        guest_code=guest_code(code),
+                        room_code=lobby_code(code),
+                    )
                     if room_id not in self.lobbies:
                         await run_in_threadpool(self.rooms.ensure_lobby, room_id, code)
                         self.lobbies.add(room_id)

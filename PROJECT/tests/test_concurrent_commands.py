@@ -19,8 +19,9 @@ class ConcurrentAttackTests(unittest.TestCase):
 
     def _scene(self, name, hp=40):
         scene = Scene("vaelthar", "ashes", "session-1", name)
-        self.store.create_scene(scene, visible_to=SEATS, active_player=TABLE_TURN, hp=hp,
-                                armor_class=15, attack_modifier=3, damage_on_hit=4)
+        self.store.create_scene(
+            scene, visible_to=SEATS, active_player=TABLE_TURN, hp=hp, armor_class=15, attack_modifier=3, damage_on_hit=4
+        )
         return scene
 
     def _attack_together(self, scene, players):

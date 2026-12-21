@@ -46,15 +46,24 @@ def modifier(score):
 # Skills
 # ---------------------------------------------------------------------------
 SKILLS = {
-    "acrobatics": ("Acrobatics", "dex"), "animal_handling": ("Animal Handling", "wis"),
-    "arcana": ("Arcana", "int"), "athletics": ("Athletics", "str"),
-    "deception": ("Deception", "cha"), "history": ("History", "int"),
-    "insight": ("Insight", "wis"), "intimidation": ("Intimidation", "cha"),
-    "investigation": ("Investigation", "int"), "medicine": ("Medicine", "wis"),
-    "nature": ("Nature", "int"), "perception": ("Perception", "wis"),
-    "performance": ("Performance", "cha"), "persuasion": ("Persuasion", "cha"),
-    "religion": ("Religion", "int"), "sleight_of_hand": ("Sleight of Hand", "dex"),
-    "stealth": ("Stealth", "dex"), "survival": ("Survival", "wis"),
+    "acrobatics": ("Acrobatics", "dex"),
+    "animal_handling": ("Animal Handling", "wis"),
+    "arcana": ("Arcana", "int"),
+    "athletics": ("Athletics", "str"),
+    "deception": ("Deception", "cha"),
+    "history": ("History", "int"),
+    "insight": ("Insight", "wis"),
+    "intimidation": ("Intimidation", "cha"),
+    "investigation": ("Investigation", "int"),
+    "medicine": ("Medicine", "wis"),
+    "nature": ("Nature", "int"),
+    "perception": ("Perception", "wis"),
+    "performance": ("Performance", "cha"),
+    "persuasion": ("Persuasion", "cha"),
+    "religion": ("Religion", "int"),
+    "sleight_of_hand": ("Sleight of Hand", "dex"),
+    "stealth": ("Stealth", "dex"),
+    "survival": ("Survival", "wis"),
 }
 
 # ---------------------------------------------------------------------------
@@ -85,27 +94,37 @@ def _spells(names):
 SPELL_LISTS = {
     "cleric": {
         "cantrips": _spells("Guidance, Light, Mending, Resistance, Sacred Flame, Spare the Dying, Thaumaturgy"),
-        "level1": _spells("Bane, Bless, Command, Create or Destroy Water, Cure Wounds, Detect Evil and Good, "
-                          "Detect Magic, Detect Poison and Disease, Guiding Bolt, Healing Word, Inflict Wounds, "
-                          "Protection from Evil and Good, Purify Food and Drink, Sanctuary, Shield of Faith"),
+        "level1": _spells(
+            "Bane, Bless, Command, Create or Destroy Water, Cure Wounds, Detect Evil and Good, "
+            "Detect Magic, Detect Poison and Disease, Guiding Bolt, Healing Word, Inflict Wounds, "
+            "Protection from Evil and Good, Purify Food and Drink, Sanctuary, Shield of Faith"
+        ),
     },
     "druid": {
-        "cantrips": _spells("Control Flames, Druidcraft, Guidance, Mending, Message, Poison Spray, Produce Flame, "
-                            "Resistance, Shillelagh, Spare the Dying, Starry Wisp"),
-        "level1": _spells("Animal Friendship, Charm Person, Create or Destroy Water, Cure Wounds, Detect Magic, "
-                          "Detect Poison and Disease, Entangle, Faerie Fire, Fog Cloud, Goodberry, Healing Word, "
-                          "Ice Knife, Jump, Longstrider, Protection from Evil and Good, Purify Food and Drink, "
-                          "Speak with Animals, Thunderwave"),
+        "cantrips": _spells(
+            "Control Flames, Druidcraft, Guidance, Mending, Message, Poison Spray, Produce Flame, "
+            "Resistance, Shillelagh, Spare the Dying, Starry Wisp"
+        ),
+        "level1": _spells(
+            "Animal Friendship, Charm Person, Create or Destroy Water, Cure Wounds, Detect Magic, "
+            "Detect Poison and Disease, Entangle, Faerie Fire, Fog Cloud, Goodberry, Healing Word, "
+            "Ice Knife, Jump, Longstrider, Protection from Evil and Good, Purify Food and Drink, "
+            "Speak with Animals, Thunderwave"
+        ),
     },
     "wizard": {
-        "cantrips": _spells("Acid Splash, Chill Touch, Dancing Lights, Elementalism, Fire Bolt, Light, Mage Hand, "
-                            "Mending, Message, Minor Illusion, Poison Spray, Prestidigitation, Ray of Frost, "
-                            "Shocking Grasp, True Strike"),
-        "level1": _spells("Alarm, Burning Hands, Charm Person, Chromatic Orb, Color Spray, Comprehend Languages, "
-                          "Detect Magic, Disguise Self, Expeditious Retreat, False Life, Feather Fall, Find Familiar, "
-                          "Floating Disk, Fog Cloud, Grease, Hideous Laughter, Ice Knife, Identify, Illusory Script, "
-                          "Jump, Longstrider, Mage Armor, Magic Missile, Protection from Evil and Good, "
-                          "Ray of Sickness, Shield, Silent Image, Sleep, Thunderwave, Unseen Servant"),
+        "cantrips": _spells(
+            "Acid Splash, Chill Touch, Dancing Lights, Elementalism, Fire Bolt, Light, Mage Hand, "
+            "Mending, Message, Minor Illusion, Poison Spray, Prestidigitation, Ray of Frost, "
+            "Shocking Grasp, True Strike"
+        ),
+        "level1": _spells(
+            "Alarm, Burning Hands, Charm Person, Chromatic Orb, Color Spray, Comprehend Languages, "
+            "Detect Magic, Disguise Self, Expeditious Retreat, False Life, Feather Fall, Find Familiar, "
+            "Floating Disk, Fog Cloud, Grease, Hideous Laughter, Ice Knife, Identify, Illusory Script, "
+            "Jump, Longstrider, Mage Armor, Magic Missile, Protection from Evil and Good, "
+            "Ray of Sickness, Shield, Silent Image, Sleep, Thunderwave, Unseen Servant"
+        ),
     },
 }
 SKILLED_PICKS = 3
@@ -116,36 +135,95 @@ SKILLED_PICKS = 3
 # table engine applies are listed in ``ENGINE_TRAITS``.
 # ---------------------------------------------------------------------------
 SPECIES = {
-    "dragonborn": {"name": "Dragonborn", "size": "Medium", "speed": 30, "darkvision": 60,
-                   "traits": ("Draconic Ancestry", "Breath Weapon", "Damage Resistance", "Darkvision",
-                              "Draconic Flight"),
-                   "lineage": {"black": "Black (Acid)", "blue": "Blue (Lightning)", "brass": "Brass (Fire)",
-                               "bronze": "Bronze (Lightning)", "copper": "Copper (Acid)", "gold": "Gold (Fire)",
-                               "green": "Green (Poison)", "red": "Red (Fire)", "silver": "Silver (Cold)",
-                               "white": "White (Cold)"}},
-    "dwarf": {"name": "Dwarf", "size": "Medium", "speed": 30, "darkvision": 120,
-              "traits": ("Darkvision", "Dwarven Resilience", "Dwarven Toughness", "Stonecunning")},
-    "elf": {"name": "Elf", "size": "Medium", "speed": 30, "darkvision": 60,
-            "traits": ("Darkvision", "Elven Lineage", "Fey Ancestry", "Keen Senses", "Trance"),
-            "lineage": {"drow": "Drow", "high": "High Elf", "wood": "Wood Elf"},
-            "skill": ("insight", "perception", "survival")},
-    "gnome": {"name": "Gnome", "size": "Small", "speed": 30, "darkvision": 60,
-              "traits": ("Darkvision", "Gnomish Cunning", "Gnomish Lineage"),
-              "lineage": {"forest": "Forest Gnome", "rock": "Rock Gnome"}},
-    "goliath": {"name": "Goliath", "size": "Medium", "speed": 35, "darkvision": 0,
-                "traits": ("Giant Ancestry", "Large Form", "Powerful Build"),
-                "lineage": {"cloud": "Cloud's Jaunt", "fire": "Fire's Burn", "frost": "Frost's Chill",
-                            "hill": "Hill's Tumble", "stone": "Stone's Endurance", "storm": "Storm's Thunder"}},
-    "halfling": {"name": "Halfling", "size": "Small", "speed": 30, "darkvision": 0,
-                 "traits": ("Brave", "Halfling Nimbleness", "Luck", "Naturally Stealthy")},
-    "human": {"name": "Human", "size": "Medium", "speed": 30, "darkvision": 0,
-              "traits": ("Resourceful", "Skillful", "Versatile"),
-              "skill": tuple(SKILLS), "feat": True},
-    "orc": {"name": "Orc", "size": "Medium", "speed": 30, "darkvision": 120,
-            "traits": ("Adrenaline Rush", "Darkvision", "Relentless Endurance")},
-    "tiefling": {"name": "Tiefling", "size": "Medium", "speed": 30, "darkvision": 60,
-                 "traits": ("Darkvision", "Fiendish Legacy", "Otherworldly Presence"),
-                 "lineage": {"abyssal": "Abyssal", "chthonic": "Chthonic", "infernal": "Infernal"}},
+    "dragonborn": {
+        "name": "Dragonborn",
+        "size": "Medium",
+        "speed": 30,
+        "darkvision": 60,
+        "traits": ("Draconic Ancestry", "Breath Weapon", "Damage Resistance", "Darkvision", "Draconic Flight"),
+        "lineage": {
+            "black": "Black (Acid)",
+            "blue": "Blue (Lightning)",
+            "brass": "Brass (Fire)",
+            "bronze": "Bronze (Lightning)",
+            "copper": "Copper (Acid)",
+            "gold": "Gold (Fire)",
+            "green": "Green (Poison)",
+            "red": "Red (Fire)",
+            "silver": "Silver (Cold)",
+            "white": "White (Cold)",
+        },
+    },
+    "dwarf": {
+        "name": "Dwarf",
+        "size": "Medium",
+        "speed": 30,
+        "darkvision": 120,
+        "traits": ("Darkvision", "Dwarven Resilience", "Dwarven Toughness", "Stonecunning"),
+    },
+    "elf": {
+        "name": "Elf",
+        "size": "Medium",
+        "speed": 30,
+        "darkvision": 60,
+        "traits": ("Darkvision", "Elven Lineage", "Fey Ancestry", "Keen Senses", "Trance"),
+        "lineage": {"drow": "Drow", "high": "High Elf", "wood": "Wood Elf"},
+        "skill": ("insight", "perception", "survival"),
+    },
+    "gnome": {
+        "name": "Gnome",
+        "size": "Small",
+        "speed": 30,
+        "darkvision": 60,
+        "traits": ("Darkvision", "Gnomish Cunning", "Gnomish Lineage"),
+        "lineage": {"forest": "Forest Gnome", "rock": "Rock Gnome"},
+    },
+    "goliath": {
+        "name": "Goliath",
+        "size": "Medium",
+        "speed": 35,
+        "darkvision": 0,
+        "traits": ("Giant Ancestry", "Large Form", "Powerful Build"),
+        "lineage": {
+            "cloud": "Cloud's Jaunt",
+            "fire": "Fire's Burn",
+            "frost": "Frost's Chill",
+            "hill": "Hill's Tumble",
+            "stone": "Stone's Endurance",
+            "storm": "Storm's Thunder",
+        },
+    },
+    "halfling": {
+        "name": "Halfling",
+        "size": "Small",
+        "speed": 30,
+        "darkvision": 0,
+        "traits": ("Brave", "Halfling Nimbleness", "Luck", "Naturally Stealthy"),
+    },
+    "human": {
+        "name": "Human",
+        "size": "Medium",
+        "speed": 30,
+        "darkvision": 0,
+        "traits": ("Resourceful", "Skillful", "Versatile"),
+        "skill": tuple(SKILLS),
+        "feat": True,
+    },
+    "orc": {
+        "name": "Orc",
+        "size": "Medium",
+        "speed": 30,
+        "darkvision": 120,
+        "traits": ("Adrenaline Rush", "Darkvision", "Relentless Endurance"),
+    },
+    "tiefling": {
+        "name": "Tiefling",
+        "size": "Medium",
+        "speed": 30,
+        "darkvision": 60,
+        "traits": ("Darkvision", "Fiendish Legacy", "Otherworldly Presence"),
+        "lineage": {"abyssal": "Abyssal", "chthonic": "Chthonic", "infernal": "Infernal"},
+    },
 }
 #: Human ve Tiefling boyu yaratırken seçer (Medium veya Small).
 SIZE_CHOICE = {"human", "tiefling"}
@@ -153,12 +231,28 @@ SIZE_CHOICE = {"human", "tiefling"}
 LINEAGE_SPEED = {("elf", "wood"): 35}
 LINEAGE_DARKVISION = {("elf", "drow"): 120}
 #: Traits the table engine applies today (others are recorded on the sheet).
-ENGINE_TRAITS = {"Dwarven Toughness", "Luck", "Alert", "Savage Attacker", "Breath Weapon",
-                 "Relentless Endurance", "Magic Initiate"}
+ENGINE_TRAITS = {
+    "Dwarven Toughness",
+    "Luck",
+    "Alert",
+    "Savage Attacker",
+    "Breath Weapon",
+    "Relentless Endurance",
+    "Magic Initiate",
+}
 #: Draconic Ancestry → damage type (Breath Weapon and Damage Resistance).
-DRACONIC_DAMAGE = {"black": "acid", "blue": "lightning", "brass": "fire", "bronze": "lightning",
-                   "copper": "acid", "gold": "fire", "green": "poison", "red": "fire", "silver": "cold",
-                   "white": "cold"}
+DRACONIC_DAMAGE = {
+    "black": "acid",
+    "blue": "lightning",
+    "brass": "fire",
+    "bronze": "lightning",
+    "copper": "acid",
+    "gold": "fire",
+    "green": "poison",
+    "red": "fire",
+    "silver": "cold",
+    "white": "cold",
+}
 DAMAGE_LABELS = {"acid": "asit", "lightning": "yıldırım", "fire": "ateş", "poison": "zehir", "cold": "soğuk"}
 #: Breath Weapon at level 1: 1d10, 15-foot Cone, Dexterity save, uses = PB per Long Rest.
 BREATH_DIE, BREATH_REACH = 10, 15
@@ -167,46 +261,161 @@ BREATH_DIE, BREATH_REACH = 10, 15
 # Classes (SRD 5.2.1). subclass: the one SRD subclass, chosen at level 3.
 # ---------------------------------------------------------------------------
 CLASSES = {
-    "barbarian": {"name": "Barbarian", "die": 12, "primary": ("str",), "saves": ("str", "con"),
-                  "skills": (2, ("animal_handling", "athletics", "intimidation", "nature", "perception", "survival")),
-                  "slots": 0, "casting": None, "subclass": "Path of the Berserker", "unarmored": "con"},
-    "bard": {"name": "Bard", "die": 8, "primary": ("cha",), "saves": ("dex", "cha"),
-             "skills": (3, tuple(SKILLS)), "slots": 2, "casting": "cha", "subclass": "College of Lore"},
-    "cleric": {"name": "Cleric", "die": 8, "primary": ("wis",), "saves": ("wis", "cha"),
-               "skills": (2, ("history", "insight", "medicine", "persuasion", "religion")),
-               "slots": 2, "casting": "wis", "subclass": "Life Domain"},
-    "druid": {"name": "Druid", "die": 8, "primary": ("wis",), "saves": ("int", "wis"),
-              "skills": (2, ("animal_handling", "arcana", "insight", "medicine", "nature", "perception",
-                             "religion", "survival")),
-              "slots": 2, "casting": "wis", "subclass": "Circle of the Land"},
-    "fighter": {"name": "Fighter", "die": 10, "primary": ("str", "dex"), "saves": ("str", "con"),
-                "skills": (2, ("acrobatics", "animal_handling", "athletics", "history", "insight", "intimidation",
-                               "persuasion", "perception", "survival")),
-                "slots": 0, "casting": None, "subclass": "Champion"},
-    "monk": {"name": "Monk", "die": 8, "primary": ("dex", "wis"), "saves": ("str", "dex"),
-             "skills": (2, ("acrobatics", "athletics", "history", "insight", "religion", "stealth")),
-             "slots": 0, "casting": None, "subclass": "Warrior of the Open Hand", "unarmored": "wis"},
-    "paladin": {"name": "Paladin", "die": 10, "primary": ("str", "cha"), "saves": ("wis", "cha"),
-                "skills": (2, ("athletics", "insight", "intimidation", "medicine", "persuasion", "religion")),
-                "slots": 2, "casting": "cha", "subclass": "Oath of Devotion"},
-    "ranger": {"name": "Ranger", "die": 10, "primary": ("dex", "wis"), "saves": ("str", "dex"),
-               "skills": (3, ("animal_handling", "athletics", "insight", "investigation", "nature", "perception",
-                              "stealth", "survival")),
-               "slots": 2, "casting": "wis", "subclass": "Hunter"},
-    "rogue": {"name": "Rogue", "die": 8, "primary": ("dex",), "saves": ("dex", "int"),
-              "skills": (4, ("acrobatics", "athletics", "deception", "insight", "intimidation", "investigation",
-                             "perception", "persuasion", "sleight_of_hand", "stealth")),
-              "slots": 0, "casting": None, "subclass": "Thief"},
-    "sorcerer": {"name": "Sorcerer", "die": 6, "primary": ("cha",), "saves": ("con", "cha"),
-                 "skills": (2, ("arcana", "deception", "insight", "intimidation", "persuasion", "religion")),
-                 "slots": 2, "casting": "cha", "subclass": "Draconic Sorcery"},
-    "warlock": {"name": "Warlock", "die": 8, "primary": ("cha",), "saves": ("wis", "cha"),
-                "skills": (2, ("arcana", "deception", "history", "intimidation", "investigation", "nature",
-                               "religion")),
-                "slots": 1, "casting": "cha", "subclass": "Fiend Patron"},
-    "wizard": {"name": "Wizard", "die": 6, "primary": ("int",), "saves": ("int", "wis"),
-               "skills": (2, ("arcana", "history", "insight", "investigation", "medicine", "nature", "religion")),
-               "slots": 2, "casting": "int", "subclass": "Evoker"},
+    "barbarian": {
+        "name": "Barbarian",
+        "die": 12,
+        "primary": ("str",),
+        "saves": ("str", "con"),
+        "skills": (2, ("animal_handling", "athletics", "intimidation", "nature", "perception", "survival")),
+        "slots": 0,
+        "casting": None,
+        "subclass": "Path of the Berserker",
+        "unarmored": "con",
+    },
+    "bard": {
+        "name": "Bard",
+        "die": 8,
+        "primary": ("cha",),
+        "saves": ("dex", "cha"),
+        "skills": (3, tuple(SKILLS)),
+        "slots": 2,
+        "casting": "cha",
+        "subclass": "College of Lore",
+    },
+    "cleric": {
+        "name": "Cleric",
+        "die": 8,
+        "primary": ("wis",),
+        "saves": ("wis", "cha"),
+        "skills": (2, ("history", "insight", "medicine", "persuasion", "religion")),
+        "slots": 2,
+        "casting": "wis",
+        "subclass": "Life Domain",
+    },
+    "druid": {
+        "name": "Druid",
+        "die": 8,
+        "primary": ("wis",),
+        "saves": ("int", "wis"),
+        "skills": (
+            2,
+            ("animal_handling", "arcana", "insight", "medicine", "nature", "perception", "religion", "survival"),
+        ),
+        "slots": 2,
+        "casting": "wis",
+        "subclass": "Circle of the Land",
+    },
+    "fighter": {
+        "name": "Fighter",
+        "die": 10,
+        "primary": ("str", "dex"),
+        "saves": ("str", "con"),
+        "skills": (
+            2,
+            (
+                "acrobatics",
+                "animal_handling",
+                "athletics",
+                "history",
+                "insight",
+                "intimidation",
+                "persuasion",
+                "perception",
+                "survival",
+            ),
+        ),
+        "slots": 0,
+        "casting": None,
+        "subclass": "Champion",
+    },
+    "monk": {
+        "name": "Monk",
+        "die": 8,
+        "primary": ("dex", "wis"),
+        "saves": ("str", "dex"),
+        "skills": (2, ("acrobatics", "athletics", "history", "insight", "religion", "stealth")),
+        "slots": 0,
+        "casting": None,
+        "subclass": "Warrior of the Open Hand",
+        "unarmored": "wis",
+    },
+    "paladin": {
+        "name": "Paladin",
+        "die": 10,
+        "primary": ("str", "cha"),
+        "saves": ("wis", "cha"),
+        "skills": (2, ("athletics", "insight", "intimidation", "medicine", "persuasion", "religion")),
+        "slots": 2,
+        "casting": "cha",
+        "subclass": "Oath of Devotion",
+    },
+    "ranger": {
+        "name": "Ranger",
+        "die": 10,
+        "primary": ("dex", "wis"),
+        "saves": ("str", "dex"),
+        "skills": (
+            3,
+            ("animal_handling", "athletics", "insight", "investigation", "nature", "perception", "stealth", "survival"),
+        ),
+        "slots": 2,
+        "casting": "wis",
+        "subclass": "Hunter",
+    },
+    "rogue": {
+        "name": "Rogue",
+        "die": 8,
+        "primary": ("dex",),
+        "saves": ("dex", "int"),
+        "skills": (
+            4,
+            (
+                "acrobatics",
+                "athletics",
+                "deception",
+                "insight",
+                "intimidation",
+                "investigation",
+                "perception",
+                "persuasion",
+                "sleight_of_hand",
+                "stealth",
+            ),
+        ),
+        "slots": 0,
+        "casting": None,
+        "subclass": "Thief",
+    },
+    "sorcerer": {
+        "name": "Sorcerer",
+        "die": 6,
+        "primary": ("cha",),
+        "saves": ("con", "cha"),
+        "skills": (2, ("arcana", "deception", "insight", "intimidation", "persuasion", "religion")),
+        "slots": 2,
+        "casting": "cha",
+        "subclass": "Draconic Sorcery",
+    },
+    "warlock": {
+        "name": "Warlock",
+        "die": 8,
+        "primary": ("cha",),
+        "saves": ("wis", "cha"),
+        "skills": (2, ("arcana", "deception", "history", "intimidation", "investigation", "nature", "religion")),
+        "slots": 1,
+        "casting": "cha",
+        "subclass": "Fiend Patron",
+    },
+    "wizard": {
+        "name": "Wizard",
+        "die": 6,
+        "primary": ("int",),
+        "saves": ("int", "wis"),
+        "skills": (2, ("arcana", "history", "insight", "investigation", "medicine", "nature", "religion")),
+        "slots": 2,
+        "casting": "int",
+        "subclass": "Evoker",
+    },
 }
 
 #: Spells the table engine resolves today, by the class lists that hold them.
@@ -221,34 +430,120 @@ ENGINE_SPELLS = {
 # armor: (base, dex) with dex "full" | "max2" | "none"; None = Unarmored.
 # ---------------------------------------------------------------------------
 EQUIPMENT = {
-    "barbarian_greataxe": {"class": "barbarian", "label": "Greataxe, 4 Handaxe, Explorer's Pack",
-                           "armor": None, "shield": False, "weapon": (1, 12), "finesse": False},
-    "bard_leather": {"class": "bard", "label": "Leather Armor, 2 Dagger, Musical Instrument",
-                     "armor": (11, "full"), "shield": False, "weapon": (1, 4), "finesse": True},
-    "cleric_chain_shirt": {"class": "cleric", "label": "Chain Shirt, Shield, Mace, Holy Symbol",
-                           "armor": (13, "max2"), "shield": True, "weapon": (1, 6), "finesse": False},
-    "druid_leather": {"class": "druid", "label": "Leather Armor, Shield, Sickle, Druidic Focus",
-                      "armor": (11, "full"), "shield": True, "weapon": (1, 4), "finesse": False},
-    "heavy": {"class": "fighter", "label": "Chain Mail, Greatsword, Flail, 8 Javelin",
-              "armor": (16, "none"), "shield": False, "weapon": (2, 6), "finesse": False, "strength": 13},
-    "light": {"class": "fighter", "label": "Studded Leather Armor, Scimitar, Shortsword, Longbow",
-              "armor": (12, "full"), "shield": False, "weapon": (1, 6), "finesse": True},
-    "monk_spear": {"class": "monk", "label": "Spear, 5 Dagger, Explorer's Pack",
-                   "armor": None, "shield": False, "weapon": (1, 6), "finesse": True},
-    "paladin_chain": {"class": "paladin", "label": "Chain Mail, Shield, Longsword, 6 Javelin",
-                      "armor": (16, "none"), "shield": True, "weapon": (1, 8), "finesse": False, "strength": 13},
-    "ranger_studded": {"class": "ranger", "label": "Studded Leather Armor, Scimitar, Shortsword, Longbow",
-                       "armor": (12, "full"), "shield": False, "weapon": (1, 6), "finesse": True},
-    "rogue_leather": {"class": "rogue", "label": "Leather Armor, 2 Dagger, Shortsword, Shortbow, Thieves' Tools",
-                      "armor": (11, "full"), "shield": False, "weapon": (1, 6), "finesse": True},
-    "sorcerer_dagger": {"class": "sorcerer", "label": "Spear, 2 Dagger, Arcane Focus",
-                        "armor": None, "shield": False, "weapon": (1, 4), "finesse": True},
-    "warlock_leather": {"class": "warlock", "label": "Leather Armor, Sickle, 2 Dagger, Arcane Focus",
-                        "armor": (11, "full"), "shield": False, "weapon": (1, 4), "finesse": True},
-    "staff": {"class": "wizard", "label": "Quarterstaff (Arcane Focus), Spellbook, Robe",
-              "armor": None, "shield": False, "weapon": (1, 6), "finesse": False},
-    "dagger": {"class": "wizard", "label": "2 Dagger, Spellbook, Robe",
-               "armor": None, "shield": False, "weapon": (1, 4), "finesse": True},
+    "barbarian_greataxe": {
+        "class": "barbarian",
+        "label": "Greataxe, 4 Handaxe, Explorer's Pack",
+        "armor": None,
+        "shield": False,
+        "weapon": (1, 12),
+        "finesse": False,
+    },
+    "bard_leather": {
+        "class": "bard",
+        "label": "Leather Armor, 2 Dagger, Musical Instrument",
+        "armor": (11, "full"),
+        "shield": False,
+        "weapon": (1, 4),
+        "finesse": True,
+    },
+    "cleric_chain_shirt": {
+        "class": "cleric",
+        "label": "Chain Shirt, Shield, Mace, Holy Symbol",
+        "armor": (13, "max2"),
+        "shield": True,
+        "weapon": (1, 6),
+        "finesse": False,
+    },
+    "druid_leather": {
+        "class": "druid",
+        "label": "Leather Armor, Shield, Sickle, Druidic Focus",
+        "armor": (11, "full"),
+        "shield": True,
+        "weapon": (1, 4),
+        "finesse": False,
+    },
+    "heavy": {
+        "class": "fighter",
+        "label": "Chain Mail, Greatsword, Flail, 8 Javelin",
+        "armor": (16, "none"),
+        "shield": False,
+        "weapon": (2, 6),
+        "finesse": False,
+        "strength": 13,
+    },
+    "light": {
+        "class": "fighter",
+        "label": "Studded Leather Armor, Scimitar, Shortsword, Longbow",
+        "armor": (12, "full"),
+        "shield": False,
+        "weapon": (1, 6),
+        "finesse": True,
+    },
+    "monk_spear": {
+        "class": "monk",
+        "label": "Spear, 5 Dagger, Explorer's Pack",
+        "armor": None,
+        "shield": False,
+        "weapon": (1, 6),
+        "finesse": True,
+    },
+    "paladin_chain": {
+        "class": "paladin",
+        "label": "Chain Mail, Shield, Longsword, 6 Javelin",
+        "armor": (16, "none"),
+        "shield": True,
+        "weapon": (1, 8),
+        "finesse": False,
+        "strength": 13,
+    },
+    "ranger_studded": {
+        "class": "ranger",
+        "label": "Studded Leather Armor, Scimitar, Shortsword, Longbow",
+        "armor": (12, "full"),
+        "shield": False,
+        "weapon": (1, 6),
+        "finesse": True,
+    },
+    "rogue_leather": {
+        "class": "rogue",
+        "label": "Leather Armor, 2 Dagger, Shortsword, Shortbow, Thieves' Tools",
+        "armor": (11, "full"),
+        "shield": False,
+        "weapon": (1, 6),
+        "finesse": True,
+    },
+    "sorcerer_dagger": {
+        "class": "sorcerer",
+        "label": "Spear, 2 Dagger, Arcane Focus",
+        "armor": None,
+        "shield": False,
+        "weapon": (1, 4),
+        "finesse": True,
+    },
+    "warlock_leather": {
+        "class": "warlock",
+        "label": "Leather Armor, Sickle, 2 Dagger, Arcane Focus",
+        "armor": (11, "full"),
+        "shield": False,
+        "weapon": (1, 4),
+        "finesse": True,
+    },
+    "staff": {
+        "class": "wizard",
+        "label": "Quarterstaff (Arcane Focus), Spellbook, Robe",
+        "armor": None,
+        "shield": False,
+        "weapon": (1, 6),
+        "finesse": False,
+    },
+    "dagger": {
+        "class": "wizard",
+        "label": "2 Dagger, Spellbook, Robe",
+        "armor": None,
+        "shield": False,
+        "weapon": (1, 4),
+        "finesse": True,
+    },
 }
 
 # ---------------------------------------------------------------------------
@@ -257,52 +552,133 @@ EQUIPMENT = {
 # ---------------------------------------------------------------------------
 BACKGROUNDS = {
     # SRD 5.2.1
-    "acolyte": {"name": "Acolyte", "source": "srd", "abilities": ("int", "wis", "cha"),
-                "feat": "magic_initiate_cleric", "skills": ("insight", "religion"),
-                "tool": "Calligrapher's Supplies"},
-    "criminal": {"name": "Criminal", "source": "srd", "abilities": ("dex", "con", "int"),
-                 "feat": "alert", "skills": ("sleight_of_hand", "stealth"), "tool": "Thieves' Tools"},
-    "sage": {"name": "Sage", "source": "srd", "abilities": ("con", "int", "wis"),
-             "feat": "magic_initiate_wizard", "skills": ("arcana", "history"), "tool": "Calligrapher's Supplies"},
-    "soldier": {"name": "Soldier", "source": "srd", "abilities": ("str", "dex", "con"),
-                "feat": "savage_attacker", "skills": ("athletics", "intimidation"), "tool": "Gaming Set"},
+    "acolyte": {
+        "name": "Acolyte",
+        "source": "srd",
+        "abilities": ("int", "wis", "cha"),
+        "feat": "magic_initiate_cleric",
+        "skills": ("insight", "religion"),
+        "tool": "Calligrapher's Supplies",
+    },
+    "criminal": {
+        "name": "Criminal",
+        "source": "srd",
+        "abilities": ("dex", "con", "int"),
+        "feat": "alert",
+        "skills": ("sleight_of_hand", "stealth"),
+        "tool": "Thieves' Tools",
+    },
+    "sage": {
+        "name": "Sage",
+        "source": "srd",
+        "abilities": ("con", "int", "wis"),
+        "feat": "magic_initiate_wizard",
+        "skills": ("arcana", "history"),
+        "tool": "Calligrapher's Supplies",
+    },
+    "soldier": {
+        "name": "Soldier",
+        "source": "srd",
+        "abilities": ("str", "dex", "con"),
+        "feat": "savage_attacker",
+        "skills": ("athletics", "intimidation"),
+        "tool": "Gaming Set",
+    },
     # Vaelthar (özgün). Korvath ve çevresinin kamusal dokusu.
-    "kapi_nobetcisi": {"name": "Kapı Nöbetçisi", "source": "vaelthar", "abilities": ("str", "int", "wis"),
-                       "feat": "alert", "skills": ("insight", "perception"), "tool": "Gaming Set",
-                       "summary": "Korvath kapılarında çan saatine göre nöbet tuttun; kimin girip kimin çıktığını bilirsin."},
-    "defter_yamagi": {"name": "Defter Yamağı", "source": "vaelthar", "abilities": ("int", "wis", "cha"),
-                      "feat": "skilled", "skills": ("investigation", "persuasion"), "tool": "Calligrapher's Supplies",
-                      "summary": "Tuz Ortaklığı'nın borç defterlerinde satır temize çektin; her borcun bir yüzü olduğunu öğrendin."},
-    "iskele_tayfasi": {"name": "İskele Tayfası", "source": "vaelthar", "abilities": ("str", "dex", "wis"),
-                       "feat": "savage_attacker", "skills": ("acrobatics", "perception"), "tool": "Navigator's Tools",
-                       "summary": "Tuz mavnalarında halat çektin, sisli iskelelerde kavga ve fırtına gördün."},
-    "sazlik_rehberi": {"name": "Sazlık Rehberi", "source": "vaelthar", "abilities": ("dex", "con", "wis"),
-                       "feat": "magic_initiate_druid", "skills": ("stealth", "survival"),
-                       "tool": "Cartographer's Tools",
-                       "summary": "Marrowfen'in sazlık geçitlerinde yolcu taşıdın; bataklık kimi yutar, bilirsin."},
-    "ocak_iscisi": {"name": "Ocak İşçisi", "source": "vaelthar", "abilities": ("str", "con", "int"),
-                    "feat": "skilled", "skills": ("athletics", "investigation"), "tool": "Smith's Tools",
-                    "summary": "Sump'ın ocaklarında çekiç salladın; borçla çalışan elleri tanırsın."},
-    "panayir_oyuncusu": {"name": "Panayır Oyuncusu", "source": "vaelthar", "abilities": ("dex", "wis", "cha"),
-                         "feat": "skilled", "skills": ("acrobatics", "performance"), "tool": "Musical Instrument",
-                         "summary": "Lyrae Panayırı'yla köy köy dolaştın; kalabalığı okumak ekmeğindi."},
-    "dusmus_hane": {"name": "Düşmüş Hane Çocuğu", "source": "vaelthar", "abilities": ("str", "int", "cha"),
-                    "feat": "skilled", "skills": ("history", "persuasion"), "tool": "Gaming Set",
-                    "summary": "Haneniz bir zamanlar mühür taşırdı; şimdi yalnız adı ve borcu kaldı."},
-    "muhur_sahtecisi": {"name": "Mühür Sahtecisi", "source": "vaelthar", "abilities": ("dex", "int", "cha"),
-                        "feat": "alert", "skills": ("deception", "sleight_of_hand"), "tool": "Forgery Kit",
-                        "summary": "Kapıdan geçiş, borçtan kaçış: ikisi de doğru mühürle olur. Sen o mührü yaptın."},
-    "frelle_ciftcisi": {"name": "Frelle Çiftçisi", "source": "vaelthar", "abilities": ("str", "con", "wis"),
-                        "feat": "savage_attacker", "skills": ("animal_handling", "nature"),
-                        "tool": "Carpenter's Tools",
-                        "summary": "Frelle Vadisi'nde buğday biçtin; kötü hasat yılında kimin sofrası boş kalır, gördün."},
-    "can_kulesi_inzivacisi": {"name": "Çan Kulesi İnzivacısı", "source": "vaelthar", "abilities": ("con", "wis", "cha"),
-                              "feat": "magic_initiate_cleric", "skills": ("medicine", "religion"),
-                              "tool": "Herbalism Kit",
-                              "summary": "Tollrest çanları susunca kulede yalnız kaldın; sessizliğin sesini dinledin."},
+    "kapi_nobetcisi": {
+        "name": "Kapı Nöbetçisi",
+        "source": "vaelthar",
+        "abilities": ("str", "int", "wis"),
+        "feat": "alert",
+        "skills": ("insight", "perception"),
+        "tool": "Gaming Set",
+        "summary": "Korvath kapılarında çan saatine göre nöbet tuttun; kimin girip kimin çıktığını bilirsin.",
+    },
+    "defter_yamagi": {
+        "name": "Defter Yamağı",
+        "source": "vaelthar",
+        "abilities": ("int", "wis", "cha"),
+        "feat": "skilled",
+        "skills": ("investigation", "persuasion"),
+        "tool": "Calligrapher's Supplies",
+        "summary": "Tuz Ortaklığı'nın borç defterlerinde satır temize çektin; her borcun bir yüzü olduğunu öğrendin.",
+    },
+    "iskele_tayfasi": {
+        "name": "İskele Tayfası",
+        "source": "vaelthar",
+        "abilities": ("str", "dex", "wis"),
+        "feat": "savage_attacker",
+        "skills": ("acrobatics", "perception"),
+        "tool": "Navigator's Tools",
+        "summary": "Tuz mavnalarında halat çektin, sisli iskelelerde kavga ve fırtına gördün.",
+    },
+    "sazlik_rehberi": {
+        "name": "Sazlık Rehberi",
+        "source": "vaelthar",
+        "abilities": ("dex", "con", "wis"),
+        "feat": "magic_initiate_druid",
+        "skills": ("stealth", "survival"),
+        "tool": "Cartographer's Tools",
+        "summary": "Marrowfen'in sazlık geçitlerinde yolcu taşıdın; bataklık kimi yutar, bilirsin.",
+    },
+    "ocak_iscisi": {
+        "name": "Ocak İşçisi",
+        "source": "vaelthar",
+        "abilities": ("str", "con", "int"),
+        "feat": "skilled",
+        "skills": ("athletics", "investigation"),
+        "tool": "Smith's Tools",
+        "summary": "Sump'ın ocaklarında çekiç salladın; borçla çalışan elleri tanırsın.",
+    },
+    "panayir_oyuncusu": {
+        "name": "Panayır Oyuncusu",
+        "source": "vaelthar",
+        "abilities": ("dex", "wis", "cha"),
+        "feat": "skilled",
+        "skills": ("acrobatics", "performance"),
+        "tool": "Musical Instrument",
+        "summary": "Lyrae Panayırı'yla köy köy dolaştın; kalabalığı okumak ekmeğindi.",
+    },
+    "dusmus_hane": {
+        "name": "Düşmüş Hane Çocuğu",
+        "source": "vaelthar",
+        "abilities": ("str", "int", "cha"),
+        "feat": "skilled",
+        "skills": ("history", "persuasion"),
+        "tool": "Gaming Set",
+        "summary": "Haneniz bir zamanlar mühür taşırdı; şimdi yalnız adı ve borcu kaldı.",
+    },
+    "muhur_sahtecisi": {
+        "name": "Mühür Sahtecisi",
+        "source": "vaelthar",
+        "abilities": ("dex", "int", "cha"),
+        "feat": "alert",
+        "skills": ("deception", "sleight_of_hand"),
+        "tool": "Forgery Kit",
+        "summary": "Kapıdan geçiş, borçtan kaçış: ikisi de doğru mühürle olur. Sen o mührü yaptın.",
+    },
+    "frelle_ciftcisi": {
+        "name": "Frelle Çiftçisi",
+        "source": "vaelthar",
+        "abilities": ("str", "con", "wis"),
+        "feat": "savage_attacker",
+        "skills": ("animal_handling", "nature"),
+        "tool": "Carpenter's Tools",
+        "summary": "Frelle Vadisi'nde buğday biçtin; kötü hasat yılında kimin sofrası boş kalır, gördün.",
+    },
+    "can_kulesi_inzivacisi": {
+        "name": "Çan Kulesi İnzivacısı",
+        "source": "vaelthar",
+        "abilities": ("con", "wis", "cha"),
+        "feat": "magic_initiate_cleric",
+        "skills": ("medicine", "religion"),
+        "tool": "Herbalism Kit",
+        "summary": "Tollrest çanları susunca kulede yalnız kaldın; sessizliğin sesini dinledin.",
+    },
 }
-assert all(len(b["abilities"]) == 3 and len(b["skills"]) == 2 and b["feat"] in ORIGIN_FEATS
-           for b in BACKGROUNDS.values())
+assert all(
+    len(b["abilities"]) == 3 and len(b["skills"]) == 2 and b["feat"] in ORIGIN_FEATS for b in BACKGROUNDS.values()
+)
 
 
 class CharacterError(ValueError):
@@ -321,15 +697,18 @@ def _scores(form, rolled=None):
         raise CharacterError("Altı ability score için tam sayı gir.") from None
     method = form.get("method") or "point_buy"
     if method == "point_buy":
-        if any(not 8 <= score <= 15 for score in scores) or \
-                sum(POINT_COSTS[score - 8] for score in scores) > POINT_BUY_BUDGET:
+        if (
+            any(not 8 <= score <= 15 for score in scores)
+            or sum(POINT_COSTS[score - 8] for score in scores) > POINT_BUY_BUDGET
+        ):
             raise CharacterError("Point Buy: skorlar 8–15 arasında olmalı ve 27 puanı aşmamalı.")
     elif method == "rolled":
         if not rolled:
             raise CharacterError("Önce 4d6 zarlarını at; skorları sunucu belirler.")
         if sorted(scores) != sorted(rolled):
-            raise CharacterError("Atılan altı skoru (" + ", ".join(map(str, sorted(rolled, reverse=True)))
-                                 + ") birer kez kullan.")
+            raise CharacterError(
+                "Atılan altı skoru (" + ", ".join(map(str, sorted(rolled, reverse=True))) + ") birer kez kullan."
+            )
     elif method == "standard_array":
         if tuple(sorted(scores, reverse=True)) != STANDARD_ARRAY:
             raise CharacterError("Standard Array: 15, 14, 13, 12, 10, 8 değerlerini birer kez kullan.")
@@ -392,7 +771,12 @@ def build_character(form, rolled=None):
     gear = form.get("equipment")
     if gear not in EQUIPMENT or EQUIPMENT[gear]["class"] != archetype:
         raise CharacterError("Class'ına uygun başlangıç ekipmanını seç.")
-    species, klass, background, kit = SPECIES[species_key], CLASSES[archetype], BACKGROUNDS[background_key], EQUIPMENT[gear]
+    species, klass, background, kit = (
+        SPECIES[species_key],
+        CLASSES[archetype],
+        BACKGROUNDS[background_key],
+        EQUIPMENT[gear],
+    )
     # LB35: any people of the world. A non-SRD species is a name and a look the player
     # writes; its rules come from the SRD species chosen as its base (balance stays SRD,
     # no third-party text is copied). The sheet shows "Ad (temel: Elf)".
@@ -483,22 +867,47 @@ def build_character(form, rolled=None):
     free_casts = {choice["spell"]: 1 for choice in magic.values()}
     breath = DRACONIC_DAMAGE[lineage] if species_key == "dragonborn" else None
     return {
-        "name": name, "species": species_key, "lineage": lineage, "size": size,
-        **({"species_label": species_label, "species_note": species_note,
-            "species_rarity": species_rarity} if species_label else {}),
-        "archetype": archetype, "background": background_key, "gear": gear,
-        "level": LEVEL, "proficiency": proficiency_bonus(),
-        "method": method, "bonus_mode": bonus_mode, "base_scores": base,
-        "scores": scores, "stats": stats, "ac": ac, "speed": speed,
+        "name": name,
+        "species": species_key,
+        "lineage": lineage,
+        "size": size,
+        **(
+            {"species_label": species_label, "species_note": species_note, "species_rarity": species_rarity}
+            if species_label
+            else {}
+        ),
+        "archetype": archetype,
+        "background": background_key,
+        "gear": gear,
+        "level": LEVEL,
+        "proficiency": proficiency_bonus(),
+        "method": method,
+        "bonus_mode": bonus_mode,
+        "base_scores": base,
+        "scores": scores,
+        "stats": stats,
+        "ac": ac,
+        "speed": speed,
         "darkvision": LINEAGE_DARKVISION.get((species_key, lineage), species["darkvision"]),
-        "weapon": (sides, attack), "weapon_dice": count_dice, "attack": attack,
-        "hp": max(1, hp), "slots": klass["slots"], "potion": 0,
-        "casting": klass["casting"], "spells": spells, "spell_ability": spell_ability,
-        "magic_initiate": magic, "free_casts": free_casts,
-        "breath": breath, "resistance": breath,
+        "weapon": (sides, attack),
+        "weapon_dice": count_dice,
+        "attack": attack,
+        "hp": max(1, hp),
+        "slots": klass["slots"],
+        "potion": 0,
+        "casting": klass["casting"],
+        "spells": spells,
+        "spell_ability": spell_ability,
+        "magic_initiate": magic,
+        "free_casts": free_casts,
+        "breath": breath,
+        "resistance": breath,
         "relentless": species_key == "orc",
-        "saves": klass["saves"], "skills": skills, "feats": feats,
-        "tool": background["tool"], "traits": species["traits"],
+        "saves": klass["saves"],
+        "skills": skills,
+        "feats": feats,
+        "tool": background["tool"],
+        "traits": species["traits"],
         "edition": "srd-5.2.1",
     }
 
@@ -506,9 +915,11 @@ def build_character(form, rolled=None):
 def daily_uses(sheet):
     """What a Long Rest gives back (SRD 5.2.1): Breath Weapon uses, Relentless Endurance,
     Magic Initiate's free cast. Sheets made before SRD 5.2.1 have none of them."""
-    return {"breath": sheet.get("proficiency", 2) if sheet.get("breath") else 0,
-            "relentless": bool(sheet.get("relentless")),
-            "free_casts": dict(sheet.get("free_casts", {}))}
+    return {
+        "breath": sheet.get("proficiency", 2) if sheet.get("breath") else 0,
+        "relentless": bool(sheet.get("relentless")),
+        "free_casts": dict(sheet.get("free_casts", {})),
+    }
 
 
 # LB40: three tiers of a non-SRD people. The note tells the DM how strangers react.
@@ -523,23 +934,51 @@ def creator_options():
     """Everything the character form needs; public SRD + Vaelthar data only."""
     return {
         "species": {key: value["name"] for key, value in SPECIES.items()},
-        "species_rules": {key: {"lineage": value.get("lineage"), "skill": value.get("skill"),
-                                "feat": bool(value.get("feat")), "size": key in SIZE_CHOICE,
-                                "speed": value["speed"], "traits": value["traits"]}
-                          for key, value in SPECIES.items()},
+        "species_rules": {
+            key: {
+                "lineage": value.get("lineage"),
+                "skill": value.get("skill"),
+                "feat": bool(value.get("feat")),
+                "size": key in SIZE_CHOICE,
+                "speed": value["speed"],
+                "traits": value["traits"],
+            }
+            for key, value in SPECIES.items()
+        },
         "classes": {key: value["name"] for key, value in CLASSES.items()},
-        "class_rules": {key: {"skills": list(value["skills"]), "die": value["die"], "saves": value["saves"],
-                              "primary": value["primary"], "subclass": value["subclass"]}
-                        for key, value in CLASSES.items()},
+        "class_rules": {
+            key: {
+                "skills": list(value["skills"]),
+                "die": value["die"],
+                "saves": value["saves"],
+                "primary": value["primary"],
+                "subclass": value["subclass"],
+            }
+            for key, value in CLASSES.items()
+        },
         # Older clients read backgrounds[key] = [label, abilities].
         "backgrounds": {key: [value["name"], value["abilities"]] for key, value in BACKGROUNDS.items()},
-        "background_rules": {key: {"source": value["source"], "feat": value["feat"], "skills": value["skills"],
-                                   "tool": value["tool"], "summary": value.get("summary", "")}
-                             for key, value in BACKGROUNDS.items()},
+        "background_rules": {
+            key: {
+                "source": value["source"],
+                "feat": value["feat"],
+                "skills": value["skills"],
+                "tool": value["tool"],
+                "summary": value.get("summary", ""),
+            }
+            for key, value in BACKGROUNDS.items()
+        },
         "equipment": {key: [value["class"], value["label"]] for key, value in EQUIPMENT.items()},
-        "feats": ORIGIN_FEATS, "skills": {key: value[0] for key, value in SKILLS.items()},
-        "spell_lists": SPELL_LISTS, "mi_abilities": MAGIC_INITIATE_ABILITIES,
-        "methods": METHODS, "bonus_modes": BONUS_MODES, "standard_array": STANDARD_ARRAY,
-        "costs": POINT_COSTS, "budget": POINT_BUY_BUDGET, "skilled_picks": SKILLED_PICKS,
-        "attribution": ATTRIBUTION, "species_rarity": SPECIES_RARITY,
+        "feats": ORIGIN_FEATS,
+        "skills": {key: value[0] for key, value in SKILLS.items()},
+        "spell_lists": SPELL_LISTS,
+        "mi_abilities": MAGIC_INITIATE_ABILITIES,
+        "methods": METHODS,
+        "bonus_modes": BONUS_MODES,
+        "standard_array": STANDARD_ARRAY,
+        "costs": POINT_COSTS,
+        "budget": POINT_BUY_BUDGET,
+        "skilled_picks": SKILLED_PICKS,
+        "attribution": ATTRIBUTION,
+        "species_rarity": SPECIES_RARITY,
     }

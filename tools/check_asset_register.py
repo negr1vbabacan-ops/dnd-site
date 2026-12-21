@@ -5,6 +5,7 @@ requirements/package.json'daki paket kayıtta yok, zorunlu alan eksik, lisans bo
 Bilgi: kayıtlı ama "sorunlu" (ticari kullanım açık değil/belirsiz) varlıklar listelenir, çıkış kodunu etkilemez.
 Kullanım: python tools/check_asset_register.py [--tablo]
 """
+
 import fnmatch
 import json
 import os
@@ -15,9 +16,22 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 REGISTER = ROOT / "docs" / "asset-register.json"
-ASSET_EXT = re.compile(r"\.(jpe?g|png|webp|gif|svg|ico|avif|woff2?|ttf|otf|eot|wav|mp3|ogg|opus|m4a|flac|webm|mp4)$", re.I)
-REQUIRED = ("id", "kategori", "ad", "kayit_tarihi", "kaynak_url", "yaratici", "lisans",
-            "ticari_kullanim", "atif_gerekli", "dosyalar", "durum")
+ASSET_EXT = re.compile(
+    r"\.(jpe?g|png|webp|gif|svg|ico|avif|woff2?|ttf|otf|eot|wav|mp3|ogg|opus|m4a|flac|webm|mp4)$", re.I
+)
+REQUIRED = (
+    "id",
+    "kategori",
+    "ad",
+    "kayit_tarihi",
+    "kaynak_url",
+    "yaratici",
+    "lisans",
+    "ticari_kullanim",
+    "atif_gerekli",
+    "dosyalar",
+    "durum",
+)
 COMMERCIAL = {"evet", "hayir", "kosullu", "belirsiz"}
 UNKNOWN_LICENSE = {"", "bilinmiyor", "belirsiz", "unknown"}
 REQ_FILES = ("PROJECT/requirements.txt", "tools/requirements-e2e.txt")
@@ -74,7 +88,12 @@ def check(register, files, packages):
             errors.append(f"{eid}: ticari_kullanim değeri geçersiz ({e['ticari_kullanim']})")
         if str(e["lisans"]).strip().lower() in UNKNOWN_LICENSE and e["durum"] != "sorunlu":
             errors.append(f"{eid}: lisans bilinmiyor ama durum 'sorunlu' değil")
-        if e["ticari_kullanim"] != "evet" and e["durum"] != "sorunlu" and e["kategori"] != "service" and e["id"] != "model-piper-tr":
+        if (
+            e["ticari_kullanim"] != "evet"
+            and e["durum"] != "sorunlu"
+            and e["kategori"] != "service"
+            and e["id"] != "model-piper-tr"
+        ):
             errors.append(f"{eid}: ticari kullanım açık değil ama durum 'sorunlu' işaretlenmemiş")
     for path in files:
         if ASSET_EXT.search(path) and not covered(path, entries):
@@ -97,7 +116,9 @@ def table(problems):
     rows = ["| Varlık | Lisans | Ticari | Not | Alternatif |", "|---|---|---|---|---|"]
     for e in problems:
         cell = lambda s: str(s).replace("|", "/").replace("\n", " ")
-        rows.append(f"| {cell(e['ad'])} | {cell(e['lisans'])} | {e['ticari_kullanim']} | {cell(e.get('not', ''))} | {cell(e.get('alternatif', ''))} |")
+        rows.append(
+            f"| {cell(e['ad'])} | {cell(e['lisans'])} | {e['ticari_kullanim']} | {cell(e.get('not', ''))} | {cell(e.get('alternatif', ''))} |"
+        )
     return "\n".join(rows)
 
 

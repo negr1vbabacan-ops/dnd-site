@@ -20,8 +20,14 @@ CORPUS = ROOT / "PROJECT" / "eval_audit"
 
 
 def blank_turn(action="kapıya bakıyorum") -> TurnContext:
-    return TurnContext("Bu duruma göre şu an ne yapılmalı?", Scene("vaelthar", "camp", "session", "alley"),
-                       action, False, AttackOdds(Fraction(1, 2), Fraction(1, 20)), ())
+    return TurnContext(
+        "Bu duruma göre şu an ne yapılmalı?",
+        Scene("vaelthar", "camp", "session", "alley"),
+        action,
+        False,
+        AttackOdds(Fraction(1, 2), Fraction(1, 20)),
+        (),
+    )
 
 
 def measure(corpus: Path = CORPUS) -> dict:
@@ -29,13 +35,21 @@ def measure(corpus: Path = CORPUS) -> dict:
     invented = json.loads((corpus / "invented.json").read_text(encoding="utf-8"))
     turn = blank_turn()
     false_positives = [text for text in clean if dm_audit.audit(text, turn)]
-    missed = [row["text"] for row in invented
-              if row["kind"] not in {issue.kind for issue in dm_audit.audit(row["text"], turn)}]
-    return {"clean": len(clean), "false_positives": len(false_positives),
-            "false_positive_rate": round(len(false_positives) / len(clean), 4),
-            "invented": len(invented), "missed": len(missed),
-            "catch_rate": round(1 - len(missed) / len(invented), 4),
-            "false_positive_texts": false_positives, "missed_texts": missed}
+    missed = [
+        row["text"]
+        for row in invented
+        if row["kind"] not in {issue.kind for issue in dm_audit.audit(row["text"], turn)}
+    ]
+    return {
+        "clean": len(clean),
+        "false_positives": len(false_positives),
+        "false_positive_rate": round(len(false_positives) / len(clean), 4),
+        "invented": len(invented),
+        "missed": len(missed),
+        "catch_rate": round(1 - len(missed) / len(invented), 4),
+        "false_positive_texts": false_positives,
+        "missed_texts": missed,
+    }
 
 
 def main() -> int:

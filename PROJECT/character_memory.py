@@ -17,13 +17,13 @@ başına en fazla 2 karar geri döner (vade, §5.4).
 Bu modül oda/lobi koduna dokunmaz; ``GameStore`` şemayı göç eder, ``dm_turn`` DM
 bağlamını buradan okur.
 """
+
 import json
 import re
 from contextlib import nullcontext
 from time import time_ns
 
-KINDS = frozenset({"söz", "kurtarma", "bırakma", "öldürme", "bağışlama", "ihanet",
-                   "sadakat", "borç", "ifşa", "taraf"})
+KINDS = frozenset({"söz", "kurtarma", "bırakma", "öldürme", "bağışlama", "ihanet", "sadakat", "borç", "ifşa", "taraf"})
 NPC_BOND_KINDS = ("borçlu", "korkuyor", "seviyor", "yalan_söylüyor", "bağlı")
 BOND_QUESTIONS = (
     "Bana bir kez hayatımı borçlusun. Neydi?",
@@ -271,15 +271,23 @@ class CharacterMemory:
             npc, kind, text, *extra = npc_bond
             name, quest = (list(extra) + [None, None])[:2]
             kind = _text(kind, 40)
-            bond = (_ref(npc), kind, _text(text, 240), _text(name, 40, optional=True) if name else None,
-                    _text(quest, 240, optional=True) if quest else None)
+            bond = (
+                _ref(npc),
+                kind,
+                _text(text, 240),
+                _text(name, 40, optional=True) if name else None,
+                _text(quest, 240, optional=True) if quest else None,
+            )
         with self._transaction(write=True) as db:
-            row = db.execute("SELECT secret_revealed, secret FROM character_backstories "
-                             "WHERE world_id=? AND campaign_id=? AND seat=?",
-                             (scene.world_id, scene.campaign_id, seat)).fetchone()
+            row = db.execute(
+                "SELECT secret_revealed, secret FROM character_backstories "
+                "WHERE world_id=? AND campaign_id=? AND seat=?",
+                (scene.world_id, scene.campaign_id, seat),
+            ).fetchone()
             if row and row["secret_revealed"] and secret != row["secret"]:
                 raise ValueError("Masada açılmış sır değiştirilemez.")
-            db.execute("""
+            db.execute(
+                """
                 INSERT INTO character_backstories(world_id, campaign_id, seat, hook, secret,
                     npc_bond_npc, npc_bond_kind, npc_bond_text, npc_bond_name, npc_bond_quest,
                     story, traits, updated_ns)
@@ -291,8 +299,19 @@ class CharacterMemory:
                     story=COALESCE(excluded.story, character_backstories.story),
                     traits=COALESCE(excluded.traits, character_backstories.traits),
                     updated_ns=excluded.updated_ns, version=version+1
-            """, (scene.world_id, scene.campaign_id, seat, hook, secret, *bond, story,
-                  json.dumps(traits, ensure_ascii=False) if traits is not None else None, time_ns()))
+            """,
+                (
+                    scene.world_id,
+                    scene.campaign_id,
+                    seat,
+                    hook,
+                    secret,
+                    *bond,
+                    story,
+                    json.dumps(traits, ensure_ascii=False) if traits is not None else None,
+                    time_ns(),
+                ),
+            )
 
     def manage_clock(self, scene, actor, seat, op, *, name=None, detail=None):
         """Kişisel saati yalnız DM kurar ve ilerletir (§4.5): set, tick, intervene, clear."""
@@ -303,23 +322,35 @@ class CharacterMemory:
             if row is None:
                 raise ValueError("Önce karakter geçmişi yazılmalı.")
             if op == "set":
-                db.execute("""UPDATE character_backstories SET clock_name=?, clock_detail=?, clock_filled=0,
+                db.execute(
+                    """UPDATE character_backstories SET clock_name=?, clock_detail=?, clock_filled=0,
                               version=version+1, updated_ns=? WHERE world_id=? AND campaign_id=? AND seat=?""",
-                           (_text(name, 60), _text(detail, 240, optional=True), time_ns(),
-                            scene.world_id, scene.campaign_id, seat))
+                    (
+                        _text(name, 60),
+                        _text(detail, 240, optional=True),
+                        time_ns(),
+                        scene.world_id,
+                        scene.campaign_id,
+                        seat,
+                    ),
+                )
                 return 0
             if op == "clear":
                 # The hook was resolved or dropped: the clock leaves the table entirely.
-                db.execute("""UPDATE character_backstories SET clock_name=NULL, clock_detail=NULL, clock_filled=0,
+                db.execute(
+                    """UPDATE character_backstories SET clock_name=NULL, clock_detail=NULL, clock_filled=0,
                               version=version+1, updated_ns=? WHERE world_id=? AND campaign_id=? AND seat=?""",
-                           (time_ns(), scene.world_id, scene.campaign_id, seat))
+                    (time_ns(), scene.world_id, scene.campaign_id, seat),
+                )
                 return None
             if op not in ("tick", "intervene") or row["clock_name"] is None:
                 raise ValueError("Saat işlemi uygulanamadı.")
             filled = min(CLOCK_SIZE, max(0, row["clock_filled"] + (1 if op == "tick" else -1)))
-            db.execute("""UPDATE character_backstories SET clock_filled=?, version=version+1, updated_ns=?
+            db.execute(
+                """UPDATE character_backstories SET clock_filled=?, version=version+1, updated_ns=?
                           WHERE world_id=? AND campaign_id=? AND seat=?""",
-                       (filled, time_ns(), scene.world_id, scene.campaign_id, seat))
+                (filled, time_ns(), scene.world_id, scene.campaign_id, seat),
+            )
             return filled
 
     def session_end_tick(self, scene, seats):
@@ -333,8 +364,9 @@ class CharacterMemory:
             # One settlement per session (LB26): the seats connected at the ending are
             # the ones that tick; somebody reconnecting later the same session does not.
             # "*" is the session marker row (never a seat id: REFERENCE forbids "*").
-            settled = db.execute("INSERT OR IGNORE INTO clock_session_ticks VALUES (?,?,?,'*',0,?)",
-                                 (*scene[:3], time_ns())).rowcount
+            settled = db.execute(
+                "INSERT OR IGNORE INTO clock_session_ticks VALUES (?,?,?,'*',0,?)", (*scene[:3], time_ns())
+            ).rowcount
             if not settled:
                 return ticked
             for seat in sorted(set(seats)):
@@ -343,13 +375,17 @@ class CharacterMemory:
                 if row is None or row["clock_name"] is None:
                     continue
                 filled = min(CLOCK_SIZE, row["clock_filled"] + 1)
-                inserted = db.execute("INSERT OR IGNORE INTO clock_session_ticks VALUES (?,?,?,?,?,?)",
-                                      (*scene[:3], seat, filled, time_ns())).rowcount
+                inserted = db.execute(
+                    "INSERT OR IGNORE INTO clock_session_ticks VALUES (?,?,?,?,?,?)",
+                    (*scene[:3], seat, filled, time_ns()),
+                ).rowcount
                 if not inserted:
                     continue
-                db.execute("""UPDATE character_backstories SET clock_filled=?, version=version+1, updated_ns=?
+                db.execute(
+                    """UPDATE character_backstories SET clock_filled=?, version=version+1, updated_ns=?
                               WHERE world_id=? AND campaign_id=? AND seat=?""",
-                           (filled, time_ns(), scene.world_id, scene.campaign_id, seat))
+                    (filled, time_ns(), scene.world_id, scene.campaign_id, seat),
+                )
                 ticked[seat] = filled
         return ticked
 
@@ -367,37 +403,57 @@ class CharacterMemory:
                 raise ValueError("Clock'un zaten boş; geri alınacak dilim yok.")
             success = roll >= PURSUE_DC
             filled = row["clock_filled"] - 1 if success else row["clock_filled"]
-            inserted = db.execute("INSERT OR IGNORE INTO downtime_choices(world_id, campaign_id, session_id, "
-                                  "seat, activity, roll, success, filled, created_ns, detail) "
-                                  "VALUES (?,?,?,?,?,?,?,?,?,?)",
-                                  (*scene[:3], seat, "pursue_hook", int(roll), int(success), filled, time_ns(),
-                                   "Hook'unun peşine düştün: iz tazelendi, clock'undan bir dilim geri aldın."
-                                   if success else
-                                   "Hook'unun peşine düştün ama iz soğuktu. Clock'un olduğu yerde kaldı.")).rowcount
+            inserted = db.execute(
+                "INSERT OR IGNORE INTO downtime_choices(world_id, campaign_id, session_id, "
+                "seat, activity, roll, success, filled, created_ns, detail) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?)",
+                (
+                    *scene[:3],
+                    seat,
+                    "pursue_hook",
+                    int(roll),
+                    int(success),
+                    filled,
+                    time_ns(),
+                    "Hook'unun peşine düştün: iz tazelendi, clock'undan bir dilim geri aldın."
+                    if success
+                    else "Hook'unun peşine düştün ama iz soğuktu. Clock'un olduğu yerde kaldı.",
+                ),
+            ).rowcount
             if not inserted:
                 raise ValueError("Bu oturum arasında etkinliğini zaten seçtin.")
             if success:
-                db.execute("""UPDATE character_backstories SET clock_filled=?, version=version+1, updated_ns=?
+                db.execute(
+                    """UPDATE character_backstories SET clock_filled=?, version=version+1, updated_ns=?
                               WHERE world_id=? AND campaign_id=? AND seat=?""",
-                           (filled, time_ns(), scene.world_id, scene.campaign_id, seat))
+                    (filled, time_ns(), scene.world_id, scene.campaign_id, seat),
+                )
         return {"success": success, "filled": filled}
 
     def downtime(self, scene, seat):
         """Bu oturum arasında koltuğun seçimi (yalnız sahibine gösterilir), ya da None."""
         with self._transaction() as db:
-            row = db.execute("SELECT activity, success, filled, detail FROM downtime_choices WHERE world_id=? "
-                             "AND campaign_id=? AND session_id=? AND seat=?", (*scene[:3], seat)).fetchone()
-        return dict(activity=row["activity"], success=bool(row["success"]), filled=row["filled"],
-                    detail=row["detail"]) if row else None
+            row = db.execute(
+                "SELECT activity, success, filled, detail FROM downtime_choices WHERE world_id=? "
+                "AND campaign_id=? AND session_id=? AND seat=?",
+                (*scene[:3], seat),
+            ).fetchone()
+        return (
+            dict(activity=row["activity"], success=bool(row["success"]), filled=row["filled"], detail=row["detail"])
+            if row
+            else None
+        )
 
     def claim_downtime(self, scene, seat, activity, roll, success, detail):
         """Oturum başına koltuk başına tek seçim (LB32). İkinci seçim ValueError."""
         _ref(seat)
         with self._transaction(write=True) as db:
-            inserted = db.execute("INSERT OR IGNORE INTO downtime_choices(world_id, campaign_id, session_id, "
-                                  "seat, activity, roll, success, filled, created_ns, detail) "
-                                  "VALUES (?,?,?,?,?,?,?,NULL,?,?)",
-                                  (*scene[:3], seat, activity, int(roll), int(success), time_ns(), detail)).rowcount
+            inserted = db.execute(
+                "INSERT OR IGNORE INTO downtime_choices(world_id, campaign_id, session_id, "
+                "seat, activity, roll, success, filled, created_ns, detail) "
+                "VALUES (?,?,?,?,?,?,?,NULL,?,?)",
+                (*scene[:3], seat, activity, int(roll), int(success), time_ns(), detail),
+            ).rowcount
         if not inserted:
             raise ValueError("Bu oturum arasında etkinliğini zaten seçtin.")
 
@@ -406,10 +462,12 @@ class CharacterMemory:
         if actor != "dm":
             raise PermissionError
         with self._transaction(write=True) as db:
-            changed = db.execute("""UPDATE character_backstories SET secret_pressure_used=secret_pressure_used+1
+            changed = db.execute(
+                """UPDATE character_backstories SET secret_pressure_used=secret_pressure_used+1
                 WHERE world_id=? AND campaign_id=? AND seat=? AND secret IS NOT NULL
                   AND secret_pressure_used < ?""",
-                (scene.world_id, scene.campaign_id, seat, SECRET_PRESSURE_LIMIT)).rowcount
+                (scene.world_id, scene.campaign_id, seat, SECRET_PRESSURE_LIMIT),
+            ).rowcount
             if changed != 1:
                 raise ValueError("Sır baskı hakkı kalmadı.")
 
@@ -420,10 +478,12 @@ class CharacterMemory:
         if type(question) is not int or not 0 <= question < len(BOND_QUESTIONS):
             raise ValueError("Geçersiz bağ sorusu.")
         with self._transaction(write=True) as db:
-            db.execute("""INSERT INTO player_bonds VALUES (?,?,?,?,?,?,?)
+            db.execute(
+                """INSERT INTO player_bonds VALUES (?,?,?,?,?,?,?)
                 ON CONFLICT(world_id, campaign_id, asker, answerer) DO UPDATE SET
                 question=excluded.question, answer=excluded.answer""",
-                (scene.world_id, scene.campaign_id, asker, answerer, question, _text(answer, 240), time_ns()))
+                (scene.world_id, scene.campaign_id, asker, answerer, question, _text(answer, 240), time_ns()),
+            )
 
     def forget_backstory(self, scene, seat):
         """Koltuk yeni birine verildiğinde eski sahibinin paketi ve bağları silinir.
@@ -435,13 +495,19 @@ class CharacterMemory:
         """
         _ref(seat)
         with self._transaction(write=True) as db:
-            db.execute("UPDATE decisions SET visibility='dm', version=version+1 "
-                       "WHERE world_id=? AND campaign_id=? AND visibility=?",
-                       (scene.world_id, scene.campaign_id, "seat:" + seat))
-            db.execute("DELETE FROM character_backstories WHERE world_id=? AND campaign_id=? AND seat=?",
-                       (scene.world_id, scene.campaign_id, seat))
-            db.execute("DELETE FROM player_bonds WHERE world_id=? AND campaign_id=? AND (asker=? OR answerer=?)",
-                       (scene.world_id, scene.campaign_id, seat, seat))
+            db.execute(
+                "UPDATE decisions SET visibility='dm', version=version+1 "
+                "WHERE world_id=? AND campaign_id=? AND visibility=?",
+                (scene.world_id, scene.campaign_id, "seat:" + seat),
+            )
+            db.execute(
+                "DELETE FROM character_backstories WHERE world_id=? AND campaign_id=? AND seat=?",
+                (scene.world_id, scene.campaign_id, seat),
+            )
+            db.execute(
+                "DELETE FROM player_bonds WHERE world_id=? AND campaign_id=? AND (asker=? OR answerer=?)",
+                (scene.world_id, scene.campaign_id, seat, seat),
+            )
 
     def retire_seat(self, scene, seat, *, name=None):
         """LB29: koltuktan ayrılan karakter emekli kimliğe (``koltuk.rN``) taşınır.
@@ -452,58 +518,91 @@ class CharacterMemory:
         Emekli kimliği döner (hafıza ve karakter kâğıdı da ona taşınır)."""
         _ref(seat)
         with self._transaction(write=True) as db:
-            generation = db.execute("SELECT COALESCE(MAX(generation), 0) + 1 FROM character_retirements "
-                                    "WHERE world_id=? AND campaign_id=? AND seat=?",
-                                    (scene.world_id, scene.campaign_id, seat)).fetchone()[0]
+            generation = db.execute(
+                "SELECT COALESCE(MAX(generation), 0) + 1 FROM character_retirements "
+                "WHERE world_id=? AND campaign_id=? AND seat=?",
+                (scene.world_id, scene.campaign_id, seat),
+            ).fetchone()[0]
             alias = f"{seat}.r{generation}"
-            db.execute("INSERT INTO character_retirements(world_id, campaign_id, seat, generation, alias, "
-                       "created_ns, name) VALUES (?,?,?,?,?,?,?)",
-                       (scene.world_id, scene.campaign_id, seat, generation, alias, time_ns(),
-                        name.strip()[:60] if isinstance(name, str) and name.strip() else None))
+            db.execute(
+                "INSERT INTO character_retirements(world_id, campaign_id, seat, generation, alias, "
+                "created_ns, name) VALUES (?,?,?,?,?,?,?)",
+                (
+                    scene.world_id,
+                    scene.campaign_id,
+                    seat,
+                    generation,
+                    alias,
+                    time_ns(),
+                    name.strip()[:60] if isinstance(name, str) and name.strip() else None,
+                ),
+            )
             player, retired = "player:" + seat, "player:" + alias
-            rows = db.execute("SELECT id, actor_seats, witnesses, target_ref FROM decisions "
-                              "WHERE world_id=? AND campaign_id=?", (scene.world_id, scene.campaign_id)).fetchall()
+            rows = db.execute(
+                "SELECT id, actor_seats, witnesses, target_ref FROM decisions WHERE world_id=? AND campaign_id=?",
+                (scene.world_id, scene.campaign_id),
+            ).fetchall()
             for row in rows:
                 actors = [alias if value == seat else value for value in json.loads(row["actor_seats"])]
                 seen = sorted({retired if value == player else value for value in json.loads(row["witnesses"])})
                 target = retired if row["target_ref"] == player else row["target_ref"]
                 packed = (json.dumps(actors), json.dumps(seen), target)
                 if packed != (row["actor_seats"], row["witnesses"], row["target_ref"]):
-                    db.execute("UPDATE decisions SET actor_seats=?, witnesses=?, target_ref=?, version=version+1 "
-                               "WHERE id=?", (*packed, row["id"]))
-            db.execute("""UPDATE decision_hearsay SET carrier=? WHERE carrier=? AND decision_id IN
+                    db.execute(
+                        "UPDATE decisions SET actor_seats=?, witnesses=?, target_ref=?, version=version+1 WHERE id=?",
+                        (*packed, row["id"]),
+                    )
+            db.execute(
+                """UPDATE decision_hearsay SET carrier=? WHERE carrier=? AND decision_id IN
                 (SELECT id FROM decisions WHERE world_id=? AND campaign_id=?)""",
-                       (alias, seat, scene.world_id, scene.campaign_id))
+                (alias, seat, scene.world_id, scene.campaign_id),
+            )
         return alias
 
     @staticmethod
     def _backstory_row(db, scene, seat):
-        return db.execute("SELECT * FROM character_backstories WHERE world_id=? AND campaign_id=? AND seat=?",
-                          (scene.world_id, scene.campaign_id, seat)).fetchone()
+        return db.execute(
+            "SELECT * FROM character_backstories WHERE world_id=? AND campaign_id=? AND seat=?",
+            (scene.world_id, scene.campaign_id, seat),
+        ).fetchone()
 
     def _bonds(self, db, scene, seats=None):
-        rows = db.execute("SELECT asker, answerer, question, answer FROM player_bonds "
-                          "WHERE world_id=? AND campaign_id=? ORDER BY asker, answerer",
-                          (scene.world_id, scene.campaign_id)).fetchall()
-        return [dict(between=[r["asker"], r["answerer"]], question=BOND_QUESTIONS[r["question"]],
-                     answer=r["answer"]) for r in rows
-                if seats is None or r["asker"] in seats or r["answerer"] in seats]
+        rows = db.execute(
+            "SELECT asker, answerer, question, answer FROM player_bonds "
+            "WHERE world_id=? AND campaign_id=? ORDER BY asker, answerer",
+            (scene.world_id, scene.campaign_id),
+        ).fetchall()
+        return [
+            dict(between=[r["asker"], r["answerer"]], question=BOND_QUESTIONS[r["question"]], answer=r["answer"])
+            for r in rows
+            if seats is None or r["asker"] in seats or r["answerer"] in seats
+        ]
 
     def projection(self, scene, viewer):
         """Oyuncu ya da DM görünümü. Başka oyuncunun kancası, sırrı ve saati asla dönmez."""
         with self._transaction() as db:
             if viewer == "dm":
-                rows = db.execute("SELECT * FROM character_backstories WHERE world_id=? AND campaign_id=? "
-                                  "ORDER BY seat", (scene.world_id, scene.campaign_id)).fetchall()
+                rows = db.execute(
+                    "SELECT * FROM character_backstories WHERE world_id=? AND campaign_id=? ORDER BY seat",
+                    (scene.world_id, scene.campaign_id),
+                ).fetchall()
                 return dict(characters={r["seat"]: self._full(r) for r in rows}, bonds=self._bonds(db, scene))
             _ref(viewer)
             row = self._backstory_row(db, scene, viewer)
             own = None
             if row is not None:
-                own = dict(hook=row["hook"], secret=row["secret"], npc_bond=self._npc_bond(row),
-                           story=row["story"] or "", traits=self._traits(row),
-                           clock=(dict(name=row["clock_name"], filled=row["clock_filled"], size=CLOCK_SIZE)
-                                  if row["clock_name"] else None))
+                own = dict(
+                    hook=row["hook"],
+                    secret=row["secret"],
+                    npc_bond=self._npc_bond(row),
+                    story=row["story"] or "",
+                    traits=self._traits(row),
+                    clock=(
+                        dict(name=row["clock_name"], filled=row["clock_filled"], size=CLOCK_SIZE)
+                        if row["clock_name"]
+                        else None
+                    ),
+                )
             return dict(own=own, bonds=self._bonds(db, scene), bond_questions=list(BOND_QUESTIONS))
 
     @staticmethod
@@ -526,22 +625,34 @@ class CharacterMemory:
         return value if isinstance(value, dict) else {}
 
     def _full(self, row):
-        return dict(hook=row["hook"], secret=row["secret"], secret_revealed=bool(row["secret_revealed"]),
-                    secret_pressure_left=SECRET_PRESSURE_LIMIT - row["secret_pressure_used"],
-                    npc_bond=self._npc_bond(row), story=row["story"] or "", traits=self._traits(row),
-                    clock=(dict(name=row["clock_name"], detail=row["clock_detail"], filled=row["clock_filled"],
-                                size=CLOCK_SIZE) if row["clock_name"] else None))
+        return dict(
+            hook=row["hook"],
+            secret=row["secret"],
+            secret_revealed=bool(row["secret_revealed"]),
+            secret_pressure_left=SECRET_PRESSURE_LIMIT - row["secret_pressure_used"],
+            npc_bond=self._npc_bond(row),
+            story=row["story"] or "",
+            traits=self._traits(row),
+            clock=(
+                dict(name=row["clock_name"], detail=row["clock_detail"], filled=row["clock_filled"], size=CLOCK_SIZE)
+                if row["clock_name"]
+                else None
+            ),
+        )
 
     # ------------------------------------------------------------------ oturumlar
     def open_session(self, scene, *, database=None):
         """Oturumun kampanyadaki sırasını verir; ilk açılışta numara atar (idempotent)."""
         with self._db(database, write=True) as db:
-            row = db.execute("SELECT ordinal FROM campaign_sessions WHERE world_id=? AND campaign_id=? "
-                             "AND session_id=?", scene[:3]).fetchone()
+            row = db.execute(
+                "SELECT ordinal FROM campaign_sessions WHERE world_id=? AND campaign_id=? AND session_id=?", scene[:3]
+            ).fetchone()
             if row:
                 return row["ordinal"]
-            ordinal = db.execute("SELECT COALESCE(MAX(ordinal), 0) + 1 FROM campaign_sessions "
-                                 "WHERE world_id=? AND campaign_id=?", scene[:2]).fetchone()[0]
+            ordinal = db.execute(
+                "SELECT COALESCE(MAX(ordinal), 0) + 1 FROM campaign_sessions WHERE world_id=? AND campaign_id=?",
+                scene[:2],
+            ).fetchone()[0]
             db.execute("INSERT INTO campaign_sessions VALUES (?,?,?,?,?)", (*scene[:3], ordinal, time_ns()))
             return ordinal
 
@@ -559,8 +670,22 @@ class CharacterMemory:
         if not found:
             raise ValueError("Karar kaynağı bu sahnede bulunamadı.")
 
-    def record(self, scene, *, kind, actor_seats, summary, source, witnesses=(), target_ref=None,
-               visibility="party", weight=1, due=None, game_day=0, proposed_by="server"):
+    def record(
+        self,
+        scene,
+        *,
+        kind,
+        actor_seats,
+        summary,
+        source,
+        witnesses=(),
+        target_ref=None,
+        visibility="party",
+        weight=1,
+        due=None,
+        game_day=0,
+        proposed_by="server",
+    ):
         """Kesinleşmiş kararı yazar.
 
         ``source`` = ``mutation:<sıra>`` ya da ``message:<id>``; aynı sahnede bulunmalı.
@@ -594,49 +719,82 @@ class CharacterMemory:
                 raise ValueError("Vade geçmiş bir oturum olamaz.")
             # Kararı veren oyuncu kendi kararının tanığıdır.
             seen = sorted(set(seen) | {f"player:{seat}" for seat in actors})
-            existing = db.execute("SELECT id FROM decisions WHERE world_id=? AND campaign_id=? "
-                                  "AND source_mutation_id=? AND kind=?",
-                                  (*scene[:2], source, kind)).fetchone()
+            existing = db.execute(
+                "SELECT id FROM decisions WHERE world_id=? AND campaign_id=? AND source_mutation_id=? AND kind=?",
+                (*scene[:2], source, kind),
+            ).fetchone()
             if existing:
                 return existing["id"]
-            cursor = db.execute("""
+            cursor = db.execute(
+                """
                 INSERT INTO decisions(world_id, campaign_id, session_id, session_ordinal, scene_id, game_day,
                     kind, actor_seats, target_ref, summary, witnesses, visibility, weight, due, status,
                     source_mutation_id, created_ns)
                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-            """, (*scene[:3], ordinal, scene.scene_id, int(game_day), kind, json.dumps(actors), target_ref,
-                  summary, json.dumps(seen), visibility, weight, due, status, source, time_ns()))
+            """,
+                (
+                    *scene[:3],
+                    ordinal,
+                    scene.scene_id,
+                    int(game_day),
+                    kind,
+                    json.dumps(actors),
+                    target_ref,
+                    summary,
+                    json.dumps(seen),
+                    visibility,
+                    weight,
+                    due,
+                    status,
+                    source,
+                    time_ns(),
+                ),
+            )
             decision_id = cursor.lastrowid
             if kind == "ifşa" and status == "final":
-                db.execute("""UPDATE character_backstories SET secret_revealed=1, version=version+1
+                db.execute(
+                    """UPDATE character_backstories SET secret_revealed=1, version=version+1
                     WHERE world_id=? AND campaign_id=? AND seat IN (SELECT value FROM json_each(?))""",
-                    (*scene[:2], json.dumps(actors)))
+                    (*scene[:2], json.dumps(actors)),
+                )
             return decision_id
 
     def confirm(self, scene, actor, decision_id):
         if actor != "dm":
             raise PermissionError
         with self._transaction(write=True) as db:
-            changed = db.execute("UPDATE decisions SET status='final', version=version+1 WHERE id=? "
-                                 "AND world_id=? AND campaign_id=? AND status='pending'",
-                                 (decision_id, *scene[:2])).rowcount
+            changed = db.execute(
+                "UPDATE decisions SET status='final', version=version+1 WHERE id=? "
+                "AND world_id=? AND campaign_id=? AND status='pending'",
+                (decision_id, *scene[:2]),
+            ).rowcount
             if changed != 1:
                 raise ValueError("Onay bekleyen karar yok.")
 
     def hear(self, scene, decision_id, npc, carrier):
         """Haber aktarımı: NPC kararı tanık olmadan duyar; bağlamda söylenti olarak döner."""
         with self._transaction(write=True) as db:
-            if not db.execute("SELECT 1 FROM decisions WHERE id=? AND world_id=? AND campaign_id=?",
-                              (decision_id, *scene[:2])).fetchone():
+            if not db.execute(
+                "SELECT 1 FROM decisions WHERE id=? AND world_id=? AND campaign_id=?", (decision_id, *scene[:2])
+            ).fetchone():
                 raise ValueError("Karar bulunamadı.")
-            db.execute("INSERT OR IGNORE INTO decision_hearsay VALUES (?,?,?,?)",
-                       (decision_id, _ref(npc), _ref(carrier), time_ns()))
+            db.execute(
+                "INSERT OR IGNORE INTO decision_hearsay VALUES (?,?,?,?)",
+                (decision_id, _ref(npc), _ref(carrier), time_ns()),
+            )
 
     @staticmethod
     def _decision(row, *, hearsay=None):
-        entry = dict(id=row["id"], kind=row["kind"], actors=json.loads(row["actor_seats"]),
-                     target=row["target_ref"], summary=row["summary"], weight=row["weight"],
-                     session=row["session_ordinal"], day=row["game_day"])
+        entry = dict(
+            id=row["id"],
+            kind=row["kind"],
+            actors=json.loads(row["actor_seats"]),
+            target=row["target_ref"],
+            summary=row["summary"],
+            weight=row["weight"],
+            session=row["session_ordinal"],
+            day=row["game_day"],
+        )
         if hearsay is not None:
             entry["known_as"] = "söylenti" if hearsay else "tanık"
         return entry
@@ -644,7 +802,8 @@ class CharacterMemory:
     def npc_recall(self, scene, npc, viewers, *, limit=NPC_RECALL_LIMIT, database=None):
         """Bir NPC'nin hatırladığı kararlar: yalnız tanık olduğu ya da duyduğu, izleyiciye görünenler."""
         with self._db(database) as db:
-            rows = db.execute("""
+            rows = db.execute(
+                """
                 SELECT d.*, NOT EXISTS (SELECT 1 FROM json_each(d.witnesses) w WHERE w.value = :witness)
                        AS hearsay
                 FROM decisions d
@@ -652,20 +811,31 @@ class CharacterMemory:
                   AND (EXISTS (SELECT 1 FROM json_each(d.witnesses) w WHERE w.value = :witness)
                        OR EXISTS (SELECT 1 FROM decision_hearsay h WHERE h.decision_id=d.id AND h.npc=:npc))
                 ORDER BY d.weight DESC, d.session_ordinal DESC, d.id DESC
-            """, {"world": scene.world_id, "campaign": scene.campaign_id, "npc": npc,
-                  "witness": f"npc:{npc}"}).fetchall()
+            """,
+                {"world": scene.world_id, "campaign": scene.campaign_id, "npc": npc, "witness": f"npc:{npc}"},
+            ).fetchall()
         visible = [r for r in rows if _visible(r["visibility"], viewers)]
         return [self._decision(r, hearsay=bool(r["hearsay"])) for r in visible[:limit]]
 
     def ledger(self, scene, viewer):
         """Karar defteri. DM hepsini görür; oyuncu yalnız görünürlüğü izin verenleri."""
         with self._transaction() as db:
-            rows = db.execute("SELECT * FROM decisions WHERE world_id=? AND campaign_id=? ORDER BY id",
-                              scene[:2]).fetchall()
+            rows = db.execute(
+                "SELECT * FROM decisions WHERE world_id=? AND campaign_id=? ORDER BY id", scene[:2]
+            ).fetchall()
         if viewer == "dm":
-            return [dict(self._decision(r), witnesses=json.loads(r["witnesses"]), visibility=r["visibility"],
-                         due=r["due"], callback_used=r["callback_used"], status=r["status"],
-                         source=r["source_mutation_id"]) for r in rows]
+            return [
+                dict(
+                    self._decision(r),
+                    witnesses=json.loads(r["witnesses"]),
+                    visibility=r["visibility"],
+                    due=r["due"],
+                    callback_used=r["callback_used"],
+                    status=r["status"],
+                    source=r["source_mutation_id"],
+                )
+                for r in rows
+            ]
         return [self._decision(r) for r in rows if r["status"] == "final" and _visible(r["visibility"], (viewer,))]
 
     # ------------------------------------------------------------------ geri dönüş (vade)
@@ -678,28 +848,46 @@ class CharacterMemory:
         """
         with self._db(database, write=True) as db:
             ordinal = self.open_session(scene, database=db)
-            chosen = db.execute("""SELECT d.* FROM decision_callbacks c JOIN decisions d ON d.id=c.decision_id
+            chosen = db.execute(
+                """SELECT d.* FROM decision_callbacks c JOIN decisions d ON d.id=c.decision_id
                 WHERE c.world_id=? AND c.campaign_id=? AND c.session_ordinal=? ORDER BY d.weight DESC, d.id""",
-                (*scene[:2], ordinal)).fetchall()
-            if chosen or db.execute("SELECT 1 FROM decision_callbacks WHERE world_id=? AND campaign_id=? "
-                                    "AND session_ordinal=? AND decision_id=0", (*scene[:2], ordinal)).fetchone():
+                (*scene[:2], ordinal),
+            ).fetchall()
+            if (
+                chosen
+                or db.execute(
+                    "SELECT 1 FROM decision_callbacks WHERE world_id=? AND campaign_id=? "
+                    "AND session_ordinal=? AND decision_id=0",
+                    (*scene[:2], ordinal),
+                ).fetchone()
+            ):
                 return [self._decision(r) for r in chosen]
-            due = db.execute("""SELECT * FROM decisions WHERE world_id=? AND campaign_id=? AND status='final'
+            due = db.execute(
+                """SELECT * FROM decisions WHERE world_id=? AND campaign_id=? AND status='final'
                 AND callback_used IS NULL AND due IS NOT NULL AND due<=? AND session_ordinal<?""",
-                (*scene[:2], ordinal, ordinal)).fetchall()
-            used = db.execute("""SELECT d.actor_seats, d.target_ref, c.session_ordinal
+                (*scene[:2], ordinal, ordinal),
+            ).fetchall()
+            used = db.execute(
+                """SELECT d.actor_seats, d.target_ref, c.session_ordinal
                 FROM decision_callbacks c JOIN decisions d ON d.id=c.decision_id
-                WHERE c.world_id=? AND c.campaign_id=? AND c.used=1""", scene[:2]).fetchall()
-            recent_seats = {seat for r in used if r["session_ordinal"] > ordinal - 1 - FAIRNESS_WINDOW
-                            for seat in json.loads(r["actor_seats"])}
-            blocked_targets = {r["target_ref"] for r in used
-                               if r["session_ordinal"] == ordinal - 1 and r["target_ref"]}
+                WHERE c.world_id=? AND c.campaign_id=? AND c.used=1""",
+                scene[:2],
+            ).fetchall()
+            recent_seats = {
+                seat
+                for r in used
+                if r["session_ordinal"] > ordinal - 1 - FAIRNESS_WINDOW
+                for seat in json.loads(r["actor_seats"])
+            }
+            blocked_targets = {r["target_ref"] for r in used if r["session_ordinal"] == ordinal - 1 and r["target_ref"]}
 
             def starved(row):
                 return any(seat not in recent_seats for seat in json.loads(row["actor_seats"]))
 
-            ranked = sorted((r for r in due if r["target_ref"] not in blocked_targets),
-                            key=lambda r: (r["weight"] != 3, not starved(r), -r["weight"], r["due"], r["id"]))
+            ranked = sorted(
+                (r for r in due if r["target_ref"] not in blocked_targets),
+                key=lambda r: (r["weight"] != 3, not starved(r), -r["weight"], r["due"], r["id"]),
+            )
             picked, seats, targets = [], set(), set()
             for row in ranked:
                 actors = set(json.loads(row["actor_seats"]))
@@ -711,10 +899,13 @@ class CharacterMemory:
                     targets.add(row["target_ref"])
                 if len(picked) == MAX_CALLBACKS:
                     break
-            db.executemany("INSERT INTO decision_callbacks(world_id, campaign_id, session_ordinal, decision_id) "
-                           "VALUES (?,?,?,?)", [(*scene[:2], ordinal, r["id"]) for r in picked] or
-                           # Boş seçim de kayda geçer; oturum ortasında vadesi gelen karar seçimi değiştirmez.
-                           [(*scene[:2], ordinal, 0)])
+            db.executemany(
+                "INSERT INTO decision_callbacks(world_id, campaign_id, session_ordinal, decision_id) VALUES (?,?,?,?)",
+                [(*scene[:2], ordinal, r["id"]) for r in picked]
+                or
+                # Boş seçim de kayda geçer; oturum ortasında vadesi gelen karar seçimi değiştirmez.
+                [(*scene[:2], ordinal, 0)],
+            )
             return [self._decision(r) for r in picked]
 
     def use_callback(self, scene, actor, decision_id):
@@ -723,13 +914,16 @@ class CharacterMemory:
             raise PermissionError
         with self._transaction(write=True) as db:
             ordinal = self.open_session(scene, database=db)
-            changed = db.execute("""UPDATE decision_callbacks SET used=1 WHERE world_id=? AND campaign_id=?
+            changed = db.execute(
+                """UPDATE decision_callbacks SET used=1 WHERE world_id=? AND campaign_id=?
                 AND session_ordinal=? AND decision_id=? AND used=0""",
-                (*scene[:2], ordinal, decision_id)).rowcount
+                (*scene[:2], ordinal, decision_id),
+            ).rowcount
             if changed != 1:
                 raise ValueError("Bu oturumda böyle bir geri dönüş adayı yok.")
-            db.execute("UPDATE decisions SET callback_used=?, version=version+1 WHERE id=?",
-                       (scene.session_id, decision_id))
+            db.execute(
+                "UPDATE decisions SET callback_used=?, version=version+1 WHERE id=?", (scene.session_id, decision_id)
+            )
 
     # ------------------------------------------------------------------ DM bağlamı
     def dm_context(self, scene, player, viewers, npcs=()):
@@ -742,13 +936,17 @@ class CharacterMemory:
         viewers = tuple(viewers)
         with self._transaction(write=True) as db:
             # LB32: what the seats here did between sessions, told once at the next opening.
-            between = db.execute("""SELECT rowid, seat, activity, detail FROM downtime_choices
+            between = db.execute(
+                """SELECT rowid, seat, activity, detail FROM downtime_choices
                 WHERE world_id=? AND campaign_id=? AND session_id<>? AND narrated=0
                   AND seat IN (SELECT value FROM json_each(?)) ORDER BY seat""",
-                (scene.world_id, scene.campaign_id, scene.session_id, json.dumps(list(viewers)))).fetchall()
+                (scene.world_id, scene.campaign_id, scene.session_id, json.dumps(list(viewers))),
+            ).fetchall()
             if between:
-                db.execute("UPDATE downtime_choices SET narrated=1 WHERE rowid IN (SELECT value FROM json_each(?))",
-                           (json.dumps([row["rowid"] for row in between]),))
+                db.execute(
+                    "UPDATE downtime_choices SET narrated=1 WHERE rowid IN (SELECT value FROM json_each(?))",
+                    (json.dumps([row["rowid"] for row in between]),),
+                )
             callbacks = self.callbacks(scene, database=db)
             row = self._backstory_row(db, scene, player) if player else None
             bonds = self._bonds(db, scene, set(viewers))
@@ -759,13 +957,16 @@ class CharacterMemory:
             # LB33: hikâyenin yalnız başı ve kişilik notları; tam metin DM ekranındadır.
             if row["story"]:
                 story = row["story"]
-                own["story"] = story if len(story) <= STORY_CONTEXT_LIMIT else story[:STORY_CONTEXT_LIMIT].rsplit(" ", 1)[0] + "…"
+                own["story"] = (
+                    story if len(story) <= STORY_CONTEXT_LIMIT else story[:STORY_CONTEXT_LIMIT].rsplit(" ", 1)[0] + "…"
+                )
             traits = self._traits(row)
             if traits:
                 own["traits"] = traits
             if row["clock_name"]:
-                own["personal_clock"] = dict(name=row["clock_name"], detail=row["clock_detail"],
-                                             filled=row["clock_filled"], size=CLOCK_SIZE)
+                own["personal_clock"] = dict(
+                    name=row["clock_name"], detail=row["clock_detail"], filled=row["clock_filled"], size=CLOCK_SIZE
+                )
             left = SECRET_PRESSURE_LIMIT - row["secret_pressure_used"]
             if row["secret"] and (row["secret_revealed"] or viewers == (player,)):
                 own["secret"] = row["secret"]
@@ -780,8 +981,9 @@ class CharacterMemory:
         for entry in [item for items in recall.values() for item in items] + returning:
             entry["actors"] = [names.get(actor, actor) for actor in entry["actors"]]
         if between:
-            context["between_sessions"] = [dict(seat=row["seat"], activity=row["activity"], outcome=row["detail"])
-                                           for row in between]
+            context["between_sessions"] = [
+                dict(seat=row["seat"], activity=row["activity"], outcome=row["detail"]) for row in between
+            ]
         if recall:
             context["npc_remembers"] = recall
         if returning:
@@ -791,8 +993,10 @@ class CharacterMemory:
     def retired_names(self, scene):
         """``{emekli kimlik: "Ad (masadan ayrıldı)"}`` (LB30). Adı bilinmeyen için genel ifade."""
         with self._transaction() as db:
-            rows = db.execute("SELECT alias, name FROM character_retirements WHERE world_id=? AND campaign_id=?",
-                              (scene.world_id, scene.campaign_id)).fetchall()
+            rows = db.execute(
+                "SELECT alias, name FROM character_retirements WHERE world_id=? AND campaign_id=?",
+                (scene.world_id, scene.campaign_id),
+            ).fetchall()
         return {row["alias"]: (row["name"] or "Bir yol arkadaşı") + " (masadan ayrıldı)" for row in rows}
 
     def _callback_visible(self, scene, decision_id, viewers):

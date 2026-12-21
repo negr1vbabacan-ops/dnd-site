@@ -6,6 +6,7 @@ ayrı konuşma kalıbı ve niyet verir, (c) her turda hangi tür bilgiyle açıl
 (d) gözlenen her hatayı denetlenebilir bir kurala çevirir. Burada (a)-(d) uygulanır; model
 çağrısı sayısı artmaz.
 """
+
 from __future__ import annotations
 
 import re
@@ -81,8 +82,7 @@ def trim_worn_ambience(text: str, dialogue) -> str:
 
 
 #: Sohbet ya da kişiye yönelik saldırıda çeviklik (dex) zarı anlamsızdır.
-_PHYSICAL_AT_PERSON = re.compile(
-    r"\b(?:samar|tokat|yumruk|vur\w*|sille|tekme|it\w*|yakas\w*)\b")
+_PHYSICAL_AT_PERSON = re.compile(r"\b(?:samar|tokat|yumruk|vur\w*|sille|tekme|it\w*|yakas\w*)\b")
 _NIMBLE = re.compile(r"\b(?:denge|kac\w*|sizil\w*|surun\w*|atla\w*|tirman\w*|sicra\w*|yuvarlan\w*|egil\w*|kilit|cep)\b")
 _DEX_KEYS = {"dex", "acrobatics", "sleight_of_hand", "stealth"}
 
@@ -97,8 +97,16 @@ def implausible_check(action: str, skill: str) -> bool:
 
 # ---- Ölçüm -----------------------------------------------------------------
 
-_FILLER = ("sert bir ritim", "tok ve sabırsız", "kuru bir tonla", "yankılanırken", "yankısı sürerken",
-           "boğuk sesi", "taşı döven", "sabırsız bir ses tonuyla")
+_FILLER = (
+    "sert bir ritim",
+    "tok ve sabırsız",
+    "kuru bir tonla",
+    "yankılanırken",
+    "yankısı sürerken",
+    "boğuk sesi",
+    "taşı döven",
+    "sabırsız bir ses tonuyla",
+)
 
 
 def style_metrics(lines) -> dict:
@@ -121,6 +129,11 @@ def style_metrics(lines) -> dict:
             if union:
                 best = max(best, len(sets[i] & sets[j]) / len(union))
     filler = sum(1 for line in lines if any(f in line.lower() for f in _FILLER)) / n
-    return {"lines": len(lines), "opener_repeat": round(opener_repeat, 3), "ambience_rate": round(ambience, 3),
-            "max_jaccard": round(best, 3), "filler_rate": round(filler, 3),
-            "avg_words": round(sum(len(t) for t in tokens) / n, 1)}
+    return {
+        "lines": len(lines),
+        "opener_repeat": round(opener_repeat, 3),
+        "ambience_rate": round(ambience, 3),
+        "max_jaccard": round(best, 3),
+        "filler_rate": round(filler, 3),
+        "avg_words": round(sum(len(t) for t in tokens) / n, 1),
+    }

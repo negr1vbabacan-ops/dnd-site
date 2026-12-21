@@ -86,8 +86,7 @@ class YedekGeriYuklemeTestleri(unittest.TestCase):
         store = GameStore(hedef)
         with store._transaction() as db:
             satirlar = db.execute("SELECT text FROM table_messages ORDER BY id").fetchall()
-        self.assertEqual([r["text"] for r in satirlar],
-                         ["Denetim: kapıyı dinliyorum.", "Denetim: geri çekiliyorum."])
+        self.assertEqual([r["text"] for r in satirlar], ["Denetim: kapıyı dinliyorum.", "Denetim: geri çekiliyorum."])
 
     def test_yedek_kaynak_dosyanin_uzerine_yazmaz_ve_ayri_ad_uretir(self):
         ilk = db_backup.yedek_al(self.kaynak, self.yedek_dizini)
@@ -100,14 +99,12 @@ class YedekGeriYuklemeTestleri(unittest.TestCase):
     def test_dondurme_son_yediyi_tutar_ve_yabanci_dosyaya_dokunmaz(self):
         for i in range(9):
             _sahte_gecerli_yedek(self.yedek_dizini, f"vaelthar-campaign-2026010{i + 1}-120000.sqlite")
-        yabanci = [_sahte_gecerli_yedek(self.yedek_dizini, "benim-kopyam.sqlite"),
-                   self.yedek_dizini / "notlar.txt"]
+        yabanci = [_sahte_gecerli_yedek(self.yedek_dizini, "benim-kopyam.sqlite"), self.yedek_dizini / "notlar.txt"]
         yabanci[1].write_text("elle konulmus not", encoding="utf-8")
 
         tasinan = db_backup.dondur(self.yedek_dizini, tut=7)
 
-        kalan = [p.name for p in self.yedek_dizini.iterdir()
-                 if p.is_file() and db_backup.AD_DESENI.match(p.name)]
+        kalan = [p.name for p in self.yedek_dizini.iterdir() if p.is_file() and db_backup.AD_DESENI.match(p.name)]
         self.assertEqual(len(kalan), 7)
         self.assertEqual(len(tasinan), 2)
         for yol in tasinan:
@@ -126,8 +123,7 @@ class YedekGeriYuklemeTestleri(unittest.TestCase):
 
         db_backup.dondur(self.yedek_dizini, tut=2)
 
-        kalan = [p.name for p in self.yedek_dizini.iterdir()
-                 if p.is_file() and db_backup.AD_DESENI.match(p.name)]
+        kalan = [p.name for p in self.yedek_dizini.iterdir() if p.is_file() and db_backup.AD_DESENI.match(p.name)]
         self.assertEqual(len(kalan), 3)  # 2 geçerli + 1 bozuk yerinde
         self.assertIn(bozuk.name, kalan)
 
@@ -149,9 +145,9 @@ class YedekGeriYuklemeTestleri(unittest.TestCase):
                 db_backup.yedek_al(self.kaynak, self.yedek_dizini)
 
         sonra = {p.name for p in self.yedek_dizini.iterdir() if p.is_file()}
-        self.assertEqual(sonra, once)          # eski yedek duruyor
+        self.assertEqual(sonra, once)  # eski yedek duruyor
         self.assertTrue(eski.is_file())
-        self.assertEqual(len(sonra), 1)        # yarım dosya bırakılmadı
+        self.assertEqual(len(sonra), 1)  # yarım dosya bırakılmadı
         self.assertEqual(db_backup._sayimlar(self.kaynak)["table_messages"], 2)
 
     def test_bozuk_kaynaktan_yedek_alinmaz(self):

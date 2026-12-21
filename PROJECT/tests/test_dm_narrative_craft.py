@@ -11,8 +11,7 @@ import dm_style  # noqa: E402
 import dm_style_compare  # noqa: E402
 from ollama_dm import RULES  # noqa: E402
 
-RAIN = (("dm", "Yağmur kapağa vuruyor."), ("oncu", "Selma?"),
-        ("dm", "Yağmurun sesi yankılanırken, Selma döner."))
+RAIN = (("dm", "Yağmur kapağa vuruyor."), ("oncu", "Selma?"), ("dm", "Yağmurun sesi yankılanırken, Selma döner."))
 
 
 def test_trim_drops_repeated_ambient_clause_only_when_worn():
@@ -45,6 +44,8 @@ def test_recorded_table_repetition_drops_with_same_input():
 
 def test_style_scenarios_pass_in_smoke_runner():
     report = dm_eval_smoke.run_smoke(ROOT / "PROJECT" / "eval_scenarios")
-    bad = [r for r in report["results"] if r["id"] in {"DM-039", "DM-040", "DM-041", "DM-042"} and r["status"] != "PASS"]
+    bad = [
+        r for r in report["results"] if r["id"] in {"DM-039", "DM-040", "DM-041", "DM-042"} and r["status"] != "PASS"
+    ]
     assert not bad, bad
     assert report["failed"] == 0 and report["rejected"] == 0

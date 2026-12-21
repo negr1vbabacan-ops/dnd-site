@@ -1,4 +1,5 @@
 """Canonical world pack (YH12) ve lore doğruluk testi (yol haritası 3.9–3.10)."""
+
 import json
 from pathlib import Path
 
@@ -25,17 +26,21 @@ def test_every_entry_has_stable_id_and_canon_label():
 
 def test_pack_never_carries_secret_or_retired_terms():
     import eval_adapter
+
     text = world_pack.PACK_PATH.read_text(encoding="utf-8").lower()
     for term in (*eval_adapter.FORBIDDEN_DM_SECRETS, *eval_adapter.OLD_CANON_NAMES, "velutan"):
         assert term not in text, term
 
 
-@pytest.mark.parametrize("mutate,needle", [
-    (lambda e: e.append({**e[0], "region": "Skarvheim", "source": "başka.py"}), "bölge"),
-    (lambda e: e.append({**e[0], "id": "x_dup", "source": "başka.py"}), "ad çakışması"),
-    (lambda e: e.append({**e[0], "id": "x_old", "name": "Valdren", "aliases": [], "canon": "hard"}), "emekli"),
-    (lambda e: e.append({**e[0], "id": "x_bad", "canon": "kesin"}), "geçersiz"),
-])
+@pytest.mark.parametrize(
+    "mutate,needle",
+    [
+        (lambda e: e.append({**e[0], "region": "Skarvheim", "source": "başka.py"}), "bölge"),
+        (lambda e: e.append({**e[0], "id": "x_dup", "source": "başka.py"}), "ad çakışması"),
+        (lambda e: e.append({**e[0], "id": "x_old", "name": "Valdren", "aliases": [], "canon": "hard"}), "emekli"),
+        (lambda e: e.append({**e[0], "id": "x_bad", "canon": "kesin"}), "geçersiz"),
+    ],
+)
 def test_conflicting_hard_canon_stops_generation(mutate, needle):
     entries = world_pack.parse_canon(world_pack.CANON_PATH.read_text(encoding="utf-8"))
     entries = [e for e in entries if e["region"]]

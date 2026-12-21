@@ -13,6 +13,7 @@ kalır (Advantage, Prone, Concentration...). Canavar satırları SRD 5.2.1 stat 
 
 Yalnız veri ve saf arama vardır: zar atmaz, veritabanına dokunmaz.
 """
+
 from srd52 import ATTRIBUTION
 
 # ---------------------------------------------------------------------------
@@ -29,8 +30,15 @@ DC_LADDER = (
 )
 
 XP_BY_CR = (
-    ("0", 10, 2), ("1/8", 25, 2), ("1/4", 50, 2), ("1/2", 100, 2), ("1", 200, 2),
-    ("2", 450, 2), ("3", 700, 2), ("4", 1100, 2), ("5", 1800, 3),
+    ("0", 10, 2),
+    ("1/8", 25, 2),
+    ("1/4", 50, 2),
+    ("1/2", 100, 2),
+    ("1", 200, 2),
+    ("2", 450, 2),
+    ("3", 700, 2),
+    ("4", 1100, 2),
+    ("5", 1800, 3),
 )
 
 DAMAGE_SEVERITY = (
@@ -44,60 +52,143 @@ DAMAGE_SEVERITY = (
 # ---------------------------------------------------------------------------
 #: ``lines``: DM'in masada bakacağı etkiler. ``ai``: AI DM istemine giren tek cümlelik anlatı sonucu.
 CONDITIONS = (
-    {"id": "blinded", "name": "Blinded", "ai": "görmez; görüşe bağlı her şeyi kaçırır",
-     "lines": ["Göremez; görmeye bağlı ability check'lerde otomatik başarısız olur.",
-               "Ona yapılan attack roll'lar Advantage, onun attack roll'ları Disadvantage alır."]},
-    {"id": "charmed", "name": "Charmed", "ai": "büyüleyene zarar veremez, onu dost bilir",
-     "lines": ["Büyüleyene saldıramaz, ona zararlı yetenek ya da büyü yöneltemez.",
-               "Büyüleyen, onunla sosyal etkileşim check'lerinde Advantage alır."]},
-    {"id": "deafened", "name": "Deafened", "ai": "duymaz; işitmeye bağlı her şeyi kaçırır",
-     "lines": ["Duyamaz; işitmeye bağlı ability check'lerde otomatik başarısız olur."]},
-    {"id": "exhaustion", "name": "Exhaustion", "ai": "bitkindir; her seviye onu biraz daha yavaşlatır, altıncıda ölür",
-     "lines": ["Kümülatif, 1–6 seviye. Her seviye tüm d20 Test'lerinden 2 düşer, Speed'den 5 ft düşer.",
-               "6. seviyede karakter ölür.",
-               "Long Rest bir seviye siler (yeterli yiyecek ve içecekle)."]},
-    {"id": "frightened", "name": "Frightened", "ai": "korkunun kaynağı görüşündeyken cesaretini yitirir ve ona yaklaşmaz",
-     "lines": ["Korku kaynağı görüş hattındayken ability check ve attack roll'larda Disadvantage.",
-               "Kaynağa isteyerek yaklaşamaz."]},
-    {"id": "grappled", "name": "Grappled", "ai": "tutulmuştur; yerinden kımıldayamaz",
-     "lines": ["Speed 0 olur, hiçbir bonustan yararlanamaz.",
-               "Tutan dışındaki hedeflere attack roll'larda Disadvantage.",
-               "Tutan hareket ederse onu sürükleyebilir (ek hareket maliyetiyle).",
-               "Tutan Incapacitated olursa ya da etki alanından çıkarılırsa biter."]},
-    {"id": "incapacitated", "name": "Incapacitated", "ai": "hiçbir şey yapamaz; konuşamaz, dikkati dağılmıştır",
-     "lines": ["Action, Bonus Action ve Reaction kullanamaz.",
-               "Concentration bozulur, konuşamaz.",
-               "Sürprizde initiative'de Disadvantage."]},
-    {"id": "invisible", "name": "Invisible", "ai": "görünmezdir; kim olduğu belli değildir, izi hâlâ aranabilir",
-     "lines": ["Özel yardım olmadan görülemez; saklanmak için Heavily Obscured sayılır.",
-               "Ona attack roll'lar Disadvantage, onun attack roll'ları Advantage alır.",
-               "Initiative'de Advantage."]},
-    {"id": "paralyzed", "name": "Paralyzed", "ai": "kıpırdayamaz, savunmasızdır",
-     "lines": ["Incapacitated; Speed 0.",
-               "Str ve Dex save'lerinde otomatik başarısız.",
-               "Ona attack roll'lar Advantage alır; 5 ft içinden isabet Critical Hit olur."]},
-    {"id": "petrified", "name": "Petrified", "ai": "taşa dönmüştür; hissetmez, yaşlanmaz",
-     "lines": ["Taşa (ya da başka katı maddeye) dönüşür; ağırlığı on katına çıkar, yaşlanmaz.",
-               "Incapacitated; Speed 0; Str ve Dex save'lerinde otomatik başarısız.",
-               "Ona attack roll'lar Advantage alır; tüm hasara Resistance, Poison hasarına Immunity.",
-               "Poisoned ve hastalık etkisini askıya alır (bitirmez)."]},
-    {"id": "poisoned", "name": "Poisoned", "ai": "midesi bulanır, elleri güvenilmezdir",
-     "lines": ["Attack roll'larda ve ability check'lerde Disadvantage."]},
-    {"id": "prone", "name": "Prone", "ai": "yerdedir; kalkmak çaba ister",
-     "lines": ["Yalnız sürünebilir (her feet 1 ek feet) ya da ayağa kalkarak biter (Speed'in yarısı).",
-               "Kendi attack roll'larında Disadvantage.",
-               "Ona yapılan attack roll: saldıran 5 ft içindeyse Advantage, değilse Disadvantage."]},
-    {"id": "restrained", "name": "Restrained", "ai": "bağlıdır; kıpırdayamaz ve kendini savunamaz",
-     "lines": ["Speed 0.",
-               "Ona attack roll'lar Advantage, onun attack roll'ları Disadvantage.",
-               "Dex save'lerinde Disadvantage."]},
-    {"id": "stunned", "name": "Stunned", "ai": "sersemlemiştir; ne yapacağını bilemez",
-     "lines": ["Incapacitated; Str ve Dex save'lerinde otomatik başarısız.",
-               "Ona attack roll'lar Advantage alır."]},
-    {"id": "unconscious", "name": "Unconscious", "ai": "bilinçsizdir; çevresinden habersiz yere yığılmıştır",
-     "lines": ["Incapacitated ve Prone; elindekini bırakır; Speed 0; çevresinden habersiz.",
-               "Str ve Dex save'lerinde otomatik başarısız.",
-               "Ona attack roll'lar Advantage alır; 5 ft içinden isabet Critical Hit olur."]},
+    {
+        "id": "blinded",
+        "name": "Blinded",
+        "ai": "görmez; görüşe bağlı her şeyi kaçırır",
+        "lines": [
+            "Göremez; görmeye bağlı ability check'lerde otomatik başarısız olur.",
+            "Ona yapılan attack roll'lar Advantage, onun attack roll'ları Disadvantage alır.",
+        ],
+    },
+    {
+        "id": "charmed",
+        "name": "Charmed",
+        "ai": "büyüleyene zarar veremez, onu dost bilir",
+        "lines": [
+            "Büyüleyene saldıramaz, ona zararlı yetenek ya da büyü yöneltemez.",
+            "Büyüleyen, onunla sosyal etkileşim check'lerinde Advantage alır.",
+        ],
+    },
+    {
+        "id": "deafened",
+        "name": "Deafened",
+        "ai": "duymaz; işitmeye bağlı her şeyi kaçırır",
+        "lines": ["Duyamaz; işitmeye bağlı ability check'lerde otomatik başarısız olur."],
+    },
+    {
+        "id": "exhaustion",
+        "name": "Exhaustion",
+        "ai": "bitkindir; her seviye onu biraz daha yavaşlatır, altıncıda ölür",
+        "lines": [
+            "Kümülatif, 1–6 seviye. Her seviye tüm d20 Test'lerinden 2 düşer, Speed'den 5 ft düşer.",
+            "6. seviyede karakter ölür.",
+            "Long Rest bir seviye siler (yeterli yiyecek ve içecekle).",
+        ],
+    },
+    {
+        "id": "frightened",
+        "name": "Frightened",
+        "ai": "korkunun kaynağı görüşündeyken cesaretini yitirir ve ona yaklaşmaz",
+        "lines": [
+            "Korku kaynağı görüş hattındayken ability check ve attack roll'larda Disadvantage.",
+            "Kaynağa isteyerek yaklaşamaz.",
+        ],
+    },
+    {
+        "id": "grappled",
+        "name": "Grappled",
+        "ai": "tutulmuştur; yerinden kımıldayamaz",
+        "lines": [
+            "Speed 0 olur, hiçbir bonustan yararlanamaz.",
+            "Tutan dışındaki hedeflere attack roll'larda Disadvantage.",
+            "Tutan hareket ederse onu sürükleyebilir (ek hareket maliyetiyle).",
+            "Tutan Incapacitated olursa ya da etki alanından çıkarılırsa biter.",
+        ],
+    },
+    {
+        "id": "incapacitated",
+        "name": "Incapacitated",
+        "ai": "hiçbir şey yapamaz; konuşamaz, dikkati dağılmıştır",
+        "lines": [
+            "Action, Bonus Action ve Reaction kullanamaz.",
+            "Concentration bozulur, konuşamaz.",
+            "Sürprizde initiative'de Disadvantage.",
+        ],
+    },
+    {
+        "id": "invisible",
+        "name": "Invisible",
+        "ai": "görünmezdir; kim olduğu belli değildir, izi hâlâ aranabilir",
+        "lines": [
+            "Özel yardım olmadan görülemez; saklanmak için Heavily Obscured sayılır.",
+            "Ona attack roll'lar Disadvantage, onun attack roll'ları Advantage alır.",
+            "Initiative'de Advantage.",
+        ],
+    },
+    {
+        "id": "paralyzed",
+        "name": "Paralyzed",
+        "ai": "kıpırdayamaz, savunmasızdır",
+        "lines": [
+            "Incapacitated; Speed 0.",
+            "Str ve Dex save'lerinde otomatik başarısız.",
+            "Ona attack roll'lar Advantage alır; 5 ft içinden isabet Critical Hit olur.",
+        ],
+    },
+    {
+        "id": "petrified",
+        "name": "Petrified",
+        "ai": "taşa dönmüştür; hissetmez, yaşlanmaz",
+        "lines": [
+            "Taşa (ya da başka katı maddeye) dönüşür; ağırlığı on katına çıkar, yaşlanmaz.",
+            "Incapacitated; Speed 0; Str ve Dex save'lerinde otomatik başarısız.",
+            "Ona attack roll'lar Advantage alır; tüm hasara Resistance, Poison hasarına Immunity.",
+            "Poisoned ve hastalık etkisini askıya alır (bitirmez).",
+        ],
+    },
+    {
+        "id": "poisoned",
+        "name": "Poisoned",
+        "ai": "midesi bulanır, elleri güvenilmezdir",
+        "lines": ["Attack roll'larda ve ability check'lerde Disadvantage."],
+    },
+    {
+        "id": "prone",
+        "name": "Prone",
+        "ai": "yerdedir; kalkmak çaba ister",
+        "lines": [
+            "Yalnız sürünebilir (her feet 1 ek feet) ya da ayağa kalkarak biter (Speed'in yarısı).",
+            "Kendi attack roll'larında Disadvantage.",
+            "Ona yapılan attack roll: saldıran 5 ft içindeyse Advantage, değilse Disadvantage.",
+        ],
+    },
+    {
+        "id": "restrained",
+        "name": "Restrained",
+        "ai": "bağlıdır; kıpırdayamaz ve kendini savunamaz",
+        "lines": [
+            "Speed 0.",
+            "Ona attack roll'lar Advantage, onun attack roll'ları Disadvantage.",
+            "Dex save'lerinde Disadvantage.",
+        ],
+    },
+    {
+        "id": "stunned",
+        "name": "Stunned",
+        "ai": "sersemlemiştir; ne yapacağını bilemez",
+        "lines": ["Incapacitated; Str ve Dex save'lerinde otomatik başarısız.", "Ona attack roll'lar Advantage alır."],
+    },
+    {
+        "id": "unconscious",
+        "name": "Unconscious",
+        "ai": "bilinçsizdir; çevresinden habersiz yere yığılmıştır",
+        "lines": [
+            "Incapacitated ve Prone; elindekini bırakır; Speed 0; çevresinden habersiz.",
+            "Str ve Dex save'lerinde otomatik başarısız.",
+            "Ona attack roll'lar Advantage alır; 5 ft içinden isabet Critical Hit olur.",
+        ],
+    },
 )
 
 # ---------------------------------------------------------------------------
@@ -118,18 +209,36 @@ DEATH_RULES = (
 # Aksiyonlar
 # ---------------------------------------------------------------------------
 ACTIONS = (
-    ("Attack", "Bir melee ya da ranged saldırı (ya da Unarmed Strike: hasar, Grapple veya Shove). Extra Attack varsa birden fazla."),
+    (
+        "Attack",
+        "Bir melee ya da ranged saldırı (ya da Unarmed Strike: hasar, Grapple veya Shove). Extra Attack varsa birden fazla.",
+    ),
     ("Dash", "Bu tur Speed kadar ek hareket kazanırsın."),
     ("Disengage", "Turun geri kalanında hareketin Opportunity Attack tetiklemez."),
-    ("Dodge", "Bir sonraki turuna dek, seni gören saldırganın attack roll'u Disadvantage alır; Dex save'lerinde Advantage."),
+    (
+        "Dodge",
+        "Bir sonraki turuna dek, seni gören saldırganın attack roll'u Disadvantage alır; Dex save'lerinde Advantage.",
+    ),
     ("Help", "Dostun bir ability check'inde ya da 5 ft içindeki bir düşmana karşı attack roll'unda Advantage kazanır."),
     ("Hide", "Dex (Stealth) check, DC 15; gizlenmek için Heavily Obscured ya da arkasında Cover gerekir."),
-    ("Influence", "Bir canavarı ya da NPC'yi ikna etme ya da etkileme: Cha (Deception, Intimidation, Performance, Persuasion) ya da Wis (Animal Handling); DC'yi DM koyar."),
-    ("Magic", "Spell yapmak (casting time 1 Action ise), bir magic item'ı kullanmak ya da özel bir yeteneği tetiklemek."),
-    ("Ready", "Bir tetikleyici belirle; tetiklenince Reaction'ınla hazırladığın Action'ı yaparsın. Hazırlanan spell Concentration ister."),
+    (
+        "Influence",
+        "Bir canavarı ya da NPC'yi ikna etme ya da etkileme: Cha (Deception, Intimidation, Performance, Persuasion) ya da Wis (Animal Handling); DC'yi DM koyar.",
+    ),
+    (
+        "Magic",
+        "Spell yapmak (casting time 1 Action ise), bir magic item'ı kullanmak ya da özel bir yeteneği tetiklemek.",
+    ),
+    (
+        "Ready",
+        "Bir tetikleyici belirle; tetiklenince Reaction'ınla hazırladığın Action'ı yaparsın. Hazırlanan spell Concentration ister.",
+    ),
     ("Search", "Wis check: Insight, Medicine, Perception ya da Survival ile bir şeyi fark etme, bulma."),
     ("Study", "Int check: Arcana, History, Investigation, Nature ya da Religion ile bilgiyi çözümleme."),
-    ("Utilize", "Bir nesneyi kullanmak (kapıyı zorlamak, bir mekanizmayı çalıştırmak); çoğu nesne turda bir Free Interaction'a izin verir."),
+    (
+        "Utilize",
+        "Bir nesneyi kullanmak (kapıyı zorlamak, bir mekanizmayı çalıştırmak); çoğu nesne turda bir Free Interaction'a izin verir.",
+    ),
 )
 
 ACTION_RULES = (
@@ -147,19 +256,29 @@ ACTION_RULES = (
 # Cover, etki alanları
 # ---------------------------------------------------------------------------
 COVER = (
-    ("Half Cover", "+2", "Yarı belden yüksek engel (alçak duvar, mobilya, başka bir yaratık).",
-     "AC ve Dex save'lerine +2."),
-    ("Three-Quarters Cover", "+5", "Kısmen kapalı (ızgara, kalın ağaç gövdesi, dar mazgal).",
-     "AC ve Dex save'lerine +5."),
-    ("Total Cover", "—", "Tamamen kapalı.",
-     "Doğrudan hedef alınamaz; yalnız etki alanı büyüleri engel aşarsa vurur."),
+    (
+        "Half Cover",
+        "+2",
+        "Yarı belden yüksek engel (alçak duvar, mobilya, başka bir yaratık).",
+        "AC ve Dex save'lerine +2.",
+    ),
+    (
+        "Three-Quarters Cover",
+        "+5",
+        "Kısmen kapalı (ızgara, kalın ağaç gövdesi, dar mazgal).",
+        "AC ve Dex save'lerine +5.",
+    ),
+    ("Total Cover", "—", "Tamamen kapalı.", "Doğrudan hedef alınamaz; yalnız etki alanı büyüleri engel aşarsa vurur."),
 )
 
 AREAS = (
     ("Cone", "Köşeden açılır; her noktada genişlik, uzunluğa eşittir. Köşe etkilenmez (aksi söylenmedikçe)."),
     ("Cube", "Kenar uzunluğu belirtilir; bir yüzü kaynak noktasındadır. Kaynak kendini kapsamaz."),
     ("Cylinder", "Yarıçap ve yükseklik belirtilir; merkez bir noktadır (genelde yukarıdan aşağı)."),
-    ("Emanation", "Yaratık ya da nesneden her yöne çıkar; onunla hareket eder. Kaynak kendini kapsamaz (aksi söylenmedikçe)."),
+    (
+        "Emanation",
+        "Yaratık ya da nesneden her yöne çıkar; onunla hareket eder. Kaynak kendini kapsamaz (aksi söylenmedikçe).",
+    ),
     ("Line", "Genişlik ve uzunluk belirtilir (varsayılan 5 ft genişlik); kaynak noktadan düz bir çizgi."),
     ("Sphere", "Merkez bir noktadır, yarıçap belirtilir. Duvar köşesinde engellenir, serbestçe yayılmaz."),
 )
@@ -207,7 +326,10 @@ LIGHT_SOURCES = (
 )
 
 VISION = (
-    ("Darkvision", "Belirtilen menzilde Darkness'ı Dim Light, Dim Light'ı Bright Light gibi görür (renk yok, gri tonlar)."),
+    (
+        "Darkvision",
+        "Belirtilen menzilde Darkness'ı Dim Light, Dim Light'ı Bright Light gibi görür (renk yok, gri tonlar).",
+    ),
     ("Blindsight", "Görüşsüz, menzil içinde çevresini algılar."),
     ("Tremorsense", "Temas ettiği yüzeyden gelen titreşimi algılar; menzil içinde yerdeki yaratıkları bulur."),
     ("Truesight", "Karanlıkta, görünmezde, illüzyonlarda ve şekil değiştirmede gerçeği görür."),
@@ -225,56 +347,185 @@ HAZARDS = (
 # ---------------------------------------------------------------------------
 #: ``xp`` SRD CR tablosundan; ``atk`` DM'in elinde doğrudan okuyacağı satırlar.
 MONSTERS = (
-    {"id": "commoner", "name": "Commoner", "type": "Small Humanoid", "cr": "0", "xp": 10, "ac": 10, "hp": "4 (1d8)", "speed": "30 ft",
-     "abilities": "Str 10 Dex 10 Con 10 Int 10 Wis 10 Cha 10",
-     "atk": ["Club +2, 5 ft, 1d4 Bludgeoning."],
-     "traits": ["Training: DM'in seçtiği bir skill'de ability check'lerde Advantage."]},
-    {"id": "giant-rat", "name": "Giant Rat", "type": "Small Beast", "cr": "1/8", "xp": 25, "ac": 13, "hp": "7 (2d6)", "speed": "30 ft, tırmanış 30 ft",
-     "abilities": "Str 7 Dex 16 Con 11 Int 2 Wis 10 Cha 4",
-     "atk": ["Bite +5, 5 ft, 1d4+3 Piercing."],
-     "traits": ["Darkvision 60 ft. Pack Tactics: hedefin 5 ft içinde Incapacitated olmayan müttefik varsa saldırıda Advantage."]},
-    {"id": "bandit", "name": "Bandit", "type": "Small Humanoid", "cr": "1/8", "xp": 25, "ac": 12, "hp": "11 (2d8+2)", "speed": "30 ft",
-     "abilities": "Str 11 Dex 12 Con 12 Int 10 Wis 10 Cha 10",
-     "atk": ["Scimitar +3, 5 ft, 1d6+1 Slashing.", "Light Crossbow +3, 80/320 ft, 1d8+1 Piercing."], "traits": []},
-    {"id": "guard", "name": "Guard", "type": "Small Humanoid", "cr": "1/8", "xp": 25, "ac": 16, "hp": "11 (2d8+2)", "speed": "30 ft",
-     "abilities": "Str 13 Dex 12 Con 12 Int 10 Wis 11 Cha 10",
-     "atk": ["Spear +3, 5 ft ya da 20/60 ft, 1d6+1 Piercing."], "traits": ["Perception +2, Passive 12."]},
-    {"id": "goblin-warrior", "name": "Goblin Warrior", "type": "Small Fey", "cr": "1/4", "xp": 50, "ac": 15, "hp": "10 (3d6)", "speed": "30 ft",
-     "abilities": "Str 8 Dex 15 Con 10 Int 10 Wis 8 Cha 8",
-     "atk": ["Scimitar +4, 5 ft, 1d6+2 Slashing (+1d4 Slashing, saldırı Advantage'lıysa).",
-             "Shortbow +4, 80/320 ft, 1d6+2 Piercing (+1d4 Piercing, saldırı Advantage'lıysa)."],
-     "traits": ["Darkvision 60 ft. Stealth +6.", "Nimble Escape (Bonus Action): Disengage ya da Hide."]},
-    {"id": "wolf", "name": "Wolf", "type": "Medium Beast", "cr": "1/4", "xp": 50, "ac": 12, "hp": "11 (2d8+2)", "speed": "40 ft",
-     "abilities": "Str 14 Dex 15 Con 12 Int 3 Wis 12 Cha 6",
-     "atk": ["Bite +4, 5 ft, 1d6+2 Piercing; Medium ya da küçük hedef Prone olur."],
-     "traits": ["Pack Tactics: hedefin 5 ft içinde Incapacitated olmayan müttefik varsa Advantage.", "Darkvision 60 ft. Perception +5, Stealth +4."]},
-    {"id": "skeleton", "name": "Skeleton", "type": "Medium Undead", "cr": "1/4", "xp": 50, "ac": 14, "hp": "13 (2d8+4)", "speed": "30 ft",
-     "abilities": "Str 10 Dex 16 Con 15 Int 6 Wis 8 Cha 5",
-     "atk": ["Shortsword +5, 5 ft, 1d6+3 Piercing.", "Shortbow +5, 80/320 ft, 1d6+3 Piercing."],
-     "traits": ["Immunity: Poison, Exhaustion, Poisoned.", "Darkvision 60 ft.", "Vulnerability: Bludgeoning (SRD veri setinde alan yok; masa kuralı olarak tut)."]},
-    {"id": "zombie", "name": "Zombie", "type": "Medium Undead", "cr": "1/4", "xp": 50, "ac": 8, "hp": "15 (2d8+6)", "speed": "20 ft",
-     "abilities": "Str 13 Dex 6 Con 16 Int 3 Wis 6 Cha 5",
-     "atk": ["Slam +3, 5 ft, 1d8+1 Bludgeoning."],
-     "traits": ["Immunity: Poison, Exhaustion, Poisoned.", "Darkvision 60 ft.",
-                "Undead Fortitude: 0 HP'ye düşünce Con save (DC 5 + alınan hasar); Radiant ya da Critical Hit değilse başarıda 1 HP'de kalır."]},
-    {"id": "brown-bear", "name": "Brown Bear", "type": "Large Beast", "cr": "1", "xp": 200, "ac": 11, "hp": "22 (3d10+6)", "speed": "40 ft, tırmanış 30 ft",
-     "abilities": "Str 17 Dex 12 Con 15 Int 2 Wis 13 Cha 7",
-     "atk": ["Multiattack: bir Bite + bir Claw.", "Bite +5, 5 ft, 1d8+3 Piercing.",
-             "Claw +5, 5 ft, 1d4+3 Slashing; Large ya da küçük hedef Prone olur."],
-     "traits": ["Darkvision 60 ft. Perception +3."]},
-    {"id": "giant-spider", "name": "Giant Spider", "type": "Large Beast", "cr": "1", "xp": 200, "ac": 14, "hp": "26 (4d10+4)", "speed": "30 ft, tırmanış 30 ft",
-     "abilities": "Str 14 Dex 16 Con 12 Int 2 Wis 11 Cha 4",
-     "atk": ["Bite +5, 5 ft, 1d8+3 Piercing + 2d6 Poison.",
-             "Web (Recharge 5–6): 60 ft içinde bir hedef, Dex save DC 13; başarısızlıkta Restrained (ağ yok edilene dek; ağ AC 10, HP 5, Fire'a Vulnerability, Poison/Psychic Immunity)."],
-     "traits": ["Spider Climb. Web Walker. Darkvision 60 ft. Perception +4, Stealth +7."]},
-    {"id": "ogre", "name": "Ogre", "type": "Large Giant", "cr": "2", "xp": 450, "ac": 11, "hp": "68 (8d10+24)", "speed": "40 ft",
-     "abilities": "Str 19 Dex 8 Con 16 Int 5 Wis 7 Cha 7",
-     "atk": ["Greatclub +6, 5 ft, 2d8+4 Bludgeoning.", "Javelin +6, 5 ft ya da 30/120 ft, 2d6+4 Piercing."],
-     "traits": ["Darkvision 60 ft."]},
-    {"id": "owlbear", "name": "Owlbear", "type": "Large Monstrosity", "cr": "3", "xp": 700, "ac": 13, "hp": "59 (7d10+21)", "speed": "40 ft, tırmanış 40 ft",
-     "abilities": "Str 20 Dex 12 Con 17 Int 3 Wis 12 Cha 7",
-     "atk": ["Multiattack: iki Rend.", "Rend +7, 5 ft, 2d8+5 Slashing."],
-     "traits": ["Darkvision 60 ft. Perception +5."]},
+    {
+        "id": "commoner",
+        "name": "Commoner",
+        "type": "Small Humanoid",
+        "cr": "0",
+        "xp": 10,
+        "ac": 10,
+        "hp": "4 (1d8)",
+        "speed": "30 ft",
+        "abilities": "Str 10 Dex 10 Con 10 Int 10 Wis 10 Cha 10",
+        "atk": ["Club +2, 5 ft, 1d4 Bludgeoning."],
+        "traits": ["Training: DM'in seçtiği bir skill'de ability check'lerde Advantage."],
+    },
+    {
+        "id": "giant-rat",
+        "name": "Giant Rat",
+        "type": "Small Beast",
+        "cr": "1/8",
+        "xp": 25,
+        "ac": 13,
+        "hp": "7 (2d6)",
+        "speed": "30 ft, tırmanış 30 ft",
+        "abilities": "Str 7 Dex 16 Con 11 Int 2 Wis 10 Cha 4",
+        "atk": ["Bite +5, 5 ft, 1d4+3 Piercing."],
+        "traits": [
+            "Darkvision 60 ft. Pack Tactics: hedefin 5 ft içinde Incapacitated olmayan müttefik varsa saldırıda Advantage."
+        ],
+    },
+    {
+        "id": "bandit",
+        "name": "Bandit",
+        "type": "Small Humanoid",
+        "cr": "1/8",
+        "xp": 25,
+        "ac": 12,
+        "hp": "11 (2d8+2)",
+        "speed": "30 ft",
+        "abilities": "Str 11 Dex 12 Con 12 Int 10 Wis 10 Cha 10",
+        "atk": ["Scimitar +3, 5 ft, 1d6+1 Slashing.", "Light Crossbow +3, 80/320 ft, 1d8+1 Piercing."],
+        "traits": [],
+    },
+    {
+        "id": "guard",
+        "name": "Guard",
+        "type": "Small Humanoid",
+        "cr": "1/8",
+        "xp": 25,
+        "ac": 16,
+        "hp": "11 (2d8+2)",
+        "speed": "30 ft",
+        "abilities": "Str 13 Dex 12 Con 12 Int 10 Wis 11 Cha 10",
+        "atk": ["Spear +3, 5 ft ya da 20/60 ft, 1d6+1 Piercing."],
+        "traits": ["Perception +2, Passive 12."],
+    },
+    {
+        "id": "goblin-warrior",
+        "name": "Goblin Warrior",
+        "type": "Small Fey",
+        "cr": "1/4",
+        "xp": 50,
+        "ac": 15,
+        "hp": "10 (3d6)",
+        "speed": "30 ft",
+        "abilities": "Str 8 Dex 15 Con 10 Int 10 Wis 8 Cha 8",
+        "atk": [
+            "Scimitar +4, 5 ft, 1d6+2 Slashing (+1d4 Slashing, saldırı Advantage'lıysa).",
+            "Shortbow +4, 80/320 ft, 1d6+2 Piercing (+1d4 Piercing, saldırı Advantage'lıysa).",
+        ],
+        "traits": ["Darkvision 60 ft. Stealth +6.", "Nimble Escape (Bonus Action): Disengage ya da Hide."],
+    },
+    {
+        "id": "wolf",
+        "name": "Wolf",
+        "type": "Medium Beast",
+        "cr": "1/4",
+        "xp": 50,
+        "ac": 12,
+        "hp": "11 (2d8+2)",
+        "speed": "40 ft",
+        "abilities": "Str 14 Dex 15 Con 12 Int 3 Wis 12 Cha 6",
+        "atk": ["Bite +4, 5 ft, 1d6+2 Piercing; Medium ya da küçük hedef Prone olur."],
+        "traits": [
+            "Pack Tactics: hedefin 5 ft içinde Incapacitated olmayan müttefik varsa Advantage.",
+            "Darkvision 60 ft. Perception +5, Stealth +4.",
+        ],
+    },
+    {
+        "id": "skeleton",
+        "name": "Skeleton",
+        "type": "Medium Undead",
+        "cr": "1/4",
+        "xp": 50,
+        "ac": 14,
+        "hp": "13 (2d8+4)",
+        "speed": "30 ft",
+        "abilities": "Str 10 Dex 16 Con 15 Int 6 Wis 8 Cha 5",
+        "atk": ["Shortsword +5, 5 ft, 1d6+3 Piercing.", "Shortbow +5, 80/320 ft, 1d6+3 Piercing."],
+        "traits": [
+            "Immunity: Poison, Exhaustion, Poisoned.",
+            "Darkvision 60 ft.",
+            "Vulnerability: Bludgeoning (SRD veri setinde alan yok; masa kuralı olarak tut).",
+        ],
+    },
+    {
+        "id": "zombie",
+        "name": "Zombie",
+        "type": "Medium Undead",
+        "cr": "1/4",
+        "xp": 50,
+        "ac": 8,
+        "hp": "15 (2d8+6)",
+        "speed": "20 ft",
+        "abilities": "Str 13 Dex 6 Con 16 Int 3 Wis 6 Cha 5",
+        "atk": ["Slam +3, 5 ft, 1d8+1 Bludgeoning."],
+        "traits": [
+            "Immunity: Poison, Exhaustion, Poisoned.",
+            "Darkvision 60 ft.",
+            "Undead Fortitude: 0 HP'ye düşünce Con save (DC 5 + alınan hasar); Radiant ya da Critical Hit değilse başarıda 1 HP'de kalır.",
+        ],
+    },
+    {
+        "id": "brown-bear",
+        "name": "Brown Bear",
+        "type": "Large Beast",
+        "cr": "1",
+        "xp": 200,
+        "ac": 11,
+        "hp": "22 (3d10+6)",
+        "speed": "40 ft, tırmanış 30 ft",
+        "abilities": "Str 17 Dex 12 Con 15 Int 2 Wis 13 Cha 7",
+        "atk": [
+            "Multiattack: bir Bite + bir Claw.",
+            "Bite +5, 5 ft, 1d8+3 Piercing.",
+            "Claw +5, 5 ft, 1d4+3 Slashing; Large ya da küçük hedef Prone olur.",
+        ],
+        "traits": ["Darkvision 60 ft. Perception +3."],
+    },
+    {
+        "id": "giant-spider",
+        "name": "Giant Spider",
+        "type": "Large Beast",
+        "cr": "1",
+        "xp": 200,
+        "ac": 14,
+        "hp": "26 (4d10+4)",
+        "speed": "30 ft, tırmanış 30 ft",
+        "abilities": "Str 14 Dex 16 Con 12 Int 2 Wis 11 Cha 4",
+        "atk": [
+            "Bite +5, 5 ft, 1d8+3 Piercing + 2d6 Poison.",
+            "Web (Recharge 5–6): 60 ft içinde bir hedef, Dex save DC 13; başarısızlıkta Restrained (ağ yok edilene dek; ağ AC 10, HP 5, Fire'a Vulnerability, Poison/Psychic Immunity).",
+        ],
+        "traits": ["Spider Climb. Web Walker. Darkvision 60 ft. Perception +4, Stealth +7."],
+    },
+    {
+        "id": "ogre",
+        "name": "Ogre",
+        "type": "Large Giant",
+        "cr": "2",
+        "xp": 450,
+        "ac": 11,
+        "hp": "68 (8d10+24)",
+        "speed": "40 ft",
+        "abilities": "Str 19 Dex 8 Con 16 Int 5 Wis 7 Cha 7",
+        "atk": ["Greatclub +6, 5 ft, 2d8+4 Bludgeoning.", "Javelin +6, 5 ft ya da 30/120 ft, 2d6+4 Piercing."],
+        "traits": ["Darkvision 60 ft."],
+    },
+    {
+        "id": "owlbear",
+        "name": "Owlbear",
+        "type": "Large Monstrosity",
+        "cr": "3",
+        "xp": 700,
+        "ac": 13,
+        "hp": "59 (7d10+21)",
+        "speed": "40 ft, tırmanış 40 ft",
+        "abilities": "Str 20 Dex 12 Con 17 Int 3 Wis 12 Cha 7",
+        "atk": ["Multiattack: iki Rend.", "Rend +7, 5 ft, 2d8+5 Slashing."],
+        "traits": ["Darkvision 60 ft. Perception +5."],
+    },
 )
 
 MONSTER_RULES = (
@@ -288,24 +539,122 @@ MONSTER_RULES = (
 # İsim tabloları (Vaelthar'a özgü, tamamı özgün; kanondaki isimler kullanılmaz)
 # ---------------------------------------------------------------------------
 NAMES = {
-    "given": ("Alwen", "Brenna", "Cadoc", "Dilys", "Edric", "Fenna", "Gareth", "Halwen", "Isolt", "Jorund", "Kestrel",
-              "Liora", "Maren", "Nolwen", "Orsin", "Perrin", "Quillan", "Rhosyn", "Sedric", "Tamsin", "Ulric", "Vesper",
-              "Wynn", "Yorick", "Zerra", "Anselm", "Bryn", "Corra", "Dagny", "Eira", "Garrow", "Hesper", "Ivo", "Kell",
-              "Lenna", "Merrick"),
-    "surname": ("Ashgrove", "Bellwether", "Coldwater", "Duskmantle", "Emberfall", "Fenwick", "Greyholt", "Harrowby",
-                "Ironbark", "Kestrelmoor", "Lowtide", "Marlowe", "Nightingale", "Oakhollow", "Pennyroyal", "Quillfeather",
-                "Ravensmoor", "Saltmarsh", "Thistledown", "Underhill", "Vale", "Wolfsbane", "Yarrow", "Thornwick"),
-    "tavern": ("Kırık Kürek", "Üç Gece Feneri", "Sessiz Kurt", "Paslı Çan", "Dumanlı Tuz", "Yarım Ay Hanı", "Gri Kaz",
-               "Taş Kemer", "Solgun Gül", "Son Fener", "Bakır Geyik", "Islak Bayrak", "Tuzlu Ördek", "Dokuz Çan",
-               "Eğri Kapı"),
+    "given": (
+        "Alwen",
+        "Brenna",
+        "Cadoc",
+        "Dilys",
+        "Edric",
+        "Fenna",
+        "Gareth",
+        "Halwen",
+        "Isolt",
+        "Jorund",
+        "Kestrel",
+        "Liora",
+        "Maren",
+        "Nolwen",
+        "Orsin",
+        "Perrin",
+        "Quillan",
+        "Rhosyn",
+        "Sedric",
+        "Tamsin",
+        "Ulric",
+        "Vesper",
+        "Wynn",
+        "Yorick",
+        "Zerra",
+        "Anselm",
+        "Bryn",
+        "Corra",
+        "Dagny",
+        "Eira",
+        "Garrow",
+        "Hesper",
+        "Ivo",
+        "Kell",
+        "Lenna",
+        "Merrick",
+    ),
+    "surname": (
+        "Ashgrove",
+        "Bellwether",
+        "Coldwater",
+        "Duskmantle",
+        "Emberfall",
+        "Fenwick",
+        "Greyholt",
+        "Harrowby",
+        "Ironbark",
+        "Kestrelmoor",
+        "Lowtide",
+        "Marlowe",
+        "Nightingale",
+        "Oakhollow",
+        "Pennyroyal",
+        "Quillfeather",
+        "Ravensmoor",
+        "Saltmarsh",
+        "Thistledown",
+        "Underhill",
+        "Vale",
+        "Wolfsbane",
+        "Yarrow",
+        "Thornwick",
+    ),
+    "tavern": (
+        "Kırık Kürek",
+        "Üç Gece Feneri",
+        "Sessiz Kurt",
+        "Paslı Çan",
+        "Dumanlı Tuz",
+        "Yarım Ay Hanı",
+        "Gri Kaz",
+        "Taş Kemer",
+        "Solgun Gül",
+        "Son Fener",
+        "Bakır Geyik",
+        "Islak Bayrak",
+        "Tuzlu Ördek",
+        "Dokuz Çan",
+        "Eğri Kapı",
+    ),
     "place": ("Kuzey", "Güney", "Kül", "Tuz", "Sazlık", "Çan", "Kemik", "Gümüş", "Mor", "Taş", "Kırlangıç", "Köprü"),
-    "place_end": ("geçidi", "köyü", "iskelesi", "kulesi", "vadisi", "ormanı", "çıkmazı", "pazarı", "bataklığı", "burnu"),
-    "epithet": ("Tek Gözlü", "Sessiz", "Demir Eldivenli", "Paslı", "Yol Bilen", "Üç Parmak", "Kül Saçlı", "Dişsiz",
-                "Bildiğini Satan", "Borç Kovalayan", "Çan Çalan", "Hiç Gülmeyen"),
+    "place_end": (
+        "geçidi",
+        "köyü",
+        "iskelesi",
+        "kulesi",
+        "vadisi",
+        "ormanı",
+        "çıkmazı",
+        "pazarı",
+        "bataklığı",
+        "burnu",
+    ),
+    "epithet": (
+        "Tek Gözlü",
+        "Sessiz",
+        "Demir Eldivenli",
+        "Paslı",
+        "Yol Bilen",
+        "Üç Parmak",
+        "Kül Saçlı",
+        "Dişsiz",
+        "Bildiğini Satan",
+        "Borç Kovalayan",
+        "Çan Çalan",
+        "Hiç Gülmeyen",
+    ),
 }
 
 NAME_LABELS = {
-    "given": "Ad", "surname": "Soyadı", "tavern": "Han adı", "place": "Yer adı (ön)", "place_end": "Yer adı (son)",
+    "given": "Ad",
+    "surname": "Soyadı",
+    "tavern": "Han adı",
+    "place": "Yer adı (ön)",
+    "place_end": "Yer adı (son)",
     "epithet": "Lakap",
 }
 
@@ -317,30 +666,49 @@ SECTION_ORDER = ("dc", "conditions", "death", "actions", "cover", "areas", "trav
 
 def _dc():
     return {
-        "id": "dc", "title": "Zorluk dereceleri",
+        "id": "dc",
+        "title": "Zorluk dereceleri",
         "intro": "DC'yi sen koy; oyuncu zar atmadan önce kendini ilan et. Hayatta kalmayı bedelli kıl, imkânsızı zorlama.",
         "entries": [
-            {"id": "dc-ladder", "title": "DC merdiveni",
-             "table": {"head": ["Zorluk", "DC", "Ne zaman"], "rows": [[n, v, t] for n, v, t in DC_LADDER]},
-             "lines": ["Vaelthar motoru kolay / orta / zor = 10 / 15 / 20 kullanır (KR13); oyuncu isteği DC 12."]},
-            {"id": "dc-formulas", "title": "Formüller",
-             "lines": ["Ability check: d20 + modifier + (proficient ise PB) ≥ DC.",
-                       "Save DC: 8 + PB + spellcasting ability modifier. Attack roll: d20 + modifier + PB ≥ AC.",
-                       "Passive check: 10 + modifier'lar. Group check: yarıdan fazlası başarırsa grup başarır.",
-                       "Contested check: iki taraf da check atar, yüksek olan kazanır; eşitlikte durum değişmez.",
-                       "Natural 1/20 ability check'te özel değildir; yalnız attack roll'da vardır (KR07)."]},
-            {"id": "dc-xp", "title": "CR, XP ve PB",
-             "table": {"head": ["CR", "XP", "PB"], "rows": [[c, x, "+" + str(p)] for c, x, p in XP_BY_CR]}},
-            {"id": "dc-damage", "title": "Hızlı hasar (Damage Severity)",
-             "table": {"head": ["Şiddet", "Seviye 1–4", "5–10", "11–16", "17–20"], "rows": [list(r) for r in DAMAGE_SEVERITY]},
-             "lines": ["Tuzak, çevre ve düşme gibi stat block'u olmayan hasar için hızlı karar."]},
+            {
+                "id": "dc-ladder",
+                "title": "DC merdiveni",
+                "table": {"head": ["Zorluk", "DC", "Ne zaman"], "rows": [[n, v, t] for n, v, t in DC_LADDER]},
+                "lines": ["Vaelthar motoru kolay / orta / zor = 10 / 15 / 20 kullanır (KR13); oyuncu isteği DC 12."],
+            },
+            {
+                "id": "dc-formulas",
+                "title": "Formüller",
+                "lines": [
+                    "Ability check: d20 + modifier + (proficient ise PB) ≥ DC.",
+                    "Save DC: 8 + PB + spellcasting ability modifier. Attack roll: d20 + modifier + PB ≥ AC.",
+                    "Passive check: 10 + modifier'lar. Group check: yarıdan fazlası başarırsa grup başarır.",
+                    "Contested check: iki taraf da check atar, yüksek olan kazanır; eşitlikte durum değişmez.",
+                    "Natural 1/20 ability check'te özel değildir; yalnız attack roll'da vardır (KR07).",
+                ],
+            },
+            {
+                "id": "dc-xp",
+                "title": "CR, XP ve PB",
+                "table": {"head": ["CR", "XP", "PB"], "rows": [[c, x, "+" + str(p)] for c, x, p in XP_BY_CR]},
+            },
+            {
+                "id": "dc-damage",
+                "title": "Hızlı hasar (Damage Severity)",
+                "table": {
+                    "head": ["Şiddet", "Seviye 1–4", "5–10", "11–16", "17–20"],
+                    "rows": [list(r) for r in DAMAGE_SEVERITY],
+                },
+                "lines": ["Tuzak, çevre ve düşme gibi stat block'u olmayan hasar için hızlı karar."],
+            },
         ],
     }
 
 
 def _conditions():
     return {
-        "id": "conditions", "title": "Durumlar (Conditions)",
+        "id": "conditions",
+        "title": "Durumlar (Conditions)",
         "intro": "Süre ve kaynak yaratığın yeteneğinde yazar; durum sonlanınca etkisi kalmaz.",
         "entries": [{"id": "cond-" + c["id"], "title": c["name"], "lines": list(c["lines"])} for c in CONDITIONS],
     }
@@ -348,7 +716,8 @@ def _conditions():
 
 def _death():
     return {
-        "id": "death", "title": "Death saves",
+        "id": "death",
+        "title": "Death saves",
         "intro": "0 HP, Unconscious ve ölüm: tek yerde, sırayla.",
         "entries": [{"id": "death-rules", "title": "0 HP kuralları", "lines": list(DEATH_RULES)}],
     }
@@ -356,26 +725,33 @@ def _death():
 
 def _actions():
     return {
-        "id": "actions", "title": "Aksiyonlar",
+        "id": "actions",
+        "title": "Aksiyonlar",
         "intro": "Tur yapısı ve yaygın hamleler.",
-        "entries": [
-            {"id": "act-" + name.lower(), "title": name, "lines": [text]} for name, text in ACTIONS
-        ] + [{"id": "act-rules", "title": "Tur kuralları", "lines": list(ACTION_RULES)}],
+        "entries": [{"id": "act-" + name.lower(), "title": name, "lines": [text]} for name, text in ACTIONS]
+        + [{"id": "act-rules", "title": "Tur kuralları", "lines": list(ACTION_RULES)}],
     }
 
 
 def _cover():
     return {
-        "id": "cover", "title": "Siper (Cover)",
+        "id": "cover",
+        "title": "Siper (Cover)",
         "intro": "Hedefle saldıran arasındaki en iyi engel sayılır; bonuslar toplanmaz.",
-        "entries": [{"id": "cover-table", "title": "Siper türleri",
-                     "table": {"head": ["Tür", "Bonus", "Örnek", "Etki"], "rows": [list(r) for r in COVER]}}],
+        "entries": [
+            {
+                "id": "cover-table",
+                "title": "Siper türleri",
+                "table": {"head": ["Tür", "Bonus", "Örnek", "Etki"], "rows": [list(r) for r in COVER]},
+            }
+        ],
     }
 
 
 def _areas():
     return {
-        "id": "areas", "title": "Etki alanları (Areas of Effect)",
+        "id": "areas",
+        "title": "Etki alanları (Areas of Effect)",
         "intro": "Büyü ve nefes silahı alanları.",
         "entries": [{"id": "area-" + n.lower(), "title": n, "lines": [t]} for n, t in AREAS]
         + [{"id": "area-rules", "title": "Genel", "lines": list(AREA_RULES)}],
@@ -384,11 +760,15 @@ def _areas():
 
 def _travel():
     return {
-        "id": "travel", "title": "Yolculuk",
+        "id": "travel",
+        "title": "Yolculuk",
         "intro": "Hız, zorlu arazi ve yiyecek.",
         "entries": [
-            {"id": "travel-pace", "title": "Travel Pace",
-             "table": {"head": ["Pace", "Dakika", "Saat", "Gün", "Etki"], "rows": [list(r) for r in TRAVEL_PACE]}},
+            {
+                "id": "travel-pace",
+                "title": "Travel Pace",
+                "table": {"head": ["Pace", "Dakika", "Saat", "Gün", "Etki"], "rows": [list(r) for r in TRAVEL_PACE]},
+            },
             {"id": "travel-rules", "title": "Yol kuralları", "lines": list(TRAVEL_RULES)},
         ],
     }
@@ -396,17 +776,30 @@ def _travel():
 
 def _light():
     return {
-        "id": "light", "title": "Işık ve görüş",
+        "id": "light",
+        "title": "Işık ve görüş",
         "intro": "Karanlıkta ne görünür; hangi kaynak ne kadar aydınlatır.",
         "entries": [
-            {"id": "light-levels", "title": "Işık seviyeleri",
-             "table": {"head": ["Seviye", "Etki"], "rows": [list(r) for r in LIGHT_LEVELS]}},
-            {"id": "light-sources", "title": "Işık kaynakları",
-             "table": {"head": ["Kaynak", "Bright", "Dim", "Süre"], "rows": [list(r) for r in LIGHT_SOURCES]}},
-            {"id": "light-vision", "title": "Özel görüş",
-             "table": {"head": ["Duyu", "Etki"], "rows": [list(r) for r in VISION]}},
-            {"id": "light-hazards", "title": "Çevre tehlikeleri",
-             "table": {"head": ["Tehlike", "Kural"], "rows": [list(r) for r in HAZARDS]}},
+            {
+                "id": "light-levels",
+                "title": "Işık seviyeleri",
+                "table": {"head": ["Seviye", "Etki"], "rows": [list(r) for r in LIGHT_LEVELS]},
+            },
+            {
+                "id": "light-sources",
+                "title": "Işık kaynakları",
+                "table": {"head": ["Kaynak", "Bright", "Dim", "Süre"], "rows": [list(r) for r in LIGHT_SOURCES]},
+            },
+            {
+                "id": "light-vision",
+                "title": "Özel görüş",
+                "table": {"head": ["Duyu", "Etki"], "rows": [list(r) for r in VISION]},
+            },
+            {
+                "id": "light-hazards",
+                "title": "Çevre tehlikeleri",
+                "table": {"head": ["Tehlike", "Kural"], "rows": [list(r) for r in HAZARDS]},
+            },
         ],
     }
 
@@ -415,24 +808,54 @@ def _monsters():
     entries = []
     for m in MONSTERS:
         lines = [m["abilities"], *m["atk"], *m["traits"]]
-        entries.append({
-            "id": "mon-" + m["id"], "title": m["name"],
-            "stats": {"type": m["type"], "cr": m["cr"], "xp": m["xp"], "ac": m["ac"], "hp": m["hp"], "speed": m["speed"]},
-            "lines": lines,
-        })
+        entries.append(
+            {
+                "id": "mon-" + m["id"],
+                "title": m["name"],
+                "stats": {
+                    "type": m["type"],
+                    "cr": m["cr"],
+                    "xp": m["xp"],
+                    "ac": m["ac"],
+                    "hp": m["hp"],
+                    "speed": m["speed"],
+                },
+                "lines": lines,
+            }
+        )
     entries.append({"id": "mon-rules", "title": "Canavar kurma ve bütçe", "lines": list(MONSTER_RULES)})
-    return {"id": "monsters", "title": "Canavar statları",
-            "intro": "SRD 5.2.1 stat block'larından özetlenmiş sık kullanılan canavarlar (21.12'de SRD verisiyle karşılaştırıldı).", "entries": entries}
+    return {
+        "id": "monsters",
+        "title": "Canavar statları",
+        "intro": "SRD 5.2.1 stat block'larından özetlenmiş sık kullanılan canavarlar (21.12'de SRD verisiyle karşılaştırıldı).",
+        "entries": entries,
+    }
 
 
 def _names():
-    entries = [{"id": "names-" + key, "title": NAME_LABELS[key], "names": list(values)} for key, values in NAMES.items()]
-    return {"id": "names", "title": "İsim tabloları",
-            "intro": "Vaelthar'a özgü hızlı isimler; kanondaki kişilerin adlarını kullanmaz.", "entries": entries}
+    entries = [
+        {"id": "names-" + key, "title": NAME_LABELS[key], "names": list(values)} for key, values in NAMES.items()
+    ]
+    return {
+        "id": "names",
+        "title": "İsim tabloları",
+        "intro": "Vaelthar'a özgü hızlı isimler; kanondaki kişilerin adlarını kullanmaz.",
+        "entries": entries,
+    }
 
 
-_BUILDERS = {"dc": _dc, "conditions": _conditions, "death": _death, "actions": _actions, "cover": _cover,
-             "areas": _areas, "travel": _travel, "light": _light, "monsters": _monsters, "names": _names}
+_BUILDERS = {
+    "dc": _dc,
+    "conditions": _conditions,
+    "death": _death,
+    "actions": _actions,
+    "cover": _cover,
+    "areas": _areas,
+    "travel": _travel,
+    "light": _light,
+    "monsters": _monsters,
+    "names": _names,
+}
 
 
 def reference() -> dict:

@@ -1,4 +1,5 @@
 """Karakter geçmişi paketi ve kalıcı karar hafızası (DX10, DX11, DENEYIM-TASARIMI §4-§5)."""
+
 import json
 import sqlite3
 import unittest
@@ -29,8 +30,15 @@ class CharacterMemoryTests(unittest.TestCase):
 
     def scene(self, scene, visible=SEATS):
         if scene not in self.scenes:
-            self.store.create_scene(scene, visible_to=visible, active_player="*" if len(visible) > 2 else visible[0],
-                                    hp=8, armor_class=12, attack_modifier=2, damage_on_hit=3)
+            self.store.create_scene(
+                scene,
+                visible_to=visible,
+                active_player="*" if len(visible) > 2 else visible[0],
+                hp=8,
+                armor_class=12,
+                attack_modifier=2,
+                damage_on_hit=3,
+            )
             self.scenes.add(scene)
         return scene
 
@@ -40,16 +48,26 @@ class CharacterMemoryTests(unittest.TestCase):
         return f"message:{message['id']}"
 
     def decide(self, scene, actor="onur", **fields):
-        values = dict(kind="söz", actor_seats=(actor,), summary="Selma'ya evleri koruyacağına söz verdi.",
-                      witnesses=("npc:selma",), target_ref="npc:selma", weight=1)
+        values = dict(
+            kind="söz",
+            actor_seats=(actor,),
+            summary="Selma'ya evleri koruyacağına söz verdi.",
+            witnesses=("npc:selma",),
+            target_ref="npc:selma",
+            weight=1,
+        )
         values.update(fields)
         return self.cm.record(scene, source=self.source(scene, actor), **values)
 
     # ---------------------------------------------------------------- geçmiş paketi
     def test_secret_and_hook_are_visible_only_to_owner_and_dm(self):
-        self.cm.save_backstory(S1, "onur", hook="Borcumu tahsil eden adam Korvath'a geliyor.",
-                               secret="Ustamı ben ihbar ettim.",
-                               npc_bond=("selma", "borçlu", "Selma bir gece beni sakladı."))
+        self.cm.save_backstory(
+            S1,
+            "onur",
+            hook="Borcumu tahsil eden adam Korvath'a geliyor.",
+            secret="Ustamı ben ihbar ettim.",
+            npc_bond=("selma", "borçlu", "Selma bir gece beni sakladı."),
+        )
         own = self.cm.projection(S1, "onur")["own"]
         self.assertEqual(own["secret"], "Ustamı ben ihbar ettim.")
         self.assertEqual(own["npc_bond"]["kind"], "borçlu")
@@ -108,13 +126,15 @@ class CharacterMemoryTests(unittest.TestCase):
         self.assertTrue(row["source"].startswith("message:"))
         self.assertEqual(row["due"], 2)
         # Aynı kaynak ve tür ikinci kez yazılmaz.
-        self.assertEqual(self.cm.record(S1, kind="söz", actor_seats=("onur",), summary="x", source=row["source"]),
-                         ident)
+        self.assertEqual(
+            self.cm.record(S1, kind="söz", actor_seats=("onur",), summary="x", source=row["source"]), ident
+        )
 
     def test_npc_remembers_only_what_it_witnessed_or_heard(self):
         seen = self.decide(S1)
-        unseen = self.decide(S1, kind="öldürme", summary="Haydudu öldürdü.", witnesses=("npc:darius",),
-                             target_ref="npc:haydut")
+        unseen = self.decide(
+            S1, kind="öldürme", summary="Haydudu öldürdü.", witnesses=("npc:darius",), target_ref="npc:haydut"
+        )
         self.assertEqual([d["id"] for d in self.cm.npc_recall(S2, "selma", SEATS)], [seen])
         self.assertEqual(self.cm.npc_recall(S2, "selma", SEATS)[0]["known_as"], "tanık")
         self.assertEqual(self.cm.npc_recall(S2, "mirela", SEATS), [])
@@ -211,12 +231,19 @@ class CharacterMemoryTests(unittest.TestCase):
         # Göç öncesi veritabanı: oyun kayıtları var, yeni tablolar yok.
         old = Path(self.path).with_name("old.sqlite")
         legacy = GameStore(old)
-        legacy.create_scene(S1, visible_to=SEATS, active_player="*", hp=8, armor_class=12,
-                            attack_modifier=2, damage_on_hit=3)
+        legacy.create_scene(
+            S1, visible_to=SEATS, active_player="*", hp=8, armor_class=12, attack_modifier=2, damage_on_hit=3
+        )
         legacy.post_table_message(S1, "onur", "eski", "Eski bir hamle.")
         with closing(sqlite3.connect(old)) as db:
-            for table in ("character_backstories", "player_bonds", "decisions", "decision_callbacks",
-                          "decision_hearsay", "campaign_sessions"):
+            for table in (
+                "character_backstories",
+                "player_bonds",
+                "decisions",
+                "decision_callbacks",
+                "decision_hearsay",
+                "campaign_sessions",
+            ):
                 db.execute(f"DROP TABLE {table}")
             db.commit()
         GameStore(old)
@@ -224,8 +251,17 @@ class CharacterMemoryTests(unittest.TestCase):
         with closing(sqlite3.connect(old)) as db:
             migrate(db)
             names = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        self.assertTrue({"character_backstories", "player_bonds", "decisions", "decision_callbacks",
-                         "decision_hearsay", "campaign_sessions"} <= names)
+        self.assertTrue(
+            {
+                "character_backstories",
+                "player_bonds",
+                "decisions",
+                "decision_callbacks",
+                "decision_hearsay",
+                "campaign_sessions",
+            }
+            <= names
+        )
         ident = self.decide(S1)
         self.assertEqual(GameStore(self.path).characters.ledger(S1, "dm")[0]["id"], ident)
         self.assertEqual(restarted.table_messages(S1, "onur")[0]["text"], "Eski bir hamle.")
@@ -248,11 +284,30 @@ class CharacterMemoryTests(unittest.TestCase):
 
         def chat(payload):
             captured["user"] = payload["messages"][-1]["content"]
-            return {"message": {"content": json.dumps({"narration": "Darius gözlerini kısıyor.",
-                                                       "intent": "npc_speech", "target_id": "companion_darius",
-                                                       "allow_attack": False, "adventure_move": "none"})}}
-        turn = TurnContext("Ne olur?", S2, "Darius'a selam veriyorum.", False, None, (), player="onur",
-                           character_memory={"current_character": {"hook": "Alacaklı geliyor."}})
+            return {
+                "message": {
+                    "content": json.dumps(
+                        {
+                            "narration": "Darius gözlerini kısıyor.",
+                            "intent": "npc_speech",
+                            "target_id": "companion_darius",
+                            "allow_attack": False,
+                            "adventure_move": "none",
+                        }
+                    )
+                }
+            }
+
+        turn = TurnContext(
+            "Ne olur?",
+            S2,
+            "Darius'a selam veriyorum.",
+            False,
+            None,
+            (),
+            player="onur",
+            character_memory={"current_character": {"hook": "Alacaklı geliyor."}},
+        )
         make_dm("fixture", chat)(turn)
         self.assertIn("Alacaklı geliyor.", captured["user"])
         self.assertIn("character_memory_scope", captured["user"])
@@ -262,11 +317,30 @@ class CharacterMemoryTests(unittest.TestCase):
 
         def chat(payload):
             captured["user"] = payload["messages"][-1]["content"]
-            return {"message": {"content": json.dumps({"narration": "Darius gözlerini kısıyor.",
-                                                       "intent": "npc_speech", "target_id": "companion_darius",
-                                                       "allow_attack": False, "adventure_move": "none"})}}
-        turn = TurnContext("Ne olur?", S2, "Darius'a selam veriyorum.", False, None, (), player="onur",
-                           table_safety={"lines": ["Örümcek yok."]})
+            return {
+                "message": {
+                    "content": json.dumps(
+                        {
+                            "narration": "Darius gözlerini kısıyor.",
+                            "intent": "npc_speech",
+                            "target_id": "companion_darius",
+                            "allow_attack": False,
+                            "adventure_move": "none",
+                        }
+                    )
+                }
+            }
+
+        turn = TurnContext(
+            "Ne olur?",
+            S2,
+            "Darius'a selam veriyorum.",
+            False,
+            None,
+            (),
+            player="onur",
+            table_safety={"lines": ["Örümcek yok."]},
+        )
         make_dm("fixture", chat)(turn)
         self.assertIn("Örümcek yok.", captured["user"])
         self.assertIn("table_safety_scope", captured["user"])

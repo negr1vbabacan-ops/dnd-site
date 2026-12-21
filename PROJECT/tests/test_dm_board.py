@@ -1,14 +1,15 @@
 """DM screen acceptance: Session 0 packages on one board and the personal clocks.
 
-    A. erişim      only the DM desk credential opens the board or touches a clock;
-                   a seat (host included, DX09) gets 403, a stranger 401
-    B. içerik      every seat's hook, secret, NPC bond and clock with its reason,
-                   bonds, merged unattributed lines/veils, a clock name from the hook
-    C. clock       set / tick / intervene / clear through the endpoint; set needs a
-                   hook; the player sees the name and slices, never the reason
-    D. AI masası   opening the table seeds a clock from each hook (LB23), never
-                   overwriting one the DM set
+A. erişim      only the DM desk credential opens the board or touches a clock;
+               a seat (host included, DX09) gets 403, a stranger 401
+B. içerik      every seat's hook, secret, NPC bond and clock with its reason,
+               bonds, merged unattributed lines/veils, a clock name from the hook
+C. clock       set / tick / intervene / clear through the endpoint; set needs a
+               hook; the player sees the name and slices, never the reason
+D. AI masası   opening the table seeds a clock from each hook (LB23), never
+               overwriting one the DM set
 """
+
 import json
 import unittest
 from pathlib import Path
@@ -31,8 +32,11 @@ class DmBoardTests(unittest.TestCase):
     def setUp(self):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        app = create_app(GameStore(Path(directory.name) / "dm.sqlite"),
-                         {"onur": "lead", "guest": "peer", "dm": "watch-desk"}, self_service=False)
+        app = create_app(
+            GameStore(Path(directory.name) / "dm.sqlite"),
+            {"onur": "lead", "guest": "peer", "dm": "watch-desk"},
+            self_service=False,
+        )
         self.host = TestClient(app, base_url="http://localhost").__enter__()
         self.guest = TestClient(app, base_url="http://localhost").__enter__()
         self.dm = TestClient(app, base_url="http://localhost").__enter__()
@@ -72,12 +76,19 @@ class DmBoardTests(unittest.TestCase):
 
     # B ------------------------------------------------------------------
     def test_board_shows_every_package_bonds_and_unattributed_safety(self):
-        self.host.post("/api/lobby/character", headers=ONUR, json={
-            "hook": "Sump'taki ustam kayboldu.", "secret": "Tacı ben çaldım.",
-            "npc_bond": {"npc": "severin_vask", "kind": "borçlu", "text": "Defterinde adım var."}}).raise_for_status()
+        self.host.post(
+            "/api/lobby/character",
+            headers=ONUR,
+            json={
+                "hook": "Sump'taki ustam kayboldu.",
+                "secret": "Tacı ben çaldım.",
+                "npc_bond": {"npc": "severin_vask", "kind": "borçlu", "text": "Defterinde adım var."},
+            },
+        ).raise_for_status()
         self.guest.post("/api/lobby/character", headers=GUEST, json={"secret": "Adım sahte."}).raise_for_status()
-        self.guest.post("/api/lobby/bond", headers=GUEST,
-                        json={"asker": "onur", "question": 0, "answer": "Köprüde."}).raise_for_status()
+        self.guest.post(
+            "/api/lobby/bond", headers=GUEST, json={"asker": "onur", "question": 0, "answer": "Köprüde."}
+        ).raise_for_status()
         self.host.post("/api/lobby/private", headers=ONUR, json={"lines": "Örümcek yok."}).raise_for_status()
         seats, board = self.board()
         self.assertEqual(seats["onur"]["secret"], "Tacı ben çaldım.")
@@ -105,12 +116,14 @@ class DmBoardTests(unittest.TestCase):
         for _ in range(5):
             self.clock({"seat": "guest", "op": "tick"}).raise_for_status()
         seats, _ = self.board()
-        self.assertEqual(seats["guest"]["clock"], {"name": "Alacaklı yaklaşıyor", "detail": REASON,
-                                                   "filled": 4, "size": 4})
+        self.assertEqual(
+            seats["guest"]["clock"], {"name": "Alacaklı yaklaşıyor", "detail": REASON, "filled": 4, "size": 4}
+        )
         self.assertEqual(self.clock({"seat": "guest", "op": "intervene"}).json()["filled"], 3)
         guest_view = self.guest.get("/api/state").json()
-        self.assertEqual(guest_view["lobby"]["mine"]["character"]["clock"],
-                         {"name": "Alacaklı yaklaşıyor", "filled": 3, "size": 4})
+        self.assertEqual(
+            guest_view["lobby"]["mine"]["character"]["clock"], {"name": "Alacaklı yaklaşıyor", "filled": 3, "size": 4}
+        )
         host_view = self.host.get("/api/state").json()
         for view in (guest_view, host_view):
             self.assertNotIn(REASON, json.dumps(view, ensure_ascii=False))
@@ -121,7 +134,9 @@ class DmBoardTests(unittest.TestCase):
     def test_websocket_frame_for_a_clock_carries_no_text(self):
         self.guest.post("/api/lobby/character", headers=GUEST, json={"hook": "Alacaklı geliyor."}).raise_for_status()
         with self.guest.websocket_connect("ws://localhost/api/ws", headers=ORIGIN) as socket:
-            self.clock({"seat": "guest", "op": "set", "name": "Alacaklı yaklaşıyor", "detail": REASON}).raise_for_status()
+            self.clock(
+                {"seat": "guest", "op": "set", "name": "Alacaklı yaklaşıyor", "detail": REASON}
+            ).raise_for_status()
             for _ in range(4):
                 frame = socket.receive_json()
                 if frame.get("type") == "lobby":
@@ -144,7 +159,9 @@ class DmBoardTests(unittest.TestCase):
         self.assertEqual(self.clock({"seat": "guest", "op": "tick", "extra": 1}).status_code, 422)
 
     def test_opening_the_table_seeds_clocks_from_hooks_without_touching_dm_clocks(self):
-        self.host.post("/api/lobby/character", headers=ONUR, json={"hook": "Sump'taki ustam kayboldu."}).raise_for_status()
+        self.host.post(
+            "/api/lobby/character", headers=ONUR, json={"hook": "Sump'taki ustam kayboldu."}
+        ).raise_for_status()
         self.guest.post("/api/lobby/character", headers=GUEST, json={"hook": "Alacaklı geliyor."}).raise_for_status()
         self.clock({"seat": "guest", "op": "set", "name": "DM'in clock'u", "detail": REASON}).raise_for_status()
         self.clock({"seat": "guest", "op": "tick"}).raise_for_status()
@@ -153,7 +170,9 @@ class DmBoardTests(unittest.TestCase):
         self.host.post("/api/lobby/start", headers=ONUR).raise_for_status()
         seats, board = self.board()
         self.assertEqual(board["phase"], "playing")
-        self.assertEqual(seats["onur"]["clock"], {"name": "Ustanın izi soğuyor", "detail": None, "filled": 0, "size": 4})
+        self.assertEqual(
+            seats["onur"]["clock"], {"name": "Ustanın izi soğuyor", "detail": None, "filled": 0, "size": 4}
+        )
         self.assertEqual(seats["guest"]["clock"]["name"], "DM'in clock'u")
         self.assertEqual(seats["guest"]["clock"]["filled"], 1)
 

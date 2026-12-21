@@ -1,4 +1,5 @@
 """Sürüm damgası: ruleset/world/prompt sürümü DM tur kaydına ve kampanya verisine yazılır."""
+
 import json
 import unittest
 from pathlib import Path
@@ -18,6 +19,7 @@ class FakeTurn:
     class scene:
         session_id = "s1"
         scene_id = "alley"
+
     message_id = 1
     player = "onur"
     spoken = False
@@ -74,8 +76,15 @@ class CampaignStampTests(unittest.TestCase):
         self.store = GameStore(Path(directory.name) / "kampanya.sqlite")
 
     def create(self, scene=SCENE):
-        self.store.create_scene(scene, visible_to=("onur", "ece"), active_player="onur",
-                                hp=10, armor_class=12, attack_modifier=2, damage_on_hit=3)
+        self.store.create_scene(
+            scene,
+            visible_to=("onur", "ece"),
+            active_player="onur",
+            hp=10,
+            armor_class=12,
+            attack_modifier=2,
+            damage_on_hit=3,
+        )
 
     def test_scene_creation_writes_the_stamp_once(self):
         self.create()
@@ -108,6 +117,7 @@ class CampaignStampTests(unittest.TestCase):
 
 def sqlite3_error():
     import sqlite3
+
     return sqlite3.OperationalError("disk")
 
 

@@ -7,6 +7,7 @@ not the alley before the model was ever called, so the table saw a scene descrip
 instead of an answer. These tests pin the model path for the private scene and the
 honest `dm_note` the table now gets when a canned line is used instead.
 """
+
 import json
 import unittest
 from pathlib import Path
@@ -23,8 +24,16 @@ SECRET = "/api/scenes/secret"
 
 
 def turn(action="beni duyuyorsan merhaba de", scene_id="secret"):
-    return TurnContext("?", Scene("vaelthar", "kullerin-mirasi", "masa-denemesi", scene_id),
-                       action, False, None, (), spoken=True, player="onur")
+    return TurnContext(
+        "?",
+        Scene("vaelthar", "kullerin-mirasi", "masa-denemesi", scene_id),
+        action,
+        False,
+        None,
+        (),
+        spoken=True,
+        player="onur",
+    )
 
 
 class PrivateSceneDecisionTests(unittest.TestCase):
@@ -34,10 +43,18 @@ class PrivateSceneDecisionTests(unittest.TestCase):
         def chat(payload):
             seen["system"] = payload["messages"][0]["content"]
             seen["context"] = json.loads(payload["messages"][1]["content"])
-            return {"message": {"content": json.dumps({
-                "narration": "Evet, seni duyuyorum. Fener kısık, masa boş.",
-                "intent": "out_of_character", "target_id": None, "allow_attack": False,
-            })}}
+            return {
+                "message": {
+                    "content": json.dumps(
+                        {
+                            "narration": "Evet, seni duyuyorum. Fener kısık, masa boş.",
+                            "intent": "out_of_character",
+                            "target_id": None,
+                            "allow_attack": False,
+                        }
+                    )
+                }
+            }
 
         decision = make_dm("fixture", chat)(turn())
         self.assertEqual(decision.narration, "Evet, seni duyuyorum. Fener kısık, masa boş.")
@@ -56,42 +73,63 @@ class PrivateSceneDecisionTests(unittest.TestCase):
 
 class FallbackNoteTests(unittest.TestCase):
     def room(self, tmp, decide):
-        return create_app(GameStore(Path(tmp) / "room.db"), {"onur": "lead", "guest": "side"},
-                          decide=decide)
+        return create_app(GameStore(Path(tmp) / "room.db"), {"onur": "lead", "guest": "side"}, decide=decide)
 
     def test_a_canned_reply_is_reported_on_the_turn_status(self):
         with TemporaryDirectory() as tmp:
-            with TestClient(self.room(tmp, lambda _turn: Decision("Fener kısık.", fallback=True)),
-                            base_url="http://localhost") as client:
+            with TestClient(
+                self.room(tmp, lambda _turn: Decision("Fener kısık.", fallback=True)), base_url="http://localhost"
+            ) as client:
                 client.post("/api/join", json={"code": "lead"}).raise_for_status()
-                body = client.post(SECRET + "/table", json={
-                    "text": "beni duyuyorsan merhaba de", "spoken": True, "request_key": "p-1",
-                }).json()
+                body = client.post(
+                    SECRET + "/table",
+                    json={
+                        "text": "beni duyuyorsan merhaba de",
+                        "spoken": True,
+                        "request_key": "p-1",
+                    },
+                ).json()
                 self.assertEqual(body["dm_note"], "Yerel DM yedeği: bu yanıt modelden gelmedi.")
 
     def test_a_verbatim_repeat_is_reported_instead_of_looking_answered(self):
         with TemporaryDirectory() as tmp:
-            with TestClient(self.room(tmp, lambda _turn: Decision("Köşedeki fener kısık yanıyor.")),
-                            base_url="http://localhost") as client:
+            with TestClient(
+                self.room(tmp, lambda _turn: Decision("Köşedeki fener kısık yanıyor.")), base_url="http://localhost"
+            ) as client:
                 client.post("/api/join", json={"code": "lead"}).raise_for_status()
-                first = client.post(SECRET + "/table", json={
-                    "text": "beni duyuyorsan merhaba de", "spoken": True, "request_key": "p-2",
-                }).json()
+                first = client.post(
+                    SECRET + "/table",
+                    json={
+                        "text": "beni duyuyorsan merhaba de",
+                        "spoken": True,
+                        "request_key": "p-2",
+                    },
+                ).json()
                 self.assertNotIn("dm_note", first)
-                second = client.post(SECRET + "/table", json={
-                    "text": "duyuyor musun", "spoken": True, "request_key": "p-3",
-                }).json()
-                self.assertEqual(second["dm_note"],
-                                 "DM önceki cümlesini aynen tekrarladı; model yanıtı gelmedi.")
+                second = client.post(
+                    SECRET + "/table",
+                    json={
+                        "text": "duyuyor musun",
+                        "spoken": True,
+                        "request_key": "p-3",
+                    },
+                ).json()
+                self.assertEqual(second["dm_note"], "DM önceki cümlesini aynen tekrarladı; model yanıtı gelmedi.")
 
     def test_a_real_model_answer_carries_no_note(self):
         with TemporaryDirectory() as tmp:
-            with TestClient(self.room(tmp, lambda _turn: Decision("Seni duyuyorum.")),
-                            base_url="http://localhost") as client:
+            with TestClient(
+                self.room(tmp, lambda _turn: Decision("Seni duyuyorum.")), base_url="http://localhost"
+            ) as client:
                 client.post("/api/join", json={"code": "lead"}).raise_for_status()
-                body = client.post(SECRET + "/table", json={
-                    "text": "beni duyuyorsan merhaba de", "spoken": True, "request_key": "p-4",
-                }).json()
+                body = client.post(
+                    SECRET + "/table",
+                    json={
+                        "text": "beni duyuyorsan merhaba de",
+                        "spoken": True,
+                        "request_key": "p-4",
+                    },
+                ).json()
                 self.assertNotIn("dm_note", body)
 
 

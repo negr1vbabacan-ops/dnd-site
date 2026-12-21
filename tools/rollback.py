@@ -10,6 +10,7 @@ geri alınan şeyin önceki hâli her zaman yanına saklanır.
     python tools/rollback.py prompt --ref v0.3.0                            # --apply ile uygular
     python tools/rollback.py rehearse --old v0.3.0 --new HEAD               # tam prova, çalışma ağacına dokunmaz
 """
+
 from __future__ import annotations
 
 import argparse
@@ -52,6 +53,7 @@ def git(*args: str, cwd: Path = ROOT, binary: bool = False):
 
 # --- veritabanı -----------------------------------------------------------------------
 
+
 def schema_version(path: Path) -> int:
     with closing(sqlite3.connect(Path(path).as_uri() + "?mode=ro", uri=True)) as db:
         return int(db.execute("PRAGMA user_version").fetchone()[0])
@@ -80,8 +82,13 @@ def restore_db(db: Path, backup: Path | None = None, *, apply: bool = False) -> 
         raise RollbackError("Geri yüklenecek yedek bulunamadı (--backup ver ya da goc-yedekleri/ kontrol et)")
     if not db_backup.integrity_ok(backup):
         raise RollbackError(f"Yedek bütünlük kontrolünden geçmedi: {backup}")
-    plan = {"db": str(db), "backup": str(backup), "backup_schema": schema_version(backup),
-            "current_schema": schema_version(db), "applied": False}
+    plan = {
+        "db": str(db),
+        "backup": str(backup),
+        "backup_schema": schema_version(backup),
+        "current_schema": schema_version(db),
+        "applied": False,
+    }
     if not apply:
         return plan
     safety = db.parent / SAFETY_DIR / f"{db.stem}-{datetime.now():%Y%m%d-%H%M%S}.sqlite"
@@ -97,6 +104,7 @@ def restore_db(db: Path, backup: Path | None = None, *, apply: bool = False) -> 
 
 
 # --- kod / world / prompt -------------------------------------------------------------
+
 
 def extract_tree(ref: str, dest: Path, repo: Path = ROOT) -> Path:
     """``ref``'teki depoyu ``dest``'e çıkarır (çalışma ağacına ve dala dokunmaz)."""
@@ -123,11 +131,19 @@ def restore_paths(ref: str, paths: tuple[str, ...], *, apply: bool) -> dict:
 
 # --- prova ----------------------------------------------------------------------------
 
+
 def probe(tree: Path, command: str, db: Path, *extra: str) -> dict:
-    env = dict(os.environ, PYTHONPATH=str(Path(tree) / "PROJECT"), PYTHONDONTWRITEBYTECODE="1",
-               VAELTHAR_BLOCK_NETWORK="1")
-    result = subprocess.run([sys.executable, "-P", str(PROBE), command, "--db", str(db), *extra],
-                            cwd=Path(tree) / "PROJECT", env=env, capture_output=True, text=True, timeout=300)
+    env = dict(
+        os.environ, PYTHONPATH=str(Path(tree) / "PROJECT"), PYTHONDONTWRITEBYTECODE="1", VAELTHAR_BLOCK_NETWORK="1"
+    )
+    result = subprocess.run(
+        [sys.executable, "-P", str(PROBE), command, "--db", str(db), *extra],
+        cwd=Path(tree) / "PROJECT",
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
     lines = [line for line in result.stdout.splitlines() if line.startswith("{")]
     if not lines:
         raise RollbackError(f"probe çıktı vermedi ({command}): {result.stderr.strip()[-500:]}")
@@ -156,50 +172,69 @@ def rehearse(old_tree: Path, new_tree: Path, work: Path) -> dict:
         return {"ok": False, "steps": steps}
 
     d0 = probe(old_tree, "play", db, "--n", "3", "--prefix", "eski")
-    if not record("1. Eski kodla oyun verisi yazıldı", d0.get("ok") and d0["user_version"] >= 1,
-                  f"şema v{d0.get('user_version')}, {len(d0.get('tables', {}))} tablo ({d0.get('error', 'hatasız')})"):
+    if not record(
+        "1. Eski kodla oyun verisi yazıldı",
+        d0.get("ok") and d0["user_version"] >= 1,
+        f"şema v{d0.get('user_version')}, {len(d0.get('tables', {}))} tablo ({d0.get('error', 'hatasız')})",
+    ):
         return failed()
 
     d1 = probe(new_tree, "play", db, "--n", "2", "--prefix", "yeni")
     backups = migration_backups(db)
     new_schema = d1.get("user_version", 0)
-    if not record("2. Yeni koda geçildi: otomatik göç, göç öncesi yedek, oyun sürdü",
-                  d1.get("ok") and new_schema > d0["user_version"] and backups,
-                  f"şema v{d0['user_version']} → v{new_schema}, göç yedeği: {backups[0].name if backups else 'YOK'}"):
+    if not record(
+        "2. Yeni koda geçildi: otomatik göç, göç öncesi yedek, oyun sürdü",
+        d1.get("ok") and new_schema > d0["user_version"] and backups,
+        f"şema v{d0['user_version']} → v{new_schema}, göç yedeği: {backups[0].name if backups else 'YOK'}",
+    ):
         return failed()
 
     refused = probe(old_tree, "open", db)
-    record("3. Eski kod yeni dosyayı AÇMAZ (veri bozulmasın diye)", refused.get("error") == "SchemaTooNew",
-           refused.get("error") or "açıldı (beklenmiyordu)")
+    record(
+        "3. Eski kod yeni dosyayı AÇMAZ (veri bozulmasın diye)",
+        refused.get("error") == "SchemaTooNew",
+        refused.get("error") or "açıldı (beklenmiyordu)",
+    )
 
     plan = restore_db(db, apply=True)
     back = probe(old_tree, "open", db)
-    record("4. Geri alma: göç öncesi yedek yüklendi, eski kod açtı, eski oyun verisi aynı",
-           back.get("ok") and back["user_version"] == d0["user_version"] and _same_tables(back, d0, set(d0["tables"])),
-           f"şema v{back.get('user_version')}, güvenlik kopyası: {Path(plan['safety_copy']).name}")
+    record(
+        "4. Geri alma: göç öncesi yedek yüklendi, eski kod açtı, eski oyun verisi aynı",
+        back.get("ok") and back["user_version"] == d0["user_version"] and _same_tables(back, d0, set(d0["tables"])),
+        f"şema v{back.get('user_version')}, güvenlik kopyası: {Path(plan['safety_copy']).name}",
+    )
 
     forward = probe(new_tree, "open", db)
-    record("5. Yeniden ileri: yeni kod eski veriyi göç ettirdi, hiçbir eski tablo değişmedi",
-           forward.get("ok") and forward["user_version"] == new_schema and _same_tables(forward, d0, set(d0["tables"])),
-           f"şema v{forward.get('user_version')}")
+    record(
+        "5. Yeniden ileri: yeni kod eski veriyi göç ettirdi, hiçbir eski tablo değişmedi",
+        forward.get("ok") and forward["user_version"] == new_schema and _same_tables(forward, d0, set(d0["tables"])),
+        f"şema v{forward.get('user_version')}",
+    )
 
     restored = work / "ileri-alinan.sqlite"
     shutil.copy2(plan["safety_copy"], restored)
     final = probe(new_tree, "open", restored)
-    record("6. Geri almadan önceki oyun (yeni + eski hamleler) güvenlik kopyasından aynen döndü",
-           final.get("ok") and _same_tables(final, d1, set(d1["tables"])),
-           f"{sum(t['rows'] for t in final.get('tables', {}).values())} satır, geri alma öncesiyle aynı")
+    record(
+        "6. Geri almadan önceki oyun (yeni + eski hamleler) güvenlik kopyasından aynen döndü",
+        final.get("ok") and _same_tables(final, d1, set(d1["tables"])),
+        f"{sum(t['rows'] for t in final.get('tables', {}).values())} satır, geri alma öncesiyle aynı",
+    )
     return {"ok": all(step["ok"] for step in steps), "steps": steps}
 
 
 def render(report: dict, old: str, new: str) -> str:
-    lines = [f"# Geri alma provası: {new} → {old} → {new}", "",
-             f"Tarih: {datetime.now():%Y-%m-%d %H:%M}  ·  Sonuç: **{'GEÇTİ' if report['ok'] else 'KALDI'}**", ""]
+    lines = [
+        f"# Geri alma provası: {new} → {old} → {new}",
+        "",
+        f"Tarih: {datetime.now():%Y-%m-%d %H:%M}  ·  Sonuç: **{'GEÇTİ' if report['ok'] else 'KALDI'}**",
+        "",
+    ]
     lines += [f"- {'✅' if s['ok'] else '❌'} {s['step']}: {s['detail']}" for s in report["steps"]]
     return "\n".join(lines) + "\n"
 
 
 # --- CLI ------------------------------------------------------------------------------
+
 
 def status() -> dict:
     import schema
@@ -242,8 +277,11 @@ def main(argv=None) -> int:
             result = restore_db(args.db, args.backup, apply=args.apply)
         elif args.command == "code":
             extract_tree(args.ref, args.dir)
-            result = {"ref": args.ref, "dir": str(args.dir),
-                      "next": "Bu klasörden başlat; veritabanını önce `db` komutuyla geri al."}
+            result = {
+                "ref": args.ref,
+                "dir": str(args.dir),
+                "next": "Bu klasörden başlat; veritabanını önce `db` komutuyla geri al.",
+            }
         elif args.command in ("world", "prompt"):
             paths = WORLD_PATHS if args.command == "world" else PROMPT_PATHS
             result = restore_paths(args.ref, paths, apply=args.apply)

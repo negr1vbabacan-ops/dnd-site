@@ -48,6 +48,7 @@ _KEEP = {"VAELTHAR_BLOCK_NETWORK"}
 @pytest.fixture(autouse=True)
 def _clean_provider_environment(monkeypatch):
     for name in list(os.environ):
-        if name not in _KEEP and (name.endswith("_API_KEY") or name.startswith("VAELTHAR_")
-                                  or name.startswith("FISH_AUDIO_")):
+        if name not in _KEEP and (
+            name.endswith("_API_KEY") or name.startswith("VAELTHAR_") or name.startswith("FISH_AUDIO_")
+        ):
             monkeypatch.delenv(name, raising=False)

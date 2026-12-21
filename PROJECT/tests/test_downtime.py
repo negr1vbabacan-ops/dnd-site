@@ -1,6 +1,7 @@
 """DX15/LB31: between sessions a player may pursue their own hook once, to roll
 their personal clock back one slice. Fixed hidden difficulty (K31); failure costs
 nothing; only the seat itself sees the outcome; the DM's reason never leaks."""
+
 import json
 import unittest
 from pathlib import Path
@@ -36,13 +37,15 @@ class Table:
         self.headers = {**ORIGIN, "x-vaelthar-seat": f"{info['id']}/{self.seat}"}
         self.scene = scene_for("alley")._replace(campaign_id="masa-" + info["id"], session_id="karanlik-gecit")
         self.store.characters.save_backstory(self.scene, self.seat, hook="Alacaklı geliyor.")
-        self.store.characters.manage_clock(self.scene, "dm", self.seat, "set", name="Alacaklı yaklaşıyor",
-                                           detail=REASON)
+        self.store.characters.manage_clock(
+            self.scene, "dm", self.seat, "set", name="Alacaklı yaklaşıyor", detail=REASON
+        )
         self.store.characters.manage_clock(self.scene, "dm", self.seat, "tick")
 
     def pursue(self, client=None, headers=None, activity="pursue_hook", **extra):
-        return (client or self.guest).post("/api/downtime", headers=headers or self.headers,
-                                           json={"activity": activity, **extra})
+        return (client or self.guest).post(
+            "/api/downtime", headers=headers or self.headers, json={"activity": activity, **extra}
+        )
 
     def end_session(self):
         for client, key in ((self.host, "w1"), (self.guest, "w2")):
@@ -50,7 +53,6 @@ class Table:
 
     def mine(self):
         return self.guest.get("/api/state").json()["lobby"]["mine"]
-
 
 
 class DowntimeTests(Table, unittest.TestCase):
@@ -65,7 +67,9 @@ class DowntimeTests(Table, unittest.TestCase):
         filled = self.mine()["character"]["clock"]["filled"]  # 1 set + 1 session-end tick = 2
         self.assertTrue(self.mine()["downtime"]["open"])
         response = self.pursue()
-        self.assertEqual({k: response.json()[k] for k in ("success", "filled")}, {"success": True, "filled": filled - 1})
+        self.assertEqual(
+            {k: response.json()[k] for k in ("success", "filled")}, {"success": True, "filled": filled - 1}
+        )
         mine = self.mine()
         self.assertEqual(mine["character"]["clock"]["filled"], filled - 1)
         self.assertEqual(mine["downtime"]["choice"]["activity"], "pursue_hook")
@@ -122,8 +126,9 @@ class OtherActivitiesTests(Table, unittest.TestCase):
         self.assertEqual(self.pursue(activity="bond", npc="mirela_secret").status_code, 422)
         result = self.pursue(activity="bond", npc="orrin_pike").json()
         self.assertIn("Orrin Pike", result["detail"])
-        self.assertEqual(self.store.memory.relationship_states(self.scene, self.seat, (self.seat,)),
-                         {"orrin_pike": "trust"})
+        self.assertEqual(
+            self.store.memory.relationship_states(self.scene, self.seat, (self.seat,)), {"orrin_pike": "trust"}
+        )
         self.assertEqual(self.store.memory.relationship_states(self.scene, self.seat, (self.seat, "onur")), {})
 
     def test_recover_always_works_and_does_not_create_a_sheet(self):
@@ -150,8 +155,7 @@ class OtherActivitiesTests(Table, unittest.TestCase):
         self.assertNotIn("between_sessions", same, "not in the session it was chosen")
         nxt = self.scene._replace(session_id="oturum-2")
         context = self.store.characters.dm_context(nxt, self.seat, (self.seat, "onur"))
-        self.assertEqual(context["between_sessions"],
-                         [{"seat": self.seat, "activity": "research", "outcome": detail}])
+        self.assertEqual(context["between_sessions"], [{"seat": self.seat, "activity": "research", "outcome": detail}])
         self.assertNotIn("between_sessions", self.store.characters.dm_context(nxt, self.seat, (self.seat,)))
 
 

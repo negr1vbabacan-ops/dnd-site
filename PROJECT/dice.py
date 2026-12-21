@@ -12,6 +12,7 @@ be confused by accident:
 Seeded mode is strictly opt-in. Nothing becomes deterministic by default, and a
 caller that wants replay has to say so.
 """
+
 from random import Random
 from secrets import randbelow
 

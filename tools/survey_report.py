@@ -5,6 +5,7 @@ Kullanım (depo kökünden):
     python -B tools/survey_report.py --all            # her çalışma ayrı ayrı
     python -B tools/survey_report.py --show-comments  # en sevilen an ve notlar
 """
+
 from __future__ import annotations
 
 import argparse

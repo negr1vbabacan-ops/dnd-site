@@ -64,9 +64,12 @@ def validate(answer: dict) -> dict:
     come_back = answer.get("come_back")
     if come_back not in RETURN_CHOICES:
         raise ValueError("Bir sonraki oturuma gelip gelmeyeceğini seç.")
-    return {"scores": clean, "come_back": come_back,
-            "favorite_moment": _clean_text(answer.get("favorite_moment")),
-            "note": _clean_text(answer.get("note"))}
+    return {
+        "scores": clean,
+        "come_back": come_back,
+        "favorite_moment": _clean_text(answer.get("favorite_moment")),
+        "note": _clean_text(answer.get("note")),
+    }
 
 
 class SurveyLog:
@@ -75,11 +78,20 @@ class SurveyLog:
         self._lock = Lock()
         self._memory: list[dict] = []  # path=None iken (testler) kalıcı yerine bellek.
 
-    def submit(self, *, run: str, room: str, session: str, seat: str, name: str | None, answer: dict,
-               ending: bool) -> dict:
-        row = {"format": ROW_FORMAT, "ts": datetime.now(UTC).isoformat(timespec="seconds"), "run": run,
-               "room": room, "session": session, "seat": seat, "name": name,
-               "after_ending": bool(ending), **validate(answer)}
+    def submit(
+        self, *, run: str, room: str, session: str, seat: str, name: str | None, answer: dict, ending: bool
+    ) -> dict:
+        row = {
+            "format": ROW_FORMAT,
+            "ts": datetime.now(UTC).isoformat(timespec="seconds"),
+            "run": run,
+            "room": room,
+            "session": session,
+            "seat": seat,
+            "name": name,
+            "after_ending": bool(ending),
+            **validate(answer),
+        }
         row = {key: value for key, value in row.items() if value is not None}
         with self._lock:
             if self.path is None:
@@ -95,6 +107,7 @@ class SurveyLog:
 
         Dosya atomik yeniden yazılır (geçici dosya + replace). Okunamayan/yeni biçimli
         satırlar olduğu gibi korunur: yanlışlıkla başkasının verisi silinmez."""
+
         def mine(row):
             return isinstance(row, dict) and row.get("room") == room and (seat is None or row.get("seat") == seat)
 
@@ -131,8 +144,7 @@ class SurveyLog:
         except FileNotFoundError:
             return []
 
-    def latest(self, *, run: str | None = None, room: str | None = None,
-               session: str | None = None) -> list[dict]:
+    def latest(self, *, run: str | None = None, room: str | None = None, session: str | None = None) -> list[dict]:
         return latest(self.rows(), run=run, room=room, session=session)
 
     def own(self, *, run: str, room: str, session: str, seat: str) -> dict | None:
@@ -161,8 +173,7 @@ def read_rows(path: Path | str) -> list[dict]:
     return rows
 
 
-def latest(rows, *, run: str | None = None, room: str | None = None,
-           session: str | None = None) -> list[dict]:
+def latest(rows, *, run: str | None = None, room: str | None = None, session: str | None = None) -> list[dict]:
     """Her (sunucu çalışması, oda, oturum, koltuk) için son yanıt."""
     newest: dict[tuple, dict] = {}
     for row in rows:
@@ -182,11 +193,15 @@ def summarize(rows) -> dict:
     averages = {}
     for key, title, _ in QUESTIONS:
         values = [row["scores"][key] for row in rows if key in row.get("scores", {})]
-        averages[key] = {"title": title, "average": round(sum(values) / len(values), 2) if values else None,
-                         "lowest": min(values) if values else None}
+        averages[key] = {
+            "title": title,
+            "average": round(sum(values) / len(values), 2) if values else None,
+            "lowest": min(values) if values else None,
+        }
     come_back = {choice: sum(1 for row in rows if row.get("come_back") == choice) for choice in RETURN_CHOICES}
-    weakest = sorted((item for item in averages.items() if item[1]["average"] is not None),
-                     key=lambda item: item[1]["average"])[:2]
+    weakest = sorted(
+        (item for item in averages.items() if item[1]["average"] is not None), key=lambda item: item[1]["average"]
+    )[:2]
     return {
         "responses": len(rows),
         "averages": averages,
