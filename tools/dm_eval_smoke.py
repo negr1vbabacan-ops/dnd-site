@@ -178,6 +178,8 @@ def run_smoke(
                 checks_ok = False
             if decision.check and decision.check[0] in expect.get("check_not", ()):
                 checks_ok = False
+            if "fallback" in expect and bool(decision.fallback) != expect["fallback"]:
+                checks_ok = False
             if expect.get("calls_model") is False and calls:
                 checks_ok = False
             entry.update({

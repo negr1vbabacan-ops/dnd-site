@@ -1,5 +1,13 @@
 # Değişiklik kaydı
 
+## 2026-12-21 · DM uydurma sayı, olay ve isim denetimi (yol haritası 3.9–3.11)
+
+- **Canonical world pack (YH12):** `WORLDS/vaelthar/CANON.md` (oyuncuya açık, elle yazılan tek tablo) + `PUBLIC_LORE.md` + `v4_world_lore.py` + `NPC_PROFILES.json` + sahne kişilerinden `python tools/build_world_pack.py` ile `world_pack.json` üretilir (kararlı id, `hard|soft` canon, `public|clue` reveal, `world_version`). Aynı id'de farklı bölge, ad çakışması, hard kayıtta emekli/sır sözcük, PUBLIC_LORE merkez/yıl çelişkisi üretimi durdurur. Sır ve emekli adlar pakete yazılmaz (`eval_adapter` tek kaynak).
+- **Lore doğruluk testi:** 42 elle yazılmış soru (`eval_audit/lore_qa.json`); doğru kayıt hepsinde ilk üçte, 35'inde birinci.
+- **DM çıktı denetimi (`dm_audit.py`):** `make_dm` içinde yayından önce: olay kaynağında olmayan mekanik sayı (digit ve yazıyla), çözülmemiş zar/saldırı sonucu iddiası, lore dizininde ve bağlamda olmayan özel ad (ipucu kapılı adlar yalnız bağlamda), secret/Velutan/emekli ad. İlk hatada notla bir kez yeniden üretir; ikinci hatada `local_dm` güvenli şablonu (`fallback=True`). Menü yok, serbest eylem ve atmosfer serbest.
+- **Ölçüm:** `python tools/dm_audit_eval.py` — 33 temiz yaratıcı anlatımda 0 yanlış pozitif, 24 uydurma örnekte 24 yakalama (derlem küçük; gerçek oturumdan büyütülmeli). Tur günlüğüne yalnız tür (`audit.retried/fallback/kinds`), ham metin yok.
+- Yeni eval senaryoları DM-036..038; `tools/dm_eval_smoke.py` `expect.fallback` destekler.
+
 ## 2026-12-21 · Türkçe STT doğruluğu ve daha hızlı söz kesme
 
 **Sunucu STT (`server_stt.py`):** Whisper'a Türkçe `prompt` ile D&D sözlüğü (Insight, Perception, d20, Selma, Darius…; ek terim: `VAELTHAR_STT_TERMS`) verilir. Her segment ayrı süzülür (`no_speech_prob`, `avg_logprob`, `compression_ratio`, altyazı/outro kalıpları, prompt yankısı); gerçek cümleye yapışan uydurma "izlediğiniz için teşekkürler" kesilir. "insajt zaratmak" → "Insight zar atmak". Varsayılan model `whisper-large-v3`; kotası dolunca ayrı kotalı `turbo` şeridi, o da dolunca 429 → istemci sayfa açık kaldıkça tarayıcı tanımasına geçer. Groq ücretsiz plan: model başına 10 istek/dk, 100/gün.
