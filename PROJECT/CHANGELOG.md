@@ -1,5 +1,9 @@
 # Değişiklik kaydı
 
+## 2026-12-22 · NPC soruya ilk denemede sözle cevap verir
+
+- NPC'ye soru sorulunca tırnaklı cevap ilk çağrıda, bağlamın sonunda istenir (`reply_form`). Ölçülen kök neden: 28 turun 5'inde model yalnız jest yazıyor, söz ikinci çağrıda geliyordu; birinde hiç gelmedi.
+
 ## 2026-12-21 · Gereksiz ikinci DM çağrısı kalktı
 
 - Kimseye seslenmeyen soruda metin DM sesiyle yazılmış ama model yanlışlıkla NPC'yi hedef göstermişse yanıt reddedilmez, etiket düzeltilir. NPC'ye söyletilen cevap hâlâ reddedilir.

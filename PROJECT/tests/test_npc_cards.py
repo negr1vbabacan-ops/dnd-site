@@ -239,6 +239,15 @@ def test_soruya_sozsuz_jest_bir_kez_daha_sorulur(store):
     assert "cevap vermiyor" in decide(turn).narration and len(sent) == 2
 
 
+def test_npcye_soruda_tirnakli_cevap_ilk_cagrida_istenir(store):
+    decide, sent = answering('Selma: "Kapağı indireceğim."')
+    decide(build_turn(store, SCENE, "onur", "Selma, planın ne?"))
+    assert len(sent) == 1 and list(sent[0])[-1] == "reply_form"
+    decide, sent = answering("Selma sana yer açıyor, kapağın önü boşalıyor.")
+    decide(build_turn(store, SCENE, "onur", "Selma'ya doğru yürüyorum."))
+    assert "reply_form" not in sent[0]
+
+
 def test_sozlu_huy_ust_uste_istenmez(store):
     entry = store.post_table_message(SCENE, "onur", "h1", "Selma, dinle.")
     store.record_dm_decision(SCENE, "onur", entry["id"], 'Selma: "Ne için?"', None)
