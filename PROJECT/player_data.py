@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Oyuncu verisini dışa aktarma ve silme (yol haritası: oyuncunun verisi oyuncuya aittir).
 
 İki kapsam vardır:
@@ -27,10 +26,8 @@ süre, token); bu yüzden oyuncuya bağlanamaz ve dışa aktarıma/silmeye girme
 
 from __future__ import annotations
 
-from contextlib import closing
-from datetime import datetime, timezone
 import json
-import sqlite3
+from datetime import UTC, datetime
 
 import db_backup
 
@@ -56,7 +53,7 @@ class DeleteRefused(Exception):
 
 
 def normalize_phrase(value) -> str:
-    """"sil", "SIL" ve "SİL" aynı onay sayılır (Türkçe İ/ı tuzağı)."""
+    """ "sil", "SIL" ve "SİL" aynı onay sayılır (Türkçe İ/ı tuzağı)."""
     text = str(value or "").strip().replace("İ", "I").replace("ı", "I").replace("i", "I")
     return " ".join(text.upper().split())
 
@@ -66,12 +63,15 @@ def phrase_ok(value, phrase) -> bool:
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 def _campaign_scopes(db, scene):
-    rows = db.execute("SELECT scope, visible_to FROM scenes WHERE json_extract(scope,'$[0]')=? "
-                      "AND json_extract(scope,'$[1]')=? ORDER BY scope", (scene.world_id, scene.campaign_id))
+    rows = db.execute(
+        "SELECT scope, visible_to FROM scenes WHERE json_extract(scope,'$[0]')=? "
+        "AND json_extract(scope,'$[1]')=? ORDER BY scope",
+        (scene.world_id, scene.campaign_id),
+    )
     return [(row["scope"], json.loads(row["visible_to"])) for row in rows]
 
 
@@ -84,27 +84,48 @@ def export_seat(store, scene, seat, *, surveys=None, room=None, names=None, camp
     own = store.characters.projection(scene, seat)
     ledger = [entry for entry in store.characters.ledger(scene, seat) if seat in entry.get("actors", ())]
     with store._transaction() as db:
-        sheet = db.execute("SELECT data FROM rules_characters WHERE world=? AND campaign=? AND player=?",
-                           (scene.world_id, scene.campaign_id, seat)).fetchone()
-        rolled = db.execute("SELECT data FROM rules_score_rolls WHERE world=? AND campaign=? AND player=?",
-                            (scene.world_id, scene.campaign_id, seat)).fetchone()
-        downtime = [dict(row) for row in db.execute(
-            "SELECT session_id, activity, roll, success, filled, detail FROM downtime_choices "
-            "WHERE world_id=? AND campaign_id=? AND seat=? ORDER BY created_ns",
-            (scene.world_id, scene.campaign_id, seat))]
+        sheet = db.execute(
+            "SELECT data FROM rules_characters WHERE world=? AND campaign=? AND player=?",
+            (scene.world_id, scene.campaign_id, seat),
+        ).fetchone()
+        rolled = db.execute(
+            "SELECT data FROM rules_score_rolls WHERE world=? AND campaign=? AND player=?",
+            (scene.world_id, scene.campaign_id, seat),
+        ).fetchone()
+        downtime = [
+            dict(row)
+            for row in db.execute(
+                "SELECT session_id, activity, roll, success, filled, detail FROM downtime_choices "
+                "WHERE world_id=? AND campaign_id=? AND seat=? ORDER BY created_ns",
+                (scene.world_id, scene.campaign_id, seat),
+            )
+        ]
         messages = []
         for scope, audience in _campaign_scopes(db, scene):
             if seat not in audience:
                 continue
             scene_id = json.loads(scope)[3]
-            messages += [{"scene": scene_id, "channel": row["channel"], "text": row["text"]}
-                         for row in db.execute("SELECT channel, text FROM table_messages WHERE scope=? "
-                                               "AND author=? ORDER BY id", (scope, seat))]
-        lobby_row = db.execute("SELECT lines, veils FROM table_lobby WHERE seat=? AND room_key=?",
-                               (seat, room or "")).fetchone() if room else None
-        private_memory = [dict(row) for row in db.execute(
-            "SELECT kind, level, content FROM memory_records WHERE world_id=? AND campaign_id=? "
-            "AND audience=? ORDER BY id", (scene.world_id, scene.campaign_id, json.dumps([seat])))]
+            messages += [
+                {"scene": scene_id, "channel": row["channel"], "text": row["text"]}
+                for row in db.execute(
+                    "SELECT channel, text FROM table_messages WHERE scope=? AND author=? ORDER BY id", (scope, seat)
+                )
+            ]
+        lobby_row = (
+            db.execute(
+                "SELECT lines, veils FROM table_lobby WHERE seat=? AND room_key=?", (seat, room or "")
+            ).fetchone()
+            if room
+            else None
+        )
+        private_memory = [
+            dict(row)
+            for row in db.execute(
+                "SELECT kind, level, content FROM memory_records WHERE world_id=? AND campaign_id=? "
+                "AND audience=? ORDER BY id",
+                (scene.world_id, scene.campaign_id, json.dumps([seat])),
+            )
+        ]
     card = None
     economy = []
     if campaign is not None:
@@ -114,15 +135,25 @@ def export_seat(store, scene, seat, *, surveys=None, room=None, names=None, camp
             economy = profile.get("recent_economy", [])
         except (PermissionError, KeyError):
             card = None
-    survey = [] if surveys is None or room is None else [
-        {key: value for key, value in row.items() if key not in ("seat", "room", "run")}
-        for row in surveys.rows() if row.get("room") == room and row.get("seat") == seat]
+    survey = (
+        []
+        if surveys is None or room is None
+        else [
+            {key: value for key, value in row.items() if key not in ("seat", "room", "run")}
+            for row in surveys.rows()
+            if row.get("room") == room and row.get("seat") == seat
+        ]
+    )
     return {
-        "format": FORMAT, "tur": "vaelthar-oyuncu-verisi", "olusturuldu": _now(),
-        "koltuk": seat, "ad": names.get(seat),
+        "format": FORMAT,
+        "tur": "vaelthar-oyuncu-verisi",
+        "olusturuldu": _now(),
+        "koltuk": seat,
+        "ad": names.get(seat),
         "karakter_kagidi": json.loads(sheet["data"]) if sheet else None,
         "atilan_ability_zarlari": json.loads(rolled["data"]) if rolled else None,
-        "karakter_karti": card, "ekonomi_gunlugu": economy,
+        "karakter_karti": card,
+        "ekonomi_gunlugu": economy,
         "background": {
             "hook": (own["own"] or {}).get("hook") if own["own"] else None,
             "secret": (own["own"] or {}).get("secret") if own["own"] else None,
@@ -155,20 +186,29 @@ def export_campaign(store, scene, owner, *, room=None, names=None, campaign=None
         scene_id = json.loads(scope)[3]
         view = scene._replace(session_id=json.loads(scope)[2], scene_id=scene_id)
         for message in store.table_messages(view, owner):
-            story.append({"scene": scene_id, "yazar": names.get(message["author"], message["author"]),
-                          "kanal": message["channel"], "metin": message["text"]})
+            story.append(
+                {
+                    "scene": scene_id,
+                    "yazar": names.get(message["author"], message["author"]),
+                    "kanal": message["channel"],
+                    "metin": message["text"],
+                }
+            )
     party = store.rules.projection(scene, owner)["party"]
     bonds = store.characters.projection(scene, owner)["bonds"]
     return {
-        "format": FORMAT, "tur": "vaelthar-kampanya", "olusturuldu": _now(),
-        "kampanya": scene.campaign_id, "sahip": owner,
+        "format": FORMAT,
+        "tur": "vaelthar-kampanya",
+        "olusturuldu": _now(),
+        "kampanya": scene.campaign_id,
+        "sahip": owner,
         "parti": [{"koltuk": member["id"], "ad": member["name"]} for member in party],
         "bondlar": bonds,
-        "karar_defteri": [{k: v for k, v in entry.items() if k != "known_as"}
-                          for entry in store.characters.ledger(scene, owner)],
+        "karar_defteri": [
+            {k: v for k, v in entry.items() if k != "known_as"} for entry in store.characters.ledger(scene, owner)
+        ],
         "hikaye": story,
-        "benim_verim": export_seat(store, scene, owner, surveys=surveys, room=room, names=names,
-                                   campaign=campaign),
+        "benim_verim": export_seat(store, scene, owner, surveys=surveys, room=room, names=names, campaign=campaign),
         "kapsam_disi": OUT_OF_SCOPE + ["Diğer oyuncuların kişisel verisi (her oyuncu kendi verisini kendi indirir)."],
     }
 
@@ -181,13 +221,26 @@ def _bullets(rows):
 def render_markdown(data: dict) -> str:
     """JSON'daki aynı veriden okunabilir Markdown özet (yeni bilgi eklemez)."""
     if data["tur"] == "vaelthar-kampanya":
-        lines = [f"# Kampanya dışa aktarımı · {data['kampanya']}", f"_Oluşturuldu: {data['olusturuldu']}_", "",
-                 "## Parti", _bullets([f"{m['ad']} ({m['koltuk']})" for m in data["parti"]]), "",
-                 "## Bond'lar", _bullets([f"{' ↔ '.join(b['between'])}: {b['question']} — {b['answer']}"
-                                           for b in data["bondlar"]]), "",
-                 "## Karar defteri", _bullets([f"[S{d['session']}] {d['summary']}" for d in data["karar_defteri"]]), "",
-                 "## Hikâye", _bullets([f"**{m['yazar']}**: {m['metin']}" for m in data["hikaye"]]), "",
-                 "---", "", render_markdown(data["benim_verim"]).replace("# ", "## ", 1)]
+        lines = [
+            f"# Kampanya dışa aktarımı · {data['kampanya']}",
+            f"_Oluşturuldu: {data['olusturuldu']}_",
+            "",
+            "## Parti",
+            _bullets([f"{m['ad']} ({m['koltuk']})" for m in data["parti"]]),
+            "",
+            "## Bond'lar",
+            _bullets([f"{' ↔ '.join(b['between'])}: {b['question']} — {b['answer']}" for b in data["bondlar"]]),
+            "",
+            "## Karar defteri",
+            _bullets([f"[S{d['session']}] {d['summary']}" for d in data["karar_defteri"]]),
+            "",
+            "## Hikâye",
+            _bullets([f"**{m['yazar']}**: {m['metin']}" for m in data["hikaye"]]),
+            "",
+            "---",
+            "",
+            render_markdown(data["benim_verim"]).replace("# ", "## ", 1),
+        ]
         return "\n".join(lines) + "\n"
     bg = data["background"]
     card = data.get("karakter_karti") or {}
@@ -195,24 +248,54 @@ def render_markdown(data: dict) -> str:
     build = sheet.get("build") or {}
     name = build.get("name") or card.get("name") or data.get("ad") or data["koltuk"]
     npc = bg.get("npc_bond")
-    lines = [f"# Oyuncu verisi · {name}", f"_Koltuk: {data['koltuk']} · Oluşturuldu: {data['olusturuldu']}_", "",
-             "## Karakter", f"- Ad: {name}"]
+    lines = [
+        f"# Oyuncu verisi · {name}",
+        f"_Koltuk: {data['koltuk']} · Oluşturuldu: {data['olusturuldu']}_",
+        "",
+        "## Karakter",
+        f"- Ad: {name}",
+    ]
     if build:
-        lines += [f"- Sınıf / background: {build.get('archetype', '?')} / {build.get('background', '?')}",
-                  f"- HP: {sheet.get('hp')}/{sheet.get('max_hp')}"]
-    lines += ["", "## Background (Session 0)", f"- Hook: {bg.get('hook') or '—'}", f"- Secret: {bg.get('secret') or '—'}",
-              f"- Hikâye: {bg.get('story') or '—'}",
-              f"- NPC bond: {npc['text'] + ' (' + npc['kind'] + ')' if npc else '—'}", "",
-              "## Bond'lar", _bullets([f"{' ↔ '.join(b['between'])}: {b['question']} — {b['answer']}"
-                                        for b in data["bondlar"]]), "",
-              "## Verdiğin kararlar", _bullets([f"[S{d['session']}] {d['summary']}" for d in data["kararlar"]]), "",
-              "## Oturum arası seçimler", _bullets([f"{d['activity']} (zar {d['roll']}, "
-                                                    f"{'başarı' if d['success'] else 'başarısız'})"
-                                                    for d in data["oturum_arasi"]]), "",
-              "## Mesajların", _bullets([f"({m['scene']}/{m['channel']}) {m['text']}" for m in data["mesajlarim"]]), "",
-              "## Anket yanıtların", _bullets([json.dumps({k: v for k, v in row.items() if k != "name"},
-                                                          ensure_ascii=False) for row in data["anket_yanitlari"]]), "",
-              "## Bu dosyada olmayanlar", _bullets(data["kapsam_disi"])]
+        lines += [
+            f"- Sınıf / background: {build.get('archetype', '?')} / {build.get('background', '?')}",
+            f"- HP: {sheet.get('hp')}/{sheet.get('max_hp')}",
+        ]
+    lines += [
+        "",
+        "## Background (Session 0)",
+        f"- Hook: {bg.get('hook') or '—'}",
+        f"- Secret: {bg.get('secret') or '—'}",
+        f"- Hikâye: {bg.get('story') or '—'}",
+        f"- NPC bond: {npc['text'] + ' (' + npc['kind'] + ')' if npc else '—'}",
+        "",
+        "## Bond'lar",
+        _bullets([f"{' ↔ '.join(b['between'])}: {b['question']} — {b['answer']}" for b in data["bondlar"]]),
+        "",
+        "## Verdiğin kararlar",
+        _bullets([f"[S{d['session']}] {d['summary']}" for d in data["kararlar"]]),
+        "",
+        "## Oturum arası seçimler",
+        _bullets(
+            [
+                f"{d['activity']} (zar {d['roll']}, {'başarı' if d['success'] else 'başarısız'})"
+                for d in data["oturum_arasi"]
+            ]
+        ),
+        "",
+        "## Mesajların",
+        _bullets([f"({m['scene']}/{m['channel']}) {m['text']}" for m in data["mesajlarim"]]),
+        "",
+        "## Anket yanıtların",
+        _bullets(
+            [
+                json.dumps({k: v for k, v in row.items() if k != "name"}, ensure_ascii=False)
+                for row in data["anket_yanitlari"]
+            ]
+        ),
+        "",
+        "## Bu dosyada olmayanlar",
+        _bullets(data["kapsam_disi"]),
+    ]
     return "\n".join(lines) + "\n"
 
 
@@ -224,8 +307,9 @@ def make_backup(store, backup_dir=None):
     try:
         return db_backup.yedek_al(store._path, backup_dir)
     except db_backup.BackupError as error:
-        raise DeleteRefused("Silmeden önce yedek alınamadı; hiçbir şey silinmedi. "
-                            "Birazdan yeniden dene.", 503) from error
+        raise DeleteRefused(
+            "Silmeden önce yedek alınamadı; hiçbir şey silinmedi. Birazdan yeniden dene.", 503
+        ) from error
 
 
 # --------------------------------------------------------------------------- koltuk silme
@@ -239,8 +323,10 @@ def delete_seat(store, scene, seat, *, lobby, surveys=None, room=None, campaign=
     backup = make_backup(store, backup_dir)
     # Yalnız bu koltuğa görünen hafıza, takma ada taşınmadan önce silinir.
     with store._transaction(write=True) as db:
-        db.execute("DELETE FROM memory_records WHERE world_id=? AND campaign_id=? AND audience=?",
-                   (scene.world_id, scene.campaign_id, json.dumps([seat])))
+        db.execute(
+            "DELETE FROM memory_records WHERE world_id=? AND campaign_id=? AND audience=?",
+            (scene.world_id, scene.campaign_id, json.dumps([seat])),
+        )
         key = (scene.world_id, scene.campaign_id, seat)
         for table in ("downtime_choices", "clock_session_ticks"):
             db.execute(f"DELETE FROM {table} WHERE world_id=? AND campaign_id=? AND seat=?", key)
@@ -257,11 +343,32 @@ def delete_seat(store, scene, seat, *, lobby, surveys=None, room=None, campaign=
 
 
 # --------------------------------------------------------------------------- kampanya silme
-_SCOPE_TABLES = ("adventure_rolls", "adventure_runs", "attack_permissions", "combat_targets", "mutations",
-                 "rules_auto_checks", "rules_checks", "rules_commands", "rules_encounters", "table_messages",
-                 "campaign_deaths", "scenes")
-_WORLD_CAMPAIGN = ("campaign_sessions", "character_backstories", "character_retirements", "clock_session_ticks",
-                   "decision_callbacks", "downtime_choices", "memory_records", "player_bonds", "decisions", "campaign_version_stamps")
+_SCOPE_TABLES = (
+    "adventure_rolls",
+    "adventure_runs",
+    "attack_permissions",
+    "combat_targets",
+    "mutations",
+    "rules_auto_checks",
+    "rules_checks",
+    "rules_commands",
+    "rules_encounters",
+    "table_messages",
+    "campaign_deaths",
+    "scenes",
+)
+_WORLD_CAMPAIGN = (
+    "campaign_sessions",
+    "character_backstories",
+    "character_retirements",
+    "clock_session_ticks",
+    "decision_callbacks",
+    "downtime_choices",
+    "memory_records",
+    "player_bonds",
+    "decisions",
+    "campaign_version_stamps",
+)
 _WORLD_CAMPAIGN_SHORT = ("rules_characters", "rules_score_rolls", "world_advances", "world_clock", "world_events")
 
 
@@ -274,8 +381,11 @@ def delete_campaign(store, scene, *, room_key, rooms, room_id, surveys=None, bac
     with store._transaction(write=True) as db:
         db.execute("PRAGMA defer_foreign_keys = ON")
         scopes = [scope for scope, _ in _campaign_scopes(db, scene)]
-        db.execute("DELETE FROM decision_hearsay WHERE decision_id IN "
-                   "(SELECT id FROM decisions WHERE world_id=? AND campaign_id=?)", key)
+        db.execute(
+            "DELETE FROM decision_hearsay WHERE decision_id IN "
+            "(SELECT id FROM decisions WHERE world_id=? AND campaign_id=?)",
+            key,
+        )
         for table in _WORLD_CAMPAIGN:
             if table != "decisions":
                 db.execute(f"DELETE FROM {table} WHERE world_id=? AND campaign_id=?", key)

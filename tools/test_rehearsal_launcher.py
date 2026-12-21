@@ -1,9 +1,11 @@
+import json
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
+
 from cryptography import x509
 from cryptography.hazmat.primitives.serialization import Encoding
-import json
+
 from tools.rehearsal_launcher import ensure_tls, read_session, session_log, watched_scene
 
 
@@ -13,6 +15,7 @@ class RehearsalTests(unittest.TestCase):
             root = Path(tmp)
             public = root / "public.cer"
             server = root / "server.pem"
+
             def prepare():
                 ensure_tls("192.168.1.22", root, public)
                 cert = x509.load_pem_x509_certificate(server.read_bytes())
@@ -20,6 +23,7 @@ class RehearsalTests(unittest.TestCase):
                 cert.verify_directly_issued_by(ca)
                 self.assertEqual(ca.public_bytes(Encoding.PEM), (root / "ca.pem").read_bytes())
                 return cert
+
             first = prepare()
             public.write_bytes(b"stale")
             self.assertEqual(first, prepare())
@@ -29,6 +33,7 @@ class RehearsalTests(unittest.TestCase):
     def test_launcher_prints_public_instructions_without_join_secrets(self):
         import subprocess
         import sys
+
         code = """
 from pathlib import Path
 import tempfile
@@ -74,8 +79,13 @@ class MeasurementLogTests(unittest.TestCase):
             ("/api/scenes/magara-devri/narration/12.wav", "magara-devri"),
         ]:
             self.assertEqual(watched_scene(path), scene)
-        for path in ["/api/scenes/alley/memory", "/api/scenes//table",
-                     "/api/scenes/a/b/table", "/api/scenes/alley/narration/x.wav", "/api/state"]:
+        for path in [
+            "/api/scenes/alley/memory",
+            "/api/scenes//table",
+            "/api/scenes/a/b/table",
+            "/api/scenes/alley/narration/x.wav",
+            "/api/state",
+        ]:
             self.assertIsNone(watched_scene(path))
 
     def test_log_appends_with_session_separators(self):
@@ -88,17 +98,21 @@ class MeasurementLogTests(unittest.TestCase):
             self.assertEqual(path, same)
             self.assertNotEqual(first, second)
             rows = [json.loads(line) for line in path.read_text("utf-8").splitlines()]
-            self.assertEqual([row["name"] if row["layer"] == "session" else row["scene"] for row in rows],
-                             ["session-start", "alley", "session-end",
-                              "session-start", "koprubasi", "session-end"])
-            self.assertEqual([row["scene"] for row in read_session(path, second) if row["layer"] == "server"],
-                             ["koprubasi"])
+            self.assertEqual(
+                [row["name"] if row["layer"] == "session" else row["scene"] for row in rows],
+                ["session-start", "alley", "session-end", "session-start", "koprubasi", "session-end"],
+            )
+            self.assertEqual(
+                [row["scene"] for row in read_session(path, second) if row["layer"] == "server"], ["koprubasi"]
+            )
 
 
 class ProviderStatusTests(unittest.TestCase):
     def test_check_line_names_keys_and_attestation_but_never_values(self):
         from unittest.mock import patch
+
         import tools.rehearsal_launcher as r
+
         with patch.dict(r.os.environ, {"VAELTHAR_FREE_TIER": "gemini,openrouter"}, clear=True):
             line = r.provider_status({"gemini": "g-secret-value", "groq": "q-secret-value"})
         self.assertIn("GEMINI_API_KEY: tanimli + ucretsiz onayli", line)
@@ -110,12 +124,16 @@ class ProviderStatusTests(unittest.TestCase):
         from pathlib import Path
         from tempfile import TemporaryDirectory
         from unittest.mock import patch
+
         import tools.rehearsal_launcher as r
+
         with TemporaryDirectory() as tmp:
             private = Path(tmp) / ".env"
             private.write_text('GROQ_API_KEY="q-file"\nOPENROUTER_API_KEY=\n', encoding="utf-8")
-            with patch.object(r, "env_files", return_value=[private]), \
-                 patch.dict(r.os.environ, {"GEMINI_API_KEY": "g-env"}, clear=True):
+            with (
+                patch.object(r, "env_files", return_value=[private]),
+                patch.dict(r.os.environ, {"GEMINI_API_KEY": "g-env"}, clear=True),
+            ):
                 self.assertEqual(r.load_provider_keys(), {"gemini": "g-env", "groq": "q-file"})
 
 
@@ -124,9 +142,16 @@ class FreeTierConfirmationFileTests(unittest.TestCase):
 
     def test_env_line_formats_the_user_may_type(self):
         import tools.rehearsal_launcher as r
-        for line in ("VAELTHAR_FREE_TIER=gemini", "VAELTHAR_FREE_TIER = gemini", 'VAELTHAR_FREE_TIER="gemini"',
-                     "export VAELTHAR_FREE_TIER=gemini", "VAELTHAR_FREE_TIER='gemini'  # ucretsiz hesap",
-                     "\ufeffVAELTHAR_FREE_TIER=gemini", "  VAELTHAR_FREE_TIER=gemini  "):
+
+        for line in (
+            "VAELTHAR_FREE_TIER=gemini",
+            "VAELTHAR_FREE_TIER = gemini",
+            'VAELTHAR_FREE_TIER="gemini"',
+            "export VAELTHAR_FREE_TIER=gemini",
+            "VAELTHAR_FREE_TIER='gemini'  # ucretsiz hesap",
+            "\ufeffVAELTHAR_FREE_TIER=gemini",
+            "  VAELTHAR_FREE_TIER=gemini  ",
+        ):
             self.assertEqual(r.parse_env_line(line), ("VAELTHAR_FREE_TIER", "gemini"), line)
         for line in ("", "# VAELTHAR_FREE_TIER=gemini", "yorum satiri", "=x"):
             self.assertIsNone(r.parse_env_line(line), line)
@@ -135,7 +160,9 @@ class FreeTierConfirmationFileTests(unittest.TestCase):
         from pathlib import Path
         from tempfile import TemporaryDirectory
         from unittest.mock import patch
+
         import tools.rehearsal_launcher as r
+
         with TemporaryDirectory() as tmp:
             project, old = Path(tmp) / "project.env", Path(tmp) / "old.env"
             project.write_text("# yerel\r\nVAELTHAR_FREE_TIER = gemini,groq\r\n", encoding="utf-8")
@@ -150,12 +177,15 @@ class FreeTierConfirmationFileTests(unittest.TestCase):
         from pathlib import Path
         from tempfile import TemporaryDirectory
         from unittest.mock import patch
+
         import tools.rehearsal_launcher as r
+
         with TemporaryDirectory() as tmp:
             env = Path(tmp) / ".env"
             env.write_text("GEMINI_API_KEY=g-key\n", encoding="utf-8")
             with patch.object(r, "env_files", return_value=[env]), patch.dict(r.os.environ, {}, clear=True):
                 keys = r.load_provider_keys()
                 from free_tier import confirmed
+
                 self.assertEqual(keys, {"gemini": "g-key"})
-                self.assertFalse(confirmed("gemini"))   # kilit kalkmadi: onay yoksa kullanilmaz
+                self.assertFalse(confirmed("gemini"))  # kilit kalkmadi: onay yoksa kullanilmaz

@@ -8,11 +8,13 @@ What is compared is the *mechanics*: initiative, roll, hit, damage, resulting hp
 `event_id` is deliberately excluded -- a replay is a new event with the same
 outcome, not the same row copied, and that distinction is the point.
 """
+
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 
 from dice import crypto, seeded
+
 from game_store import GameStore
 from room_app import scene_for
 
@@ -30,14 +32,20 @@ class DeterministicReplay(unittest.TestCase):
 
     def build(self, name, **kwargs):
         store = GameStore(self.dir / name, **kwargs)
-        store.create_scene(self.scene, visible_to=AUDIENCE, active_player="onur", hp=8,
-                           armor_class=15, attack_modifier=3, damage_on_hit=4)
+        store.create_scene(
+            self.scene,
+            visible_to=AUDIENCE,
+            active_player="onur",
+            hp=8,
+            armor_class=15,
+            attack_modifier=3,
+            damage_on_hit=4,
+        )
         return store
 
     @staticmethod
     def mechanics(events):
-        return [{key: value for key, value in event.items() if key not in IGNORED}
-                for event in events]
+        return [{key: value for key, value in event.items() if key not in IGNORED} for event in events]
 
     def run_script(self, name, **kwargs):
         """The same fixed command sequence, in its own database.
@@ -68,8 +76,7 @@ class DeterministicReplay(unittest.TestCase):
         right = self.build("d.sqlite")
         self.assertFalse(left.dice.reproducible)
         self.assertFalse(right.dice.reproducible)
-        self.assertNotEqual([left.dice.d20() for _ in range(20)],
-                            [right.dice.d20() for _ in range(20)])
+        self.assertNotEqual([left.dice.d20() for _ in range(20)], [right.dice.d20() for _ in range(20)])
 
     def test_explicit_roller_still_wins_over_a_seed(self):
         # Backwards compatibility: callers and tests that inject a roller keep it.
@@ -83,8 +90,7 @@ class DeterministicReplay(unittest.TestCase):
         _, replayed = self.run_script("g.sqlite", seed=7)
         damages = [event["damage"] for event in first if "damage" in event]
         self.assertTrue(damages, "the scripted attack produced no damage to compare")
-        self.assertEqual([event.get("damage") for event in replayed],
-                         [event.get("damage") for event in first])
+        self.assertEqual([event.get("damage") for event in replayed], [event.get("damage") for event in first])
 
     def test_the_scenario_repeats_twenty_times_identically(self):
         """FAZ 1 gate K5: the scenario has to be repeatable at least 20 times.

@@ -1,7 +1,7 @@
 """Conservative local cues for agency and stable scene identity."""
 
-from dataclasses import dataclass
 import re
+from dataclasses import dataclass
 
 from reflex import words
 
@@ -30,43 +30,64 @@ def scene_entities(scene_id: str, target_fallen: bool, *, similar_name_fixture: 
     entries = (
         Entity("guard_selma", "Selma", ("muhafız",), "geçit ağzı", "ana geçidi kapatmayı düşünüyor"),
         Entity("companion_darius", "Darius", ("yoldaş",), "geçit ağzı", "içeridekiler için kaygılı"),
-        Entity("opponent_bandit", "Haydut", ("hedef", "silahlı haydut", "haydud"), "iç geçit",
-               "yerde, eylem yapamaz" if target_fallen else "silahlı, kaygan geçidi tutuyor"),
-        Entity("warning_bell", "Uyarı çanı", ("çan", "çanı", "çanını", "çanın ipi", "kilisenin çanı"), "geçit ağzı", "çalışır durumda"),
+        Entity(
+            "opponent_bandit",
+            "Haydut",
+            ("hedef", "silahlı haydut", "haydud"),
+            "iç geçit",
+            "yerde, eylem yapamaz" if target_fallen else "silahlı, kaygan geçidi tutuyor",
+        ),
+        Entity(
+            "warning_bell",
+            "Uyarı çanı",
+            ("çan", "çanı", "çanını", "çanın ipi", "kilisenin çanı"),
+            "geçit ağzı",
+            "çalışır durumda",
+        ),
         Entity("entrance_lantern", "Fener", ("lamba",), "geçit ağzı", "yanıyor"),
         Entity("stream_bed", "Dere yatağı", ("dere",), "geçidin yanı", "yükselen su"),
-        Entity("worker_mill", "Değirmen işçisi", ("işçi",), "yüksek yol",
-               "geçitten haber bekliyor ve uyarı çanını tanıyor"),
+        Entity(
+            "worker_mill", "Değirmen işçisi", ("işçi",), "yüksek yol", "geçitten haber bekliyor ve uyarı çanını tanıyor"
+        ),
     )
     if similar_name_fixture:
-        entries += (Entity("rescuer_selin", "Selin", ("kurtarıcı",), "dere kenarı",
-                           "yaralıları taşımak için bekliyor"),)
+        entries += (
+            Entity("rescuer_selin", "Selin", ("kurtarıcı",), "dere kenarı", "yaralıları taşımak için bekliyor"),
+        )
     return entries
 
 
-INTENTS = ("question", "action", "hypothetical", "planning", "npc_speech",
-           "uncertain", "correction", "out_of_character", "open")
+INTENTS = (
+    "question",
+    "action",
+    "hypothetical",
+    "planning",
+    "npc_speech",
+    "uncertain",
+    "correction",
+    "out_of_character",
+    "open",
+)
 OOC = re.compile(r"^\s*(?:\(?ooc\)?\b|oyun dışı\b|masa dışı\b)", re.IGNORECASE)
 ATTACK = re.compile(r"\b(?:saldiriyor(?:um|uz)|saldiriyo[mz]|saldirdim)\b")
 STRIKE = re.compile(r"\b(?:vuruyor(?:um|uz)|vuruyo[mz]|vurdum)\b")
 # "Suratına şamar vurdum", "tokat attım": açıkça fiziksel saldırı; hedef sözde geçmese de
 # son konuşulan kişi hedef sayılır (``with_context_target``).
-BLOW = re.compile(r"\b(?:samar\w*|tokat\w*|yumruk\w*|tekme\w*)\b[^.!?]*\b"
-                  r"(?:vur\w*|at(?:iyorum|tim|ti|iyoruz)|indir\w*|patlat\w*|cak\w*|yapistir\w*)\b")
+BLOW = re.compile(
+    r"\b(?:samar\w*|tokat\w*|yumruk\w*|tekme\w*)\b[^.!?]*\b"
+    r"(?:vur\w*|at(?:iyorum|tim|ti|iyoruz)|indir\w*|patlat\w*|cak\w*|yapistir\w*)\b"
+)
 DECLARED = re.compile(r"\b\w+(?:yorum|yoruz|yom|yoz)\b")
 CORRECTION = re.compile(r"\b(?:vazgectim|hayir demek istedigim|duzeltiyorum|saldirmiyorum|vurmuyorum)\b")
 QUESTION = re.compile(r"\b(?:mi|mu|nasil|nedir|nerede|kim|neden|ne olur|mumkun|duyarlar|duyulur)\b")
 NPC_SPEECH = re.compile(r"\b(?:soyluyorum|diyorum|sesleniyorum|seslenip|emrediyorum|itiraz ediyorum|soruyorum)\b")
 PLAYER_VERB = re.compile(r"\b\w+(?:yorsun(?:uz)?|acaksin(?:iz)?|eceksin(?:iz)?)\b")
-PLAYER_PAST = re.compile(
-    r"\b(?:cek|don|vur|soyle|inan|karar ver|harca|kork|saldir|kalk|yuru)(?:[dt][iu])n(?:[iu]z)?\b"
-)
+PLAYER_PAST = re.compile(r"\b(?:cek|don|vur|soyle|inan|karar ver|harca|kork|saldir|kalk|yuru)(?:[dt][iu])n(?:[iu]z)?\b")
 UNCOMMITTED_ACT = re.compile(
     r"\b(?:uzanil|dokunul|cekil|calin|egil|saldiril|vurul|alin|harcan|gidil|birakil|baglan)"
     r"(?:diginda|dugunda|digindan|dugundan)\b"
 )
-PERCEPTION = {"goruyorsun", "goruyorsunuz", "duyuyorsun", "duyuyorsunuz",
-              "seziyorsun", "seziyorsunuz"}
+PERCEPTION = {"goruyorsun", "goruyorsunuz", "duyuyorsun", "duyuyorsunuz", "seziyorsun", "seziyorsunuz"}
 
 
 @dataclass(frozen=True)
@@ -84,7 +105,9 @@ def entity_mentions(raw: str, entities: tuple[Entity, ...]):
         for name in (entity.name, *entity.aliases):
             alias = words(name)
             # Match complete names and common Turkish case endings.
-            match = re.search(rf"\b{re.escape(alias)}(?:ya|ye|yu|yi|a|e|u|i|in|un|nin|nun|dan|den|sina|sine|sini)?\b", phrase)
+            match = re.search(
+                rf"\b{re.escape(alias)}(?:ya|ye|yu|yi|a|e|u|i|in|un|nin|nun|dan|den|sina|sine|sini)?\b", phrase
+            )
             if match:
                 positions.append(match.start())
         if positions:
@@ -104,26 +127,41 @@ def resolve(raw: str, entities: tuple[Entity, ...]) -> Intent:
         return Intent("out_of_character")
     correction = CORRECTION.search(phrase) or re.search(r"\b(?:yok yok|pardon|yok hayir)\b", phrase)
     if correction:
-        revised = entity_mentions(phrase[correction.end():], entities)
+        revised = entity_mentions(phrase[correction.end() :], entities)
         return Intent("correction", revised[0].id if revised else None)
     # Explicit party address takes precedence over "I say" in the same utterance.
     if re.search(r"\b(?:gruba|arkadaslarima|bence|tartisiyoruz|konusuyoruz)\b", phrase):
         return Intent("planning", first)
-    if mentions and first and (mentions[0].id.startswith(("guard_", "companion_", "opponent_", "rescuer_", "worker_")) and (
-        NPC_SPEECH.search(phrase) or (first_word and phrase.startswith(first_word + " ")
-        and raw.split(",", 1)[0].strip().casefold() == mentions[0].name.casefold())
-    )):
-        return Intent("npc_speech", first)
-    if "?" in raw or re.search(r"\b(?:mi|mu)(?:yum|sun|yuz|sunuz)?$", phrase) or (
-            not declared and QUESTION.search(phrase)):
-        return Intent("question", first)
-    if re.search(r"\b(?:belki|oneriyorum)\b", phrase) or re.search(
-        r"\b(?:calmaliyiz|yapmaliyiz|girmeliyiz)\b", phrase
+    if (
+        mentions
+        and first
+        and (
+            mentions[0].id.startswith(("guard_", "companion_", "opponent_", "rescuer_", "worker_"))
+            and (
+                NPC_SPEECH.search(phrase)
+                or (
+                    first_word
+                    and phrase.startswith(first_word + " ")
+                    and raw.split(",", 1)[0].strip().casefold() == mentions[0].name.casefold()
+                )
+            )
+        )
     ):
+        return Intent("npc_speech", first)
+    if (
+        "?" in raw
+        or re.search(r"\b(?:mi|mu)(?:yum|sun|yuz|sunuz)?$", phrase)
+        or (not declared and QUESTION.search(phrase))
+    ):
+        return Intent("question", first)
+    if re.search(r"\b(?:belki|oneriyorum)\b", phrase) or re.search(r"\b(?:calmaliyiz|yapmaliyiz|girmeliyiz)\b", phrase):
         return Intent("planning", first)
     # Suffix matches alone confuse nouns and adjectives with conditional verbs.
-    if re.search(r"\b(?:ol|yap|git|gel|cek|cal|vur|saldir|gir|cik|bagla|birak|dene|bekle|ac|kapat)"
-                 r"(?:sak|sek|saydik|seydik)\b", phrase):
+    if re.search(
+        r"\b(?:ol|yap|git|gel|cek|cal|vur|saldir|gir|cik|bagla|birak|dene|bekle|ac|kapat)"
+        r"(?:sak|sek|saydik|seydik)\b",
+        phrase,
+    ):
         return Intent("hypothetical", first)
     if re.search(r"\b(?:karar veremedim|ne yapacagimi bilmiyorum|emin degilim)\b", phrase):
         return Intent("uncertain", first)

@@ -1,10 +1,17 @@
 """e2e_loop güvenlik kurallarının saf mantığı (tarayıcı yok)."""
+
 import e2e_loop as L
 
 
 def summ(cats, fail=0, warn=0, done=True):
-    return {"kategoriler": cats, "ortalama": round(sum(cats.values()) / len(cats), 1),
-            "kaldı": fail, "uyarı": warn, "ölçülemedi": 0, "tamamlandı": done}
+    return {
+        "kategoriler": cats,
+        "ortalama": round(sum(cats.values()) / len(cats), 1),
+        "kaldı": fail,
+        "uyarı": warn,
+        "ölçülemedi": 0,
+        "tamamlandı": done,
+    }
 
 
 def rounds(*summaries):
@@ -48,7 +55,10 @@ def test_stalls_after_two_rounds_without_progress():
 
 
 def test_summarize_ignores_unmeasured_categories():
-    report = {"adımlar": [{"durum": "uyarı"}, {"durum": "ölçülemedi"}],
-              "puan_kartı": [{"kategori": "A", "puan": 50}, {"kategori": "B", "puan": None}], "tamamlandı": True}
+    report = {
+        "adımlar": [{"durum": "uyarı"}, {"durum": "ölçülemedi"}],
+        "puan_kartı": [{"kategori": "A", "puan": 50}, {"kategori": "B", "puan": None}],
+        "tamamlandı": True,
+    }
     s = L.summarize(report)
     assert s["kategoriler"] == {"A": 50} and s["uyarı"] == 1 and s["ölçülemedi"] == 1

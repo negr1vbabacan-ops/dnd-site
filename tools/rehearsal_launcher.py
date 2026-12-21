@@ -1,21 +1,31 @@
 """One-click LAN HTTPS physical playtest launcher with lightweight voice diagnostics."""
+
 import contextlib
-from datetime import datetime, timedelta, timezone
-from ipaddress import ip_address
 import json
 import math
 import os
-from pathlib import Path
 import re
 import socket
 import sys
 import tempfile
 import threading
 import time
+from datetime import UTC, datetime, timedelta
+from ipaddress import ip_address
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PROJECT = ROOT / "PROJECT"
-PRIVATE_ENV = Path.home() / "Documents" / "Codex" / "2026-12-08" / "referenced-chatgpt-conversation-this-is-an" / "work" / "private" / ".env"
+PRIVATE_ENV = (
+    Path.home()
+    / "Documents"
+    / "Codex"
+    / "2026-12-08"
+    / "referenced-chatgpt-conversation-this-is-an"
+    / "work"
+    / "private"
+    / ".env"
+)
 TLS_DIR = Path(tempfile.gettempdir()) / "vaelthar-playtest-tls"
 PUBLIC_CA = TLS_DIR.parent / "Vaelthar-Playtest-CA.cer"
 #: Olcum kaydi proje altinda kalir; her acilis ayni dosyaya oturum ayiraciyla eklenir.
@@ -132,7 +142,7 @@ def session_log(directory, **meta):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / LOG_NAME
-    session = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ") + f"-{os.getpid()}"
+    session = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ") + f"-{os.getpid()}"
     with path.open("a", encoding="utf-8", buffering=1) as log:
         lock = threading.Lock()
 
@@ -185,10 +195,10 @@ def ensure_tls(host: str, directory=TLS_DIR, public_ca=PUBLIC_CA) -> None:
     server_key_path = directory / "server-key.pem"
     root_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Vaelthar Playtest CA")])
     server_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, host)])
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     def expires_at(cert):
-        return getattr(cert, "not_valid_after_utc", None) or cert.not_valid_after.replace(tzinfo=timezone.utc)
+        return getattr(cert, "not_valid_after_utc", None) or cert.not_valid_after.replace(tzinfo=UTC)
 
     def load_cert(path, min_days):
         try:
@@ -221,8 +231,11 @@ def ensure_tls(host: str, directory=TLS_DIR, public_ca=PUBLIC_CA) -> None:
         root_is_ca = root is not None and root.extensions.get_extension_for_class(x509.BasicConstraints).value.ca
     except x509.ExtensionNotFound:
         root_is_ca = False
-    if not (root_is_ca and root_key is not None and
-            root.public_key().public_numbers() == root_key.public_key().public_numbers()):
+    if not (
+        root_is_ca
+        and root_key is not None
+        and root.public_key().public_numbers() == root_key.public_key().public_numbers()
+    ):
         root_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         root = (
             cert(root_name, root_key.public_key(), CA_DAYS)
@@ -232,7 +245,9 @@ def ensure_tls(host: str, directory=TLS_DIR, public_ca=PUBLIC_CA) -> None:
         )
         ca_path.write_bytes(root.public_bytes(serialization.Encoding.PEM))
         ca_key_path.write_bytes(
-            root_key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+            root_key.private_bytes(
+                serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+            )
         )
     public_ca.write_bytes(root.public_bytes(serialization.Encoding.DER))
 
@@ -265,7 +280,9 @@ def ensure_tls(host: str, directory=TLS_DIR, public_ca=PUBLIC_CA) -> None:
     )
     server_path.write_bytes(server.public_bytes(serialization.Encoding.PEM))
     server_key_path.write_bytes(
-        server_key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+        server_key.private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+        )
     )
 
 
@@ -290,7 +307,7 @@ def parse_env_line(line: str):
     key, _, value = text.partition("=")
     key, value = key.strip(), value.strip()
     if value[:1] and value[:1] in "\"'" and value.count(value[0]) >= 2:
-        value = value[1:value.index(value[0], 1)]
+        value = value[1 : value.index(value[0], 1)]
     else:
         value = re.split(r"\s+#", value, maxsplit=1)[0].strip().strip("\"'")
     return (key, value) if key else None
@@ -318,8 +335,13 @@ def load_gemini_key() -> str:
 
 
 #: Non-secret chain settings that may also live in the private .env file.
-CHAIN_SETTINGS = ("VAELTHAR_FREE_TIER", "VAELTHAR_DM_CHAIN", "VAELTHAR_GEMINI_MODELS",
-                  "VAELTHAR_GROQ_MODELS", "VAELTHAR_OPENROUTER_MODELS")
+CHAIN_SETTINGS = (
+    "VAELTHAR_FREE_TIER",
+    "VAELTHAR_DM_CHAIN",
+    "VAELTHAR_GEMINI_MODELS",
+    "VAELTHAR_GROQ_MODELS",
+    "VAELTHAR_OPENROUTER_MODELS",
+)
 
 
 def load_provider_keys() -> dict:
@@ -364,8 +386,7 @@ def check_voice_transport(origin, trust):
     from websockets.sync.client import connect
 
     def client():
-        return httpx.Client(base_url=origin, verify=trust, trust_env=False, timeout=5,
-                            headers={"Origin": origin})
+        return httpx.Client(base_url=origin, verify=trust, trust_env=False, timeout=5, headers={"Origin": origin})
 
     with client() as host, client() as guest:
         bad = {"name": "ready", "at": time.time() * 1000, "id": None, "shift": "bad", "rtt": 2}
@@ -378,9 +399,15 @@ def check_voice_transport(origin, trust):
         cookie = guest.build_request("GET", "/api/ws").headers["cookie"]
         previous = None
         for _ in range(2):
-            with connect(origin.replace("https:", "wss:") + "/api/ws", origin=origin,
-                         ssl=trust, proxy=None, additional_headers={"Cookie": cookie},
-                         open_timeout=4, close_timeout=2) as ws:
+            with connect(
+                origin.replace("https:", "wss:") + "/api/ws",
+                origin=origin,
+                ssl=trust,
+                proxy=None,
+                additional_headers={"Cookie": cookie},
+                open_timeout=4,
+                close_timeout=2,
+            ) as ws:
                 ws.send(json.dumps({"type": "narration", "enabled": True}))
                 host.post("/api/scenes/alley/voice-floor", json={}).raise_for_status()
                 message = json.loads(ws.recv(timeout=4))
@@ -395,8 +422,8 @@ def serve(check: bool = False) -> None:
     import uvicorn
     from fastapi import Request
     from starlette.responses import HTMLResponse, PlainTextResponse, Response
-
     from uvicorn.protocols.websockets.auto import AutoWebSocketsProtocol
+
     if AutoWebSocketsProtocol is None:
         raise SystemExit("WebSocket eksik. .venv icinde PROJECT/requirements.txt bagimliliklarini kurun.")
     host = detect_lan_ip()
@@ -413,14 +440,17 @@ def serve(check: bool = False) -> None:
         raise SystemExit("Ucretsiz DM anahtari bulunamadi (GEMINI_API_KEY / GROQ_API_KEY / OPENROUTER_API_KEY).")
     else:
         from free_tier import confirmed
+
         usable = {provider: value for provider, value in keys.items() if confirmed(provider)}
         if not usable:
             found = [str(path) for path in env_files() if path.is_file()]
-            raise SystemExit("BLOCKED: VAELTHAR_FREE_TIER onayi yok (or. gemini,groq,openrouter). "
-                             "Ucretli hesap kullanmayin.\n"
-                             f"Cozum: {PROJECT / '.env'} dosyasina su satiri ekle ve kaydet:\n"
-                             "VAELTHAR_FREE_TIER=gemini\n"
-                             "Okunan dosyalar: " + (", ".join(found) or "hicbiri (dosya yok)"))
+            raise SystemExit(
+                "BLOCKED: VAELTHAR_FREE_TIER onayi yok (or. gemini,groq,openrouter). "
+                "Ucretli hesap kullanmayin.\n"
+                f"Cozum: {PROJECT / '.env'} dosyasina su satiri ekle ve kaydet:\n"
+                "VAELTHAR_FREE_TIER=gemini\n"
+                "Okunan dosyalar: " + (", ".join(found) or "hicbiri (dosya yok)")
+            )
         for provider, value in usable.items():
             os.environ[KEY_NAMES[provider]] = value
         if "gemini" in usable:
@@ -432,9 +462,13 @@ def serve(check: bool = False) -> None:
     import room_app
 
     file_response = room_app.FileResponse
-    html = (PROJECT / "room.html").read_text(encoding="utf-8").replace(
-        '<script defer src="/room-mic.js"></script>',
-        '<script defer src="/__voice_probe.js"></script>\n  <script defer src="/room-mic.js"></script>',
+    html = (
+        (PROJECT / "room.html")
+        .read_text(encoding="utf-8")
+        .replace(
+            '<script defer src="/room-mic.js"></script>',
+            '<script defer src="/__voice_probe.js"></script>\n  <script defer src="/room-mic.js"></script>',
+        )
     )
 
     def rehearsal_file(path, *args, **kwargs):
@@ -454,11 +488,16 @@ def serve(check: bool = False) -> None:
         # --check yalitilmis kalir: kalici kayda deneme satiri yazmaz.
         log_dir = Path(work) if check else LOG_DIR
         from cloud_dm import chain_plan
+
         plan = [f"{provider}:{model}" for provider, model in chain_plan()] if keys else []
         if plan:
             print("DM zinciri: " + " -> ".join(plan), file=console, flush=True)
-        with session_log(log_dir, mode="check" if check else "playtest", origin=origin,
-                         dm_chain=plan) as (log_path, session, record):
+        with session_log(log_dir, mode="check" if check else "playtest", origin=origin, dm_chain=plan) as (
+            log_path,
+            session,
+            record,
+        ):
+
             def run(app, **kwargs):
                 @app.get("/__voice_probe.js")
                 async def probe_script():
@@ -481,16 +520,24 @@ def serve(check: bool = False) -> None:
                         shift, rtt = data.get("shift"), data.get("rtt")
                         if name not in EVENTS or (ident is not None and (type(ident) is not int or ident <= 0)):
                             raise ValueError
-                        if shift is not None and (not math.isfinite(shift) or not math.isfinite(rtt)
-                                                  or rtt < 0 or not 1e12 < at + shift < 3e12):
+                        if shift is not None and (
+                            not math.isfinite(shift)
+                            or not math.isfinite(rtt)
+                            or rtt < 0
+                            or not 1e12 < at + shift < 3e12
+                        ):
                             raise ValueError
                         if not 1e12 < at < 3e12 or ((shift is None) != (rtt is None)):
                             raise ValueError
                     except (ValueError, KeyError, TypeError, UnicodeError, OverflowError):
                         return Response(status_code=400)
                     record(
-                        layer="browser", seat=seat(request), name=name, id=ident,
-                        client_ms=at, aligned_ms=at + shift if shift is not None else None,
+                        layer="browser",
+                        seat=seat(request),
+                        name=name,
+                        id=ident,
+                        client_ms=at,
+                        aligned_ms=at + shift if shift is not None else None,
                         calibration_rtt_ms=rtt,
                     )
                     return Response(status_code=204)
@@ -505,9 +552,15 @@ def serve(check: bool = False) -> None:
                     details = request.state.playtest = {}
                     response = await call_next(request)
                     record(
-                        layer="server", seat=seat(request), scene=scene, path=request.url.path,
-                        method=request.method, status=response.status_code, **details,
-                        start_ms=started, elapsed_ms=(time.perf_counter() - elapsed) * 1000,
+                        layer="server",
+                        seat=seat(request),
+                        scene=scene,
+                        path=request.url.path,
+                        method=request.method,
+                        status=response.status_code,
+                        **details,
+                        start_ms=started,
+                        elapsed_ms=(time.perf_counter() - elapsed) * 1000,
                     )
                     return response
 
@@ -515,7 +568,8 @@ def serve(check: bool = False) -> None:
                 if check:
                     from ssl import create_default_context
                     from subprocess import run as subprocess_run
-                    from urllib.request import Request as HTTPSRequest, urlopen
+                    from urllib.request import Request as HTTPSRequest
+                    from urllib.request import urlopen
 
                     worker = threading.Thread(target=server.run, daemon=True)
                     worker.start()
@@ -527,10 +581,12 @@ def serve(check: bool = False) -> None:
                         if not server.started:
                             raise RuntimeError("Local HTTPS did not start")
                         trust = create_default_context(cafile=str(tls / "ca.pem"))
+
                         def req(path, data=None):
                             r = HTTPSRequest(origin + path, data=data, headers={"Origin": origin})
                             with urlopen(r, context=trust, timeout=4) as resp:
                                 return resp.status, resp.read()
+
                         st, page = req("/")
                         assert st == 200 and b"/__voice_probe.js" in page
                         st, js = req("/__voice_probe.js")
@@ -538,33 +594,61 @@ def serve(check: bool = False) -> None:
                         subprocess_run(["node", "--check"], input=js, check=True)
                         st, now = req("/__voice_probe")
                         assert st == 200 and float(now) > 1e12
-                        assert req("/__voice_probe", json.dumps({"name": "ready", "at": float(now), "id": None}).encode())[0] == 204
+                        assert (
+                            req("/__voice_probe", json.dumps({"name": "ready", "at": float(now), "id": None}).encode())[
+                                0
+                            ]
+                            == 204
+                        )
                         check_voice_transport(origin, trust)
                         rows = read_session(log_path, session)
                         assert any(row.get("name") == "ready" for row in rows)
-                        assert sum(row.get("method") == "POST" and row.get("status") == 200
-                                   and row["path"].endswith("/voice-floor") for row in rows) == 2
-                        print(f"CHECK OK: {origin} | isolated HTTPS + probe | WSS floor 2/2 + reconnect + log", file=console)
+                        assert (
+                            sum(
+                                row.get("method") == "POST"
+                                and row.get("status") == 200
+                                and row["path"].endswith("/voice-floor")
+                                for row in rows
+                            )
+                            == 2
+                        )
+                        print(
+                            f"CHECK OK: {origin} | isolated HTTPS + probe | WSS floor 2/2 + reconnect + log",
+                            file=console,
+                        )
                     finally:
                         server.should_exit = True
                         worker.join(10)
                     return
 
-                print(f"PC ve 2. cihaz: {origin}/\nCA: {PUBLIC_CA}\nLog: {log_path}\n"
-                      "Durdurmak icin Ctrl+C basin.", file=console, flush=True)
+                print(
+                    f"PC ve 2. cihaz: {origin}/\nCA: {PUBLIC_CA}\nLog: {log_path}\nDurdurmak icin Ctrl+C basin.",
+                    file=console,
+                    flush=True,
+                )
                 try:
                     server.run()
                 finally:
-                    print(f"Gecikme raporu: python -B tools\\voice_latency_report.py --session {session}",
-                          file=console, flush=True)
+                    print(
+                        f"Gecikme raporu: python -B tools\\voice_latency_report.py --session {session}",
+                        file=console,
+                        flush=True,
+                    )
 
             uvicorn.run = run
             sys.argv = [
-                "room_app.py", "--db", str(Path(work) / "rehearsal.sqlite"),
+                "room_app.py",
+                "--db",
+                str(Path(work) / "rehearsal.sqlite"),
                 *(["--cloud-dm", "chain"] if plan else []),
-                "--lan-ip", host, "--port", str(PORT),
-                "--tls-cert", str(tls / "server.pem"),
-                "--tls-key", str(tls / "server-key.pem"),
+                "--lan-ip",
+                host,
+                "--port",
+                str(PORT),
+                "--tls-cert",
+                str(tls / "server.pem"),
+                "--tls-key",
+                str(tls / "server-key.pem"),
             ]
             with open(os.devnull, "w") as quiet, contextlib.redirect_stdout(quiet):
                 room_app.main()

@@ -6,15 +6,16 @@ Son satır tek bir JSON nesnesidir. Veritabanı açılamazsa ``{"error": ...}`` 
 
 Komutlar: ``open`` (aç, göç et, özet ver) ve ``play`` (``--n`` masa mesajı yaz, özet ver).
 """
+
 from __future__ import annotations
 
 import argparse
-from contextlib import closing
-from hashlib import sha256
 import json
-from pathlib import Path
 import sqlite3
 import sys
+from contextlib import closing
+from hashlib import sha256
+from pathlib import Path
 
 #: Karşılaştırmada yok sayılan tablolar: göçle yeni gelen ölçüm tabloları.
 IGNORED_TABLES = {"campaign_version_stamps"}
@@ -24,8 +25,12 @@ def fingerprint(path: Path) -> dict:
     """Her kullanıcı tablosu için satır sayısı ve içerik özeti (sıradan bağımsız)."""
     tables = {}
     with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
-        names = [row[0] for row in db.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
+        names = [
+            row[0]
+            for row in db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+            )
+        ]
         for name in names:
             if name in IGNORED_TABLES:
                 continue
@@ -49,8 +54,15 @@ def main(argv=None) -> int:
         if args.command == "play":
             scene = Scene("vaelthar", "kampanya-1", "s1", "alley")
             try:
-                store.create_scene(scene, visible_to=("onur", "ece"), active_player="onur",
-                                   hp=10, armor_class=12, attack_modifier=2, damage_on_hit=3)
+                store.create_scene(
+                    scene,
+                    visible_to=("onur", "ece"),
+                    active_player="onur",
+                    hp=10,
+                    armor_class=12,
+                    attack_modifier=2,
+                    damage_on_hit=3,
+                )
             except sqlite3.IntegrityError:
                 pass
             for index in range(args.n):

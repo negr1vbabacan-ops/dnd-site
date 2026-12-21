@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Kampanya veritabanı için güvenli yedekleme ve geri yükleme.
 
 Neden ``Connection.backup``?
@@ -22,12 +21,12 @@ Kurallar
 
 from __future__ import annotations
 
-from contextlib import closing
-from datetime import datetime
 import os
-from pathlib import Path
 import re
 import sqlite3
+from contextlib import closing
+from datetime import datetime
+from pathlib import Path
 
 #: Bu modülün ürettiği yedek adları. Döndürme yalnızca bu desene uyanları görür.
 AD_DESENI = re.compile(r"^vaelthar-campaign-\d{8}-\d{6}(-\d{2})?\.sqlite$")
@@ -95,8 +94,7 @@ def _sayimlar(yol: str | Path) -> dict:
         return sonuc
 
 
-def yedek_al(kaynak: str | Path, hedef_dizin: str | Path | None = None,
-             tut: int = VARSAYILAN_TUT) -> Path:
+def yedek_al(kaynak: str | Path, hedef_dizin: str | Path | None = None, tut: int = VARSAYILAN_TUT) -> Path:
     """Canlı veritabanından tutarlı bir yedek al ve yolunu döndür.
 
     Sıra önemlidir: yedek yazılır, bütünlüğü doğrulanır, ancak ondan sonra eski
@@ -138,8 +136,7 @@ def dondur(hedef_dizin: str | Path, tut: int = VARSAYILAN_TUT) -> list[Path]:
     (kullanıcının kendi kopyaları, notlar) hiç ellenmez. Eskiler silinmez.
     """
     hedef_dizin = Path(hedef_dizin)
-    adaylar = sorted((p for p in hedef_dizin.iterdir()
-                      if p.is_file() and AD_DESENI.match(p.name)), reverse=True)
+    adaylar = sorted((p for p in hedef_dizin.iterdir() if p.is_file() and AD_DESENI.match(p.name)), reverse=True)
     gecerliler = [p for p in adaylar if integrity_ok(p)]
     arsiv = hedef_dizin / "arsiv"
     tasinan = []
@@ -151,7 +148,7 @@ def dondur(hedef_dizin: str | Path, tut: int = VARSAYILAN_TUT) -> list[Path]:
             varis = arsiv / (yol.stem + f"-{datetime.now():%H%M%S%f}" + yol.suffix)
         try:
             yol.replace(varis)
-        except OSError as error:
+        except OSError:
             # Windows'ta açık bir tanıtıcı taşımayı engeller. Dosya silinmez,
             # yerinde bırakılır; çağıran taraf durumu görsün diye hata toplanır.
             takilan.append(yol.name)

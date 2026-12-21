@@ -1,14 +1,15 @@
 """Oyuncu niyetinden otomatik zar: kural katmanı tablosu ve sunucu akışı (ağsız, sahte DM)."""
+
 import json
 from contextlib import ExitStack
 
 import pytest
-from fastapi.testclient import TestClient
-
 from dm_turn import Decision
-from game_store import GameStore
+from fastapi.testclient import TestClient
 from ollama_dm import make_dm
 from roll_intent import PLAYER_DC, RollRequest, detect, label
+
+from game_store import GameStore
 from room_app import create_app, scene_for
 
 BASE = "/api/scenes/alley"
@@ -106,6 +107,7 @@ def test_labels_use_english_skill_and_ability_names():
 
 def test_detection_is_fast_enough_to_run_on_every_line():
     from time import perf_counter
+
     lines = [text for text, _ in TABLE] * 20
     started = perf_counter()
     for text in lines:
@@ -117,13 +119,14 @@ def test_detection_is_fast_enough_to_run_on_every_line():
 @pytest.fixture
 def table(tmp_path):
     lines, turns = [], []
+
     def decide(turn):
         turns.append(turn)
         return lines.pop(0) if lines else Decision("Yağmur sürüyor.")
+
     rolls = iter([15] * 50)
     store = GameStore(tmp_path / "roll.sqlite", roll_die=lambda sides: 1, roll_d20=lambda: next(rolls))
-    app = create_app(store, {"onur": "a", "guest": "b", "dm": "c"}, decide=decide, adventure=True,
-                     self_service=False)
+    app = create_app(store, {"onur": "a", "guest": "b", "dm": "c"}, decide=decide, adventure=True, self_service=False)
     with ExitStack() as stack:
         clients = []
         for code in ("a", "b", "c"):
@@ -214,7 +217,9 @@ def test_one_pending_check_at_a_time_and_dm_check_does_not_override(table):
 
 def test_spoken_request_with_conflicting_alternatives_does_not_open(table):
     host, *_ = table
-    say(host, "s", "insight zarı atıyorum", spoken=True, alternatives=["insight zarı atıyorum", "stealth zarı atıyorum"])
+    say(
+        host, "s", "insight zarı atıyorum", spoken=True, alternatives=["insight zarı atıyorum", "stealth zarı atıyorum"]
+    )
     assert not rules_of(host)["check"]
     say(host, "t", "insight zarı atıyorum", spoken=True, alternatives=["insight zarı atıyorum"])
     assert rules_of(host)["check"]
@@ -223,14 +228,21 @@ def test_spoken_request_with_conflicting_alternatives_does_not_open(table):
 def test_garbled_speech_still_opens_the_check_the_player_meant(table):
     # Gerçek oturum: STT "İnsajt zaratmak istiyorum" yazdı ve zar açılmadı.
     host, *_ = table
-    say(host, "g", "İnsajt zaratmak istiyorum.", spoken=True,
-        alternatives=["İnsajt zaratmak istiyorum.", "insayt zar atmak istiyorum"])
+    say(
+        host,
+        "g",
+        "İnsajt zaratmak istiyorum.",
+        spoken=True,
+        alternatives=["İnsajt zaratmak istiyorum.", "insayt zar atmak istiyorum"],
+    )
     assert rules_of(host)["check_label"].startswith("Insight")
 
 
 def test_non_roll_lines_leave_rules_untouched(table):
     host, _, _, store, lines, _ = table
-    lines.append(Decision("Çanın sesi yükseliyor.", adventure_move=("signal", "safe", False), check=("perception", "easy")))
+    lines.append(
+        Decision("Çanın sesi yükseliyor.", adventure_move=("signal", "safe", False), check=("perception", "easy"))
+    )
     say(host, "bell", "Çanı çalıyorum.")
     # adventure_move varken ikinci bir zar açılmaz.
     assert not rules_of(host)["check"]
@@ -239,15 +251,31 @@ def test_non_roll_lines_leave_rules_untouched(table):
 
 def test_model_dm_names_check_in_same_call_and_narrates_result_after_roll(tmp_path):
     contexts = []
+
     def chat(payload):
         context = json.loads(payload["messages"][1]["content"])
         contexts.append(context)
         assert "check_skill" in payload["messages"][0]["content"]
-        narration = ("Selma'nın sesi titriyor, gözlerini kapaktan ayırmıyor."
-                     if "resolved_check" in context else "Selma kapağı tutarken yüzünü sana çeviriyor.")
-        return {"message": {"content": json.dumps({
-            "narration": narration, "intent": "question", "target_id": None, "allow_attack": False,
-            "check_skill": "insight", "check_difficulty": "medium"})}}
+        narration = (
+            "Selma'nın sesi titriyor, gözlerini kapaktan ayırmıyor."
+            if "resolved_check" in context
+            else "Selma kapağı tutarken yüzünü sana çeviriyor."
+        )
+        return {
+            "message": {
+                "content": json.dumps(
+                    {
+                        "narration": narration,
+                        "intent": "question",
+                        "target_id": None,
+                        "allow_attack": False,
+                        "check_skill": "insight",
+                        "check_difficulty": "medium",
+                    }
+                )
+            }
+        }
+
     store = GameStore(tmp_path / "m.sqlite", roll_die=lambda sides: 1, roll_d20=lambda: 4)
     app = create_app(store, {"onur": "a", "guest": "b"}, decide=make_dm("mock", chat), adventure=True)
     with TestClient(app, base_url="http://localhost") as host, TestClient(app, base_url="http://localhost") as guest:
@@ -270,11 +298,23 @@ def test_model_dm_names_check_in_same_call_and_narrates_result_after_roll(tmp_pa
 
 def test_explicit_request_tells_model_not_to_narrate_result(tmp_path):
     contexts = []
+
     def chat(payload):
         contexts.append(json.loads(payload["messages"][1]["content"]))
-        return {"message": {"content": json.dumps({
-            "narration": "Selma kapağı tutarken yüzünü sana çeviriyor.", "intent": "action",
-            "target_id": None, "allow_attack": False, "check_skill": "perception"})}}
+        return {
+            "message": {
+                "content": json.dumps(
+                    {
+                        "narration": "Selma kapağı tutarken yüzünü sana çeviriyor.",
+                        "intent": "action",
+                        "target_id": None,
+                        "allow_attack": False,
+                        "check_skill": "perception",
+                    }
+                )
+            }
+        }
+
     store = GameStore(tmp_path / "e.sqlite", roll_d20=lambda: 10)
     app = create_app(store, {"onur": "a", "guest": "b"}, decide=make_dm("mock", chat), adventure=True)
     with TestClient(app, base_url="http://localhost") as host, TestClient(app, base_url="http://localhost") as guest:

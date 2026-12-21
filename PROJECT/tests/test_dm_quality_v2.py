@@ -1,35 +1,47 @@
 """Sesle/masa dışından zar, STT sahte cümleleri, hedefsiz saldırı, DM tekrar ve yetenek seçimi."""
+
 import json
 from contextlib import ExitStack
 from fractions import Fraction
 
 import pytest
-from fastapi.testclient import TestClient
-
 from d20_odds import AttackOdds
 from dm_turn import Decision, TurnContext, ooc_notes_for
-from game_store import GameStore, Scene
+from fastapi.testclient import TestClient
 from ollama_dm import make_dm, too_repetitive, worn_ambience
 from player_intent import recent_target, resolve, scene_entities, with_context_target
 from reflex import is_hallucination
 from roll_intent import detect
+
+from game_store import GameStore, Scene
 from room_app import create_app
 
 BASE = "/api/scenes/alley"
-RAIN = [("dm", "Yağmurun taşı döven sesi sürerken Selma sana döner."),
-        ("dm", "Yağmur damlaları demir kapakta ritim tutarken Selma kollarını kavuşturur."),
-        ("dm", "Yağmurun boğuk yankısı sürerken Selma bakışını kaçırır.")]
+RAIN = [
+    ("dm", "Yağmurun taşı döven sesi sürerken Selma sana döner."),
+    ("dm", "Yağmur damlaları demir kapakta ritim tutarken Selma kollarını kavuşturur."),
+    ("dm", "Yağmurun boğuk yankısı sürerken Selma bakışını kaçırır."),
+]
 
 
-@pytest.mark.parametrize("text", ["Insightslarını tekrar denemek istiyorum", "insayt zarını tekrar atayım",
-                                  "Insight zarı denemek istiyorum"])
+@pytest.mark.parametrize(
+    "text", ["Insightslarını tekrar denemek istiyorum", "insayt zarını tekrar atayım", "Insight zarı denemek istiyorum"]
+)
 def test_retry_phrasing_is_an_explicit_request(text):
     found = detect(text)
     assert found and found.explicit and found.key == "insight"
 
 
-@pytest.mark.parametrize("text", ["alo diyem kardeşim beni duyuyor musun", "Selma benzer ne Selma",
-                                  "Merhaba", "Sonday", "İzlediğiniz için teşekkür ederim"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "alo diyem kardeşim beni duyuyor musun",
+        "Selma benzer ne Selma",
+        "Merhaba",
+        "Sonday",
+        "İzlediğiniz için teşekkür ederim",
+    ],
+)
 def test_chatter_never_opens_a_roll(text):
     assert detect(text) is None
 
@@ -51,10 +63,12 @@ def test_blow_without_a_named_target_binds_to_the_last_person_talked_to():
 
 
 def test_ooc_notes_cover_the_last_two_dm_turns_only():
-    history = [{"id": 1, "author": "dm", "text": "a", "channel": "character"},
-               {"id": 2, "author": "onur", "text": "kısa anlat", "channel": "table"},
-               {"id": 3, "author": "dm", "text": "b", "channel": "character"},
-               {"id": 4, "author": "dm", "text": "c", "channel": "character"}]
+    history = [
+        {"id": 1, "author": "dm", "text": "a", "channel": "character"},
+        {"id": 2, "author": "onur", "text": "kısa anlat", "channel": "table"},
+        {"id": 3, "author": "dm", "text": "b", "channel": "character"},
+        {"id": 4, "author": "dm", "text": "c", "channel": "character"},
+    ]
     assert ooc_notes_for(history, "onur") == ()
     assert ooc_notes_for(history[:3], "onur") == ("kısa anlat",)
 
@@ -67,22 +81,40 @@ def test_worn_ambience_and_repetition_detection():
 
 
 def make_turn(action, dialogue=(), **extra):
-    return TurnContext("Ne olur?", Scene("w", "c", "s", "alley"), action, False,
-                       AttackOdds(Fraction(1, 2), Fraction(1, 20)), tuple(dialogue), **extra)
+    return TurnContext(
+        "Ne olur?",
+        Scene("w", "c", "s", "alley"),
+        action,
+        False,
+        AttackOdds(Fraction(1, 2), Fraction(1, 20)),
+        tuple(dialogue),
+        **extra,
+    )
 
 
 def reply(narration, **fields):
-    return {"message": {"content": json.dumps({"narration": narration, "intent": "action", "target_id": None,
-                                               "allow_attack": False, **fields})}}
+    return {
+        "message": {
+            "content": json.dumps(
+                {"narration": narration, "intent": "action", "target_id": None, "allow_attack": False, **fields}
+            )
+        }
+    }
 
 
 def test_repeated_pattern_is_asked_again_once_with_a_warning_and_then_accepted():
     sent = []
-    answers = iter([reply("Yağmurun taşı döven sesi sürerken Selma sana döner."),
-                    reply("Selma menteşeyi gösteriyor; demir parmaklarının altında ufalanıyor.")])
+    answers = iter(
+        [
+            reply("Yağmurun taşı döven sesi sürerken Selma sana döner."),
+            reply("Selma menteşeyi gösteriyor; demir parmaklarının altında ufalanıyor."),
+        ]
+    )
+
     def chat(payload):
         sent.append(json.loads(payload["messages"][1]["content"]))
         return next(answers)
+
     decision = make_dm("fixture", chat)(make_turn("Kapağı inceliyorum.", RAIN))
     assert len(sent) == 2 and "retry_note" in sent[1] and "retry_note" not in sent[0]
     assert "menteşe" in decision.narration
@@ -91,10 +123,16 @@ def test_repeated_pattern_is_asked_again_once_with_a_warning_and_then_accepted()
 
 def test_dm_check_gets_a_short_reason_and_ooc_notes_reach_the_prompt():
     sent = []
+
     def chat(payload):
         sent.append(json.loads(payload["messages"][1]["content"]))
-        return reply("Selma gözlerini kaçırmadan duruyor.", check_skill="insight", check_difficulty="medium",
-                     check_reason="Yüzündeki kararsızlığı okumak sezgi istiyor.")
+        return reply(
+            "Selma gözlerini kaçırmadan duruyor.",
+            check_skill="insight",
+            check_difficulty="medium",
+            check_reason="Yüzündeki kararsızlığı okumak sezgi istiyor.",
+        )
+
     decision = make_dm("fixture", chat)(make_turn("Selma'nın yüzüne bakıyorum.", ooc_notes=("daha kısa anlat",)))
     assert decision.check == ("insight", "medium")
     assert decision.narration.endswith("sezgi istiyor.")
@@ -103,9 +141,11 @@ def test_dm_check_gets_a_short_reason_and_ooc_notes_reach_the_prompt():
 
 def test_ooc_reply_context_marks_the_channel():
     sent = []
+
     def chat(payload):
         sent.append(json.loads(payload["messages"][1]["content"]))
         return reply("Tamam, kısa anlatacağım.", intent="out_of_character")
+
     decision = make_dm("fixture", chat)(make_turn("bu kadar uzun anlatma lütfen", ooc_reply=True))
     assert decision.narration == "Tamam, kısa anlatacağım." and "channel_scope" in sent[0]
 
@@ -113,9 +153,11 @@ def test_ooc_reply_context_marks_the_channel():
 @pytest.fixture
 def room(tmp_path):
     turns = []
+
     def decide(turn):
         turns.append(turn)
         return Decision("Tamam, kısa tutacağım.")
+
     store = GameStore(tmp_path / "r.sqlite", roll_d20=lambda: 15)
     app = create_app(store, {"onur": "a", "guest": "b"}, decide=decide, adventure=True)
     with ExitStack() as stack:
@@ -131,28 +173,39 @@ def state(client):
 
 def test_off_table_roll_request_opens_the_check_and_stays_off_story(room):
     client, turns = room
-    body = client.post(BASE + "/table", json={"request_key": "o1", "text": "Insight zarı atmak istiyorum",
-                                              "channel": "table"}).json()
+    body = client.post(
+        BASE + "/table", json={"request_key": "o1", "text": "Insight zarı atmak istiyorum", "channel": "table"}
+    ).json()
     assert body["outside"] and "roll_note" not in body
     scene = state(client)
     assert scene["rules"]["check_label"] == "Insight (Wisdom)"
     assert "Insight zarı atmak istiyorum" not in [m["text"] for m in scene["messages"]]
-    assert turns == []   # zar isteği DM'i çağırmaz; oyun dışı sohbet değildir
+    assert turns == []  # zar isteği DM'i çağırmaz; oyun dışı sohbet değildir
 
 
 def test_spoken_roll_survives_one_noisy_alternative(room):
     client, _ = room
-    client.post(BASE + "/table", json={
-        "request_key": "s1", "text": "Insight zarı atmak istiyorum", "spoken": True,
-        "alternatives": ["insayt zarı atmak istiyorum", "insight zarı atmak istiyorum", "stealth zarı atmak istiyorum"],
-    }).raise_for_status()
+    client.post(
+        BASE + "/table",
+        json={
+            "request_key": "s1",
+            "text": "Insight zarı atmak istiyorum",
+            "spoken": True,
+            "alternatives": [
+                "insayt zarı atmak istiyorum",
+                "insight zarı atmak istiyorum",
+                "stealth zarı atmak istiyorum",
+            ],
+        },
+    ).raise_for_status()
     assert state(client)["rules"]["check_label"] == "Insight (Wisdom)"
 
 
 def test_off_table_instruction_gets_an_off_table_answer_and_never_enters_the_story(room):
     client, turns = room
-    client.post(BASE + "/table", json={"request_key": "o2", "text": "Lütfen biraz daha kısa anlat",
-                                       "channel": "table"}).raise_for_status()
+    client.post(
+        BASE + "/table", json={"request_key": "o2", "text": "Lütfen biraz daha kısa anlat", "channel": "table"}
+    ).raise_for_status()
     scene = state(client)
     assert turns and turns[0].ooc_reply
     assert [m["text"] for m in scene["ooc"]] == ["Lütfen biraz daha kısa anlat", "Tamam, kısa tutacağım."]
@@ -163,6 +216,7 @@ def test_off_table_instruction_gets_an_off_table_answer_and_never_enters_the_sto
 
 def test_noise_line_is_ignored_not_sent_to_the_dm(room):
     client, turns = room
-    out = client.post(BASE + "/table", json={"request_key": "n1", "text": "İzlediğiniz için teşekkür ederim.",
-                                             "spoken": True}).json()
+    out = client.post(
+        BASE + "/table", json={"request_key": "n1", "text": "İzlediğiniz için teşekkür ederim.", "spoken": True}
+    ).json()
     assert out["kind"] == "ignored" and turns == []

@@ -1,10 +1,9 @@
 import json
 import sqlite3
 import sys
-from contextlib import contextmanager
-from hashlib import sha256
-from pathlib import Path
 import unittest
+from contextlib import contextmanager
+from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
 if str(PROJECT_DIR) not in sys.path:
@@ -28,6 +27,7 @@ class V4SPlusUpgradeTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import types
+
         for mod_name, attrs in [
             ('player_intent', {'scene_entities': lambda *a, **k: []}),
             ('reflex', {'words': lambda s: s.lower()}),
@@ -53,6 +53,7 @@ class V4SPlusUpgradeTest(unittest.TestCase):
 
     def test_public_context_without_table_returns_none(self):
         import types
+
         # Minimal stub for v4_campaign imports not needed for public_context
         sys.modules.setdefault("player_intent", types.SimpleNamespace(scene_entities=lambda *a, **k: []))
         sys.modules.setdefault("reflex", types.SimpleNamespace(words=lambda s: s.lower()))
@@ -66,19 +67,52 @@ class V4SPlusUpgradeTest(unittest.TestCase):
         import v4_campaign
 
         # Seed minimal canon
-        canon = v4_campaign.Canon([
-            {
-                "id": "char_1", "type": "character", "visibility": "dm", "name": "Test NPC",
-                "past": "secret past", "disclosures": "secret disc", "connections": "secret conn", "pitch": "secret pitch",
-                "clues": [
-                    {"id": "clue_open", "kind": "belge", "text": "Açık ipucu", "revealed": False, "visibility": "dm"},
-                    {"id": "clue_closed", "kind": "kişi", "text": "Gizli ipucu", "revealed": False, "visibility": "dm"},
-                    {"id": "clue_tampered", "kind": "mekan_nesne", "text": "Sahte ipucu", "revealed": False, "visibility": "dm"},
-                ],
-            },
-            {"id": "rum_1", "type": "rumor", "visibility": "player", "text": "Limanda çanlar sustu."},
-            {"id": "clk_1", "type": "clock", "visibility": "dm", "scope": "campaign", "size": 6, "label": "Gizli Saat"},
-        ])
+        canon = v4_campaign.Canon(
+            [
+                {
+                    "id": "char_1",
+                    "type": "character",
+                    "visibility": "dm",
+                    "name": "Test NPC",
+                    "past": "secret past",
+                    "disclosures": "secret disc",
+                    "connections": "secret conn",
+                    "pitch": "secret pitch",
+                    "clues": [
+                        {
+                            "id": "clue_open",
+                            "kind": "belge",
+                            "text": "Açık ipucu",
+                            "revealed": False,
+                            "visibility": "dm",
+                        },
+                        {
+                            "id": "clue_closed",
+                            "kind": "kişi",
+                            "text": "Gizli ipucu",
+                            "revealed": False,
+                            "visibility": "dm",
+                        },
+                        {
+                            "id": "clue_tampered",
+                            "kind": "mekan_nesne",
+                            "text": "Sahte ipucu",
+                            "revealed": False,
+                            "visibility": "dm",
+                        },
+                    ],
+                },
+                {"id": "rum_1", "type": "rumor", "visibility": "player", "text": "Limanda çanlar sustu."},
+                {
+                    "id": "clk_1",
+                    "type": "clock",
+                    "visibility": "dm",
+                    "scope": "campaign",
+                    "size": 6,
+                    "label": "Gizli Saat",
+                },
+            ]
+        )
         orig_load = v4_campaign.load_canon
         v4_campaign.load_canon = lambda: canon
         try:
@@ -111,7 +145,6 @@ class V4SPlusUpgradeTest(unittest.TestCase):
         finally:
             v4_campaign.load_canon = orig_load
 
-
     def test_public_context_exposes_closed_npcs_for_active_session(self):
         import v4_campaign
 
@@ -132,7 +165,20 @@ class V4SPlusUpgradeTest(unittest.TestCase):
                 "INSERT INTO v4_campaign VALUES (?, ?)",
                 (json.dumps(["w1", "c1"]), json.dumps(payload)),
             )
-            ctx = v4_campaign.public_context(store, type("S", (), {"world_id": "w1", "campaign_id": "c1", "session_id": "s1", "scene_id": "alley", "__getitem__": lambda self, i: ("w1", "c1", "s1", "alley")[i]})())
+            ctx = v4_campaign.public_context(
+                store,
+                type(
+                    "S",
+                    (),
+                    {
+                        "world_id": "w1",
+                        "campaign_id": "c1",
+                        "session_id": "s1",
+                        "scene_id": "alley",
+                        "__getitem__": lambda self, i: ("w1", "c1", "s1", "alley")[i],
+                    },
+                )(),
+            )
             self.assertEqual(ctx["closed_npcs"], ["guard_selma"])
         finally:
             v4_campaign.load_canon = orig_load
@@ -173,13 +219,30 @@ class V4SPlusUpgradeTest(unittest.TestCase):
         self.assertEqual(len(hits), 1)
         self.assertEqual(hits[0]["name"], "Saltholm")
 
-        blob = json.dumps({
-            "months": v4_world_lore.MONTHS,
-            "festivals": v4_world_lore.FESTIVALS,
-            "locations": v4_world_lore.PUBLIC_LOCATIONS,
-        }, ensure_ascii=False).lower()
-        for forbidden in ("velutan", "eliar", "aldor", "valdrek", "valdren", "elarwyn", "aldwyn", "pell", "aksel", "oswin", "livia", "vael-keth"):
+        blob = json.dumps(
+            {
+                "months": v4_world_lore.MONTHS,
+                "festivals": v4_world_lore.FESTIVALS,
+                "locations": v4_world_lore.PUBLIC_LOCATIONS,
+            },
+            ensure_ascii=False,
+        ).lower()
+        for forbidden in (
+            "velutan",
+            "eliar",
+            "aldor",
+            "valdrek",
+            "valdren",
+            "elarwyn",
+            "aldwyn",
+            "pell",
+            "aksel",
+            "oswin",
+            "livia",
+            "vael-keth",
+        ):
             self.assertNotIn(forbidden, blob)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -10,11 +10,11 @@ olmayan özel ad, (4) secret/Velutan/emekli ad. Atmosfer, duyu, mecaz ve sırada
 
 from __future__ import annotations
 
-from contextvars import ContextVar
-from dataclasses import dataclass
 import json
 import logging
 import re
+from contextvars import ContextVar
+from dataclasses import dataclass
 
 import eval_adapter
 from reflex import words
@@ -25,12 +25,23 @@ LOG = logging.getLogger("vaelthar.dm_audit")
 AUDIT_LISTENER: ContextVar = ContextVar("dm_audit_listener", default=None)
 
 _ONES = {"sifir": 0, "bir": 1, "iki": 2, "uc": 3, "dort": 4, "bes": 5, "alti": 6, "yedi": 7, "sekiz": 8, "dokuz": 9}
-_TENS = {"on": 10, "yirmi": 20, "otuz": 30, "kirk": 40, "elli": 50, "altmis": 60, "yetmis": 70, "seksen": 80,
-         "doksan": 90}
+_TENS = {
+    "on": 10,
+    "yirmi": 20,
+    "otuz": 30,
+    "kirk": 40,
+    "elli": 50,
+    "altmis": 60,
+    "yetmis": 70,
+    "seksen": 80,
+    "doksan": 90,
+}
 NUMBER = rf"(?:\d+|(?:(?:{'|'.join(_TENS)})\s+)?(?:{'|'.join(_ONES)})|{'|'.join(_TENS)}|yuz)"
-_MECH_NOUN = (r"(?:hasar\w*|zarar\w*|can puan\w*|can\b|hp\b|yara puan\w*|vurus puan\w*|puan\w*)")
-_MECH_LABEL = (r"(?:dc|zorluk(?: sinifi| derecesi)?|zirh sinifi|ac|zar\w*|sonuc\w*|toplam\w*|"
-               r"isabet(?: zari)?|bonus|modifier|saldiri zari)")
+_MECH_NOUN = r"(?:hasar\w*|zarar\w*|can puan\w*|can\b|hp\b|yara puan\w*|vurus puan\w*|puan\w*)"
+_MECH_LABEL = (
+    r"(?:dc|zorluk(?: sinifi| derecesi)?|zirh sinifi|ac|zar\w*|sonuc\w*|toplam\w*|"
+    r"isabet(?: zari)?|bonus|modifier|saldiri zari)"
+)
 
 #: "12 hasar", "on iki puan hasar"
 _NUM_BEFORE = re.compile(rf"\b({NUMBER})\s+(?:puan\s+)?{_MECH_NOUN}")
@@ -43,7 +54,8 @@ _EVENT_CLAIM = re.compile(
     r"\b(?:isabet\s+ettin|isabet\s+ettiniz|iskaladin|iskaladiniz|hedefi\s+(?:bulamadin|ucurdun)|"
     r"kritik\s+(?:vurus|isabet|basari)\w*|dogal\s+(?:20|yirmi)|dogal\s+(?:1|bir)\b|"
     r"zarin\w*\s+(?:\w+\s+){0,3}(?:geldi|tuttu|yetti|yetmedi)|"
-    r"kontrol\w*\s+(?:basarili|basarisiz)|basardin|basaramadin|basarisiz\s+oldun)\b")
+    r"kontrol\w*\s+(?:basarili|basarisiz)|basardin|basaramadin|basarisiz\s+oldun)\b"
+)
 _SUCCESS_CLAIM = re.compile(r"\b(?:basardin|isabet\s+ettin|kontrol\w*\s+basarili)\b")
 _FAILURE_CLAIM = re.compile(r"\b(?:basaramadin|iskaladin|basarisiz\s+oldun|kontrol\w*\s+basarisiz)\b")
 
@@ -53,15 +65,45 @@ _TOKEN = re.compile(rf"[{_CAP}][\w'’\-]*")
 _ALLOWED_CAPS = {"d", "dm", "ooc", "ai", "ks", "dc", "hp", "ac"}
 #: Türkçede başlangıç ünsüz kümesi/çift ünsüz/w-x-q gibi yabancı kalıplar: sentez ad şüphesi.
 _FANTASY = re.compile(r"[wxq]|th|ck|ae|sch|^[bcdfgkprstvz][rl]|^s[kptmn]|^sh")
-_COMMON_LOAN = {"kral", "kralice", "prens", "prenses", "tren", "grup", "plan", "stres", "spor", "trafik", "stil", "slayt",
-                "drama", "dram", "grafik", "kriz", "kredi", "klan", "brans", "program", "proje", "sprey", "trompet",
-                "tribun", "gri", "kristal", "kristalize", "kral", "tren", "tuz", "sis", "taslak", "tas"}
+_COMMON_LOAN = {
+    "kral",
+    "kralice",
+    "prens",
+    "prenses",
+    "tren",
+    "grup",
+    "plan",
+    "stres",
+    "spor",
+    "trafik",
+    "stil",
+    "slayt",
+    "drama",
+    "dram",
+    "grafik",
+    "kriz",
+    "kredi",
+    "klan",
+    "brans",
+    "program",
+    "proje",
+    "sprey",
+    "trompet",
+    "tribun",
+    "gri",
+    "kristal",
+    "kristalize",
+    "tuz",
+    "sis",
+    "taslak",
+    "tas",
+}
 
 
 @dataclass(frozen=True)
 class Issue:
-    kind: str      # mechanic_number | event_claim | unknown_name | secret_leak
-    detail: str    # günlüğe yalnız tür yazılır; ayrıntı yeniden deneme notunda kullanılır
+    kind: str  # mechanic_number | event_claim | unknown_name | secret_leak
+    detail: str  # günlüğe yalnız tür yazılır; ayrıntı yeniden deneme notunda kullanılır
 
     def __str__(self):
         return f"{self.kind}:{self.detail}"
@@ -145,6 +187,7 @@ def event_claims(text: str, turn) -> list[Issue]:
 
 # --- özel isimler -------------------------------------------------------------------------
 
+
 def _stems(label: str) -> set[str]:
     return {t for t in words(label).split() if len(t) > 1}
 
@@ -222,6 +265,7 @@ def pack_and_index():
         _PACK["loaded"] = True
         try:
             import world_pack
+
             _PACK["pack"] = world_pack.load_pack()
             _PACK["index"] = NameIndex(_PACK["pack"])
         except Exception as error:  # noqa: BLE001 - paket bozuksa ad denetimi kapanır, sızıntı/sayı sürer

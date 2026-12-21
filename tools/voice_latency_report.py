@@ -28,12 +28,13 @@ Usage::
     python -B tools/voice_latency_report.py --session ID      # one specific session
     python -B tools/voice_latency_report.py LOG --json        # another log, machine-readable output
 """
+
 import argparse
 import json
-from pathlib import Path
 import re
 import statistics
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 #: rehearsal_launcher.LOG_DIR / LOG_NAME ile ayni yer (launcher import edilmeden).
@@ -70,8 +71,9 @@ def sessions(rows: list[dict]) -> list[dict]:
     found = {}
     for row in rows:
         key = row.get("session", LEGACY_SESSION)
-        info = found.setdefault(key, {"session": key, "mode": None, "origin": None, "started_ms": None,
-                                      "ended": False, "events": 0})
+        info = found.setdefault(
+            key, {"session": key, "mode": None, "origin": None, "started_ms": None, "ended": False, "events": 0}
+        )
         if row.get("layer") == "session":
             if row.get("name") == "session-start":
                 info.update(mode=row.get("mode"), origin=row.get("origin"), started_ms=row.get("wall_ms"))
@@ -112,8 +114,14 @@ def at(row: dict) -> float | None:
 def first_audio(rows: list[dict]) -> list[dict]:
     server = [r for r in rows if r.get("layer") == "server"]
     browser = [r for r in rows if r.get("layer") == "browser" and at(r) is not None]
-    turns = [r for r in server if r.get("method") == "POST" and r.get("path", "").endswith("/table")
-             and r.get("status") == 200 and isinstance(r.get("entry_id"), int)]
+    turns = [
+        r
+        for r in server
+        if r.get("method") == "POST"
+        and r.get("path", "").endswith("/table")
+        and r.get("status") == 200
+        and isinstance(r.get("entry_id"), int)
+    ]
     synth = {}
     for r in server:
         match = NARRATION.search(r.get("path", ""))
@@ -123,17 +131,35 @@ def first_audio(rows: list[dict]) -> list[dict]:
     for turn in turns:
         start = turn["start_ms"]
         # The player's own end-of-speech mark, if the turn came from the mic.
-        finals = [r for r in browser if r.get("seat") == turn.get("seat") and r.get("name") == "mic-final"
-                  and start - TRIGGER_WINDOW_MS <= at(r) <= start]
+        finals = [
+            r
+            for r in browser
+            if r.get("seat") == turn.get("seat")
+            and r.get("name") == "mic-final"
+            and start - TRIGGER_WINDOW_MS <= at(r) <= start
+        ]
         spoken_at = max((at(r) for r in finals), default=None)
         origin = spoken_at if spoken_at is not None else start
-        plays = [r for r in browser if r.get("name") == "playing" and isinstance(r.get("id"), int)
-                 and r["id"] > turn["entry_id"] and origin <= at(r) <= origin + TURN_WINDOW_MS]
+        plays = [
+            r
+            for r in browser
+            if r.get("name") == "playing"
+            and isinstance(r.get("id"), int)
+            and r["id"] > turn["entry_id"]
+            and origin <= at(r) <= origin + TURN_WINDOW_MS
+        ]
         if not plays:
-            results.append({"entry_id": turn["entry_id"], "seat": turn.get("seat"), "scene": turn.get("scene"),
-                            "dm_id": None,
-                            "from": "mic-final" if spoken_at is not None else "table-post",
-                            "dm_ms": turn.get("elapsed_ms"), "listeners": []})
+            results.append(
+                {
+                    "entry_id": turn["entry_id"],
+                    "seat": turn.get("seat"),
+                    "scene": turn.get("scene"),
+                    "dm_id": None,
+                    "from": "mic-final" if spoken_at is not None else "table-post",
+                    "dm_ms": turn.get("elapsed_ms"),
+                    "listeners": [],
+                }
+            )
             continue
         dm_id = min(r["id"] for r in plays)
         listeners = {}
@@ -141,29 +167,44 @@ def first_audio(rows: list[dict]) -> list[dict]:
             if r["id"] == dm_id and r.get("seat") not in listeners:
                 listeners[r.get("seat")] = round(at(r) - origin)
         clip = synth.get(dm_id)
-        results.append({
-            "entry_id": turn["entry_id"], "seat": turn.get("seat"), "scene": turn.get("scene"), "dm_id": dm_id,
-            "from": "mic-final" if spoken_at is not None else "table-post",
-            "dm_ms": round(turn["elapsed_ms"]) if turn.get("elapsed_ms") is not None else None,
-            "synth_ms": round(clip["elapsed_ms"]) if clip and clip.get("elapsed_ms") is not None else None,
-            "provider": clip.get("provider") if clip else None,
-            "listeners": [{"seat": seat, "ms": ms} for seat, ms in sorted(listeners.items())],
-        })
+        results.append(
+            {
+                "entry_id": turn["entry_id"],
+                "seat": turn.get("seat"),
+                "scene": turn.get("scene"),
+                "dm_id": dm_id,
+                "from": "mic-final" if spoken_at is not None else "table-post",
+                "dm_ms": round(turn["elapsed_ms"]) if turn.get("elapsed_ms") is not None else None,
+                "synth_ms": round(clip["elapsed_ms"]) if clip and clip.get("elapsed_ms") is not None else None,
+                "provider": clip.get("provider") if clip else None,
+                "listeners": [{"seat": seat, "ms": ms} for seat, ms in sorted(listeners.items())],
+            }
+        )
     return results
 
 
 def interrupts(rows: list[dict]) -> list[dict]:
     server = [r for r in rows if r.get("layer") == "server"]
     browser = [r for r in rows if r.get("layer") == "browser" and at(r) is not None]
-    floors = sorted((r for r in server if r.get("method") == "POST" and r.get("path", "").endswith("/voice-floor")
-                     and r.get("status") == 200), key=at)
+    floors = sorted(
+        (
+            r
+            for r in server
+            if r.get("method") == "POST" and r.get("path", "").endswith("/voice-floor") and r.get("status") == 200
+        ),
+        key=at,
+    )
     results = []
     for index, floor in enumerate(floors):
         start = floor["start_ms"]
         end = at(floors[index + 1]) if index + 1 < len(floors) else start + TRIGGER_WINDOW_MS
-        triggers = [r for r in browser if r.get("seat") == floor.get("seat")
-                    and r.get("name") in {"mic-click", "speech-start"}
-                    and start - TRIGGER_WINDOW_MS <= at(r) <= start]
+        triggers = [
+            r
+            for r in browser
+            if r.get("seat") == floor.get("seat")
+            and r.get("name") in {"mic-click", "speech-start"}
+            and start - TRIGGER_WINDOW_MS <= at(r) <= start
+        ]
         trigger = max((at(r) for r in triggers), default=None)
         remote, local = {}, None
         began = trigger if trigger is not None else start
@@ -172,16 +213,23 @@ def interrupts(rows: list[dict]) -> list[dict]:
             if r.get("seat") != floor.get("seat") and r.get("name") == "floor-pause" and start <= at(r) <= stop:
                 remote.setdefault(r.get("seat"), round(at(r) - start))
             # The speaking seat usually silences itself on mic start, before its floor request lands.
-            if (r.get("seat") == floor.get("seat") and r.get("name") in {"pause-call", "paused"}
-                    and local is None and began <= at(r) <= stop):
+            if (
+                r.get("seat") == floor.get("seat")
+                and r.get("name") in {"pause-call", "paused"}
+                and local is None
+                and began <= at(r) <= stop
+            ):
                 local = round(at(r) - began)
-        results.append({
-            "seat": floor.get("seat"), "scene": floor.get("scene"),
-            "request_ms": round(floor["elapsed_ms"]) if floor.get("elapsed_ms") is not None else None,
-            "trigger_to_request_ms": round(start - trigger) if trigger is not None else None,
-            "local_pause_ms": local,
-            "remote": [{"seat": seat, "ms": ms} for seat, ms in sorted(remote.items())],
-        })
+        results.append(
+            {
+                "seat": floor.get("seat"),
+                "scene": floor.get("scene"),
+                "request_ms": round(floor["elapsed_ms"]) if floor.get("elapsed_ms") is not None else None,
+                "trigger_to_request_ms": round(start - trigger) if trigger is not None else None,
+                "local_pause_ms": local,
+                "remote": [{"seat": seat, "ms": ms} for seat, ms in sorted(remote.items())],
+            }
+        )
     return results
 
 
@@ -190,8 +238,13 @@ def summary(values: list[float]) -> dict | None:
         return None
     ordered = sorted(values)
     p90 = ordered[min(len(ordered) - 1, round(0.9 * (len(ordered) - 1)))]
-    return {"n": len(values), "min": min(values), "median": round(statistics.median(values)),
-            "p90": p90, "max": max(values)}
+    return {
+        "n": len(values),
+        "min": min(values),
+        "median": round(statistics.median(values)),
+        "p90": p90,
+        "max": max(values),
+    }
 
 
 def verdict(stats: dict | None, target: float, early: float | None = None) -> str:
@@ -218,39 +271,55 @@ def report(rows: list[dict]) -> dict:
         "blocked_autoplay": sum(r.get("name") == "play-blocked" for r in browser),
         "rejected_play": sum(r.get("name") == "play-rejected" for r in browser),
         "ws_reconnects": sum(r.get("name") == "ws-reconnect" for r in browser),
-        "failed_narration": sum(bool(r.get("layer") == "server" and NARRATION.search(r.get("path", ""))
-                                     and r.get("status") != 200) for r in rows),
-        "first_audio": {"turns": audio, "stats": audio_stats,
-                        "verdict": verdict(audio_stats, FIRST_AUDIO_TARGET_MS, EARLY_FIRST_AUDIO_MS)},
-        "remote_interrupt": {"floors": floors, "stats": remote_stats,
-                             "verdict": verdict(remote_stats, INTERRUPT_TARGET_MS)},
+        "failed_narration": sum(
+            bool(r.get("layer") == "server" and NARRATION.search(r.get("path", "")) and r.get("status") != 200)
+            for r in rows
+        ),
+        "first_audio": {
+            "turns": audio,
+            "stats": audio_stats,
+            "verdict": verdict(audio_stats, FIRST_AUDIO_TARGET_MS, EARLY_FIRST_AUDIO_MS),
+        },
+        "remote_interrupt": {
+            "floors": floors,
+            "stats": remote_stats,
+            "verdict": verdict(remote_stats, INTERRUPT_TARGET_MS),
+        },
     }
 
 
 def describe(stats: dict | None) -> str:
     if stats is None:
         return "ölçüm yok"
-    return (f"n={stats['n']} · min {stats['min']} · medyan {stats['median']} · "
-            f"p90 {stats['p90']} · max {stats['max']} ms")
+    return (
+        f"n={stats['n']} · min {stats['min']} · medyan {stats['median']} · p90 {stats['p90']} · max {stats['max']} ms"
+    )
 
 
 def render(data: dict, source: Path) -> str:
-    lines = [f"Vaelthar ses gecikme raporu · {source.name} · oturum {data.get('session') or '-'}",
-             f"Koltuklar: {', '.join(map(str, data['seats'])) or '-'}", ""]
+    lines = [
+        f"Vaelthar ses gecikme raporu · {source.name} · oturum {data.get('session') or '-'}",
+        f"Koltuklar: {', '.join(map(str, data['seats'])) or '-'}",
+        "",
+    ]
     fa = data["first_audio"]
     lines.append(f"1) İlk duyulabilir DM sesi (hedef <{FIRST_AUDIO_TARGET_MS} ms): {fa['verdict']}")
     lines.append(f"   {describe(fa['stats'])}")
     for turn in fa["turns"]:
         if turn["dm_id"] is None:
-            lines.append(f"   - tur #{turn['entry_id']} (koltuk {turn['seat']}, sahne {turn.get('scene') or '?'}):"
-                         " DM sesi başlamadı")
+            lines.append(
+                f"   - tur #{turn['entry_id']} (koltuk {turn['seat']}, sahne {turn.get('scene') or '?'}):"
+                " DM sesi başlamadı"
+            )
             continue
         heard = ", ".join(f"koltuk {item['seat']}: {item['ms']} ms" for item in turn["listeners"])
         detail = f"DM {turn['dm_ms']} ms"
         if turn.get("synth_ms") is not None:
             detail += f", ses sentezi {turn['synth_ms']} ms ({turn.get('provider') or '?'})"
-        lines.append(f"   - tur #{turn['entry_id']} → DM #{turn['dm_id']} [{turn['from']}, sahne {turn.get('scene') or '?'}]:"
-                     f" {heard} · {detail}")
+        lines.append(
+            f"   - tur #{turn['entry_id']} → DM #{turn['dm_id']} [{turn['from']}, sahne {turn.get('scene') or '?'}]:"
+            f" {heard} · {detail}"
+        )
     lines.append("")
     ri = data["remote_interrupt"]
     lines.append(f"2) Uzaktan söz kesme (hedef <{INTERRUPT_TARGET_MS} ms): {ri['verdict']}")
@@ -260,14 +329,20 @@ def render(data: dict, source: Path) -> str:
         local = f"yerel {floor['local_pause_ms']} ms" if floor["local_pause_ms"] is not None else "yerel ses yoktu"
         lines.append(f"   - söz alan koltuk {floor['seat']} (sahne {floor.get('scene') or '?'}): {remote} · {local}")
     lines.append("")
-    lines.append(f"Engellenen otomatik oynatma: {data['blocked_autoplay']} · reddedilen oynatma: {data['rejected_play']}"
-                 f" · başarısız ses isteği: {data['failed_narration']} · WS yeniden bağlanma: {data['ws_reconnects']}")
+    lines.append(
+        f"Engellenen otomatik oynatma: {data['blocked_autoplay']} · reddedilen oynatma: {data['rejected_play']}"
+        f" · başarısız ses isteği: {data['failed_narration']} · WS yeniden bağlanma: {data['ws_reconnects']}"
+    )
     if data["uncalibrated_browser_events"]:
-        lines.append(f"Uyarı: {data['uncalibrated_browser_events']} tarayıcı olayı saat eşlemesi olmadan geldi ve hesaba katılmadı.")
+        lines.append(
+            f"Uyarı: {data['uncalibrated_browser_events']} tarayıcı olayı saat eşlemesi olmadan geldi ve hesaba katılmadı."
+        )
     lines.append("Not: 'playing' tarayıcının oynatmaya başladığı andır; hoparlör çıkış gecikmesi dahil değildir.")
     if len(data.get("scenes") or []) > 1:
-        lines.append("Uyarı: bu oturumda birden çok sahne ölçüldü. Tarayıcı olaylarında sahne yok; aynı anda"
-                     " çalışan sahnelerde ses/kesme eşleşmesi karışabilir.")
+        lines.append(
+            "Uyarı: bu oturumda birden çok sahne ölçüldü. Tarayıcı olaylarında sahne yok; aynı anda"
+            " çalışan sahnelerde ses/kesme eşleşmesi karışabilir."
+        )
     return "\n".join(lines)
 
 

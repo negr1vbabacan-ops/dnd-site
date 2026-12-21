@@ -4,6 +4,7 @@ Kararlar: KN01/DX01 (1328 KS), KN03/DX02 (Veradan, Caerwen, Hallwyn),
 KN08 (Zahirem -> Marhaal), KN17 (Küllükan -> Ashkin, Maro Külük -> Maro Ashek),
 KN18 (Alder -> Esker).
 """
+
 import importlib.util
 import json
 import re
@@ -54,8 +55,10 @@ class OldCanonNamesTest(unittest.TestCase):
                 problems.append(f"{path.relative_to(ROOT)}: {match.group(0)}")
             for match in OLD_YEAR.finditer(text):
                 problems.append(f"{path.relative_to(ROOT)}: {match.group(0)}")
-        hint = ("\nYerel PROJECT/private/draskeld.json eski adlarla üretilmiş. Yeniden üret: "
-                "python tools/build_draskeld.py <girdi klasörü> (gitignore'lı, depoya girmez).")
+        hint = (
+            "\nYerel PROJECT/private/draskeld.json eski adlarla üretilmiş. Yeniden üret: "
+            "python tools/build_draskeld.py <girdi klasörü> (gitignore'lı, depoya girmez)."
+        )
         self.assertEqual(problems, [], hint if problems else None)
 
     def test_v4_player_sections_have_no_old_names_or_year(self):
@@ -75,8 +78,14 @@ class OldCanonNamesTest(unittest.TestCase):
 
     def test_public_lore_region_centres(self):
         text = (PROJECT / "WORLDS" / "vaelthar" / "PUBLIC_LORE.md").read_text(encoding="utf-8")
-        for row in ("Veradan · Aurelion", "Skarvheim · Hrafnvik", "Caerwen · Lethariel",
-                    "Asterion · Astravel", "Mirzahar · Marhaal", "Drael · Ashkeld"):
+        for row in (
+            "Veradan · Aurelion",
+            "Skarvheim · Hrafnvik",
+            "Caerwen · Lethariel",
+            "Asterion · Astravel",
+            "Mirzahar · Marhaal",
+            "Drael · Ashkeld",
+        ):
             self.assertIn(row, text)
 
     def test_book_importer_renames_with_turkish_suffixes(self):
@@ -100,16 +109,21 @@ class OldCanonNamesTest(unittest.TestCase):
         from eval_adapter import check_player_text
 
         self.assertEqual(check_player_text("Veradan'da Ashkin bir tüccar, Esker adını kullanıyor."), [])
-        for text, term in (("Valdren'e vardınız.", "valdren"), ("Zahirem limanı", "zahirem"),
-                           ("Corwin Alder", "alder"), ("Maro Külük bekliyor", "maro külük")):
+        for text, term in (
+            ("Valdren'e vardınız.", "valdren"),
+            ("Zahirem limanı", "zahirem"),
+            ("Corwin Alder", "alder"),
+            ("Maro Külük bekliyor", "maro külük"),
+        ):
             self.assertIn(f"old_canon_name:{term}", check_player_text(text))
 
 
 class SeverinVaskProfileTest(unittest.TestCase):
     """KN11 / KN19: profil yalnız oyuncuya açık yüzü taşır; DM katmanı repoya girmez."""
 
-    DM_ONLY = re.compile(r"\b(?:oren|emric|rızasız|yasadışı|büyük kaynak|soy tanıkları|aurelion|dm_secrets)\b",
-                         re.IGNORECASE)
+    DM_ONLY = re.compile(
+        r"\b(?:oren|emric|rızasız|yasadışı|büyük kaynak|soy tanıkları|aurelion|dm_secrets)\b", re.IGNORECASE
+    )
 
     def test_profile_is_player_safe(self):
         from eval_adapter import check_player_text

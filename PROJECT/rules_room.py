@@ -1,4 +1,5 @@
 """Deterministic starter D&D rules and durable room encounters."""
+
 import json
 from functools import lru_cache
 from pathlib import Path
@@ -6,7 +7,9 @@ from uuid import uuid4
 
 from d20_odds import attack_hits
 from dice import crypto
-from seats import SEAT_ORDER, LABELS as SEAT_LABELS
+
+from seats import LABELS as SEAT_LABELS
+from seats import SEAT_ORDER
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS rules_encounters (
@@ -50,11 +53,23 @@ SHEETS = {
 }
 # Character creation lives in srd52 (SRD 5.2.1, D&D 5.5e). The names below stay
 # importable for older callers.
-from srd52 import (BACKGROUNDS, BREATH_DIE, BREATH_REACH, CLASSES, DAMAGE_LABELS, EQUIPMENT, ORIGIN_FEATS,
-                   POINT_COSTS, SKILLS, SPECIES, SPELL_LISTS, build_character, creator_options, daily_uses,
-                   SPECIES_RARITY, proficiency_bonus,
-                   roll_scores)
-
+from srd52 import (
+    BACKGROUNDS,
+    BREATH_DIE,
+    BREATH_REACH,
+    CLASSES,
+    DAMAGE_LABELS,
+    EQUIPMENT,
+    ORIGIN_FEATS,
+    SKILLS,
+    SPECIES,
+    SPECIES_RARITY,
+    SPELL_LISTS,
+    build_character,
+    creator_options,
+    daily_uses,
+    roll_scores,
+)
 
 PEOPLES_PATH = Path(__file__).parent / "WORLDS" / "vaelthar" / "PEOPLES_REACTIONS.json"
 
@@ -170,9 +185,19 @@ class RulesRoom:
     @staticmethod
     def _fresh(actor, sheet=None):
         sheet = sheet or SHEETS[actor]
-        return {"hp": sheet["hp"], "max_hp": sheet["hp"], "potion": sheet["potion"], "slots": sheet["slots"],
-                "stable": False, "dead": False, "prone": False, "dodge": False, "successes": 0, "failures": 0,
-                **RulesRoom._daily(sheet)}
+        return {
+            "hp": sheet["hp"],
+            "max_hp": sheet["hp"],
+            "potion": sheet["potion"],
+            "slots": sheet["slots"],
+            "stable": False,
+            "dead": False,
+            "prone": False,
+            "dodge": False,
+            "successes": 0,
+            "failures": 0,
+            **RulesRoom._daily(sheet),
+        }
 
     @staticmethod
     def _daily(sheet):
@@ -191,8 +216,9 @@ class RulesRoom:
         return [seat for seat in SEAT_ORDER if seat in invited and seat in SHEETS]
 
     def _party(self, db, scene):
-        stored = db.execute("SELECT player,data FROM rules_characters WHERE world=? AND campaign=?",
-                            (scene.world_id, scene.campaign_id))
+        stored = db.execute(
+            "SELECT player,data FROM rules_characters WHERE world=? AND campaign=?", (scene.world_id, scene.campaign_id)
+        )
         state = {row["player"]: json.loads(row["data"]) for row in stored}
         return {actor: state.get(actor, self._fresh(actor)) for actor in self._table_seats(db, scene)}
 
@@ -204,26 +230,37 @@ class RulesRoom:
         if actor not in SHEETS:
             raise PermissionError("Karakteri kendi oyuncu koltuğunda oluştur.")
         with self.store._transaction(write=True) as db:
-            rolled = db.execute("SELECT data FROM rules_score_rolls WHERE world=? AND campaign=? AND player=?",
-                                (scene.world_id, scene.campaign_id, actor)).fetchone()
+            rolled = db.execute(
+                "SELECT data FROM rules_score_rolls WHERE world=? AND campaign=? AND player=?",
+                (scene.world_id, scene.campaign_id, actor),
+            ).fetchone()
             build = build_character(form, json.loads(rolled[0]) if rolled else None)
             self.store._load_scene(db, self._scope(scene), actor)
-            previous = db.execute("""SELECT 1 FROM rules_characters
-                WHERE world=? AND campaign=? AND player=?""", (scene.world_id, scene.campaign_id, actor)).fetchone()
+            previous = db.execute(
+                """SELECT 1 FROM rules_characters
+                WHERE world=? AND campaign=? AND player=?""",
+                (scene.world_id, scene.campaign_id, actor),
+            ).fetchone()
             if previous:
                 raise ValueError("Bu kampanyada kayıtlı karakterin var. Mevcut kayıt korundu.")
             pc = self._fresh(actor, build)
             pc["build"] = build
-            db.execute("INSERT INTO rules_characters VALUES (?,?,?,?)",
-                       (scene.world_id, scene.campaign_id, actor, json.dumps(pc)))
+            db.execute(
+                "INSERT INTO rules_characters VALUES (?,?,?,?)",
+                (scene.world_id, scene.campaign_id, actor, json.dumps(pc)),
+            )
 
     def forget_character(self, scene, actor):
         """A seat handed back before play began: its next holder starts with a blank sheet."""
         with self.store._transaction(write=True) as db:
-            db.execute("DELETE FROM rules_characters WHERE world=? AND campaign=? AND player=?",
-                       (scene.world_id, scene.campaign_id, actor))
-            db.execute("DELETE FROM rules_score_rolls WHERE world=? AND campaign=? AND player=?",
-                       (scene.world_id, scene.campaign_id, actor))
+            db.execute(
+                "DELETE FROM rules_characters WHERE world=? AND campaign=? AND player=?",
+                (scene.world_id, scene.campaign_id, actor),
+            )
+            db.execute(
+                "DELETE FROM rules_score_rolls WHERE world=? AND campaign=? AND player=?",
+                (scene.world_id, scene.campaign_id, actor),
+            )
 
     def roll_scores(self, scene, actor):
         """4d6 drop lowest, six times, by the server's die. One roll per seat and campaign:
@@ -232,12 +269,12 @@ class RulesRoom:
             raise PermissionError("Zarları kendi oyuncu koltuğunda at.")
         with self.store._transaction(write=True) as db:
             key = (scene.world_id, scene.campaign_id, actor)
-            row = db.execute("SELECT data FROM rules_score_rolls WHERE world=? AND campaign=? AND player=?",
-                             key).fetchone()
+            row = db.execute(
+                "SELECT data FROM rules_score_rolls WHERE world=? AND campaign=? AND player=?", key
+            ).fetchone()
             if row:
                 return json.loads(row[0])
-            if db.execute("SELECT 1 FROM rules_characters WHERE world=? AND campaign=? AND player=?",
-                          key).fetchone():
+            if db.execute("SELECT 1 FROM rules_characters WHERE world=? AND campaign=? AND player=?", key).fetchone():
                 raise ValueError("Bu kampanyada kayıtlı karakterin var.")
             scores = roll_scores(self.die)
             db.execute("INSERT INTO rules_score_rolls VALUES (?,?,?,?)", (*key, json.dumps(scores)))
@@ -246,6 +283,7 @@ class RulesRoom:
     def long_rest(self, scene, key):
         """DM's Long Rest: HP, spell slots and once-per-rest uses come back (not for the dead)."""
         with self.store._transaction(write=True) as db:
+
             def once():
                 fight = self._load(db, scene)
                 if fight and not fight["ended"]:
@@ -255,21 +293,33 @@ class RulesRoom:
                     if pc["dead"]:
                         continue
                     sheet = pc.get("build", SHEETS[actor])
-                    pc.update(hp=pc["max_hp"], slots=sheet["slots"], stable=False, prone=False,
-                              successes=0, failures=0, **self._daily(sheet))
+                    pc.update(
+                        hp=pc["max_hp"],
+                        slots=sheet["slots"],
+                        stable=False,
+                        prone=False,
+                        successes=0,
+                        failures=0,
+                        **self._daily(sheet),
+                    )
                 for actor, pc in party.items():
-                    db.execute("""INSERT INTO rules_characters VALUES (?,?,?,?)
+                    db.execute(
+                        """INSERT INTO rules_characters VALUES (?,?,?,?)
                         ON CONFLICT(world,campaign,player) DO UPDATE SET data=excluded.data""",
-                               (scene.world_id, scene.campaign_id, actor, json.dumps(pc)))
+                        (scene.world_id, scene.campaign_id, actor, json.dumps(pc)),
+                    )
                 return {"text": "Grup uzun dinlenmeyi tamamladı."}
+
             return self._record(db, scene, "dm", key, {"long_rest": True}, once)
 
     def retire_character(self, scene, actor, alias, *, name=None):
         """LB29: after play the sheet stays in the story under the departed character's
         retired id; the seat's next holder creates their own character."""
         with self.store._transaction(write=True) as db:
-            db.execute("UPDATE rules_characters SET player=? WHERE world=? AND campaign=? AND player=?",
-                       (alias, scene.world_id, scene.campaign_id, actor))
+            db.execute(
+                "UPDATE rules_characters SET player=? WHERE world=? AND campaign=? AND player=?",
+                (alias, scene.world_id, scene.campaign_id, actor),
+            )
             # LB30: a fight in progress loses the departed character; the next holder
             # of the chair is not dropped into it (they join the next encounter).
             fight = self._load(db, scene)
@@ -289,42 +339,58 @@ class RulesRoom:
                         fight["index"] = 0
                         fight["round"] += 1
                     nxt = self._current(fight)
-                    fight.update(action=False, bonus=False, death_roll=False,
-                                 distance=speed(party[nxt].get("build", {})) if nxt in party else 30)
+                    fight.update(
+                        action=False,
+                        bonus=False,
+                        death_roll=False,
+                        distance=speed(party[nxt].get("build", {})) if nxt in party else 30,
+                    )
                     self._automatic(db, scene, fight, party, messages)
                 self._save(db, scene, fight, party)
                 self._log(db, scene, "dm:retire:" + alias, " ".join(messages))
 
     def _log(self, db, scene, key, text):
-        db.execute("INSERT INTO table_messages(scope,author,request_key,text) VALUES (?,'dm',?,?)",
-                   (self._scope(scene), "internal-rules:" + key, text))
+        db.execute(
+            "INSERT INTO table_messages(scope,author,request_key,text) VALUES (?,'dm',?,?)",
+            (self._scope(scene), "internal-rules:" + key, text),
+        )
 
     def _record(self, db, scene, actor, key, action, execute):
         packed = json.dumps(action, sort_keys=True)
-        prior = db.execute("SELECT input,result FROM rules_commands WHERE scope=? AND actor=? AND key=?",
-                           (self._scope(scene), actor, key)).fetchone()
+        prior = db.execute(
+            "SELECT input,result FROM rules_commands WHERE scope=? AND actor=? AND key=?",
+            (self._scope(scene), actor, key),
+        ).fetchone()
         if prior:
             if prior["input"] != packed:
                 raise ValueError("Bu istek anahtarı başka hamleye ait.")
             return json.loads(prior["result"])
         result = execute()
-        db.execute("INSERT INTO rules_commands VALUES (?,?,?,?,?)",
-                   (self._scope(scene), actor, key, packed, json.dumps(result)))
+        db.execute(
+            "INSERT INTO rules_commands VALUES (?,?,?,?,?)",
+            (self._scope(scene), actor, key, packed, json.dumps(result)),
+        )
         self._log(db, scene, actor + ":" + key, result["text"])
         return result
 
     def _save(self, db, scene, fight, party):
-        db.execute("""
+        db.execute(
+            """
             INSERT INTO rules_encounters VALUES (?,?)
             ON CONFLICT(scope) DO UPDATE SET data=excluded.data
-        """, (self._scope(scene), json.dumps(fight)))
+        """,
+            (self._scope(scene), json.dumps(fight)),
+        )
         for actor, pc in party.items():
             if fight and actor not in fight["position"]:
                 continue  # not in this fight: their sheet (or its absence) stays as it is
-            db.execute("""
+            db.execute(
+                """
                 INSERT INTO rules_characters VALUES (?,?,?,?)
                 ON CONFLICT(world,campaign,player) DO UPDATE SET data=excluded.data
-            """, (scene.world_id, scene.campaign_id, actor, json.dumps(pc)))
+            """,
+                (scene.world_id, scene.campaign_id, actor, json.dumps(pc)),
+            )
 
     def _enemy(self, db, scene):
         row = self.store._load_scene(db, self._scope(scene))
@@ -332,16 +398,20 @@ class RulesRoom:
 
     def start(self, scene, key, distance):
         with self.store._transaction(write=True) as db:
+
             def start_once():
                 old = self._load(db, scene)
                 story = self.store.adventure._row(db, scene)
                 if old or story and json.loads(story["state"])["ending"] or not self._enemy(db, scene)["hp"]:
                     raise ValueError("Burada yeni karşılaşma açılamıyor.")
-                if db.execute("""
+                if db.execute(
+                    """
                     SELECT 1 FROM rules_encounters
                     WHERE json_extract(scope,'$[0]')=? AND json_extract(scope,'$[1]')=?
                     AND json_extract(data,'$.ended')=0 LIMIT 1
-                """, (scene.world_id, scene.campaign_id)).fetchone():
+                """,
+                    (scene.world_id, scene.campaign_id),
+                ).fetchone():
                     raise ValueError("Bu kampanyada sürmekte olan bir karşılaşma var.")
                 party = self._party(db, scene)
                 if not any(p["hp"] for p in party.values()):
@@ -353,18 +423,33 @@ class RulesRoom:
                 for pc in party.values():
                     pc["dodge"] = False
                 # Alert (origin feat) adds the Proficiency Bonus to Initiative.
-                stats = {actor: party[actor].get("build", SHEETS[actor])["stats"][1]
-                         + (party[actor]["build"].get("proficiency", 2)
-                            if "alert" in party[actor].get("build", {}).get("feats", ()) else 0)
-                         for actor in party}
+                stats = {
+                    actor: party[actor].get("build", SHEETS[actor])["stats"][1]
+                    + (
+                        party[actor]["build"].get("proficiency", 2)
+                        if "alert" in party[actor].get("build", {}).get("feats", ())
+                        else 0
+                    )
+                    for actor in party
+                }
                 stats["enemy"] = ENEMY["initiative"]
-                initiative = {actor: (self.d20() + mod, mod) for actor, mod in stats.items()
-                              if actor == "enemy" or not party[actor]["dead"]}
+                initiative = {
+                    actor: (self.d20() + mod, mod)
+                    for actor, mod in stats.items()
+                    if actor == "enemy" or not party[actor]["dead"]
+                }
                 order = sorted(initiative, key=lambda actor: (-initiative[actor][0], -initiative[actor][1], actor))
-                fight = {"order": order, "index": 0, "round": 1,
-                         "position": {**{seat: 0 for seat in party}, "enemy": distance},
-                         "enemy_prone": False, "action": False, "bonus": False, "ended": False,
-                         "death_roll": False}
+                fight = {
+                    "order": order,
+                    "index": 0,
+                    "round": 1,
+                    "position": {**{seat: 0 for seat in party}, "enemy": distance},
+                    "enemy_prone": False,
+                    "action": False,
+                    "bonus": False,
+                    "ended": False,
+                    "death_roll": False,
+                }
                 first = order[0]
                 fight["distance"] = speed(party[first].get("build", {})) if first in party else 30
                 db.execute("DELETE FROM attack_permissions WHERE scope=?", (self._scope(scene),))
@@ -372,6 +457,7 @@ class RulesRoom:
                 self._automatic(db, scene, fight, party, messages)
                 self._save(db, scene, fight, party)
                 return {"text": " ".join(messages)}
+
             return self._record(db, scene, "dm", key, {"start": distance}, start_once)
 
     @staticmethod
@@ -384,8 +470,12 @@ class RulesRoom:
             fight["index"] = 0
             fight["round"] += 1
         actor = self._current(fight)
-        fight.update(action=False, bonus=False, death_roll=False,
-                     distance=speed(party[actor].get("build", {})) if actor in party else 30)
+        fight.update(
+            action=False,
+            bonus=False,
+            death_roll=False,
+            distance=speed(party[actor].get("build", {})) if actor in party else 30,
+        )
         if actor in party:
             party[actor]["dodge"] = False
 
@@ -402,7 +492,10 @@ class RulesRoom:
             if actor == "enemy":
                 targets = [name for name, pc in fighters.items() if pc["hp"] > 0]
                 if targets:
-                    target = min(targets, key=lambda name: (abs(fight["position"].get(name, 0) - fight["position"]["enemy"]), name))
+                    target = min(
+                        targets,
+                        key=lambda name: (abs(fight["position"].get(name, 0) - fight["position"]["enemy"]), name),
+                    )
                     pc = party[target]
                     before, after = fight["position"]["enemy"], fight["position"].get(target, 0)
                     reach = 15 if fight["enemy_prone"] else 30
@@ -415,14 +508,19 @@ class RulesRoom:
                         hit = attack_hits(roll, pc.get("build", SHEETS[target])["ac"], ENEMY["hit"])
                         if hit:
                             sides, bonus = ENEMY["weapon"]
-                            endured = hurt(pc, self.die(sides) + (self.die(sides) if roll == 20 else 0) + bonus,
-                                           roll == 20)
-                        messages.append(f"Haydut {character_name(party, target)} karakterine hamle yaptı. " +
-                                        ("Darbe isabet etti." if hit else "Darbe ıskaladı."))
+                            endured = hurt(
+                                pc, self.die(sides) + (self.die(sides) if roll == 20 else 0) + bonus, roll == 20
+                            )
+                        messages.append(
+                            f"Haydut {character_name(party, target)} karakterine hamle yaptı. "
+                            + ("Darbe isabet etti." if hit else "Darbe ıskaladı.")
+                        )
                         if hit and endured == "relentless":
                             messages.append(f"{character_name(party, target)} yere düşmeyi reddetti ve ayakta kaldı.")
                         if pc["hp"] == 0:
-                            messages.append(f"{character_name(party, target)} " + ("öldü." if pc["dead"] else "bilincini kaybetti."))
+                            messages.append(
+                                f"{character_name(party, target)} " + ("öldü." if pc["dead"] else "bilincini kaybetti.")
+                            )
                     else:
                         messages.append("Haydut size doğru yaklaşıyor.")
                 else:
@@ -435,6 +533,7 @@ class RulesRoom:
     def act(self, scene, player, key, action, target=None, feet=None):
         with self.store._transaction(write=True) as db:
             self.store._load_scene(db, self._scope(scene), player)
+
             def once():
                 fight = self._load(db, scene)
                 if not fight or fight["ended"] or self._current(fight) != player:
@@ -453,6 +552,7 @@ class RulesRoom:
                     messages.append("Karşılaşma bitti.")
                 self._save(db, scene, fight, party)
                 return {"text": " ".join(messages)}
+
             return self._record(db, scene, player, key, {"action": action, "target": target, "feet": feet}, once)
 
     @staticmethod
@@ -469,8 +569,11 @@ class RulesRoom:
         if "build" not in pc:
             return SHEETS["guest"]["stats"][4]
         build = pc["build"]
-        ability = (build.get("spell_ability", {}).get(spell) or build.get("casting")
-                   or ("int" if build.get("archetype") == "wizard" else "wis"))
+        ability = (
+            build.get("spell_ability", {}).get(spell)
+            or build.get("casting")
+            or ("int" if build.get("archetype") == "wizard" else "wis")
+        )
         return build["stats"][ABILITIES.index(ability)]
 
     def _move(self, db, scene, key, fight, party, player, pc, action, target, feet):
@@ -531,14 +634,26 @@ class RulesRoom:
                 saved = check_success(self.d20(), ENEMY["save"], dc)
                 rolled = self.die(BREATH_DIE)
                 damage = rolled // 2 if saved else rolled
-                event = self.store._commit_npc_strike(db, scene, player, "internal-rules:" + key,
-                                                      self.store._load_scene(db, self._scope(scene)),
-                                                      self.store._primary_target(scene), enemy, None,
-                                                      damage > 0, damage)
+                event = self.store._commit_npc_strike(
+                    db,
+                    scene,
+                    player,
+                    "internal-rules:" + key,
+                    self.store._load_scene(db, self._scope(scene)),
+                    self.store._primary_target(scene),
+                    enemy,
+                    None,
+                    damage > 0,
+                    damage,
+                )
                 element = DAMAGE_LABELS[sheet["breath"]]
-                text = ("Haydut yere düştü." if event["hp"] == 0 else
-                        f"Haydut {element} nefesinden kısmen kaçtı." if saved else
-                        f"{element.capitalize()} nefesi Haydut'u tam içine aldı.")
+                text = (
+                    "Haydut yere düştü."
+                    if event["hp"] == 0
+                    else f"Haydut {element} nefesinden kısmen kaçtı."
+                    if saved
+                    else f"{element.capitalize()} nefesi Haydut'u tam içine aldı."
+                )
             elif action == "shove":
                 dc = 8 + 2 + sheet["stats"][0]
                 fell = not check_success(self.d20(), ENEMY["save"], dc)
@@ -547,10 +662,16 @@ class RulesRoom:
             else:
                 if action == "fire_bolt" and "fire_bolt" not in self._spells(pc, player):
                     raise ValueError("Bu karakter Fire Bolt bilmiyor.")
-                mod = (self._casting_mod(pc, "fire_bolt") if action == "fire_bolt"
-                       else sheet.get("attack", sheet["stats"][0])) + sheet.get("proficiency", 2)
-                roll = mode_roll(lambda: lucky(sheet, self.d20(), self.d20), fight["enemy_prone"] and gap <= 5,
-                                 pc["prone"] or fight["enemy_prone"] and gap > 5 or action == "fire_bolt" and gap <= 5)
+                mod = (
+                    self._casting_mod(pc, "fire_bolt")
+                    if action == "fire_bolt"
+                    else sheet.get("attack", sheet["stats"][0])
+                ) + sheet.get("proficiency", 2)
+                roll = mode_roll(
+                    lambda: lucky(sheet, self.d20(), self.d20),
+                    fight["enemy_prone"] and gap <= 5,
+                    pc["prone"] or fight["enemy_prone"] and gap > 5 or action == "fire_bolt" and gap <= 5,
+                )
                 hit = attack_hits(roll, enemy["armor_class"], mod)
                 sides, fixed = (10, 0) if action == "fire_bolt" else sheet["weapon"]
                 count = 1 if action == "fire_bolt" else sheet.get("weapon_dice", 1)
@@ -560,11 +681,28 @@ class RulesRoom:
                     # Savage Attacker: roll the weapon's damage dice twice, use either total.
                     damage = max(damage, sum(self.die(sides) for _ in range(dice)))
                 damage = max(0, damage + fixed) if hit else 0
-                event = self.store._commit_npc_strike(db, scene, player, "internal-rules:" + key,
-                                                      self.store._load_scene(db, self._scope(scene)),
-                                                      self.store._primary_target(scene), enemy, roll, hit, damage)
-                text = "Haydut yere düştü." if event["hp"] == 0 else (
-                    "Kritik darbe isabet etti." if roll == 20 else "Hamle isabet etti." if hit else "Hamle ıskaladı."
+                event = self.store._commit_npc_strike(
+                    db,
+                    scene,
+                    player,
+                    "internal-rules:" + key,
+                    self.store._load_scene(db, self._scope(scene)),
+                    self.store._primary_target(scene),
+                    enemy,
+                    roll,
+                    hit,
+                    damage,
+                )
+                text = (
+                    "Haydut yere düştü."
+                    if event["hp"] == 0
+                    else (
+                        "Kritik darbe isabet etti."
+                        if roll == 20
+                        else "Hamle isabet etti."
+                        if hit
+                        else "Hamle ıskaladı."
+                    )
                 )
         elif action == "dodge":
             pc["dodge"] = True
@@ -596,6 +734,7 @@ class RulesRoom:
 
     def offer(self, scene, key, data):
         with self.store._transaction(write=True) as db:
+
             def once():
                 self.store._load_scene(db, self._scope(scene), data["player"])
                 fight = self._load(db, scene)
@@ -607,6 +746,7 @@ class RulesRoom:
                     raise ValueError("Masada bekleyen bir yetenek kontrolü var.")
                 db.execute("INSERT INTO rules_checks VALUES (?,?)", (self._scope(scene), json.dumps(data)))
                 return {"text": data["stakes"]}
+
             return self._record(db, scene, "dm", key, dict(data), once)
 
     #: Aynı oyuncu aynı beceriyi, sonuç çıktıktan sonra bu kadar DM anlatısı geçmeden
@@ -620,26 +760,42 @@ class RulesRoom:
         Açılamıyorsa ValueError ile oyuncuya söylenebilir bir neden döner.
         """
         from roll_intent import label
+
         skill = key if key in SKILLS else None
         ability = SKILLS[key][1] if skill else key
         if ability not in ABILITIES:
             raise ValueError("Bilinmeyen kontrol.")
         with self.store._transaction() as db:
-            last = db.execute("SELECT after_id FROM rules_auto_checks WHERE scope=? AND player=? AND skill=?",
-                              (self._scope(scene), player, key)).fetchone()
+            last = db.execute(
+                "SELECT after_id FROM rules_auto_checks WHERE scope=? AND player=? AND skill=?",
+                (self._scope(scene), player, key),
+            ).fetchone()
             if last is not None:
-                turns = db.execute("""SELECT COUNT(*) FROM table_messages WHERE scope=? AND author='dm'
-                    AND request_key LIKE 'internal-turn:%' AND id>?""", (self._scope(scene), last[0])).fetchone()[0]
+                turns = db.execute(
+                    """SELECT COUNT(*) FROM table_messages WHERE scope=? AND author='dm'
+                    AND request_key LIKE 'internal-turn:%' AND id>?""",
+                    (self._scope(scene), last[0]),
+                ).fetchone()[0]
                 if turns < self.AUTO_COOLDOWN:
                     raise ValueError("Aynı durumda aynı zar yeniden atılmaz. Durum değişince yeniden deneyebilirsin.")
         name = label(key)
         who = SEAT_LABELS.get(player, player)
-        data = {"impossible": False, "player": player, "ability": ability, "dc": int(dc),
-                "proficient": False, "skill": skill, "save": False,
-                "advantage": False, "disadvantage": False,
-                "stakes": f"{who} için {name} kontrolü.",
-                "success": f"{name} kontrolü başarılı.", "failure": f"{name} kontrolü başarısız.",
-                "auto": origin, "label": name}
+        data = {
+            "impossible": False,
+            "player": player,
+            "ability": ability,
+            "dc": int(dc),
+            "proficient": False,
+            "skill": skill,
+            "save": False,
+            "advantage": False,
+            "disadvantage": False,
+            "stakes": f"{who} için {name} kontrolü.",
+            "success": f"{name} kontrolü başarılı.",
+            "failure": f"{name} kontrolü başarısız.",
+            "auto": origin,
+            "label": name,
+        }
         return self.offer(scene, request_key, data)
 
     def cancel_check(self, scene, player):
@@ -651,8 +807,7 @@ class RulesRoom:
             if not check or check["player"] != player or check.get("auto") != "player":
                 raise ValueError("Geri alınabilecek bir zar isteğin yok.")
             db.execute("DELETE FROM rules_checks WHERE scope=?", (self._scope(scene),))
-            self._log(db, scene, f"{player}:cancel:{uuid4().hex}",
-                      f"{check['label']} zarı geri alındı.")
+            self._log(db, scene, f"{player}:cancel:{uuid4().hex}", f"{check['label']} zarı geri alındı.")
             return {"text": f"{check['label']} zarı geri alındı."}
 
     def pending_check(self, scene):
@@ -663,6 +818,7 @@ class RulesRoom:
     def resolve_check(self, scene, player, key):
         with self.store._transaction(write=True) as db:
             self.store._load_scene(db, self._scope(scene), player)
+
             def once():
                 row = db.execute("SELECT data FROM rules_checks WHERE scope=?", (self._scope(scene),)).fetchone()
                 check = json.loads(row[0]) if row else None
@@ -670,7 +826,13 @@ class RulesRoom:
                     raise ValueError("Bu oyuncuyu bekleyen bir kontrol yok.")
                 fight = self._load(db, scene)
                 if check.get("round") is not None:
-                    if not fight or fight["ended"] or fight["round"] != check["round"] or self._current(fight) != player or fight["action"]:
+                    if (
+                        not fight
+                        or fight["ended"]
+                        or fight["round"] != check["round"]
+                        or self._current(fight) != player
+                        or fight["action"]
+                    ):
                         raise ValueError("Kontrol artık bu sıraya ait değil.")
                     fight["action"] = True
                     self._save(db, scene, fight, self._party(db, scene))
@@ -693,21 +855,33 @@ class RulesRoom:
                 die = mode_roll(lambda: lucky(sheet, self.d20(), self.d20), check["advantage"], check["disadvantage"])
                 success = check_success(die, modifier, check["dc"])
                 # mode_roll rolls a single die when both flags agree, so report "normal".
-                mode = ("advantage" if check["advantage"] and not check["disadvantage"]
-                        else "disadvantage" if check["disadvantage"] and not check["advantage"]
-                        else "normal")
+                mode = (
+                    "advantage"
+                    if check["advantage"] and not check["disadvantage"]
+                    else "disadvantage"
+                    if check["disadvantage"] and not check["advantage"]
+                    else "normal"
+                )
                 db.execute("DELETE FROM rules_checks WHERE scope=?", (self._scope(scene),))
                 if check.get("auto"):
-                    latest = db.execute("SELECT MAX(id) FROM table_messages WHERE scope=?",
-                                        (self._scope(scene),)).fetchone()[0] or 0
-                    db.execute("""INSERT INTO rules_auto_checks VALUES (?,?,?,?)
+                    latest = (
+                        db.execute(
+                            "SELECT MAX(id) FROM table_messages WHERE scope=?", (self._scope(scene),)
+                        ).fetchone()[0]
+                        or 0
+                    )
+                    db.execute(
+                        """INSERT INTO rules_auto_checks VALUES (?,?,?,?)
                         ON CONFLICT(scope,player,skill) DO UPDATE SET after_id=excluded.after_id""",
-                               (self._scope(scene), player, check.get("skill") or check["ability"], latest))
+                        (self._scope(scene), player, check.get("skill") or check["ability"], latest),
+                    )
                 # The breakdown travels with the answer so the table can show where the
                 # modifier came from. No check has an equipment component today: armour
                 # and weapon dice come from EQUIPMENT, they never touch ability modifiers.
-                return bounded_check(check, die, success, modifier=modifier, mode=mode,
-                                     parts=(("Temel", base), ("Ustalık", proficiency)))
+                return bounded_check(
+                    check, die, success, modifier=modifier, mode=mode, parts=(("Temel", base), ("Ustalık", proficiency))
+                )
+
             return self._record(db, scene, player, key, {"check": True}, once)
 
     def projection(self, scene, player):
@@ -720,67 +894,133 @@ class RulesRoom:
             own = party.get(player)
             sheet = own.get("build", SHEETS[player]) if own else None
             created = sheet is not None and "name" in sheet
-            rolled = db.execute("SELECT data FROM rules_score_rolls WHERE world=? AND campaign=? AND player=?",
-                                (scene.world_id, scene.campaign_id, player)).fetchone()
-            eligible = own is not None and not db.execute("""SELECT 1 FROM rules_characters
-                WHERE world=? AND campaign=? AND player=?""", (scene.world_id, scene.campaign_id, player)).fetchone()
-            identity = {"name": sheet["name"],
-                        "species": (sheet["species_label"] + " (temel: " + _label(SPECIES, sheet["species"]) + ")"
-                                    if sheet.get("species_label") else _label(SPECIES, sheet["species"])),
-                        **({"species_note": sheet["species_note"]} if sheet.get("species_note") else {}),
-                        **({"species_lore": peoples_lore()[sheet["species_label"]]}
-                           if sheet.get("species_label") in peoples_lore() else {}),
-                        **({"species_rarity": sheet["species_rarity"],
-                            "species_reaction": SPECIES_RARITY.get(sheet["species_rarity"], "")}
-                           if sheet.get("species_rarity") else {}),
-                        "archetype": _label(CLASSES, sheet["archetype"]),
-                        "background": _label(BACKGROUNDS, sheet["background"]),
-                        "scores": sheet["scores"], "equipment": EQUIPMENT[sheet["gear"]]["label"],
-                        "weapon_dice": sheet["weapon_dice"],
-                        **({"lineage": SPECIES[sheet["species"]]["lineage"][sheet["lineage"]]
-                            if sheet.get("lineage") else None,
-                            "speed": sheet["speed"], "proficiency": sheet["proficiency"],
+            rolled = db.execute(
+                "SELECT data FROM rules_score_rolls WHERE world=? AND campaign=? AND player=?",
+                (scene.world_id, scene.campaign_id, player),
+            ).fetchone()
+            eligible = (
+                own is not None
+                and not db.execute(
+                    """SELECT 1 FROM rules_characters
+                WHERE world=? AND campaign=? AND player=?""",
+                    (scene.world_id, scene.campaign_id, player),
+                ).fetchone()
+            )
+            identity = (
+                {
+                    "name": sheet["name"],
+                    "species": (
+                        sheet["species_label"] + " (temel: " + _label(SPECIES, sheet["species"]) + ")"
+                        if sheet.get("species_label")
+                        else _label(SPECIES, sheet["species"])
+                    ),
+                    **({"species_note": sheet["species_note"]} if sheet.get("species_note") else {}),
+                    **(
+                        {"species_lore": peoples_lore()[sheet["species_label"]]}
+                        if sheet.get("species_label") in peoples_lore()
+                        else {}
+                    ),
+                    **(
+                        {
+                            "species_rarity": sheet["species_rarity"],
+                            "species_reaction": SPECIES_RARITY.get(sheet["species_rarity"], ""),
+                        }
+                        if sheet.get("species_rarity")
+                        else {}
+                    ),
+                    "archetype": _label(CLASSES, sheet["archetype"]),
+                    "background": _label(BACKGROUNDS, sheet["background"]),
+                    "scores": sheet["scores"],
+                    "equipment": EQUIPMENT[sheet["gear"]]["label"],
+                    "weapon_dice": sheet["weapon_dice"],
+                    **(
+                        {
+                            "lineage": SPECIES[sheet["species"]]["lineage"][sheet["lineage"]]
+                            if sheet.get("lineage")
+                            else None,
+                            "speed": sheet["speed"],
+                            "proficiency": sheet["proficiency"],
                             "skills": [SKILLS[key][0] for key in sheet["skills"]],
                             "saves": list(sheet["saves"]),
                             "feats": [ORIGIN_FEATS[key] for key in sheet["feats"]],
-                            "tool": sheet["tool"], "traits": list(sheet["traits"]),
+                            "tool": sheet["tool"],
+                            "traits": list(sheet["traits"]),
                             "breath_type": DAMAGE_LABELS.get(sheet.get("breath")),
                             "magic_initiate": [
-                                {"list": name.capitalize(),
-                                 "cantrips": [SPELL_LISTS[name]["cantrips"][key] for key in choice["cantrips"]],
-                                 "spell": SPELL_LISTS[name]["level1"][choice["spell"]],
-                                 "ability": choice["ability"]}
-                                for name, choice in sheet.get("magic_initiate", {}).items()]}
-                           if "edition" in sheet else {})} if created else {}
+                                {
+                                    "list": name.capitalize(),
+                                    "cantrips": [SPELL_LISTS[name]["cantrips"][key] for key in choice["cantrips"]],
+                                    "spell": SPELL_LISTS[name]["level1"][choice["spell"]],
+                                    "ability": choice["ability"],
+                                }
+                                for name, choice in sheet.get("magic_initiate", {}).items()
+                            ],
+                        }
+                        if "edition" in sheet
+                        else {}
+                    ),
+                }
+                if created
+                else {}
+            )
             public_party = [
-                {"id": actor, "name": character_name(party, actor),
-                 **{key: member[key] for key in ("hp", "max_hp", "dead", "stable", "prone", "dodge")}}
+                {
+                    "id": actor,
+                    "name": character_name(party, actor),
+                    **{key: member[key] for key in ("hp", "max_hp", "dead", "stable", "prone", "dodge")},
+                }
                 for actor, member in party.items()
             ]
-            gap = abs(fight["position"].get(player, 0) - fight["position"]["enemy"]) if pc and not fight["ended"] else None
+            gap = (
+                abs(fight["position"].get(player, 0) - fight["position"]["enemy"])
+                if pc and not fight["ended"]
+                else None
+            )
             states = self.store.memory.relationship_states(scene, player, (player,), database=db)
-            return {"party": public_party,
-                    "npcs": [{"id": npc, "state": NPC_STATES[change]}
-                             for npc, change in sorted(states.items()) if change in NPC_STATES],
-                    "creator": {**creator_options(), "peoples_lore": peoples_lore(), "rolled": json.loads(rolled[0]) if rolled else None}
-                               if eligible else None,
-                    "spells": self._spells(own, player) if own else [],
-                    "sheet": {"hp": own["hp"], "max_hp": own["max_hp"], "armor": sheet["ac"],
-                              "modifiers": sheet["stats"], "weapon": sheet["weapon"],
-                              "slots": own["slots"], "potions": own["potion"],
-                              "breath": own.get("breath", 0), "relentless": own.get("relentless", False),
-                              "free_casts": own.get("free_casts", {}), **identity} if own else None,
-                    "combat": bool(fight and not fight["ended"]),
-                    "turn": self._current(fight) if fight and not fight["ended"] else None,
-                    "round": fight["round"] if fight else None,
-                    "own_hp": pc["hp"] if pc else None, "slots": pc["slots"] if pc else None,
-                    "potions": pc["potion"] if pc else None,
-                    "prone": pc["prone"] if pc else False,
-                    "dead": pc["dead"] if pc else False,
-                    "stable": pc["stable"] if pc else False,
-                    "enemy_distance": ("yakınında" if gap <= 5 else "uzakta" if gap <= 120 else "çok uzakta")
-                                      if gap is not None else None,
-                    "check": bool(check and player == check["player"]),
-                    "proposed_stakes": check["stakes"] if check else None,
-                    "check_label": check.get("label") if check and player == check["player"] else None,
-                    "check_cancellable": bool(check and player == check["player"] and check.get("auto") == "player")}
+            return {
+                "party": public_party,
+                "npcs": [
+                    {"id": npc, "state": NPC_STATES[change]}
+                    for npc, change in sorted(states.items())
+                    if change in NPC_STATES
+                ],
+                "creator": {
+                    **creator_options(),
+                    "peoples_lore": peoples_lore(),
+                    "rolled": json.loads(rolled[0]) if rolled else None,
+                }
+                if eligible
+                else None,
+                "spells": self._spells(own, player) if own else [],
+                "sheet": {
+                    "hp": own["hp"],
+                    "max_hp": own["max_hp"],
+                    "armor": sheet["ac"],
+                    "modifiers": sheet["stats"],
+                    "weapon": sheet["weapon"],
+                    "slots": own["slots"],
+                    "potions": own["potion"],
+                    "breath": own.get("breath", 0),
+                    "relentless": own.get("relentless", False),
+                    "free_casts": own.get("free_casts", {}),
+                    **identity,
+                }
+                if own
+                else None,
+                "combat": bool(fight and not fight["ended"]),
+                "turn": self._current(fight) if fight and not fight["ended"] else None,
+                "round": fight["round"] if fight else None,
+                "own_hp": pc["hp"] if pc else None,
+                "slots": pc["slots"] if pc else None,
+                "potions": pc["potion"] if pc else None,
+                "prone": pc["prone"] if pc else False,
+                "dead": pc["dead"] if pc else False,
+                "stable": pc["stable"] if pc else False,
+                "enemy_distance": ("yakınında" if gap <= 5 else "uzakta" if gap <= 120 else "çok uzakta")
+                if gap is not None
+                else None,
+                "check": bool(check and player == check["player"]),
+                "proposed_stakes": check["stakes"] if check else None,
+                "check_label": check.get("label") if check and player == check["player"] else None,
+                "check_cancellable": bool(check and player == check["player"] and check.get("auto") == "player"),
+            }

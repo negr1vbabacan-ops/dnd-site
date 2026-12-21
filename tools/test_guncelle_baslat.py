@@ -29,7 +29,11 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(g.parse_ss(SS, 9999), [])
 
     def test_ownership(self):
-        self.assertTrue(g.is_vaelthar_server(r'"C:\Users\Ömer Çağlar\vaelthar-temiz\.venv\Scripts\python.exe" -B tools\rehearsal_launcher.py'))
+        self.assertTrue(
+            g.is_vaelthar_server(
+                r'"C:\Users\Ömer Çağlar\vaelthar-temiz\.venv\Scripts\python.exe" -B tools\rehearsal_launcher.py'
+            )
+        )
         self.assertTrue(g.is_vaelthar_server("python room_app.py --port 8765"))
         self.assertFalse(g.is_vaelthar_server("node server.js"))
         self.assertFalse(g.is_vaelthar_server(""))
@@ -43,8 +47,10 @@ class PortTests(unittest.TestCase):
             return s.getsockname()[1]
 
     def listener(self, port, marker):
-        code = ("import socket,time;s=socket.socket();s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);"
-                f"s.bind(('0.0.0.0',{port}));s.listen();time.sleep(60)  # {marker}")
+        code = (
+            "import socket,time;s=socket.socket();s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);"
+            f"s.bind(('0.0.0.0',{port}));s.listen();time.sleep(60)  # {marker}"
+        )
         proc = subprocess.Popen([sys.executable, "-c", code])
         for _ in range(50):
             if proc.pid in g.listening_pids(port):
@@ -86,12 +92,16 @@ class PortTests(unittest.TestCase):
 class EnvReportTests(unittest.TestCase):
     def test_no_values_printed(self):
         import tempfile
+
         with tempfile.TemporaryDirectory() as tmp:
             env = Path(tmp) / ".env"
             env.write_text("GEMINI_API_KEY=SECRET123\nVAELTHAR_FREE_TIER=gemini\n", encoding="utf-8")
             from tools import rehearsal_launcher as launcher
-            with mock.patch.object(launcher, "env_files", return_value=[env]), \
-                    mock.patch.dict(os.environ, {}, clear=False):
+
+            with (
+                mock.patch.object(launcher, "env_files", return_value=[env]),
+                mock.patch.dict(os.environ, {}, clear=False),
+            ):
                 for name in ("GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "VAELTHAR_FREE_TIER"):
                     os.environ.pop(name, None)
                 ok, lines = g.env_report()
@@ -101,10 +111,12 @@ class EnvReportTests(unittest.TestCase):
 
     def test_missing_approval_blocks(self):
         import tempfile
+
         with tempfile.TemporaryDirectory() as tmp:
             env = Path(tmp) / ".env"
             env.write_text("GEMINI_API_KEY=x\n", encoding="utf-8")
             from tools import rehearsal_launcher as launcher
+
             with mock.patch.object(launcher, "env_files", return_value=[env]):
                 for name in ("GEMINI_API_KEY", "VAELTHAR_FREE_TIER"):
                     os.environ.pop(name, None)
@@ -115,10 +127,17 @@ class EnvReportTests(unittest.TestCase):
 
 class GitTests(unittest.TestCase):
     def repo(self, tmp):
-        env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
-               "GIT_COMMITTER_EMAIL": "t@t"}
+        env = {
+            **os.environ,
+            "GIT_AUTHOR_NAME": "t",
+            "GIT_AUTHOR_EMAIL": "t@t",
+            "GIT_COMMITTER_NAME": "t",
+            "GIT_COMMITTER_EMAIL": "t@t",
+        }
+
         def sh(*a, cwd):
             subprocess.run(a, cwd=cwd, check=True, capture_output=True, env=env)
+
         origin, clone = Path(tmp) / "origin", Path(tmp) / "clone"
         origin.mkdir()
         sh("git", "init", "-b", g.BRANCH, cwd=origin)
@@ -132,6 +151,7 @@ class GitTests(unittest.TestCase):
 
     def test_updates_and_blocks_dirty(self):
         import tempfile
+
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(g, "ROOT", Path(tmp) / "clone"):
             self.repo(tmp)
             clone = Path(tmp) / "clone"
@@ -148,10 +168,16 @@ class GitTests(unittest.TestCase):
 
     def test_manifest_only_dirty_restored(self):
         import tempfile
+
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(g, "ROOT", Path(tmp) / "clone"):
             origin, clone = self.repo(tmp)
-            env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
-                   "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+            env = {
+                **os.environ,
+                "GIT_AUTHOR_NAME": "t",
+                "GIT_AUTHOR_EMAIL": "t@t",
+                "GIT_COMMITTER_NAME": "t",
+                "GIT_COMMITTER_EMAIL": "t@t",
+            }
             (clone / "MANIFEST.sha256").write_text("v1")
             subprocess.run(["git", "add", "."], cwd=clone, check=True)
             subprocess.run(["git", "commit", "-qm", "manifest"], cwd=clone, check=True, env=env)

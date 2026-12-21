@@ -1,10 +1,11 @@
 """rollback: göç öncesi yedekten geri alma, ileri alma ve tam prova."""
-from contextlib import closing
-from pathlib import Path
+
 import shutil
 import sqlite3
-from tempfile import TemporaryDirectory
 import unittest
+from contextlib import closing
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import rollback
 
@@ -29,8 +30,9 @@ class RehearsalTests(unittest.TestCase):
     def test_full_rehearsal_passes_between_v1_and_v2_code(self):
         with TemporaryDirectory() as directory:
             base = Path(directory)
-            report = rollback.rehearse(tree(base / "eski", with_v2=False), tree(base / "yeni", with_v2=True),
-                                       base / "calisma")
+            report = rollback.rehearse(
+                tree(base / "eski", with_v2=False), tree(base / "yeni", with_v2=True), base / "calisma"
+            )
         self.assertTrue(report["ok"], report)
         self.assertEqual(len(report["steps"]), 6)
 

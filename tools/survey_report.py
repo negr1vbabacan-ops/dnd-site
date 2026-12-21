@@ -5,12 +5,13 @@ Kullanım (depo kökünden):
     python -B tools/survey_report.py --all            # her çalışma ayrı ayrı
     python -B tools/survey_report.py --show-comments  # en sevilen an ve notlar
 """
+
 from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "PROJECT"))

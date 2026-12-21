@@ -1,4 +1,5 @@
 """Oyuncu verisini dışa aktarma ve silme: yetki, gizlilik, yedek, geri alınamaz silme."""
+
 import json
 import os
 import sqlite3
@@ -6,9 +7,10 @@ import unittest
 from unittest import mock
 
 import player_data
-from game_store import GameStore, Scene
 from session_survey import SurveyLog
-from tests.test_lobby import ORIGIN, Room
+from tests.test_lobby import Room
+
+from game_store import GameStore, Scene
 
 DM_SECRET = "Kelm Borric gizli mührü taşıyor DM-SIRRI"
 OTHER_SECRET = "Misafirin sırrı BASKA-SIR"
@@ -26,7 +28,9 @@ class PlayerDataCase(unittest.TestCase):
         os.environ["VAELTHAR_BACKUP_DIR"] = str(self.backups)
         self.guest, self.gc = self.room.seat()
         self.room.post("onur", "/api/lobby/character", {"hook": "Borç peşimde.", "secret": OWN_SECRET})
-        self.room.post(self.guest, "/api/lobby/character", {"hook": OTHER_HOOK, "secret": OTHER_SECRET}).raise_for_status()
+        self.room.post(
+            self.guest, "/api/lobby/character", {"hook": OTHER_HOOK, "secret": OTHER_SECRET}
+        ).raise_for_status()
         self.room.post(self.guest, "/api/lobby/private", {"lines": "BASKA-LINE", "veils": "x"}).raise_for_status()
         self.room.post("onur", "/api/lobby/private", {"lines": "BENIM-LINE"}).raise_for_status()
         self.store = GameStore(self.room.path)
@@ -66,33 +70,67 @@ class ExportTests(PlayerDataCase):
         self.assertEqual(self.get("onur", "/api/me/export?format=xml").status_code, 422)
 
     def test_requires_a_seat(self):
-        from fastapi.testclient import TestClient
         anonymous = self.room.client()
         self.assertEqual(anonymous.get("/api/me/export").status_code, 401)
 
     def test_survey_answers_are_included(self):
         survey = SurveyLog(None)
-        survey.submit(run="r", room="oda1", session="s", seat="onur", name="A", ending=False,
-                      answer={"scores": {k: 4 for k in ("mechanics", "world", "continuity", "agency",
-                                                         "narration", "pacing", "recovery")},
-                              "come_back": "yes", "note": "iyiydi"})
-        survey.submit(run="r", room="oda1", session="s", seat="guest", name="B", ending=False,
-                      answer={"scores": {k: 1 for k in ("mechanics", "world", "continuity", "agency",
-                                                         "narration", "pacing", "recovery")},
-                              "come_back": "no", "note": "BASKA-NOT"})
+        survey.submit(
+            run="r",
+            room="oda1",
+            session="s",
+            seat="onur",
+            name="A",
+            ending=False,
+            answer={
+                "scores": {
+                    k: 4 for k in ("mechanics", "world", "continuity", "agency", "narration", "pacing", "recovery")
+                },
+                "come_back": "yes",
+                "note": "iyiydi",
+            },
+        )
+        survey.submit(
+            run="r",
+            room="oda1",
+            session="s",
+            seat="guest",
+            name="B",
+            ending=False,
+            answer={
+                "scores": {
+                    k: 1 for k in ("mechanics", "world", "continuity", "agency", "narration", "pacing", "recovery")
+                },
+                "come_back": "no",
+                "note": "BASKA-NOT",
+            },
+        )
         data = player_data.export_seat(self.store, self.scene, "onur", surveys=survey, room="oda1")
         self.assertEqual([r["note"] for r in data["anket_yanitlari"]], ["iyiydi"])
         self.assertNotIn("BASKA-NOT", json.dumps(data))
 
     def test_dm_private_decision_and_dm_scope_never_exported(self):
-        for index, (visibility, summary) in enumerate( (("dm", DM_SECRET), ("party", "Ortak karar ORTAK-KARAR"),
-                                    ("seat:" + self.guest, "Misafire özel BASKA-KARAR"))):
+        for index, (visibility, summary) in enumerate(
+            (
+                ("dm", DM_SECRET),
+                ("party", "Ortak karar ORTAK-KARAR"),
+                ("seat:" + self.guest, "Misafire özel BASKA-KARAR"),
+            )
+        ):
             src = self.store.post_table_message(self.scene, "onur", f"k{index}", f"Hamle {index}.")
-            self.store.characters.record(self.scene, kind="kurtarma", actor_seats=("onur",), summary=summary,
-                                         source=f"message:{src['id']}", visibility=visibility)
+            self.store.characters.record(
+                self.scene,
+                kind="kurtarma",
+                actor_seats=("onur",),
+                summary=summary,
+                source=f"message:{src['id']}",
+                visibility=visibility,
+            )
         with self.store._transaction(write=True) as db:
-            db.execute("UPDATE character_backstories SET clock_name='Saat', clock_detail=? WHERE seat='onur'",
-                       ("DM-SAAT-DETAYI",))
+            db.execute(
+                "UPDATE character_backstories SET clock_name='Saat', clock_detail=? WHERE seat='onur'",
+                ("DM-SAAT-DETAYI",),
+            )
         body = self.get("onur", "/api/me/export").text
         self.assertIn("ORTAK-KARAR", body)
         for hidden in (DM_SECRET, "DM-SAAT-DETAYI", "BASKA-KARAR"):
@@ -133,8 +171,13 @@ class DeleteSeatTests(PlayerDataCase):
         self.assertIsNone(after["session_0_notlari"])
         self.assertEqual([m["text"] for m in after["mesajlarim"]], [player_data.REMOVED_TEXT])
         with self.store._transaction() as db:
-            blob = json.dumps([dict(x) for t in ("character_backstories", "table_lobby", "player_bonds")
-                               for x in db.execute(f"SELECT * FROM {t}")])
+            blob = json.dumps(
+                [
+                    dict(x)
+                    for t in ("character_backstories", "table_lobby", "player_bonds")
+                    for x in db.execute(f"SELECT * FROM {t}")
+                ]
+            )
             texts = [x[0] for x in db.execute("SELECT text FROM table_messages")]
         self.assertNotIn(OTHER_SECRET, blob)
         self.assertNotIn("BASKA-MESAJ", " ".join(texts))
@@ -145,8 +188,10 @@ class DeleteSeatTests(PlayerDataCase):
         # Yedek silinen veriyi hâlâ içerir (geri alma yolu).
         backup = next(self.backups.glob("vaelthar-campaign-*.sqlite"))
         with sqlite3.connect(backup) as db:
-            self.assertEqual(db.execute("SELECT secret FROM character_backstories WHERE seat=?",
-                                        (self.guest,)).fetchone()[0], OTHER_SECRET)
+            self.assertEqual(
+                db.execute("SELECT secret FROM character_backstories WHERE seat=?", (self.guest,)).fetchone()[0],
+                OTHER_SECRET,
+            )
 
     def test_backup_failure_blocks_deletion(self):
         with mock.patch("player_data.db_backup.yedek_al", side_effect=player_data.db_backup.BackupError("x")):
@@ -156,8 +201,10 @@ class DeleteSeatTests(PlayerDataCase):
 
     def test_survey_rows_are_removed_for_the_seat_only(self):
         survey = SurveyLog(None)
-        answer = {"scores": {k: 3 for k in ("mechanics", "world", "continuity", "agency", "narration",
-                                            "pacing", "recovery")}, "come_back": "yes"}
+        answer = {
+            "scores": {k: 3 for k in ("mechanics", "world", "continuity", "agency", "narration", "pacing", "recovery")},
+            "come_back": "yes",
+        }
         for seat in ("onur", "guest"):
             survey.submit(run="r", room="o", session="s", seat=seat, name=None, answer=answer, ending=False)
         self.assertEqual(survey.forget(room="o", seat="guest"), 1)
@@ -166,8 +213,10 @@ class DeleteSeatTests(PlayerDataCase):
     def test_survey_file_rewrite_keeps_unreadable_lines(self):
         path = self.room.path.parent / "s.jsonl"
         survey = SurveyLog(path)
-        answer = {"scores": {k: 3 for k in ("mechanics", "world", "continuity", "agency", "narration",
-                                            "pacing", "recovery")}, "come_back": "yes"}
+        answer = {
+            "scores": {k: 3 for k in ("mechanics", "world", "continuity", "agency", "narration", "pacing", "recovery")},
+            "come_back": "yes",
+        }
         survey.submit(run="r", room="o", session="s", seat="guest", name=None, answer=answer, ending=False)
         survey.submit(run="r", room="o", session="s", seat="onur", name=None, answer=answer, ending=False)
         with path.open("a", encoding="utf-8") as f:

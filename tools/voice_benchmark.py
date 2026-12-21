@@ -1,14 +1,15 @@
 """Isolated, reproducible Turkish TTS benchmark harness & blind listening pack."""
+
 import argparse
 import asyncio
 import json
 import os
-from pathlib import Path
 import random
 import sys
 import time
 import tracemalloc
 import wave
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PROJECT = ROOT / "PROJECT"
@@ -47,6 +48,7 @@ def wav_duration_sec(data: bytes) -> tuple[bool, float]:
     if not (len(data) > 44 and data[:4] == b"RIFF" and data[8:12] == b"WAVE"):
         return False, 0.0
     import io
+
     with wave.open(io.BytesIO(data), "rb") as w:
         frames = w.getnframes()
         rate = w.getframerate()
@@ -55,6 +57,7 @@ def wav_duration_sec(data: bytes) -> tuple[bool, float]:
 
 async def bench_winrt(items):
     from voice_output import speak_turkish
+
     results = []
     for idx, (cat, text) in items:
         tracemalloc.start()
@@ -65,12 +68,19 @@ async def bench_winrt(items):
             _, peak = tracemalloc.get_traced_memory()
             tracemalloc.stop()
             valid, dur = wav_duration_sec(audio)
-            results.append({
-                "idx": idx, "category": cat, "ok": valid, "ttfb_s": round(elapsed, 3),
-                "total_s": round(elapsed, 3), "audio_s": round(dur, 3),
-                "rtf": round(elapsed / dur, 3) if dur else None,
-                "bytes": len(audio), "peak_kb": round(peak / 1024, 1),
-            })
+            results.append(
+                {
+                    "idx": idx,
+                    "category": cat,
+                    "ok": valid,
+                    "ttfb_s": round(elapsed, 3),
+                    "total_s": round(elapsed, 3),
+                    "audio_s": round(dur, 3),
+                    "rtf": round(elapsed / dur, 3) if dur else None,
+                    "bytes": len(audio),
+                    "peak_kb": round(peak / 1024, 1),
+                }
+            )
             if valid:
                 (OUT_DIR / "samples" / f"tolga_{idx:02d}_{cat}.wav").write_bytes(audio)
         except Exception as exc:
@@ -81,6 +91,7 @@ async def bench_winrt(items):
 
 async def bench_edge_tts(items):
     import edge_tts
+
     results = []
     for idx, (cat, text) in items:
         t0 = time.perf_counter()
@@ -96,11 +107,17 @@ async def bench_edge_tts(items):
             elapsed = time.perf_counter() - t0
             out = bytes(chunks)
             (OUT_DIR / "samples" / f"edge_ahmet_{idx:02d}_{cat}.mp3").write_bytes(out)
-            results.append({
-                "idx": idx, "category": cat, "ok": len(out) > 1000,
-                "ttfb_s": round(ttfb or elapsed, 3), "total_s": round(elapsed, 3),
-                "bytes": len(out), "format": "mp3",
-            })
+            results.append(
+                {
+                    "idx": idx,
+                    "category": cat,
+                    "ok": len(out) > 1000,
+                    "ttfb_s": round(ttfb or elapsed, 3),
+                    "total_s": round(elapsed, 3),
+                    "bytes": len(out),
+                    "format": "mp3",
+                }
+            )
         except Exception as exc:
             results.append({"idx": idx, "category": cat, "ok": False, "error": f"{type(exc).__name__}: {exc}"})
     return results
@@ -108,7 +125,17 @@ async def bench_edge_tts(items):
 
 async def bench_gemini_charon(items):
     from gemini_voice import GeminiVoice
-    env_path = Path.home() / "Documents" / "Codex" / "2026-12-08" / "referenced-chatgpt-conversation-this-is-an" / "work" / "private" / ".env"
+
+    env_path = (
+        Path.home()
+        / "Documents"
+        / "Codex"
+        / "2026-12-08"
+        / "referenced-chatgpt-conversation-this-is-an"
+        / "work"
+        / "private"
+        / ".env"
+    )
     if not os.environ.get("GEMINI_API_KEY") and env_path.is_file():
         for line in env_path.read_text(encoding="utf-8-sig").splitlines():
             k, sep, v = line.partition("=")
@@ -126,13 +153,28 @@ async def bench_gemini_charon(items):
         if audio:
             valid, dur = wav_duration_sec(audio)
             (OUT_DIR / "samples" / f"charon_{idx:02d}_{cat}.wav").write_bytes(audio)
-            results.append({
-                "idx": idx, "category": cat, "ok": valid, "ttfb_s": round(elapsed, 3),
-                "total_s": round(elapsed, 3), "audio_s": round(dur, 3),
-                "rtf": round(elapsed / dur, 3) if dur else None, "bytes": len(audio),
-            })
+            results.append(
+                {
+                    "idx": idx,
+                    "category": cat,
+                    "ok": valid,
+                    "ttfb_s": round(elapsed, 3),
+                    "total_s": round(elapsed, 3),
+                    "audio_s": round(dur, 3),
+                    "rtf": round(elapsed / dur, 3) if dur else None,
+                    "bytes": len(audio),
+                }
+            )
         else:
-            results.append({"idx": idx, "category": cat, "ok": False, "total_s": round(elapsed, 3), "error": "No audio / 503 / timeout"})
+            results.append(
+                {
+                    "idx": idx,
+                    "category": cat,
+                    "ok": False,
+                    "total_s": round(elapsed, 3),
+                    "error": "No audio / 503 / timeout",
+                }
+            )
     return results
 
 

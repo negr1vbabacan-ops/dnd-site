@@ -1,5 +1,7 @@
 """Vaelthar rules shared by the local and model-backed narrators."""
+
 import re
+
 from reflex import words
 from srd52 import daily_uses
 
@@ -14,34 +16,45 @@ PROMPT = (
 )
 MARK = 10
 SOVREL = 10 * MARK
-REST = {"inn": "Han", "monastery": "Manastır", "healer": "Şifa evi",
-        "road": "Yol", "ruin": "Harabe"}
+REST = {"inn": "Han", "monastery": "Manastır", "healer": "Şifa evi", "road": "Yol", "ruin": "Harabe"}
 SAFE = {"inn", "monastery", "healer"}
 PARTIAL = "İstediğin sonuç mümkün değil. Bedelini öğrenip daha dar bir hedef seçebilirsin."
-EXIT = re.compile(r"\b(?:konusmayi (?:bitir|kapat|kes)|sohbeti (?:bitir|kapat)|"
-                  r"(?:sahneden|oradan|yanindan|buradan) ayril|ayriliyor|gitti\b|uzaklas|cekilip git|cekip gid|veda ed)")
+EXIT = re.compile(
+    r"\b(?:konusmayi (?:bitir|kapat|kes)|sohbeti (?:bitir|kapat)|"
+    r"(?:sahneden|oradan|yanindan|buradan) ayril|ayriliyor|gitti\b|uzaklas|cekilip git|cekip gid|veda ed)"
+)
 FORBIDDEN = re.compile(r"\b(?:dm_secrets|gercek gecmis|kime ne soyler|visibility dm|gizli saat)\b")
 ORDERS = {
-    "uzun dinleniyorum": "rest", "uzun dinlenmeye geciyorum": "rest",
-    "atesli silah kiraliyorum": "rent", "atesli silah satin aliyorum": "buy",
+    "uzun dinleniyorum": "rest",
+    "uzun dinlenmeye geciyorum": "rest",
+    "atesli silah kiraliyorum": "rent",
+    "atesli silah satin aliyorum": "buy",
     "dua ediyorum": "pray",
 }
 
 
 def committed(turn):
     phrase = words(turn.action)
-    return (turn.intent.kind == "action" and "?" not in turn.action
-            and not re.search(r"\b(?:dusunuyorum|planliyorum|istiyorum|"
-                              r"\w+(?:sam|sem|miyorum|miyoruz)|acaba|eger|belki)\b", phrase))
+    return (
+        turn.intent.kind == "action"
+        and "?" not in turn.action
+        and not re.search(
+            r"\b(?:dusunuyorum|planliyorum|istiyorum|"
+            r"\w+(?:sam|sem|miyorum|miyoruz)|acaba|eger|belki)\b",
+            phrase,
+        )
+    )
 
 
 def bond(archetype, die):
     if archetype not in ("Cleric", "Paladin"):
         return None
     value = die(6)
-    return {"value": value, "unanswered": value == 1,
-            "result": ("Dua cevapsız. Büyülerin çalışır. Hangi bedeli göze alırsın?"
-                       if value == 1 else "Bağın sürüyor.")}
+    return {
+        "value": value,
+        "unanswered": value == 1,
+        "result": ("Dua cevapsız. Büyülerin çalışır. Hangi bedeli göze alırsın?" if value == 1 else "Bağın sürüyor."),
+    }
 
 
 def resting(pc, site, sheet):
@@ -55,8 +68,11 @@ def resting(pc, site, sheet):
     else:
         pc["hp"] = max(pc["hp"], (pc["max_hp"] + 1) // 2)
     pc["hit_dice"] = 1  # current game uses level-one sheets
-    return ("Güvenli yerde tam dinlendin." if safe else
-            "Güvensiz yerde yalnız can zarın ve en fazla yarı cana kadar sağlığın yenilendi.")
+    return (
+        "Güvenli yerde tam dinlendin."
+        if safe
+        else "Güvensiz yerde yalnız can zarın ve en fazla yarı cana kadar sağlığın yenilendi."
+    )
 
 
 def rental(card):

@@ -2,40 +2,59 @@
 
 Every provider call is faked with a scripted opener; no test sends a request or sleeps.
 """
+
 import io
 import json
 import os
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
-from fastapi.testclient import TestClient
-
 import cloud_dm
-from cloud_dm import (PaidUsageDetected, allowed_model, chain_chat, chain_plan, cloud_chat, link_chat,
-                      request_for)
+from cloud_dm import allowed_model, chain_chat, chain_plan, cloud_chat, link_chat, request_for
 from dm_turn import Decision
+from fastapi.testclient import TestClient
 from free_tier import confirmed, confirmed_providers
-from game_store import GameStore
 from ollama_dm import PROVIDER_USED_LISTENER, ModelUnavailable, ProviderUnavailable
+
+from game_store import GameStore
 from room_app import create_app
 
 PAYLOAD = {"messages": [{"role": "system", "content": "sistem"}, {"role": "user", "content": "oyuncu"}]}
-ALL = {"GEMINI_API_KEY": "g-fixture", "GROQ_API_KEY": "q-fixture", "OPENROUTER_API_KEY": "o-fixture",
-       "VAELTHAR_FREE_TIER": "gemini,groq,openrouter"}
+ALL = {
+    "GEMINI_API_KEY": "g-fixture",
+    "GROQ_API_KEY": "q-fixture",
+    "OPENROUTER_API_KEY": "o-fixture",
+    "VAELTHAR_FREE_TIER": "gemini,groq,openrouter",
+}
 
 
 def gemini_ok(text="Gemini anlatımı."):
-    data = json.dumps({"candidates": [{"content": {"parts": [{"text": json.dumps({"narration": text}, ensure_ascii=False)}]},
-                                       "finishReason": "STOP"}]}, ensure_ascii=False)
+    data = json.dumps(
+        {
+            "candidates": [
+                {
+                    "content": {"parts": [{"text": json.dumps({"narration": text}, ensure_ascii=False)}]},
+                    "finishReason": "STOP",
+                }
+            ]
+        },
+        ensure_ascii=False,
+    )
     return io.BytesIO(f"data: {data}\n".encode())
 
 
 def openai_ok(text="Yedek anlatım.", usage=None):
-    chunks = [{"choices": [{"delta": {"content": json.dumps({"narration": text}, ensure_ascii=False)}, "finish_reason": None}]},
-              {"choices": [{"delta": {}, "finish_reason": "stop"}]}]
+    chunks = [
+        {
+            "choices": [
+                {"delta": {"content": json.dumps({"narration": text}, ensure_ascii=False)}, "finish_reason": None}
+            ]
+        },
+        {"choices": [{"delta": {}, "finish_reason": "stop"}]},
+    ]
     if usage is not None:
         chunks.append({"choices": [], "usage": usage})
     body = "".join(f"data: {json.dumps(chunk, ensure_ascii=False)}\n" for chunk in chunks) + "data: [DONE]\n"
@@ -67,9 +86,11 @@ class Router:
 
 def run(router, env=ALL, calls=1, plan=None, listener=None):
     metrics, results = [], []
-    with patch.dict(os.environ, env, clear=True), \
-         patch("cloud_dm.build_opener", return_value=router), \
-         patch("cloud_dm.sleep"):
+    with (
+        patch.dict(os.environ, env, clear=True),
+        patch("cloud_dm.build_opener", return_value=router),
+        patch("cloud_dm.sleep"),
+    ):
         token = PROVIDER_USED_LISTENER.set(listener) if listener else None
         try:
             _name, chat = chain_chat(metrics=metrics, plan=plan)
@@ -147,19 +168,29 @@ class FreeTierLockTests(unittest.TestCase):
 class ChainTests(unittest.TestCase):
     def test_default_order_and_models(self):
         with patch.dict(os.environ, ALL, clear=True):
-            self.assertEqual(chain_plan(), [
-                ("gemini", "gemini-3.5-flash-lite"),
-                ("groq", "openai/gpt-oss-120b"), ("groq", "qwen/qwen3.8-27b"),
-                ("openrouter", "google/gemma-4-31b-it:free"), ("openrouter", "z-ai/glm-5.3:free"),
-            ])
-        with patch.dict(os.environ, {**ALL, "VAELTHAR_DM_CHAIN": "groq,gemini", "VAELTHAR_GROQ_MODELS":
-                                     "openai/gpt-oss-20b"}, clear=True):
+            self.assertEqual(
+                chain_plan(),
+                [
+                    ("gemini", "gemini-3.5-flash-lite"),
+                    ("groq", "openai/gpt-oss-120b"),
+                    ("groq", "qwen/qwen3.8-27b"),
+                    ("openrouter", "google/gemma-4-31b-it:free"),
+                    ("openrouter", "z-ai/glm-5.3:free"),
+                ],
+            )
+        with patch.dict(
+            os.environ,
+            {**ALL, "VAELTHAR_DM_CHAIN": "groq,gemini", "VAELTHAR_GROQ_MODELS": "openai/gpt-oss-20b"},
+            clear=True,
+        ):
             self.assertEqual(chain_plan(), [("groq", "openai/gpt-oss-20b"), ("gemini", "gemini-3.5-flash-lite")])
 
     def test_quota_429_falls_through_to_groq_and_is_reported(self):
         used = []
-        router = Router(googleapis=[http(429, b'{"error":{"message":"quota exceeded per day"}}')],
-                        groq=[openai_ok("Groq yazdı."), openai_ok("Yine Groq.")])
+        router = Router(
+            googleapis=[http(429, b'{"error":{"message":"quota exceeded per day"}}')],
+            groq=[openai_ok("Groq yazdı."), openai_ok("Yine Groq.")],
+        )
         results, metrics = run(router, calls=2, listener=lambda *args: used.append(args))
         self.assertIn("Groq yazdı.", results[0])
         self.assertIn("Yine Groq.", results[1])
@@ -172,8 +203,9 @@ class ChainTests(unittest.TestCase):
         self.assertEqual({m["provider"] for m in success}, {"groq"})
 
     def test_groq_403_is_skipped_not_worked_around(self):
-        router = Router(googleapis=[http(503), http(503), http(503)], groq=[http(403)],
-                        openrouter=[openai_ok("OpenRouter yazdı.")])
+        router = Router(
+            googleapis=[http(503), http(503), http(503)], groq=[http(403)], openrouter=[openai_ok("OpenRouter yazdı.")]
+        )
         results, metrics = run(router)
         self.assertIn("OpenRouter yazdı.", results[0])
         # No retry on 403, and Groq's second model is not tried behind the same edge.
@@ -204,8 +236,9 @@ class ChainTests(unittest.TestCase):
         self.assertEqual(router.hosts(), ["googleapis"])
 
     def test_truncated_stream_tries_next_link_without_cooldown(self):
-        truncated = io.BytesIO(b'data: {"candidates":[{"content":{"parts":[{"text":"yar"}]},'
-                               b'"finishReason":"MAX_TOKENS"}]}\n')
+        truncated = io.BytesIO(
+            b'data: {"candidates":[{"content":{"parts":[{"text":"yar"}]},"finishReason":"MAX_TOKENS"}]}\n'
+        )
         router = Router(googleapis=[truncated, gemini_ok("İkinci tur Gemini.")], groq=[openai_ok("Groq.")])
         results, _ = run(router, calls=2)
         self.assertIn("Groq.", results[0])
@@ -233,8 +266,7 @@ class EventLogTests(unittest.TestCase):
             return Decision("Yağmur yağıyor.")
 
         with TemporaryDirectory() as tmp:
-            app = create_app(GameStore(Path(tmp) / "room.sqlite"), {"onur": "lead", "guest": "side"},
-                             decide=decide)
+            app = create_app(GameStore(Path(tmp) / "room.sqlite"), {"onur": "lead", "guest": "side"}, decide=decide)
             traces = []
 
             @app.middleware("http")

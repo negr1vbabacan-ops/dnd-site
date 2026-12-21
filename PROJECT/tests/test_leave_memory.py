@@ -4,12 +4,14 @@ Ali sits in the "guest" chair as Ysra, saves Selma, and leaves. Can takes the ch
 with the room code. Selma must remember Ysra, and must never treat Can's character
 as the one who saved her. A dropped connection is not a leave: Ali coming back is
 still Ysra and keeps everything."""
+
 import json
 import unittest
 
-from game_store import GameStore, Scene
 from memory_store import EntityRef
 from tests.test_lobby import Room
+
+from game_store import GameStore, Scene
 
 PRIVATE = "Selma ona mührün yerini fısıldadı."
 SHARED = "Selma kapağı herkesin önünde kapattı."
@@ -26,25 +28,50 @@ class CharacterIdentityTests(unittest.TestCase):
             row = db.execute("SELECT world_id, campaign_id FROM character_backstories").fetchone()
         self.scene = Scene(row["world_id"], row["campaign_id"], "karanlik-gecit", "alley")
         with self.store._transaction(write=True) as db:
-            db.execute("INSERT OR IGNORE INTO scenes(scope, visible_to) VALUES (?, ?)",
-                       (json.dumps(self.scene), json.dumps(["onur", self.seat])))
+            db.execute(
+                "INSERT OR IGNORE INTO scenes(scope, visible_to) VALUES (?, ?)",
+                (json.dumps(self.scene), json.dumps(["onur", self.seat])),
+            )
         memory, seat = self.store.memory, self.seat
-        memory.remember(self.scene, "private", level=3, kind="fact", content=PRIVATE,
-                        subjects=(EntityRef("npc", "guard_selma"),), audience=(seat,), known_by=("guard_selma",))
-        memory.remember(self.scene, "shared", level=3, kind="fact", content=SHARED,
-                        subjects=(EntityRef("npc", "guard_selma"),), audience=("onur", seat),
-                        known_by=("guard_selma",))
-        memory.relationship(self.scene, "rel", "guard_selma", seat, "trust", TRUST,
-                            audience=("onur", seat))
+        memory.remember(
+            self.scene,
+            "private",
+            level=3,
+            kind="fact",
+            content=PRIVATE,
+            subjects=(EntityRef("npc", "guard_selma"),),
+            audience=(seat,),
+            known_by=("guard_selma",),
+        )
+        memory.remember(
+            self.scene,
+            "shared",
+            level=3,
+            kind="fact",
+            content=SHARED,
+            subjects=(EntityRef("npc", "guard_selma"),),
+            audience=("onur", seat),
+            known_by=("guard_selma",),
+        )
+        memory.relationship(self.scene, "rel", "guard_selma", seat, "trust", TRUST, audience=("onur", seat))
         source = self.store.post_table_message(self.scene, seat, "save", "Selma'yı sudan çekiyorum.")
         self.saved = self.store.characters.record(
-            self.scene, kind="kurtarma", actor_seats=(seat,), summary="Ysra Selma'yı sudan çekti.",
-            source=f"message:{source['id']}", witnesses=("npc:guard_selma", "player:onur"),
-            target_ref="npc:guard_selma")
+            self.scene,
+            kind="kurtarma",
+            actor_seats=(seat,),
+            summary="Ysra Selma'yı sudan çekti.",
+            source=f"message:{source['id']}",
+            witnesses=("npc:guard_selma", "player:onur"),
+            target_ref="npc:guard_selma",
+        )
 
     def seen(self, viewers):
-        return {r.content for r in self.store.memory.retrieve(
-            self.scene, "Selma mühür kapak güven", viewers=viewers, speakers=("guard_selma",))}
+        return {
+            r.content
+            for r in self.store.memory.retrieve(
+                self.scene, "Selma mühür kapak güven", viewers=viewers, speakers=("guard_selma",)
+            )
+        }
 
     def leave_and_replace(self):
         self.client.post("/api/leave", headers=self.room.headers(self.seat)).raise_for_status()
@@ -96,6 +123,7 @@ class RetiredSheetTests(unittest.TestCase):
 
     def test_newcomer_after_play_creates_their_own_character(self):
         from tests.test_lobby import ORIGIN, SheetStepTests
+
         helper = SheetStepTests("test_seat_shows_character_name_after_the_sheet")
         helper.addCleanup = self.addCleanup
         helper.setUp()
@@ -123,7 +151,9 @@ class RetiredNamesAndFightTests(unittest.TestCase):
     def setUp(self):
         from pathlib import Path
         from tempfile import TemporaryDirectory
+
         from room_app import create_app, scene_for
+
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.path = Path(tmp.name) / "fight.sqlite"
@@ -133,12 +163,19 @@ class RetiredNamesAndFightTests(unittest.TestCase):
 
     def test_dm_context_shows_the_departed_by_name(self):
         from fastapi.testclient import TestClient
+
         with TestClient(self.app, base_url="http://localhost") as client:
             client.post("/api/join", json={"code": "lead"}).raise_for_status()
         source = self.store.post_table_message(self.scene, "guest", "save", "Selma'yı sudan çekiyorum.")
         saved = self.store.characters.record(
-            self.scene, kind="kurtarma", actor_seats=("guest",), summary="Selma'yı sudan çekti.",
-            source=f"message:{source['id']}", witnesses=("npc:guard_selma",), target_ref="npc:guard_selma")
+            self.scene,
+            kind="kurtarma",
+            actor_seats=("guest",),
+            summary="Selma'yı sudan çekti.",
+            source=f"message:{source['id']}",
+            witnesses=("npc:guard_selma",),
+            target_ref="npc:guard_selma",
+        )
         alias = self.store.characters.retire_seat(self.scene, "guest", name="Ysra")
         later = self.scene._replace(session_id="s2")
         context = self.store.characters.dm_context(later, "onur", ("onur",), npcs=("guard_selma",))
@@ -146,11 +183,13 @@ class RetiredNamesAndFightTests(unittest.TestCase):
         self.assertEqual(remembered["actors"], ["Ysra (masadan ayrıldı)"])
         self.assertNotIn(alias, json.dumps(context, ensure_ascii=False))
         self.assertEqual(self.store.characters.retire_seat(self.scene, "guest"), "guest.r2")
-        self.assertEqual(self.store.characters.retired_names(self.scene)["guest.r2"],
-                         "Bir yol arkadaşı (masadan ayrıldı)")
+        self.assertEqual(
+            self.store.characters.retired_names(self.scene)["guest.r2"], "Bir yol arkadaşı (masadan ayrıldı)"
+        )
 
     def test_departed_character_leaves_the_fight_and_the_newcomer_is_not_in_it(self):
         from fastapi.testclient import TestClient
+
         with TestClient(self.app, base_url="http://localhost") as client:
             for code in ("lead", "side"):
                 client.post("/api/join", json={"code": code}).raise_for_status()

@@ -9,6 +9,7 @@ Yalniz standart kutuphane kullanir (venv yokken de calisir). Anahtar degeri hicb
     python tools/guncelle_baslat.py --dev        # .py degisince sunucuyu yeniden baslat (oda sifirlanir!)
     python tools/guncelle_baslat.py --check      # sunucu yerine rehearsal_launcher --check
 """
+
 import argparse
 import hashlib
 import os
@@ -53,6 +54,7 @@ def run(args, **kwargs):
 
 # ----------------------------------------------------------------------------- port / surec
 
+
 def parse_netstat(text, port):
     """``netstat -ano`` ciktisindan ``port``u dinleyen PID'leri verir.
 
@@ -94,9 +96,11 @@ def listening_pids(port):
 def process_info(pid):
     """(ad, komut_satiri) ya da ("", "") — okunamazsa kullanici sureci oldurulmez."""
     if WINDOWS:
-        script = ("[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
-                  f"$p=Get-CimInstance Win32_Process -Filter 'ProcessId={int(pid)}';"
-                  "if($p){$p.Name;$p.CommandLine}")
+        script = (
+            "[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
+            f"$p=Get-CimInstance Win32_Process -Filter 'ProcessId={int(pid)}';"
+            "if($p){$p.Name;$p.CommandLine}"
+        )
         out = run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script]).stdout.splitlines()
         return (out[0].strip() if out else ""), (" ".join(out[1:]).strip() if len(out) > 1 else "")
     try:
@@ -123,6 +127,7 @@ def kill_tree(pid):
         run(["taskkill", "/PID", str(pid), "/T", "/F"])
     else:
         import signal
+
         for sig in (signal.SIGTERM, signal.SIGKILL):
             try:
                 os.kill(pid, sig)
@@ -183,6 +188,7 @@ def free_port(port, dry_run=False):
 
 # ----------------------------------------------------------------------------- git
 
+
 def git(*args):
     return run(["git", *args], cwd=ROOT)
 
@@ -229,7 +235,11 @@ def update_code(dry_run=False):
     fetched = git("fetch", "origin", BRANCH)
     if fetched.returncode != 0:
         say("  UYARI: git fetch basarisiz (ag yok mu?). Mevcut kodla devam ediyorum.")
-        say("  " + (fetched.stderr or fetched.stdout).strip().splitlines()[-1] if (fetched.stderr or fetched.stdout).strip() else "")
+        say(
+            "  " + (fetched.stderr or fetched.stdout).strip().splitlines()[-1]
+            if (fetched.stderr or fetched.stdout).strip()
+            else ""
+        )
         return True, False
     remote = git("rev-parse", f"origin/{BRANCH}").stdout.strip()
     local_full = git("rev-parse", "HEAD").stdout.strip()
@@ -240,7 +250,11 @@ def update_code(dry_run=False):
     ahead = git("rev-list", "--count", f"origin/{BRANCH}..HEAD").stdout.strip()
     if ahead not in ("", "0"):
         say(f"  DURDUM: Yerelde origin'de olmayan {ahead} commit var; ff-only birlestirme yapilamaz.")
-        say("  Cozum: bu commit'leri bir dala al ya da  git reset --hard origin/" + BRANCH + "  (dikkat: commit'leri siler).")
+        say(
+            "  Cozum: bu commit'leri bir dala al ya da  git reset --hard origin/"
+            + BRANCH
+            + "  (dikkat: commit'leri siler)."
+        )
         return False, False
     if dry_run:
         say(f"  [dry-run] {behind} yeni commit cekilecek ({before} -> {remote[:7]}).")
@@ -256,6 +270,7 @@ def update_code(dry_run=False):
 
 
 # ----------------------------------------------------------------------------- venv / bagimlilik
+
 
 def venv_python():
     return ROOT / ".venv" / ("Scripts/python.exe" if WINDOWS else "bin/python")
@@ -290,8 +305,9 @@ def ensure_venv(force=False, dry_run=False):
         say("  [dry-run] requirements.txt degisti/ilk kurulum: pip install calisacak.")
         return True
     say("  Bagimliliklar kuruluyor (PROJECT\\requirements.txt)...")
-    code = subprocess.call([str(python), "-m", "pip", "install", "--disable-pip-version-check",
-                            "-r", str(PROJECT / "requirements.txt")])
+    code = subprocess.call(
+        [str(python), "-m", "pip", "install", "--disable-pip-version-check", "-r", str(PROJECT / "requirements.txt")]
+    )
     if code != 0:
         say("  HATA: pip install basarisiz. Ag baglantisini kontrol et ve tekrar dene.")
         return False
@@ -301,6 +317,7 @@ def ensure_venv(force=False, dry_run=False):
 
 
 # ----------------------------------------------------------------------------- .env (yalniz adlar)
+
 
 def env_report():
     """Anahtar adlari ve onay durumu; DEGER YAZILMAZ. (tamam_mi, satirlar) doner."""
@@ -323,22 +340,29 @@ def env_report():
             values[name] = os.environ[name]
     lines = []
     if found:
-        lines.append("Okunan .env: " + ", ".join(str(p.relative_to(ROOT)) if ROOT in p.parents else p.name for p in found))
+        lines.append(
+            "Okunan .env: " + ", ".join(str(p.relative_to(ROOT)) if ROOT in p.parents else p.name for p in found)
+        )
     else:
         lines.append(f"UYARI: .env bulunamadi. Olusturulacak yer: {PROJECT / '.env'}")
     keys = [provider for provider, name in launcher.KEY_NAMES.items() if values.get(name)]
     approved = {item.strip().lower() for item in values.get("VAELTHAR_FREE_TIER", "").split(",") if item.strip()}
     for provider, name in launcher.KEY_NAMES.items():
-        state = "yok" if provider not in keys else ("var + ucretsiz onayli" if provider in approved else "var, ONAY YOK")
+        state = (
+            "yok" if provider not in keys else ("var + ucretsiz onayli" if provider in approved else "var, ONAY YOK")
+        )
         lines.append(f"  {name}: {state}")
     usable = [provider for provider in keys if provider in approved]
     if not usable:
-        lines.append(f"SORUN: Onayli ucretsiz anahtar yok. {PROJECT / '.env'} dosyasina anahtar ve "
-                     "VAELTHAR_FREE_TIER=gemini (ya da groq/openrouter) satiri ekle.")
+        lines.append(
+            f"SORUN: Onayli ucretsiz anahtar yok. {PROJECT / '.env'} dosyasina anahtar ve "
+            "VAELTHAR_FREE_TIER=gemini (ya da groq/openrouter) satiri ekle."
+        )
     return bool(usable), lines
 
 
 # ----------------------------------------------------------------------------- sunucu
+
 
 def watch_files():
     ignored = {"tests", "__pycache__", "audio", "WORLDS"}
@@ -456,11 +480,19 @@ def main(argv=None):
     say(f"Vaelthar tek tik | klasor: {ROOT}")
     ready = full_cycle(args)
     if args.dry_run:
-        say("\n[dry-run] bitti; hicbir sey degistirilmedi/baslatilmadi." if ready else "\n[dry-run] sorun var (yukari bak).")
+        say(
+            "\n[dry-run] bitti; hicbir sey degistirilmedi/baslatilmadi."
+            if ready
+            else "\n[dry-run] sorun var (yukari bak)."
+        )
         return 0 if ready else 1
     while True:
         if ready:
-            step(6, "Sunucu aciliyor" + (" (gelistirici modu: .py degisince yeniden baslar, oda sifirlanir)" if args.dev else ""))
+            step(
+                6,
+                "Sunucu aciliyor"
+                + (" (gelistirici modu: .py degisince yeniden baslar, oda sifirlanir)" if args.dev else ""),
+            )
             say("  Durdurmak icin Ctrl+C. Adres/CA/Log satirlari asagida.\n")
             while True:
                 code, reloaded = serve_once(venv_python(), args.check, args.port, args.dev)

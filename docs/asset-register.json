@@ -500,6 +500,60 @@
       "kullanim": "Yerel konuşma tanıma",
       "not": "Kod ve ağırlıklar MIT.",
       "durum": "tamam"
+    },
+    {
+      "id": "npm-eslint",
+      "kategori": "dependency",
+      "ad": "eslint",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://www.npmjs.com/package/eslint",
+      "yaratici": "OpenJS Foundation / ESLint katkıcıları",
+      "lisans": "MIT",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "hayir",
+      "dosyalar": [
+        "package.json"
+      ],
+      "kullanim": "npm geliştirme bağımlılığı (JS lint; çalışma zamanında kullanılmaz)",
+      "not": "Yalnız dev aracı; oyuna dağıtılmaz.",
+      "paket": "eslint",
+      "durum": "tamam"
+    },
+    {
+      "id": "npm-eslint-js",
+      "kategori": "dependency",
+      "ad": "@eslint/js",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://www.npmjs.com/package/@eslint/js",
+      "yaratici": "OpenJS Foundation / ESLint katkıcıları",
+      "lisans": "MIT",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "hayir",
+      "dosyalar": [
+        "package.json"
+      ],
+      "kullanim": "npm geliştirme bağımlılığı (JS lint; çalışma zamanında kullanılmaz)",
+      "not": "Yalnız dev aracı; oyuna dağıtılmaz.",
+      "paket": "@eslint/js",
+      "durum": "tamam"
+    },
+    {
+      "id": "npm-globals",
+      "kategori": "dependency",
+      "ad": "globals",
+      "kayit_tarihi": "2026-12-21",
+      "kaynak_url": "https://www.npmjs.com/package/globals",
+      "yaratici": "Sindre Sorhus",
+      "lisans": "MIT",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "hayir",
+      "dosyalar": [
+        "package.json"
+      ],
+      "kullanim": "npm geliştirme bağımlılığı (JS lint; çalışma zamanında kullanılmaz)",
+      "not": "Yalnız dev aracı; oyuna dağıtılmaz.",
+      "paket": "globals",
+      "durum": "tamam"
     }
   ]
 }

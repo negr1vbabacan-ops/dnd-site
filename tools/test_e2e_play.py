@@ -1,10 +1,10 @@
 """e2e_play'in tarayıcısız parçaları: rapor, puan kartı, sahte DM/STT, ses üretimi."""
+
 import io
 import wave
 
-import pytest
-
 import e2e_play as e2e
+import pytest
 
 
 def make_steps():
@@ -80,8 +80,9 @@ def test_fast_mode_isolates_real_providers(monkeypatch):
     monkeypatch.setenv("FISH_AUDIO_API_KEY", "gizli")
     monkeypatch.setenv("VAELTHAR_E2E_CHROMIUM", "/x")
     import os
-    import gemini_voice
+
     import fish_voice
+    import gemini_voice
 
     # Sınıf yamasını test sonunda geri al: aynı pytest sürecindeki ses testleri etkilenmesin.
     monkeypatch.setattr(gemini_voice.GeminiVoice, "synthesize", gemini_voice.GeminiVoice.synthesize)
@@ -113,11 +114,15 @@ def test_quality_steps_add_golden_and_metric_categories(tmp_path, monkeypatch):
 
 def test_quality_steps_metric_breach_is_a_warning_not_a_failure(tmp_path, monkeypatch):
     import json
+
     import metrics_panel
 
     turns = tmp_path / "dm_turns.jsonl"
-    turns.write_text("\n".join(json.dumps({"duration_ms": 20000, "outcome": "ok", "provider": "p", "model": "m"})
-                               for _ in range(5)) + "\n", encoding="utf-8")
+    turns.write_text(
+        "\n".join(json.dumps({"duration_ms": 20000, "outcome": "ok", "provider": "p", "model": "m"}) for _ in range(5))
+        + "\n",
+        encoding="utf-8",
+    )
     monkeypatch.setattr(metrics_panel, "TURNS_PATH", turns)
     monkeypatch.setattr(metrics_panel, "EVENTS_PATH", tmp_path / "yok-events.jsonl")
     run = e2e.Run(tmp_path, "hızlı")

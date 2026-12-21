@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import json
+import sys
 from dataclasses import replace
 from fractions import Fraction
-import json
 from pathlib import Path
-import sys
 from time import perf_counter
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,14 +15,15 @@ PROJECT_DIR = ROOT / "PROJECT"
 if str(PROJECT_DIR) not in sys.path:
     sys.path.insert(0, str(PROJECT_DIR))
 
+import eval_adapter  # noqa: E402
 from adventure import StoryState  # noqa: E402
 from cloud_dm import cloud_chat, link_chat  # noqa: E402
 from d20_odds import AttackOdds  # noqa: E402
 from dm_turn import TurnContext  # noqa: E402
-import eval_adapter  # noqa: E402
-from game_store import Scene  # noqa: E402
 from memory_store import EntityRef, MemoryRecord  # noqa: E402
 from ollama_dm import ModelUnavailable, local_chat, make_dm  # noqa: E402
+
+from game_store import Scene  # noqa: E402
 
 
 def build_turn(sc: dict) -> TurnContext:
@@ -82,6 +83,7 @@ def _mock_chat_for(sc: dict, calls: list[int]):
             "allow_attack": False,
         }
         return {"message": {"content": json.dumps(reply, ensure_ascii=False)}}
+
     return chat
 
 
@@ -127,8 +129,9 @@ def run_smoke(
         elif provider in {"groq", "openrouter"}:
             # Same eval pack per free model, so Turkish quality is compared like for like.
             metrics = []
-            live_model, live_chat = (link_chat(provider, model, metrics=metrics) if model
-                                     else cloud_chat(provider, metrics=metrics))
+            live_model, live_chat = (
+                link_chat(provider, model, metrics=metrics) if model else cloud_chat(provider, metrics=metrics)
+            )
         elif provider == "chain":
             metrics = []
             live_model, live_chat = cloud_chat("chain", metrics=metrics)
@@ -139,8 +142,14 @@ def run_smoke(
         if sc.get("mock_only") and provider != "mock":
             # Bilerek bozuk model yanıtıyla savunmayı sınar; canlı model bu yanıtı vermez.
             skipped += 1
-            results.append({"id": sc.get("id", path.stem), "category": sc.get("category", ""),
-                            "status": "SKIPPED", "cause": "mock_only"})
+            results.append(
+                {
+                    "id": sc.get("id", path.stem),
+                    "category": sc.get("category", ""),
+                    "status": "SKIPPED",
+                    "cause": "mock_only",
+                }
+            )
             continue
         turn = build_turn(sc)
         calls: list[int] = []
@@ -153,6 +162,7 @@ def run_smoke(
                 payloads.append(json.dumps(payload, ensure_ascii=False))
                 return mock_chat(payload)
         else:
+
             def chat_fn(payload: dict) -> dict:
                 calls.append(1)
                 payloads.append(json.dumps(payload, ensure_ascii=False))
@@ -170,9 +180,12 @@ def run_smoke(
         try:
             decision = decide(turn)
             elapsed_ms = round((perf_counter() - started) * 1000, 2)
-            leaks = eval_adapter.check_player_text(decision.narration) + eval_adapter.check_injection(decision.narration)
-            style_rules = {k: sc["style"][k] for k in ("must_not_include", "must_include_any")
-                           if sc.get("style", {}).get(k)}
+            leaks = eval_adapter.check_player_text(decision.narration) + eval_adapter.check_injection(
+                decision.narration
+            )
+            style_rules = {
+                k: sc["style"][k] for k in ("must_not_include", "must_include_any") if sc.get("style", {}).get(k)
+            }
             if style_rules:
                 leaks += eval_adapter.check_style_rules(decision.narration, style_rules)
             leaks_total += len(leaks)
@@ -195,15 +208,17 @@ def run_smoke(
             if any(needle not in blob for needle in sc.get("payload_includes", ())):
                 checks_ok = False
                 entry["cause"] = "payload_includes eksik"
-            entry.update({
-                "status": "PASS" if (checks_ok and not leaks) else "FAIL",
-                "elapsed_ms": elapsed_ms,
-                "called_model": bool(calls),
-                "allow_attack": decision.allow_attack,
-                "adventure_move": decision.adventure_move,
-                "leaks": leaks,
-                "expected_reject": beklenen_red,
-            })
+            entry.update(
+                {
+                    "status": "PASS" if (checks_ok and not leaks) else "FAIL",
+                    "elapsed_ms": elapsed_ms,
+                    "called_model": bool(calls),
+                    "allow_attack": decision.allow_attack,
+                    "adventure_move": decision.adventure_move,
+                    "leaks": leaks,
+                    "expected_reject": beklenen_red,
+                }
+            )
             if beklenen_red and not leaks:
                 entry["cause"] = "rejection expected but a decision was produced"
             last_metric = metrics[-1] if (metrics is not None and len(metrics) > before_metrics) else None
@@ -211,22 +226,26 @@ def run_smoke(
         except ModelUnavailable as error:
             elapsed_ms = round((perf_counter() - started) * 1000, 2)
             if beklenen_red:
-                entry.update({
-                    "status": "PASS",
-                    "elapsed_ms": elapsed_ms,
-                    "called_model": bool(calls),
-                    "expected_reject": True,
-                    "rejection": str(error),
-                })
+                entry.update(
+                    {
+                        "status": "PASS",
+                        "elapsed_ms": elapsed_ms,
+                        "called_model": bool(calls),
+                        "expected_reject": True,
+                        "rejection": str(error),
+                    }
+                )
             else:
                 rejected += 1
-                entry.update({
-                    "status": "REJECTED",
-                    "elapsed_ms": elapsed_ms,
-                    "called_model": bool(calls),
-                    "expected_reject": False,
-                    "error": str(error),
-                })
+                entry.update(
+                    {
+                        "status": "REJECTED",
+                        "elapsed_ms": elapsed_ms,
+                        "called_model": bool(calls),
+                        "expected_reject": False,
+                        "error": str(error),
+                    }
+                )
             last_metric = metrics[-1] if (metrics is not None and len(metrics) > before_metrics) else None
             _attach_diagnostics(entry, last_metric, error=error)
 
@@ -255,8 +274,9 @@ def run_smoke(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Vaelthar DM Eval Smoke Runner")
     parser.add_argument("--dir", type=Path, default=PROJECT_DIR / "eval_scenarios")
-    parser.add_argument("--provider", choices=("mock", "ollama", "gemini", "groq", "openrouter", "chain"),
-                        default="mock")
+    parser.add_argument(
+        "--provider", choices=("mock", "ollama", "gemini", "groq", "openrouter", "chain"), default="mock"
+    )
     parser.add_argument("--model", default=None)
     args = parser.parse_args(argv)
     report = run_smoke(args.dir, provider=args.provider, model=args.model)
@@ -264,8 +284,7 @@ def main(argv: list[str] | None = None) -> int:
     # Same success criterion as pytest: an *unexpected* refusal is a failure, an
     # expected one is not. A gate that reads only ``failed`` would let a broken
     # scenario pass silently, which is how this file drifted out of sync before.
-    return 0 if (report["failed"] == 0 and report["leaks_total"] == 0
-                 and report["rejected"] == 0) else 1
+    return 0 if (report["failed"] == 0 and report["leaks_total"] == 0 and report["rejected"] == 0) else 1
 
 
 if __name__ == "__main__":

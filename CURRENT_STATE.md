@@ -19,6 +19,7 @@ Bu dosya projenin tek yetkili operasyonel durum kaydıdır. Tarihsel ayrıntıla
 - **Metrik paneli + golden conversation (21.12):** `tools/metrics_panel.py` (p50/p95, yedek/audit/tekrar/hata oranları, kırmızı eşik; yerel HTML, yalnız DM) ve `PROJECT/eval_golden/GC-001..020` (`tools/golden_conversations.py`, sahte model, her CI'da pytest). `tools/e2e_play.py` puan kartına "Golden konuşmalar" ve "Metrikler" kategorileri eklendi. Gerçek prova kaydıyla panel ve gerçek modelle golden (`--live`) henüz koşulmadı.
 
 - **Oyuncu verisi dışa aktarma/silme (21.12):** `PROJECT/player_data.py`, `PROJECT/PLAYER_DATA.md`; lobi ve masadaki "Verilerim" düğmesi. Gerçek Chromium e2e (`--only data`) geçti; gerçek iki cihazla ve gerçek oyuncuyla denenmedi. Yedek geri yükleme provası ayrı iş.
+- **Kod envanteri + linter (21.12):** `docs/KOD-ENVANTERI.md`, `ruff.toml`, `eslint.config.mjs`, CI "Lint" işi; `room_models.py` ayrıldı. Python dosyası değişince `python tools/build_world_pack.py` gerekir.
 
 ## Açık Blokajlar ve Doğrulanmamış Alanlar
 

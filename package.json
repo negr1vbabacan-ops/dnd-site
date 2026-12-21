@@ -1,0 +1,13 @@
+{
+  "name": "vaelthar-dev-tools",
+  "private": true,
+  "description": "Yalnız geliştirme araçları (JS lint). Oyun sunucusu Python; bu paket çalışma zamanında kullanılmaz.",
+  "scripts": {
+    "lint:js": "eslint PROJECT/*.js PROJECT/tests/*.cjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "eslint": "^9.39.0",
+    "globals": "^16.5.0"
+  }
+}

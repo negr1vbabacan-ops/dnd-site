@@ -1,9 +1,9 @@
 """20 golden conversation: sabit olay akışı + beklenen DM özellikleri (hızlı, sahte model)."""
+
 import copy
 
-import pytest
-
 import golden_conversations as golden
+import pytest
 
 CONVERSATIONS = golden.load_conversations()
 
@@ -34,13 +34,21 @@ def test_menu_in_final_answer_is_caught():
     result = golden.run_conversation(conv)
     assert result["status"] == "FAIL"
     # Hat menüyü kendisi reddeder (model hatası ya da şablon); ikisi de ihlal sayılır.
-    assert any(("menu" in issue or "sablon" in issue or "model-hatasi" in issue) for step in result["steps"] for issue in step["issues"])
+    assert any(
+        ("menu" in issue or "sablon" in issue or "model-hatasi" in issue)
+        for step in result["steps"]
+        for issue in step["issues"]
+    )
 
 
 def test_unexpected_template_fallback_is_a_failure():
     conv = by_id("GC-001")
-    conv["steps"][0]["model_reply"] = {"narration": "Haydut on iki hasar verecek.", "intent": "action",
-                                        "target_id": None, "allow_attack": False}
+    conv["steps"][0]["model_reply"] = {
+        "narration": "Haydut on iki hasar verecek.",
+        "intent": "action",
+        "target_id": None,
+        "allow_attack": False,
+    }
     conv["steps"][0]["expect"] = {"audit_retry": True}
     result = golden.run_conversation(conv)
     assert result["status"] == "FAIL"

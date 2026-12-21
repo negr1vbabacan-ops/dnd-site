@@ -5,24 +5,25 @@ disabled by a configuration flag, cancelled by a 1.3 s timeout and rejected by t
 WAV validator (Fish streams a placeholder chunk size). These tests pin the order and
 the measured Fish behaviour without any live request.
 """
+
 import json
 import os
+import unittest
+from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
-from unittest.mock import AsyncMock, patch
-from datetime import datetime, timezone
 from time import monotonic
-
-import httpx
-from fastapi.testclient import TestClient
+from unittest.mock import AsyncMock, patch
 
 import fish_voice
+import httpx
 from dm_turn import Decision
+from fastapi.testclient import TestClient
 from fish_voice import FishVoice
+from voice_output import playable_wav, voice_presets
+
 from game_store import GameStore
 from room_app import create_app
-from voice_output import playable_wav, voice_presets
 
 WAV = (Path(__file__).resolve().parents[1] / "audio" / "dm.wav").read_bytes()
 CONFIG = {"GEMINI_API_KEY": "fixture", "VAELTHAR_CHARON": "yes", "VAELTHAR_FREE_TIER": "gemini"}
@@ -34,7 +35,7 @@ def streamed(wav: bytes) -> bytes:
     body = bytearray(wav)
     body[4:8] = b"\x24\xff\xff\xff"
     start = body.index(b"data") + 4
-    body[start:start + 4] = b"\x00\xff\xff\xff"
+    body[start : start + 4] = b"\x00\xff\xff\xff"
     return bytes(body)
 
 
@@ -64,17 +65,22 @@ def narration_url(client, text):
 
 class FallbackChainTests(unittest.TestCase):
     def test_gemini_quota_falls_to_fish_and_never_to_the_local_voice(self):
-        quota = httpx.HTTPStatusError("quota", request=httpx.Request("POST", "https://test.invalid"),
-                                      response=httpx.Response(429, request=httpx.Request("POST", "https://test.invalid")))
+        quota = httpx.HTTPStatusError(
+            "quota",
+            request=httpx.Request("POST", "https://test.invalid"),
+            response=httpx.Response(429, request=httpx.Request("POST", "https://test.invalid")),
+        )
         with TemporaryDirectory() as tmp, patch.dict(os.environ, {**CONFIG, **FISH}, clear=True):
             app = create_app(GameStore(Path(tmp) / "room.db"), {"onur": "lead", "guest": "side"}, decide=Narration())
             with TestClient(app, base_url="http://localhost") as client:
                 open_room(tmp, client)
                 first = narration_url(client, "İlk bakış.")
                 second = narration_url(client, "İkinci bakış.")
-                with patch.object(httpx.AsyncClient, "post", AsyncMock(side_effect=quota)) as gemini, \
-                     patch("fish_voice.FishVoice.synthesize", AsyncMock(return_value=WAV)) as fish, \
-                     patch("room_app.speak_turkish", AsyncMock(return_value=WAV)) as local:
+                with (
+                    patch.object(httpx.AsyncClient, "post", AsyncMock(side_effect=quota)) as gemini,
+                    patch("fish_voice.FishVoice.synthesize", AsyncMock(return_value=WAV)) as fish,
+                    patch("room_app.speak_turkish", AsyncMock(return_value=WAV)) as local,
+                ):
                     self.assertEqual(client.get(first).status_code, 200)
                     one = client.get(first)
                     self.assertEqual(one.headers["x-voice-provider"], "fish")
@@ -93,19 +99,24 @@ class FallbackChainTests(unittest.TestCase):
         # The chain was gated on scene_id == "alley", so "ÖZEL SAHNE · YALNIZ SEN" skipped
         # Gemini and Fish and spoke with the local Windows voice (Microsoft Tolga).
         with TemporaryDirectory() as tmp, patch.dict(os.environ, {**CONFIG, **FISH}, clear=True):
-            app = create_app(GameStore(Path(tmp) / "room.db"), {"onur": "lead", "guest": "side"},
-                             decide=Narration())
+            app = create_app(GameStore(Path(tmp) / "room.db"), {"onur": "lead", "guest": "side"}, decide=Narration())
             with TestClient(app, base_url="http://localhost") as client:
                 open_room(tmp, client)
-                client.post("/api/scenes/secret/table", json={
-                    "text": "beni duyuyorsan merhaba de", "spoken": True, "request_key": "secret-1",
-                }).raise_for_status()
-                scene = next(item for item in client.get("/api/state").json()["scenes"]
-                             if item["id"] == "secret")
+                client.post(
+                    "/api/scenes/secret/table",
+                    json={
+                        "text": "beni duyuyorsan merhaba de",
+                        "spoken": True,
+                        "request_key": "secret-1",
+                    },
+                ).raise_for_status()
+                scene = next(item for item in client.get("/api/state").json()["scenes"] if item["id"] == "secret")
                 url = f"/api/scenes/secret/narration/{scene['messages'][-1]['id']}.wav"
-                with patch("gemini_voice.GeminiVoice.synthesize", AsyncMock(return_value=WAV)) as gemini, \
-                     patch("fish_voice.FishVoice.synthesize", AsyncMock(return_value=None)) as fish, \
-                     patch("room_app.speak_turkish", AsyncMock(return_value=WAV)) as local:
+                with (
+                    patch("gemini_voice.GeminiVoice.synthesize", AsyncMock(return_value=WAV)) as gemini,
+                    patch("fish_voice.FishVoice.synthesize", AsyncMock(return_value=None)) as fish,
+                    patch("room_app.speak_turkish", AsyncMock(return_value=WAV)) as local,
+                ):
                     result = client.get(url)
                     self.assertEqual(result.status_code, 200)
                     self.assertEqual(result.headers["x-voice-provider"], "charon")
@@ -119,9 +130,11 @@ class FallbackChainTests(unittest.TestCase):
             with TestClient(app, base_url="http://localhost") as client:
                 open_room(tmp, client)
                 url = narration_url(client, "Bakış.")
-                with patch.object(httpx.AsyncClient, "post", AsyncMock(side_effect=TimeoutError())), \
-                     patch("fish_voice.FishVoice.synthesize", AsyncMock(return_value=None)) as fish, \
-                     patch("room_app.speak_turkish", AsyncMock(return_value=WAV)) as local:
+                with (
+                    patch.object(httpx.AsyncClient, "post", AsyncMock(side_effect=TimeoutError())),
+                    patch("fish_voice.FishVoice.synthesize", AsyncMock(return_value=None)) as fish,
+                    patch("room_app.speak_turkish", AsyncMock(return_value=WAV)) as local,
+                ):
                     result = client.get(url)
                     self.assertEqual(result.headers["x-voice-provider"], "local")
                     self.assertEqual(result.content, WAV)
@@ -134,9 +147,12 @@ class FishCooldownTests(unittest.IsolatedAsyncioTestCase):
 
     async def pause_after(self, error):
         voice = FishVoice()
-        with patch.dict(os.environ, FISH, clear=True), patch("fish_voice.datetime") as now, \
-             patch.object(FishVoice, "_request", AsyncMock(side_effect=error)):
-            now.now.return_value = datetime(2026, 12, 14, tzinfo=timezone.utc)
+        with (
+            patch.dict(os.environ, FISH, clear=True),
+            patch("fish_voice.datetime") as now,
+            patch.object(FishVoice, "_request", AsyncMock(side_effect=error)),
+        ):
+            now.now.return_value = datetime(2026, 12, 14, tzinfo=UTC)
             started = monotonic()
             self.assertIsNone(await voice.synthesize((("dm", "Su yükseliyor."),)))
         return voice.retry_after - started
@@ -147,20 +163,29 @@ class FishCooldownTests(unittest.IsolatedAsyncioTestCase):
         self.assertLessEqual(pause, fish_voice.TRANSIENT_COOLDOWN + 0.5)
 
     async def test_a_server_error_is_transient_too(self):
-        error = httpx.HTTPStatusError("boom", request=httpx.Request("POST", "https://test.invalid"),
-                                      response=httpx.Response(503, request=httpx.Request("POST", "https://test.invalid")))
+        error = httpx.HTTPStatusError(
+            "boom",
+            request=httpx.Request("POST", "https://test.invalid"),
+            response=httpx.Response(503, request=httpx.Request("POST", "https://test.invalid")),
+        )
         pause = await self.pause_after(error)
         self.assertLessEqual(pause, fish_voice.TRANSIENT_COOLDOWN + 0.5)
 
     async def test_a_quota_answer_pauses_for_the_quota_window(self):
-        error = httpx.HTTPStatusError("quota", request=httpx.Request("POST", "https://test.invalid"),
-                                      response=httpx.Response(429, request=httpx.Request("POST", "https://test.invalid")))
+        error = httpx.HTTPStatusError(
+            "quota",
+            request=httpx.Request("POST", "https://test.invalid"),
+            response=httpx.Response(429, request=httpx.Request("POST", "https://test.invalid")),
+        )
         pause = await self.pause_after(error)
         self.assertGreaterEqual(pause, fish_voice.QUOTA_COOLDOWN - 0.5)
 
     async def test_a_rejected_request_keeps_the_long_pause(self):
-        error = httpx.HTTPStatusError("bad", request=httpx.Request("POST", "https://test.invalid"),
-                                      response=httpx.Response(400, request=httpx.Request("POST", "https://test.invalid")))
+        error = httpx.HTTPStatusError(
+            "bad",
+            request=httpx.Request("POST", "https://test.invalid"),
+            response=httpx.Response(400, request=httpx.Request("POST", "https://test.invalid")),
+        )
         pause = await self.pause_after(error)
         self.assertGreaterEqual(pause, fish_voice.FAILURE_COOLDOWN - 0.5)
 
@@ -178,9 +203,12 @@ class FishAdapterTests(unittest.IsolatedAsyncioTestCase):
         def client(**kwargs):
             return actual(transport=httpx.MockTransport(handle), **kwargs)
 
-        with patch.dict(os.environ, FISH, clear=True), patch("fish_voice.datetime") as now, \
-             patch("fish_voice.httpx.AsyncClient", side_effect=client):
-            now.now.return_value = datetime(2026, 12, 14, tzinfo=timezone.utc)
+        with (
+            patch.dict(os.environ, FISH, clear=True),
+            patch("fish_voice.datetime") as now,
+            patch("fish_voice.httpx.AsyncClient", side_effect=client),
+        ):
+            now.now.return_value = datetime(2026, 12, 14, tzinfo=UTC)
             audio = await FishVoice().synthesize((("dm", "Su yükseliyor."),))
         self.assertTrue(audio and audio.startswith(b"RIFF"))
         self.assertEqual(seen[0].headers["model"], "s3-pro-free")
@@ -196,12 +224,16 @@ class FishAdapterTests(unittest.IsolatedAsyncioTestCase):
         actual = httpx.AsyncClient
 
         def client(**kwargs):
-            return actual(transport=httpx.MockTransport(lambda request: httpx.Response(200, content=PLACEHOLDER)),
-                          **kwargs)
+            return actual(
+                transport=httpx.MockTransport(lambda request: httpx.Response(200, content=PLACEHOLDER)), **kwargs
+            )
 
-        with patch.dict(os.environ, FISH, clear=True), patch("fish_voice.datetime") as now, \
-             patch("fish_voice.httpx.AsyncClient", side_effect=client):
-            now.now.return_value = datetime(2026, 12, 14, tzinfo=timezone.utc)
+        with (
+            patch.dict(os.environ, FISH, clear=True),
+            patch("fish_voice.datetime") as now,
+            patch("fish_voice.httpx.AsyncClient", side_effect=client),
+        ):
+            now.now.return_value = datetime(2026, 12, 14, tzinfo=UTC)
             audio = await FishVoice().synthesize((("dm", "Su yükseliyor."),))
         self.assertTrue(playable_wav(audio))
         self.assertEqual(len(audio), len(PLACEHOLDER))
@@ -218,10 +250,12 @@ class FishAdapterTests(unittest.IsolatedAsyncioTestCase):
         def client(**kwargs):
             return actual(transport=httpx.MockTransport(handle), **kwargs)
 
-        with patch.dict(os.environ, {**FISH, "FISH_AUDIO_VOICE_IDS": json.dumps({"dm": "not-a-model-id"})},
-                        clear=True), patch("fish_voice.datetime") as now, \
-             patch("fish_voice.httpx.AsyncClient", side_effect=client):
-            now.now.return_value = datetime(2026, 12, 14, tzinfo=timezone.utc)
+        with (
+            patch.dict(os.environ, {**FISH, "FISH_AUDIO_VOICE_IDS": json.dumps({"dm": "not-a-model-id"})}, clear=True),
+            patch("fish_voice.datetime") as now,
+            patch("fish_voice.httpx.AsyncClient", side_effect=client),
+        ):
+            now.now.return_value = datetime(2026, 12, 14, tzinfo=UTC)
             audio = await FishVoice().synthesize((("dm", "Su yükseliyor."),))
         self.assertTrue(playable_wav(audio))
         self.assertNotIn("reference_id", json.loads(seen[0].content))

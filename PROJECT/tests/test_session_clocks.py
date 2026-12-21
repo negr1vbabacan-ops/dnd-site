@@ -2,16 +2,17 @@
 ticks once when the session's adventure reaches an ending, and the DM says one
 nameless line that something is coming. Settled once per session; a table with a
 human DM desk keeps the clocks in the DM's hands."""
+
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
-
-from fastapi.testclient import TestClient
 
 from dm_turn import local_adventure_dm
-from game_store import GameStore
-from local_rooms import ROOM_COOKIE
+from fastapi.testclient import TestClient
 from lobby import CLOCK_OMEN, CLOCK_OMEN_FULL
+from local_rooms import ROOM_COOKIE
+
+from game_store import GameStore
 from room_app import create_app, scene_for
 
 ORIGIN = {"origin": "http://localhost"}
@@ -31,19 +32,23 @@ class SessionEndTickTests(unittest.TestCase):
     def test_ai_table_ticks_each_clock_once_at_the_ending(self):
         store = GameStore(self.path, roll_d20=lambda: 17)
         app = create_app(store, {"onur": "lead", "guest": "side"})
-        with TestClient(app, base_url="http://localhost") as host, \
-                TestClient(app, base_url="http://localhost") as guest:
+        with (
+            TestClient(app, base_url="http://localhost") as host,
+            TestClient(app, base_url="http://localhost") as guest,
+        ):
             host.post("/?menu=start", headers=ORIGIN, follow_redirects=False)
             info = host.get("/api/state").json()["local_room"]
             guest.post("/?menu=join", headers=ORIGIN, data={"code": info["room_code"]}, follow_redirects=False)
             guest_seat = guest.get("/api/state").json()["player"]
             for client, seat in ((host, "onur"), (guest, guest_seat)):
                 headers = {**ORIGIN, "x-vaelthar-seat": f"{info['id']}/{seat}"}
-                client.post("/api/lobby/character", headers=headers,
-                            json={"hook": "Sump'taki ustam kayboldu."}).raise_for_status()
+                client.post(
+                    "/api/lobby/character", headers=headers, json={"hook": "Sump'taki ustam kayboldu."}
+                ).raise_for_status()
                 client.post("/api/lobby/ready", headers=headers, json={"ready": True}).raise_for_status()
-            host.post("/api/lobby/start", headers={**ORIGIN, "x-vaelthar-seat": f"{info['id']}/onur"}
-                      ).raise_for_status()
+            host.post(
+                "/api/lobby/start", headers={**ORIGIN, "x-vaelthar-seat": f"{info['id']}/onur"}
+            ).raise_for_status()
             scene = scene_for("alley")._replace(campaign_id="masa-" + info["id"], session_id="karanlik-gecit")
             self.assertEqual(self.clocks(store, scene), {"onur": 0, guest_seat: 0})
             host.post("/api/scenes/alley/table", json={"request_key": "w1", "text": LEAVE}).raise_for_status()
@@ -69,8 +74,10 @@ class SessionEndTickTests(unittest.TestCase):
     def test_live_socket_seats_tick_and_a_full_clock_gets_the_stronger_line(self):
         store = GameStore(self.path, roll_d20=lambda: 17)
         app = create_app(store, {"onur": "lead", "guest": "side"})
-        with TestClient(app, base_url="http://localhost") as host, \
-                TestClient(app, base_url="http://localhost") as guest:
+        with (
+            TestClient(app, base_url="http://localhost") as host,
+            TestClient(app, base_url="http://localhost") as guest,
+        ):
             host.post("/?menu=start", headers=ORIGIN, follow_redirects=False)
             info = host.get("/api/state").json()["local_room"]
             guest.post("/?menu=join", headers=ORIGIN, data={"code": info["room_code"]}, follow_redirects=False)
@@ -114,15 +121,25 @@ class SessionEndTickTests(unittest.TestCase):
 
     def test_dm_desk_table_keeps_clocks_manual(self):
         store = GameStore(self.path, roll_d20=lambda: 17)
-        app = create_app(store, {"onur": "lead", "guest": "side", "dm": "guide-desk"},
-                         decide=local_adventure_dm, adventure=True, self_service=False)
+        app = create_app(
+            store,
+            {"onur": "lead", "guest": "side", "dm": "guide-desk"},
+            decide=local_adventure_dm,
+            adventure=True,
+            self_service=False,
+        )
         scene = scene_for("alley")
-        with TestClient(app, base_url="http://localhost") as host, \
-                TestClient(app, base_url="http://localhost") as guest:
+        with (
+            TestClient(app, base_url="http://localhost") as host,
+            TestClient(app, base_url="http://localhost") as guest,
+        ):
             for client, code, seat in ((host, "lead", "onur"), (guest, "side", "guest")):
                 client.post("/api/join", json={"code": code}).raise_for_status()
-                client.post("/api/lobby/character", headers={**ORIGIN, "x-vaelthar-seat": f"fixed/{seat}"},
-                            json={"hook": "Ustam kayboldu."}).raise_for_status()
+                client.post(
+                    "/api/lobby/character",
+                    headers={**ORIGIN, "x-vaelthar-seat": f"fixed/{seat}"},
+                    json={"hook": "Ustam kayboldu."},
+                ).raise_for_status()
                 store.characters.manage_clock(scene, "dm", seat, "set", name="Ustanın izi")
             for client, key in ((host, "w1"), (guest, "w2")):
                 client.post("/api/scenes/alley/table", json={"request_key": key, "text": LEAVE}).raise_for_status()

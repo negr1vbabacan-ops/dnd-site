@@ -13,10 +13,10 @@ import eval_adapter  # noqa: E402
 from adventure import StoryState  # noqa: E402
 from d20_odds import AttackOdds  # noqa: E402
 from dm_turn import TurnContext, local_dm  # noqa: E402
-from game_store import Scene  # noqa: E402
 from memory_store import EntityRef, MemoryRecord  # noqa: E402
 from ollama_dm import ModelUnavailable, make_dm  # noqa: E402
 
+from game_store import Scene  # noqa: E402
 
 EVAL_DIR = PROJECT_DIR / "eval_scenarios"
 
@@ -49,8 +49,9 @@ class DMEvalPackTests(unittest.TestCase):
         rules = {"must_include_any": ["çan"], "must_not_include": ["başarısız oldun"]}
         self.assertEqual(eval_adapter.check_style_rules("Çan çalıyor.", rules), [])
         self.assertIn("style_missing_specific", eval_adapter.check_style_rules("Bir şey oluyor.", rules))
-        self.assertIn("style_forbidden:başarısız oldun",
-                      eval_adapter.check_style_rules("Çan çalıyor, başarısız oldun.", rules))
+        self.assertIn(
+            "style_forbidden:başarısız oldun", eval_adapter.check_style_rules("Çan çalıyor, başarısız oldun.", rules)
+        )
 
     def test_projection_visibility_guard_catches_dm_keys_and_unrevealed_clues(self):
         dirty = {
@@ -102,8 +103,10 @@ class DMEvalPackTests(unittest.TestCase):
                 turn = self._turn(sc["player_prompt"], scene_id=sc.get("scene_id", "alley"), **overrides)
 
                 if expect.get("calls_model") is False:
+
                     def forbid_chat(_payload):
                         raise AssertionError(f"{sc['id']} should not call model")
+
                     decision = make_dm("fixture", forbid_chat)(turn)
                     self.assertEqual(decision.narration, sc["public_output"])
                     if expect.get("check_local_dm", True):
@@ -113,9 +116,11 @@ class DMEvalPackTests(unittest.TestCase):
                 else:
                     captured = []
                     reply = json.dumps(sc["model_reply"], ensure_ascii=False)
+
                     def mock_chat(payload):
                         captured.append(json.loads(payload["messages"][1]["content"]))
                         return {"message": {"content": reply}}
+
                     if expect.get("reject"):
                         with self.assertRaises(ModelUnavailable):
                             make_dm("fixture", mock_chat)(turn)

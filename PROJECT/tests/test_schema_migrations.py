@@ -1,14 +1,15 @@
 """3.4: şema sürümü ve göç zinciri kampanya verisini korur."""
 
-from contextlib import closing
 import json
-from pathlib import Path
 import sqlite3
-from tempfile import TemporaryDirectory
 import unittest
+from contextlib import closing
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import schema
 import session_survey
+
 from game_store import GameStore, Scene
 
 SCENE = Scene("vaelthar", "ashes", "session-1", "alley")
@@ -59,8 +60,15 @@ class SchemaMigrationTests(unittest.TestCase):
         with closing(sqlite3.connect(self.path)) as db:
             tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         # Anket JSONL'dedir; oturum arası, sihirbaz, Session 0 ve lobi tabloları dosyada.
-        for table in ("downtime_choices", "character_backstories", "rules_characters",
-                      "rules_score_rolls", "decisions", "table_lobby", "local_room_members"):
+        for table in (
+            "downtime_choices",
+            "character_backstories",
+            "rules_characters",
+            "rules_score_rolls",
+            "decisions",
+            "table_lobby",
+            "local_room_members",
+        ):
             self.assertIn(table, tables)
 
     def test_legacy_unversioned_file_keeps_rows_and_gains_columns(self):
@@ -71,19 +79,29 @@ class SchemaMigrationTests(unittest.TestCase):
         self.assertTrue({"story", "traits", "npc_bond_name"} <= _columns(self.path, "character_backstories"))
         self.assertTrue({"detail", "narrated"} <= _columns(self.path, "downtime_choices"))
         with closing(sqlite3.connect(self.path)) as db:
-            self.assertEqual(db.execute("SELECT hook, secret FROM character_backstories").fetchall(),
-                             [("Kayıp kardeş", "DM-only")])
-            self.assertEqual(db.execute("SELECT activity, narrated FROM downtime_choices").fetchall(),
-                             [("carousing", 0)])
-            self.assertEqual(json.loads(db.execute("SELECT data FROM rules_characters").fetchone()[0]),
-                             {"name": "Draskeld"})
+            self.assertEqual(
+                db.execute("SELECT hook, secret FROM character_backstories").fetchall(), [("Kayıp kardeş", "DM-only")]
+            )
+            self.assertEqual(
+                db.execute("SELECT activity, narrated FROM downtime_choices").fetchall(), [("carousing", 0)]
+            )
+            self.assertEqual(
+                json.loads(db.execute("SELECT data FROM rules_characters").fetchone()[0]), {"name": "Draskeld"}
+            )
         # Hiçbir yedek alınmadı: sürümsüz dosyada taban adımı yalnız ekler.
         self.assertFalse((self.dir / schema.BACKUP_DIR_NAME).exists())
 
     def test_reopening_is_a_no_op_and_keeps_game_state(self):
         store = GameStore(self.path, roll_d20=lambda: 17)
-        store.create_scene(SCENE, visible_to=("onur", "guest"), active_player="onur", hp=8,
-                           armor_class=15, attack_modifier=3, damage_on_hit=4)
+        store.create_scene(
+            SCENE,
+            visible_to=("onur", "guest"),
+            active_player="onur",
+            hp=8,
+            armor_class=15,
+            attack_modifier=3,
+            damage_on_hit=4,
+        )
         store.attack(SCENE, "onur", "first")
         again = GameStore(self.path)
         self.assertEqual(again.schema_versions, (schema.SCHEMA_VERSION, schema.SCHEMA_VERSION))
@@ -128,8 +146,7 @@ class SchemaMigrationTests(unittest.TestCase):
             db.execute("ALTER TABLE downtime_choices ADD COLUMN half_done TEXT")
             raise RuntimeError("göç yarıda kaldı")
 
-        with closing(sqlite3.connect(self.path, isolation_level=None)) as db, \
-                self.assertRaises(RuntimeError):
+        with closing(sqlite3.connect(self.path, isolation_level=None)) as db, self.assertRaises(RuntimeError):
             schema.migrate(db, path=self.path, migrations=[*schema.MIGRATIONS, v2])
         self.assertEqual(_version(self.path), schema.SCHEMA_VERSION)
         self.assertNotIn("half_done", _columns(self.path, "downtime_choices"))
@@ -141,8 +158,7 @@ class SurveyFormatTests(unittest.TestCase):
             path = Path(directory) / "surveys.jsonl"
             log = session_survey.SurveyLog(path)
             answer = {"scores": {key: 4 for key in session_survey.KEYS}, "come_back": "yes"}
-            row = log.submit(run="r", room="m", session="s1", seat="onur", name=None,
-                             answer=answer, ending=True)
+            row = log.submit(run="r", room="m", session="s1", seat="onur", name=None, answer=answer, ending=True)
             self.assertEqual(row["format"], session_survey.ROW_FORMAT)
             legacy = {key: value for key, value in row.items() if key != "format"} | {"seat": "guest"}
             future = row | {"seat": "x", "format": session_survey.ROW_FORMAT + 1}

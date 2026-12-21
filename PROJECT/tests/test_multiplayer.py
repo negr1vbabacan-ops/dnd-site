@@ -15,16 +15,17 @@ Coverage map (task VAELTHAR-MULTIPLAYER-003):
     D. arayüz/veri   four seats in the party + initiative, per-seat characters,
                      a two-seat room widened to four keeps its rows
 """
+
+import unittest
 from contextlib import ExitStack
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 
 from fastapi.testclient import TestClient
+from local_rooms import ROOM_COOKIE
 
 import seats as seat_model
 from game_store import GameStore
-from local_rooms import ROOM_COOKIE
 from room_app import create_app, scene_for
 
 ORIGIN = {"origin": "http://localhost"}
@@ -38,8 +39,9 @@ class Table:
         directory = TemporaryDirectory()
         case.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "room.sqlite"
-        self.app = create_app(GameStore(self.path, roll_d20=lambda: 17),
-                              {"onur": "lead", "guest": "peer"}, decide=decide)
+        self.app = create_app(
+            GameStore(self.path, roll_d20=lambda: 17), {"onur": "lead", "guest": "peer"}, decide=decide
+        )
         # Every client keeps the app's lifespan open: the websocket fan-out schedules
         # on the loop the lifespan created, and a request-scoped loop would be dead.
         self.stack = ExitStack()
@@ -56,8 +58,7 @@ class Table:
 
     def join(self, case, seat):
         client = self.stack.enter_context(TestClient(self.app, base_url="http://localhost"))
-        response = client.post("/?menu=join", headers=ORIGIN, data={"code": self.code(seat)},
-                               follow_redirects=False)
+        response = client.post("/?menu=join", headers=ORIGIN, data={"code": self.code(seat)}, follow_redirects=False)
         case.assertEqual(response.status_code, 303)
         case.assertEqual(response.headers["location"].split("?")[0], "/")
         self.clients[seat] = client
@@ -97,12 +98,33 @@ class SeatSessionTests(unittest.TestCase):
     def test_each_seat_keeps_its_own_character(self):
         for seat in SEATS4[1:]:
             self.table.join(self, seat)
-        form = dict(name="Mira", species="human", archetype="wizard", background="sage",
-                    species_skill="insight", species_feat="magic_initiate_druid", class_skill_1="investigation", class_skill_2="religion",
-                    mi_wizard_cantrip_1="light", mi_wizard_cantrip_2="mage_hand", mi_wizard_spell="shield", mi_wizard_ability="int",
-                    mi_druid_cantrip_1="druidcraft", mi_druid_cantrip_2="guidance", mi_druid_spell="goodberry", mi_druid_ability="wis",
-                    equipment="staff", boost="int", minor="con",
-                    str="8", dex="14", con="13", int="15", wis="10", cha="12")
+        form = dict(
+            name="Mira",
+            species="human",
+            archetype="wizard",
+            background="sage",
+            species_skill="insight",
+            species_feat="magic_initiate_druid",
+            class_skill_1="investigation",
+            class_skill_2="religion",
+            mi_wizard_cantrip_1="light",
+            mi_wizard_cantrip_2="mage_hand",
+            mi_wizard_spell="shield",
+            mi_wizard_ability="int",
+            mi_druid_cantrip_1="druidcraft",
+            mi_druid_cantrip_2="guidance",
+            mi_druid_spell="goodberry",
+            mi_druid_ability="wis",
+            equipment="staff",
+            boost="int",
+            minor="con",
+            str="8",
+            dex="14",
+            con="13",
+            int="15",
+            wis="10",
+            cha="12",
+        )
         saved = self.table.clients["p3"].post("/", headers=ORIGIN, data=form, follow_redirects=False)
         self.assertEqual(saved.headers["location"], "/?character=saved")
         party = self.table.state_of("p4")["scenes"][0]["rules"]["party"]
@@ -119,8 +141,12 @@ class SeatSessionTests(unittest.TestCase):
         # nothing: it is not "queued", it gets no cookie and no seat.
         with TestClient(self.table.app, base_url="http://localhost") as extra:
             for code in ("p5", self.table.room["host_code"] + "-5", "x" * 24):
-                self.assertEqual(extra.post("/?menu=join", headers=ORIGIN, data={"code": code},
-                                            follow_redirects=False).headers["location"], "/?menu=invalid")
+                self.assertEqual(
+                    extra.post("/?menu=join", headers=ORIGIN, data={"code": code}, follow_redirects=False).headers[
+                        "location"
+                    ],
+                    "/?menu=invalid",
+                )
                 self.assertEqual(extra.post("/api/join", json={"code": code}).status_code, 401)
             self.assertNotIn(ROOM_COOKIE, extra.cookies)
             self.assertEqual(extra.get("/api/state").status_code, 401)
@@ -139,8 +165,9 @@ class SeatSessionTests(unittest.TestCase):
         # The room endpoint rejects an out-of-range width instead of clamping it.
         with TestClient(self.table.app, base_url="http://localhost") as client:
             for width in ("1", "5", "0", "-2", "four"):
-                location = client.post(f"/?menu=start&seats={width}", headers=ORIGIN,
-                                       follow_redirects=False).headers["location"]
+                location = client.post(f"/?menu=start&seats={width}", headers=ORIGIN, follow_redirects=False).headers[
+                    "location"
+                ]
                 self.assertEqual(location, "/?menu=invalid-seats")
 
     def test_a_seat_can_never_become_another_seat(self):
@@ -149,22 +176,23 @@ class SeatSessionTests(unittest.TestCase):
         p3 = self.table.clients["p3"]
         # 1. The seat header is a consistency check: naming another seat is refused.
         for other in ("onur", "guest", "p4"):
-            response = p3.post("/api/scenes/alley/table", json={"text": "Merhaba.", "request_key": "spoof"},
-                               headers={"X-Vaelthar-Seat": self.table.room["id"] + "/" + other})
+            response = p3.post(
+                "/api/scenes/alley/table",
+                json={"text": "Merhaba.", "request_key": "spoof"},
+                headers={"X-Vaelthar-Seat": self.table.room["id"] + "/" + other},
+            )
             self.assertEqual(response.status_code, 409)
         # 2. Another seat's cookie cannot be pasted into a fresh client either.
         with TestClient(self.table.app, base_url="http://localhost") as stranger:
             stranger.cookies.set(ROOM_COOKIE, "not-a-code")
             self.assertEqual(stranger.get("/api/state").status_code, 401)
         # 3. The seat id cannot be named in a request body (models forbid extras).
-        response = p3.post("/api/scenes/alley/table",
-                           json={"text": "Merhaba.", "request_key": "body", "seat": "onur"})
+        response = p3.post("/api/scenes/alley/table", json={"text": "Merhaba.", "request_key": "body", "seat": "onur"})
         self.assertEqual(response.status_code, 422)
 
     def test_leave_and_reconnect_are_separate_steps(self):
         p3 = self.table.join(self, "p3")
-        p3.post("/api/scenes/alley/table", json={"text": "Kapıya bakıyorum.", "request_key": "peek"}
-                ).raise_for_status()
+        p3.post("/api/scenes/alley/table", json={"text": "Kapıya bakıyorum.", "request_key": "peek"}).raise_for_status()
         before = self.table.state_of("p3")
         self.assertGreaterEqual(len(before["scenes"][0]["messages"]), 1)
         left = p3.post("/api/leave")
@@ -176,8 +204,10 @@ class SeatSessionTests(unittest.TestCase):
         self.table.join(self, "p3")
         after = self.table.state_of("p3")
         self.assertEqual(after["player"], "p3")
-        self.assertEqual([message["text"] for message in after["scenes"][0]["messages"]],
-                         [message["text"] for message in before["scenes"][0]["messages"]])
+        self.assertEqual(
+            [message["text"] for message in after["scenes"][0]["messages"]],
+            [message["text"] for message in before["scenes"][0]["messages"]],
+        )
         self.assertTrue([item for item in after["seats"] if item["id"] == "p3"][0]["present"])
 
 
@@ -218,23 +248,30 @@ class TwoSeatCompatibilityTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "room.sqlite"
             narrow = create_app(GameStore(path, roll_d20=lambda: 17), {"onur": "lead", "guest": "peer"})
-            with TestClient(narrow, base_url="http://localhost") as host, \
-                    TestClient(narrow, base_url="http://localhost") as peer:
+            with (
+                TestClient(narrow, base_url="http://localhost") as host,
+                TestClient(narrow, base_url="http://localhost") as peer,
+            ):
                 host.post("/api/join", json={"code": "lead"}).raise_for_status()
                 peer.post("/api/join", json={"code": "peer"}).raise_for_status()
-                host.post("/api/scenes/alley/table",
-                          json={"text": "Uyarı çanını çalıyorum.", "request_key": "bell"}).raise_for_status()
-                peer.post("/api/scenes/alley/table",
-                          json={"text": "Arkana bakıyorum.", "request_key": "look"}).raise_for_status()
+                host.post(
+                    "/api/scenes/alley/table", json={"text": "Uyarı çanını çalıyorum.", "request_key": "bell"}
+                ).raise_for_status()
+                peer.post(
+                    "/api/scenes/alley/table", json={"text": "Arkana bakıyorum.", "request_key": "look"}
+                ).raise_for_status()
                 before = [message["text"] for message in host.get("/api/state").json()["scenes"][0]["messages"]]
             self.assertGreaterEqual(len(before), 2)
             self.assertEqual(set(GameStore(path).scene_seats(scene_for("alley"))), {"onur", "guest"})
 
             # Same database and campaign, opened as a four-seat table.
-            widened = create_app(GameStore(path, roll_d20=lambda: 17),
-                                 {"onur": "lead", "guest": "peer", "p3": "third", "p4": "fourth"})
-            with TestClient(widened, base_url="http://localhost") as host, \
-                    TestClient(widened, base_url="http://localhost") as third:
+            widened = create_app(
+                GameStore(path, roll_d20=lambda: 17), {"onur": "lead", "guest": "peer", "p3": "third", "p4": "fourth"}
+            )
+            with (
+                TestClient(widened, base_url="http://localhost") as host,
+                TestClient(widened, base_url="http://localhost") as third,
+            ):
                 host.post("/api/join", json={"code": "lead"}).raise_for_status()
                 third.post("/api/join", json={"code": "third"}).raise_for_status()
                 host_view = host.get("/api/state").json()
@@ -258,22 +295,29 @@ class PrivacyTests(unittest.TestCase):
         self.table = Table(self)
         for seat in SEATS4[1:]:
             self.table.join(self, seat)
-        self.table.host.post("/api/scenes/secret/table",
-                             json={"text": "Yalnızca bana söyle.", "request_key": "whisper"}
-                             ).raise_for_status()
+        self.table.host.post(
+            "/api/scenes/secret/table", json={"text": "Yalnızca bana söyle.", "request_key": "whisper"}
+        ).raise_for_status()
 
     def test_private_scene_is_denied_to_every_other_seat_over_http(self):
         for seat in ("guest", "p3", "p4"):
             client = self.table.clients[seat]
             view = client.get("/api/state").json()
-            self.assertEqual([scene["id"] for scene in view["scenes"]], ["alley"],
-                             f"{seat} must not even see that a private scene exists")
-            for path, body in (("/table", {"text": "Ben de görüyorum.", "request_key": "x"}),
-                               ("/voice-floor", {}),
-                               ("/memory", {}),
-                               ("/utterance", {"text": "merhaba", "request_key": "u"})):
+            self.assertEqual(
+                [scene["id"] for scene in view["scenes"]],
+                ["alley"],
+                f"{seat} must not even see that a private scene exists",
+            )
+            for path, body in (
+                ("/table", {"text": "Ben de görüyorum.", "request_key": "x"}),
+                ("/voice-floor", {}),
+                ("/memory", {}),
+                ("/utterance", {"text": "merhaba", "request_key": "u"}),
+            ):
                 method = client.get if not body else client.post
-                response = method(f"/api/scenes/secret{path}", json=body) if body else method(f"/api/scenes/secret{path}")
+                response = (
+                    method(f"/api/scenes/secret{path}", json=body) if body else method(f"/api/scenes/secret{path}")
+                )
                 self.assertEqual(response.status_code, 404, f"{seat} reached {path}")
             self.assertEqual(client.get("/api/scenes/secret/dialogue").status_code, 404)
             self.assertEqual(client.get("/api/scenes/secret/narration/1.wav").status_code, 404)
@@ -297,13 +341,16 @@ class PrivacyTests(unittest.TestCase):
         of shared-scene frames first, then a private frame is produced and the next
         frame the third seat sees is another shared one — never the private one.
         """
-        with self.table.host.websocket_connect(
-            "ws://localhost/api/ws",
-            headers={**ORIGIN, "cookie": f"{ROOM_COOKIE}={self.table.code('p3')}"},
-        ) as third, self.table.host.websocket_connect(
-            "ws://localhost/api/ws",
-            headers={**ORIGIN, "cookie": f"{ROOM_COOKIE}={self.table.room['host_code']}"},
-        ) as host:
+        with (
+            self.table.host.websocket_connect(
+                "ws://localhost/api/ws",
+                headers={**ORIGIN, "cookie": f"{ROOM_COOKIE}={self.table.code('p3')}"},
+            ) as third,
+            self.table.host.websocket_connect(
+                "ws://localhost/api/ws",
+                headers={**ORIGIN, "cookie": f"{ROOM_COOKIE}={self.table.room['host_code']}"},
+            ) as host,
+        ):
             self.table.host.post("/api/scenes/alley/voice-floor").raise_for_status()
             self.assertEqual(third.receive_json()["scene_id"], "alley")
             self.assertEqual(host.receive_json()["scene_id"], "alley")
@@ -317,11 +364,18 @@ class PrivacyTests(unittest.TestCase):
 
     def test_unauthenticated_requests_get_nothing(self):
         with TestClient(self.table.app, base_url="http://localhost") as stranger:
-            for path in ("/api/state", "/api/scenes/alley/dialogue", "/api/scenes/secret/dialogue",
-                         "/api/scenes/alley/narration/999.wav", "/api/stt", "/api/voice/narrator"):
+            for path in (
+                "/api/state",
+                "/api/scenes/alley/dialogue",
+                "/api/scenes/secret/dialogue",
+                "/api/scenes/alley/narration/999.wav",
+                "/api/stt",
+                "/api/voice/narrator",
+            ):
                 self.assertEqual(stranger.get(path).status_code, 401, path)
-            self.assertEqual(stranger.post("/api/scenes/alley/table",
-                                           json={"text": "a", "request_key": "b"}).status_code, 401)
+            self.assertEqual(
+                stranger.post("/api/scenes/alley/table", json={"text": "a", "request_key": "b"}).status_code, 401
+            )
 
 
 class VoiceLoopTests(unittest.TestCase):
@@ -351,8 +405,9 @@ class VoiceLoopTests(unittest.TestCase):
 
     def test_voice_floor_waiters_are_woken_per_table(self):
         waiter = self.table.state_of("guest")["scenes"][0]["voice_floor"] or {}
-        response = self.table.clients["guest"].get("/api/scenes/alley/voice-floor",
-                                                   params={"after": waiter.get("token", "")})
+        response = self.table.clients["guest"].get(
+            "/api/scenes/alley/voice-floor", params={"after": waiter.get("token", "")}
+        )
         self.assertEqual(response.status_code, 200)
         self.table.clients["p4"].post("/api/scenes/alley/voice-floor").raise_for_status()
         self.assertEqual(self.table.state_of("guest")["scenes"][0]["voice_floor"]["seat"], "p4")
@@ -367,7 +422,6 @@ class VoiceLoopTests(unittest.TestCase):
             pass
         self.assertEqual(self.table.state_of("onur")["scenes"][0]["voice_floor"]["token"], token)
 
-
     def test_two_seats_speaking_keep_their_own_turns(self):
         """Two players acting at the same moment must not share a turn record.
 
@@ -376,13 +430,16 @@ class VoiceLoopTests(unittest.TestCase):
         """
         third = self.table.clients["p3"]
         fourth = self.table.clients["p4"]
-        third.post("/api/scenes/alley/table", json={"text": "Kapıya bakıyorum.", "request_key": "same"}
-                   ).raise_for_status()
-        fourth.post("/api/scenes/alley/table", json={"text": "Feneri kaldırıyorum.", "request_key": "same"}
-                    ).raise_for_status()
+        third.post(
+            "/api/scenes/alley/table", json={"text": "Kapıya bakıyorum.", "request_key": "same"}
+        ).raise_for_status()
+        fourth.post(
+            "/api/scenes/alley/table", json={"text": "Feneri kaldırıyorum.", "request_key": "same"}
+        ).raise_for_status()
         # The same seat repeating its own key is a retry, not a new line.
-        third.post("/api/scenes/alley/table", json={"text": "Kapıya bakıyorum.", "request_key": "same"}
-                   ).raise_for_status()
+        third.post(
+            "/api/scenes/alley/table", json={"text": "Kapıya bakıyorum.", "request_key": "same"}
+        ).raise_for_status()
         messages = self.table.state_of("p3")["scenes"][0]["messages"]
         mine = [message for message in messages if message["author"] == "p3"]
         theirs = [message for message in messages if message["author"] == "p4"]
@@ -415,18 +472,20 @@ class FourSeatRulesTests(unittest.TestCase):
             self.assertIsNotNone(self.table.state_of(seat)["scenes"][0]["rules"]["sheet"])
 
     def test_only_the_actor_may_take_an_encounter_turn(self):
-        self.table.host.post("/api/scenes/alley/rules/start",
-                             json={"request_key": "fight", "distance": 5}).raise_for_status()
+        self.table.host.post(
+            "/api/scenes/alley/rules/start", json={"request_key": "fight", "distance": 5}
+        ).raise_for_status()
         turn = self.table.state_of("onur")["scenes"][0]["rules"]["turn"]
         if turn == "enemy":
             self.skipTest("initiative put the enemy first; covered by the rules suite")
         wrong = [seat for seat in SEATS4 if seat != turn]
         response = self.table.clients[wrong[0]].post(
-            "/api/scenes/alley/rules/action",
-            json={"request_key": "swing", "action": "attack"})
+            "/api/scenes/alley/rules/action", json={"request_key": "swing", "action": "attack"}
+        )
         self.assertEqual(response.status_code, 409)
-        self.table.clients[turn].post("/api/scenes/alley/rules/action",
-                                      json={"request_key": "swing", "action": "attack"}).raise_for_status()
+        self.table.clients[turn].post(
+            "/api/scenes/alley/rules/action", json={"request_key": "swing", "action": "attack"}
+        ).raise_for_status()
 
 
 if __name__ == "__main__":

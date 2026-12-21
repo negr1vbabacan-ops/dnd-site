@@ -37,9 +37,9 @@ dosyasındadır; onun satır sürümü :data:`session_survey.ROW_FORMAT` ile tut
 
 from __future__ import annotations
 
-from pathlib import Path
 import sqlite3
-from typing import Callable
+from collections.abc import Callable
+from pathlib import Path
 
 
 class SchemaTooNew(RuntimeError):
@@ -117,8 +117,12 @@ def current_version(db: sqlite3.Connection) -> int:
     return int(db.execute("PRAGMA user_version").fetchone()[0])
 
 
-def migrate(db: sqlite3.Connection, *, path: str | Path | None = None,
-            migrations: list[Callable[[sqlite3.Connection], None]] | None = None) -> tuple[int, int]:
+def migrate(
+    db: sqlite3.Connection,
+    *,
+    path: str | Path | None = None,
+    migrations: list[Callable[[sqlite3.Connection], None]] | None = None,
+) -> tuple[int, int]:
     """Dosyayı en son sürüme taşı ve ``(önceki, sonraki)`` sürümü döndür.
 
     ``db`` otomatik işlemsiz (``isolation_level=None``) bir bağlantı olmalıdır.
@@ -130,11 +134,13 @@ def migrate(db: sqlite3.Connection, *, path: str | Path | None = None,
     if start > target:
         raise SchemaTooNew(
             f"Kampanya dosyası şema sürümü {start}, bu kod en çok {target} tanıyor. "
-            "Kodu güncelle; dosyaya eski sürümle yazılmadı.")
+            "Kodu güncelle; dosyaya eski sürümle yazılmadı."
+        )
     if start == target:
         return start, start
     if start >= 1 and path is not None and str(path) != ":memory:":
         from db_backup import yedek_al
+
         yedek_al(path, Path(path).parent / BACKUP_DIR_NAME)
     for version in range(start + 1, target + 1):
         db.execute("BEGIN IMMEDIATE")

@@ -10,7 +10,8 @@ QUIET = {"", "evet", "tamam", "hmm", "hi", "peki", "oksuruk", "kahkaha", "saldir
 HALLUCINATION = re.compile(
     r"\b(?:izledi\w* icin tesekkur\w*|izlediginiz icin\w*|abone ol\w*|kanala abone\w*|"
     r"altyazi\w*(?: m k)?|amara org|iyi seyirler|bir sonraki videoda\w*|videoyu begen\w*|"
-    r"thanks for watching|subtitles by)\b")
+    r"thanks for watching|subtitles by)\b"
+)
 CANCEL = re.compile(r"\b(?:vazgectim|iptal|bekle|saldirmiyorum|vurmuyorum|geri cekiliyorum)\b")
 
 

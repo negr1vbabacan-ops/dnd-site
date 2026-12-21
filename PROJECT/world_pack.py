@@ -17,10 +17,10 @@ yer alır (içerik pakete girmez). Kaynaklar çelişirse :class:`CanonConflict` 
 
 from __future__ import annotations
 
-from hashlib import sha256
 import json
-from pathlib import Path
 import re
+from hashlib import sha256
+from pathlib import Path
 
 from reflex import words
 
@@ -33,8 +33,21 @@ V4_PATH = Path(__file__).parent / "v4_world_lore.py"
 
 CANON_LEVELS = ("hard", "soft", "secret")
 REVEALS = ("public", "clue")
-KINDS = ("region", "place", "faction", "faith", "cosmos", "era", "term", "currency", "people", "npc",
-         "calendar", "festival")
+KINDS = (
+    "region",
+    "place",
+    "faction",
+    "faith",
+    "cosmos",
+    "era",
+    "term",
+    "currency",
+    "people",
+    "npc",
+    "calendar",
+    "festival",
+)
+
 
 class CanonConflict(ValueError):
     """Hard canon çelişkisi: paket üretilmez / yüklenmez."""
@@ -74,10 +87,19 @@ def parse_canon(text: str) -> list[dict]:
         if header is None or set("".join(cells)) <= set("-: "):
             continue
         row = dict(zip(header, cells))
-        entries.append({"id": row["id"], "name": row["ad"], "aliases": _split(row.get("takma ad", "")),
-                        "kind": row["tür"], "canon": row["canon"], "region": row.get("bölge", ""),
-                        "reveal": row.get("reveal", "public"), "summary": row.get("not", ""),
-                        "source": "CANON.md"})
+        entries.append(
+            {
+                "id": row["id"],
+                "name": row["ad"],
+                "aliases": _split(row.get("takma ad", "")),
+                "kind": row["tür"],
+                "canon": row["canon"],
+                "region": row.get("bölge", ""),
+                "reveal": row.get("reveal", "public"),
+                "summary": row.get("not", ""),
+                "source": "CANON.md",
+            }
+        )
     return entries
 
 
@@ -94,39 +116,83 @@ def _public_lore_facts(text: str) -> dict:
 
 def _v4_entries() -> tuple[list[dict], dict]:
     import v4_world_lore as lore
-    entries = [{"id": item["id"], "name": item["name"], "aliases": [], "kind": "place", "canon": "hard",
-                "region": item["region"], "reveal": "public", "summary": item["summary"],
-                "source": "v4_world_lore.py"} for item in lore.PUBLIC_LOCATIONS]
+
+    entries = [
+        {
+            "id": item["id"],
+            "name": item["name"],
+            "aliases": [],
+            "kind": "place",
+            "canon": "hard",
+            "region": item["region"],
+            "reveal": "public",
+            "summary": item["summary"],
+            "source": "v4_world_lore.py",
+        }
+        for item in lore.PUBLIC_LOCATIONS
+    ]
     for month in lore.MONTHS:
-        entries.append({"id": f"cal_{month['index']:02d}", "name": month["name"], "aliases": [],
-                        "kind": "calendar", "canon": "hard", "region": "", "reveal": "public",
-                        "summary": f"{month['season']} ayı, {month['days']} gün.", "source": "v4_world_lore.py"})
+        entries.append(
+            {
+                "id": f"cal_{month['index']:02d}",
+                "name": month["name"],
+                "aliases": [],
+                "kind": "calendar",
+                "canon": "hard",
+                "region": "",
+                "reveal": "public",
+                "summary": f"{month['season']} ayı, {month['days']} gün.",
+                "source": "v4_world_lore.py",
+            }
+        )
     for fest in lore.FESTIVALS:
-        entries.append({"id": f"fest_{_key(fest['name']).replace(' ', '_')}", "name": fest["name"], "aliases": [],
-                        "kind": "festival", "canon": "hard", "region": "", "reveal": "public",
-                        "summary": f"{fest['month']} ayı, {fest['place']}. {fest['summary']}",
-                        "source": "v4_world_lore.py"})
+        entries.append(
+            {
+                "id": f"fest_{_key(fest['name']).replace(' ', '_')}",
+                "name": fest["name"],
+                "aliases": [],
+                "kind": "festival",
+                "canon": "hard",
+                "region": "",
+                "reveal": "public",
+                "summary": f"{fest['month']} ayı, {fest['place']}. {fest['summary']}",
+                "source": "v4_world_lore.py",
+            }
+        )
     return entries, {"year": lore.BASE_YEAR, "era": lore.ERA_NAME, "era_start": lore.ERA_START_YEAR}
 
 
 def _npc_entries() -> list[dict]:
     from player_intent import scene_entities
+
     entries = []
     for entity in scene_entities("alley", False):
         if entity.id.startswith(("guard_", "companion_", "opponent_", "worker_")):
-            entries.append({"id": f"npc_{entity.id}", "name": entity.name, "aliases": list(entity.aliases),
-                            "kind": "npc", "canon": "soft", "region": "", "reveal": "public",
-                            "summary": "Sahne kişisi (Karanlık Geçit provası).", "source": "player_intent.py"})
+            entries.append(
+                {
+                    "id": f"npc_{entity.id}",
+                    "name": entity.name,
+                    "aliases": list(entity.aliases),
+                    "kind": "npc",
+                    "canon": "soft",
+                    "region": "",
+                    "reveal": "public",
+                    "summary": "Sahne kişisi (Karanlık Geçit provası).",
+                    "source": "player_intent.py",
+                }
+            )
     return entries
 
 
 def _secret_terms() -> list[str]:
     import eval_adapter as ea
+
     return sorted(set(ea.FORBIDDEN_DM_SECRETS) | set(ea.FORBIDDEN_VELUTAN))
 
 
 def _retired_names() -> tuple:
     import eval_adapter as ea
+
     return tuple(ea.OLD_CANON_NAMES)
 
 
@@ -143,8 +209,10 @@ def check(entries: list[dict], facts: dict) -> list[str]:
             by_id[entry["id"]] = entry
             continue
         if other["region"] and entry["region"] and _key(other["region"]) != _key(entry["region"]):
-            problems.append(f"{entry['id']}: bölge {other['region']!r} ({other['source']}) "
-                            f"≠ {entry['region']!r} ({entry['source']})")
+            problems.append(
+                f"{entry['id']}: bölge {other['region']!r} ({other['source']}) "
+                f"≠ {entry['region']!r} ({entry['source']})"
+            )
         if _key(other["name"]) != _key(entry["name"]):
             problems.append(f"{entry['id']}: ad {other['name']!r} ≠ {entry['name']!r}")
     seen: dict[str, str] = {}
@@ -160,8 +228,9 @@ def check(entries: list[dict], facts: dict) -> list[str]:
     for capital, region in facts.get("capitals", {}).items():
         match = next((e for e in by_id.values() if _key(e["name"]) == _key(capital)), None)
         if match and match["region"] and _key(match["region"]) != _key(region):
-            problems.append(f"{match['id']}: PUBLIC_LORE merkezi {capital} bölgesi {region!r}, "
-                            f"kayıt {match['region']!r}")
+            problems.append(
+                f"{match['id']}: PUBLIC_LORE merkezi {capital} bölgesi {region!r}, kayıt {match['region']!r}"
+            )
     if facts.get("year") and facts.get("lore_year") and facts["year"] != facts["lore_year"]:
         problems.append(f"yıl çelişkisi: PUBLIC_LORE {facts['year']} KS ≠ v4_world_lore {facts['lore_year']} KS")
     return problems
@@ -177,9 +246,19 @@ def build_pack() -> dict:
     entries = parse_canon(canon_text) + v4_entries + _npc_entries()
     for key, profile in json.loads(profiles_text).items():
         if profile.get("name"):
-            entries.append({"id": key, "name": profile["name"], "aliases": [], "kind": "npc", "canon": "hard",
-                            "region": "", "reveal": "public", "summary": profile.get("past", "")[:160],
-                            "source": "NPC_PROFILES.json"})
+            entries.append(
+                {
+                    "id": key,
+                    "name": profile["name"],
+                    "aliases": [],
+                    "kind": "npc",
+                    "canon": "hard",
+                    "region": "",
+                    "reveal": "public",
+                    "summary": profile.get("past", "")[:160],
+                    "source": "NPC_PROFILES.json",
+                }
+            )
     problems = check(entries, facts)
     if problems:
         raise CanonConflict(problems)
@@ -193,15 +272,22 @@ def build_pack() -> dict:
     for entry in merged.values():
         entry["sources"] = sorted(set(entry.pop("sources")))
         entry.pop("source")
-    sources = {"CANON.md": _digest(canon_text), "PUBLIC_LORE.md": _digest(lore_text),
-               "NPC_PROFILES.json": _digest(profiles_text), "v4_world_lore.py": _digest(V4_PATH.read_text(encoding="utf-8"))}
+    sources = {
+        "CANON.md": _digest(canon_text),
+        "PUBLIC_LORE.md": _digest(lore_text),
+        "NPC_PROFILES.json": _digest(profiles_text),
+        "v4_world_lore.py": _digest(V4_PATH.read_text(encoding="utf-8")),
+    }
     return {
         "world": "vaelthar",
-        "world_version": f"{v4_facts['year']}KS-" + _digest(*sources.values(), json.dumps(_secret_terms()), json.dumps(_retired_names())),
-        "year": v4_facts["year"], "era": v4_facts["era"],
+        "world_version": f"{v4_facts['year']}KS-"
+        + _digest(*sources.values(), json.dumps(_secret_terms()), json.dumps(_retired_names())),
+        "year": v4_facts["year"],
+        "era": v4_facts["era"],
         "entries": sorted(merged.values(), key=lambda e: e["id"]),
         # secret/retired terimler pakete yazılmaz (oyuncuya açık dosya); eval_adapter tek kaynaktır.
-        "secret_terms": len(_secret_terms()), "retired_terms": len(_retired_names()),
+        "secret_terms": len(_secret_terms()),
+        "retired_terms": len(_retired_names()),
         "sources": sources,
     }
 
@@ -216,15 +302,23 @@ def load_pack(path: Path = PACK_PATH, *, verify=True) -> dict:
     if verify:
         fresh = build_pack()
         if fresh["world_version"] != pack.get("world_version"):
-            raise CanonConflict([f"world_pack.json eski ({pack.get('world_version')} ≠ {fresh['world_version']}); "
-                                 "python tools/build_world_pack.py çalıştır"])
+            raise CanonConflict(
+                [
+                    f"world_pack.json eski ({pack.get('world_version')} ≠ {fresh['world_version']}); "
+                    "python tools/build_world_pack.py çalıştır"
+                ]
+            )
     return pack
 
 
 # --- Sorgu: lore doğruluk testi ve DM bağlamı için basit arama -------------------------
 
-_STOP = set(words("ne nedir neresi nerede kim kimdir hangi nasil ve ile bir bu su icin mi mu midir var olan gibi "
-                  "hangisi kac nereye ait olarak de da").split())
+_STOP = set(
+    words(
+        "ne nedir neresi nerede kim kimdir hangi nasil ve ile bir bu su icin mi mu midir var olan gibi "
+        "hangisi kac nereye ait olarak de da"
+    ).split()
+)
 
 
 def _stem(token: str) -> str:

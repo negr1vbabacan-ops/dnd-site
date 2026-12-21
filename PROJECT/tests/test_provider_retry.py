@@ -2,26 +2,27 @@
 
 Every provider call is faked; no test sends a live request or sleeps for real.
 """
+
 import asyncio
 import base64
 import io
 import json
 import os
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 from unittest.mock import AsyncMock, patch
 from urllib.error import HTTPError
 
-import httpx
-from fastapi.testclient import TestClient
-
 import cloud_dm
+import httpx
 from cloud_dm import cloud_chat
 from dm_turn import Decision
-from game_store import GameStore
+from fastapi.testclient import TestClient
 from gemini_voice import GeminiVoice
 from ollama_dm import PROVIDER_RETRY_LISTENER, ModelUnavailable, ProviderUnavailable
+
+from game_store import GameStore
 from room_app import PROVIDER_RETRY_AFTER_SECONDS, create_app
 
 ENV = {"GEMINI_API_KEY": "test", "VAELTHAR_FREE_TIER": "gemini"}
@@ -30,8 +31,9 @@ PAYLOAD = {"messages": [{"content": "s"}, {"content": "p"}]}
 
 
 def ok_stream(text="Tamam."):
-    data = json.dumps({"candidates": [{"content": {"parts": [{"text": json.dumps({"narration": text})}]},
-                                       "finishReason": "STOP"}]})
+    data = json.dumps(
+        {"candidates": [{"content": {"parts": [{"text": json.dumps({"narration": text})}]}, "finishReason": "STOP"}]}
+    )
     return io.BytesIO(f"data: {data}\n".encode())
 
 
@@ -55,10 +57,12 @@ class ScriptedOpener:
 
 
 def run_chat(opener, metrics=None, listener=None):
-    with patch.dict(os.environ, ENV, clear=True), \
-         patch("cloud_dm.build_opener", return_value=opener), \
-         patch("cloud_dm.sleep") as sleep_mock, \
-         patch("cloud_dm.uniform", return_value=0.0):
+    with (
+        patch.dict(os.environ, ENV, clear=True),
+        patch("cloud_dm.build_opener", return_value=opener),
+        patch("cloud_dm.sleep") as sleep_mock,
+        patch("cloud_dm.uniform", return_value=0.0),
+    ):
         _model, chat = cloud_chat("gemini", metrics=metrics)
         token = PROVIDER_RETRY_LISTENER.set(listener)
         try:
@@ -114,6 +118,7 @@ class CloudRetryTests(unittest.TestCase):
     def test_listener_failure_never_breaks_the_turn(self):
         def broken(*_args):
             raise RuntimeError("ui gone")
+
         result, _ = run_chat(ScriptedOpener(http_503(), ok_stream()), None, broken)
         self.assertIn("Tamam.", result["message"]["content"])
 
@@ -144,8 +149,10 @@ class RoomProviderErrorTests(unittest.TestCase):
             return Decision("Çanın sesi vadide yankılanıyor.")
 
         app = create_app(GameStore(self.path), {"onur": "lead", "guest": "peer"}, decide=decide)
-        with TestClient(app, base_url="http://localhost") as client, \
-             self.assertLogs("vaelthar.room", level="WARNING") as logs:
+        with (
+            TestClient(app, base_url="http://localhost") as client,
+            self.assertLogs("vaelthar.room", level="WARNING") as logs,
+        ):
             client.post("/api/join", json={"code": "lead"}).raise_for_status()
             body = {"text": "Çanı çalıyorum.", "request_key": "provider-503"}
             failed = client.post("/api/scenes/alley/table", json=body)
@@ -176,9 +183,11 @@ class GeminiVoiceRetryTests(unittest.TestCase):
     def test_fast_503_is_retried_once_then_audio_plays(self):
         audio = {"outputs": [{"mime_type": "audio/wav", "data": base64.b64encode(WAV).decode()}]}
         post = AsyncMock(side_effect=[self.response(503), self.response(200, audio)])
-        with patch.dict(os.environ, self.CONFIG, clear=True), \
-             patch.object(httpx.AsyncClient, "post", post), \
-             patch("gemini_voice.sleep", AsyncMock()) as pause:
+        with (
+            patch.dict(os.environ, self.CONFIG, clear=True),
+            patch.object(httpx.AsyncClient, "post", post),
+            patch("gemini_voice.sleep", AsyncMock()) as pause,
+        ):
             result = asyncio.run(GeminiVoice().synthesize((("dm", "Selam.", ""),)))
         self.assertEqual(result, WAV)
         self.assertEqual(post.await_count, 2)
@@ -187,9 +196,11 @@ class GeminiVoiceRetryTests(unittest.TestCase):
     def test_second_503_falls_through_to_cooldown(self):
         post = AsyncMock(side_effect=[self.response(503), self.response(503), self.response(200)])
         voice = GeminiVoice()
-        with patch.dict(os.environ, self.CONFIG, clear=True), \
-             patch.object(httpx.AsyncClient, "post", post), \
-             patch("gemini_voice.sleep", AsyncMock()):
+        with (
+            patch.dict(os.environ, self.CONFIG, clear=True),
+            patch.object(httpx.AsyncClient, "post", post),
+            patch("gemini_voice.sleep", AsyncMock()),
+        ):
             self.assertIsNone(asyncio.run(voice.synthesize((("dm", "Selam.", ""),))))
         self.assertEqual(post.await_count, 2)
         self.assertGreater(voice.retry_after, 0)

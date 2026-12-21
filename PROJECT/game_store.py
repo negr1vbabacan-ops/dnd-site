@@ -1,24 +1,28 @@
 """Local, target-bound combat recording with scoped views and SQLite recovery."""
 
+import json
+import sqlite3
 from collections.abc import Callable
 from contextlib import closing, contextmanager
-from datetime import datetime, timezone
-import json
+from datetime import UTC, datetime
 from pathlib import Path
-import sqlite3
 from typing import NamedTuple
 from uuid import uuid4
 
-from dice import crypto, seeded
-
-from adventure import Adventure, SCHEMA as ADVENTURE_SCHEMA
-from world_clock import WorldClock, SCHEMA as WORLD_SCHEMA
-from rules_room import RulesRoom, SCHEMA as RULES_SCHEMA
-from d20_odds import AttackOdds, attack_odds, attack_hits
-from memory_store import MemoryStore, SCHEMA as MEMORY_SCHEMA
-from character_memory import CharacterMemory, migrate as migrate_character_memory
 import schema as schema_versions
 import versions
+from adventure import SCHEMA as ADVENTURE_SCHEMA
+from adventure import Adventure
+from character_memory import CharacterMemory
+from character_memory import migrate as migrate_character_memory
+from d20_odds import AttackOdds, attack_hits, attack_odds
+from dice import crypto, seeded
+from memory_store import SCHEMA as MEMORY_SCHEMA
+from memory_store import MemoryStore
+from rules_room import SCHEMA as RULES_SCHEMA
+from rules_room import RulesRoom
+from world_clock import SCHEMA as WORLD_SCHEMA
+from world_clock import WorldClock
 
 
 class Scene(NamedTuple):
@@ -38,8 +42,7 @@ TABLE_TURN = "*"
 
 
 class GameStore:
-    def __init__(self, path: str | Path, roll_d20: Callable[[], int] | None = None, *, roll_die=None,
-                 seed=None):
+    def __init__(self, path: str | Path, roll_d20: Callable[[], int] | None = None, *, roll_die=None, seed=None):
         self._track_version = False
         self._path = path
         # WAL is a file property; an in-memory database cannot use it.
@@ -53,7 +56,9 @@ class GameStore:
         self._roll_d20 = roll_d20 if roll_d20 is not None else self.dice.d20
         self.rules = RulesRoom(self, self._roll_d20, roll_die)
         self.world = WorldClock(self._transaction, self.memory)
-        self.adventure = Adventure(self._transaction, self.memory, self._roll_d20, self.world, self.rules.adventure_modifier)
+        self.adventure = Adventure(
+            self._transaction, self.memory, self._roll_d20, self.world, self.rules.adventure_modifier
+        )
         with closing(self._connect()) as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS scenes (
@@ -158,8 +163,7 @@ class GameStore:
         # 3.4: şema sürümü (PRAGMA user_version) ve sıralı göçler. Kodun bildiğinden
         # yeni bir dosyada SchemaTooNew yükselir ve hiçbir şey yazılmaz.
         with closing(self._connect()) as db:
-            self.schema_versions = schema_versions.migrate(
-                db, path=path if self._file_backed else None)
+            self.schema_versions = schema_versions.migrate(db, path=path if self._file_backed else None)
         self._track_version = True
 
     @staticmethod
@@ -168,17 +172,23 @@ class GameStore:
 
     def register_combat_targets(self, scene: Scene, targets: dict[str, tuple[int, int]]):
         with self._transaction(write=True) as db:
-            db.executemany("""
+            db.executemany(
+                """
                 INSERT INTO combat_targets(scope, target_id, hp, armor_class, checkpoint_hp)
                 VALUES (?, ?, ?, ?, ?) ON CONFLICT(scope, target_id) DO NOTHING
-            """, [(json.dumps(scene), target, hp, armor, hp) for target, (hp, armor) in targets.items()])
+            """,
+                [(json.dumps(scene), target, hp, armor, hp) for target, (hp, armor) in targets.items()],
+            )
 
     @staticmethod
     def _death_rows(db, scene):
-        return db.execute("""
+        return db.execute(
+            """
             SELECT death.target_id, scenes.visible_to FROM campaign_deaths death JOIN scenes USING(scope)
             WHERE world_id=? AND campaign_id=?
-        """, (scene.world_id, scene.campaign_id)).fetchall()
+        """,
+            (scene.world_id, scene.campaign_id),
+        ).fetchall()
 
     def scene_audience(self, scene: Scene, player: str) -> tuple[str, ...]:
         with self._transaction() as db:
@@ -186,8 +196,11 @@ class GameStore:
 
     def known_deaths(self, scene: Scene, audience: tuple[str, ...]) -> set[str]:
         with self._transaction() as db:
-            return {death["target_id"] for death in self._death_rows(db, scene)
-                    if set(audience) <= set(json.loads(death["visible_to"]))}
+            return {
+                death["target_id"]
+                for death in self._death_rows(db, scene)
+                if set(audience) <= set(json.loads(death["visible_to"]))
+            }
 
     def _visible_deaths(self, db, scene, audience=None) -> set[str]:
         """Deaths this audience may see: same rule as known_deaths, never wider.
@@ -195,8 +208,11 @@ class GameStore:
         audience=None means the caller has no viewer identity (DM mechanics): the
         whole campaign is canon, as before the visibility fix.
         """
-        return {death["target_id"] for death in self._death_rows(db, scene)
-                if audience is None or set(audience) <= set(json.loads(death["visible_to"]))}
+        return {
+            death["target_id"]
+            for death in self._death_rows(db, scene)
+            if audience is None or set(audience) <= set(json.loads(death["visible_to"]))
+        }
 
     def _load_combat_target(self, db, scene, scene_row, target_id, audience=None):
         # A death recorded in a private scene must not zero the target for a viewer
@@ -208,8 +224,9 @@ class GameStore:
     def _combat_profile(self, db, scene, scene_row, target_id):
         if target_id == self._primary_target(scene):
             return scene_row
-        row = db.execute("SELECT * FROM combat_targets WHERE scope = ? AND target_id = ?",
-                         (json.dumps(scene), target_id)).fetchone()
+        row = db.execute(
+            "SELECT * FROM combat_targets WHERE scope = ? AND target_id = ?", (json.dumps(scene), target_id)
+        ).fetchone()
         if row is None:
             raise ValueError("Unknown combat target")
         return row
@@ -261,8 +278,15 @@ class GameStore:
         return row
 
     def create_scene(
-        self, scene: Scene, *, visible_to: tuple[str, ...], active_player: str,
-        hp: int, armor_class: int, attack_modifier: int, damage_on_hit: int,
+        self,
+        scene: Scene,
+        *,
+        visible_to: tuple[str, ...],
+        active_player: str,
+        hp: int,
+        armor_class: int,
+        attack_modifier: int,
+        damage_on_hit: int,
     ) -> None:
         # "*" is the table-wide turn owned by every authorized seat (a 3-4 player
         # room); a single seat id keeps the original two-seat behaviour.
@@ -270,13 +294,24 @@ class GameStore:
         if not all(scene) or not all(visible_to) or (not table_turn and active_player not in visible_to):
             raise ValueError("Scene identifiers, audience, and authorized actor are required")
         with self._transaction(write=True) as db:
-            db.execute("""
+            db.execute(
+                """
                 INSERT INTO scenes (
                     scope, visible_to, active_player, hp, armor_class,
                     attack_modifier, damage_on_hit, checkpoint_hp
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """, (json.dumps(scene), json.dumps(sorted(set(visible_to))), active_player,
-                  hp, armor_class, attack_modifier, damage_on_hit, hp))
+            """,
+                (
+                    json.dumps(scene),
+                    json.dumps(sorted(set(visible_to))),
+                    active_player,
+                    hp,
+                    armor_class,
+                    attack_modifier,
+                    damage_on_hit,
+                    hp,
+                ),
+            )
             self._stamp_versions(db, scene)
 
     def _stamp_versions(self, db, scene: Scene) -> None:
@@ -286,25 +321,38 @@ class GameStore:
         """
         try:
             stamp = versions.stamp()
-            now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-            db.execute("""
+            now = datetime.now(UTC).isoformat(timespec="seconds")
+            db.execute(
+                """
                 INSERT INTO campaign_version_stamps(world_id, campaign_id, ruleset_version, world_version,
                                                     prompt_version, first_seen, last_seen)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT DO UPDATE SET last_seen = excluded.last_seen
-            """, (scene.world_id, scene.campaign_id, stamp["ruleset_version"], stamp["world_version"] or "",
-                  stamp["prompt_version"] or "", now, now))
+            """,
+                (
+                    scene.world_id,
+                    scene.campaign_id,
+                    stamp["ruleset_version"],
+                    stamp["world_version"] or "",
+                    stamp["prompt_version"] or "",
+                    now,
+                    now,
+                ),
+            )
         except sqlite3.Error:
             pass
 
     def version_stamps(self, scene: Scene) -> list[dict]:
         """Kampanyanın bugüne kadar kullandığı sürüm damgaları, eskiden yeniye."""
         with self._transaction() as db:
-            rows = db.execute("""
+            rows = db.execute(
+                """
                 SELECT ruleset_version, world_version, prompt_version, first_seen, last_seen
                 FROM campaign_version_stamps WHERE world_id = ? AND campaign_id = ?
                 ORDER BY first_seen, rowid
-            """, (scene.world_id, scene.campaign_id)).fetchall()
+            """,
+                (scene.world_id, scene.campaign_id),
+            ).fetchall()
         return [dict(row) for row in rows]
 
     def scene_seats(self, scene: Scene) -> tuple[str, ...]:
@@ -339,8 +387,10 @@ class GameStore:
                 turn = table_turn
             if widened == current and turn == row["active_player"]:
                 return False
-            db.execute("UPDATE scenes SET visible_to = ?, active_player = ? WHERE scope = ?",
-                       (json.dumps(widened), turn, scope))
+            db.execute(
+                "UPDATE scenes SET visible_to = ?, active_player = ? WHERE scope = ?",
+                (json.dumps(widened), turn, scope),
+            )
         return True
 
     def attack(self, scene: Scene, player: str, request_key: str, *, require_approval: bool = False) -> dict:
@@ -350,9 +400,12 @@ class GameStore:
         scope = json.dumps(scene)
         with self._transaction(write=True) as db:
             row = self._load_scene(db, scope, player)
-            previous = db.execute("""
+            previous = db.execute(
+                """
                 SELECT payload FROM mutations WHERE scope = ? AND actor = ? AND request_key = ?
-            """, (scope, player, request_key)).fetchone()
+            """,
+                (scope, player, request_key),
+            ).fetchone()
             if previous is not None:
                 return json.loads(previous["payload"])
             story = self.adventure._row(db, scene)
@@ -365,8 +418,9 @@ class GameStore:
                 raise PermissionError("Only an authorized player may roll")
             target_id = self._primary_target(scene)
             if require_approval:
-                approved = db.execute("SELECT target_id FROM attack_permissions WHERE scope = ? AND player = ?",
-                                      (scope, player)).fetchone()
+                approved = db.execute(
+                    "SELECT target_id FROM attack_permissions WHERE scope = ? AND player = ?", (scope, player)
+                ).fetchone()
                 if approved is None:
                     raise ApprovalRequired("An unspent DM approval is required")
                 target_id = approved["target_id"] or target_id
@@ -389,27 +443,44 @@ class GameStore:
         sequence = row["last_sequence"] + 1
         event = {
             **scene._asdict(),
-            "event_id": uuid4().hex, "schema_version": 1, "sequence": sequence,
-            "actor": player, "target_id": target_id,
+            "event_id": uuid4().hex,
+            "schema_version": 1,
+            "sequence": sequence,
+            "actor": player,
+            "target_id": target_id,
             "visible_to_players": json.loads(row["visible_to"]),
-            "roll": roll, "hit": hit, "critical": roll == 20,
-            "damage": damage, "hp_before": target["hp"], "hp": hp,
+            "roll": roll,
+            "hit": hit,
+            "critical": roll == 20,
+            "damage": damage,
+            "hp_before": target["hp"],
+            "hp": hp,
             "reaction": "fallen" if hp == 0 else ("wounded" if hit else "defensive"),
         }
-        db.execute("INSERT INTO mutations VALUES (?, ?, ?, ?, ?)",
-                   (scope, sequence, player, request_key, json.dumps(event)))
+        db.execute(
+            "INSERT INTO mutations VALUES (?, ?, ?, ?, ?)", (scope, sequence, player, request_key, json.dumps(event))
+        )
         if hp == 0 and target_id is not None:
-            db.execute("INSERT INTO campaign_deaths VALUES (?,?,?,?,?)",
-                       (scene.world_id, scene.campaign_id, target_id, scope, event["event_id"]))
+            db.execute(
+                "INSERT INTO campaign_deaths VALUES (?,?,?,?,?)",
+                (scene.world_id, scene.campaign_id, target_id, scope, event["event_id"]),
+            )
         if target_id == self._primary_target(scene):
             db.execute("UPDATE scenes SET hp = ?, last_sequence = ? WHERE scope = ?", (hp, sequence, scope))
         else:
             db.execute("UPDATE combat_targets SET hp = ? WHERE scope = ? AND target_id = ?", (hp, scope, target_id))
             db.execute("UPDATE scenes SET last_sequence = ? WHERE scope = ?", (sequence, scope))
         if story is not None and target_id is not None:
-            self.memory.relationship(scene, "internal-relation:" + event["event_id"], target_id,
-                                     player, "strain", "Bu oyuncu NPC'ye açıkça saldırdı.",
-                                     audience=tuple(event["visible_to_players"]), database=db)
+            self.memory.relationship(
+                scene,
+                "internal-relation:" + event["event_id"],
+                target_id,
+                player,
+                "strain",
+                "Bu oyuncu NPC'ye açıkça saldırdı.",
+                audience=tuple(event["visible_to_players"]),
+                database=db,
+            )
         self.adventure.combat(db, scene, event["event_id"])
         return event
 
@@ -420,8 +491,11 @@ class GameStore:
         with self._transaction() as db:
             row = self._load_scene(db, scope, player)
             events = db.execute("SELECT payload FROM mutations WHERE scope = ? ORDER BY sequence", (scope,))
-            return {"hp": row["hp"], "can_attack": self._holds_turn(row, player) and row["hp"] > 0,
-                    "events": [json.loads(event["payload"]) for event in events]}
+            return {
+                "hp": row["hp"],
+                "can_attack": self._holds_turn(row, player) and row["hp"] > 0,
+                "events": [json.loads(event["payload"]) for event in events],
+            }
 
     def combat_status(self, scene: Scene, player: str, *, audience=None) -> dict[str, int]:
         """Target HP as the DM mechanics see it. audience=... narrows the death mask
@@ -429,9 +503,10 @@ class GameStore:
         scope = json.dumps(scene)
         with self._transaction() as db:
             row = self._load_scene(db, scope, player)
-            health = {target["target_id"]: target["hp"] for target in db.execute(
-                "SELECT target_id, hp FROM combat_targets WHERE scope = ?", (scope,)
-            )}
+            health = {
+                target["target_id"]: target["hp"]
+                for target in db.execute("SELECT target_id, hp FROM combat_targets WHERE scope = ?", (scope,))
+            }
             primary = self._primary_target(scene)
             if primary is not None:
                 health[primary] = row["hp"]
@@ -441,25 +516,40 @@ class GameStore:
                     health[target_id] = 0
             return health
 
-    def post_table_message(self, scene: Scene, author: str, key: str, text: str, *, revoke_attack: bool = False,
-                           channel: str = "character", manual=None) -> dict:
+    def post_table_message(
+        self,
+        scene: Scene,
+        author: str,
+        key: str,
+        text: str,
+        *,
+        revoke_attack: bool = False,
+        channel: str = "character",
+        manual=None,
+    ) -> dict:
         if channel not in {"character", "table"}:
             raise ValueError("Unknown table channel")
         scope = json.dumps(scene)
         with self._transaction(write=True) as db:
             self._load_scene(db, scope, None if author == "dm" else author)
-            inserted = db.execute("""
+            inserted = db.execute(
+                """
                 INSERT INTO table_messages(scope, author, request_key, text, channel) VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT(scope, author, request_key) DO NOTHING
-            """, (scope, author, key, text, channel))
-            row = db.execute("""
+            """,
+                (scope, author, key, text, channel),
+            )
+            row = db.execute(
+                """
                 SELECT id, author, text, channel FROM table_messages
                 WHERE scope = ? AND author = ? AND request_key = ?
-            """, (scope, author, key)).fetchone()
+            """,
+                (scope, author, key),
+            ).fetchone()
             if row["text"] != text:
                 raise ValueError("Request key already used for a different message")
             if manual and inserted.rowcount == 1 and author == "dm" and channel == "character":
-                manual(db,scene,text)
+                manual(db, scene, text)
             if revoke_attack and inserted.rowcount == 1:
                 db.execute("DELETE FROM attack_permissions WHERE scope = ? AND player = ?", (scope, author))
                 self.adventure.cancel_pending(db, scene, author)
@@ -470,8 +560,9 @@ class GameStore:
         scope = json.dumps(scene)
         with self._transaction() as db:
             self._load_scene(db, scope, None if viewer == "dm" else viewer)
-            rows = db.execute("SELECT id, author, text, channel FROM table_messages WHERE scope = ? ORDER BY id",
-                              (scope,))
+            rows = db.execute(
+                "SELECT id, author, text, channel FROM table_messages WHERE scope = ? ORDER BY id", (scope,)
+            )
             return [dict(row) for row in rows]
 
     def narration_text(self, scene: Scene, viewer: str, message_id: int) -> str | None:
@@ -481,8 +572,9 @@ class GameStore:
                 self._load_scene(db, scope, None if viewer == "dm" else viewer)
             except PermissionError:
                 return None
-            row = db.execute("SELECT text FROM table_messages WHERE scope=? AND author='dm' AND id=?",
-                             (scope, message_id)).fetchone()
+            row = db.execute(
+                "SELECT text FROM table_messages WHERE scope=? AND author='dm' AND id=?", (scope, message_id)
+            ).fetchone()
             return row["text"] if row else None
 
     def attack_approved(self, scene: Scene, player: str) -> bool:
@@ -491,8 +583,9 @@ class GameStore:
                 row = self._load_scene(db, json.dumps(scene), player)
             except PermissionError:
                 return False
-            approval = db.execute("SELECT target_id FROM attack_permissions WHERE scope = ? AND player = ?",
-                                  (json.dumps(scene), player)).fetchone()
+            approval = db.execute(
+                "SELECT target_id FROM attack_permissions WHERE scope = ? AND player = ?", (json.dumps(scene), player)
+            ).fetchone()
             if approval is None or (not self._holds_turn(row, player) and self.adventure._row(db, scene) is None):
                 return False
             target_id = approval["target_id"] or self._primary_target(scene)
@@ -502,16 +595,28 @@ class GameStore:
         with self._transaction(write=True) as db:
             db.execute("DELETE FROM attack_permissions WHERE scope = ? AND player = ?", (json.dumps(scene), player))
 
-    def record_dm_decision(self, scene: Scene, player: str, action_id: int, text: str,
-                           approved_target: str | None, adventure_move=None, *, adjudicate=None):
+    def record_dm_decision(
+        self,
+        scene: Scene,
+        player: str,
+        action_id: int,
+        text: str,
+        approved_target: str | None,
+        adventure_move=None,
+        *,
+        adjudicate=None,
+    ):
         scope = json.dumps(scene)
         with self._transaction(write=True) as db:
             row = self._load_scene(db, scope, player)
             self._stamp_versions(db, scene)
-            entry = db.execute("""
+            entry = db.execute(
+                """
                 INSERT INTO table_messages(scope, author, request_key, text) VALUES (?, 'dm', ?, ?)
                 ON CONFLICT(scope, author, request_key) DO NOTHING
-            """, (scope, f"internal-turn:{action_id}", text))
+            """,
+                (scope, f"internal-turn:{action_id}", text),
+            )
             if entry.rowcount != 1:
                 return
             latest = db.execute(
@@ -519,44 +624,58 @@ class GameStore:
             ).fetchone()[0]
             if latest != action_id:
                 if adjudicate:
-                    db.execute("UPDATE table_messages SET text=? WHERE id=?",
-                               ("Daha yeni bir hamle geldi. Önceki yanıt uygulanmadı.", entry.lastrowid))
+                    db.execute(
+                        "UPDATE table_messages SET text=? WHERE id=?",
+                        ("Daha yeni bir hamle geldi. Önceki yanıt uygulanmadı.", entry.lastrowid),
+                    )
                 return
             if adjudicate:
                 safe = adjudicate(db, text)
                 if safe != text:
-                    db.execute("UPDATE table_messages SET text=? WHERE id=?", (safe,entry.lastrowid))
+                    db.execute("UPDATE table_messages SET text=? WHERE id=?", (safe, entry.lastrowid))
                     text, approved_target, adventure_move = safe, None, None
             db.execute("DELETE FROM attack_permissions WHERE scope = ? AND player = ?", (scope, player))
             combat = self.rules._load(db, scene)
             if combat and not combat["ended"]:
                 return text
-            if approved_target is not None and (self._holds_turn(row, player) or self.adventure._row(db, scene) is not None):
+            if approved_target is not None and (
+                self._holds_turn(row, player) or self.adventure._row(db, scene) is not None
+            ):
                 target = self._load_combat_target(db, scene, row, approved_target, (player,))
                 if target["hp"] > 0:
-                    db.execute("INSERT INTO attack_permissions(scope, player, target_id) VALUES (?, ?, ?)",
-                               (scope, player, approved_target))
+                    db.execute(
+                        "INSERT INTO attack_permissions(scope, player, target_id) VALUES (?, ?, ?)",
+                        (scope, player, approved_target),
+                    )
 
             self.adventure.propose(db, scene, player, action_id, adventure_move)
             return text
 
     def has_table_reply(self, scene: Scene, key: str) -> bool:
         with self._transaction() as db:
-            return db.execute(
-                "SELECT 1 FROM table_messages WHERE scope = ? AND author = 'dm' AND request_key = ?",
-                (json.dumps(scene), key),
-            ).fetchone() is not None
+            return (
+                db.execute(
+                    "SELECT 1 FROM table_messages WHERE scope = ? AND author = 'dm' AND request_key = ?",
+                    (json.dumps(scene), key),
+                ).fetchone()
+                is not None
+            )
 
-    def dm_attack_odds(self, scene: Scene, target_id: str | None = None, *, player: str | None = None) -> AttackOdds | None:
+    def dm_attack_odds(
+        self, scene: Scene, target_id: str | None = None, *, player: str | None = None
+    ) -> AttackOdds | None:
         """Internal query for one defender. The player projection never exposes these odds."""
         with self._transaction() as db:
             row = self._load_scene(db, json.dumps(scene), player)
-            target = self._load_combat_target(db, scene, row, target_id or self._primary_target(scene),
-                                               (player,) if player is not None else None)
+            target = self._load_combat_target(
+                db, scene, row, target_id or self._primary_target(scene), (player,) if player is not None else None
+            )
             combat = self.rules._load(db, scene)
             if player is not None and combat and not combat["ended"]:
                 return None
-            if player is not None and (target["hp"] == 0 or (not self._holds_turn(row, player) and self.adventure._row(db, scene) is None)):
+            if player is not None and (
+                target["hp"] == 0 or (not self._holds_turn(row, player) and self.adventure._row(db, scene) is None)
+            ):
                 return None
             return attack_odds(armor_class=target["armor_class"], modifier=row["attack_modifier"])
 
@@ -569,9 +688,12 @@ class GameStore:
         scope = json.dumps(scene)
         with self._transaction(write=True) as db:
             self._load_scene(db, scope)
-            db.execute("""
+            db.execute(
+                """
                 UPDATE scenes SET checkpoint_hp = hp, checkpoint_sequence = last_sequence WHERE scope = ?
-            """, (scope,))
+            """,
+                (scope,),
+            )
             db.execute("UPDATE combat_targets SET checkpoint_hp = hp WHERE scope = ?", (scope,))
 
     def recover(self, scene: Scene) -> int:
@@ -579,22 +701,31 @@ class GameStore:
         with self._transaction(write=True) as db:
             row = self._load_scene(db, scope)
             primary = self._primary_target(scene)
-            health = {target["target_id"]: target["checkpoint_hp"] for target in db.execute(
-                "SELECT target_id, checkpoint_hp FROM combat_targets WHERE scope = ?", (scope,)
-            )}
+            health = {
+                target["target_id"]: target["checkpoint_hp"]
+                for target in db.execute(
+                    "SELECT target_id, checkpoint_hp FROM combat_targets WHERE scope = ?", (scope,)
+                )
+            }
             health[primary] = row["checkpoint_hp"]
             sequence = row["checkpoint_sequence"]
-            events = db.execute("""
+            events = db.execute(
+                """
                 SELECT sequence, payload FROM mutations WHERE scope = ? AND sequence > ? ORDER BY sequence
-            """, (scope, sequence))
+            """,
+                (scope, sequence),
+            )
             for event in events:
                 mutation = json.loads(event["payload"])
                 target_id = mutation.get("target_id") or primary
                 if target_id not in health:
                     raise ValueError("Unknown target in mutation chain")
                 hp = health[target_id]
-                if (event["sequence"] != sequence + 1 or mutation["hp_before"] != hp
-                        or mutation["hp"] != max(0, hp - mutation["damage"])):
+                if (
+                    event["sequence"] != sequence + 1
+                    or mutation["hp_before"] != hp
+                    or mutation["hp"] != max(0, hp - mutation["damage"])
+                ):
                     raise ValueError("Invalid mutation chain")
                 health[target_id] = mutation["hp"]
                 sequence = event["sequence"]
@@ -602,6 +733,8 @@ class GameStore:
                 raise ValueError("Incomplete mutation chain")
             hp = health.pop(primary)
             db.execute("UPDATE scenes SET hp = ? WHERE scope = ?", (hp, scope))
-            db.executemany("UPDATE combat_targets SET hp = ? WHERE scope = ? AND target_id = ?",
-                           [(target_hp, scope, target_id) for target_id, target_hp in health.items()])
+            db.executemany(
+                "UPDATE combat_targets SET hp = ? WHERE scope = ? AND target_id = ?",
+                [(target_hp, scope, target_id) for target_id, target_hp in health.items()],
+            )
         return hp

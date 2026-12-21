@@ -1,4 +1,5 @@
 """Oyuncu vitrini (/dunya): yalnız oyuncuya açık içerik servis edilir ve DM sırrı sızmaz."""
+
 import importlib.util
 import re
 import sys
@@ -14,6 +15,7 @@ if str(PROJECT_DIR) not in sys.path:
     sys.path.insert(0, str(PROJECT_DIR))
 
 import eval_adapter  # noqa: E402
+
 from game_store import GameStore  # noqa: E402
 from room_app import SITE_DIR, create_app  # noqa: E402
 
@@ -22,8 +24,19 @@ build_wiki_site = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build_wiki_site)
 
 #: DM_SECRETS ve karakter geçmişlerinden gelen, oyuncu sayfasında asla geçmeyecek adlar.
-EXTRA_SECRETS = ("torvald", "thrain", "ysolde", "kettlebrook", "kip dorrel", "vael-keth", "çivi", "dm_secrets",
-                 "gorunurluk", "kıdemli dm", "dm-")
+EXTRA_SECRETS = (
+    "torvald",
+    "thrain",
+    "ysolde",
+    "kettlebrook",
+    "kip dorrel",
+    "vael-keth",
+    "çivi",
+    "dm_secrets",
+    "gorunurluk",
+    "kıdemli dm",
+    "dm-",
+)
 
 
 def site_files():
@@ -90,9 +103,14 @@ class SiteServingTests(unittest.TestCase):
 
     def test_game_page_is_unchanged_and_dm_or_traversal_paths_404(self):
         self.assertEqual(self.client.get("/").status_code, 200)
-        for path in ("/dunya/wiki/dm/dm-corwin-thaxter.html", "/dunya/wiki/dm/index.html",
-                     "/dunya/../room_app.py", "/dunya/%2e%2e/room_app.py", "/dunya/..%2froom_app.py",
-                     "/dunya/wiki/dunya/../../../room_app.py"):
+        for path in (
+            "/dunya/wiki/dm/dm-corwin-thaxter.html",
+            "/dunya/wiki/dm/index.html",
+            "/dunya/../room_app.py",
+            "/dunya/%2e%2e/room_app.py",
+            "/dunya/..%2froom_app.py",
+            "/dunya/wiki/dunya/../../../room_app.py",
+        ):
             self.assertEqual(self.client.get(path).status_code, 404, path)
 
 
@@ -101,9 +119,12 @@ class WikiBuilderTests(unittest.TestCase):
         (root / "dunya").mkdir(parents=True)
         (root / "dm").mkdir()
         (root / "dunya" / "acik.md").write_text(
-            f"---\nbaslik: Açık\nslug: acik\nkategori: dunya\ngorunurluk: player\n---\n\n# Açık\n\n{player_body}\n", encoding="utf-8")
+            f"---\nbaslik: Açık\nslug: acik\nkategori: dunya\ngorunurluk: player\n---\n\n# Açık\n\n{player_body}\n",
+            encoding="utf-8",
+        )
         (root / "dm" / "gizli.md").write_text(
-            "---\nbaslik: Gizli\nslug: gizli\nkategori: dm\ngorunurluk: dm\n---\n\n# Gizli\n\nSır.\n", encoding="utf-8")
+            "---\nbaslik: Gizli\nslug: gizli\nkategori: dm\ngorunurluk: dm\n---\n\n# Gizli\n\nSır.\n", encoding="utf-8"
+        )
 
     def test_dm_pages_are_never_written(self):
         with tempfile.TemporaryDirectory() as tmp:

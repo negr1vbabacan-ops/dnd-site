@@ -16,9 +16,9 @@ Geri alma yolu için bkz. ``docs/GERI-ALMA.md``.
 
 from __future__ import annotations
 
+import json
 from functools import lru_cache
 from hashlib import sha256
-import json
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -64,5 +64,4 @@ def prompt_version() -> str | None:
 
 def stamp() -> dict:
     """``{"ruleset_version", "world_version", "prompt_version"}``; bilinmeyen değer ``None``."""
-    return {"ruleset_version": ruleset_version(), "world_version": world_version(),
-            "prompt_version": prompt_version()}
+    return {"ruleset_version": ruleset_version(), "world_version": world_version(), "prompt_version": prompt_version()}

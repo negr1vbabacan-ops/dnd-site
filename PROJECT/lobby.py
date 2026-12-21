@@ -24,8 +24,9 @@ Player bonds are table knowledge (P3) and every seat sees them.
 import json
 import time
 
-import seats as seat_model
 from character_memory import BOND_QUESTIONS, CLOCK_SIZE, NPC_BOND_KINDS
+
+import seats as seat_model
 
 # No secret column: the character's secret belongs to character_memory alone.
 SCHEMA = (
@@ -50,18 +51,42 @@ SESSION_ZERO_LINE = "Dünyayı ayakta tutan şey, kimsenin bilmediği bir bedel.
 #: player may know: name and the role the city knows them by. "korvath" lets the
 #: player name somebody else of the city in the bond sentence itself.
 BOND_NPCS = (
-    {"id": "severin_vask", "name": "Severin Vask", "role": "Tuz Ortaklığı'nın defter ustası, Korvath Crest",
-     "about": "Korvath'ın borç defterlerini tutan, herkesin adını bildiği güçlü bir sivil."},
-    {"id": "orrin_pike", "name": "Orrin Pike", "role": "Korvath kapı çancısı",
-     "about": "Kapının çanını çalar; kimin girip çıktığını herkesten önce o bilir."},
-    {"id": "orrell", "name": "Orrell", "role": "Tuz Ortaklığı delegesi",
-     "about": "Ortaklığın pazarlıklarını yürüten, sözü senet sayılan temsilci."},
-    {"id": "kelm_borric", "name": "Kelm Borric", "role": "Saltholm borçlu kampının kâhyası",
-     "about": "Borçluların kampında yemek, iş ve izin dağıtan kâhya."},
-    {"id": "guard_selma", "name": "Selma", "role": "Karanlık Geçit muhafızı",
-     "about": "Değirmen altındaki evlerden sorumlu, kuru dilli ama adil nöbetçi."},
-    {"id": "companion_darius", "name": "Darius", "role": "Yol arkadaşı, kurtarıcı",
-     "about": "İnsanları geride bırakmayan ama canını körlemesine riske atmayan deneyimli gezgin."},
+    {
+        "id": "severin_vask",
+        "name": "Severin Vask",
+        "role": "Tuz Ortaklığı'nın defter ustası, Korvath Crest",
+        "about": "Korvath'ın borç defterlerini tutan, herkesin adını bildiği güçlü bir sivil.",
+    },
+    {
+        "id": "orrin_pike",
+        "name": "Orrin Pike",
+        "role": "Korvath kapı çancısı",
+        "about": "Kapının çanını çalar; kimin girip çıktığını herkesten önce o bilir.",
+    },
+    {
+        "id": "orrell",
+        "name": "Orrell",
+        "role": "Tuz Ortaklığı delegesi",
+        "about": "Ortaklığın pazarlıklarını yürüten, sözü senet sayılan temsilci.",
+    },
+    {
+        "id": "kelm_borric",
+        "name": "Kelm Borric",
+        "role": "Saltholm borçlu kampının kâhyası",
+        "about": "Borçluların kampında yemek, iş ve izin dağıtan kâhya.",
+    },
+    {
+        "id": "guard_selma",
+        "name": "Selma",
+        "role": "Karanlık Geçit muhafızı",
+        "about": "Değirmen altındaki evlerden sorumlu, kuru dilli ama adil nöbetçi.",
+    },
+    {
+        "id": "companion_darius",
+        "name": "Darius",
+        "role": "Yol arkadaşı, kurtarıcı",
+        "about": "İnsanları geride bırakmayan ama canını körlemesine riske atmayan deneyimli gezgin.",
+    },
 )
 #: "custom": a person the player names themself (LB34); "korvath" is the old id of
 #: the same choice and stays valid for saved packages.
@@ -69,30 +94,64 @@ CUSTOM_BOND = "custom"
 BOND_NPC_IDS = frozenset(item["id"] for item in BOND_NPCS) | {CUSTOM_BOND, "korvath"}
 
 #: Suggested relations. The relation is free text (LB34); these only start the sentence.
-NPC_BOND_LABELS = {"borçlu": "Ona borçluyum", "korkuyor": "Ondan korkuyorum", "seviyor": "Onu seviyorum",
-                   "yalan_söylüyor": "Ona yalan söylüyorum", "bağlı": "Ona bir sözle bağlıyım"}
+NPC_BOND_LABELS = {
+    "borçlu": "Ona borçluyum",
+    "korkuyor": "Ondan korkuyorum",
+    "seviyor": "Onu seviyorum",
+    "yalan_söylüyor": "Ona yalan söylüyorum",
+    "bağlı": "Ona bir sözle bağlıyım",
+}
 assert set(NPC_BOND_LABELS) == set(NPC_BOND_KINDS)
 BOND_RELATION_IDEAS = (
-    "Ona borçluyum", "Bana borçlu", "Hayatımı kurtardı", "Hayatını kurtardım", "Eski ortağım",
-    "Eski rakibim", "Akrabam", "Sırrını biliyorum", "Sırrımı biliyor", "Ona yalan söyledim",
-    "Ondan korkuyorum", "Onu koruyorum", "Bir sözle bağlıyız", "Onu seviyorum", "Ona ihanet ettim",
-    "Beni yetiştirdi", "Onu arıyorum", "Beni arıyor",
+    "Ona borçluyum",
+    "Bana borçlu",
+    "Hayatımı kurtardı",
+    "Hayatını kurtardım",
+    "Eski ortağım",
+    "Eski rakibim",
+    "Akrabam",
+    "Sırrını biliyorum",
+    "Sırrımı biliyor",
+    "Ona yalan söyledim",
+    "Ondan korkuyorum",
+    "Onu koruyorum",
+    "Bir sözle bağlıyız",
+    "Onu seviyorum",
+    "Ona ihanet ettim",
+    "Beni yetiştirdi",
+    "Onu arıyorum",
+    "Beni arıyor",
 )
 BOND_NAME_LIMIT = 40
 
 #: DENEYIM-TASARIMI §4.2: every local background offers three public hooks. The
 #: player picks one, edits it or writes their own (RC18, RC19).
 HOOK_SUGGESTIONS = {
-    "Bedel Taşıyıcısı": ("Taşıdığım bedelin sahibi Korvath'a döndü.", "Sump'taki ustam kayboldu.",
-                         "Bir bedeli hiç teslim etmedim."),
-    "Adı Silinen": ("Eski adımı bağıran biri iskelede görüldü.", "Borcum silindi ama alacaklı yaşıyor.",
-                    "Marrowfen sığınağı kapanıyor."),
-    "Gözsüz Kaçağı": ("Kaçtığım evin mührü Korvath'ta dolaşıyor.", "Beni saklayan kişi borç istiyor.",
-                      "Ardımda birini bıraktım."),
-    "Ölü Taşıyıcısı Çırağı": ("Hafif tabutun alıcısı beni arıyor.", "Ustam beni Threnn'e çağırıyor.",
-                              "Bir ölüyü teslim etmedim."),
-    "Tasdikhan Kâtibi": ("Tahrif ettiğim kayıt Sealfast'ta yenilenecek.", "Bir aile benden belge istiyor.",
-                         "Amirim beni Aurelion'a gönderiyor."),
+    "Bedel Taşıyıcısı": (
+        "Taşıdığım bedelin sahibi Korvath'a döndü.",
+        "Sump'taki ustam kayboldu.",
+        "Bir bedeli hiç teslim etmedim.",
+    ),
+    "Adı Silinen": (
+        "Eski adımı bağıran biri iskelede görüldü.",
+        "Borcum silindi ama alacaklı yaşıyor.",
+        "Marrowfen sığınağı kapanıyor.",
+    ),
+    "Gözsüz Kaçağı": (
+        "Kaçtığım evin mührü Korvath'ta dolaşıyor.",
+        "Beni saklayan kişi borç istiyor.",
+        "Ardımda birini bıraktım.",
+    ),
+    "Ölü Taşıyıcısı Çırağı": (
+        "Hafif tabutun alıcısı beni arıyor.",
+        "Ustam beni Threnn'e çağırıyor.",
+        "Bir ölüyü teslim etmedim.",
+    ),
+    "Tasdikhan Kâtibi": (
+        "Tahrif ettiğim kayıt Sealfast'ta yenilenecek.",
+        "Bir aile benden belge istiyor.",
+        "Amirim beni Aurelion'a gönderiyor.",
+    ),
 }
 
 #: DENEYIM-TASARIMI §4.5: the personal clock is derived from the hook. For the
@@ -120,8 +179,9 @@ assert set(CLOCK_SUGGESTIONS) == {hook for hooks in HOOK_SUGGESTIONS.values() fo
 CLOCK_NAME_LIMIT, CLOCK_DETAIL_LIMIT = 60, 240
 #: LB27: the session-end line when clocks tick. Names no one, reveals no hook or
 #: secret; each player sees their own clock move in the Karakter panel.
-CLOCK_OMEN = ("Macera kapanırken Korvath'ın sisinde başka bir şey kıpırdıyor. "
-              "Geride bıraktığınız bir şey bir adım daha yaklaştı.")
+CLOCK_OMEN = (
+    "Macera kapanırken Korvath'ın sisinde başka bir şey kıpırdıyor. Geride bıraktığınız bir şey bir adım daha yaklaştı."
+)
 CLOCK_OMEN_FULL = "Biriniz için bekleme bitti: geçmişi bir sonraki oturumda kapıyı çalacak."
 CLOCK_OPS = ("set", "tick", "intervene", "clear")
 
@@ -135,7 +195,7 @@ def clock_suggestion(hook):
     text = hook.rstrip(" .!?…")
     if len(text) <= CLOCK_NAME_LIMIT:
         return text
-    cut = text[:CLOCK_NAME_LIMIT - 1].rsplit(" ", 1)[0]
+    cut = text[: CLOCK_NAME_LIMIT - 1].rsplit(" ", 1)[0]
     return cut + "…"
 
 
@@ -196,8 +256,9 @@ class Lobby:
         self._seat(seat)
         with self.transaction(write=True) as db:
             self._row(db, seat)
-            db.execute("UPDATE table_lobby SET ready=? WHERE room_key=? AND seat=?",
-                       (1 if ready else 0, self.room_key, seat))
+            db.execute(
+                "UPDATE table_lobby SET ready=? WHERE room_key=? AND seat=?", (1 if ready else 0, self.room_key, seat)
+            )
 
     def set_private(self, seat, fields):
         self._seat(seat)
@@ -209,8 +270,7 @@ class Lobby:
             self._row(db, seat)
             for key, value in values.items():
                 # Column names come from PRIVATE_FIELDS only, never from the request.
-                db.execute(f"UPDATE table_lobby SET {key}=? WHERE room_key=? AND seat=?",
-                           (value, self.room_key, seat))
+                db.execute(f"UPDATE table_lobby SET {key}=? WHERE room_key=? AND seat=?", (value, self.room_key, seat))
 
     # ------------------------------------------------------------ Session 0
     def save_character(self, seat, *, hook=None, secret=None, npc_bond=None, story=None, traits=None):
@@ -249,8 +309,9 @@ class Lobby:
             if name and len(name) > BOND_NAME_LIMIT:
                 raise ValueError("Kişinin adı en çok 40 karakter olabilir.")
             bond = (npc, kind, text, name, quest)
-        self.characters.save_backstory(self.scene, seat, hook=hook, secret=secret, npc_bond=bond,
-                                       story=story, traits=traits)
+        self.characters.save_backstory(
+            self.scene, seat, hook=hook, secret=secret, npc_bond=bond, story=story, traits=traits
+        )
 
     def add_bond(self, seat, asker, question, answer):
         """Session 0 bond round: ``asker`` asked ``seat`` the question; ``seat`` answers."""
@@ -295,8 +356,13 @@ class Lobby:
         """
         seats = set(self.roster if seats is None else seats) & set(self.roster)
         with self.transaction() as db:
-            rows = [row for row in db.execute("SELECT seat, lines, veils FROM table_lobby WHERE room_key=? "
-                                              "ORDER BY seat", (self.room_key,)) if row["seat"] in seats]
+            rows = [
+                row
+                for row in db.execute(
+                    "SELECT seat, lines, veils FROM table_lobby WHERE room_key=? ORDER BY seat", (self.room_key,)
+                )
+                if row["seat"] in seats
+            ]
         merged = {key: sorted({row[key] for row in rows if row[key]}) for key in PRIVATE_FIELDS}
         return {key: value for key, value in merged.items() if value} or None
 
@@ -338,9 +404,10 @@ class Lobby:
             if any(filled >= CLOCK_SIZE for filled in ticked.values()):
                 text += " " + CLOCK_OMEN_FULL
             with self.transaction(write=True) as db:
-                db.execute("INSERT OR IGNORE INTO table_messages(scope, author, request_key, text) "
-                           "VALUES (?, 'dm', ?, ?)",
-                           (json.dumps(self.scene), f"internal-clock:{self.scene.session_id}", text))
+                db.execute(
+                    "INSERT OR IGNORE INTO table_messages(scope, author, request_key, text) VALUES (?, 'dm', ?, ?)",
+                    (json.dumps(self.scene), f"internal-clock:{self.scene.session_id}", text),
+                )
         return ticked
 
     def dm_board(self, *, taken, present, names=None):
@@ -356,8 +423,10 @@ class Lobby:
         packages = dm_view["characters"]
         npc_names = {item["id"]: item["name"] for item in BOND_NPCS}
         with self.transaction() as db:
-            ready = {row["seat"] for row in db.execute(
-                "SELECT seat FROM table_lobby WHERE room_key=? AND ready=1", (self.room_key,))}
+            ready = {
+                row["seat"]
+                for row in db.execute("SELECT seat FROM table_lobby WHERE room_key=? AND ready=1", (self.room_key,))
+            }
         seats = []
         for seat in self.roster:
             package = packages.get(seat)
@@ -367,27 +436,42 @@ class Lobby:
                 person = bond.get("name") or npc_names.get(bond["npc"])
                 if not person and bond["npc"].startswith("seat:"):
                     person = names.get(bond["npc"][5:]) or seat_model.label(bond["npc"][5:])
-                bond = dict(bond, npc_name=person or bond["npc"],
-                            kind_label=NPC_BOND_LABELS.get(bond["kind"], bond["kind"]))
+                bond = dict(
+                    bond, npc_name=person or bond["npc"], kind_label=NPC_BOND_LABELS.get(bond["kind"], bond["kind"])
+                )
             entry = {
-                "id": seat, "label": seat_model.label(seat), "art": seat_model.art(seat),
+                "id": seat,
+                "label": seat_model.label(seat),
+                "art": seat_model.art(seat),
                 "name": names.get(seat) or seat_model.label(seat),
-                "taken": seat in taken or seat in present, "present": seat in present, "ready": seat in ready,
-                "hook": hook, "secret": (package or {}).get("secret"),
+                "taken": seat in taken or seat in present,
+                "present": seat in present,
+                "ready": seat in ready,
+                "hook": hook,
+                "secret": (package or {}).get("secret"),
                 "secret_revealed": bool((package or {}).get("secret_revealed")),
                 "secret_pressure_left": (package or {}).get("secret_pressure_left"),
-                "npc_bond": bond, "clock": (package or {}).get("clock"),
+                "npc_bond": bond,
+                "clock": (package or {}).get("clock"),
                 "clock_suggestion": clock_suggestion(hook),
                 "can_set_clock": package is not None,
             }
             entry["missing"] = [key for key in ("hook", "secret", "npc_bond", "clock") if not entry[key]]
             seats.append(entry)
         label = {seat["id"]: seat["name"] for seat in seats}
-        bonds = [dict(bond, names=[label[side] for side in bond["between"]])
-                 for bond in dm_view["bonds"] if all(side in label for side in bond["between"])]
-        return {"phase": self.phase(), "seats": seats, "bonds": bonds,
-                "safety": self.safety(seat for seat in self.roster if seat in taken or seat in present),
-                "clock_size": CLOCK_SIZE, "limits": {"name": CLOCK_NAME_LIMIT, "detail": CLOCK_DETAIL_LIMIT}}
+        bonds = [
+            dict(bond, names=[label[side] for side in bond["between"]])
+            for bond in dm_view["bonds"]
+            if all(side in label for side in bond["between"])
+        ]
+        return {
+            "phase": self.phase(),
+            "seats": seats,
+            "bonds": bonds,
+            "safety": self.safety(seat for seat in self.roster if seat in taken or seat in present),
+            "clock_size": CLOCK_SIZE,
+            "limits": {"name": CLOCK_NAME_LIMIT, "detail": CLOCK_DETAIL_LIMIT},
+        }
 
     def leave(self, seat):
         """A seat that left is no longer ready (its private notes stay its own)."""
@@ -401,8 +485,10 @@ class Lobby:
         if len(seated) < seat_model.MIN_PLAYERS_TO_START:
             return "Masayı açmak için en az bir oyuncu gerekiyor."
         with self.transaction() as db:
-            ready = {row["seat"] for row in db.execute(
-                "SELECT seat FROM table_lobby WHERE room_key=? AND ready=1", (self.room_key,))}
+            ready = {
+                row["seat"]
+                for row in db.execute("SELECT seat FROM table_lobby WHERE room_key=? AND ready=1", (self.room_key,))
+            }
         waiting = [seat_model.label(seat) for seat in seated if seat not in ready]
         if waiting:
             return "Hazır olmayan: " + ", ".join(waiting) + "."
@@ -415,9 +501,12 @@ class Lobby:
         if reason:
             raise ValueError(reason)
         with self.transaction(write=True) as db:
-            db.execute("""INSERT INTO table_lobby_phase VALUES (?, ?, ?, ?)
+            db.execute(
+                """INSERT INTO table_lobby_phase VALUES (?, ?, ?, ?)
                 ON CONFLICT(room_key) DO UPDATE SET phase=excluded.phase, started_by=excluded.started_by,
-                started_at=excluded.started_at""", (self.room_key, PLAYING, seat, int(time.time())))
+                started_at=excluded.started_at""",
+                (self.room_key, PLAYING, seat, int(time.time())),
+            )
         self.seed_clocks(present)
 
     def seed_clocks(self, seats):
@@ -448,35 +537,42 @@ class Lobby:
         dm_view = self.characters.projection(self.scene, "dm")
         packages = dm_view["characters"]
         with self.transaction() as db:
-            rows = {row["seat"]: row for row in db.execute(
-                "SELECT * FROM table_lobby WHERE room_key=?", (self.room_key,))}
-            phase_row = db.execute("SELECT phase FROM table_lobby_phase WHERE room_key=?",
-                                   (self.room_key,)).fetchone()
+            rows = {
+                row["seat"]: row for row in db.execute("SELECT * FROM table_lobby WHERE room_key=?", (self.room_key,))
+            }
+            phase_row = db.execute("SELECT phase FROM table_lobby_phase WHERE room_key=?", (self.room_key,)).fetchone()
         phase = phase_row["phase"] if phase_row else LOBBY
         seats = []
         for seat in self.roster:
             row = rows.get(seat)
-            seats.append({
-                "id": seat, "label": seat_model.label(seat), "art": seat_model.art(seat),
-                "host": seat == seat_model.HOST,
-                "taken": seat in taken or seat in present,
-                "present": seat in present,
-                "connected": seat in connected,
-                "ready": bool(row and row["ready"]),
-                "you": seat == viewer,
-                "name": names.get(seat) or seat_model.label(seat),
-                # The mechanical sheet (name, species, class) is step 1 of Session 0;
-                # a seat still shows its label until the character has a name.
-                "has_sheet": bool(names.get(seat)) and names[seat] != seat_model.label(seat),
-                # Only *whether* a hook or secret exists is table knowledge (it tells
-                # the host who still has Session 0 homework), never its text.
-                "has_hook": bool(packages.get(seat, {}).get("hook")),
-                "has_secret": bool(packages.get(seat, {}).get("secret")),
-            })
+            seats.append(
+                {
+                    "id": seat,
+                    "label": seat_model.label(seat),
+                    "art": seat_model.art(seat),
+                    "host": seat == seat_model.HOST,
+                    "taken": seat in taken or seat in present,
+                    "present": seat in present,
+                    "connected": seat in connected,
+                    "ready": bool(row and row["ready"]),
+                    "you": seat == viewer,
+                    "name": names.get(seat) or seat_model.label(seat),
+                    # The mechanical sheet (name, species, class) is step 1 of Session 0;
+                    # a seat still shows its label until the character has a name.
+                    "has_sheet": bool(names.get(seat)) and names[seat] != seat_model.label(seat),
+                    # Only *whether* a hook or secret exists is table knowledge (it tells
+                    # the host who still has Session 0 homework), never its text.
+                    "has_hook": bool(packages.get(seat, {}).get("hook")),
+                    "has_secret": bool(packages.get(seat, {}).get("secret")),
+                }
+            )
         label = {seat["id"]: seat["name"] for seat in seats}
         # Player bonds are open to the table (P3); only this table's seats.
-        bonds = [dict(bond, names=[label[side] for side in bond["between"]])
-                 for bond in dm_view["bonds"] if all(side in label for side in bond["between"])]
+        bonds = [
+            dict(bond, names=[label[side] for side in bond["between"]])
+            for bond in dm_view["bonds"]
+            if all(side in label for side in bond["between"])
+        ]
         result = {
             "phase": phase,
             "seats": seats,
@@ -510,10 +606,13 @@ class Lobby:
             result["mine"]["character"] = self.characters.projection(self.scene, viewer)["own"]
             # DX15/LB31: between sessions the seat may pursue its hook. Only whether it
             # worked and the new slice count reach the seat, never the roll or the DC.
-            result["mine"]["downtime"] = {"open": bool(downtime_open),
-                                          "choice": self.characters.downtime(self.scene, viewer)}
+            result["mine"]["downtime"] = {
+                "open": bool(downtime_open),
+                "choice": self.characters.downtime(self.scene, viewer),
+            }
             if downtime_open:
                 from downtime import options  # downtime imports lobby; import here, not at top
+
                 result["mine"]["downtime"]["options"] = options()
             result["mine"]["asked_by"] = self.ring(taken | present).get(viewer)
         if viewer == seat_model.HOST and phase == LOBBY:

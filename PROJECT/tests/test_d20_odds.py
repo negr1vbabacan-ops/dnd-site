@@ -1,6 +1,6 @@
+import unittest
 from fractions import Fraction
 from itertools import product
-import unittest
 
 from d20_odds import attack_odds, check_odds
 

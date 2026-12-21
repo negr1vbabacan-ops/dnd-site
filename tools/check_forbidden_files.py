@@ -4,6 +4,7 @@ Yasak: DM sırları (private/), .env (örnek dosya hariç), .sqlite/.db ve ses k
 İzinli ses dosyaları yalnız aşağıdaki listedekilerdir: testlerin kullandığı sentetik örnekler.
 Yeni bir ses örneği gerçekten gerekiyorsa buraya bilinçli olarak eklenir.
 """
+
 import re
 import subprocess
 import sys
@@ -30,8 +31,7 @@ def violations(paths):
 
 
 def main():
-    files = subprocess.run(["git", "ls-files"], capture_output=True, text=True,
-                           check=True).stdout.splitlines()
+    files = subprocess.run(["git", "ls-files"], capture_output=True, text=True, check=True).stdout.splitlines()
     found = list(violations(files))
     for path, label in found:
         print(f"YASAK DOSYA: {path} ({label})")

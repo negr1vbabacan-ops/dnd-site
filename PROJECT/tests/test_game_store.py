@@ -1,16 +1,15 @@
-from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
-from fractions import Fraction
 import json
-from pathlib import Path
 import sqlite3
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from fractions import Fraction
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from game_store import GameStore, Scene
-
 
 SCENE = Scene("vaelthar", "ashes", "session-1", "alley")
 
@@ -48,8 +47,13 @@ class GameStoreTests(unittest.TestCase):
         self.rolls = 0
         self.store = GameStore(self.path, roll_d20=self.roll)
         self.store.create_scene(
-            SCENE, visible_to=("onur", "guest"), active_player="onur", hp=8,
-            armor_class=15, attack_modifier=3, damage_on_hit=4,
+            SCENE,
+            visible_to=("onur", "guest"),
+            active_player="onur",
+            hp=8,
+            armor_class=15,
+            attack_modifier=3,
+            damage_on_hit=4,
         )
 
     def roll(self):
@@ -67,15 +71,23 @@ class GameStoreTests(unittest.TestCase):
     def test_turn_and_scene_visibility(self):
         private = Scene("vaelthar", "ashes", "session-1", "secret")
         self.store.create_scene(
-            private, visible_to=("onur",), active_player="onur", hp=8,
-            armor_class=15, attack_modifier=3, damage_on_hit=4,
+            private,
+            visible_to=("onur",),
+            active_player="onur",
+            hp=8,
+            armor_class=15,
+            attack_modifier=3,
+            damage_on_hit=4,
         )
         with self.assertRaises(PermissionError):
             self.store.attack(SCENE, "guest", "wrong-turn")
         result = self.store.attack(private, "onur", "secret")
         self.assertEqual(result["visible_to_players"], ["onur"])
-        for scope, player in ((private, "guest"), (private._replace(world_id="other"), "onur"),
-                              (private._replace(session_id="other"), "onur")):
+        for scope, player in (
+            (private, "guest"),
+            (private._replace(world_id="other"), "onur"),
+            (private._replace(session_id="other"), "onur"),
+        ):
             with self.subTest(scope=scope, player=player), self.assertRaises(PermissionError):
                 self.store.view(scope, player)
         self.assertEqual(self.store.view(SCENE, "guest")["events"], [])
@@ -133,7 +145,9 @@ class GameStoreTests(unittest.TestCase):
             with self.subTest(phase=phase):
                 child = subprocess.run(
                     [sys.executable, "-B", "-c", CRASH_SCRIPT, str(self.path), phase],
-                    capture_output=True, text=True, timeout=10,
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
                 )
                 self.assertEqual(child.returncode, 91, child.stderr)
                 reopened = GameStore(self.path, roll_d20=self.roll)

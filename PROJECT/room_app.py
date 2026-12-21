@@ -1,63 +1,122 @@
 """Launch a private Vaelthar table on the loopback interface."""
 
 import argparse
-from dataclasses import replace
-from asyncio import CancelledError, Event as AsyncEvent, Lock as AsyncLock, Task, create_task, gather, get_running_loop, shield, wait_for
-from contextlib import asynccontextmanager
-from datetime import datetime, timezone
-from ipaddress import IPv4Address, IPv4Network
 import json
 import logging
 import os
-from pathlib import Path
+import re
 import secrets
-import subprocess
 import sqlite3
+import subprocess
 import wave
+from asyncio import CancelledError, Task, create_task, gather, get_running_loop, shield, wait_for
+from asyncio import Event as AsyncEvent
+from asyncio import Lock as AsyncLock
+from contextlib import asynccontextmanager
+from dataclasses import replace
+from datetime import UTC, datetime
+from ipaddress import IPv4Address, IPv4Network
+from pathlib import Path
 from threading import Lock
 from time import monotonic
-from typing import Annotated, Literal, NamedTuple
+from typing import Annotated, NamedTuple
 from urllib.parse import parse_qs, urlencode, urlparse
 
+import downtime as downtime_rules
+import player_data
+import srd_reference
+from dm_turn import (
+    LOCAL_ADVENTURE_ACTIONS,
+    Decision,
+    build_turn,
+    local_adventure_dm,
+    local_dm,
+    public_outcome,
+    validate_turn,
+)
+from dm_turn_log import DEFAULT_PATH as DM_TURN_LOG_PATH
+from dm_turn_log import METRICS_SINK, TurnLog, record_turns
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field
-import re
-from starlette.middleware.trustedhost import TrustedHostMiddleware
-from starlette.requests import HTTPConnection
-from starlette.concurrency import run_in_threadpool
-
-import seats as seat_model
-from game_store import TABLE_TURN, ApprovalRequired, GameStore, Scene
-from memory_store import EntityRef, REFERENCE
-from dm_turn import Decision, LOCAL_ADVENTURE_ACTIONS, build_turn, local_adventure_dm, local_dm, public_outcome
-from local_rooms import LocalRooms, ROOM_COOKIE, RoomDispatch, TableFull
-from lobby import Lobby
-import downtime as downtime_rules
-import srd_reference
-from srd52 import SKILLS
-from v4_campaign import Campaign, public_context as v4_public_context
-from dm_turn import validate_turn
-from player_intent import NPC_TARGETS, OOC, resolve, scene_entities
-from dm_turn_log import DEFAULT_PATH as DM_TURN_LOG_PATH, METRICS_SINK, TurnLog, record_turns
-import player_data
-from session_survey import (DEFAULT_PATH as SURVEY_LOG_PATH, RETURN_CHOICES as SURVEY_RETURN_CHOICES,
-                            SurveyLog, public_questions as survey_questions, summarize as summarize_survey)
-from ollama_dm import PROVIDER_RETRY_LISTENER, PROVIDER_USED_LISTENER, InvalidDMResponse, ModelUnavailable, ProviderUnavailable, make_dm
-from reflex import CANCEL, QUIET, classify, is_hallucination, words
-from roll_intent import DIFFICULTY, PLAYER_DC, detect as detect_roll
 from fish_voice import FishVoice, load_fish_env
 from gemini_voice import GeminiVoice
+from lobby import Lobby
+from local_rooms import ROOM_COOKIE, LocalRooms, RoomDispatch, TableFull
+from memory_store import REFERENCE, EntityRef
 from npc_profiles import load_profiles
-from server_stt import (MAX_AUDIO_BYTES as STT_MAX_AUDIO_BYTES, LANGUAGE as STT_LANGUAGE,
-                        MODEL as STT_MODEL, STTNoSpeech, STTQuota, STTUnavailable,
-                        LANES as STT_LANES, available as stt_available,
-                        base_type as stt_base_type, transcribe as transcribe_clip)
-from voice_output import (AUTO_VOICE, gemini_catalog_choices, gemini_catalog_name, gemini_voice_choices,
-                          gemini_voice_name, join_wavs, npc_voice, playable_wav, speak_turkish,
-                          split_voice_chunks, voice_runs, voice_segments)
+from ollama_dm import (
+    PROVIDER_RETRY_LISTENER,
+    PROVIDER_USED_LISTENER,
+    InvalidDMResponse,
+    ModelUnavailable,
+    ProviderUnavailable,
+    make_dm,
+)
+from player_intent import NPC_TARGETS, OOC, resolve, scene_entities
+from pydantic import BaseModel, ConfigDict, Field
+from reflex import CANCEL, QUIET, classify, is_hallucination, words
+from roll_intent import DIFFICULTY, PLAYER_DC
+from roll_intent import detect as detect_roll
+from room_models import (
+    AdventureCheck,
+    Attack,
+    CheckOffer,
+    CombatInput,
+    Confirmation,
+    DmClock,
+    Downtime,
+    EncounterStart,
+    Join,
+    JournalCommand,
+    LobbyBond,
+    LobbyCharacter,
+    LobbyPrivate,
+    LobbyReady,
+    MemoryInput,
+    Narrator,
+    NpcVoice,
+    SurveyAnswer,
+    TableMessage,
+    Utterance,
+    WorldAdvance,
+)
+from server_stt import LANES as STT_LANES
+from server_stt import LANGUAGE as STT_LANGUAGE
+from server_stt import MAX_AUDIO_BYTES as STT_MAX_AUDIO_BYTES
+from server_stt import MODEL as STT_MODEL
+from server_stt import STTNoSpeech, STTQuota, STTUnavailable
+from server_stt import available as stt_available
+from server_stt import base_type as stt_base_type
+from server_stt import transcribe as transcribe_clip
+from session_survey import DEFAULT_PATH as SURVEY_LOG_PATH
+from session_survey import RETURN_CHOICES as SURVEY_RETURN_CHOICES
+from session_survey import SurveyLog
+from session_survey import public_questions as survey_questions
+from session_survey import summarize as summarize_survey
+from starlette.concurrency import run_in_threadpool
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.requests import HTTPConnection
+from v4_campaign import Campaign
+from v4_campaign import public_context as v4_public_context
+from voice_output import (
+    AUTO_VOICE,
+    gemini_catalog_choices,
+    gemini_catalog_name,
+    gemini_voice_choices,
+    gemini_voice_name,
+    join_wavs,
+    npc_voice,
+    playable_wav,
+    speak_turkish,
+    split_voice_chunks,
+    voice_runs,
+    voice_segments,
+)
+
+import seats as seat_model
+from game_store import ApprovalRequired, GameStore, Scene
 
 ROOT = Path(__file__).resolve().parent
 #: Elle artırılan işaret: sunucu hangi kodla çalışıyor, ekrandan ve başlangıç satırından okunur.
@@ -67,14 +126,22 @@ BUILD_MARK = "masa-v3-2026-12-21"
 
 def build_info() -> dict:
     """Çalışan kodun kimliği: klasör adı, dal, commit. Eski bir klasörden açılma kazasını görünür kılar."""
+
     def git(*args):
         try:
             done = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, timeout=3)
             return done.stdout.strip() if done.returncode == 0 else ""
         except (OSError, subprocess.SubprocessError):
             return ""
-    return {"mark": BUILD_MARK, "folder": ROOT.parent.name, "branch": git("rev-parse", "--abbrev-ref", "HEAD") or "?",
-            "commit": git("rev-parse", "--short", "HEAD") or "?"}
+
+    return {
+        "mark": BUILD_MARK,
+        "folder": ROOT.parent.name,
+        "branch": git("rev-parse", "--abbrev-ref", "HEAD") or "?",
+        "commit": git("rev-parse", "--short", "HEAD") or "?",
+    }
+
+
 #: Oyuncuya açık vitrin: statik site + wiki (yalnız `gorunurluk: player` sayfaların üretilmiş HTML'i).
 SITE_DIR = ROOT / "site"
 # Stitch V7+ artwork for the V9 main screen: the tavern backdrop first, then the
@@ -82,7 +149,13 @@ SITE_DIR = ROOT / "site"
 # /karanlik-gecit.png and /oyuncu-portreleri.png aliases.
 ART_FILES = ("img-13.jpg", "img-11.jpg", "img-06.jpg", "img-04.jpg", "img-09.jpg", "img-16.jpg")
 #: Per-scene art (GD15). Optional: until a file exists the stylesheet falls back to the tavern.
-SCENE_ART_FILES = ("scene-alley.jpg", "scene-secret.jpg", "scene-korvath.jpg", "scene-saltholm.jpg", "scene-hallwyn.jpg")
+SCENE_ART_FILES = (
+    "scene-alley.jpg",
+    "scene-secret.jpg",
+    "scene-korvath.jpg",
+    "scene-saltholm.jpg",
+    "scene-hallwyn.jpg",
+)
 #: Self-hosted web fonts (SIL OFL 1.1, licences beside them in fonts/). Nothing loads from a font CDN.
 FONT_FILES = tuple(sorted(path.name for path in (ROOT / "fonts").glob("*.woff2")))
 COOKIE = "vaelthar_session"
@@ -101,42 +174,25 @@ STALL_PHRASES = {"ne yapacagimi bilmiyorum", "karar veremedim"}
 # now authoritative; the prefix is stripped from older clients so the OOC panel shows
 # the sentence the player actually wrote.
 OOC_PREFIX = re.compile(r"^\s*(?:\(?ooc\)?\s*[::\-]?|oyun dışı\s*[::\-]?|masa dışı\s*[::\-]?)", re.IGNORECASE)
-PACING_HINT = {"kind": "initiative", "speaker": "Anlatıcı",
-               "message": "Mağaranın solundan titrek bir ışık sızıyor. "
-                          "İçeriden sürüklenen bir zincirin sesi geliyor."}
+PACING_HINT = {
+    "kind": "initiative",
+    "speaker": "Anlatıcı",
+    "message": "Mağaranın solundan titrek bir ışık sızıyor. İçeriden sürüklenen bir zincirin sesi geliyor.",
+}
 
 LOG = logging.getLogger("vaelthar.room")
 # Seconds the client waits before re-sending a turn the provider dropped (HTTP 503).
 PROVIDER_RETRY_AFTER_SECONDS = 5
 
 DIALOGUE = (
-    ("dm", "Anlatıcı", "vaelthar.dm",
-     "Mağaranın ağzından soğuk bir hava geliyor. Darius girişte durup sana bakıyor."),
-    ("darius", "Darius", "vaelthar.darius",
-     "Önceki mağaradan sonra üç gün zırhımdan örümcek çıkardım. İçeri gireceksen yavaş gidelim."),
+    ("dm", "Anlatıcı", "vaelthar.dm", "Mağaranın ağzından soğuk bir hava geliyor. Darius girişte durup sana bakıyor."),
+    (
+        "darius",
+        "Darius",
+        "vaelthar.darius",
+        "Önceki mağaradan sonra üç gün zırhımdan örümcek çıkardım. İçeri gireceksen yavaş gidelim.",
+    ),
 )
-
-
-SENTENCE_BREAK = re.compile(r'(?<=[.!?…]["”’)])\s+|(?<=[.!?…])\s+')
-
-
-def split_narration_sentences(text: str) -> list[str]:
-    cleaned = text.strip()
-    if not cleaned:
-        return []
-    raw = [part.strip() for part in SENTENCE_BREAK.split(cleaned) if part.strip()]
-    if len(raw) <= 1:
-        return [cleaned]
-    merged = []
-    for chunk in raw:
-        starts_quote = chunk[0] in ('“', '"', '«')
-        if merged and (starts_quote or len(merged[-1]) < 24):
-            merged[-1] = merged[-1] + " " + chunk
-        elif len(merged) >= 3:
-            merged[-1] = merged[-1] + " " + chunk
-        else:
-            merged.append(chunk)
-    return merged
 
 
 def has_darius_dialogue(scene_id, events):
@@ -144,215 +200,24 @@ def has_darius_dialogue(scene_id, events):
 
 
 def dialogue():
-    return {"kind": "dialogue", "lines": [
-        {"speaker_id": speaker, "speaker": name, "voice_profile_id": profile, "text": line,
-         "audio_url": f"/api/scenes/alley/voice/{speaker}.wav"}
-        for speaker, name, profile, line in DIALOGUE
-    ]}
-
-
-class Join(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    code: str = Field(min_length=1, max_length=128)
-
-
-class LobbyReady(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    ready: bool
-
-
-class LobbyPrivate(BaseModel):
-    """A seat's own table-safety notes (lines & veils). Seen by that seat and the DM."""
-    model_config = ConfigDict(extra="forbid")
-    lines: str | None = Field(default=None, max_length=300)
-    veils: str | None = Field(default=None, max_length=300)
-
-
-class LobbyNpcBond(BaseModel):
-    """LB34: a public NPC, another character at the table (``seat:<id>``) or a person the
-    player names (``custom``). The relation (``kind``) is the player's own words."""
-    model_config = ConfigDict(extra="forbid")
-    npc: str = Field(min_length=1, max_length=40)
-    kind: str = Field(min_length=1, max_length=40)
-    text: str = Field(max_length=240)
-    name: str | None = Field(default=None, max_length=40)
-    quest: str | None = Field(default=None, max_length=240)
-
-
-class LobbyTraits(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    look: str | None = Field(default=None, max_length=300)
-    personality: str | None = Field(default=None, max_length=300)
-    ideal: str | None = Field(default=None, max_length=200)
-    flaw: str | None = Field(default=None, max_length=200)
-
-
-class LobbyCharacter(BaseModel):
-    """Session 0 character package. Hook, secret and NPC bond: that seat and the DM only."""
-    model_config = ConfigDict(extra="forbid")
-    hook: str | None = Field(default=None, max_length=240)
-    secret: str | None = Field(default=None, max_length=240)
-    npc_bond: LobbyNpcBond | None = None
-    #: LB33: the long backstory and personality notes (None keeps what is saved).
-    story: str | None = Field(default=None, max_length=6000)
-    traits: LobbyTraits | None = None
-
-
-class SurveyScores(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    mechanics: int = Field(ge=1, le=5)
-    world: int = Field(ge=1, le=5)
-    continuity: int = Field(ge=1, le=5)
-    agency: int = Field(ge=1, le=5)
-    narration: int = Field(ge=1, le=5)
-    pacing: int = Field(ge=1, le=5)
-    recovery: int = Field(ge=1, le=5)
-
-
-class SurveyAnswer(BaseModel):
-    """Oturum sonu anketi (YH13 + B6). Yalnız sunucu kaydına gider; masaya açılmaz."""
-    model_config = ConfigDict(extra="forbid")
-    scores: SurveyScores
-    come_back: Literal["yes", "maybe", "no"]
-    favorite_moment: str | None = Field(default=None, max_length=400)
-    note: str | None = Field(default=None, max_length=400)
-
-
-class LobbyBond(BaseModel):
-    """Bond round answer: ``asker`` asked this seat ``question``; open to the table (P3)."""
-    model_config = ConfigDict(extra="forbid")
-    asker: str = Field(min_length=1, max_length=40)
-    question: int = Field(ge=0, le=3)
-    answer: str = Field(min_length=1, max_length=240)
-
-
-class Downtime(BaseModel):
-    """DX15 downtime between sessions (LB31, LB32)."""
-    model_config = ConfigDict(extra="forbid")
-    activity: Literal["pursue_hook", "work", "research", "bond", "recover"]
-    npc: str | None = Field(default=None, max_length=40)
-
-
-class DmClock(BaseModel):
-    """DM screen: set, tick, roll back (intervene) or clear a seat's personal clock."""
-    model_config = ConfigDict(extra="forbid")
-    seat: str = Field(min_length=1, max_length=40)
-    op: Literal["set", "tick", "intervene", "clear"]
-    name: str | None = Field(default=None, max_length=60)
-    detail: str | None = Field(default=None, max_length=240)
-
-
-class Attack(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    request_key: str = Field(min_length=1, max_length=80)
-
-
-class AdventureCheck(Attack):
-    action_id: int = Field(gt=0)
-
-
-class NpcVoice(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    npc: str = Field(min_length=1, max_length=64)
-    voice: str = Field(min_length=1, max_length=32)
-
-
-class Narrator(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    name: str = Field(min_length=1, max_length=32)
-
-
-class EncounterStart(Attack):
-    distance: int = Field(default=5, ge=5, le=120)
-
-
-class CombatInput(Attack):
-    action: Literal["attack", "fire_bolt", "cure_wounds", "potion", "dodge", "shove", "breath_weapon",
-                    "stand", "move", "death_save", "end"]
-    target: Literal["onur", "guest", "p3", "p4"] | None = None
-    feet: int | None = Field(default=None, ge=-30, le=30)
-
-
-class JournalCommand(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-    panel: Literal["dm", "player"]
-    op: str = Field(default="read", max_length=20)
-    key: str = Field(default="", max_length=64)
-    value: str = Field(default="", max_length=1000)
-    version: int = -1
-    fields: dict[str,str] = Field(default_factory=dict, max_length=8)
-
-
-class CheckOffer(Attack):
-    impossible: bool = False
-    player: Literal["onur", "guest", "p3", "p4"]
-    ability: Literal["str", "dex", "con", "int", "wis", "cha"]
-    dc: int = Field(ge=5, le=30)
-    proficient: bool = False
-    #: SRD 5.2.1 skill; on a created sheet the sheet decides proficiency.
-    skill: Literal[tuple(SKILLS)] | None = None
-    #: Saving throw: on a created sheet the class's saves decide proficiency.
-    save: bool = False
-    advantage: bool = False
-    disadvantage: bool = False
-    stakes: str = Field(min_length=1, max_length=240)
-    success: str = Field(min_length=1, max_length=240)
-    failure: str = Field(min_length=1, max_length=240)
-
-
-class WorldAdvance(Attack):
-    minutes: int = Field(ge=1, le=120)
-
-
-class Utterance(Attack):
-    text: str = Field(min_length=1, max_length=400)
-    alternatives: list[Annotated[str, Field(max_length=400)]] = Field(default_factory=list, max_length=3)
-    channel: Literal["character", "table"] = "character"
-    final: bool = True
-
-
-class TableMessage(Attack):
-    local: bool = False
-    text: str = Field(min_length=1, max_length=600)
-    spoken: bool = False
-    channel: Literal["character", "table"] = "character"
-    alternatives: list[Annotated[str, Field(min_length=1, max_length=400)]] = Field(default_factory=list, max_length=3)
+    return {
+        "kind": "dialogue",
+        "lines": [
+            {
+                "speaker_id": speaker,
+                "speaker": name,
+                "voice_profile_id": profile,
+                "text": line,
+                "audio_url": f"/api/scenes/alley/voice/{speaker}.wav",
+            }
+            for speaker, name, profile, line in DIALOGUE
+        ],
+    }
 
 
 def describe_message(message: dict) -> dict:
     author = message["author"]
     return {**message, "speaker": PLAYERS[author], "kind": "narration" if author == "dm" else "action"}
-
-
-class MemorySubject(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    kind: Literal["player", "npc", "location", "event", "relationship"]
-    id: str = Field(min_length=1, max_length=96)
-
-
-class RelationshipInput(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    npc_id: str = Field(min_length=1, max_length=64)
-    player_id: Literal["onur", "guest"]
-    change: Literal["trust", "strain", "boundary", "repair"]
-
-
-class MemoryInput(Attack):
-    level: int = Field(ge=0, le=5)
-    kind: Literal["fact", "rumor", "belief", "false"]
-    content: str = Field(min_length=1, max_length=1000)
-    subjects: list[MemorySubject] = Field(default_factory=list, max_length=20)
-    audience: list[str] | None = Field(default_factory=list, max_length=20)
-    known_by: list[str] | None = Field(default_factory=list, max_length=20)
-    canon_key: str | None = Field(default=None, max_length=96)
-    event_key: str | None = Field(default=None, max_length=96)
-    world_shared: bool = False
-    relationship: RelationshipInput | None = None
-
-
-class Confirmation(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    token: str = Field(min_length=1, max_length=80)
 
 
 class Proposal(NamedTuple):
@@ -413,10 +278,19 @@ def scene_for(scene_id: str) -> Scene:
     return Scene("vaelthar", "kullerin-mirasi", "masa-denemesi", scene_id)
 
 
-def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
-               room_scope: Scene | None = None, adventure: bool = False, lan_ip: str | None = None,
-               self_service: bool = True, room_key: str | None = None,
-               seat_registry: LocalRooms | None = None, survey_log: SurveyLog | None = None) -> FastAPI:
+def create_app(
+    store: GameStore,
+    join_codes: dict[str, str],
+    *,
+    decide=None,
+    room_scope: Scene | None = None,
+    adventure: bool = False,
+    lan_ip: str | None = None,
+    self_service: bool = True,
+    room_key: str | None = None,
+    seat_registry: LocalRooms | None = None,
+    survey_log: SurveyLog | None = None,
+) -> FastAPI:
     #: Zar sonrası DM anlatısı zar başına bir ek model çağrısıdır; kota darsa 0 ile kapatılır.
     narrate_rolls = os.environ.get("VAELTHAR_ROLL_NARRATION", "1") != "0"
 
@@ -444,8 +318,14 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
 
     campaign = Campaign(store, scoped_scene("alley"), roster)
     #: Waiting room, ready flags and each seat's private Session 0 notes.
-    lobby = Lobby(store._transaction, room_key or FIXED_ROOM_KEY, roster,
-                  characters=store.characters, scene=scoped_scene("alley"), memory=store.memory)
+    lobby = Lobby(
+        store._transaction,
+        room_key or FIXED_ROOM_KEY,
+        roster,
+        characters=store.characters,
+        scene=scoped_scene("alley"),
+        memory=store.memory,
+    )
     #: An AI DM table has no human DM to tick personal clocks: the server applies
     #: the session-end rule there (LB24). A DM desk keeps the clocks in human hands.
     ai_clocks = decide is not None and "dm" not in join_codes
@@ -460,8 +340,9 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         # chair (LB06) but not the pressure: the actor plus every live socket.
         room = getattr(request.state, "local_room", None)
         room_key = (room or {}).get("id") or FIXED_ROOM_KEY
-        connected = ({seat for seat in roster if seat_model.occupied(room_key, seat)}
-                     | set(ws_clients.values()) | {actor})
+        connected = (
+            {seat for seat in roster if seat_model.occupied(room_key, seat)} | set(ws_clients.values()) | {actor}
+        )
         if lobby.session_end(connected):
             notify_ws({"type": "lobby", "scene_id": "alley"})
 
@@ -498,16 +379,21 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             continue
         scene = scoped_scene(scene_id)
         try:
-            store.create_scene(scene, visible_to=audience,
-                               active_player=turn_owner if scene_id == "alley" else audience[0],
-                               hp=DEMO_HP, armor_class=15, attack_modifier=3, damage_on_hit=4)
+            store.create_scene(
+                scene,
+                visible_to=audience,
+                active_player=turn_owner if scene_id == "alley" else audience[0],
+                hp=DEMO_HP,
+                armor_class=15,
+                attack_modifier=3,
+                damage_on_hit=4,
+            )
         except sqlite3.IntegrityError as exc:
             if exc.sqlite_errorcode != sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY:
                 raise
             # A room that already exists keeps its rows; a table that grew from two
             # seats to more only widens the shared scene's audience (never narrows).
-            store.extend_scene_audience(scene, audience,
-                                        table_turn=turn_owner if scene_id == "alley" else None)
+            store.extend_scene_audience(scene, audience, table_turn=turn_owner if scene_id == "alley" else None)
 
     store.register_combat_targets(scoped_scene("alley"), NPC_TARGETS)
     if adventure:
@@ -542,16 +428,24 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     rooms = LocalRooms(store._transaction) if self_service else None
     if rooms:
+
         def local_table(room_id, table_seats=seat_model.LEGACY_SEATS):
             # A new adventure uses its own campaign so characters and world outcomes stay isolated.
             # The room's own seats decide how wide this table is: a room created before
             # seats were explicit reports two and behaves exactly as it always did.
             scope = Scene("vaelthar", "masa-" + room_id, "karanlik-gecit", "alley")
-            return create_app(store, {seat: secrets.token_urlsafe(24) for seat in table_seats},
-                              decide=local_adventure_dm if decide is None or decide is local_dm else decide,
-                              room_scope=scope, adventure=True,
-                              lan_ip=lan_ip, self_service=False,
-                              room_key=room_id, seat_registry=rooms)
+            return create_app(
+                store,
+                {seat: secrets.token_urlsafe(24) for seat in table_seats},
+                decide=local_adventure_dm if decide is None or decide is local_dm else decide,
+                room_scope=scope,
+                adventure=True,
+                lan_ip=lan_ip,
+                self_service=False,
+                room_key=room_id,
+                seat_registry=rooms,
+            )
+
         app.add_middleware(RoomDispatch, rooms=rooms, factory=local_table)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=[lan_ip] if lan_ip else ["127.0.0.1", "localhost"])
 
@@ -562,7 +456,11 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             ws_loop = get_running_loop()
         response = await call_next(request)
         if request.url.path.startswith("/api/") or request.url.path in {
-            "/", "/room.js", "/room-mic.js", "/room-voice.js", "/room.css"
+            "/",
+            "/room.js",
+            "/room-mic.js",
+            "/room-voice.js",
+            "/room.css",
         }:
             response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -570,7 +468,8 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             # Vitrin salt okunur ve betiksizdir; sayfalar yalnız kendi kaynaklarını yükler.
             response.headers["Content-Security-Policy"] = (
                 "default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; "
-                "base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+                "base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+            )
         return response
 
     @app.exception_handler(RequestValidationError)
@@ -582,8 +481,7 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         room = getattr(request.state, "local_room", None)
         return room["seat"] if room else session_players.get(request.cookies.get(COOKIE))
 
-    def busy_seat(seat: str, request: HTTPConnection | None = None,
-                  room_id: str | None = None) -> bool:
+    def busy_seat(seat: str, request: HTTPConnection | None = None, room_id: str | None = None) -> bool:
         """True while another session is live on this seat.
 
         A seat is occupied by its *live* sockets only: a phone that dropped has no
@@ -634,8 +532,7 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
     def narration_active(scene_id: str) -> bool:
         audience = scene_audience(scene_id)
         return any(
-            ws_narration_demand.get(ws) and (seat == "dm" or seat in audience)
-            for ws, seat in ws_clients.items()
+            ws_narration_demand.get(ws) and (seat == "dm" or seat in audience) for ws, seat in ws_clients.items()
         )
 
     async def broadcast_ws(payload: dict):
@@ -644,11 +541,11 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         # seats its audience names, so a private scene's frames never reach others.
         audience = scene_audience(scene_id) if known_scene(scene_id) else None
         targets = [
-            client for client, seat in list(ws_clients.items())
-            if audience is None or seat == "dm" or seat in audience
+            client for client, seat in list(ws_clients.items()) if audience is None or seat == "dm" or seat in audience
         ]
         if not targets:
             return
+
         async def send_one(client: WebSocket):
             try:
                 await wait_for(client.send_json(payload), 1.5)
@@ -659,6 +556,7 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                     pass
                 return client
             return None
+
         results = await gather(*(send_one(c) for c in targets), return_exceptions=True)
         for item in results:
             if isinstance(item, WebSocket):
@@ -714,12 +612,12 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         # The narrator is part of the identity of a clip: switching voice must not
         # return audio already cached for the previous one.
         narrator = active_narrator()
-        cache_key = (scene_id, text, resolved_segments, narrator,
-                     tuple(sorted(npc_voice_overrides.items())))
+        cache_key = (scene_id, text, resolved_segments, narrator, tuple(sorted(npc_voice_overrides.items())))
         if cache_key in voice_cache:
             return voice_cache[cache_key]
         inflight = voice_inflight.get(cache_key)
         if inflight is None:
+
             async def _run():
                 try:
                     # Each clip runs on its own: the lock below never covers a TTS
@@ -737,6 +635,7 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                         return voice_cache[cache_key]
                 finally:
                     voice_inflight.pop(cache_key, None)
+
             inflight = create_task(_run())
             voice_inflight[cache_key] = inflight
         return await shield(inflight)
@@ -755,9 +654,11 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
 
     def schedule_prewarm(scene_id: str, text: str):
         if ws_loop is not None and text.strip() and narration_active(scene_id):
+
             def _start():
                 cancel_prewarm(scene_id)
                 prewarm_tasks[scene_id] = track_task(prewarm_narration(scene_id, text))
+
             try:
                 ws_loop.call_soon_threadsafe(_start)
             except RuntimeError:
@@ -767,15 +668,18 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
     def index(request: Request):
         host = request.headers.get("host", "")
         ws_sources = f" ws://{host} wss://{host}" if host else ""
-        return FileResponse(ROOT / "room.html", headers={
-            "Permissions-Policy": "microphone=(self), on-device-speech-recognition=(self)",
-            "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; "
-                                       f"connect-src 'self'{ws_sources}; media-src 'self' data: blob:; "
-                                       # The microphone's VAD timer runs in a blob worker so a
-                                       # hidden tab cannot throttle it to one tick a second.
-                                       "worker-src 'self' blob:; "
-                                       "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
-        })
+        return FileResponse(
+            ROOT / "room.html",
+            headers={
+                "Permissions-Policy": "microphone=(self), on-device-speech-recognition=(self)",
+                "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; "
+                f"connect-src 'self'{ws_sources}; media-src 'self' data: blob:; "
+                # The microphone's VAD timer runs in a blob worker so a
+                # hidden tab cannot throttle it to one tick a second.
+                "worker-src 'self' blob:; "
+                "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+            },
+        )
 
     @app.post("/")
     async def submit_room_form(request: Request):
@@ -806,7 +710,7 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                 wanted = form.get("seats") or request.query_params.get("seats", "2")
                 if wanted not in {str(count) for count in range(2, seat_model.MAX_SEATS + 1)}:
                     return RedirectResponse("/?menu=invalid-seats", status_code=303)
-                code = await run_in_threadpool(rooms.start, seat_model.SEAT_ORDER[:int(wanted)])
+                code = await run_in_threadpool(rooms.start, seat_model.SEAT_ORDER[: int(wanted)])
             else:
                 code = form.get("code", "").strip()
             access = await run_in_threadpool(rooms.lookup, code)
@@ -850,12 +754,14 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             setup = menu == "start" or seat != seat_model.HOST
             response = RedirectResponse("/?play=1&setup=1" if setup else "/?play=1", status_code=303)
             if access:
-                response.set_cookie(ROOM_COOKIE, code, httponly=True, samesite="strict",
-                                    secure=lan_ip is not None, max_age=31_536_000)
+                response.set_cookie(
+                    ROOM_COOKIE, code, httponly=True, samesite="strict", secure=lan_ip is not None, max_age=31_536_000
+                )
                 response.delete_cookie(COOKIE)
             else:
-                response.set_cookie(COOKIE, tokens[legacy_player], httponly=True,
-                                    samesite="strict", secure=lan_ip is not None)
+                response.set_cookie(
+                    COOKIE, tokens[legacy_player], httponly=True, samesite="strict", secure=lan_ip is not None
+                )
                 response.delete_cookie(ROOM_COOKIE)
             return response
         try:
@@ -900,9 +806,15 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         rows = []
         for npc, record in profiles.items():
             voice = npc_voice(npc, npc_voice_overrides)
-            rows.append({"id": npc, "name": record.get("name") or npc.replace("_", " ").title(),
-                         "voice": voice["name"] if voice["provider"] == "gemini" else AUTO_VOICE,
-                         "provider": voice["provider"], "auto": npc not in npc_voice_overrides})
+            rows.append(
+                {
+                    "id": npc,
+                    "name": record.get("name") or npc.replace("_", " ").title(),
+                    "voice": voice["name"] if voice["provider"] == "gemini" else AUTO_VOICE,
+                    "provider": voice["provider"],
+                    "auto": npc not in npc_voice_overrides,
+                }
+            )
         return {"npcs": rows, "choices": gemini_catalog_choices(), "engine": gemini_voice.status()}
 
     @app.get("/api/voice/npcs")
@@ -935,8 +847,7 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
     def stt_status(request: Request):
         """Tell the client which microphone engine to use before it opens a device."""
         player_for(request)
-        return {"available": stt_available(), "model": STT_MODEL, "language": STT_LANGUAGE,
-                "usage": STT_LANES.usage()}
+        return {"available": stt_available(), "model": STT_MODEL, "language": STT_LANGUAGE, "usage": STT_LANES.usage()}
 
     @app.post("/api/stt")
     async def stt_clip(request: Request):
@@ -945,8 +856,10 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         if not same_origin(request):
             raise HTTPException(403, "İstek bu masadan gelmedi.")
         content_type = request.headers.get("content-type", "")
-        if not (stt_base_type(content_type).startswith("audio/")
-                or stt_base_type(content_type) == "application/octet-stream"):
+        if not (
+            stt_base_type(content_type).startswith("audio/")
+            or stt_base_type(content_type) == "application/octet-stream"
+        ):
             raise HTTPException(415, "Ses kaydı bekleniyor.")
         payload = bytearray()
         async for chunk in request.stream():
@@ -964,15 +877,16 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             raise HTTPException(429, str(error)) from error
         except STTUnavailable as error:
             raise HTTPException(503, str(error)) from error
-        return {"text": text, "provider": "groq", "model": STT_MODEL,
-                "seconds": round(monotonic() - started, 3)}
+        return {"text": text, "provider": "groq", "model": STT_MODEL, "seconds": round(monotonic() - started, 3)}
 
     #: Sekme ikonu: amber elmas içinde "V" (masa ekranındaki işaretle aynı dil). Dosya gerekmez.
-    favicon_svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
-                   '<rect width="64" height="64" rx="10" fill="#14110F"/>'
-                   '<path d="M32 6 58 32 32 58 6 32Z" fill="none" stroke="#D9A441" stroke-width="3"/>'
-                   '<path d="M21 23l11 20 11-20" fill="none" stroke="#D9A441" stroke-width="4" stroke-linecap="round" '
-                   'stroke-linejoin="round"/></svg>')
+    favicon_svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+        '<rect width="64" height="64" rx="10" fill="#14110F"/>'
+        '<path d="M32 6 58 32 32 58 6 32Z" fill="none" stroke="#D9A441" stroke-width="3"/>'
+        '<path d="M21 23l11 20 11-20" fill="none" stroke="#D9A441" stroke-width="4" stroke-linecap="round" '
+        'stroke-linejoin="round"/></svg>'
+    )
 
     @app.get("/favicon.svg")
     @app.get("/favicon.ico")
@@ -987,15 +901,17 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
     def artwork(name: str):
         if name not in ART_FILES + SCENE_ART_FILES or not (ROOT / "art" / name).is_file():
             raise HTTPException(404, "Görsel bulunamadı.")
-        return FileResponse(ROOT / "art" / name, media_type="image/jpeg",
-                            headers={"Cache-Control": "public, max-age=3600"})
+        return FileResponse(
+            ROOT / "art" / name, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=3600"}
+        )
 
     @app.get("/fonts/{name}")
     def web_font(name: str):
         if name not in FONT_FILES:
             raise HTTPException(404, "Yazı tipi bulunamadı.")
-        return FileResponse(ROOT / "fonts" / name, media_type="font/woff2",
-                            headers={"Cache-Control": "public, max-age=604800"})
+        return FileResponse(
+            ROOT / "fonts" / name, media_type="font/woff2", headers={"Cache-Control": "public, max-age=604800"}
+        )
 
     @app.get("/karanlik-gecit.png")
     def passage_art():
@@ -1007,58 +923,53 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
 
     @app.get("/room-journal.js")
     def journal_code():
-        return FileResponse(ROOT / "room-journal.js", media_type="text/javascript",
-                            headers={"Cache-Control":"no-store"})
-
-    @app.get("/room-hud.js")
-    def hud_code():
-        return FileResponse(ROOT / "room-hud.js", media_type="text/javascript",
-                            headers={"Cache-Control":"no-store"})
+        return FileResponse(
+            ROOT / "room-journal.js", media_type="text/javascript", headers={"Cache-Control": "no-store"}
+        )
 
     @app.get("/room-lobby.js")
     def lobby_code_js():
-        return FileResponse(ROOT / "room-lobby.js", media_type="text/javascript",
-                            headers={"Cache-Control":"no-store"})
+        return FileResponse(ROOT / "room-lobby.js", media_type="text/javascript", headers={"Cache-Control": "no-store"})
 
     @app.get("/room-creator.js")
     def creator_js():
-        return FileResponse(ROOT / "room-creator.js", media_type="text/javascript",
-                            headers={"Cache-Control":"no-store"})
+        return FileResponse(
+            ROOT / "room-creator.js", media_type="text/javascript", headers={"Cache-Control": "no-store"}
+        )
 
     @app.get("/room-creator-data.js")
     def creator_data_js():
-        return FileResponse(ROOT / "room-creator-data.js", media_type="text/javascript",
-                            headers={"Cache-Control":"no-store"})
+        return FileResponse(
+            ROOT / "room-creator-data.js", media_type="text/javascript", headers={"Cache-Control": "no-store"}
+        )
 
     @app.get("/room-data.js")
     def data_js():
-        return FileResponse(ROOT / "room-data.js", media_type="text/javascript",
-                            headers={"Cache-Control":"no-store"})
+        return FileResponse(ROOT / "room-data.js", media_type="text/javascript", headers={"Cache-Control": "no-store"})
 
     @app.get("/room-survey.js")
     def survey_js():
-        return FileResponse(ROOT / "room-survey.js", media_type="text/javascript",
-                            headers={"Cache-Control":"no-store"})
+        return FileResponse(
+            ROOT / "room-survey.js", media_type="text/javascript", headers={"Cache-Control": "no-store"}
+        )
 
     @app.get("/room-dice.js")
     def dice_js():
-        return FileResponse(ROOT / "room-dice.js", media_type="text/javascript",
-                            headers={"Cache-Control":"no-store"})
+        return FileResponse(ROOT / "room-dice.js", media_type="text/javascript", headers={"Cache-Control": "no-store"})
 
     @app.get("/room-prose.js")
     def prose_js():
-        return FileResponse(ROOT / "room-prose.js", media_type="text/javascript",
-                            headers={"Cache-Control":"no-store"})
+        return FileResponse(ROOT / "room-prose.js", media_type="text/javascript", headers={"Cache-Control": "no-store"})
 
     @app.get("/room-reference.js")
     def dm_reference_js():
-        return FileResponse(ROOT / "room-reference.js", media_type="text/javascript",
-                            headers={"Cache-Control":"no-store"})
+        return FileResponse(
+            ROOT / "room-reference.js", media_type="text/javascript", headers={"Cache-Control": "no-store"}
+        )
 
     @app.get("/room-dm.js")
     def dm_board_js():
-        return FileResponse(ROOT / "room-dm.js", media_type="text/javascript",
-                            headers={"Cache-Control":"no-store"})
+        return FileResponse(ROOT / "room-dm.js", media_type="text/javascript", headers={"Cache-Control": "no-store"})
 
     def lobby_actor(request: Request) -> str:
         actor = player_for(request)
@@ -1096,8 +1007,9 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             bond["name"] = table_names().get(bond["npc"][5:]) or bond.get("name")
         traits = command.traits.model_dump() if command.traits else None
         try:
-            lobby.save_character(actor, hook=command.hook, secret=command.secret, npc_bond=bond,
-                                 story=command.story, traits=traits)
+            lobby.save_character(
+                actor, hook=command.hook, secret=command.secret, npc_bond=bond, story=command.story, traits=traits
+            )
         except ValueError as error:
             raise HTTPException(422, str(error)) from None
         notify_ws({"type": "lobby", "scene_id": "alley"})
@@ -1145,7 +1057,7 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
 
     # ------------------------------------------------------------ Oturum sonu anketi
     surveys = survey_log if survey_log is not None else SurveyLog(None)
-    survey_run = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    survey_run = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
 
     def survey_scope(request):
         room = getattr(request.state, "local_room", None)
@@ -1160,13 +1072,19 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         player = player_for(request)
         room, session = survey_scope(request)
         own = None if player == "dm" else surveys.own(run=survey_run, room=room, session=session, seat=player)
-        return JSONResponse({
-            "questions": survey_questions(), "come_back": SURVEY_RETURN_CHOICES,
-            "ending": story_ended(), "can_answer": player != "dm",
-            "seat": room + "/" + player,
-            "answer": None if own is None else {key: own.get(key) for key in
-                                                 ("scores", "come_back", "favorite_moment", "note")},
-        }, headers={"Cache-Control": "no-store"})
+        return JSONResponse(
+            {
+                "questions": survey_questions(),
+                "come_back": SURVEY_RETURN_CHOICES,
+                "ending": story_ended(),
+                "can_answer": player != "dm",
+                "seat": room + "/" + player,
+                "answer": None
+                if own is None
+                else {key: own.get(key) for key in ("scores", "come_back", "favorite_moment", "note")},
+            },
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.post("/api/survey")
     def survey_submit(command: SurveyAnswer, request: Request):
@@ -1177,8 +1095,15 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             raise HTTPException(403, "Anketi oyuncular doldurur.")
         room, session = survey_scope(request)
         try:
-            surveys.submit(run=survey_run, room=room, session=session, seat=player,
-                           name=table_names().get(player), answer=command.model_dump(), ending=story_ended())
+            surveys.submit(
+                run=survey_run,
+                room=room,
+                session=session,
+                seat=player,
+                name=table_names().get(player),
+                answer=command.model_dump(),
+                ending=story_ended(),
+            )
         except ValueError as error:
             raise HTTPException(422, str(error)) from None
         except OSError:
@@ -1210,24 +1135,41 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             body, media, ext = json.dumps(data, ensure_ascii=False, indent=2), "application/json", "json"
         else:
             raise HTTPException(422, "Biçim json ya da md olmalı.")
-        return Response(body, media_type=media, headers={
-            "Content-Disposition": f'attachment; filename="{name}.{ext}"', "Cache-Control": "no-store"})
+        return Response(
+            body,
+            media_type=media,
+            headers={"Content-Disposition": f'attachment; filename="{name}.{ext}"', "Cache-Control": "no-store"},
+        )
 
     @app.get("/api/me/data")
     def my_data_info(request: Request):
         actor = data_actor(request)
         room = getattr(request.state, "local_room", None)
-        return JSONResponse({
-            "seat": actor, "seat_key": data_room(request) + "/" + actor, "label": table_names().get(actor) or PLAYERS[actor],
-            "owner": actor == seat_model.HOST and room is not None and seat_registry is not None,
-            "seat_phrase": player_data.SEAT_PHRASE, "campaign_phrase": player_data.CAMPAIGN_PHRASE,
-            "out_of_scope": player_data.OUT_OF_SCOPE}, headers={"Cache-Control": "no-store"})
+        return JSONResponse(
+            {
+                "seat": actor,
+                "seat_key": data_room(request) + "/" + actor,
+                "label": table_names().get(actor) or PLAYERS[actor],
+                "owner": actor == seat_model.HOST and room is not None and seat_registry is not None,
+                "seat_phrase": player_data.SEAT_PHRASE,
+                "campaign_phrase": player_data.CAMPAIGN_PHRASE,
+                "out_of_scope": player_data.OUT_OF_SCOPE,
+            },
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.get("/api/me/export")
     def my_export(request: Request, format: str = "json"):
         actor = data_actor(request)
-        data = player_data.export_seat(store, scoped_scene("alley"), actor, surveys=surveys,
-                                       room=data_room(request), names=table_names(), campaign=campaign)
+        data = player_data.export_seat(
+            store,
+            scoped_scene("alley"),
+            actor,
+            surveys=surveys,
+            room=data_room(request),
+            names=table_names(),
+            campaign=campaign,
+        )
         return data_response(data, format, f"vaelthar-{actor}-verim")
 
     @app.post("/api/me/delete")
@@ -1236,8 +1178,15 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         if not player_data.phrase_ok(command.confirm, player_data.SEAT_PHRASE):
             raise HTTPException(422, f"Onay için “{player_data.SEAT_PHRASE}” yaz.")
         try:
-            result = player_data.delete_seat(store, scoped_scene("alley"), actor, lobby=lobby, surveys=surveys,
-                                             room=data_room(request), campaign=campaign)
+            result = player_data.delete_seat(
+                store,
+                scoped_scene("alley"),
+                actor,
+                lobby=lobby,
+                surveys=surveys,
+                room=data_room(request),
+                campaign=campaign,
+            )
         except player_data.DeleteRefused as error:
             raise HTTPException(error.status, str(error)) from None
         notify_ws({"type": "lobby", "scene_id": "alley"})
@@ -1253,8 +1202,15 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
     @app.get("/api/campaign/export")
     def campaign_export(request: Request, format: str = "json"):
         actor = owner_actor(request)
-        data = player_data.export_campaign(store, scoped_scene("alley"), actor, room=data_room(request),
-                                           names=table_names(), campaign=campaign, surveys=surveys)
+        data = player_data.export_campaign(
+            store,
+            scoped_scene("alley"),
+            actor,
+            room=data_room(request),
+            names=table_names(),
+            campaign=campaign,
+            surveys=surveys,
+        )
         return data_response(data, format, "vaelthar-kampanya")
 
     @app.post("/api/campaign/delete")
@@ -1266,8 +1222,14 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         if not player_data.phrase_ok(command.confirm, player_data.CAMPAIGN_PHRASE):
             raise HTTPException(422, f"Onay için “{player_data.CAMPAIGN_PHRASE}” yaz.")
         try:
-            result = player_data.delete_campaign(store, scoped_scene("alley"), room_key=room["id"],
-                                                 rooms=seat_registry, room_id=room["id"], surveys=surveys)
+            result = player_data.delete_campaign(
+                store,
+                scoped_scene("alley"),
+                room_key=room["id"],
+                rooms=seat_registry,
+                room_id=room["id"],
+                surveys=surveys,
+            )
         except player_data.DeleteRefused as error:
             raise HTTPException(error.status, str(error)) from None
         notify_ws({"type": "campaign_deleted", "scene_id": "alley"})
@@ -1278,8 +1240,10 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         dm_actor(request)
         room, session = survey_scope(request)
         # Yalnız özet: kim ne puan verdi DM ekranına gelmez.
-        return JSONResponse(summarize_survey(surveys.latest(run=survey_run, room=room, session=session)),
-                            headers={"Cache-Control": "no-store"})
+        return JSONResponse(
+            summarize_survey(surveys.latest(run=survey_run, room=room, session=session)),
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.get("/api/dm/session-zero")
     def dm_session_zero(request: Request):
@@ -1287,8 +1251,9 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         room = getattr(request.state, "local_room", None)
         presence = joined | set(ws_clients.values())
         taken = seat_registry.members(room["id"]) if room and seat_registry is not None else set(joined)
-        return JSONResponse(lobby.dm_board(taken=taken, present=presence, names=table_names()),
-                            headers={"Cache-Control": "no-store"})
+        return JSONResponse(
+            lobby.dm_board(taken=taken, present=presence, names=table_names()), headers={"Cache-Control": "no-store"}
+        )
 
     @app.get("/api/dm/reference")
     def dm_reference(request: Request):
@@ -1320,8 +1285,15 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             raise HTTPException(409, "Oturum arası etkinliği macera bitince açılır.")
         try:
             # K31: fixed difficulty, never shown; only the outcome reaches the player.
-            result = downtime_rules.resolve(store, scoped_scene("alley"), actor, command.activity,
-                                            store._roll_d20(), npc=command.npc, campaign=campaign)
+            result = downtime_rules.resolve(
+                store,
+                scoped_scene("alley"),
+                actor,
+                command.activity,
+                store._roll_d20(),
+                npc=command.npc,
+                campaign=campaign,
+            )
         except ValueError as error:
             raise HTTPException(422, str(error)) from None
         notify_ws({"type": "lobby", "scene_id": "alley"})
@@ -1392,8 +1364,9 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                 if not playing:
                     store.rules.forget_character(scoped_scene("alley"), player)
                 elif alias:
-                    store.rules.retire_character(scoped_scene("alley"), player, alias,
-                                                 name=None if name == PLAYERS.get(player) else name)
+                    store.rules.retire_character(
+                        scoped_scene("alley"), player, alias, name=None if name == PLAYERS.get(player) else name
+                    )
             seat_registry.release(room["id"], player)
         notify_ws({"type": "seats", "scene_id": "alley"})
         response.delete_cookie(COOKIE)
@@ -1421,15 +1394,18 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                 view["ooc"] = [message for message in stored if message.get("channel") == "table"]
             except PermissionError:
                 continue
-            projection = {"id": scene_id, "title": title,
-                          "has_dialogue": can_use_darius_dialogue(scene, view["events"]), **view}
-            narration = next((message for message in reversed(view["messages"])
-                              if message["author"] == "dm"), None)
+            projection = {
+                "id": scene_id,
+                "title": title,
+                "has_dialogue": can_use_darius_dialogue(scene, view["events"]),
+                **view,
+            }
+            narration = next((message for message in reversed(view["messages"]) if message["author"] == "dm"), None)
             if narration:
                 names = {entity.id: entity.name for entity in scene_entities(scene_id, False)}
-                projection["narration_speakers"] = list(dict.fromkeys(
-                    names.get(actor, "DM") for actor, *_ in voice_segments(narration["text"], scene_id)
-                ))
+                projection["narration_speakers"] = list(
+                    dict.fromkeys(names.get(actor, "DM") for actor, *_ in voice_segments(narration["text"], scene_id))
+                )
                 projection["narration_parts"] = len(split_voice_chunks(narration["text"], scene_id, directed=True))
             projection["voice_floor"] = voice_floor.get(scene_id)
             if decide is not None:
@@ -1469,22 +1445,39 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         room_key = (room or {}).get("id") or FIXED_ROOM_KEY
         live = {seat for seat in roster if seat_model.occupied(room_key, seat)} | set(ws_clients.values())
         taken = seat_registry.members(room["id"]) if room and seat_registry is not None else set(joined)
-        result = {"player": player, "label": names[player], "scenes": scenes, "ai_dm": decide is not None,
-                  "state_version": store.state_version(),
-                  "lobby": lobby.view(player, taken=taken, present=presence, connected=live, names=names,
-                                      downtime_open=session_closed()),
-                  "seats": [{"id": seat, "label": PLAYERS[seat], "art": seat_model.art(seat),
-                             "present": seat in presence, "connected": seat in live,
-                             "you": seat == player} for seat in roster],
-                  "capacity": {"seats": len(roster), "max": seat_model.MAX_SEATS, "joined": len(presence)}}
+        result = {
+            "player": player,
+            "label": names[player],
+            "scenes": scenes,
+            "ai_dm": decide is not None,
+            "state_version": store.state_version(),
+            "lobby": lobby.view(
+                player, taken=taken, present=presence, connected=live, names=names, downtime_open=session_closed()
+            ),
+            "seats": [
+                {
+                    "id": seat,
+                    "label": PLAYERS[seat],
+                    "art": seat_model.art(seat),
+                    "present": seat in presence,
+                    "connected": seat in live,
+                    "you": seat == player,
+                }
+                for seat in roster
+            ],
+            "capacity": {"seats": len(roster), "max": seat_model.MAX_SEATS, "joined": len(presence)},
+        }
         if room:
             result["local_room"] = room
             result["local_moves"] = list(LOCAL_ADVENTURE_ACTIONS)
         return result
 
     def can_use_darius_dialogue(scene, events):
-        return (has_darius_dialogue(scene.scene_id, events) and store.npc_can_speak(scene, "companion_darius")
-                and campaign.can_speak(scene,"companion_darius"))
+        return (
+            has_darius_dialogue(scene.scene_id, events)
+            and store.npc_can_speak(scene, "companion_darius")
+            and campaign.can_speak(scene, "companion_darius")
+        )
 
     def visible_scene(scene_id: str, player: str) -> tuple[Scene, dict]:
         scene = scoped_scene(scene_id)
@@ -1520,23 +1513,38 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             campaign.check_public(command.content)
             if relation := command.relationship:
                 scene = scoped_scene(scene_id)
-                if (command.kind != "fact" or command.level != 3 or command.world_shared
-                        or not command.audience
-                    or relation.npc_id not in store.combat_status(scene, relation.player_id,
-                                                                   audience=(relation.player_id,))):
+                if (
+                    command.kind != "fact"
+                    or command.level != 3
+                    or command.world_shared
+                    or not command.audience
+                    or relation.npc_id
+                    not in store.combat_status(scene, relation.player_id, audience=(relation.player_id,))
+                ):
                     raise ValueError("Invalid relationship scope")
                 record_id = store.memory.relationship(
-                    scene, command.request_key, relation.npc_id, relation.player_id, relation.change,
-                    command.content, audience=tuple(command.audience),
+                    scene,
+                    command.request_key,
+                    relation.npc_id,
+                    relation.player_id,
+                    relation.change,
+                    command.content,
+                    audience=tuple(command.audience),
                 )
                 background.add_task(index_memory)
                 return {"id": record_id}
             record_id = store.memory.remember(
-                scoped_scene(scene_id), command.request_key, level=command.level, kind=command.kind,
-                content=command.content, subjects=tuple(EntityRef(ref.kind, ref.id) for ref in command.subjects),
+                scoped_scene(scene_id),
+                command.request_key,
+                level=command.level,
+                kind=command.kind,
+                content=command.content,
+                subjects=tuple(EntityRef(ref.kind, ref.id) for ref in command.subjects),
                 audience=None if command.audience is None else tuple(command.audience),
                 known_by=None if command.known_by is None else tuple(command.known_by),
-                canon_key=command.canon_key, event_key=command.event_key, world_shared=command.world_shared,
+                canon_key=command.canon_key,
+                event_key=command.event_key,
+                world_shared=command.world_shared,
             )
         except (PermissionError, ValueError):
             raise HTTPException(422, "Bu hafıza kaydı geçersiz veya mevcut kanonla çakışıyor.") from None
@@ -1552,9 +1560,16 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         if player != "dm":
             visible_scene(scene_id, player)
         records = store.memory.retrieve(scene, q, viewers=(player,), local_dm=player == "dm")
-        return [{"id": record.id, "session_id": record.session_id, "scene_id": record.scene_id,
-                 "recorded_ns": record.recorded_ns,
-                 **record.context()} for record in records]
+        return [
+            {
+                "id": record.id,
+                "session_id": record.session_id,
+                "scene_id": record.scene_id,
+                "recorded_ns": record.recorded_ns,
+                **record.context(),
+            }
+            for record in records
+        ]
 
     @app.post("/api/scenes/{scene_id}/table")
     def table_message(scene_id: str, command: TableMessage, request: Request):
@@ -1565,17 +1580,23 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         try:
             scene = scoped_scene(scene_id)
             try:
-                campaign.check_public(text,*command.alternatives)
+                campaign.check_public(text, *command.alternatives)
             except ValueError:
                 raise HTTPException(409, "Bu anlatım masaya açık değil.") from None
-            if command.request_key.startswith(("internal-turn:", "internal-adventure:", "internal-rules:", "internal-ooc:")):
+            if command.request_key.startswith(
+                ("internal-turn:", "internal-adventure:", "internal-rules:", "internal-ooc:")
+            ):
                 raise HTTPException(422, "Geçersiz istek anahtarı.")
             managed = getattr(request.state, "local_room", None) is not None
-            if command.local and (not managed or scene_id != "alley" or command.spoken
-                                  or text not in LOCAL_ADVENTURE_ACTIONS):
+            if command.local and (
+                not managed or scene_id != "alley" or command.spoken or text not in LOCAL_ADVENTURE_ACTIONS
+            ):
                 raise HTTPException(422, "Bu girdi yerel macera hamlesi olarak kullanılamaz.")
-            if command.spoken and (words(text) in QUIET or is_hallucination(text)
-                                   or words(text).replace(" ", "") in {"haha", "hahaha", "hehe", "hehehe"}):
+            if command.spoken and (
+                words(text) in QUIET
+                or is_hallucination(text)
+                or words(text).replace(" ", "") in {"haha", "hahaha", "hehe", "hehehe"}
+            ):
                 # Microphone noise, not a table message: nothing is stored and the
                 # client says why instead of pretending the DM dropped it.
                 return {"kind": "ignored", "message": "Konuşma algılanmadı; bu söz masaya gönderilmedi."}
@@ -1588,8 +1609,9 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                 # and the DM answered it in character.
                 said = OOC_PREFIX.sub("", text).strip() or text
                 with turn_lock:
-                    entry = store.post_table_message(scene, player, command.request_key, said,
-                                                     revoke_attack=False, channel="table")
+                    entry = store.post_table_message(
+                        scene, player, command.request_key, said, revoke_attack=False, channel="table"
+                    )
                 payload = {**describe_message(entry), "outside": True}
                 if player != "dm" and scene_id == "alley":
                     # Masa dışına yazılan "Insight zarı atmak istiyorum" da zar açar.
@@ -1606,11 +1628,20 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             # decision is a blocking model call (12-35 s); holding the lock across it
             # stalled every other turn, roll and combat request in the room.
             with turn_lock:
-                entry = store.post_table_message(scene, player, command.request_key, text,
-                                                 manual=campaign.manual if player=="dm" else None,
-                                                 revoke_attack=decide is not None and player != "dm" and not OOC.search(text))
-                answered = (decide is None or player == "dm" or bool(OOC.search(text))
-                            or store.has_table_reply(scene, f"internal-turn:{entry['id']}"))
+                entry = store.post_table_message(
+                    scene,
+                    player,
+                    command.request_key,
+                    text,
+                    manual=campaign.manual if player == "dm" else None,
+                    revoke_attack=decide is not None and player != "dm" and not OOC.search(text),
+                )
+                answered = (
+                    decide is None
+                    or player == "dm"
+                    or bool(OOC.search(text))
+                    or store.has_table_reply(scene, f"internal-turn:{entry['id']}")
+                )
             roll_note = None
             if player != "dm" and scene_id == "alley":
                 # Kural katmanı: oyuncu zarı açıkça istediyse kontrol DM'i beklemeden açılır,
@@ -1619,39 +1650,66 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             note = None
             if not answered:
                 try:
-                    turn = build_turn(store, scene, player, text,
-                                      spoken=command.spoken, alternatives=tuple(command.alternatives),
-                                      current_message_id=entry["id"],
-                                      v4_public_context=v4_public_context(store, scene),
-                                      table_safety=lobby.safety())
-                    if (turn.adventure and turn.adventure.ending
-                            and turn.intent.kind not in {"npc_speech", "question"}):
+                    turn = build_turn(
+                        store,
+                        scene,
+                        player,
+                        text,
+                        spoken=command.spoken,
+                        alternatives=tuple(command.alternatives),
+                        current_message_id=entry["id"],
+                        v4_public_context=v4_public_context(store, scene),
+                        table_safety=lobby.safety(),
+                    )
+                    if turn.adventure and turn.adventure.ending and turn.intent.kind not in {"npc_speech", "question"}:
                         raise HTTPException(409, "Macera sona erdi. Sonrasını NPC'lerle konuşabilirsin.")
                     intent = turn.intent
                     alternates = (resolve(option, turn.entities()) for option in command.alternatives)
-                    unclear_attack = command.spoken and intent.attack and any(
-                        option.attack != intent.attack or option.target_id != intent.target_id
-                        for option in alternates
+                    unclear_attack = (
+                        command.spoken
+                        and intent.attack
+                        and any(
+                            option.attack != intent.attack or option.target_id != intent.target_id
+                            for option in alternates
+                        )
                     )
                     if unclear_attack:
                         decision = Decision("Saldırmak istediğini duydum. Kimi hedefliyorsun?")
                     elif campaign.reserved(turn):
                         decision = Decision("Bu hamle için açık bir beyan gerekiyor.")
                     else:
+
                         def provider_retry(attempt, attempts, delay, status):
                             # Only the speaker's screen shows it; the rest of the table
                             # just sees the turn arrive a few seconds later.
-                            notify_ws({"type": "dm_retry", "scene_id": scene_id, "player": player,
-                                       "attempt": attempt, "attempts": attempts,
-                                       "delay": round(delay, 1), "status": status})
+                            notify_ws(
+                                {
+                                    "type": "dm_retry",
+                                    "scene_id": scene_id,
+                                    "player": player,
+                                    "attempt": attempt,
+                                    "attempts": attempts,
+                                    "delay": round(delay, 1),
+                                    "status": status,
+                                }
+                            )
+
                         def provider_used(provider, model, skipped):
                             # Which free provider wrote this turn goes to the event log
                             # (PLAYTEST_LOGS) only; the table never sees it.
-                            LOG.info("dm_provider: %s model=%s skipped=%s scene=%s message=%s",
-                                     provider, model, ",".join(skipped) or "-", scene_id, entry["id"])
+                            LOG.info(
+                                "dm_provider: %s model=%s skipped=%s scene=%s message=%s",
+                                provider,
+                                model,
+                                ",".join(skipped) or "-",
+                                scene_id,
+                                entry["id"],
+                            )
                             if hasattr(request.state, "playtest"):
-                                request.state.playtest.update(dm_provider=provider, dm_model=model,
-                                                              dm_skipped=list(skipped))
+                                request.state.playtest.update(
+                                    dm_provider=provider, dm_model=model, dm_skipped=list(skipped)
+                                )
+
                         listening = PROVIDER_RETRY_LISTENER.set(provider_retry)
                         used = PROVIDER_USED_LISTENER.set(provider_used)
                         try:
@@ -1661,32 +1719,51 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                             PROVIDER_RETRY_LISTENER.reset(listening)
                 except InvalidDMResponse:
                     if not managed:
-                        raise HTTPException(503, "DM geçerli bir yanıt veremedi. Aynı hamleyi yeniden gönderebilirsin.") from None
-                    decision = Decision("DM'nin yanıtı doğrulanamadı. Soruyu yeniden sorabilir veya Yerel hamleler ile devam edebilirsin.")
+                        raise HTTPException(
+                            503, "DM geçerli bir yanıt veremedi. Aynı hamleyi yeniden gönderebilirsin."
+                        ) from None
+                    decision = Decision(
+                        "DM'nin yanıtı doğrulanamadı. Soruyu yeniden sorabilir veya Yerel hamleler ile devam edebilirsin."
+                    )
                 except ProviderUnavailable as error:
                     # Every attempt was discarded as an invalid turn; the player's own
                     # line is stored, so re-sending the same request_key resumes it.
-                    LOG.warning("dm_provider_error: sağlayıcı hatası status=%s attempts=%s scene=%s message=%s",
-                                error.status, error.attempts, scene_id, entry["id"])
+                    LOG.warning(
+                        "dm_provider_error: sağlayıcı hatası status=%s attempts=%s scene=%s message=%s",
+                        error.status,
+                        error.attempts,
+                        scene_id,
+                        entry["id"],
+                    )
                     if hasattr(request.state, "playtest"):
-                        request.state.playtest.update(provider_error=f"sağlayıcı hatası ({error.status})",
-                                                      provider_attempts=error.attempts, turn="invalid",
-                                                      entry_id=entry["id"])
-                    detail = ("Anlatım sağlayıcısı şu an yoğun (geçici hata). Hamlen kayıtlı; "
-                              "birkaç saniye içinde otomatik olarak yeniden denenecek.")
+                        request.state.playtest.update(
+                            provider_error=f"sağlayıcı hatası ({error.status})",
+                            provider_attempts=error.attempts,
+                            turn="invalid",
+                            entry_id=entry["id"],
+                        )
+                    detail = (
+                        "Anlatım sağlayıcısı şu an yoğun (geçici hata). Hamlen kayıtlı; "
+                        "birkaç saniye içinde otomatik olarak yeniden denenecek."
+                    )
                     if managed:
                         detail += " İstersen Yerel hamleler ile devam edebilirsin."
-                    raise HTTPException(503, detail,
-                                        headers={"Retry-After": str(PROVIDER_RETRY_AFTER_SECONDS)}) from None
+                    raise HTTPException(
+                        503, detail, headers={"Retry-After": str(PROVIDER_RETRY_AFTER_SECONDS)}
+                    ) from None
                 except ModelUnavailable:
                     detail = "DM henüz yanıt veremedi. Hamlen bekliyor. Aynı hamleyi yeniden gönderebilirsin."
                     if managed:
                         detail += " İstersen Yerel hamleler ile devam edebilirsin."
                     raise HTTPException(503, detail) from None
                 decision = validate_turn(turn, decision)
-                permitted = (not (turn.adventure and turn.adventure.ending)
-                             and decision.allow_attack and turn.attack_odds is not None
-                             and turn.intent.attack and turn.intent.target_id == decision.target_id)
+                permitted = (
+                    not (turn.adventure and turn.adventure.ending)
+                    and decision.allow_attack
+                    and turn.attack_odds is not None
+                    and turn.intent.attack
+                    and turn.intent.target_id == decision.target_id
+                )
                 move = decision.adventure_move
                 if command.spoken and move is not None:
                     step, risk, _ = move
@@ -1697,24 +1774,39 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                 if getattr(decision, "fallback", False):
                     note = "Yerel DM yedeği: bu yanıt modelden gelmedi."
                 if note is None and not campaign.reserved(turn):
-                    previous = [message["text"] for message in store.table_messages(scene, player)
-                                if message["author"] == "dm"]
+                    previous = [
+                        message["text"] for message in store.table_messages(scene, player) if message["author"] == "dm"
+                    ]
                     if previous and previous[-1] == decision.narration:
                         note = "DM önceki cümlesini aynen tekrarladı; model yanıtı gelmedi."
                 with turn_lock:
                     # record_dm_decision re-checks internal-turn:<id> itself, so a
                     # duplicate retry cannot double-apply an approval.
                     result = store.record_dm_decision(
-                        scene, player, entry["id"], decision.narration,
-                        decision.target_id if permitted else None, move,
-                        adjudicate=lambda db, line: campaign.adjudicate(db, turn, line))
+                        scene,
+                        player,
+                        entry["id"],
+                        decision.narration,
+                        decision.target_id if permitted else None,
+                        move,
+                        adjudicate=lambda db, line: campaign.adjudicate(db, turn, line),
+                    )
                 if result:
                     schedule_prewarm(scene_id, result)
-                    if (decision.check and scene_id == "alley" and not move and not permitted
-                            and not campaign.reserved(turn)):
+                    if (
+                        decision.check
+                        and scene_id == "alley"
+                        and not move
+                        and not permitted
+                        and not campaign.reserved(turn)
+                    ):
                         skill, difficulty = decision.check
-                        roll_note = auto_offer(scene, player, skill, entry["id"],
-                                               dc=DIFFICULTY.get(difficulty, 15), origin="dm") or roll_note
+                        roll_note = (
+                            auto_offer(
+                                scene, player, skill, entry["id"], dc=DIFFICULTY.get(difficulty, 15), origin="dm"
+                            )
+                            or roll_note
+                        )
                 settle_session_clocks(request, player)
             notify_ws({"type": "refresh", "scene_id": scene_id})
             if hasattr(request.state, "playtest"):
@@ -1732,18 +1824,30 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
 
     OOC_TO_DM = re.compile(
         r"\b(?:dm|dem|anlatici|master|duyuyor|duydun|anladin|anlamadi\w*|tekrar|kisa|uzun|yanlis|hata\w*|"
-        r"duzelt\w*|kural\w*|zar\w*|neden|niye|lutfen|yapma|dur|geri|hatirl\w*|unut\w*|sence|olur mu)\b|\?")
+        r"duzelt\w*|kural\w*|zar\w*|neden|niye|lutfen|yapma|dur|geri|hatirl\w*|unut\w*|sence|olur mu)\b|\?"
+    )
 
     def ooc_reply(scene, scene_id, player, entry, said, command, request):
         """Masa dışı satır DM'e yönelikse (soru, düzeltme, talimat) kısa, oyun dışı yanıt.
 
         Yanıt masa dışı kanala yazılır; hikâye kutusuna ve sese karışmaz. Model yoksa ya da
         satır oyuncular arası sohbetse hiçbir şey yazılmaz; not yine de sonraki turun bağlamına girer."""
-        if decide is None or decide in (local_dm, local_adventure_dm) or not OOC_TO_DM.search(words(said) + ("?" if "?" in said else "")):
+        if (
+            decide is None
+            or decide in (local_dm, local_adventure_dm)
+            or not OOC_TO_DM.search(words(said) + ("?" if "?" in said else ""))
+        ):
             return None
         try:
-            turn = build_turn(store, scene, player, said, current_message_id=entry["id"],
-                              v4_public_context=v4_public_context(store, scene), table_safety=lobby.safety())
+            turn = build_turn(
+                store,
+                scene,
+                player,
+                said,
+                current_message_id=entry["id"],
+                v4_public_context=v4_public_context(store, scene),
+                table_safety=lobby.safety(),
+            )
             decision = decide(replace(turn, ooc_reply=True))
         except (ModelUnavailable, InvalidDMResponse, ValueError, KeyError) as error:
             LOG.info("ooc_reply_skipped: %s scene=%s", type(error).__name__, scene_id)
@@ -1781,8 +1885,11 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             # Mikrofon farklı bir beceri de duymuş olabilir: yanlış zarı açmaktansa DM sorsun.
             # Yalnız açık zar isteği taşıyan alternatifler sayılır; ana metin (en iyi tahmin) bir
             # oy taşır. Alternatiflerin çoğunluğu başka beceri diyorsa DM sorsun.
-            votes = [getattr(found, "key", None) for found in map(detect_roll, command.alternatives)
-                     if found is not None and found.explicit]
+            votes = [
+                getattr(found, "key", None)
+                for found in map(detect_roll, command.alternatives)
+                if found is not None and found.explicit
+            ]
             against = sum(1 for vote in votes if vote not in (None, wanted.key))
             if against and against >= sum(1 for vote in votes if vote == wanted.key):
                 return None
@@ -1841,7 +1948,9 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         scene, player = mechanics_scene(scene_id, request)
         with turn_lock:
             try:
-                result = store.rules.act(scene, player, command.request_key, command.action, command.target, command.feet)
+                result = store.rules.act(
+                    scene, player, command.request_key, command.action, command.target, command.feet
+                )
             except ValueError as error:
                 raise HTTPException(409, str(error)) from None
         background.add_task(index_memory)
@@ -1893,8 +2002,13 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             except ValueError as error:
                 raise HTTPException(409, str(error)) from None
         notify_ws({"type": "refresh", "scene_id": scene_id})
-        if (pending and pending.get("auto") and pending["player"] == player and narrate_rolls
-                and decide not in (None, local_dm, local_adventure_dm)):
+        if (
+            pending
+            and pending.get("auto")
+            and pending["player"] == player
+            and narrate_rolls
+            and decide not in (None, local_dm, local_adventure_dm)
+        ):
             # Zar sonucu hemen döner; DM'in sonucu anlatan cümlesi arkadan gelir (tek ek çağrı).
             background.add_task(narrate_roll, scene_id, scene, player, pending, result, command.request_key)
         return result
@@ -1914,11 +2028,24 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         name = check.get("label") or check["ability"]
         die = (result.get("roll") or {}).get("die")
         try:
-            turn = build_turn(store, scene, player, f"{name} kontrolümün sonucu.",
-                              v4_public_context=v4_public_context(store, scene), table_safety=lobby.safety())
-            turn = replace(turn, pending_check=None, roll_request=None, resolved_check={
-                "label": name, "success": bool(result.get("success")),
-                "natural": "20" if die == 20 else "1" if die == 1 else None})
+            turn = build_turn(
+                store,
+                scene,
+                player,
+                f"{name} kontrolümün sonucu.",
+                v4_public_context=v4_public_context(store, scene),
+                table_safety=lobby.safety(),
+            )
+            turn = replace(
+                turn,
+                pending_check=None,
+                roll_request=None,
+                resolved_check={
+                    "label": name,
+                    "success": bool(result.get("success")),
+                    "natural": "20" if die == 20 else "1" if die == 1 else None,
+                },
+            )
             decision = validate_turn(turn, decide(turn))
         except (ModelUnavailable, ValueError, KeyError) as error:
             LOG.info("roll_narration_skipped: %s scene=%s", type(error).__name__, scene_id)
@@ -1926,8 +2053,9 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         if getattr(decision, "fallback", False) or not decision.narration:
             return
         with turn_lock:
-            store.post_table_message(scene, "dm", "internal-rules:narrate:" + player + ":" + request_key,
-                                     decision.narration)
+            store.post_table_message(
+                scene, "dm", "internal-rules:narrate:" + player + ":" + request_key, decision.narration
+            )
         notify_ws({"type": "refresh", "scene_id": scene_id})
 
     @app.post("/api/world/advance")
@@ -1996,8 +2124,7 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         return Response(audio, media_type="audio/wav", headers={"X-Voice-Provider": provider})
 
     @app.post("/api/scenes/{scene_id}/voice-floor")
-    async def take_voice_floor(scene_id: str, request: Request,
-                               through: Annotated[int | None, Query(ge=0)] = None):
+    async def take_voice_floor(scene_id: str, request: Request, through: Annotated[int | None, Query(ge=0)] = None):
         nonlocal ws_loop
         if ws_loop is None:
             ws_loop = get_running_loop()
@@ -2017,8 +2144,12 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         # The floor is the table's, not a seat's: one person speaks at a time. The
         # holder is recorded so the HUD can name them and so two seats cannot both
         # believe they hold the floor.
-        voice_floor[scene_id] = {"token": secrets.token_urlsafe(9), "after": after,
-                                 "seat": player, "label": PLAYERS[player]}
+        voice_floor[scene_id] = {
+            "token": secrets.token_urlsafe(9),
+            "after": after,
+            "seat": player,
+            "label": PLAYERS[player],
+        }
         signal = voice_waiters.pop(scene_id, None)
         if signal:
             signal.set()
@@ -2108,12 +2239,17 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
         nonlocal pacing_progress
         player = player_for(request)
         scene, view = visible_scene(scene_id, player)
-        result = classify(command.text, command.alternatives,
-                          in_character=command.channel == "character", final=command.final)
-        if (result == "ignored" and command.channel == "character" and command.final
-                and can_use_darius_dialogue(scene, view["events"])
-                and not command.text.rstrip().endswith(("...", "…"))
-                and words(command.text) in {"su magaraya girsek mi", "magaraya girsek mi"}):
+        result = classify(
+            command.text, command.alternatives, in_character=command.channel == "character", final=command.final
+        )
+        if (
+            result == "ignored"
+            and command.channel == "character"
+            and command.final
+            and can_use_darius_dialogue(scene, view["events"])
+            and not command.text.rstrip().endswith(("...", "…"))
+            and words(command.text) in {"su magaraya girsek mi", "magaraya girsek mi"}
+        ):
             return dialogue()
         if result == "ignored" and command.channel == "character" and command.final:
             intent = words(command.text)
@@ -2122,11 +2258,17 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
             ):
                 # The demo character's expertise and each scene's risk are server-authored.
                 if player == "onur" and scene_id == "alley" and intent == "kapiya yaklasiyorum":
-                    return {"kind": "observation", "message": "Kilit ustalığın sayesinde menteşelerin yeni yağlandığını fark ediyorsun."}
+                    return {
+                        "kind": "observation",
+                        "message": "Kilit ustalığın sayesinde menteşelerin yeni yağlandığını fark ediyorsun.",
+                    }
                 if player == "onur" and intent == "ipi bagliyorum":
                     if scene_id == "secret":
                         return {"kind": "success", "message": "Bildiğin düğümü atıyorsun. Zar gerekmiyor."}
-                    return {"kind": "risk", "message": "Geçitte tehdit var. Düğümü güvenli saymadan önce riski çözmek gerekiyor."}
+                    return {
+                        "kind": "risk",
+                        "message": "Geçitte tehdit var. Düğümü güvenli saymadan önce riski çözmek gerekiyor.",
+                    }
         if decide is not None and result in {"attack", "confirm"}:
             return {"kind": "redirect", "message": "Hamleni ve kimi hedeflediğini masa akışına yaz."}
         slot = (scene_id, player)
@@ -2146,18 +2288,23 @@ def create_app(store: GameStore, join_codes: dict[str, str], *, decide=None,
                 if proposal is None or proposal.key != key or proposal.expires_at <= monotonic():
                     proposal = Proposal(key, secrets.token_urlsafe(24), monotonic() + 60)
                     proposals[slot] = proposal
-                return {"kind": "confirm", "token": proposal.token,
-                        "message": "Hedefe saldırmak mı istiyorsun?"}
+                return {"kind": "confirm", "token": proposal.token, "message": "Hedefe saldırmak mı istiyorsun?"}
             if result == "attack":
                 proposals.pop(slot, None)
                 outcome = roll_from_speech(scene, player, "speech:" + command.request_key)
                 notify_ws({"type": "refresh", "scene_id": scene_id})
                 return outcome
-            if (result == "ignored" and scene_id == "alley" and command.channel == "character"
-                    and words(command.text) in STALL_PHRASES
-                    and all(words(option) in STALL_PHRASES for option in command.alternatives)
-                    and not any(key[0] == scene_id and not pending.completed and pending.expires_at > monotonic()
-                                for key, pending in proposals.items())):
+            if (
+                result == "ignored"
+                and scene_id == "alley"
+                and command.channel == "character"
+                and words(command.text) in STALL_PHRASES
+                and all(words(option) in STALL_PHRASES for option in command.alternatives)
+                and not any(
+                    key[0] == scene_id and not pending.completed and pending.expires_at > monotonic()
+                    for key, pending in proposals.items()
+                )
+            ):
                 key = (player, command.request_key)
                 if key in stalls:
                     return stalls[key]
@@ -2202,21 +2349,30 @@ def main():
     parser.add_argument("--world-id", default=default.world_id)
     parser.add_argument("--campaign-id", default=default.campaign_id)
     parser.add_argument("--session-id", default=default.session_id)
-    parser.add_argument("--table-seats", type=int, choices=(2,3,4), default=2, help="Fixed table size")
+    parser.add_argument("--table-seats", type=int, choices=(2, 3, 4), default=2, help="Fixed table size")
     parser.add_argument("--dm-desk", action="store_true", help="Enable a separate DM invite for the fixed table")
     parser.add_argument("--adventure", action="store_true", help="Play the Karanlik Gecit mini-adventure")
     model_options = parser.add_mutually_exclusive_group()
     model_options.add_argument("--ollama-model", help="Installed model on local Ollama")
-    model_options.add_argument("--cloud-dm", choices=["gemini", "groq", "openrouter", "chain"],
-                               help="Confirmed free cloud account; chain = free fallback chain")
+    model_options.add_argument(
+        "--cloud-dm",
+        choices=["gemini", "groq", "openrouter", "chain"],
+        help="Confirmed free cloud account; chain = free fallback chain",
+    )
     model_options.add_argument("--local-model", type=Path, help="Existing local Transformers model directory")
-    parser.add_argument("--gemini-model", choices=["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"],
-                        help="Select a verified Gemini model on a confirmed free account")
-    parser.add_argument("--dm-turn-log", type=Path, default=DM_TURN_LOG_PATH,
-                        help="DM tur kaydı (JSONL; model, süre, token, yedek, hata)")
+    parser.add_argument(
+        "--gemini-model",
+        choices=["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"],
+        help="Select a verified Gemini model on a confirmed free account",
+    )
+    parser.add_argument(
+        "--dm-turn-log",
+        type=Path,
+        default=DM_TURN_LOG_PATH,
+        help="DM tur kaydı (JSONL; model, süre, token, yedek, hata)",
+    )
     parser.add_argument("--no-dm-turn-log", action="store_true", help="DM tur kaydını kapat")
-    parser.add_argument("--survey-log", type=Path, default=SURVEY_LOG_PATH,
-                        help="Oturum sonu anketi kaydı (JSONL)")
+    parser.add_argument("--survey-log", type=Path, default=SURVEY_LOG_PATH, help="Oturum sonu anketi kaydı (JSONL)")
     parser.add_argument("--fish-env", type=Path, help="Local file with optional Fish Free settings")
     args = parser.parse_args()
     if args.lan_ip is not None:
@@ -2239,9 +2395,10 @@ def main():
         parser.error("World, campaign and session identifiers must be lowercase local IDs")
     room_scope = Scene(*scope_ids, "alley")
     # Legacy default, optional fixed table with a separate non-player desk.
-    codes = {player: secrets.token_urlsafe(18) for player in seat_model.SEAT_ORDER[:args.table_seats]}
+    codes = {player: secrets.token_urlsafe(18) for player in seat_model.SEAT_ORDER[: args.table_seats]}
     if args.dm_desk:
         from getpass import getpass
+
         code = getpass("Özel DM daveti (16–128 karakter, oyuncularla paylaşma): ").strip()
         if not 16 <= len(code) <= 128 or code in codes.values():
             parser.error("Geçersiz DM daveti.")
@@ -2253,14 +2410,19 @@ def main():
         # the table with the canned local narrator, which looks like "the DM does not
         # answer". With a confirmed free key the free chain is the default now.
         from cloud_dm import chain_plan
+
         if chain_plan():
             args.cloud_dm = "chain"
             print("DM: .env içindeki ücretsiz anahtarlarla DM zinciri açıldı (--cloud-dm chain).", flush=True)
         else:
-            print("UYARI: ücretsiz DM anahtarı yok (GEMINI_API_KEY + VAELTHAR_FREE_TIER). "
-                  "DM yalnız hazır yerel cümlelerle cevap verir.", flush=True)
+            print(
+                "UYARI: ücretsiz DM anahtarı yok (GEMINI_API_KEY + VAELTHAR_FREE_TIER). "
+                "DM yalnız hazır yerel cümlelerle cevap verir.",
+                flush=True,
+            )
     if args.cloud_dm:
         from cloud_dm import cloud_chat
+
         try:
             # METRICS_SINK: taşıyıcı ölçümleri (token, deneme) yalnız o turun kaydına düşer.
             model, chat = cloud_chat(args.cloud_dm, metrics=METRICS_SINK, gemini_model=args.gemini_model)
@@ -2270,6 +2432,7 @@ def main():
         configured = f"cloud:{args.cloud_dm}"
     elif args.local_model:
         from local_model import transformers_chat
+
         decide = make_dm(args.local_model.name, transformers_chat(args.local_model.resolve()))
         configured = f"local-model:{args.local_model.name}"
     elif args.ollama_model:
@@ -2281,8 +2444,15 @@ def main():
     if not args.no_dm_turn_log:
         decide = record_turns(decide, TurnLog(args.dm_turn_log), configured=configured)
     lan_ip = str(args.lan_ip) if args.lan_ip else None
-    app = create_app(GameStore(args.db), codes, decide=decide, room_scope=room_scope, adventure=args.adventure,
-                     lan_ip=lan_ip, survey_log=SurveyLog(args.survey_log))
+    app = create_app(
+        GameStore(args.db),
+        codes,
+        decide=decide,
+        room_scope=room_scope,
+        adventure=args.adventure,
+        lan_ip=lan_ip,
+        survey_log=SurveyLog(args.survey_log),
+    )
     host, scheme = (lan_ip, "https") if lan_ip else ("127.0.0.1", "http")
     print(f"Vaelthar {scheme}://{host}:{args.port}", flush=True)
     info = build_info()

@@ -12,18 +12,31 @@
 Zarın sonucunu bu modül hiçbir zaman belirlemez; yalnız hangi kontrolün
 istendiğini söyler. Sonuç, sunucudaki kural motorunun zarıdır.
 """
+
+import re
 from dataclasses import dataclass
 from difflib import SequenceMatcher
-import re
 from functools import lru_cache
 
 from reflex import words
 from srd52 import SKILLS
 
-ABILITY_LABELS = {"str": "Strength", "dex": "Dexterity", "con": "Constitution",
-                  "int": "Intelligence", "wis": "Wisdom", "cha": "Charisma"}
-ABILITY_TR = {"str": "Güç", "dex": "Çeviklik", "con": "Dayanıklılık",
-              "int": "Zekâ", "wis": "Bilgelik", "cha": "Karizma"}
+ABILITY_LABELS = {
+    "str": "Strength",
+    "dex": "Dexterity",
+    "con": "Constitution",
+    "int": "Intelligence",
+    "wis": "Wisdom",
+    "cha": "Charisma",
+}
+ABILITY_TR = {
+    "str": "Güç",
+    "dex": "Çeviklik",
+    "con": "Dayanıklılık",
+    "int": "Zekâ",
+    "wis": "Bilgelik",
+    "cha": "Karizma",
+}
 
 # Ad kalıpları ``words()`` ile normalleşmiş metne uygulanır (küçük harf, ı→i, aksansız).
 # Kısa ve çok anlamlı köklerde (din, tip, guc) ek listesi kapalı tutulur: "dinliyorum"
@@ -58,45 +71,72 @@ ABILITY_NAMES = {
 }
 # Zarı açıkça isteyen sözler: "zarı", "kontrol", "check", "roll", "atıyorum", "atayım",
 # "atabilir miyim", "atsam". "atmak istiyorum" da buraya girer.
-CUE = re.compile(r"\b(?:zar\w*|kontrol\w*|check\w*|roll\w*|test\w*|"
-                 r"at(?:ayim|alim|iyorum|iyoruz|mak|mam|abilir\w*|sam|sak|acagim|ar|tim)\b|"
-                 r"den(?:emek|eyeyim|eyelim|iyorum|iyoruz|esem|emem)\b|tekrar (?:at|dene)\w*)")
-REFUSE = re.compile(r"\b(?:istemiyorum|atmiyorum|atmayacagim|atma|atmayalim|gerek yok|"
-                    r"vazgectim|iptal|atsaydim|atmasaydim|atmadim)\b")
+CUE = re.compile(
+    r"\b(?:zar\w*|kontrol\w*|check\w*|roll\w*|test\w*|"
+    r"at(?:ayim|alim|iyorum|iyoruz|mak|mam|abilir\w*|sam|sak|acagim|ar|tim)\b|"
+    r"den(?:emek|eyeyim|eyelim|iyorum|iyoruz|esem|emem)\b|tekrar (?:at|dene)\w*)"
+)
+REFUSE = re.compile(
+    r"\b(?:istemiyorum|atmiyorum|atmayacagim|atma|atmayalim|gerek yok|"
+    r"vazgectim|iptal|atsaydim|atmasaydim|atmadim)\b"
+)
 # Kurala bakmak zar istemek değildir: "insight nedir", "algı nasıl çalışıyor".
 ASK_RULE = re.compile(r"\b(?:nedir|ne demek|nasil calisir|nasil calisiyor|ne ise yarar)\b")
 
 # Eylemden beceri ipucu. Sıra önemli: "yalan söylüyor mu" (Insight) "yalan
 # söylüyorum"dan (Deception) önce gelir.
 HINTS = (
-    ("insight", r"\byalan (?:mi )?soyl\w* mu\b|\bniyetini (?:okumaya|anlamaya|sezmeye)\w*|"
-                r"\bdogru(?:yu)? (?:mu )?soyluyor\w*|\bguvenil\w* mi\b|\byuzunu (?:okuyorum|inceliyorum)\b|"
-                r"\bne hissettigini\b|\bsamimi mi\b"),
-    ("deception", r"\byalan soyluyorum\b|\bkandiriyorum\b|\bblof yapiyorum\b|\brol yapiyorum\b|"
-                  r"\bkendimi \w+ gibi gosteriyorum\b"),
+    (
+        "insight",
+        r"\byalan (?:mi )?soyl\w* mu\b|\bniyetini (?:okumaya|anlamaya|sezmeye)\w*|"
+        r"\bdogru(?:yu)? (?:mu )?soyluyor\w*|\bguvenil\w* mi\b|\byuzunu (?:okuyorum|inceliyorum)\b|"
+        r"\bne hissettigini\b|\bsamimi mi\b",
+    ),
+    (
+        "deception",
+        r"\byalan soyluyorum\b|\bkandiriyorum\b|\bblof yapiyorum\b|\brol yapiyorum\b|"
+        r"\bkendimi \w+ gibi gosteriyorum\b",
+    ),
     ("arcana", r"\bbuyuyu (?:taniyor|anlamaya|cozmeye)\w*|\brunleri\b|\bmuhru (?:okuyorum|inceliyorum)\b"),
     ("religion", r"\bsembolu (?:taniyor|hatirliyor)\w*|\bayini (?:taniyor|hatirliyor)\w*"),
     ("history", r"\bhatirliyor muyum\b|\bdaha once duymus muyum\b"),
-    ("perception", r"\betrafa bak\w*|\betrafi (?:kolac\w*|dinl\w*|tara\w*|gozl\w*)|\bkulak ver\w*|"
-                   r"\bdinliyorum\b|\bgozetliyorum\b|\bgoz gezdir\w*|\bfark etmeye\b|\bkoku alma\w*|"
-                   r"\bnobet tut\w*"),
-    ("investigation", r"\binceliyorum\b|\bariyorum\b|\barastiriyorum\b|\bkurcaliyorum\b|"
-                      r"\bipucu ari\w*|\bdikkatlice bakiyorum\b|\bdidikliyorum\b"),
-    ("stealth", r"\bsaklaniyorum\b|\bgizleniyorum\b|\bgizlice\b|\bsessizce\b|\bsezdirmeden\b|"
-                r"\bsinsice\b|\bgolgelere\b"),
-    ("athletics", r"\bzorluyorum\b|\bkiriyorum\b|\btirmaniyorum\b|\byuzuyorum\b|\bitiyorum\b|"
-                  r"\bkaldiriyorum\b|\bguresiyorum\b|\bsuruklu\w*yorum\b|\bomuzla\w*yorum\b"),
+    (
+        "perception",
+        r"\betrafa bak\w*|\betrafi (?:kolac\w*|dinl\w*|tara\w*|gozl\w*)|\bkulak ver\w*|"
+        r"\bdinliyorum\b|\bgozetliyorum\b|\bgoz gezdir\w*|\bfark etmeye\b|\bkoku alma\w*|"
+        r"\bnobet tut\w*",
+    ),
+    (
+        "investigation",
+        r"\binceliyorum\b|\bariyorum\b|\barastiriyorum\b|\bkurcaliyorum\b|"
+        r"\bipucu ari\w*|\bdikkatlice bakiyorum\b|\bdidikliyorum\b",
+    ),
+    (
+        "stealth",
+        r"\bsaklaniyorum\b|\bgizleniyorum\b|\bgizlice\b|\bsessizce\b|\bsezdirmeden\b|"
+        r"\bsinsice\b|\bgolgelere\b",
+    ),
+    (
+        "athletics",
+        r"\bzorluyorum\b|\bkiriyorum\b|\btirmaniyorum\b|\byuzuyorum\b|\bitiyorum\b|"
+        r"\bkaldiriyorum\b|\bguresiyorum\b|\bsuruklu\w*yorum\b|\bomuzla\w*yorum\b",
+    ),
     ("acrobatics", r"\bdenge\w*|\btakla\w*|\bkayarak\b|\buzerinden atliyorum\b|\byuvarlaniyorum\b"),
     ("persuasion", r"\bikna ed\w*|\bikna etmeye\b|\brazi etmeye\b|\byalvariyorum\b|\bpazarlik\w*"),
     ("intimidation", r"\btehdit ed\w*|\bkorkutuyorum\b|\bgozdagi\w*|\bsindirmeye\b|\bustune yuruyorum\b"),
-    ("survival", r"\biz suruyorum\b|\bizleri (?:takip|suruyorum)\w*|\biz ariyorum\b|\byon bul\w*|"
-                 r"\bav(?:liyorum|lanmaya)\b"),
+    (
+        "survival",
+        r"\biz suruyorum\b|\bizleri (?:takip|suruyorum)\w*|\biz ariyorum\b|\byon bul\w*|"
+        r"\bav(?:liyorum|lanmaya)\b",
+    ),
     ("medicine", r"\byarasini sar\w*|\byarasina bak\w*|\bilk yardim\w*|\bnabzin\w*|\bkanamayi durdur\w*"),
-    ("sleight_of_hand", r"\bcebinden\b|\basiriyorum\b|\byurutuyorum\b|\bkilidi aciyorum\b|"
-                        r"\bcaktirmadan\b"),
+    (
+        "sleight_of_hand",
+        r"\bcebinden\b|\basiriyorum\b|\byurutuyorum\b|\bkilidi aciyorum\b|"
+        r"\bcaktirmadan\b",
+    ),
     ("animal_handling", r"\b(?:ati|kopegi|hayvani) sakinlestir\w*"),
 )
-
 
 
 # --------------------------------------------------------------------------- STT toleransı
@@ -132,11 +172,36 @@ FUZZY_ABILITIES = {
     "cha": ("charisma", "karizma"),
 }
 # Gündelik sözler beceri sanılmasın: aşağıdakiler bulanık eşleşmeden her zaman çıkarılır.
-FUZZY_STOP = frozenset((
-    "sonra", "sonday", "tamam", "evet", "hayir", "merhaba", "peki", "nedir", "dinle", "dinliyorum",
-    "bakiyorum", "gidiyorum", "tarih", "nasil", "neden", "kardes", "duyuyor", "musun", "yukari",
-    "asagi", "kapi", "kapiyi", "zorluyorum", "saldiriyorum", "konusuyorum", "soyluyorum",
-))
+FUZZY_STOP = frozenset(
+    (
+        "sonra",
+        "sonday",
+        "tamam",
+        "evet",
+        "hayir",
+        "merhaba",
+        "peki",
+        "nedir",
+        "dinle",
+        "dinliyorum",
+        "bakiyorum",
+        "gidiyorum",
+        "tarih",
+        "nasil",
+        "neden",
+        "kardes",
+        "duyuyor",
+        "musun",
+        "yukari",
+        "asagi",
+        "kapi",
+        "kapiyi",
+        "zorluyorum",
+        "saldiriyorum",
+        "konusuyorum",
+        "soyluyorum",
+    )
+)
 
 
 @lru_cache(maxsize=4096)
@@ -146,12 +211,29 @@ def phonetic(word: str) -> str:
     Ünlüler korunur (hepsini tek sınıfa indirmek "istiyorum"u "history"ye yaklaştırır);
     yalnız STT'nin sık karıştırdığı çiftler birleştirilir: sesli/sessiz (g-k, d-t, b-p, z-s, v-w)."""
     w = re.sub(r"[^a-z]", "", word)
-    w = re.sub(r"c(?=[eiy])", "s", w)   # perCeption, medICine
-    for old, new in (("tion", "sin"), ("sion", "sin"), ("ight", "ayt"), ("igh", "ay"), ("ph", "f"), ("ck", "k"),
-                     ("th", "t"), ("w", "v"), ("q", "k"), ("x", "ks"), ("j", "y"), ("c", "k"), ("y", "i"),
-                     ("g", "k"), ("d", "t"), ("b", "p"), ("z", "s"), ("v", "f")):
+    w = re.sub(r"c(?=[eiy])", "s", w)  # perCeption, medICine
+    for old, new in (
+        ("tion", "sin"),
+        ("sion", "sin"),
+        ("ight", "ayt"),
+        ("igh", "ay"),
+        ("ph", "f"),
+        ("ck", "k"),
+        ("th", "t"),
+        ("w", "v"),
+        ("q", "k"),
+        ("x", "ks"),
+        ("j", "y"),
+        ("c", "k"),
+        ("y", "i"),
+        ("g", "k"),
+        ("d", "t"),
+        ("b", "p"),
+        ("z", "s"),
+        ("v", "f"),
+    ):
         w = w.replace(old, new)
-    return re.sub(r"(.)\1+", r"\1", w)   # çift harf tek
+    return re.sub(r"(.)\1+", r"\1", w)  # çift harf tek
 
 
 def _score(token: str, alias: str, strict: bool) -> float:
@@ -163,8 +245,11 @@ def _score(token: str, alias: str, strict: bool) -> float:
     best = SequenceMatcher(None, phonetic(token), target).ratio()
     # Türkçe ek: "sezgiyi", "algiyi", "insightla" kök üzerinden karşılaştırılır.
     if len(token) > len(alias):
-        best = max(best, SequenceMatcher(None, phonetic(token[:len(alias) + 1]), target).ratio(),
-                   SequenceMatcher(None, phonetic(token[:len(alias)]), target).ratio())
+        best = max(
+            best,
+            SequenceMatcher(None, phonetic(token[: len(alias) + 1]), target).ratio(),
+            SequenceMatcher(None, phonetic(token[: len(alias)]), target).ratio(),
+        )
     return best if best >= need else 0.0
 
 
@@ -173,7 +258,7 @@ def _fuzzy_first(phrase: str, table, strict: bool):
     # "in sight" gibi bölünmüş tanımayı da dene: ardışık iki sözcüğü birleştir.
     candidates = [(i, tok) for i, tok in enumerate(tokens)]
     candidates += [(i, tokens[i] + tokens[i + 1]) for i in range(len(tokens) - 1)]
-    best = None   # (puan, -sıra, anahtar): en benzer, eşitse sözün başındaki
+    best = None  # (puan, -sıra, anahtar): en benzer, eşitse sözün başındaki
     for index, token in candidates:
         for key, aliases in table.items():
             score = max(_score(token, alias, strict) for alias in aliases)
@@ -185,6 +270,7 @@ def _fuzzy_first(phrase: str, table, strict: bool):
 @dataclass(frozen=True)
 class RollRequest:
     """``skill`` bir SRD becerisi anahtarıdır; yoksa ``ability`` ham yetenek kontrolüdür."""
+
     explicit: bool
     skill: str | None = None
     ability: str | None = None

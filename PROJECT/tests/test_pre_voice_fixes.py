@@ -5,19 +5,20 @@
 3. Gizli sahnedeki olum baska sahnede 0 HP olarak sizmamali; WAL acik olmali.
 4. Origin/Referer dogrulanmayan POST / 403 dönmeli.
 """
+
+import sqlite3
+import threading
+import unittest
 from asyncio import sleep as async_sleep
 from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import sqlite3
-import threading
 from time import perf_counter
-import unittest
 from unittest.mock import patch
 
+from dm_turn import Decision
 from fastapi.testclient import TestClient
 
-from dm_turn import Decision
 from game_store import GameStore, Scene
 from room_app import create_app
 
@@ -55,25 +56,28 @@ class PreVoiceFixTests(unittest.TestCase):
             return Decision("İkinci yanıt: kapı aralığından ışık sızıyor.")
 
         self.addCleanup(release.set)
-        app = create_app(GameStore(self.path, roll_d20=lambda: 17),
-                         {"onur": "lead", "guest": "side"}, decide=decide)
-        with TestClient(app, base_url="http://localhost") as lead, \
-                TestClient(app, base_url="http://localhost") as guest:
+        app = create_app(GameStore(self.path, roll_d20=lambda: 17), {"onur": "lead", "guest": "side"}, decide=decide)
+        with (
+            TestClient(app, base_url="http://localhost") as lead,
+            TestClient(app, base_url="http://localhost") as guest,
+        ):
             self.join(lead, "lead")
             self.join(guest, "side")
             first = {}
 
             def slow_turn():
-                first["response"] = lead.post("/api/scenes/alley/table",
-                                              json={"text": "Kılıcımı çekiyorum.", "request_key": "slow-1"})
+                first["response"] = lead.post(
+                    "/api/scenes/alley/table", json={"text": "Kılıcımı çekiyorum.", "request_key": "slow-1"}
+                )
 
             worker = threading.Thread(target=slow_turn)
             worker.start()
             try:
                 self.assertTrue(entered.wait(10), "İlk DM kararı başlamadı")
                 started = perf_counter()
-                fast = guest.post("/api/scenes/alley/table",
-                                  json={"text": "Kapıya bakıyorum.", "request_key": "fast-1"})
+                fast = guest.post(
+                    "/api/scenes/alley/table", json={"text": "Kapıya bakıyorum.", "request_key": "fast-1"}
+                )
                 elapsed = perf_counter() - started
             finally:
                 release.set()
@@ -84,22 +88,27 @@ class PreVoiceFixTests(unittest.TestCase):
             self.assertEqual(first["response"].status_code, 200)
 
             # Ayni istek anahtari tek mesaj ve tek DM yaniti uretir (idempotency korunur).
-            repeat = lead.post("/api/scenes/alley/table",
-                               json={"text": "Kılıcımı çekiyorum.", "request_key": "slow-1"})
+            repeat = lead.post("/api/scenes/alley/table", json={"text": "Kılıcımı çekiyorum.", "request_key": "slow-1"})
             self.assertEqual(repeat.json(), first["response"].json())
             self.assertEqual(len(self.dm_messages(lead)), 2)
-            self.assertEqual(sorted(m["text"] for m in self.dm_messages(lead)),
-                             ["İkinci yanıt: kapı aralığından ışık sızıyor.",
-                              "İlk yanıt: kılıç havada kalıyor."])
+            self.assertEqual(
+                sorted(m["text"] for m in self.dm_messages(lead)),
+                ["İkinci yanıt: kapı aralığından ışık sızıyor.", "İlk yanıt: kılıç havada kalıyor."],
+            )
 
     # (b) ------------------------------------------------------------------
     def test_prewarm_does_not_block_another_clip(self):
-        narrations = iter([
-            "Selma kapağa yaklaştı. Bu açık kalırsa dere evlere dolacak.",
-            "Yavas yavas ilerliyorsun. Su yükseliyor. Kapağı aç ve çık.",
-        ])
-        app = create_app(GameStore(self.path, roll_d20=lambda: 17),
-                         {"onur": "lead", "guest": "peer"}, decide=lambda _turn: Decision(next(narrations)))
+        narrations = iter(
+            [
+                "Selma kapağa yaklaştı. Bu açık kalırsa dere evlere dolacak.",
+                "Yavas yavas ilerliyorsun. Su yükseliyor. Kapağı aç ve çık.",
+            ]
+        )
+        app = create_app(
+            GameStore(self.path, roll_d20=lambda: 17),
+            {"onur": "lead", "guest": "peer"},
+            decide=lambda _turn: Decision(next(narrations)),
+        )
         started = threading.Event()
         calls = []
 
@@ -110,9 +119,11 @@ class PreVoiceFixTests(unittest.TestCase):
                 await async_sleep(3)
             return WAV
 
-        with patch("room_app.speak_turkish", side_effect=fake_speech), \
-                patch("gemini_voice.GeminiVoice.synthesize", return_value=None), \
-                patch("fish_voice.FishVoice.synthesize", return_value=None):
+        with (
+            patch("room_app.speak_turkish", side_effect=fake_speech),
+            patch("gemini_voice.GeminiVoice.synthesize", return_value=None),
+            patch("fish_voice.FishVoice.synthesize", return_value=None),
+        ):
             with TestClient(app, base_url="http://localhost") as client:
                 self.join(client, "peer")
                 peer_cookie = client.cookies.get("vaelthar_session")
@@ -140,18 +151,25 @@ class PreVoiceFixTests(unittest.TestCase):
 
                 self.assertEqual(clip.status_code, 200)
                 self.assertEqual(clip.content, WAV)
-                self.assertLess(elapsed, 1.5,
-                                f"Canlı klip prewarm arkasında bekledi: {elapsed:.2f} s")
+                self.assertLess(elapsed, 1.5, f"Canlı klip prewarm arkasında bekledi: {elapsed:.2f} s")
 
     # (c) ------------------------------------------------------------------
     def test_secret_death_does_not_leak_and_wal_is_enabled(self):
         store = GameStore(self.path, roll_d20=lambda: 17)
         alley = Scene("world", "campaign", "living", "alley")
         secret = alley._replace(scene_id="secret")
-        store.create_scene(alley, visible_to=("onur", "guest"), active_player="guest",
-                           hp=8, armor_class=15, attack_modifier=3, damage_on_hit=4)
-        store.create_scene(secret, visible_to=("onur",), active_player="onur",
-                           hp=8, armor_class=15, attack_modifier=3, damage_on_hit=4)
+        store.create_scene(
+            alley,
+            visible_to=("onur", "guest"),
+            active_player="guest",
+            hp=8,
+            armor_class=15,
+            attack_modifier=3,
+            damage_on_hit=4,
+        )
+        store.create_scene(
+            secret, visible_to=("onur",), active_player="onur", hp=8, armor_class=15, attack_modifier=3, damage_on_hit=4
+        )
         profile = {"companion_darius": (4, 10)}
         for scene in (alley, secret):
             store.register_combat_targets(scene, profile)
@@ -179,25 +197,47 @@ class PreVoiceFixTests(unittest.TestCase):
 
     # (d) ------------------------------------------------------------------
     def test_form_post_requires_same_origin(self):
-        app = create_app(GameStore(self.path, roll_d20=lambda: 17),
-                         {"onur": "lead", "guest": "side"}, self_service=False)
-        form = dict(name="Mira", species="human", archetype="wizard", background="sage",
-                    species_skill="insight", species_feat="magic_initiate_druid", class_skill_1="investigation", class_skill_2="religion",
-                    mi_wizard_cantrip_1="light", mi_wizard_cantrip_2="mage_hand", mi_wizard_spell="shield", mi_wizard_ability="int",
-                    mi_druid_cantrip_1="druidcraft", mi_druid_cantrip_2="guidance", mi_druid_spell="goodberry", mi_druid_ability="wis",
-                    equipment="staff", boost="int", minor="con",
-                    str="8", dex="14", con="13", int="15", wis="10", cha="12")
+        app = create_app(
+            GameStore(self.path, roll_d20=lambda: 17), {"onur": "lead", "guest": "side"}, self_service=False
+        )
+        form = dict(
+            name="Mira",
+            species="human",
+            archetype="wizard",
+            background="sage",
+            species_skill="insight",
+            species_feat="magic_initiate_druid",
+            class_skill_1="investigation",
+            class_skill_2="religion",
+            mi_wizard_cantrip_1="light",
+            mi_wizard_cantrip_2="mage_hand",
+            mi_wizard_spell="shield",
+            mi_wizard_ability="int",
+            mi_druid_cantrip_1="druidcraft",
+            mi_druid_cantrip_2="guidance",
+            mi_druid_spell="goodberry",
+            mi_druid_ability="wis",
+            equipment="staff",
+            boost="int",
+            minor="con",
+            str="8",
+            dex="14",
+            con="13",
+            int="15",
+            wis="10",
+            cha="12",
+        )
         with TestClient(app, base_url="http://localhost") as client:
             self.join(client, "lead")
             # Origin yok, Referer yok: sessizce gecmemeli.
             self.assertEqual(client.post("/", data=form, follow_redirects=False).status_code, 403)
             # Yabanci Origin reddedilir.
-            rejected = client.post("/", data=form, follow_redirects=False,
-                                   headers={"origin": "https://evil.example"})
+            rejected = client.post("/", data=form, follow_redirects=False, headers={"origin": "https://evil.example"})
             self.assertEqual(rejected.status_code, 403)
             # Ayni kaynakli Referer (Origin gondermeyen istemci) kabul edilir.
-            referer = client.post("/", data=form, follow_redirects=False,
-                                  headers={"referer": "http://localhost/?play=1"})
+            referer = client.post(
+                "/", data=form, follow_redirects=False, headers={"referer": "http://localhost/?play=1"}
+            )
             self.assertEqual(referer.status_code, 303)
             self.assertEqual(referer.headers["location"], "/?character=saved")
             # Ayni kaynakli Origin kabul edilir (karakter zaten var, kayit korunur).

@@ -6,6 +6,7 @@ Yalnız ``gorunurluk: player`` sayfalar işlenir. ``dm`` sayfalar okunur ama hi�
 oyuncu sayfası DM sayfasına bağlanıyorsa üretim hata verir. Kaynak md dosyaları depoda yoktur (DM
 sayfalarıyla aynı klasörde durur); depoya yalnız üretilmiş HTML girer: PROJECT/site/wiki/.
 """
+
 from __future__ import annotations
 
 import html
@@ -13,7 +14,13 @@ import re
 import sys
 from pathlib import Path
 
-KAT = {"dunya": "Dünya", "tarih": "Tarih", "mekanlar": "Mekanlar", "gruplar": "Gruplar ve inançlar", "kisiler": "Kişiler"}
+KAT = {
+    "dunya": "Dünya",
+    "tarih": "Tarih",
+    "mekanlar": "Mekanlar",
+    "gruplar": "Gruplar ve inançlar",
+    "kisiler": "Kişiler",
+}
 PAGE = """<!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -150,11 +157,18 @@ def build(wiki_dir: Path, out_dir: Path) -> list[str]:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(PAGE.format(title=html.escape(title), root="../../", body=render(body)), encoding="utf-8")
         written.append(f"{kat}/{slug}")
-    index = ["<h1>Wiki</h1>", "<p>Masada ve oturumlar arasında bakabileceğin dünya bilgisi. Her sayfa taslaktır; oynadıkça değişir.</p>"]
+    index = [
+        "<h1>Wiki</h1>",
+        "<p>Masada ve oturumlar arasında bakabileceğin dünya bilgisi. Her sayfa taslaktır; oynadıkça değişir.</p>",
+    ]
     for kat, label in KAT.items():
         items = sorted(((t, s) for (k, s), (t, _) in pages.items() if k == kat), key=lambda x: x[0].lower())
         if items:
-            index.append(f"<h2>{label}</h2><ul>" + "".join(f'<li><a href="{kat}/{s}.html">{html.escape(t)}</a></li>' for t, s in items) + "</ul>")
+            index.append(
+                f"<h2>{label}</h2><ul>"
+                + "".join(f'<li><a href="{kat}/{s}.html">{html.escape(t)}</a></li>' for t, s in items)
+                + "</ul>"
+            )
     (wiki_out / "index.html").write_text(PAGE.format(title="Wiki", root="../", body="\n".join(index)), encoding="utf-8")
     return written
 

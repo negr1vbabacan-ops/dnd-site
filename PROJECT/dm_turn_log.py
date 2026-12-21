@@ -23,11 +23,11 @@ bağlama giren hafıza ve kararlar yalnız kimlikleriyle yazılır (YH09).
 
 from __future__ import annotations
 
-from contextvars import ContextVar
-from datetime import datetime, timezone
-from hashlib import sha256
 import json
 import logging
+from contextvars import ContextVar
+from datetime import UTC, datetime
+from hashlib import sha256
 from pathlib import Path
 from threading import Lock
 from time import perf_counter
@@ -104,7 +104,9 @@ def context_ids(turn) -> dict:
     if memories:
         ids["memory_ids"] = memories
     package = getattr(turn, "character_memory", None) or {}
-    decisions = {item["id"] for item in package.get("callback_candidates", ()) if isinstance(item, dict) and "id" in item}
+    decisions = {
+        item["id"] for item in package.get("callback_candidates", ()) if isinstance(item, dict) and "id" in item
+    }
     for items in (package.get("npc_remembers") or {}).values():
         decisions |= {item["id"] for item in items if isinstance(item, dict) and "id" in item}
     if decisions:
@@ -119,7 +121,7 @@ class _Turn:
         scene = getattr(turn, "scene", None)
         self.row = {
             "turn": uuid4().hex[:12],
-            "ts": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+            "ts": datetime.now(UTC).isoformat(timespec="milliseconds"),
             "session": getattr(scene, "session_id", None),
             "scene": getattr(scene, "scene_id", None),
             "message": getattr(turn, "message_id", None),
@@ -174,8 +176,11 @@ class _Turn:
             row["paid_usage"] = True
         if failures:
             row["provider_failures"] = [
-                {key: m[key] for key in ("provider", "model", "http_status", "stream_failure", "status",
-                                         "attempt", "discarded") if m.get(key) is not None}
+                {
+                    key: m[key]
+                    for key in ("provider", "model", "http_status", "stream_failure", "status", "attempt", "discarded")
+                    if m.get(key) is not None
+                }
                 for m in failures
             ]
         if error is not None:
@@ -235,6 +240,7 @@ def record_turns(decide, log: TurnLog, *, configured: str = "local"):
                 record.used(provider, model, skipped)
                 if previous is not None:
                     previous(provider, model, skipped)
+
             used_token = used_listener.set(used)
         audit_token = AUDIT_LISTENER.set(record.audit_event)
         try:

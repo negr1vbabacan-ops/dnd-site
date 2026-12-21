@@ -1,14 +1,14 @@
 import json
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 
 from fastapi.testclient import TestClient
+from rules_room import RulesRoom, death_save, hurt, mode_roll
+from v4_turn import bounded_check
 
 from game_store import GameStore
 from room_app import create_app, scene_for
-from rules_room import RulesRoom, death_save, hurt, mode_roll
-from v4_turn import bounded_check
 
 
 class RulesRoomTests(unittest.TestCase):
@@ -27,16 +27,36 @@ class RulesRoomTests(unittest.TestCase):
     def test_created_character_uses_dexterity_and_weapon_and_survives_reopen(self):
         dice = []
         store, app = self.room([18, 12, 2, 11], lambda sides: dice.append(sides) or 3)
-        form = dict(name="Ada", species="elf", archetype="fighter", background="soldier",
-                    lineage="high", species_skill="perception", class_skill_1="acrobatics", class_skill_2="survival",
-                    equipment="light", boost="str", minor="con",
-                    str="8", dex="15", con="14", int="10", wis="13", cha="12")
+        form = dict(
+            name="Ada",
+            species="elf",
+            archetype="fighter",
+            background="soldier",
+            lineage="high",
+            species_skill="perception",
+            class_skill_1="acrobatics",
+            class_skill_2="survival",
+            equipment="light",
+            boost="str",
+            minor="con",
+            str="8",
+            dex="15",
+            con="14",
+            int="10",
+            wis="13",
+            cha="12",
+        )
         with TestClient(app, base_url="http://localhost") as player:
-            self.assertEqual(player.post("/", headers={"origin": "http://localhost"}, data=form, follow_redirects=False).status_code, 401)
+            self.assertEqual(
+                player.post("/", headers={"origin": "http://localhost"}, data=form, follow_redirects=False).status_code,
+                401,
+            )
             player.post("/api/join", json={"code": "lead"}).raise_for_status()
             saved = player.post("/", headers={"origin": "http://localhost"}, data=form, follow_redirects=False)
             self.assertEqual(saved.headers.get("location"), "/?character=saved")
-            declined = player.post("/", headers={"origin": "http://localhost"}, data={**form, "name": "Bora"}, follow_redirects=False)
+            declined = player.post(
+                "/", headers={"origin": "http://localhost"}, data={**form, "name": "Bora"}, follow_redirects=False
+            )
             self.assertNotEqual(declined.headers.get("location"), "/?character=saved")
         sheet = GameStore(self.path).rules.projection(self.scene, "onur")["sheet"]
         self.assertEqual((sheet["name"], sheet["armor"], sheet["scores"][1]), ("Ada", 14, 15))
@@ -51,16 +71,39 @@ class RulesRoomTests(unittest.TestCase):
 
     def test_wizard_rejects_wrong_gear_and_uses_intelligence_with_fire_bolt(self):
         store, app = self.room([18, 8, 2, 11], lambda sides: 5 if sides == 10 else 0)
-        form = dict(name="Mira", species="human", archetype="wizard", background="sage",
-                    species_skill="insight", species_feat="magic_initiate_druid", class_skill_1="investigation", class_skill_2="religion",
-                    mi_wizard_cantrip_1="light", mi_wizard_cantrip_2="mage_hand", mi_wizard_spell="shield", mi_wizard_ability="int",
-                    mi_druid_cantrip_1="druidcraft", mi_druid_cantrip_2="guidance", mi_druid_spell="goodberry", mi_druid_ability="wis",
-                    equipment="staff", boost="int", minor="con",
-                    str="8", dex="14", con="13", int="15", wis="10", cha="12")
+        form = dict(
+            name="Mira",
+            species="human",
+            archetype="wizard",
+            background="sage",
+            species_skill="insight",
+            species_feat="magic_initiate_druid",
+            class_skill_1="investigation",
+            class_skill_2="religion",
+            mi_wizard_cantrip_1="light",
+            mi_wizard_cantrip_2="mage_hand",
+            mi_wizard_spell="shield",
+            mi_wizard_ability="int",
+            mi_druid_cantrip_1="druidcraft",
+            mi_druid_cantrip_2="guidance",
+            mi_druid_spell="goodberry",
+            mi_druid_ability="wis",
+            equipment="staff",
+            boost="int",
+            minor="con",
+            str="8",
+            dex="14",
+            con="13",
+            int="15",
+            wis="10",
+            cha="12",
+        )
         with TestClient(app, base_url="http://localhost") as player:
             player.post("/api/join", json={"code": "lead"}).raise_for_status()
             for invalid in ({"equipment": "heavy"}, {"wis": "15"}, {"minor": "int"}):
-                res = player.post("/", headers={"origin": "http://localhost"}, data={**form, **invalid}, follow_redirects=False)
+                res = player.post(
+                    "/", headers={"origin": "http://localhost"}, data={**form, **invalid}, follow_redirects=False
+                )
                 self.assertTrue(res.headers["location"].startswith("/?character=invalid"))
             res = player.post("/", headers={"origin": "http://localhost"}, data=form, follow_redirects=False)
             self.assertEqual(res.headers["location"], "/?character=saved")
@@ -75,7 +118,11 @@ class RulesRoomTests(unittest.TestCase):
 
     def test_close_fight_critical_then_fire_bolt_at_disadvantage(self):
         store, app = self.room([20, 12, 5, 20, 17, 10], lambda sides: 2)
-        with TestClient(app, base_url="http://localhost") as dm, TestClient(app, base_url="http://localhost") as first, TestClient(app, base_url="http://localhost") as second:
+        with (
+            TestClient(app, base_url="http://localhost") as dm,
+            TestClient(app, base_url="http://localhost") as first,
+            TestClient(app, base_url="http://localhost") as second,
+        ):
             for client, code in ((dm, "guide"), (first, "lead"), (second, "side")):
                 client.post("/api/join", json={"code": code}).raise_for_status()
             base = "/api/scenes/alley/rules"
@@ -99,9 +146,11 @@ class RulesRoomTests(unittest.TestCase):
 
     def test_opening_enemy_hit_healing_spell_slot_and_bonus_potion(self):
         dice = []
+
         def die(sides):
             dice.append(sides)
             return 4
+
         store, _ = self.room([2, 5, 19, 18], die)
         store.rules.start(self.scene, "start", 5)
         self.assertEqual(store.rules.projection(self.scene, "guest")["own_hp"], 5)
@@ -129,8 +178,15 @@ class RulesRoomTests(unittest.TestCase):
         other_scene = self.scene._replace(scene_id="other")
         other_campaign = other_scene._replace(campaign_id="other")
         for scene in (other_scene, other_campaign):
-            store.create_scene(scene, visible_to=("onur", "guest"), active_player="onur",
-                               hp=9, armor_class=15, attack_modifier=5, damage_on_hit=4)
+            store.create_scene(
+                scene,
+                visible_to=("onur", "guest"),
+                active_player="onur",
+                hp=9,
+                armor_class=15,
+                attack_modifier=5,
+                damage_on_hit=4,
+            )
         store.rules.start(self.scene, "start", 5)
         with self.assertRaisesRegex(ValueError, "sürmekte olan"):
             store.rules.start(other_scene, "start", 5)
@@ -142,8 +198,9 @@ class RulesRoomTests(unittest.TestCase):
         store.rules.start(self.scene, "start", 5)
         before = store.adventure.snapshot(self.scene)
         turn = store.post_table_message(self.scene, "onur", "idea", "Çanın ipine asılıyorum.")
-        store.record_dm_decision(self.scene, "onur", turn["id"], "İp rüzgârda sallanıyor.",
-                                 None, ("signal", "safe", False))
+        store.record_dm_decision(
+            self.scene, "onur", turn["id"], "İp rüzgârda sallanıyor.", None, ("signal", "safe", False)
+        )
         self.assertEqual(store.adventure.snapshot(self.scene), before)
         self.assertTrue(store.has_table_reply(self.scene, f"internal-turn:{turn['id']}"))
 
@@ -151,9 +208,16 @@ class RulesRoomTests(unittest.TestCase):
         store, app = self.room([1], lambda sides: 1)
         base = "/api/scenes/alley/rules"
         offer = {
-            "request_key": "offer", "player": "onur", "ability": "str", "dc": 6,
-            "proficient": True, "advantage": True, "disadvantage": True,
-            "stakes": "Kepenk kayabilir.", "success": "Kepenk sağlam kaldı.", "failure": "Kepenk suya düştü.",
+            "request_key": "offer",
+            "player": "onur",
+            "ability": "str",
+            "dc": 6,
+            "proficient": True,
+            "advantage": True,
+            "disadvantage": True,
+            "stakes": "Kepenk kayabilir.",
+            "success": "Kepenk sağlam kaldı.",
+            "failure": "Kepenk suya düştü.",
         }
         with TestClient(app, base_url="http://localhost") as dm, TestClient(app, base_url="http://localhost") as first:
             dm.post("/api/join", json={"code": "guide"}).raise_for_status()
@@ -184,9 +248,16 @@ class RulesRoomTests(unittest.TestCase):
         store, app = self.room([12, 3], lambda sides: 1)
         base = "/api/scenes/alley/rules"
         offer = {
-            "request_key": "offer", "player": "onur", "ability": "str", "dc": 10,
-            "proficient": False, "advantage": False, "disadvantage": False,
-            "stakes": "Kapı gıcırdar.", "success": "Kapı sessiz açıldı.", "failure": "Kapı gıcırdadı.",
+            "request_key": "offer",
+            "player": "onur",
+            "ability": "str",
+            "dc": 10,
+            "proficient": False,
+            "advantage": False,
+            "disadvantage": False,
+            "stakes": "Kapı gıcırdar.",
+            "success": "Kapı sessiz açıldı.",
+            "failure": "Kapı gıcırdadı.",
         }
         with TestClient(app, base_url="http://localhost") as dm, TestClient(app, base_url="http://localhost") as first:
             dm.post("/api/join", json={"code": "guide"}).raise_for_status()
@@ -210,11 +281,25 @@ class RulesRoomTests(unittest.TestCase):
         self.assertEqual(saved.headers["location"], "/?character=saved", saved.headers["location"])
         return client
 
-    HALFLING_ROGUE = dict(name="Pip", species="halfling", archetype="rogue", background="criminal",
-                          equipment="rogue_leather", boost="dex", minor="int",
-                          class_skill_1="perception", class_skill_2="deception", class_skill_3="acrobatics",
-                          class_skill_4="investigation",
-                          str="8", dex="15", con="14", int="13", wis="12", cha="10")
+    HALFLING_ROGUE = dict(
+        name="Pip",
+        species="halfling",
+        archetype="rogue",
+        background="criminal",
+        equipment="rogue_leather",
+        boost="dex",
+        minor="int",
+        class_skill_1="perception",
+        class_skill_2="deception",
+        class_skill_3="acrobatics",
+        class_skill_4="investigation",
+        str="8",
+        dex="15",
+        con="14",
+        int="13",
+        wis="12",
+        cha="10",
+    )
 
     def test_named_skill_takes_proficiency_from_the_sheet_and_luck_rerolls_a_one(self):
         # d20 sequence: the check rolls 1 (Luck rerolls) then 9.
@@ -224,22 +309,43 @@ class RulesRoomTests(unittest.TestCase):
         with dm:
             dm.post("/api/join", json={"code": "guide"}).raise_for_status()
             base = "/api/scenes/alley/rules"
-            offer = {"request_key": "offer", "player": "onur", "ability": "dex", "dc": 14, "skill": "stealth",
-                     "proficient": False, "advantage": False, "disadvantage": False,
-                     "stakes": "Nöbetçi döner.", "success": "Görünmeden geçtin.", "failure": "Nöbetçi seni gördü."}
+            offer = {
+                "request_key": "offer",
+                "player": "onur",
+                "ability": "dex",
+                "dc": 14,
+                "skill": "stealth",
+                "proficient": False,
+                "advantage": False,
+                "disadvantage": False,
+                "stakes": "Nöbetçi döner.",
+                "success": "Görünmeden geçtin.",
+                "failure": "Nöbetçi seni gördü.",
+            }
             dm.post(base + "/offer", json=offer).raise_for_status()
             roll = player.post(base + "/check", json={"request_key": "check"}).json()["roll"]
             parts = {part["label"]: part["value"] for part in roll["parts"]}
             # Criminal gives Stealth: PB 2 although the offer said "not proficient".
             self.assertEqual((roll["die"], parts["Temel"], parts["Ustalık"]), (9, 3, 2))
-            dm.post(base + "/offer", json={**offer, "request_key": "offer-2", "skill": "athletics",
-                                           "ability": "str", "proficient": True}).raise_for_status()
+            dm.post(
+                base + "/offer",
+                json={**offer, "request_key": "offer-2", "skill": "athletics", "ability": "str", "proficient": True},
+            ).raise_for_status()
             roll = player.post(base + "/check", json={"request_key": "check-2"}).json()["roll"]
             self.assertEqual({part["label"]: part["value"] for part in roll["parts"]}["Ustalık"], 0)
             # Saving throws: Rogue is proficient in Dex and Int saves, not Wis.
             for key, ability, expected in (("save-dex", "dex", 2), ("save-wis", "wis", 0)):
-                dm.post(base + "/offer", json={**offer, "request_key": "offer-" + key, "skill": None, "save": True,
-                                               "ability": ability, "proficient": not expected}).raise_for_status()
+                dm.post(
+                    base + "/offer",
+                    json={
+                        **offer,
+                        "request_key": "offer-" + key,
+                        "skill": None,
+                        "save": True,
+                        "ability": ability,
+                        "proficient": not expected,
+                    },
+                ).raise_for_status()
                 roll = player.post(base + "/check", json={"request_key": key}).json()["roll"]
                 self.assertEqual({part["label"]: part["value"] for part in roll["parts"]}["Ustalık"], expected)
 
@@ -253,10 +359,27 @@ class RulesRoomTests(unittest.TestCase):
 
     def test_created_cleric_casts_cure_wounds_with_wisdom(self):
         store, app = self.room([20, 1, 1], lambda sides: 4)
-        cleric = dict(name="Ekin", species="dwarf", archetype="cleric", background="acolyte", mi_cleric_cantrip_1="guidance", mi_cleric_cantrip_2="light", mi_cleric_spell="bless", mi_cleric_ability="wis",
-                      equipment="cleric_chain_shirt", boost="wis", minor="cha",
-                      class_skill_1="medicine", class_skill_2="history",
-                      str="14", dex="12", con="13", int="8", wis="15", cha="10")
+        cleric = dict(
+            name="Ekin",
+            species="dwarf",
+            archetype="cleric",
+            background="acolyte",
+            mi_cleric_cantrip_1="guidance",
+            mi_cleric_cantrip_2="light",
+            mi_cleric_spell="bless",
+            mi_cleric_ability="wis",
+            equipment="cleric_chain_shirt",
+            boost="wis",
+            minor="cha",
+            class_skill_1="medicine",
+            class_skill_2="history",
+            str="14",
+            dex="12",
+            con="13",
+            int="8",
+            wis="15",
+            cha="10",
+        )
         self._create(app, "lead", cleric)
         sheet = store.rules.projection(self.scene, "onur")["sheet"]
         self.assertEqual((sheet["armor"], sheet["slots"], sheet["hp"]), (13 + 1 + 2, 2, 8 + 1 + 1))
@@ -274,7 +397,9 @@ class RulesRoomTests(unittest.TestCase):
         self.assertEqual(player.post(base + "/roll-scores").json()["scores"], first, "no reroll")
         self.assertEqual(player.get("/api/state").json()["scenes"][0]["rules"]["creator"]["rolled"], first)
         form = dict(self.HALFLING_ROGUE, method="rolled", str="12", dex="12", con="12", int="12", wis="12", cha="12")
-        bad = player.post("/", headers={"origin": "http://localhost"}, data={**form, "dex": "15"}, follow_redirects=False)
+        bad = player.post(
+            "/", headers={"origin": "http://localhost"}, data={**form, "dex": "15"}, follow_redirects=False
+        )
         self.assertTrue(bad.headers["location"].startswith("/?character=invalid"))
         saved = player.post("/", headers={"origin": "http://localhost"}, data=form, follow_redirects=False)
         self.assertEqual(saved.headers["location"], "/?character=saved")
@@ -287,9 +412,24 @@ class RulesRoomTests(unittest.TestCase):
         client.post("/api/join", json={"code": code}).raise_for_status()
         return client
 
-    DRAGONBORN = dict(name="Vyr", species="dragonborn", lineage="red", archetype="fighter", background="soldier",
-                      equipment="heavy", boost="str", minor="con", class_skill_1="perception",
-                      class_skill_2="survival", str="15", dex="10", con="14", int="10", wis="12", cha="10")
+    DRAGONBORN = dict(
+        name="Vyr",
+        species="dragonborn",
+        lineage="red",
+        archetype="fighter",
+        background="soldier",
+        equipment="heavy",
+        boost="str",
+        minor="con",
+        class_skill_1="perception",
+        class_skill_2="survival",
+        str="15",
+        dex="10",
+        con="14",
+        int="10",
+        wis="12",
+        cha="10",
+    )
 
     def test_dragonborn_breath_weapon_save_damage_and_uses(self):
         # Initiative: Vyr 20, guest 1, bandit 1. Bandit's Dex save rolls 2 (fails DC 8+2+2=12).
@@ -322,9 +462,11 @@ class RulesRoomTests(unittest.TestCase):
             party["onur"]["hp"] = 5
             party["guest"].update(hp=0, dead=True)
             for actor in ("onur", "guest"):
-                db.execute("""INSERT INTO rules_characters VALUES (?,?,?,?)
+                db.execute(
+                    """INSERT INTO rules_characters VALUES (?,?,?,?)
                     ON CONFLICT(world,campaign,player) DO UPDATE SET data=excluded.data""",
-                           (self.scene.world_id, self.scene.campaign_id, actor, json.dumps(party[actor])))
+                    (self.scene.world_id, self.scene.campaign_id, actor, json.dumps(party[actor])),
+                )
         result = store.rules.start(self.scene, "start", 5)
         self.assertIn("ayakta kaldı", result["text"])
         sheet = store.rules.projection(self.scene, "onur")["sheet"]
@@ -338,11 +480,27 @@ class RulesRoomTests(unittest.TestCase):
         self.assertEqual((sheet["hp"], sheet["relentless"]), (12, True))
 
     def test_magic_initiate_cure_wounds_free_cast_then_slots(self):
-        fighter = dict(self.DRAGONBORN, name="Sel", species="human", lineage="", background="acolyte",
-                       boost="wis", minor="cha", species_skill="stealth", species_feat="alert",
-                       mi_cleric_cantrip_1="guidance", mi_cleric_cantrip_2="light",
-                       mi_cleric_spell="cure_wounds", mi_cleric_ability="wis",
-                       str="15", dex="10", con="14", int="10", wis="13", cha="8")
+        fighter = dict(
+            self.DRAGONBORN,
+            name="Sel",
+            species="human",
+            lineage="",
+            background="acolyte",
+            boost="wis",
+            minor="cha",
+            species_skill="stealth",
+            species_feat="alert",
+            mi_cleric_cantrip_1="guidance",
+            mi_cleric_cantrip_2="light",
+            mi_cleric_spell="cure_wounds",
+            mi_cleric_ability="wis",
+            str="15",
+            dex="10",
+            con="14",
+            int="10",
+            wis="13",
+            cha="8",
+        )
         store, app = self.room([20, 1, 1], lambda sides: 3)
         self._create(app, "lead", fighter)
         rules = store.rules.projection(self.scene, "onur")
@@ -361,15 +519,13 @@ class RulesRoomTests(unittest.TestCase):
         self.assertEqual(bounded_check(check, 5, False), {"success": False, "text": "Olmadı."})
 
     def test_impossible_check_still_reports_the_arithmetic(self):
-        check = {"dc": 30, "ability": "str", "impossible": True,
-                 "success": "Olur.", "failure": "Olmaz."}
+        check = {"dc": 30, "ability": "str", "impossible": True, "success": "Olur.", "failure": "Olmaz."}
         result = bounded_check(check, 7, False, modifier=1, parts=(("Temel", 1), ("Ustalık", 0)))
         self.assertEqual(result["success"], False)
         self.assertEqual(result["text"], "Olmaz.")
         self.assertEqual(result["roll"]["total"], 8)
         self.assertEqual(result["roll"]["dc"], 30)
-        self.assertEqual(result["roll"]["parts"], [{"label": "Temel", "value": 1},
-                                                   {"label": "Ustalık", "value": 0}])
+        self.assertEqual(result["roll"]["parts"], [{"label": "Temel", "value": 1}, {"label": "Ustalık", "value": 0}])
 
     def test_death_save_and_massive_damage(self):
         pc = RulesRoom._fresh("onur")

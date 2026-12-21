@@ -1,14 +1,21 @@
 """metrics_panel: yüzdelikler, eşikler, gizlilik ve CLI."""
-import json
 
-import pytest
+import json
 
 import metrics_panel as mp
 
 
 def turn(duration=1000, **extra):
-    return {"ts": "2026-12-21T10:00:00+00:00", "duration_ms": duration, "outcome": "ok", "provider": "gemini",
-            "model": "m", "configured": "cloud:gemini", "player": "Mira", **extra}
+    return {
+        "ts": "2026-12-21T10:00:00+00:00",
+        "duration_ms": duration,
+        "outcome": "ok",
+        "provider": "gemini",
+        "model": "m",
+        "configured": "cloud:gemini",
+        "player": "Mira",
+        **extra,
+    }
 
 
 def test_percentile_is_nearest_rank():
@@ -27,9 +34,13 @@ def test_dm_latency_threshold_is_red_at_or_above_8s():
 
 
 def test_rates_count_fallback_audit_repeat_and_errors():
-    rows = ([turn()] * 6 + [turn(outcome="fallback"), turn(chain_fallback=True),
-                            turn(audit={"retried": True, "fallback": False, "kinds": ["unknown_name"]}),
-                            turn(repeated=True), turn(outcome="error", error="ProviderUnavailable", error_status=503)])
+    rows = [turn()] * 6 + [
+        turn(outcome="fallback"),
+        turn(chain_fallback=True),
+        turn(audit={"retried": True, "fallback": False, "kinds": ["unknown_name"]}),
+        turn(repeated=True),
+        turn(outcome="error", error="ProviderUnavailable", error_status=503),
+    ]
     rates = mp.compute(rows, [])["rates"]
     assert rates["fallback_rate"]["count"] == 2
     assert rates["audit_reject_rate"]["count"] == 1
@@ -47,12 +58,39 @@ def test_no_data_is_not_red():
 def event_rows():
     base = {"session": "s1"}
     return [
-        {**base, "layer": "server", "method": "POST", "path": "/api/scenes/alley/voice-floor", "status": 200,
-         "seat": 1, "scene": "alley", "start_ms": 1000, "elapsed_ms": 40},
-        {**base, "layer": "server", "method": "POST", "path": "/api/scenes/alley/voice-floor", "status": 200,
-         "seat": 2, "scene": "alley", "start_ms": 9000, "elapsed_ms": 700},
-        {**base, "layer": "server", "method": "GET", "path": "/api/scenes/alley/narration/5.wav", "status": 200,
-         "seat": 1, "scene": "alley", "start_ms": 2000, "elapsed_ms": 1500},
+        {
+            **base,
+            "layer": "server",
+            "method": "POST",
+            "path": "/api/scenes/alley/voice-floor",
+            "status": 200,
+            "seat": 1,
+            "scene": "alley",
+            "start_ms": 1000,
+            "elapsed_ms": 40,
+        },
+        {
+            **base,
+            "layer": "server",
+            "method": "POST",
+            "path": "/api/scenes/alley/voice-floor",
+            "status": 200,
+            "seat": 2,
+            "scene": "alley",
+            "start_ms": 9000,
+            "elapsed_ms": 700,
+        },
+        {
+            **base,
+            "layer": "server",
+            "method": "GET",
+            "path": "/api/scenes/alley/narration/5.wav",
+            "status": 200,
+            "seat": 1,
+            "scene": "alley",
+            "start_ms": 2000,
+            "elapsed_ms": 1500,
+        },
         {**base, "layer": "browser", "seat": 1, "name": "speech-end", "aligned_ms": 5000},
         {**base, "layer": "browser", "seat": 1, "name": "stt-final", "aligned_ms": 5900},
     ]
@@ -82,7 +120,10 @@ def test_cli_writes_html_and_strict_fails_on_red(tmp_path, capsys):
     assert mp.main(args) == 0
     assert out.is_file() and "KIRMIZI" in out.read_text(encoding="utf-8")
     assert mp.main(args + ["--strict"]) == 1
-    assert mp.main(["--turns", str(tmp_path / "yok"), "--events", str(tmp_path / "yok"), "--out", str(out), "--strict"]) == 0
+    assert (
+        mp.main(["--turns", str(tmp_path / "yok"), "--events", str(tmp_path / "yok"), "--out", str(out), "--strict"])
+        == 0
+    )
 
 
 def test_cli_json(tmp_path, capsys):

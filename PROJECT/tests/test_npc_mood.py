@@ -4,14 +4,16 @@ Covers article 9 of the table UI plan against AUTHENTICITY D01-D30: the label
 carries no score, appears only after an event the player could witness, and
 never guesses a state for an NPC with no history.
 """
+
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 
 from eval_adapter import check_projection_visibility
+from rules_room import NPC_STATES
+
 from game_store import GameStore
 from room_app import scene_for
-from rules_room import NPC_STATES
 
 
 class NpcMoodTests(unittest.TestCase):
@@ -29,19 +31,20 @@ class NpcMoodTests(unittest.TestCase):
         self.assertEqual(self._states(), [])
 
     def test_witnessed_event_becomes_observable_bearing(self):
-        self.store.memory.relationship(self.scene, "helped", "companion_darius", "onur",
-                                       "trust", "Yaralandığında omuz verdi.", audience=("onur",))
+        self.store.memory.relationship(
+            self.scene, "helped", "companion_darius", "onur", "trust", "Yaralandığında omuz verdi.", audience=("onur",)
+        )
         self.assertEqual(self._states(), [{"id": "companion_darius", "state": "ısınmış"}])
 
     def test_latest_change_wins(self):
         for key, change in (("first", "strain"), ("second", "repair")):
-            self.store.memory.relationship(self.scene, key, "companion_darius", "onur",
-                                           change, key, audience=("onur",))
+            self.store.memory.relationship(self.scene, key, "companion_darius", "onur", change, key, audience=("onur",))
         self.assertEqual(self._states(), [{"id": "companion_darius", "state": "yumuşamış"}])
 
     def test_label_is_text_and_carries_no_number(self):
-        self.store.memory.relationship(self.scene, "strain", "companion_darius", "onur",
-                                       "strain", "Oyuncu ona saldırdı.", audience=("onur",))
+        self.store.memory.relationship(
+            self.scene, "strain", "companion_darius", "onur", "strain", "Oyuncu ona saldırdı.", audience=("onur",)
+        )
         for entry in self._states():
             self.assertEqual(set(entry), {"id", "state"})
             self.assertTrue(all(isinstance(value, str) for value in entry.values()))
@@ -49,19 +52,28 @@ class NpcMoodTests(unittest.TestCase):
 
     def test_unwitnessed_event_stays_hidden(self):
         # audience excludes this player: somebody else saw it, so it is not ours to show.
-        self.store.memory.relationship(self.scene, "private", "companion_darius", "guest",
-                                       "strain", "Yalnız kaldığında konuştu.", audience=("guest",))
+        self.store.memory.relationship(
+            self.scene,
+            "private",
+            "companion_darius",
+            "guest",
+            "strain",
+            "Yalnız kaldığında konuştu.",
+            audience=("guest",),
+        )
         self.assertEqual(self._states("onur"), [])
 
     def test_other_campaign_does_not_leak(self):
-        self.store.memory.relationship(self.scene, "helped", "companion_darius", "onur",
-                                       "trust", "Yaralandığında omuz verdi.", audience=("onur",))
+        self.store.memory.relationship(
+            self.scene, "helped", "companion_darius", "onur", "trust", "Yaralandığında omuz verdi.", audience=("onur",)
+        )
         other = self.scene._replace(campaign_id="other")
         self.assertEqual(GameStore(self.path).rules.projection(other, "onur")["npcs"], [])
 
     def test_projection_still_passes_leak_guard(self):
-        self.store.memory.relationship(self.scene, "strain", "companion_darius", "onur",
-                                       "strain", "Oyuncu ona saldırdı.", audience=("onur",))
+        self.store.memory.relationship(
+            self.scene, "strain", "companion_darius", "onur", "strain", "Oyuncu ona saldırdı.", audience=("onur",)
+        )
         projection = GameStore(self.path).rules.projection(self.scene, "onur")
         self.assertEqual(check_projection_visibility(projection), [])
         self.assertNotIn("beliefs", projection)

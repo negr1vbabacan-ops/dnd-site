@@ -12,17 +12,18 @@ Pins the promises of the waiting room in front of the shared table:
     E. Session 0    the character package lives in character_memory alone (one
                     source); the lobby writes and reads it there; bonds are public
 """
-from contextlib import ExitStack
+
 import json
+import unittest
+from contextlib import ExitStack
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 
 from fastapi.testclient import TestClient
+from local_rooms import ROOM_COOKIE, LocalRooms, TableFull, lobby_code, normalize_lobby
 
 import seats as seat_model
 from game_store import GameStore, Scene
-from local_rooms import ROOM_COOKIE, LocalRooms, TableFull, lobby_code, normalize_lobby
 from room_app import create_app
 
 ORIGIN = {"origin": "http://localhost"}
@@ -34,8 +35,7 @@ class Room:
         directory = TemporaryDirectory()
         case.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "room.sqlite"
-        self.app = create_app(GameStore(self.path, roll_d20=lambda: 17),
-                              {"onur": "lead", "guest": "peer"})
+        self.app = create_app(GameStore(self.path, roll_d20=lambda: 17), {"onur": "lead", "guest": "peer"})
         self.stack = ExitStack()
         case.addCleanup(self.stack.close)
         self.case = case
@@ -51,8 +51,7 @@ class Room:
 
     def enter(self, code=None, client=None):
         client = client or self.client()
-        response = client.post("/?menu=join", headers=ORIGIN, data={"code": code or self.code},
-                               follow_redirects=False)
+        response = client.post("/?menu=join", headers=ORIGIN, data={"code": code or self.code}, follow_redirects=False)
         self.case.assertEqual(response.status_code, 303)
         return client, response.headers["location"]
 
@@ -82,8 +81,7 @@ class RoomCodeTests(unittest.TestCase):
 
     def test_room_code_is_short_and_host_only(self):
         self.assertRegex(self.room.code, r"^[A-Z2-9]{3}-[A-Z2-9]{3}$")
-        self.assertEqual(normalize_lobby(self.room.code.lower().replace("-", " ")),
-                         self.room.code.replace("-", ""))
+        self.assertEqual(normalize_lobby(self.room.code.lower().replace("-", " ")), self.room.code.replace("-", ""))
         _, guest = self.room.seat()
         self.assertNotIn("room_code", guest.get("/api/state").json()["local_room"])
         self.assertNotIn("host_code", guest.get("/api/state").json()["local_room"])
@@ -215,8 +213,7 @@ class ReconnectTests(unittest.TestCase):
         self.room.post(seat, "/api/lobby/ready", {"ready": True}).raise_for_status()
         self.room.post(seat, "/api/lobby/character", {"secret": "Kardeşimi ben sattım."}).raise_for_status()
         cookie = client.cookies[ROOM_COOKIE]
-        with client.websocket_connect("ws://localhost/api/ws",
-                                      headers={**ORIGIN, "cookie": f"{ROOM_COOKIE}={cookie}"}):
+        with client.websocket_connect("ws://localhost/api/ws", headers={**ORIGIN, "cookie": f"{ROOM_COOKIE}={cookie}"}):
             connected = {item["id"]: item for item in self.room.view("onur")["lobby"]["seats"]}
             self.assertTrue(connected[seat]["connected"])
         after = {item["id"]: item for item in self.room.view("onur")["lobby"]["seats"]}
@@ -225,8 +222,7 @@ class ReconnectTests(unittest.TestCase):
         self.assertFalse(after[seat]["connected"])
         self.assertTrue(after[seat]["ready"])
         # Same cookie on a fresh socket: same chair, same notes.
-        with client.websocket_connect("ws://localhost/api/ws",
-                                      headers={**ORIGIN, "cookie": f"{ROOM_COOKIE}={cookie}"}):
+        with client.websocket_connect("ws://localhost/api/ws", headers={**ORIGIN, "cookie": f"{ROOM_COOKIE}={cookie}"}):
             view = client.get("/api/state").json()
         self.assertEqual(view["player"], seat)
         self.assertEqual(view["lobby"]["mine"]["character"]["secret"], "Kardeşimi ben sattım.")
@@ -250,8 +246,7 @@ class ReconnectTests(unittest.TestCase):
         seat, client = self.room.seat()
         credential = client.cookies[ROOM_COOKIE]
         self.room.post(seat, "/api/lobby/ready", {"ready": True}).raise_for_status()
-        self.room.post(seat, "/api/lobby/character", {"hook": "Eski kanca.", "secret": "Eski sır."}
-                       ).raise_for_status()
+        self.room.post(seat, "/api/lobby/character", {"hook": "Eski kanca.", "secret": "Eski sır."}).raise_for_status()
         self.room.post(seat, "/api/lobby/private", {"lines": "Eski çizgi"}).raise_for_status()
         client.post("/api/leave", headers=self.room.headers(seat)).raise_for_status()
         self.assertEqual(self.room.view("onur")["lobby"]["free"], 3)
@@ -270,20 +265,30 @@ class ReconnectTests(unittest.TestCase):
 class PrivacyTests(unittest.TestCase):
     """D. Her oyuncuya ayrı görünürlük."""
 
-    SECRETS = {"onur": "Tacı ben çaldım.", "guest": "Ölü bir tanrıya borçluyum.",
-               "p3": "Gerçek adım Caerwen.", "p4": "Lonca beni izliyor."}
+    SECRETS = {
+        "onur": "Tacı ben çaldım.",
+        "guest": "Ölü bir tanrıya borçluyum.",
+        "p3": "Gerçek adım Caerwen.",
+        "p4": "Lonca beni izliyor.",
+    }
 
     def setUp(self):
         self.room = Room(self)
         for _ in range(3):
             self.room.seat()
         for seat, secret in self.SECRETS.items():
-            self.room.post(seat, "/api/lobby/character",
-                           {"hook": f"{seat} kanca", "secret": secret,
-                            "npc_bond": {"npc": "severin_vask", "kind": "borçlu", "text": f"{seat} borç"}}
-                           ).raise_for_status()
-            self.room.post(seat, "/api/lobby/private",
-                           {"lines": f"{seat} çizgi", "veils": f"{seat} perde"}).raise_for_status()
+            self.room.post(
+                seat,
+                "/api/lobby/character",
+                {
+                    "hook": f"{seat} kanca",
+                    "secret": secret,
+                    "npc_bond": {"npc": "severin_vask", "kind": "borçlu", "text": f"{seat} borç"},
+                },
+            ).raise_for_status()
+            self.room.post(
+                seat, "/api/lobby/private", {"lines": f"{seat} çizgi", "veils": f"{seat} perde"}
+            ).raise_for_status()
 
     def test_each_seat_sees_only_its_own_notes(self):
         for seat in SEATS4:
@@ -307,10 +312,12 @@ class PrivacyTests(unittest.TestCase):
     def test_dm_observer_sees_packages_and_unattributed_safety(self):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        app = create_app(GameStore(Path(directory.name) / "dm.sqlite"),
-                         {"onur": "lead", "guest": "peer", "dm": "watch"}, self_service=False)
-        with TestClient(app, base_url="http://localhost") as host, \
-                TestClient(app, base_url="http://localhost") as dm:
+        app = create_app(
+            GameStore(Path(directory.name) / "dm.sqlite"),
+            {"onur": "lead", "guest": "peer", "dm": "watch"},
+            self_service=False,
+        )
+        with TestClient(app, base_url="http://localhost") as host, TestClient(app, base_url="http://localhost") as dm:
             host.post("/api/join", json={"code": "lead"}).raise_for_status()
             seat = {**ORIGIN, "x-vaelthar-seat": "fixed/onur"}
             host.post("/api/lobby/character", headers=seat, json={"secret": "Tacı ben çaldım."}).raise_for_status()
@@ -322,8 +329,12 @@ class PrivacyTests(unittest.TestCase):
             self.assertEqual(lobby["safety"], {"lines": ["Örümcek yok."]})
             self.assertNotIn("private", lobby)
             self.assertNotIn("mine", lobby)
-            self.assertEqual(dm.post("/api/lobby/ready", headers={**ORIGIN, "x-vaelthar-seat": "fixed/dm"},
-                                     json={"ready": True}).status_code, 403)
+            self.assertEqual(
+                dm.post(
+                    "/api/lobby/ready", headers={**ORIGIN, "x-vaelthar-seat": "fixed/dm"}, json={"ready": True}
+                ).status_code,
+                403,
+            )
 
     def test_websocket_frames_carry_no_private_text(self):
         guest = self.room.clients["guest"]
@@ -353,7 +364,6 @@ class PrivacyTests(unittest.TestCase):
         self.assertEqual(seat_model.audience("secretive", SEATS4), ())
 
 
-
 class SessionZeroTests(unittest.TestCase):
     """E. Session 0 karakter paketi tek kaynakta."""
 
@@ -371,10 +381,15 @@ class SessionZeroTests(unittest.TestCase):
         self.assertTrue(all(len(ideas) == 3 for ideas in zero["hook_suggestions"].values()))
 
     def test_character_package_round_trip_and_newlines_collapse(self):
-        self.room.post("guest", "/api/lobby/character", {
-            "hook": "Borcumu tahsil eden adam\nKorvath'a geliyor.", "secret": "Kardeşimi sattım.",
-            "npc_bond": {"npc": "orrin_pike", "kind": "korkuyor", "text": "Çanı benim için çaldı."}}
-                       ).raise_for_status()
+        self.room.post(
+            "guest",
+            "/api/lobby/character",
+            {
+                "hook": "Borcumu tahsil eden adam\nKorvath'a geliyor.",
+                "secret": "Kardeşimi sattım.",
+                "npc_bond": {"npc": "orrin_pike", "kind": "korkuyor", "text": "Çanı benim için çaldı."},
+            },
+        ).raise_for_status()
         own = self.room.view("guest")["lobby"]["mine"]["character"]
         self.assertEqual(own["hook"], "Borcumu tahsil eden adam Korvath'a geliyor.")
         self.assertEqual(own["npc_bond"], {"npc": "orrin_pike", "kind": "korkuyor", "text": "Çanı benim için çaldı."})
@@ -385,14 +400,16 @@ class SessionZeroTests(unittest.TestCase):
         self.assertIsNone(own["npc_bond"])
 
     def test_lobby_writes_into_character_memory_the_dm_turn_reads(self):
-        self.room.post("guest", "/api/lobby/character", {"hook": "Ustam kayboldu.", "secret": "Ustamı ben sattım."}
-                       ).raise_for_status()
+        self.room.post(
+            "guest", "/api/lobby/character", {"hook": "Ustam kayboldu.", "secret": "Ustamı ben sattım."}
+        ).raise_for_status()
         store = GameStore(self.room.path)
         room = self.room.state["local_room"]["id"]
         rows = store._transaction
         with rows() as db:
-            row = db.execute("SELECT world_id, campaign_id, hook, secret FROM character_backstories "
-                             "WHERE seat='guest'").fetchone()
+            row = db.execute(
+                "SELECT world_id, campaign_id, hook, secret FROM character_backstories WHERE seat='guest'"
+            ).fetchone()
             lobby_cols = [r["name"] for r in db.execute("PRAGMA table_info(table_lobby)")]
         self.assertEqual((row["hook"], row["secret"]), ("Ustam kayboldu.", "Ustamı ben sattım."))
         self.assertNotIn("secret", lobby_cols)
@@ -406,26 +423,31 @@ class SessionZeroTests(unittest.TestCase):
         self.assertTrue(room)
 
     def test_npc_bond_only_with_public_people(self):
-        hidden = self.room.post("guest", "/api/lobby/character",
-                                {"npc_bond": {"npc": "oren_vask", "kind": "borçlu", "text": "x"}})
+        hidden = self.room.post(
+            "guest", "/api/lobby/character", {"npc_bond": {"npc": "oren_vask", "kind": "borçlu", "text": "x"}}
+        )
         self.assertEqual(hidden.status_code, 422)
         # LB34: the relation is the player's own words, not a fixed list.
-        kind = self.room.post("guest", "/api/lobby/character",
-                              {"npc_bond": {"npc": "orrell", "kind": "nefret", "text": "x"}})
+        kind = self.room.post(
+            "guest", "/api/lobby/character", {"npc_bond": {"npc": "orrell", "kind": "nefret", "text": "x"}}
+        )
         self.assertEqual(kind.status_code, 200)
-        blank_kind = self.room.post("guest", "/api/lobby/character",
-                                    {"npc_bond": {"npc": "orrell", "kind": "  ", "text": "x"}})
+        blank_kind = self.room.post(
+            "guest", "/api/lobby/character", {"npc_bond": {"npc": "orrell", "kind": "  ", "text": "x"}}
+        )
         self.assertEqual(blank_kind.status_code, 422)
-        empty = self.room.post("guest", "/api/lobby/character",
-                               {"npc_bond": {"npc": "orrell", "kind": "borçlu", "text": "  "}})
+        empty = self.room.post(
+            "guest", "/api/lobby/character", {"npc_bond": {"npc": "orrell", "kind": "borçlu", "text": "  "}}
+        )
         self.assertEqual(empty.status_code, 422)
 
     def test_bond_round_ring_and_bonds_are_public(self):
         # Seated: onur, guest, p3 → onur asks guest, guest asks p3, p3 asks onur.
         self.assertEqual(self.room.view("guest")["lobby"]["mine"]["asked_by"], "onur")
         self.assertEqual(self.room.view("onur")["lobby"]["mine"]["asked_by"], "p3")
-        self.room.post("guest", "/api/lobby/bond", {"asker": "onur", "question": 0,
-                                                   "answer": "Köprüde ipini tuttum."}).raise_for_status()
+        self.room.post(
+            "guest", "/api/lobby/bond", {"asker": "onur", "question": 0, "answer": "Köprüde ipini tuttum."}
+        ).raise_for_status()
         for seat in ("onur", "guest", "p3"):
             bonds = self.room.view(seat)["lobby"]["bonds"]
             self.assertEqual(len(bonds), 1)
@@ -444,22 +466,35 @@ class SessionZeroTests(unittest.TestCase):
         with store._transaction() as db:
             row = db.execute("SELECT world_id, campaign_id FROM character_backstories WHERE seat='guest'").fetchone()
         scene = Scene(row["world_id"], row["campaign_id"], "s", "alley")
-        store.characters.manage_clock(scene, "dm", "guest", "set", name="Alacaklı yaklaşıyor",
-                                      detail="Severin borcu satın aldı.")
+        store.characters.manage_clock(
+            scene, "dm", "guest", "set", name="Alacaklı yaklaşıyor", detail="Severin borcu satın aldı."
+        )
         store.characters.manage_clock(scene, "dm", "guest", "tick")
         view = self.room.view("guest")
-        self.assertEqual(view["lobby"]["mine"]["character"]["clock"],
-                         {"name": "Alacaklı yaklaşıyor", "filled": 1, "size": 4})
+        self.assertEqual(
+            view["lobby"]["mine"]["character"]["clock"], {"name": "Alacaklı yaklaşıyor", "filled": 1, "size": 4}
+        )
         self.assertNotIn("Severin borcu satın aldı.", json.dumps(view, ensure_ascii=False))
-
 
 
 class SheetStepTests(unittest.TestCase):
     """Session 0 step 1: the mechanical sheet names the seat; leaving before play clears it."""
 
-    FORM = {"name": "Ysra", "species": "human", "archetype": "fighter", "background": "soldier",
-            "equipment": "heavy", "str": 15, "dex": 14, "con": 13, "int": 10, "wis": 12, "cha": 8,
-            "boost": "str", "minor": "con"}
+    FORM = {
+        "name": "Ysra",
+        "species": "human",
+        "archetype": "fighter",
+        "background": "soldier",
+        "equipment": "heavy",
+        "str": 15,
+        "dex": 14,
+        "con": 13,
+        "int": 10,
+        "wis": 12,
+        "cha": 8,
+        "boost": "str",
+        "minor": "con",
+    }
 
     def setUp(self):
         self.room = Room(self)
@@ -469,8 +504,9 @@ class SheetStepTests(unittest.TestCase):
         form["background"] = next(iter(creator["backgrounds"]))
         choices = creator["backgrounds"][form["background"]][1]
         form["boost"], form["minor"] = choices[0], choices[1]
-        form["equipment"] = next(key for key, (archetype, _) in creator["equipment"].items()
-                                 if archetype == form["archetype"])
+        form["equipment"] = next(
+            key for key, (archetype, _) in creator["equipment"].items() if archetype == form["archetype"]
+        )
         # SRD 5.2.1 choices the first species/class/background ask for.
         species = creator["species_rules"][form["species"]]
         if species["lineage"]:
@@ -483,9 +519,14 @@ class SheetStepTests(unittest.TestCase):
         if feat.startswith("magic_initiate_"):
             name = feat.rsplit("_", 1)[1]
             cantrips = list(creator["spell_lists"][name]["cantrips"])
-            form.update({f"mi_{name}_cantrip_1": cantrips[0], f"mi_{name}_cantrip_2": cantrips[1],
-                         f"mi_{name}_spell": next(iter(creator["spell_lists"][name]["level1"])),
-                         f"mi_{name}_ability": "wis"})
+            form.update(
+                {
+                    f"mi_{name}_cantrip_1": cantrips[0],
+                    f"mi_{name}_cantrip_2": cantrips[1],
+                    f"mi_{name}_spell": next(iter(creator["spell_lists"][name]["level1"])),
+                    f"mi_{name}_ability": "wis",
+                }
+            )
         self.form = form
 
     def create(self):
@@ -523,21 +564,33 @@ class TableSafetyTests(unittest.TestCase):
 
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        app = create_app(GameStore(Path(directory.name) / "s.sqlite", roll_d20=lambda: 17),
-                         {"onur": "lead", "guest": "peer"}, decide=decide, self_service=False)
-        with TestClient(app, base_url="http://localhost", raise_server_exceptions=False) as host, \
-                TestClient(app, base_url="http://localhost", raise_server_exceptions=False) as guest:
+        app = create_app(
+            GameStore(Path(directory.name) / "s.sqlite", roll_d20=lambda: 17),
+            {"onur": "lead", "guest": "peer"},
+            decide=decide,
+            self_service=False,
+        )
+        with (
+            TestClient(app, base_url="http://localhost", raise_server_exceptions=False) as host,
+            TestClient(app, base_url="http://localhost", raise_server_exceptions=False) as guest,
+        ):
             host.post("/api/join", json={"code": "lead"}).raise_for_status()
             guest.post("/api/join", json={"code": "peer"}).raise_for_status()
             for client, seat, lines in ((host, "onur", "Örümcek yok."), (guest, "guest", "Çocuklara şiddet yok.")):
-                client.post("/api/lobby/private", headers={**ORIGIN, "x-vaelthar-seat": f"fixed/{seat}"},
-                            json={"lines": lines, "veils": "İşkence sahne dışı." if seat == "guest" else ""}
-                            ).raise_for_status()
-            host.post("/api/scenes/alley/table", headers={**ORIGIN, "x-vaelthar-seat": "fixed/onur"},
-                      json={"request_key": "k1", "text": "Kapıya bakıyorum."})
+                client.post(
+                    "/api/lobby/private",
+                    headers={**ORIGIN, "x-vaelthar-seat": f"fixed/{seat}"},
+                    json={"lines": lines, "veils": "İşkence sahne dışı." if seat == "guest" else ""},
+                ).raise_for_status()
+            host.post(
+                "/api/scenes/alley/table",
+                headers={**ORIGIN, "x-vaelthar-seat": "fixed/onur"},
+                json={"request_key": "k1", "text": "Kapıya bakıyorum."},
+            )
         self.assertTrue(captured, "DM turn was not built")
-        self.assertEqual(captured[0], {"lines": ["Çocuklara şiddet yok.", "Örümcek yok."],
-                                       "veils": ["İşkence sahne dışı."]})
+        self.assertEqual(
+            captured[0], {"lines": ["Çocuklara şiddet yok.", "Örümcek yok."], "veils": ["İşkence sahne dışı."]}
+        )
         self.assertNotIn("guest", json.dumps(captured[0]))
 
 
@@ -562,16 +615,25 @@ class CreatorWizardTests(unittest.TestCase):
         cookie = {**ORIGIN, "cookie": f"{ROOM_COOKIE}={room.host.cookies[ROOM_COOKIE]}"}
         with room.host.websocket_connect("ws://localhost/api/ws", headers=cookie):
             if True:
-                response = room.host.post("/?menu=join", headers=ORIGIN, data={"code": room.code},
-                                          follow_redirects=False)
+                response = room.host.post(
+                    "/?menu=join", headers=ORIGIN, data={"code": room.code}, follow_redirects=False
+                )
                 self.assertEqual(response.headers["location"], "/?menu=same-browser")
 
     def test_story_traits_and_bond_with_a_table_character(self):
-        body = {"hook": "Ustam kayboldu.", "secret": "Ben sattım.",
-                "story": "Sazlıkta doğdum.\n\nUstam beni büyüttü.",
-                "traits": {"look": "Kül rengi gözler", "flaw": "Kimseye güvenmem"},
-                "npc_bond": {"npc": "seat:onur", "kind": "Hayatımı kurtardı", "text": "Köprüde elimi tuttu.",
-                             "name": "Uydurma ad", "quest": "Can borcumu ödemeliyim."}}
+        body = {
+            "hook": "Ustam kayboldu.",
+            "secret": "Ben sattım.",
+            "story": "Sazlıkta doğdum.\n\nUstam beni büyüttü.",
+            "traits": {"look": "Kül rengi gözler", "flaw": "Kimseye güvenmem"},
+            "npc_bond": {
+                "npc": "seat:onur",
+                "kind": "Hayatımı kurtardı",
+                "text": "Köprüde elimi tuttu.",
+                "name": "Uydurma ad",
+                "quest": "Can borcumu ödemeliyim.",
+            },
+        }
         self.room.post("guest", "/api/lobby/character", body).raise_for_status()
         mine = self.room.view("guest")["lobby"]["mine"]["character"]
         self.assertEqual(mine["story"], "Sazlıkta doğdum.\n\nUstam beni büyüttü.")
@@ -582,36 +644,61 @@ class CreatorWizardTests(unittest.TestCase):
         self.assertEqual(mine["npc_bond"]["name"], "Öncü")
         # Saving without story keeps it (the lobby may post only hook and secret).
         self.room.post("guest", "/api/lobby/character", {"hook": "Yeni hook."}).raise_for_status()
-        self.assertEqual(self.room.view("guest")["lobby"]["mine"]["character"]["story"],
-                         "Sazlıkta doğdum.\n\nUstam beni büyüttü.")
+        self.assertEqual(
+            self.room.view("guest")["lobby"]["mine"]["character"]["story"], "Sazlıkta doğdum.\n\nUstam beni büyüttü."
+        )
         # Nobody else sees the story.
         self.assertIsNone(self.room.view("onur")["lobby"]["mine"]["character"])
 
     def test_bond_rules(self):
-        own_seat = self.room.post("guest", "/api/lobby/character",
-                                  {"npc_bond": {"npc": "seat:guest", "kind": "x", "text": "y"}})
+        own_seat = self.room.post(
+            "guest", "/api/lobby/character", {"npc_bond": {"npc": "seat:guest", "kind": "x", "text": "y"}}
+        )
         self.assertEqual(own_seat.status_code, 422)
-        absent = self.room.post("guest", "/api/lobby/character",
-                                {"npc_bond": {"npc": "seat:p4", "kind": "x", "text": "y"}})
+        absent = self.room.post(
+            "guest", "/api/lobby/character", {"npc_bond": {"npc": "seat:p4", "kind": "x", "text": "y"}}
+        )
         self.assertEqual(absent.status_code, 422)
-        nameless = self.room.post("guest", "/api/lobby/character",
-                                  {"npc_bond": {"npc": "custom", "kind": "Ablam", "text": "Beni bekliyor."}})
+        nameless = self.room.post(
+            "guest", "/api/lobby/character", {"npc_bond": {"npc": "custom", "kind": "Ablam", "text": "Beni bekliyor."}}
+        )
         self.assertEqual(nameless.status_code, 422)
-        named = self.room.post("guest", "/api/lobby/character",
-                               {"npc_bond": {"npc": "custom", "kind": "Ablam", "text": "Beni bekliyor.",
-                                             "name": "Mirela"}})
+        named = self.room.post(
+            "guest",
+            "/api/lobby/character",
+            {"npc_bond": {"npc": "custom", "kind": "Ablam", "text": "Beni bekliyor.", "name": "Mirela"}},
+        )
         self.assertEqual(named.status_code, 200)
         self.assertEqual(self.room.view("guest")["lobby"]["mine"]["character"]["npc_bond"]["name"], "Mirela")
         too_long = self.room.post("guest", "/api/lobby/character", {"story": "a" * 6001})
         self.assertEqual(too_long.status_code, 422)
 
     def test_custom_people_keeps_srd_rules(self):
-        form = {"name": "Mirr", "species": "elf", "lineage": "wood", "species_custom": "Kedi halkı",
-                "species_note": "Meraklı gezginler.", "archetype": "rogue", "background": "criminal",
-                "equipment": "rogue_leather", "method": "standard_array", "bonus_mode": "2-1",
-                "str": "8", "dex": "15", "con": "14", "int": "12", "wis": "13", "cha": "10",
-                "boost": "dex", "minor": "con", "class_skill_1": "acrobatics", "class_skill_2": "perception",
-                "class_skill_3": "insight", "class_skill_4": "investigation", "species_skill": "survival"}
+        form = {
+            "name": "Mirr",
+            "species": "elf",
+            "lineage": "wood",
+            "species_custom": "Kedi halkı",
+            "species_note": "Meraklı gezginler.",
+            "archetype": "rogue",
+            "background": "criminal",
+            "equipment": "rogue_leather",
+            "method": "standard_array",
+            "bonus_mode": "2-1",
+            "str": "8",
+            "dex": "15",
+            "con": "14",
+            "int": "12",
+            "wis": "13",
+            "cha": "10",
+            "boost": "dex",
+            "minor": "con",
+            "class_skill_1": "acrobatics",
+            "class_skill_2": "perception",
+            "class_skill_3": "insight",
+            "class_skill_4": "investigation",
+            "species_skill": "survival",
+        }
         response = self.room.clients["guest"].post("/", headers=ORIGIN, data=form, follow_redirects=False)
         self.assertEqual(response.headers["location"], "/?character=saved", response.headers["location"])
         sheet = self.room.view("guest")["scenes"][0]["rules"]["sheet"]
@@ -630,6 +717,7 @@ class PregenAndRarityTests(unittest.TestCase):
     def _pregens(self):
         import json
         import re
+
         text = (Path(__file__).resolve().parents[1] / "room-creator-data.js").read_text(encoding="utf-8")
         block = re.search(r"/\* PREGENS-JSON \*/(.*?)/\* /PREGENS-JSON \*/", text, re.S)
         self.assertIsNotNone(block)
@@ -637,6 +725,7 @@ class PregenAndRarityTests(unittest.TestCase):
 
     def test_every_pregen_builds_a_legal_sheet(self):
         from srd52 import build_character
+
         pregens = self._pregens()
         self.assertGreaterEqual(len(pregens), 4)
         for pregen in pregens:
@@ -647,7 +736,8 @@ class PregenAndRarityTests(unittest.TestCase):
                     self.assertTrue(pregen["story"][key].strip())
 
     def test_rarity_is_kept_and_checked(self):
-        from srd52 import CharacterError, SPECIES_RARITY, build_character
+        from srd52 import SPECIES_RARITY, CharacterError, build_character
+
         base = dict(self._pregens()[0]["values"], species_custom="Minotor halkı")
         sheet = build_character(dict(base, species_rarity="çok nadir"))
         self.assertEqual(sheet["species_rarity"], "çok nadir")
@@ -663,7 +753,9 @@ class PeoplesLoreTests(unittest.TestCase):
 
     def test_every_preset_has_lore_and_no_secret_faction_rumour(self):
         import re
+
         from rules_room import peoples_lore
+
         lore = peoples_lore()
         text = (Path(__file__).resolve().parents[1] / "room-creator-data.js").read_text(encoding="utf-8")
         names = set(re.findall(r'\{name: "([^"]+)"', text))
