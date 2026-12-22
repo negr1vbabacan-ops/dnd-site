@@ -143,6 +143,20 @@ def foe_stats(scene, foe):
     return {**FOES[role], "name": person["name"], "object": person["object"], "retreat": opening["retreat"]}
 
 
+#: Can çubuğunun kademe sayısı. Oyuncuya can, hasar ya da yüzde değil, yalnız bu kaba kademe gider.
+#: Haydudun 8 canı var: kademe can sayısına yaklaşırsa çubuk gerçek canı ele verir.
+HEALTH_STEPS = 5
+
+
+def health_step(start, now):
+    """Kaba can kademesi. İlk yara hep görünür; ayakta kalan rakip 1'in altına inmez."""
+    if now <= 0:
+        return 0
+    if now >= start:
+        return HEALTH_STEPS
+    return max(1, min(round(now * HEALTH_STEPS / start), HEALTH_STEPS - 1))
+
+
 def foe_id(fight):
     """Fights saved before KR16 have no foe on record: they were all with the bandit."""
     return fight.get("foe", DEFAULT_TARGET)
@@ -488,6 +502,29 @@ class RulesRoom:
     def _enemy(self, db, scene, foe):
         row = self.store._load_scene(db, self._scope(scene))
         return self.store._load_combat_target(db, scene, row, self._target(scene, foe))
+
+    def _foe_health(self, db, scene, fight):
+        """Rakibin çubuğu; rakip savaşı bırakıp gittiyse çubuk da yoktur."""
+        if not fight:
+            return None
+        foe = foe_id(fight)
+        now = self._enemy(db, scene, foe)["hp"]
+        if fight["ended"] and now:
+            return None
+        hits = db.execute(
+            """SELECT json_extract(payload,'$.hp_before') hp FROM mutations
+            WHERE scope=? AND json_extract(payload,'$.target_id') IS ? AND json_extract(payload,'$.damage')>0
+            ORDER BY sequence""",
+            (self._scope(scene), self._target(scene, foe)),
+        ).fetchall()
+        start = hits[0]["hp"] if hits else now
+        return {
+            "id": foe,
+            "name": foe_stats(scene, foe)["name"],
+            "step": health_step(start, now),
+            "steps": HEALTH_STEPS,
+            "hits": len(hits),  # kademe değişmese de isabet görünsün
+        }
 
     def _target(self, scene, foe):
         """The store's id for the foe; the opponent of a scene without named targets has none."""
@@ -1340,6 +1377,7 @@ class RulesRoom:
                 "round": fight["round"] if fight else None,
                 "foe": foe_id(fight) if fight else None,
                 "foe_name": foe_stats(scene, foe_id(fight))["name"] if fight else None,
+                "foe_health": self._foe_health(db, scene, fight),
                 "own_hp": pc["hp"] if pc else None,
                 "slots": pc["slots"] if pc else None,
                 "potions": pc["potion"] if pc else None,

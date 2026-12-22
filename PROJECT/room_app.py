@@ -1015,6 +1015,18 @@ def create_app(
     def worlds_js(request: Request):
         return web_assets.text_response(request, ROOT / "room-worlds.js", "text/javascript")
 
+    @app.get("/room-foe.js")
+    def foe_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-foe.js", "text/javascript")
+
+    @app.get("/room-pack.js")
+    def pack_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-pack.js", "text/javascript")
+
+    @app.get("/room-pack.css")
+    def pack_css(request: Request):
+        return web_assets.text_response(request, ROOT / "room-pack.css", "text/css")
+
     @app.get("/room-lobby.js")
     def lobby_code_js(request: Request):
         return web_assets.text_response(request, ROOT / "room-lobby.js", "text/javascript")

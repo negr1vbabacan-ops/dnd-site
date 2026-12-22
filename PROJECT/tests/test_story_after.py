@@ -447,6 +447,31 @@ def test_a_bound_captive_comes_along_and_a_free_one_stays(tmp_path):
         assert (DEFAULT_TARGET in table.store.chapters.stage(table.scene).absent) is not bound
 
 
+def loot(table):
+    return [item["name"] for item in table.view()["goods"]["items"]]
+
+
+def test_a_knocked_out_foe_shows_an_empty_bar_and_can_be_searched(table):
+    table.fight()
+    assert table.view()["rules"]["foe_health"]["step"] == 0
+    table.say("Haydudun üstünü arıyorum.")
+    assert loot(table) == ["Kemik düdük"]
+    assert table.held()[DEFAULT_TARGET]["down"]
+
+
+def test_a_bound_foe_can_be_searched_awake_but_not_from_far_away(tmp_path):
+    for bound in (True, False):
+        (tmp_path / str(bound)).mkdir()
+        table = Table(tmp_path / str(bound))
+        table.fight()
+        if bound:
+            table.say("Haydudu bağlıyorum.")
+        table.finish_opening()
+        table.go("Kente gidiyoruz.")
+        table.say("Haydudun üstünü arıyorum.")
+        assert loot(table) == (["Kemik düdük"] if bound else [])
+
+
 def test_the_dm_hears_the_new_place_and_not_the_secret(tmp_path):
     table = Table(tmp_path)
     table.finish_opening()
@@ -486,7 +511,7 @@ def test_a_saved_table_opens_with_a_recap_once(tmp_path):
     told = [line for line in table.heard() if line.startswith("Geçen bölümde")]
     assert told == ["Geçen bölümde geçide indiniz."]
     facts = " ".join(next(turn.recap for turn in table.turns if turn.recap))
-    assert wares()["star_knife"]["name"] in facts
+    assert wares()["star_knife"]["plain"] in facts
     assert wares()["star_knife"]["true"]["truth"] not in facts and wares()["star_knife"]["fake"]["truth"] not in facts
     aged(table)
     table.view()

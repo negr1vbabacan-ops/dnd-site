@@ -1,17 +1,23 @@
 {
   "ember_box": {
     "name": "Yağmurda yanan kav kutusu",
+    "plain": "Mühürlü pirinç kutu",
+    "object": "kutuyu",
+    "kind": "alet",
     "stem": "kav kutu\\w*|kav\\b|kavi\\b|kutu\\w*",
+    "use": "ac(?:iyor|ti)\\w*",
     "seller": "worker_peddler",
     "price": 20,
     "look": "Kapağı balmumuyla mühürlü, avuç içi kadar pirinç bir kutu.",
     "claim": "Hrafnvik demircilerinin kavı; sağanakta bile ilk çakışta tutuşur.",
     "true": {
+      "name": "Yağmurda yanan kav kutusu",
       "tell": "Balmumunun altından ince, reçine kokan bir sızıntı parlıyor.",
       "tell_keys": "balmumu\\w*|recine\\w*|sizinti\\w*",
       "truth": "Kav gerçekten reçineye yatırılmış; su üstünde bile yanıyor. Alevi soluk mavi ve neredeyse hiç duman çıkarmıyor."
     },
     "fake": {
+      "name": "Talaş dolu kutu",
       "tell": "Kapağın kenarındaki balmumu taze; altından ıslanmış saman kokusu geliyor.",
       "tell_keys": "balmumu\\w*|saman\\w*|islanmis\\w*",
       "truth": "Kutunun içinde kav değil, talaşla karışık saman var. İlk nemde sönüyor."
@@ -19,17 +25,22 @@
   },
   "star_knife": {
     "name": "Yıldızdemiri bıçak",
+    "plain": "Pas rengi bıçak",
+    "object": "bıçağı",
+    "kind": "silah",
     "stem": "yildiz ?demir\\w*|bicak\\w*|bicag\\w*",
     "seller": "worker_peddler",
     "price": 40,
     "look": "Kını çatlak, namlusu baştan başa pas rengi, kirli bir bıçak.",
     "claim": "O pas değil, gökten düşen demirin kendi kabuğu; altındaki ağız ömür boyu körelmez.",
     "true": {
+      "name": "Yıldızdemiri bıçak",
       "tell": "Pas rengi namlu boyunca düzgün dalgalar çiziyor ve parmağa bulaşmıyor.",
       "tell_keys": "dalga\\w*|bulasmi\\w*",
       "truth": "Kabuk gerçekten demirin kendisi. Bıçak soğukta bile ılık kalıyor ve eski dünyanın taşlarına yaklaştıkça ısınıyor."
     },
     "fake": {
+      "name": "Paslı mutfak bıçağı",
       "tell": "Pas rengi parmağa kırmızı bir toz bırakıyor; sapın dibinde silinmiş bir mutfak damgası seçiliyor.",
       "tell_keys": "toz\\w*|damga\\w*|mutfak\\w*|bulasi\\w*",
       "truth": "Bu paslanmış, sıradan bir mutfak bıçağı. Ağzı tahtada bile kıvrılıyor."
@@ -37,17 +48,22 @@
   },
   "home_compass": {
     "name": "Eve dönen pusula",
+    "plain": "Harfsiz pusula",
+    "object": "pusulayı",
+    "kind": "alet",
     "stem": "pusula\\w*",
     "seller": "worker_peddler",
     "price": 30,
     "look": "Camı çizik, üzerinde yön harfi olmayan küçük bir pusula.",
     "claim": "Kuzeyi göstermez, sahibinin evini gösterir; Marhaal kaptanları bunsuz denize açılmaz.",
     "true": {
+      "name": "Kalıntı pusulası",
       "tell": "İbre, kutu döndürüldüğünde bile hep aynı noktaya dönüp hafifçe titriyor.",
       "tell_keys": "ibre\\w*|titri\\w*|titre\\w*",
       "truth": "Pusula evi göstermiyor. İbre, en yakındaki eski dünya kalıntısına dönüyor; satıcının bundan haberi yok."
     },
     "fake": {
+      "name": "Mıknatıslı pusula",
       "tell": "İbre her seferinde kapağın menteşesine dönüyor.",
       "tell_keys": "ibre\\w*|mentese\\w*|kapa(?:k|g)\\w*",
       "truth": "Kapağın menteşesine küçük bir mıknatıs gizlenmiş. İbre yalnız onu gösteriyor."
@@ -55,17 +71,22 @@
   },
   "hallwyn_salve": {
     "name": "Hallwyn merhemi",
+    "plain": "Bezle bağlı merhem",
+    "object": "merhemi",
+    "kind": "iksir",
     "stem": "merhem\\w*",
     "seller": "worker_peddler",
     "price": 15,
     "look": "Ağzı bezle bağlı, üstüne manastır işareti basılmış toprak bir kavanoz.",
     "claim": "Hallwyn Manastırı'nın kendi merhemi; kapattığı yara iz bırakmaz.",
     "true": {
+      "name": "Hallwyn merhemi",
       "tell": "Bezin düğümü çift atılmış ve merhemin yüzünde gümüş rengi ince bir tabaka duruyor.",
       "tell_keys": "dugum\\w*|gumus\\w*|tabaka\\w*",
       "truth": "Merhem gerçek. Sürüldüğü yerde sızıyı hemen kesiyor, ama birkaç saat boyunca o deriyi uyuşturuyor."
     },
     "fake": {
+      "name": "Naneli don yağı",
       "tell": "Manastır işareti parmakla silinince boyası çıkıyor; içinden nane ve don yağı kokuyor.",
       "tell_keys": "isaret\\w*|boya\\w*|nane\\w*|yag\\w*",
       "truth": "Kavanozda naneli don yağından başka bir şey yok. Yarayı kapatmıyor."
@@ -73,15 +94,133 @@
   },
   "gate_lantern": {
     "name": "Girişteki fener",
+    "plain": "İsli fener",
+    "object": "feneri",
+    "kind": "alet",
     "stem": "fener\\w*",
     "seller": null,
     "price": 0,
     "look": "Demir kafesli, içi isli bir fener. Hâlâ yanıyor.",
     "claim": "",
     "true": {
+      "name": "Nöbetçi feneri",
       "tell": "Kafesin iç yüzünde sıra sıra kısa çizikler var.",
       "tell_keys": "cizik\\w*|cizgi\\w*",
       "truth": "Kafesin içindeki çizikler nöbet sayısı. Son çizgi yarım bırakılmış."
+    }
+  },
+  "bone_whistle": {
+    "name": "Kemik düdük",
+    "plain": "Kemik düdük",
+    "object": "düdüğü",
+    "kind": "alet",
+    "stem": "dudu[kg]\\w*",
+    "use": "cal(?:iyor|di)\\w*|ufl(?:uyor|edi)\\w*",
+    "seller": null,
+    "foe_of": "karanlik-gecit",
+    "price": 0,
+    "look": "İpe dizilmiş, ağız kısmı dişlenmiş küçük bir kemik düdük.",
+    "claim": "",
+    "true": {
+      "name": "İki sesli düdük",
+      "tell": "Düdüğün içinde, balmumuyla tıkanmış ikinci bir kanal görünüyor.",
+      "tell_keys": "balmumu\\w*|kanal\\w*",
+      "truth": "Balmumu çıkınca düdük insanın zor duyduğu ince bir ses veriyor; hayvanlar ise başını hemen çeviriyor."
+    }
+  },
+  "lead_seal": {
+    "name": "Kurşun mühür",
+    "plain": "Kurşun mühür",
+    "object": "mührü",
+    "kind": "belge",
+    "stem": "muhr\\w*|muhur\\b",
+    "use": "ac(?:iyor|ti)\\w*|kir(?:iyor|di)\\w*",
+    "seller": null,
+    "foe_of": "buz-iskelesi",
+    "price": 0,
+    "look": "Avuç içi kadar, üstüne yarım bir kuzgun basılmış kurşun bir mühür.",
+    "claim": "",
+    "true": {
+      "name": "İçi oyuk mühür",
+      "tell": "Mührün kenarında tırnak girecek kadar ince bir yarık var.",
+      "tell_keys": "yari(?:k|g)\\w*",
+      "truth": "Mühür ikiye açılıyor. İçindeki oyukta katlanmış, adı boş bırakılmış bir geçiş kâğıdı duruyor."
+    }
+  },
+  "felt_soles": {
+    "name": "Keçe tabanlık",
+    "plain": "Keçe tabanlık",
+    "object": "tabanlığı",
+    "kind": "zırh",
+    "stem": "tabanli[kg]\\w*|kece\\w*",
+    "use": "giy(?:iyor|di)\\w*|tak(?:iyor|ti)\\w*|bagl(?:iyor|adi)\\w*",
+    "seller": null,
+    "foe_of": "kok-kapisi",
+    "price": 0,
+    "look": "Altına yosun dikilmiş bir çift keçe tabanlık.",
+    "claim": "",
+    "true": {
+      "name": "Sessiz tabanlık",
+      "tell": "Yosunun dikişleri arasına ince tüyler sıkıştırılmış.",
+      "tell_keys": "tuy\\w*|dikis\\w*",
+      "truth": "Tabanlık kuru yaprağın üstünde bile ses çıkarmıyor. Avcının adımları bu yüzden duyulmuyormuş."
+    }
+  },
+  "smoked_glass": {
+    "name": "Duman rengi cam",
+    "plain": "Duman rengi cam",
+    "object": "camı",
+    "kind": "alet",
+    "stem": "cam(?:i|a|dan|in|la|imi|ima|imdan)?\\b",
+    "use": "tut(?:uyor|tu)\\w*",
+    "seller": null,
+    "foe_of": "kirik-mercek",
+    "price": 0,
+    "look": "Deri çerçeveye oturtulmuş, duman rengi küçük bir cam.",
+    "claim": "",
+    "true": {
+      "name": "Dokunuş camı",
+      "tell": "Camın ardında yerdeki toz izleri koyulaşıyor.",
+      "tell_keys": "toz\\w*|iz(?:i|ler)\\w*",
+      "truth": "Camın ardından bakınca kısa süre önce dokunulmuş yüzeyler belli belirsiz parlıyor."
+    }
+  },
+  "tarred_glove": {
+    "name": "Katranlı eldiven",
+    "plain": "Katranlı eldiven",
+    "object": "eldiveni",
+    "kind": "zırh",
+    "stem": "eldiven\\w*",
+    "use": "giy(?:iyor|di)\\w*|tak(?:iyor|ti)\\w*|tut(?:uyor|tu)\\w*",
+    "seller": null,
+    "foe_of": "yanan-rihtim",
+    "price": 0,
+    "look": "Avuç içi katrana bulanmış tek bir deri eldiven.",
+    "claim": "",
+    "true": {
+      "name": "Kor eldiveni",
+      "tell": "Katranın altındaki deri kızgın halata sürtünmüş, ama üstünde tek yanık izi yok.",
+      "tell_keys": "yani[kg]\\w*|deri\\w*",
+      "truth": "Eldivenin derisi ateşte yanmıyor. Bir koru avucunda sönene kadar tutabiliyorsun."
+    }
+  },
+  "ash_veil": {
+    "name": "Külden ağarmış peçe",
+    "plain": "Külden ağarmış peçe",
+    "object": "peçeyi",
+    "kind": "zırh",
+    "stem": "pece\\w*",
+    "use": "tak(?:iyor|ti)\\w*|bagl(?:iyor|adi)\\w*|sar(?:iyor|di)\\w*",
+    "seller": null,
+    "foe_of": "kul-firtinasi",
+    "price": 0,
+    "look": "Kat kat bezden dikilmiş, külden ağarmış bir peçe.",
+    "claim": "",
+    "true": {
+      "name": "Tel örgülü peçe",
+      "tell": "Katların arasında kararmış, ince bir tel örgü seçiliyor.",
+      "tell_keys": "tel\\b|orgu\\w*",
+      "truth": "Aradaki tel örgü külü tutuyor. Peçeyi takınca fırtınada bile rahat nefes alınıyor."
     }
   }
 }
