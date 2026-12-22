@@ -1078,6 +1078,35 @@ class RulesRoom:
             row = db.execute("SELECT data FROM rules_checks WHERE scope=?", (self._scope(scene),)).fetchone()
             return json.loads(row[0]) if row else None
 
+    @staticmethod
+    def _check_parts(sheet, check):
+        """(ability modifier, proficiency) of an offered check on this sheet."""
+        base = sheet["stats"][ABILITIES.index(check["ability"])]
+        # A named skill on a created sheet: the sheet decides proficiency, not the
+        # offer (SRD 5.2.1 ability check = d20 + ability modifier + PB if proficient).
+        skill = check.get("skill")
+        if check.get("save") and "saves" in sheet:
+            proficient = check["ability"] in sheet["saves"]
+        elif skill and "skills" in sheet:
+            proficient = skill in sheet["skills"]
+        else:
+            proficient = check["proficient"]
+        return base, sheet.get("proficiency", 2) if proficient else 0
+
+    def _public_parts(self, own, player, check):
+        base, proficiency = self._check_parts(own.get("build", SHEETS[player]), check)
+        parts = [{"label": check["ability"].upper(), "value": base}]
+        return parts + ([{"label": "Proficiency", "value": proficiency}] if proficiency else [])
+
+    def passive_score(self, scene, player, skill):
+        """Pasif kontrol (SRD 5.2.1): 10 + kontrolün modifier'ı. Karakteri olmayan için None."""
+        with self.store._transaction() as db:
+            pc = self._party(db, scene).get(player)
+        if pc is None:
+            return None
+        check = {"ability": SKILLS[skill][1], "skill": skill, "proficient": False}
+        return 10 + sum(self._check_parts(pc.get("build", SHEETS[player]), check))
+
     def resolve_check(self, scene, player, key, *, quiet=False):
         """``quiet``: sonucu DM anlatacak; "kontrolü başarısız" satırı hikâyeye yazılmaz."""
         with self.store._transaction(write=True) as db:
@@ -1104,17 +1133,7 @@ class RulesRoom:
                 if not pc["hp"]:
                     raise ValueError("Bilinçsiz karakter kontrol yapamaz.")
                 sheet = pc.get("build", SHEETS[player])
-                base = sheet["stats"][ABILITIES.index(check["ability"])]
-                # A named skill on a created sheet: the sheet decides proficiency, not the
-                # offer (SRD 5.2.1 ability check = d20 + ability modifier + PB if proficient).
-                skill = check.get("skill")
-                if check.get("save") and "saves" in sheet:
-                    proficient = check["ability"] in sheet["saves"]
-                elif skill and "skills" in sheet:
-                    proficient = skill in sheet["skills"]
-                else:
-                    proficient = check["proficient"]
-                proficiency = sheet.get("proficiency", 2) if proficient else 0
+                base, proficiency = self._check_parts(sheet, check)
                 modifier = base + proficiency
                 die = mode_roll(lambda: lucky(sheet, self.d20(), self.d20), check["advantage"], check["disadvantage"])
                 success = check_success(die, modifier, check["dc"])
@@ -1295,5 +1314,7 @@ class RulesRoom:
                 "check": bool(check and player == check["player"]),
                 "proposed_stakes": check["stakes"] if check else None,
                 "check_label": check.get("label") if check and player == check["player"] else None,
+                # Zar atılmadan önce oyuncu kendi bonusunu görür; zorluk (DC) yalnız sonuçla gelir.
+                "check_parts": self._public_parts(own, player, check) if check and player == check["player"] else None,
                 "check_cancellable": bool(check and player == check["player"] and check.get("auto") == "player"),
             }
