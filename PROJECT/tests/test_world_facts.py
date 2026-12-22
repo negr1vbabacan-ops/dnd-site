@@ -91,7 +91,10 @@ def test_yalniz_etiket_yanlissa_ikinci_cagri_yapilmaz():
     assert decision.narration == text and decision.target_id is None and len(calls) == 1
 
 
-def test_npcye_soyletilen_cevap_hala_reddedilir():
+def test_kanon_sorusunda_npc_cevabi_once_dm_sesine_cevrilir_ama_atilmaz():
     bad = 'Selma omuz silker. "Korvath çanlarıyla ünlüdür."'
+    good = "Korvath, çanlarıyla ünlü bir geçiş kentidir."
+    decision, calls = _ask(bad, good)
+    assert len(calls) == 2 and decision.narration == good
     decision, calls = _ask(bad, bad)
-    assert len(calls) == 2 and decision.narration in ollama_dm.CLARIFICATIONS
+    assert len(calls) == 2 and decision.narration == bad  # "anlamadım" yerine geçerli cevap

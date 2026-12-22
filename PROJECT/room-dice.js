@@ -44,7 +44,8 @@
     }
     if (!roll || !Number.isInteger(roll.die)) {
       const ok = outcome?.success;
-      return { face: ok ? "✦" : "×", line: outcome?.message || outcome?.text || "", verdict: ok ? "Başarı" : "Başarısız", tone: ok ? "good" : "bad", natural: null };
+      const missed = kind === "strike" ? "Yetişemedin" : "Başarısız";
+      return { face: ok ? "✦" : "×", line: outcome?.message || outcome?.text || "", verdict: ok ? "Başarı" : missed, tone: ok ? "good" : "bad", natural: null };
     }
     const modifier = Number.isInteger(roll.modifier) ? roll.modifier : 0;
     const total = Number.isInteger(roll.total) ? roll.total : roll.die + modifier;
@@ -52,8 +53,9 @@
     let line = roll.die + sign + Math.abs(modifier) + " = " + total;
     if (Number.isInteger(roll.dc)) line += " · Zorluk " + roll.dc;
     const success = outcome?.success;
+    const words = kind === "strike" ? ["İsabet", "Iska"] : ["Başarı", "Başarısız"];
     return {
-      face: String(roll.die), line, verdict: success ? "Başarı" : "Başarısız", tone: success ? "good" : "bad",
+      face: String(roll.die), line, verdict: success ? words[0] : words[1], tone: success ? "good" : "bad",
       natural: roll.die === 20 ? "Doğal 20" : roll.die === 1 ? "Doğal 1" : null,
     };
   }

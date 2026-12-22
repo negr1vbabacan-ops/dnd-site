@@ -194,7 +194,7 @@ class AttackStartsFightTests(TableCase):
         before = self.fight()
         self.say("Saldırıyorum!")
         again = self.say("Saldırıyorum!", key="k2")
-        self.assertNotIn("roll_note", again)
+        self.assertEqual(again["roll_note"], "Zarını at.")
         self.assertEqual(self.fight(), before)
 
     def test_unclear_and_off_table_lines_leave_the_scene_calm(self):
@@ -226,7 +226,7 @@ class AttackStartsFightTests(TableCase):
         self.assertNotIn("roll_note", self.say("Hayduda saldırıyorum.", key="2"))
         self.assertIsNone(self.fight())
 
-    def test_the_dm_already_knows_the_fight_is_on_and_who_the_target_is(self):
+    def test_the_dm_is_not_waited_for_and_no_second_die_is_offered(self):
         seen = []
 
         def decide(turn):
@@ -241,8 +241,11 @@ class AttackStartsFightTests(TableCase):
         self.room.clients["onur"] = self.room.host
         self.say("Darius, hazır mısın?", key="1")
         self.say("Saldırıyorum!", key="2")
-        self.assertEqual(seen[-1], (True, "opponent_bandit", None))
-        self.assertFalse(self.alley()["can_attack"])  # ikinci, sıra dışı bir zar açılmaz
+        self.assertEqual(len(seen), 1)  # saldırı sözü modeli beklemez, zar hemen gelir
+        alley = self.alley()
+        self.assertEqual((alley["rules"]["strike"], alley["can_attack"]), (True, False))
+        self.say("Darius, geri çekil!", key="3")
+        self.assertEqual(seen[-1][0], True)  # DM savaşı bilir
 
     def test_bare_attack_is_not_aimed_at_the_friend_just_spoken_to(self):
         self.say("Darius, hazır mısın?", key="1")

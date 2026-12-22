@@ -88,12 +88,31 @@ class OllamaDMTests(unittest.TestCase):
         self.assertFalse(result.allow_attack)
         self.assertIsNone(result.adventure_move)
 
-    def test_spoken_question_asks_before_assigning_an_unaddressed_npc(self):
-        for text in (
-            "Bunu nasıl çözüyorsunuz, biraz açar mısın?",
-            "Çanı niye tutmuyor, biraz anlatır mısın?",
-            "Şey, biz dereye...",
-        ):
+    def test_spoken_question_without_addressee_keeps_the_npc_answer(self):
+        # 22.12 oyun testi: bu yanıtlar iki kez atılıyor, oyuncu "yanlış anlamayayım" görüyordu.
+        for text in ("Bunu nasıl çözüyorsunuz, biraz açar mısın?", "Çanı niye tutmuyor, biraz anlatır mısın?"):
+            for kind, target in (("question", "companion_darius"), ("out_of_character", None)):
+                with self.subTest(text=text, kind=kind):
+                    calls = []
+                    reply = {
+                        "narration": "Darius öne eğiliyor. “Düğümü ben çözerim.”",
+                        "intent": kind,
+                        "target_id": target,
+                        "allow_attack": False,
+                        "adventure_move": "signal",
+                    }
+
+                    def chat(payload, reply=reply, calls=calls):
+                        calls.append(payload)
+                        return {"message": {"content": json.dumps(reply)}}
+
+                    decision = make_dm("fixture", chat)(replace(self.turn(text), spoken=True, player="onur"))
+                    self.assertEqual((decision.narration, len(calls)), (reply["narration"], 1))
+                    self.assertFalse(decision.allow_attack)
+                    self.assertIsNone(decision.adventure_move)
+
+    def test_unfinished_speech_asks_before_assigning_an_npc(self):
+        for text in ("Şey, biz dereye...",):
             turn = replace(self.turn(text), spoken=True, player="onur")
             for kind, target in (("question", "companion_darius"), ("out_of_character", None)):
                 with self.subTest(text=text, kind=kind):
@@ -176,7 +195,7 @@ class OllamaDMTests(unittest.TestCase):
             said.append(make_dm("test", lambda _: {"message": {"content": "{}"}})(turn).narration)
         self.assertEqual(len(set(said[:3])), 3, said)
         self.assertEqual(said[3], said[2])  # hepsi söylendiyse en yol gösterici olan kalır
-        self.assertIn("masa dışı", said[2].lower())
+        self.assertNotIn("masa dışı", " ".join(said).lower())  # oyuncuyu sahneden çıkarmaz
 
     def test_bystander_may_react_to_scene_without_becoming_defender(self):
         def decision(narration):

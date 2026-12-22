@@ -113,7 +113,10 @@ class PlayerIntentTests(unittest.TestCase):
                     (event["target_id"], event["damage"], event["reaction"]), ("companion_darius", 4, "wounded")
                 )
                 narration[0] = "Çanın ipini çekiyorsun. Ses avluya yayılıyor."
-                self.assertEqual(turn("assigned", "Çanı çalsak köylüler duyar mı?").status_code, 503)
+                # Oyuncuya eylem atfeden iki yanıt yayınlanmaz; soru yine de sahne kaydından cevap bulur.
+                assigned = turn("assigned", "Çanı çalsak köylüler duyar mı?")
+                self.assertEqual(assigned.status_code, 200)
+                self.assertNotIn("Çanın ipini çekiyorsun", assigned.text)
                 self.assertEqual(contexts[-1]["intent"], "question")
                 self.assertFalse(contexts[-1]["direct_attack_available"])
                 self.assertEqual(
