@@ -395,9 +395,12 @@ function renderParty(rules) {
   const [sides, fixed] = sheet.weapon;
   renderStats("inventory-items", [
     ...(sheet.equipment ? [["Başlangıç donanımı", sheet.equipment]] : []),
+    ...(currentScene()?.goods ? [["Kese", currentScene().goods.purse]] : []),
     ["Silah hasarı", (sheet.weapon_dice || 1) + "d" + sides
       + (fixed > 0 ? " + " + fixed : fixed < 0 ? " − " + Math.abs(fixed) : "")],
     ["İyileştirme iksiri", sheet.potions], ["Büyü yuvası", sheet.slots],
+    ...(currentScene()?.goods?.items || []).map(item => [item.name,
+      item.look + (item.known ? " Öğrendiğin: " + item.known : item.claim ? " Söylenen: " + item.claim : "")]),
   ]);
 }
 

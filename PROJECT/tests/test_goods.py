@@ -1,0 +1,265 @@
+"""Eşya, sahte mal, inanış ve satıcı: hakikat sızmaz, oyuncu keşfederek öğrenir."""
+
+import json
+
+import dm_audit
+import pytest
+from dm_turn import Decision, build_turn
+from fastapi.testclient import TestClient
+from goods import SELLER, START_CHIME, WARNING, find_ware, giveaway, price_words, wares
+from ollama_dm import make_dm
+from player_data import export_seat
+
+from game_store import GameStore
+from room_app import create_app, scene_for
+
+SCENE = scene_for("alley")
+KNIFE = wares()["star_knife"]
+
+
+class Table:
+    """İki oyunculu masa; zar ve malın hakikati testin elinde."""
+
+    def __init__(self, path, *, die=2, variant="fake", warn=False):
+        self.die, self.turns, self.line = die, [], "Baldomar başını hafifçe eğiyor."
+        self.store = GameStore(path / "goods.sqlite", roll_d20=lambda: self.die)
+        self.store.goods.dice.die = lambda sides: 1 if warn and sides == 3 else sides
+        self.app = create_app(self.store, {"onur": "lead", "guest": "side"}, decide=self.decide, adventure=True)
+        with self.store._transaction(write=True) as db:
+            self.store.goods._stock(db, SCENE)
+            db.execute("UPDATE goods_wares SET variant=? WHERE ware='star_knife'", (variant,))
+        self.players = {seat: TestClient(self.app, base_url="http://localhost") for seat in ("onur", "guest")}
+        for client, code in zip(self.players.values(), ("lead", "side"), strict=True):
+            assert client.post("/api/join", json={"code": code}).status_code == 200
+        self.count = 0
+
+    def decide(self, turn):
+        self.turns.append(turn)
+        return Decision(self.line)
+
+    def say(self, text, seat="onur", key=None):
+        self.count += 1
+        reply = self.players[seat].post(
+            "/api/scenes/alley/table", json={"text": text, "request_key": key or f"say-{self.count}"}
+        )
+        assert reply.status_code == 200, reply.text
+        return reply.json()
+
+    def roll(self, seat="onur"):
+        self.count += 1
+        return self.players[seat].post("/api/scenes/alley/rules/check", json={"request_key": f"roll-{self.count}"})
+
+    def view(self, seat="onur"):
+        return next(s for s in self.players[seat].get("/api/state").json()["scenes"] if s["id"] == "alley")
+
+    def names(self, seat="onur"):
+        return [item["name"] for item in self.view(seat)["goods"]["items"]]
+
+    def last(self):
+        return self.view()["messages"][-1]["text"]
+
+
+@pytest.fixture
+def table(tmp_path):
+    return Table(tmp_path)
+
+
+def leaked(value, variant):
+    return KNIFE[variant]["truth"] in json.dumps(value, ensure_ascii=False)
+
+
+def test_envanter_yalniz_gercekten_alinani_gosterir(table):
+    assert table.view()["goods"] == {"items": [], "purse": "6 mark"}
+    table.say("Baldomar, o bıçağı alsam ne olur?")
+    table.say("Bıçağa bakıyorum.")
+    assert table.names() == []
+    assert "artık sende" in table.say("Baldomar, bıçağı alıyorum.")["roll_note"]
+    assert table.names() == [KNIFE["name"]]
+    assert table.names("guest") == []
+    assert table.view()["goods"]["purse"] == "2 mark"
+
+
+def test_ayni_mesaj_iki_kez_para_almaz(table):
+    for _ in range(2):
+        table.say("Baldomar, merhemi alıyorum.", key="same")
+    assert table.view()["goods"]["purse"] == "4 mark, 5 chime"
+
+
+def test_para_yetmezse_alisveris_olmaz(table):
+    table.say("Baldomar, bıçağı alıyorum.")
+    assert "yetmiyor" in table.say("Baldomar, pusulayı alıyorum.")["roll_note"]
+    assert table.names() == [KNIFE["name"]]
+
+
+@pytest.mark.parametrize("variant", ["true", "fake"])
+def test_hakikat_acilmadan_hicbir_yere_sizmaz(tmp_path, variant):
+    table = Table(tmp_path, variant=variant)
+    replies = [table.say("Baldomar, bıçağı anlat."), table.say("Baldomar, bıçağı alıyorum.")]
+    replies += [table.say("Bıçağı inceliyorum."), table.roll().json()]
+    seen = [*replies, *(p.get("/api/state").json() for p in table.players.values())]
+    seen += [export_seat(table.store, SCENE, "onur"), [turn.goods for turn in table.turns]]
+    assert not leaked(seen, variant)
+    assert "variant" not in json.dumps(seen)
+
+
+def test_gercek_ve_sahte_mal_ekranda_ayirt_edilmez(tmp_path):
+    views = []
+    for variant in ("true", "fake"):
+        (tmp_path / variant).mkdir()
+        table = Table(tmp_path / variant, variant=variant)
+        table.say("Baldomar, bıçağı alıyorum.")
+        table.say("Bıçağı inceliyorum.")
+        views.append((table.view()["goods"], table.roll().json()))
+    assert views[0] == views[1]
+
+
+def test_kotu_insight_inandirir_ve_yeni_ayrinti_olmadan_yeniden_tartilmaz(table):
+    table.say("Baldomar, bıçak gerçekten yıldızdemiri mi?")
+    table.say("Insight zarı atmak istiyorum, bıçak için.")
+    assert table.roll().json()["success"] is False
+    assert KNIFE["claim"] in table.turns[-1].goods["inanislar"]
+    assert "kararını verdi" in table.say("Baldomar'ın bıçağı için insight zarı atıyorum.")["roll_note"]
+    assert "Zarı sen gördün" in table.say("Baldomar, bu bıçak sahte!")["roll_note"]
+
+
+def test_iyi_insight_hakikati_yalniz_o_oyuncuya_yazar(table):
+    table.die = 20
+    table.say("Baldomar'ın bıçağı için insight zarı atıyorum.")
+    assert table.roll().json()["success"] is True
+    table.say("Baldomar, bıçağı alıyorum.")
+    assert table.view()["goods"]["items"][0]["known"] == KNIFE["fake"]["truth"]
+    assert not leaked(table.view("guest")["goods"], "fake")
+
+
+def test_anlatilan_ayrintiyi_yakalayan_zarsiz_aciga_cikarir(table):
+    table.say("Insight zarı atıyorum, Baldomar'ın bıçağı için.")
+    table.roll()
+    table.say("Bıçağa bakıyorum.")
+    assert KNIFE["fake"]["tell"] in table.last()  # model söylemese de masa duyar
+    table.say("Baldomar, bu sahte! Sapında mutfak damgası var.")
+    assert KNIFE["fake"]["truth"] in table.last()
+
+
+def test_ayrinti_gorulmeden_tahmin_ise_yaramaz(table):
+    table.say("Baldomar, bu bıçak sahte! Sapında mutfak damgası var.")
+    assert not leaked(table.view(), "fake")
+
+
+def test_gercek_malda_suclama_malin_gercek_oldugunu_soylemez(tmp_path):
+    table = Table(tmp_path, variant="true")
+    table.say("Baldomar, bıçağa bakıyorum.")
+    table.say("Baldomar, bu sahte! Şu dalga dalga pasa bak.")
+    assert not leaked(table.view(), "true")
+
+
+def test_gecenin_uyarisi_inanisi_yeniden_acar(tmp_path):
+    table = Table(tmp_path, warn=True)
+    table.say("Baldomar'ın bıçağı için insight zarı atıyorum.")
+    table.roll()
+    table.say("Baldomar, bıçağı anlat.")
+    table.say("Baldomar, bıçak nereden geldi?")
+    said = [m["text"] for m in table.view()["messages"] if WARNING in m["text"]]
+    assert len(said) == 1
+    table.die = 13
+    assert "roll_note" not in table.say("Baldomar'ın bıçağı için insight zarı atıyorum.")
+    assert table.roll().json()["roll"]["mode"] == "advantage"
+
+
+def test_kullaninca_ogrenir_ve_sahteyse_parasini_geri_alir(table):
+    table.say("Baldomar, bıçağı alıyorum.")
+    table.say("Bıçakla ipi kesiyorum.")
+    assert KNIFE["fake"]["truth"] in table.last()
+    assert table.view()["goods"]["items"][0]["known"] == KNIFE["fake"]["truth"]
+    table.say("Baldomar, bıçak için paramı geri ver!")
+    assert table.view()["goods"] == {"items": [], "purse": "6 mark"}
+
+
+def test_birakilan_esya_envanterden_cikar(table):
+    table.say("Feneri alıyorum.")
+    assert table.names() == ["Geçidin feneri"]
+    table.say("Feneri yere bırakıyorum.")
+    assert table.names() == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Bıçağı almak istiyorum.", "Bıçağı alsam mı?", "Bıçağımı elime alıyorum.", "Bıçağı elime alıp bakıyorum."],
+)
+def test_kesin_olmayan_soz_satin_almaz(table, text):
+    table.say("Baldomar, bıçağı anlat.")
+    table.say(text)
+    assert table.names() == []
+
+
+def test_konusuz_kotu_bilgi_zari_dm_sozunu_inanis_yapar(table):
+    table.line = "İzler solda bitiyor; sola gitmişler."
+    table.say("Survival zarı atıyorum, izlere bakıyorum.")
+    table.roll()
+    table.say("Etrafı dinliyorum.")
+    assert table.line in table.turns[-1].goods["inanislar"]
+    assert table.turns[-2].resolved_check["success"] is False
+
+
+def test_koltuk_silinince_esya_kaydi_da_silinir(table):
+    table.say("Baldomar, bıçağı alıyorum.")
+    table.store.rules.forget_character(SCENE, "onur")
+    assert table.view()["goods"] == {"items": [], "purse": "6 mark"}
+
+
+def test_her_masada_hem_sahte_hem_gercek_mal_olur(tmp_path):
+    for seed in range(12):
+        store = GameStore(tmp_path / f"{seed}.sqlite", seed=seed)
+        with store._transaction(write=True) as db:
+            stock = store.goods._stock(db, SCENE)
+        variants = {row["variant"] for key, row in stock.items() if wares()[key]["seller"]}
+        assert variants == {"true", "fake"}
+
+
+def test_mal_kaydi_tutarli():
+    for ware in wares().values():
+        for variant in ("true", "fake"):
+            if variant in ware:
+                assert find_ware(ware["name"]) and ware[variant]["tell"] and ware[variant]["truth"]
+        assert ware["price"] <= START_CHIME
+    assert price_words(15) == "bir mark beş chime"
+
+
+def test_denetim_anlaticinin_ele_vermesini_yakalar(table):
+    turn = build_turn(table.store, SCENE, "onur", "Baldomar, bıçağı anlat.")
+    assert giveaway("Bıçağın sahte olduğu belli.", turn.goods)
+    assert not giveaway("Baldomar geriliyor. “Sahte mi? Baldomar'a mı?”", turn.goods)
+    assert "ware_leak" in {issue.kind for issue in dm_audit.audit("Bıçağın sahte olduğu belli.", turn)}
+
+
+def test_model_tezgahi_yalniz_saticiyla_konusunca_gorur(table):
+    prompts = []
+
+    def chat(payload):
+        prompts.append(json.dumps(payload, ensure_ascii=False))
+        return {"message": {"content": "{}"}}
+
+    table.say("Baldomar, bıçağı anlat.")
+    table.say("Etrafı dinliyorum.", seat="guest")
+    for turn in table.turns:
+        try:
+            make_dm("test", chat)(turn)
+        except Exception:  # noqa: BLE001 - yalnız istem incelenir
+            pass
+    assert "tezgah" in table.turns[0].goods and "tezgah" not in table.turns[1].goods
+    assert any(KNIFE["claim"] in prompt for prompt in prompts)
+    assert not any(leaked(prompt, variant) for prompt in prompts for variant in ("true", "fake"))
+    assert SELLER in table.turns[0].npc_context["profiles"]
+
+
+def test_saticiyla_ilgisi_olmayan_bicak_satin_alinmaz(table):
+    table.line = "Haydut bıçağını indiriyor."
+    table.say("Haydudun bıçağını alıyorum.")
+    assert table.view()["goods"] == {"items": [], "purse": "6 mark"}
+
+
+def test_yere_birakilan_mal_yeniden_parayla_alinmaz(table):
+    table.say("Baldomar, bıçağı alıyorum.")
+    table.say("Bıçağı yere bırakıyorum.")
+    table.say("Bıçağı alıyorum.")
+    assert table.view()["goods"]["purse"] == "2 mark"
+    assert table.names() == [KNIFE["name"]]

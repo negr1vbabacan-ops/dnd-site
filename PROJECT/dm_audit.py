@@ -17,6 +17,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 
 import eval_adapter
+import goods
 from npc_profiles import card_leaks
 from reflex import words
 
@@ -103,7 +104,7 @@ _COMMON_LOAN = {
 
 @dataclass(frozen=True)
 class Issue:
-    kind: str  # mechanic_number | event_claim | unknown_name | secret_leak | card_leak
+    kind: str  # mechanic_number | event_claim | unknown_name | secret_leak | card_leak | ware_leak
     detail: str  # günlüğe yalnız tür yazılır; ayrıntı yeniden deneme notunda kullanılır
 
     def __str__(self):
@@ -133,7 +134,7 @@ def _context_blob(turn) -> str:
     parts += [text for _, text in getattr(turn, "recent_dialogue", ()) or ()]
     parts += [record.content for record in getattr(turn, "memories", ()) or () if hasattr(record, "content")]
     parts += list(getattr(turn, "ooc_notes", ()) or ())
-    for field in ("player_character", "v4_public_context", "character_memory", "npc_context", "table_safety"):
+    for field in ("player_character", "v4_public_context", "character_memory", "npc_context", "table_safety", "goods"):
         value = getattr(turn, field, None)
         if value:
             parts.append(json.dumps(value, ensure_ascii=False, default=str))
@@ -281,6 +282,8 @@ def audit(text: str, turn, *, pack: dict | None = None, index: NameIndex | None 
     issues = secret_leaks(text, pack)
     cards = (getattr(turn, "npc_context", None) or {}).get("profiles")
     issues += [Issue("card_leak", key) for key in card_leaks(text, cards)]
+    if goods.giveaway(text, getattr(turn, "goods", None)):
+        issues.append(Issue("ware_leak", "sahte"))
     issues += mechanic_numbers(text, allowed_numbers(turn))
     issues += event_claims(text, turn)
     if index is not None:
@@ -300,6 +303,8 @@ def retry_note(issues) -> str:
         parts.append(f"Kayıtta olmayan özel ad uydurma ({names}); yalnız sahnedeki kişileri ve bilinen yerleri an.")
     if "secret_leak" in kinds:
         parts.append("Gizli bilgi verme.")
+    if "ware_leak" in kinds:
+        parts.append("Malın iyi ya da sahte olduğunu anlatıcı söylemez; yalnız görünen ayrıntıyı ver.")
     if "card_leak" in kinds:
         parts.append("NPC notunu aynen okuma; kişiyi kendi kısa sözüyle konuştur.")
     return " ".join(parts)

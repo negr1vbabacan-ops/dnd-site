@@ -20,6 +20,7 @@ NPC_TARGETS = {
     "companion_darius": (12, 14),
     "guard_selma": (12, 15),
     "worker_mill": (6, 10),
+    "worker_peddler": (6, 11),
 }
 DEFAULT_TARGET = "opponent_bandit"
 
@@ -48,6 +49,13 @@ def scene_entities(scene_id: str, target_fallen: bool, *, similar_name_fixture: 
         Entity("stream_bed", "Dere yatağı", ("dere",), "geçidin yanı", "yükselen su"),
         Entity(
             "worker_mill", "Değirmen işçisi", ("işçi",), "yüksek yol", "geçitten haber bekliyor ve uyarı çanını tanıyor"
+        ),
+        Entity(
+            "worker_peddler",
+            "Baldomar",
+            ("Muhterem Baldomar", "Muhterem", "satıcı", "çerçi", "tüccar"),
+            "yüksek yol",
+            "saçak altında arabasını tuvalle örtmüş, yağmurun dinmesini ve müşteri bekliyor",
         ),
     )
     if similar_name_fixture:

@@ -10,7 +10,7 @@ OPENING = (
     "Geçidin demir kapağına yağmur vuruyor. İçeriden bir yolcunun sesi geliyor: "
     "“Yukarı çıkabildim ama su yükseliyor!” Muhafız Selma kapağı tutuyor. "
     "“Bu açık kalırsa dere, aşağıdaki evlere dolacak.” Darius sesi dinlemek için bir adım öne çıkıyor. "
-    "Yüksek yoldaki işçi sizi henüz fark etmedi. Kapının yanında bir çan ve bir fener var."
+    "Yüksek yoldaki işçi sizi henüz fark etmedi. Onun ilerisinde bir satıcı, saçak altına çektiği arabasının tuvalini çekiştiriyor. Kapının yanında bir çan ve bir fener var."
 )
 MOVES = ("signal", "open_route", "secure", "extract", "withdraw", "wait")
 CHECK_ABILITIES = {"signal": "wis", "open_route": "str", "secure": "dex", "extract": "str"}

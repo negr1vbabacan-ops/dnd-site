@@ -99,6 +99,30 @@
     ],
     "misbelief": "Suyun, yukarıda bir başkası değirmen taşını ters döndürdüğü için yükseldiğine inanır."
   },
+  "worker_peddler": {
+    "tier": "tanidik",
+    "voice_preset": "human",
+    "voice_provider": "gemini",
+    "voice_name": "Sadachbia",
+    "delivery": {
+      "rate": 7,
+      "pitch": 3,
+      "direction": "flourish"
+    },
+    "goal": "Yağmur dinmeden arabasındaki maldan en az birini sat ve kimsenin gönlünü kırmadan yola çık.",
+    "past": "Lyrae Panayırı'nda on bir yıl tezgâh açtı. Oradan neden ayrıldığını her sorana başka türlü anlatır.",
+    "tension": "Şerefine toz kondurmaz, ama malına fazla yakından bakılınca lafı şerefe getirir.",
+    "voice": "“Muhterem” unvanını kendine kendi takmıştır ve kendinden üçüncü kişi gibi söz eder: “Muhterem Baldomar eksik tartmaz; terazi utanır, Baldomar utanmaz.” Suçlanınca kızmaz, yaralanmış bir beyefendi olur. Kendini ciddiye alır, şaka yaptığını düşünmez.",
+    "rhythm": "Süslü ve tane tane başlar, sonunda kısa bir hüküm verir; “Baldomar kefildir” gibi.",
+    "habit": "Kendi sözünü eski bir atasözüymüş gibi aktarır: “Baldomar'ın dedesi derdi ki...”",
+    "worry": "Arabasının arka tekeri çatlak; bu yolda kırılırsa bütün mal çamura saçılır.",
+    "knows": [
+      "tezgâhındaki mallar ve onlar için söylediği hikâyeler",
+      "panayır yolları ve fiyatlar",
+      "geçidin içinde ne olduğunu bilmez"
+    ],
+    "misbelief": "Yağmurun, müşterileri ona getirmek için yağdığına içtenlikle inanır."
+  },
   "npc_severin_vask": {
     "name": "Severin Vask",
     "visibility": "player",
