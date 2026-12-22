@@ -3,6 +3,7 @@
     python -B tools/live_play.py start --dir OYUN                 # yeni masa açar, açılışı yazar
     python -B tools/live_play.py say --dir OYUN "Neredeyim?"       # tek hamle; zar çıkarsa atar
     python -B tools/live_play.py script --dir OYUN sozler.txt      # her satır bir hamle
+    python -B tools/live_play.py recap --dir OYUN                  # masayı uzun aradan sonra açar ("geçen bölümde")
     python -B tools/live_play.py state --dir OYUN                  # envanter, savaş, macera durumu
     ... --env YOL/.env --opening KIMLIK --model gemini-3.8-flash --spoken --no-roll
 
@@ -194,6 +195,18 @@ class Table:
                 return
             self.out(f"[sonuç] {json.dumps(data, ensure_ascii=False)[:400]}")
 
+    def recap(self):
+        """Saatler sonra dönülmüş gibi: özet hakkı açılır ve masa yeniden yüklenir."""
+        import sqlite3
+        from contextlib import closing
+
+        with closing(sqlite3.connect(self.folder / "oyun.sqlite")) as db, db:
+            db.execute("UPDATE session_recaps SET seen=0")
+        self.scene()
+        if not self.show_new():
+            self.out("[özet çıkmadı]")
+        self._save()
+
     def state(self):
         scene = self.scene()
         rules = scene.get("rules") or {}
@@ -214,7 +227,7 @@ def play_script(table, lines, *, pause=0.0, spoken=False, roll=True, sleep=time.
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=("start", "say", "script", "roll", "state"))
+    parser.add_argument("command", choices=("start", "say", "script", "roll", "state", "recap"))
     parser.add_argument("text", nargs="?", help="say: oyuncunun sözü; script: dosya yolu")
     parser.add_argument("--dir", type=Path, required=True, help="Bu oyunun geçici klasörü")
     parser.add_argument("--env", type=Path, action="append", default=[])
@@ -251,6 +264,8 @@ def main(argv=None) -> int:
         play_script(table, lines, pause=args.pause, spoken=args.spoken, roll=not args.no_roll)
     elif args.command == "roll":
         table.roll()
+    elif args.command == "recap":
+        table.recap()
     else:
         table.state()
     return 0
