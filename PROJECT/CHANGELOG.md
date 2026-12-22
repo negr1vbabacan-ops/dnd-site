@@ -20,6 +20,7 @@
 - "neredeyim", "ne biliyorum", "kimdir", "ne görüyorum" soru işareti olmadan ve küçük yazım/ses hatasıyla da soru sayılır (`INFO_QUESTION`, `MISSPELT_QUESTION`); yer kaydı ve karakter bilgisiyle modele gider. Benzer duyulan ad ("Korvat") DM'e ipucu olur, saldırı hedefini değiştirmez.
 - Açıklama yalnız boş, dolgu, yarım ya da anlamsız sözde istenir (`meaningless`). Model kendiliğinden "ne demek istedin" derse bir kez daha sorulur.
 - Canlı ölçümde görülen sahnedeki kişi kimliği sızması ("guard_selma") metinden atılır; bulunulan yer ile yakın yerler ayrı verilir.
+- "Selma kimdir" DM sesiyle cevaplanır; eskiden bağlam Selma'yı konuşturuyordu (`asked_about`). Yer cevabı aynı cümleyi yinelemez.
 - Canlı ölçüm (sürüm başına bir koşu, 10 söz): "anlamadım" 5'ten 0'a indi.
 - Test: `test_plain_questions.py`. Canlı ölçüm: `tools/npc_scene_eval.py --set playtest`.
 

@@ -7,6 +7,7 @@ import ollama_dm
 import pytest
 from d20_odds import AttackOdds
 from dm_turn import TurnContext
+from npc_profiles import active_profiles
 from player_intent import resolve, scene_entities, unnamed_addressee
 from reflex import words
 
@@ -201,3 +202,24 @@ def test_kayit_kimligi_oyuncu_metnine_sizmaz(tail):
     text = 'Selma geri çekiliyor. "Aklını mı kaçırdın?"'
     decision, _ = play("Selma, ne oldu?", text + tail, intent="npc_speech", target="guard_selma")
     assert decision.narration == text
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("Selma kimdir", "Selma"),
+        ("Selma hakkında ne biliyorum?", "Selma"),
+        ("Bu haydut kimin nesi?", "Haydut"),
+        ("Selma, bu adam kimdir?", None),
+        ("Selma'ya soruyorum, bu adam kimdir?", None),
+        ("Selma, ne görüyorsun?", None),
+    ],
+)
+def test_kisi_sorusu_dm_sesiyle_cevaplanir(line, expected):
+    # 22.12 canlı ölçüm: "Selma kimdir" sorusuna iki koşuda da Selma kendisi terslenerek karşılık verdi.
+    cards = {"profiles": active_profiles(["guard_selma"]), "current_player": "onur", "relationship_events": {}}
+    text = "Selma geçidin muhafızı; kapağı ayakta tutan kişi o."
+    _, seen = play(line, text, text, npc_context=cards, target="guard_selma")
+    assert seen[0].get("kisi_sorusu", {}).get("ad") == expected
+    if expected == "Selma":
+        assert "speaker_note" not in seen[0]

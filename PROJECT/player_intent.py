@@ -206,6 +206,21 @@ def unnamed_addressee(raw: str, entities: tuple[Entity, ...]) -> bool:
     return bool(UNNAMED.search(phrase) and ADDRESSING.search(phrase))
 
 
+ABOUT = re.compile(
+    r"\b(?:kimdir|kimmis|kimin nesi|kim (?:bu|o|su)|(?:bu|o|su) kim|hakkinda (?:\w+ ){0,2}ne(?:ler)? bili\w*)\b"
+)
+
+
+def asked_about(raw: str, entities: tuple[Entity, ...]) -> Entity | None:
+    """Oyuncu bir kişiyi DM'e mi soruyor ("Selma kimdir")? "Selma, sen kimsin?" kişiye sorudur, sayılmaz."""
+    if not ABOUT.search(words(raw)) or NPC_SPEECH.search(words(raw)):
+        return None
+    people = [entity for entity in entity_mentions(raw, entities) if entity.id in (*NPC_TARGETS, DEFAULT_TARGET)]
+    if not people or raw.split(",", 1)[0].strip().casefold() == people[0].name.casefold():
+        return None
+    return people[0]
+
+
 def declared_echoes(raw: str) -> frozenset[str]:
     """Oyuncunun kendi söylediği eylemler, ikinci şahısla: "bakıyorum" -> "bakiyorsun"."""
     return frozenset(
