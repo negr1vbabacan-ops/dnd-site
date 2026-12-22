@@ -2307,6 +2307,7 @@ def create_app(
                 raise HTTPException(409, str(error)) from None
         background.add_task(index_memory)
         notify_ws({"type": "refresh", "scene_id": scene_id})
+        result.pop("facts", None)  # kuru kayıt yalnız DM modeli içindir
         return result
 
     @app.post("/api/scenes/{scene_id}/rules/strike")

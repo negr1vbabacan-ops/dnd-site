@@ -85,6 +85,18 @@ class FlowTests(TableCase):
         self.assertEqual(self.store.combat_status(self.fight()[0], "onur"), health)
         self.assertEqual(self.strike("s2").status_code, 409)
 
+    def test_the_attack_button_answers_with_its_die_too(self):
+        self.say("Selma'ya saldırıyorum!")
+        self.strike()
+        body = {"request_key": "b", "action": "attack"}
+        result = self.room.post("onur", BASE + "/rules/action", body).json()
+        self.assertEqual((result["success"], result["roll"]["die"]), (True, 17))
+        self.assertEqual(result["roll"]["total"], 17 + result["roll"]["modifier"])
+        self.assertEqual(set(result["roll"]), {"die", "modifier", "total"})  # hedefin zırhı gitmez
+        self.assertEqual(self.room.post("onur", BASE + "/rules/action", body).json(), result)
+        end = self.room.post("onur", BASE + "/rules/action", {"request_key": "e", "action": "end"}).json()
+        self.assertEqual(set(end), {"text"})
+
     def test_the_next_blow_only_needs_saying(self):
         self.say("Selma'ya saldırıyorum!")
         self.strike()
