@@ -16,7 +16,8 @@ from pathlib import Path
 
 from dice import crypto, seeded
 from npc_profiles import load_profiles
-from player_intent import card_id, entity_mentions, recent_target, resolve, scene_entities
+from openings import opening_id
+from player_intent import DEFAULT_TARGET, card_id, entity_mentions, recent_target, resolve, scene_entities
 from reflex import words
 from v4_turn import format_currency
 
@@ -78,6 +79,12 @@ USE = re.compile(
     r"\b(?:kullan(?:iyor|di)\w*|dene(?:dim|yeyim)|deniyor\w*|yak(?:iyor|ti)\w*|cak(?:iyor|ti)\w*|"
     r"sur(?:uyor|du)\w*|kes(?:iyor|ti)\w*|takip ed\w*|pesinden git\w*)\b"
 )
+#: Yerdeki rakibin üstünü aramak. Üstünden ne çıktığı açılışa bağlıdır (WARES.json, ``foe_of``).
+SEARCH_BODY = re.compile(
+    r"\b(?:ust(?:unu|une|unde\w*|lerini)|cep\w*|ceb\w*|cese[dt]\w*|kemer\w*)\b.*\b(?:ara(?:yip|yarak)?|ariyor\w*|aradi\w*|"
+    r"yokl\w*|karistir\w*|bak(?:iyor|ti)\w*)\b"
+)
+NOTHING_LEFT = "Üstünde alınacak başka bir şey yok."
 GIVE = re.compile(r"\b(?:ver(?:iyorum|dim)|uzat(?:iyorum|tim))\b")
 DROP = re.compile(r"\b(?:birak(?:iyorum|tim)|(?:yere |suya |dereye )at(?:iyorum|tim)|firlat(?:iyorum|tim))\b")
 REFUND = re.compile(r"\b(?:param\w*(?: \w+)? (?:geri|iade)|geri ver parami|iade (?:et\w*|ed\w*|ist\w*))\b")
@@ -114,11 +121,20 @@ def wares():
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def find_ware(text):
-    """Metinde ilk anılan malın kimliği."""
+def find_ware(text, skip=()):
+    """Metinde ilk anılan malın kimliği. ``skip``: masada henüz ortaya çıkmamış eşyalar."""
     phrase = words(text)
-    hits = [(m.start(), key) for key, ware in wares().items() if (m := re.search(rf"\b(?:{ware['stem']})", phrase))]
+    hits = [
+        (m.start(), key)
+        for key, ware in wares().items()
+        if key not in skip and (m := re.search(rf"\b(?:{ware['stem']})", phrase))
+    ]
     return min(hits)[1] if hits else None
+
+
+def uses(spec, phrase):
+    """Eşyaya özel kullanma sözü: düdük çalınır, eldiven takılır."""
+    return bool(spec.get("use") and re.search(rf"\b(?:{spec['use']})", phrase))
 
 
 def price_words(chime):
@@ -248,13 +264,15 @@ class Goods:
         intent = resolve(text, entities)
         story, _ = self.store.adventure.snapshot(scene)
         history = self.store.table_messages(scene, player)
-        alive = self.store.combat_status(scene, player).get(SELLER, 1) > 0
+        health = self.store.combat_status(scene, player)
+        alive = health.get(SELLER, 1) > 0
+        fallen = health.get(DEFAULT_TARGET, 1) == 0
         if intent.kind == "out_of_character" or self.store.rules.fight_running(scene):
             return Turn()
         with self.store._transaction(write=True) as db:
             done = self._event(db, scene, message_id)
             if done is None:
-                done = self._resolve(db, scene, player, message_id, text, entities, intent, history, alive)
+                done = self._resolve(db, scene, player, message_id, text, entities, intent, history, alive, fallen)
                 if done["ware"] or done["person"]:
                     db.execute(
                         "INSERT INTO goods_events VALUES (?,?,?,?,?)",
@@ -262,17 +280,23 @@ class Goods:
                     )
         return Turn(done.get("note"), done.get("check"))
 
-    def _resolve(self, db, scene, player, message_id, text, entities, intent, history, alive):
+    def _resolve(self, db, scene, player, message_id, text, entities, intent, history, alive, fallen):
         phrase = words(text)
         lines = [m for m in history if m["id"] != message_id and m.get("channel", "character") != "table"]
         own = [m["text"] for m in lines if m["author"] == player][-3:]
         mentioned = [e.id for e in entity_mentions(text, entities)]
-        named = find_ware(text)
+        rows = self._rows(db, scene)
+        unseen = {key for key, spec in wares().items() if spec.get("foe_of") and not (rows.get(key) or {}).get("taken")}
+        named = find_ware(text, unseen)
         dealing = (
             SELLER in mentioned
             or any(SELLER in {e.id for e in entity_mentions(line, entities)} for line in own)
             or any("baldomar" in words(m["text"]) for m in lines[-6:])
         )
+        if (
+            loot := self._search_foe(db, scene, player, phrase, text, intent, mentioned, own, entities, fallen)
+        ) is not None:
+            return loot
         stock = self._stock(db, scene) if named else {}
         if named and wares()[named]["seller"] and not stock[named]["taken"] and not dealing:
             named = None  # başka bir bıçak ya da kutu; satıcının tezgâhı değil
@@ -283,7 +307,7 @@ class Goods:
         ware = named
         if ware is None and person == SELLER:
             # "Tamam, alıyorum": son konuşulan mal.
-            ware = next((w for m in reversed(lines[-6:]) if (w := find_ware(m["text"]))), None)
+            ware = next((w for m in reversed(lines[-6:]) if (w := find_ware(m["text"], unseen))), None)
         if ware and not stock:
             stock = self._stock(db, scene)
         browsing = person == SELLER and alive and dealing and named is None and BROWSE.search(phrase)
@@ -308,6 +332,28 @@ class Goods:
             self._passer_by(db, scene, player, event, lines)
         return event
 
+    def _search_foe(self, db, scene, player, phrase, text, intent, mentioned, own, entities, fallen):
+        """Yerdeki rakibin üstünü arayan ilk kişi oradaki eşyayı bulur. Konu bu değilse None."""
+        if not fallen or "?" in text or intent.attack or not SEARCH_BODY.search(phrase):
+            return None
+        if (mentioned and DEFAULT_TARGET not in mentioned) or intent.kind not in {"action", "open", "npc_speech"}:
+            return None
+        if not mentioned and recent_target(own, entities) not in {None, DEFAULT_TARGET}:
+            return None
+        here = opening_id(scene)
+        ware = next((key for key, spec in wares().items() if spec.get("foe_of") == here), None)
+        if ware is None:
+            return None
+        event = {"ware": ware, "person": None, "must": []}
+        if self._stock(db, scene)[ware]["taken"]:
+            event["must"].append([NOTHING_LEFT, None])
+            return event
+        spec = wares()[ware]
+        self._own(db, scene, ware, player)
+        event["note"] = f"{spec['plain']} artık sende."
+        event["must"].append([f"Üstünden çıkan: {spec['look']}", rf"(?:{spec['stem']})"])
+        return event
+
     @staticmethod
     def _next_on_show(stock, lines):
         """Henüz masada anılmamış ilk mal; hepsi anıldıysa ilk satılık mal."""
@@ -325,6 +371,11 @@ class Goods:
     def _price_line(ware):
         return f"İstediği {price_words(wares()[ware]['price'])}."
 
+    @staticmethod
+    def _shown(spec, row, belief):
+        """Eşyanın bu oyuncuya görünen adı: aslını öğrenene kadar yalnız gözle görülen hâli."""
+        return spec[row["variant"]]["name"] if belief.get("known") else spec["plain"]
+
     def _handle(self, db, scene, player, phrase, event, stock, firm, lines, named):
         ware, topic = event["ware"], "ware:" + event["ware"]
         spec, row = wares()[ware], stock[ware]
@@ -332,6 +383,7 @@ class Goods:
         mine = row["owner"] == player
         offered = row["owner"] is None and (spec["seller"] is not None or not row["taken"] or named)
         belief = self._belief(db, scene, player, topic)
+        shown = self._shown(spec, row, belief)
         tell_seen = any(m["author"] == "dm" and variant["tell"] in m["text"] for m in lines)
 
         def learn(must):
@@ -350,7 +402,7 @@ class Goods:
             self._own(db, scene, ware, None, taken=False)  # mal tezgâha döner
             self._pay(db, scene, player, -spec["price"])
             event["must"].append([REFUNDED, None])
-            event["note"] = f"{spec['name']} geri verildi. Kesene {format_currency(spec['price'])} döndü."
+            event["note"] = f"{shown} geri verildi. Kesene {format_currency(spec['price'])} döndü."
             return
         if not firm:
             if ACCUSE.search(phrase):
@@ -365,31 +417,31 @@ class Goods:
                 event["happened"] = "Oyuncunun parası bu mala yetmedi; alışveriş olmadı."
                 return
             self._own(db, scene, ware, player)
-            event["note"] = f"{spec['name']} artık sende." + (
-                f" Kesenden {format_currency(price)} çıktı." if price else ""
-            )
-            event["happened"] = f"{spec['name']} oyuncuya geçti" + ("; para ödendi." if price else ".")
+            event["note"] = f"{shown} artık sende." + (f" Kesenden {format_currency(price)} çıktı." if price else "")
+            event["happened"] = f"{shown} oyuncuya geçti" + ("; para ödendi." if price else ".")
             return
         if mine and GIVE.search(phrase):
             other = self._recipient(db, scene, player, phrase)
             if other:
                 self._own(db, scene, ware, other[0])
-                event["note"] = f"{spec['name']} artık {other[1]} karakterinde."
-                event["happened"] = f"{spec['name']} {other[1]} adlı karaktere geçti."
+                event["note"] = f"{shown} artık {other[1]} karakterinde."
+                event["happened"] = f"{shown} {other[1]} adlı karaktere geçti."
             return
         if mine and DROP.search(phrase):
             self._own(db, scene, ware, None)
-            event["note"] = f"{spec['name']} artık sende değil."
-            event["happened"] = f"{spec['name']} elden çıktı."
+            event["note"] = f"{shown} artık sende değil."
+            event["happened"] = f"{shown} elden çıktı."
             return
         if not mine and not offered:
             return
-        if mine and USE.search(phrase) and not belief.get("known"):
+        if mine and not belief.get("known") and (USE.search(phrase) or uses(spec, phrase)):
             learn(variant["truth"])
             return
         if EXAMINE.search(phrase) or LOOK.search(phrase):
             if not tell_seen:
                 event["must"].append([variant["tell"], None])
+            if not belief.get("seen"):
+                self._believe(db, scene, player, topic, seen=True)
             if EXAMINE.search(phrase) and not belief.get("known"):
                 event["check"] = "investigation"
             return
@@ -508,7 +560,14 @@ class Goods:
             if row["owner"] != player:
                 continue
             spec, belief = wares()[key], self._belief(db, scene, player, "ware:" + key)
-            item = {"name": spec["name"], "look": spec["look"]}
+            item = {
+                "name": self._shown(spec, row, belief),
+                "object": spec["object"],
+                "kind": spec["kind"],
+                "look": spec["look"],
+            }
+            if belief.get("seen"):
+                item["noticed"] = spec[row["variant"]]["tell"]
             if belief.get("known"):
                 item["known"] = belief["known"]
             elif spec["claim"]:
@@ -538,7 +597,10 @@ class Goods:
                 )
             ]
             context = {
-                "uzerindeki_esyalar": self._items(db, scene, player),
+                "uzerindeki_esyalar": [
+                    {key: value for key, value in item.items() if key not in {"object", "kind"}}
+                    for item in self._items(db, scene, player)
+                ],
                 "kese": format_currency(self.purse(db, scene, player)),
                 "inanislar": [b["belief"] for b in beliefs if b.get("belief")],
             }
