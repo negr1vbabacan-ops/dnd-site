@@ -15,7 +15,7 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const weak = matchMedia("(pointer: coarse)").matches || (navigator.hardwareConcurrency || 4) <= 4;
 const quality = () => (settings.kalite === "oto" ? (weak ? "dusuk" : "normal") : settings.kalite);
 const LEVELS = {
-  dusuk: { pixel: 1, shadow: 0, trees: 0.45, ground: "zemin-kucuk.jpg", step: 2 },
+  dusuk: { pixel: 1.5, shadow: 0, trees: 0.45, ground: "zemin-kucuk.jpg", step: 2 },
   normal: { pixel: 1.5, shadow: 2048, trees: 1, ground: "zemin.jpg", step: 1 },
   keskin: { pixel: 2.5, shadow: 4096, trees: 1, ground: "zemin.jpg", step: 1 },
 };

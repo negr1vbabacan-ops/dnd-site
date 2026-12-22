@@ -72,6 +72,8 @@ async function start() {
   const HOME = { target: new T.Vector3(0, 0, 20), away: 1480, tilt: 0.62, turn: 0 };
   const eyeFrom = ({ target, away, tilt, turn }) => new T.Vector3().setFromSphericalCoords(away, tilt, turn).add(target);
   const fit = () => Math.max(1, 1.55 / camera.aspect);
+  // dik ekranda kıta bütünüyle sığdırılınca küçülür: açılışta ortası görünür, kenarlara kaydırılır
+  const home = () => ({ ...HOME, away: HOME.away * fit() ** 0.62, tilt: camera.aspect < 1 ? 0.42 : HOME.tilt });
   let flight = null, dirty = true;
   function fly(to, quick = calm) {
     const from = { target: controls.target.clone(), away: controls.getDistance(), tilt: controls.getPolarAngle(), turn: controls.getAzimuthalAngle() };
@@ -108,7 +110,7 @@ async function start() {
   const eye = new T.Vector3();
   let chosen = null;
   function setPins() {
-    const { clientWidth: w, clientHeight: h } = renderer.domElement, away = controls.getDistance() / fit();
+    const { clientWidth: w, clientHeight: h } = renderer.domElement, away = controls.getDistance() / fit() ** 0.62;
     const taken = fixed.map((node) => { const r = node.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
     const reach = away > 1050 ? 1 : away > 420 ? 2 : 3;
     const clear = (box) => taken.every((b) => box[0] > b[2] || box[2] < b[0] || box[1] > b[3] || box[3] < b[1]);
@@ -134,7 +136,8 @@ async function start() {
       const boxAt = (i) => { const [dx, dy] = SLOTS[i], [a, b] = title.size; return [x + dx - a, y + dy - b, x + dx + a, y + dy + b]; };
       const fits = (i) => { const b = boxAt(i); return b[0] > 4 && b[2] < w - 4 && b[1] > 4 && b[3] < h - 4 && clear(b); };
       // yerinde kalabiliyorsa kalır; ad kamera dönerken zıplamasın
-      const slot = away > 300 && eye.z < 1 ? (fits(title.slot) ? title.slot : SLOTS.findIndex((_, i) => fits(i))) : -1;
+      const near = w < 700 ? 3 : SLOTS.length; // dar ekranda ad toprağından uzağa kaçmasın
+      const slot = away > 300 && eye.z < 1 ? (title.slot < near && fits(title.slot) ? title.slot : SLOTS.findIndex((_, i) => i < near && fits(i))) : -1;
       if (slot >= 0) { title.slot = slot; taken.push(boxAt(slot)); }
       move(title, slot >= 0, x + SLOTS[title.slot][0], y + SLOTS[title.slot][1], "-50%");
     }
@@ -247,7 +250,7 @@ async function start() {
   $("trees").addEventListener("input", () => { settings.agac = Number($("trees").value); applySettings(); });
   $("reset").addEventListener("click", () => { const was = settings.kalite; Object.assign(settings, DEFAULTS); save(); if (was !== settings.kalite) location.reload(); else applySettings(); });
 
-  const whole = (quick) => fly({ ...HOME, away: Math.min(HOME.away * fit(), controls.maxDistance) }, quick);
+  const whole = (quick) => fly(home(), quick);
   const zoom = (k) => fly({ away: T.MathUtils.clamp(controls.getDistance() * k, controls.minDistance, controls.maxDistance) });
   $("closer").addEventListener("click", () => zoom(0.6)); $("farther").addEventListener("click", () => zoom(1.6));
   $("whole").addEventListener("click", () => { if (!$("card").hidden) closeCard(); whole(); });
