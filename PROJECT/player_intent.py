@@ -21,6 +21,7 @@ NPC_TARGETS = {
     "companion_darius": (12, 14),
     "guard_selma": (12, 15),
     "worker_mill": (6, 10),
+    "worker_peddler": (6, 11),
     "worker_ambroz": (6, 10),
     "worker_ziri": (6, 13),
     "worker_dorn": (9, 11),
@@ -87,6 +88,13 @@ def scene_entities(
         Entity("stream_bed", "Dere yatağı", ("dere",), "geçidin yanı", "yükselen su"),
         Entity(
             "worker_mill", "Değirmen işçisi", ("işçi",), "yüksek yol", "geçitten haber bekliyor ve uyarı çanını tanıyor"
+        ),
+        Entity(
+            "worker_peddler",
+            "Baldomar",
+            ("Muhterem Baldomar", "Muhterem", "satıcı", "çerçi", "tüccar"),
+            "yüksek yol",
+            "saçak altında arabasını tuvalle örtmüş, yağmurun dinmesini ve müşteri bekliyor",
         ),
     )
     entries += visitors

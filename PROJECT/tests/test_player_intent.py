@@ -187,7 +187,10 @@ class PlayerIntentTests(unittest.TestCase):
                 act(7, "Değirmen işçisine saldırıyorum.").raise_for_status()
             restored = GameStore(path)
             status = restored.combat_status(scene_for("alley"), "onur")
-            self.assertEqual(status, {"companion_darius": 0, "guard_selma": 8, "worker_mill": 2, "opponent_bandit": 0})
+            self.assertEqual(
+                status,
+                {"companion_darius": 0, "guard_selma": 8, "worker_mill": 2, "worker_peddler": 6, "opponent_bandit": 0},
+            )
 
     def test_named_interlocutor_cannot_be_replaced_in_prose(self):
         from dm_turn import TurnContext

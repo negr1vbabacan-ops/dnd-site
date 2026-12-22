@@ -1158,6 +1158,25 @@
    "summary": "Sahne kişisi (Karanlık Geçit provası)."
   },
   {
+   "aliases": [
+    "Muhterem",
+    "Muhterem Baldomar",
+    "satıcı",
+    "tüccar",
+    "çerçi"
+   ],
+   "canon": "soft",
+   "id": "npc_worker_peddler",
+   "kind": "npc",
+   "name": "Baldomar",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "player_intent.py"
+   ],
+   "summary": "Sahne kişisi (Karanlık Geçit provası)."
+  },
+  {
    "aliases": [],
    "canon": "soft",
    "id": "npc_worker_urda",
@@ -1297,11 +1316,11 @@
  "secret_terms": 15,
  "sources": {
   "CANON.md": "03ebfdf4b9d8",
-  "NPC_PROFILES.json": "fab31c253f7d",
+  "NPC_PROFILES.json": "d2b38f0fe88f",
   "PUBLIC_LORE.md": "572d1c31c257",
   "v4_world_lore.py": "3583e6fb3309"
  },
  "world": "vaelthar",
- "world_version": "1328KS-7fadaf233301",
+ "world_version": "1328KS-4e738b58ecc9",
  "year": 1328
 }

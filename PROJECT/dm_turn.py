@@ -76,6 +76,8 @@ class TurnContext:
     earlier_dialogue: tuple[tuple[str, str], ...] = ()
     #: Oyuncunun bu turda bir NPC'de bıraktığı iz: (npc, tür). Sunucu yanıttan sonra kaydeder.
     npc_shift: tuple[str, str] | None = None
+    #: Eşya, kese ve inanış kaydı (goods.Goods.context). Açılmamış hakikat burada olmaz.
+    goods: dict | None = None
     #: Muhatap hâlâ kartsız bir figüran; model her tür izi önerebilir.
     extra_target: bool = False
     #: Bu masada geçide yolu düşen özgün kişi (player_intent.VISITORS).
@@ -332,6 +334,9 @@ def build_turn(
         npc_context=npc_context,
         npc_shift=npc_shift,
         extra_target=extra_target,
+        goods=store.goods.context(scene, player, current_message_id, near=tuple(e.id for e in people))
+        if adventure is not None
+        else None,
         visitor=visitor,
         world_minute=store.world.minute(scene) if adventure is not None else None,
         combat=rules.get("combat", False),
@@ -392,6 +397,7 @@ FIGHT_OPENINGS = {
     "opponent_bandit": "Haydut silahını kaldırıp size dönüyor. Savaş başladı.",
     "guard_selma": "Selma bir adım geri çekilip silahını sana çeviriyor. Savaş başladı.",
     "companion_darius": "Darius inanamayarak geriliyor, sonra gard alıyor. Savaş başladı.",
+    "worker_peddler": "Baldomar arabasının arkasına siniyor, gözleri yola kayıyor. Savaş başladı.",
     "worker_mill": "Değirmen işçisi ellerini kaldırıp geriliyor, gözleri yüksek yola kayıyor. Savaş başladı.",
     "worker_ambroz": "Ambroz şapkasını göğsüne bastırıp geriliyor. Savaş başladı.",
     "worker_ziri": "Ziri mektubu koynuna sokup çevikçe geriliyor. Savaş başladı.",

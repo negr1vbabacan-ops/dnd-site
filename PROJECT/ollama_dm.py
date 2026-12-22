@@ -49,6 +49,7 @@ import dm_audit
 import dm_style
 from dm_turn import Decision, TurnContext, local_dm, unknown_memory
 from eval_adapter import check_injection, check_player_text
+from goods import GOODS_SCOPE
 from npc_profiles import NPC_SCOPE, SHIFT_SCOPE, SHIFTS, can_shift, extra_note, speaker_note
 from player_intent import (
     INTENTS,
@@ -632,6 +633,9 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                     else f"Geçit ağzında henüz anlatılmamış biri daha bekliyor: {visitor['gorunus']}. Cevaba uyuyorsa onu "
                     "yaptığı işle, tek kısa cümlede görünür kıl. Oyuncu adını bilmiyor: adını yazma, konuşturma."
                 )
+        if getattr(turn, "goods", None):
+            context["esya_kaydi"] = {key: value for key, value in turn.goods.items() if value and key != "acildi"}
+            context["esya_kapsami"] = GOODS_SCOPE
         if getattr(turn, "table_safety", None):
             context["table_safety"] = turn.table_safety
             context["table_safety_scope"] = TABLE_SAFETY_SCOPE
@@ -665,8 +669,11 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             context["resolved_check"] = turn.resolved_check
             context["check_scope"] = (
                 "Sunucunun zarı bu kontrolü çözdü. success=true ise karakterin fark ettiği ya da başardığı "
-                "somut, sahneyle tutarlı bir ayrıntıyı anlat; success=false ise kaçan ayrıntıyı ya da bedeli anlat "
-                "ama yanlış bilgi uydurma. Sayı, zar veya DC söyleme. Sonucu değiştirme. check_skill=none yaz. "
+                "somut, sahneyle tutarlı bir ayrıntıyı anlat; gercek alanı varsa yalnız onu anlat. success=false ise "
+                "kaçan ayrıntıyı ya da bedeli anlat; soru bir bilgiyse (iz, niyet, yön, eşya) karakterin içtenlikle "
+                "vardığı yanlış ya da eksik tek sonucu kesin bir kanaat gibi söyle: inanc alanı varsa odur, yoksa sahnede "
+                "zaten bulunan şeylerden kur, yeni kişi veya olay ekleme. Yanıldığını, zarın kötü geldiğini veya "
+                "emin olunmaması gerektiğini sezdirme. Sayı, zar veya DC söyleme. Sonucu değiştirme. check_skill=none yaz. "
                 "Gizli DM notu, keşfedilmemiş sır veya başka oyuncunun secret'ı başarıyla bile açılmaz."
             )
         notes = getattr(turn, "ooc_notes", ())
