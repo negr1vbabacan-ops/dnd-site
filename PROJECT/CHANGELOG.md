@@ -1,5 +1,13 @@
 # Değişiklik kaydı
 
+## 2026-12-22 · Dönüş kodu ve ikinci bölüm ekranlarının denetimi
+
+- **Dönüş kodu:** ana sayfadaki her kayıtlı masada "Dönüş kodunu göster" düğmesi. Bilgisayarın ağ adresi değişirse ya da başka cihaza geçilirse bu kod Oda kodu kutusuna yazılır ve aynı koltuk açılır. Kodu yalnız o koltuğu zaten tutan tarayıcı alabilir (`/api/worlds/return-code`).
+- Sahne sonu anlatımın altında ikinci kez yazılmıyor.
+- "Geçen bölümde" özeti model susunca da sırayla okunur: açılışın sonucu, yeni yer, son varılan nokta. Önceden kopuk ipuçlarından oluşuyordu.
+- Yedek anlatıcı, zar beklerken ilgisiz bir sahne cümlesi okumaz.
+- Doğrulanmadı: bu ekranların gerçek DM modeliyle ve gerçek telefonda görünüşü.
+
 ## 2026-12-22 · Sunucu kapanınca oyun artık kaybolmaz
 
 - **Kök neden:** `tools/rehearsal_launcher.py` oyun veritabanını her açılışta yeni bir geçici klasörde kuruyordu; pencere kapanınca oda ve kampanya siliniyordu.

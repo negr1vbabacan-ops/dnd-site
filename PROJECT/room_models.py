@@ -219,6 +219,13 @@ class Confirmation(BaseModel):
     token: str = Field(min_length=1, max_length=80)
 
 
+class SavedWorld(BaseModel):
+    """One table of this browser's own list."""
+
+    model_config = ConfigDict(extra="forbid")
+    world: Annotated[str, Field(min_length=1, max_length=64)]
+
+
 class SavedWorlds(BaseModel):
     """Seat codes an older version of the page kept in the browser."""
 

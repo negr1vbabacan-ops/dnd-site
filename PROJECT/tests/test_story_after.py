@@ -559,3 +559,29 @@ def test_an_invented_recap_is_replaced_by_the_record(answer, table):
     told = ("Dere yükseldi.", "Yolcu kurtuldu.")
     decision = make_dm("mock", chat)(replace(turn, recap=told))
     assert decision.narration == recap.plain(list(told)) and decision.fallback
+
+
+def test_the_plain_recap_goes_from_the_outcome_to_the_last_thing_that_happened(tmp_path):
+    table = Table(tmp_path)
+    table.fight()
+    table.finish_opening()
+    table.go("Kente gidiyoruz.")
+    table.say("Yazıcının defterine bakıyorum.")
+    book, told = CHAPTERS["karanlik-gecit"], recap.facts(table.store, table.scene)
+    text = recap.plain(told)
+    assert told[1] in text and book["place"] in text and book["clues"][0]["text"] in text
+    assert text.index(told[1]) < text.index(book["place"]) < text.index(book["clues"][0]["text"])
+    assert told[0] not in text and "canı bağışlandı" not in text
+
+
+def test_the_local_narrator_waits_for_an_open_roll(table):
+    from local_fallback import WAITING_ROLL, fallback_decision
+
+    table.fight()
+    table.say("Haydudu iple bağlıyorum.")
+    table.say("Haydudu ayıltıyorum.")
+    turn = build_turn(table.store, table.scene, "onur", "Haydudu ayıltıyorum.")
+    assert turn.pending_check and fallback_decision(turn).narration == WAITING_ROLL
+    table.check(15)
+    turn = build_turn(table.store, table.scene, "onur", "Dereye bakıyorum.")
+    assert fallback_decision(turn).narration != WAITING_ROLL
