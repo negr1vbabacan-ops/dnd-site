@@ -2,6 +2,7 @@
 
     python -B tools/npc_scene_eval.py                          # bu ağacın kodu
     python -B tools/npc_scene_eval.py --project ESKI/PROJECT   # başka bir ağacın kodu (önceki sürüm)
+    python -B tools/npc_scene_eval.py --opening buz-iskelesi   # başka bir açılışın kişileri
     python -B tools/npc_scene_eval.py --env YOL/.env --pause 5
 
 ELLE çalıştırılır: ücretsiz bulut kotası harcar (replik başına bir, en çok iki çağrı). Ses üretmez,
@@ -47,7 +48,27 @@ PLAYTEST = (
 )
 
 
-def play(decide, lines=LINES, pause=0.0, sleep=time.sleep, spoken=False):
+def opening_lines(key):
+    """Bir açılışın kendi kişilerine sorulan sözler: ses tonu, bilgi sınırı, yer ve satıcı ölçülür."""
+    from openings import load_openings
+
+    opening = load_openings()[key]
+    names = {item["id"]: item["name"] for item in opening["entities"]}
+    guard, companion, worker = (names[opening[role]] for role in ("guard", "companion", "worker"))
+    enemy = opening["enemy"]["name"]
+    return (
+        "Neredeyim, burada ne oluyor?",
+        f"{guard}, senin derdin ne?",
+        f"{companion}, ne yapabiliriz?",
+        f"{enemy}, bırak da geçelim.",
+        f"{enemy}, adın ne senin?",
+        f"{worker}, buradan kimler geçti?",
+        "Baldomar, tezgâhında ne var?",
+        f"{guard}, {opening['enemy']['name'].lower()} hakkında ne düşünüyorsun?",
+    )
+
+
+def play(decide, lines=LINES, pause=0.0, sleep=time.sleep, spoken=False, opening=None):
     """[(oyuncu sözü, DM yanıtı, süre sn)]; hata olursa yanıt yerine hatanın adı."""
     from dm_turn import build_turn, validate_turn
 
@@ -57,8 +78,12 @@ def play(decide, lines=LINES, pause=0.0, sleep=time.sleep, spoken=False):
     rows = []
     with TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         store = GameStore(Path(folder) / "npc.sqlite")
-        create_app(store, {"onur": "lead", "guest": "side"}, adventure=True)
         scene = scene_for("alley")
+        scope = {}
+        if opening:  # eski ağaçlarda room_scope açılış taşımaz; yalnız istenince verilir
+            scene = scene._replace(session_id=opening)
+            scope = {"room_scope": scene}
+        create_app(store, {"onur": "lead", "guest": "side"}, adventure=True, **scope)
         for index, line in enumerate(lines):
             if index and pause:
                 sleep(pause)
@@ -99,6 +124,7 @@ def main(argv=None) -> int:
     parser.add_argument(
         "--set", choices=("npc", "playtest"), default="npc", help="playtest: mikrofonla söylenen sözler"
     )
+    parser.add_argument("--opening", help="OPENINGS.json kimliği; verilirse o açılışın kişileri konuşur")
     args = parser.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
     sys.path.insert(0, str(args.project.resolve()))
@@ -112,7 +138,8 @@ def main(argv=None) -> int:
         return 2
     playtest = args.set == "playtest"
     decide = make_dm("chain", chain_chat()[1])
-    for line, text, seconds in play(decide, PLAYTEST if playtest else LINES, pause=args.pause, spoken=playtest):
+    lines = opening_lines(args.opening) if args.opening else PLAYTEST if playtest else LINES
+    for line, text, seconds in play(decide, lines, pause=args.pause, spoken=playtest, opening=args.opening):
         print(f"OYUNCU: {line}\nDM ({seconds:.1f} sn): {text}\n")
     return 0
 
