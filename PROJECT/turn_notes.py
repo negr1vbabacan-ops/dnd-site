@@ -122,6 +122,19 @@ def false_ending(text: str) -> list[str]:
     return [part for part in parts if _GONE.search(words(part)) or _SAVED.search(words(part))]
 
 
+_DEAD = re.compile(
+    r"\böl(?:dü(?:ler)?\b|düğ|müş|üyor|ü\b|üsü)|\bcansız|\bson nefesini|\bcan ver(?:di|iyor|miş)|\bcese[td]"
+)
+
+
+def false_death(text: str, unconscious: list[str]) -> list[str]:
+    """Baygın yatan kişiyi ölmüş anlatan cümleler. Tırnaklı söz (birinin sandığı) sayılmaz."""
+    if not unconscious:
+        return []
+    parts = re.split(r"(?<=[.!?…])\s+(?![^“”]*”)", text)
+    return [part for part in parts if _DEAD.search(QUOTE.sub(" ", part).replace("İ", "i").lower())]
+
+
 def one_breath(text: str) -> str:
     """ "Sandığımı alamazsın, sandığımı alamazsın." : aynı söz tek nefeste iki kez söylenmez."""
     return re.sub(r"([^\"“”.,;:!?…]{12,})[.,;:!?…]+ \1(?=[\"”.,;!?…])", r"\1", text, flags=re.IGNORECASE)

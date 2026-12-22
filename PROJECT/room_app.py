@@ -24,11 +24,14 @@ from time import monotonic
 from typing import Annotated, NamedTuple
 from urllib.parse import parse_qs, urlencode, urlparse
 
+import combat_prose
 import downtime as downtime_rules
 import player_data
+import recap
 import srd_reference
 import worlds
-from combat_intent import attack_kind, combat_order, fight_target, heard_once
+from chapters import ABSENT
+from combat_intent import attack_kind, combat_order, fight_target, heard_once, wants_blood
 from dm_turn import (
     Decision,
     build_turn,
@@ -51,7 +54,7 @@ from gemini_voice import GeminiVoice
 from lobby import Lobby
 from local_rooms import ROOM_COOKIE, LocalRooms, RoomDispatch, TableFull
 from memory_store import REFERENCE, EntityRef
-from npc_profiles import allowed_shift, can_shift
+from npc_profiles import OPEN_MOODS, allowed_shift, can_shift
 from ollama_dm import (
     INJECTION_HINT,
     PROVIDER_RETRY_LISTENER,
@@ -62,7 +65,16 @@ from ollama_dm import (
     make_dm,
 )
 from openings import DEFAULT_OPENING, load_openings, opening_for, opening_id, person_name, public_opening
-from player_intent import DEFAULT_TARGET, OOC, VISITORS, combat_targets, resolve, scene_entities, visitor_for
+from player_intent import (
+    DEFAULT_TARGET,
+    OOC,
+    VISITORS,
+    combat_targets,
+    possible_guests,
+    recent_target,
+    resolve,
+    scene_entities,
+)
 from pydantic import BaseModel, ConfigDict, Field
 from reflex import CANCEL, QUIET, classify, is_hallucination, words
 from roll_intent import DIFFICULTY, PLAYER_DC
@@ -90,6 +102,7 @@ from room_models import (
     Utterance,
     WorldAdvance,
 )
+from rules_room import foe_stats
 from server_stt import LANES as STT_LANES
 from server_stt import LANGUAGE as STT_LANGUAGE
 from server_stt import MAX_AUDIO_BYTES as STT_MAX_AUDIO_BYTES
@@ -1445,7 +1458,7 @@ def create_app(
         return {"left": player, "label": PLAYERS[player]}
 
     @app.get("/api/state")
-    def state(request: Request):
+    def state(request: Request, background: BackgroundTasks):
         player = player_for(request)
         # Loading the table is what "sitting at it" means: the seat is present from
         # the first state read until it explicitly leaves.
@@ -1457,6 +1470,8 @@ def create_app(
             if empty := store.rules.empty_fighters(alley, held_seats(request)):
                 store.rules.withdraw(alley, {seat: PLAYERS[seat] for seat in empty})
                 notify_ws({"type": "refresh", "scene_id": "alley"})
+        if player != "dm":
+            background.add_task(retell, scoped_scene("alley"), player)
         scenes = []
         presence = joined | set(ws_clients.values())
         for scene_id, title in SCENES.items():
@@ -1481,7 +1496,8 @@ def create_app(
             narration = next((message for message in reversed(view["messages"]) if message["author"] == "dm"), None)
             if narration:
                 names = {
-                    entity.card or entity.id: entity.name for entity in scene_entities(scene, False, visitors=VISITORS)
+                    entity.card or entity.id: entity.name
+                    for entity in scene_entities(scene, False, visitors=possible_guests(scene))
                 }
                 projection["narration_speakers"] = list(
                     dict.fromkeys(names.get(actor, "DM") for actor, *_ in voice_segments(narration["text"], scene))
@@ -1490,11 +1506,15 @@ def create_app(
             projection["voice_floor"] = voice_floor.get(scene_id)
             if decide is not None:
                 projection["can_attack"] = player != "dm" and store.attack_approved(scene, player)
-            projection["target_fallen"] = projection.pop("hp") == 0
+            chapter = store.chapters.status(scene)
+            projection["target_fallen"] = projection.pop("hp") == 0 and not chapter
             projection["events"] = [public_outcome(event) for event in projection["events"]]
             story, pending = store.adventure.snapshot(scene)
             if story is not None:
                 projection["adventure"] = story.public(opening_for(scene))
+                if chapter:
+                    projection["title"], projection["place"] = chapter["title"], chapter["place"]
+                    projection["adventure"]["message"] = chapter["message"]
                 projection["adventure"]["world_minute"] = store.world.minute(scene)
                 if pending and pending["player"] == player:
                     projection["adventure"]["check_action"] = pending["action_id"]
@@ -1572,7 +1592,9 @@ def create_app(
 
     def roll(scene: Scene, player: str, key: str):
         try:
-            return store.attack(scene, player, key, require_approval=decide is not None)
+            said = [line["text"] for line in store.table_messages(scene, player) if line["author"] == player]
+            spare = not (said and wants_blood(said[-1]))
+            return store.attack(scene, player, key, require_approval=decide is not None, spare=spare)
         except ApprovalRequired:
             raise HTTPException(409, "Önce hamleni masaya bildir ve DM’nin yanıtını bekle.") from None
         except PermissionError:
@@ -1587,7 +1609,9 @@ def create_app(
     def remember(scene_id: str, command: MemoryInput, request: Request, background: BackgroundTasks):
         if player_for(request) != "dm":
             raise HTTPException(403, "Bu kayıt DM yetkisi gerektiriyor.")
-        if command.request_key.startswith(("internal-adventure:", "internal-relation:", "internal-world:")):
+        if command.request_key.startswith(
+            ("internal-adventure:", "internal-relation:", "internal-world:", "internal-chapter:", "internal-captive:")
+        ):
             raise HTTPException(422, "Bu kayıt anahtarı maceraya ayrılmış.")
         if not known_scene(scene_id):
             raise HTTPException(404, "Sahne bulunamadı.")
@@ -1668,7 +1692,14 @@ def create_app(
             except ValueError:
                 raise HTTPException(409, "Bu anlatım masaya açık değil.") from None
             if command.request_key.startswith(
-                ("internal-turn:", "internal-adventure:", "internal-rules:", "internal-ooc:")
+                (
+                    "internal-turn:",
+                    "internal-adventure:",
+                    "internal-rules:",
+                    "internal-ooc:",
+                    "internal-chapter:",
+                    "internal-recap:",
+                )
             ):
                 raise HTTPException(422, "Geçersiz istek anahtarı.")
             managed = getattr(request.state, "local_room", None) is not None
@@ -1728,6 +1759,7 @@ def create_app(
                 )
             roll_note = None
             if player != "dm" and scene_id == "alley":
+                recap.touch(store, scene)
                 # Kural katmanı: oyuncu zarı açıkça istediyse kontrol DM'i beklemeden açılır,
                 # pencere hemen belirir. Sonucu yine yalnız motor belirler (resolve_check).
                 # Eşya kaydı zardan önce: kontrolün hangi mala ya da kişiye bakacağını o belirler.
@@ -1739,8 +1771,12 @@ def create_app(
                     roll_note = (
                         auto_offer(scene, player, goods.check, entry["id"], dc=PLAYER_DC, origin="player") or roll_note
                     )
+                if not OOC.search(text) and not answered:
+                    story_note, handled = story_flow(scene, scene_id, player, entry["id"], text, background)
+                    roll_note = story_note or roll_note
+                    answered = answered or handled
                 # Savaş hamlesi de DM'i beklemez: inisiyatif ve zar hemen gelir, DM sonucu sonra anlatır.
-                if not OOC.search(text):
+                if not OOC.search(text) and not answered:
                     combat_note, handled = combat_flow(
                         scene, scene_id, player, entry["id"], text, command, request, background
                     )
@@ -1985,14 +2021,14 @@ def create_app(
             store.post_table_message(scene, "dm", f"internal-ooc:{entry['id']}", decision.narration, channel="table")
         return None
 
-    def auto_offer(scene, player, key, message_id, *, dc, origin):
+    def auto_offer(scene, player, key, message_id, *, dc, origin, frame=None):
         """Bekleyen başka zar yoksa kontrolü açar; açamazsa oyuncuya gösterilecek nedeni döner."""
         _, pending_move = store.adventure.snapshot(scene)
         if pending_move:
             return "Önce bekleyen riskli hamlenin zarı atılmalı."
         try:
             with turn_lock:
-                frame = store.goods.frame(scene, player, key, message_id)
+                frame = frame or store.goods.frame(scene, player, key, message_id)
                 store.rules.offer_auto(
                     scene,
                     player,
@@ -2041,8 +2077,7 @@ def create_app(
         rules = store.rules
         if rules.said(scene, player, message_id):
             return None, True
-        visitor = visitor_for(scene)
-        entities = scene_entities(scene, False, visitors=(visitor,) if visitor else ())
+        entities = tuple(e for e in store.chapters.entities(scene) if e.state != ABSENT)
         heard = (text, *(command.alternatives if command.spoken else ()))
         intents = [resolve(option, entities).kind for option in heard]
         if mentions(text, campaign.canon.names):
@@ -2050,7 +2085,8 @@ def create_app(
         now = rules.projection(scene, player)
         if not now["combat"]:
             foe = heard_once([fight_target(option, entities) for option in heard], intents)
-            return open_fight(scene, scene_id, player, message_id, attack_kind(text), foe, now, request)
+            lethal = wants_blood(text)
+            return open_fight(scene, scene_id, player, message_id, attack_kind(text), foe, now, request, lethal)
         if intents[0] == "correction":
             rules.withdraw_declaration(scene, player)
             return None, False
@@ -2060,18 +2096,20 @@ def create_app(
         try:
             with turn_lock:
                 if order in {"attack", "fire_bolt"}:
-                    rules.declare(scene, player, order)
+                    rules.declare(scene, player, order, lethal=wants_blood(text))
                     result = None
                 else:
+                    quiet = narrates(scene)
                     if order == "dodge":
-                        rules.act(scene, player, f"said:{message_id}:dodge", "dodge")
-                    result = rules.act(scene, player, f"said:{message_id}:end", "end")
+                        rules.act(scene, player, f"said:{message_id}:dodge", "dodge", quiet=quiet)
+                    result = rules.act(scene, player, f"said:{message_id}:end", "end", quiet=quiet)
                 rules.said(scene, player, message_id, mark=True)
         except ValueError as error:
             return str(error), True
         notify_ws({"type": "refresh", "scene_id": scene_id})
         if result:
-            narrate_later(background, scene_id, scene, player, f"said-{message_id}", result["text"], now["foe_name"])
+            key = f"said-{message_id}"
+            narrate_later(background, scene_id, scene, player, key, result["facts"], now["foe"], result["text"])
             return None, True
         return ("Zarını at." if now["turn"] == player else f"Saldırın sıranı bekliyor. {turn_note(now)}"), True
 
@@ -2079,14 +2117,14 @@ def create_app(
         turn = rules["turn"]
         return f"Sıra: {table_names().get(turn, PLAYERS.get(turn, rules['foe_name']))}."
 
-    def open_fight(scene, scene_id, player, message_id, attack, foe, now, request):
+    def open_fight(scene, scene_id, player, message_id, attack, foe, now, request, lethal=False):
         """Savaşı oyuncunun kesin sözüyle, saldırdığı kişiye karşı başlatır."""
         if foe is None:
             return None, False
         story, _ = store.adventure.snapshot(scene)
         if story is None or not store.combat_status(scene, player).get(foe):
             return None, False
-        if foe == now["foe"] == DEFAULT_TARGET:
+        if foe == now["foe"] == DEFAULT_TARGET and foe not in (store.chapters.stage(scene).captives or {}):
             return None, False  # haydutla savaş bu sahnede bitti
         if attack not in now["spells"]:
             attack = "attack"
@@ -2100,6 +2138,7 @@ def create_app(
                     foe=foe,
                     declared={player: attack},
                     opening=fight_opening(scene, foe),
+                    lethal=(player,) if lethal else (),
                 )
                 store.rules.said(scene, player, message_id, mark=True)
         except ValueError as error:
@@ -2182,14 +2221,17 @@ def create_app(
         """Sözle ilan edilen saldırının zarı: hamle, karşılık ve sıra tek akışta çözülür."""
         scene, player = mechanics_scene(scene_id, request)
         with turn_lock:
-            foe = store.rules.projection(scene, player)["foe_name"]
+            foe = store.rules.projection(scene, player)["foe"]
             try:
-                result = store.rules.strike(scene, player, command.request_key)
+                result = store.rules.strike(scene, player, command.request_key, quiet=narrates(scene))
             except ValueError as error:
                 raise HTTPException(409, str(error)) from None
         background.add_task(index_memory)
         notify_ws({"type": "refresh", "scene_id": scene_id})
-        narrate_later(background, scene_id, scene, player, "strike-" + command.request_key, result["text"], foe)
+        # Eski kayıtların sonucunda "facts" yoktur.
+        facts = result.pop("facts", result["text"])
+        key = "strike-" + command.request_key
+        narrate_later(background, scene_id, scene, player, key, facts, foe, result["text"])
         return result
 
     @app.post("/api/scenes/{scene_id}/rules/skip")
@@ -2268,11 +2310,10 @@ def create_app(
                 raise HTTPException(409, str(error)) from None
             learned = {}
             if pending and pending.get("auto") and pending["player"] == player:
-                learned = store.goods.settle(
-                    scene, player, pending, bool(result.get("success")), (result.get("roll") or {}).get("die")
-                )
+                learned = settle_check(scene, player, pending, result)
         notify_ws({"type": "refresh", "scene_id": scene_id})
-        if narrated:
+        # İpucunun yazılı metni masaya işlendiyse DM ayrıca anlatmaz.
+        if narrated and not learned.get("told"):
             # Zar sonucu hemen döner; DM'in sonucu anlatan cümlesi arkadan gelir (tek ek çağrı).
             background.add_task(narrate_roll, scene_id, scene, player, pending, result, command.request_key, learned)
         return result
@@ -2290,6 +2331,7 @@ def create_app(
 
     def narrate_roll(scene_id, scene, player, check, result, request_key, learned):
         name = check.get("label") or check["ability"]
+        must = learned.pop("zorunlu", None)
         die = (result.get("roll") or {}).get("die")
         resolved = {
             "label": name,
@@ -2298,38 +2340,155 @@ def create_app(
             **learned,
         }
         said = f"{name} kontrolümün sonucu."
-        if not narrate_result(scene_id, scene, player, request_key, said, check, resolved_check=resolved):
+        if not narrate_result(scene_id, scene, player, request_key, said, check, must=must, resolved_check=resolved):
             # Model yoksa sonuç yine sahne diliyle söylenir; yanlış inanış doğrusuyla aynı kalıptadır, ele vermez.
             plain = "İstediğin gibi oluyor." if resolved["success"] else "Olmuyor; bu kez eline bir şey geçmiyor."
-            told = learned.get("gercek") or learned.get("inanc") or plain
+            told = learned.get("gercek") or learned.get("sonuc") or learned.get("inanc") or plain
             with turn_lock:
                 store.post_table_message(scene, "dm", "internal-rules:narrate:" + player + ":" + request_key, told)
                 if not resolved["success"]:
                     store.goods.believe(scene, player, check, told)
             notify_ws({"type": "refresh", "scene_id": scene_id})
 
-    def narrate_later(background, scene_id, scene, player, request_key, told, foe=None):
-        """Motorun çözdüğü hamleyi DM arkadan sahneye çevirir; zar ve sıra onu beklemez (tek model çağrısı)."""
-        if scene_id != "alley" or not narrate_rolls or decide in (None, local_dm, local_adventure_dm):
+    def narrates(scene):
+        """Çözülen hamleyi DM modeli mi anlatacak? Öyleyse motorun cümlesi yalnız yedektir."""
+        return (
+            scene.scene_id == "alley"
+            and narrate_rolls
+            and decide not in (None, local_dm, local_adventure_dm)
+            and store.adventure.snapshot(scene)[0] is not None
+        )
+
+    def narrate_later(background, scene_id, scene, player, request_key, told, foe=None, fallback=None):
+        """Motorun çözdüğü hamleyi DM arkadan sahneye çevirir; zar ve sıra onu beklemez (tek model çağrısı).
+
+        ``foe``: karşı taraftaki kişi. ``fallback``: DM susarsa masaya yazılacak cümle."""
+        if not told or not narrates(scene):
             return
         story, _ = store.adventure.snapshot(scene)
-        if story is None or not told:
-            return
         closing = bool(story.ending) and not closing_told(scene)
         if closing:
             request_key = "closing"
             told = told if story.ending_text in told else f"{told} {story.ending_text}"
-        standing = foe and f"{foe} yere düştü" not in told
-        said = f"{foe} ile dövüşteki hamlemin sonucu." if standing else "Hamlemin sonucu."
-        background.add_task(
-            narrate_result, scene_id, scene, player, request_key, said, resolved_action=told, closing=closing
-        )
+        name = foe and foe_stats(scene, foe)["name"]
+        standing = name and f"{name} yere düştü" not in told
+        said = f"{name} ile dövüşteki hamlemin sonucu." if standing else "Hamlemin sonucu."
+        note = foe_state(scene, foe, name) if foe else None
+
+        def narrate():
+            done = narrate_result(
+                scene_id, scene, player, request_key, said, resolved_action=told, closing=closing, foe_note=note
+            )
+            if not done and fallback:
+                with turn_lock:
+                    key = "internal-rules:narrate:" + player + ":" + request_key
+                    store.post_table_message(scene, "dm", key, fallback)
+                notify_ws({"type": "refresh", "scene_id": scene_id})
+
+        background.add_task(narrate)
+
+    def foe_state(scene, foe, name):
+        with store._transaction() as db:
+            row = store._load_scene(db, json.dumps(scene))
+            target = store._load_combat_target(db, scene, row, foe)
+            spared = foe in store.captives.down(db, scene)
+        return combat_prose.foe_note(scene, foe, name, target["hp"], target["checkpoint_hp"], spared=spared)
+
+    def settle_check(scene, player, check, result):
+        """Çözülen kontrolün konusuna düşen sonuç: ipucu, esir, pazarlık ya da eşya."""
+        success, topic = bool(result.get("success")), check.get("topic") or ""
+        if topic.startswith("clue:"):
+            return store.chapters.settle(scene, topic, success)
+        if topic.startswith(("wake:", "captive:")):
+            name = foe_stats(scene, topic.partition(":")[2])["name"]
+            return store.captives.settle(scene, topic, success, name)
+        return store.goods.settle(scene, player, check, success, (result.get("roll") or {}).get("die"))
+
+    def story_flow(scene, scene_id, player, message_id, text, background):
+        """Esirler ve açılıştan sonraki bölüm: (ekran notu, DM'in yerine cevap verildi mi)."""
+        if store.adventure.snapshot(scene)[0] is None or store.rules.fight_running(scene):
+            return None, False
+        if mentions(text, campaign.canon.names):
+            return None, False
+        stage = store.chapters.stage(scene, store.scene_audience(scene, player))
+        held = {npc: row for npc, row in (stage.captives or {}).items() if npc not in stage.absent}
+        if held:
+            entities = stage.place(scene_entities(scene, False, visitors=stage.guests))
+            own = [
+                line["text"]
+                for line in store.table_messages(scene, player)
+                if line["author"] == player and line["id"] < message_id and line["channel"] != "table"
+            ]
+            order = store.captives.order(text, entities, held, recent_target(own[-2:], entities))
+            if order:
+                return captive_order(scene, scene_id, player, message_id, text, order, background)
+        with turn_lock:
+            step = store.chapters.turn(scene, player, message_id, text)
+        if step is None:
+            return None, False
+        if step.get("check"):
+            skill, frame = step["check"]
+            return auto_offer(scene, player, skill, message_id, dc=PLAYER_DC, origin="player", frame=frame), False
+        background.add_task(index_memory)
+        return None, True
+
+    def captive_order(scene, scene_id, player, message_id, text, order, background):
+        what, npc = order
+        person = foe_stats(scene, npc)
+        name = person["name"]
+        if what in {"wake", "press"}:
+            friendly = store.memory.relationship_states(scene, player, (player,)).get(npc) in OPEN_MOODS
+            skill, frame = store.captives.frame(scene, npc, what, text, friendly=friendly)
+            return auto_offer(scene, player, skill, message_id, dc=PLAYER_DC, origin="player", frame=frame), False
+        with turn_lock:
+            if what == "kill":
+                store.finish_off(scene, player, f"internal-rules:finish:{message_id}", npc)
+                facts = f"{name} savunmasızdı; oyuncu işini bitirdi. {name} öldü."
+                prose = f"Karşı koyacak kimse yok. {name} son bir nefes veriyor ve kıpırdamaz oluyor."
+            elif what == "bind":
+                store.captives.tie(scene, npc, True)
+                facts = f"Oyuncu {person['object']} bağladı; düğüm sağlam."
+                prose = f"Düğüm sıkışıyor. {name} artık ellerini kullanamıyor."
+            else:
+                store.captives.tie(scene, npc, False)
+                leaves = npc in store.chapters.stage(scene).absent
+                facts = f"Oyuncu {person['object']} çözdü" + (
+                    "; o da çekip gitti." if leaves else "; o yerinde bekliyor."
+                )
+                prose = f"İp yere düşüyor. {name} " + (
+                    "bileklerini ovuşturup arkasına bakmadan uzaklaşıyor." if leaves else "olduğu yerde bekliyor."
+                )
+        if narrates(scene):
+            narrate_later(background, scene_id, scene, player, f"captive-{message_id}", facts, fallback=prose)
+        else:
+            store.post_table_message(scene, "dm", f"internal-rules:captive:{message_id}", prose)
+        background.add_task(index_memory)
+        return None, True
+
+    def retell(scene, player):
+        """Uzun aradan sonra açılan masaya "geçen bölümde" özeti; bir oturumda bir kez."""
+        last = recap.claim(store, scene)
+        told = recap.facts(store, scene) if last else []
+        if not told:
+            return
+        text = recap.plain(told)
+        if narrates(scene):
+            try:
+                turn = replace(build_turn(store, scene, player, "Geçen bölümü özetle."), recap=tuple(told))
+                text = decide(turn).narration
+            except (ModelUnavailable, ValueError, KeyError) as error:
+                LOG.info("recap_plain: %s", type(error).__name__)
+        with turn_lock:
+            store.post_table_message(scene, "dm", f"internal-recap:{last}", text)
+        notify_ws({"type": "refresh", "scene_id": "alley"})
 
     def closing_told(scene):
         return any(store.has_table_reply(scene, f"internal-rules:narrate:{seat}:closing") for seat in roster)
 
-    def narrate_result(scene_id, scene, player, request_key, said, check=None, **resolved) -> bool:
-        """DM sonucu anlattıysa (ya da daha önce anlatmışsa) True."""
+    def narrate_result(scene_id, scene, player, request_key, said, check=None, must=None, **resolved) -> bool:
+        """DM sonucu anlattıysa (ya da daha önce anlatmışsa) True.
+
+        ``must``: [cümle, kalıp]; anlatıda kalıp geçmiyorsa cümle sonuna eklenir."""
         if store.has_table_reply(scene, "internal-rules:narrate:" + player + ":" + request_key):
             return True
         try:
@@ -2350,6 +2509,8 @@ def create_app(
             return False
         if getattr(decision, "fallback", False) or not decision.narration:
             return False
+        if must and not re.search(rf"\b(?:{must[1]})", words(decision.narration)):
+            decision = replace(decision, narration=f"{decision.narration.rstrip()} {must[0]}")
         with turn_lock:
             store.post_table_message(
                 scene, "dm", "internal-rules:narrate:" + player + ":" + request_key, decision.narration

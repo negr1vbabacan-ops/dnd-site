@@ -5,12 +5,15 @@ from dataclasses import dataclass, replace
 from time import perf_counter
 
 from adventure import StoryState
+from chapter_book import load_chapters
+from chapters import Stage
 from combat_intent import fight_target
 from d20_odds import AttackOdds
 from memory_store import EntityRef, MemoryRecord, matches, terms
 from npc_profiles import SHIFTS, detect_shift, is_extra, load_profiles, moods, resolve_shift, scene_cast
 from openings import load_openings, opening_for
 from player_intent import (
+    LOCALS,
     VISITORS,
     Entity,
     Intent,
@@ -22,6 +25,7 @@ from player_intent import (
     visitor_for,
     with_context_target,
 )
+from recap import plain
 from reflex import words
 from roll_intent import RollRequest
 from roll_intent import detect as detect_roll
@@ -90,21 +94,33 @@ class TurnContext:
     extra_target: bool = False
     #: Bu masada geçide yolu düşen özgün kişi (player_intent.VISITORS).
     visitor: Entity | None = None
+    #: Sahnenin bugünkü hâli: yer, konuklar, geride kalanlar, esirler (chapters.Stage).
+    stage: Stage = Stage()
+    #: Çözülen vuruştan sonra rakibin hâli ve derdi (combat_prose.foe_note).
+    foe_note: str | None = None
+    #: Doluysa bu çağrı oturum özetidir: yalnız bu olgular anlatılır (recap.facts).
+    recap: tuple[str, ...] = ()
 
     def entities(self, *, similar_name_fixture=False):
         entities = scene_entities(
             self.scene,
             self.target_fallen,
             similar_name_fixture=similar_name_fixture,
-            visitors=(self.visitor,) if self.visitor else (),
+            visitors=self.stage.guests or ((self.visitor,) if self.visitor else ()),
         )
+        entities = self.stage.place(entities)
         known = self.fallen_npcs if self.known_fallen_npcs is None else self.known_fallen_npcs
         return tuple(
             replace(entity, state="yerde, konuşamaz ve eylem yapamaz" if entity.id in known else "sahnede değil")
-            if entity.id in self.fallen_npcs
+            if entity.id in self.fallen_npcs and entity.id not in self.unconscious
             else entity
             for entity in entities
         )
+
+    @property
+    def unconscious(self) -> frozenset:
+        """Yerde ama hayatta: baygın yatanlar."""
+        return frozenset(npc for npc, held in (self.stage.captives or {}).items() if held["down"]) - self.stage.absent
 
     @property
     def intent(self) -> Intent:
@@ -193,8 +209,10 @@ def build_turn(
     history = store.table_messages(scene, player)
     health = store.combat_status(scene, player)
     adventure, _ = store.adventure.snapshot(scene)
-    visitor = visitor_for(scene) if adventure is not None else None
-    entities = scene_entities(scene, state["hp"] == 0, visitors=(visitor,) if visitor else ())
+    audience = store.scene_audience(scene, player)
+    stage = store.chapters.stage(scene, audience)
+    visitor = visitor_for(scene) if adventure is not None and not stage.there else None
+    entities = stage.place(scene_entities(scene, state["hp"] == 0, visitors=stage.guests))
     channel_lines = [entry for entry in history if entry["id"] != current_message_id]
     own_lines = [
         entry["text"]
@@ -218,9 +236,12 @@ def build_turn(
             previous_attacks[(target, event["actor"])] = event.get(
                 "reaction", "fallen" if event["hp"] == 0 else ("wounded" if event["hit"] else "defensive")
             )
-    audience = store.scene_audience(scene, player)
+    held = stage.captives or {}
+    for npc in held:  # ayılan esirin "yere düştü" kaydı eskidir
+        if not held[npc]["down"]:
+            previous_attacks = {key: reaction for key, reaction in previous_attacks.items() if key[0] != npc}
     fallen = tuple(target for target, hp in health.items() if hp == 0)
-    known = store.known_deaths(scene, audience)
+    known = (store.known_deaths(scene, audience) | {npc for npc in held if held[npc]["down"]}) - stage.absent
     people = [
         entity
         for entity in entities
@@ -348,6 +369,7 @@ def build_turn(
         if adventure is not None
         else None,
         visitor=visitor,
+        stage=stage,
         world_minute=store.world.minute(scene) if adventure is not None else None,
         combat=rules.get("combat", False),
         foe=rules["foe"] if rules.get("combat") else None,
@@ -413,9 +435,12 @@ VISITOR_FIGHTS = {
 }
 
 
+LOCAL_FIGHTS = {person["id"]: person["fight"] for book in load_chapters().values() for person in book["people"]}
+
+
 def fight_opening(scene, foe: str) -> str:
     """Savaş açılırken okunan cümle: rakip, bu masanın kişilerinden biri ya da yolcu."""
-    return (opening_for(scene)["fight"] | VISITOR_FIGHTS)[foe]
+    return (opening_for(scene)["fight"] | VISITOR_FIGHTS | LOCAL_FIGHTS)[foe]
 
 
 def local_dm(turn: TurnContext) -> Decision:
@@ -428,6 +453,8 @@ def local_dm(turn: TurnContext) -> Decision:
         target = next(entity for entity in turn.entities() if entity.id == intent.target_id)
         if turn.known_fallen_npcs is not None and target.id not in turn.known_fallen_npcs:
             return Decision(f"{target.name} burada yok. Sana karşılık veren olmuyor.")
+        if target.id in turn.unconscious:
+            return Decision(f"{target.name} baygın yatıyor. Göğsü inip kalkıyor ama seni duymuyor.")
         return Decision(f"{target.name} yerde hareketsiz. Sana karşılık vermiyor.")
     if turn.unverified_recall(intent):
         target = next(entity for entity in turn.entities() if entity.id == intent.target_id)
@@ -439,6 +466,8 @@ def local_dm(turn: TurnContext) -> Decision:
         )
     if intent.attack and turn.combat and intent.target_id == turn.foe:
         return Decision(fight_opening(turn.scene, turn.foe))
+    if turn.stage.chapter:
+        return Decision(turn.stage.chapter["idle"])
     if turn.target_fallen:
         return Decision(opening_for(turn.scene)["enemy_down"])
     if turn.scene.scene_id == "secret":
@@ -458,6 +487,8 @@ def local_adventure_dm(turn):
         if step == "extract" and turn.adventure.signal and turn.adventure.secure:
             risk = "safe"
         return Decision(narration, adventure_move=(step, risk, False))
+    if turn.recap:
+        return Decision(plain(list(turn.recap)), fallback=True)
     if turn.adventure and turn.intent.kind == "question" and not turn.adventure.ending:
         return Decision(opening_for(turn.scene)["question"])
     return local_dm(turn)
@@ -470,7 +501,7 @@ NPC_REACTIONS |= {
         "wounded": f"{visitor.name} sendeleyip geriye çekiliyor, yardım çağırıyor.",
         "fallen": f"{visitor.name} yere çöküp hareketsiz kalıyor.",
     }
-    for visitor in VISITORS
+    for visitor in (*VISITORS, *(person for people in LOCALS.values() for person in people))
 }
 
 

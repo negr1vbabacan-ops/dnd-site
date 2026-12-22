@@ -1,0 +1,129 @@
+"""Dövüşün kısa kaydı: aynı sonuç her seferinde başka bir cümleyle, rakibin ağzı ve silahıyla söylenir.
+
+Sonucu ``rules_room`` belirler; burada yalnız sözü seçilir. Seçim olayın sıra numarasına bağlıdır, zar harcamaz ve
+aynı kayıt her okunuşta aynı cümleyi verir. DM modeli sonucu kendisi anlatacaksa bu cümleler yalnız yedektir;
+modele giden kayıt (``text``) kuru ve kesin kalır.
+"""
+
+import json
+from functools import lru_cache
+from pathlib import Path
+
+from openings import opening_id
+from player_intent import DEFAULT_TARGET
+
+HIT = (
+    "Darbe {o} omzundan yakalıyor; nefesi kesiliyor.",
+    "{f} gardını bir an geç kaldırıyor ve darbe böğrüne oturuyor.",
+    "Savunmanın altından geçen darbe {o} bir adım geri atıyor.",
+    "{f} darbeyi koluyla karşılıyor, kolu yanına düşüyor.",
+)
+CRIT = (
+    "Darbe tam boşluğu buluyor: {f} iki büklüm oluyor, silahını elinde zor tutuyor.",
+    "{f} geleni hiç görmüyor. Darbe {o} yerinden savuruyor.",
+)
+MISS = (
+    "{f} son anda yana kayıyor; darbe havayı biçiyor.",
+    "Darbe {f} için bir karış eksik kalıyor.",
+    "{f} hamleyi okuyor ve gardıyla kenara itiyor.",
+    "Ayak kayıyor, darbe hedefin yanından geçip gidiyor.",
+)
+FIRE_HIT = (
+    "Ateş oku {o} göğsünden vuruyor; yanık kumaş kokusu yükseliyor.",
+    "Alev göğsünde patlıyor; {f} kıvılcımları silkeleyip geriliyor.",
+)
+FIRE_MISS = (
+    "Ateş oku {o} kıl payı geçip karanlıkta sönüyor.",
+    "{f} eğiliyor; alev arkasındaki taşa çarpıp dağılıyor.",
+)
+BLOODIED = "{f} artık ayakta zor duruyor."
+DOWN = (
+    "{f} dizlerinin üstüne çöküyor, sonra yüzüstü kapanıyor. Göğsü inip kalkıyor: baygın, ama yaşıyor.",
+    "Son darbeyle {f} olduğu yere yığılıyor. Kıpırdamıyor; yine de nefesi duyuluyor.",
+)
+DEAD = (
+    "{f} yere düşüyor ve bir daha kıpırdamıyor.",
+    "{f} bir adım daha atmak istiyor, atamıyor. Yere düştüğünde artık nefes almıyor.",
+)
+FOE_HIT = (
+    "{f} açığı görüyor: {w} {p} karakterini buluyor.",
+    "{f} aradaki boşluğa dalıyor; {w} savunmayı yarıp {p} karakterini yaralıyor.",
+    "Sahte bir hamle, ardından gerçeği. {f} {p} karakterini kanatıyor.",
+)
+FOE_MISS = (
+    "{f} {p} karakterine savuruyor ama {w} boşluğu biçiyor.",
+    "{f} atılıyor; {p} karakterinin durduğu yerde artık kimse yok.",
+    "{w} {p} karakterinin yanından ıslık çalarak geçiyor.",
+)
+CLOSER = (
+    "{f} gözünü ayırmadan aradaki yeri kapatıyor.",
+    "{f} yan yan ilerliyor, her adımda biraz daha yakın.",
+)
+
+
+@lru_cache(maxsize=1)
+def fight_lines() -> dict[str, dict]:
+    path = Path(__file__).parent / "WORLDS" / "vaelthar" / "FIGHT_LINES.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _pick(options, turn):
+    return options[turn % len(options)]
+
+
+def _upper(text):
+    return ("İ" if text[:1] == "i" else text[:1].upper()) + text[1:]
+
+
+def _own(scene, foe_id, key, turn):
+    """Rakibin kendi ağzından bir söz; her darbede konuşmaz. Dövüşmek istemeyen kişiler susar."""
+    if foe_id != DEFAULT_TARGET or turn % 2:
+        return ""
+    lines = fight_lines()[opening_id(scene)][key]
+    return f" “{_pick(lines, turn // 2)}”"
+
+
+def player_blow(scene, foe_id, foe, turn, *, hit, critical, hp, was, top, spell=False) -> str:
+    """Oyuncunun vuruşu. ``hp``/``was``: rakibin sonraki ve önceki canı, ``top``: tam canı."""
+    if hit and hp > 0:
+        options = CRIT if critical else FIRE_HIT if spell else HIT
+    else:
+        options = FIRE_MISS if spell else MISS
+    text = _pick(options, turn).format(f=foe["name"], o=foe["object"])
+    if hit and 2 * hp <= top < 2 * was:
+        cry = f" “{fight_lines()[opening_id(scene)]['bloodied']}”" if foe_id == DEFAULT_TARGET else ""
+        return _upper(f"{text} {BLOODIED.format(f=foe['name'])}{cry}")
+    return _upper(text + _own(scene, foe_id, "hurt" if hit else "missed", turn))
+
+
+def fallen(foe, turn, *, spared) -> str:
+    return _pick(DOWN if spared else DEAD, turn).format(f=foe["name"])
+
+
+def foe_blow(scene, foe_id, foe, name, turn, *, hit) -> str:
+    weapon = fight_lines()[opening_id(scene)]["weapon"] if foe_id == DEFAULT_TARGET else "darbesi"
+    text = _pick(FOE_HIT if hit else FOE_MISS, turn).format(f=foe["name"], p=name, w=weapon)
+    return _upper(text) + _own(scene, foe_id, "strikes", turn)
+
+
+def closing_in(foe, turn) -> str:
+    return _pick(CLOSER, turn).format(f=foe["name"])
+
+
+def foe_note(scene, foe_id, name, hp, top, *, spared=False) -> str:
+    """DM'e: rakip şu an ne hâlde, ne istiyor. Söz uydururken sahneden kopmasın."""
+    if spared:
+        return (
+            f"{name} baygın yatıyor ama yaşıyor: öldü deme, konuşturma. Son cümlede nefes aldığı görülsün; ne "
+            "yapılacağına oyuncular karar verir."
+        )
+    if not hp:
+        return f"{name} öldü; konuşturma."
+    state = "zor ayakta duruyor" if 2 * hp <= top else "yaralı ama ayakta" if hp < top else "yara almadı"
+    if foe_id != DEFAULT_TARGET:
+        return f"{name} {state}; bu dövüşü istemiyor, yalnız kendini koruyor."
+    return (
+        f"{name} {state}. Derdi: {fight_lines()[opening_id(scene)]['stake']}. Konuşursa tek, kısa, bu darbeye verilmiş "
+        "bir söz söylesin: acı, öfke, korku ya da pazarlık. Genel tehdit ve sahneyle ilgisiz laf etmesin; dövüşte "
+        "daha önce söylediğini yinelemesin."
+    )

@@ -1,0 +1,50 @@
+{
+ "karanlik-gecit": {
+  "stake": "faturasını ıslatmadan geçitten çıkmak; dövüşü kazanmak değil, yolun açılmasını istiyor",
+  "weapon": "kısa kılıcı",
+  "hurt": ["Bu da ceza hanene yazıldı!", "Kolum… Bunun bedeli ayrıca ödenecek!"],
+  "missed": ["Eksik vuruş, eksik ödeme.", "Denetçiye el kalkmaz!"],
+  "bloodied": "Yeter! Faturayı alın demiyorum, yalnız yoldan çekilin!",
+  "strikes": ["Geçiş ücreti bu!", "Usul böyle!"]
+ },
+ "buz-iskelesi": {
+  "stake": "kızağındaki yükü batırmadan karaya çıkmak; tahtanın kırılmasından sizden çok korkuyor",
+  "weapon": "uzun bıçağı",
+  "hurt": ["Sessiz! Buz duyacak!", "Demir Kont kanamaz… kanamaz dedim!"],
+  "missed": ["Tahtaya basma, ikimiz de gideriz!", "Yavaş. Buz ince, sen ağırsın."],
+  "bloodied": "Tamam, tamam! Yükün yarısı… yarısı sizin olsun!",
+  "strikes": ["Kızaktan uzak dur!", "Geri bas, geri!"]
+ },
+ "kok-kapisi": {
+  "stake": "oyuktaki postları kimse görmeden alıp gitmek",
+  "weapon": "yüzme bıçağı",
+  "hurt": ["Sen de iz bırakıyorsun.", "Derin değil."],
+  "missed": ["Gürültücüsün.", "Orman seni duydu."],
+  "bloodied": "Bırak gideyim. Beni hiç görmedin.",
+  "strikes": ["Sus artık.", "Geri dur."]
+ },
+ "kirik-mercek": {
+  "stake": "ışık dolaplara değmeden aradığını alıp çıkmak",
+  "weapon": "ince bıçağı",
+  "hurt": ["Bu ceket yeniydi, ne kaba bir davranış!", "Ah! Elin sertmiş, iltifat olarak söylüyorum."],
+  "missed": ["Yakındı, gerçekten, tebrik ederim.", "Arşivde sessiz olunur, bilmez misin?"],
+  "bloodied": "Peki, peki, anlaşıldı! Medeni insanlar gibi konuşabilir miyiz?",
+  "strikes": ["Affedersin, acelem var!", "Kişisel algılama, lütfen!"]
+ },
+ "yanan-rihtim": {
+  "stake": "sandığı gemi açılmadan kayığa indirmek; ateş yaklaştıkça sabrı azalıyor",
+  "weapon": "palası",
+  "hurt": ["Güzel. Çok güzel. Bir daha yapma.", "Kadifeyi kanattın, dostum."],
+  "missed": ["Ağır ol. Gece uzun.", "Deniz böyle savrulanı sever."],
+  "bloodied": "Sandığı bana bırak, geceyi sana bırakayım. İki kez söylemem… iki kez söyledim bile.",
+  "strikes": ["Bu selamım olsun.", "Nazikçe uyarmıştım."]
+ },
+ "kul-firtinasi": {
+  "stake": "fırtına gelmeden molozun altındaki metali çıkarmak",
+  "weapon": "demir çubuğu",
+  "hurt": ["Dur, dur, sen… geri dur!", "Bir şey yok, ben… bir şey yok!"],
+  "missed": ["Kül geliyor, görmüyor… çekil!", "Vaktim yok, senin de… yok işte!"],
+  "bloodied": "Tamam! Metal kalsın, ben… kapıyı kapatmayın, yeter!",
+  "strikes": ["Çekil dedim, yoksa…", "Benim o! Ben buldum, ben…"]
+ }
+}

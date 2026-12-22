@@ -146,6 +146,11 @@ def _context_blob(turn) -> str:
         value = getattr(turn, field, None)
         if value:
             parts.append(json.dumps(value, ensure_ascii=False, default=str))
+    for field in ("resolved_check", "resolved_action", "foe_note", "recap"):
+        if value := getattr(turn, field, None):
+            parts.append(json.dumps(value, ensure_ascii=False, default=str))
+    if chapter := getattr(getattr(turn, "stage", None), "chapter", None):
+        parts.append(json.dumps(chapter, ensure_ascii=False))
     if getattr(turn, "scene", None) is not None:
         opening = opening_for(turn.scene)
         parts += [opening["title"], opening["place"], opening["summary"]]

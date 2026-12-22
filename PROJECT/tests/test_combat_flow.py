@@ -75,7 +75,7 @@ class FlowTests(TableCase):
         self.assertEqual(result["roll"]["die"], 17)
         self.assertEqual(result["roll"]["total"], 17 + result["roll"]["modifier"])
         self.assertNotIn("dc", result["roll"])  # hedefin zırhı oyuncuya gitmez
-        self.assertIn("Hamle isabet etti.", result["text"])
+        self.assertNotIn("Hamle isabet etti", result["text"])  # kuru kayıt masaya gitmez
         self.assertIn("Selma", result["text"])  # karşılık aynı akışta
         after = self.rules()
         self.assertEqual((after["turn"], after["round"], after["strike"]), ("onur", before["round"] + 1, False))
@@ -182,7 +182,8 @@ def test_the_model_narrates_the_resolved_exchange_once_and_after_the_roll(tmp_pa
             store.rules.act(scene_for("alley"), "guest", "pass", "end")
         result = host.post(BASE + "/rules/strike", json={"request_key": "s"}).json()
         assert len(contexts) == 1
-        assert contexts[0]["resolved_action"] == result["text"]
+        assert contexts[0]["resolved_action"].startswith("Hamle isabet etti.") and "facts" not in result
+        assert "Selma" in contexts[0]["rakip"]
         assert "combat_scope" not in contexts[0]
         assert lines(host)[-1].startswith("Selma omzunu tutup")
         host.post(BASE + "/rules/strike", json={"request_key": "s"}).raise_for_status()
