@@ -1535,9 +1535,9 @@ body:has(#table:not([hidden])) .build-info { display: none; }
 #character-sheet { margin: 4px 0 12px; }
 #more-panels .panel-content form { display: grid; gap: 4px; }
 .journal form { margin-top: 10px; }
-#character-stats, #inventory-items { display: grid; grid-template-columns: minmax(0, 9rem) minmax(0, 1fr); gap: 0 12px; margin: 8px 0 0; font-size: 14px; line-height: 1.4; }
-:is(#character-stats, #inventory-items) :is(dt, dd) { margin: 0; padding: 7px 0; border-bottom: 1px solid #2A231E; font-size: 14px; text-align: left; }
-:is(#character-stats, #inventory-items) dt { color: var(--on-surface-variant); }
+#character-stats { display: grid; grid-template-columns: minmax(0, 9rem) minmax(0, 1fr); gap: 0 12px; margin: 8px 0 0; font-size: 14px; line-height: 1.4; }
+#character-stats :is(dt, dd) { margin: 0; padding: 7px 0; border-bottom: 1px solid #2A231E; font-size: 14px; text-align: left; }
+#character-stats dt { color: var(--on-surface-variant); }
 .summary-list dd { font-size: 16px; line-height: 1.45; }
 #party .party-member strong { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 

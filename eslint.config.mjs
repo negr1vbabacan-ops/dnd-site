@@ -7,7 +7,7 @@ import globals from "globals";
 // Betikler birbirinin global'ini kullanır (room.html sırasıyla yüklenir).
 const shared = Object.fromEntries(
   ["roomVoice", "roomMic", "roomDice", "roomProse", "roomJournal", "roomLobby", "roomCreator", "roomCreatorData",
-   "roomData", "roomSurvey", "roomWorlds", "roomReference", "roomDm"].map((n) => [n, "readonly"]),
+   "roomData", "roomSurvey", "roomWorlds", "roomReference", "roomDm", "roomFoe", "roomPack"].map((n) => [n, "readonly"]),
 );
 
 export default [

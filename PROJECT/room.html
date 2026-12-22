@@ -6,6 +6,7 @@
   <title>Vaelthar · Oyun Masası</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/room.css">
+  <link rel="stylesheet" href="/room-pack.css">
   <script defer src="/room-mic.js"></script>
   <script defer src="/room-voice.js"></script>
   <script defer src="/room-journal.js"></script>
@@ -19,6 +20,8 @@
   <script defer src="/room-survey.js"></script>
   <script defer src="/room-worlds.js"></script>
   <script defer src="/room-data.js"></script>
+  <script defer src="/room-foe.js"></script>
+  <script defer src="/room-pack.js"></script>
   <script defer src="/room.js"></script>
 </head>
 <body>
@@ -540,7 +543,7 @@
           <details id="inventory" hidden>
             <summary>Envanter</summary>
             <div class="panel-content">
-              <dl id="inventory-items"></dl>
+              <div id="inventory-items" class="pack"></div>
             </div>
           </details>
 
@@ -674,6 +677,7 @@
             <p class="scene-label" id="role"></p>
             <h2 id="scene-title"></h2>
             <p id="scene-land" class="scene-land" hidden></p>
+            <div id="foe-bar" class="foe-bar" hidden></div>
             <p class="mono" id="hp" hidden></p>
             <p class="mono" id="world-clock" hidden></p>
           </section>

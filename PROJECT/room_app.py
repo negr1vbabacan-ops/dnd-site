@@ -992,6 +992,18 @@ def create_app(
             ROOT / "room-worlds.js", media_type="text/javascript", headers={"Cache-Control": "no-store"}
         )
 
+    @app.get("/room-foe.js")
+    def foe_js():
+        return FileResponse(ROOT / "room-foe.js", media_type="text/javascript", headers={"Cache-Control": "no-store"})
+
+    @app.get("/room-pack.js")
+    def pack_js():
+        return FileResponse(ROOT / "room-pack.js", media_type="text/javascript", headers={"Cache-Control": "no-store"})
+
+    @app.get("/room-pack.css")
+    def pack_css():
+        return FileResponse(ROOT / "room-pack.css", media_type="text/css", headers={"Cache-Control": "no-store"})
+
     @app.get("/room-lobby.js")
     def lobby_code_js():
         return FileResponse(ROOT / "room-lobby.js", media_type="text/javascript", headers={"Cache-Control": "no-store"})
