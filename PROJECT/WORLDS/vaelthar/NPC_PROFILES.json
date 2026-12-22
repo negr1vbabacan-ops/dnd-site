@@ -1,6 +1,7 @@
 {
   "guard_selma": {
     "tier": "tanidik",
+    "gender": "female",
     "voice_preset": "human",
     "voice_provider": "gemini",
     "voice_name": "Kore",
@@ -26,9 +27,10 @@
   },
   "companion_darius": {
     "tier": "tanidik",
+    "gender": "male",
     "voice_preset": "human",
     "voice_provider": "gemini",
-    "voice_name": "Sulafat",
+    "voice_name": "Algenib",
     "fish_voice": "https://api.fish.audio/model/8ee27f84226c4a15881fa68e7b9a2b2a",
     "delivery": {
       "rate": -9,
@@ -51,9 +53,10 @@
   },
   "opponent_bandit": {
     "tier": "tanidik",
+    "gender": "male",
     "voice_preset": "human",
-    "voice_provider": "fish",
-    "voice_name": "human",
+    "voice_provider": "gemini",
+    "voice_name": "Alnilam",
     "fish_voice": "https://api.fish.audio/model/ca5f4f4492b041c7814d5cc93f314f11",
     "delivery": {
       "rate": -3,
@@ -76,10 +79,11 @@
   },
   "worker_mill": {
     "tier": "figuran",
+    "gender": "male",
     "voice_preset": "human",
-    "voice_provider": "fish",
-    "voice_name": "human",
-    "fish_voice": "https://api.fish.audio/model/bebebe57128a4a9b956ad00be07c8f7a",
+    "voice_provider": "gemini",
+    "voice_name": "Sadachbia",
+    "fish_voice": "https://api.fish.audio/model/8257f4d6d6334d9bb1603bfcd815e707",
     "delivery": {
       "rate": 11,
       "pitch": 12,
@@ -102,9 +106,10 @@
   "npc_severin_vask": {
     "name": "Severin Vask",
     "visibility": "player",
+    "gender": "male",
     "voice_preset": "human",
     "voice_provider": "gemini",
-    "voice_name": "Gacrux",
+    "voice_name": "Sadaltager",
     "delivery": {
       "rate": -6,
       "pitch": -4,

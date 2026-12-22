@@ -39,7 +39,7 @@ async function room(occupied=false) {
     async fetch(path,options) {
       if (path === "/api/seat-live") return {ok:true,json:async()=>({occupied})};
       if (path.endsWith("/table")) {
-        turns.push({key:JSON.parse(options.body).request_key,seat:options.headers["X-Vaelthar-Seat"]});
+        turns.push({key:JSON.parse(options.body).request_key,text:JSON.parse(options.body).text,seat:options.headers["X-Vaelthar-Seat"]});
         if (turns.length===1) return new Promise((_,reject)=>{
           options.signal?.addEventListener("abort",()=>reject(new Error("timeout")));
         });
@@ -86,7 +86,6 @@ test("stalled turn unlocks, retries once with the same key and original seat", a
   const r=await room();
   const submit=()=>r.events["room-mic-final"]({detail:"Test"});
   submit();
-  submit();
   assert.equal(r.turns.length,1);
   r.timers.get(95000)();
   await flush();
@@ -96,6 +95,20 @@ test("stalled turn unlocks, retries once with the same key and original seat", a
   assert.equal(r.turns.length,2);
   assert.equal(r.turns[0].seat,"A/onur");
   assert.equal(r.turns[0].key,r.turns[1].key);
+});
+
+test("DM meşgulken söylenen cümleler kaybolmaz, tek hamle olarak sırayla gider", async()=>{
+  const r=await room();
+  const say=text=>r.events["room-mic-final"]({detail:text});
+  say("Bir.");                       // ilk tur bu sahte sunucuda zaman aşımına kadar bekler
+  r.timers.get(95000)();
+  await flush();
+  say("Bir.");                       // yeniden deneme: DM yanıtı yolda
+  say("İki.");
+  say("Üç.");
+  assert.equal(r.turns.length,2,"DM meşgulken yeni istek çıkmaz");
+  await flush(); await flush();
+  assert.deepEqual(r.turns.map(turn=>turn.text),["Bir.","Bir.","İki. Üç."]);
 });
 
 test("4409 reports duplicate seat and suppresses background reconnect", async()=>{
