@@ -1596,7 +1596,7 @@ def create_app(
             if story is not None:
                 projection["adventure"] = story.public(opening_for(scene))
                 if chapter:
-                    projection["title"], projection["place"] = chapter["title"], chapter["place"]
+                    projection.update({key: chapter[key] for key in ("title", "place", "art")})
                     projection["adventure"]["message"] = chapter["message"]
                 projection["adventure"]["world_minute"] = store.world.minute(scene)
                 if pending and pending["player"] == player:

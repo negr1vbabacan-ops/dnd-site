@@ -2,6 +2,7 @@
  "karanlik-gecit": {
   "title": "Susan Çan",
   "place": "Korvath kapısı",
+    "art": "korvath",
   "summary": "Korvath'ın yol kapısı: ıslak taş kemer, geçiş ücretinin yazıldığı küçük kulübe ve üstünde kapı çanı. Gece yarısı üçüncü çan çalınca kapı yarım saat ücretsiz açılır.",
   "to": "korvath|kent|sehir|sehr|kapiya",
   "hook": {

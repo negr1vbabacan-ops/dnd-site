@@ -472,6 +472,13 @@ def test_a_bound_foe_can_be_searched_awake_but_not_from_far_away(tmp_path):
         assert loot(table) == (["Kemik düdük"] if bound else [])
 
 
+def test_the_screen_shows_the_new_place(table):
+    table.finish_opening()
+    assert "art" not in table.view()
+    table.go("Kente gidiyoruz.")
+    assert (table.view()["place"], table.view()["art"]) == ("Korvath kapısı", "korvath")
+
+
 def test_the_dm_hears_the_new_place_and_not_the_secret(tmp_path):
     table = Table(tmp_path)
     table.finish_opening()

@@ -200,6 +200,7 @@ class Chapters:
         return {
             "title": chapter["title"],
             "place": chapter["place"],
+            "art": book_for(scene).get("art"),
             "message": chapter["ending"] or chapter["problem"],
             "closed": bool(chapter["ending"]),
         }
