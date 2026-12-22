@@ -1,5 +1,16 @@
 # Değişiklik kaydı
 
+## 2026-12-22 · DM gerçek modelle oynandı, masada çıkan kusurlar kapatıldı
+
+- **Araç:** `tools/live_play.py` gerçek uçlar üzerinden, gerçek DM modeliyle oynar; DM metnini, zarı, süreyi, ret nedenini yazar. Hazır sözler `tools/play_scripts/`.
+- **Mahsur kişi konuşur** (`WORLDS/vaelthar/STRANDED.json`): altı açılışın her birinde adı, sesi ve derdi olan biri; seslenince sözle cevap verir.
+- **Kurtarma tıkanmaz:** "ipe asılıp yolcuyu çekiyorum" macera hamlesi sayılır; yol açık değilse önce yolu açmayı dener. Yeni bedensel deneme yeni zar ister.
+- **NPC kendini tekrarlamaz:** daha önce söylenmiş söz bir kez yeniden istenir, yine gelirse yinelenen cümle atılır. Kişinin yalanı ve ele veren hareketi modele yalnız oyuncu üstüne gidince verilir.
+- **Alışveriş işler:** satıcı somut bir mal ve fiyat söyler, "alıyorum" onu alır.
+- "Altın" gibi sıradan sözcükler artık lore sorusu sayılmıyor; "Baldomar! …" sesleniştir; "burada kimler var" sahnedeki kişileri adıyla sayar; yerdeki rakibe vurma sözü cevap alır; otomatik zar satırları hikâyeye karışmaz.
+- **Gemini yoğunsa** aynı ücretsiz anahtarla ikinci model (`gemini-3.8-flash`, günde yaklaşık 20 istek) cevap verir. Groq ve OpenRouter ayarına dokunulmadı.
+- Test: `test_turn_notes.py`, `test_dm_chain.py`.
+
 ## 2026-12-22 · Her campaign dünyanın başka köşesinde açılır, kayıtlı dünyalar listelenir
 
 - **Altı açılış** (`PROJECT/WORLDS/vaelthar/OPENINGS.json`, `openings.py`): Karanlık Geçit (Veradan), Buz İskelesi (Skarvheim), Kök Kapısı (Caerwen), Kırık Mercek (Asterion), Yanan Rıhtım (Mirzahar), Kül Fırtınası (Drael). Gezgin satıcı Baldomar altı bölgede de tezgâh açar. Her birinin giriş metni, üç NPC'si, rakibi, bond'ları, görseli ve sonuç metinleri ayrı; kural motoru ortak.
