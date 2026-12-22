@@ -1,5 +1,11 @@
 # Değişiklik kaydı
 
+## 2026-12-22 · Sunucu kapanınca oyun artık kaybolmaz
+
+- **Kök neden:** `tools/rehearsal_launcher.py` oyun veritabanını her açılışta yeni bir geçici klasörde kuruyordu; pencere kapanınca oda ve kampanya siliniyordu.
+- Kayıt artık `KAYITLAR/oyun.sqlite` içinde kalır (git dışı). Her açılışta önce `KAYITLAR/yedekler/` içine doğrulanmış yedek alınır; bozuk kayıtla oyun açılmaz, dosyaya dokunulmaz. `--check` yalıtılmış kalır.
+- Aynı tarayıcı, aynı adresten masaya kaldığı yerden döner. Bilgisayarın ağ adresi değişirse tarayıcı masayı tanımaz; kayıt durur.
+
 ## 2026-12-22 · Groq yedeği çalışır hâle geldi
 
 - Groq isteği oyunun kendi adını taşır (`User-Agent: Vaelthar`; kullanıcı onayı). Önceki 403, Python'un varsayılan istemci adınaydı. Yeni bir 403 yine aşılmaz.

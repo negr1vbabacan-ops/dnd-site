@@ -31,6 +31,10 @@ PUBLIC_CA = TLS_DIR.parent / "Vaelthar-Playtest-CA.cer"
 #: Olcum kaydi proje altinda kalir; her acilis ayni dosyaya oturum ayiraciyla eklenir.
 LOG_DIR = ROOT / "PLAYTEST_LOGS"
 LOG_NAME = "events.jsonl"
+#: Oyun kaydi kalicidir: sunucu kapanip acilinca odalar ve kampanya kaldigi yerden surer.
+#: Klasor git disidir; her acilista once dogrulanmis bir yedek alinir.
+SAVE_DB = ROOT / "KAYITLAR" / "oyun.sqlite"
+SAVE_BACKUPS = "yedekler"
 PORT = 8765
 CA_DAYS = 90
 SERVER_DAYS = 30
@@ -178,6 +182,22 @@ def detect_lan_ip() -> str:
             return sock.getsockname()[0]
         except OSError:
             return socket.gethostbyname(socket.gethostname())
+
+
+def open_save(path=None) -> Path:
+    """Kalici oyun kaydinin yolu; kayit varsa once yedegi alinir. Bozuk kayitla oyun acilmaz."""
+    path = Path(path or SAVE_DB)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.is_file():
+        from db_backup import BackupError, yedek_al
+
+        try:
+            yedek_al(path, path.parent / SAVE_BACKUPS)
+        except BackupError as error:
+            raise SystemExit(
+                f"Oyun kaydi acilamadi, dosyaya dokunulmadi: {error}\nYedekler: {path.parent / SAVE_BACKUPS}"
+            ) from error
+    return path
 
 
 def ensure_tls(host: str, directory=TLS_DIR, public_ca=PUBLIC_CA) -> None:
@@ -482,6 +502,7 @@ def serve(check: bool = False) -> None:
         ensure_tls(host, tls, tls / "check.cer" if check else PUBLIC_CA)
         # --check yalitilmis kalir: kalici kayda deneme satiri yazmaz.
         log_dir = Path(work) if check else LOG_DIR
+        save = Path(work) / "rehearsal.sqlite" if check else open_save()
         from cloud_dm import chain_plan
 
         plan = [f"{provider}:{model}" for provider, model in chain_plan()] if keys else []
@@ -617,7 +638,7 @@ def serve(check: bool = False) -> None:
                     return
 
                 print(
-                    f"PC ve 2. cihaz: {origin}/\nCA: {PUBLIC_CA}\nLog: {log_path}\nDurdurmak icin Ctrl+C basin.",
+                    f"PC ve 2. cihaz: {origin}/\nCA: {PUBLIC_CA}\nOyun kaydi: {save}\nLog: {log_path}\nDurdurmak icin Ctrl+C basin.",
                     file=console,
                     flush=True,
                 )
@@ -634,7 +655,7 @@ def serve(check: bool = False) -> None:
             sys.argv = [
                 "room_app.py",
                 "--db",
-                str(Path(work) / "rehearsal.sqlite"),
+                str(save),
                 *(["--cloud-dm", "chain"] if plan else []),
                 "--lan-ip",
                 host,

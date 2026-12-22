@@ -1,5 +1,6 @@
 import json
 import unittest
+import unittest.mock
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -43,6 +44,7 @@ with tempfile.TemporaryDirectory() as tmp:
     r.TLS_DIR = Path(tmp)
     r.PUBLIC_CA = Path(tmp) / "public.cer"
     r.LOG_DIR = Path(tmp) / "logs"
+    r.SAVE_DB = Path(tmp) / "save" / "oyun.sqlite"
     r.detect_lan_ip = lambda: "192.168.1.22"
     with patch.dict(r.os.environ, {"VAELTHAR_FREE_TIER": ""}), patch.object(r, 'load_gemini_key', return_value='fake-key'), patch('uvicorn.Server.run') as run:
         try:
@@ -69,6 +71,62 @@ with tempfile.TemporaryDirectory() as tmp:
         self.assertIn(b"public.cer", output)
         self.assertNotIn(b"fake-key", output)
         self.assertNotIn(b"Onur:", output)
+
+
+class SavedGameTests(unittest.TestCase):
+    """Sunucu penceresi kapaninca oyun siliniyordu: veritabani gecici klasordeydi."""
+
+    def test_a_table_is_still_there_after_the_server_restarts(self):
+        import subprocess
+        import sys
+
+        code = """
+from pathlib import Path
+import tempfile
+from unittest.mock import patch
+from fastapi.testclient import TestClient
+import tools.rehearsal_launcher as r
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+    r.TLS_DIR = Path(tmp)
+    r.PUBLIC_CA = Path(tmp) / "public.cer"
+    r.LOG_DIR = Path(tmp) / "logs"
+    r.SAVE_DB = Path(tmp) / "save" / "oyun.sqlite"
+    r.detect_lan_ip = lambda: "192.168.1.22"
+    seen, cookies = [], {}
+
+    def visit(server, *args, **kwargs):
+        with TestClient(server.config.app, base_url="https://192.168.1.22:8765") as client:
+            client.headers["origin"] = "https://192.168.1.22:8765"
+            client.cookies.update(cookies)
+            if not cookies:
+                assert client.post("/?menu=start", follow_redirects=False).status_code == 303
+                cookies.update(client.cookies)
+            seen.append(client.get("/api/state").raise_for_status().json()["local_room"])
+
+    with (
+        patch.dict(r.os.environ, {"VAELTHAR_FREE_TIER": "gemini"}),
+        patch.object(r, "load_gemini_key", return_value="fake-key"),
+        patch("uvicorn.Server.run", visit),
+    ):
+        r.serve()
+        assert not list(r.SAVE_DB.parent.glob("yedekler/*.sqlite"))
+        r.serve()
+    assert seen[0] and seen[0] == seen[1], seen
+    assert len(list(r.SAVE_DB.parent.glob("yedekler/*.sqlite"))) == 1
+"""
+        subprocess.check_output([sys.executable, "-B", "-c", code], cwd=Path(__file__).resolve().parents[1])
+
+    def test_a_broken_save_is_not_opened_or_replaced(self):
+        import sys
+
+        import tools.rehearsal_launcher as r
+
+        with TemporaryDirectory() as tmp, unittest.mock.patch.object(sys, "path", [str(r.PROJECT), *sys.path]):
+            save = Path(tmp) / "oyun.sqlite"
+            save.write_bytes(b"bozuk kayit")
+            with self.assertRaises(SystemExit):
+                r.open_save(save)
+            self.assertEqual(save.read_bytes(), b"bozuk kayit")
 
 
 class MeasurementLogTests(unittest.TestCase):
