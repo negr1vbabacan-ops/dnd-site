@@ -1,44 +1,62 @@
-/* Envanter: yalnız karakterin üzerinde olanlar. Solda yuvalar, altında seçilen eşyanın kartı.
+/* Envanter: yalnız karakterin üzerinde olanlar. Resimli yuvalar ve seçilen eşyanın büyük resmi.
    Keşfedilmemiş eşya yalnız görünüşüyle ve satıcının sözüyle durur; aslını sunucu, oyuncu öğrenince gönderir. */
 (() => {
-  const ICONS = {
-    silah: "M5 19l3-3M4 16l4 4M8 16L19 5l1-1-1 5L10 18z",
-    zırh: "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z",
-    iksir: "M10 3h4M11 3v5l-5 9a3 3 0 0 0 3 4h6a3 3 0 0 0 3-4l-5-9V3M8 15h8",
-    kese: "M9 4h6l-1.5 4h-3zM10 8c-4 3-6 6-6 9 0 3 3 4 8 4s8-1 8-4c0-3-2-6-6-9M12 12v5",
-    belge: "M7 3h8l4 4v14H7zM15 3v4h4M10 12h6M10 16h6",
-    alet: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M15.5 8.5l-2 5-5 2 2-5z",
-    çanta: "M6 9h12v11H6zM9 9V6a3 3 0 0 1 6 0v3M6 13h12M11 13v3h2v-3",
+  /* Resim adı: başlangıç donanımında SRD adından, bulunan eşyada sunucudaki belirtme hâlinden (yalnız görünüş). */
+  const GEAR = [
+    [/greatsword/i, "greatsword", "İki elle kalkar. Kınından çıkarken herkes bir adım geri çekilir."],
+    [/longsword/i, "sword", "Kabzasındaki deri avucunun izini almış."],
+    [/shortsword/i, "shortsword", "Dar yerde uzun olandan önce konuşur."],
+    [/scimitar/i, "scimitar", "Eğri namlu, savrulduğu yönü unutmaz."],
+    [/dagger/i, "dagger", "Çizmenin içine sığar. Son söz için saklanır."],
+    [/sickle/i, "sickle", "Ot biçmek için dövülmüş, yalnız ot biçmemiş."],
+    [/greataxe/i, "greataxe", "Kapıya da kalkana da aynı şekilde iner."],
+    [/axe/i, "handaxe", "Odun da yarar, fırlatınca yol da açar."],
+    [/mace/i, "mace", "Zırhın üstünden de duyulur."],
+    [/flail/i, "flail", "Zincir kalkanın kenarından dolanır."],
+    [/javelin/i, "javelin", "Elden çıkana kadar mızrak, çıktıktan sonra uzaklık."],
+    [/spear/i, "spear", "Bir boy öteden konuşmayı sever."],
+    [/bow/i, "bow", "Kirişi kuru tut; gerisini o bilir."],
+    [/staff/i, "staff", "Yürürken destek, durunca eşik."],
+    [/shield/i, "shield", "Üstündeki her çentik, sana gelmemiş bir darbe."],
+    [/studded/i, "studded", "Perçinler deriyi tutar, deri seni."],
+    [/chain/i, "chain", "Halkalar her adımda alçak sesle sayar."],
+    [/leather/i, "leather", "Yağmurda ağırlaşır, bıçakta direnir."],
+    [/robe/i, "robe", "Kollarında eski mumların kokusu kalmış."],
+    [/tools/i, "tools", "Altı ince demir. Kilit hangisini isterse."],
+    [/holy symbol/i, "symbol", "Avucunda ısınır; sıcaklığın kimin olduğunu sorma."],
+    [/focus/i, "focus", "Söz ile olan arasındaki en kısa yol."],
+    [/book/i, "book", "Kenarları notla dolu. Bazı notlar senin değil."],
+    [/instrument/i, "instrument", "Akordu biraz kaçık, sesi hâlâ kapı açar."],
+    [/pack/i, "pack", "Battaniye, ip, kav, üç günlük ekmek."],
+  ];
+  const gearOf = name => GEAR.find(([pattern]) => pattern.test(name)) || [null, null, "Yolda işini görmüş, bakımlı bir silah."];
+  const FOUND_ART = {
+    kutuyu: "brass_box", bıçağı: "rusty_knife", pusulayı: "compass", merhemi: "clay_jar", feneri: "lantern", düdüğü: "bone_whistle",
+    mührü: "lead_seal", tabanlığı: "felt_soles", camı: "smoked_glass", eldiveni: "tarred_glove", peçeyi: "ash_veil",
   };
-  /* Sık görülen eşyanın kendi çizimi; anahtar, sunucudaki belirtme hâlidir. */
-  const OWN_ICONS = {
-    feneri: "M9 7V5a3 3 0 0 1 6 0v2M7 7h10M8 7l-1 11h10L16 7M6 21h12M7 18v3M17 18v3M12 10c-2 2-2 5 0 5s2-3 0-5",
-    düdüğü: "M4 10h10a5 5 0 1 1-5 5v-2H4zM14 15h.01M17 6l1-2M20 8l2-1",
-    kutuyu: "M4 9h16v10H4zM5 9l2-4h10l2 4M10 9v3h4V9",
-    camı: "M15 9a5 5 0 1 0-10 0 5 5 0 0 0 10 0M14 13l6 7",
-    eldiveni: "M8 21v-6l-3-3 1-2 3 2V5h2v5-6h2v6-5h2v6-4h2v8l-1 3v3z",
-  };
+  const KIND_ART = { silah: "sword", zırh: "leather", iksir: "potion", kese: "purse", belge: "book", alet: "pack", çanta: "pack" };
   const KINDS = { silah: "Silah", zırh: "Zırh ve giysi", iksir: "İksir ve merhem", kese: "Para", belge: "Mühür ve belge", alet: "Alet", çanta: "Donanım" };
-  const COLUMNS = 5;
-  const MIN_SLOTS = 10;
+  const COLUMNS = 3;
+  const MIN_SLOTS = 12;
 
   function gearKind(name) {
+    if (/staff/i.test(name)) return "silah"; // "Quarterstaff (Arcane Focus)"
     if (/armor|mail|shirt|shield|leather|robe/i.test(name)) return "zırh";
     if (/pack|kit|symbol|focus|book|instrument|tools|arrow|bolt|quiver/i.test(name)) return "çanta";
     return "silah";
   }
 
-  /** "8 Javelin" → 8 adet Javelin; silah hasarı ilk silahın kartında yazar. */
+  /** "8 Javelin" → 8 adet Javelin; hasar ilk silahın kartında yazar. */
   function gear(sheet) {
     const [sides, fixed] = sheet.weapon;
-    const damage = "Hasar " + (sheet.weapon_dice || 1) + "d" + sides + (fixed > 0 ? " + " + fixed : fixed < 0 ? " − " + Math.abs(fixed) : "");
+    const damage = (sheet.weapon_dice || 1) + "d" + sides + (fixed > 0 ? " + " + fixed : fixed < 0 ? " − " + Math.abs(fixed) : "");
     let armed = false;
     return (sheet.equipment || "Yol silahı").split(", ").map(part => {
       const [, count, name] = part.match(/^(?:(\d+) )?(.+)$/);
       const kind = gearKind(name);
       const main = kind === "silah" && !armed;
       armed ||= main;
-      return { key: "gear:" + name, name, kind, count: Number(count || 1), look: main ? damage : "Başlangıç donanımın." };
+      return { key: "gear:" + name, name, kind, count: Number(count || 1), look: gearOf(name)[2], damage: main ? damage : "" };
     });
   }
 
@@ -59,21 +77,30 @@
     return node;
   };
 
-  function icon(item) {
-    const holder = element("span", "pack-icon");
-    holder.setAttribute("aria-hidden", "true");
-    holder.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + (OWN_ICONS[item.object] || ICONS[item.kind] || ICONS.alet) + '"/></svg>';
-    return holder;
+  function artName(item) {
+    if (item.key === "purse") return "purse";
+    const own = item.found ? FOUND_ART[item.object] : gearOf(item.name)[1];
+    return own || KIND_ART[item.kind] || "pack";
+  }
+
+  function picture(item) {
+    const image = element("img");
+    image.src = "/art/item-" + artName(item) + ".jpg";
+    image.alt = "";
+    return image;
   }
 
   function card(item, say) {
     const box = element("article", "pack-card");
-    box.append(element("h4", "", item.name), element("p", "pack-kind", KINDS[item.kind] || "Eşya"), element("p", "pack-look", item.look));
+    const frame = element("figure", "pack-picture");
+    frame.append(picture(item));
+    const words = element("div", "pack-words");
+    words.append(element("h4", "", item.name), element("p", "pack-kind", KINDS[item.kind] || "Eşya"), element("p", "pack-look", item.look));
     const facts = element("dl");
-    for (const [label, value] of [["Söylenen", item.claim], ["Gözüne çarpan", item.noticed], ["Öğrendiğin", item.known]]) {
+    for (const [label, value] of [["Hasar", item.damage], ["Söylenen", item.claim], ["Gözüne çarpan", item.noticed], ["Öğrendiğin", item.known]]) {
       if (value) facts.append(element("dt", "", label), element("dd", "", value));
     }
-    if (facts.children.length) box.append(facts);
+    if (facts.children.length) words.append(facts);
     if (unknown(item)) {
       const row = element("div", "pack-moves");
       for (const [label, verb] of [["İncele", "inceliyorum"], ["Kullan", "kullanıyorum"]]) {
@@ -82,8 +109,9 @@
         button.addEventListener("click", () => say("Elimdeki " + item.object + " " + verb + "."));
         row.append(button);
       }
-      box.append(row);
+      words.append(row);
     }
+    box.append(frame, words);
     return box;
   }
 
@@ -112,9 +140,11 @@
       slot.setAttribute("aria-label", item.name + (item.count > 1 ? ", " + item.count + " adet" : "") + (unknown(item) ? ", aslı bilinmiyor" : ""));
       slot.setAttribute("aria-pressed", String(item === chosen));
       slot.classList.toggle("is-new", item.key !== "purse" && state.seen.get(item.key) !== print(item));
-      slot.append(icon(item));
-      if (item.count > 1) slot.append(element("span", "pack-count", String(item.count)));
-      if (unknown(item)) slot.append(element("span", "pack-unknown", "?"));
+      const plate = element("span", "pack-plate");
+      plate.append(picture(item));
+      slot.append(plate, element("span", "pack-name", item.name));
+      if (item.count > 1) plate.append(element("span", "pack-count", String(item.count)));
+      if (unknown(item)) plate.append(element("span", "pack-unknown", "?"));
       slot.addEventListener("click", () => {
         state.chosen = item.key;
         state.seen.set(item.key, print(item));
@@ -125,6 +155,7 @@
     const slots = Math.max(MIN_SLOTS, Math.ceil(items.length / COLUMNS) * COLUMNS);
     for (let empty = items.length; empty < slots; empty += 1) {
       const slot = element("span", "pack-slot is-empty");
+      slot.append(element("span", "pack-plate"));
       slot.setAttribute("aria-hidden", "true");
       grid.append(slot);
     }
@@ -132,5 +163,5 @@
     if (focus) grid.querySelector('[aria-pressed="true"]').focus();
   }
 
-  window.roomPack = { render, contents };
+  window.roomPack = { render, contents, artName };
 })();

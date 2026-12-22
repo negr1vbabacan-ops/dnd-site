@@ -1,11 +1,13 @@
-/* Düşman can çubuğu (room-foe.js) ve envanter (room-pack.js). Renkler room.css değişkenlerinden gelir. */
+/* Düşman can çubuğu (room-foe.js). Renkler room.css değişkenlerinden gelir. */
 
 /* --- düşman can çubuğu --- */
-.foe-bar { --left: 1; --foe: #6FA45C; width: min(100%, 26rem); padding: 8px 12px 11px; background: rgba(13, 11, 10, .82); border: 1px solid var(--outline-variant); border-radius: 4px; transition: opacity .5s ease; }
+.foe-bar { --left: 1; --foe: #6FA45C; width: min(100%, 26rem); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 6px 16px; transition: opacity .5s ease; }
 .foe-bar[data-tone="hurt"] { --foe: #D9A72F; }
 .foe-bar:is([data-tone="grave"], [data-tone="down"]) { --foe: #C4402F; }
-.foe-name { margin: 0 0 5px; font: 600 17px/1.2 var(--font-display); color: var(--on-surface); }
-.foe-track { position: relative; height: 12px; overflow: hidden; background: #060504; border: 1px solid var(--line-strong); border-radius: 2px; }
+.foe-bar[hidden] { display: none; }
+.foe-name { margin: 0; font: 600 clamp(34px, 7.4dvh, 78px)/1.12 var(--font-display); letter-spacing: -.01em; color: #F8F0E2; text-shadow: 0 2px 18px rgba(0, 0, 0, .85), 0 0 4px rgba(0, 0, 0, .6); }
+.foe-state { margin: 0; font: 600 16px/1.2 var(--font-label); color: #F1E8DA; text-shadow: 0 1px 6px #000; }
+.foe-track { grid-column: 1 / -1; position: relative; height: 14px; overflow: hidden; background: #060504; border: 1px solid var(--line-strong); border-radius: 2px; }
 .foe-ghost, .foe-fill { position: absolute; inset: 0; transform: scaleX(var(--left)); transform-origin: left; }
 .foe-fill { background: linear-gradient(180deg, rgba(255, 255, 255, .24), transparent 45%, rgba(0, 0, 0, .28)), var(--foe); transition: background-color .3s ease; }
 /* Kaybedilen parça önce beyaz kalır, sonra erir. */
@@ -27,32 +29,8 @@
   82% { transform: translate(-2px, 0); }
 }
 
-/* --- envanter --- */
-.pack { display: grid; gap: 14px; margin-top: 8px; }
-.pack-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-.pack-slot { position: relative; display: grid; place-items: center; aspect-ratio: 1; min-width: 0; min-height: 0; margin: 0; padding: 0; background: var(--surface-low); border: 1px solid var(--line-strong); border-radius: 3px; color: var(--on-surface-variant); }
-button.pack-slot { cursor: pointer; }
-button.pack-slot:hover { border-color: var(--primary); color: var(--on-surface); }
-.pack-slot[aria-pressed="true"] { border-color: var(--primary); color: var(--primary); background: var(--surface-high); }
-.pack-slot.is-empty { border-color: var(--outline-variant); opacity: .45; }
-.pack-slot.is-new { border-color: var(--ember); animation: pack-new 1.6s ease-in-out 3; }
-.pack-icon { width: 54%; display: grid; }
-.pack-icon svg { width: 100%; height: auto; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.pack-count { position: absolute; right: 4px; bottom: 2px; font: 600 12px/1.2 var(--font-label); color: var(--on-surface); }
-.pack-card { padding: 12px 14px 14px; background: var(--surface-low); border: 1px solid var(--outline-variant); border-radius: 3px; }
-.pack-card h4 { margin: 0; font: 600 21px/1.2 var(--font-display); color: var(--on-surface); }
-.pack-kind { margin: 2px 0 8px; font-size: 13px; color: var(--on-surface-variant); }
-.pack-look { margin: 0; font-size: 15px; line-height: 1.45; }
-.pack-card dl { display: block; margin: 10px 0 0; }
-.pack-card dt { margin-top: 8px; font-size: 13px; color: var(--primary); }
-.pack-card dd { margin: 0; font-size: 15px; line-height: 1.45; }
-.pack-moves { display: flex; gap: 8px; margin-top: 12px; }
-.pack-moves button { margin: 0; min-height: 44px; }
-.pack-unknown { position: absolute; right: 5px; top: 2px; font: 600 15px/1.2 var(--font-display); color: var(--primary); }
-@keyframes pack-new { 50% { box-shadow: 0 0 12px rgba(232, 116, 58, .55); } }
-
 @media (prefers-reduced-motion: reduce) {
-  .foe-bar.is-heavy, .foe-bar.is-struck .foe-track, .pack-slot.is-new { animation: none; }
+  .foe-bar.is-heavy, .foe-bar.is-struck .foe-track { animation: none; }
   .foe-bar:not(.is-still) .foe-ghost { transition: transform 0s .9s; }
   .foe-bar.is-cracked .foe-cracks path { transition: none; }
 }

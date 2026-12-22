@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/room.css">
   <link rel="stylesheet" href="/room-stage.css">
   <link rel="stylesheet" href="/room-pack.css">
+  <link rel="stylesheet" href="/room-sheet.css">
   <script defer src="/room-mic.js"></script>
   <script defer src="/room-voice.js"></script>
   <script defer src="/room-journal.js"></script>
@@ -27,6 +28,7 @@
   <script defer src="/room-stage.js"></script>
   <script defer src="/room-foe.js"></script>
   <script defer src="/room-pack.js"></script>
+  <script defer src="/room-sheet.js"></script>
   <script defer src="/room-map.js"></script>
   <script defer src="/room.js"></script>
 </head>
@@ -248,7 +250,8 @@
           <ul id="lobby-bonds" class="lobby-bonds" aria-label="Masadaki bond'lar"></ul>
         </section>
         <form id="lobby-private" class="lobby-private">
-          <h3>Masa güvenliği · yalnız sen ve DM</h3>
+          <p class="eyebrow">Yalnız sen ve DM</p>
+          <h3>Masa güvenliği: lines ve veils</h3>
           <label>Lines (hiç olmayacaklar)<textarea name="lines" maxlength="300" rows="2"></textarea></label>
           <label>Veils (sahne dışında kalacaklar)<textarea name="veils" maxlength="300" rows="2"></textarea></label>
           <button type="submit">Notlarımı kaydet</button>
@@ -318,6 +321,15 @@
               <div class="field" id="size-field" data-field="size" hidden>
                 <span class="field-label">Boy (size)</span>
                 <select name="size" data-cards="size"><option value="Medium">Medium</option><option value="Small">Small</option></select>
+              </div>
+              <div class="field" data-field="portrait">
+                <span class="field-label" id="portrait-label">Yüzün</span>
+                <p class="field-hint">Masadaki herkes bu resmi görür. Seçmezsen halkına ve class'ına yakın olan kalır.</p>
+                <input type="hidden" name="portrait">
+                <div class="portrait-stage">
+                  <img id="portrait-chosen" class="portrait-chosen" alt="">
+                  <div id="portrait-picker" class="portrait-picker" role="radiogroup" aria-labelledby="portrait-label"></div>
+                </div>
               </div>
             </section>
 
@@ -564,6 +576,10 @@
       <div class="hud-stage" aria-hidden="true"></div>
 
       <aside id="hud-drawer" class="hud-drawer controls" aria-label="Masa panelleri">
+        <nav class="book-tabs" aria-label="Karakterin">
+          <button type="button" data-panel="party-panel">Karakter</button>
+          <button type="button" data-panel="inventory">Eşyalar</button>
+        </nav>
         <label for="drawer-toggle" class="drawer-close">Kapat ✕</label>
         <div class="foldouts">
           <details class="history" id="session-log" open>
@@ -583,15 +599,39 @@
             <div class="panel-content">
               <div>
                 <section id="character-sheet" class="sheet" aria-label="Karakter kâğıdı" hidden>
-                  <header class="sheet-head">
+                  <header class="sheet-portrait">
                     <span id="sheet-face" class="avatar" aria-hidden="true"></span>
-                    <div><h3 id="sheet-name"></h3><p id="sheet-line"></p></div>
+                    <h3 id="sheet-name"></h3>
+                    <p id="sheet-line"></p>
+                    <p id="sheet-background"></p>
                   </header>
-                  <div id="sheet-vitals" class="sheet-vitals"></div>
-                  <div id="sheet-abilities" class="sheet-abilities"></div>
-                  <dl id="character-stats"></dl>
+                  <div class="sheet-body">
+                    <div class="sheet-top">
+                      <p id="sheet-health" class="sheet-health"></p>
+                      <div id="sheet-vitals" class="sheet-vitals"></div>
+                    </div>
+                    <div id="sheet-abilities" class="sheet-abilities"></div>
+                    <section id="sheet-craft">
+                      <h4>Ustalıkların</h4>
+                      <ul id="sheet-skills" class="sheet-skills" aria-label="Skills"></ul>
+                      <dl id="sheet-gifts" class="sheet-list"></dl>
+                    </section>
+                    <section id="sheet-magic">
+                      <h4>Büyülerin</h4>
+                      <ul id="sheet-spells" class="sheet-spells"></ul>
+                    </section>
+                    <section id="sheet-story">
+                      <h4>Hikâyen <small>Yalnız sen görürsün</small></h4>
+                      <p id="sheet-tale" class="sheet-tale"></p>
+                      <dl id="sheet-own" class="sheet-list"></dl>
+                    </section>
+                    <p id="play-clock" class="hint play-clock" hidden></p>
+                    <div class="sheet-actions">
+                      <button id="play-preset" type="button" hidden>Hazır karakterle başla</button>
+                      <button id="party-open-creator" type="button" class="button-primary" hidden>Karakterini oluştur</button>
+                    </div>
+                  </div>
                 </section>
-                <p id="play-clock" class="hint play-clock" hidden></p>
                 <div id="play-downtime" class="play-downtime" hidden>
                   <p id="play-downtime-result" class="hint" role="status"></p>
                   <div id="play-downtime-form" class="play-downtime-form">
@@ -600,8 +640,6 @@
                     <button type="button" id="play-downtime-go">Seç</button>
                   </div>
                 </div>
-                <button id="play-preset" type="button" hidden>Hazır karakterle başla</button>
-                <button id="party-open-creator" type="button" class="button-primary" hidden>Karakterini oluştur</button>
                 <div class="panel-foot">
                   <button type="button" id="party-data" data-open-data>Verilerim</button>
                   <button type="button" id="party-leave">Masadan ayrıl</button>
@@ -759,7 +797,7 @@
         </section>
 
         <form id="rules-action" class="turn-dock" aria-label="Savaş hamlen" hidden>
-          <p class="turn-title">Sıra sende</p>
+          <p class="turn-title">Sıra sende <small id="turn-round"></small></p>
           <div id="turn-actions" class="turn-actions"></div>
           <label hidden>Eylem <select name="action">
               <option value="attack">Silahla saldır</option><option value="fire_bolt">Alev Oku</option>

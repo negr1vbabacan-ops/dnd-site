@@ -269,6 +269,7 @@
         }
         drawScores();
         drawBackgroundAdvice();
+        drawFaces();
       } finally {
         observer?.observe(sheetForm, {childList: true, subtree: true});
       }
@@ -839,6 +840,42 @@
     byId("save-character").addEventListener("click", save);
     sheetForm.addEventListener("submit", event => { if (!saving) { event.preventDefault(); save(); } });
     storyForm.addEventListener("submit", event => { event.preventDefault(); });
+
+    /* ----------------------------------------------------------- yüz */
+    const SPECIES_FACE = {orc: "pc-ork", dwarf: "pc-ocakci", elf: "img-11", tiefling: "img-06", goliath: "pc-kurklu"};
+    const CLASS_FACE = {wizard: "pc-defterli", cleric: "pc-fenerli", druid: "pc-orman", ranger: "pc-gozluklu", barbarian: "pc-kurklu",
+      bard: "pc-yuzuklu", sorcerer: "pc-yuzuklu", warlock: "pc-defterli", rogue: "img-04", monk: "pc-kisa-sac", fighter: "pc-kisa-sac", paladin: "pc-kisa-sac"};
+    let suggestedFace = "";
+    function drawFaces() {
+      const box = byId("portrait-picker");
+      const field = sheetForm.elements.portrait;
+      const faces = opts()?.portraits;
+      if (!box || !field || !faces) return;
+      const fits = SPECIES_FACE[sheetForm.elements.species.value] || CLASS_FACE[sheetForm.elements.archetype.value] || "pc-kisa-sac";
+      // Oyuncunun kendi seçimi kalır; öneri halk ve class değiştikçe yenilenir.
+      if (!field.value || field.value === suggestedFace) field.value = fits;
+      suggestedFace = fits;
+      if (!box.children.length) {
+        box.replaceChildren(...Object.entries(faces).map(([key, label]) => {
+          const button = el("button", "portrait-choice");
+          button.type = "button";
+          button.dataset.face = key;
+          button.setAttribute("role", "radio");
+          button.setAttribute("aria-label", label);
+          const image = doc.createElement("img");
+          image.src = "/art/" + key + ".jpg";
+          image.alt = "";
+          image.loading = "lazy";
+          button.append(image);
+          button.addEventListener("click", () => { field.value = key; suggestedFace = ""; drawFaces(); saveDraft(); });
+          return button;
+        }));
+      }
+      for (const button of box.children) button.setAttribute("aria-checked", String(button.dataset.face === field.value));
+      const chosen = byId("portrait-chosen");
+      const source = "/art/" + field.value + ".jpg";
+      if (chosen.getAttribute("src") !== source) chosen.src = source;
+    }
 
     /* ----------------------------------------------------------- draft */
     function storage() {

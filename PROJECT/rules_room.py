@@ -10,6 +10,7 @@ from dice import crypto
 from npc_profiles import NPC_STATES
 from openings import opening_for
 from player_intent import DEFAULT_TARGET, PEDDLER, VISITOR_OBJECTS, VISITORS
+from portraits import PORTRAITS, art_file
 
 from seats import LABELS as SEAT_LABELS
 from seats import SEAT_ORDER
@@ -66,6 +67,7 @@ from srd52 import (
     SPECIES,
     SPECIES_RARITY,
     SPELL_LISTS,
+    CharacterError,
     build_character,
     creator_options,
     daily_uses,
@@ -289,6 +291,11 @@ class RulesRoom:
                 (scene.world_id, scene.campaign_id, actor),
             ).fetchone()
             build = build_character(form, json.loads(rolled[0]) if rolled else None)
+            portrait = form.get("portrait") or ""
+            if portrait and portrait not in PORTRAITS:
+                raise CharacterError("Listedeki yüzlerden birini seç.")
+            if portrait:
+                build["portrait"] = portrait
             self.store._load_scene(db, self._scope(scene), actor)
             previous = db.execute(
                 """SELECT 1 FROM rules_characters
@@ -1261,6 +1268,10 @@ class RulesRoom:
                             "speed": sheet["speed"],
                             "proficiency": sheet["proficiency"],
                             "skills": [SKILLS[key][0] for key in sheet["skills"]],
+                            "skill_bonuses": {
+                                SKILLS[key][0]: sheet["stats"][ABILITIES.index(SKILLS[key][1])] + sheet["proficiency"]
+                                for key in sheet["skills"]
+                            },
                             "saves": list(sheet["saves"]),
                             "feats": [ORIGIN_FEATS[key] for key in sheet["feats"]],
                             "tool": sheet["tool"],
@@ -1287,6 +1298,7 @@ class RulesRoom:
                 {
                     "id": actor,
                     "name": character_name(party, actor),
+                    "portrait": art_file(member.get("build", {}).get("portrait")),
                     **{key: member[key] for key in ("hp", "max_hp", "dead", "stable", "prone", "dodge")},
                 }
                 for actor, member in party.items()
@@ -1306,6 +1318,7 @@ class RulesRoom:
                 ],
                 "creator": {
                     **creator_options(),
+                    "portraits": PORTRAITS,
                     "peoples_lore": peoples_lore(),
                     "rolled": json.loads(rolled[0]) if rolled else None,
                 }

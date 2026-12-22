@@ -20,7 +20,7 @@
 
   function build(node) {
     node.setAttribute("role", "img");
-    node.innerHTML = '<p class="foe-name"></p><div class="foe-track"><i class="foe-ghost"></i><i class="foe-fill"></i>' + CRACKS + "</div>";
+    node.innerHTML = '<p class="foe-name"></p><p class="foe-state"></p><div class="foe-track"><i class="foe-ghost"></i><i class="foe-fill"></i>' + CRACKS + "</div>";
   }
 
   function render(node, health) {
@@ -47,6 +47,7 @@
     node.dataset.tone = tone;
     node.classList.toggle("is-cracked", cracked);
     node.querySelector(".foe-name").textContent = health.name;
+    node.querySelector(".foe-state").textContent = words;
     node.setAttribute("aria-label", health.name + ": " + words);
     node.style.setProperty("--left", String(health.step / health.steps));
     node.classList.remove("is-struck", "is-heavy");

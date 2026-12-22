@@ -48,6 +48,7 @@ INPUT_SCOPE = (
 )
 import dm_audit
 import dm_style
+import whispers
 from dm_turn import Decision, TurnContext, local_dm, unknown_memory
 from eval_adapter import check_injection, check_player_text
 from goods import GOODS_SCOPE
@@ -811,6 +812,9 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         if getattr(turn, "goods", None):
             context["esya_kaydi"] = {key: value for key, value in turn.goods.items() if value and key != "acildi"}
             context["esya_kapsami"] = GOODS_SCOPE
+        if getattr(turn, "inner_voice", None):
+            context["ic_ses"] = list(turn.inner_voice)
+            context["ic_ses_kapsami"] = whispers.SCOPE
         if getattr(turn, "table_safety", None):
             context["table_safety"] = turn.table_safety
             context["table_safety_scope"] = TABLE_SAFETY_SCOPE

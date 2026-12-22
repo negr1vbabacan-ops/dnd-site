@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 import eval_adapter
 import goods
+import whispers
 from npc_profiles import card_leaks
 from openings import load_openings, opening_for, person_name
 from reflex import words
@@ -112,7 +113,7 @@ _COMMON_LOAN = {
 
 @dataclass(frozen=True)
 class Issue:
-    kind: str  # mechanic_number | event_claim | unknown_name | secret_leak | card_leak | ware_leak
+    kind: str  # mechanic_number | event_claim | unknown_name | secret_leak | card_leak | ware_leak | whisper_leak
     detail: str  # günlüğe yalnız tür yazılır; ayrıntı yeniden deneme notunda kullanılır
 
     def __str__(self):
@@ -316,6 +317,12 @@ def audit(text: str, turn, *, pack: dict | None = None, index: NameIndex | None 
     issues += [Issue("card_leak", key) for key in card_leaks(text, cards)]
     if goods.giveaway(text, getattr(turn, "goods", None)):
         issues.append(Issue("ware_leak", "sahte"))
+    if inner := getattr(turn, "inner_voice", None):
+        # Masanın bildiği sözler sır değildir: açılış metni, DM'in eski satırları ve oyuncuların söyledikleri.
+        opening = [value for value in opening_for(turn.scene).values() if isinstance(value, str)]
+        spoken = " ".join([turn.action, *opening, *turn.heard, *(line for _, line in turn.recent_dialogue)])
+        if whispers.repeats(text, inner, spoken):
+            issues.append(Issue("whisper_leak", "iç ses"))
     issues += mechanic_numbers(text, allowed_numbers(turn))
     issues += event_claims(text, turn)
     if index is not None:
@@ -337,6 +344,8 @@ def retry_note(issues) -> str:
         parts.append("Gizli bilgi verme.")
     if "ware_leak" in kinds:
         parts.append("Malın iyi ya da sahte olduğunu anlatıcı söylemez; yalnız görünen ayrıntıyı ver.")
+    if "whisper_leak" in kinds:
+        parts.append("Oyuncunun iç sesini masaya söyleme; öbür oyuncular onu duymadı.")
     if "card_leak" in kinds:
         parts.append("NPC notunu aynen okuma; kişiyi kendi kısa sözüyle konuştur.")
     return " ".join(parts)
