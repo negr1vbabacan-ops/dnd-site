@@ -492,12 +492,13 @@ def say(page, text: str, channel: str = "character"):
 
 
 def narration(page) -> str:
-    return page.inner_text("#scene-narration").strip()
+    # innerText paragraf aralarını ekran görünürken ve gizliyken farklı verir; textContent değişmez.
+    return page.text_content("#scene-narration").strip()
 
 
 def wait_narration_change(page, before: str, timeout=15000):
     page.wait_for_function(
-        "([b]) => { const t = document.getElementById('scene-narration').innerText.trim(); return t && t !== b; }",
+        "([b]) => { const t = document.getElementById('scene-narration').textContent.trim(); return t && t !== b; }",
         arg=[before],
         timeout=timeout,
     )
@@ -886,7 +887,7 @@ def sc_prose(ctx):
             before = narration(h)
             say(h, "Hancıya kuzey kapısını soruyorum.")
             h.wait_for_function(
-                "([b]) => { const t = document.getElementById('scene-narration').innerText.trim(); return t && t !== b; }",
+                "([b]) => { const t = document.getElementById('scene-narration').textContent.trim(); return t && t !== b; }",
                 arg=[before],
                 timeout=15000,
             )
