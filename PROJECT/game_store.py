@@ -17,8 +17,10 @@ from character_memory import CharacterMemory
 from character_memory import migrate as migrate_character_memory
 from d20_odds import AttackOdds, attack_hits, attack_odds
 from dice import crypto, seeded
+from goods import Goods
 from memory_store import SCHEMA as MEMORY_SCHEMA
 from memory_store import MemoryStore
+from npc_profiles import ATTACK_LINE
 from rules_room import SCHEMA as RULES_SCHEMA
 from rules_room import RulesRoom
 from world_clock import SCHEMA as WORLD_SCHEMA
@@ -59,6 +61,7 @@ class GameStore:
         self.adventure = Adventure(
             self._transaction, self.memory, self._roll_d20, self.world, self.rules.adventure_modifier
         )
+        self.goods = Goods(self)
         with closing(self._connect()) as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS scenes (
@@ -477,7 +480,7 @@ class GameStore:
                 target_id,
                 player,
                 "strain",
-                "Bu oyuncu NPC'ye açıkça saldırdı.",
+                ATTACK_LINE,
                 audience=tuple(event["visible_to_players"]),
                 database=db,
             )

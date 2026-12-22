@@ -21,8 +21,28 @@
 - Açıklama yalnız boş, dolgu, yarım ya da anlamsız sözde istenir (`meaningless`). Model kendiliğinden "ne demek istedin" derse bir kez daha sorulur.
 - Canlı ölçümde görülen sahnedeki kişi kimliği sızması ("guard_selma") metinden atılır; bulunulan yer ile yakın yerler ayrı verilir.
 - "Selma kimdir" DM sesiyle cevaplanır; eskiden bağlam Selma'yı konuşturuyordu (`asked_about`). Yer cevabı aynı cümleyi yinelemez.
+- Yer, kişi ve kanon sorusunun cevabını kod denetler (`missed_info`): yanlış yer ya da kaçamak cevap bir kez yeniden sorulur; yine olmazsa yer ve kanon için kayıttaki bilgi gösterilir.
 - Canlı ölçüm (sürüm başına bir koşu, 10 söz): "anlamadım" 5'ten 0'a indi.
 - Test: `test_plain_questions.py`. Canlı ölçüm: `tools/npc_scene_eval.py --set playtest`.
+
+## 2026-12-22 · Eşya, insight ve inanış; satıcı Muhterem Baldomar
+
+- `goods.py` + `WARES.json`: envanter yalnız gerçekten alınanı gösterir. Her malın gerçek mi sahte mi olduğu masa başına zarla belirlenir ve yalnız veritabanında durur; oyuncuya, API'ye, dışa aktarıma ve DM modeline açılmadan gitmez.
+- Hakikat dört yolla açılır: iyi insight/investigation, malı kullanmak, anlatılan ayrıntıyı rolle yakalayıp yüzüne vurmak (zarsız) ya da geçen birinin uyarısından sonra yeniden tartmak (advantage).
+- Kötü zar inanış yazar: karakter iddiaya inanır, DM düzeltmez, aynı yol yeni ayrıntı olmadan denenemez. Konusu mal olmayan bilgi zarlarında (iz, yön) DM'in anlattığı sonuç inanç olarak kalır. Dünya gerçeği değişmez.
+- `dm_audit` yeni tür `ware_leak`: anlatıcı açılmamış malı "sahte" diye ilan ederse yanıt yenilenir.
+- Yeni karakter kartı oluşturulurken kese boş değil, 6 mark. Şema sürümü 3 (yalnız yeni tablolar).
+- Test: `test_goods.py`. Gerçek DM modeliyle denenmedi.
+- Açık: pazarlıkla fiyat düşürme, çalma, şifa merheminin can iyileştirmesi ve insan DM için hakikat ekranı yok.
+
+## 2026-12-22 · NPC'lerin ruh hâli, hafızası ve sakladıkları
+
+- **Ruh hâli DM'e gidiyor:** ekrandaki huzursuz / ısınmış / mesafeli / yumuşamış etiketi artık NPC'nin nasıl konuştuğunu da belirler (`npc_context.moods`). Tavır oyuncuya özeldir; ritim ve sözlü huy değişmez.
+- **Geçiş kuralı:** kırgın kişi tek iyilikle ısınmaz, yumuşar. Saldırıya uğrayan önce mesafeye çekilir. Hakaret ve özür de iz bırakır; Tanıdık kişide model yalnız iyilik, hakaret, özür ve yanlış anlaşılma önerebilir.
+- **Hafıza:** iz, oyuncunun kendi sözüyle kaydolur ve oturumlar arası sürer; NPC diğer oyuncunun yaptığını da (gördüyse) bilir. Uzun konuşmada kendi eski sözleri bağlama döner. "Beni hatırlıyor musun?" artık yaşanan olay varken boş cevap almaz. Oyuncu verisini silince NPC anısındaki sözü de silinir.
+- **Yalan:** her kartta derdini saklarken söylediği sabit yalan (`cover`) ve o an görülebilen küçük iz (`tell`) var. Isınan ya da yumuşayan kişi doğruyu söyler. Kararı sunucu verir.
+- **Beş özgün kişi:** Son Söz Ambroz, Vaktinde Ziri, Gözüpek Dorn, Urda, Marga. Her masa birine rastlar; önce görünüşüyle anlatılır.
+- Test: `test_npc_memory.py`. Gerçek DM modeliyle denenmedi.
 
 ## 2026-12-22 · Karakterler kendi sesiyle konuşur, mikrofon açık kalır
 

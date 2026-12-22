@@ -7,8 +7,9 @@ from uuid import uuid4
 
 from d20_odds import attack_hits
 from dice import crypto
+from npc_profiles import NPC_STATES
 from openings import opening_for
-from player_intent import DEFAULT_TARGET
+from player_intent import DEFAULT_TARGET, PEDDLER, VISITOR_OBJECTS, VISITORS
 
 from seats import LABELS as SEAT_LABELS
 from seats import SEAT_ORDER
@@ -42,7 +43,6 @@ ABILITIES = ("str", "dex", "con", "int", "wis", "cha")
 # NPC demeanour as the table can see it. Observable bearing only: no numbers, no
 # hidden intent, and an NPC with no witnessed history carries no label at all
 # (AUTHENTICITY D01-D30: the screen never grades what the characters cannot see).
-NPC_STATES = {"strain": "huzursuz", "trust": "ısınmış", "boundary": "mesafeli", "repair": "yumuşamış"}
 #: Ready-made sheets for the seats a table may have. The two extra seats keep the
 #: same shape as the original pair so the rules engine needs no special case; a
 #: table only ever sees the seats its scene authorizes (see ``_party``).
@@ -122,7 +122,17 @@ def foe_stats(scene, foe):
     opening = opening_for(scene)
     if foe == DEFAULT_TARGET:
         return {**FOES["enemy"], "name": opening["enemy"]["name"], "object": opening["enemy"]["accusative"]}
-    role = next(role for role in ("guard", "companion", "worker") if opening[role] == foe)
+    visitor = next((person for person in VISITORS if person.id == foe), None)
+    if visitor:
+        return {
+            **FOES["worker"],
+            "name": visitor.name,
+            "object": VISITOR_OBJECTS[foe],
+            "retreat": opening["retreat"],
+        }
+    role = (
+        "worker" if foe == PEDDLER else next(role for role in ("guard", "companion", "worker") if opening[role] == foe)
+    )
     person = next(item for item in opening["entities"] if item["id"] == foe)
     return {**FOES[role], "name": person["name"], "object": person["object"], "retreat": opening["retreat"]}
 
@@ -286,6 +296,7 @@ class RulesRoom:
                 "DELETE FROM rules_score_rolls WHERE world=? AND campaign=? AND player=?",
                 (scene.world_id, scene.campaign_id, actor),
             )
+            self.store.goods.forget(db, scene, actor)
 
     def roll_scores(self, scene, actor):
         """4d6 drop lowest, six times, by the server's die. One roll per seat and campaign:
@@ -345,6 +356,7 @@ class RulesRoom:
                 "UPDATE rules_characters SET player=? WHERE world=? AND campaign=? AND player=?",
                 (alias, scene.world_id, scene.campaign_id, actor),
             )
+            self.store.goods.forget(db, scene, actor, heir=alias)
             # LB30: a fight in progress loses the departed character; the next holder
             # of the chair is not dropped into it (they join the next encounter).
             self._drop(db, scene, {actor: name or "Bir yol arkadaşı"}, "retire:" + alias)
@@ -902,11 +914,12 @@ class RulesRoom:
     #: kendiliğinden yeniden açamaz (SRD: durum değişmeden aynı kontrol tekrarlanmaz).
     AUTO_COOLDOWN = 2
 
-    def offer_auto(self, scene, player, key, request_key, *, dc, origin):
+    def offer_auto(self, scene, player, key, request_key, *, dc, origin, frame=None):
         """Oyuncu niyetinden (``origin``: "player" ya da "dm") yetenek kontrolü açar.
 
         Zarı yine ``resolve_check`` atar; burada yalnız bekleyen kontrol yazılır.
-        Açılamıyorsa ValueError ile oyuncuya söylenebilir bir neden döner.
+        Açılamıyorsa ValueError ile oyuncuya söylenebilir bir neden döner. ``frame``: kontrolün
+        konusu (goods.Goods.frame); konu yeni bir ayrıntıyla açıldıysa tekrar yasağı uygulanmaz.
         """
         from roll_intent import label
 
@@ -919,7 +932,7 @@ class RulesRoom:
                 "SELECT after_id FROM rules_auto_checks WHERE scope=? AND player=? AND skill=?",
                 (self._scope(scene), player, key),
             ).fetchone()
-            if last is not None:
+            if last is not None and not (frame and frame.get("topic")):
                 turns = db.execute(
                     """SELECT COUNT(*) FROM table_messages WHERE scope=? AND author='dm'
                     AND request_key LIKE 'internal-turn:%' AND id>?""",
@@ -945,6 +958,8 @@ class RulesRoom:
             "auto": origin,
             "label": name,
         }
+        if frame:
+            data |= {key: frame[key] for key in ("topic", "dc", "advantage") if key in frame}
         return self.offer(scene, request_key, data)
 
     def cancel_check(self, scene, player):

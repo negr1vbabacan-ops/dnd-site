@@ -1,0 +1,87 @@
+{
+  "ember_box": {
+    "name": "Yağmurda yanan kav kutusu",
+    "stem": "kav kutu\\w*|kav\\b|kavi\\b|kutu\\w*",
+    "seller": "worker_peddler",
+    "price": 20,
+    "look": "Kapağı balmumuyla mühürlü, avuç içi kadar pirinç bir kutu.",
+    "claim": "Hrafnvik demircilerinin kavı; sağanakta bile ilk çakışta tutuşur.",
+    "true": {
+      "tell": "Balmumunun altından ince, reçine kokan bir sızıntı parlıyor.",
+      "tell_keys": "balmumu\\w*|recine\\w*|sizinti\\w*",
+      "truth": "Kav gerçekten reçineye yatırılmış; su üstünde bile yanıyor. Alevi soluk mavi ve neredeyse hiç duman çıkarmıyor."
+    },
+    "fake": {
+      "tell": "Kapağın kenarındaki balmumu taze; altından ıslanmış saman kokusu geliyor.",
+      "tell_keys": "balmumu\\w*|saman\\w*|islanmis\\w*",
+      "truth": "Kutunun içinde kav değil, talaşla karışık saman var. İlk nemde sönüyor."
+    }
+  },
+  "star_knife": {
+    "name": "Yıldızdemiri bıçak",
+    "stem": "yildiz ?demir\\w*|bicak\\w*|bicag\\w*",
+    "seller": "worker_peddler",
+    "price": 40,
+    "look": "Kını çatlak, namlusu baştan başa pas rengi, kirli bir bıçak.",
+    "claim": "O pas değil, gökten düşen demirin kendi kabuğu; altındaki ağız ömür boyu körelmez.",
+    "true": {
+      "tell": "Pas rengi namlu boyunca düzgün dalgalar çiziyor ve parmağa bulaşmıyor.",
+      "tell_keys": "dalga\\w*|bulasmi\\w*",
+      "truth": "Kabuk gerçekten demirin kendisi. Bıçak soğukta bile ılık kalıyor ve eski dünyanın taşlarına yaklaştıkça ısınıyor."
+    },
+    "fake": {
+      "tell": "Pas rengi parmağa kırmızı bir toz bırakıyor; sapın dibinde silinmiş bir mutfak damgası seçiliyor.",
+      "tell_keys": "toz\\w*|damga\\w*|mutfak\\w*|bulasi\\w*",
+      "truth": "Bu paslanmış, sıradan bir mutfak bıçağı. Ağzı tahtada bile kıvrılıyor."
+    }
+  },
+  "home_compass": {
+    "name": "Eve dönen pusula",
+    "stem": "pusula\\w*",
+    "seller": "worker_peddler",
+    "price": 30,
+    "look": "Camı çizik, üzerinde yön harfi olmayan küçük bir pusula.",
+    "claim": "Kuzeyi göstermez, sahibinin evini gösterir; Marhaal kaptanları bunsuz denize açılmaz.",
+    "true": {
+      "tell": "İbre, kutu döndürüldüğünde bile hep aynı noktaya dönüp hafifçe titriyor.",
+      "tell_keys": "ibre\\w*|titri\\w*|titre\\w*",
+      "truth": "Pusula evi göstermiyor. İbre, en yakındaki eski dünya kalıntısına dönüyor; satıcının bundan haberi yok."
+    },
+    "fake": {
+      "tell": "İbre her seferinde kapağın menteşesine dönüyor.",
+      "tell_keys": "ibre\\w*|mentese\\w*|kapa(?:k|g)\\w*",
+      "truth": "Kapağın menteşesine küçük bir mıknatıs gizlenmiş. İbre yalnız onu gösteriyor."
+    }
+  },
+  "hallwyn_salve": {
+    "name": "Hallwyn merhemi",
+    "stem": "merhem\\w*",
+    "seller": "worker_peddler",
+    "price": 15,
+    "look": "Ağzı bezle bağlı, üstüne manastır işareti basılmış toprak bir kavanoz.",
+    "claim": "Hallwyn Manastırı'nın kendi merhemi; kapattığı yara iz bırakmaz.",
+    "true": {
+      "tell": "Bezin düğümü çift atılmış ve merhemin yüzünde gümüş rengi ince bir tabaka duruyor.",
+      "tell_keys": "dugum\\w*|gumus\\w*|tabaka\\w*",
+      "truth": "Merhem gerçek. Sürüldüğü yerde sızıyı hemen kesiyor, ama birkaç saat boyunca o deriyi uyuşturuyor."
+    },
+    "fake": {
+      "tell": "Manastır işareti parmakla silinince boyası çıkıyor; içinden nane ve don yağı kokuyor.",
+      "tell_keys": "isaret\\w*|boya\\w*|nane\\w*|yag\\w*",
+      "truth": "Kavanozda naneli don yağından başka bir şey yok. Yarayı kapatmıyor."
+    }
+  },
+  "gate_lantern": {
+    "name": "Girişteki fener",
+    "stem": "fener\\w*",
+    "seller": null,
+    "price": 0,
+    "look": "Demir kafesli, içi isli bir fener. Hâlâ yanıyor.",
+    "claim": "",
+    "true": {
+      "tell": "Kafesin iç yüzünde sıra sıra kısa çizikler var.",
+      "tell_keys": "cizik\\w*|cizgi\\w*",
+      "truth": "Kafesin içindeki çizikler nöbet sayısı. Son çizgi yarım bırakılmış."
+    }
+  }
+}

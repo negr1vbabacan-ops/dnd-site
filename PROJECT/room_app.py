@@ -40,6 +40,7 @@ from dm_turn import (
 )
 from dm_turn_log import DEFAULT_PATH as DM_TURN_LOG_PATH
 from dm_turn_log import METRICS_SINK, TurnLog, record_turns
+from eval_adapter import check_player_text
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
@@ -49,8 +50,9 @@ from gemini_voice import GeminiVoice
 from lobby import Lobby
 from local_rooms import ROOM_COOKIE, LocalRooms, RoomDispatch, TableFull
 from memory_store import REFERENCE, EntityRef
-from npc_profiles import can_shift
+from npc_profiles import allowed_shift, can_shift
 from ollama_dm import (
+    INJECTION_HINT,
     PROVIDER_RETRY_LISTENER,
     PROVIDER_USED_LISTENER,
     InvalidDMResponse,
@@ -59,7 +61,7 @@ from ollama_dm import (
     make_dm,
 )
 from openings import DEFAULT_OPENING, load_openings, opening_for, opening_id, person_name, public_opening
-from player_intent import DEFAULT_TARGET, OOC, combat_targets, resolve, scene_entities
+from player_intent import DEFAULT_TARGET, OOC, VISITORS, combat_targets, resolve, scene_entities, visitor_for
 from pydantic import BaseModel, ConfigDict, Field
 from reflex import CANCEL, QUIET, classify, is_hallucination, words
 from roll_intent import DIFFICULTY, PLAYER_DC
@@ -435,7 +437,10 @@ def create_app(
             # seats to more only widens the shared scene's audience (never narrows).
             store.extend_scene_audience(scene, audience, table_turn=turn_owner if scene_id == "alley" else None)
 
-    store.register_combat_targets(scoped_scene("alley"), combat_targets(scoped_scene("alley")))
+    targets = combat_targets(scoped_scene("alley"))
+    if not adventure:  # yolcu yalnız hikâyesi olan masada bekler
+        targets = {npc: stats for npc, stats in targets.items() if npc not in {person.id for person in VISITORS}}
+    store.register_combat_targets(scoped_scene("alley"), targets)
     if adventure:
         store.adventure.start(scoped_scene("alley"))
 
@@ -1473,7 +1478,9 @@ def create_app(
             }
             narration = next((message for message in reversed(view["messages"]) if message["author"] == "dm"), None)
             if narration:
-                names = {entity.card or entity.id: entity.name for entity in scene_entities(scene, False)}
+                names = {
+                    entity.card or entity.id: entity.name for entity in scene_entities(scene, False, visitors=VISITORS)
+                }
                 projection["narration_speakers"] = list(
                     dict.fromkeys(names.get(actor, "DM") for actor, *_ in voice_segments(narration["text"], scene))
                 )
@@ -1494,6 +1501,8 @@ def create_app(
                     projection["can_attack"] = False
             if scene_id == "alley":
                 projection["rules"] = store.rules.projection(scene, player)
+                if player != "dm":
+                    projection["goods"] = store.goods.projection(scene, player)
                 projection["rules"]["stalled"] = stalled_turn(request, player, projection["rules"])
             scenes.append(projection)
         with proposal_lock:
@@ -1719,7 +1728,15 @@ def create_app(
             if player != "dm" and scene_id == "alley":
                 # Kural katmanı: oyuncu zarı açıkça istediyse kontrol DM'i beklemeden açılır,
                 # pencere hemen belirir. Sonucu yine yalnız motor belirler (resolve_check).
-                roll_note = player_roll(scene, player, entry["id"], text, command)
+                # Eşya kaydı zardan önce: kontrolün hangi mala ya da kişiye bakacağını o belirler.
+                with turn_lock:
+                    goods = store.goods.turn(scene, player, entry["id"], text)
+                roll_note = player_roll(scene, player, entry["id"], text, command) or goods.note
+                wanted = detect_roll(text)
+                if goods.check and not (wanted and wanted.explicit):
+                    roll_note = (
+                        auto_offer(scene, player, goods.check, entry["id"], dc=PLAYER_DC, origin="player") or roll_note
+                    )
                 # Açık saldırı da DM'i beklemez: inisiyatif hemen atılır, DM savaşı bilerek anlatır.
                 if not OOC.search(text):
                     roll_note = open_fight(scene, scene_id, player, entry["id"], text, command, request) or roll_note
@@ -1834,6 +1851,8 @@ def create_app(
                         detail += " İstersen Yerel hamleler ile devam edebilirsin."
                     raise HTTPException(503, detail) from None
                 decision = validate_turn(turn, decision)
+                if scene_id == "alley":
+                    decision = replace(decision, narration=store.goods.finish(scene, entry["id"], decision.narration))
                 permitted = (
                     not (turn.adventure and turn.adventure.ending)
                     and decision.allow_attack
@@ -1872,8 +1891,11 @@ def create_app(
                     schedule_prewarm(scene_id, result)
                     # NP04: oyuncunun bıraktığı iz kaydolur; figüran böylece Tanıdık olur.
                     shift = turn.npc_shift
-                    if not shift and turn.extra_target and decision.npc_shift and can_shift(text, intent):
-                        shift = (intent.target_id, decision.npc_shift)
+                    proposed = decision.npc_shift
+                    if not shift and proposed and turn.npc_context and can_shift(text, intent):
+                        known = intent.target_id in turn.npc_context["profiles"]
+                        if turn.extra_target or known and allowed_shift(proposed, extra=False):
+                            shift = (intent.target_id, proposed)
                     if shift and result == decision.narration:
                         store.memory.npc_shift(
                             scene,
@@ -1882,6 +1904,7 @@ def create_app(
                             player,
                             shift[1],
                             audience=store.scene_audience(scene, player),
+                            said=None if INJECTION_HINT.search(text) or check_player_text(text) else text,
                         )
                     if (
                         decision.check
@@ -1955,7 +1978,10 @@ def create_app(
             return "Önce bekleyen riskli hamlenin zarı atılmalı."
         try:
             with turn_lock:
-                store.rules.offer_auto(scene, player, key, f"auto-check:{message_id}", dc=dc, origin=origin)
+                frame = store.goods.frame(scene, player, key, message_id)
+                store.rules.offer_auto(
+                    scene, player, key, f"auto-check:{message_id}", dc=dc, origin=origin, frame=frame
+                )
         except ValueError as error:
             return str(error)
         return None
@@ -1990,7 +2016,8 @@ def create_app(
 
         Mikrofonun duyduğu her seçenek aynı kişiyi hedeflemeli: tek biri bile saldırı değilse
         ya da başkasını söylüyorsa savaş açılmaz, DM kimi hedeflediğini sorar."""
-        entities = scene_entities(scene, False)
+        visitor = visitor_for(scene)
+        entities = scene_entities(scene, False, visitors=(visitor,) if visitor else ())
         heard = (text, *(command.alternatives if command.spoken else ()))
         targets = {fight_target(option, entities) for option in heard}
         if len(targets) != 1 or None in targets or mentions(text, campaign.canon.names):
@@ -2150,6 +2177,11 @@ def create_app(
                 result = store.rules.resolve_check(scene, player, command.request_key)
             except ValueError as error:
                 raise HTTPException(409, str(error)) from None
+            learned = {}
+            if pending and pending.get("auto") and pending["player"] == player:
+                learned = store.goods.settle(
+                    scene, player, pending, bool(result.get("success")), (result.get("roll") or {}).get("die")
+                )
         notify_ws({"type": "refresh", "scene_id": scene_id})
         if (
             pending
@@ -2159,7 +2191,7 @@ def create_app(
             and decide not in (None, local_dm, local_adventure_dm)
         ):
             # Zar sonucu hemen döner; DM'in sonucu anlatan cümlesi arkadan gelir (tek ek çağrı).
-            background.add_task(narrate_roll, scene_id, scene, player, pending, result, command.request_key)
+            background.add_task(narrate_roll, scene_id, scene, player, pending, result, command.request_key, learned)
         return result
 
     @app.post("/api/scenes/{scene_id}/rules/check/cancel")
@@ -2173,7 +2205,7 @@ def create_app(
         notify_ws({"type": "refresh", "scene_id": scene_id})
         return result
 
-    def narrate_roll(scene_id, scene, player, check, result, request_key):
+    def narrate_roll(scene_id, scene, player, check, result, request_key, learned):
         name = check.get("label") or check["ability"]
         die = (result.get("roll") or {}).get("die")
         try:
@@ -2193,8 +2225,11 @@ def create_app(
                     "label": name,
                     "success": bool(result.get("success")),
                     "natural": "20" if die == 20 else "1" if die == 1 else None,
+                    **learned,
                 },
             )
+            if "gercek" in learned and turn.goods:
+                turn = replace(turn, goods={**turn.goods, "acildi": True})
             decision = validate_turn(turn, decide(turn))
         except (ModelUnavailable, ValueError, KeyError) as error:
             LOG.info("roll_narration_skipped: %s scene=%s", type(error).__name__, scene_id)
@@ -2205,6 +2240,8 @@ def create_app(
             store.post_table_message(
                 scene, "dm", "internal-rules:narrate:" + player + ":" + request_key, decision.narration
             )
+            if not result.get("success"):
+                store.goods.believe(scene, player, check, decision.narration)
         notify_ws({"type": "refresh", "scene_id": scene_id})
 
     @app.post("/api/world/advance")

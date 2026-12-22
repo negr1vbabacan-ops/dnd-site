@@ -1104,6 +1104,45 @@
    "summary": "Tuz Ortaklığı'nın Defter Ustası, Korvath Crest'inde Vask hanesinden; borç defterlerini tutar."
   },
   {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_ambroz",
+   "kind": "npc",
+   "name": "Ambroz",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "player_intent.py"
+   ],
+   "summary": "Karanlık Geçit'e yolu düşen kişi."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_dorn",
+   "kind": "npc",
+   "name": "Dorn",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "player_intent.py"
+   ],
+   "summary": "Karanlık Geçit'e yolu düşen kişi."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_marga",
+   "kind": "npc",
+   "name": "Marga",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "player_intent.py"
+   ],
+   "summary": "Karanlık Geçit'e yolu düşen kişi."
+  },
+  {
    "aliases": [
     "işçi"
    ],
@@ -1117,6 +1156,51 @@
     "player_intent.py"
    ],
    "summary": "Sahne kişisi (Karanlık Geçit provası)."
+  },
+  {
+   "aliases": [
+    "Muhterem",
+    "Muhterem Baldomar",
+    "satıcı",
+    "tüccar",
+    "çerçi"
+   ],
+   "canon": "soft",
+   "id": "npc_worker_peddler",
+   "kind": "npc",
+   "name": "Baldomar",
+   "region": "",
+   "reveal": "public",
+   "sources": [
+    "player_intent.py"
+   ],
+   "summary": "Sahne kişisi (Karanlık Geçit provası)."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_urda",
+   "kind": "npc",
+   "name": "Urda",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "player_intent.py"
+   ],
+   "summary": "Karanlık Geçit'e yolu düşen kişi."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_ziri",
+   "kind": "npc",
+   "name": "Ziri",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "player_intent.py"
+   ],
+   "summary": "Karanlık Geçit'e yolu düşen kişi."
   },
   {
    "aliases": [],
@@ -1232,11 +1316,11 @@
  "secret_terms": 15,
  "sources": {
   "CANON.md": "03ebfdf4b9d8",
-  "NPC_PROFILES.json": "c483bfeac13b",
+  "NPC_PROFILES.json": "0e35b1c7cfeb",
   "PUBLIC_LORE.md": "572d1c31c257",
   "v4_world_lore.py": "3583e6fb3309"
  },
  "world": "vaelthar",
- "world_version": "1328KS-08a813a9c9ec",
+ "world_version": "1328KS-9c53b2a0f4f0",
  "year": 1328
 }

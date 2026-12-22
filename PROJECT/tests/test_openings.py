@@ -12,10 +12,19 @@ from dm_turn import Decision, TurnContext, build_turn, local_adventure_dm, local
 from fastapi.testclient import TestClient
 from lobby import BOND_NPC_IDS, bond_npcs
 from local_rooms import LocalRooms
-from npc_profiles import load_profiles
+from npc_profiles import load_profiles, moods
 from ollama_dm import adventure_note, localized, make_dm, place_facts, scene_answer
 from openings import DEFAULT_OPENING, load_openings, opening_for, opening_text, pick_opening
-from player_intent import NPC_TARGETS, combat_targets, narration_oversteps, resolve, scene_entities
+from player_intent import (
+    NPC_TARGETS,
+    PEDDLER,
+    VISITORS,
+    card_id,
+    combat_targets,
+    narration_oversteps,
+    resolve,
+    scene_entities,
+)
 from reflex import words
 from rules_room import foe_stats
 from voice_output import voice_segments
@@ -59,7 +68,7 @@ def test_an_opening_is_complete(key):
     people = {opening["guard"], opening["companion"], opening["worker"]}
     assert people <= {item["id"] for item in opening["entities"]}
     assert set(opening["reactions"]) == people
-    assert set(opening["fight"]) == people | {"opponent_bandit"}
+    assert set(opening["fight"]) == people | {"opponent_bandit", PEDDLER}
     assert {bond["id"] for bond in opening["bonds"]} == {opening["guard"], opening["companion"]} <= BOND_NPC_IDS
     # Ayrı bir giriş metni: önce dünya, sonra oyuncuların önündeki sahne.
     assert len(opening["prologue"]) >= 2 and len(opening_text(opening).split()) >= 90
@@ -88,12 +97,13 @@ def test_no_opening_leaks_a_secret_or_moves_the_player(key):
 
 
 def test_people_do_not_repeat_and_have_their_own_card():
-    assert len(NPC_TARGETS) == 3 * len(OPENINGS)
+    assert len(NPC_TARGETS) == 3 * len(OPENINGS) + 1 + len(VISITORS)
     cards = load_profiles()
     for key in ELSEWHERE:
-        ids = {OPENINGS[key]["enemy_card"], *combat_targets(scene_of(key))}
+        ids = {OPENINGS[key]["enemy_card"], *combat_targets(scene_of(key))} - {PEDDLER}
         assert ids == set(OPENINGS[key]["cards"]) and ids <= cards.keys()
         assert all(cards[npc]["gender"] in {"female", "male"} for npc in ids)
+        assert all(cards[npc][field] for npc in ids for field in ("cover", "tell", "warm", "cold"))
 
 
 @pytest.mark.parametrize("key", ELSEWHERE)
@@ -194,6 +204,22 @@ def test_the_dm_prompt_belongs_to_the_opening(key, tmp_path):
     assert opening["dm_note"]["setting"][:60] in sent[0]["messages"][0]["content"]
     context = json.loads(sent[0]["messages"][1]["content"])
     assert context["npc_context"]["profiles"].keys() == {opening["guard"]}
+
+
+@pytest.mark.parametrize("key", OPENINGS)
+def test_the_wandering_peddler_sells_in_every_corner(key, tmp_path):
+    store, scene = GameStore(tmp_path / "game.sqlite", lambda: 10), scene_of(key)
+    create_app(store, {"onur": "a", "guest": "b"}, room_scope=scene, adventure=True)
+    said = "Baldomar, bıçağı alıyorum."
+    message = store.post_table_message(scene, "onur", "buy", said)["id"]
+    assert "artık sende" in store.goods.turn(scene, "onur", message, said).note
+    assert "satıcı" in OPENINGS[key]["scene"]
+
+
+def test_a_mood_reads_the_card_of_this_openings_enemy():
+    scene = scene_of("buz-iskelesi")
+    found = moods(["opponent_bandit"], {"opponent_bandit": [{"change": "trust"}]}, lambda npc: card_id(scene, npc))
+    assert load_profiles()["opponent_smuggler"]["warm"] in found["opponent_bandit"]["manner"]
 
 
 def test_the_fallback_answer_names_the_place_of_this_opening():

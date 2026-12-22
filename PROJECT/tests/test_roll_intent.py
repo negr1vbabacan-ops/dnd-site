@@ -6,6 +6,7 @@ from contextlib import ExitStack
 import pytest
 from dm_turn import Decision
 from fastapi.testclient import TestClient
+from npc_profiles import load_profiles
 from ollama_dm import make_dm
 from roll_intent import PLAYER_DC, RollRequest, detect, label
 
@@ -288,7 +289,13 @@ def test_model_dm_names_check_in_same_call_and_narrates_result_after_roll(tmp_pa
         assert result["success"] is False and result["roll"]["dc"] == 15
         # Zar sonrası tek ek çağrı: DM motorun sonucunu alır, değiştiremez, yeni zar açamaz.
         assert len(contexts) == 2
-        assert contexts[-1]["resolved_check"] == {"label": "Insight (Wisdom)", "success": False, "natural": None}
+        # Kötü zar: karakter Selma'nın kartındaki yalana inanır.
+        assert contexts[-1]["resolved_check"] == {
+            "label": "Insight (Wisdom)",
+            "success": False,
+            "natural": None,
+            "inanc": load_profiles()["guard_selma"]["cover"],
+        }
         assert "pending_check" not in contexts[-1]
         assert not rules_of(host)["check"]
         texts = [message["text"] for message in host.get("/api/state").json()["scenes"][0]["messages"]]

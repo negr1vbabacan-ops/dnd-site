@@ -2,13 +2,14 @@
 
 import json
 from fractions import Fraction
+from types import SimpleNamespace
 
 import ollama_dm
 import pytest
 from d20_odds import AttackOdds
 from dm_turn import TurnContext
 from npc_profiles import active_profiles
-from player_intent import resolve, scene_entities, unnamed_addressee
+from player_intent import VISITORS, asked_about, resolve, scene_entities, unnamed_addressee
 from reflex import words
 
 from game_store import Scene
@@ -46,7 +47,7 @@ def play(action, *replies, spoken=True, intent="question", target=None, **extra)
     return ollama_dm.make_dm("fixture", chat)(turn), seen
 
 
-@pytest.mark.parametrize("line", PLAYTEST)
+@pytest.mark.parametrize("line", PLAYTEST[:-1])  # şehir sorusunun cevabı yer olmalı; ayrı testte
 @pytest.mark.parametrize("target", ["guard_selma", "companion_darius", None])
 @pytest.mark.parametrize("intent", ["question", "npc_speech", "out_of_character"])
 def test_npc_cevabi_ilk_cagrida_kabul_edilir(line, target, intent):
@@ -144,7 +145,7 @@ INFO = (
 @pytest.mark.parametrize("spoken", [True, False])
 def test_bilgi_sorusu_yer_ve_karakter_bilgisiyle_modele_gider(line, spoken):
     sheet = {"name": "Öncü", "background": "Muhafız"}
-    text = "Burası Karanlık Geçit; Korvath yarım gün ötede."
+    text = "Burası Karanlık Geçit; Korvath yarım gün ötede, kapağı muhafız Selma tutuyor."
     decision, seen = play(line, text, spoken=spoken, player_character=sheet)
     assert decision.narration == text and len(seen) == 1
     assert seen[0]["intent"] == "question" and seen[0]["player_character"] == sheet
@@ -162,7 +163,7 @@ def test_bilgi_sorusu_hicbir_kosulda_ne_kastettigini_sormaz(line, spoken):
 
 
 def test_yanlis_duyulan_ad_ipucu_olur_ama_hedef_degistirmez():
-    _, seen = play("Korvat nasıl bir yer?", "Çanlarıyla ünlü bir liman kenti.")
+    _, seen = play("Korvat nasıl bir yer?", "Korvath, çanlarıyla ünlü bir liman kenti.")
     assert seen[0]["olasi_dogru_adlar"] == {"Korvat": "Korvath"}
     assert seen[0]["bilinen_dunya_bilgisi"][0]["ad"] == "Korvath"
     _, seen = play("Selna, su ne durumda?", 'Selma kapağa yaslanıyor. "Yükseliyor."')
@@ -223,3 +224,49 @@ def test_kisi_sorusu_dm_sesiyle_cevaplanir(line, expected):
     assert seen[0].get("kisi_sorusu", {}).get("ad") == expected
     if expected == "Selma":
         assert "speaker_note" not in seen[0]
+
+
+INFO_CASES = [
+    # (soru, canlı ölçümde gelen kötü yanıt, kayıttan gelen cevapta geçmesi gereken)
+    ("neredeym", "Korvath sınırları içinde, dere kıyısındaki bakım geçidindesin.", "Burası Karanlık Geçit."),
+    ("Şu an hangi şehirdeyim?", "Korvath, güneybatıdaki kıyı limanıdır.", "Burası Karanlık Geçit."),
+    ("Korvat nasıl bir yer", "Taş duvarların arasından yükselen su sesine karşı Selma dikleşiyor.", "Korvath: "),
+]
+
+
+@pytest.mark.parametrize(("line", "bad", "record"), INFO_CASES)
+def test_yanlis_ya_da_kacamak_bilgi_cevabi_duzeltilir(line, bad, record):
+    good = "Karanlık Geçit'in ağzı burası; Korvath yarım gün ötede."
+    decision, seen = play(line, bad, good)
+    assert decision.narration == good and "bilgi sorusunu cevaplamadı" in seen[1]["retry_note"]
+    decision, seen = play(line, bad, bad)
+    assert decision.narration.startswith(record) and len(seen) == 2
+
+
+def test_kisi_sorusunda_kisi_konusursa_bir_kez_yeniden_denenir():
+    good = "Selma geçidin muhafızı; kapağı ayakta tutan kişi o."
+    decision, seen = play("Selma kimdir", 'Selma terslenir. "Sana ne?"', good, target="guard_selma")
+    assert decision.narration == good and len(seen) == 2
+    assert "bilinen_dunya_bilgisi" not in seen[0]  # sahne kişisi kanon kaydı gibi verilmez
+
+
+def test_sahne_sorusu_yer_adi_istemez():
+    text = "İçeriden bir yolcunun sesi geliyor."
+    decision, seen = play("Geçitten hangi ses geliyor?", text)
+    assert decision.narration == text and len(seen) == 1
+
+
+def test_adi_ogrenilmemis_yolcu_adiyla_anilmaz():
+    ambroz = VISITORS[0]
+    for known, expected in ((False, False), (True, True)):
+        turn = SimpleNamespace(
+            fallen_npcs=(),
+            npc_context={"visitor": {"tanisildi": known, "gorunus": "kara şallı biri"}},
+            scene=Scene("vaelthar", "camp", "session", "alley"),
+            recent_dialogue=(),
+        )
+        text = ollama_dm.scene_answer(turn, scene_entities("alley", False, visitors=(ambroz,)))
+        assert ("Ambroz" in text) is expected
+    people = scene_entities("alley", False, visitors=(ambroz,))
+    assert asked_about("Ambroz kimdir", people).id == ambroz.id
+    assert asked_about("Bu ağıtçı kimdir", people) is None

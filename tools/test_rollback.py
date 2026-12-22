@@ -25,7 +25,11 @@ def tree(destination: Path, *, with_v2: bool) -> Path:
         path = project / "schema.py"
         text = path.read_text(encoding="utf-8")
         assert "    _v2_version_stamps,\n" in text
-        text = text.replace("    _v2_version_stamps,\n", "").replace("    _v3_room_worlds,\n", "")
+        text = (
+            text.replace("    _v2_version_stamps,\n", "")
+            .replace("    _v3_goods,\n", "")
+            .replace("    _v4_room_worlds,\n", "")
+        )
         path.write_text(text, encoding="utf-8")
     return destination
 

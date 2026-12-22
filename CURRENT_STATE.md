@@ -28,6 +28,7 @@ Bu dosya projenin tek yetkili operasyonel durum kaydıdır. Tarihsel ayrıntıla
 - **NPC kartları (22.12):** `npc_profiles.py`, `NPC_PROFILES.json`; üç kademe, muhatap notu, figürandan Tanıdık'a yükselme. Canlı karşılaştırma: `tools/npc_scene_eval.py`. Açık: sahnede kayıtlı olmayan kişi yükselemez; NPC'ler zamanla yer değiştirmez; oyuncu kabulü yok.
 - **Açılışlar ve kayıtlı dünyalar (22.12):** altı bölgede altı giriş senaryosu (`openings.py`, `OPENINGS.json`), ana menüde "N kişilik oyun · … toprakları" listesi (`worlds.py`), tek kişilik masa. Chromium ve sahte DM ile denendi; gerçek model ve fiziksel cihazla doğrulanmadı.
 - **Düz sorular (22.12):** adıyla kimseye seslenmeyen, yazımı bozuk ya da soru işaretsiz sorular sahne içinden cevap alır; açıklama yalnız anlamsız sözde istenir (`test_plain_questions.py`). Gerçek modelle ölçüldü; mikrofonla ve oyuncuyla denenmedi.
+- **NPC ruh hâli ve hafızası (22.12):** `npc_profiles.moods/resolve_shift`, `memory_store.npc_shift`, kart alanları `cover/tell/warm/cold`; geçitte masaya göre değişen beş yolcu (`player_intent.VISITORS`). pytest geçti; gerçek DM modeliyle ve oyuncuyla doğrulanmadı.
 
 ## Açık Blokajlar ve Doğrulanmamış Alanlar
 

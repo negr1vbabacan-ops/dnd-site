@@ -1,9 +1,10 @@
 """Conservative local cues for agency and stable scene identity."""
 
+import hashlib
 import re
 from dataclasses import dataclass
 
-from openings import ENEMY_ID, load_openings, opening_for
+from openings import DEFAULT_OPENING, ENEMY_ID, load_openings, opening_for, opening_id
 from reflex import words
 
 
@@ -21,19 +22,67 @@ class Entity:
 DEFAULT_TARGET = ENEMY_ID
 #: Rol başına (HP, AC). Kişiler açılıştan açılışa değişir, dayanıklılıkları değişmez.
 ROLE_STATS = {"companion": (12, 14), "guard": (12, 15), "worker": (6, 10)}
+#: Baldomar gezgindir: her açılışın yoluna arabasını çeker.
+PEDDLER = "worker_peddler"
+PEDDLER_STATS = (6, 11)
+
+
+#: Geçide yolu düşen özgün kişiler. Her masa bunlardan yalnız biriyle karşılaşır (``visitor_for``).
+VISITORS = (
+    Entity("worker_ambroz", "Ambroz", ("ağıtçı",), "geçit ağzı", "suyun çekilmesini bekliyor"),
+    Entity("worker_ziri", "Ziri", ("kurye",), "geçit ağzı", "karşıya geçecek bir yol arıyor"),
+    Entity("worker_dorn", "Dorn", ("gece bekçisi", "bekçi"), "geçit ağzı", "sesleri dinliyor"),
+    Entity(
+        "worker_urda",
+        "Urda",
+        ("taş ustası", "taş ustasını", "taş ustasına"),
+        "geçit ağzı",
+        "kemerin taşlarını yokluyor",
+    ),
+    Entity("worker_marga", "Marga", ("ebe",), "geçit ağzı", "karşı yakaya geçmek için bekliyor"),
+)
+VISITOR_OBJECTS = {
+    "worker_ambroz": "Ambroz'u",
+    "worker_ziri": "Ziri'yi",
+    "worker_dorn": "Dorn'u",
+    "worker_urda": "Urda'yı",
+    "worker_marga": "Marga'yı",
+}
+VISITOR_STATS = {
+    "worker_ambroz": (6, 10),
+    "worker_ziri": (6, 13),
+    "worker_dorn": (9, 11),
+    "worker_urda": (11, 10),
+    "worker_marga": (8, 10),
+}
+
+
+def visitor_for(scene) -> Entity | None:
+    """Bu masanın yolcusu: kampanya boyunca aynı kişi, başka masada başkası.
+
+    Beşi de Korvath çevresinin insanıdır; yalnız Karanlık Geçit'e yolları düşer."""
+    if scene.scene_id != "alley" or opening_id(scene) != DEFAULT_OPENING:
+        return None
+    digest = hashlib.sha256(f"{scene.world_id}:{scene.campaign_id}".encode()).digest()
+    return VISITORS[digest[0] % len(VISITORS)]
 
 
 def combat_targets(scene) -> dict[str, tuple[int, int]]:
     """Bu sahnede saldırılabilecek kişiler, rakip hariç."""
     opening = opening_for(scene)
-    return {opening[role]: stats for role, stats in ROLE_STATS.items()}
+    targets = {opening[role]: stats for role, stats in ROLE_STATS.items()} | {PEDDLER: PEDDLER_STATS}
+    visitor = visitor_for(scene)
+    return targets | ({visitor.id: VISITOR_STATS[visitor.id]} if visitor else {})
 
 
 #: Bütün açılışların kişileri. Kimlikler açılışlar arasında tekrar etmez.
 NPC_TARGETS = {opening[role]: stats for opening in load_openings().values() for role, stats in ROLE_STATS.items()}
+NPC_TARGETS |= {PEDDLER: PEDDLER_STATS, **VISITOR_STATS}
 
 
-def scene_entities(scene, target_fallen: bool, *, similar_name_fixture: bool = False):
+def scene_entities(
+    scene, target_fallen: bool, *, similar_name_fixture: bool = False, visitors: tuple[Entity, ...] = ()
+):
     """Sahnedeki kişi ve nesneler. ``scene`` bir ``Scene``; yalnız sahne adı verilirse Karanlık Geçit sayılır."""
     if getattr(scene, "scene_id", scene) != "alley":
         return ()
@@ -49,6 +98,7 @@ def scene_entities(scene, target_fallen: bool, *, similar_name_fixture: bool = F
         )
         for item in opening["entities"]
     )
+    entries += visitors
     if similar_name_fixture:
         entries += (
             Entity("rescuer_selin", "Selin", ("kurtarıcı",), "dere kenarı", "yaralıları taşımak için bekliyor"),
@@ -215,7 +265,12 @@ def asked_about(raw: str, entities: tuple[Entity, ...]) -> Entity | None:
     """Oyuncu bir kişiyi DM'e mi soruyor ("Selma kimdir")? "Selma, sen kimsin?" kişiye sorudur, sayılmaz."""
     if not ABOUT.search(words(raw)) or NPC_SPEECH.search(words(raw)):
         return None
-    people = [entity for entity in entity_mentions(raw, entities) if entity.id in (*NPC_TARGETS, DEFAULT_TARGET)]
+    people = [
+        entity
+        for entity in entity_mentions(raw, entities)
+        if entity.id in (*NPC_TARGETS, DEFAULT_TARGET)
+        and (entity not in VISITORS or words(entity.name) in words(raw))  # yolcunun adı takma adla açılmaz
+    ]
     if not people or raw.split(",", 1)[0].strip().casefold() == people[0].name.casefold():
         return None
     return people[0]
@@ -242,6 +297,11 @@ def meaningless(raw: str, intent: Intent) -> bool:
     if intent.kind == "question":
         return False
     return raw.rstrip().endswith(("...", "…")) or (len(tokens) == 1 and intent.kind == "open")
+
+
+def card_id(scene, npc: str) -> str:
+    """Kişinin kart kimliği; rakip dışında kendi kimliğiyle aynıdır."""
+    return opening_for(scene).get("enemy_card", npc) if npc == DEFAULT_TARGET else npc
 
 
 def recent_target(lines, entities) -> str | None:

@@ -9,7 +9,7 @@
       "Veradan'da her geçişin bir ücreti, her ücretin bir defteri vardır. Korvath'ın çanları bu gece uzaktan, ıslak bir yünün altından gelir gibi duyuluyor. Üç gündür yağıyor; yol çamura, çamur dereye karıştı.",
       "Kente varmadan önceki son değirmenin altında, eski ustaların açtığı bir bakım geçidi var. Kimse oradan geçmez. Bu gece biri geçmeye kalkmış."
     ],
-    "scene": "Geçidin demir kapağına yağmur vuruyor. İçeriden bir yolcunun sesi geliyor: “Yukarı çıkabildim ama su yükseliyor!” Muhafız Selma kapağı tutuyor. “Bu açık kalırsa dere, aşağıdaki evlere dolacak.” Darius sesi dinlemek için bir adım öne çıkıyor. Yüksek yoldaki işçi sizi henüz fark etmedi. Kapının yanında bir çan ve bir fener var.",
+    "scene": "Geçidin demir kapağına yağmur vuruyor. İçeriden bir yolcunun sesi geliyor: “Yukarı çıkabildim ama su yükseliyor!” Muhafız Selma kapağı tutuyor. “Bu açık kalırsa dere, aşağıdaki evlere dolacak.” Darius sesi dinlemek için bir adım öne çıkıyor. Yüksek yoldaki işçiyle satıcı sizi henüz fark etmedi. Kapının yanında bir çan ve bir fener var.",
     "status": "Yolcu içeride. Su yükseliyor.",
     "hint": "Mağaranın solundan titrek bir ışık sızıyor. İçeriden sürüklenen bir zincirin sesi geliyor.",
     "blocked": "Su yolcuyla aranızdaki yolu kapatıyor. Henüz güvenli bir geçiş yok.",
@@ -165,6 +165,20 @@
         "location": "yüksek yol",
         "state": "geçitten haber bekliyor ve uyarı çanını tanıyor",
         "object": "Değirmen işçisini"
+      },
+      {
+        "id": "worker_peddler",
+        "name": "Baldomar",
+        "aliases": [
+          "Muhterem Baldomar",
+          "Muhterem",
+          "satıcı",
+          "çerçi",
+          "tüccar"
+        ],
+        "location": "yüksek yol",
+        "state": "saçak altında arabasını tuvalle örtmüş, yağmurun dinmesini ve müşteri bekliyor",
+        "object": "Baldomar'ı"
       }
     ],
     "reactions": {
@@ -202,7 +216,8 @@
       "opponent_bandit": "Haydut silahını kaldırıp size dönüyor. Savaş başladı.",
       "guard_selma": "Selma bir adım geri çekilip silahını sana çeviriyor. Savaş başladı.",
       "companion_darius": "Darius inanamayarak geriliyor, sonra gard alıyor. Savaş başladı.",
-      "worker_mill": "Değirmen işçisi ellerini kaldırıp geriliyor, gözleri yüksek yola kayıyor. Savaş başladı."
+      "worker_mill": "Değirmen işçisi ellerini kaldırıp geriliyor, gözleri yüksek yola kayıyor. Savaş başladı.",
+      "worker_peddler": "Baldomar arabasının arkasına siniyor, gözleri yola kayıyor. Savaş başladı."
     },
     "retreat": "yüksek yola",
     "summary": "Korvath'a yarım günlük yolda, dere kıyısındaki bir değirmenin altından geçen eski bakım geçidi.",
@@ -218,7 +233,7 @@
       "Skarvheim'da söz, yazıdan ağırdır. Hrafnvik'in uzun salonunda klanlar bu kış da aynı masaya oturacak; ama masaya oturmadan önce herkesin fiyordu geçmesi gerek. Fiyort ise bu yıl kimseye söz vermedi.",
       "Gece yarısına doğru buz konuşmaya başladı. Önce uzak bir çatırtı, sonra kemikte duyulan alçak bir inilti. Balıkçılar ocaklarını bırakıp iskeleye indi, çünkü bu sesi büyükannelerinden biliyorlar: buz limana iniyor."
     ],
-    "scene": "İskelenin ucundan sonrası kara su ve kırık beyaz levhalar. Otuz adım ötede, dönen bir buz parçasının üstünde bir haberci diz çökmüş: “Buz ayağımın altında bölünüyor!” Limanın Zincir Hanımı Ingrun, zincirin çarkına asılmış. “Zincir kalkmazsa buz bütün tekneleri ezer. Kalkarsa o dışarıda kalır.” Fiyordun en eski kayıkçısı, Kırk Kış Halvard, ödünç bir kancayı elinde tartıyor. Kayalık yoldaki ağ onarıcısı aşağıda olanı henüz görmedi. Çarkın yanında bir boru ve bir fener asılı.",
+    "scene": "İskelenin ucundan sonrası kara su ve kırık beyaz levhalar. Otuz adım ötede, dönen bir buz parçasının üstünde bir haberci diz çökmüş: “Buz ayağımın altında bölünüyor!” Limanın Zincir Hanımı Ingrun, zincirin çarkına asılmış. “Zincir kalkmazsa buz bütün tekneleri ezer. Kalkarsa o dışarıda kalır.” Fiyordun en eski kayıkçısı, Kırk Kış Halvard, ödünç bir kancayı elinde tartıyor. Kayalık yoldaki ağ onarıcısıyla gezgin satıcı aşağıda olanı henüz görmedi. Çarkın yanında bir boru ve bir fener asılı.",
     "status": "Haberci buzun üstünde. Buz limana iniyor.",
     "hint": "Kırık iskelenin altından tahta gıcırtısı geliyor. Bir kızağın demiri buza sürtünüyor.",
     "blocked": "Habercinin levhası ile iskele arasında açık su var. Henüz güvenli bir geçiş yok.",
@@ -374,6 +389,20 @@
         "location": "kayalık yol",
         "state": "iskelede ne olduğunu bilmiyor ve boru çağrısını tanıyor",
         "object": "Ağ onarıcısını"
+      },
+      {
+        "id": "worker_peddler",
+        "name": "Baldomar",
+        "aliases": [
+          "Muhterem Baldomar",
+          "Muhterem",
+          "satıcı",
+          "çerçi",
+          "tüccar"
+        ],
+        "location": "kayalık yol",
+        "state": "arabasını kar siperine çekmiş, tekerine tuz döküyor ve müşteri bekliyor",
+        "object": "Baldomar'ı"
       }
     ],
     "reactions": {
@@ -432,7 +461,11 @@
           "buzun limana ne kadar yaklaştığı",
           "habercinin kimin adına geldiğini bilmez"
         ],
-        "misbelief": "Buzun erken çözülmesini bozulmuş bir yemine bağlar."
+        "misbelief": "Buzun erken çözülmesini bozulmuş bir yemine bağlar.",
+        "cover": "Çark sağlam. Dedemden beri döner.",
+        "tell": "çatlak dişin üstüne eldivenini kapatır",
+        "warm": "Haberi emir gibi değil, danışır gibi verir ve yanındaki halatı karşısındakine bırakır.",
+        "cold": "Tek sözcükle cevap verir, gözünü buzdan ayırmaz."
       },
       "companion_halvard": {
         "tier": "tanidik",
@@ -458,7 +491,11 @@
           "habercinin levhasının ne kadar dayanacağı",
           "zincir çarkının nasıl çalıştığını bilmez"
         ],
-        "misbelief": "Ingrun'un haberciyi çoktan gözden çıkardığını sanır."
+        "misbelief": "Ingrun'un haberciyi çoktan gözden çıkardığını sanır.",
+        "cover": "Kanca mı? Yenisinden iyidir.",
+        "tell": "sapın çatlağını avcuyla kapatır",
+        "warm": "Eski bir buz hikâyesini yarıda bırakmaz, sonuna kadar anlatır.",
+        "cold": "Dalgayı keser, yalnız buzla konuşur."
       },
       "opponent_smuggler": {
         "tier": "tanidik",
@@ -484,7 +521,11 @@
           "kendi yükü ve kızağı",
           "çarkın başında ne konuşulduğunu bilmez"
         ],
-        "misbelief": "Herkesin iskeleye onun demiri için geldiğini sanır."
+        "misbelief": "Herkesin iskeleye onun demiri için geldiğini sanır.",
+        "cover": "Kızak hafif. Yakacak odun, başka ne olacak?",
+        "tell": "ağırlığını hep aynı ayağına verip tahtayı dinler",
+        "warm": "Sorusunu cevaplamadan önce bu kez karşısındakinin cevabını bekler.",
+        "cold": "Her soruyu soruyla kapatır, kızağın ipini bileğine dolar."
       },
       "worker_net": {
         "tier": "figuran",
@@ -510,7 +551,11 @@
           "borunun tekneleri uyarma çağrısı olduğu",
           "buzun üstünde kim olduğunu bilmez"
         ],
-        "misbelief": "Buzun, birisi iskeleye demir çaktığı için kırıldığına inanır."
+        "misbelief": "Buzun, birisi iskeleye demir çaktığı için kırıldığına inanır.",
+        "cover": "Ağların hepsi yukarıda, saydım.",
+        "tell": "iskelenin altına bakıp dudağıyla düğüm sayar",
+        "warm": "Karşısındakine bir düğüm öğretmeyi önerir.",
+        "cold": "Sayısını söyler, gerisini söylemez."
       }
     },
     "enemy_card": "opponent_smuggler",
@@ -528,7 +573,8 @@
       "opponent_bandit": "Kaçakçı bıçağını çekip kızağının önüne geçiyor. Savaş başladı.",
       "guard_ingrun": "Ingrun sırtını çarka verip silahını sana çeviriyor. Savaş başladı.",
       "companion_halvard": "Halvard inanamayarak kancasını iki eliyle kavrıyor. Savaş başladı.",
-      "worker_net": "Ağ onarıcısı ellerini kaldırıp geriliyor, gözleri kayalık yola kayıyor. Savaş başladı."
+      "worker_net": "Ağ onarıcısı ellerini kaldırıp geriliyor, gözleri kayalık yola kayıyor. Savaş başladı.",
+      "worker_peddler": "Baldomar arabasının arkasına siniyor, gözleri yola kayıyor. Savaş başladı."
     },
     "retreat": "kayalık yola",
     "summary": "Skarvheim kıyısında Hrafnvik'in balıkçı limanı; fiyort erken çözülüyor. Uzun salon, sahilin biraz yukarısında.",
@@ -544,7 +590,7 @@
       "Caerwen'de orman kimseye ait değildir; insanlar ormanda misafirdir. Lethariel'e giden eski yolda ağaçlara şeritler bağlanır: beyazı açık yol, sarısı dikkatli yol. Bu sabah şeritlerin yarısı siyaha dönmüş.",
       "Yol, dev bir gövdenin köklerinden oyulmuş bir kapıdan geçiyor. Kökler kışın uyur, herkes böyle bilir. Ama yaprakların altında bir şey geriniyor, ve sis, soluk alır gibi kapının ağzında gidip geliyor."
     ],
-    "scene": "Kök kapısı ağır ağır daralıyor. İçeriden bir otacı çırağının sesi geliyor: “Kolumu sıyırdım ama kökler önümü kapatıyor!” Yol bekçisi Yeminli Rhoswen örgü ipin ucunu avucuna dolamış. “Kapıyı bağlamazsam kara özsu pınara iner. Evler o pınardan içiyor.” Oduncu Tekbalta Cadoch kulağını köke dayıyor. Yamaçtaki keresteci aşağıda olanı henüz fark etmedi. Kapının yanında bir çıngırak ipi ve bir fener dalı var.",
+    "scene": "Kök kapısı ağır ağır daralıyor. İçeriden bir otacı çırağının sesi geliyor: “Kolumu sıyırdım ama kökler önümü kapatıyor!” Yol bekçisi Yeminli Rhoswen örgü ipin ucunu avucuna dolamış. “Kapıyı bağlamazsam kara özsu pınara iner. Evler o pınardan içiyor.” Oduncu Tekbalta Cadoch kulağını köke dayıyor. Yamaçtaki keresteciyle gezgin satıcı aşağıda olanı henüz fark etmedi. Kapının yanında bir çıngırak ipi ve bir fener dalı var.",
     "status": "Çırak içeride. Kökler daralıyor.",
     "hint": "Kapının solundaki oyuktan soluk bir ışık sızıyor. İçeride kuru dallar kırılıyor.",
     "blocked": "Kökler çırakla aranızdaki yolu kapatıyor. Henüz güvenli bir geçiş yok.",
@@ -700,6 +746,20 @@
         "location": "yamaç",
         "state": "kapıda ne olduğunu bilmiyor ve çıngırak çağrısını tanıyor",
         "object": "Keresteciyi"
+      },
+      {
+        "id": "worker_peddler",
+        "name": "Baldomar",
+        "aliases": [
+          "Muhterem Baldomar",
+          "Muhterem",
+          "satıcı",
+          "çerçi",
+          "tüccar"
+        ],
+        "location": "yamaç",
+        "state": "arabasını bir köke yaslamış, sisin kalkmasını ve müşteri bekliyor",
+        "object": "Baldomar'ı"
       }
     ],
     "reactions": {
@@ -758,7 +818,11 @@
           "kara özsuyun pınara ne kadar yaklaştığı",
           "çırağın içeriye neden girdiğini bilmez"
         ],
-        "misbelief": "Köklerin, birisi canlı dal kestiği için uyandığına inanır."
+        "misbelief": "Köklerin, birisi canlı dal kestiği için uyandığına inanır.",
+        "cover": "İpler olması gerektiği gibi bağlandı.",
+        "tell": "siyahlaşan şeridi yeninin altına katlar",
+        "warm": "Orman için 'o' derken karşısındakini de aynı cümleye katar.",
+        "cold": "Kuralı söyler, nedenini söylemez."
       },
       "companion_cadoch": {
         "tier": "tanidik",
@@ -784,7 +848,11 @@
           "yan oyuğun eskiden bir geçiş olduğu",
           "kapının ipinin nasıl bağlandığını bilmez"
         ],
-        "misbelief": "Rhoswen'in kapıyı kapatmak için bahane aradığını sanır."
+        "misbelief": "Rhoswen'in kapıyı kapatmak için bahane aradığını sanır.",
+        "cover": "Ağzı ustura gibi, uzak dur.",
+        "tell": "baltanın ağzını hep kendine dönük tutar",
+        "warm": "Karşısındakini de ağaç akrabalarının arasına katar.",
+        "cold": "Şakayı bırakır, uzun cümleleri kısalır."
       },
       "opponent_poacher": {
         "tier": "tanidik",
@@ -810,7 +878,11 @@
           "çırağın sesinin nereden geldiği",
           "kapının başında ne konuşulduğunu bilmez"
         ],
-        "misbelief": "Köklerin onun izini sürdüğüne inanır."
+        "misbelief": "Köklerin onun izini sürdüğüne inanır.",
+        "cover": "Oyukta kuru yaprak var, yatak yaptım.",
+        "tell": "topuğuyla oyuğun ağzına yaprak iter",
+        "warm": "İz okurken gördüğünü karşılıksız paylaşır.",
+        "cold": "Göz göze gelmez, çıkışa bir adım yaklaşır."
       },
       "worker_lumber": {
         "tier": "figuran",
@@ -836,7 +908,11 @@
           "çıngırağın yardım çağrısı olduğu",
           "kapının içinde kim olduğunu bilmez"
         ],
-        "misbelief": "Sisin, gece fener dalı söndüğü için indiğine inanır."
+        "misbelief": "Sisin, gece fener dalı söndüğü için indiğine inanır.",
+        "cover": "Yük sağlam, örtüsü üstünde.",
+        "tell": "başını kaldırıp yaprakların damladığı yere bakar",
+        "warm": "Kalan yükü birlikte bitirecekmiş gibi hesaplar.",
+        "cold": "Kalan yükü sayar ve işine döner."
       }
     },
     "enemy_card": "opponent_poacher",
@@ -854,7 +930,8 @@
       "opponent_bandit": "Kaçak avcı bıçağını çekip oyuğun ağzını kapatıyor. Savaş başladı.",
       "guard_rhoswen": "Rhoswen ipi bileğine dolayıp silahını sana çeviriyor. Savaş başladı.",
       "companion_cadoch": "Cadoch inanamayarak baltasını göğsüne çekiyor. Savaş başladı.",
-      "worker_lumber": "Keresteci ellerini kaldırıp geriliyor, gözleri yamaca kayıyor. Savaş başladı."
+      "worker_lumber": "Keresteci ellerini kaldırıp geriliyor, gözleri yamaca kayıyor. Savaş başladı.",
+      "worker_peddler": "Baldomar arabasının arkasına siniyor, gözleri yola kayıyor. Savaş başladı."
     },
     "retreat": "yamaca",
     "summary": "Lethariel'e giden eski orman yolunda, dev bir ağacın köklerinden oyulmuş kapı. Yakında bir pınar ve pınar başı evleri var; ağaç kent ileride.",
@@ -870,7 +947,7 @@
       "Asterion'da bilgi kilit altında tutulur ve anahtarın da bir fiyatı vardır. Astravel'in yukarısındaki gözlemevi, yılda bir gece kapısını herkese açar: Veyra'nın kırık parçalarının gökte en parlak olduğu gece.",
       "Bu yıl merdivenler yine doluydu. Sonra kubbeden ince, temiz bir çınlama geldi; bardağa vurulmuş gibi. Kalabalık bir an sustu, ardından herkes aynı anda aşağı koşmaya başladı. Yukarıda, kubbenin aralığından inen ışık artık beyaz değil."
     ],
-    "scene": "Büyük mercek ortadan çatlamış, altın rengi bir ışık taş zemini yakarak geziniyor. İç kapının ardından bir kâtibin sesi geliyor: “Kapı kızdı, dokunamıyorum!” Kubbe Çavuşu Kallis kepenk kolunu iki eliyle tutuyor. “Işık raflara değerse aşağıdaki bütün arşiv yanar.” Merceği döken Üstat Melara çatlağın kollarını sayıyor. Alt terastaki taşıyıcı yukarıda olanı henüz anlamadı. Kolun yanında bir gong ve bir fener var.",
+    "scene": "Büyük mercek ortadan çatlamış, altın rengi bir ışık taş zemini yakarak geziniyor. İç kapının ardından bir kâtibin sesi geliyor: “Kapı kızdı, dokunamıyorum!” Kubbe Çavuşu Kallis kepenk kolunu iki eliyle tutuyor. “Işık raflara değerse aşağıdaki bütün arşiv yanar.” Merceği döken Üstat Melara çatlağın kollarını sayıyor. Alt terastaki taşıyıcıyla gezgin satıcı yukarıda olanı henüz anlamadı. Kolun yanında bir gong ve bir fener var.",
     "status": "Kâtip içeride. Işık raflara yaklaşıyor.",
     "hint": "İç kapının altından ince bir duman sızıyor. Dolapların arasında biri aceleyle kâğıt topluyor.",
     "blocked": "Gezinen ışık kâtiple aranızdaki zemini yakıyor. Henüz güvenli bir geçiş yok.",
@@ -1027,6 +1104,20 @@
         "location": "alt teras",
         "state": "kubbede ne olduğunu bilmiyor ve gong çağrısını tanıyor",
         "object": "Taşıyıcıyı"
+      },
+      {
+        "id": "worker_peddler",
+        "name": "Baldomar",
+        "aliases": [
+          "Muhterem Baldomar",
+          "Muhterem",
+          "satıcı",
+          "çerçi",
+          "tüccar"
+        ],
+        "location": "alt teras",
+        "state": "arabasını merdiven dibine çekmiş, gece kalabalığından müşteri bekliyor",
+        "object": "Baldomar'ı"
       }
     ],
     "reactions": {
@@ -1085,7 +1176,11 @@
           "ışığın raflara ne kadar yaklaştığı",
           "merceğin neden çatladığını bilmez"
         ],
-        "misbelief": "Merceği kalabalığın gürültüsünün çatlattığını düşünür."
+        "misbelief": "Merceği kalabalığın gürültüsünün çatlattığını düşünür.",
+        "cover": "Sayım tamam. Defterde yazdığı gibi.",
+        "tell": "defterin son sayfasını başparmağıyla kapalı tutar",
+        "warm": "Kuralın numarasını unutmuş gibi yapar.",
+        "cold": "Kuralı numarasıyla ve eksiksiz okur."
       },
       "companion_melara": {
         "tier": "tanidik",
@@ -1111,7 +1206,11 @@
           "iç odada ışığın uğramadığı duvar dibi olduğu",
           "kepenklerin indikten sonra ne zaman açılacağını bilmez"
         ],
-        "misbelief": "Yazdığı uyarının bilerek saklandığını sanır."
+        "misbelief": "Yazdığı uyarının bilerek saklandığını sanır.",
+        "cover": "Gözlerim gayet iyi, ışık kötü.",
+        "tell": "aynı çatlağı parmağıyla iki kez sayar",
+        "warm": "Karşısındakinin adını ilk kez doğru söyler.",
+        "cold": "Yalnız aletlerine cevap verir."
       },
       "opponent_thief": {
         "tier": "tanidik",
@@ -1137,7 +1236,11 @@
           "içerideki kâtibin hangi köşede olduğu",
           "kepenk kolunun başında ne konuşulduğunu bilmez"
         ],
-        "misbelief": "Kepenklerin onu yakalamak için indirileceğini sanır."
+        "misbelief": "Kepenklerin onu yakalamak için indirileceğini sanır.",
+        "cover": "Aradığımı buldum, gidiyorum zaten.",
+        "tell": "gözü iç kapıya kayar",
+        "warm": "Bir kâğıdın gerçek ederini ilk kez doğru söyler.",
+        "cold": "Her cevaba bir fiyat koyar."
       },
       "worker_porter": {
         "tier": "figuran",
@@ -1163,7 +1266,11 @@
           "gongun boşaltma çağrısı olduğu",
           "kubbenin içinde ne olduğunu bilmez"
         ],
-        "misbelief": "Işığın renginin, mumlar ucuz yağla yakıldığı için değiştiğini sanır."
+        "misbelief": "Işığın renginin, mumlar ucuz yağla yakıldığı için değiştiğini sanır.",
+        "cover": "Sandık kapalı, kilidini ben çevirdim.",
+        "tell": "terasa inen basamaklara dönüp durur",
+        "warm": "Kestirmeyi tarif eder, basamağını da sayar.",
+        "cold": "Yolu uzun tarafından tarif eder."
       }
     },
     "enemy_card": "opponent_thief",
@@ -1181,7 +1288,8 @@
       "opponent_bandit": "Hırsız kâğıtları bırakıp ince bir bıçak çekiyor. Savaş başladı.",
       "guard_kallis": "Kallis kolun önüne geçip mızrağını sana çeviriyor. Savaş başladı.",
       "companion_melara": "Melara inanamayarak uzun anahtarını kaldırıyor. Savaş başladı.",
-      "worker_porter": "Taşıyıcı ellerini kaldırıp geriliyor, gözleri merdivene kayıyor. Savaş başladı."
+      "worker_porter": "Taşıyıcı ellerini kaldırıp geriliyor, gözleri merdivene kayıyor. Savaş başladı.",
+      "worker_peddler": "Baldomar arabasının arkasına siniyor, gözleri yola kayıyor. Savaş başladı."
     },
     "retreat": "alt terasa",
     "summary": "Astravel'in yukarısındaki gözlemevinin kubbe odası; alt terasta arşiv, aşağıda kent var.",
@@ -1197,7 +1305,7 @@
       "Mirzahar'da rıhtımın kuralı her bayrak için aynıdır: önce yük sayılır, sonra isim sorulur. Marhaal, Altın Limanlar'ın kalbi, bu akşam da baharat, katran ve pişmiş ekmek kokuyordu.",
       "Sonra koku değişti. Üç gemi ötede bir yelken, güneş batarken olması gerekenden daha turuncu parladı. Çağırıcılar fiyatları yarıda kesti. Pazarlık edenler sustu. Rüzgâr denizden karaya, baharat ambarlarına doğru esiyor."
     ],
-    "scene": "Rıhtıma bağlı bir yük gemisinin direği yanıyor. Ambar ızgarasının altından bir tercümanın sesi geliyor: “Merdiven çöktü, duman iniyor!” Rıhtım Ağası Nesvar baltasını bağlama halatının üstünde tutuyor. “Halatı kesmezsem ateş ambarlara atlar, bütün mahalle gider.” Kaptan Orlim ıslak bir yelkeni omzuna çekmiş. Yukarı setteki vinççi aşağıda ne olduğunu henüz görmedi. Babanın yanında bir çan ve bir fener var.",
+    "scene": "Rıhtıma bağlı bir yük gemisinin direği yanıyor. Ambar ızgarasının altından bir tercümanın sesi geliyor: “Merdiven çöktü, duman iniyor!” Rıhtım Ağası Nesvar baltasını bağlama halatının üstünde tutuyor. “Halatı kesmezsem ateş ambarlara atlar, bütün mahalle gider.” Kaptan Orlim ıslak bir yelkeni omzuna çekmiş. Yukarı setteki vinççiyle gezgin satıcı aşağıda ne olduğunu henüz görmedi. Babanın yanında bir çan ve bir fener var.",
     "status": "Tercüman ambarda. Ateş rıhtıma yaklaşıyor.",
     "hint": "Geminin kıç tarafından bir sandığın sürüklenme sesi geliyor. Dumanın içinde bir fener bir an görünüp kayboluyor.",
     "blocked": "Alev tercümanla aranızdaki güverteyi tutuyor. Henüz güvenli bir geçiş yok.",
@@ -1354,6 +1462,20 @@
         "location": "yukarı set",
         "state": "gemide ne olduğunu bilmiyor ve çan çağrısını tanıyor",
         "object": "Vinççiyi"
+      },
+      {
+        "id": "worker_peddler",
+        "name": "Baldomar",
+        "aliases": [
+          "Muhterem Baldomar",
+          "Muhterem",
+          "satıcı",
+          "çerçi",
+          "tüccar"
+        ],
+        "location": "yukarı set",
+        "state": "arabasını dumandan uzağa çekmiş, tuvalini sıkılıyor ve müşteri bekliyor",
+        "object": "Baldomar'ı"
       }
     ],
     "reactions": {
@@ -1412,7 +1534,11 @@
           "ateşin ambarlara ne kadar yaklaştığı",
           "yangının nereden çıktığını bilmez"
         ],
-        "misbelief": "Yangını eksik yazılan sandığın çıkardığına inanır."
+        "misbelief": "Yangını eksik yazılan sandığın çıkardığına inanır.",
+        "cover": "Liste tam. İki kez okudum.",
+        "tell": "listeyi kemerinin içine biraz daha iter",
+        "warm": "Rüzgârı söyledikten sonra ne yapacağını da açıkça anlatır.",
+        "cold": "Rüzgârı söyler, susar."
       },
       "companion_orlim": {
         "tier": "tanidik",
@@ -1438,7 +1564,11 @@
           "tercümanın ambarın hangi yanında olduğu",
           "yukarı setteki vincin nasıl çalıştığını bilmez"
         ],
-        "misbelief": "Nesvar'ın gemiyi rakip bir şirket adına yakmak istediğini sanır."
+        "misbelief": "Nesvar'ın gemiyi rakip bir şirket adına yakmak istediğini sanır.",
+        "cover": "Fenerim mi? Kamaramda, asılı.",
+        "tell": "boş fener kancasına elini götürüp çeker",
+        "warm": "Karşısındakine gemide daha yüksek bir görev verir.",
+        "cold": "Görev adını düşürür, miço diye seslenir."
       },
       "opponent_corsair": {
         "tier": "tanidik",
@@ -1464,7 +1594,11 @@
           "sandığın listede olmadığı",
           "rıhtımda ne konuşulduğunu bilmez"
         ],
-        "misbelief": "Halatın onu sandıkla birlikte denize salmak için kesileceğini sanır."
+        "misbelief": "Halatın onu sandıkla birlikte denize salmak için kesileceğini sanır.",
+        "cover": "Kayığım aşağıda, adamım kürekte.",
+        "tell": "küpeşteden aşağı bakıp gülümsemesini tazeler",
+        "warm": "Tuhaf isteğinden vazgeçip düpedüz bir teklif yapar.",
+        "cold": "Nezaketi artar, istediği bedel de."
       },
       "worker_crane": {
         "tier": "figuran",
@@ -1490,7 +1624,11 @@
           "çanın yangın çağrısı olduğu",
           "ambarda kim olduğunu bilmez"
         ],
-        "misbelief": "Yelkenin, akşam güneşi cama vurduğu için tutuştuğunu sanır."
+        "misbelief": "Yelkenin, akşam güneşi cama vurduğu için tutuştuğunu sanır.",
+        "cover": "Kol boş, indirdim onu.",
+        "tell": "başını kaldırıp kolun ucuna bakar ve hemen indirir",
+        "warm": "Kaldıracağı yükü karşısındakiyle birlikte tartar.",
+        "cold": "Yevmiyeden söz eder, yerinden kıpırdamaz."
       }
     },
     "enemy_card": "opponent_corsair",
@@ -1508,7 +1646,8 @@
       "opponent_bandit": "Korsan palasını çekip sandığının önüne geçiyor. Savaş başladı.",
       "guard_nesvar": "Nesvar baltasını halattan ayırıp sana çeviriyor. Savaş başladı.",
       "companion_orlim": "Orlim inanamayarak ıslak yelkeni koluna doluyor. Savaş başladı.",
-      "worker_crane": "Vinççi ellerini kaldırıp geriliyor, gözleri yukarı sete kayıyor. Savaş başladı."
+      "worker_crane": "Vinççi ellerini kaldırıp geriliyor, gözleri yukarı sete kayıyor. Savaş başladı.",
+      "worker_peddler": "Baldomar arabasının arkasına siniyor, gözleri yola kayıyor. Savaş başladı."
     },
     "retreat": "yukarı sete",
     "summary": "Mirzahar'ın ticaret kenti Marhaal'ın rıhtımı; hemen arkasında baharat ambarları ve mahalle var.",
@@ -1524,7 +1663,7 @@
       "Drael'de yollar haritada değil, kılavuzların aklında durur. Kül ovası her rüzgârda yer değiştirir; dün geçtiğin sırt bugün çukurdur. Değişmeyen tek işaret Hollowspire'dır: kapısı olmayan kara kule, yalnız bir pencere, bazı geceler o pencerede bir ışık.",
       "Bugün öğleden beri hava kıpırtısızdı. Sonra ufuk kalktı. Kervandakiler bunu söylemenin başka yolunu bilmiyor: ufuk yerinden kalktı ve yürümeye başladı."
     ],
-    "scene": "Kulenin eteğindeki eski taş sığınağın kapısı yarı açık. İçeride kervandan yedi kişi, bir de bebek var. Dışarıda, çökmüş merdivenin öte yanından bir kılavuzun sesi geliyor: “Ayağım taşın altında!” Kervanların Kapı Anası dediği Ysald omzunu taşa dayamış. “Kül içeri dolarsa kimse sabaha çıkmaz.” İz sürücü Külokur Morrick bir bezi suya batırıp yüzüne sarıyor. Alt yoldaki hurda toplayıcı fırtınayı henüz görmedi. Kapının yanında asılı bir demir levha ve bir fener var.",
+    "scene": "Kulenin eteğindeki eski taş sığınağın kapısı yarı açık. İçeride kervandan yedi kişi, bir de bebek var. Dışarıda, çökmüş merdivenin öte yanından bir kılavuzun sesi geliyor: “Ayağım taşın altında!” Kervanların Kapı Anası dediği Ysald omzunu taşa dayamış. “Kül içeri dolarsa kimse sabaha çıkmaz.” İz sürücü Külokur Morrick bir bezi suya batırıp yüzüne sarıyor. Alt yoldaki hurda toplayıcıyla gezgin satıcı fırtınayı henüz görmedi. Kapının yanında asılı bir demir levha ve bir fener var.",
     "status": "Kılavuz dışarıda. Kül duvarı yaklaşıyor.",
     "hint": "Çökmüş merdivenin altından metal sesi geliyor. Kulenin tek penceresi bir an aydınlanıp kararıyor.",
     "blocked": "Çökmüş merdiven kılavuzla aranızdaki yolu kapatıyor. Henüz güvenli bir geçiş yok.",
@@ -1682,6 +1821,20 @@
         "location": "alt yol",
         "state": "kapıda ne olduğunu bilmiyor ve levha çağrısını tanıyor",
         "object": "Hurda toplayıcıyı"
+      },
+      {
+        "id": "worker_peddler",
+        "name": "Baldomar",
+        "aliases": [
+          "Muhterem Baldomar",
+          "Muhterem",
+          "satıcı",
+          "çerçi",
+          "tüccar"
+        ],
+        "location": "alt yol",
+        "state": "arabasının tuvalini kat kat bağlamış, fırtınadan önce müşteri bekliyor",
+        "object": "Baldomar'ı"
       }
     ],
     "reactions": {
@@ -1740,7 +1893,11 @@
           "kül duvarının ne kadar yaklaştığı",
           "kulenin içinde ne olduğunu bilmez"
         ],
-        "misbelief": "Fırtınanın, kulenin penceresine bakıldığı için geldiğine inanır."
+        "misbelief": "Fırtınanın, kulenin penceresine bakıldığı için geldiğine inanır.",
+        "cover": "Su hepimize yeter.",
+        "tell": "ıslanan tulumu eteğiyle örter",
+        "warm": "İçeridekileri sayarken karşısındakini de sayıya katar.",
+        "cold": "Sayıyı söyler, karşısındakini saymaz."
       },
       "companion_morrick": {
         "tier": "tanidik",
@@ -1766,7 +1923,11 @@
           "kılavuzun merdivenin hangi yanında olduğu",
           "kapının ne kadar daha açık kalabileceğini bilmez"
         ],
-        "misbelief": "Ysald'ın kılavuzu çoktan ölmüş saydığını sanır."
+        "misbelief": "Ysald'ın kılavuzu çoktan ölmüş saydığını sanır.",
+        "cover": "Kül mü? Alıştım, iyi görüyorum.",
+        "tell": "sesin geldiği yöne bütün başını çevirir",
+        "warm": "Sol yanında durmasını ister, nedenini söylemez.",
+        "cold": "Kötü haberi bu kez süslemeden verir ve yürür."
       },
       "opponent_raider": {
         "tier": "tanidik",
@@ -1792,7 +1953,11 @@
           "kılavuzu hangi taşın tuttuğu",
           "sığınakta kaç kişi olduğunu bilmez"
         ],
-        "misbelief": "Sığınaktakilerin onu eski lorduna teslim edeceğini sanır."
+        "misbelief": "Sığınaktakilerin onu eski lorduna teslim edeceğini sanır.",
+        "cover": "Kül bana işlemez.",
+        "tell": "yakasını ağzına çekip hemen bırakır",
+        "warm": "Geride durulacak adım sayısını azaltır.",
+        "cold": "Adım sayısını artırır, demir çubuğunu yere vurur."
       },
       "worker_scrap": {
         "tier": "figuran",
@@ -1818,7 +1983,11 @@
           "levha sesinin toplanma çağrısı olduğu",
           "merdivenin orada kim olduğunu bilmez"
         ],
-        "misbelief": "Külün, uzaktaki ocaklar bu sabah temizlendiği için kalktığını sanır."
+        "misbelief": "Külün, uzaktaki ocaklar bu sabah temizlendiği için kalktığını sanır.",
+        "cover": "Tekerim sağlamdır, yokuş ona vız gelir.",
+        "tell": "arabanın tekerini ayağıyla destekler",
+        "warm": "Topladığı parçalardan birini avcuna bırakır.",
+        "cold": "Karşısındakinin üstündeki metali tartar gibi süzer."
       }
     },
     "enemy_card": "opponent_raider",
@@ -1836,7 +2005,8 @@
       "opponent_bandit": "Yağmacı demir çubuğunu kaldırıp molozun önüne geçiyor. Savaş başladı.",
       "guard_ysald": "Ysald kapıyı sırtına alıp silahını sana çeviriyor. Savaş başladı.",
       "companion_morrick": "Morrick inanamayarak kısa kılıcını çekiyor. Savaş başladı.",
-      "worker_scrap": "Hurda toplayıcı ellerini kaldırıp geriliyor, gözleri alt yola kayıyor. Savaş başladı."
+      "worker_scrap": "Hurda toplayıcı ellerini kaldırıp geriliyor, gözleri alt yola kayıyor. Savaş başladı.",
+      "worker_peddler": "Baldomar arabasının arkasına siniyor, gözleri yola kayıyor. Savaş başladı."
     },
     "retreat": "alt yola",
     "summary": "Drael'in kül ovasında, kapısı olmayan kara kule Hollowspire'ın eteğindeki eski taş kervan sığınağı.",

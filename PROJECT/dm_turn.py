@@ -8,14 +8,18 @@ from adventure import StoryState
 from combat_intent import fight_target
 from d20_odds import AttackOdds
 from memory_store import EntityRef, MemoryRecord, matches, terms
-from npc_profiles import SHIFTS, detect_shift, is_extra, scene_cast
+from npc_profiles import SHIFTS, detect_shift, is_extra, load_profiles, moods, resolve_shift, scene_cast
 from openings import load_openings, opening_for
 from player_intent import (
+    VISITORS,
+    Entity,
     Intent,
+    card_id,
     entity_mentions,
     recent_target,
     resolve,
     scene_entities,
+    visitor_for,
     with_context_target,
 )
 from reflex import words
@@ -24,6 +28,7 @@ from roll_intent import detect as detect_roll
 from rules_room import ABILITIES
 from v4_campaign import public_context as v4_public_snapshot
 from v4_turn import FORBIDDEN, PARTIAL, committed
+from voice_output import voice_segments
 
 from game_store import GameStore, Scene
 
@@ -73,11 +78,20 @@ class TurnContext:
     earlier_dialogue: tuple[tuple[str, str], ...] = ()
     #: Oyuncunun bu turda bir NPC'de bıraktığı iz: (npc, tür). Sunucu yanıttan sonra kaydeder.
     npc_shift: tuple[str, str] | None = None
-    #: Muhatap hâlâ kartsız bir figüran; model npc_shift önerebilir.
+    #: Eşya, kese ve inanış kaydı (goods.Goods.context). Açılmamış hakikat burada olmaz.
+    goods: dict | None = None
+    #: Muhatap hâlâ kartsız bir figüran; model her tür izi önerebilir.
     extra_target: bool = False
+    #: Bu masada geçide yolu düşen özgün kişi (player_intent.VISITORS).
+    visitor: Entity | None = None
 
     def entities(self, *, similar_name_fixture=False):
-        entities = scene_entities(self.scene, self.target_fallen, similar_name_fixture=similar_name_fixture)
+        entities = scene_entities(
+            self.scene,
+            self.target_fallen,
+            similar_name_fixture=similar_name_fixture,
+            visitors=(self.visitor,) if self.visitor else (),
+        )
         known = self.fallen_npcs if self.known_fallen_npcs is None else self.known_fallen_npcs
         return tuple(
             replace(entity, state="yerde, konuşamaz ve eylem yapamaz" if entity.id in known else "sahnede değil")
@@ -100,7 +114,8 @@ class TurnContext:
         )
 
     def unverified_recall(self, intent: Intent) -> bool:
-        return not self.memories and not self.earlier_dialogue and self.asks_for_recall(intent)
+        lived = (self.npc_context or {}).get("relationship_events", {}).get(intent.target_id)
+        return not self.memories and not self.earlier_dialogue and not lived and self.asks_for_recall(intent)
 
 
 COMMITMENT = re.compile(
@@ -108,6 +123,7 @@ COMMITMENT = re.compile(
     r"birakiyorum|verecegim|getirecegim|gostermeyecegim|ogrendi\w*|bil)\b"
 )
 RECENT_WINDOW = 10
+SAID_BEFORE = 3
 EARLIER_LIMIT = 6
 EARLIER_CHARS = 220
 
@@ -124,6 +140,18 @@ def earlier_dialogue(older, query):
             scored.append((relevance * 2 + commitment, index, author, text))
     chosen = sorted(scored, key=lambda item: (-item[0], -item[1]))[:EARLIER_LIMIT]
     return tuple((author, text[:EARLIER_CHARS]) for _, _, author, text in sorted(chosen, key=lambda item: item[1]))
+
+
+def said_before(older, npcs, scene):
+    """Yakın pencereden düşmüş satırlarda her kişinin kendi son sözleri: aynı ağız, çelişmeyen beyan."""
+    lines = {}
+    people = {card_id(scene, npc): npc for npc in npcs}
+    for author, text in older:
+        if author == "dm":
+            for actor, line, *_ in voice_segments(text, scene):
+                if actor in people:
+                    lines.setdefault(people[actor], []).append(line[:EARLIER_CHARS])
+    return {npc: said[-SAID_BEFORE:] for npc, said in lines.items()}
 
 
 def ooc_notes_for(history, player) -> tuple[str, ...]:
@@ -158,7 +186,9 @@ def build_turn(
     state = store.view(scene, player)
     history = store.table_messages(scene, player)
     health = store.combat_status(scene, player)
-    entities = scene_entities(scene, state["hp"] == 0)
+    adventure, _ = store.adventure.snapshot(scene)
+    visitor = visitor_for(scene) if adventure is not None else None
+    entities = scene_entities(scene, state["hp"] == 0, visitors=(visitor,) if visitor else ())
     channel_lines = [entry for entry in history if entry["id"] != current_message_id]
     own_lines = [
         entry["text"]
@@ -206,13 +236,23 @@ def build_turn(
         exclude_relationships=True,
     )
     memory_lookup_ms = (perf_counter() - started) * 1000
-    adventure, _ = store.adventure.snapshot(scene)
+    dialogue = tuple(
+        (entry["author"], entry["text"])
+        for entry in history
+        if entry["id"] != current_message_id
+        and entry.get("channel", "character") != "table"
+        and resolve(entry["text"], ()).kind != "out_of_character"
+    )
     npc_context = None
     npc_shift = None
     extra_target = False
     if adventure is not None:
         present = {entity.id for entity in people}
         kind = detect_shift(action, intent) if intent.target_id in present else None
+        if kind:
+            lived = store.memory.relationship_context(scene, (intent.target_id,), player, audience)
+            change = resolve_shift(kind, lived.get(intent.target_id, []))
+            kind = kind if change else None
         npc_shift = (intent.target_id, kind) if kind else None
         promoted = store.memory.npcs_with_history(scene, audience) | ({intent.target_id} if kind else set())
         focus = dict.fromkeys(
@@ -225,9 +265,26 @@ def build_turn(
         if cast or extras:
             events = store.memory.relationship_context(scene, tuple(cast), player, audience)
             if npc_shift:
-                change, line = SHIFTS[kind]
-                events.setdefault(npc_shift[0], []).append({"change": change, "event": f"Şu an: {line}"})
-            npc_context = {"profiles": cast, "current_player": player, "relationship_events": events}
+                events.setdefault(npc_shift[0], []).append({"change": change, "event": f"Şu an: {SHIFTS[kind][1]}"})
+            npc_context = {
+                "profiles": cast,
+                "current_player": player,
+                "relationship_events": events,
+                "moods": moods(cast, events, lambda npc: card_id(scene, npc)),
+            }
+            table_events = {}
+            for other in audience:
+                if other != player:
+                    for npc, seen in store.memory.relationship_context(scene, tuple(cast), other, audience).items():
+                        table_events.setdefault(npc, []).extend({"player": other, **event} for event in seen[-2:])
+            if table_events:
+                npc_context["table_events"] = table_events
+            if said := said_before(dialogue[:-RECENT_WINDOW], cast, scene):
+                npc_context["said_before"] = said
+            if visitor and visitor.id in present:
+                card = load_profiles()[visitor.id]
+                met = any(entity_mentions(text, (visitor,)) for _, text in (*dialogue, (player, action)))
+                npc_context["visitor"] = {"ad": card["name"], "gorunus": card["look"], "tanisildi": met}
             if extras:
                 npc_context["figuranlar"] = extras
     rules = store.rules.projection(scene, player) if scene.scene_id == "alley" else {}
@@ -259,13 +316,6 @@ def build_turn(
         if pending and pending["player"] == player
         else None
     )
-    dialogue = tuple(
-        (entry["author"], entry["text"])
-        for entry in history
-        if entry["id"] != current_message_id
-        and entry.get("channel", "character") != "table"
-        and resolve(entry["text"], ()).kind != "out_of_character"
-    )
     return TurnContext(
         question="Bu duruma göre şu an ne yapılmalı?",
         context_target=context_target,
@@ -287,6 +337,10 @@ def build_turn(
         npc_context=npc_context,
         npc_shift=npc_shift,
         extra_target=extra_target,
+        goods=store.goods.context(scene, player, current_message_id, near=tuple(e.id for e in people))
+        if adventure is not None
+        else None,
+        visitor=visitor,
         world_minute=store.world.minute(scene) if adventure is not None else None,
         combat=rules.get("combat", False),
         foe=rules["foe"] if rules.get("combat") else None,
@@ -388,6 +442,14 @@ def local_adventure_dm(turn):
 
 
 NPC_REACTIONS = {npc: lines for opening in load_openings().values() for npc, lines in opening["reactions"].items()}
+NPC_REACTIONS |= {
+    visitor.id: {
+        "defensive": f"{visitor.name} geri sıçrayıp ellerini kaldırıyor.",
+        "wounded": f"{visitor.name} sendeleyip geriye çekiliyor, yardım çağırıyor.",
+        "fallen": f"{visitor.name} yere çöküp hareketsiz kalıyor.",
+    }
+    for visitor in VISITORS
+}
 
 
 def public_outcome(event: dict) -> dict:

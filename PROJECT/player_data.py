@@ -30,6 +30,8 @@ import json
 from datetime import UTC, datetime
 
 import db_backup
+from goods import TABLES as GOODS_TABLES
+from npc_profiles import SAID
 
 FORMAT = 1
 SEAT_PHRASE = "SİL"
@@ -154,6 +156,7 @@ def export_seat(store, scene, seat, *, surveys=None, room=None, names=None, camp
         "atilan_ability_zarlari": json.loads(rolled["data"]) if rolled else None,
         "karakter_karti": card,
         "ekonomi_gunlugu": economy,
+        "esyalar": store.goods.projection(scene, seat),
         "background": {
             "hook": (own["own"] or {}).get("hook") if own["own"] else None,
             "secret": (own["own"] or {}).get("secret") if own["own"] else None,
@@ -327,6 +330,13 @@ def delete_seat(store, scene, seat, *, lobby, surveys=None, room=None, campaign=
             "DELETE FROM memory_records WHERE world_id=? AND campaign_id=? AND audience=?",
             (scene.world_id, scene.campaign_id, json.dumps([seat])),
         )
+        # NPC'nin ortak anısı kalır, oyuncunun içindeki kendi sözü silinir (mesaj metinleri gibi).
+        db.execute(
+            "UPDATE memory_records SET content=substr(content, 1, instr(content, ?) - 1), terms=NULL, excerpt=NULL "
+            "WHERE world_id=? AND campaign_id=? AND instr(content, ?) > 1 "
+            "AND request_key LIKE 'internal-relation:turn:%' AND instr(subjects, ?)",
+            (SAID, scene.world_id, scene.campaign_id, SAID, f":{seat}:"),
+        )
         key = (scene.world_id, scene.campaign_id, seat)
         for table in ("downtime_choices", "clock_session_ticks"):
             db.execute(f"DELETE FROM {table} WHERE world_id=? AND campaign_id=? AND seat=?", key)
@@ -369,7 +379,14 @@ _WORLD_CAMPAIGN = (
     "decisions",
     "campaign_version_stamps",
 )
-_WORLD_CAMPAIGN_SHORT = ("rules_characters", "rules_score_rolls", "world_advances", "world_clock", "world_events")
+_WORLD_CAMPAIGN_SHORT = (
+    "rules_characters",
+    "rules_score_rolls",
+    "world_advances",
+    "world_clock",
+    "world_events",
+    *GOODS_TABLES,
+)
 
 
 def delete_campaign(store, scene, *, room_key, rooms, room_id, surveys=None, backup_dir=None) -> dict:
