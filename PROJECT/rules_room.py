@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from d20_odds import attack_hits
 from dice import crypto
+from player_intent import DEFAULT_TARGET
 
 from seats import LABELS as SEAT_LABELS
 from seats import SEAT_ORDER
@@ -105,6 +106,27 @@ def character_name(party, actor):
 
 
 ENEMY = {"initiative": 1, "hit": 3, "weapon": (6, 1), "save": 1, "edition": 2014}
+#: Who can stand on the other side of a fight (KR16). Only the bandit wants one. ``holds``:
+#: fights back against whoever attacked, never kills, stops when the attacks stop.
+#: ``flees``: runs instead of fighting. HP and AC live in ``NPC_TARGETS``.
+FOES = {
+    DEFAULT_TARGET: {**ENEMY, "name": "Haydut", "object": "Haydut'u"},
+    "guard_selma": {**ENEMY, "name": "Selma", "object": "Selma'yı", "temper": "holds"},
+    "companion_darius": {**ENEMY, "name": "Darius", "object": "Darius'u", "temper": "holds"},
+    "worker_mill": {
+        **ENEMY,
+        "name": "Değirmen işçisi",
+        "object": "Değirmen işçisini",
+        "initiative": 0,
+        "save": 0,
+        "temper": "flees",
+    },
+}
+
+
+def foe_id(fight):
+    """Fights saved before KR16 have no foe on record: they were all with the bandit."""
+    return fight.get("foe", DEFAULT_TARGET)
 
 
 from v4_turn import bounded_check
@@ -425,19 +447,25 @@ class RulesRoom:
                 (scene.world_id, scene.campaign_id, actor, json.dumps(pc)),
             )
 
-    def _enemy(self, db, scene):
+    def _enemy(self, db, scene, foe):
         row = self.store._load_scene(db, self._scope(scene))
-        return self.store._load_combat_target(db, scene, row, self.store._primary_target(scene))
+        return self.store._load_combat_target(db, scene, row, self._target(scene, foe))
 
-    def start(self, scene, key, distance, seated=None):
+    def _target(self, scene, foe):
+        """The store's id for the foe; the opponent of a scene without named targets has none."""
+        return self.store._primary_target(scene) if foe == DEFAULT_TARGET else foe
+
+    def start(self, scene, key, distance, seated=None, foe=DEFAULT_TARGET):
         """``seated``: seats somebody holds. An empty chair is never in the fight (its
-        turn would never end). None means every invited seat."""
+        turn would never end). None means every invited seat. ``foe``: a key of FOES."""
         with self.store._transaction(write=True) as db:
 
             def start_once():
                 old = self._load(db, scene)
                 story = self.store.adventure._row(db, scene)
-                if old or story and json.loads(story["state"])["ending"] or not self._enemy(db, scene)["hp"]:
+                # The bandit is fought once; a person who stood down or fled can be attacked again.
+                spent = old and (not old["ended"] or foe == foe_id(old) == DEFAULT_TARGET)
+                if spent or story and json.loads(story["state"])["ending"] or not self._enemy(db, scene, foe)["hp"]:
                     raise ValueError("Burada yeni karşılaşma açılamıyor.")
                 if db.execute(
                     """
@@ -469,7 +497,7 @@ class RulesRoom:
                     )
                     for actor in party
                 }
-                stats["enemy"] = ENEMY["initiative"]
+                stats["enemy"] = FOES[foe]["initiative"]
                 initiative = {
                     # Initiative is a Dexterity check, so Halfling Luck applies to it (KR08).
                     actor: (
@@ -482,6 +510,8 @@ class RulesRoom:
                 }
                 order = sorted(initiative, key=lambda actor: (-initiative[actor][0], -initiative[actor][1], actor))
                 fight = {
+                    "foe": foe,
+                    "provoked": [],
                     "order": order,
                     "index": 0,
                     "round": 1,
@@ -500,7 +530,8 @@ class RulesRoom:
                 self._save(db, scene, fight, party)
                 return {"text": " ".join(messages)}
 
-            return self._record(db, scene, "dm", key, {"start": distance}, start_once)
+            action = {"start": distance} if foe == DEFAULT_TARGET else {"start": distance, "foe": foe}
+            return self._record(db, scene, "dm", key, action, start_once)
 
     @staticmethod
     def _current(fight):
@@ -524,47 +555,28 @@ class RulesRoom:
     def _automatic(self, db, scene, fight, party, messages):
         # Only those in the fight count: a chair taken mid-fight joins the next one (LB30).
         fighters = {name: pc for name, pc in party.items() if name in fight["position"]}
-        if not self._enemy(db, scene)["hp"] or all(pc["dead"] or pc["stable"] for pc in fighters.values()):
+        foe = FOES[foe_id(fight)]
+        if not self._enemy(db, scene, foe_id(fight))["hp"] or all(
+            pc["dead"] or pc["stable"] for pc in fighters.values()
+        ):
             fight["ended"] = True
             return
         while True:
             actor = self._current(fight)
             if actor in party and not party[actor]["dead"] and not party[actor]["stable"]:
                 return
-            if actor == "enemy":
+            if actor == "enemy" and "temper" in foe:
+                self._person_acts(fight, party, foe, messages)
+                if fight["ended"]:
+                    return
+            elif actor == "enemy":
                 targets = [name for name, pc in fighters.items() if pc["hp"] > 0]
                 if targets:
                     target = min(
                         targets,
                         key=lambda name: (abs(fight["position"].get(name, 0) - fight["position"]["enemy"]), name),
                     )
-                    pc = party[target]
-                    before, after = fight["position"]["enemy"], fight["position"].get(target, 0)
-                    reach = 15 if fight["enemy_prone"] else 30
-                    fight["enemy_prone"] = False
-                    gap = abs(before - after)
-                    movement = min(reach, max(0, gap - 5))
-                    fight["position"]["enemy"] += movement if after > before else -movement
-                    if abs(fight["position"]["enemy"] - after) <= 5:
-                        roll = mode_roll(self.d20, pc["prone"], pc["dodge"])
-                        hit = attack_hits(roll, pc.get("build", SHEETS[target])["ac"], ENEMY["hit"])
-                        if hit:
-                            sides, bonus = ENEMY["weapon"]
-                            endured = hurt(
-                                pc, self.die(sides) + (self.die(sides) if roll == 20 else 0) + bonus, roll == 20
-                            )
-                        messages.append(
-                            f"Haydut {character_name(party, target)} karakterine hamle yaptı. "
-                            + ("Darbe isabet etti." if hit else "Darbe ıskaladı.")
-                        )
-                        if hit and endured == "relentless":
-                            messages.append(f"{character_name(party, target)} yere düşmeyi reddetti ve ayakta kaldı.")
-                        if pc["hp"] == 0:
-                            messages.append(
-                                f"{character_name(party, target)} " + ("öldü." if pc["dead"] else "bilincini kaybetti.")
-                            )
-                    else:
-                        messages.append("Haydut size doğru yaklaşıyor.")
+                    self._foe_strikes(fight, party, target, foe, messages)
                 else:
                     messages.append("Haydut ayakta kalan bir rakip görmeyince mesafesini koruyor.")
             # Only fighters count here too: a chair that joined mid-fight must not keep an
@@ -573,6 +585,53 @@ class RulesRoom:
                 fight["ended"] = True
                 return
             self._next(fight, party)
+
+    def _foe_strikes(self, fight, party, target, foe, messages):
+        """The foe closes in and, within reach, swings once at ``target``."""
+        pc, name = party[target], character_name(party, target)
+        before, after = fight["position"]["enemy"], fight["position"].get(target, 0)
+        reach = 15 if fight["enemy_prone"] else 30
+        fight["enemy_prone"] = False
+        gap = abs(before - after)
+        movement = min(reach, max(0, gap - 5))
+        fight["position"]["enemy"] += movement if after > before else -movement
+        if abs(fight["position"]["enemy"] - after) > 5:
+            messages.append(f"{foe['name']} size doğru yaklaşıyor.")
+            return
+        roll = mode_roll(self.d20, pc["prone"], pc["dodge"])
+        hit = attack_hits(roll, pc.get("build", SHEETS[target])["ac"], foe["hit"])
+        messages.append(f"{foe['name']} {name} karakterine hamle yaptı. Darbe {'isabet etti' if hit else 'ıskaladı'}.")
+        if not hit:
+            return
+        sides, bonus = foe["weapon"]
+        damage = self.die(sides) + (self.die(sides) if roll == 20 else 0) + bonus
+        spares = "temper" in foe
+        # Knocking a creature out (SRD 5.2.1): the blow stops at 0 HP and the target is stable.
+        endured = hurt(pc, min(damage, pc["hp"]) if spares else damage, roll == 20)
+        if endured == "relentless":
+            messages.append(f"{name} yere düşmeyi reddetti ve ayakta kaldı.")
+        if pc["hp"] == 0:
+            pc["stable"] = pc["stable"] or spares
+            messages.append(f"{name} " + ("öldü." if pc["dead"] else "bilincini kaybetti."))
+            if spares:
+                messages.append(f"{foe['name']} son darbeyi indirmedi.")
+
+    def _person_acts(self, fight, party, foe, messages):
+        """A person who never wanted this fight (KR16): answers only whoever attacked since
+        their last turn, and ends it once a whole round passes without an attack."""
+        attackers = [seat for seat in fight["provoked"] if seat in fight["position"] and party[seat]["hp"] > 0]
+        fight["provoked"] = []
+        if not attackers and fight["round"] == 1:
+            # The declared attack may still be waiting for its turn.
+            messages.append(f"{foe['name']} geri çekilip gard aldı ama ilk darbeyi vurmadı.")
+        elif foe["temper"] == "flees":
+            fight["ended"] = True
+            messages.append(f"{foe['name']} dövüşmedi, yüksek yola doğru kaçtı. Karşılaşma bitti.")
+        elif attackers:
+            self._foe_strikes(fight, party, attackers[-1], foe, messages)
+        else:
+            fight["ended"] = True
+            messages.append(f"{foe['name']} saldırı durunca silahını indirdi. Karşılaşma bitti.")
 
     def act(self, scene, player, key, action, target=None, feet=None):
         with self.store._transaction(write=True) as db:
@@ -590,7 +649,7 @@ class RulesRoom:
                     db.execute("DELETE FROM rules_checks WHERE scope=?", (self._scope(scene),))
                     self._next(fight, party)
                     self._automatic(db, scene, fight, party, messages)
-                if not self._enemy(db, scene)["hp"]:
+                if not self._enemy(db, scene, foe_id(fight))["hp"]:
                     fight["ended"] = True
                     db.execute("DELETE FROM rules_checks WHERE scope=?", (self._scope(scene),))
                     messages.append("Karşılaşma bitti.")
@@ -699,10 +758,12 @@ class RulesRoom:
             raise ValueError("Bu sıradaki ilgili eylem harcandı.")
         if action in {"attack", "fire_bolt", "shove", "breath_weapon"}:
             gap = abs(positions[player] - positions["enemy"])
-            enemy = self._enemy(db, scene)
+            foe = FOES[foe_id(fight)]
+            enemy = self._enemy(db, scene, foe_id(fight))
             reach = {"fire_bolt": 120, "breath_weapon": BREATH_REACH}.get(action, 5)
             if not enemy["hp"] or gap > reach:
                 raise ValueError("Hedef menzilde veya ayakta değil.")
+            fight["provoked"] = [seat for seat in fight.get("provoked", ()) if seat != player] + [player]
             if action == "breath_weapon":
                 # Dragonborn Breath Weapon (SRD 5.2.1): replaces an attack; Dex save
                 # DC 8 + Con + PB; 1d10 of the ancestry's type, half on a success.
@@ -712,7 +773,7 @@ class RulesRoom:
                     raise ValueError("Breath Weapon kullanımın kalmadı; uzun dinlenmede geri gelir.")
                 pc["breath"] -= 1
                 dc = 8 + sheet["stats"][2] + sheet["proficiency"]
-                saved = check_success(self.d20(), ENEMY["save"], dc)
+                saved = check_success(self.d20(), foe["save"], dc)
                 rolled = self.die(BREATH_DIE)
                 damage = rolled // 2 if saved else rolled
                 event = self.store._commit_npc_strike(
@@ -721,7 +782,7 @@ class RulesRoom:
                     player,
                     "internal-rules:" + key,
                     self.store._load_scene(db, self._scope(scene)),
-                    self.store._primary_target(scene),
+                    self._target(scene, foe_id(fight)),
                     enemy,
                     None,
                     damage > 0,
@@ -729,17 +790,17 @@ class RulesRoom:
                 )
                 element = DAMAGE_LABELS[sheet["breath"]]
                 text = (
-                    "Haydut yere düştü."
+                    f"{foe['name']} yere düştü."
                     if event["hp"] == 0
-                    else f"Haydut {element} nefesinden kısmen kaçtı."
+                    else f"{foe['name']} {element} nefesinden kısmen kaçtı."
                     if saved
-                    else f"{element.capitalize()} nefesi Haydut'u tam içine aldı."
+                    else f"{element.capitalize()} nefesi {foe['object']} tam içine aldı."
                 )
             elif action == "shove":
                 dc = 8 + 2 + sheet["stats"][0]
-                fell = not check_success(self.d20(), ENEMY["save"], dc)
+                fell = not check_success(self.d20(), foe["save"], dc)
                 fight["enemy_prone"] |= fell
-                text = "Haydut yere düşürüldü." if fell else "İtme sonuç vermedi."
+                text = f"{foe['name']} yere düşürüldü." if fell else "İtme sonuç vermedi."
             else:
                 if action == "fire_bolt" and "fire_bolt" not in self._spells(pc, player):
                     raise ValueError("Bu karakter Fire Bolt bilmiyor.")
@@ -768,14 +829,14 @@ class RulesRoom:
                     player,
                     "internal-rules:" + key,
                     self.store._load_scene(db, self._scope(scene)),
-                    self.store._primary_target(scene),
+                    self._target(scene, foe_id(fight)),
                     enemy,
                     roll,
                     hit,
                     damage,
                 )
                 text = (
-                    "Haydut yere düştü."
+                    f"{foe['name']} yere düştü."
                     if event["hp"] == 0
                     else (
                         "Kritik darbe isabet etti."
@@ -1095,6 +1156,8 @@ class RulesRoom:
                 "combat": bool(fight and not fight["ended"]),
                 "turn": self._current(fight) if fight and not fight["ended"] else None,
                 "round": fight["round"] if fight else None,
+                "foe": foe_id(fight) if fight else None,
+                "foe_name": FOES[foe_id(fight)]["name"] if fight else None,
                 "own_hp": pc["hp"] if pc else None,
                 "slots": pc["slots"] if pc else None,
                 "potions": pc["potion"] if pc else None,

@@ -4,8 +4,8 @@ import json
 import unittest
 
 import pytest
-from combat_intent import opens_fight
-from dm_turn import Decision, build_turn
+from combat_intent import fight_target
+from dm_turn import Decision, build_turn, local_dm
 from player_intent import scene_entities
 from tests.test_lobby import Room
 
@@ -46,7 +46,7 @@ BASE = "/api/scenes/alley"
     ],
 )
 def test_clear_attack_opens_the_fight(text):
-    assert opens_fight(text, ENTITIES)
+    assert fight_target(text, ENTITIES) == "opponent_bandit"
 
 
 @pytest.mark.parametrize(
@@ -85,8 +85,6 @@ def test_clear_attack_opens_the_fight(text):
         "Hayduda saldırmıştım.",
         "Rüyamda hayduda saldırıyorum.",
         # başka hedef, belirsiz hedef, başka özne
-        "Darius'a saldırıyorum.",
-        "Haydutla birlikte Selma'ya saldırıyorum.",
         "Hayduda ve Selma'ya saldırıyorum.",
         "Selma'ya ve hayduda saldırıyorum.",
         "Hancıya saldırıyorum.",
@@ -101,14 +99,63 @@ def test_clear_attack_opens_the_fight(text):
     ],
 )
 def test_anything_less_than_a_clear_attack_does_not(text):
-    assert not opens_fight(text, ENTITIES)
+    assert fight_target(text, ENTITIES) is None
 
 
 def test_a_scene_without_the_bandit_has_no_one_to_fight():
-    assert not opens_fight("Saldırıyorum!", scene_entities("secret", False))
+    assert fight_target("Saldırıyorum!", scene_entities("secret", False)) is None
 
 
-class AttackStartsFightTests(unittest.TestCase):
+@pytest.mark.parametrize(
+    ("text", "target"),
+    [
+        ("Darius'a saldırıyorum.", "companion_darius"),
+        ("Dariusa saldırıyorum", "companion_darius"),
+        ("Yoldaşa kılıcımla vuruyorum.", "companion_darius"),
+        ("Darius'u yumrukluyorum.", "companion_darius"),
+        ("SELMA'YA SALDIRIYORUM!", "guard_selma"),
+        ("Muhafıza saldırıyoruz!", "guard_selma"),
+        ("Selma'ya kılıcımı çekip saldırıyorum.", "guard_selma"),
+        ("Selma'ya doğru koşup vuruyorum.", "guard_selma"),
+        ("Selma'nın suratına yumruk atıyorum.", "guard_selma"),
+        ("Selma'ya ok atıyorum.", "guard_selma"),
+        ("Selma'yı öldürüyorum.", "guard_selma"),
+        ("Selma'nın üzerine atlıyorum.", "guard_selma"),
+        ("Haydutla birlikte Selma'ya saldırıyorum.", "guard_selma"),
+        ("İşçiye saldırıyorum.", "worker_mill"),
+        ("Değirmen işçisine tekme atıyorum.", "worker_mill"),
+        ("Değirmen işçisinin karnına vuruyorum.", "worker_mill"),
+    ],
+)
+def test_a_clear_attack_on_a_person_names_them(text, target):
+    assert fight_target(text, ENTITIES) == target
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Selma'nın omzuna vuruyorum.",
+        "Darius'un sırtına vuruyorum.",
+        "Selma'ya kılıcımı atıyorum.",
+        "Selma'ya yardım için saldırıyorum.",
+        "Selma'ya bakıp saldırıyorum.",
+        "Selma'yla birlikte saldırıyorum.",
+        "Selma'ya mı saldırıyorum?",
+        "Selma'ya saldırıyormuş gibi yapıyorum.",
+        "Selma'ya saldırmıyorum.",
+        "Darius'a ve Selma'ya saldırıyorum.",
+        "Selma, saldırıyorum!",
+        "OOC Selma'ya saldırıyorum",
+        "Selma'ya saldırmak istiyorum.",
+        "Selma'ya halatı atıyorum.",
+        "Haydut Selma'ya saldırıyor.",
+    ],
+)
+def test_friendly_or_unclear_words_never_turn_on_a_person(text):
+    assert fight_target(text, ENTITIES) not in ("guard_selma", "companion_darius", "worker_mill")
+
+
+class TableCase(unittest.TestCase):
     def setUp(self):
         self.room = Room(self)
         self.store = GameStore(self.room.path, roll_d20=lambda: 17, roll_die=lambda sides: 1)
@@ -126,6 +173,8 @@ class AttackStartsFightTests(unittest.TestCase):
             row = db.execute("SELECT scope, data FROM rules_encounters").fetchone()
         return (Scene(*json.loads(row["scope"])), json.loads(row["data"])) if row else None
 
+
+class AttackStartsFightTests(TableCase):
     def test_saying_it_starts_initiative_with_only_taken_seats(self):
         reply = self.say("Hayduda saldırıyorum!")
         self.assertEqual(reply["roll_note"], "Savaş başladı. Sıra sende.")
@@ -151,7 +200,6 @@ class AttackStartsFightTests(unittest.TestCase):
     def test_unclear_and_off_table_lines_leave_the_scene_calm(self):
         self.say("Saldırıyorum!", key="1", channel="table")
         self.say("Belki hayduda saldırırım.", key="2")
-        self.say("Darius'a saldırıyorum.", key="3")
         self.assertIsNone(self.fight())
 
     def test_microphone_must_hear_the_same_attack_in_every_alternative(self):
@@ -201,6 +249,111 @@ class AttackStartsFightTests(unittest.TestCase):
         self.say("Saldırıyorum!", key="2")
         turn = build_turn(self.store, self.fight()[0], "onur", "Saldırıyorum!")
         self.assertEqual(turn.intent.target_id, "opponent_bandit")
+
+
+class AttackOnPersonTests(TableCase):
+    """Selma, Darius ve işçiye saldırı da sıralı savaştır (KR16); onlar bu dövüşü istemez."""
+
+    def act(self, action, key, seat="onur", **more):
+        return self.store.rules.act(self.fight()[0], seat, key, action, **more)["text"]
+
+    def rules(self):
+        return self.alley()["rules"]
+
+    def member(self, seat="onur"):
+        return next(m for m in self.rules()["party"] if m["id"] == seat)
+
+    def health(self):
+        return self.store.combat_status(self.fight()[0], "onur")
+
+    def test_the_named_person_is_the_one_in_the_fight(self):
+        self.assertEqual(self.say("Selma'ya saldırıyorum!")["roll_note"], "Savaş başladı. Sıra sende.")
+        rules = self.rules()
+        self.assertEqual((rules["combat"], rules["foe"], rules["foe_name"]), (True, "guard_selma", "Selma"))
+        before = self.health()
+        self.assertIn("isabet", self.act("attack", "a"))
+        after = self.health()
+        self.assertEqual([target for target in before if after[target] < before[target]], ["guard_selma"])
+        self.assertIn({"id": "guard_selma", "state": "huzursuz"}, self.rules()["npcs"])
+
+    def test_they_wait_for_the_first_blow_and_answer_only_the_attacker(self):
+        friend, _ = self.room.seat()
+        self.say("Darius'a saldırıyorum!")
+        while (turn := self.rules()["turn"]) != "onur":
+            self.act("end", "pass-" + turn, turn)
+        before = {seat: self.member(seat)["hp"] for seat in ("onur", friend)}
+        self.act("attack", "a")
+        self.act("end", "e")
+        while (turn := self.rules()["turn"]) != "onur":
+            self.act("end", "pass2-" + turn, turn)
+        self.assertLess(self.member("onur")["hp"], before["onur"])
+        self.assertEqual(self.member(friend)["hp"], before[friend])
+
+    def test_a_round_without_an_attack_ends_it(self):
+        self.say("Selma'ya saldırıyorum!")
+        text = self.act("end", "e")
+        self.assertIn("Selma saldırı durunca silahını indirdi", text)
+        self.assertFalse(self.rules()["combat"])
+        self.assertEqual(self.member()["hp"], self.member()["max_hp"])
+
+    def test_they_knock_out_but_never_kill(self):
+        self.say("Selma'ya saldırıyorum!")
+        scene, _ = self.fight()
+        with self.store._transaction(write=True) as db:
+            fight, party = self.store.rules._load(db, scene), self.store.rules._party(db, scene)
+            party["onur"].update(hp=1)
+            self.store.rules._save(db, scene, fight, party)
+        self.act("attack", "a")
+        self.assertIn("Selma son darbeyi indirmedi", self.act("end", "e"))
+        me = self.member()
+        self.assertEqual((me["hp"], me["stable"], me["dead"]), (0, True, False))
+        self.assertFalse(self.rules()["combat"])
+
+    def test_the_worker_runs_instead_of_fighting(self):
+        self.say("İşçiye saldırıyorum!")
+        self.act("shove", "a")
+        self.assertIn("Değirmen işçisi dövüşmedi", self.act("end", "e"))
+        self.assertFalse(self.rules()["combat"])
+        self.assertEqual(self.member()["hp"], self.member()["max_hp"])
+
+    def test_afterwards_the_same_person_or_the_bandit_can_still_be_fought(self):
+        for number, (line, foe) in enumerate(
+            [("Selma'ya saldırıyorum!", "guard_selma")] * 2 + [("Hayduda saldırıyorum!", "opponent_bandit")]
+        ):
+            self.say(line, key=f"k{number}")
+            self.assertEqual((self.rules()["combat"], self.rules()["foe"]), (True, foe))
+            if foe != "opponent_bandit":
+                self.act("end", f"e{number}")
+                self.assertFalse(self.rules()["combat"])
+
+    def test_killing_them_is_remembered_and_starts_nothing_again(self):
+        self.say("Selma'ya saldırıyorum!")
+        scene, _ = self.fight()
+        with self.store._transaction(write=True) as db:
+            db.execute("UPDATE combat_targets SET hp=1 WHERE target_id='guard_selma'")
+        self.assertIn("Selma yere düştü. Karşılaşma bitti.", self.act("attack", "a"))
+        self.assertIn("guard_selma", self.store.known_deaths(scene, ("onur",)))
+        self.assertNotIn("roll_note", self.say("Selma'ya saldırıyorum!", key="k2"))
+        self.assertFalse(self.rules()["combat"])
+
+    def test_microphone_must_hear_the_same_person(self):
+        self.say("Selma'ya saldırıyorum", key="1", spoken=True, alternatives=["Hayduda saldırıyorum"])
+        self.assertIsNone(self.fight())
+
+    def test_the_dm_knows_who_the_fight_is_with(self):
+        self.say("Selma'ya saldırıyorum!")
+        turn = build_turn(self.store, self.fight()[0], "onur", "Selma'ya saldırıyorum!")
+        self.assertEqual((turn.combat, turn.foe, turn.intent.target_id), (True, "guard_selma", "guard_selma"))
+        self.assertIn("Selma", local_dm(turn).narration)
+
+    def test_a_fight_saved_before_this_change_is_still_with_the_bandit(self):
+        self.say("Hayduda saldırıyorum!")
+        with self.store._transaction(write=True) as db:
+            db.execute("UPDATE rules_encounters SET data=json_remove(data,'$.foe','$.provoked')")
+        self.assertEqual(self.rules()["foe_name"], "Haydut")
+        self.act("attack", "a")
+        self.act("end", "e")
+        self.assertLess(self.member()["hp"], self.member()["max_hp"])
 
 
 if __name__ == "__main__":

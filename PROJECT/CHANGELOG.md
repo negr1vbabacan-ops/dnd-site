@@ -1,5 +1,13 @@
 # Değişiklik kaydı
 
+## 2026-12-22 · Kişiye saldırı da sıralı savaş açar, kopan öncünün sırası geçilir
+
+- `combat_intent.fight_target`: Selma, Darius ya da işçiye kesin saldırı ("Selma'ya saldırıyorum") inisiyatifi o kişiye karşı başlatır. Ad doğrudan hedef olmalı; "omzuna vuruyorum", "kılıcımı atıyorum", "yardım için saldırıyorum" savaş açmaz.
+- Selma ve Darius ilk darbeyi vurmaz, yalnız saldırana karşılık verir, öldürmez (bayıltır). Bir tur kimse saldırmazsa silah indirir ve savaş biter. İşçi dövüşmez, yüksek yola kaçar. Haydut bu dövüşe karışmaz; onunla savaş sonra yine açılabilir.
+- Öncü 60 sn'den uzun süredir yoksa masadaki herhangi bir oyuncu bekleyen sırayı (öncününki dahil) geçebilir. Öncü masadayken yetki yalnız onda ve DM'de.
+- Test: `test_combat_intent.py`, `test_skip_turn.py`, `tools/e2e_play.py --only stall,person_attack`. Gerçek DM modeliyle denenmedi.
+- Açık: öncü yokken uzun dinlenme ve savaşı düğmeyle başlatma hâlâ yalnız öncüde; oyuncu düşürdüğü kişiyi bayıltmayı seçemez, kişi ölür.
+
 ## 2026-12-22 · NPC soruya ilk denemede sözle cevap verir
 
 - NPC'ye soru sorulunca tırnaklı cevap ilk çağrıda, bağlamın sonunda istenir (`reply_form`). Ölçülen kök neden: 28 turun 5'inde model yalnız jest yazıyor, söz ikinci çağrıda geliyordu; birinde hiç gelmedi.
@@ -39,7 +47,6 @@
 - Kararı sunucu verir: canlı soketi olan ya da sayfası hâlâ istek atan oyuncunun sırası geçilemez. İstek görülen oyuncu ve raundu taşır; geç kalan tık başkasının sırasını yemez.
 - Geçilen karakter Dodge'da bekler, koltuğunu korur, dönünce sonraki turda oynar. Bilinçsizse yerine ölüm zarı atılmaz.
 - Test: `test_skip_turn.py`, `room-seats.test.cjs`, `tools/e2e_play.py --only stall`.
-- Açık: öncünün kendisi savaşta kopup dönmezse sırasını geçecek kimse yok.
 
 ## 2026-12-21 · Boş koltuk savaşı kilitlemez
 

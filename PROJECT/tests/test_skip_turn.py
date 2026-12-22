@@ -104,6 +104,50 @@ class SkipTurnTests(unittest.TestCase):
         self.assertEqual(self.skip(seat, by=other).status_code, 403)
         self.assertEqual(self.rules()["turn"], seat)
 
+    def fight_on_hosts_turn(self, seats=1):
+        friends = self.fight_on_friends_turn(seats)
+        while (turn := self.rules()["turn"]) != "onur":
+            self.room.post(turn, RULES + "/action", {"request_key": "o-" + turn, "action": "end"}).raise_for_status()
+        return friends
+
+    def test_a_friend_skips_the_host_who_never_came_back(self):
+        (seat,) = self.fight_on_hosts_turn()
+        number = self.rules()["round"]
+        self.late = SKIP_GRACE / 2
+        stalled = self.rules(seat)["stalled"]
+        self.assertEqual((stalled["player"], stalled["can_skip"]), ("onur", True))
+        self.assertGreater(stalled["wait"], 0)
+        self.assertEqual(self.skip("onur", by=seat, number=number).status_code, 403)
+        self.late = SKIP_GRACE + 1
+        self.assertEqual(self.rules(seat)["stalled"]["wait"], 0)
+        self.skip("onur", by=seat, number=number).raise_for_status()
+        self.assertEqual(self.rules(seat)["turn"], seat)
+
+    def test_the_host_plays_on_after_coming_back(self):
+        (seat,) = self.fight_on_hosts_turn()
+        number = self.rules()["round"]
+        self.late = SKIP_GRACE + 1
+        self.skip("onur", by=seat, number=number).raise_for_status()
+        self.room.post(seat, RULES + "/action", {"request_key": "e2", "action": "end"}).raise_for_status()
+        self.assertEqual(self.rules()["turn"], "onur")
+        self.room.post("onur", RULES + "/action", {"request_key": "back", "action": "end"}).raise_for_status()
+
+    def test_a_host_who_is_here_is_never_skipped_by_a_friend(self):
+        (seat,) = self.fight_on_hosts_turn()
+        self.late = SKIP_GRACE * 2
+        number = self.rules()["round"]  # the host's page just asked for something
+        self.assertIsNone(self.rules(seat)["stalled"])
+        self.assertEqual(self.skip("onur", by=seat, number=number).status_code, 403)
+        self.assertEqual(self.rules()["turn"], "onur")
+
+    def test_with_the_host_gone_a_friend_passes_another_absent_friend(self):
+        seat, other = self.fight_on_friends_turn(seats=2)
+        number = self.rules()["round"]
+        self.late = SKIP_GRACE + 1
+        self.assertTrue(self.rules(other)["stalled"]["can_skip"])
+        self.skip(seat, by=other, number=number).raise_for_status()
+        self.assertNotEqual(self.rules(other)["turn"], seat)
+
     def test_double_click_and_late_click_skip_one_turn_only(self):
         seat, other = self.fight_on_friends_turn(seats=2)
         number = self.rules()["round"]
