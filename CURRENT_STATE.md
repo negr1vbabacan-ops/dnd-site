@@ -31,7 +31,8 @@ Bu dosya projenin tek yetkili operasyonel durum kaydıdır. Tarihsel ayrıntıla
 - **Düz sorular (22.12):** adıyla kimseye seslenmeyen, yazımı bozuk ya da soru işaretsiz sorular sahne içinden cevap alır; açıklama yalnız anlamsız sözde istenir (`test_plain_questions.py`). Gerçek modelle ölçüldü; mikrofonla ve oyuncuyla denenmedi.
 - **NPC ruh hâli ve hafızası (22.12):** `npc_profiles.moods/resolve_shift`, `memory_store.npc_shift`, kart alanları `cover/tell/warm/cold`; geçitte masaya göre değişen beş yolcu (`player_intent.VISITORS`). pytest geçti; gerçek DM modeliyle ve oyuncuyla doğrulanmadı.
 - **DM gerçek modelle oynandı (22.12):** `tools/live_play.py` ile gerçek Gemini'de baştan sona oynandı; suskun mahsur kişi, kendini tekrarlayan NPC, tıkanan kurtarma, işlemeyen alışveriş kapatıldı (`turn_notes.py`, `STRANDED.json`). Gemini yoğunken (503/429) yedek hâlâ yok: ikinci Gemini modeli canlıda cevap vermedi, Groq/OpenRouter kapalı. Mikrofon, ses ve gerçek oyuncuyla doğrulanmadı.
-- **Bayıltma, pazarlık, ikinci bölüm, özet (22.12):** `captives.py`, `bargain.py`, `chapters.py` + `CHAPTERS.json`, `recap.py`, `combat_prose.py`; şema 5. pytest **1318 geçti, 1 atlandı**, node **137/137**. Mikrofon, ses ve gerçek oyuncuyla doğrulanmadı.
+- **Bayıltma, pazarlık, ikinci bölüm, özet (22.12):** `captives.py`, `bargain.py`, `chapters.py` + `CHAPTERS.json`, `recap.py`, `combat_prose.py`; şema 5. pytest **1328 geçti, 1 atlandı**, node testleri geçti. Mikrofon, ses ve gerçek oyuncuyla doğrulanmadı.
+- **Hız (22.12):** `web_assets.py` (sürümlü adres, gzip, WebP), ETag'li `/api/state`, transform ile oynayan kıvılcımlar. Yeni görsel ekleyince `python tools/build_art_webp.py`. Kural: tam ekran öğede yalnız `transform`/`opacity` oynatılır. Chromium e2e geçti; gerçek telefon ve gerçek ses servisiyle ölçülmedi.
 
 ## Açık Blokajlar ve Doğrulanmamış Alanlar
 

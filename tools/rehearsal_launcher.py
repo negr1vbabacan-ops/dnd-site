@@ -421,7 +421,7 @@ def check_voice_transport(origin, trust):
 def serve(check: bool = False) -> None:
     import uvicorn
     from fastapi import Request
-    from starlette.responses import HTMLResponse, PlainTextResponse, Response
+    from starlette.responses import PlainTextResponse, Response
     from uvicorn.protocols.websockets.auto import AutoWebSocketsProtocol
 
     if AutoWebSocketsProtocol is None:
@@ -461,22 +461,17 @@ def serve(check: bool = False) -> None:
     sys.path.insert(0, str(PROJECT))
     import room_app
 
-    file_response = room_app.FileResponse
-    html = (
-        (PROJECT / "room.html")
-        .read_text(encoding="utf-8")
-        .replace(
-            '<script defer src="/room-mic.js"></script>',
-            '<script defer src="/__voice_probe.js"></script>\n  <script defer src="/room-mic.js"></script>',
+    page = room_app.room_page
+
+    def rehearsal_page():
+        return re.sub(
+            r'(<script defer src="/room-mic\.js)',
+            r'<script defer src="/__voice_probe.js"></script>\n  \1',
+            page(),
+            count=1,
         )
-    )
 
-    def rehearsal_file(path, *args, **kwargs):
-        if Path(path).name == "room.html":
-            return HTMLResponse(html, headers={**kwargs.get("headers", {}), "Cache-Control": "no-store"})
-        return file_response(path, *args, **kwargs)
-
-    room_app.FileResponse = rehearsal_file
+    room_app.room_page = rehearsal_page
     peers = {}
 
     def seat(request):

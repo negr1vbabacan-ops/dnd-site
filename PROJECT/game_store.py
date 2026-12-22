@@ -6,6 +6,7 @@ from collections.abc import Callable
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from threading import local
 from typing import NamedTuple
 from uuid import uuid4
 
@@ -49,6 +50,7 @@ class GameStore:
     def __init__(self, path: str | Path, roll_d20: Callable[[], int] | None = None, *, roll_die=None, seed=None):
         self._track_version = False
         self._path = path
+        self._shared = local()
         # WAL is a file property; an in-memory database cannot use it.
         self._file_backed = str(path) != ":memory:"
         self.memory = MemoryStore(self._transaction)
@@ -264,7 +266,34 @@ class GameStore:
         return db
 
     @contextmanager
+    def snapshot(self):
+        """Reads of this thread share one connection until the block ends.
+
+        ``/api/state`` runs about forty small reads; opening the file for each of them cost
+        more than the queries. A write inside the block ends the shared read first and the
+        next read starts a new one, so nobody sees data older than their own write.
+        """
+        if getattr(self._shared, "db", None) is not None:
+            yield
+            return
+        with closing(self._connect()) as db:
+            self._shared.db = db
+            try:
+                yield
+            finally:
+                self._shared.db = None
+
+    @contextmanager
     def _transaction(self, *, write: bool = False):
+        shared = getattr(self._shared, "db", None)
+        if shared is not None:
+            if not write:
+                if not shared.in_transaction:
+                    shared.execute("BEGIN")
+                yield shared
+                return
+            if shared.in_transaction:
+                shared.rollback()
         with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
             before_changes = db.total_changes

@@ -33,7 +33,7 @@ class RoomAppTests(unittest.TestCase):
 
     def test_web_fonts_are_self_hosted_and_listed_in_the_stylesheet(self):
         # GD03: the CSP allows no font CDN, so every face the stylesheet names is served here.
-        css = self.first.get("/room.css").text
+        css = re.sub(r"\?v=\w+", "", self.first.get("/room.css").text)  # sürüm eki: test_web_assets.py
         names = sorted(set(re.findall(r'url\("/fonts/([\w.-]+)"\)', css)))
         self.assertEqual(len(names), 6)
         for name in names:
@@ -55,7 +55,7 @@ class RoomAppTests(unittest.TestCase):
 
     def test_scene_art_is_optional_and_falls_back_to_the_tavern(self):
         # GD15: a scene image the stylesheet names may be missing; the tavern stays underneath.
-        css = self.first.get("/room.css").text
+        css = re.sub(r"\?v=\w+", "", self.first.get("/room.css").text)  # sürüm eki: test_web_assets.py
         for name in re.findall(r"url\('/art/(scene-[\w-]+\.jpg)'\)", css):
             self.assertIn(self.first.get("/art/" + name).status_code, (200, 404), name)
         self.assertIn("var(--scene-art, none), url('/art/img-13.jpg')", css)

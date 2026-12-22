@@ -15,6 +15,7 @@ from voice_output import (
     gemini_voice_name,
     join_wavs,
     playable_wav,
+    pooled_client,
     profile,
 )
 
@@ -162,32 +163,32 @@ class GeminiVoice:
         }
         started = monotonic()
         try:
-            async with httpx.AsyncClient(trust_env=False, follow_redirects=False) as client:
-                for attempt in range(MAX_ATTEMPTS):
-                    budget = REQUEST_TIMEOUT - (monotonic() - started)
-                    response = await wait_for(
-                        client.post(
-                            "https://generativelanguage.googleapis.com/v1beta/interactions",
-                            headers={"x-goog-api-key": key},
-                            json=body,
-                        ),
-                        budget,
-                    )
-                    if (
-                        response.status_code == OVERLOADED_STATUS
-                        and attempt + 1 < MAX_ATTEMPTS
-                        and REQUEST_TIMEOUT - (monotonic() - started) > OVERLOADED_BACKOFF + 2
-                    ):
-                        # The failed attempt is discarded; nothing from it is played.
-                        LOG.warning("gemini_tts_provider_error: sağlayıcı hatası (503), yeniden deneniyor")
-                        await sleep(OVERLOADED_BACKOFF)
-                        continue
-                    if dialogue and response.status_code == 400:
-                        LOG.warning("gemini_tts_two_speakers_rejected: konuşmacılar ayrı istenecek")
-                        self.two_speakers = False
-                        return await self._separately(cues, voice)
-                    response.raise_for_status()
-                    break
+            client = pooled_client()
+            for attempt in range(MAX_ATTEMPTS):
+                budget = REQUEST_TIMEOUT - (monotonic() - started)
+                response = await wait_for(
+                    client.post(
+                        "https://generativelanguage.googleapis.com/v1beta/interactions",
+                        headers={"x-goog-api-key": key},
+                        json=body,
+                    ),
+                    budget,
+                )
+                if (
+                    response.status_code == OVERLOADED_STATUS
+                    and attempt + 1 < MAX_ATTEMPTS
+                    and REQUEST_TIMEOUT - (monotonic() - started) > OVERLOADED_BACKOFF + 2
+                ):
+                    # The failed attempt is discarded; nothing from it is played.
+                    LOG.warning("gemini_tts_provider_error: sağlayıcı hatası (503), yeniden deneniyor")
+                    await sleep(OVERLOADED_BACKOFF)
+                    continue
+                if dialogue and response.status_code == 400:
+                    LOG.warning("gemini_tts_two_speakers_rejected: konuşmacılar ayrı istenecek")
+                    self.two_speakers = False
+                    return await self._separately(cues, voice)
+                response.raise_for_status()
+                break
             audio = wav_data(response.json())
             if audio and len(audio) < 3_000_000 and playable_wav(audio):
                 return audio

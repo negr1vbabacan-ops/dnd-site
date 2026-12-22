@@ -10,6 +10,13 @@
 - **Şema 5:** `npc_captives`, `chapter_runs`, `goods_deals`, `session_recaps`; eski kampanyalar açılırken yedeklenip yükselir.
 - Test: `test_story_after.py` altı bölgeyi iki sonla da baştan sona oynar.
 
+## 2026-12-22 · Hız: akıcı ekran, küçük sayfa, boş yere yenilenmeyen masa
+
+- **Kıvılcım efekti** bütün ekranı her karede yeniden boyatıyordu; artık kendi katmanında yalnız `transform` ile yükseliyor. Ekran kartı olmayan bulut makinesinde ana sayfa 3 → 58 kare/sn, masa 4 → 25 kare/sn; sahte DM ile bir turun ekrana gelmesi 1.482 → 306 ms.
+- **`web_assets.py`:** dosya adresleri içerik özetiyle sürümlenir (`?v=`) ve tarayıcıda kalıcı saklanır; metin gzip ile, görseller WebP olarak gider (`tools/build_art_webp.py`). İkinci açılış 506 → 21 KB, masaya dönüş 607 → 43 KB.
+- **Değişmeyen masa:** `/api/state` ETag taşır, değişiklik yoksa boş 304 döner ve ekran yeniden çizilmez. Okumalar tek SQLite bağlantısını paylaşır (28 → 14 ms).
+- **Ses istekleri** tek sıcak bağlantı havuzunu kullanır; httpx'in varsayılan 5 sn sınırı 9–10 sn'lik ses bütçesini gizlice kesiyordu, kaldırıldı. Gerçek ses servisiyle ölçülmedi.
+
 ## 2026-12-22 · DM gerçek modelle oynandı, masada çıkan kusurlar kapatıldı
 
 - **Araç:** `tools/live_play.py` gerçek uçlar üzerinden, gerçek DM modeliyle oynar; DM metnini, zarı, süreyi, ret nedenini yazar. Hazır sözler `tools/play_scripts/`.
