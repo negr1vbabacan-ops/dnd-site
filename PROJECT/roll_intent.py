@@ -238,7 +238,7 @@ def phonetic(word: str) -> str:
 
 def _score(token: str, alias: str, strict: bool) -> float:
     """0 = eşleşmedi; aksi halde benzerlik (yüksek = iyi)."""
-    if token in FUZZY_STOP or len(token) < 4:
+    if token in FUZZY_STOP or len(token) < 4 or re.search(r"[iu]yor(?:um|uz)?$", token):  # "çekiyorum" sezgi değil
         return 0.0
     target = phonetic(alias)
     need = 0.88 if (strict or len(alias) <= 5) else 0.8

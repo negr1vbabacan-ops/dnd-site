@@ -257,3 +257,34 @@ def test_another_opening_shows_its_own_people(tmp_path, monkeypatch):
     assert {"Ingrun", "Halvard", "Baldomar"} <= {person["kim"] for person in seen[0]["gorunen_kisiler"]}
     assert any("Ingrun" in line and "Baldomar" in line for line in out), out
     assert "Sverre" in seen[-1]["mahsur_kisi"]
+
+
+def test_pulling_again_goes_on_with_the_rescue():
+    import roll_intent
+
+    line = "Bir daha deniyorum, bütün gücümle çekiyorum."
+    assert roll_intent.detect(line) is None  # "çekiyorum" sezgi (Insight) sanılıyordu
+    past = (("onur", "Yolcuya ip atıp onu kendime çekiyorum!"), ("dm", "Halat geriliyor."))
+    reply = {"narration": "Halat avucunu yakarak kayıyor.", "intent": "action"}
+    decision, _ = play(line, reply, adventure=StoryState(open_route=True), recent_dialogue=past)
+    assert decision.adventure_move == ("extract", "risky", False)
+    decision, _ = play(line, reply, adventure=StoryState(open_route=True))
+    assert decision.adventure_move is None  # öncesinde kurtarma yoksa tahmin edilmez
+
+
+def test_striking_the_fallen_never_talks_about_someone_else():
+    reply = {"narration": "Kemerin altındaki iri ork taştaki nemi inceliyor.", "intent": "action"}
+    decision, _ = play("Bir daha vuruyorum!", reply, fallen_npcs=("opponent_bandit",))
+    assert "haydut" in decision.narration and "ork" not in decision.narration.split()
+
+
+def test_an_old_line_is_still_remembered():
+    decision, seen = play(
+        "Selma, ne düşünüyorsun?",
+        'Selma omuz silkiyor. "Kırk ev, iki saattir nöbetteyim. Beğenmedim bunu."',
+        'Selma omuz silkiyor. "Kırk ev, iki saattir nöbetteyim. Beğenmedim bunu."',
+        intent="npc_speech",
+        target="guard_selma",
+        heard=('Selma: "Üç basamak su, kırk ev, iki saattir nöbetteyim."',),
+    )
+    assert decision.narration == 'Selma omuz silkiyor. "Beğenmedim bunu."' and len(seen) == 2

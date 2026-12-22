@@ -8,7 +8,8 @@
 - **NPC kendini tekrarlamaz:** daha önce söylenmiş söz bir kez yeniden istenir, yine gelirse yinelenen cümle atılır. Kişinin yalanı ve ele veren hareketi modele yalnız oyuncu üstüne gidince verilir.
 - **Alışveriş işler:** satıcı somut bir mal ve fiyat söyler, "alıyorum" onu alır.
 - "Altın" gibi sıradan sözcükler artık lore sorusu sayılmıyor; "Baldomar! …" sesleniştir; "burada kimler var" sahnedeki kişileri adıyla sayar; yerdeki rakibe vurma sözü cevap alır; otomatik zar satırları hikâyeye karışmaz.
-- **Gemini yoğunsa** aynı ücretsiz anahtarla ikinci model (`gemini-3.8-flash`, günde yaklaşık 20 istek) cevap verir. Groq ve OpenRouter ayarına dokunulmadı.
+- "Bir daha deniyorum, çekiyorum" kurtarmayı sürdürür (önceden Insight zarı açıyordu).
+- **Gemini yoğunluğu çözülmedi:** ikinci Gemini modeli (`gemini-3.8-flash`) canlıda hiç cevap vermediği için geri alındı. Zincir kuralı iyileşti (susan model 8 sn'de bırakılır, hepsi yoğunsa tümü yeniden denenir); etkisi ikinci bir sağlayıcı açılınca görülür.
 - Test: `test_turn_notes.py`, `test_dm_chain.py`.
 
 ## 2026-12-22 · Her campaign dünyanın başka köşesinde açılır, kayıtlı dünyalar listelenir

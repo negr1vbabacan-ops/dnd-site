@@ -60,6 +60,9 @@ def stranded_note(person: dict) -> str:
 # ------------------------------------------------------------------ kurtarma adımı
 
 _RESCUE = re.compile(r"\b(?:kurtar|cikar|cek|yakala|uzan|asil|tut|sirtla|tasi|kaldir|kucakla)\w*")
+#: Model zar istemese de kurtarma sayılan net hamle; "bir daha çekiyorum" önceki hamleyi sürdürür.
+_PULL = re.compile(r"\b(?:kurtar|cek|yakala|sirtla)\w*(?:yorum|yoruz|yom)\b")
+_AGAIN = re.compile(r"\b(?:bir daha|yeniden|tekrar|yine|bu kez|bu sefer)\b")
 _PATH = re.compile(
     r"\b(?:ip|ipi|ipe|iple|halat|cikinti|gecit|gecid|yol|yolu|merdiven|kapag|kapak|kapi|kalas|oyuk|oyug|izgara|suya|iceri)\w*"
 )
@@ -67,19 +70,35 @@ _PATH = re.compile(
 BODY = {"athletics", "acrobatics", "sleight_of_hand", "str", "dex", "con"}
 
 
-def rescue_step(action: str, story, person: dict) -> str | None:
+def rescue_step(action: str, story, person: dict, *, body=True, recent=()) -> str | None:
     """Mahsur kişiye ulaşan bedensel hamlenin maceradaki karşılığı.
 
-    Yol açılmadan yapılan kurtarma hamlesi yolu açmayı dener: oyuncu "önce yol aç" duvarına çarpmaz."""
+    Yol açılmadan yapılan kurtarma hamlesi yolu açmayı dener: oyuncu "önce yol aç" duvarına çarpmaz.
+    ``body``: model bu hamle için bedensel zar istedi. ``recent``: oyuncunun son sözleri."""
     if story is None or story.ending:
         return None
     phrase = words(action)
-    reaching = re.search(rf"\b(?:{person['stems']}|{words(person['name'])}|adam|kadin|kiz|onu|kisi)\w*", phrase)
-    if reaching and _RESCUE.search(phrase):
+    known = rf"\b(?:{person['stems']}|{words(person['name'])})\w*"
+    reaching = re.search(rf"{known}|\b(?:adam|kadin|kiz|onu|kisi)\w*", phrase)
+    again = _AGAIN.search(phrase) and any(
+        re.search(known, line) and _RESCUE.search(line) for line in map(words, recent)
+    )
+    if not body and not (_PULL.search(phrase) and (again or re.search(known, phrase))):
+        return None
+    if (reaching or again) and _RESCUE.search(phrase):
         return "extract" if story.open_route else "open_route"
     if _PATH.search(phrase) and not story.open_route:
         return "open_route"
     return None
+
+
+_STRIKE = re.compile(r"\b(?:vur|saldir|tekmele|yumrukla|bicakla|sapla)\w*(?:yorum|yoruz|yom)\b")
+
+
+def strikes_the_fallen(action: str, text: str, down: list[str]) -> bool:
+    """Yerdekine yeniden vuran oyuncuya gelen cevap ondan hiç söz etmiyor mu?"""
+    plain = words(text)
+    return bool(down and _STRIKE.search(words(action))) and not any(words(name)[:5] in plain for name in down)
 
 
 # ------------------------------------------------------------------ görünen kişiler

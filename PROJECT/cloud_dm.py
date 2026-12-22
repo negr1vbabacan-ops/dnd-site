@@ -100,9 +100,9 @@ GROQ_MODELS = {
 # VAELTHAR_FREE_TIER entry. Override with VAELTHAR_DM_CHAIN / VAELTHAR_<P>_MODELS.
 DEFAULT_CHAIN = ("gemini", "groq", "openrouter")
 DEFAULT_MODELS = {
-    # Same free key, separate quota: the second model only answers when the first is
-    # overloaded or out of quota (about 20 free requests a day).
-    "gemini": ("gemini-3.5-flash-lite", "gemini-3.8-flash"),
+    # A second Gemini model is no backup: played live on 22.12, gemini-3.8-flash answered
+    # none of its calls (503, 429, timeouts) and only made the table wait.
+    "gemini": ("gemini-3.5-flash-lite",),
     "groq": ("openai/gpt-oss-120b", "qwen/qwen3.8-27b"),
     # Prompts of these two are not used for training per OpenRouter's tags; NVIDIA
     # free models may train on prompts, so they are opt-in only.

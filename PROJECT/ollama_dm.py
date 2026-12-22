@@ -80,6 +80,7 @@ from turn_notes import (
     spoken_lines,
     stranded_for,
     stranded_note,
+    strikes_the_fallen,
     visible_people,
     worn_quote,
 )
@@ -566,6 +567,8 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             unnamed = False
             context.pop("unnamed_addressee_scope", None)
             context["mahsur_kisi"] = stranded_note(person)
+        elif not private and turn.adventure is not None and not turn.adventure.ending:
+            context["mahsur_kisi_gorunusu"] = f"{person['who']}: {person['look']}. Adı oyuncuya söylenmediyse anılmaz."
         seen = []
         if not private and intent.kind in {"question", "action", "open"} and is_look_around(turn.action):
             seen = visible_people(turn, entities, closed_npcs)
@@ -1068,7 +1071,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "anlamı seç ve sahne, yer ve karakter bilgisiyle doğrudan cevap ver."
             )
         if model_intent != "out_of_character" and not recap:
-            history = (*turn.earlier_dialogue, *turn.recent_dialogue)
+            history = (*(("dm", line) for line in turn.heard), *turn.recent_dialogue)
             worn = worn_quote(text, history)
             if worn and retry is None:
                 dm_audit.emit({"stage": "repeat", "kinds": ["quote"]})
@@ -1137,15 +1140,23 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         if wanted in CHECK_KEYS and dm_style.implausible_check(turn.action, wanted):
             wanted = None  # 'şamar attım' için çeviklik zarı: anlamsız, zar açılmaz
         if (
-            wanted in BODY
-            and move is None
-            and intent.kind == model_intent == "action"
+            move is None
+            and intent.kind == "action"
+            and model_intent in {"action", "open"}
             and not intent.attack
             and not turn.combat
             and not getattr(turn, "resolved_check", None)
             and not getattr(turn, "resolved_action", None)
             and committed(turn)
-            and (step := rescue_step(turn.action, turn.adventure, person))
+            and (
+                step := rescue_step(
+                    turn.action,
+                    turn.adventure,
+                    person,
+                    body=wanted in BODY,
+                    recent=[line for author, line in turn.recent_dialogue[-6:] if author == turn.player],
+                )
+            )
         ):
             # Kurtarma hamlesi maceranın kendi zarıyla çözülür; genel bir Athletics zarı hiçbir şeyi ilerletmiyordu.
             move = (step, "risky", False)
@@ -1177,6 +1188,9 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 and words(reason) not in words(text)
             ):
                 text = f"{text.rstrip()} {reason}"
+        down = [entity.name for entity in entities if entity.id in turn.fallen_npcs]
+        if intent.target_id is None and not turn.combat and strikes_the_fallen(turn.action, text, down):
+            text, check, move = opening_for(turn.scene)["enemy_down"], None, None
         return Decision(
             text,
             allow_attack=direct_attack and model_intent == "action",

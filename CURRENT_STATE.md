@@ -30,7 +30,7 @@ Bu dosya projenin tek yetkili operasyonel durum kaydıdır. Tarihsel ayrıntıla
 - **Açılışlar ve kayıtlı dünyalar (22.12):** altı bölgede altı giriş senaryosu (`openings.py`, `OPENINGS.json`), ana menüde "N kişilik oyun · … toprakları" listesi (`worlds.py`), tek kişilik masa. Chromium ve sahte DM ile denendi; gerçek model ve fiziksel cihazla doğrulanmadı.
 - **Düz sorular (22.12):** adıyla kimseye seslenmeyen, yazımı bozuk ya da soru işaretsiz sorular sahne içinden cevap alır; açıklama yalnız anlamsız sözde istenir (`test_plain_questions.py`). Gerçek modelle ölçüldü; mikrofonla ve oyuncuyla denenmedi.
 - **NPC ruh hâli ve hafızası (22.12):** `npc_profiles.moods/resolve_shift`, `memory_store.npc_shift`, kart alanları `cover/tell/warm/cold`; geçitte masaya göre değişen beş yolcu (`player_intent.VISITORS`). pytest geçti; gerçek DM modeliyle ve oyuncuyla doğrulanmadı.
-- **DM gerçek modelle oynandı (22.12):** `tools/live_play.py` ile gerçek Gemini'de baştan sona oynandı; suskun mahsur kişi, kendini tekrarlayan NPC, tıkanan kurtarma, işlemeyen alışveriş kapatıldı (`turn_notes.py`, `STRANDED.json`). Gemini yoğunken ikinci ücretsiz model devreye girer. Mikrofon, ses ve gerçek oyuncuyla doğrulanmadı.
+- **DM gerçek modelle oynandı (22.12):** `tools/live_play.py` ile gerçek Gemini'de baştan sona oynandı; suskun mahsur kişi, kendini tekrarlayan NPC, tıkanan kurtarma, işlemeyen alışveriş kapatıldı (`turn_notes.py`, `STRANDED.json`). Gemini yoğunken (503/429) yedek hâlâ yok: ikinci Gemini modeli canlıda cevap vermedi, Groq/OpenRouter kapalı. Mikrofon, ses ve gerçek oyuncuyla doğrulanmadı.
 
 ## Açık Blokajlar ve Doğrulanmamış Alanlar
 

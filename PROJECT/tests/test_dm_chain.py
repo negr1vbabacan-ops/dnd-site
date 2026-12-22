@@ -85,14 +85,12 @@ class Router:
 
 
 GEMINI = [("gemini", "gemini-3.5-flash-lite"), ("gemini", "gemini-3.8-flash")]
-# Zincirin atlama kuralları tek Gemini modeliyle okunur; ikinci modelin kendi testi var.
-ONE_GEMINI = {"VAELTHAR_GEMINI_MODELS": "gemini-3.5-flash-lite"}
 
 
 def run(router, env=ALL, calls=1, plan=None, listener=None):
     metrics, results = [], []
     with (
-        patch.dict(os.environ, {**ONE_GEMINI, **env}, clear=True),
+        patch.dict(os.environ, env, clear=True),
         patch("cloud_dm.build_opener", return_value=router),
         patch("cloud_dm.sleep"),
     ):
@@ -177,7 +175,6 @@ class ChainTests(unittest.TestCase):
                 chain_plan(),
                 [
                     ("gemini", "gemini-3.5-flash-lite"),
-                    ("gemini", "gemini-3.8-flash"),
                     ("groq", "openai/gpt-oss-120b"),
                     ("groq", "qwen/qwen3.8-27b"),
                     ("openrouter", "google/gemma-4-31b-it:free"),
@@ -189,7 +186,7 @@ class ChainTests(unittest.TestCase):
             {**ALL, "VAELTHAR_DM_CHAIN": "groq,gemini", "VAELTHAR_GROQ_MODELS": "openai/gpt-oss-20b"},
             clear=True,
         ):
-            self.assertEqual(chain_plan(), [("groq", "openai/gpt-oss-20b"), *GEMINI])
+            self.assertEqual(chain_plan(), [("groq", "openai/gpt-oss-20b"), ("gemini", "gemini-3.5-flash-lite")])
 
     def test_quota_429_falls_through_to_groq_and_is_reported(self):
         used = []
