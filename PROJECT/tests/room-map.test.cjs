@@ -28,7 +28,7 @@ test("3B harita dışarıdan hiçbir şey yüklemez ve verisi yanındadır", () 
     const outside = read("harita/" + name).match(/https?:\/\/[^\s"')]+/g) || [];
     assert.deepEqual(outside.filter(url => url !== "http://www.w3.org/2000/svg"), [], name);
   }
-  for (const name of ["yukseklik.bin.gz", "zemin.jpg", "zemin-kucuk.jpg", "egim.jpg", "maske.jpg", "sahne.json", "yerler.json"]) {
+  for (const name of ["yukseklik.bin.gz", "zemin.webp", "zemin-kucuk.webp", "egim.jpg", "maske.jpg", "sahne.json", "yerler.json"]) {
     assert.ok(existsSync(join(root, "harita/veri", name)), name);
   }
 });

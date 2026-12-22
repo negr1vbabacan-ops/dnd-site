@@ -14,6 +14,7 @@ import gzip
 import json
 import re
 from array import array
+from functools import lru_cache
 from pathlib import Path
 
 import world_map_geometry as geo
@@ -31,9 +32,16 @@ NAMES = {
 }  # fmt: skip
 
 
+@lru_cache(maxsize=1)
 def heights() -> array:
-    grid = array("H")
-    grid.frombytes(gzip.decompress((DATA / "yukseklik.bin.gz").read_bytes()))
+    """render_world_map.export_scene'in yazdığı kabartı: satır içi farklar, önce alt sonra üst baytlar."""
+    raw = gzip.decompress((DATA / "yukseklik.bin.gz").read_bytes())
+    half, grid = len(raw) // 2, array("H")
+    for row in range(0, half, 1001):
+        value = 0
+        for i in range(row, row + 1001):
+            value = (value + raw[i] + (raw[half + i] << 8)) & 0xFFFF
+            grid.append(value)
     return grid
 
 

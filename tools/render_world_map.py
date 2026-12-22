@@ -1012,14 +1012,16 @@ def export_scene(scene, folder, scale):
     yy, xx = np.meshgrid(np.linspace(0, h.shape[0] - 1, rows), np.linspace(0, h.shape[1] - 1, cols), indexing="ij")
     grid = ndi.map_coordinates(ndi.gaussian_filter(h, 0.35 * scale), [yy, xx], order=1, mode="nearest")
     packed = np.clip((grid + 8) / 120 * 65535, 0, 65535).astype("<u2")
-    (folder / "yukseklik.bin.gz").write_bytes(gzip.compress(packed.tobytes(), 9, mtime=0))
+    # soldaki komşudan fark, önce alt sonra üst baytlar: aynı veri yarı boyda sıkışır
+    steps = np.diff(packed, axis=1, prepend=np.uint16(0)).astype("<u2").tobytes()
+    (folder / "yukseklik.bin.gz").write_bytes(gzip.compress(steps[::2] + steps[1::2], 9, mtime=0))
 
     small = ndi.zoom(h, 0.25, order=1)
     pit = np.clip(ndi.gaussian_filter(small, 0.8 * scale) - small, 0, None)
     shade = ndi.zoom(1 / (1 + pit * 0.10), 4, order=1, mode="nearest", grid_mode=True)[..., None]
     image = Image.fromarray((np.clip(part["color"] * shade, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8))
-    image.resize((4096, 2560), Image.LANCZOS).save(folder / "zemin.jpg", quality=82, optimize=True)
-    image.resize((2048, 1280), Image.LANCZOS).save(folder / "zemin-kucuk.jpg", quality=80, optimize=True)
+    image.resize((4096, 2560), Image.LANCZOS).save(folder / "zemin.webp", quality=82, method=6)
+    image.resize((2048, 1280), Image.LANCZOS).save(folder / "zemin-kucuk.webp", quality=80, method=6)
     gy, gx = np.gradient(ndi.gaussian_filter(np.where(water, 0, h), 0.45 * scale), 1 / scale)
     size = np.sqrt(gx**2 + gy**2 + 1)
     normal = np.stack([-gx / size, 1 / size, -gy / size], -1) * 0.5 + 0.5

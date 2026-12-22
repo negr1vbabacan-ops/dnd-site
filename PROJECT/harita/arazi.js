@@ -15,9 +15,9 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const weak = matchMedia("(pointer: coarse)").matches || (navigator.hardwareConcurrency || 4) <= 4;
 const quality = () => (settings.kalite === "oto" ? (weak ? "dusuk" : "normal") : settings.kalite);
 const LEVELS = {
-  dusuk: { pixel: 1.5, shadow: 0, trees: 0.45, ground: "zemin-kucuk.jpg", step: 2 },
-  normal: { pixel: 1.5, shadow: 2048, trees: 1, ground: "zemin.jpg", step: 1 },
-  keskin: { pixel: 2.5, shadow: 4096, trees: 1, ground: "zemin.jpg", step: 1 },
+  dusuk: { pixel: 1.5, shadow: 0, trees: 0.45, ground: "zemin-kucuk.webp", step: 2 },
+  normal: { pixel: 1.5, shadow: 2048, trees: 1, ground: "zemin.webp", step: 1 },
+  keskin: { pixel: 2.5, shadow: 4096, trees: 1, ground: "zemin.webp", step: 1 },
 };
 const level = LEVELS[quality()] || LEVELS.normal;
 
@@ -27,8 +27,13 @@ const asset = (name) => new URL("veri/" + name, import.meta.url).href;
 async function loadHeights() {
   const packed = await fetch(asset("yukseklik.bin.gz"));
   const stream = packed.body.pipeThrough(new DecompressionStream("gzip"));
-  const raw = new Uint16Array(await new Response(stream).arrayBuffer());
-  return Float32Array.from(raw, (v) => (v / 65535) * 120 - 8);
+  // satır içi farklar, önce alt sonra üst baytlar (tools/render_world_map.py yazar)
+  const raw = new Uint8Array(await new Response(stream).arrayBuffer()), half = raw.length / 2, out = new Float32Array(half);
+  for (let i = 0, value = 0; i < half; i++) {
+    value = ((i % COLS ? value : 0) + raw[i] + (raw[half + i] << 8)) & 0xffff;
+    out[i] = (value / 65535) * 120 - 8;
+  }
+  return out;
 }
 const json = async (name) => (await fetch(asset(name))).json();
 const texture = (name, space) => new Promise((done, fail) => new T.TextureLoader().load(asset(name), (t) => {
