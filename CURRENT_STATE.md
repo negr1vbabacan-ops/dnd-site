@@ -27,6 +27,7 @@ Bu dosya projenin tek yetkili operasyonel durum kaydıdır. Tarihsel ayrıntıla
 - **Kod envanteri + linter (21.12):** `docs/KOD-ENVANTERI.md`, `ruff.toml`, `eslint.config.mjs`, CI "Lint" işi; `room_models.py` ayrıldı. Python dosyası değişince `python tools/build_world_pack.py` gerekir.
 - **Karakter sesleri + açık mikrofon (22.12):** ses oyuncu seçimi değil, `voice_cast` cinsiyet ve kişiliğe göre atar; konuşmacı bulma DM'in gerçek diyalog kalıplarını tanır; mikrofon ikonla kapatılana kadar açık kalır. pytest, node ve Chromium (sahte mikrofon) geçti; gerçek TTS, mikrofon ve yankı fiziksel cihazda doğrulanmadı.
 - **NPC kartları (22.12):** `npc_profiles.py`, `NPC_PROFILES.json`; üç kademe, muhatap notu, figürandan Tanıdık'a yükselme. Canlı karşılaştırma: `tools/npc_scene_eval.py`. Açık: sahnede kayıtlı olmayan kişi yükselemez; NPC'ler zamanla yer değiştirmez; oyuncu kabulü yok.
+- **Düz sorular (22.12):** adıyla kimseye seslenmeyen, yazımı bozuk ya da soru işaretsiz sorular sahne içinden cevap alır; açıklama yalnız anlamsız sözde istenir (`test_plain_questions.py`). Gerçek modelle ölçüldü; mikrofonla ve oyuncuyla denenmedi.
 - **NPC ruh hâli ve hafızası (22.12):** `npc_profiles.moods/resolve_shift`, `memory_store.npc_shift`, kart alanları `cover/tell/warm/cold`; geçitte masaya göre değişen beş yolcu (`player_intent.VISITORS`). pytest geçti; gerçek DM modeliyle ve oyuncuyla doğrulanmadı.
 
 ## Açık Blokajlar ve Doğrulanmamış Alanlar
