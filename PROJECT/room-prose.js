@@ -17,7 +17,8 @@
       const sentences = block.split(/(?<=[.!?…])\s+/);
       let current = "";
       for (const sentence of sentences) {
-        if (current && (current + " " + sentence).length > CHUNK) { out.push(current); current = sentence; }
+        const quoting = current.lastIndexOf("“") > current.lastIndexOf("”");  // tırnak açıkken paragraf bölünmez
+        if (current && !quoting && (current + " " + sentence).length > CHUNK) { out.push(current); current = sentence; }
         else current = current ? current + " " + sentence : sentence;
       }
       if (current) out.push(current);

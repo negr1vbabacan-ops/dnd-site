@@ -1,5 +1,15 @@
 # Değişiklik kaydı
 
+## 2026-12-23 · Dağılmış masa: herkes kendi yerinde, sözler hatırlanır
+
+- **Ayrı yerler:** kalede her oyuncunun kendi yeri, resmi, zarı ve konuşması vardır. Söz ve cevap yalnız aynı yerdekilere gider; bakmak ve dinlemek yalnız yapana. Kimse başka yerdekinin zarını ya da sırasını beklemez. Uzaktan yalnız yazılmış sesler (çekiç, kapı) duyulur.
+- **Söz, borç, zarar:** `PROJECT/deeds.py` verilen sözü ve yapılan kötülüğü kaydeder. Wendel'e söz veren oyuncu başka bir yerde kız kardeşiyle karşılaşır, geri dönünce Wendel sözü anar; tutulan ve bozulan söz ayrı karşılık bulur. Kayıt mevcut `chapter_runs.state` içindedir, şema değişmedi. "Verilerim" bu kayıtları da verir ve siler.
+- **Tekrar yok:** aynı cevap yerine önce duyulmamış satır seçilir; kişiler tükenince kısa bir hareketle karşılık verir. Karşılaşmadan çıkan oyuncuya hemen ikinci rastgele karşılaşma gelmez.
+- **Ekran:** başka yerdeki arkadaş gri portre ve "Başka yerde" yazısıyla, yalnız senin duyduğun söz "Yalnız sen" ile görünür. Wendel'in adı sözünün üstünde yazar. Etiketler başlığa ve birbirine binmez; iç ses ve son satır kesilmez; tırnak ortasında paragraf bölünmez; dört portre telefona sığar.
+- **Ölçüm:** `tools/party_play.py` aynı sahneyi 2, 3 ve 4 kişiyle yerel anlatıcıyla oynar.
+- Bilinen sınır: aynı anda iki ayrı yerde iki savaş olamaz (`rules_encounters` sahne başına tek satır).
+- Doğrulanmadı: gerçek DM modeli, mikrofon, ses, gerçek telefon, gerçek oyuncu.
+
 ## 2026-12-23 · Kale: kendi yolun ve zara göre görmek
 
 - **Tıklama yok:** resmin üstündeki yol, kişi, ses ve gözlem yazıları yalnız bilgi verir. Tanışılmamış kişi görünüşüyle anılır ("Anahtarlı bir kadın"), adı duyulunca adı yazar.

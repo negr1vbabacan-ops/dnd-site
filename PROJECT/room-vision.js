@@ -139,6 +139,7 @@
 
     let shown = null, signature = "", lastLine = null;
     let size = frame(1, 1), view = { width: 1, height: 1 };
+    let taken = [];
     let floor = 40, ceiling = 70, lane = 0, extra = 0, resting = 0, x = 0, goal = null, zoom = 1, zoomGoal = 1, focus = { x: 50, y: 50 };
     let sweep = null, drag = null, pointer = 0, burn = null, clock = 0, running = 0;
     let flame;
@@ -149,13 +150,25 @@
       const move = "translate3d(" + -x + "px," + top + "px,0) translate(" + px + "px," + py + "px) scale(" + zoom + ") translate(" + -px + "px," + -py + "px)";
       world.style.transform = move;
       // Yazılar büyümez, yalnız yerleri resimle birlikte açılır.
+      const laid = [];
       for (const mark of marks.children) {
         const at = mark.at;
         const left = px + (at.x - px) * zoom - x;
-        const high = clamp(py + (at.y - py) * zoom + top, 0, view.height - floor);   // arkanda kalan yol, ayağının dibinde yazar
+        let high = clamp(py + (at.y - py) * zoom + top, 0, view.height - floor);   // arkanda kalan yol, ayağının dibinde yazar
+        // Yerin adının ve portrelerin üstüne binen yazı, onların üst kenarına çıkar.
+        const w = (at.w || 0) / 2 + 8, h = (at.h || 0) / 2 + 6;
+        for (const box of taken) if (left + w > box.left && left - w < box.right && high + h > box.top) high = Math.min(high, box.top - h);
+        const out = left - (at.w || 0) / 2 < 6 || left + (at.w || 0) / 2 > lane - 12;
+        // Yukarı itilen yazı başka bir yazının üstüne düşmez: onun da üstüne çıkar.
+        for (let tries = 0; !out && tries < laid.length; tries += 1) {
+          const hit = laid.find(other => Math.abs(other.left - left) < other.w + w - 8 && Math.abs(other.high - high) < other.h + h - 6);
+          if (!hit) break;
+          high = hit.high - hit.h - h + 5;
+        }
+        if (!out) laid.push({ left, high, w, h });
         mark.style.transform = "translate3d(" + left + "px," + high + "px,0) translate(-50%,-50%)";
         // Yazı konuşma sütununa taşmaz: kenarı sütuna değen etiket sütunun arkasında kalmış sayılır.
-        mark.classList.toggle("is-out", left - (at.w || 0) / 2 < 6 || left + (at.w || 0) / 2 > lane - 12 || high < ceiling);
+        mark.classList.toggle("is-out", out || high < ceiling);
       }
     }
 
@@ -176,6 +189,9 @@
       floor = narrow ? (away ? 236 : 74) : 40;   // telefonda resmin altında yerin adı, yazı çekilince konuşma çubuğu durur
       const column = document.getElementById("utterance-text").getBoundingClientRect();
       ceiling = narrow ? 128 : 70;                 // üstte menü, telefonda bir de grup durur
+      taken = narrow ? [] : ["scene-title", "party"].map(id => document.getElementById(id)?.getBoundingClientRect())
+        .filter(rect => rect?.width && rect.height)
+        .map(rect => ({ left: rect.left - box.left, right: rect.right - box.left, top: rect.top - box.top }));
       lane = narrow || away || !column.width ? view.width : Math.min(view.width, column.left - box.left);
       extra = (view.width - lane) * .8;   // yazı dururken kamera sütunun arkasına kadar kayabilir
       stage.style.width = view.width + "px";
@@ -342,6 +358,7 @@
       if (meeting) {
         if (shown?.meeting?.name !== meeting.name || moved) close.src = source(meeting.art);
         plate.textContent = meeting.name;
+        plate.dataset.where = vision.name;   // karşındaki kişi öne çıkınca nerede olduğun kaybolmaz
       }
       plate.hidden = !meeting;
       document.body.classList.toggle("is-met", Boolean(meeting));

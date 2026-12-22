@@ -143,9 +143,9 @@ class Chapters:
         )
 
     # --- sahnede kim var ----------------------------------------------------------------------
-    def absent(self, db, scene) -> frozenset:
-        """Masa yola çıkınca geride kalanlar; hayal gücü ekranında başka yerde duranlar."""
-        elsewhere = self.store.vision.away(db, scene)
+    def absent(self, db, scene, player=None) -> frozenset:
+        """Masa yola çıkınca geride kalanlar; hayal gücü ekranında bu oyuncudan başka yerde duranlar."""
+        elsewhere = self.store.vision.away(db, scene, player)
         if elsewhere is not None:
             return elsewhere
         if not self._load(db, scene).get("there"):
@@ -157,13 +157,13 @@ class Chapters:
             away.add(DEFAULT_TARGET)
         return frozenset(away)
 
-    def stage(self, scene, audience=None) -> Stage:
+    def stage(self, scene, audience=None, player=None) -> Stage:
         if scene.scene_id != "alley":
             return Stage()
         visitor = visitor_for(scene) if self.store.adventure.snapshot(scene)[0] is not None else None
         with self.store._transaction() as db:
             state = self._load(db, scene)
-            absent = self.absent(db, scene)
+            absent = self.absent(db, scene, player)
         there = bool(state.get("there"))
         guests = ((visitor,) if visitor else ()) + (LOCALS.get(opening_id(scene), ()) if there else ())
         return Stage(
@@ -174,9 +174,9 @@ class Chapters:
             chapter=self._public(scene, state) if there else None,
         )
 
-    def entities(self, scene, audience=None):
+    def entities(self, scene, audience=None, player=None):
         """Sahnedeki kişi ve nesneler, bugünkü yerleriyle."""
-        stage = self.stage(scene, audience)
+        stage = self.stage(scene, audience, player)
         return stage.place(scene_entities(scene, False, visitors=stage.guests))
 
     @staticmethod
@@ -213,10 +213,10 @@ class Chapters:
         """Sözün bölümdeki karşılığı. ``told``: yazılı metin masaya işlendi, DM ayrıca cevap vermez.
         ``check``: (beceri, çerçeve) açılacak kontrol. Bölümle ilgisi yoksa None."""
         story, _ = self.store.adventure.snapshot(scene)
-        if story is None or not story.ending or not book_for(scene) or self.store.rules.fight_running(scene):
+        if story is None or not story.ending or not book_for(scene) or self.store.rules.fight_running(scene, player):
             return None
         spoken = QUOTED.sub(" ", text)
-        kind = resolve(spoken, self.entities(scene)).kind
+        kind = resolve(spoken, self.entities(scene, player=player)).kind
         if kind in {"out_of_character", "hypothetical", "uncertain", "correction"}:
             return None
         phrase = words(spoken)
@@ -251,9 +251,11 @@ class Chapters:
             db.execute("SELECT visible_to FROM scenes WHERE scope=?", (json.dumps(scene),)).fetchone()["visible_to"]
         )
         ready = sorted({*state.get("ready", ()), player})
-        waiting = self.store.adventure._seated(db, scene, audience) - set(ready)
+        seated = self.store.adventure._seated(db, scene, audience)
+        waiting = seated - set(ready)
         state["ready"] = ready
-        if waiting:
+        # Üç ve dört kişilik masada yarıdan fazlası yola çıkınca sessiz kalan da gelir.
+        if waiting and len(set(ready) & seated) * 2 <= len(seated):
             self._say(
                 db,
                 scene,

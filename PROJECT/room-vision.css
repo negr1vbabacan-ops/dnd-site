@@ -43,8 +43,11 @@ body.is-dawn .vision-fires { opacity: .35; }
 .vision-way, .vision-person { padding: 6px 10px; font: 500 20px/1.15 var(--font-display); letter-spacing: .01em; color: #F4ECDF; opacity: .86; }
 .vision-person { color: #F0D7AE; }
 
+/* Parlak resmin üstünde de okunur: yazının arkasında yumuşak bir gölge durur. */
+.vision-marks > * { background: radial-gradient(closest-side, rgba(8, 6, 5, .78), rgba(8, 6, 5, .5) 62%, transparent); }
+
 /* Duyulan ve göze çarpan: yerinde, sırayla belirip söner. */
-.vision-sound, .vision-sight { pointer-events: none; padding: 6px 4px; font: italic 500 18px/1.2 var(--font-display); color: #D9D2C6; opacity: 0;
+.vision-sound, .vision-sight { pointer-events: none; padding: 6px 4px; font: italic 600 18px/1.2 var(--font-display); color: #F4EAD6; opacity: 0;
   animation: vision-hear 15s calc(2.2s + var(--turn) * 4.6s) ease-in-out infinite; }
 .vision-sound { padding-left: 26px; }
 .vision-sound::before { content: ""; position: absolute; left: 6px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border: 1px solid #D9D2C6; border-radius: 50%; animation: vision-ring 2.6s ease-out infinite; }
@@ -52,6 +55,7 @@ body.is-dawn .vision-fires { opacity: .35; }
 @keyframes vision-ring { from { transform: scale(.35); opacity: 1; } to { transform: scale(1.7); opacity: 0; } }
 
 .vision-plate { position: absolute; margin: 0; left: 28px; font: 600 clamp(44px, 8.6dvh, 92px)/.98 var(--font-display); color: #F8F0E2; text-shadow: 0 2px 24px #000, 0 0 5px rgba(0, 0, 0, .7); animation: vision-plate 1400ms 350ms cubic-bezier(.2, .7, .2, 1) both; }
+.vision-plate::before { content: attr(data-where); display: block; margin-bottom: 8px; font: 600 14px/1.2 var(--font-label); letter-spacing: .04em; color: #E5D7C2; }
 .vision-plate[hidden] { display: none; }
 @keyframes vision-plate { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 

@@ -20,7 +20,7 @@ def tree(destination: Path, *, with_v2: bool) -> Path:
         shutil.copy2(source, project / source.name)
     texts = Path("WORLDS", "vaelthar")
     (project / texts).mkdir(parents=True)
-    for name in ("OPENINGS.json", "CHAPTERS.json"):
+    for name in ("OPENINGS.json", "CHAPTERS.json", "VISIONS.json"):
         shutil.copy2(ROOT / "PROJECT" / texts / name, project / texts / name)
     if not with_v2:
         path = project / "schema.py"

@@ -303,7 +303,7 @@ class Goods:
     # --- oyuncu sözü -----------------------------------------------------------------------
     def turn(self, scene, player, message_id, text) -> Turn:
         """Sözün eşya sonucunu uygular. Aynı mesaj yeniden gönderilirse ikinci kez işlemez."""
-        entities = self.store.chapters.entities(scene)
+        entities = self.store.chapters.entities(scene, player=player)
         if not entities:
             return Turn()
         intent = resolve(text, entities)
@@ -311,10 +311,10 @@ class Goods:
         history = self.store.table_messages(scene, player)
         health = self.store.combat_status(scene, player)
         alive = health.get(SELLER, 1) > 0
-        stage = self.store.chapters.stage(scene, (player,))
+        stage = self.store.chapters.stage(scene, (player,), player)
         held = (stage.captives or {}).get(DEFAULT_TARGET, {})
         fallen = DEFAULT_TARGET not in stage.absent and (health.get(DEFAULT_TARGET, 1) == 0 or held.get("bound", False))
-        if intent.kind == "out_of_character" or self.store.rules.fight_running(scene):
+        if intent.kind == "out_of_character" or self.store.rules.fight_running(scene, player):
             return Turn()
         with self.store._transaction(write=True) as db:
             done = self._event(db, scene, message_id)

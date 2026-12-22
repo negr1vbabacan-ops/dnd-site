@@ -328,14 +328,16 @@ def _speaker(before: str, after: str, cast, species: bool, previous: str):
     return NARRATOR, clause
 
 
-def voice_segments(text: str, scene, *, directed=False):
-    """Kimin ne söylediği. ``scene``: ``Scene`` ya da sahne adı; konuşmacı, kişi kartının kimliğidir."""
+def voice_segments(text: str, scene, *, directed=False, others=()):
+    """Kimin ne söylediği. ``scene``: ``Scene`` ya da sahne adı; konuşmacı, kişi kartının kimliğidir.
+
+    ``others``: kartı olmayan ama adı geçince sözü tanınması istenen kişiler (yalnız ekrandaki ad için)."""
     profiles = load_profiles()
     people = (
         replace(entity, id=entity.card or entity.id)
         for entity in scene_entities(scene, False, visitors=possible_guests(scene))
     )
-    cast = tuple(entity for entity in people if entity.id in profiles)
+    cast = tuple(entity for entity in people if entity.id in profiles) + tuple(others)
     segments = []
     start = 0
     quotes = list(QUOTE.finditer(text))

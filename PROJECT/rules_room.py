@@ -249,10 +249,52 @@ class RulesRoom:
         row = db.execute("SELECT data FROM rules_encounters WHERE scope=?", (self._scope(scene),)).fetchone()
         return json.loads(row["data"]) if row else None
 
-    def fight_running(self, scene) -> bool:
+    def _load_for(self, db, scene, player):
+        """Bu oyuncunun gördüğü savaş: başka yerde süren savaş ona görünmez."""
+        fight = self._load(db, scene)
+        if not fight or fight["ended"] or player not in self._table_seats(db, scene):
+            return fight
+        near = self.store.vision.near(db, scene, player)
+        return fight if {player, *near} & set(fight["position"]) else None
+
+    def fight_running(self, scene, player=None) -> bool:
+        """``player`` verilirse yalnız onun bulunduğu yerdeki savaş."""
         with self.store._transaction() as db:
-            fight = self._load(db, scene)
+            fight = self._load_for(db, scene, player) if player else self._load(db, scene)
         return bool(fight and not fight["ended"])
+
+    # --- bekleyen kontroller: koltuk başına bir tane, tek satırda ---
+    def _checks(self, db, scene) -> dict[str, dict]:
+        row = db.execute("SELECT data FROM rules_checks WHERE scope=?", (self._scope(scene),)).fetchone()
+        packed = json.loads(row["data"]) if row else {}
+        return packed["many"] if "many" in packed else {packed["player"]: packed} if packed else {}
+
+    def _keep_checks(self, db, scene, checks):
+        """Tek kontrol eski biçimiyle yazılır: önceki sürüm de okuyabilsin."""
+        db.execute("DELETE FROM rules_checks WHERE scope=?", (self._scope(scene),))
+        if checks:
+            packed = next(iter(checks.values())) if len(checks) == 1 else {"many": checks}
+            db.execute("INSERT INTO rules_checks VALUES (?,?)", (self._scope(scene), json.dumps(packed)))
+
+    def _spend_checks(self, db, scene, seats):
+        checks = self._checks(db, scene)
+        if set(checks) & set(seats):
+            self._keep_checks(db, scene, {seat: check for seat, check in checks.items() if seat not in seats})
+
+    def join(self, db, scene, seat):
+        """Savaşın sürdüğü yere giren, sıranın sonuna eklenir."""
+        fight = self._load(db, scene)
+        if not fight or fight["ended"] or seat in fight["position"]:
+            return
+        if not set(self.store.vision.near(db, scene, seat)) & set(fight["position"]):
+            return
+        party = self._party(db, scene)
+        if party[seat]["dead"]:
+            return
+        fight["order"].append(seat)
+        fight["position"][seat] = 0
+        self._save(db, scene, fight, party)
+        self._log(db, scene, f"dm:join:{uuid4().hex}", f"{character_name(party, seat)} dövüşün içine giriyor.", seat)
 
     @staticmethod
     def _fresh(actor, sheet=None):
@@ -433,9 +475,7 @@ class RulesRoom:
 
     def _drop(self, db, scene, leavers, key):
         # An open check of someone who left would block every later check at the table.
-        row = db.execute("SELECT data FROM rules_checks WHERE scope=?", (self._scope(scene),)).fetchone()
-        if row and json.loads(row[0])["player"] in leavers:
-            db.execute("DELETE FROM rules_checks WHERE scope=?", (self._scope(scene),))
+        self._spend_checks(db, scene, leavers)
         fight = self._load(db, scene)
         if not fight or fight["ended"]:
             return False
@@ -459,14 +499,17 @@ class RulesRoom:
             self._next(fight, party)
             self._automatic(db, scene, fight, party, messages)
         self._save(db, scene, fight, party)
-        self._log(db, scene, "dm:" + key, " ".join(messages))
+        self._log(db, scene, "dm:" + key, " ".join(messages), next(iter(gone)))
         return True
 
-    def _log(self, db, scene, key, text):
-        db.execute(
+    def _log(self, db, scene, key, text, near=None):
+        """``near``: satırı yalnız bu oyuncunun yanındakiler duyar; yoksa herkes."""
+        said = db.execute(
             "INSERT INTO table_messages(scope,author,request_key,text) VALUES (?,'dm',?,?)",
             (self._scope(scene), "internal-rules:" + key, text),
         )
+        if near:
+            self.store._heard(db, scene, said.lastrowid, near)
 
     def _record(self, db, scene, actor, key, action, execute, *, quiet=False):
         packed = json.dumps(action, sort_keys=True)
@@ -484,7 +527,16 @@ class RulesRoom:
             (self._scope(scene), actor, key, packed, json.dumps(result)),
         )
         if not quiet:
-            self._log(db, scene, actor + ":" + key, result["text"])
+            # Savaşın ve kontrolün sözü, geçtiği yerde duyulur; uzun dinlenme bütün masanındır.
+            fight = self._load(db, scene) if {"start", "skip"} & set(action) else None
+            fighter = next((seat for seat in fight["position"] if seat != "enemy"), None) if fight else None
+            self._log(
+                db,
+                scene,
+                actor + ":" + key,
+                result["text"],
+                action.get("player") or fighter or (actor != "dm" and actor),
+            )
         return result
 
     def _save(self, db, scene, fight, party):
@@ -565,11 +617,16 @@ class RulesRoom:
                 party = self._party(db, scene)
                 if seated is not None:
                     party = {seat: pc for seat, pc in party.items() if seat in seated}
+                # Rakibin karşısında olmayan, başka odadaki arkadaş bu savaşta değildir.
+                there = self._target(scene, foe)
+                party = {
+                    seat: pc
+                    for seat, pc in party.items()
+                    if there not in (self.store.vision.away(db, scene, seat) or ())
+                }
                 if not any(p["hp"] for p in party.values()):
                     raise ValueError("Oyuncu karakterleri karşılaşmaya hazır değil.")
-                if (story and story["pending"]) or db.execute(
-                    "SELECT 1 FROM rules_checks WHERE scope=?", (self._scope(scene),)
-                ).fetchone():
+                if {*self.store.adventure.waiting(story), *self._checks(db, scene)} & set(party):
                     raise ValueError("Önce masadaki açık kontrolü çöz.")
                 for pc in party.values():
                     pc["dodge"] = False
@@ -616,10 +673,18 @@ class RulesRoom:
                 messages = Report(opening or "Savaş sırası belirlendi.")
                 self._automatic(db, scene, fight, party, messages)
                 self._save(db, scene, fight, party)
+                self._overheard(db, scene, party, key)
                 return messages.result()
 
             action = {"start": distance} if foe == DEFAULT_TARGET else {"start": distance, "foe": foe}
             return self._record(db, scene, "dm", key, action, start_once)
+
+    def _overheard(self, db, scene, fighters, key):
+        """Başka yerde duranlara savaşın yalnız sesi ulaşır."""
+        near = {name for seat in fighters for name in self.store.vision.near(db, scene, seat)}
+        for seat in set(self._table_seats(db, scene)) - near:
+            if noise := self.store.vision.ripple(db, scene, seat, "fight", True):
+                self.store.adventure._say(db, scene, f"fight:{key}:{seat}", noise, seats=(seat,))
 
     @staticmethod
     def _current(fight):
@@ -756,7 +821,7 @@ class RulesRoom:
         """After a move: a fallen foe ends the fight, a finished turn passes on."""
         fallen = not self._enemy(db, scene, foe_id(fight))["hp"]
         if turn_over or fallen:
-            db.execute("DELETE FROM rules_checks WHERE scope=?", (self._scope(scene),))
+            self._spend_checks(db, scene, fight["position"])
         if turn_over:
             # A declaration is for one turn: whatever ends the turn also spends it.
             fight.get("declared", {}).pop(self._current(fight), None)
@@ -869,9 +934,7 @@ class RulesRoom:
                     if pc["dodge"]
                     else f"{name} bağlı değil; sırası geçti."
                 )
-                row = db.execute("SELECT data FROM rules_checks WHERE scope=?", (self._scope(scene),)).fetchone()
-                if row and json.loads(row[0])["player"] == seat:
-                    db.execute("DELETE FROM rules_checks WHERE scope=?", (self._scope(scene),))
+                self._spend_checks(db, scene, (seat,))
                 fight.get("declared", {}).pop(seat, None)
                 self._next(fight, party)
                 self._automatic(db, scene, fight, party, messages)
@@ -1104,14 +1167,15 @@ class RulesRoom:
 
             def once():
                 self.store._load_scene(db, self._scope(scene), data["player"])
-                fight = self._load(db, scene)
+                fight = self._load_for(db, scene, data["player"])
                 if fight and not fight["ended"]:
                     if self._current(fight) != data["player"] or fight["action"]:
                         raise ValueError("Kuralı sınayacak oyuncunun kullanılabilir eylemi yok.")
                     data["round"] = fight["round"]
-                if db.execute("SELECT 1 FROM rules_checks WHERE scope=?", (self._scope(scene),)).fetchone():
+                checks = self._checks(db, scene)
+                if data["player"] in checks:
                     raise ValueError("Masada bekleyen bir yetenek kontrolü var.")
-                db.execute("INSERT INTO rules_checks VALUES (?,?)", (self._scope(scene), json.dumps(data)))
+                self._keep_checks(db, scene, {**checks, data["player"]: data})
                 return {"text": data["stakes"]}
 
             # Kendiliğinden açılan zar ekranda zaten görünür; hikâyeye yazılırsa DM'in sözünü örter ve seslendirilir.
@@ -1174,18 +1238,18 @@ class RulesRoom:
         """Oyuncu yalnız kendi niyetinden açılan kontrolü geri alabilir; DM'in istediği zar kalır."""
         with self.store._transaction(write=True) as db:
             self.store._load_scene(db, self._scope(scene), player)
-            row = db.execute("SELECT data FROM rules_checks WHERE scope=?", (self._scope(scene),)).fetchone()
-            check = json.loads(row[0]) if row else None
-            if not check or check["player"] != player or check.get("auto") != "player":
+            check = self._checks(db, scene).get(player)
+            if not check or check.get("auto") != "player":
                 raise ValueError("Geri alınabilecek bir zar isteğin yok.")
-            db.execute("DELETE FROM rules_checks WHERE scope=?", (self._scope(scene),))
-            self._log(db, scene, f"{player}:cancel:{uuid4().hex}", f"{check['label']} zarı geri alındı.")
+            self._spend_checks(db, scene, (player,))
+            self._log(db, scene, f"{player}:cancel:{uuid4().hex}", f"{check['label']} zarı geri alındı.", player)
             return {"text": f"{check['label']} zarı geri alındı."}
 
-    def pending_check(self, scene):
+    def pending_check(self, scene, player=None):
+        """Bekleyen kontrol; ``player`` verilirse yalnız onunki."""
         with self.store._transaction() as db:
-            row = db.execute("SELECT data FROM rules_checks WHERE scope=?", (self._scope(scene),)).fetchone()
-            return json.loads(row[0]) if row else None
+            checks = self._checks(db, scene)
+        return checks.get(player) if player else next(iter(checks.values()), None)
 
     @staticmethod
     def _check_parts(sheet, check):
@@ -1222,9 +1286,8 @@ class RulesRoom:
             self.store._load_scene(db, self._scope(scene), player)
 
             def once():
-                row = db.execute("SELECT data FROM rules_checks WHERE scope=?", (self._scope(scene),)).fetchone()
-                check = json.loads(row[0]) if row else None
-                if not check or check["player"] != player:
+                check = self._checks(db, scene).get(player)
+                if not check:
                     raise ValueError("Bu oyuncuyu bekleyen bir kontrol yok.")
                 fight = self._load(db, scene)
                 if check.get("round") is not None:
@@ -1254,7 +1317,7 @@ class RulesRoom:
                     if check["disadvantage"] and not check["advantage"]
                     else "normal"
                 )
-                db.execute("DELETE FROM rules_checks WHERE scope=?", (self._scope(scene),))
+                self._spend_checks(db, scene, (player,))
                 if check.get("auto"):
                     latest = (
                         db.execute(
@@ -1278,9 +1341,10 @@ class RulesRoom:
 
     def projection(self, scene, player):
         with self.store._transaction() as db:
-            fight = self._load(db, scene)
-            check = db.execute("SELECT data FROM rules_checks WHERE scope=?", (self._scope(scene),)).fetchone()
-            check = json.loads(check[0]) if check else None
+            fight = self._load_for(db, scene, player)
+            checks = self._checks(db, scene)
+            near = self.store.vision.near(db, scene, player)
+            check = checks.get(player) or next((checks[seat] for seat in near if seat in checks), None)
             party = self._party(db, scene)
             pc = party.get(player) if fight else None
             own = party.get(player)

@@ -72,7 +72,11 @@
       item.append(element("b", "", "İç ses · " + entry.skill), " " + entry.text);
       return item;
     }
-    if (entry.author === "dm") return narrationLine(entry.text, voices[entry.id]);
+    if (entry.author === "dm") {
+      const told = narrationLine(entry.text, voices[entry.id]);
+      told.classList.toggle("is-own", Boolean(entry.own));
+      return told;
+    }
     const item = element("li", "story-player" + (entry.author === player ? " is-you" : ""));
     item.append(element("strong", "", entry.author === player ? "Sen" : entry.speaker), " " + entry.text);
     return item;
@@ -264,7 +268,17 @@
     if (freshNarration) {
       // Yeni anlatım baştan okunur; kısa ise üstünde önceki sözler de görünür (tarayıcı sonda durdurur).
       box.scrollTop = narration.offsetTop - 34;
+      showWhole(box, narration);
     } else if (!reading) box.scrollTop = box.scrollHeight;
+  }
+
+  /* Son anlatım ve ardından gelen iç ses kutunun altında kesik kalmaz; anlatımın başı yine görünür. */
+  function showWhole(box, narration) {
+    const after = byId("story-after");
+    const last = after.childElementCount ? after : narration;
+    const skip = last === narration && box.querySelector(".prose-skip:not([hidden])");   // düğme son satırın üstüne binmez
+    const below = last.offsetTop + last.offsetHeight + (skip ? skip.offsetHeight + 34 : 26) - box.clientHeight;
+    box.scrollTop = Math.max(box.scrollTop, Math.min(below, narration.offsetTop - 34));
   }
 
   /* Yazma çubuğu büyüyünce (savaş hamlesi, uyarı satırı) son anlatım arkada kalmasın. */
@@ -276,6 +290,9 @@
     table.addEventListener("scroll", () => table.classList.toggle("is-scrolled", table.scrollTop > 8), { passive: true });
     if (dock) new ResizeObserver(() => byId("table").style.setProperty("--dock", dock.offsetHeight + "px")).observe(dock);
     new ResizeObserver(() => { if (wide.matches) box.scrollTop = Math.max(box.scrollTop, narration.offsetTop - 34); }).observe(box);
+    // Konuşanın adı sonradan eklenince metin uzar.
+    const whole = new ResizeObserver(() => { if (wide.matches) showWhole(box, narration); });
+    for (const part of [narration, box.querySelector(".prose-skip")]) if (part) whole.observe(part);
   }
 
   /* Arayüz geri çekilir: oyuncu okurken üst çubuk soluklaşır, ilk harekette geri gelir. */

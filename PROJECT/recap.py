@@ -70,24 +70,41 @@ def _due(db, scope, key, now):
     return last
 
 
-def facts(store, scene) -> list[str]:
-    """Masanın hep birlikte yaşadıkları, oluş sırasıyla; her biri kendi başına okunabilen bir cümle."""
+def _witnessed(store, scene, player):
+    """Bu oyuncunun gördüğü ve duyduğu mu? (adım metni için, kişi için) iki ölçüt döner."""
+    if player is None:
+        return (lambda text: True), (lambda npc: True)
+    heard = " ".join(line["text"] for line in store.table_messages(scene, player) if line["author"] == "dm")
+    spoken = " ".join(line["text"] for line in store.table_messages(scene, "dm") if line["author"] == "dm")
+    seen = {event.get("target_id") for event in store.view(scene, player)["events"]}
+    with store._transaction() as db:
+        rows = db.execute("SELECT payload ->> '$.target_id' npc FROM mutations WHERE scope=?", (json.dumps(scene),))
+        struck = {row["npc"] for row in rows}
+    return (lambda text: text in heard or text not in spoken), (lambda npc: npc in seen or npc not in struck)
+
+
+def facts(store, scene, player=None) -> list[str]:
+    """Masanın yaşadıkları, oluş sırasıyla; her biri kendi başına okunabilen bir cümle.
+
+    ``player`` verilirse yalnız onun tanık oldukları: başka odada olan biten burada geçmez."""
     story, _ = store.adventure.snapshot(scene)
     if story is None:
         return []
     opening, audience = opening_for(scene), store.scene_seats(scene)
+    heard, saw = _witnessed(store, scene, player)
     told = [opening["summary"]]
     if story.ending:
         told.append(story.ending_text)
     else:
-        told += [opening["results"][step] for step in ("signal", "open_route", "secure") if getattr(story, step)]
+        steps = [opening["results"][step] for step in ("signal", "open_route", "secure") if getattr(story, step)]
+        told += [step for step in steps if heard(step)]
         told.append(story.public(opening)["message"])
     stage = store.chapters.stage(scene, audience)
     names = {entity.id: entity.name for entity in store.chapters.entities(scene, audience)}
     dead = store.known_deaths(scene, audience)
-    told += [f"{names[npc]} dövüşte öldü." for npc in sorted(dead) if npc in names]
+    told += [f"{names[npc]} dövüşte öldü." for npc in sorted(dead) if npc in names and saw(npc)]
     for npc, held in sorted((stage.captives or {}).items()):
-        if npc in names:
+        if npc in names and saw(npc):
             told.append(
                 f"{names[npc]} dövüşte yenildi, öldürülmedi; "
                 + ("elleri bağlı, elinizde." if held["bound"] else "canı bağışlandı.")
@@ -97,11 +114,12 @@ def facts(store, scene) -> list[str]:
         told.append(f"{NEXT_PLACE} {chapter['place']} yolu tutuldu. {chapter['problem']}")
         told += chapter["found"]
         told += [part for part in (chapter["turn"], chapter["ending"]) if part]
-    told += _bought(store, scene)
+    told += _bought(store, scene, player)
     return told
 
 
-def _bought(store, scene) -> list[str]:
+def _bought(store, scene, player=None) -> list[str]:
+    near = store.vision.company(scene, player) if player else store.scene_seats(scene)
     from rules_room import character_name
 
     with store._transaction() as db:
@@ -113,7 +131,7 @@ def _bought(store, scene) -> list[str]:
     return [
         f"{GOT}: {wares()[row['ware']]['plain']}. Taşıyan: {character_name(party, row['owner'])}."
         for row in rows
-        if row["owner"] in party and row["ware"] in wares()
+        if row["owner"] in party and row["owner"] in near and row["ware"] in wares()
     ]
 
 

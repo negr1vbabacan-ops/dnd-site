@@ -75,6 +75,8 @@ class Adventure:
         self.modifier = modifier
         #: Bilinçsiz yatanlar (captives.Captives.down); depo bağlar.
         self.downed = lambda db, scene: set()
+        #: Kimin duyduğu (vision.Vision) ve verilen sözler (deeds.Deeds); depo bağlar.
+        self.vision = self.deeds = None
 
     @staticmethod
     def _row(db, scene):
@@ -83,6 +85,15 @@ class Adventure:
     @staticmethod
     def read(row) -> StoryState:
         return StoryState(**json.loads(row["state"]))
+
+    def told(self, scene, action_id) -> str:
+        """Riskli hamlenin masaya yazılan sonucu."""
+        with self.transaction() as db:
+            row = db.execute(
+                "SELECT text FROM table_messages WHERE scope=? AND request_key=?",
+                (json.dumps(scene), f"internal-adventure:check:{action_id}"),
+            ).fetchone()
+        return row["text"] if row else ""
 
     def start(self, scene):
         with self.transaction(write=True) as db:
@@ -95,11 +106,30 @@ class Adventure:
             if state.ending:
                 self.world.closed_adventure(db, scene, state.ending, alerted=state.signal)
 
-    @staticmethod
-    def _say(db, scene, key, text):
-        db.execute(
+    def _say(self, db, scene, key, text, *, near=None, seats=None):
+        """``near``: yalnız bu oyuncunun yanındakiler duyar. ``seats``: yalnız bu koltuklar duyar."""
+        said = db.execute(
             "INSERT OR IGNORE INTO table_messages(scope,author,request_key,text) VALUES (?,'dm',?,?)",
             (json.dumps(scene), f"internal-adventure:{key}", text),
+        )
+        if near and seats is None:
+            seats = self.vision.near(db, scene, near)
+        if seats is not None and said.rowcount == 1:
+            self.vision.overhear(db, scene, said.lastrowid, seats)
+
+    @staticmethod
+    def waiting(row) -> dict[str, dict]:
+        """Koltuk -> zarı bekleyen riskli hamlesi. Herkesin kendi zarı vardır, kimse ötekininkini beklemez."""
+        packed = json.loads(row["pending"]) if row and row["pending"] else {}
+        return packed["many"] if "many" in packed else {packed["player"]: packed} if packed else {}
+
+    @staticmethod
+    def _await(db, scene, waiting):
+        """Tek hamle eski biçimiyle yazılır: önceki sürüm de okuyabilsin."""
+        packed = next(iter(waiting.values())) if len(waiting) == 1 else {"many": waiting}
+        db.execute(
+            "UPDATE adventure_runs SET pending=? WHERE scope=?",
+            (json.dumps(packed) if waiting else None, json.dumps(scene)),
         )
 
     @staticmethod
@@ -116,12 +146,15 @@ class Adventure:
             }
         return set(audience) & members or set(audience)
 
-    def snapshot(self, scene):
+    def snapshot(self, scene, player=None):
+        """(macera, bekleyen riskli hamle). ``player`` verilirse yalnız onun hamlesi."""
         with self.transaction() as db:
             row = self._row(db, scene)
             if row is None:
                 return None, None
-            return StoryState(**json.loads(row["state"])), json.loads(row["pending"]) if row["pending"] else None
+            waiting = self.waiting(row)
+            pending = waiting.get(player) if player else next(iter(waiting.values()), None)
+            return StoryState(**json.loads(row["state"])), pending
 
     def propose(self, db, scene, player, action_id, move):
         row = self._row(db, scene)
@@ -133,7 +166,7 @@ class Adventure:
         if state.ending:
             return
         if step == "extract" and not state.open_route:
-            self._say(db, scene, key, opening_for(scene)["blocked"])
+            self._say(db, scene, key, opening_for(scene)["blocked"], near=player)
             return
         if step in {"signal", "open_route", "secure"} and getattr(state, step):
             return
@@ -147,12 +180,13 @@ class Adventure:
                 db.execute(
                     "UPDATE adventure_runs SET state=? WHERE scope=?", (json.dumps(state.context()), json.dumps(scene))
                 )
-                self._say(db, scene, key, "Çekilmek istediğini söyledin. Diğer oyuncu kendi kararını verebilir.")
+                self._say(db, scene, key, "Sen kararını verdin. Ötekiler kendi kararını kendi verir.", seats=(player,))
                 return
-            self._apply(db, scene, state, key, step, True)
+            self._apply(db, scene, state, key, step, True, player=player)
             return
-        if row["pending"]:
-            self._say(db, scene, key, "Başka bir oyuncunun riskli hamlesi çözülmeyi bekliyor.")
+        waiting = self.waiting(row)
+        if any(other["step"] == step for seat, other in waiting.items() if seat != player):
+            self._say(db, scene, key, "Yol arkadaşının eli zaten orada. İki kişi aynı işe sığmıyor.", seats=(player,))
             return
         if player in state.leaving:
             state = replace(state, leaving=tuple(member for member in state.leaving if member != player))
@@ -162,28 +196,21 @@ class Adventure:
         if step == "extract" and not (state.signal and state.secure):
             risk = "risky"
         if (risk == "risky" and step != "wait") or needs_confirmation:
-            db.execute(
-                "UPDATE adventure_runs SET pending=? WHERE scope=?",
-                (
-                    json.dumps(
-                        {
-                            "player": player,
-                            "step": step,
-                            "action_id": action_id,
-                            "risk": risk,
-                            "confirm": needs_confirmation,
-                        }
-                    ),
-                    json.dumps(scene),
-                ),
-            )
+            waiting[player] = {
+                "player": player,
+                "step": step,
+                "action_id": action_id,
+                "risk": risk,
+                "confirm": needs_confirmation,
+            }
+            self._await(db, scene, waiting)
         else:
-            self._apply(db, scene, state, key, step, True)
+            self._apply(db, scene, state, key, step, True, player=player)
 
     def cancel_pending(self, db, scene, player):
-        row = self._row(db, scene)
-        if row and row["pending"] and json.loads(row["pending"])["player"] == player:
-            db.execute("UPDATE adventure_runs SET pending=NULL WHERE scope=?", (json.dumps(scene),))
+        waiting = self.waiting(self._row(db, scene))
+        if waiting.pop(player, None):
+            self._await(db, scene, waiting)
 
     def resolve(self, scene, player, request_key, action_id):
         scope = json.dumps(scene)
@@ -198,10 +225,10 @@ class Adventure:
                     raise ValueError("Request belongs to another check")
                 return self._answer(result)
             row = self._row(db, scene)
-            if row is None or not row["pending"]:
+            pending = self.waiting(row).get(player)
+            if pending is None:
                 raise ValueError("No check is pending")
-            pending = json.loads(row["pending"])
-            if pending["player"] != player or pending["action_id"] != action_id:
+            if pending["action_id"] != action_id:
                 raise ValueError("Check belongs to another action")
             state = StoryState(**json.loads(row["state"]))
             risky = pending.get("risk", "risky") == "risky"
@@ -216,7 +243,7 @@ class Adventure:
             if risky:
                 result.update(ability=ability, modifier=modifier, dc=dc)
             db.execute("INSERT INTO adventure_rolls VALUES (?,?,?,?)", (scope, player, request_key, json.dumps(result)))
-            self._apply(db, scene, state, f"check:{action_id}", pending["step"], success)
+            self._apply(db, scene, state, f"check:{action_id}", pending["step"], success, player=player)
             return self._answer(result)
 
     @staticmethod
@@ -241,7 +268,8 @@ class Adventure:
         if not state.ending:
             self._apply(db, scene, state, f"combat:{event_id}", "wait", True, quiet=True)
 
-    def _apply(self, db, scene, state, key, step, success, *, quiet=False):
+    def _apply(self, db, scene, state, key, step, success, *, quiet=False, player=None):
+        """``player``: hamleyi yapan. Sonucu yanındakiler, zamanın sesini herkes duyar."""
         opening = opening_for(scene)
         previous_pressure = state.pressure
         again = state.tries > 0
@@ -264,14 +292,18 @@ class Adventure:
         if state.ending:
             endings = opening["terminal" if guard_present else "terminal_unguarded"]
             state = replace(state, ending_text=with_hook(scene, state.ending, endings[state.ending]))
-        db.execute(
-            "UPDATE adventure_runs SET state=?, pending=NULL WHERE scope=?",
-            (json.dumps(state.context()), json.dumps(scene)),
-        )
+        waiting = {} if state.ending else self.waiting(self._row(db, scene))
+        waiting.pop(player, None)
+        near = self.vision.near(db, scene, player) if player else self.vision._seats(db, scene)
+        rest = {seat: self.vision.ripple(db, scene, seat, step, success) for seat in self.vision._seats(db, scene)}
+        db.execute("UPDATE adventure_runs SET state=? WHERE scope=?", (json.dumps(state.context()), json.dumps(scene)))
+        self._await(db, scene, waiting)
+        cue = ""
         text = "" if quiet else opening["results" if success else "failures"][step]
         if text and again and not success:
             text = AGAIN[state.tries % len(AGAIN)]
         if state.ending:
+            cue = state.ending_text
             text = (
                 state.ending_text
                 if step in {"extract", "withdraw"} and success
@@ -281,7 +313,13 @@ class Adventure:
             cue = opening["pressure"][state.pressure // 2 - 1]
             text = " ".join(part for part in (text, cue) if part)
         if text:
-            self._say(db, scene, key, text)
+            self._say(db, scene, key, text, seats=near)
+        for seat, noise in rest.items():
+            told = " ".join(part for part in ("" if quiet else noise, cue) if part)
+            if seat not in near and told:
+                self._say(db, scene, f"{key}:{seat}", told, seats=(seat,))
+        if state.ending:
+            self.deeds.reckon(db, scene, state.ending, key)
         self.world.advance(scene, "adventure:" + json.dumps(scene) + ":" + key, 5, database=db)
         if state.ending:
             self.world.closed_adventure(db, scene, state.ending, alerted=state.signal)

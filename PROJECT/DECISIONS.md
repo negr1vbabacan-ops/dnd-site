@@ -195,6 +195,10 @@ Kullanıcı onaylı görsel yön. Kanonik ayrıntı: [ARCHITECTURE.md](ARCHITECT
 
 **Uygulama durumu:** kayıt kararı. Arayüz kodu, render, animasyon ve varlık üretimi yapılmadı; `ANTIGRAVITY-005` aktif uygulama gereksinimi olarak korunur; G3 ve MASTER TASK 009 başlatılmadı.
 
+## 2026-12-23 · Dağılmış masa (K93)
+
+- **K93 · Parti ayrılabilir; bilgi kulakla taşınır.** Oyuncu yalnız bulunduğu yerde görüneni ve söyleneni alır; arkadaşı ona anlatmadıkça oyun başka yeri açık etmez. Kimse başka yerdekinin sırasını beklemez. Verilen söz ve yapılan zarar dünyaya kaydedilir, ahlak puanı olarak gösterilmez; yankısı bir kişinin davranışıyla gelir. Gerekçe: Baldur's Gate 3'te ayrılan partinin konuşmaları yalnız yakındakilerce duyulur; sözün bedeli sayı değil sahnedir.
+
 ## 2026-12-20 · Ajan sahipliği güncellemesi (K92)
 
 Kullanıcı kararı 19.12.2026, kanona işlenmesi onayı 20.12.2026.
