@@ -47,7 +47,7 @@ from gemini_voice import GeminiVoice
 from lobby import Lobby
 from local_rooms import ROOM_COOKIE, LocalRooms, RoomDispatch, TableFull
 from memory_store import REFERENCE, EntityRef
-from npc_profiles import can_shift, load_profiles
+from npc_profiles import can_shift
 from ollama_dm import (
     PROVIDER_RETRY_LISTENER,
     PROVIDER_USED_LISTENER,
@@ -77,8 +77,6 @@ from room_models import (
     LobbyPrivate,
     LobbyReady,
     MemoryInput,
-    Narrator,
-    NpcVoice,
     SurveyAnswer,
     TableMessage,
     TurnSkip,
@@ -105,10 +103,6 @@ from v4_campaign import Campaign
 from v4_campaign import public_context as v4_public_context
 from v4_turn import mentions
 from voice_output import (
-    AUTO_VOICE,
-    gemini_catalog_choices,
-    gemini_catalog_name,
-    gemini_voice_choices,
     gemini_voice_name,
     join_wavs,
     npc_voice,
@@ -393,13 +387,10 @@ def create_app(
     voice_inflight: dict[tuple, Task] = {}
     fish_voice = FishVoice()
     gemini_voice = GeminiVoice()
-    # Narrator chosen at the table; None means "use the environment default".
-    voice_preference = {"name": None}
-    # Per-NPC voice picked at the table; absent means the profile's saved voice.
-    npc_voice_overrides: dict[str, str] = {}
 
     def active_narrator() -> str:
-        return gemini_voice_name(voice_preference.get("name"))
+        """Fixed for the table; only the operator's environment can change it."""
+        return gemini_voice_name(os.environ.get("VAELTHAR_GEMINI_VOICE"))
 
     voice_floor = {}
     voice_waiters = {}
@@ -610,13 +601,11 @@ def create_app(
             except RuntimeError:
                 pass
 
-    async def speak_run(key, segments, narrator) -> tuple[bytes, str]:
-        """One run of one voice: its Gemini voice, then Fish, then the local voice."""
-        audio = None
+    async def speak_run(segments, narrator) -> tuple[bytes, str]:
+        """One request of at most two speakers: Gemini, then Fish, then the local voice."""
+        voices = {actor: narrator if actor == "dm" else npc_voice(actor) for actor, *_ in segments}
         provider = "charon"
-        if key[0] == "gemini":
-            voice = narrator if key[1] == "dm" else npc_voice(key[1], npc_voice_overrides)["name"]
-            audio = await gemini_voice.synthesize(segments, voice)
+        audio = await gemini_voice.synthesize(segments, voices)
         if audio is None:
             provider = "fish"
             audio = await fish_voice.synthesize(segments)
@@ -627,34 +616,32 @@ def create_app(
                 raise RuntimeError("Invalid local speech audio")
         return audio, provider
 
-    async def speak_runs(text, segments, narrator) -> tuple[bytes, str]:
-        """Each speaker gets their own voice; a run that fails falls back on its own.
+    async def speak_runs(segments, narrator) -> tuple[bytes, str]:
+        """Each speaker keeps their own voice; a run that fails falls back on its own.
 
-        Fish and Gemini both allow about three requests a minute on the free tier, so
-        a run never waits for quota: a cooldown or a 429 sends that run straight to
-        the next provider and the scene keeps playing.
+        A run never waits for quota: a cooldown or a 429 sends that run straight to the
+        next provider and the scene keeps playing.
         """
-        runs = voice_runs(segments, npc_voice_overrides)
-        if len(runs) <= 1:
-            key = runs[0][0] if runs else ("gemini", "dm")
-            audio, provider = await speak_run(key, segments, narrator)
-            return trim_silence(audio), provider
-        clips = [await speak_run(key, items, narrator) for key, items in runs]
+        clips = [await speak_run(run, narrator) for run in voice_runs(segments)]
         clips = [(trim_silence(audio), provider) for audio, provider in clips]
-        providers = list(dict.fromkeys(provider for _, provider in clips))
+        if len(clips) == 1:
+            return clips[0]
         try:
-            return join_wavs([audio for audio, _ in clips]), "+".join(providers)
+            return join_wavs([audio for audio, _ in clips]), "+".join(dict.fromkeys(p for _, p in clips))
         except (ValueError, OSError, EOFError, wave.Error):
-            # Unjoinable audio (an unexpected sample format): speak the whole clip
-            # with the old single-provider chain instead of dropping the scene.
-            return await speak_run(("fish", ""), segments, narrator)
+            # Unjoinable audio (an unexpected sample format): let one provider speak
+            # the whole clip instead of dropping the scene.
+            audio = await fish_voice.synthesize(segments)
+            if audio is not None:
+                return audio, "fish"
+            return await wait_for(speak_turkish(" ".join(item[1] for item in segments), segments), 4), "local"
 
     async def synthesize_clip(scene_id: str, text: str, segments: tuple | None = None) -> tuple[bytes, str]:
         resolved_segments = segments if segments is not None else voice_segments(text, scene_id, directed=True)
         # The narrator is part of the identity of a clip: switching voice must not
         # return audio already cached for the previous one.
         narrator = active_narrator()
-        cache_key = (scene_id, text, resolved_segments, narrator, tuple(sorted(npc_voice_overrides.items())))
+        cache_key = (scene_id, text, resolved_segments, narrator)
         if cache_key in voice_cache:
             return voice_cache[cache_key]
         inflight = voice_inflight.get(cache_key)
@@ -669,7 +656,7 @@ def create_app(
                     cached = voice_cache.get(cache_key)
                     if cached is not None:
                         return cached
-                    audio, provider = await speak_runs(text, resolved_segments, narrator)
+                    audio, provider = await speak_runs(resolved_segments, narrator)
                     async with voice_lock:
                         while len(voice_cache) >= 24:
                             voice_cache.pop(next(iter(voice_cache)))
@@ -833,50 +820,10 @@ def create_app(
         return FileResponse(ROOT / "room-voice.js", media_type="text/javascript")
 
     @app.get("/api/voice/narrator")
-    def narrator_choice(request: Request):
+    def narrator_status(request: Request):
+        """Read only: voices are assigned by character, the table just sees the engine state."""
         player_for(request)
-        return {"name": active_narrator(), "choices": gemini_voice_choices(), "engine": gemini_voice.status()}
-
-    @app.post("/api/voice/narrator")
-    def set_narrator(command: Narrator, request: Request):
-        player_for(request)
-        voice_preference["name"] = command.name.strip().lower()
-        return {"name": active_narrator(), "choices": gemini_voice_choices(), "engine": gemini_voice.status()}
-
-    def npc_voice_listing():
-        profiles = load_profiles()
-        rows = []
-        for npc, record in profiles.items():
-            voice = npc_voice(npc, npc_voice_overrides)
-            rows.append(
-                {
-                    "id": npc,
-                    "name": record.get("name") or npc.replace("_", " ").title(),
-                    "voice": voice["name"] if voice["provider"] == "gemini" else AUTO_VOICE,
-                    "provider": voice["provider"],
-                    "auto": npc not in npc_voice_overrides,
-                }
-            )
-        return {"npcs": rows, "choices": gemini_catalog_choices(), "engine": gemini_voice.status()}
-
-    @app.get("/api/voice/npcs")
-    def npc_voice_choices(request: Request):
-        player_for(request)
-        return npc_voice_listing()
-
-    @app.post("/api/voice/npcs")
-    def set_npc_voice(command: NpcVoice, request: Request):
-        player_for(request)
-        if command.npc not in load_profiles():
-            raise HTTPException(404, "Bu karakter için ses ayarlanamaz.")
-        name = command.voice.strip().lower()
-        if name == AUTO_VOICE:
-            npc_voice_overrides.pop(command.npc, None)
-        elif gemini_catalog_name(name):
-            npc_voice_overrides[command.npc] = gemini_catalog_name(name)
-        else:
-            raise HTTPException(422, "Bilinmeyen ses.")
-        return npc_voice_listing()
+        return {"name": active_narrator(), "engine": gemini_voice.status()}
 
     build = build_info()
 

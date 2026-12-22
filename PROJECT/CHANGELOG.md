@@ -10,6 +10,15 @@
 - Test: `test_goods.py`. Gerçek DM modeliyle denenmedi.
 - Açık: pazarlıkla fiyat düşürme, çalma, şifa merheminin can iyileştirmesi ve insan DM için hakikat ekranı yok.
 
+## 2026-12-22 · Karakterler kendi sesiyle konuşur, mikrofon açık kalır
+
+- **Selma'nın sesi (kök neden):** konuşmacı yalnız `Selma dedi: "…"` kalıbında bulunuyordu. DM'in asıl yazdığı `Selma yaklaşır. "…"` ve `"…" dedi Selma` kalıplarında söz anlatıcıya kalıyordu. `voice_segments` artık önceki cümlenin öznesine ve tırnaktan sonraki konuşma ekine bakar; belirsiz ya da kayıtsız konuşan anlatıcıda kalır.
+- **Ses seçimi kalktı:** anlatıcı Charon; NPC sesi cinsiyet (`gender`) ve kişiliğe (`delivery.direction`) göre `voice_cast` ile atanır, yeni kart eklenince kendiliğinden ses alır. Darius (Algenib) ve Severin Vask (Sadaltager) yanlışlıkla kadın sesindeydi. Ses değiştiren uçlar silindi.
+- **Tek istekte iki ses:** anlatıcı ve NPC aynı Gemini isteğinde okunur, ücretsiz kota daha az harcanır. Sağlayıcı reddederse konuşmacılar ayrı istenir.
+- **Mikrofon (kök neden):** sayfa, DM cevap hazırlarken mikrofonu kapatıyor ve geri açmıyordu; "cümleyi şimdi gönder" düğmesi de kapatıyordu. Artık yalnız mikrofon ikonu kapatır; bağlantı, sahne veya aygıt kesintisinden sonra kendiliğinden döner. Cümle çevrilirken sıradaki cümle dinlenir, DM meşgulken söylenenler sıraya girer.
+- Mikrofon açıkken yazı ve zar düğmeleri kilitlenmez; yalnız sen konuşurken beklerler.
+- Doğrulanmadı: gerçek ses servisi, gerçek mikrofon ve hoparlör yankısı. e2e: `--only mic` (sahte mikrofon).
+
 ## 2026-12-22 · Kişiye saldırı da sıralı savaş açar, kopan öncünün sırası geçilir
 
 - `combat_intent.fight_target`: Selma, Darius ya da işçiye kesin saldırı ("Selma'ya saldırıyorum") inisiyatifi o kişiye karşı başlatır. Ad doğrudan hedef olmalı; "omzuna vuruyorum", "kılıcımı atıyorum", "yardım için saldırıyorum" savaş açmaz.
