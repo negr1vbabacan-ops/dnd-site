@@ -711,12 +711,13 @@ class RulesRoom:
                     raise ValueError("Bu hamle için etkin savaş sıran yok.")
                 party = self._party(db, scene)
                 pc = party[player]
-                text = self._move(db, scene, key, fight, party, player, pc, action, target, feet)
-                messages = [text]
+                swing = {}
+                messages = [self._move(db, scene, key, fight, party, player, pc, action, target, feet, swing)]
                 if action in STRIKES:
                     fight.get("declared", {}).pop(player, None)
                 self._settle(db, scene, fight, party, messages, turn_over=action == "end")
-                return {"text": " ".join(messages)}
+                result = {"text": " ".join(messages)}
+                return {**result, "success": swing.pop("hit"), "roll": swing} if swing else result
 
             return self._record(db, scene, player, key, {"action": action, "target": target, "feet": feet}, once)
 

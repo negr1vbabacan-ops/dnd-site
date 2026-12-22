@@ -38,7 +38,7 @@
 .sheet-abilities p.is-saved { border-color: var(--primary-container); }
 .sheet-abilities span { font: 600 14px/1 var(--font-label); letter-spacing: .06em; color: var(--on-surface-variant); }
 .sheet-abilities b { font: 600 42px/1 var(--font-display); font-variant-numeric: lining-nums; color: var(--primary); }
-.sheet-abilities small { font: 400 12px/1.1 var(--font-label); letter-spacing: -.01em; color: var(--on-surface-variant); }
+.sheet-abilities small { font: 400 12px/1.1 var(--font-label); letter-spacing: -.035em; color: var(--on-surface-variant); }
 .sheet-abilities em { font: 600 15px/1 var(--font-label); font-style: normal; color: #E3D6C2; }
 .sheet-abilities i { font: 600 12px/1 var(--font-label); font-style: normal; color: var(--primary); }
 
@@ -66,7 +66,6 @@
   .hud-drawer.is-book .book-tabs { grid-column: 1; grid-row: 1; }
   .hud-drawer.is-book .foldouts { grid-column: 1 / -1; min-height: 0; }
   /* Aşağıda devamı olduğu anlaşılsın. */
-  .hud-drawer.is-book::after { content: ""; position: sticky; bottom: -32px; grid-column: 1 / -1; height: 56px; margin-top: -70px; pointer-events: none; background: linear-gradient(0deg, #100D0B 10%, rgba(16, 13, 11, 0)); }
   #table:has(.hud-drawer.is-book):has(#drawer-toggle:checked) .hud-left { opacity: 0; pointer-events: none; }
 }
 @media (min-width: 80rem) {
@@ -80,7 +79,8 @@
   .hud-drawer.is-book .drawer-close { grid-column: 2; grid-row: 1; }
   .hud-drawer.is-book .book-tabs { grid-column: 1; grid-row: 1; }
   .hud-drawer.is-book .foldouts { grid-column: 1 / -1; }
-  .sheet-portrait { min-height: min(108vw, 56dvh); margin: 0 -18px; padding: 0 18px; }
+  .sheet-portrait { min-height: min(108vw, 56dvh); }
+  .is-book .sheet-portrait { margin: 0 -18px; padding: 0 18px; }
   .sheet-abilities { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .sheet-list { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .sheet-list dd { margin-bottom: 10px; }

@@ -206,7 +206,7 @@
     let fontFamily = "Georgia, serif";
 
     const size = () => die.getBoundingClientRect().width || 120;
-    const center = () => ({ x: win.innerWidth / 2, y: win.innerHeight * .46 });
+    const center = () => ({ x: win.innerWidth / 2, y: win.innerHeight * (win.innerHeight < 860 ? .5 : .46) });
     const bounds = () => {
       const half = size() / 2 + 10;
       return { minX: half, maxX: win.innerWidth - half, minY: half + 60, maxY: win.innerHeight - half - 40 };
@@ -657,7 +657,7 @@
         stage.classList.remove("landed", "revealed");
         countTimers = [];
         showParts(parts || []);
-        if (sealed) { sealed.hidden = kind === "attack"; sealed.querySelector("b").textContent = "?"; }
+        if (sealed) { sealed.hidden = kind === "attack" || kind === "strike"; sealed.querySelector("b").textContent = "?"; }
         landedAt = 0; label = null; DIE.target = null;
         throwButton.hidden = false;
         closeButton.textContent = "Şimdi değil";

@@ -162,7 +162,11 @@ body.in-lobby .atmosphere { opacity: .4; }
 
 /* ------------------------------------------------- masa, telefon */
 @media (max-width: 59.99rem) {
-  .story-past { display: none; }
+  /* Sütun kısa: yalnız son iki söz (oyuncunun sorusu, iç ses) anlatımın üstünde durur; tamamı "Masa akışı"nda. */
+  .story-past { margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--outline-variant); }
+  .story-past > :not(:nth-last-child(-n+2)), .story-past > .story-dm { display: none; }
+  .story-past:not(:has(> :nth-last-child(-n+2):not(.story-dm))) { display: none; }
+  body:has(#table:not([hidden]) #lobby-panel[hidden]) .scene-canvas .atmosphere { height: 48%; }
   body:has(#table:not([hidden]) #lobby-panel[hidden]) .scene-canvas::after {
     background-image: linear-gradient(180deg, rgba(13, 11, 10, .55) 0%, rgba(13, 11, 10, .1) 10%, rgba(13, 11, 10, .42) 24%, rgba(13, 11, 10, .92) 40%, #0D0B0A 48%), var(--scene-art, none), url('/art/img-13.jpg');
     background-size: 100% 100%, auto 50%, auto 50%; background-position: center, center top, center top; background-repeat: no-repeat;
@@ -236,13 +240,17 @@ body:has(#joining:not([hidden])) .scene-canvas::after { animation: none; }
   .scroll-cue { display: block; position: absolute; right: clamp(40px, 6vw, 88px); bottom: 34px; width: auto !important; font: 600 14px/1.2 var(--font-label); color: #EFE4D2; text-shadow: 0 1px 8px #000; }
   .scroll-cue::after { content: ""; display: block; width: 1px; height: 44px; margin: 12px auto 0; background: linear-gradient(var(--primary), transparent); transform-origin: top; animation: cue 2.4s ease-in-out infinite; }
 }
+@media (min-width: 60rem) {
+  #joining .brand-lockup { position: absolute; top: 40px; }
+  #joining { padding-top: 104px; }
+}
 @keyframes cue { 0% { transform: scaleY(0); } 60%, 100% { transform: scaleY(1); opacity: .2; } }
 html:has(#joining:not([hidden])) { scroll-behavior: smooth; }
 /* Ocak tutuşur: karanlık çekilir, başlık ısınır. Düğmeler ilk andan kullanılır. */
 .ignite .scene-canvas { animation: ignite 2.8s cubic-bezier(.3, 0, .2, 1) both; }
 .ignite .menu-intro h2 { animation: title-warm 1.8s 300ms ease-out both; }
 @keyframes ignite { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: none; } }
-@keyframes title-warm { from { opacity: .15; } to { opacity: 1; } }
+@keyframes title-warm { from { opacity: .7; } to { opacity: 1; } }
 
 #home-moment, #home-journey, #home-lands { position: relative; }
 .home-moment { max-width: none; background: linear-gradient(180deg, transparent, #0D0B0A 110px); padding-top: 132px; }
@@ -396,3 +404,76 @@ body:has(#lobby-panel:not([hidden])) .scene-canvas::after {
 #lobby-start:not(.button-primary) { background: rgba(20, 17, 15, .9); color: var(--on-surface); border-color: var(--line-strong); box-shadow: none; }
 .tab-note { margin-left: .3em; }
 .dm-copy .label { white-space: nowrap; }
+
+/* --- mikrofon ana eylemdir: kapalıyken de bronz durur --- */
+.voice-dock #mic-start.icon-btn { color: #F7D9A8; border-color: var(--primary); background: radial-gradient(circle, #3A2816, #17110C 72%); box-shadow: 0 0 0 4px rgba(217, 170, 91, .12); }
+.voice-dock #mic-start.icon-btn .ico { width: 24px; height: 24px; }
+
+/* --- defter: kutular değil, okunan sayfa --- */
+#journal-panel .journal { gap: 12px; }
+#journal-panel .journal > p:first-child { padding-bottom: 12px; font: italic 500 18px/1.4 var(--font-display); color: var(--on-surface-variant); background: var(--bronze-rule) bottom / 100% 1px no-repeat; }
+#journal-panel .journal > h3 { margin: 10px 0 0; font: 600 26px/1.1 var(--font-display); color: #F4ECDF; }
+#journal-panel .journal > p { font: 500 19px/1.45 var(--font-display); color: #E6DAC8; }
+#journal-panel .journal-lore-list { gap: 0; }
+#journal-panel .journal-lore-list p { padding: 10px 0; font-size: 16px; line-height: 1.45; background: none; border-radius: 0; border-bottom: 1px solid var(--outline-variant); }
+
+/* --- karakter oluşturucu: seçilen yüz geniş ekranda hep yanda --- */
+.creator-face { display: none; }
+@media (min-width: 75rem) {
+  .creator-face { display: block; position: absolute; z-index: 0; right: 0; top: 0; bottom: 0; width: 26vw; height: 100%; object-fit: cover; object-position: 50% 12%;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 38%); mask-image: linear-gradient(90deg, transparent, #000 38%); }
+  .creator-face:not([src]) { display: none; }
+  .creator > :not(.creator-face) { position: relative; z-index: 1; }
+  .creator-head { padding-right: 28vw; }
+  .creator-nav { margin-right: 28vw; padding-right: 0; }
+  .creator-nav button { padding-inline: 9px; }
+  .creator-body { padding-right: 28vw; }
+  .creator-step { margin: 0; }
+  .creator-close { background: rgba(16, 13, 11, .88); }
+}
+@media (min-width: 75rem) { .creator-alert { margin-right: 28vw; } }
+.pregen-box { border: 0; padding: 0; }
+
+/* Telefonda savaş: yer son anlatımın ve hamlelerindir. */
+@media (max-width: 59.99rem) { body.in-combat .story-past { display: none; } }
+/* Kısa masaüstü ekranında ana sayfanın ilk karesi çerçeveye sığar. */
+@media (min-width: 60rem) and (max-height: 800px) {
+  #joining { gap: 14px; padding-top: 92px; padding-bottom: 32px; }
+  .menu-intro h2 { font-size: 76px; }
+}
+/* Parmakla basılan her başlık en az 40 piksel. */
+.controls summary:not(.icon-btn), .creator summary { min-height: 2.5rem; align-content: center; }
+.creator-alert .linkish { min-height: 2.5rem; }
+/* Telefonda durum satırı, sesin üstünde durur; dipte kopuk kalmaz. */
+@media (max-width: 59.99rem) { .hud-bottom .control-status { order: 1; } .hud-bottom .voice-dock { order: 2; } }
+/* Telefonda "DM konuşuyor"u göz ve durdurma düğmesi zaten söyler; yazı ekran okuyucuya kalır. */
+@media (max-width: 59.99rem) { #narration-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+/* Aynı uyarı iki yerde yazmaz: sahnedeki not görünürken durum satırı susar. */
+#table:has(#stage-note:not([hidden])) #turn-status { display: none; }
+/* Zar, dövüşün içinde atılır: arkada karşındaki durur. */
+.dice-stage.has-foe .dice-veil { background: radial-gradient(ellipse at 50% 46%, rgba(34, 21, 10, .6), rgba(6, 5, 4, .95) 72%), var(--dice-art) center 30% / cover; }
+.dice-stage.landed #dice-close { border-color: var(--primary); color: #F7D9A8; }
+/* Düşman düşerken sahnenin adı onunla yarışmaz; çubuk kalkınca geri gelir. */
+#scene:has(.foe-bar[data-tone="down"]:not([hidden])) #scene-title { display: none; }
+.foe-bar[data-tone="down"] .foe-cracks { display: none; }
+@media (min-width: 60rem) {
+  /* Uzun ad portreyi yukarı itip düşman çubuğunun üstüne bindirmez. */
+  #table:has(#lobby-panel[hidden]) .party-member { width: auto; min-width: 92px; max-width: 168px; align-items: center; }
+  #table .party-member strong { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (min-width: 60rem) and (max-height: 800px) {
+  .lobby { padding-top: 24px; }
+  .lobby-seats { margin-top: 10px; }
+  .lobby-seat { height: 200px; }
+}
+/* Defter tek başına açıldığında katlanan kutu değil, sayfa başlığıdır. */
+.hud-drawer.is-lone #journal-panel > summary { padding: 0; border: 0; background: none; pointer-events: none; font: 600 32px/1.1 var(--font-display); letter-spacing: 0; text-transform: none; color: #F4ECDF; }
+.hud-drawer.is-lone #journal-panel > summary::after { content: none; }
+.hud-drawer.is-lone #journal-panel > .panel-content { padding: 8px 0 0; border: 0; background: none; }
+.hud-drawer.is-lone #journal-panel > .panel-content::before, .hud-drawer.is-lone #journal-panel > .panel-content::after { content: none; }
+.journal-lore-list strong { font: 600 20px/1.2 var(--font-display); color: var(--primary); }
+.journal-lore-list small { margin-left: 8px; color: var(--on-surface-variant); }
+.journal-lore-list span { display: block; margin-top: 4px; }
+@media (max-width: 59.99rem) { .lobby-seat { padding: 18px 16px; } }
+@media (max-width: 59.99rem) { #scene .scene-label { display: none; } }
+@media (max-width: 59.99rem) { body:not(.in-combat) #table.is-scrolled:has(#lobby-panel[hidden]) .hud-top { background: linear-gradient(180deg, #0D0B0A 86%, transparent); } }

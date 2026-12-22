@@ -101,7 +101,7 @@ main.app { position: relative; z-index: 1; padding: var(--edge); min-height: 100
 /* ------------------------------------------------------------- shared UI */
 button, input, select, textarea { font: inherit; }
 button {
-  cursor: pointer; min-height: 2.4rem; padding: 7px 12px; border-radius: 2px;
+  cursor: pointer; min-height: 2.5rem; padding: 7px 12px; border-radius: 2px;
   border: 1px solid rgba(141, 124, 105, .42);
   background: linear-gradient(180deg, rgba(38, 37, 42, .92), rgba(22, 21, 25, .94));
   color: var(--on-surface);
@@ -111,7 +111,7 @@ button {
 button:not(:disabled):hover { border-color: rgba(212, 163, 89, .68); color: var(--primary); }
 button:disabled { opacity: .42; cursor: default; }
 input:not([type="checkbox"]), select, textarea {
-  min-height: 2.4rem; padding: 6px 10px; width: 100%; max-width: 100%;
+  min-height: 2.5rem; padding: 6px 10px; width: 100%; max-width: 100%;
   color: var(--on-surface); background: var(--surface-lowest);
   border: 1px solid var(--outline-variant); border-radius: 2px;
 }
