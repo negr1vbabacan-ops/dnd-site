@@ -5,12 +5,11 @@ from dataclasses import dataclass, replace
 from time import perf_counter
 
 from adventure import StoryState
-from combat_intent import opens_fight
+from combat_intent import fight_target
 from d20_odds import AttackOdds
 from memory_store import EntityRef, MemoryRecord, matches, terms
 from npc_profiles import SHIFTS, detect_shift, is_extra, scene_cast
 from player_intent import (
-    DEFAULT_TARGET,
     Intent,
     entity_mentions,
     recent_target,
@@ -45,6 +44,8 @@ class TurnContext:
     npc_context: dict | None = None
     world_minute: int | None = None
     combat: bool = False
+    #: Süren savaşta karşı taraftaki kişi (rules_room.FOES anahtarı).
+    foe: str | None = None
     spoken: bool = False
     player: str | None = None
     alternatives: tuple[str, ...] = ()
@@ -163,8 +164,8 @@ def build_turn(
         for entry in channel_lines
         if entry["author"] == player and entry.get("channel", "character") != "table"
     ]
-    # "Saldırıyorum!" sahnedeki düşmanadır; az önce konuşulan yoldaşa değil.
-    context_target = DEFAULT_TARGET if opens_fight(action, entities) else recent_target(own_lines[-4:], entities)
+    # Hedefsiz "Saldırıyorum!" sahnedeki düşmanadır; az önce konuşulan yoldaşa değil.
+    context_target = fight_target(action, entities) or recent_target(own_lines[-4:], entities)
     intent = with_context_target(resolve(action, entities), context_target)
     odds = (
         store.dm_attack_odds(scene, intent.target_id, player=player)
@@ -287,6 +288,7 @@ def build_turn(
         extra_target=extra_target,
         world_minute=store.world.minute(scene) if adventure is not None else None,
         combat=rules.get("combat", False),
+        foe=rules["foe"] if rules.get("combat") else None,
         player_character=player_character,
         spoken=spoken,
         alternatives=alternatives,
@@ -339,6 +341,14 @@ def unknown_memory(name: str) -> Decision:
     return Decision(f"{name} duraksıyor. Bu konuda söyleyebileceği bir şey olmadığını belirtiyor.")
 
 
+FIGHT_OPENINGS = {
+    "opponent_bandit": "Haydut silahını kaldırıp size dönüyor. Savaş başladı.",
+    "guard_selma": "Selma bir adım geri çekilip silahını sana çeviriyor. Savaş başladı.",
+    "companion_darius": "Darius inanamayarak geriliyor, sonra gard alıyor. Savaş başladı.",
+    "worker_mill": "Değirmen işçisi ellerini kaldırıp geriliyor, gözleri yüksek yola kayıyor. Savaş başladı.",
+}
+
+
 def local_dm(turn: TurnContext) -> Decision:
     """Small local fallback for the demo, independent of the background rules."""
     intent = turn.intent
@@ -358,8 +368,8 @@ def local_dm(turn: TurnContext) -> Decision:
         return Decision(
             f"{target.name} yaklaşan hamleye karşı savunmaya geçiyor.", allow_attack=True, target_id=intent.target_id
         )
-    if intent.attack and turn.combat and intent.target_id == DEFAULT_TARGET:
-        return Decision("Haydut silahını kaldırıp size dönüyor. Savaş başladı.")
+    if intent.attack and turn.combat and intent.target_id == turn.foe:
+        return Decision(FIGHT_OPENINGS[turn.foe])
     if turn.target_fallen:
         return Decision("Geçitteki haydut yerde hareketsiz. Suyun sesi taşların arasında yankılanıyor.")
     if turn.scene.scene_id == "secret":

@@ -673,6 +673,16 @@ def sc_stall(ctx):
             end_turn(h)
             end_turn(g)
             s.check(h.evaluate(turn) == "onur", "dönen oyuncunun hamlesi işlenmedi")
+        with run.step("stall", "Öncü kopup dönmezse sırasını yol arkadaşı geçer", "Dayanıklılık", page=g) as s:
+            g.evaluate(panel)
+            h.goto("about:blank")
+            g.wait_for_selector("#turn-skip", state="visible", timeout=10000)
+            s.check(g.is_disabled("#turn-skip"), "düğme bekleme süresi dolmadan açıldı")
+            g.wait_for_selector("#turn-skip:not([disabled])", timeout=20000)
+            g.screenshot(path=str(run.out / "stall-host-button.png"))
+            g.click("#turn-skip")
+            g.wait_for_selector("#turn-stalled", state="hidden", timeout=10000)
+            s.check(g.evaluate(turn) == "guest", "sıra yol arkadaşına gelmedi")
     finally:
         room_app.STALL_NOTICE, room_app.SKIP_GRACE = grace
         table.close()
@@ -771,6 +781,50 @@ def sc_ooc_attack(ctx):
         page.click("#more-panels > summary")
         page.wait_for_timeout(1500)
         s.check(not page.is_visible("#rules-action"), "oyuncunun kapattığı panel aynı sırada yeniden açıldı")
+    table.close()
+
+
+def sc_person_attack(ctx):
+    """Selma'ya saldırı: savaş onunla açılır; saldırı sürmezse biter ve haydutla savaş hâlâ açılabilir."""
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    table = Table(browser, server.base, run)
+    table.open()
+    h, g = table.h, table.g
+    rules = "fetch('/api/state').then(r => r.json()).then(s => s.scenes.find(x => x.id === 'alley').rules)"
+    with run.step("person", "\"Selma'ya saldırıyorum\" onunla sıralı savaş açar", "Kural tutarlılığı", page=h) as s:
+        say(h, "Selma'ya saldırıyorum!")
+        h.wait_for_function(
+            "() => document.getElementById('rules-state').textContent.includes('Selma yakınında')", timeout=8000
+        )
+        s.note(h.text_content("#rules-state"))
+        s.check(not h.is_visible("#confirm-attack"), "sıralı savaşın yanında ayrıca tek zarlı onay açıldı")
+        h.screenshot(path=str(run.out / "person-attack.png"))
+    with run.step("person", "Kimse vurmazsa Selma silahını indirir, savaş biter", "Kural tutarlılığı", page=h) as s:
+        for _ in range(6):
+            now = h.evaluate(rules)
+            if not now["combat"]:
+                break
+            page = h if now["turn"] == "onur" else g
+            page.evaluate(
+                "for (const id of ['more-panels','dice-panel','rules-controls']) document.getElementById(id).open = true"
+            )
+            page.wait_for_selector("#rules-action", state="visible", timeout=8000)
+            page.select_option("#rules-action [name=action]", "end")
+            page.click("#rules-action button[type=submit]")
+            page.wait_for_selector("#rules-action", state="hidden", timeout=8000)
+        now = h.evaluate(rules)
+        s.check(not now["combat"], "saldırı durduğu hâlde savaş sürüyor")
+        s.check(all(m["hp"] == m["max_hp"] for m in now["party"]), "Selma saldırmayan birine vurdu")
+        h.evaluate(
+            "for (const id of ['more-panels','dice-panel','rules-controls']) document.getElementById(id).open = true"
+        )
+        h.wait_for_selector("#rules-start", state="visible", timeout=8000)
+    with run.step("person", "Ardından haydutla savaş yine açılır", "Kural tutarlılığı", page=h) as s:
+        say(h, "Hayduda saldırıyorum!")
+        h.wait_for_function(
+            "() => document.getElementById('rules-state').textContent.includes('Haydut yakınında')", timeout=8000
+        )
+        s.check(not h.is_visible("#rules-start"), "savaş sürerken başlatma düğmesi hâlâ görünüyor")
     table.close()
 
 
@@ -1160,6 +1214,7 @@ FAST = [
     sc_typed,
     sc_dice,
     sc_ooc_attack,
+    sc_person_attack,
     sc_narration,
     sc_prose,
     sc_mic,

@@ -519,6 +519,12 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "Etkin inisiyatif var. Serbest metin eylemi tarif eder; savaş paneli veya yetkili kontrol sonucu "
                 "mekaniği kesinleştirir. Yaratıcı hamlede yarar ve bedeli söyle, sonucu ilan etme."
             )
+            foe = next((e.name for e in entities if e.id == getattr(turn, "foe", None)), None)
+            if foe and turn.foe != "opponent_bandit":
+                context["combat_scope"] += (
+                    f" Karşı taraf {foe}: bu dövüşü istemiyor, yalnız kendini korur, öldürmeye çalışmaz. "
+                    "Haydut bu dövüşün dışında; onu saldırtma."
+                )
         roll = getattr(turn, "roll_request", None)
         if roll is not None and roll.key and not getattr(turn, "pending_check", None):
             context["roll_hint"] = {"skill": roll.key, "player_asked": roll.explicit}
