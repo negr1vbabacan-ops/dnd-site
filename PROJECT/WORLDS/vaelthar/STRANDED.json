@@ -1,0 +1,56 @@
+{
+ "karanlik-gecit": {
+  "who": "içerideki yolcu",
+  "stems": "yolcu",
+  "name": "Edda",
+  "look": "yüksek bir taş çıkıntıya tutunmuş genç bir kadın, omzunda ıslak bir heybe",
+  "voice": "Nefes nefese, kısa cümleler. Korkunca gereksiz ayrıntı verir.",
+  "knows": "Bileğini burkmuş, basabiliyor. Duvarda, elinin yetişmediği bir demir halka görüyor. Su dizine gelmiş.",
+  "worry": "Heybesinde kız kardeşine götürdüğü ilaç var; onu bırakmak istemiyor."
+ },
+ "buz-iskelesi": {
+  "who": "buzdaki haberci",
+  "stems": "haberci",
+  "name": "Sverre",
+  "look": "dönen buz levhasının ortasında diz çökmüş, mühürlü bir tüpü koynuna basan genç bir haberci",
+  "voice": "Dişleri takırdar, cümleleri yarıda kalır; yine de resmî konuşmaya çalışır.",
+  "knows": "Levha her dönüşte kırık iskeleye bir kez yaklaşıyor. Sol tarafı çatlıyor. Yüzme bilmiyor.",
+  "worry": "Tüpteki haberi okudu, okumaması gerekiyordu."
+ },
+ "kok-kapisi": {
+  "who": "içerideki çırak",
+  "stems": "cirak|cirag",
+  "name": "Merrin",
+  "look": "kolu sıyrılmış, saçına yaprak dolanmış ufak tefek bir otacı çırağı",
+  "voice": "Çok hızlı konuşur, korktukça bitki adları sayar.",
+  "knows": "Kökler ses çıkarınca daha hızlı kapanıyor. Sol yanında eski, dar bir oyuk var.",
+  "worry": "Kapıyı ustasından izinsiz açtı."
+ },
+ "kirik-mercek": {
+  "who": "içerideki kâtip",
+  "stems": "katip|katib",
+  "name": "Teodros",
+  "look": "iç odanın serin köşesine sinmiş, cübbesinin eteği kavrulmuş bir kâtip",
+  "voice": "Kibar ve kusursuz cümleler kurar; korktukça daha da kibarlaşır.",
+  "knows": "Kapının üst menteşesi alttakinden serin. Işık odayı düzenli bir sırayla geziyor.",
+  "worry": "Kurtarmak için aldığı tek kitap, aslında ödünç alması yasak olan kitaptı."
+ },
+ "yanan-rihtim": {
+  "who": "ambardaki tercüman",
+  "stems": "tercuman",
+  "name": "Samira",
+  "look": "ızgaranın altından yalnız elleri ve ıslak bir eşarbı görünen bir tercüman",
+  "voice": "Alaycı ve hızlı; paniğini şakayla örter, küfrü başka dilde eder.",
+  "knows": "Merdiven çöktü ama iki yük sandığı üst üste duruyor. Duman geminin baş tarafından geliyor.",
+  "worry": "Ambarda onunla birlikte kilitli bir sandık var ve içinden ses geliyor."
+ },
+ "kul-firtinasi": {
+  "who": "dışarıdaki kılavuz",
+  "stems": "kilavuz",
+  "name": "Tarkan",
+  "look": "ayağı devrilmiş basamağın altında kalmış, yüzü külden bembeyaz bir kılavuz",
+  "voice": "Sakin ve kuru; kendi hâlini başkasınınmış gibi rapor eder.",
+  "knows": "Ayağı ezilmemiş, yalnız sıkışmış. Kül duvarı gelmeden rüzgâr bir kez diner.",
+  "worry": "Kervanı bu yola o soktu."
+ }
+}

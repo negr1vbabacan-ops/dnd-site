@@ -1,0 +1,214 @@
+"""22.12 gerçek model oyununda çıkan kusurlar: kilise cevabı, papağan NPC, suskun yolcu, tıkanan kurtarma, alışveriş."""
+
+import json
+from types import SimpleNamespace
+
+import pytest
+from adventure import StoryState
+from dm_turn import build_turn
+from fastapi.testclient import TestClient
+from npc_profiles import load_profiles
+from ollama_dm import make_dm, world_facts
+from player_intent import resolve, scene_entities
+from test_goods import Table
+from test_plain_questions import play
+from turn_notes import calls_stranded, drop_worn, load_stranded, rescue_step, worn_quote
+
+from game_store import GameStore
+from room_app import create_app, scene_for
+
+TRAVELER = load_stranded()["karanlik-gecit"]
+PARROT = 'Selma başını sallar. "Halka sağlam. Sen suya bak."'
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Dedeni boşver dayı, ip var mı yok mu? Beş altın, son teklifim.",
+        "Şu arabanın dingilini söküp kapağın altına takoz yapsak, açık kalır mı?",
+        "Burada tuz var mı?",
+        "Bu yol nereye gider?",
+    ],
+)
+def test_ordinary_words_are_not_lore_questions(line):
+    assert world_facts(line) == []
+
+
+@pytest.mark.parametrize(
+    "line, name",
+    [
+        ("Altın Taç Kilisesi ne öğretiyor?", "Altın Taç Kilisesi"),
+        ("Bu kilise neye inanır?", "Altın Taç Kilisesi"),
+        ("Tuz Ortaklığı kim?", "Tuz Ortaklığı"),
+        ("Severin kimdir?", "Severin Vask"),
+        ("Korvath nasıl bir yer?", "Korvath"),
+    ],
+)
+def test_named_lore_is_still_found(line, name):
+    assert name in [fact["ad"] for fact in world_facts(line)]
+
+
+def test_a_repeated_line_is_asked_again_then_trimmed():
+    past = (("onur", "Selma, ne yapıyorsun?"), ("dm", PARROT))
+    fresh = 'Selma dişlerini sıkıyor. "Adamı yere serdin. Şimdi kim taşıyacak onu?"'
+    ask = "Selma, az önce olanları gördün mü?"
+    decision, seen = play(ask, PARROT, fresh, intent="npc_speech", target="guard_selma", recent_dialogue=past)
+    assert decision.narration == fresh and len(seen) == 2
+    half = 'Selma kaşını kaldırıyor. "Gördüm. Halka sağlam. Sen suya bak."'
+    decision, _ = play(ask, PARROT, half, intent="npc_speech", target="guard_selma", recent_dialogue=past)
+    assert decision.narration == 'Selma kaşını kaldırıyor. "Gördüm."'
+
+
+def test_worn_quote_ignores_prose_and_short_words():
+    history = [("dm", PARROT), ("onur", '"Kapağı ben tutarım, sen git."')]
+    assert worn_quote('Selma başını sallar. "Hayır."', history) is None
+    assert worn_quote('"Kapağı ben tutarım, sen git."', history) is None
+    assert drop_worn(PARROT, history) == PARROT  # geriye söz kalmıyorsa cevap susturulmaz
+
+
+def test_the_cover_story_is_given_only_when_probed(tmp_path):
+    seen = []
+
+    def chat(payload):
+        seen.append(json.loads(payload["messages"][1]["content"]))
+        reply = {"narration": 'Selma omuz silkiyor. "Nöbet benim."', "intent": "npc_speech"}
+        reply |= {"target_id": "guard_selma", "allow_attack": False}
+        return {"message": {"content": json.dumps(reply, ensure_ascii=False)}}
+
+    store = GameStore(tmp_path / "g.sqlite")
+    create_app(store, {"onur": "a", "guest": "b"}, adventure=True)
+    cover = load_profiles()["guard_selma"]["cover"]
+    for number, (line, told) in enumerate(
+        [("Selma, burada kaç yıldır çalışıyorsun?", False), ("Selma, bana yalan söylüyorsun, derdin ne?", True)]
+    ):
+        entry = store.post_table_message(scene_for("alley"), "onur", f"m{number}", line)
+        make_dm("x", chat)(build_turn(store, scene_for("alley"), "onur", line, current_message_id=entry["id"]))
+        assert (cover in json.dumps(seen[-1], ensure_ascii=False)) is told
+
+
+@pytest.mark.parametrize(
+    "line, addressed, expected",
+    [
+        ("İçerideki yolcuya bağırıyorum: Dayan, geliyoruz! Yaralı mısın?", False, True),
+        ("Yolcuya sesleniyorum: Abi adın ne?", False, True),
+        ("Selma, yolcu kim?", True, False),
+        ("Yolcuyu yukarı çekiyorum.", False, False),
+    ],
+)
+def test_who_is_talking_to_the_stranded_person(line, addressed, expected):
+    assert calls_stranded(line, TRAVELER, addressed=addressed) is expected
+
+
+def test_the_stranded_person_answers_in_words():
+    voice = 'Aşağıdan bir ses yükseliyor. "Edda! Bileğim döndü ama basabiliyorum!"'
+    decision, seen = play(
+        "Yolcuya sesleniyorum: Adın ne, yaralı mısın?",
+        "Fenerin ışığı suyun üstünde titriyor.",
+        voice,
+        adventure=StoryState(),
+    )
+    assert decision.narration == voice and len(seen) == 2
+    assert TRAVELER["name"] in seen[0]["mahsur_kisi"]
+
+
+def test_every_opening_has_a_complete_stranded_person():
+    for person in load_stranded().values():
+        assert set(person) == {"who", "stems", "name", "look", "voice", "knows", "worry"}
+        assert all(person.values())
+
+
+@pytest.mark.parametrize(
+    "line, open_route, step",
+    [
+        ("İpe asılıp yolcuyu kolundan yakalıyorum!", False, "open_route"),
+        ("İpe asılıp yolcuyu kolundan yakalıyorum!", True, "extract"),
+        ("Çıkıntıya basıp ipi bağlıyorum.", False, "open_route"),
+        ("Haydutun omzuna dokunuyorum.", False, None),
+    ],
+)
+def test_rescue_move_reaches_the_adventure(line, open_route, step):
+    assert rescue_step(line, StoryState(open_route=open_route), TRAVELER) == step
+
+
+def test_a_rescue_without_a_route_opens_the_route():
+    reply = {"narration": "Halat gerilip taşa sürtünüyor.", "intent": "action", "check_skill": "athletics"}
+    decision, _ = play("Yolcuyu kolundan tutup çekiyorum!", reply, adventure=StoryState())
+    assert decision.adventure_move == ("open_route", "risky", False) and decision.check is None
+    reply |= {"check_skill": "none", "adventure_move": "extract", "adventure_risk": "safe"}
+    decision, _ = play("Yolcuyu kolundan tutup çekiyorum!", reply, adventure=StoryState())
+    assert decision.adventure_move[0] == "open_route"
+
+
+def test_striking_the_fallen_bandit_gets_an_answer():
+    text = "Selma kolunu uzatıp önüne geçiyor; yerdeki haydut kıpırdamıyor."
+    reply = {"narration": text, "intent": "action", "target_id": "opponent_bandit", "allow_attack": True}
+    decision, seen = play("Bir daha vuruyorum!", reply, fallen_npcs=("opponent_bandit",))
+    assert decision.narration == text and len(seen) == 1 and not decision.allow_attack
+    assert seen[0]["yerde_yatanlar"] == ["Haydut"]
+
+
+def test_who_is_here_names_the_people():
+    decision, seen = play("Burada kimler var?", "Kimse görünmüyor, yalnız su sesi var.")
+    assert len(seen) == 1 and {person["kim"] for person in seen[0]["gorunen_kisiler"]} >= {"Selma", "Darius"}
+    assert "Selma" in decision.narration and "Baldomar" in decision.narration
+
+
+@pytest.mark.parametrize("line", ["Baldomar! Bana ip sat.", "Baldomar, gel buraya.", "Muhterem Baldomar, gel."])
+def test_calling_someone_by_name_is_speech(line):
+    assert resolve(line, scene_entities("alley", False)).kind == "npc_speech"
+
+
+def test_the_seller_shows_a_ware_with_its_price_and_it_can_be_bought(tmp_path):
+    table = Table(tmp_path)
+    table.say("Baldomar, elinde ne var, bana en iyi malını göster.")
+    assert "kutu" in table.last() and "mark" in table.last()
+    assert "artık sende" in table.say("Tamam, alıyorum.")["roll_note"]
+    assert len(table.names()) == 1
+    table.say("Baldomar, başka ne var?")
+    assert "kav kutusu" not in table.last()
+
+
+def test_a_new_physical_attempt_gets_a_new_roll_and_no_system_line(tmp_path):
+    def chat(_):
+        reply = {"narration": "Taş yerinden oynuyor, toz dökülüyor.", "intent": "action", "target_id": None}
+        reply |= {"allow_attack": False, "check_skill": "athletics", "check_difficulty": "medium"}
+        chat.count = getattr(chat, "count", 0) + 1
+        reply["narration"] = ("Taş ağır ağır yana kayıyor.", "Toz yüzüne dökülüyor.", "Kemer çatırdıyor.")[
+            chat.count % 3
+        ]
+        return {"message": {"content": json.dumps(reply, ensure_ascii=False)}}
+
+    store = GameStore(tmp_path / "g.sqlite", roll_d20=lambda: 2)
+    client = TestClient(
+        create_app(store, {"onur": "a", "guest": "b"}, decide=make_dm("x", chat), adventure=True),
+        base_url="http://localhost",
+    )
+    client.post("/api/join", json={"code": "a"}).raise_for_status()
+    for number, line in enumerate(["Taş bloğu omuzluyorum.", "Bu kez sırtımı dayayıp itiyorum."]):
+        said = client.post("/api/scenes/alley/table", json={"request_key": f"m{number}", "text": line}).json()
+        assert "roll_note" not in said
+        client.post("/api/scenes/alley/rules/check", json={"request_key": f"r{number}"}).raise_for_status()
+    texts = [m["text"] for m in client.get("/api/state").json()["scenes"][0]["messages"]]
+    assert not any("kontrolü" in text for text in texts)
+
+
+def test_live_play_tool_plays_a_whole_table(tmp_path, monkeypatch):
+    import sys
+    from pathlib import Path
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "tools"))
+    sys.modules.pop("live_play", None)
+    import live_play
+
+    def chat(_):
+        reply = {"narration": 'Selma başını kaldırıyor. "Dere yükseliyor."', "intent": "npc_speech"}
+        reply |= {"target_id": "guard_selma", "allow_attack": False}
+        return {"message": {"content": json.dumps(reply, ensure_ascii=False)}}
+
+    lines = SimpleNamespace(out=[])
+    table = live_play.Table(tmp_path / "oyun", chat, "x", out=lines.out.append, sleep=lambda _: None)
+    table.start()
+    table = live_play.Table(tmp_path / "oyun", chat, "x", out=lines.out.append, sleep=lambda _: None)  # sürer
+    live_play.play_script(table, ["# yorum", "Selma, neredeyiz?"])
+    assert any("Dere yükseliyor" in line for line in lines.out)
+    assert (tmp_path / "oyun" / "oyun.jsonl").read_text(encoding="utf-8").count("\n") == 1

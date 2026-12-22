@@ -213,8 +213,9 @@ def resolve(raw: str, entities: tuple[Entity, ...]) -> Intent:
                 NPC_SPEECH.search(phrase)
                 or (
                     first_word
-                    and phrase.startswith(first_word + " ")
-                    and raw.split(",", 1)[0].strip().casefold() == mentions[0].name.casefold()
+                    and words(re.split(r"[,!:]", raw, maxsplit=1)[0])
+                    in {words(name) for name in (mentions[0].name, *mentions[0].aliases)}
+                    and re.search(r"[,!:]", raw)
                 )
             )
         )

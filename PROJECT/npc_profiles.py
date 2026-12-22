@@ -70,15 +70,20 @@ def candor_note(card, change):
     )
 
 
-def speaker_note(name, card, *, with_habit=True, mood=None):
+def speaker_note(name, card, *, with_habit=True, mood=None, probed=True, said=()):
     """Muhatabın kartından bu cevap için kısa oyunculuk notu; model uzun kartı değil bunu izliyor."""
     habit = f"Sözlü huy: {card['habit']}" if with_habit else "Sözlü huyunu bu cevapta kullanma, az önce duyuldu."
     bearing = f"Tavrı: {mood['manner']} Tavır ritmini bozmaz. " if mood else ""
+    # Saklama cümlesi yalnız derdine dokunulunca verilir: model onu her soruda aynen okuyordu.
+    candor = candor_note(card, (mood or {}).get("change")) if probed else ""
+    if said:
+        candor += f"Şunları zaten söyledi, yinelemez ve yeni bir şey söyler: {' / '.join(said)} "
     return (
         f"Bu cevapta {name} konuşuyor; tırnak içinde en az bir kısa sözü olsun, yalnız jest yetmez. Ritim: {card['rhythm']} {habit} "
-        f"{bearing}{candor_note(card, (mood or {}).get('change'))}"
+        f"{bearing}{candor}"
         f"Bilgi sınırı: {'; '.join(card['knows'])}. Bilmediği konu sorulursa açıklama yapmaz, bilmediğini kendi "
-        f"üslubuyla söyler; sebep, mekanizma veya çözüm uydurmaz. Konu buna değerse kendi kesin inancı olarak "
+        f"üslubuyla söyler; sebep, mekanizma veya çözüm uydurmaz. Bildiği bir şey soruluyorsa geçiştirmez, somut bir "
+        f"ayrıntıyla cevap verir; istemiyorsa neden istemediğini belli eder. Konu buna değerse kendi kesin inancı olarak "
         f"söylediği yanlış: {card['misbelief']} Bu notun cümlelerini aynen kullanma."
     )
 

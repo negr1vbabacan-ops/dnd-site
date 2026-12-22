@@ -1,0 +1,189 @@
+"""DM turuna kısa, koda dayalı oyunculuk notları: mahsur kişi, görünen kişiler, tekrar eden söz, kurtarma adımı.
+
+Canlı oyunda modelin tek başına tutturamadığı şeyler burada karara bağlanır; model yalnız anlatır.
+Metinler oyuncuya açıktır, DM sırrı yoktur.
+"""
+
+import json
+import re
+from functools import lru_cache
+from pathlib import Path
+
+from player_intent import DEFAULT_TARGET, NPC_TARGETS
+from reflex import words
+from voice_output import QUOTE
+
+DEFAULT_OPENING = "karanlik-gecit"
+
+
+@lru_cache(maxsize=1)
+def load_stranded() -> dict[str, dict]:
+    path = Path(__file__).parent / "WORLDS" / "vaelthar" / "STRANDED.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+# ------------------------------------------------------------------ mahsur kişi
+
+
+def stranded_for(scene) -> dict:
+    """Bu açılışta mahsur kalan kişi; tanınmayan oturum Karanlık Geçit sayılır."""
+    return load_stranded().get(scene.session_id) or load_stranded()[DEFAULT_OPENING]
+
+
+_INSIDE = r"(?:iceri|icerde|ordaki|oradaki|asagidaki)\w*"
+_CALL = re.compile(
+    r"\b(?:bagir|seslen|sor|soyle|konus|haykir|fisilda)\w*(?:yorum|yoruz|yom|dum|dim|tim)\b|"
+    r"\b(?:dayan|duyuyor musun|beni duy\w*|iyi misin|yarali misin|adin ne)\b"
+)
+
+
+def calls_stranded(action: str, person: dict, *, addressed: bool, recent=()) -> bool:
+    """Oyuncu mahsur kişiyle konuşuyor mu? ``addressed``: söz zaten başka birine yönelik."""
+    phrase = words(action)
+    if addressed or not _CALL.search(phrase):
+        return False
+    noun = rf"\b(?:{person['stems']}|{words(person['name'])})\w*|\b{_INSIDE}"
+    if re.search(noun, phrase):
+        return True
+    # "Dayan, geliyorum!" : hemen önceki alışveriş onunlaysa sürer.
+    return any(re.search(rf"\b(?:{person['stems']}|{words(person['name'])})", words(line)) for line in recent[-2:])
+
+
+def stranded_note(person: dict) -> str:
+    return (
+        f"Oyuncu mahsur kişiye sesleniyor. Bu cevapta konuşan {person['who']}: {person['look']}. Adı {person['name']}; "
+        f"sorulursa söyler. Konuşması: {person['voice']} Bildiği: {person['knows']} Derdi: {person['worry']} "
+        "Çift tırnak içinde, sorulana doğrudan karşılık versin; bağırarak konuşuyor, sesi duyuluyor. Başka kimse "
+        "onun yerine konuşmasın. Hâlâ mahsur, kurtulmuş gibi anlatma. target_id=null, check_skill=none."
+    )
+
+
+# ------------------------------------------------------------------ kurtarma adımı
+
+_RESCUE = re.compile(r"\b(?:kurtar|cikar|cek|yakala|uzan|asil|tut|sirtla|tasi|kaldir|kucakla)\w*")
+_PATH = re.compile(
+    r"\b(?:ip|ipi|ipe|iple|halat|cikinti|gecit|gecid|yol|yolu|merdiven|kapag|kapak|kapi|kalas|oyuk|oyug|izgara|suya|iceri)\w*"
+)
+#: Kurtarmayı ilerleten bedensel beceriler; başka zarlar (insight, persuasion...) kendi yolunda kalır.
+BODY = {"athletics", "acrobatics", "sleight_of_hand", "str", "dex", "con"}
+
+
+def rescue_step(action: str, story, person: dict) -> str | None:
+    """Mahsur kişiye ulaşan bedensel hamlenin maceradaki karşılığı.
+
+    Yol açılmadan yapılan kurtarma hamlesi yolu açmayı dener: oyuncu "önce yol aç" duvarına çarpmaz."""
+    if story is None or story.ending:
+        return None
+    phrase = words(action)
+    reaching = re.search(rf"\b(?:{person['stems']}|{words(person['name'])}|adam|kadin|kiz|onu|kisi)\w*", phrase)
+    if reaching and _RESCUE.search(phrase):
+        return "extract" if story.open_route else "open_route"
+    if _PATH.search(phrase) and not story.open_route:
+        return "open_route"
+    return None
+
+
+# ------------------------------------------------------------------ görünen kişiler
+
+LOOKS_AROUND = re.compile(
+    r"\b(?:etraf|cevre|ortalig|sagima soluma)\w*(?: \w+){0,3} (?:bak|goz|incele|suz)\w*|"
+    r"\b(?:ne(?:ler)?|kim(?:ler|leri)?) (?:\w+ ){0,2}(?:goruyor|gorunuyor)\w*|"
+    r"\bkim(?:ler)? (?:\w+ ){0,2}var\b|\b(?:burada|burda|yanimda|cevrede|etrafta) (?:\w+ ){0,2}kim\w*|"
+    r"\bbaska (?:kimse|biri) (?:\w+ )?(?:var|yok)\b"
+)
+
+
+def visible_people(turn, entities, closed=()) -> list[dict]:
+    """Ayakta, sahnede ve görülebilen kişiler. Tanışılmamış yolcu adıyla değil görünüşüyle geçer."""
+    away = set(turn.fallen_npcs) | set(closed)
+    visitor = (getattr(turn, "npc_context", None) or {}).get("visitor")
+    people = []
+    for entity in entities:
+        if entity.id not in (*NPC_TARGETS, DEFAULT_TARGET) or entity.id in away:
+            continue
+        hidden = visitor and not visitor["tanisildi"] and getattr(turn, "visitor", None) == entity
+        people.append(
+            {"kim": visitor["gorunus"] if hidden else entity.name, "yer": entity.location, "hal": entity.state}
+        )
+    return people
+
+
+def names_said(text: str, people: list[dict]) -> int:
+    plain = words(text)
+    return sum(1 for person in people if re.search(rf"\b{re.escape(words(person['kim']).split()[-1][:5])}", plain))
+
+
+def crowd(people: list[dict]) -> str:
+    """Kayıttan düz cümle: model kişileri iki kez atlarsa sahne yine kalabalık görünür."""
+    names = [person["kim"] for person in people]
+    listed = f"{', '.join(names[:-1])} ve {names[-1]}" if len(names) > 1 else names[0]
+    return f"Çevrende {listed} var."
+
+
+# ------------------------------------------------------------------ tekrar eden söz
+
+_RUN = 4
+
+
+def spoken_lines(text: str) -> list[str]:
+    return [next(group for group in match.groups() if group is not None) for match in QUOTE.finditer(text)]
+
+
+def worn_quote(text: str, history) -> str | None:
+    """Yeni cevaptaki söz daha önce duyulduysa o eski söz: dört sözcük aynen ya da kısa sözün tamamı."""
+    old = [line for author, said in history if author == "dm" for line in spoken_lines(said)]
+    for quote in spoken_lines(text):
+        for sentence in re.split(r"(?<=[.!?…;])\s+", quote):
+            tokens = words(sentence).split()
+            size = min(_RUN, len(tokens))
+            if size < 3:
+                continue
+            for line in old:
+                past = f" {words(line)} "
+                if any(f" {' '.join(tokens[i : i + size])} " in past for i in range(len(tokens) - size + 1)):
+                    return line
+    return None
+
+
+def drop_worn(text: str, history) -> str:
+    """İkinci denemede de yinelenen cümleyi tırnağın içinden atar; geriye söz kalmıyorsa metne dokunmaz."""
+    old = [f" {words(line)} " for author, said in history if author == "dm" for line in spoken_lines(said)]
+
+    def fresh(sentence):
+        short = words(sentence)  # "Halka sağlam." yeniden sordurmaya değmez ama ikinci kez de duyulmaz
+        if len(short.split()) == 2 and any(f" {short} " in line for line in old):
+            return False
+        return worn_quote(f'"{sentence}"', history) is None
+
+    def clean(match):
+        body = next(group for group in match.groups() if group is not None)
+        kept = [sentence for sentence in re.split(r"(?<=[.!?…;])\s+", body) if fresh(sentence)]
+        return match.group().replace(body, " ".join(kept)) if kept else match.group()
+
+    return QUOTE.sub(clean, text)
+
+
+# ------------------------------------------------------------------ kişinin derdi
+
+_PROBE = re.compile(
+    r"\b(?:yalan\w*|sakl\w*|gizl\w*|derdi\w*|dert\w*|dogruyu|dogru soyle\w*|itiraf\w*|numara\w*|kandir\w*|"
+    r"neyin var|bir sey mi oldu|sorun\w*|korkuyor\w*|endise\w*)\b"
+)
+
+
+def probes(action: str, card: dict) -> bool:
+    """Söz kişinin sakladığı derde değiyor mu? Değmiyorsa saklama cümlesi modele hiç verilmez."""
+    phrase = words(action)
+    if _PROBE.search(phrase):
+        return True
+    secret = {token[:5] for key in ("worry", "tell") for token in words(card.get(key, "")).split() if len(token) > 4}
+    return len({token[:5] for token in phrase.split()} & secret) >= 2
+
+
+def asks_who(action: str) -> bool:
+    return bool(re.search(r"\b(?:kim(?:ler|leri)?|kimse|biri)\b", words(action)))
+
+
+def is_look_around(action: str) -> bool:
+    phrase = words(action)
+    return bool(LOOKS_AROUND.search(phrase)) and not re.search(r"\bkim(?:dir|sin)\b", phrase)

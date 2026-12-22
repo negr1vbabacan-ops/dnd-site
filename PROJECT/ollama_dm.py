@@ -65,6 +65,22 @@ from player_intent import (
 )
 from reflex import words
 from srd_reference import ai_digest
+from turn_notes import (
+    BODY,
+    asks_who,
+    calls_stranded,
+    crowd,
+    drop_worn,
+    is_look_around,
+    names_said,
+    probes,
+    rescue_step,
+    spoken_lines,
+    stranded_for,
+    stranded_note,
+    visible_people,
+    worn_quote,
+)
 from v4_turn import PROMPT, committed
 from voice_output import QUOTE, voice_segments
 
@@ -213,6 +229,16 @@ PRIVATE_NOTE = (
 _WORLD: dict = {}
 
 
+def _label_said(label: list[str], tokens: set[str], stem, *, person: bool) -> bool:
+    """Ad gerçekten anıldı mı? Çok sözcüklü adda sıfat tek başına yetmez: "beş altın", "kapağın altına" ya da
+    "tuz var mı" Altın Taç Kilisesi'ni ya da Tuz Ortaklığı'nı sormaz; "kilise" ve "ortaklık" sorar."""
+    if len(label) == 1:
+        return stem(label[0]) in tokens
+    long = [stem(token) for token in label if len(token) > 3]
+    hits = sum(token in tokens for token in long)
+    return hits >= 2 or bool(hits) and (person or len(long) == 1 or long[-1] in tokens)
+
+
 def world_facts(text: str, limit: int = 3) -> list[dict]:
     """Oyuncunun sözünde adı geçen, oyuncuya açık (public) kanon kayıtları.
 
@@ -232,13 +258,10 @@ def world_facts(text: str, limit: int = 3) -> list[dict]:
     tokens = {mod._stem(t) for t in words(text).split()}
     facts = []
     for entry in mod.lookup(text, pack, limit + 3, clues=False):
-        names = {
-            mod._stem(t)
+        if entry["reveal"] == "public" and any(
+            _label_said(words(label).split(), tokens, mod._stem, person=entry["kind"] == "npc")
             for label in (entry["name"], *entry["aliases"])
-            for t in words(label).split()
-            if len(t) > 3 or t == words(label)
-        }
-        if names & tokens and entry["reveal"] == "public":
+        ):
             facts.append({"ad": entry["name"], "bolge": entry["region"], "ozet": entry["summary"][:260]})
     return facts[:limit]
 
@@ -466,10 +489,36 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             context["unnamed_addressee_scope"] = (
                 "Oyuncu adını söylemediği birine sesleniyor; bu oyun içi konuşmadır, kim olduğunu sorma. Tarife uyan ve "
                 "entities kaydındaki location değerine göre gerçekten yakında, ayakta olan bir kişi varsa o cevap versin; "
-                "uzaktaki kişiyi yanına getirme. Yoksa oradan geçen sıradan, adsız biri cevap versin: "
+                "uzaktaki kişiyi yanına getirme. 'Adam' erkektir, 'kadın' kadındır; buna uymayan kişi cevap vermez. Yoksa oradan geçen sıradan, adsız biri cevap versin: "
                 "ona özel ad verme, görünüşünü birkaç sözcükle an. Cevap çift tırnak içinde tek kısa, düz cümle olsun; "
                 "sorulana karşılık versin; ne istediği soruluyorsa küçük, sıradan bir şey istesin. "
                 "Sır, görev veya kesin tanıklık uydurmasın, bilmiyorsa bilmediğini söylesin. target_id=null."
+            )
+        person = stranded_for(turn.scene)
+        trapped = (
+            not private
+            and turn.adventure is not None
+            and not turn.adventure.ending
+            and not turn.combat
+            and calls_stranded(
+                turn.action,
+                person,
+                addressed=intent.attack or intent.kind == "npc_speech",
+                recent=[line for _, line in turn.recent_dialogue],
+            )
+        )
+        if trapped:
+            unnamed = False
+            context.pop("unnamed_addressee_scope", None)
+            context["mahsur_kisi"] = stranded_note(person)
+        seen = []
+        if not private and intent.kind in {"question", "action", "open"} and is_look_around(turn.action):
+            seen = visible_people(turn, entities, closed_npcs)
+            context["gorunen_kisiler"] = seen
+            context["gorunum_kapsami"] = (
+                "Oyuncu çevresinde ne ve kim olduğunu soruyor. Anlatıcı sesiyle 2-4 cümlede cevapla: gorunen_kisiler "
+                "kaydındaki herkes, ne yaptığıyla birlikte geçsin; ardından işe yarayabilecek bir iki somut nesne. "
+                "Kimse yok deme, kimseyi konuşturma. intent=question, target_id=null."
             )
         about = None if intent.attack else asked_about(turn.action, entities)
         if about:
@@ -558,6 +607,14 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             context["canon_scope"] = (
                 "Sahne taslağından önce güncel varlık durumuna uy. inactive_npcs ve closed_npcs konuşmaz ve eylem yapmaz."
             )
+        if turn.fallen_npcs and not private:
+            down = [entity.name for entity in entities if entity.id in turn.fallen_npcs]
+            context["yerde_yatanlar"] = down
+            context["dovus_sonrasi"] = (
+                f"{', '.join(down)} bu sahnedeki dövüşte düştü ve yerde yatıyor; yanınızdakiler gördü. Olan biten ya da "
+                "bu kişi sorulursa muhatap doğrudan bundan söz eder: korkar, kızar, rahatlar ya da hesap sorar. "
+                "Hiçbir şey olmamış gibi davranmaz."
+            )
         if turn.previous_attacks:
             context["previous_attacks"] = [
                 {"target_id": target, "actor": actor, "reaction": reaction}
@@ -598,7 +655,19 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                         ),
                     }
         if turn.npc_context:
-            context["npc_context"] = turn.npc_context
+            spoken_to = turn.npc_context["profiles"].get(intent.target_id)
+            probed = bool(spoken_to) and probes(turn.action, spoken_to)
+            context["npc_context"] = {
+                **turn.npc_context,
+                "profiles": {
+                    npc: {
+                        key: value
+                        for key, value in card.items()
+                        if key not in {"worry", "cover", "tell"} or probed and npc == intent.target_id
+                    }
+                    for npc, card in turn.npc_context["profiles"].items()
+                },
+            }
             context["npc_direction"] = (
                 "İlk tepkiyi muhatabın hedefi, bildiği ve bu oyuncuyla yaşadığı olaydan çıkar. Her geçmiş yalnız sahibine ait. "
                 "İlişki bir kararın nedenini değiştirir, koşulsuz itaat yaratmaz. Geçmişi açıklamak yerine "
@@ -617,6 +686,13 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                         speaker,
                         with_habit=addressed % 2 == 0,
                         mood=turn.npc_context.get("moods", {}).get(intent.target_id),
+                        probed=probed,
+                        said=[
+                            quote
+                            for who, line in turn.recent_dialogue
+                            if who == "dm" and entity_mentions(line, (addressee,))
+                            for quote in spoken_lines(line)
+                        ][-3:],
                     )
                     if speaker
                     else extra_note(addressee.name)
@@ -740,7 +816,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             "oyuncunun her serbest eylemi kabul edilir ve hayal gücü kullanılır. Zar ve kural yalnız sonuç "
             "belirsiz ve bedelli olduğunda devreye girer; yapılacak şeyi oyuncuya sen söyleme."
         )
-        npc_asked = (intent.kind == "npc_speech" or unnamed) and "?" in turn.action
+        npc_asked = trapped or (intent.kind == "npc_speech" or unnamed) and "?" in turn.action
         if npc_asked:
             # Bağlamın sonunda durur: model ilk denemede yalnız jest yazıyor, aynı söz ancak ikinci çağrıda geliyordu.
             context["craft_scope"] = dm_style.BEATS[0]
@@ -798,7 +874,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             # Sahnedeki birinin adsız sorulan soruya cevap vermesi geçerli bir DM yanıtıdır. Eskiden bu
             # yanıt iki kez atılıyor ve oyuncu "yanlış anlamayayım" görüyordu. Kesin ret yalnız özet ve yarım
             # sözde; kanon sorusunda ise DM sesi için tek yeniden deneme hakkı var.
-            if unaddressed and not recap and not unfinished and (unnamed or not known or retry is not None):
+            if unaddressed and not recap and not unfinished and (unnamed or trapped or not known or retry is not None):
                 unaddressed = False
                 if model_intent == "out_of_character" and QUOTE.search(text) and entity_mentions(text, people):
                     history = tuple(words(line) for _, line in turn.recent_dialogue)
@@ -849,6 +925,9 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             ):
                 raise ValueError("invalid decision")
             inactive = set(turn.fallen_npcs) | closed_npcs
+            if output.get("target_id") in turn.fallen_npcs and intent.target_id is None:
+                # "Bir daha vuruyorum!": yerdekine yapılan hamle anlatılabilir; mekanik etkisi yoktur.
+                output["target_id"], allow = None, False
             if inactive:
                 if output.get("target_id") in inactive:
                     raise ValueError("inactive or closed NPC targeted")
@@ -928,14 +1007,34 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "Önceki yanıtta oyuncuya ne kastettiğini sordun. Söz anlaşılır: küçük hataları düzelt, en olası "
                 "anlamı seç ve sahne, yer ve karakter bilgisiyle doğrudan cevap ver."
             )
+        if model_intent != "out_of_character" and not recap:
+            history = (*turn.earlier_dialogue, *turn.recent_dialogue)
+            worn = worn_quote(text, history)
+            if worn and retry is None:
+                dm_audit.emit({"stage": "repeat", "kinds": ["quote"]})
+                raise _Retry(
+                    f"Bu söz daha önce söylendi: '{worn}'. Aynı cümleyi ve kalıbı kullanma; konuşan kişi oyuncunun "
+                    "son sözüne özgü, yeni bir şey söylesin."
+                )
+            if worn:
+                text = drop_worn(text, history)
+        if seen and asks_who(turn.action) and names_said(text, seen) < min(2, len(seen)):
+            # İkinci model çağrısı oyuncuyu bekletir; eksik kişiler kayıttan tek cümleyle tamamlanır.
+            text = f"{crowd(seen)} {text}"
         # Bilgi sorusunun cevabını kod denetler: model yeri karıştırıyor ya da soruyu jestle geçiştiriyordu.
-        asks_info = intent.kind == "question" and not unnamed and (about is not None or intent.target_id is None)
+        asks_info = (
+            intent.kind == "question"
+            and not unnamed
+            and not trapped
+            and not seen
+            and (about is not None or intent.target_id is None)
+        )
         if asks_info and model_intent != "out_of_character":
             missed = missed_info(text, place if WHERE_QUESTION.search(words(turn.action)) else (), known, about=about)
             if missed and retry is None:
                 dm_audit.emit({"stage": "missed_info", "kinds": ["info"]})
                 raise _Retry(f"Önceki yanıt bilgi sorusunu cevaplamadı. {missed}")
-            if missed and about is None:
+            if missed and about is None and not QUOTE.search(text):
                 record = known[0] if known else place[0]
                 lead = f"{record['ad']}:" if known else f"Burası {record['ad']}."
                 text = f"{lead} {record['ozet']}"
@@ -978,6 +1077,21 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         wanted = output.get("check_skill")
         if wanted in CHECK_KEYS and dm_style.implausible_check(turn.action, wanted):
             wanted = None  # 'şamar attım' için çeviklik zarı: anlamsız, zar açılmaz
+        if (
+            wanted in BODY
+            and move is None
+            and intent.kind == model_intent == "action"
+            and not intent.attack
+            and not turn.combat
+            and not getattr(turn, "resolved_check", None)
+            and not getattr(turn, "resolved_action", None)
+            and committed(turn)
+            and (step := rescue_step(turn.action, turn.adventure, person))
+        ):
+            # Kurtarma hamlesi maceranın kendi zarıyla çözülür; genel bir Athletics zarı hiçbir şeyi ilerletmiyordu.
+            move = (step, "risky", False)
+        if move and move[0] == "extract" and not move[2] and not turn.adventure.open_route:
+            move = ("open_route", "risky", False)
         if (
             wanted in CHECK_KEYS
             and not move

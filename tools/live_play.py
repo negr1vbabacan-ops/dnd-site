@@ -25,7 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ORIGIN = {"origin": "http://localhost"}
-#: Masada görünen her satırı bir kez yazmak için: son yazılan mesajın kimliği.
+#: Bir sözün ardından en çok bu kadar zar atılır (sonsuz döngüye karşı).
 MAX_ROLLS = 6
 
 
@@ -44,14 +44,14 @@ def load_env(path: Path) -> None:
 class Table:
     """Bir klasörde yaşayan masa; her komut aynı masaya kaldığı yerden döner."""
 
-    def __init__(self, folder: Path, chat, model="chain", out=print):
+    def __init__(self, folder: Path, chat, model="chain", out=print, sleep=time.sleep):
         from fastapi.testclient import TestClient
         from ollama_dm import make_dm
 
         from game_store import GameStore
         from room_app import create_app
 
-        self.folder, self.out, self.calls = folder, out, []
+        self.folder, self.out, self.sleep, self.calls = folder, out, sleep, []
         folder.mkdir(parents=True, exist_ok=True)
         self.memo_path = folder / "masa.json"
         self.memo = json.loads(self.memo_path.read_text(encoding="utf-8")) if self.memo_path.exists() else {}
@@ -153,7 +153,11 @@ class Table:
         body = {"request_key": f"live-{self.memo['turn']}", "text": text, "spoken": spoken}
         if outside:
             body["channel"] = "table"
-        status, data = self._post("/api/scenes/alley/table", body)
+        for wait in (3, 5, 0):  # 503: oyunun ekranı aynı hamleyi kendiliğinden yeniden yollar
+            status, data = self._post("/api/scenes/alley/table", body)
+            if status != 503 or not wait:
+                break
+            self.sleep(wait)
         for key in ("roll_note", "dm_note", "message"):
             if status < 400 and data.get(key):
                 self.out(f"[ekran] {data[key]}")
@@ -185,9 +189,10 @@ class Table:
     def state(self):
         scene = self.scene()
         rules = scene.get("rules") or {}
-        keep = ("combat", "round", "turn", "foe_name", "strike", "check", "check_label", "party", "goods", "items")
-        self.out(json.dumps({"adventure": scene.get("adventure")} | {k: rules.get(k) for k in keep if k in rules}, ensure_ascii=False, indent=1))
-        self.out("rules alanları: " + ", ".join(rules))
+        keep = ("combat", "round", "turn", "foe_name", "strike", "check", "check_label", "party")
+        view = {"adventure": scene.get("adventure"), "goods": scene.get("goods")}
+        view |= {key: rules.get(key) for key in keep if key in rules}
+        self.out(json.dumps(view, ensure_ascii=False, indent=1))
 
 
 def play_script(table, lines, *, pause=0.0, spoken=False, roll=True, sleep=time.sleep):
