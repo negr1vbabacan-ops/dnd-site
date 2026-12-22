@@ -1,5 +1,12 @@
 # Değişiklik kaydı
 
+## 2026-12-22 · Harita: iki tur eleştirinin düzeltmeleri
+
+- **3B harita:** denizde gemiler, sarp yamaçta kaya dokusu, yumuşak nehirler, Korvath limanında suda duran iskeleler. Kart açılınca görüntü boş yana kayar. Telefonda bütün kıta ekrana sığar, "Bir bölgeye dokun" yazar.
+- **Oyundaki çizim:** telefonda bütün kıta ve altında altı toprağın listesi. Seçilen yer halkayla gösterilir, toprağın dışındaki yerler soluklaşır.
+- **Wiki:** telefonda önce anlatım, sonra harita kutusu; açık sayfanın sekmesi başta durur. Korvath sayfasındaki "Oyunun başladığı yer" kalktı, çünkü altı açılış var (KN25).
+- Doğrulanmadı: gerçek telefon ve gerçek ekran kartı.
+
 ## 2026-12-22 · Düşman can çubuğu ve keşfedilen envanter
 
 - **Can çubuğu** (`room-foe.js`): savaşta rakibin adıyla durur; sayı ve yüzde yok. Kaybedilen parça beyaz kalıp erir, büyük vuruşta sarsılır, ağır yarada çatlar, rakip düşünce kaybolur. Zar havadayken oynamaz.

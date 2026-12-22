@@ -55,7 +55,7 @@ LANDS = {
     "Skarvheim": ("Sözlerin ve değişimin kuzeyi", ((470, 292), (720, 268), (1080, 286)), 40, "hrafnvik"),
     "Caerwen": ("Ormanın içindeki farklı yaşamlar", ((566, 470), (700, 392), (846, 400)), 30, "lethariel"),
     "Asterion": ("Bilginin güç olduğu yer", ((830, 520), (980, 420), (1130, 370)), 36, "astravel"),
-    "Veradan": ("Görkemin ve yükün merkezi", ((190, 580), (330, 610), (470, 690)), 36, "alley"),
+    "Veradan": ("Görkemin ve yükün merkezi", ((190, 580), (330, 610), (470, 690)), 36, "korvath"),
     "Mirzahar": ("Yolların ve karşılaşmaların güneyi", ((620, 740), (840, 742), (1090, 780)), 40, "marhaal"),
     "Drael": ("Eski dünyanın ağırlığı", ((1230, 720), (1330, 748), (1440, 716)), 34, "hollowspire"),
 }

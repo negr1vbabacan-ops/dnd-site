@@ -32,3 +32,9 @@ test("3B harita dışarıdan hiçbir şey yüklemez ve verisi yanındadır", () 
     assert.ok(existsSync(join(root, "harita/veri", name)), name);
   }
 });
+
+test("Mekân sayfasında önce anlatım, sonra harita kutusu gelir", () => {
+  const page = read("site/wiki/mekanlar/korvath.html");
+  assert.ok(page.indexOf("Zalim bir liman kenti") < page.indexOf('class="place-box"'));
+  assert.equal(page.split('class="place-box"').length, 2);
+});
