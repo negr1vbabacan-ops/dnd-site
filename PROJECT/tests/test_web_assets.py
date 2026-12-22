@@ -42,7 +42,7 @@ class WebAssetTests(unittest.TestCase):
     def test_world_pages_share_the_games_pictures(self):
         page = self.client.get("/dunya/bolgeler.html")
         self.assertEqual(page.headers["cache-control"], "no-cache")
-        urls = re.findall(r"/art/scene-[^\"')]+", page.text)
+        urls = re.findall(r"/art/[^\"')]+", page.text)
         self.assertTrue(urls)
         self.assertTrue(all("?v=" in url for url in urls), urls)
         self.assertEqual(self.client.get("/dunya/../room_app.py").status_code, 404)

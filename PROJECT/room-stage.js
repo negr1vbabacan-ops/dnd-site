@@ -156,6 +156,11 @@
     try { lit = sessionStorage.getItem("vaelthar:lit") === "1"; sessionStorage.setItem("vaelthar:lit", "1"); } catch { /* Private mode. */ }
     if (!lit && !calm) document.body.classList.add("ignite");
 
+    // Açılış resmi ekrandan çıkınca altta çizilmeye devam etmez.
+    new IntersectionObserver(entries => {
+      document.body.classList.toggle("past-hero", !entries.at(-1).isIntersecting && !joining.hidden);
+    }).observe(joining);
+
     const journey = byId("home-journey");
     if (!journey || calm || !wide.matches) return;
     const stage = journey.querySelector(".journey-stage");

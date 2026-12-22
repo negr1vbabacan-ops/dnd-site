@@ -128,6 +128,40 @@ td:first-child { font-weight: 600; }
 .wiki-index li a { display: block; padding: .6rem 0; color: var(--text); text-decoration: none; }
 .wiki-index li a:hover { color: var(--gold); }
 
+/* Mekân sayfası: sahne resmi ve haritadan kesit (tools/build_wiki_site.py) */
+.place-art { width: 100%; height: auto; aspect-ratio: 16 / 6; object-fit: cover; margin-bottom: 1.6rem; mask-image: linear-gradient(0deg, transparent, #000 45%); }
+.place-art + h1 { position: relative; margin-top: -4.2rem; text-shadow: 0 1px 14px var(--bg), 0 0 3px var(--bg); }
+.place-box { margin: 1.2rem 0 1.8rem; background: var(--panel); border: 1px solid var(--line); }
+.place-map { position: relative; display: block; overflow: hidden; }
+.place-map svg { display: block; width: 100%; height: auto; transition: transform 500ms ease-out; }
+.place-map:hover svg { transform: scale(1.05); }
+.place-map circle { fill: none; stroke: #FFE0A6; stroke-width: 1.6; }
+.place-map span { position: absolute; right: 0; bottom: 0; padding: .55rem .9rem; background: rgba(13, 11, 10, .9); font-weight: 600; }
+.place-box dl { display: grid; grid-template-columns: 1fr auto; gap: .35rem 1rem; margin: 0; padding: 1rem 1.2rem; }
+.place-box dt { color: var(--muted); }
+.place-box dd { margin: 0; font-weight: 600; text-align: right; }
+@media (min-width: 62.01rem) {
+  .wiki:has(.place-box) { position: relative; max-width: 74rem; min-height: 46rem; padding-right: calc(var(--gutter) + 23rem); }
+  .wiki:has(.place-art) { padding-top: 0; }
+  .place-art { width: calc(100% + 23rem); max-width: none; aspect-ratio: 16 / 5; }
+  .place-box { position: absolute; right: var(--gutter); top: clamp(2.5rem, 6vw, 4rem); width: 20rem; margin: 0; }
+  .place-art ~ .place-box { top: clamp(13rem, 24vw, 21rem); }
+}
+/* Wiki girişi: harita ve altı toprak */
+.map-banner, .land-row a { position: relative; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; color: var(--text); text-decoration: none; border: 1px solid var(--line); }
+.map-banner { min-height: clamp(15rem, 34vw, 27rem); margin-top: 1.8rem; padding: 1.4rem 1.6rem; }
+.map-banner img, .land-row img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 500ms ease-out; }
+.map-banner:hover img, .land-row a:hover img { transform: scale(1.03); }
+.map-banner::after, .land-row a::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(13, 11, 10, .94), rgba(13, 11, 10, 0) 60%); }
+.map-banner :is(strong, span), .land-row :is(strong, span) { position: relative; z-index: 1; }
+.map-banner strong { font: 600 clamp(2rem, 4vw, 3rem)/1.1 var(--serif); }
+.land-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; }
+.land-row a { aspect-ratio: 16 / 9; padding: 1rem 1.2rem; }
+.land-row strong { font: 600 1.7rem/1.15 var(--serif); }
+.land-row span { color: var(--muted); font-size: .98rem; line-height: 1.35; }
+@media (max-width: 40rem) { .land-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } .land-row a { aspect-ratio: 4 / 5; padding: .8rem; } .place-art { aspect-ratio: 16 / 9; } }
+@media (prefers-reduced-motion: reduce) { .place-map svg, .map-banner img, .land-row img { transition: none; } }
+
 @media (max-width: 62rem) {
   .nav { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; padding-top: .6rem; }
   .nav .brand { grid-area: 1 / 1; }
@@ -144,22 +178,27 @@ td:first-child { font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 
 /* Dünya haritası (tools/build_world_map.py) */
-.world-map { display: block; width: 100%; height: auto; margin: 0 0 2rem; overflow: visible; }
-.map-water { fill: none; stroke: var(--gold); stroke-linejoin: round; }
-.map-water.w1 { stroke-width: 12; opacity: .13; } .map-water.w2 { stroke-width: 30; opacity: .07; } .map-water.w3 { stroke-width: 54; opacity: .045; }
-.map-shore { fill: #2A221B; stroke: var(--gold); stroke-width: 2; }
-.world-map a { text-decoration: none; }
-.world-map image { opacity: .74; transition: opacity 250ms ease-out; }
-.map-land { fill: rgba(13, 11, 10, .3); stroke: rgba(217, 170, 91, .55); stroke-width: 1.2; transition: fill 250ms ease-out; }
-.world-map a:is(:hover, :focus-visible) image { opacity: 1; }
-.world-map a:is(:hover, :focus-visible) .map-land { fill: rgba(13, 11, 10, .08); stroke: #F0CF93; stroke-width: 2.4; }
+.world-map { position: relative; margin: 0 0 2rem; }
+.world-map img, .world-map svg { display: block; width: 100%; height: auto; }
+/* Resmin kenarı arkadaki zemine erir. */
+.world-map img { mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent), linear-gradient(0deg, transparent, #000 7%, #000 93%, transparent); mask-composite: intersect; }
+.world-map svg { position: absolute; inset: 0; height: 100%; }
+.world-map a, .world-map a:hover { text-decoration: none; }
 .world-map a:focus-visible { outline: none; }
-.world-map text { paint-order: stroke; stroke: rgba(13, 11, 10, .88); stroke-width: 5px; stroke-linejoin: round; }
-.map-name { font: 600 36px/1 var(--serif); fill: #F8F0E2; text-anchor: middle; }
-.map-about { font: 400 15.5px/1 var(--sans); fill: #E6DAC8; text-anchor: middle; }
-.map-city { font: 600 15px/1 var(--sans); fill: #F0CF93; }
-.map-mark { fill: var(--gold); stroke: #0D0B0A; stroke-width: 1.5; }
-.map-rose { fill: none; stroke: #9B7233; stroke-width: 1.2; } .map-rose path { fill: rgba(217, 170, 91, .22); }
-.map-rose text { font: 600 18px/1 var(--serif); fill: var(--gold); stroke: none; text-anchor: middle; }
-@media (prefers-reduced-motion: reduce) { .world-map image, .map-land { transition: none; } }
-@media (max-width: 45rem) { .map-about { display: none; } .map-name { font-size: 46px; } .map-city { font-size: 24px; } }
+.map-border { fill: none; stroke: rgba(240, 207, 147, .5); stroke-width: 1.8; stroke-dasharray: 9 6; stroke-linejoin: round; pointer-events: none; }
+.map-land { fill: rgba(13, 11, 10, 0); stroke: transparent; stroke-width: 3; stroke-linejoin: round; transition: fill 250ms ease-out, stroke 250ms ease-out; }
+/* Seçilen toprak aydınlık kalır, ötekiler geri çekilir. */
+.world-map svg:has(a:is(:hover, :focus-visible)) .map-land { fill: rgba(13, 11, 10, .5); }
+.world-map svg a:is(:hover, :focus-visible) .map-land { fill: rgba(13, 11, 10, 0); stroke: #F0CF93; }
+.world-map text { paint-order: stroke; stroke: rgba(13, 11, 10, .86); stroke-width: 7px; stroke-linejoin: round; }
+.map-name { font: 600 52px/1 var(--serif); letter-spacing: .03em; fill: #FFF6E6; text-anchor: middle; }
+.map-about { font: 400 20px/1 var(--sans); fill: #F0E5D3; text-anchor: middle; }
+.map-city { font: 600 20px/1 var(--sans); fill: #FFD99A; }
+.map-city.is-small { font-size: 19px; fill: #F0E5D3; }
+.map-open { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 20px; border: 1px solid var(--gold); border-radius: 3px; font-weight: 600; }
+.map-rose { fill: none; stroke: #B58A45; stroke-width: 1.4; pointer-events: none; }
+.map-rose path { fill: #3A2C1A; } .map-rose .map-needle { fill: var(--gold); stroke: #0D0B0A; }
+.map-rose text { font: 600 26px/1 var(--serif); fill: var(--gold); stroke: none; text-anchor: middle; }
+@media (prefers-reduced-motion: reduce) { .map-land { transition: none; } }
+@media (max-width: 60rem) { .map-city.is-small, .map-about { display: none; } .map-name { font-size: 66px; } .map-city { font-size: 30px; } }
+@media (max-width: 40rem) { .map-city, .map-rose { display: none; } .map-name { font-size: 82px; } .world-map text { stroke-width: 12px; } }
