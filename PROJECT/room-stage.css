@@ -129,18 +129,18 @@ body.in-lobby .atmosphere { opacity: .4; }
   .hud-bottom .dialogue-dock { flex: 1 1 auto; display: flex; max-width: none; padding: 0; overflow: visible; background: none; box-shadow: none; }
   .dialogue-dock .narration-body { flex: 1; display: flex; flex-direction: column; position: relative; min-height: 0; padding: 34px 14px 22px 0; overflow-y: auto; overscroll-behavior: contain;
     scrollbar-width: thin; scrollbar-color: #4A3D32 transparent;
-    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 40px, #000 calc(100% - 22px), transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 40px, #000 calc(100% - 22px), transparent 100%); }
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 56px, #000 calc(100% - 22px), transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 56px, #000 calc(100% - 22px), transparent 100%); }
   .narration-body > * { flex: none; }
   .narration-body > :first-child { margin-top: auto; }
   .story-past:empty { display: block; }
   .story-past { padding-bottom: 20px; margin-bottom: 18px; background: var(--bronze-rule) bottom / 100% 1px no-repeat; }
   .story-past:empty { padding: 0; margin-bottom: 0; background: none; }
-  .story-past > * { opacity: .66; transition: opacity 200ms; }
+  .story-past > * { opacity: .78; transition: opacity 200ms; }
   .story-past > *:last-child, .story-past > *:hover { opacity: 1; }
   .story-past .voice-face { width: 46px; height: 56px; }
   .story-past .prose .prose-p.has-face, .story-past .prose-p.has-face { padding-left: 62px; min-height: 60px; }
   #scene-narration.prose, .dialogue-dock #scene-narration { max-width: none; font-size: clamp(20px, 2.75dvh, 27px); }
-  .prose-skip { position: sticky; align-self: flex-end; bottom: 0; }
+  .prose-skip { position: sticky; align-self: flex-end; bottom: 0; margin-top: 8px; }
   #table:has(#lobby-panel[hidden]) .voice-dock { max-width: none; padding-top: 12px; border-top: 0; background: var(--bronze-rule) top / 100% 1px no-repeat; }
   .hud-bottom .control-status { justify-content: flex-start; padding: 6px 0; }
 
@@ -477,3 +477,19 @@ body:has(#lobby-panel:not([hidden])) .scene-canvas::after {
 @media (max-width: 59.99rem) { .lobby-seat { padding: 18px 16px; } }
 @media (max-width: 59.99rem) { #scene .scene-label { display: none; } }
 @media (max-width: 59.99rem) { body:not(.in-combat) #table.is-scrolled:has(#lobby-panel[hidden]) .hud-top { background: linear-gradient(180deg, #0D0B0A 86%, transparent); } }
+
+/* Dağılmış masa: başka yerdeki arkadaşın portresi geri çekilir, yalnız senin gördüğün söz işaretlenir. */
+.party-member.apart .avatar { filter: grayscale(.85) brightness(.62); }
+.party-member.apart strong { opacity: .72; }
+.party-member.apart progress { opacity: .3; filter: grayscale(1); }
+.party-member.apart .health { font-style: italic; white-space: normal; }
+@media (max-width: 59.99rem) { .party-member .health .unit { display: none; } .party-member .health { white-space: nowrap; } .party-member.apart .health { white-space: normal; line-height: 1.1; }
+  /* Dört kişi telefona sığar: ad portrenin altında durur. */
+  #table .party-strip[data-seats="4"] { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  #table .party-strip[data-seats="4"] .party-member { flex-direction: column; align-items: center; gap: 3px; min-width: 0; max-width: none; text-align: center; }
+  #table .party-strip[data-seats="4"] .party-member > div { display: grid; justify-items: center; width: 100%; }
+  #table .party-strip[data-seats="4"] .party-member strong { white-space: nowrap; }
+  #table .party-strip[data-seats="4"] .party-member .health { font-size: 10.5px; font-style: normal; letter-spacing: 0; white-space: nowrap; } }
+.party-member .avatar { transition: filter 600ms ease-out; }
+.is-own::before { content: "Yalnız sen"; display: block; margin-bottom: 4px; font: 600 13px/1.4 var(--font-label); letter-spacing: .04em; color: var(--secondary); }
+@media (prefers-reduced-motion: reduce) { .party-member .avatar { transition: none; } }

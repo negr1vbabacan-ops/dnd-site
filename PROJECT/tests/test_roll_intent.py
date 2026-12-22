@@ -206,14 +206,15 @@ def test_same_skill_cannot_be_rerolled_until_situation_changes(table):
     assert rules_of(host)["check_label"].startswith("Perception")
 
 
-def test_one_pending_check_at_a_time_and_dm_check_does_not_override(table):
+def test_each_player_has_one_pending_check_and_a_dm_check_does_not_override(table):
     host, guest, _, _, lines, _ = table
     say(host, "1", "insight zarı atıyorum")
-    note = say(guest, "2", "perception zarı atıyorum")["roll_note"]
-    assert "bekleyen" in note
+    assert "roll_note" not in say(guest, "2", "perception zarı atıyorum")  # arkadaşının zarını beklemez
+    assert "bekleyen" in say(host, "2b", "perception zarı atıyorum")["roll_note"]
     lines.append(Decision("Su yükseliyor.", check=("perception", "easy")))
     say(guest, "3", "Etrafa bakıyorum.")
     assert rules_of(host)["check_label"].startswith("Insight")
+    assert rules_of(guest)["check_label"].startswith("Perception")
 
 
 def test_spoken_request_with_conflicting_alternatives_does_not_open(table):

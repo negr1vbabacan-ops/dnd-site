@@ -169,6 +169,7 @@ def export_seat(store, scene, seat, *, surveys=None, room=None, names=None, camp
         },
         "bondlar": [bond for bond in own["bonds"] if seat in bond["between"]],
         "kararlar": ledger,
+        "sozler_ve_izler": store.deeds.own(scene, seat),
         "oturum_arasi": downtime,
         "mesajlarim": messages,
         "kisisel_hafiza": private_memory,
@@ -323,7 +324,7 @@ def delete_seat(store, scene, seat, *, lobby, surveys=None, room=None, campaign=
     ada çevrilir (bkz. ``CharacterMemory.retire_seat``), kayıt silinmez."""
     if seat == "dm":
         raise DeleteRefused("DM oyuncu verisi silemez.", 403)
-    if store.rules.fight_running(scene):
+    if store.rules.fight_running(scene, seat):
         raise DeleteRefused("Savaş sürerken verin silinemez. Savaş bitince yeniden dene.")
     backup = make_backup(store, backup_dir)
     # Yalnız bu koltuğa görünen hafıza, takma ada taşınmadan önce silinir.
@@ -348,6 +349,8 @@ def delete_seat(store, scene, seat, *, lobby, surveys=None, room=None, campaign=
             db.execute("UPDATE table_messages SET text=? WHERE scope=? AND author=?", (REMOVED_TEXT, scope, seat))
     store.rules.forget_character(scene, seat)
     alias = lobby.forget(seat)  # hook/secret/bond/lines/veils silinir; kararlar ve hafıza takma ada taşınır
+    if alias is not None:
+        store.vision.retire(scene, seat, alias, erase=True)
     if campaign is not None:
         campaign.forget_player(seat)
     removed_surveys = surveys.forget(room=room, seat=seat) if surveys is not None and room is not None else 0

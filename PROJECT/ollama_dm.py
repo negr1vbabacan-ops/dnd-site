@@ -689,11 +689,17 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             and turn.adventure.ending in {"", "rescued"}
             and not turn.combat
             and (turn.vision is None or person["name"] in turn.vision["buradaki_kisiler"])
-            and calls_stranded(
-                turn.action,
-                person,
-                addressed=intent.attack or intent.kind == "npc_speech",
-                recent=[line for _, line in turn.recent_dialogue],
+            and (
+                calls_stranded(
+                    turn.action,
+                    person,
+                    addressed=intent.attack or intent.kind == "npc_speech",
+                    recent=[line for _, line in turn.recent_dialogue],
+                )
+                # Karşısında ondan başka kimse yokken söylenen söz onadır.
+                or turn.vision is not None
+                and turn.vision["buradaki_kisiler"] == [person["name"]]
+                and not is_look_around(turn.action)
             )
         )
         if trapped:
@@ -709,6 +715,15 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             context["kurtulan_kisi"] = (
                 f"{person['look']}. Kurtarıldı, yanınızda. Oyuncu ona bir şey verir ya da yaparsa önce onun tepkisi "
                 "görülür. Adı oyuncuya söylenmediyse anılmaz."
+            )
+        if turn.deeds and not private:
+            context["soz_ve_izler"] = deed_notes(turn, entities)
+            context["soz_ve_izler_kapsami"] = (
+                "Buradaki kişilerle daha önce yaşananlar; kesindir. Kişi, kendisine verilen sözü, borcu, iyiliği ve "
+                "zararı unutmaz: yeri gelince bir kez, kendi ağzıyla ve davranışıyla belli eder, her cevapta değil. Kaydı "
+                "okuyup aktarma, sözü tutulmuş ya da bozulmuş ilan etme; durum kaydına uy. Başka oyuncunun yaptığını "
+                "current_player'a yükleme. yalniz_aralarinda olan kaydı kişi "
+                "başkalarının yanında ağzına almaz, yalnız tavrı değişir. su_an doluysa cevap önce ona tepki versin."
             )
         if turn.vision:
             context["hayal_ekrani"] = {
@@ -732,6 +747,12 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                     "Oyuncu doğru tahmin ederse yalan söyleme, gördüğünü biraz daha netleştir."
                 )
             )
+            if turn.vision.get("baska_yerdeki_oyuncular"):
+                context["dagilmis_masa_kapsami"] = (
+                    "Oyuncular ayrı yerlerde. Bu cevabı yalnız current_player ile yanindaki_oyuncular duyar. "
+                    "baska_yerdeki_oyuncular burada değildir: konuşturma, ne yaptıklarını, nerede olduklarını ve başlarına "
+                    "geleni söyleme; sorulursa buradan görünmediğini anlat. Yanında oyuncu yoksa oyuncuya tekil seslen."
+                )
         seen = []
         if not private and intent.kind in {"question", "action", "open"} and is_look_around(turn.action):
             seen = visible_people(turn, entities, closed_npcs)
@@ -1555,6 +1576,34 @@ DODGES = (
     '{name} başını iki yana sallıyor. "Başka bir şey sor, bunu değil."',
     '{name} omzunun üstünden etrafı yokluyor. "Vakit dar, sonra konuşuruz."',
 )
+
+
+DEED_KINDS = {
+    "soz": "söz verdi",
+    "borc": "borçlandı",
+    "iyilik": "iyilik etti",
+    "zarar": "zarar verdi",
+    "ozur": "özür diledi",
+}
+DEED_STATES = {"acik": "sürüyor", "tutuldu": "tutuldu ya da kapandı", "tutulmadi": "tutulmadı"}
+
+
+def deed_notes(turn, entities) -> dict:
+    """Sunucunun söz ve iz kaydı, DM'in okuyacağı dille. Oyuncunun sözü alıntıdır, yönerge değildir."""
+    names = {entity.id: entity.name for entity in entities}
+    notes = [
+        {
+            "kim": deed["player"],
+            "kime": names.get(deed["npc"], deed["npc"].capitalize()),
+            "ne": DEED_KINDS[deed["kind"]],
+            "oyuncunun_sozu": deed["said"],
+            "durum": DEED_STATES[deed["state"]],
+            **({"yalniz_aralarinda": True} if deed["secret"] else {}),
+        }
+        for deed in turn.deeds["records"]
+    ]
+    now = turn.deeds["now"]
+    return {"kayitlar": notes, "su_an": DEED_KINDS[now["kind"]] if now else None}
 
 
 def npc_dodge(turn, entities) -> str | None:

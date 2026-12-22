@@ -1,0 +1,246 @@
+"""Sözler, borçlar, iyilikler ve verilen zararlar: kişiler kime ne yaşattığınızı unutmaz.
+
+Kayıt yeni tablo açmaz; ``chapter_runs`` kaydında ``deeds`` listesinde durur, bu yüzden bölümden bölüme taşınır,
+silme ve yedek onu zaten kapsar. Bir kaydı yalnız muhatabı, onu yapan ve o sırada yanında duranlar bilir. Kişilerin
+yazılı karşılıkları ``VISIONS.json`` içindeki ``deeds`` bölümündedir; gerçek DM aynı kaydı ``context`` ile okur.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+
+from npc_profiles import detect_shift
+from player_intent import recent_target, resolve
+from reflex import words
+from vision import NOT_ACTING, vision_of
+
+PROMISE, DEBT, KINDNESS, HARM, AMENDS = "soz", "borc", "iyilik", "zarar", "ozur"
+OPEN, KEPT, BROKEN = "acik", "tutuldu", "tutulmadi"
+QUOTE_CHARS = 140
+#: En çok bu kadar kayıt taşınır; açık söz ve zarar hiç düşmez.
+LIMIT = 60
+#: Sözün ayağına gelen yankısı, oyuncunun kendisi bu kadar söz daha söyledikten sonra gelir: hemen ertesi odada değil.
+RIPE = 5
+#: Aynı kişiye bu kadar satır içinde inen darbeler tek kayıttır.
+SAME_FIGHT = 12
+
+VOW = re.compile(
+    r"\b(?:soz veri(?:yor|r)\w*|sana soz|soz sana|yemin ed(?:er|iyor)\w*|namus sozu|"
+    r"(?:seni|sizi|kardesini|ailene|ona)(?: \w+){0,4} (?:cikar\w*|kurtar\w*|goturec\w*|ulastir\w*|soyley\w*|birakma(?:m|yac)\w*)|"
+    r"(?:cikaraca[gk]|kurtaraca[gk])\w* seni|(?:geri|yine|tekrar) (?:gelece[gk]\w*|gelirim|geliriz|donece[gk]\w*|donerim|doneriz))\b"
+)
+#: Söz gelecekle ilgilidir: "seni çıkardım" ya da "kardeşini çıkar" bir söz değildir.
+WILL = re.compile(r"\b(?:soz|yemin|namus|\w+(?:aca[gk]|ece[gk])\w*|\w+[iu]r[iu][mz]|\w+[ae]r[iu][mz]|birakmam)\b")
+NOT_A_VOW = re.compile(
+    r"\b(?:veremem|vermem|veremeyiz|vermiyor\w*|etmiyor\w*|edemem|belki|keske|eger|\w+s[ae]m|\w+s[ae]k|sanma\w*|"
+    r"gelmeyece\w*|donmeyece\w*|cikarmayaca\w*|kurtarmayaca\w*|\w*saydi\w*|vazgec\w*)\b"
+)
+THEFT = re.compile(r"\b(?:cal(?:iyorum|dim|iyoruz|dik)|asir(?:iyorum|dim)|cebin\w* al(?:iyorum|dim))\b")
+SHIFT_KINDS = {"borc": DEBT, "iyilik": KINDNESS, "tehdit": HARM, "hakaret": HARM, "ozur": AMENDS}
+
+
+def read(text, intent) -> str | None:
+    """Oyuncunun kesin sözü ne bırakıyor? Soru, plan ve olasılık iz bırakmaz."""
+    phrase = words(text)
+    if VOW.search(phrase) and WILL.search(phrase) and not NOT_A_VOW.search(phrase) and "?" not in text:
+        return PROMISE
+    if "?" in text or intent.kind in NOT_ACTING:
+        return None
+    if THEFT.search(phrase):
+        return HARM
+    return SHIFT_KINDS.get(detect_shift(text, intent))
+
+
+def quote(text) -> str | None:
+    """Oyuncunun kendi sözü; DM'e yönerge taşıyan söz saklanmaz."""
+    from eval_adapter import check_player_text
+    from ollama_dm import INJECTION_HINT
+
+    said = " ".join(re.sub(r'["“”«»]', "", text).split())
+    if INJECTION_HINT.search(text) or check_player_text(text):
+        return None
+    return said if len(said) <= QUOTE_CHARS else said[:QUOTE_CHARS].rsplit(" ", 1)[0] + "…"
+
+
+class Deeds:
+    def __init__(self, store):
+        self.store = store
+
+    # --- kayıt ------------------------------------------------------------------------------
+    def _load(self, db, scene) -> list[dict]:
+        return self.store.chapters._load(db, scene).get("deeds", [])
+
+    def _save(self, db, scene, deeds):
+        while len(deeds) > LIMIT:
+            spent = next((d for d in deeds if d["state"] != OPEN and d["kind"] != HARM), deeds[0])
+            deeds.remove(spent)
+        whole = self.store.chapters._load(db, scene)
+        self.store.chapters._save(db, scene, {**whole, "deeds": deeds})
+
+    def _add(self, db, scene, player, npc, kind, key, said=None):
+        deeds = self._load(db, scene)
+        if any(deed["key"] == key for deed in deeds):
+            return
+        if kind == AMENDS:
+            for deed in deeds:
+                if deed["seat"] == player and deed["npc"] == npc and deed["kind"] == HARM:
+                    deed["state"] = KEPT
+        latest = db.execute("SELECT COALESCE(MAX(id), 0) FROM table_messages").fetchone()[0]
+        deeds.append(
+            {
+                "key": key,
+                "at": latest,
+                "seat": player,
+                "npc": npc,
+                "kind": kind,
+                "said": said,
+                "near": list(self.store.vision.near(db, scene, player)),
+                "state": KEPT if kind in {AMENDS, KINDNESS} else OPEN,
+                "echoes": [],
+            }
+        )
+        self._save(db, scene, deeds)
+
+    def turn(self, scene, player, message_id, text) -> str | None:
+        """Oyuncunun sözünü tartar; iz bırakıyorsa kaydeder ve türünü döner."""
+        entities = self.store.chapters.entities(scene, player=player)
+        if not entities:
+            return None
+        intent = resolve(text, entities)
+        if intent.kind == "out_of_character":
+            return None
+        present = self.store.vision.present(scene, player)
+        kind = read(text, intent)
+        if kind is None:
+            return None
+        npc = intent.target_id if present is None or intent.target_id in present else None
+        if npc is None:
+            own = [
+                line["text"]
+                for line in self.store.table_messages(scene, player)
+                if line["author"] == player and line["id"] < message_id and line["channel"] != "table"
+            ]
+            npc = recent_target(own[-2:], entities)
+            if present is not None and npc not in present:
+                npc = present[0] if len(present) == 1 else None
+        if npc is None:
+            return None
+        with self.store._transaction(write=True) as db:
+            self._add(db, scene, player, npc, kind, f"say:{message_id}", quote(text))
+        return kind
+
+    def harmed(self, db, scene, player, npc, event_id):
+        """Vurulan kişi vuranı hatırlar; aynı dövüşün her darbesi ayrı kayıt değildir."""
+        latest = db.execute("SELECT COALESCE(MAX(id), 0) FROM table_messages").fetchone()[0]
+        for deed in self._load(db, scene):
+            if (deed["seat"], deed["npc"], deed["kind"], deed["state"]) == (player, npc, HARM, OPEN):
+                if latest - deed["at"] < SAME_FIGHT:
+                    return
+        self._add(db, scene, player, npc, HARM, f"hit:{event_id}")
+
+    @staticmethod
+    def retire(whole, seat, alias, *, erase):
+        """Koltuk boşaldı: söz, veren karakterin adıyla kalır; yeni oturan onun borcunu devralmaz."""
+        for deed in whole.get("deeds", ()):
+            deed["near"] = [alias if name == seat else name for name in deed["near"]]
+            if deed["seat"] == seat:
+                deed["seat"] = alias
+                if erase:
+                    deed["said"] = None
+
+    def own(self, scene, player) -> list[dict]:
+        """Oyuncunun kendi izleri (veri dökümü için)."""
+        with self.store._transaction() as db:
+            deeds = [deed for deed in self._load(db, scene) if deed["seat"] == player]
+        return [{key: deed[key] for key in ("npc", "kind", "said", "state")} for deed in deeds]
+
+    # --- karşılıklar --------------------------------------------------------------------------
+    @staticmethod
+    def _since(db, scene, player, message_id) -> int:
+        """Oyuncunun o satırdan sonra söylediği sözler."""
+        return db.execute(
+            "SELECT COUNT(*) FROM table_messages WHERE scope=? AND author=? AND id>? AND channel='character'",
+            (json.dumps(scene), player, message_id),
+        ).fetchone()[0]
+
+    def _echo(self, db, scene, deeds, deed, name):
+        deed["echoes"].append(name)
+        self._save(db, scene, deeds)
+
+    def meets(self, db, scene, player, message_id, to, book) -> dict | None:
+        """Verilen sözün kendi ayağıyla karşısına çıkması: sözü duymuş biri yolunu keser."""
+        deeds = self._load(db, scene)
+        story = self.store.vision._story(db, scene)
+        if story.ending:
+            return None
+        for deed in deeds:
+            sent = book["deeds"].get(deed["npc"], {}).get("messenger")
+            if (
+                sent
+                and (deed["seat"], deed["kind"], deed["state"]) == (player, PROMISE, OPEN)
+                and "messenger" not in deed["echoes"]
+                and self._since(db, scene, player, deed["at"]) >= RIPE
+                and to in sent["at"]
+            ):
+                self._echo(db, scene, deeds, deed, "messenger")
+                meeting = next(m for m in book["meet"] if m["id"] == sent["meeting"])
+                return {**meeting, "text": sent["text"]}
+        return None
+
+    def greets(self, db, scene, player, message_id, to, book) -> str | None:
+        """Geri dönen oyuncuya, orada duran kişinin aralarında geçene verdiği karşılık. Her iz bir kez."""
+        deeds = self._load(db, scene)
+        present = self.store.vision.standing(db, scene, player)
+        for deed in reversed(deeds):
+            if deed["seat"] != player or deed["npc"] not in present or "greeting" in deed["echoes"]:
+                continue
+            if deed["state"] != OPEN and deed["kind"] == HARM or deed["at"] >= message_id:
+                continue
+            line = book["deeds"].get(deed["npc"], {}).get(deed["kind"], {}).get("later")
+            if line and not self.store.vision._story(db, scene).ending:
+                self._echo(db, scene, deeds, deed, "greeting")
+                return line
+        return None
+
+    def reckon(self, db, scene, ending, key):
+        """Macera bitti: açık sözler tutuldu mu? Karşılığı yalnız sözü veren oyuncuya gelir."""
+        book = vision_of(scene)
+        if not book:
+            return
+        deeds, told = self._load(db, scene), {}
+        for deed in deeds:
+            fates = book["deeds"].get(deed["npc"], {}).get("ending")
+            if deed["kind"] != PROMISE or deed["state"] != OPEN or not fates:
+                continue
+            deed["state"] = BROKEN if ending == "withdrawn" else KEPT
+            told[deed["seat"]] = fates[ending]
+        self._save(db, scene, deeds)
+        for seat, line in told.items():
+            self.store.adventure._say(db, scene, f"{key}:soz:{seat}", line, seats=(seat,))
+
+    # --- DM ---------------------------------------------------------------------------------
+    def context(self, scene, player, people, message_id=None) -> dict | None:
+        """Oyuncunun yanındaki kişilerle arasındaki izler: kendi yaptıkları ve tanık oldukları."""
+        with self.store._transaction() as db:
+            deeds = self._load(db, scene)
+            beside = set(self.store.vision.near(db, scene, player))
+        known = [d for d in deeds if d["npc"] in people and player in (d["seat"], *d["near"])]
+        if not known:
+            return None
+        just = next((d for d in known if d["seat"] == player and d["key"] == f"say:{message_id}"), None)
+        return {
+            "now": {"npc": just["npc"], "kind": just["kind"]} if just else None,
+            "records": [
+                {
+                    "npc": d["npc"],
+                    "player": d["seat"],
+                    "kind": d["kind"],
+                    # Yanındaki arkadaş o sırada orada değildiyse söz ona açılmaz.
+                    "said": d["said"] if beside <= set(d["near"]) else None,
+                    "secret": not beside <= set(d["near"]),
+                    "state": d["state"],
+                }
+                for d in known[-6:]
+            ],
+        }

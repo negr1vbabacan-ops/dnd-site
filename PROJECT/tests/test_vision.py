@@ -48,8 +48,8 @@ class Table:
             assert answer.status_code == 200, answer.text
         return self.last()
 
-    def last(self):
-        return [m["text"] for m in self.view()["messages"] if m["author"] == "dm"][-1]
+    def last(self, seat="onur"):
+        return [m["text"] for m in self.view(seat)["messages"] if m["author"] == "dm"][-1]
 
     @property
     def place(self):
@@ -140,7 +140,7 @@ def look(table, seat="onur", said="Etrafıma bakıyorum."):
     table.say(said, seat=seat)
     count = table.count = table.count + 1
     table.seats[seat].post("/api/scenes/alley/rules/check", json={"request_key": f"c{count}"}).raise_for_status()
-    return table.last()
+    return table.last(seat)
 
 
 @pytest.mark.parametrize(("die", "seen"), [(1, 2), (7, 2), (12, 3), (17, 4), (20, 5)])
@@ -160,10 +160,14 @@ def test_the_die_decides_how_much_is_seen(tmp_path, die, seen):
 def test_the_same_eyes_do_not_roll_twice_but_a_friend_may(tmp_path):
     table = Table(tmp_path, dice=[2, 20])
     look(table)
-    assert table.say("Etrafıma bakıyorum.").startswith(tuple(BOOK["nothing"]))
+    left = [d["hint"] for d in PLACES["avlu"]["details"]] + [thing["text"] for thing in PLACES["avlu"]["things"]]
+    again = [table.say("Etrafıma bakıyorum.") for _ in range(6)]
+    assert set(again) <= {*left, *BOOK["nothing"]} and len(set(again)) == 6  # her bakış başka bir şey
     assert not table.view()["rules"].get("check")
     assert all(item["know"] in look(table, seat="guest") for item in PLACES["avlu"]["details"][:1])
-    assert {d["label"] for d in PLACES["avlu"]["details"]} <= {s["text"] for s in table.view()["vision"]["sees"]}
+    labels = {d["label"] for d in PLACES["avlu"]["details"]}
+    assert labels <= {s["text"] for s in table.view("guest")["vision"]["sees"]}
+    assert not labels <= {s["text"] for s in table.view()["vision"]["sees"]}  # gören yalnız odur
 
 
 def test_following_a_trace_opens_it_without_a_die(tmp_path):
@@ -206,7 +210,7 @@ def test_the_screen_never_lists_tasks_or_moves(table):
     screen = table.view()["vision"]
     assert screen.keys() == {
         *("place", "name", "art", "air", "focus", "fires", "light", "visit", "off", "door"),
-        *("ways", "people", "hears", "sees", "meeting"),
+        *("ways", "people", "hears", "sees", "meeting", "beside"),
     }
     assert all("say" not in way and "to" not in way for way in screen["ways"])  # yazı bilgidir, düğme değildir
     assert {way["label"] for way in screen["ways"]} == {"Işıklı kapı", "Taş basamaklar"}
@@ -215,23 +219,28 @@ def test_the_screen_never_lists_tasks_or_moves(table):
 # ------------------------------------------------------------------ gezmek
 
 
-def test_the_table_walks_together(table):
-    assert table.say("Taş basamaklardan sura çıkıyorum.", seat="guest") == PLACES["sur"]["arrive"]
-    assert table.view("onur")["vision"]["art"] == table.view("guest")["vision"]["art"] == "kale-sur"
-    assert [person["name"] for person in table.view()["vision"]["people"]] == ["Ansel"]
+def test_a_player_walks_alone_and_we_takes_the_silent_along(table):
+    table.say("Taş basamaklardan sura çıkıyorum.", seat="guest")
+    assert table.last("guest") == PLACES["sur"]["arrive"]
+    assert (table.place, table.view("guest")["vision"]["art"]) == ("avlu", "kale-sur")
+    assert [person["name"] for person in table.view("guest")["vision"]["people"]] == ["Ansel"]
+    table.say("Avluya iniyorum.", seat="guest")
+    table.say("Salona giriyoruz.")  # guest buraya döndüğünden beri susuyor
+    assert table.view("guest")["vision"]["place"] == table.place == "salon"
 
 
 def test_people_are_only_where_they_stand(table):
-    assert BOOK["missing"] in table.say("Ansel, beni duyuyor musun?")
+    assert table.say("Ansel, beni duyuyor musun?") == f"Ansel {BOOK['missing'][0]}"
     table.say("Sura çıkıyorum.")
     assert "burada değil" not in table.say("Ansel, beni duyuyor musun?")
-    assert table.say("Tilda, kaç anahtar var?") == f"Tilda {BOOK['missing']}"
+    assert table.say("Tilda, kaç anahtar var?") == f"Tilda {BOOK['missing'][1]}"
 
 
-def test_an_unseen_place_is_not_walked_into(table):
-    table.say("Zindana gidiyorum.")
-    assert table.place == "avlu"
-    table.say(*TO_CELL, "Avluya dönüyorum.")
+def test_a_far_place_is_walked_to_one_door_at_a_time(table):
+    assert table.say("Zindana gidiyorum.") == PLACES["salon"]["arrive"]  # aradaki odalar atlanmaz
+    table.say("Zindana gidiyorum.", "Zindana gidiyorum.")
+    assert table.place == "zindan"
+    table.say("Avluya dönüyorum.")
     assert table.place == "avlu"  # yolu artık biliyor
     assert table.say("Zindana gidiyorum.") == PLACES["zindan"]["again"]
 
@@ -414,7 +423,7 @@ def test_any_place_can_be_reached_from_off_the_path(table):
 
 def test_nobody_from_the_castle_answers_off_the_path(table):
     table.say("Kaleden çıkıp gidiyorum.")
-    assert BOOK["missing"] in table.say("Tilda, neredesin?")
+    assert table.say("Tilda, neredesin?") == f"Tilda {BOOK['missing'][0]}"
 
 
 def test_a_name_comes_after_meeting(table):
@@ -458,10 +467,14 @@ def test_a_lock_is_not_picked_from_another_room(table):
     assert "check_action" not in table.view()["adventure"]
 
 
-def test_nobody_walks_away_from_a_friends_hands(tmp_path):
+def test_a_friends_open_roll_holds_nobody(tmp_path):
     table = Table(tmp_path)
+    for line in TO_CELL:
+        table.say(line, seat="guest")
     table.say(*TO_CELL, "Kilidi açmaya çalışıyorum.")
-    assert "eli hâlâ işte" in table.say("Merdivene dönüyorum.", seat="guest") and table.place == "zindan"
+    table.say("Merdivene dönüyorum.", seat="guest")
+    assert table.view("guest")["vision"]["place"] == "merdiven" and table.place == "zindan"
+    assert "check_action" in table.view()["adventure"]
     table.say("Merdivene dönüyorum.")
     assert table.place == "merdiven" and "check_action" not in table.view()["adventure"]
 

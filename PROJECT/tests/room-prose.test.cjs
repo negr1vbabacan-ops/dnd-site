@@ -16,6 +16,8 @@ const prose = window.roomProse;
 test("satır sonları paragraf olur, uzun tek parça cümle sınırında bölünür", () => {
   assert.deepEqual([...prose.paragraphs("Bir.\n\nİki.\nÜç.")], ["Bir.", "İki.", "Üç."]);
   const long = Array.from({length: 24}, (_, i) => "Rüzgâr kapıyı " + i + ". kez yokladı.").join(" ");
+  const speech = "“" + "Altmış bir kişi saydım. ".repeat(20) + "Baştan sayacağım.”";
+  assert.equal(prose.paragraphs(speech).length, 1);
   const parts = prose.paragraphs(long);
   assert.ok(parts.length >= 3);
   assert.ok(parts.every(part => part.length <= 330));

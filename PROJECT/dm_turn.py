@@ -108,6 +108,8 @@ class TurnContext:
     recap: tuple[str, ...] = ()
     #: Hayal gücü ekranındaki yer: görülen, duyulan, oradaki kişiler (vision.Vision.context).
     vision: dict | None = None
+    #: Yanındaki kişilerle arasındaki sözler, borçlar ve zararlar (deeds.Deeds.context).
+    deeds: dict | None = None
 
     def entities(self, *, similar_name_fixture=False):
         entities = scene_entities(
@@ -204,6 +206,12 @@ def ooc_notes_for(history, player) -> tuple[str, ...]:
     return tuple(note[:300] for note in notes[-3:])
 
 
+def _present(store, scene, player, people) -> set[str]:
+    """Oyuncunun yanındaki kişiler. Kartsız mahsur kişi yalnız hayal gücü ekranında yazar."""
+    seen = store.vision.present(scene, player)
+    return {entity.id for entity in people} if seen is None else set(seen)
+
+
 def build_turn(
     store: GameStore,
     scene: Scene,
@@ -221,8 +229,10 @@ def build_turn(
     history = store.table_messages(scene, player)
     health = store.combat_status(scene, player)
     adventure, _ = store.adventure.snapshot(scene)
-    audience = store.scene_audience(scene, player)
-    stage = store.chapters.stage(scene, audience)
+    store.scene_audience(scene, player)  # erişim denetimi
+    # Yalnız yan yana duranlar aynı şeyi görür; başka yerdeki arkadaşın yaşadığı bu tura girmez.
+    audience = store.vision.company(scene, player)
+    stage = store.chapters.stage(scene, audience, player)
     visitor = visitor_for(scene) if adventure is not None and not stage.there else None
     entities = stage.place(scene_entities(scene, state["hp"] == 0, visitors=stage.guests))
     channel_lines = [entry for entry in history if entry["id"] != current_message_id]
@@ -312,7 +322,7 @@ def build_turn(
                 "moods": moods(cast, events, lambda npc: card_id(scene, npc)),
             }
             table_events = {}
-            for other in audience:
+            for other in store.scene_seats(scene):
                 if other != player:
                     for npc, seen in store.memory.relationship_context(scene, tuple(cast), other, audience).items():
                         table_events.setdefault(npc, []).extend({"player": other, **event} for event in seen[-2:])
@@ -349,7 +359,7 @@ def build_turn(
             if sheet.get(key) is not None:
                 player_character[key] = sheet[key]
     character_memory = store.characters.dm_context(scene, player, audience, tuple(speakers)) or None
-    pending = store.rules.pending_check(scene) if scene.scene_id == "alley" else None
+    pending = store.rules.pending_check(scene, player) if scene.scene_id == "alley" else None
     pending_check = (
         {"label": pending.get("label") or pending["ability"], "origin": pending.get("auto") or "dm"}
         if pending and pending["player"] == player
@@ -369,7 +379,7 @@ def build_turn(
         recent_dialogue=dialogue[-RECENT_WINDOW:],
         earlier_dialogue=earlier_dialogue(dialogue[:-RECENT_WINDOW], query),
         heard=tuple(text for author, text in dialogue if author == "dm")[-40:],
-        happened=tuple(facts(store, scene)[1:]) if adventure is not None else (),
+        happened=tuple(facts(store, scene, player)[1:]) if adventure is not None else (),
         fallen_npcs=fallen,
         known_fallen_npcs=tuple(sorted(known)),
         memories=tuple(memories),
@@ -385,9 +395,12 @@ def build_turn(
         inner_voice=tuple(item["text"] for item in heard_by(store, scene, player, history))
         if scene.scene_id == "alley"
         else (),
+        deeds=store.deeds.context(scene, player, _present(store, scene, player, people), current_message_id)
+        if adventure is not None
+        else None,
         visitor=visitor,
         stage=stage,
-        vision=store.vision.context(scene) if scene.scene_id == "alley" else None,
+        vision=store.vision.context(scene, player) if scene.scene_id == "alley" else None,
         world_minute=store.world.minute(scene) if adventure is not None else None,
         combat=rules.get("combat", False),
         foe=rules["foe"] if rules.get("combat") else None,

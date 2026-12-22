@@ -19,6 +19,7 @@ from chapters import Chapters
 from character_memory import CharacterMemory
 from character_memory import migrate as migrate_character_memory
 from d20_odds import AttackOdds, attack_hits, attack_odds
+from deeds import Deeds
 from dice import crypto, seeded
 from goods import Goods
 from memory_store import SCHEMA as MEMORY_SCHEMA
@@ -70,6 +71,8 @@ class GameStore:
         self.captives = Captives(self)
         self.chapters = Chapters(self)
         self.vision = Vision(self)
+        self.deeds = Deeds(self)
+        self.adventure.vision, self.adventure.deeds = self.vision, self.deeds
         self.adventure.downed = self.world.downed = self.captives.down
         with closing(self._connect()) as db:
             db.executescript("""
@@ -226,12 +229,13 @@ class GameStore:
             if audience is None or set(audience) <= set(json.loads(death["visible_to"]))
         }
 
-    def _out(self, db, scene, audience=None) -> set[str]:
-        """Who cannot act here and now: the dead, the unconscious and whoever stayed behind."""
+    def _out(self, db, scene, audience=None, player=None) -> set[str]:
+        """Who cannot act here and now: the dead, the unconscious and whoever stayed behind.
+        ``player``: here is where this player stands; without one, wherever any player stands."""
         return (
             self._visible_deaths(db, scene, audience)
             | self.captives.down(db, scene, audience)
-            | self.chapters.absent(db, scene)
+            | self.chapters.absent(db, scene, player)
         )
 
     def _gone(self, db, scene, target_id) -> bool:
@@ -240,7 +244,8 @@ class GameStore:
     def _load_combat_target(self, db, scene, scene_row, target_id, audience=None):
         # A death recorded in a private scene must not zero the target for a viewer
         # who never saw that scene's outcome.
-        dead = target_id in self._out(db, scene, audience)
+        player = audience[0] if audience and len(audience) == 1 else None
+        dead = target_id in self._out(db, scene, audience, player)
         target = self._combat_profile(db, scene, scene_row, target_id)
         return dict(target) | {"hp": 0} if dead else target
 
@@ -501,7 +506,7 @@ class GameStore:
             if previous is not None:
                 return json.loads(previous["payload"])
             held = self.captives.rows(db, scene).get(target_id)
-            if not held or not (held["down"] or held["bound"]) or target_id in self.chapters.absent(db, scene):
+            if not held or not (held["down"] or held["bound"]) or target_id in self.chapters.absent(db, scene, player):
                 raise ValueError("Bu kişi savunmasız değil.")
             target = self._combat_profile(db, scene, row, target_id)
             return self._commit_npc_strike(
@@ -526,7 +531,7 @@ class GameStore:
             "sequence": sequence,
             "actor": player,
             "target_id": target_id,
-            "visible_to_players": json.loads(row["visible_to"]),
+            "visible_to_players": sorted(self.vision.near(db, scene, player)),
             "roll": roll,
             "hit": hit,
             "critical": roll == 20,
@@ -564,6 +569,7 @@ class GameStore:
                 audience=tuple(event["visible_to_players"]),
                 database=db,
             )
+            self.deeds.harmed(db, scene, player, target_id, event["event_id"])
         self.adventure.combat(db, scene, event["event_id"])
         return event
 
@@ -573,12 +579,14 @@ class GameStore:
         scope = json.dumps(scene)
         with self._transaction() as db:
             row = self._load_scene(db, scope, player)
-            events = db.execute("SELECT payload FROM mutations WHERE scope = ? ORDER BY sequence", (scope,))
+            rows = db.execute("SELECT payload FROM mutations WHERE scope = ? ORDER BY sequence", (scope,))
+            events = [json.loads(event["payload"]) for event in rows]
             hp = 0 if self._primary_target(scene) in self.captives.down(db, scene, (player,)) else row["hp"]
             return {
                 "hp": hp,
                 "can_attack": self._holds_turn(row, player) and hp > 0,
-                "events": [json.loads(event["payload"]) for event in events],
+                # A blow struck in another part of the castle is not on this player's screen.
+                "events": [event for event in events if player in event.get("visible_to_players", (player,))],
             }
 
     def combat_status(self, scene: Scene, player: str, *, audience=None) -> dict[str, int]:
@@ -595,7 +603,7 @@ class GameStore:
             if primary is not None:
                 health[primary] = row["hp"]
             # Canon by default; a caller passing an audience only sees its own deaths.
-            for target_id in self._out(db, scene, audience):
+            for target_id in self._out(db, scene, audience, player):
                 if target_id in health:
                     health[target_id] = 0
             return health
@@ -610,7 +618,11 @@ class GameStore:
         revoke_attack: bool = False,
         channel: str = "character",
         manual=None,
+        near: str | None = None,
+        private: bool = False,
     ) -> dict:
+        """``near``: a DM line only the people beside this player hear; ``private``: only the player.
+        A player's own in-fiction line is always heard by whoever stands beside them."""
         if channel not in {"character", "table"}:
             raise ValueError("Unknown table channel")
         scope = json.dumps(scene)
@@ -632,6 +644,9 @@ class GameStore:
             ).fetchone()
             if row["text"] != text:
                 raise ValueError("Request key already used for a different message")
+            speaker = near if author == "dm" else author
+            if inserted.rowcount == 1 and channel == "character" and speaker:
+                self._heard(db, scene, row["id"], speaker, private=private)
             if manual and inserted.rowcount == 1 and author == "dm" and channel == "character":
                 manual(db, scene, text)
             if revoke_attack and inserted.rowcount == 1:
@@ -640,14 +655,23 @@ class GameStore:
             message = dict(row)
         return message
 
+    def _heard(self, db, scene, message_id, player, *, private=False):
+        """Records who was close enough to hear a line; nothing is written while the table is together."""
+        near = self.vision.near(db, scene, player)
+        self.vision.overhear(db, scene, message_id, (player,) if private else near, own=private and len(near) > 1)
+
+    def _lines(self, db, scene, viewer) -> list[dict]:
+        unheard = self.vision.unheard(db, scene, viewer)
+        rows = db.execute(
+            "SELECT id, author, text, channel FROM table_messages WHERE scope = ? ORDER BY id", (json.dumps(scene),)
+        )
+        return [dict(row) for row in rows if row["id"] not in unheard]
+
     def table_messages(self, scene: Scene, viewer: str) -> list[dict]:
-        scope = json.dumps(scene)
+        """What this viewer heard: lines spoken elsewhere in the castle are not in the list."""
         with self._transaction() as db:
-            self._load_scene(db, scope, None if viewer == "dm" else viewer)
-            rows = db.execute(
-                "SELECT id, author, text, channel FROM table_messages WHERE scope = ? ORDER BY id", (scope,)
-            )
-            return [dict(row) for row in rows]
+            self._load_scene(db, json.dumps(scene), None if viewer == "dm" else viewer)
+            return self._lines(db, scene, viewer)
 
     def narration_text(self, scene: Scene, viewer: str, message_id: int) -> str | None:
         scope = json.dumps(scene)
@@ -659,7 +683,7 @@ class GameStore:
             row = db.execute(
                 "SELECT text FROM table_messages WHERE scope=? AND author='dm' AND id=?", (scope, message_id)
             ).fetchone()
-            return row["text"] if row else None
+            return row["text"] if row and message_id not in self.vision.unheard(db, scene, viewer) else None
 
     def attack_approved(self, scene: Scene, player: str) -> bool:
         with self._transaction() as db:
@@ -689,7 +713,9 @@ class GameStore:
         adventure_move=None,
         *,
         adjudicate=None,
+        private=False,
     ):
+        """``private``: only the acting player hears the answer (what they alone saw or listened to)."""
         scope = json.dumps(scene)
         with self._transaction(write=True) as db:
             row = self._load_scene(db, scope, player)
@@ -703,6 +729,7 @@ class GameStore:
             )
             if entry.rowcount != 1:
                 return
+            self._heard(db, scene, entry.lastrowid, player, private=private)
             latest = db.execute(
                 "SELECT MAX(id) FROM table_messages WHERE scope = ? AND author = ?", (scope, player)
             ).fetchone()[0]

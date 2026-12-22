@@ -1137,7 +1137,7 @@ details[open] > .panel-content { background: var(--corners), rgba(13, 11, 10, .9
    Lobi ile karakter oluşturma ayrı ekranlardır. Kaydırma body sınıflarıyla açılır,
    :has() desteği olmayan tarayıcıda da lobi ve sihirbaz kayar. */
 body.in-lobby #table { display: block; overflow-y: auto; padding: clamp(14px, 3vw, 40px) clamp(14px, 4vw, 56px); }
-body.in-lobby #table :is(.hud-top, .hud-stage, .hud-bottom, .hud-drawer) { display: none; }
+body.in-lobby #table :is(.hud-top, .hud-stage, .hud-bottom, .hud-drawer, .vision-field) { display: none; }
 body.creating #table { overflow: hidden; }
 body.creating #table > :not(#creator):not(.drawer-switch) { visibility: hidden; }
 

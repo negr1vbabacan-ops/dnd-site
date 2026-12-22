@@ -341,11 +341,27 @@ function renderCharacterCreator(options) {
   offerCharacter = false;
 }
 
-function renderParty(rules) {
+/* Hayal gücü ekranında kim yanında: null, ekran yoksa ya da masa bir aradaysa. */
+function besideYou(scene) {
+  if (!scene?.vision?.beside) return null;
+  const others = (scene.rules?.party || []).filter(member => member.id !== state.player && member.present !== false);
+  return others.every(member => scene.vision.beside.includes(member.id)) ? null : scene.vision.beside;
+}
+
+/* Sözünü kimin duyacağı. */
+function hearingLine(scene) {
+  if (scene.id !== "alley") return "Bu sahne yalnız senin ve DM’nin oturumuna açık.";
+  const beside = besideYou(scene);
+  if (!beside) return "Sözünü masadaki herkes duyar.";
+  const names = scene.rules.party.filter(member => beside.includes(member.id)).map(member => member.name);
+  return names.length ? "Sözünü duyanlar: " + names.join(", ") + "." : "Burada yalnızsın. Sözünü arkadaşların duymaz.";
+}
+
+function renderParty(rules, beside = null) {
   const list = byId("party");
   byId("party-panel").hidden = !rules;
   list.hidden = !rules;
-  const snapshot = JSON.stringify([state.player, rules?.turn, rules?.party, rules?.sheet, rules?.creator, state.lobby?.mine?.character]);
+  const snapshot = JSON.stringify([state.player, rules?.turn, rules?.party, rules?.sheet, rules?.creator, state.lobby?.mine?.character, beside]);
   if (list.dataset.snapshot === snapshot) return;
   list.dataset.snapshot = snapshot;
   const party = rules?.party || [];
@@ -358,6 +374,8 @@ function renderParty(rules) {
     card.dataset.player = member.id;
     card.classList.toggle("active-turn", rules.turn === member.id);
     card.classList.toggle("waiting", member.present === false);
+    const apart = Boolean(beside) && member.present !== false && member.id !== state.player && !beside.includes(member.id);
+    card.classList.toggle("apart", apart);
     const avatar = document.createElement("span");
     avatar.className = "avatar " + (member.art || member.id);
     if (member.portrait) avatar.style.backgroundImage = "url('/art/" + member.portrait + "')";
@@ -368,7 +386,7 @@ function renderParty(rules) {
     const condition = document.createElement("small");
     condition.className = "condition";
     condition.textContent = member.present === false ? "Bekleniyor"
-      : [rules.turn === member.id ? "Sırası" : "", characterCondition(member)].filter(Boolean).join(" · ");
+      : [apart ? "Başka yerde" : "", rules.turn === member.id ? "Sırası" : "", characterCondition(member)].filter(Boolean).join(" · ");
     const health = document.createElement("progress");
     health.max = member.max_hp;
     health.dataset.tone = member.hp > member.max_hp * .6 ? "strong" : member.hp > member.max_hp * .25 ? "hurt" : "grave";
@@ -378,7 +396,13 @@ function renderParty(rules) {
     health.setAttribute("aria-label", member.name + " canı");
     const count = document.createElement("small");
     count.className = "health";
-    count.textContent = member.present === false ? "—" : member.hp + "/" + member.max_hp + " CAN";
+    count.textContent = member.present === false ? "—" : apart ? "Başka yerde" : member.hp + "/" + member.max_hp;
+    if (member.present !== false && !apart) {
+      const unit = document.createElement("span");
+      unit.className = "unit";
+      unit.textContent = " CAN";
+      count.append(unit);
+    }
     info.append(name, condition, health, count);
     card.append(avatar, info);
     return card;
@@ -802,6 +826,7 @@ function render() {
     else { byId("scene-narration").textContent = narrationText; reveal(byId("scene-narration")); }
     byId("scene-narration").dataset.raw = narrationText;
   }
+  byId("scene-narration").classList.toggle("is-own", Boolean(latestNarration?.own));
   window.roomStage?.render(scene, state.player);
   visionScreen()?.render(scene, state.player);
   renderFoe();
@@ -819,7 +844,7 @@ function render() {
   advanceWorld.disabled = !connected || busy;
   const rules = scene.rules;
   const tableRules = rules ?? state.scenes.find(item => item.id === "alley")?.rules;
-  renderParty(tableRules);
+  renderParty(tableRules, besideYou(scene));
   renderPack(tableRules);
   renderLocalTable(scene);
   renderSpeaker();
@@ -903,7 +928,7 @@ function render() {
     roomVoice.readMessages(scenePath(scene), scene.messages || [], scene.voice_floor, scene.narration_parts || 1);
   }
   byId("turn").textContent = rules?.strike ? "Saldırın hazır. Zarını at." : scene.can_attack ? "DM saldırıyı onayladı. Saldırı zarını atabilirsin."
-    : scene.id === "alley" ? "Bu sahneyi diğer oyuncu da görür." : "Bu sahne yalnız senin ve DM’nin oturumuna açık.";
+    : hearingLine(scene);
   const initiativeLine = byId("initiative-line");
   const initiative = scene.initiative;
   const narration = initiative ? initiative.speaker + " · " + initiative.message : "";

@@ -82,19 +82,23 @@
         "things": [
           {
             "stems": "darag\\w*|dar agac\\w*|ilmi\\w*|ip|ipe|kalas\\w*",
-            "text": "Bir direk, bir kiriş, kirişten sarkan ıslak bir ip. Marangoz ağırlık yerine bir kum torbası asmış; torba kendi çevresinde yavaşça dönüyor. Adam işini iyi yapıyor ve kimsenin yüzüne bakmıyor."
+            "text": "Bir direk, bir kiriş, kirişten sarkan ıslak bir ip. Marangoz ağırlık yerine bir kum torbası asmış; torba kendi çevresinde yavaşça dönüyor. Adam işini iyi yapıyor ve kimsenin yüzüne bakmıyor.",
+            "touch": "Islak tahta ayağın altında hafifçe esniyor, taşıyor. Marangoz çivileri ağzından çıkarmadan bakıyor. “Orası daha bitmedi,” diyor. Seni indirmek için kalkmıyor. Avludaki birkaç kişi başka yere bakmaya başlıyor."
           },
           {
             "stems": "cadir\\w*|siginmaci\\w*",
-            "text": "Çadırlar çuval bezinden. Birinin içinde yaşlı bir adam, dizindeki uyuyan çocuğun ayaklarını kendi şapkasıyla örtmüş. Gözleri açık. Darağacına değil, çocuğa bakıyor."
+            "text": "Çadırlar çuval bezinden. Birinin içinde yaşlı bir adam, dizindeki uyuyan çocuğun ayaklarını kendi şapkasıyla örtmüş. Gözleri açık. Darağacına değil, çocuğa bakıyor.",
+            "touch": "Bez aralanınca içeriden bir battaniye biraz çekiliyor, sana yer açıyorlar. Kimse kim olduğunu sormuyor."
           },
           {
             "stems": "marangoz\\w*|kalas cakan\\w*|calisan adam\\w*",
-            "text": "Marangoz ağzında üç çivi tutuyor. Her çividen sonra durup yağmura kulak veriyor, sanki biri ona dur diyecekmiş gibi. Kimse demiyor."
+            "text": "Marangoz ağzında üç çivi tutuyor. Her çividen sonra durup yağmura kulak veriyor, sanki biri ona dur diyecekmiş gibi. Kimse demiyor.",
+            "touch": "Marangoz çekici havada tutuyor. Sesin geldiği yere bakıyor, sonra vurmadan indiriyor. “Bitirmem gerek,” diyor. “Bitmezse yarın gündüz gözüyle yaparım. O daha kötü.”"
           },
           {
             "stems": "(?:demir |avlu )?kapi(?:ya|yi|nin)|kemer\\w*|cizik\\w*",
-            "text": "Parmaklık yere kadar inik, dişleri taştaki eski oyuklara oturmuş. Dışarıda yol var, yolun üstünde yağmur. Kemerin çizikleri eski sayımlardan kalma."
+            "text": "Parmaklık yere kadar inik, dişleri taştaki eski oyuklara oturmuş. Dışarıda yol var, yolun üstünde yağmur. Kemerin çizikleri eski sayımlardan kalma.",
+            "touch": "Demir soğuk, ağır ve kımıldamaz. Ellerinde pas ve yağmur kalıyor."
           }
         ],
         "fires": [
@@ -177,6 +181,10 @@
             "know": "Eşiğin dibindeki suya mürekkep karışmış. Buradan götürülen kişi yazı yazan biriymiş.",
             "hint": "Kapının eşiğine yakın bir su birikintisi ötekilerden daha koyu."
           }
+        ],
+        "again_more": [
+          "Avluda çadırlardan birinin ışığı sönmüş. Çekiç aynı yerde.",
+          "Avluya yeni bir su birikintisi eklenmiş. Kum torbası hâlâ ipin ucunda, bu kez duruyor."
         ]
       },
       "salon": {
@@ -244,15 +252,18 @@
         "things": [
           {
             "stems": "yatan\\w*|uyuyan\\w*|dose[gk]\\w*|siginmaci\\w*|insanlar\\w*",
-            "text": "Yan yana yatan altmış kişi. Bir ailede dört kişi iki battaniyeyi paylaşmış, en dıştaki baba üşüyor ve bunu kimseye söylemiyor. Ocağa yakın bir döşek boş: saman yeni, battaniye katlı."
+            "text": "Yan yana yatan altmış kişi. Bir ailede dört kişi iki battaniyeyi paylaşmış, en dıştaki baba üşüyor ve bunu kimseye söylemiyor. Ocağa yakın bir döşek boş: saman yeni, battaniye katlı.",
+            "touch": "Döşeklerin arasında ancak bir ayaklık yer var. Uyuyan bir adam, uyanmadan ayağını çekiyor."
           },
           {
             "stems": "ocag\\w*|ocak\\w*|kazan\\w*|corba\\w*",
-            "text": "Kazanda sudan biraz koyu bir çorba kaynıyor. Kadın dibi tutmasın diye hiç durmadan karıştırıyor. Kepçenin sapına, tutula tutula bir el izi oturmuş."
+            "text": "Kazanda sudan biraz koyu bir çorba kaynıyor. Kadın dibi tutmasın diye hiç durmadan karıştırıyor. Kepçenin sapına, tutula tutula bir el izi oturmuş.",
+            "touch": "Ocağın başında sıcak önce yüze vuruyor, sonra ellere. Islak giysilerden buğu yükseliyor. Kadın hiç sormadan bir adım yana kayıyor."
           },
           {
             "stems": "pencere\\w*",
-            "text": "Pencerelerin camı yok, birkaçına çuval gerilmiş. Gerilmeyenden doğu görünüyor: şimdilik siyah."
+            "text": "Pencerelerin camı yok, birkaçına çuval gerilmiş. Gerilmeyenden doğu görünüyor: şimdilik siyah.",
+            "touch": "Çuvalın ucu kalkınca içeri yağmur kokusu giriyor. En yakındaki uyuyan omzunu örtüyor."
           }
         ],
         "fires": [
@@ -330,6 +341,10 @@
             "know": "Yatanlardan üçü uyumuyor. Kirpiklerinin arasından alçak kapıyı izliyorlar; aşağıda kimin yattığını biliyorlar.",
             "hint": "Alçak kapı her kapandığında, birkaç nefes aynı anda duruyor."
           }
+        ],
+        "again_more": [
+          "Salonda uyuyanlardan biri doğrulmuş, sırtı duvarda. Kadın ona da bir kâse uzatıyor.",
+          "Ocağa bir odun atılmış. Alçak kapı bir parmak daha aralık."
         ]
       },
       "sur": {
@@ -382,15 +397,18 @@
         "things": [
           {
             "stems": "vadi\\w*|ufuk\\w*|ufka\\w*|uzag\\w*|uzak\\w*|yol(?:a|u)?",
-            "text": "Vadi siyah. Yalnız yağmurun kesildiği yerde, çok uzakta, üç baca dumanı seçiliyor. Frelle o yanda. Bu kış tüten bacalar bunlar."
+            "text": "Vadi siyah. Yalnız yağmurun kesildiği yerde, çok uzakta, üç baca dumanı seçiliyor. Frelle o yanda. Bu kış tüten bacalar bunlar.",
+            "touch": "Ses vadiye gidiyor ve geri dönmüyor."
           },
           {
             "stems": "pelerin\\w*|kilic\\w*|kin(?:i|ina)?|yuzu[gk]\\w*|zirh\\w*|sovalye\\w*|adam(?:a|i)\\w*",
-            "text": "Pelerinin kırmızısı solmuş, etekleri un beyazı bir lekeyle sertleşmiş. Kılıcın kabzası kına şeritle bağlı. Parmağında düz bir demir yüzük var; onu döndürüyor, bir kez, sonra elini taşa geri koyuyor."
+            "text": "Pelerinin kırmızısı solmuş, etekleri un beyazı bir lekeyle sertleşmiş. Kılıcın kabzası kına şeritle bağlı. Parmağında düz bir demir yüzük var; onu döndürüyor, bir kez, sonra elini taşa geri koyuyor.",
+            "touch": "Ansel geri çekilmiyor. Yalnız elinin yeri değişiyor: taştan kabzaya, sonra yine taşa. “Daha önce de denendi,” diyor."
           },
           {
             "stems": "kule\\w*",
-            "text": "Kulenin kapısı aralık, içinde tek mum yanıyor. Masada açık bir defter, defterin yanında kurumuş bir mürekkep hokkası. Kimse yok."
+            "text": "Kulenin kapısı aralık, içinde tek mum yanıyor. Masada açık bir defter, defterin yanında kurumuş bir mürekkep hokkası. Kimse yok.",
+            "touch": "Kulenin kapısı gıcırdamadan açılıyor. İçeride mürekkep ve ıslak yün kokuyor."
           }
         ],
         "fires": [
@@ -463,6 +481,10 @@
             "know": "Taşta iki avuç izi kuru kalmış: saatlerdir yerinden kımıldamamış. Darağacını görmemek için burayı seçmiş.",
             "hint": "Surun her yerinden avlu görünüyor. Yalnız onun durduğu yerden görünmüyor."
           }
+        ],
+        "again_more": [
+          "Surda rüzgâr yön değiştirmiş. Ansel yakasını kaldırmamış.",
+          "Mangalda köz azalmış, kızıllık doğuda bir parmak büyümüş. Ansel aynı taşın önünde."
         ]
       },
       "merdiven": {
@@ -534,12 +556,14 @@
           {
             "stems": "zar(?:lar)?(?:a|i|in|larin)?",
             "text": "İki kemik zar, köşeleri yenmiş. Nöbetçi her atıştan önce avucuna üflüyor. Bir, iki. Üç, bir. Yüzünü buruşturup yeniden topluyor.",
-            "if_not": "signal"
+            "if_not": "signal",
+            "touch": "Zarlar avuçta tahmin edilenden hafif. Köşeleri o kadar yenmiş ki hiçbir sayı kendinden emin durmuyor."
           },
           {
             "stems": "karalti\\w*|adam(?:a|i)|nobetci\\w*",
             "text": "Karaltı yaklaştıkça küçülüyor: uykusuz, tıraşı uzamış, miğferini yastık niyetine sırtına koymuş bir nöbetçi. Kılıcı dizinin üstünde. Belindeki halkada tek bir anahtar kancası var, boş.",
-            "if_not": "signal"
+            "if_not": "signal",
+            "touch": "Nöbetçi dizini biraz yana çekiyor. “Otur istersen,” diyor. “Basamak ikimizi taşır, ben kendimi zor.”"
           }
         ],
         "fires": [
@@ -612,6 +636,10 @@
             "know": "Duvarın dibine kömürle çizgiler çekilmiş. Biri, bu gece kapının kaç kez açıldığını saymış.",
             "hint": "Yere yakın bir yerde taşın rengi, dokununca ele geçecekmiş gibi duruyor."
           }
+        ],
+        "again_more": [
+          "Basamaklarda sizin ıslak iziniz duruyor, kurumamış.",
+          "Üç mumdan biri dibine inmiş. Merdiven bir ton daha karanlık."
         ]
       },
       "zindan": {
@@ -665,19 +693,23 @@
         "things": [
           {
             "stems": "tas(?:lar)?(?:a|i|in|lara|lari|larin)|cakil\\w*",
-            "text": "Yedi çakıl. Altısı düzgün, yedincisi kırık. Adam onları deftere sayı geçirir gibi diziyor, bozuyor, yeniden diziyor. Kırık olan her seferinde en sona kalıyor."
+            "text": "Yedi çakıl. Altısı düzgün, yedincisi kırık. Adam onları deftere sayı geçirir gibi diziyor, bozuyor, yeniden diziyor. Kırık olan her seferinde en sona kalıyor.",
+            "touch": "Parmaklıktan uzanan ele Wendel bir çakıl bırakıyor. Hafif, ılık. “O dördüncü,” diyor. “Geri alacağım.”"
           },
           {
             "stems": "kili[dt]\\w*|parmaklig\\w*|hucre kapisi\\w*",
-            "text": "Parmaklar kadar kalın demir. Kilit eski biçim, deliği geniş, dili tek. Yağlanmış: burada menteşeler ses çıkarmasın diye uğraşan biri var."
+            "text": "Parmaklar kadar kalın demir. Kilit eski biçim, deliği geniş, dili tek. Yağlanmış: burada menteşeler ses çıkarmasın diye uğraşan biri var.",
+            "touch": "Demir avuçta soğuk. Sarsınca ses çıkmıyor; yağ işini iyi yapıyor."
           },
           {
             "stems": "pencere\\w*",
-            "text": "Bir insan başının geçmeyeceği bir pencere. Buradan gökyüzü değil, yalnız avlunun taşı ve taşa inen yağmur görünüyor. Bir de iki kalın direğin dibi."
+            "text": "Bir insan başının geçmeyeceği bir pencere. Buradan gökyüzü değil, yalnız avlunun taşı ve taşa inen yağmur görünüyor. Bir de iki kalın direğin dibi.",
+            "touch": "Pencere iki el yüksekte. Parmak uçları kenara değiyor, oradan yalnız yağmur alınıyor."
           },
           {
             "stems": "fener\\w*",
-            "text": "Fitil kısalmış, camı isli. Birisi feneri adamın yazı yazabileceği kadar yakına koymuş; kâğıt vermemiş."
+            "text": "Fitil kısalmış, camı isli. Birisi feneri adamın yazı yazabileceği kadar yakına koymuş; kâğıt vermemiş.",
+            "touch": "Fener yer değiştirince gölgeler de değiştiriyor. Bir an Wendel’in yüzü tam görünüyor; tahmin ettiğinden genç."
           }
         ],
         "fires": [
@@ -745,6 +777,10 @@
             "know": "Samanın altından bir kâğıdın ucu görünüyor. Bir kız kardeşe başlanmış, ilk satırda bırakılmış.",
             "hint": "Adam yerini hiç değiştirmiyor, altında bir şey ezilmesin der gibi oturuyor."
           }
+        ],
+        "again_more": [
+          "Fener biraz daha kısık. Wendel onun için konuşmayı bırakmamış, yalnız sesini alçaltmış.",
+          "Yedinci taş bu kez samanın üstünde, sıranın dışında. Wendel ayak sesinize başını kaldırıyor."
         ]
       }
     },
@@ -774,7 +810,8 @@
       "signal": "Çorbacı burada değil. Kazanın başında, salonda.",
       "open_route": "Burada açılacak bir hücre yok.",
       "secure": "Servis kapısı buradan uzakta.",
-      "extract": "Wendel burada değil. Bir kat aşağıda, parmaklığın ardında."
+      "extract": "Wendel burada değil. Bir kat aşağıda, parmaklığın ardında.",
+      "withdraw": "Söz taşların arasında kalıyor. Yakındaki biri duymazdan geliyor; öyle bir susuyor ki duyduğu belli."
     },
     "acts": {
       "signal": "(?=.*\\b(?:corbac\\w*|kadin\\w*|corba\\w*|nobetci\\w*)).*\\b(?:oyala\\w*|cagir\\w*|dikkatini\\w*|yukari al\\w*|isaret\\w*|uzaklastir\\w*)\\b",
@@ -785,6 +822,18 @@
     },
     "talk": {
       "companion_ansel": [
+        {
+          "stems": "kimsin\\w*|adin|ismin\\w*",
+          "text": "“Ansel.” Arkasını getirmiyor. Eskiden arkasında bir kelime daha vardı, durduğu yerden belli."
+        },
+        {
+          "stems": "yarin\\w*|sabah\\w*|safak\\w*|ne olacak\\w*",
+          "text": "“Sabah olacak,” diyor Ansel. “Hep oluyor. Bu kez beklemesini isterdim.”"
+        },
+        {
+          "stems": "kizgin\\w*|darildin\\w*|kustun\\w*",
+          "text": "“Sana değil.” Ansel bir süre düşünüyor. “Kızacak birini arıyorum, hep aynı adama çıkıyor. Aynı pelerini giyiyor.”"
+        },
         {
           "stems": "wendel\\w*|katib\\w*|mahkum\\w*|zindan\\w*|hapis\\w*|asil\\w*",
           "text": "Ansel cevap vermeden önce mangala bir odun ekliyor. “Wendel deftere kendi imzasını attı,” diyor. “Kapıyı ben kırdım, çuvalı siz taşıdınız, o yazdı. Sorulunca benim adımı söylemedi. Bana sorulmadı bile.”"
@@ -816,6 +865,22 @@
       ],
       "guard_tilda": [
         {
+          "stems": "kimsin\\w*|adin|ismin\\w*",
+          "text": "“Tilda. Anahtarcı.” Halkayı kaldırıyor. “Soran önce buna bakar, sonra bana.”"
+        },
+        {
+          "stems": "evlen\\w*|guzel\\w*|sev(?:iyor|gil)\\w*",
+          "text": "Tilda’nın parmağı bir anahtarın üstünde kalıyor. “Kaçıncıydı?” diyor. Seni değil, anahtarı soruyor. Kulakları kızarmış."
+        },
+        {
+          "stems": "defter\\w*",
+          "text": "“Girenin adı, çıkanın adı.” Defteri göğsüne biraz daha bastırıyor. “Arada ne olduğuna yer yok. Çizgiler dar çekilmiş.”"
+        },
+        {
+          "stems": "yarin\\w*|sabah\\w*|safak\\w*",
+          "text": "“Şafakta kapı açılır, sayım yapılır.” Darağacına bakmıyor. “Sırası öyle değil. Söylemesi kolay sırayla söyledim.”"
+        },
+        {
           "stems": "wendel\\w*|katib\\w*|mahkum\\w*|asil\\w*|darag\\w*|kim icin\\w*",
           "text": "“Bir mahkûm. Ambar kâtibi, imzası kendi eliyle.” Başparmağı bir anahtarın üstünde duruyor, sonra ötekine geçiyor. “Şafakta. O zaman hücre sıfır, darağacı bir, sonra o da sıfır.”"
         },
@@ -838,6 +903,14 @@
       ],
       "worker_soup": [
         {
+          "stems": "kimsin\\w*|adin|ismin\\w*",
+          "text": "“Bana burada çorba derler,” diyor kadın. “Adımı soran olursa iki kâse veririm. Şimdiye kadar vermedim.”"
+        },
+        {
+          "stems": "uyu\\w*|yat(?:iyor|sam|ayim)\\w*|yorgun\\w*",
+          "text": "“Ocağın yanındaki boş,” diyor kadın. Sonra kepçeyi durduruyor. “Yok. Orası birinin. Öbür yana kıvrıl.”"
+        },
+        {
           "stems": "wendel\\w*|katib\\w*|mahkum\\w*",
           "text": "“Akşam çorbasını bitirdi, kâseyi de sildi.” Kepçeyi kazanın kenarına vuruyor. “Defteri iyi tutardı. Altı çuvalı eksik yazdı, onu da bilirim. Aç insan yalan söylemez derler. Tok olan da o zaman öğrenir.”"
         },
@@ -856,6 +929,14 @@
       ],
       "opponent_bandit": [
         {
+          "stems": "kimsin\\w*|adin|ismin\\w*",
+          "text": "“Rusk. Buranın basamağıyım.” Dizine vuruyor. “Herkes üstümden geçer.”"
+        },
+        {
+          "stems": "fikra\\w*|saka\\w*|gul(?:du|sen)\\w*",
+          "text": "Nöbetçi daha sonu gelmeden gülmeye başlıyor. “Bunu ben de aşağıya anlatmıştım,” diyor. “O sonunu tahmin etti. Kâtip işte.”"
+        },
+        {
           "stems": "wendel\\w*|katib\\w*|mahkum\\w*|adam\\w*",
           "text": "“Sakin biri. İki el attık, ikisini de o kazandı. Parmaklığın arasından.” Zarları avucunda çeviriyor. “Sabah koluna ben gireceğim. Bunu ona söylemedim. Biliyordur.”"
         },
@@ -873,6 +954,22 @@
         }
       ],
       "wendel": [
+        {
+          "stems": "kimsin\\w*|adin|ismin\\w*|adin ne",
+          "text": "“Wendel,” diyor. “Ambar kâtibi. Yani öyleydim. Şimdi defterde adımın yanında bir saat yazıyor.”"
+        },
+        {
+          "stems": "neden burada\\w*|niye burada\\w*|ne yaptin\\w*|neden hapis\\w*|niye hapis\\w*",
+          "text": "“Boş bir ambarın dolu görünen defteri vardı,” diyor Wendel. “Altındaki imza benimdi. Okuyabilen herkes doğru okudu.”"
+        },
+        {
+          "stems": "nasilsin\\w*|iyi misin\\w*|usu\\w*",
+          "text": "“Sayabiliyorum,” diyor Wendel. “O zaman iyiyim demektir.” Ayaklarını samanın altına çekiyor."
+        },
+        {
+          "stems": "unutma\\w*|geldim\\w*|dondum\\w*|buradayim\\w*",
+          "text": "Wendel başını sallıyor, birkaç kez, sayar gibi. “Ayak sesinizi ezberledim,” diyor. “Başkalarınınkinden ayırıyorum.”"
+        },
         {
           "stems": "ansel\\w*|sovalye\\w*|neden soyleme\\w*|adini\\w*|kim acti\\w*",
           "text": "“Kimin açtığını sormadılar. Defteri kimin tuttuğunu sordular.” Altıncı taşı biraz düzeltiyor. “Yanlış soruya doğru cevap verdim. Kâtiplikte bu suç değildir.”"
@@ -989,10 +1086,18 @@
         "light": "dawn"
       }
     },
-    "missing": "burada değil. Ses taşa çarpıp geri dönüyor.",
+    "missing": [
+      "burada değil. Ses taşa çarpıp geri dönüyor.",
+      "burada değil; ad boşlukta kalıyor.",
+      "buradan duymaz. Arada duvarlar var.",
+      "ortalıkta yok. Adını anınca biri başını çevirip bakıyor, o kadar."
+    ],
     "nothing": [
       "Değişen bir şey yok. Yalnız zaman geçmiş.",
-      "Aynı taşlar, aynı ışık. Göz alıştıkça karanlık biraz geri çekiliyor."
+      "Aynı taşlar, aynı ışık. Göz alıştıkça karanlık biraz geri çekiliyor.",
+      "Göz aynı yerleri dolaşıyor. Yeni olan yalnız gölgelerin boyu.",
+      "Bakılacak ne varsa bakıldı. Geriye beklemek kalıyor.",
+      "Hiçbir şey kımıldamamış; kımıldamış gibi geliyor yalnızca."
     ],
     "off": {
       "go": [
@@ -1441,6 +1546,236 @@
           "worker_soup": [
             "“Soğuyacak,” diyor çorbacı kazana bakıp. “Ne kadar uğraşsam, bu soğuyacak.”"
           ]
+        }
+      }
+    },
+    "idle": {
+      "avlu": [
+        "Yağmur bir an sıklaşıyor, çadır bezleri aynı anda karartıyor kendini.",
+        "Çekiç duruyor. Avluda herkes, hiç belli etmeden, yeniden başlamasını bekliyor.",
+        "Bir çadırın altından küçük bir el uzanıp yağmuru yokluyor, geri çekiliyor.",
+        "Kum torbası ipin ucunda yarım tur dönüyor. Kimse ona bakmadığını belli etmemeye çalışıyor.",
+        "Bir at, görünmeyen bir ahırda toynağını taşa vuruyor. Bir kez."
+      ],
+      "salon": [
+        "Uyuyanlardan biri adını söyleyip öbür yanına dönüyor. Kendi adını.",
+        "Kepçe kazanın dibini sıyırıyor. Kadın bir an duruyor, sonra daha yavaş karıştırıyor.",
+        "Yakındaki bir çocuk uykusunda gülüyor. Annesi uyanıp ona bakıyor, sonra sana.",
+        "Ocakta bir odun yarılıyor. Birkaç baş kalkıyor, tehlike olmadığını görüp iniyor.",
+        "Çuval gerili pencere içeri doğru şişiyor, sonra bırakıyor nefesini."
+      ],
+      "sur": [
+        "Rüzgâr mangalın külünü kaldırıyor; kül bir an havada asılı kalıyor.",
+        "Uzakta, vadinin öbür yanında bir ışık yanıyor. Sonra yerinde bir şey yok.",
+        "Ansel başını bir parmak kadar çeviriyor, ayak seslerinizi sayar gibi. Bir şey demiyor.",
+        "Kulenin kapısı kendi kendine açılıp kapanıyor. İçerideki mum sönmüyor.",
+        "Aşağıdan çekiç sesi geç geliyor; vuruş önce görülüyor, sonra duyuluyor."
+      ],
+      "merdiven": [
+        "Tavandan bir damla düşüyor, basamaktaki suya karışıyor. Yankısı kendisinden uzun.",
+        "Mumun alevi yatıyor. Yukarıda biri alçak kapıyı aralamış olmalı.",
+        "Aşağıdan bir öksürük geliyor, sonra özür diler gibi bir sessizlik.",
+        "Aşınmış basamak ayağı kendiliğinden ortasına çekiyor. Herkes buradan inmiş.",
+        "Duvarın taşı soğuk ve ıslak; dokununca avuçta kireç kalıyor."
+      ],
+      "zindan": [
+        "Fener kısılıyor, gölge duvarda bir karış büyüyor.",
+        "Dar pencereden bir ayak geçiyor, su sıçratıyor. Durmuyor.",
+        "Samanın içinde küçük bir şey koşuyor. Wendel ayağını çekiyor, ona yer açıyor.",
+        "Yukarıda zar yuvarlanıyor. Wendel dudaklarını kıpırdatıp sayıyı tahmin ediyor.",
+        "Demir, kimse dokunmadan inliyor. Gece soğudukça hep böyle yapıyormuş."
+      ]
+    },
+    "ripples": {
+      "signal": {
+        "done": {
+          "avlu": "Salonun kapısından bir ses yükseliyor, biri çorbaya çağrılıyor.",
+          "salon": "Alçak kapı açılıyor. Silahlı bir adam, uykusuz gözlerini kısarak kazana doğru yürüyor.",
+          "sur": "Aşağıda bir kapı çarpıyor, geç kalmış bir yankıyla.",
+          "merdiven": "Basamaktaki adam kalkıyor, zarlarını unutup yukarı çıkıyor. Merdiven bir anda sana kalıyor.",
+          "zindan": "Yukarıda zar sesi kesiliyor. Ağır adımlar uzaklaşıyor. Wendel başını kaldırıp dinliyor."
+        },
+        "failed": {
+          "merdiven": "Yukarıdan bir ses adamı çağırıyor. Başını kaldırıyor, sonra yeniden zarına dönüyor."
+        }
+      },
+      "open_route": {
+        "done": {
+          "merdiven": "Aşağıdan tek bir metal sesi geliyor. Kısa, tok, sonra hiçbir şey.",
+          "zindan": "Kilidin dili yerine oturmadan dönüyor. Kapı artık kapalı değil, yalnız yerinde."
+        },
+        "failed": {
+          "merdiven": "Aşağıda demir demire sürtünüyor, sonra ses birden kesiliyor.",
+          "salon": "Alçak kapının ardından ince bir metal sesi geliyor. Kadın kepçeyi kazana biraz daha gürültülü vuruyor."
+        }
+      },
+      "secure": {
+        "done": {
+          "salon": "Alçak kapı bu kez kapanmıyor. Beklenen ses gelmeyince birkaç kişi gözünü açıyor.",
+          "merdiven": "Yukarıdaki kapı aralık kalıyor. Merdivene ince bir ocak ışığı düşüyor.",
+          "zindan": "Kapının sesi bu kez aşağı gelmiyor. Wendel eksik kalan sesi fark ediyor."
+        },
+        "failed": {
+          "zindan": "Yukarıda kapı sertçe çarpıyor. Fenerin alevi titriyor.",
+          "merdiven": "Yukarıdaki kapı kurtulup çarpıyor. Ses basamaklardan aşağı yuvarlanıyor."
+        }
+      },
+      "extract": {
+        "done": {},
+        "failed": {
+          "merdiven": "Aşağıda telaşlı bir fısıltı, sonra samana düşen bir ağırlık.",
+          "salon": "Merdivenin dibinden boğuk bir gürültü geliyor. Uyanık olanlar uyuyormuş gibi yapıyor."
+        }
+      },
+      "fight": {
+        "done": {
+          "avlu": "Taşların ardından çeliğin sesi geliyor. Çekiç duruyor, çadırlar sessizleşiyor.",
+          "salon": "Yakında bir yerde metal metale vuruyor. Anneler çocukların kulaklarını örtüyor.",
+          "sur": "Aşağıdan bağırtı ve çelik sesi geliyor. Rüzgâr yarısını götürüyor.",
+          "merdiven": "Bir kavganın sesi merdivene doluyor; nereden geldiği anlaşılmıyor.",
+          "zindan": "Yukarıdan ağır bir şeyin devrildiği duyuluyor. Wendel taşlarını eliyle örtüyor."
+        }
+      }
+    },
+    "deeds": {
+      "wendel": {
+        "soz": {
+          "now": "Wendel bir süre taşa bakıyor. “Bana gece boyu sayı söylediler,” diyor. “Siz söz söylüyorsunuz. Nereye yazacağımı bilmiyorum.” Yedinci taşı sıradan ayırıp parmaklığın sana yakın yanına koyuyor. “Şimdilik buraya.”",
+          "later": "Senin tarafındaki taş hâlâ orada, tek başına. “Yerinden oynatmadım,” diyor Wendel. “Verdiğiniz söz o.”"
+        },
+        "iyilik": {
+          "now": "Wendel uzananı iki eliyle alıyor, saymadan. Saymadığını fark edip gülüyor.",
+          "later": "“Verdiğiniz işe yaradı,” diyor Wendel. “Bir saat boyunca yalnız üşümeyi düşündüm. Rahattı.”"
+        },
+        "borc": {
+          "now": "“Bende hesap açmayın,” diyor Wendel. “Defterim yarın kapanıyor.” Yine de söylediğini ezberlemek için bir kez daha mırıldanıyor.",
+          "later": "“Bana olan borcunuzu kardeşime verirsiniz,” diyor Wendel. “O unutmaz.”"
+        },
+        "zarar": {
+          "now": "Wendel geri çekilmiyor, çekilecek yeri yok. Taşlarını avucuyla örtüyor. “Sabaha kadar beklenirdi,” diyor.",
+          "later": "Wendel ayak sesinizi tanıyor. Taşları bu kez önünde değil, arkasında tutuyor."
+        },
+        "ozur": {
+          "now": "“Yazmamıştım zaten,” diyor Wendel. Elini taşların üstünden çekiyor."
+        },
+        "messenger": {
+          "meeting": "kardes",
+          "at": [
+            "avlu",
+            "merdiven",
+            "salon"
+          ],
+          "text": "Genç bir kadın yolunuzu kesiyor, kucağında katlanmış beyaz bir gömlek. Gömleğin bir kolu ıslak. “Aşağıdan haber yolladı,” diyor. “Biri ona söz vermiş. Uyumuş, bu gece ilk kez.” Yüzünüze bakıyor, bir yüzü ezberler gibi. “Sizmişsiniz. Gömleği ütülemedim. Ütülersem inanmış olurum.”"
+        },
+        "ending": {
+          "rescued": "Wendel kalabalığın içinden sana bakıyor. Avucunu açıyor: yedinci taş. Onu cebine koyuyor, senin tarafına bırakmıyor artık. Verdiğin sözü tuttun, bunu ondan başka kimse bilmiyor.",
+          "withdrawn": "Zindandan çıkardıkları eşyanın arasında yedi çakıl var. Altısı bir bezde. Yedincisi ayrı sarılmış, üstünde küçük, düzgün bir yazı: “Söz verenindir.” Sana uzatıyorlar.",
+          "flooded": "Wendel kapıda ad yazarken seninkini sormuyor. Yazıp sana çeviriyor: doğru yazmış. “Söz verenleri ezberlerim,” diyor. Kapıyı açan sen değildin; o bunu söylemiyor."
+        }
+      },
+      "companion_ansel": {
+        "soz": {
+          "now": "“Söz verme,” diyor Ansel. Kızgın değil, uyarıyor. “Tutulan söz de can yakıyor. Bana bak.”",
+          "later": "Ansel dönmeden konuşuyor. “Sözünü geri istersen veririm,” diyor. “Kimse bana böyle bir şey teklif etmemişti.”"
+        },
+        "borc": {
+          "now": "“Yazmam,” diyor Ansel. “Borç yazan adam oldum mu, gerisi kolay.”",
+          "later": "“Borcunu unuttum,” diyor Ansel. Unutmadığı belli."
+        },
+        "iyilik": {
+          "now": "Ansel alıp almamakta bir an duraksıyor, sonra alıyor. “Bunu hak edecek ne yaptım, onu da söyleseydin.”",
+          "later": "Ansel mazgalın önünde sana yer açıyor. Demin yalnız kendisinin durduğu yer orası."
+        },
+        "zarar": {
+          "now": "Ansel karşılık vermiyor. Yalnız yüzüğü bir kez çeviriyor. “Haklı olduğun yer başka,” diyor, “vurduğun yer başka.”",
+          "later": "Ansel ayak sesini tanıyor. Omzu geriliyor, dönmüyor. “Konuşacaksan uzaktan konuş.”"
+        },
+        "ozur": {
+          "now": "“Tamam,” diyor Ansel. Biraz sonra ekliyor: “Ben hâlâ kimseden dileyemedim.”"
+        }
+      },
+      "guard_tilda": {
+        "soz": {
+          "now": "Tilda bir anahtarı halkadan ayırıp başparmağının altında tutuyor. “Söz sayılmaz,” diyor. “Tutulursa sayarım.”",
+          "later": "Tilda sayısını bölüyor, bu nadir bir şey. “Bir söz vermiştin,” diyor. “Hâlâ sıfırda duruyor.”"
+        },
+        "borc": {
+          "now": "“Bir,” diyor Tilda. Borcu saymış oluyor.",
+          "later": "“Bir borç,” diyor Tilda sen daha ağzını açmadan. “Anahtarlardan sonra seni sayıyorum artık.”"
+        },
+        "iyilik": {
+          "now": "Tilda ne diyeceğini bulamıyor, sayıya dönüyor. İki anahtarı iki kez geçiriyor.",
+          "later": "Tilda seni görünce halkayı susturuyor. Kısa bir baş selamı; başkasına yapmadığı bir şey."
+        },
+        "zarar": {
+          "now": "Tilda’nın eli anahtarlarda duruyor. “Bunu da saydım,” diyor.",
+          "later": "Tilda seni görünce anahtarları öbür eline alıyor. Aranızdaki bir adımı iki yapıyor."
+        },
+        "ozur": {
+          "now": "“Silmem,” diyor Tilda. “Ama altına çizgi çekerim.”"
+        }
+      },
+      "worker_soup": {
+        "soz": {
+          "now": "Kadın kepçeyi bırakmadan bakıyor. “Söz tok tutmaz,” diyor. Sonra yumuşuyor. “Ama insan yine de yiyor işte.”",
+          "later": "“Sözünü çocuklara söylemedim,” diyor kadın. “Beklerler. Beklemek de acıktırıyor.”"
+        },
+        "borc": {
+          "now": "“Kâsenin borcu olmaz,” diyor kadın. “Yıkar getirirsin.”",
+          "later": "“Kâseyi getirdin mi?” diyor kadın. Getirmediğini görüyor, yine dolduruyor."
+        },
+        "iyilik": {
+          "now": "Kadın ellerini önlüğüne siliyor, sonra elini omzuna koyuyor. Avucu kazan gibi sıcak.",
+          "later": "Kadın seni görünce sormadan bir kâse ayırıyor. Seninkinin dibinde bir parça et var."
+        },
+        "zarar": {
+          "now": "Kadın seni süzüyor, sonra uyuyanları. “Onları uyandırma,” diyor. “Bana istediğini de.”",
+          "later": "Kadın sırasıyla herkese dolduruyor. Senin önüne gelince kepçe kazanda kalıyor."
+        },
+        "ozur": {
+          "now": "“Aç insan öyle konuşur,” diyor kadın, bir kâse uzatıyor. Konu kapanmış."
+        }
+      },
+      "opponent_bandit": {
+        "soz": {
+          "now": "“Söz mü?” Nöbetçi zarları avucunda durduruyor. “Ben sözle oynamam, bir kere oynadım. Hâlâ ödüyorum.”",
+          "later": "“Söz veren geldi,” diyor nöbetçi. Alay etmek istiyor, sesi yetmiyor."
+        },
+        "borc": {
+          "now": "“Hoş geldin,” diyor nöbetçi. “Bu merdivende herkes borçlu.”",
+          "later": "“Alacaklım da oldu,” diyor nöbetçi kendi kendine. “Hayat dönüyor.”"
+        },
+        "iyilik": {
+          "now": "Nöbetçi önce şaka sanıyor. Sonra alıp kemerine sıkıştırıyor, sessizce.",
+          "later": "Nöbetçi dizini çekiyor, sen daha istemeden. “Geç,” diyor. “Sen sayılmazsın.”"
+        },
+        "zarar": {
+          "now": "Nöbetçinin eli kılıcına gidiyor, üstünde duruyor. “Yorgunum,” diyor. “Bugünlük duymadım.”",
+          "later": "Nöbetçi seni görünce zarları cebine atıyor. Bu kez basamağın ortasında oturuyor."
+        },
+        "ozur": {
+          "now": "“Unuttum bile,” diyor nöbetçi. “Uykusuzluğun iyi yanı.”"
+        }
+      },
+      "worker_peddler": {
+        "soz": {
+          "now": "Baldomar elini kalbine koyuyor. “Söz en ucuz malım,” diyor. “O yüzden kimseye satmam.”",
+          "later": "“Sözünü rafa koydum,” diyor Baldomar. “Tozlanmadan al.”"
+        },
+        "borc": {
+          "now": "Baldomar bir çentik atıyor arabanın tahtasına. “Güvendiğimden,” diyor. “Unuttuğumdan.”",
+          "later": "Baldomar arabadaki çentiği okşuyor. “Seni görünce aklıma bir tahta geldi.”"
+        },
+        "iyilik": {
+          "now": "Baldomar’ın dili bir an tutuluyor. “Karşılığı yok mu? Peki.” Şapkasını düzeltiyor. “Peki.”",
+          "later": "“Bak, sana örtüyü kaldırayım,” diyor Baldomar. “Üsttekiler müşteriye, alttakiler ahbaba.”"
+        },
+        "zarar": {
+          "now": "Baldomar arabanın örtüsünü çekiyor. “Dükkân kapandı,” diyor neşeyle. Gözleri neşeli değil.",
+          "later": "Baldomar seni görünce arabasını yarım tekerlek geri itiyor."
+        },
+        "ozur": {
+          "now": "“Ticarette olur,” diyor Baldomar. Örtünün bir ucunu açıyor."
         }
       }
     }
