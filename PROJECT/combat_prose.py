@@ -24,21 +24,21 @@ CRIT = (
 )
 MISS = (
     "{f} son anda yana kayıyor; darbe havayı biçiyor.",
-    "Darbe {f} için bir karış eksik kalıyor.",
+    "{f} geri çekiliyor; darbe bir karış önünde tükeniyor.",
     "{f} hamleyi okuyor ve gardıyla kenara itiyor.",
-    "Ayak kayıyor, darbe hedefin yanından geçip gidiyor.",
+    "{f} yarım adım dönüyor, darbe yanından geçip gidiyor.",
 )
 FIRE_HIT = (
     "Ateş oku {o} göğsünden vuruyor; yanık kumaş kokusu yükseliyor.",
     "Alev göğsünde patlıyor; {f} kıvılcımları silkeleyip geriliyor.",
 )
 FIRE_MISS = (
-    "Ateş oku {o} kıl payı geçip karanlıkta sönüyor.",
-    "{f} eğiliyor; alev arkasındaki taşa çarpıp dağılıyor.",
+    "Ateş oku {o} kıl payı ıskalayıp karanlıkta sönüyor.",
+    "{f} eğiliyor; alev başının üstünden geçip dağılıyor.",
 )
 BLOODIED = "{f} artık ayakta zor duruyor."
 DOWN = (
-    "{f} dizlerinin üstüne çöküyor, sonra yüzüstü kapanıyor. Göğsü inip kalkıyor: baygın, ama yaşıyor.",
+    "{f} dizlerinin üstüne çöküyor, sonra yüzüstü kapanıyor. Sırtı inip kalkıyor: baygın, ama yaşıyor.",
     "Son darbeyle {f} olduğu yere yığılıyor. Kıpırdamıyor; yine de nefesi duyuluyor.",
 )
 DEAD = (
@@ -46,14 +46,14 @@ DEAD = (
     "{f} bir adım daha atmak istiyor, atamıyor. Yere düştüğünde artık nefes almıyor.",
 )
 FOE_HIT = (
-    "{f} açığı görüyor: {w} {p} karakterini buluyor.",
-    "{f} aradaki boşluğa dalıyor; {w} savunmayı yarıp {p} karakterini yaralıyor.",
-    "Sahte bir hamle, ardından gerçeği. {f} {p} karakterini kanatıyor.",
+    "{f} açığı görüyor; {w} bu kez hedefini buluyor. {p} yaralı.",
+    "{f} aradaki boşluğa dalıyor, {w} savunmayı yarıyor. {p} kan içinde.",
+    "Sahte bir hamle, ardından gerçeği: {p} yara alıyor, {f} çoktan geri çekilmiş.",
 )
 FOE_MISS = (
-    "{f} {p} karakterine savuruyor ama {w} boşluğu biçiyor.",
-    "{f} atılıyor; {p} karakterinin durduğu yerde artık kimse yok.",
-    "{w} {p} karakterinin yanından ıslık çalarak geçiyor.",
+    "{f} savuruyor; {p} sıyrılıyor, {w} boşluğu biçiyor.",
+    "{f} atılıyor ama {p} artık orada değil.",
+    "{w} ıslık çalarak geçiyor; {p} yara almıyor.",
 )
 CLOSER = (
     "{f} gözünü ayırmadan aradaki yeri kapatıyor.",

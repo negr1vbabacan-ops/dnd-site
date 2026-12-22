@@ -269,7 +269,7 @@ class Chapters:
         text = book["arrival"]
         if captive and captive["bound"]:
             name = person_name(opening, DEFAULT_TARGET)
-            text += f" Aranızda, elleri bağlı yürüyen {name} başını öne eğiyor; kapıya bakmak istemiyor."
+            text += f" Aranızda, elleri bağlı yürüyen {name} başını öne eğiyor; gözünü yerden kaldırmıyor."
         self._say(db, scene, "arrival", text)
         self.store.world.advance(scene, "chapter:" + json.dumps(scene), TRAVEL_MINUTES, database=db)
         self._remember(db, scene, "arrival", f"Grup {book['place']} yerine vardı. {book['problem']}", audience)

@@ -109,7 +109,7 @@ def _bought(store, scene) -> list[str]:
             (scene.world_id, scene.campaign_id),
         ).fetchall()
     return [
-        f"{character_name(party, row['owner'])} karakterinin yanında yeni bir eşya var: {wares()[row['ware']]['name']}."
+        f"Yeni bir eşya el değiştirdi: {wares()[row['ware']]['name']}. Taşıyan: {character_name(party, row['owner'])}."
         for row in rows
         if row["owner"] in party and row["ware"] in wares()
     ]

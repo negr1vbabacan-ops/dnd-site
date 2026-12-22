@@ -26,7 +26,7 @@
     "stems": "can(?:i|a|in|ina|ini|da|dan)?|cana|tokmak\\w*|tokmag\\w*|ip(?:i|e|in|ine|ini)?",
     "skill": "investigation",
     "hint": "çanın tokmağı ve ipi",
-    "text": "Tokmağın bir yanına kalın keçe sarılmış. Çan aslında üç kez vuruyor; üçüncüsü keçeye denk geliyor ve kimse duymuyor."
+    "text": "Tokmağın dibinde kalın bir keçe var, ucundan ince bir sicim iniyor. Çan aslında üç kez vuruyor; üçüncüsünde sicim çekiliyor, keçe araya giriyor ve kimse duymuyor."
    },
    {
     "key": "canci",
@@ -36,12 +36,12 @@
     "text": "Orrin Pike keçeyi kendi eliyle bağladığını söylüyor. Yazıcı ona her gece bir mark veriyormuş; ilk gece almış, sonra bırakamamış."
    }
   ],
-  "turn": "Parçalar birleşiyor: ücretsiz saatin çanını yazıcı Hanno susturuyor, geçemeyenleri paralı geçide yolluyor ve adlarını ödemiş gibi yazıyor. Hanno bunun duyulduğunu anlıyor; defteri göğsüne bastırıp fısıldıyor: “O para bana kalmıyor. Kızımın borcu bu kapının ücretinden ağır.” Üçüncü çanın vaktine çok az var.",
+  "turn": "Kulübede kalemin sesi kesiliyor. Ücretsiz saatin çanını yazıcı Hanno susturuyor, geçemeyenleri paralı geçide yolluyor ve adlarını ödemiş gibi yazıyor. Hanno bunun duyulduğunu anlıyor; defteri göğsüne bastırıp fısıldıyor: “O para bana kalmıyor. Kızımın borcu bu kapının ücretinden ağır.” Keçe çözülürse çan bu gece bir kez daha, bu sefer tam vurabilir.",
   "choices": [
    {
     "id": "can",
     "stems": "(?:can\\w*|kece\\w*|tokma\\w*)(?: \\w+){0,4} (?:cali|caliyo|cek|sok|cikar|kopar|kes|vur|at)\\w*|(?:herkese|kalabaliga)(?: \\w+){0,4} (?:soylu|anlat|bagir|acikli|goster|oku)\\w*",
-    "text": "Üçüncü çan gecenin içinden dümdüz geçiyor. Kalabalık bir an inanamıyor, sonra kapıya yürüyor; kimse ücret istemiyor. Hanno defteri kulübede bırakıp ara sokaklara karışıyor. Ertesi sabah bütün Slips çanı kimin çaldırdığını konuşuyor, kapının sahipleri de."
+    "text": "Üçüncü çan gecenin içinden dümdüz geçiyor. Kalabalık bir an inanamıyor, sonra kapıya yürüyor; kimse ücret istemiyor. Hanno defteri kulübede bırakıp ara sokaklara karışıyor. Ertesi sabah bütün mahalle çanı kimin çaldırdığını konuşuyor. Kapının sahipleri ise aynı soruyu alçak sesle soruyor."
    },
    {
     "id": "hanno",
@@ -52,7 +52,7 @@
   "captive": {
    "keys": "hanno\\w*",
    "gives": "can",
-   "lead": "Geçide uydurma denetçi olarak onu Korvath kapısının yazıcısı Hanno koymuş: üçüncü çan sustuğu için kapıda kalanları o yollayacak, ücretlerini bu toplayacakmış.",
+   "lead": "Onu geçide uydurma denetçi diye Korvath kapısının yazıcısı Hanno koymuş. Üçüncü çanı duymayıp kapıda kalanları Hanno yolluyor, geçiş parasını Haydut topluyormuş.",
    "refuses": "Elini faturanın üstüne koyup susuyor; gözü bir an kentin ışıklarına kayıyor."
   },
   "people": [
@@ -123,7 +123,7 @@
    "flooded": "Buz kırıklarının arasından mühürlü bir tüp iskeleye vuruyor; habercinin tüpü. Mühür kırılmış, içindeki deride Hrafnvik uzun salonunun işareti var."
   },
   "hook_keys": "tup\\w*|muhur\\w*|muhr\\w*",
-  "arrival": "Uzun salonun kapısı içeriden zor açılıyor; eşikte kar birikmiş. Ateş çukurunun iki yanında klanların sandalyeleri dizili, her birinin arkalığında başka bir hayvan. Birinin önünde kimse yok: kurt başlı sandalye boş, kolçağında kesilmiş bir yemin ipi duruyor. Salonun anası Thyra elindeki değneğe çentikleri sayıyor, sayı tutmuyor, baştan başlıyor. Arkadaki ambar kapısının önünde iri bir adam anahtarını avcunda çevirip duruyor. “Sabaha hepsi oturacak,” diyor Thyra kimseye bakmadan. “Oturmazsa bahara kadar herkes kendi kapısının önünü bekler.”",
+  "arrival": "Uzun salonun kapısı içeriden zor açılıyor; eşikte kar birikmiş. Ateş çukurunun iki yanında klanların sandalyeleri dizili, her birinin arkalığında başka bir hayvan. Meclis sabaha; hepsi boş. Ama yalnız kurt başlı sandalyenin kolçağında kesilmiş bir yemin ipi duruyor. Salonun anası Thyra elindeki değneğe çentikleri sayıyor, sayı tutmuyor, baştan başlıyor. Arkadaki ambar kapısının önünde iri bir adam anahtarını avcunda çevirip duruyor. “Sabaha hepsi oturacak,” diyor Thyra kimseye bakmadan. “Oturmazsa bahara kadar herkes kendi kapısının önünü bekler.”",
   "problem": "Kurt klanı meclise oturmuyor; ortak ambarın sayısı tutmazsa bu kış kimse kimseye tahıl vermeyecek.",
   "idle": "Ateş çukurunda bir kütük çöküyor. Boş sandalyenin gölgesi duvarda uzuyor.",
   "clues": [
@@ -146,10 +146,10 @@
     "stems": "grimar\\w*|ambarci\\w*|anahtar\\w*",
     "skill": "insight",
     "hint": "ambarcının anahtarı avcunda çevirmesi",
-    "text": "Grimar her ‘kurt’ sözünde anahtarı sıkıyor. Kendisi için değil, bir kavga beklediği için korkuyor: tahılı demire çevirmiş, mızrak ucu yaptıracakmış."
+    "text": "Grimar her ‘kurt’ sözünde anahtarı sıkıyor. Korkusu ambar için değil, bahar için. Ağzından tek cümle kaçıyor: “Tahılla mızrak durdurulmaz.”"
    }
   ],
-  "turn": "Parçalar birleşiyor: ambarcı Grimar ortak tahılı gizlice işlenmiş demirle değişmiş, çünkü baharda savaş çıkacağına inanıyor. Anahtarı masaya bırakıyor. “Aç kalırız ama silahsız kalmayız,” diyor. Kapının dışında karda ayak sesleri var; klanlar erken geliyor.",
+  "turn": "Avuçtaki anahtar dönmeyi bırakıyor. Ambarcı Grimar ortak tahılı gizlice işlenmiş demirle değişmiş, çünkü baharda savaş çıkacağına inanıyor. Anahtarı masaya bırakıyor. “Aç kalırız ama silahsız kalmayız,” diyor. Kapının dışında karda ayak sesleri var; klanlar erken geliyor.",
   "choices": [
    {
     "id": "salon",
@@ -159,7 +159,7 @@
    {
     "id": "grimar",
     "stems": "(?:grimar\\w*|ambarci\\w*|ona|onu|onunla)(?: \\w+){0,4} (?:sure|zaman|firsat|sans|yardim|anlas|koru|sakla|susu)\\w*",
-    "text": "Grimar şafaktan önce kızağı koşuyor ve tahılın yarısını geri getiriyor. Meclis oturuyor, sayı kıl payı tutuyor. Thyra değneğine bakıyor, sonra size; hiçbir şey sormuyor. Demirin öteki yarısı ise hâlâ fiyortta bir yerde."
+    "text": "Ayak sesleri eşiğe varmadan Grimar arka kapıdan çıkıyor; kızak şafakta tahılın yarısıyla dönüyor. Meclis oturuyor, sayı kıl payı tutuyor. Thyra değneğine bakıyor, sonra size; hiçbir şey sormuyor. Tahılın karşılığı olan demir ise hâlâ fiyortta bir yerde."
    }
   ],
   "captive": {
@@ -236,7 +236,7 @@
    "flooded": "Kapanan köklerin arasından siyah bir şerit sarkıyor; boyası hâlâ ıslak ve parmağa bulaşıyor."
   },
   "hook_keys": "serit\\w*|serid\\w*",
-  "arrival": "Yol, pınar başında açılıyor. Taş oluktan su akıyor ama kimse testi doldurmuyor; testiler evlerin önünde ağzı aşağı dizilmiş. Ağaçların hepsinde siyah şerit var, bir tanesinde bile beyaz kalmamış. Alçak bir evin kapısından ot kokusuyla birlikte öksürük geliyor, bir değil, birkaç kişinin öksürüğü. Otacı Gwenlla eşikte havanını dövüyor, uykusuzluktan gözleri çökmüş. Oluğun yanında genç bir adam şerit yumağını arkasına saklayıp ayağa kalkıyor. “Yol kapalı,” diyor. “Geri dönseniz iyi olur.”",
+  "arrival": "Yol, pınar başında açılıyor. Taş oluktan su akıyor ama kimse testi doldurmuyor; testiler evlerin önünde ağzı aşağı dizilmiş. Ağaçların hepsinde siyah şerit var, bir tanesinde bile beyaz kalmamış. Alçak bir evin kapısından ot kokusuyla birlikte öksürük geliyor; biri susunca öteki başlıyor. Otacı Gwenlla eşikte havanını dövüyor, uykusuzluktan gözleri çökmüş. Oluğun yanında genç bir adam şerit yumağını arkasına saklayıp ayağa kalkıyor. “Yol kapalı,” diyor. “Geri dönseniz iyi olur.”",
   "problem": "Bütün şeritler siyaha dönmüş, yol kapalı; evlerde ateşli hastalar var ve pınardan kimse içmiyor.",
   "idle": "Siyah şeritler rüzgârsız havada kıpırdıyor. Evin içinden bir öksürük daha geliyor.",
   "clues": [
@@ -245,7 +245,7 @@
     "stems": "serit\\w*|serid\\w*|boya\\w*|yuma\\w*",
     "skill": null,
     "hint": "şeritlerin hâlâ ıslak duran boyası",
-    "text": "Boya ceviz kabuğu ve is; şeritler kendiliğinden kararmamış, biri bu gece tek tek boyamış. Düğümlerin hepsi aynı elden."
+    "text": "Boya ceviz kabuğu ve is; şeritler kendiliğinden kararmamış, biri dün gece tek tek boyamış. Düğümlerin hepsi aynı elden."
    },
    {
     "key": "pinar",
@@ -262,17 +262,17 @@
     "text": "Idris ellerini açıyor, parmakları ceviz karası. Yolu o kapatmış: orman kökün acısını yoldan geçenden çıkarmasın diye. Kökü kimin kestiğini biliyor ama ağlamadan söyleyemiyor."
    }
   ],
-  "turn": "Parçalar birleşiyor: hastaların ilacı pınarın kökünden yapılıyor, kökü otacı Gwenlla kesiyor ve kesildikçe hem orman huysuzlanıyor hem su kararıyor. Gwenlla havanı bırakmıyor. “Bir kesik daha,” diyor. “Bir gece daha. Sonra hepsi ayağa kalkacak.” İçeride en küçük hastanın öksürüğü kesiliyor, sonra yeniden başlıyor.",
+  "turn": "Pınardaki kara özsu, Gwenlla'nın önlüğünde de var. Hastaların ilacı pınarın kökünden yapılıyor, kökü o kesiyor ve kesildikçe hem orman huysuzlanıyor hem su kararıyor. Gwenlla havanı bırakmıyor. “Bir kesik daha,” diyor. “Bir gece daha. Sonra hepsi ayağa kalkacak.” İçeride en küçük hastanın öksürüğü kesiliyor, sonra yeniden başlıyor.",
   "choices": [
    {
     "id": "kok",
     "stems": "(?:kok\\w*|bicag\\w*|pinar\\w*)(?: \\w+){0,4} (?:koru|sar|kapat|birak|durdur|iyilestir|bagli|engelli)\\w*|(?:gwenl\\w*|otaci\\w*|onu)(?: \\w+){0,4} (?:durdur|engelli|birakmi)\\w*",
-    "text": "Kesik, ıslak yosun ve temiz bezle sarılıyor. Özsu duruyor; sabaha karşı su yeniden berrak akıyor ve ağaçlar soluğunu bırakıyor. İlaç yarım kalıyor. Hastaların çoğu ayağa kalkacak, hepsi değil. Gwenlla testisini doldurup tek söz etmeden içeri giriyor."
+    "text": "Kesik, ıslak yosun ve temiz bezle sarılıyor. Özsu duruyor; sabaha karşı su yeniden berrak akıyor ve köklerin gıcırtısı diniyor. İlaç yarım kalıyor. Hastaların çoğu ayağa kalkacak, hepsi değil. Gwenlla testisini doldurup tek söz etmeden içeri giriyor."
    },
    {
     "id": "ilac",
     "stems": "(?:ilac\\w*|gwenl\\w*|otaci\\w*|hasta\\w*|kok\\w*)(?: \\w+){0,4} (?:yardim|tamamla|bitir|kes|yapali|yapiyo|hazirli|izin)\\w*",
-    "text": "Son kesik gece yarısı atılıyor. Havan sabaha kadar susmuyor ve şafakta evlerden öksürük değil ses geliyor; en küçüğü ekmek istiyor. Ama pınar kapkara akıyor ve ormanın içinden, yolun ilerisinden, bir ağacın devrildiği duyuluyor. Orman bunu not etti."
+    "text": "Son kesik gece yarısı atılıyor. Havan sabaha kadar susmuyor ve şafakta evlerden öksürük değil, konuşma sesi geliyor; en küçüğü ekmek istiyor. Ama pınar kapkara akıyor ve ormanın içinden, yolun ilerisinden, bir ağacın devrildiği duyuluyor. Ardından bütün kuşlar susuyor."
    }
   ],
   "captive": {
@@ -344,12 +344,12 @@
   "summary": "Gözlemevinin altındaki Astravel arşivi: tavana kadar raflar, her gecenin gökyüzü ayrı bir ciltte. Dışarıda, merdivenlerde korkmuş bir kalabalık haber bekliyor.",
   "to": "astravel|arsiv|asagi|alt teras|kent",
   "hook": {
-   "rescued": "Kâtip kavrulmuş cübbesinin altından ince bir cilt çıkarıyor. “Ödünç alması yasaktı,” diyor utanarak. “Yasak olan şeyin yalnızca bir gecelik gökyüzü olması tuhaf değil mi?”",
-   "withdrawn": "İç kapının altından ince bir cildin yarısı dışarı itilmiş. Sırtında bir tarih var; üstüne kırmızıyla ‘verilmez’ yazılmış.",
-   "flooded": "İç kapının altından ince bir cildin yarısı dışarı itilmiş. Sırtında bir tarih var; üstüne kırmızıyla ‘verilmez’ yazılmış."
+   "rescued": "Kâtip kavrulmuş cübbesinin altından ince bir kitap çıkarıyor. “Ödünç alması yasaktı,” diyor utanarak. “Yasak olan şeyin yalnızca bir gecelik gökyüzü olması tuhaf değil mi?”",
+   "withdrawn": "İç kapının altından ince bir kitabın yarısı dışarı itilmiş. Sırtında bir tarih var; üstüne kırmızıyla ‘verilmez’ yazılmış.",
+   "flooded": "İç kapının altından ince bir kitabın yarısı dışarı itilmiş. Sırtında bir tarih var; üstüne kırmızıyla ‘verilmez’ yazılmış."
   },
   "hook_keys": "cilt\\w*|cild\\w*|kitap\\w*|kitab\\w*",
-  "arrival": "Arşivin kapısı serin ve kâğıt kokuyor. Raflar karanlığa doğru yükseliyor; her cildin sırtında bir gece yazılı. Uzun masada Arşiv Nazırı Theano oturmuş, önündeki dilekçeleri ölçülü hareketlerle istifliyor. Merdivenlerden kalabalığın sesi iniyor: merceği kimin kırdığını soruyorlar, birbirlerine isimler veriyorlar. Cam ustasının çırağı Nikos duvarın dibinde, avcunda sargı beziyle, sesi her yükseldiğinde irkiliyor. “Suçlu bulunacak,” diyor Theano. “Kayıtlar düzenli olduğu sürece her şey bulunur.” Arkasındaki rafta tek bir cildin yeri boş.",
+  "arrival": "Arşivin kapısından serin bir kâğıt kokusu geliyor. Raflar karanlığa doğru yükseliyor; her cildin sırtında bir gece yazılı. Uzun masada Arşiv Nazırı Theano oturmuş, önündeki dilekçeleri ölçülü hareketlerle istifliyor. Merdivenlerden kalabalığın sesi iniyor: merceği kimin kırdığını soruyorlar, birbirlerine isimler veriyorlar. Cam ustasının çırağı Nikos duvarın dibinde, avcu sargılı; sesler her yükseldiğinde irkiliyor. “Suçlu bulunacak,” diyor Theano. “Kayıtlar düzenli olduğu sürece her şey bulunur.” Arkasındaki rafta tek bir cildin yeri boş.",
   "problem": "Kalabalık merceği kıran bir suçlu istiyor; gözler Hırsız'da ve sargılı çırakta, arşivden ise tam bir gece eksik.",
   "idle": "Merdivenlerdeki uğultu bir kabarıyor, bir iniyor. Raftaki boşluk karanlık duruyor.",
   "clues": [
@@ -358,7 +358,7 @@
     "stems": "cilt\\w*|cild\\w*|kitap\\w*|kitab\\w*|raf\\w*|bosluk\\w*|boslug\\w*|kayit\\w*|kayd\\w*",
     "skill": null,
     "hint": "raftaki boş yer ve ‘verilmez’ yazılı cilt",
-    "text": "Eksik cilt on dört gün öncesinin gecesi. Kenar notu Üstat Melara'nın elinden: “Mercekte kıl gibi bir çizik. Açık geceye kadar dinlenmeli.”"
+    "text": "Eksik cilt on dört gün öncesinin gecesi. Kenar notu Üstat Melara'nın elinden: “Mercekte kıl gibi bir çizik var. Dinlenmeden açık geceye çıkmamalı.”"
    },
    {
     "key": "cam",
@@ -375,12 +375,12 @@
     "text": "Nikos merceği o gece tutmaya çalışırken elini kesmiş. Uyarı mektubunu kendi götürmüş ve Nazır okuyup çekmecesine koymuş."
    }
   ],
-  "turn": "Parçalar birleşiyor: merceği kimse kırmadı. Üstat Melara çatlağı on dört gün önce haber vermiş, Nazır Theano açık gece iptal olmasın diye uyarıyı da geceyi de raftan kaldırmış. Theano ilk kez dilekçeleri düzeltmeyi bırakıyor. “Kalabalığa ‘ihmal’ derseniz bu kapıyı bir daha açmazlar,” diyor. “Kimseye. Hiçbir gece.” Merdivende bir ses çırağın adını bağırıyor.",
+  "turn": "Nazırın çekmecesinden bir mektubun ucu görünüyor. Merceği kimse kırmadı. Üstat Melara çatlağı on dört gün önce haber vermiş, Nazır Theano açık gece iptal olmasın diye uyarıyı da geceyi de raftan kaldırmış. Theano ilk kez dilekçeleri düzeltmeyi bırakıyor. “Kalabalığa ‘ihmal’ derseniz bu kapıyı bir daha açmazlar,” diyor. “Kimseye. Hiçbir gece.” Merdivende bir ses çırağın adını bağırıyor.",
   "choices": [
    {
     "id": "oku",
     "stems": "(?:kalabalig\\w*|herkese|merdiven\\w*|halka)(?: \\w+){0,5} (?:oku|soylu|anlat|acikli|goster|bagir)\\w*|(?:cilt\\w*|cild\\w*|kayd\\w*|mektub\\w*|notu)(?: \\w+){0,3} (?:oku|goster|acikli)\\w*",
-    "text": "Kenar notu merdivenlerin başında yüksek sesle okunuyor. Uğultu önce kesiliyor, sonra yön değiştiriyor. Nikos'un adını bir daha kimse anmıyor. Theano mührünü masaya bırakıp arka kapıdan çıkıyor ve gözlemevinin kapısına bu yıl ilk kez, süresi yazılmayan bir kilit vuruluyor."
+    "text": "Kenar notu merdivenlerin başında yüksek sesle okunuyor. Uğultu önce kesiliyor, sonra yön değiştiriyor. Nikos'un adını bir daha kimse anmıyor. Theano mührünü masaya bırakıp arka kapıdan çıkıyor. Halka açık gece takvimden siliniyor; yerine yeni bir tarih yazılmıyor."
    },
    {
     "id": "theano",
@@ -391,7 +391,7 @@
   "captive": {
    "keys": "nikos\\w*",
    "gives": "nikos",
-   "lead": "Yıldız cetvelini çalmasını isteyen, eksik gecenin arşive hiç girmediğini kanıtlamaya çalışan biriymiş: cam ustasının çırağı Nikos. Uyarı mektubunu Nazır'a götüren de oymuş.",
+   "lead": "Yıldız cetvelini cam ustasının çırağı Nikos istemiş; arşivden bir gecenin çıkarıldığını onunla kanıtlayacakmış. Uyarı mektubunu Nazır'a götüren de oymuş.",
    "refuses": "Kibarca gülümsüyor ama gözü arşive inen merdivene kayıyor."
   },
   "people": [
@@ -488,17 +488,17 @@
     "text": "Nilab kuşların yalnız kendi ıslığına döndüğünü söylüyor. Onları elinde tutan, bütün gemilere istediği fiyatı yazıp yollayabilirmiş. Anahtarın eşi bir tek yük kâtibindeymiş."
    }
   ],
-  "turn": "Parçalar birleşiyor: haberci kuşları yük kâtibi Ferzan anahtarıyla çıkarmış, listede adsız bir sandığa yazmış; yangın da izi örtsün diye başlamış. Ferzan'ın listesi elinden kayıyor. “Kimse yanmayacaktı,” diyor. “Bana yalnız bir duman denildi.” Ambarın arkasından, örtülü bir sandıktan, birbirine karışan kanat sesleri geliyor.",
+  "turn": "Yük kâtibi Ferzan'ın kemerindeki anahtar, boş kafeslerin kilidine uyuyor. Haberci kuşları o çıkarmış, listede adsız bir sandığa yazmış; yangın da iz kalmasın diye çıkarılmış. Ferzan'ın listesi elinden kayıyor. “Kimse yanmayacaktı,” diyor. “Bana yalnız duman çıkacak dediler.” Ambarın arkasına çekilmiş ıslak bir kayıktan, örtülü bir sandığın içinden, birbirine karışan kanat sesleri geliyor.",
   "choices": [
    {
     "id": "sal",
     "stems": "(?:kus\\w*|sandi\\w*|kafes\\w*|onlari)(?: \\w+){0,4} (?:sal|serbest|aci|ucur|birak)\\w*",
-    "text": "Kapak kalkıyor ve çarşının üstü bir anda uçuk maviye dönüyor. Kuşlar gemilere doğru açılıyor; sabaha gerçek fiyat herkesin elinde olacak. Ferzan'ı suçlayacak bir şey kalmıyor, o da bunu anlıyor ve kalabalığın içinde eriyor. Nilab ilk kez gülüyor, sonra ıslık çalıyor. Bir kuş geri dönüyor."
+    "text": "Kapak kalkıyor ve çarşının üstü bir anda uçuk maviye dönüyor. Kuşlar gemilere doğru açılıyor; sabaha gerçek fiyat herkesin elinde olacak. Kanıt da onlarla uçup gidiyor. Ferzan bunu anlıyor ve kalabalığın içinde eriyor. Nilab ilk kez gülüyor, sonra ıslık çalıyor. Bir kuş geri dönüyor."
    },
    {
     "id": "konsey",
     "stems": "(?:konsey\\w*|nesvar\\w*|agaya|muhafiz\\w*|ferzan\\w*|sandi\\w*)(?: \\w+){0,4} (?:gotur|teslim|ver|bildir|sikayet|yakala|haber)\\w*",
-    "text": "Sandık mühürlenip ticaret konseyinin kapısına taşınıyor, Ferzan da yanında yürüyor. Konsey ad ister, Ferzan bir ad verir; o ad gece yarısı limandan sessizce demir alır. Kuşlar delil diye kilitli kalıyor. Sabah fiyatı en yüksek sesli olan bağırıyor. Ama artık Marhaal'da size borçlu bir konsey var."
+    "text": "Sandık mühürlenip ticaret konseyinin kapısına taşınıyor, Ferzan da yanında yürüyor. Konsey bir ad istiyor, Ferzan veriyor; adın sahibi gece yarısı limandan sessizce demir alıyor. Kuşlar delil diye kilitli kalıyor. Sabah fiyatı en yüksek sesli olan bağırıyor. Konseyin defterinde ise artık sizin adınız da yazılı, borç değil alacak hanesinde."
    }
   ],
   "captive": {
@@ -567,7 +567,7 @@
  "kul-firtinasi": {
   "title": "Sekizinci İz",
   "place": "Hollowspire eteğindeki kamp",
-  "summary": "Fırtınadan sonra Hollowspire'ın rüzgâr almayan yanında kurulan kervan kampı: yarı gömülü arabalar, küle bastırılmış bir ateş, tek su arabası. Kara kulenin kapısı yok.",
+  "summary": "Hollowspire'ın rüzgâr almayan yanında, fırtınadan önce kurulmuş kervan kampı: yarı gömülü arabalar, küle bastırılmış bir ateş, tek su arabası. Kara kulenin kapısı yok.",
   "to": "hollowspire|kule\\w*|kamp\\w*|etek\\w*|eteg\\w*|kervan|disari",
   "hook": {
    "rescued": "Kılavuz ayağını sararken eşiğe bakıyor. Taze kül üstünde çıplak bir ayak izi var, dışarı doğru. İçeridekilerin hepsi çizmeli.",
@@ -575,7 +575,7 @@
    "flooded": "Kapı aralandığında eşikteki taze kül üstünde çıplak bir ayak izi görünüyor, dışarı doğru. İçeridekilerin hepsi çizmeli."
   },
   "hook_keys": "ayak\\w*|iz(?:i|ler\\w*|in\\w*)?",
-  "arrival": "Fırtına geçtikten sonra ovada ses kalmıyor; kendi soluğun bile fazla geliyor insana. Kervan, Hollowspire'ın rüzgâr almayan yanında arabalarını külden kazıyor. Kervanbaşı Tavrek adları yüksek sesle okuyor, her ada bir el kalkıyor. Su arabasının yanında sucu Mareyk tulumları sayıyor ve ikinci kez saymaya başlıyor. Arabaların çevresinde sabahın bütün izleri çizme izi; biri hariç. Çıplak bir ayak kampın ortasından geçmiş, su arabasında durmuş, sonra kuleye doğru gitmiş. Dönüş izi yok. “Kimse eksik değil,” diyor Tavrek, defteri kapatırken. “Kimse de fazla değil.”",
+  "arrival": "Fırtına geçtikten sonra ovada ses kalmıyor; insana kendi soluğu bile fazla geliyor. Kervan, üç gecedir konakladığı yerde, Hollowspire'ın rüzgâr almayan yanında, arabalarını külden kazıyor. Kervanbaşı Tavrek adları yüksek sesle okuyor, her ada bir el kalkıyor. Su arabasının yanında sucu Mareyk tulumları sayıyor ve ikinci kez saymaya başlıyor. Arabaların çevresinde fırtınadan sonraki bütün izler çizme izi; biri hariç. Çıplak bir ayak kampın ortasından geçmiş, su arabasında durmuş, sonra kuleye doğru gitmiş. Dönüş izi yok. “Kimse eksik değil,” diyor Tavrek, defteri kapatırken. “Kimse de fazla değil.”",
   "problem": "Kampta kimsenin tanımadığı biri dolaşıyor ve su eksiliyor; kervan yarına kadar yola çıkmazsa su yetmeyecek.",
   "idle": "Kül, arabaların tekerleklerine usul usul yığılıyor. Çıplak ayak izi olduğu gibi duruyor.",
   "clues": [
@@ -601,7 +601,7 @@
     "text": "Mareyk suyu kendi payından verdiğini söylüyor. Adamı tanımış: geçen yıl bu kervanla yola çıkan Dedek. Kervanın defterinde ölü yazıyormuş."
    }
   ],
-  "turn": "Parçalar birleşiyor: Dedek geçen yılki fırtınada ölmemiş, geride bırakılmış; Kervanbaşı Tavrek de onu deftere ölü yazmış. Tavrek defteri açmıyor. “Ayağı kırıktı,” diyor. “Otuz kişi susuzdu. Bugün de susuzuz.” Merdivenin altındaki boşluktan yaşlı bir ses geliyor, kimseyi suçlamadan: “Adımı okurken beni atladın, Tavrek.”",
+  "turn": "Merdivenin altından ince bir ocak dumanı yükseliyor. Dedek geçen yılki fırtınada ölmemiş, geride bırakılmış; Kervanbaşı Tavrek de onu deftere ölü yazmış. Tavrek defteri açmıyor. “Ayağı kırıktı,” diyor. “Otuz kişi susuzdu. Bugün de susuzuz.” Merdivenin altındaki boşluktan yaşlı bir ses geliyor, kimseyi suçlamadan: “Adımı okurken beni atladın, Tavrek.”",
   "choices": [
    {
     "id": "al",
@@ -611,7 +611,7 @@
    {
     "id": "birak",
     "stems": "(?:su\\w*|yiyecek\\w*|erzak\\w*|harita\\w*|ona|dedek\\w*)(?: \\w+){0,4} (?:birak|veri|kalsin|kalmasi)\\w*",
-    "text": "Dedek'e iki tulum, bir battaniye ve dönüş yolunun haritası kalıyor. “Gelecek kervanı beklerim,” diyor, bunu daha önce de söylemiş gibi. Tavrek defterdeki ‘öldü’ sözünü kazıyıp yerine ‘bekliyor’ yazıyor. Kervan vaktinde yola çıkıyor. Arkada, kara duvarın dibinde küçük bir ateş yanıyor."
+    "text": "Dedek'e iki tulum, bir battaniye ve dönüş yolunun haritası kalıyor. “Gelecek kervanı beklerim,” diyor, bunu daha önce de söylemiş gibi. Tavrek defterdeki ‘öldü’ sözünü kazıyıp yerine ‘bekliyor’ yazıyor. Kervan vaktinde, ama iki tulum eksikle yola çıkıyor; ilk moladan önce kimse su istemiyor. Arkada, kara duvarın dibinde küçük bir ateş yanıyor."
    }
   ],
   "captive": {

@@ -125,7 +125,7 @@ RULES = (
         "Kesin eyleme çevre veya NPC bir sonraki adımı değiştiren bir karşılık versin. Çok aşamalı hedefi bitmiş sayma. "
         "Yanıtı kısa tut. İlk cümlede yeni bir hareket, bilgi, algı veya replik ver. Önceki betimi yeniden kurma. "
         # The table kept hearing a report, not a scene: "Selma bunu yaptı, Selma şunu yaptı".
-        "Anlatım sen-odaklı ve sahne önce olsun: ışık, ses, koku, bedendeki etki. "
+        "Anlatım sen-odaklı ve sahne önce olsun: ışık, ses, koku, dokunulan şeyin sıcaklığı ve ağırlığı. "
         "Üçüncü şahıs eylem özeti yazma. 'Selma başını salladı, Selma kapıyı açtı, Selma geri döndü' gibi "
         "aynı özneyi arka arkaya eylemle sıralama. Oyuncunun ya da bir NPC'nin önceki eylem cümlesini "
         "satır satır tekrar etme; aynı cümleyi iki kez yazma. Bir tepki gerekiyorsa tek somut ayrıntı ve "
