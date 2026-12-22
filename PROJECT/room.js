@@ -94,6 +94,18 @@ function renderTiles(id, rows) {
   }));
 }
 
+/* Envanterdeki düğmenin cümlesini masaya söyler. Yarım kalan bir yazı varsa silinmez: cümle yanına eklenir, oyuncu gönderir. */
+function say(text) {
+  const input = byId("utterance-text");
+  byId("channel").value = "character";
+  byId("channel").dispatchEvent(new Event("change", { bubbles: true }));
+  if (matchMedia("(max-width: 64rem)").matches) byId("drawer-toggle").checked = false; // panel yazı kutusunu örtmesin
+  const draft = input.value.trim();
+  input.value = draft ? draft + " " + text : text;
+  if (draft || byId("speak").disabled) input.focus();
+  else input.form.requestSubmit();
+}
+
 function renderStats(id, rows) {
   byId(id).replaceChildren(...rows.flatMap(([label, value]) => {
     const term = document.createElement("dt");
@@ -393,7 +405,6 @@ function renderParty(rules) {
   }));
   const sheet = rules?.sheet;
   byId("character-sheet").hidden = !sheet;
-  byId("inventory").hidden = !sheet;
   renderCharacterCreator(rules?.creator);
   if (!sheet) return;
   renderStats("character-stats", [
@@ -407,21 +418,12 @@ function renderParty(rules) {
       choice.cantrips.join(", ") + " · " + choice.spell + (sheet.free_casts?.[choice.spell.toLowerCase().replaceAll(" ", "_")] ? " (ücretsiz 1)" : "")]),
   ]);
   renderTiles("sheet-vitals", [["Can", sheet.hp + "/" + sheet.max_hp], ["Armor Class", sheet.armor],
-    ...(sheet.proficiency ? [["Proficiency", "+" + sheet.proficiency], ["Speed", sheet.speed + " ft"]] : [])]);
+    ...(sheet.proficiency ? [["Proficiency", "+" + sheet.proficiency], ["Speed", sheet.speed + " ft"]] : []),
+    ...(sheet.slots ? [["Büyü yuvası", sheet.slots]] : [])]);
   renderTiles("sheet-abilities", Object.values(abilityLabels).map((name, index) => {
     const modifier = sheet.modifiers[index];
     return [name, modifier < 0 ? "−" + -modifier : "+" + modifier, sheet.scores?.[index]];
   }));
-  const [sides, fixed] = sheet.weapon;
-  renderStats("inventory-items", [
-    ...(sheet.equipment ? [["Başlangıç donanımı", sheet.equipment]] : []),
-    ...(currentScene()?.goods ? [["Kese", currentScene().goods.purse]] : []),
-    ["Silah hasarı", (sheet.weapon_dice || 1) + "d" + sides
-      + (fixed > 0 ? " + " + fixed : fixed < 0 ? " − " + Math.abs(fixed) : "")],
-    ["İyileştirme iksiri", sheet.potions], ["Büyü yuvası", sheet.slots],
-    ...(currentScene()?.goods?.items || []).map(item => [item.name,
-      item.look + (item.known ? " Öğrendiğin: " + item.known : item.claim ? " Söylenen: " + item.claim : "")]),
-  ]);
 }
 
 /* Görkem katmanı (GD09): replays a short CSS entrance when a scene or a DM line
@@ -437,6 +439,18 @@ function elapsedText(minutes) {
   if (!minutes) return "Macera yeni başladı";
   const hours = Math.floor(minutes / 60);
   return "Maceranın başından beri " + [hours && hours + " saat", minutes % 60 && minutes % 60 + " dakika"].filter(Boolean).join(" ");
+}
+
+/* renderParty'den ayrı: eşya değişince parti görünümü aynı kalabilir. Özel sahnede de aynı envanter durur. */
+function renderPack(rules) {
+  const sheet = rules?.sheet;
+  byId("inventory").hidden = !sheet;
+  if (sheet) window.roomPack?.render(byId("inventory-items"), sheet, state.scenes.find(item => item.goods)?.goods, say);
+}
+
+/* Zar havadayken çubuk oynamaz: sonuç önce zarda görünür, çubuk pencere kapanınca iner. */
+function renderFoe() {
+  if (!roomDice?.isOpen()) window.roomFoe?.render(byId("foe-bar"), currentScene()?.rules?.foe_health);
 }
 
 function renderSpeaker() {
@@ -821,6 +835,7 @@ function render() {
     byId("scene-narration").dataset.raw = narrationText;
   }
   window.roomStage?.render(scene, state.player);
+  renderFoe();
   byId("hp").hidden = !scene.target_fallen;
   byId("hp").textContent = scene.target_fallen ? (scene.id === "alley" ? (state.opening?.enemy || "Rakip") + " yerde" : "Hedef yerde") : "";
   byId("table-label").textContent = state.player === "dm" ? "Sahne anlatımı / NPC repliği" : "Oyuncu hamlesi";
@@ -834,7 +849,9 @@ function render() {
   advanceWorld.hidden = !(scene.adventure?.closed && (state.player === "dm" || state.local_room?.seat === "onur"));
   advanceWorld.disabled = !connected || busy;
   const rules = scene.rules;
-  renderParty(rules ?? state.scenes.find(item => item.id === "alley")?.rules);
+  const tableRules = rules ?? state.scenes.find(item => item.id === "alley")?.rules;
+  renderParty(tableRules);
+  renderPack(tableRules);
   renderLocalTable(scene);
   renderSpeaker();
   const gameMaster = state.player === "dm" || state.local_room?.seat === "onur";
@@ -1107,7 +1124,7 @@ function rollDie(kind, hint) {
   if (!roomDice) return entry.run();
   const title = typeof entry.title === "function" ? entry.title() : entry.title;
   return roomDice.offer({ kind, title, hint, run: entry.run, opener: document.activeElement,
-    parts: kind === "rules" ? currentScene()?.rules?.check_parts : null });
+    parts: kind === "rules" ? currentScene()?.rules?.check_parts : null }).finally(renderFoe);
 }
 
 attackButton.addEventListener("click", () => {
