@@ -7,6 +7,8 @@
 .scene-canvas:has(.atmosphere.is-awake) .embers { display: none; }
 body.past-hero .scene-canvas { display: none; }
 
+@keyframes foe-steps-in { from { opacity: 0; transform: scale(1.08); } to { opacity: 1; transform: none; } }
+
 /* --- iç ses: yalnız sahibine gelen pasif gözlem --- */
 .whisper { margin: 0; padding: 10px 16px; border-left: 1px solid rgba(159, 191, 143, .65); background: linear-gradient(90deg, rgba(159, 191, 143, .1), transparent 85%);
   font: italic 500 19px/1.45 var(--font-display); color: #D3E0C8; }
@@ -37,44 +39,42 @@ body.past-hero .scene-canvas { display: none; }
 body.in-combat #table::after { content: ""; position: fixed; inset: 0; z-index: 1; pointer-events: none;
   background: radial-gradient(ellipse at 50% 50%, transparent 58%, rgba(196, 72, 38, .22) 100%); animation: fade-in 900ms ease-out both; }
 
+/* Savaşta sol taraf rakibindir: sahnenin adı çekilir, rakibin adı, hâli ve resmi kalır. */
+body.in-combat .party-member.active-turn { transform: none; }
+body.in-combat #scene > :is(.scene-label, #scene-title, .scene-land) { display: none; }
+.turn-order { display: flex; gap: 14px; list-style: none; margin: 0; padding: 0; }
+.turn-order[hidden] { display: none; }
+.turn-order li { position: relative; display: grid; justify-items: center; align-content: start; gap: 7px; width: 62px; padding: 0; }
+.turn-face { display: grid; place-items: center; width: 52px; height: 52px; font: 600 24px/1 var(--font-display); color: #E9A08F; background: #17120F center 14% / cover; border: 1px solid #5C4A3A; border-radius: 50%; box-shadow: 0 4px 14px rgba(0, 0, 0, .7); transition: transform 300ms ease-out; }
+.turn-order .is-foe .turn-face { border-color: #A8432F; }
+.turn-name { max-width: 100%; text-align: center; overflow-wrap: anywhere; font: 600 13px/1.15 var(--font-label); color: rgba(241, 232, 218, .82); text-shadow: 0 1px 5px #000, 0 0 10px #000; }
+.turn-life { display: none; width: 40px; height: 4px; background: linear-gradient(90deg, #6FA45C calc(var(--left) * 100%), #2A1F19 0); }
+.turn-order li[aria-current] .turn-face { transform: scale(1.18); border-color: var(--ember); box-shadow: 0 0 0 2px var(--ember), 0 0 22px rgba(232, 116, 58, .6); }
+.turn-order li[aria-current] .turn-name { color: #FFF3E4; }
+
 /* Savaş hamlesi yazma çubuğunun üstünde: sahne ve düşman görünür kalır. */
-.turn-dock { width: 100%; padding: 10px 14px 12px; background: linear-gradient(90deg, rgba(232, 116, 58, .16), rgba(232, 116, 58, .03)); border-left: 2px solid var(--ember); }
-.turn-title { margin: 0 0 8px; font: 600 21px/1.1 var(--font-display); color: #F7D9C3; }
-.turn-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-#rules-action button { min-height: 2.75rem; margin: 0; padding: 8px 14px; font-size: 15px; background: rgba(20, 14, 11, .85); border: 1px solid rgba(232, 116, 58, .45); color: #F4E6D8; }
-#rules-action button:not(:disabled):hover, #rules-action button[aria-pressed="true"] { background: rgba(232, 116, 58, .22); border-color: var(--ember); }
-#rules-action .turn-end { margin-left: auto; border-color: transparent; background: none; color: var(--on-surface-variant); }
+.turn-dock { width: 100%; padding: 14px 14px 14px; background: linear-gradient(90deg, rgba(232, 116, 58, .14), rgba(232, 116, 58, 0)); }
+.turn-title small { margin-left: 10px; font: 400 15px/1 var(--font-label); color: var(--on-surface-variant); }
+.turn-title { margin: 0 0 10px; font: 600 26px/1 var(--font-display); color: #F7D9C3; }
+.turn-actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: 8px; }
+#rules-action .turn-move { overflow: hidden; display: grid; grid-template-columns: 54px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 56px; margin: 0; padding: 0 10px 0 0; text-align: left; background: rgba(20, 14, 11, .92); border: 1px solid #4B3022; border-radius: 2px; color: #F4E6D8; }
+#rules-action .turn-move:not(:disabled):hover, #rules-action .turn-move[aria-pressed="true"] { border-color: var(--ember); background: rgba(60, 30, 18, .92); }
+.turn-art { align-self: stretch; display: grid; place-items: center; width: 54px; min-height: 48px; overflow: hidden; background: #1C130E; color: #E9A477; }
+.turn-art img { width: 100%; height: 100%; object-fit: cover; }
+.turn-art svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.turn-words { font: 600 16px/1.2 var(--font-label); overflow-wrap: anywhere; }
+.turn-words small { display: block; margin-top: 3px; font: 400 13px/1.25 var(--font-label); color: var(--on-surface-variant); }
+#rules-action .turn-end { min-height: 48px; margin: 0; padding: 0 14px; background: none; border-color: #4B3022; box-shadow: none; color: #E3D6C2; }
 .turn-dock > label { margin-top: 10px; text-transform: none; letter-spacing: .02em; }
 #rules-action > button[type="submit"] { display: none; margin-top: 10px; }
 #rules-action.asks > button[type="submit"] { display: block; }
-.turn-order { display: flex; flex-wrap: wrap; gap: 6px 0; list-style: none; margin: 0 0 4px; padding: 0; text-shadow: 0 1px 6px #000; }
-.turn-order[hidden] { display: none; }
-.turn-order li { padding: 3px 0; font: 600 15px/1.3 var(--font-label); color: rgba(241, 232, 218, .7); }
-.turn-order li + li::before { content: ""; display: inline-block; width: 18px; height: 1px; margin: 0 9px; vertical-align: 4px; background: rgba(217, 170, 91, .6); }
-.turn-order li.is-foe { color: #E9A08F; }
-.turn-order li[aria-current] { color: #FFF3E4; }
-.turn-order li[aria-current]::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 7px; vertical-align: 2px; border-radius: 50%; background: var(--ember); box-shadow: 0 0 9px var(--ember); }
 #dice-ready, .dm-crest { font-size: 12px; }
 body.in-lobby .atmosphere { opacity: .4; }
 
-/* --- karakter kâğıdı: önce can ve savunma, sonra altı ability --- */
-.sheet-head { display: flex; align-items: center; gap: 16px; margin: 2px 0 14px; }
-.sheet-head .avatar { flex: none; width: 92px; height: 112px; border: 1px solid var(--primary-container); border-radius: 0; background-size: cover; background-position: center 18%; }
-.sheet-head h3 { margin: 0; font: 600 32px/1.05 var(--font-display); color: #F4ECDF; overflow-wrap: anywhere; }
-.sheet-head p { margin: 6px 0 0; font-size: 16px; color: var(--on-surface-variant); }
 .panel-foot { display: flex; gap: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--outline-variant); }
 .panel-foot button { flex: 1; margin: 0; background: none; color: var(--on-surface-variant); }
 /* Üst çubuktan açılan bölüm tek başına görünür. */
 .hud-drawer.is-lone :is(.foldouts, .more-list) > :not(.is-wanted), .hud-drawer.is-lone #more-panels > summary { display: none; }
-
-.sheet-vitals, .sheet-abilities { display: grid; grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)); gap: 6px; margin: 10px 0; }
-.sheet-abilities { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-:is(.sheet-vitals, .sheet-abilities) p { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 72px; padding: 8px 4px;
-  text-align: center; background: linear-gradient(180deg, #1D1814, #110E0C); border: 1px solid var(--outline-variant); }
-:is(.sheet-vitals, .sheet-abilities) span { font: 600 12px/1.2 var(--font-label); color: var(--on-surface-variant); }
-:is(.sheet-vitals, .sheet-abilities) b { font: 600 28px/1 var(--font-display); font-variant-numeric: lining-nums; color: #F4ECDF; }
-.sheet-abilities b { color: var(--primary); }
-:is(.sheet-vitals, .sheet-abilities) small { font: 400 13px/1 var(--font-label); color: var(--on-surface-variant); }
 
 /* ------------------------------------------------- masa, geniş ekran */
 @media (min-width: 60rem) {
@@ -118,6 +118,11 @@ body.in-lobby .atmosphere { opacity: .4; }
   }
   #scene #scene-title { font-size: clamp(40px, 8dvh, 84px); line-height: .98; text-wrap: balance; }
   #scene .mono, #scene .scene-land { color: #DDD0BD; }
+  #table:has(#lobby-panel[hidden]) .turn-order { position: fixed; top: 92px; left: 32px; }
+  body.has-foe-scene:has(#table:not([hidden]) #lobby-panel[hidden]) .scene-canvas::after {
+    background-image: linear-gradient(180deg, rgba(10, 8, 7, .62) 0%, rgba(10, 8, 7, 0) 24%, rgba(10, 8, 7, 0) 46%, rgba(10, 8, 7, .92) 100%), var(--foe-art);
+    background-position: center, 42% 30%; animation: foe-steps-in 1.4s cubic-bezier(.2, .7, .2, 1) both;
+  }
 
   /* Sağ sütun: tek kaydırma alanı metindir; yazma çubuğu hep altta. */
   #table:has(#lobby-panel[hidden]) .hud-bottom { grid-column: 2; grid-row: 2; align-items: stretch; justify-content: flex-end; gap: 0; padding: 0 36px 16px 20px; }
@@ -162,6 +167,28 @@ body.in-lobby .atmosphere { opacity: .4; }
     background-image: linear-gradient(180deg, rgba(13, 11, 10, .55) 0%, rgba(13, 11, 10, .1) 10%, rgba(13, 11, 10, .42) 24%, rgba(13, 11, 10, .92) 40%, #0D0B0A 48%), var(--scene-art, none), url('/art/img-13.jpg');
     background-size: 100% 100%, auto 50%, auto 50%; background-position: center, center top, center top; background-repeat: no-repeat;
   }
+  body.has-foe-scene:has(#table:not([hidden]) #lobby-panel[hidden]) .scene-canvas::after {
+    background-image: linear-gradient(180deg, rgba(13, 11, 10, .5) 0%, rgba(13, 11, 10, 0) 12%, rgba(13, 11, 10, .1) 26%, rgba(13, 11, 10, .9) 39%, #0D0B0A 45%), var(--foe-art);
+    background-size: 100% 100%, auto 46%; background-position: center, 41% top;
+  }
+  /* Savaşta grup, sıranın içindedir: rakibin yüzü ve son anlatım açıkta kalır. */
+  body.in-combat .party-strip { display: none; }
+  body.in-combat .hud-bottom .dialogue-dock { margin-block: 0 auto; }
+  body.in-combat #scene { min-height: 0; padding-top: 18dvh; }
+  .turn-order { position: absolute; right: -4px; top: 0; flex-direction: column; gap: 9px; }
+  .turn-face { width: 38px; height: 38px; font-size: 18px; }
+  .turn-order li { gap: 3px; }
+  .turn-order li[aria-current] .turn-face { transform: scale(1.1); }
+  .foe-name { font-size: 40px; }
+  .turn-order .turn-life { display: block; }
+  .turn-order:has(li:nth-child(5)) { gap: 6px; }
+  .turn-order:has(li:nth-child(5)) .turn-name { display: none; }
+  .turn-order:has(li:nth-child(5)) .turn-face { width: 32px; height: 32px; }
+  #scene .foe-bar { grid-template-columns: auto minmax(0, 1fr); }
+  #rules-action .turn-move { min-height: 50px; grid-template-columns: 48px minmax(0, 1fr); gap: 10px; }
+  .turn-art { width: 48px; }
+  .turn-words { padding: 6px 0; font-size: 15px; }
+  .turn-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .menu-intro .lede { color: #DDD0BD; }
   .voice-dock #narration-stop:not([hidden]) ~ #narration-replay { display: none; }
   .prose .prose-p.has-face { padding-left: 76px; min-height: 78px; }
@@ -281,7 +308,8 @@ html:has(#joining:not([hidden])) { scroll-behavior: smooth; }
 .label-bronze, .dm-line, .party-member small, #table:has(#lobby-panel[hidden]) .party-member .health,
 #table:has(#lobby-panel[hidden]) .party-member.active-turn .condition, .seat-player { font-size: 12px; }
 .sigil-nav button, .sigil-button, .lobby-todo li button, .journey-index button, .home-corner a { min-height: 2.5rem; }
-.home-corner a { display: inline-flex; align-items: center; }
+.home-corner a { display: inline-flex; align-items: center; justify-content: center; min-width: 2.75rem; }
+#join-button, .map-more button, #lobby-code-copy, #lobby-private button { min-height: 2.75rem; }
 
 .prose.is-brief .prose-p:first-child::first-letter { float: none; margin: 0; font-size: inherit; line-height: inherit; font-weight: inherit; color: inherit; }
 body:has(#joining:not([hidden])) .build-info { display: none; }
@@ -327,13 +355,11 @@ body:has(#lobby-panel:not([hidden])) .scene-canvas::after {
   .party-member.waiting { display: none; }
   #table:has(#lobby-panel[hidden]) .hud-top { position: sticky; top: 0; z-index: 20; background: linear-gradient(180deg, rgba(13, 11, 10, .9) 60%, transparent); }
   /* Hamleler yazma çubuğunun hemen üstünde durur; hepsi görünür. */
-  .turn-dock { position: sticky; bottom: calc(var(--dock, 160px) - 1px); z-index: 4; padding: 8px 0 10px 12px; background: linear-gradient(90deg, #2A1711, #14100D); }
+  .turn-dock { position: sticky; bottom: calc(var(--dock, 160px) - 1px); z-index: 4; padding: 8px 12px 10px; background: linear-gradient(90deg, #2A1711, #14100D); }
   .turn-actions { gap: 6px; }
   .turn-dock .turn-title { font-size: 18px; margin-bottom: 6px; }
-  #rules-action button { padding: 6px 10px; font-size: 14px; }
-  .in-combat #scene :is(.scene-label, .scene-land) { display: none; }
-  .in-combat #scene #scene-title { font-size: 24px; }
-  .in-combat .hud-stage { min-height: 0; height: 40px; }
+  body.in-combat .hud-stage { display: none; }
+  body.in-combat #table:has(#lobby-panel[hidden]) { grid-template-rows: auto minmax(max-content, 1fr); }
   #table .party-strip .party-member progress { display: block; width: 74px; height: 4px; margin: 3px 0; }
   /* Yapışkan çubuklar ekranın kenarına kadar uzanır; arkada koyu dikdörtgen kalmaz. */
   .hud-top, .voice-dock, .turn-dock { box-shadow: -14px 0 0 #0D0B0A, 14px 0 0 #0D0B0A; }
@@ -368,3 +394,5 @@ body:has(#lobby-panel:not([hidden])) .scene-canvas::after {
 @media (min-width: 86.01rem) { #table:has(#drawer-toggle:checked) .hud-left { margin-left: 26rem; } #table:has(#drawer-toggle:checked) .hud-left > .brand-chip { display: none; } }
 .hud-left .sigil-text { white-space: nowrap; }
 #lobby-start:not(.button-primary) { background: rgba(20, 17, 15, .9); color: var(--on-surface); border-color: var(--line-strong); box-shadow: none; }
+.tab-note { margin-left: .3em; }
+.dm-copy .label { white-space: nowrap; }

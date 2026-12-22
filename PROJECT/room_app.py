@@ -65,6 +65,7 @@ from ollama_dm import (
 )
 from openings import DEFAULT_OPENING, load_openings, opening_for, opening_id, person_name, public_opening
 from player_intent import DEFAULT_TARGET, OOC, VISITORS, combat_targets, resolve, scene_entities, visitor_for
+from portraits import PORTRAITS, art_file
 from pydantic import BaseModel, ConfigDict, Field
 from reflex import CANCEL, QUIET, classify, is_hallucination, words
 from roll_intent import DIFFICULTY, PLAYER_DC
@@ -123,7 +124,7 @@ from voice_output import (
     voice_runs,
     voice_segments,
 )
-from whispers import heard
+from whispers import heard_by
 
 import seats as seat_model
 from game_store import ApprovalRequired, GameStore, Scene
@@ -179,6 +180,23 @@ SCENE_ART_FILES = (
 )
 #: Konuşma sütununda repliğin yanında duran NPC yüzleri; dosyası olmayan kişi yalnız adıyla görünür.
 NPC_ART_FILES = tuple(sorted(path.name for path in (ROOT / "art").glob("npc-*.jpg")))
+PORTRAIT_FILES = tuple(name for name in map(art_file, PORTRAITS) if name not in ART_FILES)
+#: Envanter resimleri (tools/render_item_art.py) ve savaşta sahnenin yerini alan rakip sahneleri.
+ITEM_ART_FILES = tuple(sorted(path.name for path in (ROOT / "art").glob("item-*.jpg")))
+FOE_ART_FILES = tuple(sorted(path.name for path in (ROOT / "art").glob("foe-*.jpg")))
+
+
+def foe_art(scene, foe) -> dict | None:
+    """Rakibin sahnesi ve yüzü; resmi olmayan rakip yalnız adıyla görünür."""
+    if not foe:
+        return None
+    face = f"npc-{foe}.jpg"
+    if foe != DEFAULT_TARGET:
+        return {"scene": None, "face": face if face in NPC_ART_FILES else None}
+    names = {"scene": f"foe-{opening_id(scene)}.jpg", "face": f"foe-{opening_id(scene)}-face.jpg"}
+    return {key: name if name in FOE_ART_FILES else None for key, name in names.items()}
+
+
 #: Self-hosted web fonts (SIL OFL 1.1, licences beside them in fonts/). Nothing loads from a font CDN.
 FONT_FILES = tuple(sorted(path.name for path in (ROOT / "fonts").glob("*.woff2")))
 COOKIE = "vaelthar_session"
@@ -990,7 +1008,8 @@ def create_app(
 
     @app.get("/art/{name}")
     def artwork(name: str, request: Request):
-        if name not in ART_FILES + SCENE_ART_FILES + NPC_ART_FILES or not (ROOT / "art" / name).is_file():
+        served = ART_FILES + SCENE_ART_FILES + NPC_ART_FILES + PORTRAIT_FILES + ITEM_ART_FILES + FOE_ART_FILES
+        if name not in served or not (ROOT / "art" / name).is_file():
             raise HTTPException(404, "Görsel bulunamadı.")
         return web_assets.art_response(request, ROOT / "art" / name)
 
@@ -1031,6 +1050,14 @@ def create_app(
     @app.get("/room-pack.css")
     def pack_css(request: Request):
         return web_assets.text_response(request, ROOT / "room-pack.css", "text/css")
+
+    @app.get("/room-sheet.js")
+    def sheet_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-sheet.js", "text/javascript")
+
+    @app.get("/room-sheet.css")
+    def sheet_css(request: Request):
+        return web_assets.text_response(request, ROOT / "room-sheet.css", "text/css")
 
     @app.get("/room-lobby.js")
     def lobby_code_js(request: Request):
@@ -1559,15 +1586,11 @@ def create_app(
                     projection["can_attack"] = False
             if scene_id == "alley":
                 projection["rules"] = store.rules.projection(scene, player)
+                projection["rules"]["foe_art"] = foe_art(scene, projection["rules"]["foe"])
                 if player != "dm":
                     projection["goods"] = store.goods.projection(scene, player)
                     # İç ses yalnız sahibinin yanıtına girer; öteki koltuğa varlığı bile gitmez.
-                    projection["whispers"] = heard(
-                        opening_id(scene),
-                        view["messages"],
-                        lambda text, scene=scene: {actor for actor, *_ in voice_segments(text, scene)},
-                        lambda skill, scene=scene: store.rules.passive_score(scene, player, skill) or 0,
-                    )
+                    projection["whispers"] = heard_by(store, scene, player, view["messages"])
                 projection["rules"]["stalled"] = stalled_turn(request, player, projection["rules"])
             scenes.append(projection)
         with proposal_lock:
@@ -1582,6 +1605,7 @@ def create_app(
             # anybody is sitting there yet is server data, not a client guess.
             member["art"] = seat_model.art(member["id"])
             member["present"] = member["id"] in presence
+        faces = {member["id"]: member["portrait"] for member in shared}
         for view in scenes:
             for message in view["messages"]:
                 message["speaker"] = names[message["author"]]
@@ -1614,6 +1638,8 @@ def create_app(
             ],
             "capacity": {"seats": len(roster), "max": seat_model.MAX_SEATS, "joined": len(presence)},
         }
+        for seat in result["lobby"]["seats"]:
+            seat["portrait"] = faces.get(seat["id"])
         if room:
             result["local_room"] = room
             result["local_moves"] = list(local_moves(scoped_scene("alley")))

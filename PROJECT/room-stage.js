@@ -91,19 +91,81 @@
     return true;
   }
 
+  const seatFace = id => {
+    const avatar = byId("party").querySelector('[data-player="' + id + '"] .avatar');
+    return avatar ? getComputedStyle(avatar).backgroundImage : "";
+  };
+
+  /* Savaşta sahnenin yerini, çizimi olan rakibin kendi sahnesi alır. */
+  function setFoeScene(rules) {
+    const scene = rules?.combat && rules.foe_art?.scene;
+    if (scene) document.body.style.setProperty("--foe-art", "url('/art/" + scene + "')");
+    else document.body.style.removeProperty("--foe-art");
+    document.body.classList.toggle("has-foe-scene", Boolean(scene));
+  }
+
+  /* Hamlenin altındaki bilgi oyuncunun kendi kâğıdındandır; hangi hamlenin iyi olduğunu söylemez (D03, K36). */
+  function moveDetails(rules) {
+    const sheet = rules.sheet;
+    const weapon = sheet && window.roomPack?.contents(sheet, null).find(item => item.kind === "silah");
+    return {
+      attack: weapon && { art: window.roomPack.artName(weapon), text: weapon.name + " · " + weapon.damage },
+      potion: { art: "potion", text: rules.potions + " adet" },
+      cure_wounds: { text: rules.slots + " spell slot" },
+      breath_weapon: { text: (sheet?.breath || 0) + " kullanım" },
+    };
+  }
+
+  const MOVE_ICONS = {
+    fire_bolt: "M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 1 1 2 2 2 4 1-2 1-5 1-8",
+    cure_wounds: "M12 20C5 15 3 11 5 7.5c1.6-2.6 5-2.300 7 .5 2-2.8 5.4-3.1 7-.5 2 3.5 0 7.5-7 12.5M12 9.5v5M9.5 12h5",
+    breath_weapon: "M3 12h7M9 8c4-3 8-3 12-2-2 1-3 2-3 3 2 0 3 1 3 3s-1 3-3 3c0 1 1 2 3 3-4 1-8 1-12-2",
+    shove: "M4 12h11M11 7l5 5-5 5M20 5v14",
+    dodge: "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z",
+    stand: "M12 20V5M6 11l6-6 6 6",
+    move: "M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3",
+    death_save: "M12 3a7 7 0 0 0-7 7c0 3 1 4 3 5v4h8v-4c2-1 3-2 3-5a7 7 0 0 0-7-7M9 11h.01M15 11h.01M12 14v1",
+  };
+  function moveIcon(value, art) {
+    const holder = element("span", "turn-art");
+    holder.setAttribute("aria-hidden", "true");
+    if (art) {
+      const image = element("img");
+      image.src = "/art/item-" + art + ".jpg";
+      image.alt = "";
+      holder.append(image);
+    } else holder.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + (MOVE_ICONS[value] || MOVE_ICONS.dodge) + '"/></svg>';
+    return holder;
+  }
+
   /* Savaş sırası ve tek dokunuşluk hamleler. Seçenekler formdaki listenin aynısıdır; geçersiz olan görünmez. */
   function turn(rules, player, fresh) {
     const order = byId("turn-order");
     order.hidden = !rules?.combat;
+    setFoeScene(rules);
     if (order.hidden) return;
     const names = Object.fromEntries((rules.party || []).map(member => [member.id, member.name]));
     order.replaceChildren(...(rules.order || []).map(id => {
-      const item = element("li", id in names ? "" : "is-foe", id === player ? "Sen" : names[id] || rules.foe_name || "Rakip");
+      const foe = !(id in names);
+      const item = element("li", foe ? "is-foe" : "");
+      const face = element("span", "turn-face");
+      face.setAttribute("aria-hidden", "true");
+      const image = foe ? rules.foe_art?.face && "url('/art/" + rules.foe_art.face + "')" : seatFace(id);
+      if (image) face.style.backgroundImage = image;
+      else face.textContent = (names[id] || rules.foe_name || "?").slice(0, 1);
+      item.append(face, element("span", "turn-name", id === player ? "Sen" : names[id] || rules.foe_name || "Rakip"));
+      const member = (rules.party || []).find(other => other.id === id);
+      if (member) {
+        const life = element("i", "turn-life");
+        life.style.setProperty("--left", String(member.max_hp ? member.hp / member.max_hp : 0));
+        item.append(life);
+      }
       if (id === rules.turn) item.setAttribute("aria-current", "true");
       return item;
     }));
     const form = byId("rules-action");
     if (rules.turn !== player) return;
+    byId("turn-round").textContent = rules.round ? rules.round + ". tur" : "";
     const action = form.elements.namedItem("action");
     const target = form.elements.namedItem("target");
     const seats = (rules.party || []).filter(member => member.present !== false && member.id !== player);
@@ -119,12 +181,17 @@
     const usable = [...action.options].filter(item => !item.disabled && (possible[item.value] ?? !down));
     const asks = value => value === "move" || ((value === "potion" || value === "cure_wounds") && seats.length > 0);
     const list = byId("turn-actions");
-    const signature = usable.map(item => item.value).join() + "/" + rules.round + "/" + seats.length;
+    const details = moveDetails(rules);
+    const signature = usable.map(item => item.value + (details[item.value]?.text || "")).join() + "/" + rules.round + "/" + seats.length;
     if (list.dataset.key !== signature || fresh) {
       list.dataset.key = signature;
       form.classList.remove("asks");
       list.replaceChildren(...usable.map(item => {
-        const button = element("button", item.value === "end" ? "turn-end" : "", item.textContent);
+        const button = element("button", item.value === "end" ? "turn-end" : "turn-move");
+        if (item.value !== "end") button.append(moveIcon(item.value, details[item.value]?.art));
+        const words = element("span", "turn-words", item.textContent);
+        if (details[item.value]?.text) words.append(element("small", "", details[item.value].text));
+        button.append(words);
         button.type = "button";
         button.dataset.action = item.value;
         button.addEventListener("click", () => {

@@ -1,9 +1,19 @@
 # Değişiklik kaydı
 
+## 2026-12-22 · Eşya resimleri, karakter kitabı ve savaş ekranı
+
+- **Eşyalar:** çizgi simgelerin yerinde 38 eşya resmi var; hepsi kendi 3B modelimizden çıkar (`tools/render_item_art.py`). Seçilen eşya büyük resmi ve bir cümlelik özgün anlatımıyla açılır. Aslı bilinmeyen eşya görünen adı ve soru işaretiyle durur (`room-pack.js`).
+- **Karakter ekranı** (`room-sheet.js`, `room-sheet.css`): solda büyük portre, sağda can, altı ability, ustalıkların bonusu, büyüler ve hikâye. Karakter ve Eşyalar aynı kitabın iki sekmesidir.
+- **Yüz seçimi:** karakter oluştururken 13 portreden biri seçilir, masadaki herkes görür (`portraits.py`). Şema değişmedi; seçim karakter kaydının içinde durur, listede olmayan anahtar geri çevrilir. Seçimi olmayan eski karakter koltuk resmini kullanır.
+- **Savaş:** rakip sahnede görünür, sıra portrelerle okunur, hamleler resimli düğmedir. Hiçbir hamle önerilmez, rakibin sayısal canı yoktur. Sahne resmi şimdilik yalnız Karanlık Geçit'te var.
+- **İç ses ve DM:** DM, konuşan oyuncunun iç sesinin ne dediğini bilir ve onunla çelişmez. DM bunu sesli söylerse denetim (`dm_audit.whisper_leak`) metni bir kez yeniden yazdırır. Diğer oyuncunun yanıtında iç ses yoktur. Yalnız Karanlık Geçit sahnesinde çalışır.
+- Ana sayfa ve lobide küçük kalan dokunma alanları 40 px'e, yazılar 12 px'e çıktı.
+- Test: `test_whispers.py`, `test_portraits.py`, `test_room_app.py`, `room-pack.test.cjs`. Doğrulanmadı: gerçek DM modeliyle iç ses, gerçek telefon, iki ayrı cihaz.
+
 ## 2026-12-22 · Sinematik masa, ana sayfa yolculuğu, yeni zar ve iç ses
 
 - **Masa** (`room-stage.css`, `room-stage.js`): sahne tam ekran, solda yer ve grup, sağda kayan konuşma sütunu. Savaş haritası yok. Repliği olan NPC'nin adı ve yüzü sözünün yanında durur; anlatım cümlesinde yüz çıkmaz.
-- **İç ses** (`whispers.py`, `WHISPERS.json`): passive Perception, Insight ya da Investigation yeterse gözlem yalnız o oyuncuya yazılır. Başka oyuncunun yanıtında ne metin ne de varlığı bulunur. Altı açılışta beşer gözlem.
+- **İç ses** (`whispers.py`, `WHISPERS.json`): passive Perception ya da Insight yeterse gözlem yalnız o oyuncuya yazılır. Başka oyuncunun yanıtında ne metin ne de varlığı bulunur. Altı açılışta beşer gözlem.
 - **Savaş:** sıra şeridi (`rules.order`) ve tek dokunuşluk hamleler. Grubun can rengi düşmanınkiyle aynı dili konuşur.
 - **Zar:** taş ve altın d20; bonuslar tek tek eklenir (`rules.check_parts`), zorluk mühürlü durur ve yalnız sonuçla açılır.
 - **Ana sayfa:** parçalanan Veyra ve kaydırdıkça birbirine dönüşen altı toprak. **Lobi:** sahne resmi, önce koltuklar; ekranda tek altın düğme.

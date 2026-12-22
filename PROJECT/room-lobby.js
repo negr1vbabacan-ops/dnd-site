@@ -318,6 +318,7 @@
         // Portrait card: the seat's art, who sits there, the character, the state.
         const portrait = doc.createElement("span");
         portrait.className = "avatar " + (seat.art || seat.id);
+        if (seat.portrait) portrait.style.backgroundImage = "url('/art/" + seat.portrait + "')";
         portrait.setAttribute("aria-hidden", "true");
         const who = doc.createElement("small");
         who.className = "seat-player";

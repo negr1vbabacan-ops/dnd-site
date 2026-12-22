@@ -81,19 +81,6 @@ function characterCondition(member) {
 }
 
 /* Karakter kâğıdının kareleri: üstte ad, ortada büyük değer, varsa altta ham puan. */
-function renderTiles(id, rows) {
-  byId(id).replaceChildren(...rows.map(([label, value, note]) => {
-    const tile = document.createElement("p");
-    for (const [tag, text] of [["span", label], ["b", value], ["small", note]]) {
-      if (text === undefined) continue;
-      const part = document.createElement(tag);
-      part.textContent = text;
-      tile.append(part);
-    }
-    return tile;
-  }));
-}
-
 /* Envanterdeki düğmenin cümlesini masaya söyler. Yarım kalan bir yazı varsa silinmez: cümle yanına eklenir, oyuncu gönderir. */
 function say(text) {
   const input = byId("utterance-text");
@@ -104,16 +91,6 @@ function say(text) {
   input.value = draft ? draft + " " + text : text;
   if (draft || byId("speak").disabled) input.focus();
   else input.form.requestSubmit();
-}
-
-function renderStats(id, rows) {
-  byId(id).replaceChildren(...rows.flatMap(([label, value]) => {
-    const term = document.createElement("dt");
-    const detail = document.createElement("dd");
-    term.textContent = label;
-    detail.textContent = value;
-    return [term, detail];
-  }));
 }
 
 const abilityLabels = { str: "STR · Güç", dex: "DEX · Çeviklik", con: "CON · Dayanıklılık", int: "INT · Zekâ", wis: "WIS · Bilgelik", cha: "CHA · Karizma" };
@@ -368,7 +345,7 @@ function renderParty(rules) {
   const list = byId("party");
   byId("party-panel").hidden = !rules;
   list.hidden = !rules;
-  const snapshot = JSON.stringify([state.player, rules?.turn, rules?.party, rules?.sheet, rules?.creator]);
+  const snapshot = JSON.stringify([state.player, rules?.turn, rules?.party, rules?.sheet, rules?.creator, state.lobby?.mine?.character]);
   if (list.dataset.snapshot === snapshot) return;
   list.dataset.snapshot = snapshot;
   const party = rules?.party || [];
@@ -383,6 +360,7 @@ function renderParty(rules) {
     card.classList.toggle("waiting", member.present === false);
     const avatar = document.createElement("span");
     avatar.className = "avatar " + (member.art || member.id);
+    if (member.portrait) avatar.style.backgroundImage = "url('/art/" + member.portrait + "')";
     avatar.setAttribute("aria-hidden", "true");
     const info = document.createElement("div");
     const name = document.createElement("strong");
@@ -411,25 +389,7 @@ function renderParty(rules) {
   if (!sheet) return;
   const mine = party.find(member => member.id === state.player);
   const seatFace = list.querySelector('[data-player="' + state.player + '"] .avatar');
-  if (seatFace) byId("sheet-face").style.backgroundImage = getComputedStyle(seatFace).backgroundImage;
-  byId("sheet-name").textContent = sheet.name || mine?.name || "";
-  byId("sheet-line").textContent = [sheet.species && sheet.species + (sheet.lineage ? " (" + sheet.lineage + ")" : ""), sheet.archetype].filter(Boolean).join(" · ") || "Hazır karakter";
-  renderStats("character-stats", [
-    ...(sheet.background ? [["Background", sheet.background]] : []),
-    ...(sheet.proficiency ? [["Skills", sheet.skills.join(", ")], ["Origin feat", sheet.feats.join(", ")], ["Tool", sheet.tool],
-      ["Traits", sheet.traits.join(", ")]] : []),
-    ...(sheet.breath_type ? [["Breath Weapon", sheet.breath_type + " · " + sheet.breath + " kullanım"]] : []),
-    ...(sheet.relentless ? [["Relentless Endurance", "hazır"]] : []),
-    ...(sheet.magic_initiate || []).map(choice => ["Magic Initiate (" + choice.list + ")",
-      choice.cantrips.join(", ") + " · " + choice.spell + (sheet.free_casts?.[choice.spell.toLowerCase().replaceAll(" ", "_")] ? " (ücretsiz 1)" : "")]),
-  ]);
-  renderTiles("sheet-vitals", [["Can", sheet.hp + "/" + sheet.max_hp], ["Armor Class", sheet.armor],
-    ...(sheet.proficiency ? [["Proficiency", "+" + sheet.proficiency], ["Speed", sheet.speed + " ft"]] : []),
-    ...(sheet.slots ? [["Büyü yuvası", sheet.slots]] : [])]);
-  renderTiles("sheet-abilities", Object.values(abilityLabels).map((name, index) => {
-    const modifier = sheet.modifiers[index];
-    return [name, modifier < 0 ? "−" + -modifier : "+" + modifier, sheet.scores?.[index]];
-  }));
+  window.roomSheet?.render(sheet, mine?.name, state.lobby, seatFace && getComputedStyle(seatFace).backgroundImage);
 }
 
 /* Görkem katmanı (GD09): replays a short CSS entrance when a scene or a DM line
@@ -807,7 +767,7 @@ function render() {
       if (item.id !== "alley") {
         const only = document.createElement("span");
         only.className = "tab-note";
-        only.textContent = " · Yalnız sen";
+        only.textContent = "· Yalnız sen";
         button.append(only);
       }
       button.dataset.scene = item.id;
@@ -1561,8 +1521,9 @@ setTimeout(pollRoom, 800);
   if (!nav) return;
   const drawer = byId("drawer-toggle");
   const drawerBody = byId("hud-drawer");
-  drawer.addEventListener("change", () => drawerBody.classList.remove("is-lone"));
-  for (const button of nav.querySelectorAll("[data-panel]")) {
+  const BOOK = ["party-panel", "inventory"]; // bu ikisi yan panel değil, sahnenin üstüne açılan kitaptır
+  drawer.addEventListener("change", () => drawerBody.classList.remove("is-lone", "is-book"));
+  for (const button of document.querySelectorAll("#cap-nav [data-panel], .book-tabs [data-panel]")) {
     button.addEventListener("click", () => {
       const panel = byId(button.dataset.panel);
       if (!panel) return;
@@ -1575,11 +1536,14 @@ setTimeout(pollRoom, 800);
       if (more) more.open = true;
       panel.open = true;
       // Üst çubuktan gelen oyuncu yalnız istediği bölümü görür; "Paneller" hepsini listeler.
+      const book = BOOK.includes(panel.id);
       drawerBody.classList.add("is-lone");
+      drawerBody.classList.toggle("is-book", book);
+      for (const tab of drawerBody.querySelectorAll(".book-tabs button")) tab.setAttribute("aria-current", String(tab.dataset.panel === panel.id));
       for (const node of drawerBody.querySelectorAll(".is-wanted")) node.classList.remove("is-wanted");
       for (const node of [panel, more]) node?.classList.add("is-wanted");
       drawerBody.scrollTop = 0;
-      const summary = panel.querySelector(":scope > summary");
+      const summary = book ? drawerBody.querySelector(".book-tabs [aria-current=true]") : panel.querySelector(":scope > summary");
       if (summary) summary.focus({ preventScroll: true });
     });
   }
