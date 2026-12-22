@@ -68,6 +68,8 @@ class TurnContext:
     pending_check: dict | None = None
     #: Az önce motorun çözdüğü kontrol: {"label", "success", "natural"}. DM buna uyar.
     resolved_check: dict | None = None
+    #: Motorun az önce çözdüğü hamle, olduğu gibi: DM yalnız bunu sahneye çevirir.
+    resolved_action: str | None = None
     #: Oyuncunun son konuştuğu kişi: "tokat attım" gibi hedefsiz saldırıyı ona bağlar.
     context_target: str | None = None
     #: Oyuncunun masa dışı (OOC) kanalına yazdığı son notlar; oyun içi söz değildir.
@@ -396,6 +398,21 @@ def unknown_memory(name: str) -> Decision:
     return Decision(f"{name} duraksıyor. Bu konuda söyleyebileceği bir şey olmadığını belirtiyor.")
 
 
+#: Yolcuların savaş açılışı; açılışın kendi kişileri OPENINGS.json'dadır.
+VISITOR_FIGHTS = {
+    "worker_ambroz": "Ambroz şapkasını göğsüne bastırıp geriliyor. Savaş başladı.",
+    "worker_ziri": "Ziri mektubu koynuna sokup çevikçe geriliyor. Savaş başladı.",
+    "worker_dorn": "Dorn sırtını kayaya veriyor, gözleri kaçacak yer arıyor. Savaş başladı.",
+    "worker_urda": "Urda boş ellerini gösterip kemere doğru çekiliyor. Savaş başladı.",
+    "worker_marga": "Marga çantasını önüne siper edip geri çekiliyor. Savaş başladı.",
+}
+
+
+def fight_opening(scene, foe: str) -> str:
+    """Savaş açılırken okunan cümle: rakip, bu masanın kişilerinden biri ya da yolcu."""
+    return (opening_for(scene)["fight"] | VISITOR_FIGHTS)[foe]
+
+
 def local_dm(turn: TurnContext) -> Decision:
     """Small local fallback for the demo, independent of the background rules."""
     intent = turn.intent
@@ -416,7 +433,7 @@ def local_dm(turn: TurnContext) -> Decision:
             f"{target.name} yaklaşan hamleye karşı savunmaya geçiyor.", allow_attack=True, target_id=intent.target_id
         )
     if intent.attack and turn.combat and intent.target_id == turn.foe:
-        return Decision(opening_for(turn.scene)["fight"][turn.foe])
+        return Decision(fight_opening(turn.scene, turn.foe))
     if turn.target_fallen:
         return Decision(opening_for(turn.scene)["enemy_down"])
     if turn.scene.scene_id == "secret":

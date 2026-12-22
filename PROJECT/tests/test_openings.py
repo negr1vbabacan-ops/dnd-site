@@ -8,7 +8,7 @@ import pytest
 import worlds
 from adventure import MOVES, StoryState
 from dm_audit import audit
-from dm_turn import Decision, TurnContext, build_turn, local_adventure_dm, local_moves, public_outcome
+from dm_turn import Decision, TurnContext, build_turn, fight_opening, local_adventure_dm, local_moves, public_outcome
 from fastapi.testclient import TestClient
 from lobby import BOND_NPC_IDS, bond_npcs
 from local_rooms import LocalRooms
@@ -214,6 +214,13 @@ def test_the_wandering_peddler_sells_in_every_corner(key, tmp_path):
     message = store.post_table_message(scene, "onur", "buy", said)["id"]
     assert "artık sende" in store.goods.turn(scene, "onur", message, said).note
     assert "satıcı" in OPENINGS[key]["scene"]
+
+
+@pytest.mark.parametrize("key", OPENINGS)
+def test_everyone_who_can_be_attacked_opens_a_fight_with_their_own_line(key):
+    scene = scene_of(key)
+    for foe in {"opponent_bandit", *combat_targets(scene)}:
+        assert fight_opening(scene, foe).startswith(foe_stats(scene, foe)["name"])
 
 
 def test_a_mood_reads_the_card_of_this_openings_enemy():

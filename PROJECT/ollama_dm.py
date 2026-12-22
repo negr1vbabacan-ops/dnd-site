@@ -697,7 +697,17 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         if getattr(turn, "character_memory", None):
             context["character_memory"] = turn.character_memory
             context["character_memory_scope"] = CHARACTER_MEMORY_SCOPE
-        if turn.combat:
+        if getattr(turn, "resolved_action", None):
+            context["resolved_action"] = turn.resolved_action
+            context["action_scope"] = (
+                "resolved_action sunucunun kesinleştirdiği sonuçtur; saldırı sonucunu anlatmama kuralı bu turda geçmez. "
+                "Olanları aynı sırayla, iki ya da üç kısa cümlede sahneye çevir: hamle ne yaptı, karşılığında ne oldu, "
+                "şimdi tehlike nerede. İsabeti, ıskayı, yarayı ve kimin ayakta olduğunu değiştirme; kayıtta olmayan "
+                "darbe, ölüm veya kaçış ekleme. Kayıttaki cümleyi aynen yineleme; oyuncunun son hamle sözündeki silahı "
+                "ve tarzı kullan. Kişiler konuşabilir. Sayı, zar, tur veya kural sözü yazma. Oyuncuya ne yapacağını sorma. "
+                "allow_attack=false, adventure_move=none, check_skill=none."
+            )
+        elif turn.combat:
             context["combat_scope"] = (
                 "Etkin inisiyatif var. Serbest metin eylemi tarif eder; savaş paneli veya yetkili kontrol sonucu "
                 "mekaniği kesinleştirir. Yaratıcı hamlede yarar ve bedeli söyle, sonucu ilan etme."
@@ -1011,6 +1021,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             not turn.combat
             and turn.adventure is not None
             and not turn.adventure.ending
+            and not getattr(turn, "resolved_action", None)
             and intent.kind in {"action", "open"}
             and model_intent in {"action", "open"}
             and not intent.attack
@@ -1034,6 +1045,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             and not turn.combat
             and not getattr(turn, "pending_check", None)
             and not getattr(turn, "resolved_check", None)
+            and not getattr(turn, "resolved_action", None)
             and intent.kind in {"action", "open", "question", "npc_speech"}
             and model_intent in {"action", "open", "question", "npc_speech"}
         ):

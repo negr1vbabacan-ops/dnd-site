@@ -117,6 +117,11 @@ FOES = {
 }
 
 
+#: Attacks and their reach in feet; a weapon reaches 5.
+REACH = {"fire_bolt": 120, "breath_weapon": BREATH_REACH}
+STRIKES = {"attack", "fire_bolt", "shove", "breath_weapon"}
+
+
 def foe_stats(scene, foe):
     """The foe's rules plus the name this table knows them by."""
     opening = opening_for(scene)
@@ -408,6 +413,7 @@ class RulesRoom:
                 if removed < fight["index"]:
                     fight["index"] -= 1
             del fight["position"][seat]
+            fight.get("declared", {}).pop(seat, None)
         party = self._party(db, scene)
         messages = [f"{leavers[seat]} savaştan çekildi." for seat in gone]
         if current in gone:
@@ -470,9 +476,10 @@ class RulesRoom:
         """The store's id for the foe; the opponent of a scene without named targets has none."""
         return self.store._primary_target(scene) if foe == DEFAULT_TARGET else foe
 
-    def start(self, scene, key, distance, seated=None, foe=DEFAULT_TARGET):
+    def start(self, scene, key, distance, seated=None, foe=DEFAULT_TARGET, declared=None, opening=None):
         """``seated``: seats somebody holds. An empty chair is never in the fight (its
-        turn would never end). None means every invited seat. ``foe``: DEFAULT_TARGET or one of the scene's people."""
+        turn would never end). None means every invited seat. ``foe``: DEFAULT_TARGET or one of the scene's people.
+        ``declared``: {seat: attack} already said aloud, rolled when that seat's turn comes."""
         with self.store._transaction(write=True) as db:
 
             def start_once():
@@ -527,6 +534,7 @@ class RulesRoom:
                 fight = {
                     "foe": foe,
                     "provoked": [],
+                    "declared": dict(declared or {}),
                     "order": order,
                     "index": 0,
                     "round": 1,
@@ -540,7 +548,7 @@ class RulesRoom:
                 first = order[0]
                 fight["distance"] = speed(party[first].get("build", {})) if first in party else 30
                 db.execute("DELETE FROM attack_permissions WHERE scope=?", (self._scope(scene),))
-                messages = ["Savaş sırası belirlendi."]
+                messages = [opening or "Savaş sırası belirlendi."]
                 self._automatic(db, scene, fight, party, messages)
                 self._save(db, scene, fight, party)
                 return {"text": " ".join(messages)}
@@ -660,18 +668,102 @@ class RulesRoom:
                 pc = party[player]
                 text = self._move(db, scene, key, fight, party, player, pc, action, target, feet)
                 messages = [text]
-                if action == "end":
-                    db.execute("DELETE FROM rules_checks WHERE scope=?", (self._scope(scene),))
-                    self._next(fight, party)
-                    self._automatic(db, scene, fight, party, messages)
-                if not self._enemy(db, scene, foe_id(fight))["hp"]:
-                    fight["ended"] = True
-                    db.execute("DELETE FROM rules_checks WHERE scope=?", (self._scope(scene),))
-                    messages.append("Karşılaşma bitti.")
-                self._save(db, scene, fight, party)
+                if action in STRIKES:
+                    fight.get("declared", {}).pop(player, None)
+                self._settle(db, scene, fight, party, messages, turn_over=action == "end")
                 return {"text": " ".join(messages)}
 
             return self._record(db, scene, player, key, {"action": action, "target": target, "feet": feet}, once)
+
+    def _settle(self, db, scene, fight, party, messages, *, turn_over):
+        """After a move: a fallen foe ends the fight, a finished turn passes on."""
+        fallen = not self._enemy(db, scene, foe_id(fight))["hp"]
+        if turn_over or fallen:
+            db.execute("DELETE FROM rules_checks WHERE scope=?", (self._scope(scene),))
+        if turn_over:
+            # A declaration is for one turn: whatever ends the turn also spends it.
+            fight.get("declared", {}).pop(self._current(fight), None)
+            self._next(fight, party)
+            self._automatic(db, scene, fight, party, messages)
+        if fallen:
+            fight["ended"] = True
+            messages.append("Karşılaşma bitti.")
+        self._save(db, scene, fight, party)
+
+    def declare(self, scene, player, attack):
+        """The player said the attack aloud: hold it until their turn, where ``strike`` rolls it."""
+        with self.store._transaction(write=True) as db:
+            fight = self._load(db, scene)
+            party = self._party(db, scene)
+            if not fight or fight["ended"] or player not in fight["order"]:
+                raise ValueError("Bu savaşta sıran yok.")
+            if not party[player]["hp"]:
+                raise ValueError("Bilinçsizken saldıramazsın.")
+            if self._current(fight) == player and fight["action"]:
+                raise ValueError("Bu sıradaki eylemini kullandın. Sıranı bitirince savaş ilerler.")
+            if attack == "fire_bolt" and "fire_bolt" not in self._spells(party[player], player):
+                raise ValueError("Bu karakter Fire Bolt bilmiyor.")
+            fight.setdefault("declared", {})[player] = attack
+            self._save(db, scene, fight, party)
+
+    def said(self, scene, player, message_id, *, mark=False):
+        """Was this spoken line already turned into a combat move? A resend must not repeat it."""
+        with self.store._transaction(write=mark) as db:
+            if mark:
+                db.execute(
+                    "INSERT OR IGNORE INTO rules_commands VALUES (?,?,?,?,?)",
+                    (self._scope(scene), player, f"said:{message_id}", "{}", "{}"),
+                )
+            row = db.execute(
+                "SELECT 1 FROM rules_commands WHERE scope=? AND actor=? AND key=?",
+                (self._scope(scene), player, f"said:{message_id}"),
+            ).fetchone()
+            return row is not None
+
+    def withdraw_declaration(self, scene, player):
+        """The player took back an attack that was said but not rolled yet."""
+        with self.store._transaction(write=True) as db:
+            fight = self._load(db, scene)
+            if fight and fight.get("declared", {}).pop(player, None):
+                self._save(db, scene, fight, self._party(db, scene))
+
+    def strike(self, scene, player, key):
+        """The declared attack as one flow (KR18): close in, roll, and pass the turn on,
+        so the answer already holds the other side's reply."""
+        with self.store._transaction(write=True) as db:
+            self.store._load_scene(db, self._scope(scene), player)
+
+            def once():
+                fight = self._load(db, scene)
+                attack = (fight or {}).get("declared", {}).get(player)
+                if not attack or fight["ended"] or self._current(fight) != player:
+                    raise ValueError("Bekleyen bir saldırın yok.")
+                party = self._party(db, scene)
+                pc, position = party[player], fight["position"]
+                position.setdefault(player, 0)
+
+                def move(action, feet=None, swing=None):
+                    return self._move(db, scene, key, fight, party, player, pc, action, None, feet, swing)
+
+                messages, swing = [], {}
+                if pc["prone"] and fight["distance"] >= speed(pc.get("build", SHEETS[player])) // 2:
+                    messages.append(move("stand"))
+                gap = position["enemy"] - position[player]
+                reach = REACH.get(attack, 5)
+                step = min(abs(gap) - reach, fight["distance"] // (2 if pc["prone"] else 1))
+                if step > 0:
+                    move("move", step if gap > 0 else -step)
+                if abs(position["enemy"] - position[player]) <= reach:
+                    messages.append(move(attack, swing=swing))
+                else:
+                    messages.append(f"{character_name(party, player)} yaklaşıyor ama bu sırada yetişemiyor.")
+                self._settle(
+                    db, scene, fight, party, messages, turn_over=bool(self._enemy(db, scene, foe_id(fight))["hp"])
+                )
+                result = {"text": " ".join(messages), "success": swing.pop("hit", False)}
+                return {**result, "roll": swing} if swing else result
+
+            return self._record(db, scene, player, key, {"strike": True}, once)
 
     def skip_turn(self, scene, key, seat, round_number, *, away):
         """The host passes the turn of a player who dropped and did not come back.
@@ -701,6 +793,7 @@ class RulesRoom:
                 row = db.execute("SELECT data FROM rules_checks WHERE scope=?", (self._scope(scene),)).fetchone()
                 if row and json.loads(row[0])["player"] == seat:
                     db.execute("DELETE FROM rules_checks WHERE scope=?", (self._scope(scene),))
+                fight.get("declared", {}).pop(seat, None)
                 self._next(fight, party)
                 self._automatic(db, scene, fight, party, messages)
                 self._save(db, scene, fight, party)
@@ -729,7 +822,8 @@ class RulesRoom:
         )
         return build["stats"][ABILITIES.index(ability)]
 
-    def _move(self, db, scene, key, fight, party, player, pc, action, target, feet):
+    def _move(self, db, scene, key, fight, party, player, pc, action, target, feet, swing=None):
+        """``swing``: a dict that receives the attack roll, for the table to show."""
         sheet = pc.get("build", SHEETS[player])
         if not pc["hp"] and action not in {"death_save", "end"}:
             raise ValueError("Bilinçsizken bu hamle yapılamaz.")
@@ -771,11 +865,11 @@ class RulesRoom:
         action_slot = "bonus" if bonus else "action"
         if fight[action_slot]:
             raise ValueError("Bu sıradaki ilgili eylem harcandı.")
-        if action in {"attack", "fire_bolt", "shove", "breath_weapon"}:
+        if action in STRIKES:
             gap = abs(positions[player] - positions["enemy"])
             foe = foe_stats(scene, foe_id(fight))
             enemy = self._enemy(db, scene, foe_id(fight))
-            reach = {"fire_bolt": 120, "breath_weapon": BREATH_REACH}.get(action, 5)
+            reach = REACH.get(action, 5)
             if not enemy["hp"] or gap > reach:
                 raise ValueError("Hedef menzilde veya ayakta değil.")
             fight["provoked"] = [seat for seat in fight.get("provoked", ()) if seat != player] + [player]
@@ -830,6 +924,8 @@ class RulesRoom:
                     pc["prone"] or fight["enemy_prone"] and gap > 5 or action == "fire_bolt" and gap <= 5,
                 )
                 hit = attack_hits(roll, enemy["armor_class"], mod)
+                if swing is not None:
+                    swing.update(die=roll, modifier=mod, total=roll + mod, hit=hit)
                 sides, fixed = (10, 0) if action == "fire_bolt" else sheet["weapon"]
                 count = 1 if action == "fire_bolt" else sheet.get("weapon_dice", 1)
                 dice = count * (2 if roll == 20 else 1)
@@ -1182,6 +1278,13 @@ class RulesRoom:
                 "prone": pc["prone"] if pc else False,
                 "dead": pc["dead"] if pc else False,
                 "stable": pc["stable"] if pc else False,
+                "strike": bool(
+                    fight
+                    and not fight["ended"]
+                    and self._current(fight) == player
+                    and not fight["action"]
+                    and player in fight.get("declared", {})
+                ),
                 "enemy_distance": ("yakınında" if gap <= 5 else "uzakta" if gap <= 120 else "çok uzakta")
                 if gap is not None
                 else None,

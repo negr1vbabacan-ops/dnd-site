@@ -187,6 +187,10 @@ def event_claims(text: str, turn) -> list[Issue]:
             same = (_SUCCESS_CLAIM.search(claim) is not None) == bool(resolved.get("success"))
             if (_SUCCESS_CLAIM.search(claim) or _FAILURE_CLAIM.search(claim)) and same:
                 continue
+        if getattr(turn, "resolved_action", None) and (_SUCCESS_CLAIM.search(claim) or _FAILURE_CLAIM.search(claim)):
+            missed = "ıskaladı" in turn.resolved_action
+            if (_FAILURE_CLAIM.search(claim) is not None) == missed:
+                continue
         issues.append(Issue("event_claim", claim))
     return issues
 

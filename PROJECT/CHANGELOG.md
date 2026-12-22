@@ -2,13 +2,23 @@
 
 ## 2026-12-22 · Her campaign dünyanın başka köşesinde açılır, kayıtlı dünyalar listelenir
 
-- **Altı açılış** (`PROJECT/WORLDS/vaelthar/OPENINGS.json`, `openings.py`): Karanlık Geçit (Veradan), Buz İskelesi (Skarvheim), Kök Kapısı (Caerwen), Kırık Mercek (Asterion), Yanan Rıhtım (Mirzahar), Kül Fırtınası (Drael). Her birinin giriş metni, üç NPC'si, rakibi, bond'ları, görseli ve sonuç metinleri ayrı; kural motoru ortak.
+- **Altı açılış** (`PROJECT/WORLDS/vaelthar/OPENINGS.json`, `openings.py`): Karanlık Geçit (Veradan), Buz İskelesi (Skarvheim), Kök Kapısı (Caerwen), Kırık Mercek (Asterion), Yanan Rıhtım (Mirzahar), Kül Fırtınası (Drael). Gezgin satıcı Baldomar altı bölgede de tezgâh açar. Her birinin giriş metni, üç NPC'si, rakibi, bond'ları, görseli ve sonuç metinleri ayrı; kural motoru ortak.
 - Yeni masa en az oynanan köşeyi alır, bir öncekinin aynısını almaz. Eski masalar Karanlık Geçit'te sürer (`local_room_worlds`, eklemeli göç).
 - **Kayıtlı dünyaların** (`worlds.py`, `POST /api/worlds`, `room-worlds.js`): ana menüde "3 kişilik oyun · Skarvheim toprakları" biçiminde kartlar; tıklayınca aynı koltuğa dönülür. Koltuk kodları HttpOnly cookie'de kalır, yanıtta yer almaz.
 - Masa **tek kişilik** açılabilir; ikinci koltuk sonradan katılacak arkadaş için boş durur.
 - DM prompt'u, ses kartları, konuşma tanıma adları ve dünya haberi açılışın kişilerini kullanır; `dm_audit` başka köşenin NPC'sini yakalar.
 - `VAELTHAR_OPENING` açılışı sabitler (test ve prova için). Test: `test_openings.py`, `room-worlds.test.cjs`, e2e `return`.
 - Açık: yeni beş açılış gerçek DM modeliyle ve oyuncuyla denenmedi; açılış sonrası bölüm henüz bölgeye özel değil.
+
+## 2026-12-22 · Söylenen saldırı sonuna kadar akar
+
+- **Kök neden:** "Selma'ya saldırıyorum" savaşı açıyor ama saldırıyı motora iletmiyordu. DM sonucu anlatması yasak olduğundan tek tepki cümlesi yazıyor, masa yan paneldeki forma tıklanmasını bekliyordu.
+- `rules_room.declare` / `strike` (`POST /rules/strike`): saldırı sözü motora yazılır, sırası gelince zar penceresi kendiliğinden açılır. Zar atılınca yaklaşma, darbe, karşı hamle ve sıra tek istekte çözülür. Sıra oyuncuda değilse saldırı bekler; "vazgeçtim" siler.
+- Savaş sürerken "vuruyorum", "tekrar saldırıyorum", "savunmaya geçiyorum", "silahımı indiriyorum", "sıramı bitiriyorum" da hamledir (`combat_intent.combat_order`).
+- Zar modeli beklemez. DM çözülen sonucu (`resolved_action`) zardan sonra tek çağrıda anlatır; değiştiremez. Riskli macera hamlesi ve tek zarlı saldırı da zardan sonra anlatılır.
+- Sesle söylenen net macera hamlesi ayrıca onay istemez; duyuşlar çelişirse ister. Bozuk duyulmuş seçenek saldırıyı engellemez; soru, vazgeçme ve başka hedef engeller.
+- Test: `test_combat_flow.py`, `tools/e2e_play.py --only person_attack,ooc_attack`. Gerçek DM modeli ve gerçek mikrofonla denenmedi.
+- Açık: söylenen saldırı sırayı bitirir; aynı sırada iksir içmek isteyen önce panelden içer.
 
 ## 2026-12-22 · DM düz sorulara sahne içinden cevap verir
 

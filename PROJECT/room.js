@@ -865,7 +865,7 @@ function render() {
     voiceRead = voiceSignature;
     roomVoice.readMessages(scenePath(scene), scene.messages || [], scene.voice_floor, scene.narration_parts || 1);
   }
-  byId("turn").textContent = scene.can_attack ? "DM saldırıyı onayladı. Saldırı zarını atabilirsin."
+  byId("turn").textContent = rules?.strike ? "Saldırın hazır. Zarını at." : scene.can_attack ? "DM saldırıyı onayladı. Saldırı zarını atabilirsin."
     : scene.id === "alley" ? "Bu sahneyi diğer oyuncu da görür." : "Bu sahne yalnız senin ve DM’nin oturumuna açık.";
   const initiativeLine = byId("initiative-line");
   const initiative = scene.initiative;
@@ -873,15 +873,16 @@ function render() {
   if (initiativeLine.textContent !== narration) initiativeLine.textContent = narration;
   initiativeLine.hidden = !initiative;
   const pending = sessionStorage.getItem(pendingKey(scene));
-  attackButton.hidden = !scene.can_attack && !pending;
-  attackButton.disabled = busy || roomMic.holdsFloor || !connected || (!scene.can_attack && !pending);
+  const canStrike = scene.can_attack || Boolean(rules?.strike);
+  attackButton.hidden = !canStrike && !pending;
+  attackButton.disabled = busy || roomMic.holdsFloor || !connected || (!canStrike && !pending);
   attackButton.textContent = pending ? "Zar isteğini yeniden gönder" : "Saldırı zarını at";
   const dice = byId("dice-panel");
   const ownTurn = Boolean(rules?.combat && rules.turn === state.player);
   const actionable = !attackButton.hidden || !adventureCheck.hidden || Boolean(rules?.check)
     || ownTurn;
   const diceCue = actionable ? scene.id + "/" + [
-    pending, scene.can_attack, scene.adventure?.check_action, rules?.check, rules?.round, rules?.turn,
+    pending, scene.can_attack, rules?.strike, scene.adventure?.check_action, rules?.check, rules?.round, rules?.turn,
   ].join("/") : "";
   const freshCue = Boolean(diceCue) && dice.dataset.cue !== diceCue;
   if (freshCue && !roomDice) {
@@ -899,7 +900,7 @@ function render() {
   }
   dice.dataset.turnCue = turnCue;
   // DM zar isteyince sinematik zar kendiliğinden açılır; oyuncu kapatırsa aynı istek için yeniden açılmaz.
-  const diceKind = ["attack", "adventure", "rules"].find(diceReady);
+  const diceKind = ["strike", "attack", "adventure", "rules"].find(diceReady);
   const diceBusy = Boolean(roomDice?.isOpen());
   // DM yanıtı beklenirken (busy) ya da mikrofon açıkken zar açılamaz; istek o zaman
   // tüketilmez ki engel kalkınca pencere yine kendiliğinden açılsın.
@@ -907,7 +908,8 @@ function render() {
   if (!freshCue || canOpen || !roomDice) dice.dataset.cue = diceCue;
   if (canOpen) {
     const asked = diceKind === "rules" && rules?.check_cancellable;
-    rollDie(diceKind, asked ? "İstediğin zar hazır. Sürükleyip fırlat; vazgeçersen “Şimdi değil”."
+    if (diceKind === "strike") attackButton.click();
+    else rollDie(diceKind, asked ? "İstediğin zar hazır. Sürükleyip fırlat; vazgeçersen “Şimdi değil”."
       : "DM bir zar istiyor.").then(() => { try { render(); } catch { /* Sahne kapandı. */ } });
   }
   byId("dice-ready").hidden = !actionable;
@@ -1036,12 +1038,14 @@ function adventureRequest() {
 }
 
 const DICE = {
+  strike: { title: "Saldırı zarı", run: () => rulesSend("strike") },
   attack: { title: "Saldırı zarı", run: () => attackRequest() },
   adventure: { title: "Riskli hamle", run: () => adventureRequest() },
   rules: { title: () => currentScene()?.rules?.check_label || "Kader zarı", run: () => rulesSend("check") },
 };
 function diceReady(kind) {
   if (busy || !connected || roomMic.holdsFloor) return false;
+  if (kind === "strike") return Boolean(currentScene()?.rules?.strike);
   if (kind === "attack") return !attackButton.hidden && !attackButton.disabled;
   if (kind === "adventure") return !byId("adventure-check").hidden && !byId("adventure-check").disabled;
   return !byId("rules-check").hidden;
@@ -1055,7 +1059,8 @@ function rollDie(kind, hint) {
 
 attackButton.addEventListener("click", () => {
   if (attackButton.disabled || busy) return;
-  rollDie("attack");
+  if (currentScene()?.rules?.strike) rollDie("strike", "Saldırın hazır. Zarı fırlat.");
+  else rollDie("attack");
 });
 
 byId("adventure-check").addEventListener("click", () => {
