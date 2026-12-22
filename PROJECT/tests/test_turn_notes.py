@@ -288,3 +288,16 @@ def test_an_old_line_is_still_remembered():
         heard=('Selma: "Üç basamak su, kırk ev, iki saattir nöbetteyim."',),
     )
     assert decision.narration == 'Selma omuz silkiyor. "Beğenmedim bunu."' and len(seen) == 2
+
+
+def test_a_pull_is_not_counted_as_tying_a_rope():
+    reply = {
+        "narration": "Halat avucunu yakarak kayıyor.",
+        "intent": "action",
+        "adventure_move": "secure",
+        "adventure_risk": "risky",
+    }
+    decision, _ = play("Yolcuyu bütün gücümle çekiyorum!", reply, adventure=StoryState(open_route=True))
+    assert decision.adventure_move == ("extract", "risky", False)
+    decision, _ = play("İpi demire bağlıyorum.", reply, adventure=StoryState(open_route=True))
+    assert decision.adventure_move == ("secure", "risky", False)

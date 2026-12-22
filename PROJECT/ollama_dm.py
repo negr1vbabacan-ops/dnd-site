@@ -780,7 +780,8 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             context["resolved_action"] = turn.resolved_action
             context["action_scope"] = (
                 "resolved_action sunucunun kesinleştirdiği sonuçtur; saldırı sonucunu anlatmama kuralı bu turda geçmez. "
-                "Olanları aynı sırayla, iki ya da üç kısa cümlede sahneye çevir: hamle ne yaptı, karşılığında ne oldu, "
+                "İlk cümle oyuncunun kendi hamlesinin nasıl bittiği olsun: tuttuysa neyi başardı, tutmadıysa eli, ayağı "
+                "ya da eşyası neye takıldı. Hamleyle ilgisi olmayan kişiyi anlatma. Olanları aynı sırayla, iki ya da üç kısa cümlede sahneye çevir: hamle ne yaptı, karşılığında ne oldu, "
                 "şimdi tehlike nerede. İsabeti, ıskayı, yarayı ve kimin ayakta olduğunu değiştirme; kayıtta olmayan "
                 "darbe, ölüm veya kaçış ekleme. Kayıttaki cümleyi aynen yineleme; oyuncunun son hamle sözündeki silahı "
                 "ve tarzı kullan. Kişiler konuşabilir. Sayı, zar, tur veya kural sözü yazma. Oyuncuya ne yapacağını sorma. "
@@ -1137,6 +1138,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                     text = opening_for(turn.scene)["confirm"][step]
         check = None
         wanted = output.get("check_skill")
+        said_lately = [line for author, line in turn.recent_dialogue[-6:] if author == turn.player]
         if wanted in CHECK_KEYS and dm_style.implausible_check(turn.action, wanted):
             wanted = None  # 'şamar attım' için çeviklik zarı: anlamsız, zar açılmaz
         if (
@@ -1154,12 +1156,16 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                     turn.adventure,
                     person,
                     body=wanted in BODY,
-                    recent=[line for author, line in turn.recent_dialogue[-6:] if author == turn.player],
+                    recent=said_lately,
                 )
             )
         ):
             # Kurtarma hamlesi maceranın kendi zarıyla çözülür; genel bir Athletics zarı hiçbir şeyi ilerletmiyordu.
             move = (step, "risky", False)
+        if move and move[0] == "secure" and not move[2]:
+            # "Bütün gücümle çekiyorum" dayanak hazırlamak değildir; oyuncu çektiğini sanırken kişi yerinde kalıyordu.
+            pull = rescue_step(turn.action, turn.adventure, person, body=False, recent=said_lately)
+            move = (pull, move[1], False) if pull else move
         if move and move[0] == "extract" and not move[2] and not turn.adventure.open_route:
             move = ("open_route", "risky", False)
         if (

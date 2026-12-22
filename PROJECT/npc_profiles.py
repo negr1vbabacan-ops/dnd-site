@@ -66,7 +66,8 @@ def candor_note(card, change):
     if change in OPEN_MOODS:
         return "Derdi açılırsa artık saklamaz; kendi sözüyle, kısaca doğruyu söyler. "
     return (
-        f"Derdini bu oyuncudan saklar: konusu açılırsa doğruyu değil şunu söyler: '{card['cover']}' "
+        f"Derdini bu oyuncudan saklar: önce sorulan söze karşılık verir, ardından konuyu şu yalana getirir: "
+        f"'{card['cover']}' Bu cümleyi aynen okumaz, soruya uydurup kendi yeni sözüyle söyler. "
         f"O sırada açıklamasız tek küçük hareket görülebilir: {card['tell']}. Yalan olduğunu anlatıcı belirtmez. "
     )
 
