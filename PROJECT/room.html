@@ -8,6 +8,7 @@
   <link rel="preload" href="/fonts/cormorant-garamond-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/source-sans-3-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/room.css">
+  <link rel="stylesheet" href="/room-stage.css">
   <link rel="stylesheet" href="/room-pack.css">
   <script defer src="/room-mic.js"></script>
   <script defer src="/room-voice.js"></script>
@@ -22,14 +23,20 @@
   <script defer src="/room-survey.js"></script>
   <script defer src="/room-worlds.js"></script>
   <script defer src="/room-data.js"></script>
+  <script defer src="/room-atmosphere.js"></script>
+  <script defer src="/room-stage.js"></script>
   <script defer src="/room-foe.js"></script>
   <script defer src="/room-pack.js"></script>
   <script defer src="/room-map.js"></script>
   <script defer src="/room.js"></script>
 </head>
 <body>
-  <div class="scene-canvas" aria-hidden="true"><i class="embers"></i></div>
+  <div class="scene-canvas" aria-hidden="true"><i class="embers"></i><canvas id="atmosphere" class="atmosphere"></canvas></div>
   <main class="app">
+    <div class="home-frame" aria-hidden="true"></div>
+    <nav class="home-corner" aria-label="Sayfa bölümleri">
+      <a href="#home-moment">Masa</a><a href="#home-journey">Altı toprak</a><a href="#home-lands">Harita</a><a href="/dunya/index.html">Wiki</a>
+    </nav>
     <section class="panel gate" id="joining" aria-labelledby="menu-title">
       <div class="brand-lockup">
         <span class="brand-sigil" aria-hidden="true">V</span>
@@ -68,7 +75,7 @@
           <input id="code" name="code" type="text" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ABC-DEF" required>
           <button id="join-button" type="submit">Arkadaşının masasına katıl</button>
         </div>
-        <p class="hint">Öncünün paylaştığı 6 harfli oda kodunu gir; ilk boş koltuk senin olur. Başka bir cihazdaki kaydına dönmek için kendi dönüş kodunu gir.</p>
+        <p class="hint">Öncünün paylaştığı 6 karakterlik oda kodunu gir; ilk boş koltuk senin olur. Başka bir cihazdaki kaydına dönmek için kendi dönüş kodunu gir.</p>
       </form>
       <ul class="home-facts">
         <li>Kararların hatırlanır</li>
@@ -76,6 +83,7 @@
         <li>D&amp;D 5.5e · SRD 5.2.1</li>
       </ul>
       <p class="home-world"><a href="/dunya/index.html">Vaelthar'ı tanı: dünya, bölgeler ve wiki</a></p>
+      <a class="scroll-cue" href="#home-moment">Aşağı kaydır</a>
     </section>
 
     <section id="home-moment" class="home-moment" aria-labelledby="home-moment-title">
@@ -89,10 +97,78 @@
           <p class="eyebrow">Örnek sahne · Korvath yolu</p>
           <h3>Karanlık Geçit</h3>
           <p class="moment-dm">Geçidin demir kapağına yağmur vuruyor. İçeriden bir yolcunun sesi geliyor: “Yukarı çıkabildim ama su yükseliyor!”</p>
+          <p class="whisper"><b>İç ses · <span lang="en">Perception</span></b> Yolcunun sesi iki kez dönüyor: biri aşağıdan, biri daha yüksekten. Orada bir çıkıntı olmalı. <small>Bunu yalnız sen görürsün.</small></p>
           <p class="moment-you"><strong>Sen</strong> Feneri kaldırıp suyun sesine doğru eğiliyorum.</p>
-          <p class="moment-roll"><strong>Perception</strong> <span>d20 14 + 3</span> <b>17</b> <em>Başarılı</em></p>
+          <p class="moment-roll"><strong lang="en">Perception</strong> <span>14 + 3 · Zorluk 12</span> <b>17</b> <em>Başarılı</em></p>
         </figcaption>
       </figure>
+    </section>
+
+    <section id="home-journey" class="home-journey" aria-labelledby="home-journey-title">
+      <div class="journey-head">
+        <h2 id="home-journey-title">Altı toprak, altı ilk gece</h2>
+        <p>Veyra parçalandığında ışığı her toprağa başka düştü. Maceran bu altı geceden birinde başlar.</p>
+      </div>
+      <div class="journey-stage">
+        <ol class="journey-lands">
+          <li class="journey-land" data-land="hrafnvik">
+            <img src="/art/scene-hrafnvik.jpg" alt="" loading="lazy">
+            <div class="journey-copy">
+              <p class="eyebrow">Sözlerin ve değişimin kuzeyi</p>
+              <h3>Skarvheim</h3>
+              <p class="journey-story"><strong>Buz İskelesi</strong> Çözülen fiyort, kalkmak üzere olan bir liman zinciri ve buzun üstünde kalan bir haberci.</p>
+              <a href="/dunya/bolgeler.html#skarvheim">Skarvheim hakkında</a>
+            </div>
+          </li>
+          <li class="journey-land" data-land="lethariel">
+            <img src="/art/scene-lethariel.jpg" alt="" loading="lazy">
+            <div class="journey-copy">
+              <p class="eyebrow">Ormanın içindeki farklı yaşamlar</p>
+              <h3>Caerwen</h3>
+              <p class="journey-story"><strong>Kök Kapısı</strong> Kendi kendine daralan bir kök tüneli, kararan bir pınar ve içeride kalan bir çırak.</p>
+              <a href="/dunya/bolgeler.html#caerwen">Caerwen hakkında</a>
+            </div>
+          </li>
+          <li class="journey-land" data-land="astravel">
+            <img src="/art/scene-astravel.jpg" alt="" loading="lazy">
+            <div class="journey-copy">
+              <p class="eyebrow">Bilginin güç olduğu yer</p>
+              <h3>Asterion</h3>
+              <p class="journey-story"><strong>Kırık Mercek</strong> Çatlayan dev bir mercek, inmek üzere olan kepenkler ve içeride kilitli kalan bir kâtip.</p>
+              <a href="/dunya/bolgeler.html#asterion">Asterion hakkında</a>
+            </div>
+          </li>
+          <li class="journey-land" data-land="alley">
+            <img src="/art/scene-alley.jpg" alt="" loading="lazy">
+            <div class="journey-copy">
+              <p class="eyebrow">Görkemin ve yükün merkezi</p>
+              <h3>Veradan</h3>
+              <p class="journey-story"><strong>Karanlık Geçit</strong> Taşan dere, inmek üzere olan bir kapak ve içeriden gelen bir ses.</p>
+              <a href="/dunya/bolgeler.html#veradan">Veradan hakkında</a>
+            </div>
+          </li>
+          <li class="journey-land" data-land="marhaal">
+            <img src="/art/scene-marhaal.jpg" alt="" loading="lazy">
+            <div class="journey-copy">
+              <p class="eyebrow">Yolların ve karşılaşmaların güneyi</p>
+              <h3>Mirzahar</h3>
+              <p class="journey-story"><strong>Yanan Rıhtım</strong> Rıhtıma bağlı yanan bir gemi, kesilmek üzere olan bir halat ve ambarda kalan bir tercüman.</p>
+              <a href="/dunya/bolgeler.html#mirzahar">Mirzahar hakkında</a>
+            </div>
+          </li>
+          <li class="journey-land" data-land="hollowspire">
+            <img src="/art/scene-hollowspire.jpg" alt="" loading="lazy">
+            <div class="journey-copy">
+              <p class="eyebrow">Eski dünyanın ağırlığı</p>
+              <h3>Drael</h3>
+              <p class="journey-story"><strong>Kül Fırtınası</strong> Ovayı yutan bir kül duvarı, kapanmak üzere olan bir sığınak ve dışarıda kalan bir kılavuz.</p>
+              <a href="/dunya/bolgeler.html#drael">Drael hakkında</a>
+            </div>
+          </li>
+        </ol>
+        <canvas class="atmosphere" aria-hidden="true"></canvas>
+        <div class="journey-index" role="group" aria-label="Toprak seç"><button type="button">Skarvheim</button><button type="button">Caerwen</button><button type="button">Asterion</button><button type="button">Veradan</button><button type="button">Mirzahar</button><button type="button">Drael</button></div>
+      </div>
     </section>
 
     <section id="home-lands" class="home-lands" aria-labelledby="home-lands-title">
@@ -141,8 +217,7 @@
         <p id="lobby-count" class="hint"></p>
         <section id="lobby-mine" class="lobby-mine" aria-labelledby="lobby-mine-title">
           <div>
-            <p class="eyebrow"><span lang="en">Session 0</span> · Karakterin</p>
-            <h3 id="lobby-mine-title">Karakterini hazırla</h3>
+            <h3 id="lobby-mine-title">Karakterin</h3>
             <p id="lobby-sheet-summary" class="hint"></p>
             <ul id="lobby-todo" class="lobby-todo" aria-label="Eksikler"></ul>
             <p id="lobby-clock" class="hint" hidden></p>
@@ -460,10 +535,8 @@
             <span class="sigil-sep" aria-hidden="true"></span>
             <span id="cap-nav" class="sigil-group sigil-nav-quiet" role="group" aria-label="Masa panelleri">
               <button type="button" data-panel="party-panel">Karakter</button>
-              <button type="button" data-panel="journal-panel">Defter</button>
               <button type="button" data-panel="inventory">Eşyalar</button>
-              <button type="button" data-panel="dice-panel">Zar</button>
-              <button type="button" data-panel="session-log">Günlük</button>
+              <button type="button" data-panel="journal-panel">Defter</button>
               <button type="button" data-panel="ooc-panel" id="ooc-chip">Masa dışı<span id="ooc-badge" class="ooc-badge" hidden>0</span></button>
             </span>
           </nav>
@@ -509,6 +582,15 @@
             <summary>Karakter</summary>
             <div class="panel-content">
               <div>
+                <section id="character-sheet" class="sheet" aria-label="Karakter kâğıdı" hidden>
+                  <header class="sheet-head">
+                    <span id="sheet-face" class="avatar" aria-hidden="true"></span>
+                    <div><h3 id="sheet-name"></h3><p id="sheet-line"></p></div>
+                  </header>
+                  <div id="sheet-vitals" class="sheet-vitals"></div>
+                  <div id="sheet-abilities" class="sheet-abilities"></div>
+                  <dl id="character-stats"></dl>
+                </section>
                 <p id="play-clock" class="hint play-clock" hidden></p>
                 <div id="play-downtime" class="play-downtime" hidden>
                   <p id="play-downtime-result" class="hint" role="status"></p>
@@ -520,12 +602,10 @@
                 </div>
                 <button id="play-preset" type="button" hidden>Hazır karakterle başla</button>
                 <button id="party-open-creator" type="button" class="button-primary" hidden>Karakterini oluştur</button>
-                <details id="character-sheet" open hidden>
-                  <summary>Karakter kâğıdı</summary>
-                  <dl id="character-stats"></dl>
-                </details>
-                <button type="button" id="party-data" data-open-data>Verilerim</button>
-                <button type="button" id="party-leave">Masadan ayrıl</button>
+                <div class="panel-foot">
+                  <button type="button" id="party-data" data-open-data>Verilerim</button>
+                  <button type="button" id="party-leave">Masadan ayrıl</button>
+                </div>
                 <div id="party-leave-confirm" class="lobby-leave-confirm" role="group" aria-labelledby="party-leave-text" hidden>
                   <p id="party-leave-text"></p>
                   <button type="button" id="party-leave-yes">Evet, ayrıl ve sil</button>
@@ -577,18 +657,6 @@
                 <button id="rules-rest" type="button" hidden>Uzun dinlenme (Long Rest)</button>
                 <button id="rules-check" type="button" hidden>Yetenek kontrolünü çöz</button>
                 <button id="rules-check-cancel" type="button" hidden>Zar isteğini geri al</button>
-                <form id="rules-action" hidden>
-                  <label>Eylem <select name="action">
-                      <option value="attack">Silahla saldır</option><option value="fire_bolt">Alev Oku</option>
-                      <option value="cure_wounds">Yaraları İyileştir</option><option value="potion">İyileştirme iksiri</option>
-                      <option value="breath_weapon" lang="en">Breath Weapon</option><option value="shove">Yere it</option><option value="dodge">Savunmaya geç</option>
-                      <option value="stand">Ayağa kalk</option><option value="move">Konum değiştir</option>
-                      <option value="death_save">Ölüm zarı</option><option value="end">Sırayı bitir</option>
-                    </select></label>
-                  <label data-rules-target hidden>İyileştirme hedefi <select name="target"><option value="">Kendim</option><option value="onur">Öncü</option><option value="guest">Yol arkadaşı</option><option value="p3">3. koltuk</option><option value="p4">4. koltuk</option></select></label>
-                  <label data-rules-feet hidden>Adım (fit) <input name="feet" type="number" min="-30" max="30" value="5"></label>
-                  <button type="submit">Hamleyi uygula</button>
-                </form>
               </details>
               <h3>Hamle sonuçları</h3>
               <ol id="events"></ol>
@@ -672,20 +740,38 @@
             <p class="scene-label" id="role"></p>
             <h2 id="scene-title"></h2>
             <p id="scene-land" class="scene-land" hidden></p>
+            <ol id="turn-order" class="turn-order" aria-label="Savaş sırası" hidden></ol>
             <div id="foe-bar" class="foe-bar" hidden></div>
             <p class="mono" id="hp" hidden></p>
             <p class="mono" id="world-clock" hidden></p>
           </section>
           <div class="narration-body">
+            <ol id="story-past" class="story-past" aria-label="Önceki sözler"></ol>
             <h3 id="narration-heading" class="sr-only">DM anlatımı</h3>
             <div id="scene-narration" class="prose" tabindex="-1"></div>
             <button id="prose-skip" class="prose-skip" type="button" hidden aria-keyshortcuts="Space Escape" title="Boşluk veya Esc">Tümünü göster</button>
+            <ol id="story-after" class="story-after" aria-label="Son sözler" aria-live="polite"></ol>
             <p id="stage-note" role="status" hidden></p>
             <p id="adventure-status" role="status" hidden></p>
           </div>
           <span class="corner corner-tl" aria-hidden="true"></span>
           <span class="corner corner-tr" aria-hidden="true"></span>
         </section>
+
+        <form id="rules-action" class="turn-dock" aria-label="Savaş hamlen" hidden>
+          <p class="turn-title">Sıra sende</p>
+          <div id="turn-actions" class="turn-actions"></div>
+          <label hidden>Eylem <select name="action">
+              <option value="attack">Silahla saldır</option><option value="fire_bolt">Alev Oku</option>
+              <option value="cure_wounds">Yaraları İyileştir</option><option value="potion">İyileştirme iksiri</option>
+              <option value="breath_weapon" lang="en">Breath Weapon</option><option value="shove">Yere it</option><option value="dodge">Savunmaya geç</option>
+              <option value="stand">Ayağa kalk</option><option value="move">Konum değiştir</option>
+              <option value="death_save">Ölüm zarı</option><option value="end">Sırayı bitir</option>
+            </select></label>
+          <label data-rules-target hidden>İyileştirme hedefi <select name="target"><option value="">Kendim</option><option value="onur">Öncü</option><option value="guest">Yol arkadaşı</option><option value="p3">3. koltuk</option><option value="p4">4. koltuk</option></select></label>
+          <label data-rules-feet hidden>Adım (fit) <input name="feet" type="number" min="-30" max="30" value="5"></label>
+          <button type="submit">Hamleyi uygula</button>
+        </form>
 
         <section class="voice-dock controls" aria-label="DM’ye konuş">
           <div class="dock-row" role="toolbar" aria-label="Ses kontrolleri">
@@ -761,13 +847,15 @@
   <div id="dice-stage" class="dice-stage" role="dialog" aria-modal="true" aria-labelledby="dice-title" data-phase="closed" hidden>
     <div class="dice-veil"></div>
     <header class="dice-head">
-      <p class="dice-kicker">DM zar istedi</p>
+      <p id="dice-kicker" class="dice-kicker">DM zar istedi</p>
       <h2 id="dice-title">Zar</h2>
       <p id="dice-hint" class="dice-hint" role="status"></p>
+      <p id="dice-dc" class="dice-dc"><span>Zorluk</span> <b>?</b></p>
     </header>
     <canvas id="dice-canvas" class="dice-canvas" aria-hidden="true"></canvas>
     <button id="dice-die" class="dice-die" type="button" aria-label="Zarı sürükleyip fırlat"></button>
     <div id="dice-result" class="dice-result" role="status" hidden>
+      <p id="dice-total" class="dice-total" aria-hidden="true"></p>
       <p id="dice-verdict" class="dice-verdict"></p>
       <p id="dice-line" class="dice-line"></p>
     </div>
@@ -775,6 +863,7 @@
       <button id="dice-throw" type="button">Fırlat</button>
       <button id="dice-close" type="button">Şimdi değil</button>
     </div>
+    <ul id="dice-parts" class="dice-parts" aria-label="Zarına eklenecekler"></ul>
   </div>
   <p id="build-info" class="build-info" aria-hidden="true"></p>
 </body>

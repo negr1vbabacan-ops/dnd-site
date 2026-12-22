@@ -1,5 +1,15 @@
 # Değişiklik kaydı
 
+## 2026-12-22 · Sinematik masa, ana sayfa yolculuğu, yeni zar ve iç ses
+
+- **Masa** (`room-stage.css`, `room-stage.js`): sahne tam ekran, solda yer ve grup, sağda kayan konuşma sütunu. Savaş haritası yok. Repliği olan NPC'nin adı ve yüzü sözünün yanında durur; anlatım cümlesinde yüz çıkmaz.
+- **İç ses** (`whispers.py`, `WHISPERS.json`): passive Perception, Insight ya da Investigation yeterse gözlem yalnız o oyuncuya yazılır. Başka oyuncunun yanıtında ne metin ne de varlığı bulunur. Altı açılışta beşer gözlem.
+- **Savaş:** sıra şeridi (`rules.order`) ve tek dokunuşluk hamleler. Grubun can rengi düşmanınkiyle aynı dili konuşur.
+- **Zar:** taş ve altın d20; bonuslar tek tek eklenir (`rules.check_parts`), zorluk mühürlü durur ve yalnız sonuçla açılır.
+- **Ana sayfa:** parçalanan Veyra ve kaydırdıkça birbirine dönüşen altı toprak. **Lobi:** sahne resmi, önce koltuklar; ekranda tek altın düğme.
+- **Karakter kâğıdı** portreyle başlar, üst çubuk kısaldı, telefonda çubuk sabit kalır.
+- Test: `test_whispers.py`, `room-stage.test.cjs`, `tools/e2e_play.py`. Doğrulanmadı: gerçek telefon, gerçek ses, gerçek DM modeli.
+
 ## 2026-12-22 · Sağlayıcılar susunca masa durmuyor
 
 - **Neden:** kullanıcının bilgisayarındaki 18 hamlelik ölçümde Gemini 429, Groq 403, OpenRouter `:free` 429 döndü; 16 hamle cevapsız kaldı, en uzun bekleme 31 sn oldu. Yerel anlatıma kendiliğinden geçilmiyordu.

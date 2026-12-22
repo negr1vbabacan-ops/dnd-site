@@ -123,6 +123,7 @@ from voice_output import (
     voice_runs,
     voice_segments,
 )
+from whispers import heard
 
 import seats as seat_model
 from game_store import ApprovalRequired, GameStore, Scene
@@ -173,8 +174,11 @@ SCENE_ART_FILES = (
     "scene-korvath.jpg",
     "scene-saltholm.jpg",
     "scene-hallwyn.jpg",
+    "scene-kirilma.jpg",
     *(f"scene-{opening['art']}.jpg" for opening in load_openings().values() if opening["art"] != "alley"),
 )
+#: Konuşma sütununda repliğin yanında duran NPC yüzleri; dosyası olmayan kişi yalnız adıyla görünür.
+NPC_ART_FILES = tuple(sorted(path.name for path in (ROOT / "art").glob("npc-*.jpg")))
 #: Self-hosted web fonts (SIL OFL 1.1, licences beside them in fonts/). Nothing loads from a font CDN.
 FONT_FILES = tuple(sorted(path.name for path in (ROOT / "fonts").glob("*.woff2")))
 COOKIE = "vaelthar_session"
@@ -888,6 +892,18 @@ def create_app(
     def stylesheet(request: Request):
         return web_assets.text_response(request, ROOT / "room.css", "text/css")
 
+    @app.get("/room-stage.css")
+    def stage_stylesheet(request: Request):
+        return web_assets.text_response(request, ROOT / "room-stage.css", "text/css")
+
+    @app.get("/room-stage.js")
+    def stage_code(request: Request):
+        return web_assets.text_response(request, ROOT / "room-stage.js", "text/javascript")
+
+    @app.get("/room-atmosphere.js")
+    def atmosphere_code(request: Request):
+        return web_assets.text_response(request, ROOT / "room-atmosphere.js", "text/javascript")
+
     @app.get("/room.js")
     def browser_code(request: Request):
         return web_assets.text_response(request, ROOT / "room.js", "text/javascript")
@@ -974,7 +990,7 @@ def create_app(
 
     @app.get("/art/{name}")
     def artwork(name: str, request: Request):
-        if name not in ART_FILES + SCENE_ART_FILES or not (ROOT / "art" / name).is_file():
+        if name not in ART_FILES + SCENE_ART_FILES + NPC_ART_FILES or not (ROOT / "art" / name).is_file():
             raise HTTPException(404, "Görsel bulunamadı.")
         return web_assets.art_response(request, ROOT / "art" / name)
 
@@ -1513,6 +1529,19 @@ def create_app(
                 projection["narration_speakers"] = list(
                     dict.fromkeys(names.get(actor, "DM") for actor, *_ in voice_segments(narration["text"], scene))
                 )
+                # Konuşma sütununda repliğin üstünde duran isimler: son DM satırları, yalnız kişilerin sözleri.
+                projection["voices"] = {
+                    message["id"]: [
+                        {
+                            "name": names[actor],
+                            "text": line,
+                            "art": f"npc-{actor}.jpg" if f"npc-{actor}.jpg" in NPC_ART_FILES else None,
+                        }
+                        for actor, line, *_ in voice_segments(message["text"], scene)
+                        if actor in names
+                    ]
+                    for message in [message for message in view["messages"] if message["author"] == "dm"][-8:]
+                }
                 projection["narration_parts"] = len(split_voice_chunks(narration["text"], scene, directed=True))
             projection["voice_floor"] = voice_floor.get(scene_id)
             if decide is not None:
@@ -1532,6 +1561,13 @@ def create_app(
                 projection["rules"] = store.rules.projection(scene, player)
                 if player != "dm":
                     projection["goods"] = store.goods.projection(scene, player)
+                    # İç ses yalnız sahibinin yanıtına girer; öteki koltuğa varlığı bile gitmez.
+                    projection["whispers"] = heard(
+                        opening_id(scene),
+                        view["messages"],
+                        lambda text, scene=scene: {actor for actor, *_ in voice_segments(text, scene)},
+                        lambda skill, scene=scene: store.rules.passive_score(scene, player, skill) or 0,
+                    )
                 projection["rules"]["stalled"] = stalled_turn(request, player, projection["rules"])
             scenes.append(projection)
         with proposal_lock:

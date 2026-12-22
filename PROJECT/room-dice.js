@@ -9,6 +9,7 @@
   const GRAVITY = 3200;     // px/sn²: ekran piksel dünyasında zarın yere düşüşü
   const BOUNCE = .5;        // her sekmede dikey hızın korunan oranı
   const LINGER_MS = 2600;   // sonuç göründükten sonra kendiliğinden kapanma
+  const PART_MS = 460;      // bonuslar tek tek uçar, toplam sayılır
   const MIN_FLING = 380;    // px/sn: bundan yavaş bırakış "dokunuş" sayılır, varsayılan fırlatış
 
   /* Son 120 ms'lik imleç örneklerinden hız (px/sn). Örnekler: {x, y, t}. */
@@ -60,6 +61,14 @@
     };
   }
 
+
+  /* Zarın yanında duran bonuslar. Sunucunun sonucuyla tutmuyorsa (ör. durum değişti) tek bonus gösterilir. */
+  function bonusParts(offered, roll) {
+    if (!Number.isInteger(roll?.modifier)) return [];
+    const list = offered || [];
+    if (list.length && list.reduce((sum, part) => sum + part.value, 0) === roll.modifier) return list;
+    return [{ label: "Bonus", value: roll.modifier }];
+  }
 
   /* ---- Küçük 3B matematik: vektör [x,y,z], kuaterniyon [x,y,z,w]. Sağ elli: x sağ, y yukarı, z izleyiciye. ---- */
   const vsub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -171,6 +180,9 @@
     const result = byId("dice-result");
     const verdict = byId("dice-verdict");
     const line = byId("dice-line");
+    const sealed = byId("dice-dc");
+    const chips = byId("dice-parts");
+    const totalLine = byId("dice-total");
     const throwButton = byId("dice-throw");
     const closeButton = byId("dice-close");
     const reduced = () => Boolean(win.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
@@ -186,13 +198,15 @@
     let grab = { x: 0, y: 0 };
     let opener = null;
     let flight = null;               // uçuş durumu: başlangıç, cevap, yerleşme
+    let sparks = [];                 // doğal 20 ve doğal 1: zardan saçılan köz
+    let countTimers = [];
     let label = null;                // inen yüzün yazısı (sayı değilse ✦ ya da ×)
     let landedAt = 0;
     let dpr = 1;
     let fontFamily = "Georgia, serif";
 
     const size = () => die.getBoundingClientRect().width || 120;
-    const center = () => ({ x: win.innerWidth / 2, y: win.innerHeight * .5 });
+    const center = () => ({ x: win.innerWidth / 2, y: win.innerHeight * .46 });
     const bounds = () => {
       const half = size() / 2 + 10;
       return { minX: half, maxX: win.innerWidth - half, minY: half + 60, maxY: win.innerHeight - half - 40 };
@@ -251,7 +265,18 @@
       const pulse = landedAt ? 1 + Math.max(0, 1 - (now - landedAt) / 520) * .14 * Math.cos((now - landedAt) / 70) : 1;
       const R = radius * .98 * pulse;
       const P = projector(body.x, body.y - body.h, R);
-      const lightDir = vunit([-.45, .65, .62]);
+      const lightDir = vunit([-.5, .66, .56]);
+      const gloss = vunit([-.28, .42, .86]);
+      const stone = (level, shine) => {
+        const mix = Math.min(1, level), hot = Math.min(1, shine * .6);
+        const color = [[12, 138, 255], [9, 98, 222], [9, 70, 168]].map(([dark, light, spark]) => Math.round((dark + (light - dark) * mix) * (1 - hot) + spark * hot));
+        return { level: mix + hot, color: "rgb(" + color.join() + ")" };
+      };
+      // Arkadan vuran köz ışığı zarı zeminden ayırır.
+      const halo = ctx.createRadialGradient(body.x, body.y - body.h, radius * .5, body.x, body.y - body.h, radius * 1.75);
+      halo.addColorStop(0, "rgba(232,116,58,.3)"); halo.addColorStop(1, "rgba(232,116,58,0)");
+      ctx.fillStyle = halo;
+      ctx.beginPath(); ctx.arc(body.x, body.y - body.h, radius * 1.75, 0, Math.PI * 2); ctx.fill();
       const drawn = [];
       for (const face of DIE.faces) {
         const n = qrotate(body.q, face.n);
@@ -263,16 +288,21 @@
       if (landedAt) { ctx.shadowColor = "rgba(232,116,58,.55)"; ctx.shadowBlur = 28 * dpr; }
       for (const { face, n } of drawn) {
         const pts = face.idx.map(i => P(qrotate(body.q, DIE.verts[i])));
-        const lit = .2 + .8 * Math.max(0, vdot(n, lightDir));
-        const spec = Math.pow(Math.max(0, vdot(n, vunit([-.2, .5, 1]))), 14) * .35;
-        const mix = Math.min(1, lit + spec);
-        const col = [58 + (238 - 58) * mix, 38 + (202 - 38) * mix, 18 + (122 - 18) * mix].map(Math.round);
+        // Koyu taş: yüz ışığa göre açılır, köşeden köşeye geçiş cilalı bir eğim verir.
+        const corners = face.idx.map(i => qrotate(body.q, vunit(DIE.verts[i])));
+        const glow = corners.map(v => stone(Math.pow(.6 * Math.max(0, vdot(n, lightDir)) + .4 * Math.max(0, vdot(v, lightDir)), 1.7) * 1.25, Math.pow(Math.max(0, vdot(v, gloss)), 7)));
+        const order = [0, 1, 2].sort((a, b) => glow[a].level - glow[b].level);
+        const fill = ctx.createLinearGradient(...pts[order[0]], ...pts[order[2]]);
+        fill.addColorStop(0, glow[order[0]].color); fill.addColorStop(1, glow[order[2]].color);
         ctx.beginPath();
         ctx.moveTo(pts[0][0], pts[0][1]); ctx.lineTo(pts[1][0], pts[1][1]); ctx.lineTo(pts[2][0], pts[2][1]); ctx.closePath();
-        ctx.fillStyle = "rgb(" + col[0] + "," + col[1] + "," + col[2] + ")";
+        ctx.fillStyle = fill;
         ctx.fill();
         ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
-        ctx.strokeStyle = "rgba(34,22,8,.92)"; ctx.lineWidth = Math.max(1.2, R / 55);
+        // Kenar: önce koyu oluk, üstüne ince altın kakma; ışığa bakan yüzde daha parlak.
+        ctx.strokeStyle = "rgba(6,4,3,.95)"; ctx.lineWidth = Math.max(2.4, R / 22);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(226,178,98," + (.3 + .6 * Math.max(0, vdot(n, lightDir))).toFixed(2) + ")"; ctx.lineWidth = Math.max(1, R / 75);
         ctx.stroke();
         // Yüz numarası: yüzün kendi düzleminde, perspektifle birlikte eğilir.
         const c = qrotate(body.q, face.c);
@@ -287,21 +317,23 @@
         const text = face === DIE.target && label != null ? label : String(face.value);
         ctx.font = "700 " + (text.length > 1 ? 1.05 : 1.3) + "px " + fontFamily;
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillStyle = "rgba(28,18,8," + (.35 + .6 * n[2]).toFixed(2) + ")";
-        ctx.strokeStyle = "rgba(255,226,160," + (.25 * n[2]).toFixed(2) + ")"; ctx.lineWidth = .03;
+        const ink = "rgba(246,208,136," + (.3 + .7 * n[2]).toFixed(2) + ")";
+        ctx.fillStyle = ink;
+        ctx.strokeStyle = "rgba(8,5,3,.9)"; ctx.lineWidth = .1;
         ctx.strokeText(text, 0, .12); ctx.fillText(text, 0, .12);
         ctx.restore();
         if (face.value === 6 || face.value === 9) {
           // 6 ile 9 karışmasın: alt çizgi.
           ctx.save();
           ctx.setTransform(dpr * (pr[0] - o[0]), dpr * (pr[1] - o[1]), dpr * (pd[0] - o[0]), dpr * (pd[1] - o[1]), dpr * o[0], dpr * o[1]);
-          ctx.fillStyle = "rgba(28,18,8," + (.35 + .6 * n[2]).toFixed(2) + ")";
+          ctx.fillStyle = ink;
           ctx.fillRect(-.22, .62, .44, .07);
           ctx.restore();
         }
         if (landedAt) { ctx.shadowColor = "rgba(232,116,58,.55)"; ctx.shadowBlur = 28 * dpr; }
       }
       ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
+      if (sparks.length) drawSparks(now);
     }
 
     function setPhase(next) {
@@ -319,7 +351,8 @@
       stage.hidden = true;
       die.style.transform = "";
       if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
-      body = null; flight = null; landedAt = 0; label = null; DIE.target = null;
+      body = null; flight = null; landedAt = 0; label = null; DIE.target = null; sparks = [];
+      countTimers.forEach(clearTimeout);
       const done = session?.done;
       session = null;
       try { opener?.focus?.({ preventScroll: true }); } catch { /* Odak taşınamadı. */ }
@@ -347,13 +380,74 @@
       result.dataset.tone = info.tone;
       result.hidden = false;
       stage.classList.add("landed");
+      const wait = countUp(outcome?.roll);
+      if (info.natural && !reduced()) sparks = burst(info.tone === "good");
       setPhase("settled");
       hint.textContent = "";
       throwButton.hidden = true;
       closeButton.textContent = "Kapat";
       clearTimeout(lingerTimer);
-      lingerTimer = setTimeout(finish, LINGER_MS);
+      lingerTimer = setTimeout(finish, LINGER_MS + wait);
       draw(landedAt);
+    }
+
+    function showParts(parts) {
+      chips?.replaceChildren(...parts.map(part => {
+        const chip = doc.createElement("li");
+        const value = doc.createElement("b");
+        value.textContent = (part.value < 0 ? "−" : "+") + Math.abs(part.value);
+        chip.append(part.label + " ", value);
+        return chip;
+      }));
+    }
+
+    /* Önce zarın kendisi, sonra bonuslar tek tek, en son mühürlü zorluk ve karar. Süreyi (ms) döndürür.
+       Sayılar sunucunun cevabıdır; karar metni ekranda baştan vardır, yalnız görünürlüğü bekler. */
+    function countUp(roll) {
+      const parts = chips ? bonusParts(session.parts, roll) : [];
+      const reveal = () => {
+        stage.classList.add("revealed");
+        if (sealed && Number.isInteger(roll?.dc)) sealed.querySelector("b").textContent = String(roll.dc);
+      };
+      if (!totalLine || !Number.isInteger(roll?.die)) { if (totalLine) totalLine.textContent = ""; reveal(); return 0; }
+      showParts(parts);
+      if (reduced()) {
+        totalLine.textContent = String(roll.total ?? roll.die + (roll.modifier || 0));
+        reveal();
+        return 0;
+      }
+      let sum = roll.die;
+      totalLine.textContent = String(sum);
+      parts.forEach((part, index) => {
+        countTimers.push(setTimeout(() => {
+          sum += part.value;
+          totalLine.textContent = String(sum);
+          chips.children[index]?.classList.add("spent");
+        }, PART_MS * (index + 1)));
+      });
+      const wait = PART_MS * (parts.length + 1);
+      countTimers.push(setTimeout(reveal, wait));
+      return wait;
+    }
+
+    function burst(good) {
+      return Array.from({ length: good ? 70 : 34 }, () => {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = (good ? 220 : 90) + Math.random() * (good ? 420 : 160);
+        return { vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - (good ? 160 : 40), size: 1.2 + Math.random() * 2.4,
+          life: 900 + Math.random() * 900, color: good ? "255,196,110" : "196,72,48" };
+      });
+    }
+    function drawSparks(now) {
+      const age = now - landedAt, t = age / 1000;
+      for (const spark of sparks) {
+        const left = 1 - age / spark.life;
+        if (left <= 0) continue;
+        ctx.fillStyle = "rgba(" + spark.color + "," + left.toFixed(2) + ")";
+        ctx.beginPath();
+        ctx.arc(body.x + spark.vx * t, body.y + spark.vy * t + 260 * t * t, spark.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     /* Tek rAF döngüsü: her evrede zarı günceller ve çizer. */
@@ -549,16 +643,21 @@
 
     /* kind: "attack" | "adventure" | "rules". run: asıl isteği yapan ve cevabı döndüren
        işlev (hata olursa null). Döndürdüğü söz, pencere kapanınca çözülür. */
-    function offer({ kind, title: heading, hint: sub, run, opener: from }) {
+    function offer({ kind, title: heading, hint: sub, kicker, run, opener: from, parts }) {
       if (phase !== "closed") return Promise.resolve(null);
       return new Promise(resolve => {
-        session = { kind, run, done: () => resolve(session === null ? true : true), cancelled: false };
+        session = { kind, run, parts, done: () => resolve(session === null ? true : true), cancelled: false };
         opener = from || doc.activeElement;
         title.textContent = heading || "DM bir zar istiyor";
+        const above = doc.getElementById?.("dice-kicker");
+        if (above) above.textContent = kicker || "DM zar istedi";
         hint.textContent = sub || (reduced() ? "Zarı atmak için düğmeye bas." : "Zarı sürükleyip fırlat.");
         result.hidden = true;
         result.dataset.tone = "";
-        stage.classList.remove("landed");
+        stage.classList.remove("landed", "revealed");
+        countTimers = [];
+        showParts(parts || []);
+        if (sealed) { sealed.hidden = kind === "attack"; sealed.querySelector("b").textContent = "?"; }
         landedAt = 0; label = null; DIE.target = null;
         throwButton.hidden = false;
         closeButton.textContent = "Şimdi değil";
@@ -576,5 +675,5 @@
   }
 
   window.createDice = createDice;
-  window.roomDiceMath = { flingFrom, launchVelocity, describeRoll, step, buildDie, restingQuat, qrotate, qslerp, qfromto };
+  window.roomDiceMath = { flingFrom, launchVelocity, describeRoll, bonusParts, step, buildDie, restingQuat, qrotate, qslerp, qfromto };
 })();
