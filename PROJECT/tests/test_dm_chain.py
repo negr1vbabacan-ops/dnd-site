@@ -89,6 +89,7 @@ GEMINI = [("gemini", "gemini-3.5-flash-lite"), ("gemini", "gemini-3.8-flash")]
 
 def run(router, env=ALL, calls=1, plan=None, listener=None):
     metrics, results = [], []
+    env = {"VAELTHAR_GEMINI_MODELS": "gemini-3.5-flash-lite", **env}  # Gemma'nın kendi testleri var
     with (
         patch.dict(os.environ, env, clear=True),
         patch("cloud_dm.build_opener", return_value=router),
@@ -175,6 +176,8 @@ class ChainTests(unittest.TestCase):
                 chain_plan(),
                 [
                     ("gemini", "gemini-3.5-flash-lite"),
+                    ("gemini", "gemma-4-31b-it"),
+                    ("gemini", "gemma-4-26b-a4b-it"),
                     ("groq", "openai/gpt-oss-120b"),
                     ("groq", "qwen/qwen3.8-27b"),
                     ("openrouter", "google/gemma-4-31b-it:free"),
@@ -186,7 +189,7 @@ class ChainTests(unittest.TestCase):
             {**ALL, "VAELTHAR_DM_CHAIN": "groq,gemini", "VAELTHAR_GROQ_MODELS": "openai/gpt-oss-20b"},
             clear=True,
         ):
-            self.assertEqual(chain_plan(), [("groq", "openai/gpt-oss-20b"), ("gemini", "gemini-3.5-flash-lite")])
+            self.assertEqual(chain_plan()[:2], [("groq", "openai/gpt-oss-20b"), ("gemini", "gemini-3.5-flash-lite")])
 
     def test_quota_429_falls_through_to_groq_and_is_reported(self):
         used = []
@@ -219,7 +222,49 @@ class ChainTests(unittest.TestCase):
         router = Router(googleapis=[*busy, URLError("timed out"), gemini_ok("Ayağa kalktı.")])
         results, _ = run(router, env=env, plan=GEMINI, calls=2)
         self.assertIsInstance(results[0], ProviderUnavailable)
+        self.assertFalse(results[0].lasting)
         self.assertIn("Ayağa kalktı.", results[1])
+
+    def test_a_silent_chain_is_cut_at_the_deadline(self):
+        clock = [0.0]
+
+        class Silent(Router):
+            def open(self, request, timeout=12):
+                clock[0] += timeout
+                raise URLError("timed out")
+
+        with patch.object(cloud_dm, "monotonic", lambda: clock[0]):
+            results, _ = run(Silent())
+        self.assertIsInstance(results[0], ModelUnavailable)
+        self.assertLessEqual(clock[0], cloud_dm.CHAIN_DEADLINE_SECONDS)
+
+    def test_gemma_answers_on_the_same_key_when_the_gemini_quota_is_spent(self):
+        env = {"GEMINI_API_KEY": "g", "VAELTHAR_FREE_TIER": "gemini", "VAELTHAR_GEMINI_MODELS": ""}
+        body = b'{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier","retryDelay": "62398s"}'
+        spent = http(429, body)
+        fenced = {"parts": [{"text": '```json\n{"narration":"Gemma yazd\u0131."}\n```'}]}
+        frame = {"candidates": [{"content": fenced, "finishReason": "STOP"}]}
+        router = Router(googleapis=[spent, io.BytesIO(f"data: {json.dumps(frame)}\n".encode())])
+        used = []
+        results, metrics = run(router, env=env, listener=lambda *args: used.append(args))
+        self.assertEqual(json.loads(results[0])["narration"], "Gemma yazdı.")
+        self.assertEqual(used[0][1], "gemma-4-31b-it")
+        self.assertEqual(metrics[0]["refusal"], "day")
+        self.assertEqual(metrics[1]["cooldown_seconds"], 62398.0)  # günlük kota açılana dek yeniden sorulmaz
+        self.assertEqual(router.requests[1][1]["generationConfig"]["thinkingConfig"], {"thinkingLevel": "minimal"})
+
+    def test_a_busy_backup_is_asked_once_so_the_next_one_gets_its_turn(self):
+        env = {**ALL, "VAELTHAR_GEMINI_MODELS": ""}
+        router = Router(googleapis=[http(429, b"daily"), http(503), http(503)], groq=[openai_ok("Groq yazdı.")])
+        results, _ = run(router, env=env)
+        self.assertIn("Groq yazdı.", results[0])
+
+    def test_a_minute_quota_frees_up_after_a_minute(self):
+        env = {"GEMINI_API_KEY": "g", "VAELTHAR_FREE_TIER": "gemini"}
+        router = Router(googleapis=[http(429, b'{"quotaId":"GenerateRequestsPerMinutePerProjectPerModel-FreeTier"}')])
+        results, metrics = run(router, env=env, plan=GEMINI[:1])
+        self.assertTrue(results[0].lasting)
+        self.assertEqual(metrics[-1]["cooldown_seconds"], 60.0)
 
     def test_groq_403_is_skipped_not_worked_around(self):
         router = Router(
@@ -243,6 +288,7 @@ class ChainTests(unittest.TestCase):
         results, _ = run(router, env=env, calls=2)
         self.assertIsInstance(results[0], ProviderUnavailable)
         self.assertEqual(results[0].status, 429)
+        self.assertTrue(results[0].lasting)  # kota saniyeler içinde açılmaz: oda beklemeden sürdürür
         # A lone link that is cooling down is still tried: never worse than before.
         self.assertIsInstance(results[1], ProviderUnavailable)
         self.assertEqual(router.hosts().count("googleapis"), 4)  # 429 keeps its single retry

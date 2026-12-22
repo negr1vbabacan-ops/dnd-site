@@ -609,7 +609,7 @@ dd { margin: 0; font-family: var(--font-mono); font-size: 11px; }
 
 /* SRD 5.2.1 character creator and attribution (YH07) */
 .creator-rules, .creator-note { margin: 2px 0 6px; font-size: .85em; opacity: .8; }
-.srd-attribution { margin: 12px auto 4px; max-width: 72ch; font-size: .72rem; line-height: 1.4; opacity: .6; text-align: center; }
+.srd-attribution { margin: 12px auto 4px; max-width: 72ch; font-size: .8rem; line-height: 1.4; opacity: .75; text-align: center; }
 .srd-attribution a { color: inherit; }
 /* The table view has its own HUD; the landing page carries the attribution. */
 #table:not([hidden]) ~ .srd-attribution { display: none; }
@@ -821,9 +821,6 @@ body:has(#lobby-panel:not([hidden])) .scene-canvas::after {
 .lobby-bonds li { border-left-color: var(--primary); background: var(--surface-low); border-radius: 0; }
 .lobby-bonds q { font: italic 500 18px/1.35 var(--font-display); color: var(--on-surface); }
 #lobby-private { grid-column: 2; grid-row: span 2; margin-top: 18px; padding: 20px; border: 1px solid var(--outline-variant); background: rgba(20, 17, 15, .92); }
-#lobby-private h3::before { content: "Masa güvenliği"; display: block; margin-bottom: 8px; font: 600 12px/1.2 var(--font-label); letter-spacing: .22em; text-transform: uppercase; color: var(--primary); }
-#lobby-private h3 { font-size: 0; }
-#lobby-private h3::after { content: "Lines & veils"; display: block; font: 600 24px/1.15 var(--font-display); color: var(--on-surface); }
 #lobby-clock:not([hidden]) { padding: 12px 14px; border: 1px solid var(--outline-variant); font-size: 15px; color: var(--on-surface); }
 .dm-clock-dial .slice.filled { background: var(--ember); }
 #lobby-feedback { grid-column: 1 / -1; color: var(--secondary); }
@@ -1195,6 +1192,14 @@ body.creating #table > :not(#creator):not(.drawer-switch) { visibility: hidden; 
 .creator-advice { margin: 0; padding: 10px 14px; border-left: 3px solid #E0B44C; background: rgba(224, 180, 76, .08); color: #F3DDA6; font-size: 15px; }
 
 /* Seçim kartı: kalın ad, küçük etiket, altında açıklama (native <select> yok). */
+.portrait-stage { display: grid; grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); gap: 20px; align-items: start; padding-bottom: 28px; }
+.portrait-chosen { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: center 12%; border: 1px solid var(--primary-container); }
+.portrait-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: 8px; }
+@media (max-width: 40rem) { .portrait-stage { grid-template-columns: minmax(0, 1fr); } .portrait-chosen { aspect-ratio: 1; } .portrait-picker { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.portrait-choice { margin: 0; padding: 0; min-height: 0; aspect-ratio: 3 / 4; overflow: hidden; background: #15110E; border: 1px solid var(--line-strong); border-radius: 2px; }
+.portrait-choice img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 12%; opacity: .72; transition: opacity 200ms; }
+.portrait-choice:is(:hover, :focus-visible, [aria-checked="true"]) img { opacity: 1; }
+.portrait-choice[aria-checked="true"] { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary); }
 .choice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 10px; }
 .choice-grid-tight { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
 .choice { display: grid; align-content: start; gap: 4px; min-height: 0; padding: 12px 14px; text-align: left; white-space: normal;
@@ -1534,12 +1539,8 @@ body:has(#table:not([hidden])) .build-info { display: none; }
 #table-messages li.is-dm { color: var(--on-surface); }
 #table-messages li.is-dm strong { color: var(--primary); }
 #party-panel .panel-content button { margin: 0 6px 8px 0; }
-#character-sheet { margin: 4px 0 12px; }
 #more-panels .panel-content form { display: grid; gap: 4px; }
 .journal form { margin-top: 10px; }
-#character-stats { display: grid; grid-template-columns: minmax(0, 9rem) minmax(0, 1fr); gap: 0 12px; margin: 8px 0 0; font-size: 14px; line-height: 1.4; }
-#character-stats :is(dt, dd) { margin: 0; padding: 7px 0; border-bottom: 1px solid #2A231E; font-size: 14px; text-align: left; }
-#character-stats dt { color: var(--on-surface-variant); }
 .summary-list dd { font-size: 16px; line-height: 1.45; }
 #party .party-member strong { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 
@@ -1734,6 +1735,12 @@ body:has(#joining:not([hidden])) .scene-canvas::after {
 .map-view .map-city.is-small { font-size: calc(21px * var(--unit)); }
 .map-view .map-spot text { stroke-width: calc(7px * var(--unit)); }
 .map-view .map-spot:is(:hover, :focus-visible, .is-chosen) text { fill: #FFF6E6; stroke: #6B4414; }
+.map-spot.is-outside text { opacity: .55; }
+.map-ring { fill: none; stroke: none; }
+.map-spot:is(:focus-visible, .is-chosen) .map-ring { stroke: #F0CF93; stroke-width: calc(3px * var(--unit)); }
+.map-lands { display: none; }
+/* dokunmatikte üstünde kalmış gibi görünen ikinci bir seçim olmasın */
+@media (hover: none) { .map-tabs button:hover { background: none; } }
 .map-note { display: flex; align-items: center; justify-content: space-between; gap: 6px 20px; min-height: 3.5rem; padding: 8px 20px; border-top: 1px solid var(--outline-variant); }
 .map-note p { margin: 0; font-size: 17px; line-height: 1.4; }
 .map-note strong { margin-right: 4px; font: 600 21px/1.2 var(--font-display); color: var(--primary); }
@@ -1744,9 +1751,18 @@ body:has(#joining:not([hidden])) .scene-canvas::after {
   #map-dialog header { flex-wrap: wrap; padding: 8px 12px; }
   #map-dialog h3 { flex: 1 1 auto; }
   .map-tabs { order: 3; flex: 1 1 100%; }
-  .map-view .world-map { width: max(100%, 58rem); }
+  .map-view .world-map { height: 100%; min-width: 100%; aspect-ratio: 16 / 10; }
   .map-view .map-name { font-size: 60px; }
   .map-view .map-city { display: block; }
+}
+@media (max-width: 40rem) {
+  .map-view.is-whole .world-map { height: auto; min-width: 0; }
+  .map-view.is-whole .map-name { font-size: 92px; }
+  .map-view.is-whole .map-spot { display: none; }
+  .map-view.is-whole .map-lands { display: block; margin: 0; padding: 0 12px 12px; list-style: none; }
+  .map-lands button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 3.5rem; padding: 10px 8px; border: 0; border-bottom: 1px solid var(--outline-variant); border-radius: 0; background: none; text-align: left; text-transform: none; letter-spacing: 0; }
+  .map-lands strong { font: 600 24px/1.1 var(--font-display); color: var(--on-surface); }
+  .map-lands span { font: 400 16px/1.4 var(--font-body); color: var(--on-surface-variant); }
 }
 /* Geniş ekranda yalnız harita, dar ekranda altında okunur kartlar. */
 @media (min-width: 60rem) { .home-lands ul { display: none; } }

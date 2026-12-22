@@ -54,6 +54,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fish_voice import FishVoice, load_fish_env
 from gemini_voice import GeminiVoice
 from lobby import Lobby
+from local_fallback import fallback_decision, gives_up
 from local_rooms import ROOM_COOKIE, LocalRooms, RoomDispatch, TableFull
 from memory_store import REFERENCE, EntityRef
 from npc_profiles import OPEN_MOODS, allowed_shift, can_shift
@@ -63,7 +64,6 @@ from ollama_dm import (
     PROVIDER_USED_LISTENER,
     InvalidDMResponse,
     ModelUnavailable,
-    ProviderUnavailable,
     make_dm,
 )
 from openings import DEFAULT_OPENING, load_openings, opening_for, opening_id, person_name, public_opening
@@ -77,6 +77,7 @@ from player_intent import (
     resolve,
     scene_entities,
 )
+from portraits import PORTRAITS, art_file
 from pydantic import BaseModel, ConfigDict, Field
 from reflex import CANCEL, QUIET, classify, is_hallucination, words
 from roll_intent import DIFFICULTY, PLAYER_DC
@@ -136,6 +137,7 @@ from voice_output import (
     voice_runs,
     voice_segments,
 )
+from whispers import heard_by
 
 import seats as seat_model
 from game_store import ApprovalRequired, GameStore, Scene
@@ -186,8 +188,28 @@ SCENE_ART_FILES = (
     "scene-korvath.jpg",
     "scene-saltholm.jpg",
     "scene-hallwyn.jpg",
+    "scene-kirilma.jpg",
     *(f"scene-{opening['art']}.jpg" for opening in load_openings().values() if opening["art"] != "alley"),
 )
+#: Konuşma sütununda repliğin yanında duran NPC yüzleri; dosyası olmayan kişi yalnız adıyla görünür.
+NPC_ART_FILES = tuple(sorted(path.name for path in (ROOT / "art").glob("npc-*.jpg")))
+PORTRAIT_FILES = tuple(name for name in map(art_file, PORTRAITS) if name not in ART_FILES)
+#: Envanter resimleri (tools/render_item_art.py) ve savaşta sahnenin yerini alan rakip sahneleri.
+ITEM_ART_FILES = tuple(sorted(path.name for path in (ROOT / "art").glob("item-*.jpg")))
+FOE_ART_FILES = tuple(sorted(path.name for path in (ROOT / "art").glob("foe-*.jpg")))
+
+
+def foe_art(scene, foe) -> dict | None:
+    """Rakibin sahnesi ve yüzü; resmi olmayan rakip yalnız adıyla görünür."""
+    if not foe:
+        return None
+    face = f"npc-{foe}.jpg"
+    if foe != DEFAULT_TARGET:
+        return {"scene": None, "face": face if face in NPC_ART_FILES else None}
+    names = {"scene": f"foe-{opening_id(scene)}.jpg", "face": f"foe-{opening_id(scene)}-face.jpg"}
+    return {key: name if name in FOE_ART_FILES else None for key, name in names.items()}
+
+
 #: Self-hosted web fonts (SIL OFL 1.1, licences beside them in fonts/). Nothing loads from a font CDN.
 FONT_FILES = tuple(sorted(path.name for path in (ROOT / "fonts").glob("*.woff2")))
 COOKIE = "vaelthar_session"
@@ -420,6 +442,8 @@ def create_app(
     proposals: dict[tuple[str, str], Proposal] = {}
     proposal_lock = Lock()
     turn_lock = Lock()
+    #: Sağlayıcı yüzünden bir kez 503 dönen hamleler; aynı hamle ikinci kez bekletilmez.
+    stalled_turns: set[int] = set()
     voice_lock = AsyncLock()
     voice_cache = {}
     voice_inflight: dict[tuple, Task] = {}
@@ -899,6 +923,18 @@ def create_app(
     def stylesheet(request: Request):
         return web_assets.text_response(request, ROOT / "room.css", "text/css")
 
+    @app.get("/room-stage.css")
+    def stage_stylesheet(request: Request):
+        return web_assets.text_response(request, ROOT / "room-stage.css", "text/css")
+
+    @app.get("/room-stage.js")
+    def stage_code(request: Request):
+        return web_assets.text_response(request, ROOT / "room-stage.js", "text/javascript")
+
+    @app.get("/room-atmosphere.js")
+    def atmosphere_code(request: Request):
+        return web_assets.text_response(request, ROOT / "room-atmosphere.js", "text/javascript")
+
     @app.get("/room.js")
     def browser_code(request: Request):
         return web_assets.text_response(request, ROOT / "room.js", "text/javascript")
@@ -985,7 +1021,8 @@ def create_app(
 
     @app.get("/art/{name}")
     def artwork(name: str, request: Request):
-        if name not in ART_FILES + SCENE_ART_FILES or not (ROOT / "art" / name).is_file():
+        served = ART_FILES + SCENE_ART_FILES + NPC_ART_FILES + PORTRAIT_FILES + ITEM_ART_FILES + FOE_ART_FILES
+        if name not in served or not (ROOT / "art" / name).is_file():
             raise HTTPException(404, "Görsel bulunamadı.")
         return web_assets.art_response(request, ROOT / "art" / name)
 
@@ -1026,6 +1063,14 @@ def create_app(
     @app.get("/room-pack.css")
     def pack_css(request: Request):
         return web_assets.text_response(request, ROOT / "room-pack.css", "text/css")
+
+    @app.get("/room-sheet.js")
+    def sheet_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-sheet.js", "text/javascript")
+
+    @app.get("/room-sheet.css")
+    def sheet_css(request: Request):
+        return web_assets.text_response(request, ROOT / "room-sheet.css", "text/css")
 
     @app.get("/room-lobby.js")
     def lobby_code_js(request: Request):
@@ -1527,6 +1572,19 @@ def create_app(
                 projection["narration_speakers"] = list(
                     dict.fromkeys(names.get(actor, "DM") for actor, *_ in voice_segments(narration["text"], scene))
                 )
+                # Konuşma sütununda repliğin üstünde duran isimler: son DM satırları, yalnız kişilerin sözleri.
+                projection["voices"] = {
+                    message["id"]: [
+                        {
+                            "name": names[actor],
+                            "text": line,
+                            "art": f"npc-{actor}.jpg" if f"npc-{actor}.jpg" in NPC_ART_FILES else None,
+                        }
+                        for actor, line, *_ in voice_segments(message["text"], scene)
+                        if actor in names
+                    ]
+                    for message in [message for message in view["messages"] if message["author"] == "dm"][-8:]
+                }
                 projection["narration_parts"] = len(split_voice_chunks(narration["text"], scene, directed=True))
             projection["voice_floor"] = voice_floor.get(scene_id)
             if decide is not None:
@@ -1548,8 +1606,11 @@ def create_app(
                     projection["can_attack"] = False
             if scene_id == "alley":
                 projection["rules"] = store.rules.projection(scene, player)
+                projection["rules"]["foe_art"] = foe_art(scene, projection["rules"]["foe"])
                 if player != "dm":
                     projection["goods"] = store.goods.projection(scene, player)
+                    # İç ses yalnız sahibinin yanıtına girer; öteki koltuğa varlığı bile gitmez.
+                    projection["whispers"] = heard_by(store, scene, player, view["messages"])
                 projection["rules"]["stalled"] = stalled_turn(request, player, projection["rules"])
             scenes.append(projection)
         with proposal_lock:
@@ -1564,6 +1625,7 @@ def create_app(
             # anybody is sitting there yet is server data, not a client guess.
             member["art"] = seat_model.art(member["id"])
             member["present"] = member["id"] in presence
+        faces = {member["id"]: member["portrait"] for member in shared}
         for view in scenes:
             for message in view["messages"]:
                 message["speaker"] = names[message["author"]]
@@ -1596,6 +1658,8 @@ def create_app(
             ],
             "capacity": {"seats": len(roster), "max": seat_model.MAX_SEATS, "joined": len(presence)},
         }
+        for seat in result["lobby"]["seats"]:
+            seat["portrait"] = faces.get(seat["id"])
         if room:
             result["local_room"] = room
             result["local_moves"] = list(local_moves(scoped_scene("alley")))
@@ -1871,6 +1935,7 @@ def create_app(
 
                         listening = PROVIDER_RETRY_LISTENER.set(provider_retry)
                         used = PROVIDER_USED_LISTENER.set(provider_used)
+                        asked = monotonic()
                         try:
                             decision = (local_adventure_dm if command.local else decide)(turn)
                         finally:
@@ -1884,41 +1949,44 @@ def create_app(
                     decision = Decision(
                         "DM'nin yanıtı doğrulanamadı. Soruyu yeniden sorabilir veya Yerel hamleler ile devam edebilirsin."
                     )
-                except ProviderUnavailable as error:
+                except ModelUnavailable as error:
                     # Every attempt was discarded as an invalid turn; the player's own
                     # line is stored, so re-sending the same request_key resumes it.
+                    status = getattr(error, "status", None)
+                    attempts = getattr(error, "attempts", 1)
                     LOG.warning(
                         "dm_provider_error: sağlayıcı hatası status=%s attempts=%s scene=%s message=%s",
-                        error.status,
-                        error.attempts,
+                        status,
+                        attempts,
                         scene_id,
                         entry["id"],
                     )
                     if hasattr(request.state, "playtest"):
                         request.state.playtest.update(
-                            provider_error=f"sağlayıcı hatası ({error.status})",
-                            provider_attempts=error.attempts,
+                            provider_error=f"sağlayıcı hatası ({status})",
+                            provider_attempts=attempts,
                             turn="invalid",
                             entry_id=entry["id"],
                         )
-                    detail = (
-                        "Anlatım sağlayıcısı şu an yoğun (geçici hata). Hamlen kayıtlı; "
-                        "birkaç saniye içinde otomatik olarak yeniden denenecek."
-                    )
-                    if roll_note:  # alışveriş gibi motorun bitirdiği iş, DM sussa da oyuncuya söylenir
-                        detail = f"{roll_note} {detail}"
-                    if managed:
-                        detail += " İstersen Yerel hamleler ile devam edebilirsin."
-                    raise HTTPException(
-                        503, detail, headers={"Retry-After": str(PROVIDER_RETRY_AFTER_SECONDS)}
-                    ) from None
-                except ModelUnavailable:
-                    detail = "DM henüz yanıt veremedi. Hamlen bekliyor. Aynı hamleyi yeniden gönderebilirsin."
-                    if roll_note:  # alışveriş gibi motorun bitirdiği iş, DM sussa da oyuncuya söylenir
-                        detail = f"{roll_note} {detail}"
-                    if managed:
-                        detail += " İstersen Yerel hamleler ile devam edebilirsin."
-                    raise HTTPException(503, detail) from None
+                    if gives_up(error, monotonic() - asked, entry["id"] in stalled_turns):
+                        # Ücretsiz sağlayıcıların hepsi sustu: masa durmaz, yerel anlatıcı sürdürür.
+                        stalled_turns.discard(entry["id"])
+                        decision = fallback_decision(turn)
+                        if hasattr(request.state, "playtest"):
+                            request.state.playtest.update(turn="local")
+                    else:
+                        stalled_turns.add(entry["id"])
+                        detail = (
+                            "Anlatım sağlayıcısı şu an yoğun (geçici hata). Hamlen kayıtlı; "
+                            "birkaç saniye içinde otomatik olarak yeniden denenecek."
+                        )
+                        if roll_note:  # alışveriş gibi motorun bitirdiği iş, DM sussa da oyuncuya söylenir
+                            detail = f"{roll_note} {detail}"
+                        if managed:
+                            detail += " İstersen Yerel hamleler ile devam edebilirsin."
+                        raise HTTPException(
+                            503, detail, headers={"Retry-After": str(PROVIDER_RETRY_AFTER_SECONDS)}
+                        ) from None
                 decision = validate_turn(turn, decision)
                 if scene_id == "alley":
                     decision = replace(decision, narration=store.goods.finish(scene, entry["id"], decision.narration))

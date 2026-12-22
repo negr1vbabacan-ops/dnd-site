@@ -80,6 +80,7 @@ function characterCondition(member) {
   return "Ayakta";
 }
 
+/* Karakter kâğıdının kareleri: üstte ad, ortada büyük değer, varsa altta ham puan. */
 /* Envanterdeki düğmenin cümlesini masaya söyler. Yarım kalan bir yazı varsa silinmez: cümle yanına eklenir, oyuncu gönderir. */
 function say(text) {
   const input = byId("utterance-text");
@@ -90,16 +91,6 @@ function say(text) {
   input.value = draft ? draft + " " + text : text;
   if (draft || byId("speak").disabled) input.focus();
   else input.form.requestSubmit();
-}
-
-function renderStats(id, rows) {
-  byId(id).replaceChildren(...rows.flatMap(([label, value]) => {
-    const term = document.createElement("dt");
-    const detail = document.createElement("dd");
-    term.textContent = label;
-    detail.textContent = value;
-    return [term, detail];
-  }));
 }
 
 const abilityLabels = { str: "STR · Güç", dex: "DEX · Çeviklik", con: "CON · Dayanıklılık", int: "INT · Zekâ", wis: "WIS · Bilgelik", cha: "CHA · Karizma" };
@@ -308,7 +299,8 @@ characterForm.addEventListener("change", event => {
 });
 
 function renderCharacterCreator(options) {
-  byId("play-preset").hidden = !options || !state.local_room;
+  // Oyun başlayınca "hazır karakterle başla" anlamını yitirir.
+  byId("play-preset").hidden = !options || !state.local_room || Boolean(currentScene()?.messages?.some(message => message.author === state.player));
   byId("party-open-creator").hidden = !state.local_room || !byId("lobby-panel").hidden;
   byId("party-open-creator").textContent = options ? "Karakterini oluştur" : "Hikâyeni ve bağını düzenle";
   if (options && !characterOptions) {
@@ -353,7 +345,7 @@ function renderParty(rules) {
   const list = byId("party");
   byId("party-panel").hidden = !rules;
   list.hidden = !rules;
-  const snapshot = JSON.stringify([state.player, rules?.turn, rules?.party, rules?.sheet, rules?.creator]);
+  const snapshot = JSON.stringify([state.player, rules?.turn, rules?.party, rules?.sheet, rules?.creator, state.lobby?.mine?.character]);
   if (list.dataset.snapshot === snapshot) return;
   list.dataset.snapshot = snapshot;
   const party = rules?.party || [];
@@ -368,6 +360,7 @@ function renderParty(rules) {
     card.classList.toggle("waiting", member.present === false);
     const avatar = document.createElement("span");
     avatar.className = "avatar " + (member.art || member.id);
+    if (member.portrait) avatar.style.backgroundImage = "url('/art/" + member.portrait + "')";
     avatar.setAttribute("aria-hidden", "true");
     const info = document.createElement("div");
     const name = document.createElement("strong");
@@ -378,6 +371,7 @@ function renderParty(rules) {
       : [rules.turn === member.id ? "Sırası" : "", characterCondition(member)].filter(Boolean).join(" · ");
     const health = document.createElement("progress");
     health.max = member.max_hp;
+    health.dataset.tone = member.hp > member.max_hp * .6 ? "strong" : member.hp > member.max_hp * .25 ? "hurt" : "grave";
     // An unclaimed seat has no hit points to show: a fresh sheet's 10/10 would read
     // as a player who is already sitting there.
     health.value = member.present === false ? 0 : member.hp;
@@ -393,25 +387,9 @@ function renderParty(rules) {
   byId("character-sheet").hidden = !sheet;
   renderCharacterCreator(rules?.creator);
   if (!sheet) return;
-  const abilities = Object.values(abilityLabels);
-  renderStats("character-stats", [
-    ...(sheet.name ? [["İsim", sheet.name], ["Species", sheet.species + (sheet.lineage ? " (" + sheet.lineage + ")" : "")],
-      ["Class", sheet.archetype], ["Background", sheet.background]] : []),
-    ["Can", sheet.hp + "/" + sheet.max_hp], ["Armor Class", sheet.armor],
-    ...(sheet.slots ? [["Büyü yuvası", sheet.slots]] : []),
-    ...(sheet.proficiency ? [["Proficiency Bonus", "+" + sheet.proficiency], ["Speed", sheet.speed + " ft"],
-      ["Skills", sheet.skills.join(", ")], ["Origin feat", sheet.feats.join(", ")], ["Tool", sheet.tool],
-      ["Traits", sheet.traits.join(", ")]] : []),
-    ...(sheet.breath_type ? [["Breath Weapon", sheet.breath_type + " · " + sheet.breath + " kullanım"]] : []),
-    ...(sheet.relentless ? [["Relentless Endurance", "hazır"]] : []),
-    ...(sheet.magic_initiate || []).map(choice => ["Magic Initiate (" + choice.list + ")",
-      choice.cantrips.join(", ") + " · " + choice.spell + (sheet.free_casts?.[choice.spell.toLowerCase().replaceAll(" ", "_")] ? " (ücretsiz 1)" : "")]),
-    ...abilities.map((name, index) => {
-      const modifier = sheet.modifiers[index];
-      const signed = modifier >= 0 ? "+" + modifier : modifier;
-      return [name, sheet.scores ? sheet.scores[index] + " (" + signed + ")" : signed];
-    }),
-  ]);
+  const mine = party.find(member => member.id === state.player);
+  const seatFace = list.querySelector('[data-player="' + state.player + '"] .avatar');
+  window.roomSheet?.render(sheet, mine?.name, state.lobby, seatFace && getComputedStyle(seatFace).backgroundImage);
 }
 
 /* Görkem katmanı (GD09): replays a short CSS entrance when a scene or a DM line
@@ -760,6 +738,7 @@ function render() {
   // The lobby is a page of its own that scrolls; the play screen is a fixed stage.
   // A body class instead of :has() so older browsers scroll the lobby as well.
   document.body?.classList?.toggle("in-lobby", !byId("lobby-panel").hidden);
+  if (state.opening) byId("scene").dataset.art = state.opening.art || "alley";
   window.vaelCreator?.render(state);
   dmBoard?.render(state);
   dmReference?.render(state);
@@ -788,7 +767,7 @@ function render() {
       if (item.id !== "alley") {
         const only = document.createElement("span");
         only.className = "tab-note";
-        only.textContent = " · Yalnız sen";
+        only.textContent = "· Yalnız sen";
         button.append(only);
       }
       button.dataset.scene = item.id;
@@ -822,6 +801,7 @@ function render() {
     else { byId("scene-narration").textContent = narrationText; reveal(byId("scene-narration")); }
     byId("scene-narration").dataset.raw = narrationText;
   }
+  window.roomStage?.render(scene, state.player);
   renderFoe();
   byId("hp").hidden = !scene.target_fallen;
   byId("hp").textContent = scene.target_fallen ? (scene.id === "alley" ? (state.opening?.enemy || "Rakip") + " yerde" : "Hedef yerde") : "";
@@ -852,7 +832,9 @@ function render() {
   if (byId("rules-check").textContent !== checkText) byId("rules-check").textContent = checkText;
   // Oyuncunun kendi isteğiyle açılan zar geri alınabilir; DM'in istediği zar kalır.
   byId("rules-check-cancel").hidden = !rules?.check_cancellable;
-  byId("rules-action").hidden = !(rules?.combat && rules.turn === state.player);
+  const turnForm = byId("rules-action");
+  const formWasHidden = turnForm.hidden;
+  turnForm.hidden = !(rules?.combat && rules.turn === state.player);
   const actorName = Object.fromEntries((state.seats || []).map(seat => [seat.id, seat.label]));
   const condition = !rules ? "" : rules.dead ? "Ölü" : rules.stable ? "Dengelenmiş"
     : rules.own_hp === 0 ? "Bilinçsiz" : rules.prone ? "Yerde" : "";
@@ -866,6 +848,7 @@ function render() {
     action.value = "attack";
     action.dispatchEvent(new Event("change", { bubbles: true }));
   }
+  window.roomStage?.turn(rules, state.player, formWasHidden);
   const rulesParts = [rules?.combat ? "Sıra " + actorName[rules.turn] : "", condition,
     rules?.enemy_distance ? rules.foe_name + " " + rules.enemy_distance + "." : "",
     rules?.slots ? "Büyü yuvası var." : "", rules?.potions ? "İksir var." : "", rules?.proposed_stakes || ""];
@@ -959,8 +942,8 @@ function render() {
   if (canOpen) {
     const asked = diceKind === "rules" && rules?.check_cancellable;
     if (diceKind === "strike") attackButton.click();
-    else rollDie(diceKind, asked ? "İstediğin zar hazır. Sürükleyip fırlat; vazgeçersen “Şimdi değil”."
-      : "DM bir zar istiyor.").then(() => { try { render(); } catch { /* Sahne kapandı. */ } });
+    else rollDie(diceKind, asked ? "İstediğin zar hazır. Fırlat ya da vazgeç."
+      : "Sürükleyip fırlat ya da düğmeye bas.").then(() => { try { render(); } catch { /* Sahne kapandı. */ } });
   }
   byId("dice-ready").hidden = !actionable;
 
@@ -969,6 +952,7 @@ function render() {
   const dmReply = byId("dm-reply");
   const message = reply?.message || "";
   if (dmReply.textContent !== message) dmReply.textContent = message;
+  dmReply.hidden = [narrationText, ...(scene.messages || []).slice(-6).map(item => item.text)].some(text => text.includes(message));  // aynı cümle sütunda duruyorsa iki kez yazılmaz
   byId("decision").hidden = !reply?.token;
   for (const id of ["utterance-text", "channel", "speak", "confirm-attack", "cancel-attack"]) {
     byId(id).disabled = busy || roomMic.holdsFloor || !connected;
@@ -1109,8 +1093,9 @@ function rollDie(kind, hint) {
   const entry = DICE[kind];
   if (!roomDice) return entry.run();
   const title = typeof entry.title === "function" ? entry.title() : entry.title;
-  return roomDice.offer({ kind, title, hint, run: entry.run, opener: document.activeElement })
-    .finally(renderFoe);
+  const own = kind === "strike" || kind === "attack" || (kind === "rules" && currentScene()?.rules?.check_cancellable);
+  return roomDice.offer({ kind, title, hint, kicker: own ? "Senin hamlen" : "DM zar istedi", run: entry.run, opener: document.activeElement,
+    parts: kind === "rules" ? currentScene()?.rules?.check_parts : null }).finally(renderFoe);
 }
 
 attackButton.addEventListener("click", () => {
@@ -1535,7 +1520,10 @@ setTimeout(pollRoom, 800);
   const nav = byId("cap-nav");
   if (!nav) return;
   const drawer = byId("drawer-toggle");
-  for (const button of nav.querySelectorAll("[data-panel]")) {
+  const drawerBody = byId("hud-drawer");
+  const BOOK = ["party-panel", "inventory"]; // bu ikisi yan panel değil, sahnenin üstüne açılan kitaptır
+  drawer.addEventListener("change", () => drawerBody.classList.remove("is-lone", "is-book"));
+  for (const button of document.querySelectorAll("#cap-nav [data-panel], .book-tabs [data-panel]")) {
     button.addEventListener("click", () => {
       const panel = byId(button.dataset.panel);
       if (!panel) return;
@@ -1547,8 +1535,15 @@ setTimeout(pollRoom, 800);
       const more = panel.closest("#more-panels");
       if (more) more.open = true;
       panel.open = true;
-      panel.scrollIntoView({ block: "start", behavior: "smooth" });
-      const summary = panel.querySelector(":scope > summary");
+      // Üst çubuktan gelen oyuncu yalnız istediği bölümü görür; "Paneller" hepsini listeler.
+      const book = BOOK.includes(panel.id);
+      drawerBody.classList.add("is-lone");
+      drawerBody.classList.toggle("is-book", book);
+      for (const tab of drawerBody.querySelectorAll(".book-tabs button")) tab.setAttribute("aria-current", String(tab.dataset.panel === panel.id));
+      for (const node of drawerBody.querySelectorAll(".is-wanted")) node.classList.remove("is-wanted");
+      for (const node of [panel, more]) node?.classList.add("is-wanted");
+      drawerBody.scrollTop = 0;
+      const summary = book ? drawerBody.querySelector(".book-tabs [aria-current=true]") : panel.querySelector(":scope > summary");
       if (summary) summary.focus({ preventScroll: true });
     });
   }

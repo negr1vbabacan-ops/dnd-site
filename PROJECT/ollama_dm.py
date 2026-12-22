@@ -48,6 +48,7 @@ INPUT_SCOPE = (
 )
 import dm_audit
 import dm_style
+import whispers
 from chapters import Stage
 from dm_turn import Decision, TurnContext, local_dm, unknown_memory
 from eval_adapter import check_injection, check_player_text
@@ -201,12 +202,14 @@ class ProviderUnavailable(ModelUnavailable):
 
     Every failed attempt was discarded as an invalid turn: nothing it produced reaches
     the table. ``status`` is the HTTP/stream code, ``attempts`` how many were made.
+    ``lasting`` marks an outage (quota, refused key) that a retry in seconds cannot clear.
     """
 
-    def __init__(self, message="Provider unavailable", *, status=None, attempts=1):
+    def __init__(self, message="Provider unavailable", *, status=None, attempts=1, lasting=False):
         super().__init__(message)
         self.status = status
         self.attempts = attempts
+        self.lasting = lasting
 
 
 # Set by the room for the duration of one DM decision; a transport calls it as
@@ -929,6 +932,9 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         if getattr(turn, "goods", None):
             context["esya_kaydi"] = {key: value for key, value in turn.goods.items() if value and key != "acildi"}
             context["esya_kapsami"] = GOODS_SCOPE
+        if getattr(turn, "inner_voice", None):
+            context["ic_ses"] = list(turn.inner_voice)
+            context["ic_ses_kapsami"] = whispers.SCOPE
         if getattr(turn, "table_safety", None):
             context["table_safety"] = turn.table_safety
             context["table_safety_scope"] = TABLE_SAFETY_SCOPE

@@ -33,6 +33,7 @@ from rules_room import ABILITIES
 from v4_campaign import public_context as v4_public_snapshot
 from v4_turn import FORBIDDEN, PARTIAL, committed
 from voice_output import voice_segments
+from whispers import heard_by
 
 from game_store import GameStore, Scene
 
@@ -90,6 +91,8 @@ class TurnContext:
     npc_shift: tuple[str, str] | None = None
     #: Eşya, kese ve inanış kaydı (goods.Goods.context). Açılmamış hakikat burada olmaz.
     goods: dict | None = None
+    #: Konuşan oyuncunun iç sesi (whispers.heard_by). Öbür oyuncular görmez; anlatım bunu tekrarlamaz.
+    inner_voice: tuple[str, ...] = ()
     #: Muhatap hâlâ kartsız bir figüran; model her tür izi önerebilir.
     extra_target: bool = False
     #: Bu masada geçide yolu düşen özgün kişi (player_intent.VISITORS).
@@ -368,6 +371,10 @@ def build_turn(
         goods=store.goods.context(scene, player, current_message_id, near=tuple(e.id for e in people))
         if adventure is not None
         else None,
+        # Ekranın kullandığı aynı satırlar: DM, oyuncunun duymadığını duymuş sanmasın.
+        inner_voice=tuple(item["text"] for item in heard_by(store, scene, player, history))
+        if scene.scene_id == "alley"
+        else (),
         visitor=visitor,
         stage=stage,
         world_minute=store.world.minute(scene) if adventure is not None else None,

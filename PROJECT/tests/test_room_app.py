@@ -118,6 +118,7 @@ class RoomAppTests(unittest.TestCase):
             mi_druid_spell="goodberry",
             mi_druid_ability="wis",
             equipment="staff",
+            portrait="pc-defterli",
             boost="int",
             minor="con",
             str="8",
@@ -131,6 +132,13 @@ class RoomAppTests(unittest.TestCase):
             "/", headers={"origin": "http://localhost"}, data=form, follow_redirects=False
         )
         self.assertEqual(saved_character.headers["location"], "/?character=saved")
+        table = self.first.get("/api/state").json()
+        mira = next(member for member in table["scenes"][0]["rules"]["party"] if member["id"] == "guest")
+        self.assertEqual(mira["portrait"], "pc-defterli.jpg")
+        self.assertEqual(next(s for s in table["lobby"]["seats"] if s["id"] == "guest")["portrait"], "pc-defterli.jpg")
+        self.assertEqual(
+            self.second.get("/api/state").json()["scenes"][0]["rules"]["sheet"]["skill_bonuses"]["Arcana"], 5
+        )
         start = {"request_key": "fight", "distance": 5}
         self.assertEqual(self.second.post(base + "/rules/start", json=start).status_code, 403)
         self.first.post(base + "/rules/start", json=start).raise_for_status()

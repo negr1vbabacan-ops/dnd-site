@@ -120,7 +120,7 @@ test("the lobby lists what the seat still owes, each with a way into the wizard"
   state.lobby.seats[1].has_hook = true;
   lobby.render(state);
   assert.deepEqual(doc.nodes.get("lobby-todo").children.map(row => row.children[0].textContent),
-    ["Hikâyen (isteğe bağlı ama DM için çok değerli)", "Secret · sakladığın gerçek"]);
+    ["Hikâyen · DM bunu sahnelere taşır", "Secret · sakladığın gerçek"]);
 });
 
 test("bond form posts asker, question number and answer", async () => {

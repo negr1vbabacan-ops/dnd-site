@@ -10,6 +10,42 @@
 - **Şema 5:** `npc_captives`, `chapter_runs`, `goods_deals`, `session_recaps`; eski kampanyalar açılırken yedeklenip yükselir.
 - Test: `test_story_after.py` altı bölgeyi iki sonla da baştan sona oynar.
 
+## 2026-12-22 · Eşya resimleri, karakter kitabı ve savaş ekranı
+
+- **Eşyalar:** çizgi simgelerin yerinde 38 eşya resmi var; hepsi kendi 3B modelimizden çıkar (`tools/render_item_art.py`). Seçilen eşya büyük resmi ve bir cümlelik özgün anlatımıyla açılır. Aslı bilinmeyen eşya görünen adı ve soru işaretiyle durur (`room-pack.js`).
+- **Karakter ekranı** (`room-sheet.js`, `room-sheet.css`): solda büyük portre, sağda can, altı ability, ustalıkların bonusu, büyüler ve hikâye. Karakter ve Eşyalar aynı kitabın iki sekmesidir.
+- **Yüz seçimi:** karakter oluştururken 13 portreden biri seçilir, masadaki herkes görür (`portraits.py`). Şema değişmedi; seçim karakter kaydının içinde durur, listede olmayan anahtar geri çevrilir. Seçimi olmayan eski karakter koltuk resmini kullanır.
+- **Savaş:** rakip sahnede görünür, sıra portrelerle okunur, hamleler resimli düğmedir. Hiçbir hamle önerilmez, rakibin sayısal canı yoktur. Sahne resmi şimdilik yalnız Karanlık Geçit'te var.
+- **İç ses ve DM:** DM, konuşan oyuncunun iç sesinin ne dediğini bilir ve onunla çelişmez. DM bunu sesli söylerse denetim (`dm_audit.whisper_leak`) metni bir kez yeniden yazdırır. Diğer oyuncunun yanıtında iç ses yoktur. Yalnız Karanlık Geçit sahnesinde çalışır.
+- Ana sayfa ve lobide küçük kalan dokunma alanları 40 px'e, yazılar 12 px'e çıktı.
+- Test: `test_whispers.py`, `test_portraits.py`, `test_room_app.py`, `room-pack.test.cjs`. Doğrulanmadı: gerçek DM modeliyle iç ses, gerçek telefon, iki ayrı cihaz.
+
+## 2026-12-22 · Sinematik masa, ana sayfa yolculuğu, yeni zar ve iç ses
+
+- **Masa** (`room-stage.css`, `room-stage.js`): sahne tam ekran, solda yer ve grup, sağda kayan konuşma sütunu. Savaş haritası yok. Repliği olan NPC'nin adı ve yüzü sözünün yanında durur; anlatım cümlesinde yüz çıkmaz.
+- **İç ses** (`whispers.py`, `WHISPERS.json`): passive Perception ya da Insight yeterse gözlem yalnız o oyuncuya yazılır. Başka oyuncunun yanıtında ne metin ne de varlığı bulunur. Altı açılışta beşer gözlem.
+- **Savaş:** sıra şeridi (`rules.order`) ve tek dokunuşluk hamleler. Grubun can rengi düşmanınkiyle aynı dili konuşur.
+- **Zar:** taş ve altın d20; bonuslar tek tek eklenir (`rules.check_parts`), zorluk mühürlü durur ve yalnız sonuçla açılır.
+- **Ana sayfa:** parçalanan Veyra ve kaydırdıkça birbirine dönüşen altı toprak. **Lobi:** sahne resmi, önce koltuklar; ekranda tek altın düğme.
+- **Karakter kâğıdı** portreyle başlar, üst çubuk kısaldı, telefonda çubuk sabit kalır.
+- Test: `test_whispers.py`, `room-stage.test.cjs`, `tools/e2e_play.py`. Doğrulanmadı: gerçek telefon, gerçek ses, gerçek DM modeli.
+
+## 2026-12-22 · Sağlayıcılar susunca masa durmuyor
+
+- **Neden:** kullanıcının bilgisayarındaki 18 hamlelik ölçümde Gemini 429, Groq 403, OpenRouter `:free` 429 döndü; 16 hamle cevapsız kaldı, en uzun bekleme 31 sn oldu. Yerel anlatıma kendiliğinden geçilmiyordu.
+- **Yerel anlatıcı (`local_fallback.py`):** kota ya da ret gibi uzun kesintide hemen, kısa kesintide tek otomatik denemeden sonra turu sürdürür. Seslenilen kişi adıyla cevap verir, hazır cümle üst üste yinelenmez, ekranda "modelden gelmedi" yazar. Zar ve sonuç yine sunucudadır.
+- **Gemma 4 yedeği:** aynı Gemini anahtarıyla, ayrı kotayla çalışan `gemma-4-31b-it` ve `gemma-4-26b-a4b-it` zincire girdi. Ücretli katmanları yok. 22.12 17.39 denemesinde ikisi de 503 (yoğun) verdi; canlı Türkçe cevabı doğrulanmadı.
+- **Kota nedeni:** 429'un günlük mü dakikalık mı olduğu, 403'ün hesaptan mı ağ kenarından mı geldiği kayda geçer (`refusal`). Günlük kota dolunca sağlayıcının verdiği açılış süresine kadar yeniden sorulmaz. Meşgul bir yedek yalnız bir kez denenir.
+- **Bekleme sınırı:** cevap vermeyen zincir 14 sn'de kesilir (`CHAIN_DEADLINE_SECONDS`).
+- Doğrulanmadı: gerçek sağlayıcıyla cevap süresi ve Türkçe kalitesi; ölçüm günü hiçbiri cevap vermedi.
+
+## 2026-12-22 · Harita: iki tur eleştirinin düzeltmeleri
+
+- **3B harita:** denizde gemiler, sarp yamaçta kaya dokusu, yumuşak nehirler, Korvath limanında suda duran iskeleler. Kart açılınca görüntü boş yana kayar. Telefonda bütün kıta ekrana sığar, "Bir bölgeye dokun" yazar.
+- **Oyundaki çizim:** telefonda bütün kıta ve altında altı toprağın listesi. Seçilen yer halkayla gösterilir, toprağın dışındaki yerler soluklaşır.
+- **Wiki:** telefonda önce anlatım, sonra harita kutusu; açık sayfanın sekmesi başta durur. Korvath sayfasındaki "Oyunun başladığı yer" kalktı, çünkü altı açılış var (KN25).
+- Doğrulanmadı: gerçek telefon ve gerçek ekran kartı.
+
 ## 2026-12-22 · Düşman can çubuğu ve keşfedilen envanter
 
 - **Can çubuğu** (`room-foe.js`): savaşta rakibin adıyla durur; sayı ve yüzde yok. Kaybedilen parça beyaz kalıp erir, büyük vuruşta sarsılır, ağır yarada çatlar, rakip düşünce kaybolur. Zar havadayken oynamaz.

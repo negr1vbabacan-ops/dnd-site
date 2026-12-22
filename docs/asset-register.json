@@ -116,6 +116,47 @@
       "durum": "sorunlu"
     },
     {
+      "id": "gorsel-npc-ve-veyra",
+      "kategori": "image",
+      "ad": "NPC ve oyuncu karakteri portreleri, Haydut'un savaş sahnesi ve Veyra'nın parçalanışı",
+      "kayit_tarihi": "2026-12-22",
+      "kaynak_url": "bilinmiyor",
+      "yaratici": "Kullanıcının görsel setinden (gorsel-teslim: selma-1, darius-1, buyuk-kirilma-1, haydut-1, pc-*); üretim aracı kayıtsız",
+      "lisans": "bilinmiyor",
+      "ticari_kullanim": "belirsiz",
+      "atif_gerekli": "belirsiz",
+      "dosyalar": [
+        "PROJECT/art/npc-*.jpg",
+        "PROJECT/art/npc-*.webp",
+        "PROJECT/art/foe-*.jpg",
+        "PROJECT/art/foe-*.webp",
+        "PROJECT/art/pc-*.jpg",
+        "PROJECT/art/pc-*.webp"
+      ],
+      "kullanim": "Konuşma sütununda repliğin yanındaki yüz; savaşta rakibin sahnesi ve sıradaki yüzü; ana sayfanın açılış resmi (scene-kirilma, dosya deseni gorsel-sahne kaydında); karakter kurarken seçilen yüz",
+      "not": "Kullanıcının teslim ettiği set. Üretim aracı ve kullanım koşulu ticari açılıştan önce kaydedilmeli.",
+      "alternatif": "Üretim aracı, istem (prompt) ve kullanım koşulunu kaydederek yeniden üret (ör. Gemini görsel üretimi, çıktı hakları Google şartlarında yazılı), ya da CC0 kaynaklardan (Wikimedia Commons CC0/PD, Openverse CC0 filtresi) seç ya da sanatçı sipariş et ve yazılı lisans al.",
+      "durum": "sorunlu"
+    },
+    {
+      "id": "gorsel-esya",
+      "kategori": "image",
+      "ad": "Envanter eşya resimleri (item-*)",
+      "kayit_tarihi": "2026-12-22",
+      "kaynak_url": "tools/render_item_art.py",
+      "yaratici": "Vaelthar projesi (kendi 3B modelleri, betikle üretildi)",
+      "lisans": "Vaelthar projesi",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "hayir",
+      "dosyalar": [
+        "PROJECT/art/item-*.jpg",
+        "PROJECT/art/item-*.webp"
+      ],
+      "kullanim": "Envanter yuvaları, eşya kartı ve savaş hamlesi düğmeleri",
+      "not": "Hazır model, doku ya da resim kullanılmadı; geometri ve yüzeyler betikte tanımlı, Blender (GPL) yalnız çizim aracıdır ve çıktısı üzerinde hak iddia etmez.",
+      "durum": "tamam"
+    },
+    {
       "id": "gorsel-ekran-goruntusu",
       "kategori": "image",
       "ad": "layout-1366x768.png (arayüz ekran görüntüsü)",

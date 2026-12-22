@@ -1,0 +1,44 @@
+{
+  "karanlik-gecit": [
+    {"id": "su-cizgisi", "skill": "perception", "dc": 9, "after": 1, "text": "Taştaki ıslak çizgi, suyun bir karış üstünde. Az önce orası da kuruydu."},
+    {"id": "selma-kapak", "skill": "insight", "dc": 11, "after": 2, "speaker": "guard_selma", "text": "Selma emir verir gibi konuşuyor. Ama her cümleden önce gözü kapağın altına kayıyor. Bunu yapmak istemiyor."},
+    {"id": "iki-yanki", "skill": "perception", "dc": 12, "after": 3, "text": "Yolcunun sesi iki kez dönüyor: biri aşağıdan, biri daha yüksekten. Orada bir çıkıntı olmalı."},
+    {"id": "darius-omuz", "skill": "insight", "dc": 13, "after": 3, "speaker": "companion_darius", "text": "Darius'un omuzları gevşek, elleri değil. Bunu daha önce yapmış ve her seferinde herkes çıkamamış."},
+    {"id": "yag-kokusu", "skill": "perception", "dc": 14, "after": 4, "text": "Pas ve yosunun altında taze bir koku var: ıslak deri, yanık yağ. İçeride yolcudan başka biri daha nefes alıyor."}
+  ],
+  "buz-iskelesi": [
+    {"id": "buz-sesi", "skill": "perception", "dc": 9, "after": 1, "text": "Buz çatlamadan önce ince bir ses çıkarıyor, cam gibi. Araları gittikçe kısalıyor."},
+    {"id": "ingrun-cark", "skill": "insight", "dc": 11, "after": 2, "speaker": "guard_ingrun", "text": "Ingrun'un sesi sert, ama çarkı çevirmiyor. Biri ona başka bir yol göstersin diye bekliyor."},
+    {"id": "akinti", "skill": "perception", "dc": 12, "after": 3, "text": "Kırık levhaların hepsi aynı yana dönüyor. Akıntı haberciyi iskeleye değil, zincire doğru taşıyor."},
+    {"id": "halvard-kanca", "skill": "insight", "dc": 13, "after": 3, "speaker": "companion_halvard", "text": "Halvard kancayı tartarken gülümsüyor, gözleri gülümsemiyor. Suyu tanıyor ve ondan korkuyor."},
+    {"id": "ikinci-tekne", "skill": "perception", "dc": 14, "after": 4, "text": "Limanın karanlık ucunda bir ip boş yere sallanıyor. Az önce orada bir tekne bağlıydı."}
+  ],
+  "kok-kapisi": [
+    {"id": "kus-yok", "skill": "perception", "dc": 9, "after": 1, "text": "Ormanda tek kuş ötmüyor. Kökler hareket ettikçe toprak ayağının altında hafifçe kabarıyor."},
+    {"id": "rhoswen-ip", "skill": "insight", "dc": 11, "after": 2, "speaker": "guard_rhoswen", "text": "Rhoswen ipi öyle sıkı sarmış ki parmak uçları bembeyaz. Yeminini tutacak, ama kendini affetmeyecek."},
+    {"id": "acik-bosluk", "skill": "perception", "dc": 12, "after": 3, "text": "Kökler her yerde aynı hızla kapanmıyor. Sol alttaki boşluk bir nefes boyu daha geniş kalıyor."},
+    {"id": "cadoch-balta", "skill": "insight", "dc": 13, "after": 3, "speaker": "companion_cadoch", "text": "Cadoch'un eli baltanın sapında, ama köke vurmaya niyeti yok. Ağaçtan izin bekler gibi duruyor."},
+    {"id": "ezik-ot", "skill": "perception", "dc": 14, "after": 4, "text": "Eğreltiler tünele doğru ezilmiş, iki ayrı ayak boyunda. Çırak içeri yalnız girmemiş."}
+  ],
+  "kirik-mercek": [
+    {"id": "ozon", "skill": "perception", "dc": 9, "after": 1, "text": "Hava yanmış toz kokuyor. Işık her dönüşünde raflara biraz daha yaklaşıyor."},
+    {"id": "kallis-kol", "skill": "insight", "dc": 11, "after": 2, "speaker": "guard_kallis", "text": "Kallis görevini ezberden söylüyor. Sesi yalnız içerideki kâtibin adı geçince inceliyor."},
+    {"id": "isik-durak", "skill": "perception", "dc": 12, "after": 3, "text": "Işık taş zeminde dönerken bir yerde yavaşlıyor. Orada iki nefeslik bir aralık açılıyor."},
+    {"id": "melara-sayi", "skill": "insight", "dc": 13, "after": 3, "speaker": "companion_melara", "text": "Melara çatlağın kollarını ikinci kez sayıyor ve aynı sayıda duraksıyor. Bu mercekte onu utandıran bir şey var."},
+    {"id": "cizik", "skill": "perception", "dc": 14, "after": 4, "text": "İç kapının kilidinde taze çizikler parlıyor. Bir anahtar bu kadar iz bırakmaz."}
+  ],
+  "yanan-rihtim": [
+    {"id": "ruzgar", "skill": "perception", "dc": 9, "after": 1, "text": "Rüzgâr yön değiştiriyor. Kıvılcımlar artık denize değil, ambarların çatısına düşüyor."},
+    {"id": "nesvar-balta", "skill": "insight", "dc": 11, "after": 2, "speaker": "guard_nesvar", "text": "Nesvar baltayı kaldırmış ama ağırlığını arka ayağında tutuyor. Vurmak için değil, vurmamak için bir neden arıyor."},
+    {"id": "izgara", "skill": "perception", "dc": 12, "after": 3, "text": "Izgaranın bir köşesi isten kararmamış. Menteşe orada sıcaktan gevşemiş olabilir."},
+    {"id": "orlim-yelken", "skill": "insight", "dc": 13, "after": 3, "speaker": "companion_orlim", "text": "Orlim yüksek sesle şaka yapacak gibi nefes alıyor, sonra vazgeçiyor. Daha önce de bir gemi yakmış ateş, onun gözünün önünde."},
+    {"id": "ayak-sesi", "skill": "perception", "dc": 14, "after": 4, "text": "Çıtırtının arasında güvertede bir ayak sesi var. Ağır, telaşsız. Kaçan birinin adımı değil bu."}
+  ],
+  "kul-firtinasi": [
+    {"id": "kul-tadi", "skill": "perception", "dc": 9, "after": 1, "text": "Dilinde demir tadı var. Rüzgârın uğultusu, kül duvarı görünmeden önce kalınlaşıyor."},
+    {"id": "ysald-omuz", "skill": "insight", "dc": 11, "after": 2, "speaker": "guard_ysald", "text": "Ysald dışarıdakini duymamış gibi yapıyor. Ama taşı itmiyor, yalnız ona yaslanıyor."},
+    {"id": "ritim", "skill": "perception", "dc": 12, "after": 3, "text": "Fırtına düzensiz değil. Her büyük esintinin ardından on nefes kadar bir durgunluk geliyor."},
+    {"id": "morrick-bez", "skill": "insight", "dc": 13, "after": 3, "speaker": "companion_morrick", "text": "Morrick bezi iki kişilik ıslattı. Sana sormadan önce dışarı çıkmaya karar vermiş."},
+    {"id": "dusen-tas", "skill": "perception", "dc": 14, "after": 4, "text": "Çökmüş merdivenin üstünde bir taş yuvarlandı. Rüzgâr o yandan esmiyor."}
+  ]
+}

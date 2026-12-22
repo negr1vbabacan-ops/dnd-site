@@ -11,6 +11,7 @@ from dice import crypto
 from npc_profiles import NPC_STATES
 from openings import opening_for
 from player_intent import DEFAULT_TARGET, GUEST_OBJECTS, PEDDLER, possible_guests
+from portraits import PORTRAITS, art_file
 
 from seats import LABELS as SEAT_LABELS
 from seats import SEAT_ORDER
@@ -67,6 +68,7 @@ from srd52 import (
     SPECIES,
     SPECIES_RARITY,
     SPELL_LISTS,
+    CharacterError,
     build_character,
     creator_options,
     daily_uses,
@@ -305,6 +307,11 @@ class RulesRoom:
                 (scene.world_id, scene.campaign_id, actor),
             ).fetchone()
             build = build_character(form, json.loads(rolled[0]) if rolled else None)
+            portrait = form.get("portrait") or ""
+            if portrait and portrait not in PORTRAITS:
+                raise CharacterError("Listedeki yüzlerden birini seç.")
+            if portrait:
+                build["portrait"] = portrait
             self.store._load_scene(db, self._scope(scene), actor)
             previous = db.execute(
                 """SELECT 1 FROM rules_characters
@@ -1179,6 +1186,35 @@ class RulesRoom:
             row = db.execute("SELECT data FROM rules_checks WHERE scope=?", (self._scope(scene),)).fetchone()
             return json.loads(row[0]) if row else None
 
+    @staticmethod
+    def _check_parts(sheet, check):
+        """(ability modifier, proficiency) of an offered check on this sheet."""
+        base = sheet["stats"][ABILITIES.index(check["ability"])]
+        # A named skill on a created sheet: the sheet decides proficiency, not the
+        # offer (SRD 5.2.1 ability check = d20 + ability modifier + PB if proficient).
+        skill = check.get("skill")
+        if check.get("save") and "saves" in sheet:
+            proficient = check["ability"] in sheet["saves"]
+        elif skill and "skills" in sheet:
+            proficient = skill in sheet["skills"]
+        else:
+            proficient = check["proficient"]
+        return base, sheet.get("proficiency", 2) if proficient else 0
+
+    def _public_parts(self, own, player, check):
+        base, proficiency = self._check_parts(own.get("build", SHEETS[player]), check)
+        parts = [{"label": check["ability"].upper(), "value": base}]
+        return parts + ([{"label": "Proficiency", "value": proficiency}] if proficiency else [])
+
+    def passive_score(self, scene, player, skill):
+        """Pasif kontrol (SRD 5.2.1): 10 + kontrolün modifier'ı. Karakteri olmayan için None."""
+        with self.store._transaction() as db:
+            pc = self._party(db, scene).get(player)
+        if pc is None:
+            return None
+        check = {"ability": SKILLS[skill][1], "skill": skill, "proficient": False}
+        return 10 + sum(self._check_parts(pc.get("build", SHEETS[player]), check))
+
     def resolve_check(self, scene, player, key, *, quiet=False):
         """``quiet``: sonucu DM anlatacak; "kontrolü başarısız" satırı hikâyeye yazılmaz."""
         with self.store._transaction(write=True) as db:
@@ -1205,17 +1241,7 @@ class RulesRoom:
                 if not pc["hp"]:
                     raise ValueError("Bilinçsiz karakter kontrol yapamaz.")
                 sheet = pc.get("build", SHEETS[player])
-                base = sheet["stats"][ABILITIES.index(check["ability"])]
-                # A named skill on a created sheet: the sheet decides proficiency, not the
-                # offer (SRD 5.2.1 ability check = d20 + ability modifier + PB if proficient).
-                skill = check.get("skill")
-                if check.get("save") and "saves" in sheet:
-                    proficient = check["ability"] in sheet["saves"]
-                elif skill and "skills" in sheet:
-                    proficient = skill in sheet["skills"]
-                else:
-                    proficient = check["proficient"]
-                proficiency = sheet.get("proficiency", 2) if proficient else 0
+                base, proficiency = self._check_parts(sheet, check)
                 modifier = base + proficiency
                 die = mode_roll(lambda: lucky(sheet, self.d20(), self.d20), check["advantage"], check["disadvantage"])
                 success = check_success(die, modifier, check["dc"])
@@ -1306,6 +1332,10 @@ class RulesRoom:
                             "speed": sheet["speed"],
                             "proficiency": sheet["proficiency"],
                             "skills": [SKILLS[key][0] for key in sheet["skills"]],
+                            "skill_bonuses": {
+                                SKILLS[key][0]: sheet["stats"][ABILITIES.index(SKILLS[key][1])] + sheet["proficiency"]
+                                for key in sheet["skills"]
+                            },
                             "saves": list(sheet["saves"]),
                             "feats": [ORIGIN_FEATS[key] for key in sheet["feats"]],
                             "tool": sheet["tool"],
@@ -1332,6 +1362,7 @@ class RulesRoom:
                 {
                     "id": actor,
                     "name": character_name(party, actor),
+                    "portrait": art_file(member.get("build", {}).get("portrait")),
                     **{key: member[key] for key in ("hp", "max_hp", "dead", "stable", "prone", "dodge")},
                 }
                 for actor, member in party.items()
@@ -1351,6 +1382,7 @@ class RulesRoom:
                 ],
                 "creator": {
                     **creator_options(),
+                    "portraits": PORTRAITS,
                     "peoples_lore": peoples_lore(),
                     "rolled": json.loads(rolled[0]) if rolled else None,
                 }
@@ -1375,6 +1407,7 @@ class RulesRoom:
                 "combat": bool(fight and not fight["ended"]),
                 "turn": self._current(fight) if fight and not fight["ended"] else None,
                 "round": fight["round"] if fight else None,
+                "order": list(fight["order"]) if fight and not fight["ended"] else [],
                 "foe": foe_id(fight) if fight else None,
                 "foe_name": foe_stats(scene, foe_id(fight))["name"] if fight else None,
                 "foe_health": self._foe_health(db, scene, fight),
@@ -1397,5 +1430,7 @@ class RulesRoom:
                 "check": bool(check and player == check["player"]),
                 "proposed_stakes": check["stakes"] if check else None,
                 "check_label": check.get("label") if check and player == check["player"] else None,
+                # Zar atılmadan önce oyuncu kendi bonusunu görür; zorluk (DC) yalnız sonuçla gelir.
+                "check_parts": self._public_parts(own, player, check) if check and player == check["player"] else None,
                 "check_cancellable": bool(check and player == check["player"] and check.get("auto") == "player"),
             }
