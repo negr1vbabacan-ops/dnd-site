@@ -1,6 +1,7 @@
 """Oyuncunun sözünden savaş niyeti: kural tabanlı, yerel, ücretsiz katman.
 
-Yalnız şimdi ve kesin olarak haydudu (motorun tek düşmanı) hedefleyen saldırı savaşı açar.
+Yalnız şimdi ve kesin olarak bir kişiyi hedefleyen saldırı savaşı açar. Hedef söylenmezse haydut
+varsayılır; Selma, Darius ve işçi yanlışlıkla hedef olmasın diye açıkça söylenmelidir.
 Emin olunamayan söz savaş açmaz; olağan DM akışında kalır ve DM ne yapıldığını sorabilir.
 """
 
@@ -42,6 +43,21 @@ OPEN_TARGET = {
 BODY = re.compile(
     r"^(?:kafa|yuz|surat|karn|gogs|gogus|kolu|baca|bacag|omz|boyn|sirt|cene|dizi|eli|bogaz|burn|ense|govde|bileg|sakag|agz|goz)"
 )
+# Düşman olmayan birine saldırı: ad doğrudan fiilin hedefi olmalı, araya yalnız "nasıl" sözleri girebilir.
+_HOW = (
+    r"(?:(?:hemen|aniden|birden|derhal|yine|tekrar|sert|sertce|dogru|kosup|atilip|"
+    r"(?:kilicimi|hancerimi|bicagimi|silahimi|baltami) (?:cekip|kaldirip)|(?!birlikte)\w{2,}(?:la|le|ca|ce)) )*"
+)
+_BLOWS = r"(?:yumru|tekme|tokat|samar)\w*(?: \w+)? (?:at|savur|indir|gecir)"
+_MISSILES = r"(?:ok|fire bolt)\w* (?:at|firlat)"
+_BLADES = r"(?:kilic|hancer|bicag|bicak|balta|mizrag|mizrak|gurz|topuz)\w* (?:savur|sapl|indir|gecir)"
+_SPOT = r"(?:kafa|yuz|surat|karn|gogs|bogaz|cene|burn)\w*"
+AT_PERSON = re.compile(
+    rf"^(?:(?:y|n)?[ae] {_HOW}(?:{CHARGE.pattern}|(?:vur|ates ed|{_BLOWS}|{_MISSILES}|{_BLADES}){_NOW}\b)"
+    rf"|(?:y|n)?[iu] {_HOW}(?:oldur|yumrukl|tekmel|tokatl|bicakl){_NOW}\b"
+    rf"|n?[iu]n (?:(?:uzerine|ustune) atl{_NOW}\b"
+    rf"|{_SPOT} {_HOW}(?:vur|{_BLOWS}|{_BLADES}){_NOW}\b))"
+)
 QUOTED = re.compile(r'"[^"]*"|“[^”]*”|«[^»]*»')
 
 
@@ -66,12 +82,35 @@ def _other_object(phrase: str, verb: int) -> bool:
     return word.endswith(("a", "e"))
 
 
-def opens_fight(raw: str, entities: tuple[Entity, ...]) -> bool:
-    """Bu söz, sahnede ayakta duran haydutla savaşı şimdi başlatıyor mu?"""
+def _attacks_person(phrase: str, entity: Entity) -> bool:
+    names = sorted({words(name) for name in (entity.name, *entity.aliases)}, key=len, reverse=True)
+    return any(
+        AT_PERSON.match(phrase[match.end() :])
+        for name in names
+        for match in re.finditer(rf"\b{re.escape(name)}", phrase)
+    )
+
+
+def fight_target(raw: str, entities: tuple[Entity, ...]) -> str | None:
+    """Bu söz savaşı şimdi başlatıyorsa kime karşı? Başlatmıyorsa None."""
     spoken = QUOTED.sub(" ", raw)
     phrase = words(re.sub(r"(?<=\w)['’](?=\w)", "", spoken))  # Haydut'a -> hayduta
     if resolve(spoken, entities).kind != "action" or NOT_NOW.search(phrase):
-        return False
+        return None
+    if _attacks_foe(phrase, entities):
+        return DEFAULT_TARGET
+    people = [entity for entity in entities if entity.id in NPC_TARGETS and _attacks_person(phrase, entity)]
+    if len(people) != 1:
+        return None
+    # "Hayduda ve Selma'ya saldırıyorum": iki hedef birden, kime olduğu belli değil.
+    others = (e for e in entities if e.id != people[0].id and (e.id in NPC_TARGETS or e.id == DEFAULT_TARGET))
+    if JOINED.search(phrase) and any(_positions(phrase, entity) for entity in others):
+        return None
+    return people[0].id
+
+
+def _attacks_foe(phrase: str, entities: tuple[Entity, ...]) -> bool:
+    """Sahnede ayakta duran hayduda, şimdi?"""
     foe = next((entity for entity in entities if entity.id == DEFAULT_TARGET), None)
     if foe is None:
         return False

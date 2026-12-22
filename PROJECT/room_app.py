@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 import downtime as downtime_rules
 import player_data
 import srd_reference
-from combat_intent import opens_fight
+from combat_intent import fight_target
 from dm_turn import (
     LOCAL_ADVENTURE_ACTIONS,
     Decision,
@@ -356,12 +356,22 @@ def create_app(
             return None
         if silent < STALL_NOTICE:
             return None
+        host_silent = host_silence(request, viewer)
+        can_skip = host_silent >= STALL_NOTICE
         return {
             "player": seat,
             "round": rules["round"],
-            "wait": max(0, ceil(SKIP_GRACE - silent)),
-            "can_skip": viewer in ("dm", seat_model.HOST),
+            "wait": max(0, ceil(SKIP_GRACE - (min(silent, host_silent) if can_skip else silent))),
+            "can_skip": can_skip,
         }
+
+    def host_silence(request, viewer):
+        """Seconds without a host, as far as this viewer's right to skip a turn goes. The host
+        and a DM desk always may; anyone else only once the host has been gone just as long,
+        otherwise nobody could pass the host's own turn. 0 while the host is here."""
+        if viewer in ("dm", seat_model.HOST):
+            return SKIP_GRACE
+        return seat_model.away_seconds(data_room(request), seat_model.HOST) or 0
 
     def held_seats(request):
         """Seats somebody holds. A dropped connection keeps its chair (LB06)."""
@@ -1906,19 +1916,22 @@ def create_app(
         return auto_offer(scene, player, wanted.key, message_id, dc=PLAYER_DC, origin="player")
 
     def open_fight(scene, scene_id, player, message_id, text, command, request):
-        """Haydutla savaşı oyuncunun kesin sözüyle başlatır; ekranda gösterilecek notu döner.
+        """Savaşı oyuncunun kesin sözüyle, saldırdığı kişiye karşı başlatır; ekranda gösterilecek notu döner.
 
-        Mikrofonun duyduğu her seçenek aynı şeyi söylemeli: tek biri bile saldırı değilse
-        savaş açılmaz, DM kimi hedeflediğini sorar."""
+        Mikrofonun duyduğu her seçenek aynı kişiyi hedeflemeli: tek biri bile saldırı değilse
+        ya da başkasını söylüyorsa savaş açılmaz, DM kimi hedeflediğini sorar."""
         entities = scene_entities(scene_id, False)
         heard = (text, *(command.alternatives if command.spoken else ()))
-        if not all(opens_fight(option, entities) for option in heard) or mentions(text, campaign.canon.names):
+        targets = {fight_target(option, entities) for option in heard}
+        if len(targets) != 1 or None in targets or mentions(text, campaign.canon.names):
             return None
+        (foe,) = targets
         story, _ = store.adventure.snapshot(scene)
-        if story is None or story.ending or not store.combat_status(scene, player).get(DEFAULT_TARGET):
+        if story is None or story.ending or not store.combat_status(scene, player).get(foe):
             return None
-        if store.rules.projection(scene, player)["round"] is not None:
-            return None  # savaş zaten sürüyor ya da bu sahnede bitti
+        rules = store.rules.projection(scene, player)
+        if rules["combat"] or foe == rules["foe"] == DEFAULT_TARGET:
+            return None  # savaş zaten sürüyor ya da haydutla bu sahnede bitti
         try:
             with turn_lock:
                 store.rules.start(
@@ -1926,6 +1939,7 @@ def create_app(
                     f"auto-fight:{message_id}",
                     EncounterStart.model_fields["distance"].default,
                     seated=held_seats(request) | {player},
+                    foe=foe,
                 )
         except ValueError as error:
             return f"Savaş başlamadı. {error}"
@@ -2000,7 +2014,10 @@ def create_app(
 
     @app.post("/api/scenes/{scene_id}/rules/skip")
     def skip_turn(scene_id: str, command: TurnSkip, request: Request, background: BackgroundTasks):
-        scene, _ = mechanics_scene(scene_id, request, dm_only=True)
+        viewer = player_for(request)
+        scene, _ = mechanics_scene(scene_id, request, dm_only=viewer == "dm")
+        if host_silence(request, viewer) < SKIP_GRACE:
+            raise HTTPException(403, "Öncü masadayken sırayı yalnız o geçebilir.")
         with turn_lock:
             silent = seat_model.away_seconds(data_room(request), command.player)
             try:
