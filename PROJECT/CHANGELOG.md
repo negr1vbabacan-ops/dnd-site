@@ -1,5 +1,11 @@
 # Değişiklik kaydı
 
+## 2026-12-22 · Groq yedeği çalışır hâle geldi
+
+- Groq isteği oyunun kendi adını taşır (`User-Agent: Vaelthar`; kullanıcı onayı). Önceki 403, Python'un varsayılan istemci adınaydı. Yeni bir 403 yine aşılmaz.
+- Tam DM istemi (7,4–8,3K token) Groq'un dakikada 8K sınırını tek başına dolduruyordu. Groq'a üslup notları ve durum sözlüğü çıkarılmış istem gider; kurallar, sır korumaları, sahne ve oyuncu sözü aynen kalır. Yine sığmayan istem gönderilmez, sıradaki yedeğe geçilir.
+- Doğrulanmadı: oyunun gerçek istemiyle Groq'un cevabı, hızı ve Türkçesi.
+
 ## 2026-12-22 · Bayıltma, pazarlık, altı bölgede ikinci bölüm, "Geçen bölümde"
 
 - **Bayıltma (SRD 5.2.1):** yakın dövüşte 0 HP'ye düşen rakip bayılır; yalnız "öldürüyorum" gibi açık söz ya da Fire Bolt / Breath Weapon öldürür. Baygın kişi bir dünya saati yatar; Medicine (DC 10) ile ayıltılır, bağlanır, salınır ya da öldürülür. Sorguya çekilince tuttuğu ipucunu verir (DC 13, her denemede 2 düşer; merhamet görmüşse advantage). `captives.py`.

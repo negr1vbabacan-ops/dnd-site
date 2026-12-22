@@ -87,6 +87,7 @@ def _stream_retry_delay(meta: dict, attempt: int) -> float | None:
 
 from urllib.request import ProxyHandler, Request, build_opener
 
+from dm_style import STYLE_GUIDE
 from free_tier import confirmed
 from ollama_dm import (
     DM_SCHEMA,
@@ -96,6 +97,7 @@ from ollama_dm import (
     NoRedirect,
     ProviderUnavailable,
 )
+from srd_reference import CONDITIONS
 
 # Default model for a single-provider run (``--cloud-dm gemini`` etc.).
 PROVIDERS = {
@@ -134,7 +136,7 @@ DEFAULT_MODELS = {
 OPENROUTER_FREE_SUFFIX = ":free"
 JSON_INSTRUCTION = (
     "\nYanıtı yalnız tek bir JSON nesnesi olarak ver; açıklama veya kod bloğu ekleme. Şema: "
-    + json.dumps(DM_SCHEMA, ensure_ascii=False)
+    + json.dumps(DM_SCHEMA, ensure_ascii=False, separators=(",", ":"))
 )
 
 
@@ -158,6 +160,48 @@ def _openai_messages(messages):
     ]
 
 
+# Groq's free plan counts prompt + reserved answer against 8K tokens a minute, and the full
+# DM prompt is about 8K by itself. The trimmed Turkish prompt runs near 3.3 characters a token (o200k, 22.12).
+GROQ_ANSWER_TOKENS = 600
+GROQ_PROMPT_CHARS = (8_000 - GROQ_ANSWER_TOKENS - 200) * 325 // 100
+STYLE_ONLY_FIELDS = ("style_scope", "variety_scope", "craft_scope", "npc_direction")
+
+
+def _groq_messages(messages):
+    """The same turn without its style coaching. Rules, secrets, scene facts and injection guards stay."""
+    states = "; ".join(f"{item['name']}: {item['ai']}" for item in CONDITIONS)
+    rules = messages[0]["content"].replace(states + ". ", "")
+    rules = re.sub(r"ANLATI ZANAATI\..*?" + re.escape(STYLE_GUIDE[-40:]), "", rules, flags=re.DOTALL)
+    try:
+        context = json.loads(messages[1]["content"])
+    except ValueError:
+        context = None
+    if not isinstance(context, dict):
+        return _openai_messages([{**messages[0], "content": rules}, *messages[1:]])
+    context = {name: value for name, value in context.items() if name not in STYLE_ONLY_FIELDS}
+
+    def built():
+        text = json.dumps(context, ensure_ascii=False, separators=(",", ":"))
+        return _openai_messages([{**messages[0], "content": rules}, {**messages[1], "content": text}])
+
+    def over():
+        return sum(len(item["content"]) for item in built()) > GROQ_PROMPT_CHARS
+
+    def drop_old_lines(keep):
+        while over() and len(context.get("recent_in_scene_dialogue") or ()) > keep:
+            context["recent_in_scene_dialogue"] = context["recent_in_scene_dialogue"][1:]
+
+    if over():
+        context.pop("earlier_in_scene_dialogue", None)
+    drop_old_lines(4)
+    if over():
+        context.pop("speaker_note", None)  # its facts are also in npc_context.profiles
+    drop_old_lines(2)
+    if over():
+        raise ModelUnavailable("Prompt exceeds the Groq free limit")
+    return built()
+
+
 def request_for(provider, model, key, messages):
     if not allowed_model(provider, model):
         raise ModelUnavailable(f"Ücretsiz olduğu doğrulanmamış model: {provider}")
@@ -177,12 +221,14 @@ def request_for(provider, model, key, messages):
         }
     elif provider == "groq":
         endpoint = "https://api.groq.com/openai/v1/chat/completions"
-        headers = {"Authorization": f"Bearer {key}"}
+        # Cloudflare in front of Groq turns Python's default client name away (403, code 1010).
+        # The game gives its own name, nothing else's (user's decision, 22.12); a further 403 is left alone.
+        headers = {"Authorization": f"Bearer {key}", "User-Agent": "Vaelthar"}
         body = {
             "model": model,
-            "messages": _openai_messages(messages),
+            "messages": _groq_messages(messages),
             "stream": True,
-            "max_completion_tokens": 900,
+            "max_completion_tokens": GROQ_ANSWER_TOKENS,
             "response_format": {"type": "json_object"},
             "temperature": 0.65,
             **GROQ_MODELS[model],
