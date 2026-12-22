@@ -19,6 +19,7 @@ import eval_adapter  # noqa: E402
 from game_store import GameStore  # noqa: E402
 from room_app import SITE_DIR, create_app  # noqa: E402
 
+sys.path.append(str(ROOT / "tools"))  # build_wiki_site harita yerlerini yanındaki modülden okur
 spec = importlib.util.spec_from_file_location("build_wiki_site", ROOT / "tools" / "build_wiki_site.py")
 build_wiki_site = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build_wiki_site)
@@ -100,6 +101,23 @@ class SiteServingTests(unittest.TestCase):
         self.assertEqual(home.headers["x-content-type-options"], "nosniff")
         self.assertEqual(self.client.get("/dunya/wiki/dunya/vaelthar.html").status_code, 200)
         self.assertEqual(self.client.get("/dunya/site.css").status_code, 200)
+
+    def test_3d_map_is_served_and_loads_only_from_here(self):
+        page = self.client.get("/harita/")
+        self.assertEqual(page.status_code, 200)
+        policy = page.headers["content-security-policy"]
+        self.assertIn("default-src 'none'; script-src 'self'", policy)
+        self.assertNotIn("unsafe", policy)
+        self.assertNotIn("http", policy)
+        self.assertEqual(self.client.get("/harita/veri/yerler.json").status_code, 200)
+        self.assertEqual(self.client.get("/room-map.js").status_code, 200)
+        self.assertEqual(self.client.get("/art/world-map-veradan.jpg").status_code, 200)
+        self.assertEqual(self.client.get("/harita/%2e%2e/room_app.py").status_code, 404)
+
+    def test_map_text_holds_no_dm_secret(self):
+        text = (PROJECT_DIR / "harita" / "veri" / "yerler.json").read_text(encoding="utf-8")
+        self.assertEqual(eval_adapter.check_player_text(text), [])
+        self.assertEqual([secret for secret in EXTRA_SECRETS if secret in text.lower()], [])
 
     def test_game_page_is_unchanged_and_dm_or_traversal_paths_404(self):
         self.assertEqual(self.client.get("/").status_code, 200)

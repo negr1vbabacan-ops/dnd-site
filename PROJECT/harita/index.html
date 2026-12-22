@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Vaelthar haritası</title>
+  <meta name="description" content="Vaelthar kıtasının döndürülüp yakınlaştırılan 3B haritası.">
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="harita.css">
+</head>
+<body>
+  <canvas id="stage" aria-label="Vaelthar kıtasının 3B haritası" tabindex="0"></canvas>
+  <div id="pins"></div>
+  <div id="veil"><p id="veil-text" role="status">Kıta çiziliyor</p></div>
+
+  <header class="top">
+    <a class="brand" href="/dunya/bolgeler.html">Vaelthar</a>
+    <nav class="bar" aria-label="Harita araçları">
+      <button type="button" data-panel="places" aria-expanded="false" aria-controls="places">Yerler</button>
+      <button type="button" data-panel="legend" aria-expanded="false" aria-controls="legend">Lejant</button>
+      <button type="button" data-panel="options" aria-expanded="false" aria-controls="options">Ayarlar</button>
+    </nav>
+  </header>
+
+  <button type="button" id="compass" aria-label="Kuzeye dön">
+    <svg viewBox="-50 -50 100 100" aria-hidden="true">
+      <circle r="36"/><circle r="31"/>
+      <path class="minor" d="M0,-22l4,18l18,4l-18,4l-4,18l-4,-18l-18,-4l18,-4z" transform="rotate(45)"/>
+      <path d="M0,-40l6,34l34,6l-34,6l-6,34l-6,-34l-34,-6l34,-6z"/><text y="-41">K</text>
+    </svg>
+  </button>
+  <p id="hour" hidden></p>
+  <div class="zoom" role="group" aria-label="Yakınlaştırma">
+    <button type="button" id="closer" aria-label="Yakınlaş">+</button>
+    <button type="button" id="farther" aria-label="Uzaklaş">−</button>
+    <button type="button" id="whole">Bütün kıta</button>
+  </div>
+  <p id="scale" aria-hidden="true"><i></i><span></span></p>
+
+  <section id="places" class="panel" aria-labelledby="places-title" hidden>
+    <h2 id="places-title">Yerler</h2>
+    <label for="find">Yer ara</label>
+    <input id="find" type="search" autocomplete="off">
+    <div id="place-list"></div>
+  </section>
+
+  <section id="legend" class="panel" aria-labelledby="legend-title" hidden>
+    <h2 id="legend-title">Lejant</h2>
+    <ul id="legend-list"></ul>
+    <p class="hint">Sürükle: gez. Sağ tuşla ya da iki parmakla: döndür. Tekerlek: yakınlaş. Klavyede ok tuşları gezdirir, + ve − yakınlaştırır.</p>
+  </section>
+
+  <section id="options" class="panel" aria-labelledby="options-title" hidden>
+    <h2 id="options-title">Ayarlar</h2>
+    <fieldset><legend>Gece ve gündüz</legend>
+      <label><input type="radio" name="saat" value="kapali"><span>İkindi</span></label>
+      <label><input type="radio" name="saat" value="gece"><span>Gece</span></label>
+      <label><input type="radio" name="saat" value="dongu"><span>Döngü</span></label>
+      <label><input type="radio" name="saat" value="gercek"><span>Senin saatin</span></label>
+    </fieldset>
+    <fieldset><legend>Mevsim</legend>
+      <label><input type="radio" name="mevsim" value="dogal"><span>Yaz</span></label>
+      <label><input type="radio" name="mevsim" value="sonbahar"><span>Sonbahar</span></label>
+      <label><input type="radio" name="mevsim" value="kis"><span>Kış</span></label>
+    </fieldset>
+    <fieldset><legend>Kalite</legend>
+      <label><input type="radio" name="kalite" value="oto"><span>Otomatik</span></label>
+      <label><input type="radio" name="kalite" value="dusuk"><span>Düşük</span></label>
+      <label><input type="radio" name="kalite" value="normal"><span>Normal</span></label>
+      <label><input type="radio" name="kalite" value="keskin"><span>Keskin</span></label>
+    </fieldset>
+    <label class="slide" for="trees">Ağaç yoğunluğu <output id="trees-out"></output></label>
+    <input id="trees" type="range" min="0" max="100" step="5">
+    <label class="tick"><input type="checkbox" id="wind"> Rüzgârda salınan ağaçlar</label>
+    <label class="tick"><input type="checkbox" id="waves"> Su dalgaları</label>
+    <p class="hint">Kalite değişince harita yeniden yüklenir. Seçimlerin bu tarayıcıda saklanır.</p>
+    <button type="button" id="reset">Varsayılana dön</button>
+  </section>
+
+  <article id="card" aria-labelledby="card-title" hidden>
+    <button type="button" id="card-close" aria-label="Kapat">×</button>
+    <img id="card-art" alt="" hidden>
+    <p id="card-kind" class="kind"></p>
+    <h2 id="card-title" tabindex="-1"></h2>
+    <p id="card-text"></p>
+    <a id="card-link">Wiki sayfasını aç</a>
+    <dl id="card-roads"></dl>
+  </article>
+
+  <div id="flat" hidden>
+    <img src="/art/world-map.jpg" alt="Vaelthar kıtasının çizilmiş haritası">
+    <p id="flat-text"></p>
+  </div>
+  <script type="module" src="harita.js"></script>
+</body>
+</html>
