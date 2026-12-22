@@ -6,8 +6,9 @@ import dm_audit
 import pytest
 from dm_turn import Decision, build_turn
 from fastapi.testclient import TestClient
-from goods import SELLER, START_CHIME, WARNING, find_ware, giveaway, price_words, wares
+from goods import NOTHING_LEFT, SELLER, START_CHIME, WARNING, find_ware, giveaway, price_words, wares
 from ollama_dm import make_dm
+from openings import load_openings
 from player_data import export_seat
 
 from game_store import GameStore
@@ -74,7 +75,7 @@ def test_envanter_yalniz_gercekten_alinani_gosterir(table):
     table.say("Bıçağa bakıyorum.")
     assert table.names() == []
     assert "artık sende" in table.say("Baldomar, bıçağı alıyorum.")["roll_note"]
-    assert table.names() == [KNIFE["name"]]
+    assert table.names() == [KNIFE["plain"]]
     assert table.names("guest") == []
     assert table.view()["goods"]["purse"] == "2 mark"
 
@@ -88,7 +89,7 @@ def test_ayni_mesaj_iki_kez_para_almaz(table):
 def test_para_yetmezse_alisveris_olmaz(table):
     table.say("Baldomar, bıçağı alıyorum.")
     assert "yetmiyor" in table.say("Baldomar, pusulayı alıyorum.")["roll_note"]
-    assert table.names() == [KNIFE["name"]]
+    assert table.names() == [KNIFE["plain"]]
 
 
 @pytest.mark.parametrize("variant", ["true", "fake"])
@@ -109,7 +110,10 @@ def test_gercek_ve_sahte_mal_ekranda_ayirt_edilmez(tmp_path):
         table = Table(tmp_path / variant, variant=variant)
         table.say("Baldomar, bıçağı alıyorum.")
         table.say("Bıçağı inceliyorum.")
-        views.append((table.view()["goods"], table.roll().json()))
+        goods, rolled = table.view()["goods"], table.roll().json()
+        # Anlatılan ayrıntı oyuncunun gözüyle gördüğüdür; geri kalan her şey aynıdır.
+        assert goods["items"][0].pop("noticed") == KNIFE[variant]["tell"]
+        views.append((goods, rolled))
     assert views[0] == views[1]
 
 
@@ -176,7 +180,7 @@ def test_kullaninca_ogrenir_ve_sahteyse_parasini_geri_alir(table):
 
 def test_birakilan_esya_envanterden_cikar(table):
     table.say("Feneri alıyorum.")
-    assert table.names() == ["Girişteki fener"]
+    assert table.names() == ["İsli fener"]
     table.say("Feneri yere bırakıyorum.")
     assert table.names() == []
 
@@ -262,4 +266,54 @@ def test_yere_birakilan_mal_yeniden_parayla_alinmaz(table):
     table.say("Bıçağı yere bırakıyorum.")
     table.say("Bıçağı alıyorum.")
     assert table.view()["goods"]["purse"] == "2 mark"
-    assert table.names() == [KNIFE["name"]]
+    assert table.names() == [KNIFE["plain"]]
+
+
+def test_ad_asli_ogrenilene_kadar_iddiayi_soylemez(table):
+    table.say("Baldomar, bıçağı alıyorum.")
+    item = table.view()["goods"]["items"][0]
+    assert item["name"] == KNIFE["plain"] and "noticed" not in item and "known" not in item
+    table.say("Elimdeki bıçağı inceliyorum.")  # envanterdeki İncele düğmesinin cümlesi
+    assert table.view()["goods"]["items"][0]["noticed"] == KNIFE["fake"]["tell"]
+    table.say("Elimdeki bıçağı kullanıyorum.")
+    item = table.view()["goods"]["items"][0]
+    assert item["name"] == KNIFE["fake"]["name"] and item["known"] == KNIFE["fake"]["truth"]
+
+
+def drop_foe(table):
+    with table.store._transaction(write=True) as db:
+        db.execute("UPDATE scenes SET hp=0 WHERE scope=?", (json.dumps(SCENE),))
+
+
+def test_rakip_ayaktayken_ustunden_esya_cikmaz(table):
+    table.say("Haydudun üstünü arıyorum.")
+    table.say("Düdüğü alıyorum.")
+    assert table.names() == []
+
+
+def test_yerdeki_rakibin_ustundeki_esya_bir_kez_bulunur(table):
+    whistle = wares()["bone_whistle"]
+    drop_foe(table)
+    assert "artık sende" in table.say("Haydudun üstünü arıyorum.")["roll_note"]
+    assert table.names() == [whistle["plain"]]
+    assert whistle["look"] in table.last()
+    assert whistle["true"]["truth"] not in json.dumps(table.view(), ensure_ascii=False)
+    table.say("Haydudun ceplerini karıştırıyorum.", seat="guest")
+    assert NOTHING_LEFT in table.last() and table.names("guest") == []
+    table.say("Düdüğü çalıyorum.")
+    assert table.names() == [whistle["true"]["name"]]
+
+
+@pytest.mark.parametrize("text", ["Selma'nın üstünü arıyorum.", "Haydudun üstünü arasam mı?", "Çantama bakıyorum."])
+def test_baska_arama_rakibin_esyasini_vermez(table, text):
+    drop_foe(table)
+    table.say(text)
+    assert table.names() == []
+
+
+def test_her_acilisin_rakibinde_bir_esya_var_ve_dugme_cumleleri_taninir():
+    assert {w["foe_of"] for w in wares().values() if w.get("foe_of")} == set(load_openings())
+    for key, ware in wares().items():
+        assert find_ware(f"Elimdeki {ware['object']} inceliyorum.") == key
+        assert find_ware(ware["plain"]) == key and find_ware(ware["true"]["name"]) == key
+        assert set(ware) >= {"plain", "object", "kind"}
