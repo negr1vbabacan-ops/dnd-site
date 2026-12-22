@@ -59,6 +59,23 @@
       "durum": "sorunlu"
     },
     {
+      "id": "gorsel-dunya-haritasi",
+      "kategori": "image",
+      "ad": "Dünya haritası (world-map.jpg)",
+      "kayit_tarihi": "2026-12-22",
+      "kaynak_url": "yerel",
+      "yaratici": "Vaelthar projesi (tools/render_world_map.py ile hesaplanarak çizildi)",
+      "lisans": "Proje içi (telif: proje sahibi)",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "hayir",
+      "dosyalar": [
+        "PROJECT/art/world-map.jpg"
+      ],
+      "kullanim": "Ana sayfa ve Bölgeler sayfasındaki harita",
+      "not": "Dış görsel, yazı tipi ya da yapay zekâ görsel üretimi kullanılmadı; araçtan yeniden üretilebilir.",
+      "durum": "tamam"
+    },
+    {
       "id": "gorsel-sahne",
       "kategori": "image",
       "ad": "Sahne görselleri (scene-alley/hallwyn/korvath/saltholm/secret)",

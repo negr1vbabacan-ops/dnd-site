@@ -15,3 +15,8 @@ def test_every_land_links_to_its_section():
     links = re.findall(r'<a href="#(\w+)"', world_map.build(""))
     assert len(links) == 6
     assert all(f'id="{name}"' in regions for name in links)
+
+
+def test_map_art_is_present_and_served():
+    assert (world_map.PROJECT / "art" / "world-map.jpg").stat().st_size > 100_000
+    assert '"world-map.jpg"' in (world_map.PROJECT / "room_app.py").read_text(encoding="utf-8")

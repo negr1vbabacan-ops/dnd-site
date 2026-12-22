@@ -1,5 +1,12 @@
 # Değişiklik kaydı
 
+## 2026-12-22 · Dünya haritası yeniden çizildi
+
+- **Arazi:** bölge şekline kesilmiş sahne resimleri yerine tek parça kıta: karlı dağlar, orman, çöl ve delta, kül ovası, nehirler, yollar ve her başkentin kendi yapıları. `tools/render_world_map.py` çizer, dış görsel kullanmaz.
+- **Coğrafya:** köşeler tek yerde, `tools/world_map_geometry.py`. Yerleşim KN02'ye uyar, yalnız açık adlar yazılır.
+- **Kullanım:** üstüne gelinen ya da klavyeyle seçilen toprak aydınlık kalır, tıklayınca bölgenin bölümü açılır. Telefonda da harita görünür, kartlar altında kalır.
+- Doğrulanmadı: gerçek telefon.
+
 ## 2026-12-22 · Ana sayfa: dünya haritası ve örnek masa sahnesi
 
 - **Harita:** altı toprak, her biri kendi resmiyle; tıklayınca o bölgenin sayfası açılır. Yerleşim KN02'ye uyar, yalnız açık adlar yazılır. Bölgeler sayfasında da var. Üreten araç: `tools/build_world_map.py`.

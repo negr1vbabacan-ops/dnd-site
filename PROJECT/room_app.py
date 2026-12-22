@@ -156,6 +156,7 @@ SITE_DIR = ROOT / "site"
 ART_FILES = ("img-13.jpg", "img-11.jpg", "img-06.jpg", "img-04.jpg", "img-09.jpg", "img-16.jpg")
 #: Per-scene art (GD15). Optional: until a file exists the stylesheet falls back to the tavern.
 SCENE_ART_FILES = (
+    "world-map.jpg",
     "scene-alley.jpg",
     "scene-secret.jpg",
     "scene-korvath.jpg",

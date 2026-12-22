@@ -1631,11 +1631,11 @@ body:has(#table:not([hidden])) .build-info { display: none; }
 .home-lands { padding: 8px clamp(20px, 6vw, 88px) 56px; max-width: 92rem; margin: 0 auto; }
 .home-lands h2 { margin: 0 0 22px; font: 600 clamp(28px, 3.4vw, 42px)/1.1 var(--font-display); text-wrap: balance; }
 .home-lands ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
-.home-lands a { position: relative; display: flex; flex-direction: column; justify-content: flex-end; aspect-ratio: 16 / 10; padding: 18px 20px; overflow: hidden; color: var(--on-surface); border: 1px solid var(--outline-variant); }
-.home-lands a:hover { text-decoration: none; border-color: var(--primary); }
-.home-lands img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 500ms ease-out; }
-.home-lands a:hover img { transform: scale(1.04); }
-.home-lands a::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(13, 11, 10, .94), rgba(13, 11, 10, 0) 62%); }
+.home-lands li a { position: relative; display: flex; flex-direction: column; justify-content: flex-end; aspect-ratio: 16 / 10; padding: 18px 20px; overflow: hidden; color: var(--on-surface); border: 1px solid var(--outline-variant); }
+.home-lands li a:hover { text-decoration: none; border-color: var(--primary); }
+.home-lands li img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 500ms ease-out; }
+.home-lands li a:hover img { transform: scale(1.04); }
+.home-lands li a::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(13, 11, 10, .94), rgba(13, 11, 10, 0) 62%); }
 .home-lands :is(strong, span) { position: relative; z-index: 1; }
 .home-lands strong { font: 600 clamp(24px, 2.4vw, 34px)/1.1 var(--font-display); }
 .home-lands span { font-size: 15px; line-height: 1.35; color: var(--on-surface-variant); }
@@ -1649,12 +1649,12 @@ body:has(#table:not([hidden])) .build-info { display: none; }
 @media (max-width: 40rem) {
   .home-lands { padding: 8px 20px 32px; }
   .home-lands ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .home-lands a { aspect-ratio: 4 / 5; padding: 12px; }
+  .home-lands li a { aspect-ratio: 4 / 5; padding: 12px; }
   #saved-table-list .world-card { grid-template-columns: 5rem minmax(0, 1fr); }
   .world-art { width: 5rem; }
   .world-state { grid-column: 2; padding-bottom: 10px; }
 }
-@media (prefers-reduced-motion: reduce) { .home-lands img { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .home-lands li img { transition: none; } }
 
 /* Altı toprağın başlığı ekranın altında görünsün ki sayfanın sürdüğü anlaşılsın. */
 #joining { min-height: calc(100dvh - 5rem); }
@@ -1689,28 +1689,31 @@ body:has(#joining:not([hidden])) .scene-canvas::after {
 .moment-roll em { font-style: normal; font-weight: 600; color: var(--secondary); }
 #saved-table-list { max-height: none; overflow: visible; }
 #saved-tables-more { width: 100%; margin-top: 8px; }
-.world-map { display: block; width: 100%; height: auto; margin: 0 0 12px; overflow: visible; }
-.map-water { fill: none; stroke: var(--primary); stroke-linejoin: round; }
-.map-water.w1 { stroke-width: 12; opacity: .13; } .map-water.w2 { stroke-width: 30; opacity: .07; } .map-water.w3 { stroke-width: 54; opacity: .045; }
-.map-shore { fill: #2A221B; stroke: var(--primary); stroke-width: 2; }
-.world-map a { text-decoration: none; }
-.world-map image { opacity: .74; transition: opacity 250ms ease-out; }
-.map-land { fill: rgba(13, 11, 10, .3); stroke: rgba(217, 170, 91, .55); stroke-width: 1.2; transition: fill 250ms ease-out; }
-.world-map a:is(:hover, :focus-visible) image { opacity: 1; }
-.world-map a:is(:hover, :focus-visible) .map-land { fill: rgba(13, 11, 10, .08); stroke: #F0CF93; stroke-width: 2.4; }
+.world-map { position: relative; margin: 0 0 12px; }
+.world-map img, .world-map svg { display: block; width: 100%; height: auto; }
+/* Resmin kenarı arkadaki zemine erir. */
+.world-map img { mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent), linear-gradient(0deg, transparent, #000 7%, #000 93%, transparent); mask-composite: intersect; }
+.world-map svg { position: absolute; inset: 0; height: 100%; }
+.world-map a, .world-map a:hover { text-decoration: none; }
 .world-map a:focus-visible { outline: none; }
-.world-map text { paint-order: stroke; stroke: rgba(13, 11, 10, .88); stroke-width: 5px; stroke-linejoin: round; }
-.map-name { font: 600 36px/1 var(--font-display); fill: #F8F0E2; text-anchor: middle; }
-.map-about { font: 400 15.5px/1 var(--font-body); fill: #E6DAC8; text-anchor: middle; }
-.map-city { font: 600 15px/1 var(--font-body); fill: #F0CF93; }
-.map-mark { fill: var(--primary); stroke: #0D0B0A; stroke-width: 1.5; }
-.map-rose { fill: none; stroke: #9B7233; stroke-width: 1.2; } .map-rose path { fill: rgba(217, 170, 91, .22); }
-.map-rose text { font: 600 18px/1 var(--font-display); fill: var(--primary); stroke: none; text-anchor: middle; }
-@media (prefers-reduced-motion: reduce) { .world-map image, .map-land { transition: none; } }
-/* Geniş ekranda harita, telefonda okunur kartlar. */
+.map-border { fill: none; stroke: rgba(240, 207, 147, .5); stroke-width: 1.8; stroke-dasharray: 9 6; stroke-linejoin: round; pointer-events: none; }
+.map-land { fill: rgba(13, 11, 10, 0); stroke: transparent; stroke-width: 3; stroke-linejoin: round; transition: fill 250ms ease-out, stroke 250ms ease-out; }
+/* Seçilen toprak aydınlık kalır, ötekiler geri çekilir. */
+.world-map svg:has(a:is(:hover, :focus-visible)) .map-land { fill: rgba(13, 11, 10, .5); }
+.world-map svg a:is(:hover, :focus-visible) .map-land { fill: rgba(13, 11, 10, 0); stroke: #F0CF93; }
+.world-map text { paint-order: stroke; stroke: rgba(13, 11, 10, .86); stroke-width: 7px; stroke-linejoin: round; }
+.map-name { font: 600 52px/1 var(--font-display); letter-spacing: .03em; fill: #FFF6E6; text-anchor: middle; }
+.map-about { font: 400 20px/1 var(--font-body); fill: #F0E5D3; text-anchor: middle; }
+.map-city { font: 600 20px/1 var(--font-body); fill: #FFD99A; }
+.map-rose { fill: none; stroke: #B58A45; stroke-width: 1.4; pointer-events: none; }
+.map-rose path { fill: #3A2C1A; } .map-rose .map-needle { fill: var(--primary); stroke: #0D0B0A; }
+.map-rose text { font: 600 26px/1 var(--font-display); fill: var(--primary); stroke: none; text-anchor: middle; }
+@media (prefers-reduced-motion: reduce) { .map-land { transition: none; } }
+@media (max-width: 60rem) { .map-about { display: none; } .map-name { font-size: 66px; } .map-city { font-size: 30px; } }
+@media (max-width: 40rem) { .map-city, .map-rose { display: none; } .map-name { font-size: 82px; } .world-map text { stroke-width: 12px; } }
+/* Geniş ekranda yalnız harita, dar ekranda altında okunur kartlar. */
 @media (min-width: 60rem) { .home-lands ul { display: none; } }
 @media (max-width: 59.99rem) {
-  .home-lands .world-map { display: none; }
   #saved-table-list:not(.is-all) li:nth-child(n + 4) { display: none; }
 }
 @media (min-width: 72rem) {
