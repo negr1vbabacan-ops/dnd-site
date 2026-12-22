@@ -11,12 +11,17 @@ const shared = Object.fromEntries(
 );
 
 export default [
-  { ignores: ["**/node_modules/**", "PROJECT/site/**", "stitch_d20_ref.js", "PLAYTEST_LOGS/**", ".pytest_tmp_vaelthar/**"] },
+  { ignores: ["**/node_modules/**", "PROJECT/site/**", "PROJECT/harita/three.min.js", "stitch_d20_ref.js", "PLAYTEST_LOGS/**", ".pytest_tmp_vaelthar/**"] },
   js.configs.recommended,
   {
     files: ["PROJECT/*.js"],
     languageOptions: { ecmaVersion: 2023, sourceType: "script", globals: { ...globals.browser, ...shared, module: "writable" } },
     rules: { "no-redeclare": ["error", { builtinGlobals: false }], "no-unused-vars": ["warn", { args: "none", caughtErrors: "none" }], "no-empty": ["error", { allowEmptyCatch: true }] },
+  },
+  {
+    files: ["PROJECT/harita/*.js"],
+    languageOptions: { ecmaVersion: 2023, sourceType: "module", globals: globals.browser },
+    rules: { "no-unused-vars": ["warn", { args: "none", caughtErrors: "none" }] },
   },
   {
     files: ["PROJECT/tests/*.cjs"],

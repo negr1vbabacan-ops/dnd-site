@@ -158,12 +158,16 @@ def room_page() -> str:
 
 #: Oyuncuya açık vitrin: statik site + wiki (yalnız `gorunurluk: player` sayfaların üretilmiş HTML'i).
 SITE_DIR = ROOT / "site"
+#: 3B dünya haritası (betikli olduğu için /dunya vitrininden ayrı; verisi tools/build_world_map.py çıktısı).
+MAP_DIR = ROOT / "harita"
 # Stitch V7+ artwork for the V9 main screen: the tavern backdrop first, then the
 # party portraits, then the DM medallion. The first two also back the legacy
 # /karanlik-gecit.png and /oyuncu-portreleri.png aliases.
 ART_FILES = ("img-13.jpg", "img-11.jpg", "img-06.jpg", "img-04.jpg", "img-09.jpg", "img-16.jpg")
 #: Per-scene art (GD15). Optional: until a file exists the stylesheet falls back to the tavern.
 SCENE_ART_FILES = (
+    "world-map.jpg",
+    *(f"world-map-{land}.jpg" for land in ("veradan", "skarvheim", "caerwen", "asterion", "mirzahar", "drael")),
     "scene-alley.jpg",
     "scene-secret.jpg",
     "scene-korvath.jpg",
@@ -521,6 +525,12 @@ def create_app(
                 "default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; "
                 "base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
             )
+        elif request.url.path.startswith("/harita/"):
+            # Harita yalnız kendi betiğini ve verisini yükler; oyun API'sine ya da dışarıya bağlanmaz.
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; "
+                "connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+            )
         return response
 
     @app.exception_handler(RequestValidationError)
@@ -869,6 +879,8 @@ def create_app(
 
     if SITE_DIR.is_dir():
         app.mount("/dunya", web_assets.SitePages(directory=SITE_DIR, html=True), name="dunya")
+    if MAP_DIR.is_dir():
+        app.mount("/harita", web_assets.SitePages(directory=MAP_DIR, html=True), name="harita")
 
     @app.get("/room.css")
     def stylesheet(request: Request):
@@ -981,6 +993,10 @@ def create_app(
     @app.get("/room-journal.js")
     def journal_code(request: Request):
         return web_assets.text_response(request, ROOT / "room-journal.js", "text/javascript")
+
+    @app.get("/room-map.js")
+    def map_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-map.js", "text/javascript")
 
     @app.get("/room-worlds.js")
     def worlds_js(request: Request):
