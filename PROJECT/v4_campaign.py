@@ -6,7 +6,7 @@ from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
 
-from player_intent import scene_entities
+from player_intent import VISITORS, scene_entities
 from reflex import words
 from rules_room import SHEETS
 from srd52 import BACKGROUNDS as SRD_BACKGROUNDS
@@ -359,7 +359,7 @@ class Campaign:
 
     def manual(self, db, scene, line):
         data = self.load(db)
-        names = {e.id: e.name for e in scene_entities(scene.scene_id, False)}
+        names = {e.id: e.name for e in scene_entities(scene.scene_id, False, visitors=VISITORS)}
         names.update(self.canon.names)
         closed = data["closed"].setdefault(scene.session_id, {}).setdefault(scene.scene_id, [])
         if self.canon.blocked(line, data) or set(closed) & mentions(line, names):

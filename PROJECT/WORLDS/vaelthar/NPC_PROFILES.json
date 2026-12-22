@@ -23,7 +23,11 @@
       "suyun ne kadar yükseldiği",
       "içerideki yolcunun kim olduğunu bilmez"
     ],
-    "misbelief": "Kapağın ayarını haydudun bozduğunu düşünür."
+    "misbelief": "Kapağın ayarını haydudun bozduğunu düşünür.",
+    "cover": "Halka sağlam. Sen suya bak.",
+    "tell": "eli kapağın halkasından ayrılmaz",
+    "warm": "Ne için sorulduğunu sormayı bırakır, kuru bir iğneyle de olsa bildiğini paylaşır.",
+    "cold": "Yalnız emir verir; soruya karşılık olarak işini gösterir."
   },
   "companion_darius": {
     "tier": "tanidik",
@@ -49,7 +53,11 @@
       "içeriden gelen sesi duyduğu",
       "kapağın nasıl çalıştığını bilmez"
     ],
-    "misbelief": "Selma'nın geçidi kapatmaya çoktan karar verdiğini sanır."
+    "misbelief": "Selma'nın geçidi kapatmaya çoktan karar verdiğini sanır.",
+    "cover": "Halat benim, yıllardır yanımda.",
+    "tell": "halatın ucundaki yabancı düğümü başparmağıyla örter",
+    "warm": "Adıyla değil 'dostum' diye seslenir, yanında durmayı kendisi teklif eder.",
+    "cold": "Cümlelerini yarıda bırakır, kibar kalır ama halatı eline vermez."
   },
   "opponent_bandit": {
     "tier": "tanidik",
@@ -75,7 +83,11 @@
       "kendi yükü ve faturası",
       "yukarıda ne konuşulduğunu bilmez"
     ],
-    "misbelief": "Buradan geçenin ona ücret ödemesinin eski ve herkesçe bilinen bir usul olduğuna inanır."
+    "misbelief": "Buradan geçenin ona ücret ödemesinin eski ve herkesçe bilinen bir usul olduğuna inanır.",
+    "cover": "Fatura tamdır, imzası da yerindedir.",
+    "tell": "faturanın alt köşesini avcuyla örter",
+    "warm": "Ücreti yine söyler ama indirimi bu kez sorulmadan yapar.",
+    "cold": "Her cümleye yeni bir ceza kalemi ekler, pazarlığı kapatır."
   },
   "worker_mill": {
     "tier": "figuran",
@@ -101,7 +113,11 @@
       "uyarı çanının yardım çağrısı olduğu",
       "geçidin içinde ne olduğunu bilmez"
     ],
-    "misbelief": "Suyun, yukarıda bir başkası değirmen taşını ters döndürdüğü için yükseldiğine inanır."
+    "misbelief": "Suyun, yukarıda bir başkası değirmen taşını ters döndürdüğü için yükseldiğine inanır.",
+    "cover": "Çuvalları çoktan yukarı aldım.",
+    "tell": "gözü değirmenin alt kapısına kayar",
+    "warm": "İşi sayarken karşısındakini de sıraya yazar, birlikte yapılacakmış gibi konuşur.",
+    "cold": "Ölçüleri kısaltır, işini bahane edip uzaklaşır."
   },
   "npc_severin_vask": {
     "name": "Severin Vask",
@@ -128,6 +144,160 @@
       "Tuz Ortaklığı'nın defterleri",
       "Korvath dışındaki gündelik işleri bilmez"
     ],
-    "misbelief": "Borcunu satın aldığı ailelerin kendisine minnettar olduğuna içtenlikle inanır."
+    "misbelief": "Borcunu satın aldığı ailelerin kendisine minnettar olduğuna içtenlikle inanır.",
+    "cover": "Defterde açık yok; hiç olmadı.",
+    "tell": "iki parmağı hep aynı sayfanın arasında durur",
+    "warm": "Vadeyi değil, hatırını sorar; ama tarihi yine ekler.",
+    "cold": "Aynı kibarlıkla borcun tamamını baştan sayar."
+  },
+  "worker_ambroz": {
+    "tier": "tanidik",
+    "name": "Son Söz Ambroz",
+    "gender": "male",
+    "voice_preset": "human",
+    "voice_name": "Rasalgethi",
+    "delivery": {
+      "rate": -8,
+      "pitch": -8,
+      "direction": "calm"
+    },
+    "goal": "Yarınki cenazeye yetişmek, o arada konuşmasını canlı bir dinleyicide denemek.",
+    "past": "Çevre köylerde ölenlerin ardından ücretle konuşur. Lakabını, her mezarda son sözü o söylediği için aldı.",
+    "tension": "Herkesi över ama bir insanı yaşarken övmeyi ayıp sayar.",
+    "voice": "Karşısındakini çoktan gömülmüş gibi saygıyla anlatır. Son derece ciddidir, komik olduğunun farkında değildir.",
+    "rhythm": "Ağırbaşlı; iki kısa övgü, ardından küçük bir kusur.",
+    "habit": "Konuştuğu kişiden geçmiş zamanda söz eder: 'İyi insandı, biraz ıslaktı.'",
+    "worry": "Yarın gömülecek adam iyileşmiş; peşin aldığı parayı ise çoktan harcadı.",
+    "knows": [
+      "çevre köylerde kimin öldüğü, kimin kimi sevmediği",
+      "tören ve mezar işleri",
+      "geçidin içini ve kapağı bilmez"
+    ],
+    "misbelief": "Hakkında güzel konuşulan kişinin o yıl ölmeyeceğine inanır.",
+    "cover": "Merhum gayet huzurlu, tören yarın.",
+    "tell": "'merhum' derken kesesini yoklar",
+    "warm": "Dili sürçer, bir kez şimdiki zamanda över ve utanıp düzeltir.",
+    "cold": "Övgüyü atlar, yalnız kusuru söyler.",
+    "look": "siyah ceketinin kolları mürekkep lekeli, dudakları sessizce kıpırdayan bir ağıtçı"
+  },
+  "worker_ziri": {
+    "tier": "tanidik",
+    "name": "Vaktinde Ziri",
+    "gender": "female",
+    "voice_preset": "human",
+    "voice_name": "Leda",
+    "delivery": {
+      "rate": 10,
+      "pitch": 10,
+      "direction": "bright"
+    },
+    "goal": "Elindeki mektubu teslim edip hiç geç kalmamış kurye sanını korumak.",
+    "past": "Halfling bir kurye; 'Vaktinde' lakabını kendine kendisi taktı. Korvath ile köyler arasında yürür. Ata binmez, atların yolu bilmediğini söyler.",
+    "tension": "Yardıma ihtiyacı olduğunu kabul etmek, geciktiğini kabul etmek demektir.",
+    "voice": "Kendinden emin ve hazırcevap. Geciken hiçbir zaman o değildir: yoldur, alıcıdır, takvimdir.",
+    "rhythm": "Hızlı; itirazı karşısındaki söylemeden cevaplar.",
+    "habit": "Süreyi eskittiği ayakkabıyla ölçer: 'O iki çift önceydi.'",
+    "worry": "Mektubun adresi suda silindi; kime götürdüğünü artık bilmiyor.",
+    "knows": [
+      "köyler arasındaki yollar ve kestirmeler",
+      "yolda duyduğu söylentiler",
+      "mektupta ne yazdığını bilmez"
+    ],
+    "misbelief": "Eski yolların gece yürüyene kısaldığına inanır.",
+    "cover": "Adres ezberimde, alıcı henüz hazır değil.",
+    "tell": "mektubu hep yazılı yüzü kendine dönük tutar",
+    "warm": "Tempoyu düşürür, yolda işe yarayacak bir şeyi karşılıksız söyler.",
+    "cold": "Her soruya teslim ücreti ister, cevabı da geciktirir.",
+    "look": "elinde mühürlü bir mektup tutan, ayakkabıları birbirine benzemeyen ufak tefek bir kurye"
+  },
+  "worker_dorn": {
+    "tier": "tanidik",
+    "name": "Gözüpek Dorn",
+    "gender": "male",
+    "voice_preset": "human",
+    "voice_name": "Umbriel",
+    "delivery": {
+      "rate": 4,
+      "pitch": 3,
+      "direction": "anxious"
+    },
+    "goal": "Sabaha kadar kimsenin ondan kahramanlık istememesi.",
+    "past": "Yukarı köyün gece bekçisi. 'Gözüpek' lakabını köyün çocukları taktı, o da düzeltmeye çekindi. Bu işi, karanlıktan en çok korkan en dikkatli bakar diye ona verdiler.",
+    "tension": "Korkaktır ama gördüğünü eksiksiz haber verir; kaçarken bile kapıları yoklar.",
+    "voice": "Korkusunu saklamaz, düzenli bir işin raporu gibi anlatır. Kendine acımaz.",
+    "rhythm": "Alçak sesli ve düzenli; her cümleden sonra durup dinler.",
+    "habit": "Korkularını sıraya koyar: 'Bu benim dokuzuncu korkum.'",
+    "worry": "Nöbet yerini izinsiz bıraktı, fenerini de orada unuttu.",
+    "knows": [
+      "gece sesleri, kapılar ve kilitler",
+      "yukarı köyde kimin geç yattığı",
+      "geçidin içine hiç girmedi"
+    ],
+    "misbelief": "Adını karanlıkta yüksek sesle söylerse karanlığın onu ezberleyeceğine inanır.",
+    "cover": "Devriyedeyim, yolum buradan geçiyor.",
+    "tell": "belindeki boş fener kancasını avcunda saklar",
+    "warm": "Karşısındakini korku listesinden çıkardığını bildirir ve yanından ayrılmaz.",
+    "cold": "Karşısındakini listeye ekler, sırasını söyler ve bir adım geriler.",
+    "look": "sırtını kayaya vermiş, her sese başını çeviren bir gece bekçisi"
+  },
+  "worker_urda": {
+    "tier": "tanidik",
+    "name": "Urda",
+    "gender": "female",
+    "voice_preset": "human",
+    "voice_name": "Vindemiatrix",
+    "delivery": {
+      "rate": -7,
+      "pitch": -10,
+      "direction": "calm"
+    },
+    "goal": "Geçidin kemerini kendi gözüyle yoklamak ve taşa kötü davranılmasını önlemek.",
+    "past": "Ork bir taş ustası. Yarım ömrünü köprü ve kemer onararak geçirdi; taşları insanlardan önce selamlar.",
+    "tension": "Kimseyi kırmak istemez ama bir tartışmada hep taşın tarafını tutar.",
+    "voice": "Çok kibar ve telaşsız. Taştan, huyu olan eski bir tanıdık gibi söz eder.",
+    "rhythm": "Yavaş ve yumuşak; önce taş, sonra insan.",
+    "habit": "Cevaptan önce en yakın taşa danışır: 'Duvar öyle demiyor.'",
+    "worry": "Geçidin kemerinde bir taşı çıraklığında ters koymuştu; tehlikesi yok ama ayıbı büyük.",
+    "knows": [
+      "taş, harç ve kemer işleri",
+      "eski ustaların işaretleri",
+      "suyun neden yükseldiğini bilmez"
+    ],
+    "misbelief": "Bir taşın, adını bilen ustanın üstüne düşmeyeceğine inanır.",
+    "cover": "Kemer kusursuz, kim yaptıysa eline sağlık.",
+    "tell": "kemerin tek bir taşına bakmamaya çalışır",
+    "warm": "Karşısındakini taşa adıyla tanıtır; bu onun için dostluktur.",
+    "cold": "Cevabı karşısındakine değil duvara verir.",
+    "look": "kemerin taşlarına avcunu dayamış iri bir ork taş ustası"
+  },
+  "worker_marga": {
+    "tier": "tanidik",
+    "name": "Marga",
+    "gender": "female",
+    "voice_preset": "human",
+    "voice_name": "Erinome",
+    "delivery": {
+      "rate": -2,
+      "pitch": -5,
+      "direction": "firm"
+    },
+    "goal": "Karşı yakadaki doğuma yetişmek.",
+    "past": "İki köyün ebesi. Buradakilerin yarısını o doğurttu, birkaçını da o gömdü.",
+    "tension": "Bekleyen biri varken yardım istemeyi zaman kaybı sayar.",
+    "voice": "Sözü dolaştırmaz. Koca adamlarla da doğurttuğu çocuklar gibi sakin ve net konuşur.",
+    "rhythm": "Düz ve sakin; soruyu ikinci bir soruyla kısa keser.",
+    "habit": "İnsanın huyunu doğumuna yorar: 'Sen ters gelmişsindir, belli.'",
+    "worry": "Doğum bu gece; su yolu keserse oradaki kadın yalnız kalacak.",
+    "knows": [
+      "yara, ateş ve doğum",
+      "iki köydeki aileler",
+      "kapağın nasıl işlediğini bilmez"
+    ],
+    "misbelief": "Yağmurda doğan çocuğun suda boğulmayacağına inanır.",
+    "cover": "Acelem yok, su çekilince geçerim.",
+    "tell": "çantasını hiç yere bırakmaz",
+    "warm": "Sorulmadan yarasına, soluğuna bakar ve bir iş verir.",
+    "cold": "Yaralıya yine bakar ama tek söz etmez.",
+    "look": "çantası omzunda, suyun yüksekliğini gözüyle ölçen kır saçlı bir ebe"
   }
 }

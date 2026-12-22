@@ -8,11 +8,11 @@ from dm_audit import event_claims
 from dm_turn import Decision
 from fastapi.testclient import TestClient
 from ollama_dm import make_dm
-from player_intent import scene_entities
+from player_intent import scene_entities, visitor_for
 from tests.test_combat_intent import TableCase
 from tests.test_lobby import Room
 
-from game_store import GameStore
+from game_store import GameStore, Scene
 from room_app import create_app, scene_for
 
 BASE = "/api/scenes/alley"
@@ -137,6 +137,15 @@ class FlowTests(TableCase):
             result = self.strike(f"far{distance}").json()
             self.assertEqual("roll" in result, reached, result)
             self.assertEqual("yetişemiyor" in result["text"], not reached)
+
+    def test_the_passing_visitor_can_be_attacked_and_runs(self):
+        self.say("Selma, merhaba.", key="k0")
+        with self.store._transaction() as db:
+            scope = db.execute("SELECT scope FROM adventure_runs").fetchone()["scope"]
+        visitor = visitor_for(Scene(*json.loads(scope)))
+        self.say(f"{visitor.name}'a saldırıyorum!")
+        self.assertEqual((self.rules()["foe"], self.rules()["strike"]), (visitor.id, True))
+        self.assertIn(f"{visitor.name} dövüşmedi", self.strike().json()["text"])
 
     def test_a_panel_attack_replaces_the_spoken_one(self):
         self.say("Hayduda saldırıyorum!")

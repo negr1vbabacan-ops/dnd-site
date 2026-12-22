@@ -10,6 +10,15 @@
 - Test: `test_combat_flow.py`, `tools/e2e_play.py --only person_attack,ooc_attack`. Gerçek DM modeli ve gerçek mikrofonla denenmedi.
 - Açık: söylenen saldırı sırayı bitirir; aynı sırada iksir içmek isteyen önce panelden içer.
 
+## 2026-12-22 · NPC'lerin ruh hâli, hafızası ve sakladıkları
+
+- **Ruh hâli DM'e gidiyor:** ekrandaki huzursuz / ısınmış / mesafeli / yumuşamış etiketi artık NPC'nin nasıl konuştuğunu da belirler (`npc_context.moods`). Tavır oyuncuya özeldir; ritim ve sözlü huy değişmez.
+- **Geçiş kuralı:** kırgın kişi tek iyilikle ısınmaz, yumuşar. Saldırıya uğrayan önce mesafeye çekilir. Hakaret ve özür de iz bırakır; Tanıdık kişide model yalnız iyilik, hakaret, özür ve yanlış anlaşılma önerebilir.
+- **Hafıza:** iz, oyuncunun kendi sözüyle kaydolur ve oturumlar arası sürer; NPC diğer oyuncunun yaptığını da (gördüyse) bilir. Uzun konuşmada kendi eski sözleri bağlama döner. "Beni hatırlıyor musun?" artık yaşanan olay varken boş cevap almaz. Oyuncu verisini silince NPC anısındaki sözü de silinir.
+- **Yalan:** her kartta derdini saklarken söylediği sabit yalan (`cover`) ve o an görülebilen küçük iz (`tell`) var. Isınan ya da yumuşayan kişi doğruyu söyler. Kararı sunucu verir.
+- **Beş özgün kişi:** Son Söz Ambroz, Vaktinde Ziri, Gözüpek Dorn, Urda, Marga. Her masa birine rastlar; önce görünüşüyle anlatılır.
+- Test: `test_npc_memory.py`. Gerçek DM modeliyle denenmedi.
+
 ## 2026-12-22 · Karakterler kendi sesiyle konuşur, mikrofon açık kalır
 
 - **Selma'nın sesi (kök neden):** konuşmacı yalnız `Selma dedi: "…"` kalıbında bulunuyordu. DM'in asıl yazdığı `Selma yaklaşır. "…"` ve `"…" dedi Selma` kalıplarında söz anlatıcıya kalıyordu. `voice_segments` artık önceki cümlenin öznesine ve tırnaktan sonraki konuşma ekine bakar; belirsiz ya da kayıtsız konuşan anlatıcıda kalır.
