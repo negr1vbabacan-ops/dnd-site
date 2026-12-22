@@ -313,6 +313,20 @@ def test_the_dm_knows_the_screen_and_not_more(tmp_path):
     assert states["Tilda"] == "sahnede değil" and states["Ansel"] != "sahnede değil"
 
 
+@pytest.mark.parametrize("said", ["Sura çıktım.", "sura çıkıcam", "Sura çıkalım", "sura çıkacağım", "sura gidiyom"])
+def test_spoken_forms_walk_too(tmp_path, said):
+    table = Table(tmp_path)
+    table.say(said)
+    assert table.place == "sur"
+
+
+def test_other_verbs_do_not_walk(tmp_path):
+    table = Table(tmp_path)
+    for said in ("Sana inanıyorum.", "Suru inceliyorum.", "Surdan inmedim."):
+        table.say(said)
+        assert table.place == "avlu"
+
+
 # ------------------------------------------------------------------ kararın sonucu
 
 

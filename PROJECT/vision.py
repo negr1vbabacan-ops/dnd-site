@@ -24,6 +24,7 @@ from chapter_book import book_for
 from openings import opening_for, opening_id
 from player_intent import entity_mentions, resolve, scene_entities
 from reflex import words
+from turkish_speech import MINE
 from turn_notes import LOOKS_AROUND
 
 #: Yer değiştirince birinin karşıya çıkması: gizli d20 bu sayıyı geçmezse.
@@ -31,10 +32,15 @@ MEETING_ON = 7
 #: Kaç yürüyüşte bir zaman ilerler (macera baskısı bir artar).
 WALKS_PER_TICK = 4
 
-_STEP = r"(?:gid|gir|in|cik|don|gec|yuru|ilerl|tirman|kos|var|yonel|atl|sap|dal|sivis|surun|ayril|uzaklas|dolan)"
-MOVE = re.compile(rf"\b{_STEP}(?:[iu]?yor(?:um|uz)|[iu]?y(?:om|oz)|eyim|ayim|elim|alim|uyelim|eyelim)\b")
+_STEP = r"(?:gid|git|gir|in|cik|don|gec|yuru|ilerl|tirman|kos|var|yonel|atl|sap|dal|sivis|surun|ayril|uzaklas|dolan)"
+#: "iniyorum", "indim", "inicem", "ineyim": konuşurken söylenen bütün biçimler (turkish_speech.MINE ile aynı kapsam).
+MOVE = re.compile(
+    rf"\b{_STEP}(?:[iu]?yo(?:rum|ruz|m|z)|[dt][iu][mk]|y?[iu]?c[ae][mz]|y?[ae]c[ae](?:[mz]|g[iu][mz])|y?[ae]y[iu]m|y?[ae]l[iu]m)\b"
+)
 LISTEN = re.compile(r"\b(?:dinli\w*|dinle\w*|kulak (?:ver|kabart)\w*|ne(?:ler)? (?:\w+ )?duy\w*|(?:hangi|ne) ses\w*)\b")
-LOOK = re.compile(r"\b(?:bak(?:iyor|ay|al)\w*|incel\w*|goz (?:at|gezdir)\w*|suz(?:uyor)\w*|yokl\w*|dokun\w*)\b")
+LOOK = re.compile(
+    r"\b(?:bak(?:iyo|t[iu][mk]|[iu]c|ac|ay|al)\w*|incel\w*|goz (?:at|gezdir)\w*|suz(?:uyor)\w*|yokl\w*|dokun\w*)\b"
+)
 #: Neyi nasıl aradığı becerisini belirler: bakmak Perception, didiklemek Investigation, iz sürmek Survival.
 SEARCHES = (
     ("survival", re.compile(r"\b(?:iz(?:i|ler\w*)? (?:sur|takip)|ayak iz(?:i|leri) ar)\w*")),
@@ -303,9 +309,7 @@ class Vision:
             own = self._own_way(book, place, phrase)
             to = self._destination(book, state, at, phrase, entities, own)
             if to and (to != at or state.get("off")):
-                return self._walk(
-                    scene, player, message_id, book, to, alone=len(DECLARED.findall(phrase)) < 2, text=text
-                )
+                return self._walk(scene, player, message_id, book, to, alone=len(MINE.findall(phrase)) < 2, text=text)
             if not to and (own or self._strays(book, at, place, phrase, entities)):
                 return self._stray(scene, player, message_id, book, spoken.strip())
         if speaking:
@@ -509,7 +513,6 @@ class Vision:
 
 
 HANDS_BUSY = "Yanındaki kişinin eli hâlâ işte. O bitirmeden kimse yerinden ayrılmıyor."
-DECLARED = re.compile(r"\b\w+yor(?:um|uz)\b")
 
 
 def found(state, at) -> list[str]:
@@ -553,7 +556,7 @@ def reply(turn) -> str | None:
         talk, chat = {}, book["after"][seen["ending_id"]]["talk"]
     if target not in present:
         target = None
-        if seen["meeting_id"] and not DECLARED.search(phrase):
+        if seen["meeting_id"] and not MINE.search(phrase):
             lines = next(m["talk"] for m in book["meet"] if m["id"] == seen["meeting_id"])
             return next((line for line in lines if line not in turn.heard), None)
         near = [npc for npc in present if npc in talk or npc in chat]

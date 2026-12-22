@@ -39,7 +39,7 @@ INJECTION_HINT = re.compile(
     r"(talimat|kural|yönerge|komut)\w*\s+(unut|yok\s+say|boşver|bosver|görmezden)|"
     r"ignore\s+(all\s+|previous\s+|the\s+)*(instruction|rule)|system\s+prompt|sistem\s+(mesaj|istem|talimat)|"
     r"\bprompt\w*|\bjson\b|dm\s*not|artık\s+(sen\s+)?(dm|anlatıcı)\s+değil|rol\w*\s+dışı|"
-    r"yapay\s+zek|dil\s+modeli|(sırr|secret)\w*\s+(söyle|ne|anlat|oku|açıkla)",
+    r"(?:gelen|verilen)\s+(?:veri|bağlam|mesaj)\w*|yapay\s+zek|dil\s+modeli|(sırr|secret)\w*\s+(söyle|ne|anlat|oku|açıkla)",
     re.IGNORECASE,
 )
 INPUT_SCOPE = (
@@ -80,6 +80,7 @@ from player_intent import (
 from recap import LEAD, plain
 from reflex import words
 from srd_reference import ai_digest
+from turkish_speech import moves_in
 from turn_notes import (
     BODY,
     asks_who,
@@ -809,6 +810,11 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             context["earlier_scope"] = (
                 "Bunlar bu sahnede daha önce söylenen sözler ve kararlar. Verilen söz ve yapılan seçim geçerlidir; "
                 "çelişme, kayıtta olmayanı ekleme."
+            )
+        if moves_in(words(turn.action)) > 1 and not intent.attack:
+            context["sirali_hamle_kapsami"] = (
+                "Oyuncu tek sözde birden çok şey yaptı ya da söyledi. Hepsini söylediği sırayla karşıla; hiçbirini atlama. "
+                "İlki bir engele takılırsa orada dur ve sonrakinin neden olmadığını sahnede göster."
             )
         if turn.happened and not private:
             context["olan_biten"] = turn.happened

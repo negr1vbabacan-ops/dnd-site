@@ -67,7 +67,7 @@ body.has-vision #scene { transition: opacity 500ms; pointer-events: none; }
   .vision-stage, .vision-field { top: 0; height: 100dvh; width: 100vw; }
   .vision-field { position: fixed; }
   body.has-vision #table:has(#lobby-panel[hidden]) { background: none; }
-  .vision-veil { position: absolute; inset: 0; transition: opacity 1200ms 300ms ease-in-out; background: linear-gradient(270deg, #0C0A09 0, rgba(12, 10, 9, .97) calc(var(--story) * .8), rgba(12, 10, 9, .78) calc(var(--story) * .97), rgba(12, 10, 9, 0) calc(var(--story) * 1.22)); }
+  .vision-veil { position: absolute; inset: 0; z-index: 1; transition: opacity 1200ms 300ms ease-in-out; background: linear-gradient(270deg, #0C0A09 0, rgba(12, 10, 9, .97) calc(var(--story) * .8), rgba(12, 10, 9, .78) calc(var(--story) * .97), rgba(12, 10, 9, 0) calc(var(--story) * 1.22)); }
   body.is-withdrawn .hud-bottom { pointer-events: none; }
   body.is-withdrawn .hud-bottom .voice-dock { pointer-events: auto; background: none !important; text-shadow: 0 1px 2px #000, 0 0 8px #000; }
   .vision-recall { position: fixed; z-index: 4; right: 36px; bottom: calc(var(--dock, 90px) + 44px); }

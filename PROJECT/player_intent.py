@@ -7,6 +7,19 @@ from dataclasses import dataclass
 from chapter_book import load_chapters
 from openings import DEFAULT_OPENING, ENEMY_ID, load_openings, opening_for, opening_id
 from reflex import words
+from turkish_speech import (
+    ASKING,
+    ASKING_ANYWAY,
+    LONG_AGO,
+    MINE,
+    SUGGESTING,
+    TAKING_BACK,
+    UNDECIDED,
+    calls,
+    echo_forms,
+    other_object,
+    speaks_to,
+)
 
 
 @dataclass(frozen=True)
@@ -141,7 +154,7 @@ INTENTS = (
     "open",
 )
 OOC = re.compile(r"^\s*(?:\(?ooc\)?\b|oyun dışı\b|masa dışı\b)", re.IGNORECASE)
-ATTACK = re.compile(r"\b(?:saldiriyor(?:um|uz)|saldiriyo[mz]|saldirdim)\b")
+ATTACK = re.compile(r"^saldir$|\b(?:saldiriyo(?:rum|ruz|m|z|rm)|saldirdim|saldir[iu]cam)\b")
 STRIKE = re.compile(r"\b(?:vuruyor(?:um|uz)|vuruyo[mz]|vurdum)\b")
 # "Suratına şamar vurdum", "tokat attım": açıkça fiziksel saldırı; hedef sözde geçmese de
 # son konuşulan kişi hedef sayılır (``with_context_target``).
@@ -149,9 +162,6 @@ BLOW = re.compile(
     r"\b(?:samar\w*|tokat\w*|yumruk\w*|tekme\w*)\b[^.!?]*\b"
     r"(?:vur\w*|at(?:iyorum|tim|ti|iyoruz)|indir\w*|patlat\w*|cak\w*|yapistir\w*)\b"
 )
-DECLARED = re.compile(r"\b\w+(?:yorum|yoruz|yom|yoz)\b")
-CORRECTION = re.compile(r"\b(?:vazgectim|hayir demek istedigim|duzeltiyorum|saldirmiyorum|vurmuyorum)\b")
-QUESTION = re.compile(r"\b(?:mi|mu|nasil|nedir|nerede|kim|neden|ne olur|mumkun|duyarlar|duyulur)\b")
 #: Bilgi sorusu: "neredeyim", "ne görüyorum", "o kimdir". Konuşma tanıma soru işaretini çoğu kez
 #: yazmaz ve "-yorum" bunları eylem gibi gösterir; yine de sorudur.
 INFO_QUESTION = re.compile(
@@ -159,8 +169,6 @@ INFO_QUESTION = re.compile(
     r"ne(?:ler)?(?: \w+){0,3} (?:goru|duyu|bili|hatirli|seziyo|taniyo|hissedi)\w*(?:yorum|yoruz|yor)|"
     r"ne(?:ler)? (?:var|oldu|oluyor|olmus)|hangi (?:\w+ )?\w+(?:deyim|dayim|teyim|tayim|deyiz|dayiz|teyiz|tayiz))\b"
 )
-#: Bozuk yazılmış ya da yanlış duyulmuş soru sözcüğü: "neredeym", "nerdeyiz", "kimdr".
-MISSPELT_QUESTION = re.compile(r"\b(?:ner[ed]\w*|ki?mdi?r|nedi?r)\b")
 NPC_SPEECH = re.compile(r"\b(?:soyluyorum|diyorum|sesleniyorum|seslenip|emrediyorum|itiraz ediyorum|soruyorum)\b")
 PLAYER_VERB = re.compile(r"\b\w+(?:yorsun(?:uz)?|acaksin(?:iz)?|eceksin(?:iz)?)\b")
 PLAYER_PAST = re.compile(r"\b(?:cek|don|vur|soyle|inan|karar ver|harca|kork|saldir|kalk|yuru)(?:[dt][iu])n(?:[iu]z)?\b")
@@ -218,19 +226,31 @@ def entity_mentions(raw: str, entities: tuple[Entity, ...]):
     return [entity for _, entity in sorted(hits, key=lambda hit: hit[0])]
 
 
+def _addressed(raw: str, person: Entity) -> bool:
+    """Oyuncu bu kişiye konuşuyor mu? Virgül ya da "soruyorum" beklenmez."""
+    phrase = words(re.sub(r"(?<=\w)['’](?=\w)", "", raw))  # Selma'ya -> selmaya
+    names = {words(name) for name in (person.name, *person.aliases)}
+    return any(calls(phrase, name) or speaks_to(phrase, name) for name in names)
+
+
 def resolve(raw: str, entities: tuple[Entity, ...]) -> Intent:
     phrase = words(raw)
     mentions = entity_mentions(raw, entities)
     first = mentions[0].id if mentions else None
     first_word = words(mentions[0].name) if mentions else ""
     candidates = [item for item in mentions if item.id in NPC_TARGETS or item.id in {DEFAULT_TARGET, "rescuer_selin"}]
-    is_attack = bool(ATTACK.search(phrase) or (candidates and STRIKE.search(phrase)) or BLOW.search(phrase))
-    declared = DECLARED.search(phrase)
+    blow = BLOW.search(phrase)
+    if blow and not candidates and other_object(phrase, blow.start()):
+        blow = None  # "kapıya tekme atıyorum" kimseye saldırı değildir
+    is_attack = bool(ATTACK.search(phrase) or (candidates and STRIKE.search(phrase)) or blow)
+    declared = MINE.search(phrase) or ATTACK.search(phrase)
     if OOC.search(raw):
         return Intent("out_of_character")
-    correction = CORRECTION.search(phrase) or re.search(r"\b(?:yok yok|pardon|yok hayir)\b", phrase)
+    correction = TAKING_BACK.search(phrase)
     if correction:
-        revised = entity_mentions(phrase[correction.end() :], entities)
+        # "Selma'ya değil hayduda": geçerli olan sonraki addır.
+        meant = phrase[correction.end() :]
+        revised = entity_mentions(meant.rpartition(" degil ")[2], entities)
         return Intent("correction", revised[0].id if revised else None)
     # Explicit party address takes precedence over "I say" in the same utterance.
     if re.search(r"\b(?:gruba|arkadaslarima|bence|tartisiyoruz|konusuyoruz)\b", phrase):
@@ -242,6 +262,7 @@ def resolve(raw: str, entities: tuple[Entity, ...]) -> Intent:
             mentions[0].id.startswith(("guard_", "companion_", "opponent_", "rescuer_", "worker_"))
             and (
                 NPC_SPEECH.search(phrase)
+                or _addressed(raw, mentions[0])
                 or (
                     first_word
                     and words(re.split(r"[,!:]", raw, maxsplit=1)[0])
@@ -255,11 +276,16 @@ def resolve(raw: str, entities: tuple[Entity, ...]) -> Intent:
     if (
         "?" in raw
         or re.search(r"\b(?:mi|mu)(?:yum|sun|yuz|sunuz)?$", phrase)
-        or (not declared and (QUESTION.search(phrase) or MISSPELT_QUESTION.search(phrase)))
+        or (not declared and ASKING.search(phrase))
+        or (not is_attack and ASKING_ANYWAY.search(phrase))
         or (not is_attack and INFO_QUESTION.search(phrase))
     ):
         return Intent("question", first)
-    if re.search(r"\b(?:belki|oneriyorum)\b", phrase) or re.search(r"\b(?:calmaliyiz|yapmaliyiz|girmeliyiz)\b", phrase):
+    if (
+        SUGGESTING.search(phrase)
+        or re.search(r"\b(?:belki|oneriyorum)\b", phrase)
+        or re.search(r"\b(?:calmaliyiz|yapmaliyiz|girmeliyiz)\b", phrase)
+    ):
         return Intent("planning", first)
     # Suffix matches alone confuse nouns and adjectives with conditional verbs.
     if re.search(
@@ -268,7 +294,7 @@ def resolve(raw: str, entities: tuple[Entity, ...]) -> Intent:
         phrase,
     ):
         return Intent("hypothetical", first)
-    if re.search(r"\b(?:karar veremedim|ne yapacagimi bilmiyorum|emin degilim)\b", phrase):
+    if UNDECIDED.search(phrase) or LONG_AGO.search(phrase):
         return Intent("uncertain", first)
     if is_attack:
         # A person mentioned as well as the opponent may be the intended target.
@@ -309,15 +335,11 @@ def asked_about(raw: str, entities: tuple[Entity, ...]) -> Entity | None:
 
 def declared_echoes(raw: str) -> frozenset[str]:
     """Oyuncunun kendi söylediği eylemler, ikinci şahısla: "bakıyorum" -> "bakiyorsun"."""
-    return frozenset(
-        re.sub(r"(yor)(?:um|uz)$", r"\1" + end, match.group())
-        for match in DECLARED.finditer(words(raw))
-        for end in ("sun", "sunuz")
-    )
+    return echo_forms(words(raw))
 
 
 #: Tek başına anlam taşımayan dolgu sözler; yalnız bunlardan oluşan söz gerçekten anlaşılmamıştır.
-FILLER = frozenset("sey ee eee ii hmm hm yani iste ya ha he ah oh of off aa sonra ama ve bi bir de da".split())
+FILLER = frozenset("sey ee eee ii iii hi hmm hm yani iste ya ha he ah oh of off aa sonra ama ve bi bir de da".split())
 
 
 #: Tek sözcük olsa da cevap olan sözler: NPC'nin sorusuna "Evet" demek anlaşılmaz değildir.

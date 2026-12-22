@@ -1260,7 +1260,7 @@
             ]
           },
           "zindan": {
-            "arrive": "Kapı açık, içeride biri var. Genç bir kadın samanın üstünde oturuyor, dizlerinde katlanmış beyaz bir gömlek.",
+            "arrive": "Kapı kilitli değil, içeride biri var. Genç bir kadın samanın üstünde oturuyor, dizlerinde katlanmış beyaz bir gömlek.",
             "again": "Gömlek kurumuş. Kadın yarım kalmış bir mektubu tutuyor, ilk satırı parmağıyla izliyor. Kimse ona çıkmasını söylememiş.",
             "sight": [
               "Gömlek kurumuş. Kadın yarım kalmış bir mektubu tutuyor, ilk satırı parmağıyla izliyor. Kimse ona çıkmasını söylememiş."
@@ -1406,7 +1406,7 @@
             "people": []
           },
           "zindan": {
-            "arrive": "Hücrenin kapısı ardına kadar açık. Samanın üstünde nöbetçi oturuyor, nöbet tutacak kimsesi kalmamış.",
+            "arrive": "Hücrenin kilidi sökülmüş. Samanın üstünde nöbetçi oturuyor, nöbet tutacak kimsesi kalmamış.",
             "again": "Yedi çakıl yok, adam onları yanında götürmüş. Nöbetçi zarlarını samanın üstüne atıyor, zarlar ses çıkarmıyor.",
             "sight": [
               "Yedi çakıl yok, adam onları yanında götürmüş. Nöbetçi zarlarını samanın üstüne atıyor, zarlar ses çıkarmıyor."

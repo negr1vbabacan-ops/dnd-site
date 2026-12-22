@@ -1,0 +1,11 @@
+# Gerçek mikrofona sırayla okunacak on cümle. Okuduktan sonra: python tools/mic_report.py
+eylem | Feneri kaldırıp kapının arkasına bakıyorum.
+eylem | İki yolun ortasından, çalıların arasından gidiyorum.
+soru | Burası neresi, etrafta kim var?
+konuş:selma | Selma, bu kapağı kim yaptı biliyor musun?
+eylem | Merdivenden yavaşça aşağı indim.
+eylem | Önce ateşi yakıyorum, sonra yere oturuyorum.
+düzelt | Yok yok vazgeçtim, burada bekliyorum.
+soru | Su neden bu kadar yükseldi?
+konuş:darius | Darius'a soruyorum, ipin var mı?
+kararsız | Acaba geri mi dönsek?
