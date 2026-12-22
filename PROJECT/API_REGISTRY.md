@@ -37,6 +37,7 @@ Gemini canlı masa ana modeli **gemini-3.5-flash-lite**. **gemini-3.8-flash** ka
 | Sıra | Sağlayıcı · model | Ücretsiz limit (doğrulanan) | Neden bu sırada |
 | --- | --- | --- | --- |
 | 1 | Gemini · `gemini-3.5-flash-lite` | ~15 RPM, ~500 RPD (Google proje başına konsolda gösteriyor; [rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)) | 14/14 Türkçe canlı kabul geçti, en yüksek günlük kota, şema zorlamalı JSON |
+| 1b | Gemini · `gemini-3.8-flash` | ~20 RPD (22.12.2026 web araması; konsolda kontrol et) | Aynı ücretsiz anahtar, ayrı kota. Yalnız ilk model yoğunken (503) ya da kotası dolunca yazar; Groq/OpenRouter kapalıyken de söz cevapsız kalmaz. |
 | 2 | Groq · `openai/gpt-oss-120b`, `qwen/qwen3.8-27b` | Her model 10 RPM, 100 RPD, **8K TPM**, 200K TPD ([Groq rate limits](https://console.groq.com/docs/rate-limits)) | Çok düşük gecikme; ama DM istemi ~4–6K token, yani dakikada ~1 tur. Ana sağlayıcı olamaz, yedek olur. Daha önce ağ kenarında 403 alındı: 403 aşılmaya çalışılmaz, sağlayıcı 30 dk atlanır (E22). |
 | 3 | OpenRouter · `google/gemma-4-31b-it:free`, `z-ai/glm-5.3:free` | 20 RPM; hiç kredi alınmamışsa **günde 50 istek** (tüm free modeller toplamı), 10 $ kredi sonrası 1.000 ([OpenRouter fiyat](https://openrouter.ai/pricing)) | Son çare. Gemma 4 Türkçe'de güçlü ve OpenRouter etiketine göre istemle eğitim yapmıyor; GLM 5.3 çok dilli güçlü. NVIDIA free modelleri istemle eğitim yapabildiği için varsayılan dışında. |
 
