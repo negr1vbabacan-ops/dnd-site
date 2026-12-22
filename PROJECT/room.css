@@ -1019,21 +1019,23 @@ details[open] > summary { color: var(--on-surface); border-color: var(--primary-
 @keyframes drift { from { transform: scale(1.02) translate3d(0, 0, 0); } to { transform: scale(1.08) translate3d(-1.2%, -1%, 0); } }
 .scene-canvas::before {
   content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 46%, transparent 38%, rgba(13, 11, 10, .66) 100%); opacity: .9;
+}
+/* Kıvılcımlar kendi katmanında, yalnız transform ile yükselir: background-position oynatmak
+   bütün ekranı her karede yeniden boyatıyordu. İki eş karo üst üste durduğu için döngü dikişsizdir. */
+.scene-canvas .embers {
+  position: absolute; z-index: 1; inset: 0 0 auto; height: 200%; pointer-events: none; opacity: .9;
   background:
-    radial-gradient(ellipse at 50% 46%, transparent 38%, rgba(13, 11, 10, .66) 100%),
-    radial-gradient(3px 3px at 12% 88%, #FFB47A, rgba(232, 116, 58, .35) 45%, transparent 70%),
-    radial-gradient(4px 4px at 31% 94%, #F08A4B, rgba(232, 116, 58, .3) 45%, transparent 70%),
-    radial-gradient(2.5px 2.5px at 52% 82%, #FFC48F, transparent 70%),
-    radial-gradient(3.5px 3.5px at 68% 96%, #E8743A, rgba(232, 116, 58, .3) 45%, transparent 70%),
-    radial-gradient(3px 3px at 84% 86%, #FFB47A, transparent 70%),
-    radial-gradient(2px 2px at 93% 92%, #FFD3A8, transparent 70%);
-  background-size: 100% 100%, 100% 200%, 100% 200%, 100% 200%, 100% 200%, 100% 200%, 100% 200%;
-  animation: embers 22s linear infinite; opacity: .9;
+    radial-gradient(3px 3px at 12% 78%, #FFB47A, rgba(232, 116, 58, .35) 45%, transparent 70%),
+    radial-gradient(4px 4px at 31% 34%, #F08A4B, rgba(232, 116, 58, .3) 45%, transparent 70%),
+    radial-gradient(2.5px 2.5px at 52% 58%, #FFC48F, transparent 70%),
+    radial-gradient(3.5px 3.5px at 68% 92%, #E8743A, rgba(232, 116, 58, .3) 45%, transparent 70%),
+    radial-gradient(3px 3px at 84% 21%, #FFB47A, transparent 70%),
+    radial-gradient(2px 2px at 93% 66%, #FFD3A8, transparent 70%);
+  background-size: 100% 50%;
+  animation: embers 22s linear infinite;
 }
-@keyframes embers {
-  from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0; }
-  to { background-position: 0 0, 18px -100%, -14px -100%, 10px -100%, -20px -100%, 12px -100%, -8px -100%; }
-}
+@keyframes embers { to { transform: translate3d(0, -50%, 0); } }
 main.app { z-index: 2; }
 
 /* Gilt rules and ornaments. */
@@ -1114,7 +1116,7 @@ details[open] > .panel-content { background: var(--corners), rgba(13, 11, 10, .9
   .lobby-seat { aspect-ratio: 3 / 3.9; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .scene-canvas::after, .scene-canvas::before, .party-member.active-turn .avatar, .dm-crest,
+  .scene-canvas::after, .embers, .party-member.active-turn .avatar, .dm-crest,
   #scene.reveal #scene-title, #scene.reveal .scene-label, #scene-narration.reveal, #mic-stop { animation: none !important; }
   .lobby-seat { transition: none; }
 }

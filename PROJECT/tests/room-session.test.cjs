@@ -6,7 +6,7 @@ const {join} = require("node:path");
 const source = readFileSync(join(__dirname,"../room.js"),"utf8");
 const flush = () => new Promise(setImmediate);
 
-async function room(occupied=false) {
+async function room(occupied=false, answer=()=>undefined) {
   const events = {}, sockets = [], paths = [], signals = [], scopes = [], turns = [], timers = new Map();
   const elements = new Map();
   const element = () => ({
@@ -37,6 +37,8 @@ async function room(occupied=false) {
       close(){this.closed=true;}
     },
     async fetch(path,options) {
+      const own = answer(path,options);
+      if (own) return own;
       if (path === "/api/seat-live") return {ok:true,json:async()=>({occupied})};
       if (path.endsWith("/table")) {
         turns.push({key:JSON.parse(options.body).request_key,text:JSON.parse(options.body).text,seat:options.headers["X-Vaelthar-Seat"]});
@@ -55,6 +57,7 @@ async function room(occupied=false) {
   runInNewContext(source,context);
   await flush();
   return {events,sockets,signals,scopes,paths,document,timers,turns,
+    async poll(){await runInNewContext("pollRoom()",context);await flush();},
     async switchRoom(){id="B";await runInNewContext("refresh()",context);await flush();}};
 }
 
@@ -134,4 +137,25 @@ test("pre-upgrade 1006 probes the seat, ordinary disconnect still retries", asyn
   r.sockets[0].onopen();
   await r.sockets[0].onclose({code:1006});
   assert.ok(r.timers.has(1000));
+});
+
+test("an unchanged table (304) keeps the screen; a changed one is drawn again", async()=>{
+  let status = 200, asked = [];
+  const reply = version => ({ok:true,status:200,headers:{get:name=>name==="ETag"?'"'+version+'"':null},json:async()=>({
+    player:"onur",ai_dm:true,local_room:{id:"A"},local_moves:[],
+    scenes:[{id:"alley",events:[],messages:[{id:3,author:"dm"}]}],
+  })});
+  const r=await room(false,(path,options)=>{
+    if (path !== "/api/state") return undefined;
+    asked.push(options.headers?.["If-None-Match"] ?? null);
+    return status === 304 ? {ok:false,status:304,json:async()=>{throw new Error("empty body");}} : reply("v"+asked.length);
+  });
+  status = 304;
+  const drawn = r.scopes.length;
+  await r.poll();
+  assert.equal(asked.at(-1), '"v1"');
+  assert.equal(r.scopes.length, drawn);
+  status = 200;
+  await r.poll();
+  assert.equal(r.scopes.length, drawn + 1);
 });

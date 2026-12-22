@@ -191,7 +191,7 @@ def on_map(kat: str, slug: str, page: str) -> str:
 def lands_row() -> str:
     """Wiki girişindeki altı toprak kartı ve harita bağlantısı."""
     cards = "".join(
-        f'<a href="mekanlar/{name.lower()}.html"><img src="/art/scene-{art}.jpg" alt="" loading="lazy"><strong>{name}</strong><span>{about}</span></a>'
+        f'<a href="mekanlar/{name.lower()}.html"><img src="/art/scene-{art}.jpg?w=640" alt="" loading="lazy"><strong>{name}</strong><span>{about}</span></a>'
         for name, (about, _arc, _size, art) in LANDS.items()
     )
     return (

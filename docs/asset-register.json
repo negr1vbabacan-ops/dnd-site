@@ -51,6 +51,7 @@
       "atif_gerekli": "belirsiz",
       "dosyalar": [
         "PROJECT/art/img-*.jpg",
+        "PROJECT/art/img-*.webp",
         "PROJECT/site/img/*.jpg"
       ],
       "kullanim": "Ana ekran tavern arka planı, site vitrin görselleri (site/img boyutlandırılmış kopya)",
@@ -70,6 +71,7 @@
       "atif_gerekli": "hayir",
       "dosyalar": [
         "PROJECT/art/world-map*.jpg",
+        "PROJECT/art/world-map*.webp",
         "PROJECT/harita/veri/*"
       ],
       "kullanim": "Ana sayfa, Bölgeler sayfası, oyundaki harita penceresi ve /harita (3B)",
@@ -105,7 +107,8 @@
       "ticari_kullanim": "belirsiz",
       "atif_gerekli": "belirsiz",
       "dosyalar": [
-        "PROJECT/art/scene-*.jpg"
+        "PROJECT/art/scene-*.jpg",
+        "PROJECT/art/scene-*.webp"
       ],
       "kullanim": "Kampanya sahne arka planları",
       "not": "Kaynak, araç ve hak durumu hiçbir yerde yazılı değil. DEPO_KAPSAMI.md'deki 'emin değilsen dışarıda bırak' kuralı bu dosyalar için de geçerli.",
