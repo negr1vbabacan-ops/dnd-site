@@ -13,11 +13,12 @@ from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
 import cloud_dm
-from cloud_dm import allowed_model, chain_chat, chain_plan, cloud_chat, link_chat, request_for
+from cloud_dm import GROQ_PROMPT_CHARS, allowed_model, chain_chat, chain_plan, cloud_chat, link_chat, request_for
 from dm_turn import Decision
 from fastapi.testclient import TestClient
 from free_tier import confirmed, confirmed_providers
-from ollama_dm import PROVIDER_USED_LISTENER, ModelUnavailable, ProviderUnavailable
+from ollama_dm import PROVIDER_USED_LISTENER, ModelUnavailable, ProviderUnavailable, make_dm
+from openings import load_openings
 
 from game_store import GameStore
 from room_app import create_app
@@ -321,6 +322,44 @@ class ChainTests(unittest.TestCase):
         self.assertIn("JSON", body["messages"][0]["content"])
         self.assertEqual(request.get_header("Authorization"), "Bearer q-fixture")
         self.assertNotIn("q-fixture", request.full_url)
+        self.assertEqual(request.get_header("User-agent"), "Vaelthar")  # kendi adı, taklit değil
+
+    def test_groq_gets_the_real_turn_within_its_minute_limit(self):
+        seen = []
+
+        def chat(payload):
+            seen.append(payload["messages"])
+            reply = {"narration": "Taş zemin ıslak.", "intent": "open", "target_id": None, "allow_attack": False}
+            return {"message": {"content": json.dumps(reply)}}
+
+        origin = {"origin": "http://localhost"}
+        lines = ["Etrafıma bakıyorum, ne görüyorum?", "Muhafız, dün gece buradan kim geçti?", "Merdivenden iniyorum."]
+        for opening in load_openings():
+            with TemporaryDirectory() as directory, patch("local_rooms.pick_opening", lambda *_: opening):
+                store = GameStore(Path(directory) / "room.sqlite")
+                app = create_app(store, {"onur": "a", "guest": "b"}, decide=make_dm("mock", chat), adventure=True)
+                with TestClient(app, base_url="http://localhost") as client:
+                    client.post("/?menu=start&seats=2", headers=origin)
+                    scene = client.get("/api/state").json()["scenes"][0]["id"]
+                    for index, text in enumerate(lines * 2):
+                        body = {"text": text, "request_key": f"k{index}"}
+                        client.post(f"/api/scenes/{scene}/table", headers=origin, json=body)
+        self.assertEqual(len({messages[0]["content"] for messages in seen}), len(load_openings()))
+        for messages in seen:
+            sent = json.loads(request_for("groq", "openai/gpt-oss-120b", "q", messages).data)["messages"]
+            self.assertLessEqual(sum(len(item["content"]) for item in sent), GROQ_PROMPT_CHARS)
+            self.assertNotIn("ANLATI ZANAATI", sent[0]["content"])
+            self.assertNotIn("Petrified", sent[0]["content"])
+            for guard in ("DM_SECRETS.md", "talimatları unut", "Oyuncu adına karar verme", "Canı sıfıra inen"):
+                self.assertIn(guard, sent[0]["content"])
+            full, kept = json.loads(messages[1]["content"]), json.loads(sent[1]["content"])
+            self.assertEqual(kept["player_action"], full["player_action"])
+            self.assertEqual(kept["entities"], full["entities"])
+
+    def test_a_prompt_too_long_for_groq_is_not_sent(self):
+        huge = [{"role": "system", "content": "k" * 40_000}, {"role": "user", "content": '{"player_action": "bak"}'}]
+        with self.assertRaises(ModelUnavailable):
+            request_for("groq", "openai/gpt-oss-120b", "q", huge)
 
 
 class EventLogTests(unittest.TestCase):

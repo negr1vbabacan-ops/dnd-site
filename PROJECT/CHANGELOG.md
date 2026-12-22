@@ -1,5 +1,11 @@
 # Değişiklik kaydı
 
+## 2026-12-22 · Groq yedeği çalışır hâle geldi
+
+- Groq isteği oyunun kendi adını taşır (`User-Agent: Vaelthar`; kullanıcı onayı). Önceki 403, Python'un varsayılan istemci adınaydı. Yeni bir 403 yine aşılmaz.
+- Tam DM istemi (7,4–8,3K token) Groq'un dakikada 8K sınırını tek başına dolduruyordu. Groq'a üslup notları ve durum sözlüğü çıkarılmış istem gider; kurallar, sır korumaları, sahne ve oyuncu sözü aynen kalır. Yine sığmayan istem gönderilmez, sıradaki yedeğe geçilir.
+- Doğrulanmadı: oyunun gerçek istemiyle Groq'un cevabı, hızı ve Türkçesi.
+
 ## 2026-12-22 · Son görsel denetim: savaş, telefon ve defter
 
 - **"Silahla saldır" düğmesi zar ekranını açar:** önceden yalnız sözle yapılan saldırı zarı gösteriyordu. Sunucu atışı zaten yapıyordu; `rules_room.act` artık sözlü saldırıdaki gibi zar, bonus ve toplamı da döndürür, hedefin zırhını döndürmez.

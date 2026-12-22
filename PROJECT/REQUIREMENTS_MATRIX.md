@@ -280,7 +280,7 @@ Her madde ayrı satırda izlenir. Gösterilen kimlik yaşayan kayıttaki tek yet
 | E19 | TASK-002B, TASK-009 / D–S | Kısmi | [Yazılı G/H/I/J/M](TASK-002B_REPORT.md) ve [canlı sesli düzeltme](IMMERSION_VOICE_REPORT.md). | Daha geniş günlük dil, argo ve hedef belirsizliği canlı sesle sınanacak. |
 | E20 | TASK-002B / D–B | Deneme sahnesinde uygulandı | Gerçek D/K/L, ayrı hedefler ve yeniden açılış [Son canlı doğrulama](TASK-002B_REPORT.md#final-npc-regression). | Kampanya sahneleri genişledikçe her sahnenin kayıtlı varlık profilleri doğrulanır. |
 | E21 | TASK-002B / D–S | Deneme sahnesinde uygulandı | G/H/I/J/L'de soru, düzeltme ve bilinçli dost hedefi [Son canlı doğrulama](TASK-002B_REPORT.md#final-npc-regression). | Serbest anlatımda duygu, düşünce ve kaynak ataması için daha geniş örneklem. |
-| E22 | Ücretsiz kullanım / Tüm seviyeler | Kısmi | Gemini canlı devam etti. [Groq 403 incelemesi](TASK-002B_REPORT.md). | Groq erişim doğrulaması beklemede. Yeni istek gönderilmedi. |
+| E22 | Ücretsiz kullanım / Tüm seviyeler | Kısmi | Gemini canlı devam etti. [Groq 403 incelemesi](TASK-002B_REPORT.md). | 22.12: kullanıcı onayıyla "Vaelthar" adını söyleyen tek istek 200 döndü ([API_REGISTRY.md](API_REGISTRY.md)). Oyunun gerçek istemiyle henüz denenmedi. |
 | E23 | TASK-002B / D–S | Uygulandı | 14/14 gerçek Gemini kabulü [Son canlı doğrulama](TASK-002B_REPORT.md#final-npc-regression). | TASK-003 beklemede. Groq ayrı bekleyen sağlayıcı işidir. |
 | E24 | Her TASK / S+ kapısı | Uygulandı (protokol) | [Çalışma kuralı](AGENTS.md) ve [aktarım denetimi](TRANSFER_AUDIT.md). | S+ başlamadan tam kaynak ve gerçek uygulama karşılaştırması açık. |
 
