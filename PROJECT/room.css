@@ -1734,6 +1734,12 @@ body:has(#joining:not([hidden])) .scene-canvas::after {
 .map-view .map-city.is-small { font-size: calc(21px * var(--unit)); }
 .map-view .map-spot text { stroke-width: calc(7px * var(--unit)); }
 .map-view .map-spot:is(:hover, :focus-visible, .is-chosen) text { fill: #FFF6E6; stroke: #6B4414; }
+.map-spot.is-outside text { opacity: .55; }
+.map-ring { fill: none; stroke: none; }
+.map-spot:is(:focus-visible, .is-chosen) .map-ring { stroke: #F0CF93; stroke-width: calc(3px * var(--unit)); }
+.map-lands { display: none; }
+/* dokunmatikte üstünde kalmış gibi görünen ikinci bir seçim olmasın */
+@media (hover: none) { .map-tabs button:hover { background: none; } }
 .map-note { display: flex; align-items: center; justify-content: space-between; gap: 6px 20px; min-height: 3.5rem; padding: 8px 20px; border-top: 1px solid var(--outline-variant); }
 .map-note p { margin: 0; font-size: 17px; line-height: 1.4; }
 .map-note strong { margin-right: 4px; font: 600 21px/1.2 var(--font-display); color: var(--primary); }
@@ -1744,9 +1750,18 @@ body:has(#joining:not([hidden])) .scene-canvas::after {
   #map-dialog header { flex-wrap: wrap; padding: 8px 12px; }
   #map-dialog h3 { flex: 1 1 auto; }
   .map-tabs { order: 3; flex: 1 1 100%; }
-  .map-view .world-map { width: max(100%, 58rem); }
+  .map-view .world-map { height: 100%; min-width: 100%; aspect-ratio: 16 / 10; }
   .map-view .map-name { font-size: 60px; }
   .map-view .map-city { display: block; }
+}
+@media (max-width: 40rem) {
+  .map-view.is-whole .world-map { height: auto; min-width: 0; }
+  .map-view.is-whole .map-name { font-size: 92px; }
+  .map-view.is-whole .map-spot { display: none; }
+  .map-view.is-whole .map-lands { display: block; margin: 0; padding: 0 12px 12px; list-style: none; }
+  .map-lands button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 3.5rem; padding: 10px 8px; border: 0; border-bottom: 1px solid var(--outline-variant); border-radius: 0; background: none; text-align: left; text-transform: none; letter-spacing: 0; }
+  .map-lands strong { font: 600 24px/1.1 var(--font-display); color: var(--on-surface); }
+  .map-lands span { font: 400 16px/1.4 var(--font-body); color: var(--on-surface-variant); }
 }
 /* Geniş ekranda yalnız harita, dar ekranda altında okunur kartlar. */
 @media (min-width: 60rem) { .home-lands ul { display: none; } }

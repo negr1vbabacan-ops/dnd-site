@@ -35,7 +35,7 @@ RIVERS = [
     # Aurelion'un nehri
     [(470, 318), (440, 372), (424, 432), (418, 486), (448, 540), (492, 600)],
     # Asterion yaylasından Marhaal deltasına
-    [(1120, 420), (1064, 470), (1040, 520), (984, 566), (958, 668), (930, 730), (946, 790), (900, 850), (886, 924)],
+    [(1120, 420), (1064, 470), (1040, 520), (984, 566), (958, 668), (930, 730), (946, 790), (900, 850), (886, 924), (880, 968)],
     [(860, 470), (900, 530), (984, 566)],
     [(990, 256), (940, 236), (904, 222), (884, 196)],
     [(1220, 640), (1290, 668), (1352, 720), (1380, 806)],
@@ -475,7 +475,7 @@ def towns():
         )
 
     for x, y, length, angle in (
-        (316, 722, 13, 2.0), (326, 726, 13, 1.7), (306, 716, 12, 2.4),
+        (312, 731, 15, 2.0), (325, 737, 16, 1.7), (299, 738, 14, 2.4),
         (893, 196, 10, -2.0), (886, 204, 9, -2.6),
         (872, 884, 15, 2.0), (896, 890, 15, 1.6), (924, 886, 14, 1.3), (850, 872, 12, 2.4),
         (606, 198, 10, -1.7), (598, 202, 9, -2.2), (1262, 806, 13, 1.7), (1252, 802, 12, 2.2),
@@ -698,7 +698,7 @@ def paint(terrain, scale):
     h += (detail - 0.5) * (1.2 + 5.5 * smooth(0.15, 0.7, rough))
     shore_big = zoom(shore, 1) + (fbm(shape, 7 * scale, 77, 3) - 0.5) * 3.2
     water = shore_big < 0
-    river_big = zoom(river) + (fbm(shape, 5 * scale, 78, 2) - 0.5) * 0.9
+    river_big = zoom(ndi.gaussian_filter(river, 0.8)) + (fbm(shape, 5 * scale, 78, 2) - 0.5) * 0.9
     stream = (river_big < 0) & ~water
     h[water] = 0
     h = np.maximum(h, 0)
@@ -928,7 +928,7 @@ def light(scene, scale):
     shape = h.shape
     depth = np.clip(-scene["shore"], 0, None)
     swell = fbm(shape, 18 * scale, 701, 4)
-    deep, shelf = np.array((0.050, 0.052, 0.055), np.float32), np.array((0.17, 0.19, 0.18), np.float32)
+    deep, shelf = np.array((0.026, 0.044, 0.052), np.float32), np.array((0.085, 0.165, 0.170), np.float32)
     sea = deep + (shelf - deep) * np.exp(-depth / 26)[..., None]
     sea *= (0.72 + 0.56 * swell)[..., None]
     wobble = depth + (fbm(shape, 30 * scale, 702, 3) - 0.5) * 7
@@ -962,12 +962,19 @@ def glow(image, points, scale):
     return image
 
 
+# x, y, boy, yön
+SHIPS = [
+    (236, 800, 1.25, -1), (150, 786, 0.9, -1), (806, 966, 1.2, 1), (1120, 938, 1.0, 1),
+    (846, 62, 0.95, 1), (1420, 250, 1.0, -1), (96, 392, 1.0, 1),
+    (286, 756, 0.42, 1), (322, 762, 0.5, -1), (346, 752, 0.38, 1),  # Korvath limanı
+]  # fmt: skip
+
+
 def ships(image, scale):
     """Kanonda gemi yolu olan kıyılara birkaç yelkenli."""
     layer = Image.new("RGBA", (W * scale, H * scale))
     draw = ImageDraw.Draw(layer)
-    for x, y, s, way in ((236, 800, 1.25, -1), (150, 786, 0.9, -1), (806, 966, 1.2, 1), (1120, 938, 1.0, 1),
-                         (846, 62, 0.95, 1), (1420, 250, 1.0, -1), (96, 392, 1.0, 1)):  # fmt: skip
+    for x, y, s, way in SHIPS:
         p = lambda *pts: [((x + way * a * s) * scale, (y + b * s) * scale) for a, b in pts]
         draw.line(p((-22, 6), (-12, 5.4)), fill=(190, 168, 120, 60), width=scale)
         draw.line(p((-25, 8.6), (-11, 7.6)), fill=(190, 168, 120, 44), width=scale)
@@ -1045,6 +1052,7 @@ def export_scene(scene, folder, scale):
         "yapilar": [[*rounded(b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[10]), b[9], tone(b[7]), tone(b[8])]
                     for b in part["boxes"]],
         "isiklar": [rounded(*light_) for light_ in scene["lights"]],
+        "gemiler": SHIPS,
         "yollar": [[rounded(*p) for p in meander(points, i + 40, 2.2)[::3]] for i, points in enumerate(ROADS)],
     }  # fmt: skip
     (folder / "sahne.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")

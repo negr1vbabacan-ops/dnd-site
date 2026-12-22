@@ -2,7 +2,7 @@
 import { MapControls } from "./three.min.js";
 import {
   T, W, H, $, DEFAULTS, settings, calm, level, shared, loadHeights, setHeights, json, texture, heightAt, place,
-  buildGround, buildSea, buildTrees, thin, buildHouses, buildRoads, buildLamps, layName, sun, sky, lightFor, PAGE,
+  buildGround, buildSea, buildTrees, thin, buildHouses, buildRoads, buildShips, buildLamps, layName, sun, sky, lightFor, PAGE,
 } from "./arazi.js";
 
 const ICONS = {
@@ -55,7 +55,8 @@ async function start() {
   const scene = new T.Scene();
   scene.background = PAGE;
   scene.add(sun, sun.target, sky, buildGround({ ground, normal, mask }), buildSea());
-  buildRoads(scenery.yollar, scene);
+  buildRoads(scenery.yollar, scene, world.yerler.filter((spot) => !["dag", "ova", "gecit"].includes(spot.tur)));
+  buildShips(scenery.gemiler, scene);
   buildTrees(scenery.agaclar, scene);
   buildHouses(scenery.yapilar, scene);
   const lamps = buildLamps(scenery.isiklar, scene);
@@ -72,8 +73,8 @@ async function start() {
   const HOME = { target: new T.Vector3(0, 0, 20), away: 1480, tilt: 0.62, turn: 0 };
   const eyeFrom = ({ target, away, tilt, turn }) => new T.Vector3().setFromSphericalCoords(away, tilt, turn).add(target);
   const fit = () => Math.max(1, 1.55 / camera.aspect);
-  // dik ekranda kıta bütünüyle sığdırılınca küçülür: açılışta ortası görünür, kenarlara kaydırılır
-  const home = () => ({ ...HOME, away: HOME.away * fit() ** 0.62, tilt: camera.aspect < 1 ? 0.42 : HOME.tilt });
+  // dik ekranda kıta enine sığar, kamera tepeye yaklaşır; deniz ekranın kalanını doldurur
+  const home = () => ({ ...HOME, away: HOME.away * fit() * (camera.aspect < 1 ? 0.88 : 1), tilt: camera.aspect < 1 ? 0.3 : HOME.tilt });
   let flight = null, dirty = true;
   function fly(to, quick = calm) {
     const from = { target: controls.target.clone(), away: controls.getDistance(), tilt: controls.getPolarAngle(), turn: controls.getAzimuthalAngle() };
@@ -88,6 +89,23 @@ async function start() {
     camera.position.x += x - t.x; camera.position.z += z - t.z; t.x = x; t.z = z;
     dirty = true;
   });
+
+  // Açık kart ya da panel haritanın bir yanını örter: görüntü boş kalan yere kayar.
+  const tabs = [...document.querySelectorAll("[data-panel]")], shift = { x: 0, y: 0 };
+  function slide() {
+    const w = innerWidth, h = innerHeight, card = $("card").hidden ? null : $("card").getBoundingClientRect();
+    const panel = tabs.map((tab) => $(tab.dataset.panel)).find((node) => !node.hidden)?.getBoundingClientRect();
+    const want = { x: 0, y: 0 };
+    if (w < 700) want.y = card ? (h - card.top) / 2 - 52 : 0;
+    else want.x = (card ? w - card.left : 0) / 2 - (panel ? panel.right : 0) / 2;
+    const pace = calm || location.search.includes("dur") ? 1 : 0.14;
+    for (const axis of ["x", "y"]) {
+      const gap = want[axis] - shift[axis];
+      if (Math.abs(gap) < 0.5) continue;
+      shift[axis] += gap * pace; dirty = true;
+    }
+    if (dirty) camera.setViewOffset(w, h, shift.x, shift.y, w, h);
+  }
 
   // ---- iğneler
   const pins = world.yerler.map((spot) => {
@@ -105,14 +123,17 @@ async function start() {
     button.addEventListener("click", () => visit(l.ad.toLowerCase()));
     return { button, at: place(...l.kemer[1], 6), on: false, slot: 0 };
   });
-  const SLOTS = [[0, 0], [0, 46], [0, -46], [0, 92], [0, -92], [-90, 0], [90, 0], [-90, 60], [90, 60], [-90, -60], [90, -60], [-170, 0], [170, 0]];
+  // toprağından kopmadan kayabileceği yerler; hiçbiri boş değilse ad gizlenir
+  const SLOTS = [[0, 0], [0, 40], [0, -40], [-60, 0], [60, 0], [-50, 40], [50, 40], [0, 66], [0, -66], [-95, 0], [95, 0], [-95, -34], [95, -34]];
   const fixed = [document.querySelector(".top"), $("compass"), document.querySelector(".zoom")];
   const eye = new T.Vector3();
   let chosen = null;
   function setPins() {
-    const { clientWidth: w, clientHeight: h } = renderer.domElement, away = controls.getDistance() / fit() ** 0.62;
-    const taken = fixed.map((node) => { const r = node.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
-    const reach = away > 1050 ? 1 : away > 420 ? 2 : 3;
+    const { clientWidth: w, clientHeight: h } = renderer.domElement, narrow = w < 700, away = controls.getDistance() / (narrow ? fit() * 0.75 : fit());
+    const covers = [...fixed, $("card"), ...tabs.map((tab) => $(tab.dataset.panel))].filter((node) => node.offsetWidth);
+    const taken = covers.map((node) => { const r = node.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
+    const reach = narrow && away > 1300 ? 0 : away > 1050 ? 1 : away > 420 ? 2 : 3;
+    $("ask").hidden = reach > 0 || covers.length > fixed.length;
     const clear = (box) => taken.every((b) => box[0] > b[2] || box[2] < b[0] || box[1] > b[3] || box[3] < b[1]);
     const spotOf = (at) => { eye.copy(at).project(camera); return [(eye.x + 1) * w / 2, (1 - eye.y) * h / 2]; };
     const move = (item, on, x, y, shift) => {
@@ -128,7 +149,7 @@ async function start() {
       move(pin, on, x, y, "-100%");
     };
     // önce seçili yer ve başkentler, sonra toprak adları, kalan iğneler boş yere
-    const first = (pin) => pin.spot === chosen || pin.spot.onem === 1;
+    const first = (pin) => pin.spot === chosen || (pin.spot.onem === 1 && reach > 0);
     pins.filter(first).sort((a, b) => (b.spot === chosen) - (a.spot === chosen)).forEach(setPin);
     for (const title of titles) {
       const [x, y] = spotOf(title.at);
@@ -136,13 +157,12 @@ async function start() {
       const boxAt = (i) => { const [dx, dy] = SLOTS[i], [a, b] = title.size; return [x + dx - a, y + dy - b, x + dx + a, y + dy + b]; };
       const fits = (i) => { const b = boxAt(i); return b[0] > 4 && b[2] < w - 4 && b[1] > 4 && b[3] < h - 4 && clear(b); };
       // yerinde kalabiliyorsa kalır; ad kamera dönerken zıplamasın
-      const near = w < 700 ? 3 : SLOTS.length; // dar ekranda ad toprağından uzağa kaçmasın
-      const slot = away > 300 && eye.z < 1 ? (title.slot < near && fits(title.slot) ? title.slot : SLOTS.findIndex((_, i) => i < near && fits(i))) : -1;
-      if (slot >= 0) { title.slot = slot; taken.push(boxAt(slot)); }
+      const slot = away > 300 && eye.z < 1 && x > 0 && x < w && y > 60 && y < h ? (fits(title.slot) ? title.slot : SLOTS.findIndex((_, i) => fits(i))) : -1;
+      if (slot >= 0) { const [l, t, r, b] = boxAt(slot); title.slot = slot; taken.push([l, t - 16, r, b + 16]); }
       move(title, slot >= 0, x + SLOTS[title.slot][0], y + SLOTS[title.slot][1], "-50%");
     }
     pins.filter((pin) => !first(pin)).forEach(setPin);
-    for (const name of names) name.material.opacity = 0.75 * T.MathUtils.smoothstep(away, 200, 420);
+    for (const name of names) name.material.opacity = T.MathUtils.smoothstep(away, 200, 420) * (1 - T.MathUtils.smoothstep(controls.getPolarAngle(), 0.95, 1.12));
   }
 
   // ---- yer kartı
@@ -152,6 +172,7 @@ async function start() {
     $("card-kind").textContent = kind; $("card-title").textContent = title; $("card-text").textContent = text;
     $("card-art").hidden = !art; if (art) $("card-art").src = `/art/scene-${art}.jpg`;
     $("card-roads").replaceChildren(...roads.flatMap(([to, n]) => [el("dt", to), el("dd", n)]));
+    $("card-roads-title").hidden = !roads.length;
     $("card-link").hidden = !href; if (href) $("card-link").href = href;
     openPanel(null);
     $("card").hidden = false; $("card").scrollTop = 0;
@@ -174,14 +195,13 @@ async function start() {
     const l = land[name], xs = l.sinir.map((p) => p[0]), ys = l.sinir.map((p) => p[1]);
     const mid = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
     chosen = null; mark();
-    show({ kind: "Toprak", title: l.ad, text: l.metin, art: l.resim, href: `/dunya/wiki/mekanlar/${name}.html` });
+    show({ kind: "Bölge", title: l.ad, text: l.metin, art: l.resim, href: `/dunya/wiki/mekanlar/${name}.html` });
     history.replaceState(null, "", "#" + name);
     fly({ target: place(...mid), away: Math.max(...xs) * 1.02 - Math.min(...xs) + 60, tilt: 0.82, turn: 0 }, quick);
   }
   $("card-close").addEventListener("click", closeCard);
 
   // ---- paneller
-  const tabs = [...document.querySelectorAll("[data-panel]")];
   function openPanel(id) {
     for (const tab of tabs) {
       const on = tab.dataset.panel === id;
@@ -286,6 +306,7 @@ async function start() {
       dirty = true;
       if (k === 1) flight = null;
     }
+    slide();
     controls.update();
     // kamera yamacın içine girmesin
     const floor = heightAt(camera.position.x + W / 2, camera.position.z + H / 2) + 14;
@@ -303,7 +324,9 @@ async function start() {
       const perPixel = (2 * controls.getDistance() * Math.tan((camera.fov * Math.PI) / 360)) / renderer.domElement.clientHeight;
       const step = [0.5, 1, 2, 5, 10].find((d) => (d * 38) / perPixel > 70) || 20; // 38 birim ≈ bir günlük yürüyüş
       $("scale").firstElementChild.style.width = `${(step * 38) / perPixel}px`;
-      $("scale").lastElementChild.textContent = step < 1 ? "yarım günlük yol" : `${step} günlük yol`;
+      // yakın planda çizim kentleri büyütür, ölçek yanıltır: yalnız uzaktan görünür
+      $("scale").hidden = step < 2;
+      $("scale").lastElementChild.textContent = `${step} günlük yol`;
     }
     dirty = false;
   }

@@ -149,12 +149,14 @@ td:first-child { font-weight: 600; }
 }
 /* Wiki girişi: harita ve altı toprak */
 .map-banner, .land-row a { position: relative; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; color: var(--text); text-decoration: none; border: 1px solid var(--line); }
-.map-banner { min-height: clamp(15rem, 34vw, 27rem); margin-top: 1.8rem; padding: 1.4rem 1.6rem; }
+.map-banner { aspect-ratio: 16 / 9; max-height: 40rem; background: #0D0B0A; margin-top: 1.8rem; padding: 1.4rem 1.6rem; }
 .map-banner img, .land-row img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 500ms ease-out; }
 .map-banner:hover img, .land-row a:hover img { transform: scale(1.03); }
 .map-banner::after, .land-row a::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(13, 11, 10, .94), rgba(13, 11, 10, 0) 60%); }
 .map-banner :is(strong, span), .land-row :is(strong, span) { position: relative; z-index: 1; }
-.map-banner strong { font: 600 clamp(2rem, 4vw, 3rem)/1.1 var(--serif); }
+.map-banner strong { align-self: start; padding: .7rem 1.4rem; border-radius: 3px; font: 600 1.1rem/1.4 var(--sans); color: #1C1208; background: linear-gradient(180deg, #E2B567, #B98838); }
+.map-banner span { margin-top: .5rem; }
+.place-box h2 { margin: 0; padding: 1rem 1.2rem 0; background: none; font-size: 1.35rem; color: var(--gold); }
 .land-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; }
 .land-row a { aspect-ratio: 16 / 9; padding: 1rem 1.2rem; }
 .land-row strong { font: 600 1.7rem/1.15 var(--serif); }
@@ -167,6 +169,7 @@ td:first-child { font-weight: 600; }
   .nav .brand { grid-area: 1 / 1; }
   .nav a.join { grid-area: 1 / 2; }
   .nav-links { grid-column: 1 / -1; display: flex; gap: 1.4rem; margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter); overflow-x: auto; scrollbar-width: none; }
+  .nav-links a[aria-current] { order: -1; }
   .nav-links::-webkit-scrollbar { display: none; }
 }
 @media (min-width: 62.01rem) { .nav-links { display: flex; gap: 1.5rem; } }
