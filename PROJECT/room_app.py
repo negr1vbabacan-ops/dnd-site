@@ -515,7 +515,7 @@ def create_app(
         if request.url.path == "/dunya" or request.url.path.startswith("/dunya/"):
             # Vitrin salt okunur ve betiksizdir; sayfalar yalnız kendi kaynaklarını yükler.
             response.headers["Content-Security-Policy"] = (
-                "default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; "
+                "default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; "
                 "base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
             )
         return response

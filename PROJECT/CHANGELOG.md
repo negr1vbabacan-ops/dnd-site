@@ -12,6 +12,18 @@
 - **Gemini yoğunluğu çözülmedi:** ikinci Gemini modeli (`gemini-3.8-flash`) canlıda hiç cevap vermediği için geri alındı. Zincir kuralı iyileşti (susan model 8 sn'de bırakılır, hepsi yoğunsa tümü yeniden denenir); etkisi ikinci bir sağlayıcı açılınca görülür.
 - Test: `test_turn_notes.py`, `test_dm_chain.py`.
 
+## 2026-12-22 · Ekran yenileme: masa, lobi, sihirbaz, dünya sayfaları
+
+- **Hata:** yan panel açılınca `#writing` de kapanıyor, geniş ekranda yazı kutusu geri gelmiyordu. Yazı kutusu ve masa akışı artık birbirini kapatan panel listesinde değil.
+- **Masa:** mikrofon, ses, kanal, yazı kutusu ve Gönder tek satırda. Masa akışı yan panelde hep açık, yeni söz gelince alta iner. Masa dışı kanal seçiliyken yazı kutusu bunu söyler. "Dünya saati · 0. dakika" yerine okunur süre.
+- **Telefon:** üst çubuk taşmaz (özel sahne ve ana menü ekran dışındaydı), konuşma çubuğu iki satıra indi.
+- **Lobi:** 1–2 kişilik masada "Karakterini hazırla" koltukların yanında.
+- **Sihirbaz:** kart açıklamaları kesilmez; "yüklendi" bildirimi sonraki adımda kalmaz.
+- **Anket, "Verilerim", zar, defter:** ortak görsel dile geçti; pencere boyutu değişince zar ezilmez.
+- **/dunya ve wiki:** oyunla aynı yazı tipi, palet ve düğmeler (CSP'ye `font-src 'self'`); boş karakter ve oturum şablonları kalktı. Ana sayfadan bağlantı eklendi.
+- **Ana sayfa:** kişi sayısı tek dokunuşluk düğme, kayıtlı dünyalar sağda büyük kartlar, altta altı toprağın resimli tanıtımı.
+- Doğrulanmadı: gerçek telefon ve gerçek ses.
+
 ## 2026-12-22 · Her campaign dünyanın başka köşesinde açılır, kayıtlı dünyalar listelenir
 
 - **Altı açılış** (`PROJECT/WORLDS/vaelthar/OPENINGS.json`, `openings.py`): Karanlık Geçit (Veradan), Buz İskelesi (Skarvheim), Kök Kapısı (Caerwen), Kırık Mercek (Asterion), Yanan Rıhtım (Mirzahar), Kül Fırtınası (Drael). Gezgin satıcı Baldomar altı bölgede de tezgâh açar. Her birinin giriş metni, üç NPC'si, rakibi, bond'ları, görseli ve sonuç metinleri ayrı; kural motoru ortak.

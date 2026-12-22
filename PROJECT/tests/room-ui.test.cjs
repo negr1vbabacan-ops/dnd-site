@@ -93,3 +93,16 @@ test("a provider 503 shows a Turkish wait notice and retries once without lockin
   assert.match(js, /msg\.type === "dm_retry"/, "server-side backoff is announced while busy");
   assert.match(js, /DM turu yeniden deneniyor \("/);
 });
+
+test("the composer and the table log survive opening another panel", () => {
+  // Measured before the fix: opening "Karakter" closed #writing too, and its summary is
+  // hidden on wide screens, so the player had nowhere left to type.
+  assert.match(js, /\.controls details:has\(> \.panel-content\):not\(#session-log\):not\(#writing\)/);
+  assert.match(html, /<details class="history" id="session-log" open>/);
+  assert.ok(html.indexOf('id="session-log"') < html.indexOf('id="more-panels"'), "the log is not buried under Daha fazla");
+});
+
+test("the channel picker sits outside the form but still belongs to it", () => {
+  assert.match(html, /<select id="channel" form="utterance-form"/);
+  assert.match(js, /Masa dışı söz: hikâyeye girmez/, "off-table mode is visible in the input itself");
+});

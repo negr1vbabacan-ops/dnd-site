@@ -16,12 +16,10 @@
 
   const dialog = el("dialog", undefined, { id: "data-dialog" });
   dialog.setAttribute("aria-labelledby", "data-title");
-  dialog.style.cssText = "max-width:34rem;width:calc(100vw - 2rem);padding:1.25rem;border-radius:8px;" +
-    "background:#17141a;color:#eee;border:1px solid #6b5b3a";
   const title = el("h3", "Verilerim", { id: "data-title" });
   const intro = el("p", "Karakterini, hook ve background kayıtlarını, bond'larını, mesajlarını ve anket " +
     "yanıtlarını indirebilir ya da silebilirsin. DM'e özel notlar ve başkalarının sırları hiçbir dosyada olmaz.");
-  const links = el("p");
+  const links = el("p", undefined, { className: "data-links" });
   const status = el("p", "", { id: "data-status" });
   status.setAttribute("role", "status");
   const close = el("button", "Kapat", { type: "button" });
@@ -30,8 +28,7 @@
   document.body.append(dialog);
 
   function danger(label, phrase, url, warning) {
-    const box = el("div");
-    box.style.cssText = "margin-top:1rem;padding:.75rem;border:1px solid #c0554a;border-radius:6px";
+    const box = el("div", undefined, { className: "data-danger" });
     const warn = el("p", warning);
     const input = el("input", undefined, { type: "text", autocomplete: "off", placeholder: "“" + phrase + "” yaz" });
     input.setAttribute("aria-label", "Onay sözcüğü");
@@ -69,7 +66,6 @@
       const a = el("a", text, { href: "/api/me/export?format=" + format, download: "" });
       a.className = "data-download";
       a.dataset.format = format;
-      a.style.marginRight = "1rem";
       links.append(a);
     }
     sections.replaceChildren(danger("Verimi kalıcı olarak sil", info.seat_phrase, "/api/me/delete",
