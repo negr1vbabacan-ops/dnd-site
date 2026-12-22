@@ -128,6 +128,15 @@ BLOW = re.compile(
 DECLARED = re.compile(r"\b\w+(?:yorum|yoruz|yom|yoz)\b")
 CORRECTION = re.compile(r"\b(?:vazgectim|hayir demek istedigim|duzeltiyorum|saldirmiyorum|vurmuyorum)\b")
 QUESTION = re.compile(r"\b(?:mi|mu|nasil|nedir|nerede|kim|neden|ne olur|mumkun|duyarlar|duyulur)\b")
+#: Bilgi sorusu: "neredeyim", "ne görüyorum", "o kimdir". Konuşma tanıma soru işaretini çoğu kez
+#: yazmaz ve "-yorum" bunları eylem gibi gösterir; yine de sorudur.
+INFO_QUESTION = re.compile(
+    r"\b(?:nere?de(?:y(?:im|iz|di\w*)|sin\w*)?|neresi\w*|kimdir|kimler\w*|kim(?:in)? (?:bu|o|su|var)|(?:bu|o|su) kim|nedir|"
+    r"ne(?:ler)?(?: \w+){0,3} (?:goru|duyu|bili|hatirli|seziyo|taniyo|hissedi)\w*(?:yorum|yoruz|yor)|"
+    r"ne(?:ler)? (?:var|oldu|oluyor|olmus)|hangi (?:\w+ )?\w+(?:deyim|dayim|teyim|tayim|deyiz|dayiz|teyiz|tayiz))\b"
+)
+#: Bozuk yazılmış ya da yanlış duyulmuş soru sözcüğü: "neredeym", "nerdeyiz", "kimdr".
+MISSPELT_QUESTION = re.compile(r"\b(?:ner[ed]\w*|ki?mdi?r|nedi?r)\b")
 NPC_SPEECH = re.compile(r"\b(?:soyluyorum|diyorum|sesleniyorum|seslenip|emrediyorum|itiraz ediyorum|soruyorum)\b")
 PLAYER_VERB = re.compile(r"\b\w+(?:yorsun(?:uz)?|acaksin(?:iz)?|eceksin(?:iz)?)\b")
 PLAYER_PAST = re.compile(r"\b(?:cek|don|vur|soyle|inan|karar ver|harca|kork|saldir|kalk|yuru)(?:[dt][iu])n(?:[iu]z)?\b")
@@ -135,7 +144,21 @@ UNCOMMITTED_ACT = re.compile(
     r"\b(?:uzanil|dokunul|cekil|calin|egil|saldiril|vurul|alin|harcan|gidil|birakil|baglan)"
     r"(?:diginda|dugunda|digindan|dugundan)\b"
 )
-PERCEPTION = {"goruyorsun", "goruyorsunuz", "duyuyorsun", "duyuyorsunuz", "seziyorsun", "seziyorsunuz"}
+PERCEPTION = {
+    *("goruyorsun", "goruyorsunuz", "duyuyorsun", "duyuyorsunuz", "seziyorsun", "seziyorsunuz"),
+    # Durum ve bilgi: "neredeyim", "karakterim ne biliyor" sorusunun doğal cevabı; eylem değil.
+    *("bulunuyorsun", "bulunuyorsunuz", "duruyorsun", "duruyorsunuz", "biliyorsun", "biliyorsunuz"),
+}
+#: Adı söylenmeyen birine sesleniş: "yanımdaki adama soruyorum", "oradakilere sesleniyorum".
+_SOMEONE = (
+    r"(?:adam|kadin|kisi|insan|yabanci|koylu|nobetci|cocuk|cocug|ihtiyar|yasli|genc|tuccar|kalabalik|kalabalig|"
+    r"asker|isci|hanci|biri|birisi|kimse|oradaki|buradaki|cevredeki|etraftaki|yanimdaki|en yakindaki)"
+)
+UNNAMED = re.compile(rf"\b{_SOMEONE}(?:ler|lar)?(?:y?[ae]|n[ae]|sin[ae]|yl[ae]|l[ae])\b")
+ADDRESSING = re.compile(
+    r"\b(?:sor|soyl|soyle|de|di|seslen|konus|bagir|fisilda|danis|rica ed|selam ver|anlat)"
+    r"(?:uyor|iyor|u?yor|yor|up|ip|dum|dim|acagim|ecegim)\w*"
+)
 
 
 @dataclass(frozen=True)
@@ -200,7 +223,8 @@ def resolve(raw: str, entities: tuple[Entity, ...]) -> Intent:
     if (
         "?" in raw
         or re.search(r"\b(?:mi|mu)(?:yum|sun|yuz|sunuz)?$", phrase)
-        or (not declared and QUESTION.search(phrase))
+        or (not declared and (QUESTION.search(phrase) or MISSPELT_QUESTION.search(phrase)))
+        or (not is_attack and INFO_QUESTION.search(phrase))
     ):
         return Intent("question", first)
     if re.search(r"\b(?:belki|oneriyorum)\b", phrase) or re.search(r"\b(?:calmaliyiz|yapmaliyiz|girmeliyiz)\b", phrase):
@@ -222,6 +246,58 @@ def resolve(raw: str, entities: tuple[Entity, ...]) -> Intent:
     return Intent("open", first)
 
 
+def unnamed_addressee(raw: str, entities: tuple[Entity, ...]) -> bool:
+    """Oyuncu sahnedeki adsız birine mi sesleniyor? Kayıtlı bir kişi anıldıysa hayır."""
+    phrase = words(raw)
+    people = ("guard_", "companion_", "opponent_", "rescuer_", "worker_")
+    if OOC.search(raw) or any(entity.id.startswith(people) for entity in entity_mentions(raw, entities)):
+        return False
+    return bool(UNNAMED.search(phrase) and ADDRESSING.search(phrase))
+
+
+ABOUT = re.compile(
+    r"\b(?:kimdir|kimmis|kimin nesi|kim (?:bu|o|su)|(?:bu|o|su) kim|hakkinda (?:\w+ ){0,2}ne(?:ler)? bili\w*)\b"
+)
+
+
+def asked_about(raw: str, entities: tuple[Entity, ...]) -> Entity | None:
+    """Oyuncu bir kişiyi DM'e mi soruyor ("Selma kimdir")? "Selma, sen kimsin?" kişiye sorudur, sayılmaz."""
+    if not ABOUT.search(words(raw)) or NPC_SPEECH.search(words(raw)):
+        return None
+    people = [
+        entity
+        for entity in entity_mentions(raw, entities)
+        if entity.id in (*NPC_TARGETS, DEFAULT_TARGET)
+        and (entity not in VISITORS or words(entity.name) in words(raw))  # yolcunun adı takma adla açılmaz
+    ]
+    if not people or raw.split(",", 1)[0].strip().casefold() == people[0].name.casefold():
+        return None
+    return people[0]
+
+
+def declared_echoes(raw: str) -> frozenset[str]:
+    """Oyuncunun kendi söylediği eylemler, ikinci şahısla: "bakıyorum" -> "bakiyorsun"."""
+    return frozenset(
+        re.sub(r"(yor)(?:um|uz)$", r"\1" + end, match.group())
+        for match in DECLARED.finditer(words(raw))
+        for end in ("sun", "sunuz")
+    )
+
+
+#: Tek başına anlam taşımayan dolgu sözler; yalnız bunlardan oluşan söz gerçekten anlaşılmamıştır.
+FILLER = frozenset("sey ee eee ii hmm hm yani iste ya ha he ah oh of off aa sonra ama ve bi bir de da".split())
+
+
+def meaningless(raw: str, intent: Intent) -> bool:
+    """Açıklama istemeyi hak eden tek durum: boş, yalnız dolgu, yarım kalmış ya da tek başına anlamsız söz."""
+    tokens = [token for token in words(raw).split() if token not in FILLER and len(token) > 1]
+    if not tokens:
+        return True
+    if intent.kind == "question":
+        return False
+    return raw.rstrip().endswith(("...", "…")) or (len(tokens) == 1 and intent.kind == "open")
+
+
 def recent_target(lines, entities) -> str | None:
     """Oyuncunun en son söz ettiği saldırılabilir kişi (en yeni satırdan geriye)."""
     for line in reversed(tuple(lines)):
@@ -238,12 +314,14 @@ def with_context_target(intent: Intent, target_id: str | None) -> Intent:
     return intent
 
 
-def narration_oversteps(text: str, *, uncommitted: bool = False) -> bool:
-    """Screen clear second-person actions in prose. NPC quotes may give orders."""
+def narration_oversteps(text: str, *, uncommitted: bool = False, echoes=frozenset()) -> bool:
+    """Screen clear second-person actions in prose. NPC quotes may give orders.
+
+    ``echoes``: the player's own declared verbs; repeating them back assigns nothing new."""
     outside_quotes = re.sub(r'"[^"]*"|“[^”]*”|‘[^’]*’|(?<!\w)\x27[^\x27]*\x27(?!\w)', " ", text)
     normalized = words(outside_quotes)
     if uncommitted and UNCOMMITTED_ACT.search(normalized):
         return True
     return bool(PLAYER_PAST.search(normalized)) or any(
-        match.group() not in PERCEPTION for match in PLAYER_VERB.finditer(normalized)
+        match.group() not in PERCEPTION and match.group() not in echoes for match in PLAYER_VERB.finditer(normalized)
     )
