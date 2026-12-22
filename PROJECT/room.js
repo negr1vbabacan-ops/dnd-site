@@ -80,6 +80,20 @@ function characterCondition(member) {
   return "Ayakta";
 }
 
+/* Karakter kâğıdının kareleri: üstte ad, ortada büyük değer, varsa altta ham puan. */
+function renderTiles(id, rows) {
+  byId(id).replaceChildren(...rows.map(([label, value, note]) => {
+    const tile = document.createElement("p");
+    for (const [tag, text] of [["span", label], ["b", value], ["small", note]]) {
+      if (text === undefined) continue;
+      const part = document.createElement(tag);
+      part.textContent = text;
+      tile.append(part);
+    }
+    return tile;
+  }));
+}
+
 function renderStats(id, rows) {
   byId(id).replaceChildren(...rows.flatMap(([label, value]) => {
     const term = document.createElement("dt");
@@ -382,24 +396,22 @@ function renderParty(rules) {
   byId("inventory").hidden = !sheet;
   renderCharacterCreator(rules?.creator);
   if (!sheet) return;
-  const abilities = Object.values(abilityLabels);
   renderStats("character-stats", [
     ...(sheet.name ? [["İsim", sheet.name], ["Species", sheet.species + (sheet.lineage ? " (" + sheet.lineage + ")" : "")],
       ["Class", sheet.archetype], ["Background", sheet.background]] : []),
-    ["Can", sheet.hp + "/" + sheet.max_hp], ["Armor Class", sheet.armor],
-    ...(sheet.proficiency ? [["Proficiency Bonus", "+" + sheet.proficiency], ["Speed", sheet.speed + " ft"],
-      ["Skills", sheet.skills.join(", ")], ["Origin feat", sheet.feats.join(", ")], ["Tool", sheet.tool],
+    ...(sheet.proficiency ? [["Skills", sheet.skills.join(", ")], ["Origin feat", sheet.feats.join(", ")], ["Tool", sheet.tool],
       ["Traits", sheet.traits.join(", ")]] : []),
     ...(sheet.breath_type ? [["Breath Weapon", sheet.breath_type + " · " + sheet.breath + " kullanım"]] : []),
     ...(sheet.relentless ? [["Relentless Endurance", "hazır"]] : []),
     ...(sheet.magic_initiate || []).map(choice => ["Magic Initiate (" + choice.list + ")",
       choice.cantrips.join(", ") + " · " + choice.spell + (sheet.free_casts?.[choice.spell.toLowerCase().replaceAll(" ", "_")] ? " (ücretsiz 1)" : "")]),
-    ...abilities.map((name, index) => {
-      const modifier = sheet.modifiers[index];
-      const signed = modifier >= 0 ? "+" + modifier : modifier;
-      return [name, sheet.scores ? sheet.scores[index] + " (" + signed + ")" : signed];
-    }),
   ]);
+  renderTiles("sheet-vitals", [["Can", sheet.hp + "/" + sheet.max_hp], ["Armor Class", sheet.armor],
+    ...(sheet.proficiency ? [["Proficiency", "+" + sheet.proficiency], ["Speed", sheet.speed + " ft"]] : [])]);
+  renderTiles("sheet-abilities", Object.values(abilityLabels).map((name, index) => {
+    const modifier = sheet.modifiers[index];
+    return [name, modifier < 0 ? "−" + -modifier : "+" + modifier, sheet.scores?.[index]];
+  }));
   const [sides, fixed] = sheet.weapon;
   renderStats("inventory-items", [
     ...(sheet.equipment ? [["Başlangıç donanımı", sheet.equipment]] : []),
@@ -808,6 +820,7 @@ function render() {
     else { byId("scene-narration").textContent = narrationText; reveal(byId("scene-narration")); }
     byId("scene-narration").dataset.raw = narrationText;
   }
+  window.roomStage?.render(scene, state.player);
   byId("hp").hidden = !scene.target_fallen;
   byId("hp").textContent = scene.target_fallen ? (scene.id === "alley" ? (state.opening?.enemy || "Rakip") + " yerde" : "Hedef yerde") : "";
   byId("table-label").textContent = state.player === "dm" ? "Sahne anlatımı / NPC repliği" : "Oyuncu hamlesi";
@@ -930,6 +943,7 @@ function render() {
     const more = dice.closest("#more-panels");
     if (more) more.open = true;
     dice.open = true;
+    byId("drawer-toggle").checked = true;
   }
   dice.dataset.turnCue = turnCue;
   // DM zar isteyince sinematik zar kendiliğinden açılır; oyuncu kapatırsa aynı istek için yeniden açılmaz.
@@ -1092,7 +1106,8 @@ function rollDie(kind, hint) {
   const entry = DICE[kind];
   if (!roomDice) return entry.run();
   const title = typeof entry.title === "function" ? entry.title() : entry.title;
-  return roomDice.offer({ kind, title, hint, run: entry.run, opener: document.activeElement });
+  return roomDice.offer({ kind, title, hint, run: entry.run, opener: document.activeElement,
+    parts: kind === "rules" ? currentScene()?.rules?.check_parts : null });
 }
 
 attackButton.addEventListener("click", () => {
