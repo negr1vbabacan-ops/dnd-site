@@ -142,3 +142,24 @@ td:first-child { font-weight: 600; }
   .hero { align-items: end; background: linear-gradient(0deg, var(--bg) 40%, rgba(13, 11, 10, .75) 65%, rgba(13, 11, 10, .2) 100%), url("img/13.jpg") 62% 0 / auto 60% no-repeat; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* Dünya haritası (tools/build_world_map.py) */
+.world-map { display: block; width: 100%; height: auto; margin: 0 0 2rem; overflow: visible; }
+.map-water { fill: none; stroke: var(--gold); stroke-linejoin: round; }
+.map-water.w1 { stroke-width: 12; opacity: .13; } .map-water.w2 { stroke-width: 30; opacity: .07; } .map-water.w3 { stroke-width: 54; opacity: .045; }
+.map-shore { fill: #2A221B; stroke: var(--gold); stroke-width: 2; }
+.world-map a { text-decoration: none; }
+.world-map image { opacity: .74; transition: opacity 250ms ease-out; }
+.map-land { fill: rgba(13, 11, 10, .3); stroke: rgba(217, 170, 91, .55); stroke-width: 1.2; transition: fill 250ms ease-out; }
+.world-map a:is(:hover, :focus-visible) image { opacity: 1; }
+.world-map a:is(:hover, :focus-visible) .map-land { fill: rgba(13, 11, 10, .08); stroke: #F0CF93; stroke-width: 2.4; }
+.world-map a:focus-visible { outline: none; }
+.world-map text { paint-order: stroke; stroke: rgba(13, 11, 10, .88); stroke-width: 5px; stroke-linejoin: round; }
+.map-name { font: 600 36px/1 var(--serif); fill: #F8F0E2; text-anchor: middle; }
+.map-about { font: 400 15.5px/1 var(--sans); fill: #E6DAC8; text-anchor: middle; }
+.map-city { font: 600 15px/1 var(--sans); fill: #F0CF93; }
+.map-mark { fill: var(--gold); stroke: #0D0B0A; stroke-width: 1.5; }
+.map-rose { fill: none; stroke: #9B7233; stroke-width: 1.2; } .map-rose path { fill: rgba(217, 170, 91, .22); }
+.map-rose text { font: 600 18px/1 var(--serif); fill: var(--gold); stroke: none; text-anchor: middle; }
+@media (prefers-reduced-motion: reduce) { .world-map image, .map-land { transition: none; } }
+@media (max-width: 45rem) { .map-about { display: none; } .map-name { font-size: 46px; } .map-city { font-size: 24px; } }

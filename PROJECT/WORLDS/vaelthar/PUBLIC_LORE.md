@@ -24,4 +24,4 @@ Yaygın anlatıya göre gökte beyaz Ael ve altın Veyra vardı. Veyra 1328 yıl
 
 Altın Taç Kilisesi tanrıların sınamak için sustuğunu öğretir. Köklerin Öğretisi doğayı daha eski ve kutsal görür. Yıldız Gözlemcileri gerçekleri gökte arar. Ataların Yemini ölülerin yaşayanları izlediğini söyler. Sessiz Yol kişinin kendi kaderinden sorumlu olduğunu, tanrıların varlığının kanıtlanamayacağını savunur.
 
-İlk kıta geografi yönleri bu taslağa bağlı. Kamusal harita henüz üretilmedi. Oyuncu tanıtımı için kamusal özet ve atmosfer görselleri hedefi kayıttadır. [Sohbet kaynakları 3863–4224 ve 4917–5044](../../SOURCE/2752-5158.md)
+İlk kıta geografi yönleri bu taslağa bağlı. Kamusal harita /dunya/bolgeler.html sayfasındadır. Oyuncu tanıtımı için kamusal özet ve atmosfer görselleri hedefi kayıttadır. [Sohbet kaynakları 3863–4224 ve 4917–5044](../../SOURCE/2752-5158.md)
