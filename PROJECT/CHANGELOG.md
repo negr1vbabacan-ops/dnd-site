@@ -1,5 +1,16 @@
 # Değişiklik kaydı
 
+## 2026-12-23 · Kale: kendi yolun ve zara göre görmek
+
+- **Tıklama yok:** resmin üstündeki yol, kişi, ses ve gözlem yazıları yalnız bilgi verir. Tanışılmamış kişi görünüşüyle anılır ("Anahtarlı bir kadın"), adı duyulunca adı yazar.
+- **Hazır yollar sınır değil:** "çalıların arasından gidiyorum", "kaleden çıkıyorum" gibi sözler geri çevrilmez. Ekran karanlığa çekilir, yeri DM kurar; bilinen bir yerin adıyla geri dönülür.
+- **Etrafa bakmak zar ister:** 9 ve altı iki, 10 üç, 15 dört, 20 beş ayrıntı gösterir. Kalanı masaya dolaylı iz olarak yazılır, aslı tarayıcıya gitmez. İzin üstüne giden oyuncu ayrıntıyı zarsız açar. DM kaçan ayrıntının aslını söylerse cevap reddedilir (`vision.gives_away`).
+- **Mekân bütün ekranı doldurur:** yazı okunacak kadar durur (en az 6,5 sn, harf başına 62 ms), sonra çekilir; kamera ve etiketler açılan yere yayılır. Yeni söz, sütuna gelen imleç ya da "Son sözü göster" geri getirir. Telefonda resim tam boya uzar.
+- **Kararın sonucu gezilir:** Wendel kurtulsa da kalsa da kale şafakta açık kalır; her yer ve her kişi verilen kararın bedelini gösterir (`VISIONS.json` `after`). Seçenek listesi ve ahlak puanı yoktur.
+- **İlk Accio karesi:** iç avlu artık yer tutucu değil. Öbür dört yer ve üç karşılaşma yer tutucu.
+- "Zindana indim", "inicem", "inelim" kalede de yürütür.
+- Doğrulanmadı: gerçek DM modelinin kurduğu yerler ve verdiği dolaylı izler, gerçek telefon.
+
 ## 2026-12-23 · Oyun günlük Türkçeyi anlar
 
 - **Ölçüm (yazılı söz, mikrofon değil):** `tools/understanding_report.py` 263 uydurma sözde oyunun ne anladığını sayar. Ana set %57'den %100'e çıktı. Kalıplar yazılırken bakılmayan 87 sözlük kontrol setinde ilk ölçüm %41, düzeltmeden sonra %94; kalan beş yanlış da sonradan kapandı, iki set artık testtir.

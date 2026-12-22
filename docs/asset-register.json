@@ -153,8 +153,26 @@
         "PROJECT/art/scene-kale-*.webp"
       ],
       "kullanim": "Hayal gücü ekranının beş yeri ve üç karşılaşması",
-      "not": "Hazır model, doku ya da oyun görüntüsü kullanılmadı. Accio görselleri aynı adla üstüne gelince bu kayıt yeni aracın adı ve koşuluyla güncellenmeli.",
+      "not": "Hazır model, doku ya da oyun görüntüsü kullanılmadı. İç avlu bu kayıtta değildir (gorsel-kale-avlu). Accio'dan yeni kare gelince o da ayrılır.",
       "durum": "tamam"
+    },
+    {
+      "id": "gorsel-kale-avlu",
+      "kategori": "image",
+      "ad": "Varnesk Kalesi, iç avlu",
+      "kayit_tarihi": "2026-12-23",
+      "kaynak_url": "yerel: gorsel-teslim/yeni/kale-avlu-1.jpg",
+      "yaratici": "Kullanıcının Accio oturumunda, SAHNE-SENARYOLARI-9.md tarifiyle üretildi; gamma 1,18 ile açıldı",
+      "lisans": "Accio kullanım koşulları",
+      "ticari_kullanim": "belirsiz",
+      "atif_gerekli": "belirsiz",
+      "dosyalar": [
+        "PROJECT/art/scene-kale-avlu*.jpg",
+        "PROJECT/art/scene-kale-avlu*.webp"
+      ],
+      "kullanim": "Hayal gücü ekranının iç avlusu",
+      "not": "Site herkese açılmadan ya da satılmadan önce Accio'nun ticari kullanım koşulu okunmalı.",
+      "durum": "sorunlu"
     },
     {
       "id": "gorsel-esya",

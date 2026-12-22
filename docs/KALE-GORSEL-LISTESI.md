@@ -17,14 +17,14 @@ Ardından `python tools/build_art_webp.py` çalışır.
 Bütün promptların başına bu paragraf gelir:
 
 ```
-Dark fantasy oil painting, visible brushwork, grounded and believable, lived-in medieval place at night, one warm fire light against cold blue moonlight, strong rim light and drifting haze, deep blacks, restrained saturation, cinematic 16:9 wide shot from eye height. The right third and the bottom fifth stay dark and calm. No text, no letters, no signature, no watermark, no magic glow, no lens flare, no border, no modern objects.
+Dark fantasy oil painting, visible brushwork, grounded and believable, lived-in medieval place at night, one warm fire light against cold blue moonlight, strong rim light and drifting haze, deep blacks, restrained saturation, cinematic 16:9 wide shot from eye height. The whole frame stays readable, only the bottom fifth is calm. No text, no letters, no signature, no watermark, no magic glow, no lens flare, no border, no modern objects.
 ```
 
 ## 1. Beş yer (zorunlu)
 
 | Dosya | Yer | Ekranda ad yazan noktalar |
 |---|---|---|
-| `scene-kale-avlu.jpg` | İç avlu | ışıklı kapı 15, 50 · anahtarlı kadın 34, 57 · darağacı 50, 40 · satıcı 71, 57 · sura çıkan basamaklar 80, 42 |
+| `scene-kale-avlu.jpg` | İç avlu | **geldi (Accio, 23.12)**: ışıklı kapı 13, 44 · anahtarlı kadın 31, 61 · darağacı 50, 40 · satıcı 65, 60 · sura çıkan basamaklar 75, 41 |
 | `scene-kale-salon.jpg` | Büyük salon | alçak kapı 42, 54 · ocak başındaki kadın 54, 53 · ocak 57, 60 |
 | `scene-kale-sur.jpg` | Sur yolu | kırmızı pelerinli şövalye 41, 44 · mangal 65, 55 · inen basamaklar 84, 80 |
 | `scene-kale-merdiven.jpg` | Servis merdiveni | dipteki ışık 49, 46 · ışığın önündeki nöbetçi 49, 54 |

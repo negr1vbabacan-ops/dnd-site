@@ -2159,7 +2159,9 @@ def create_app(
             return "Önce bekleyen riskli hamlenin zarı atılmalı."
         try:
             with turn_lock:
-                frame = frame or store.goods.frame(scene, player, key, message_id)
+                frame = (
+                    frame or store.vision.frame(scene, player, key) or store.goods.frame(scene, player, key, message_id)
+                )
                 store.rules.offer_auto(
                     scene,
                     player,
@@ -2436,8 +2438,9 @@ def create_app(
                 and narrate_rolls
                 and decide not in (None, local_dm, local_adventure_dm)
             )
+            looked = bool(pending) and (pending.get("topic") or "").startswith("look:")  # sonucu görülenler söyler
             try:
-                result = store.rules.resolve_check(scene, player, command.request_key, quiet=narrated)
+                result = store.rules.resolve_check(scene, player, command.request_key, quiet=narrated or looked)
             except ValueError as error:
                 raise HTTPException(409, str(error)) from None
             learned = {}
@@ -2529,6 +2532,8 @@ def create_app(
     def settle_check(scene, player, check, result):
         """Çözülen kontrolün konusuna düşen sonuç: ipucu, esir, pazarlık ya da eşya."""
         success, topic = bool(result.get("success")), check.get("topic") or ""
+        if topic.startswith("look:"):
+            return store.vision.settle(scene, player, topic, result)
         if topic.startswith("clue:"):
             return store.chapters.settle(scene, topic, success)
         if topic.startswith(("wake:", "captive:")):
@@ -2543,8 +2548,12 @@ def create_app(
         if mentions(text, campaign.canon.names):
             return None, False
         with turn_lock:
-            if store.vision.turn(scene, player, message_id, text):
-                return None, True
+            handled = store.vision.turn(scene, player, message_id, text)
+            look = store.vision.search(scene, player, text) if handled else None
+        if look:
+            return auto_offer(scene, player, look, message_id, dc=PLAYER_DC, origin="player"), True
+        if handled:
+            return None, True
         stage = store.chapters.stage(scene, store.scene_audience(scene, player))
         held = {npc: row for npc, row in (stage.captives or {}).items() if npc not in stage.absent}
         if held:

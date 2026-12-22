@@ -11,7 +11,8 @@ from local_fallback import fallback_decision
 from ollama_dm import make_dm
 from openings import load_openings, opening_for
 from player_intent import narration_oversteps
-from vision import MEETING_ON, load_visions, vision_of
+from reflex import words
+from vision import MEETING_ON, gives_away, load_visions, vision_of
 
 from game_store import GameStore, Scene
 from room_app import create_app
@@ -87,12 +88,18 @@ def test_the_book_is_consistent():
     for key, place in PLACES.items():
         assert {way["to"] for way in place["ways"]} <= PLACES.keys() - {key}
         assert {person["id"] for person in place["people"]} <= people
-        assert len(place["sight"]) == 3
-        for spot in (*place["ways"], *place["people"], *place["hears"]):
+        assert len(place["sight"]) == 1 and len(place["details"]) == 5
+        assert all(person["label"] for person in place["people"])  # tanışılmamış kişi adsız görünür
+        for spot in (*place["ways"], *place["people"], *place["hears"], *place["sees"], *place["details"]):
             assert 0 <= spot["x"] <= 100 and 0 <= spot["y"] <= 100
         for stems in (place["stems"], *(item["stems"] for item in (*place["ways"], *place["things"]))):
             re.compile(stems)
     assert BOOK["endings"].keys() == opening["terminal"].keys()
+    for after in BOOK["after"].values():
+        assert after["places"].keys() == PLACES.keys()
+        present = {person["id"] for place in after["places"].values() for person in place["people"]}
+        assert after["talk"].keys() <= present
+    assert BOOK["after"].keys() == BOOK["endings"].keys()
     assert BOOK["talk"].keys() <= BOOK["small_talk"].keys() <= people
 
 
@@ -128,9 +135,65 @@ def test_looking_gives_only_what_is_seen_and_heard(table, asked):
     assert not re.search(r"\b(?:görev|ipucu|yapabilirsin|seçenek|istersen)\b", told, re.IGNORECASE)
 
 
-def test_looking_again_sees_deeper_then_nothing_new(table):
-    seen = [table.say("Etrafıma bakıyorum.") for _ in range(4)]
-    assert seen[1:3] == PLACES["avlu"]["sight"][1:] and seen[3].startswith(BOOK["nothing"][1])
+def look(table, seat="onur", said="Etrafıma bakıyorum."):
+    """Bakar, açılan zarı atar; masaya yazılan sonuç."""
+    table.say(said, seat=seat)
+    count = table.count = table.count + 1
+    table.seats[seat].post("/api/scenes/alley/rules/check", json={"request_key": f"c{count}"}).raise_for_status()
+    return table.last()
+
+
+@pytest.mark.parametrize(("die", "seen"), [(1, 2), (7, 2), (12, 3), (17, 4), (20, 5)])
+def test_the_die_decides_how_much_is_seen(tmp_path, die, seen):
+    table, details = Table(tmp_path, dice=[die]), PLACES["avlu"]["details"]
+    told = look(table)
+    assert not any("kontrolü" in line["text"] for line in table.view()["messages"])
+    assert [item["know"] in told for item in details] == [n < seen for n in range(5)]
+    assert [item["hint"] in told for item in details] == [n >= seen for n in range(5)]
+    # Gözden kaçanın aslı tarayıcıya hiç gitmez, resmin üstüne de yazılmaz.
+    sent = json.dumps(table.view(), ensure_ascii=False)
+    for item in details[seen:]:
+        assert item["know"] not in sent and item["label"] not in sent
+    assert {item["label"] for item in details[:seen]} <= {spot["text"] for spot in table.view()["vision"]["sees"]}
+
+
+def test_the_same_eyes_do_not_roll_twice_but_a_friend_may(tmp_path):
+    table = Table(tmp_path, dice=[2, 20])
+    look(table)
+    assert table.say("Etrafıma bakıyorum.").startswith(tuple(BOOK["nothing"]))
+    assert not table.view()["rules"].get("check")
+    assert all(item["know"] in look(table, seat="guest") for item in PLACES["avlu"]["details"][:1])
+    assert {d["label"] for d in PLACES["avlu"]["details"]} <= {s["text"] for s in table.view()["vision"]["sees"]}
+
+
+def test_following_a_trace_opens_it_without_a_die(tmp_path):
+    table, trace = Table(tmp_path, dice=[2]), PLACES["avlu"]["details"][3]
+    assert trace["hint"] in look(table) and "çamur" in trace["hint"]
+    assert table.say("Çamura bakıyorum.") == trace["know"]
+
+
+@pytest.mark.parametrize(
+    ("said", "skill"),
+    [("Etrafıma bakıyorum.", "Perception"), ("Etrafı araştırıyorum.", "Investigation"), ("İz sürüyorum.", "Survival")],
+)
+def test_how_you_look_picks_the_skill(table, said, skill):
+    table.say(said)
+    assert table.store.rules.pending_check(table.scene)["label"].startswith(skill)
+
+
+def test_the_dm_hints_but_never_gives_it_away(tmp_path):
+    table = Table(tmp_path, dice=[2])
+    look(table)
+    turn = build_turn(table.store, table.scene, "onur", "Buralar nasıl görünüyor?")
+    assert len(turn.vision["fark_edilen"]) == 2 and len(turn.vision["fark_edilmeyen"]) == 3
+    assert gives_away(turn, "Biri buradan sürüklenmiş.")
+    assert not gives_away(turn, "Işıklı kapının önündeki çamur biraz karışık.")
+    guess = build_turn(table.store, table.scene, "onur", "Biri buradan sürüklenmiş mi?")
+    assert not gives_away(guess, "Sürüklenmiş gibi, evet.")
+    for place in PLACES.values():
+        for item in place["details"]:  # iz kendi aslını ele vermez
+            assert not re.search(rf"\b(?:{item['tell']})\b", words(item["hint"])), item["id"]
+            assert re.search(rf"\b(?:{item['tell']})\b", words(item["know"])), item["id"]
 
 
 def test_listening_and_looking_at_one_thing(table):
@@ -142,8 +205,10 @@ def test_listening_and_looking_at_one_thing(table):
 def test_the_screen_never_lists_tasks_or_moves(table):
     screen = table.view()["vision"]
     assert screen.keys() == {
-        *("place", "name", "art", "air", "focus", "fires", "light", "visit", "ways", "people", "hears", "meeting"),
+        *("place", "name", "art", "air", "focus", "fires", "light", "visit", "off", "door"),
+        *("ways", "people", "hears", "sees", "meeting"),
     }
+    assert all("say" not in way and "to" not in way for way in screen["ways"])  # yazı bilgidir, düğme değildir
     assert {way["label"] for way in screen["ways"]} == {"Işıklı kapı", "Taş basamaklar"}
 
 
@@ -214,7 +279,7 @@ def test_people_answer_what_was_asked_and_never_twice(table):
 
 def test_the_prisoner_is_heard_only_in_the_cell(table):
     table.say(*TO_CELL)
-    assert table.view()["vision"]["people"][0]["name"] == "Mahkûm"
+    assert table.view()["vision"]["people"][0]["name"] == "Dizlerini çekmiş bir adam"
     assert "Altı çuvalı sattım" in table.say("Suçun neydi?")
     assert "Wendel" in table.say("Buradan çıkmana yardım edeyim mi?")
     assert table.view()["vision"]["people"][0]["name"] == "Wendel"
@@ -248,6 +313,114 @@ def test_the_dm_knows_the_screen_and_not_more(tmp_path):
     assert states["Tilda"] == "sahnede değil" and states["Ansel"] != "sahnede değil"
 
 
+@pytest.mark.parametrize("said", ["Sura çıktım.", "sura çıkıcam", "Sura çıkalım", "sura çıkacağım", "sura gidiyom"])
+def test_spoken_forms_walk_too(tmp_path, said):
+    table = Table(tmp_path)
+    table.say(said)
+    assert table.place == "sur"
+
+
+def test_other_verbs_do_not_walk(tmp_path):
+    table = Table(tmp_path)
+    for said in ("Sana inanıyorum.", "Suru inceliyorum.", "Surdan inmedim."):
+        table.say(said)
+        assert table.place == "avlu"
+
+
+# ------------------------------------------------------------------ kararın sonucu
+
+
+@pytest.mark.parametrize("ending", ["rescued", "withdrawn", "flooded"])
+def test_the_choice_is_seen_later_in_every_place(tmp_path, ending):
+    table, after = Table(tmp_path), BOOK["after"][ending]["places"]
+    finish(table, ending)
+    start = BOOK["endings"][ending]["at"]
+    assert table.place == start and table.view()["vision"]["light"] == "dawn"
+    for to, said in {"avlu": "Avluya dönüyorum.", "sur": "Sura çıkıyorum."}.items():
+        if to != table.place:
+            assert table.say(said) == after[to]["arrive"]
+    ansel = table.say("Ansel, şimdi ne olacak?")
+    assert ansel in BOOK["after"][ending]["talk"]["companion_ansel"]
+    assert table.say("Etrafıma bakıyorum.").startswith(after["sur"]["sight"][0])
+    assert not table.store.rules.pending_check(table.scene)
+
+
+def finish(table, ending):
+    with table.store._transaction(write=True) as db:
+        row = db.execute("SELECT scope, state FROM adventure_runs").fetchone()
+        state = json.dumps({**json.loads(row["state"]), "ending": ending})
+        db.execute("UPDATE adventure_runs SET state=? WHERE scope=?", (state, row["scope"]))
+
+
+# ------------------------------------------------------------------ kendi yolu
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Çalıların arasından gidiyorum.",
+        "Ortadan yürüyorum.",
+        "Kaleden çıkıp gidiyorum.",
+        "Demir kapıdan dışarı çıkıyorum.",
+        "Merdivenin arkasından dolanıyorum.",
+        "Ormana doğru yürüyorum.",
+        "Buradan uzaklaşıyorum.",
+        "Çadırların arasından süzülüp aşağı iniyorum.",
+    ],
+)
+def test_an_unlisted_way_is_taken_not_refused(tmp_path, said):
+    asked = []
+
+    def decide(turn):
+        asked.append(turn.vision)
+        return fallback_decision(turn)
+
+    table = Table(tmp_path, decide=decide)
+    told, screen = table.say(said), table.view()["vision"]
+    assert screen["off"] and screen["name"] == "Yolun dışı"
+    assert not (screen["ways"] or screen["people"] or screen["hears"] or screen["sees"])
+    assert asked[0]["kendi_yolu"] == said and told in BOOK["off"]["go"]
+    assert table.say("Etrafıma bakıyorum.") in BOOK["off"]["stay"]
+    table.say("Avluya dönüyorum.")
+    screen = table.view()["vision"]
+    assert not screen["off"] and screen["place"] == "avlu" and screen["people"]
+
+
+@pytest.mark.parametrize(
+    ("said", "place"),
+    [
+        ("Kapıdan içeri giriyorum.", "salon"),
+        ("Işıklı kapının içinden geçiyorum.", "salon"),
+        ("Sola gidiyorum.", "salon"),
+        ("Tilda'nın yanından ayrılıp sura çıkıyorum.", "sur"),
+        ("Yağmurdan kaçıp içeri giriyorum.", "salon"),
+        ("Darağacına doğru yürüyorum.", "avlu"),
+        ("Tilda'nın yanına gidiyorum.", "avlu"),
+        ("Ateşin başına geçiyorum.", "avlu"),
+        ("Burada bekliyorum.", "avlu"),
+        ("Gitmiyorum.", "avlu"),
+    ],
+)
+def test_ordinary_steps_stay_on_the_picture(table, said, place):
+    table.say(said)
+    screen = table.view()["vision"]
+    assert not screen["off"] and screen["place"] == place
+
+
+def test_any_place_can_be_reached_from_off_the_path(table):
+    table.say("Çalıların arasından gidiyorum.", "Zindana iniyorum.")
+    assert table.place == "zindan" and not table.view()["vision"]["off"]
+
+
+def test_nobody_from_the_castle_answers_off_the_path(table):
+    table.say("Kaleden çıkıp gidiyorum.")
+    assert BOOK["missing"] in table.say("Tilda, neredesin?")
+
+
+def test_a_name_comes_after_meeting(table):
+    assert "Anahtarlı bir kadın" in {person["name"] for person in table.view()["vision"]["people"]}
+
+
 # ------------------------------------------------------------------ karar
 
 
@@ -266,7 +439,7 @@ def test_the_prisoner_can_be_taken_out(tmp_path):
     table.say("Wendel'i merdivenden yukarı çıkarıyorum.")
     view = table.view()
     assert opening_for(table.scene)["terminal"]["rescued"] in [m["text"] for m in view["messages"]]
-    assert view["adventure"]["closed"] and view["vision"]["place"] == "salon" and not view["vision"]["ways"]
+    assert view["adventure"]["closed"] and view["vision"]["place"] == "salon" and view["vision"]["ways"]
 
 
 def test_or_left_to_rot(table):

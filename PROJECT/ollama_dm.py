@@ -103,6 +103,7 @@ from turn_notes import (
     worn_quote,
 )
 from v4_turn import PROMPT, committed
+from vision import gives_away
 from voice_output import QUOTE, voice_segments
 
 RULES = (
@@ -704,20 +705,32 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 f"{person['who']}: {person['look']}. Adı oyuncuya söylenmediyse anılmaz. "
                 "Hâlâ içeride ve yaşıyor; kimse onu çıkarmadı, kimse çıkarmasın. Oyuncu onu yanındaymış gibi taşır, oturtur ya da sararsa henüz ulaşamadığını göster."
             )
-        elif not private and turn.adventure is not None and turn.adventure.ending == "rescued":
+        elif not private and turn.adventure is not None and turn.adventure.ending == "rescued" and not turn.vision:
             context["kurtulan_kisi"] = (
                 f"{person['look']}. Kurtarıldı, yanınızda. Oyuncu ona bir şey verir ya da yaparsa önce onun tepkisi "
                 "görülür. Adı oyuncuya söylenmediyse anılmaz."
             )
         if turn.vision:
             context["hayal_ekrani"] = {
-                key: value for key, value in turn.vision.items() if not key.endswith("_id") and key != "people_ids"
+                key: value for key, value in turn.vision.items() if not key.endswith(("_id", "_ids"))
             }
             context["hayal_ekrani_kapsami"] = (
-                "Oyuncunun ekranında gorunen, duyulan ve yollar kaydı duruyor; masa bu yerdedir. Yalnız "
-                "buradaki_kisiler ve karsilasma kaydındaki kişi görünür ve konuşur; başka yerdeki kişi cevap vermez. "
-                "Oyuncuyu başka yere götürme, varmış gibi anlatma. İpucu, görev, seçenek ve öğüt verme; soruya yalnız "
-                "görülen ve duyulanla karşılık ver. Kişi kendi derdiyle konuşur, oyuncuyu yargılamaz."
+                (
+                    "Masa hazır yerlerden ayrıldı; kendi_yolu oyuncunun kendi sözüdür. Oraya gidildiğini kabul et ve o yeri "
+                    "sen kur: zemin, ışık, ses, koku, bir somut ayrıntı. Söz bir yöne gitmekse vardığı yeri anlat. 'Orada yol "
+                    "yok', 'gidemezsin' deme, hazır yere geri döndürme, hangi yoldan gideceğini sorma. Engel çıkarsa somut ve "
+                    "aşılabilir olsun. Bu yerde önce söylediklerin geçerlidir, değiştirme. Gece ve yağmur sürer. Kaledeki "
+                    "kişiler burada değildir; sıradan, adsız biri olabilir. İpucu, görev, seçenek ve öğüt verme."
+                )
+                if turn.vision.get("kendi_yolu")
+                else (
+                    "Oyuncunun ekranında gorunen, duyulan ve yollar kaydı duruyor; masa bu yerdedir. Yalnız "
+                    "buradaki_kisiler ve karsilasma kaydındaki kişi görünür ve konuşur; başka yerdeki kişi cevap vermez. "
+                    "Masayı kendiliğinden başka yere götürme; yollar yalnız görünenlerdir, sınır değildir. İpucu, görev, seçenek ve öğüt verme; soruya yalnız "
+                    "görülen ve duyulanla karşılık ver. Kişi kendi derdiyle konuşur, oyuncuyu yargılamaz. fark_edilmeyen kaydının aslını sen bilirsin, oyuncu bilmez: "
+                    "aslını ve yorumunu söyleme; yeri gelirse yalnız dolayli_iz gibi, neyin ters göründüğünü sezdir. "
+                    "Oyuncu doğru tahmin ederse yalan söyleme, gördüğünü biraz daha netleştir."
+                )
             )
         seen = []
         if not private and intent.kind in {"question", "action", "open"} and is_look_around(turn.action):
@@ -1231,6 +1244,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 or any(c.isdigit() for c in text)
                 or narration_oversteps(text, uncommitted=uncommitted, echoes=echoes)
                 or repeated_sentences(text)
+                or gives_away(turn, text)
                 or check_player_text(text)
                 or check_injection(text)
             ):

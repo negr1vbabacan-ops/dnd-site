@@ -6,7 +6,7 @@ const vm = require("node:vm");
 
 const context = vm.createContext({ window: {} });
 for (const file of ["room-vision.js", "room-dice.js"]) vm.runInContext(readFileSync(join(__dirname, "..", file), "utf8"), context);
-const { frame, aim, spread, LOOKING } = context.window.roomVisionMath;
+const { frame, aim, spread, readingTime, LOOKING } = context.window.roomVisionMath;
 const { teeter } = context.window.roomDiceMath;
 
 test("resim her ekranda görüşü doldurur ve kamera kenarı aşmaz", () => {
@@ -40,4 +40,9 @@ test("ağır zar komşu yüzden başlar, kenarda bekler, sunucunun yüzünde bit
   assert.equal(teeter(0), 0);
   assert.ok(Math.abs(teeter(1) - 1) < 1e-9);
   for (let t = .36; t < .8; t += .02) assert.ok(teeter(t) > .37 && teeter(t) < .5, "kenarda: " + t);
+});
+
+test("yazı okunmadan geri çekilmez: uzun söz daha uzun durur", () => {
+  assert.ok(readingTime("Evet.") >= 6000);
+  assert.ok(readingTime("a".repeat(400)) > 25000);
 });

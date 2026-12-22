@@ -236,11 +236,16 @@ class Chapters:
                 self._save(db, scene, state)
             return result
 
+    @staticmethod
+    def sets_out(book, phrase, spoken) -> bool:
+        """Söz, sonraki yere yola çıkmak mı demek?"""
+        if not GO.search(phrase) or "?" in spoken or NOT_NOW.search(phrase):
+            return False
+        return bool(ONWARD.search(phrase) or re.search(rf"\b(?:{book['to']})\w*", phrase))
+
     def _travel(self, db, scene, player, message_id, phrase, spoken, state, story):
         book = book_for(scene)
-        if not GO.search(phrase) or "?" in spoken or NOT_NOW.search(phrase):
-            return None
-        if not ONWARD.search(phrase) and not re.search(rf"\b(?:{book['to']})\w*", phrase):
+        if not self.sets_out(book, phrase, spoken):
             return None
         audience = json.loads(
             db.execute("SELECT visible_to FROM scenes WHERE scope=?", (json.dumps(scene),)).fetchone()["visible_to"]

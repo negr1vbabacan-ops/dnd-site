@@ -193,6 +193,11 @@ def _groq_messages(messages):
 
     if over():
         context.pop("earlier_in_scene_dialogue", None)
+    screen = context.get("hayal_ekrani") or {}
+    if over() and screen.get("fark_edilmeyen"):
+        # Kaçan ayrıntının aslı değil, yalnız sezdirilecek izi gider.
+        left = [item["dolayli_iz"] for item in screen["fark_edilmeyen"]]
+        context["hayal_ekrani"] = {**screen, "fark_edilmeyen": left}
     drop_old_lines(4)
     if over() and context.get("olan_biten"):
         context.pop("olan_biten_kapsami", None)
