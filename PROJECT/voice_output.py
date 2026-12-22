@@ -12,7 +12,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 from npc_profiles import load_profiles
-from player_intent import entity_mentions, scene_entities
+from player_intent import VISITORS, entity_mentions, scene_entities
 from reflex import words
 
 NARRATOR = "dm"
@@ -304,7 +304,7 @@ def _speaker(before: str, after: str, cast, species: bool, previous: str):
 
 def voice_segments(text: str, scene_id: str, *, directed=False):
     profiles = load_profiles()
-    cast = tuple(entity for entity in scene_entities(scene_id, False) if entity.id in profiles)
+    cast = tuple(entity for entity in scene_entities(scene_id, False, visitors=VISITORS) if entity.id in profiles)
     segments = []
     start = 0
     quotes = list(QUOTE.finditer(text))

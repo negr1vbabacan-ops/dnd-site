@@ -6,11 +6,14 @@ from contextlib import nullcontext
 from dataclasses import asdict, dataclass
 from time import time_ns
 
-from npc_profiles import SHIFTS
+from npc_profiles import SAID, SHIFTS, resolve_shift
 from reflex import words
 
 KINDS = frozenset({"fact", "rumor", "belief", "false"})
 ENTITY_TYPES = frozenset({"player", "npc", "location", "event", "relationship"})
+#: NPC başına DM'e giden son olay sayısı ve kayıtta tutulan oyuncu sözünün uzunluğu.
+RELATIONSHIP_EVENTS = 4
+SAID_CHARS = 140
 REFERENCE = re.compile(r"[a-z0-9][a-z0-9_.:-]{0,95}\Z")
 STOP = set(
     "acaba ama bana beni ben bir biz bu bunlar da de diye daha eski onceki oturum icin ise mi mu ne oldu olan onu su ve veya ya yani".split()
@@ -191,7 +194,7 @@ class MemoryStore:
                           SELECT 1 FROM json_each(:viewers) viewer WHERE viewer.value NOT IN
                           (SELECT value FROM json_each(record.audience))))
                 )
-                SELECT npc, content, identity FROM visible WHERE rank<=2 ORDER BY rank DESC
+                SELECT npc, content, identity FROM visible WHERE rank<=12 ORDER BY rank DESC
             """,
                 {
                     "world": scene.world_id,
@@ -203,13 +206,11 @@ class MemoryStore:
             ).fetchall()
         result = {}
         for row in rows:
-            result.setdefault(row["npc"], []).append(
-                {
-                    "change": row["identity"].rsplit(":", 1)[-1],
-                    "event": row["content"],
-                }
-            )
-        return result
+            event = {"change": row["identity"].rsplit(":", 1)[-1], "event": row["content"]}
+            events = result.setdefault(row["npc"], [])
+            if not events or events[-1] != event:  # bir savaştaki her darbe ayrı anı değildir
+                events.append(event)
+        return {npc: events[-RELATIONSHIP_EVENTS:] for npc, events in result.items()}
 
     def relationship_states(self, scene, player, viewers, *, database=None):
         """Latest visible relationship change per NPC, as the raw change key.
@@ -262,14 +263,18 @@ class MemoryStore:
         """NPCs that share a relationship event with someone here, as everyone present may know it."""
         return {npc for player in audience for npc in self.relationship_states(scene, player, audience)}
 
-    def npc_shift(self, scene, action_id, npc, player, kind, *, audience):
-        """Record what a player's committed line left on an NPC; an identical latest event is not repeated."""
-        change, content = SHIFTS[kind]
+    def npc_shift(self, scene, action_id, npc, player, kind, *, audience, said=None):
+        """Record what a player's committed line left on an NPC; an identical latest event is not repeated.
+
+        ``said`` keeps the player's own words so the NPC remembers what was given or threatened."""
+        content = SHIFTS[kind][1]
         events = self.relationship_context(scene, (npc,), player, audience).get(npc, [])
-        if events and events[-1]["event"] == content:
+        change = resolve_shift(kind, events)
+        quote = " ".join(re.sub(r'["“”«»]', "", said or "").split())
+        if quote:
+            content += f'{SAID}"{quote if len(quote) <= SAID_CHARS else quote[:SAID_CHARS].rsplit(" ", 1)[0] + "…"}"'
+        if change is None or events and events[-1]["event"] == content:
             return None
-        if kind == "iyilik" and events and events[-1]["change"] in {"strain", "boundary"}:
-            change = "repair"
         return self.relationship(
             scene, f"internal-relation:turn:{action_id}", npc, player, change, content, audience=audience
         )
