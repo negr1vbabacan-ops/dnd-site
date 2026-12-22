@@ -39,6 +39,7 @@ Sütunlar: `canon` = `hard` (değişmez, çelişen anlatı reddedilir) veya `sof
 | loc_halcyon | Astravel · Halcyon Collegium | Halcyon Collegium, Halcyon | place | hard | Asterion | public | Astravel'deki akademi; Collegium kürsüleri ve kayıtlı büyü araştırmaları. |
 | loc_saltholm | Saltholm | | place | hard | Veradan | public | Korvath'a dört saatlik yolda, Tuz Ortaklığı'nın vinç kuleleri ve tuz ocakları. |
 | loc_hallwyn | Hallwyn Manastırı | Hallwyn | place | hard | Veradan | public | Korvath'a yarım günlük yolda, ölmek üzere olanları ve yolcuyu kabul eden manastır. |
+| loc_karanlik_gecit | Karanlık Geçit | | place | soft | Veradan | public | Korvath'a yarım günlük yolda, dere kıyısındaki bir değirmenin altından geçen eski bakım geçidi; şehir dışı, yakınında birkaç ev var. |
 | loc_marrowfen | Marrowfen | | place | hard | Veradan | public | Korvath'a bir günlük yolda bataklık kıyısı balıkçı ve kömürcü köyü; sazlık geçitleri ve sisli iskeleler. |
 | loc_hollowspire | Hollowspire | | place | hard | Drael | public | Eski dünyanın rüzgârla oyulmuş kulesi ve çevresindeki kül düzlükleri. |
 | loc_frelle | Frelle Vadisi | | place | soft | Veradan | public | Veradan'da buğday vadisi. |

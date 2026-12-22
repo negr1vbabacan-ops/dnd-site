@@ -1,5 +1,14 @@
 # Değişiklik kaydı
 
+## 2026-12-22 · DM düz sorulara sahne içinden cevap verir
+
+- **Kök neden (oyuncunun tur kaydı):** 5 sorunun 5'inde Gemini ilk denemede cevap vermişti. Mikrofonla sorulan ve kimseye adıyla seslenmeyen soruda NPC konuşunca sunucu yanıtı iki kez reddediyor (`no conversational evidence for NPC addressee`), oyuncu "yanlış anlamayayım" görüyordu.
+- Bu yanıtlar artık kabul edilir. Kesin ret yalnız özet isteğinde ve yarım kalan sözde kalır; kanon sorusunda DM sesi için bir kez yeniden denenir.
+- "Yanımdaki adama soruyorum" gibi adsız sesleniş tanınır (`unnamed_addressee`): sahnede uyan kişi ya da adsız biri sözle cevap verir.
+- "Neredeyim", "karakterim burayı biliyor mu" sorularına bulunulan yerin public kaydı eklenir (`place_facts`). Yeni soft kanon: Karanlık Geçit, Veradan'da, Korvath'a yarım günlük yolda.
+- Oyuncunun kendi söylediği eylemi yinelemek ret sebebi değildir. İkinci yanıt da bozuksa kurala uyan baş kısmı kullanılır; o da yoksa soruya sahne kaydından cevap verilir. Netleştirme cümleleri artık "masa dışı" önermez.
+- Test: `test_plain_questions.py`. Canlı ölçüm: `tools/npc_scene_eval.py --set playtest`.
+
 ## 2026-12-22 · NPC soruya ilk denemede sözle cevap verir
 
 - NPC'ye soru sorulunca tırnaklı cevap ilk çağrıda, bağlamın sonunda istenir (`reply_form`). Ölçülen kök neden: 28 turun 5'inde model yalnız jest yazıyor, söz ikinci çağrıda geliyordu; birinde hiç gelmedi.

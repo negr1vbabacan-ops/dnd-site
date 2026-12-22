@@ -681,6 +681,19 @@
   },
   {
    "aliases": [],
+   "canon": "soft",
+   "id": "loc_karanlik_gecit",
+   "kind": "place",
+   "name": "Karanlık Geçit",
+   "region": "Veradan",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Korvath'a yarım günlük yolda, dere kıyısındaki bir değirmenin altından geçen eski bakım geçidi; şehir dışı, yakınında birkaç ev var."
+  },
+  {
+   "aliases": [],
    "canon": "hard",
    "id": "loc_korvath",
    "kind": "place",
@@ -1218,12 +1231,12 @@
  "retired_terms": 6,
  "secret_terms": 15,
  "sources": {
-  "CANON.md": "87c86d68598f",
+  "CANON.md": "03ebfdf4b9d8",
   "NPC_PROFILES.json": "fde7e4d4146e",
   "PUBLIC_LORE.md": "572d1c31c257",
   "v4_world_lore.py": "3583e6fb3309"
  },
  "world": "vaelthar",
- "world_version": "1328KS-16c6dacecc3c",
+ "world_version": "1328KS-eae05d0016ef",
  "year": 1328
 }

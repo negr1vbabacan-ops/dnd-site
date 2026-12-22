@@ -87,7 +87,21 @@ UNCOMMITTED_ACT = re.compile(
     r"\b(?:uzanil|dokunul|cekil|calin|egil|saldiril|vurul|alin|harcan|gidil|birakil|baglan)"
     r"(?:diginda|dugunda|digindan|dugundan)\b"
 )
-PERCEPTION = {"goruyorsun", "goruyorsunuz", "duyuyorsun", "duyuyorsunuz", "seziyorsun", "seziyorsunuz"}
+PERCEPTION = {
+    *("goruyorsun", "goruyorsunuz", "duyuyorsun", "duyuyorsunuz", "seziyorsun", "seziyorsunuz"),
+    # Durum ve bilgi: "neredeyim", "karakterim ne biliyor" sorusunun doğal cevabı; eylem değil.
+    *("bulunuyorsun", "bulunuyorsunuz", "duruyorsun", "duruyorsunuz", "biliyorsun", "biliyorsunuz"),
+}
+#: Adı söylenmeyen birine sesleniş: "yanımdaki adama soruyorum", "oradakilere sesleniyorum".
+_SOMEONE = (
+    r"(?:adam|kadin|kisi|insan|yabanci|koylu|nobetci|cocuk|cocug|ihtiyar|yasli|genc|tuccar|kalabalik|kalabalig|"
+    r"asker|isci|hanci|biri|birisi|kimse|oradaki|buradaki|cevredeki|etraftaki|yanimdaki|en yakindaki)"
+)
+UNNAMED = re.compile(rf"\b{_SOMEONE}(?:ler|lar)?(?:y?[ae]|n[ae]|sin[ae]|yl[ae]|l[ae])\b")
+ADDRESSING = re.compile(
+    r"\b(?:sor|soyl|soyle|de|di|seslen|konus|bagir|fisilda|danis|rica ed|selam ver|anlat)"
+    r"(?:uyor|iyor|u?yor|yor|up|ip|dum|dim|acagim|ecegim)\w*"
+)
 
 
 @dataclass(frozen=True)
@@ -174,6 +188,24 @@ def resolve(raw: str, entities: tuple[Entity, ...]) -> Intent:
     return Intent("open", first)
 
 
+def unnamed_addressee(raw: str, entities: tuple[Entity, ...]) -> bool:
+    """Oyuncu sahnedeki adsız birine mi sesleniyor? Kayıtlı bir kişi anıldıysa hayır."""
+    phrase = words(raw)
+    people = ("guard_", "companion_", "opponent_", "rescuer_", "worker_")
+    if OOC.search(raw) or any(entity.id.startswith(people) for entity in entity_mentions(raw, entities)):
+        return False
+    return bool(UNNAMED.search(phrase) and ADDRESSING.search(phrase))
+
+
+def declared_echoes(raw: str) -> frozenset[str]:
+    """Oyuncunun kendi söylediği eylemler, ikinci şahısla: "bakıyorum" -> "bakiyorsun"."""
+    return frozenset(
+        re.sub(r"(yor)(?:um|uz)$", r"\1" + end, match.group())
+        for match in DECLARED.finditer(words(raw))
+        for end in ("sun", "sunuz")
+    )
+
+
 def recent_target(lines, entities) -> str | None:
     """Oyuncunun en son söz ettiği saldırılabilir kişi (en yeni satırdan geriye)."""
     for line in reversed(tuple(lines)):
@@ -190,12 +222,14 @@ def with_context_target(intent: Intent, target_id: str | None) -> Intent:
     return intent
 
 
-def narration_oversteps(text: str, *, uncommitted: bool = False) -> bool:
-    """Screen clear second-person actions in prose. NPC quotes may give orders."""
+def narration_oversteps(text: str, *, uncommitted: bool = False, echoes=frozenset()) -> bool:
+    """Screen clear second-person actions in prose. NPC quotes may give orders.
+
+    ``echoes``: the player's own declared verbs; repeating them back assigns nothing new."""
     outside_quotes = re.sub(r'"[^"]*"|“[^”]*”|‘[^’]*’|(?<!\w)\x27[^\x27]*\x27(?!\w)', " ", text)
     normalized = words(outside_quotes)
     if uncommitted and UNCOMMITTED_ACT.search(normalized):
         return True
     return bool(PLAYER_PAST.search(normalized)) or any(
-        match.group() not in PERCEPTION for match in PLAYER_VERB.finditer(normalized)
+        match.group() not in PERCEPTION and match.group() not in echoes for match in PLAYER_VERB.finditer(normalized)
     )
