@@ -5,7 +5,7 @@ import json
 import pytest
 from dm_turn import build_turn
 from npc_profiles import load_profiles, speaker_note
-from ollama_dm import make_dm
+from ollama_dm import ProviderUnavailable, make_dm
 from openings import DEFAULT_OPENING, load_openings
 from player_intent import scene_entities
 
@@ -34,6 +34,8 @@ class Table:
         def chat(payload):
             text = replies[min(len(self.sent), len(replies) - 1)]
             self.sent.append(json.loads(payload["messages"][1]["content"]))
+            if text is None:
+                raise ProviderUnavailable(status=503)
             reply = {"narration": text, "intent": intent, "target_id": target, "allow_attack": False}
             return {"message": {"content": json.dumps(reply, ensure_ascii=False)}}
 
@@ -115,6 +117,38 @@ def test_a_cover_story_leaves_the_note_once_it_was_heard():
     heard = [f'Kallis defterin son sayfasını başparmağıyla kapalı tutuyor. "{card["cover"]}"']
     note = speaker_note("Kallis", card, heard=heard)
     assert card["cover"] not in note and card["tell"] not in note and "yineleme" in note
+
+
+def test_a_worry_reaches_the_model_only_when_the_player_touches_it(table):
+    card, game = load_profiles()["guard_nesvar"], table("yanan-rihtim")
+    reply = 'Nesvar baltayı indiriyor. "Ona güvenmem."'
+    for line, open_topic in (
+        ("Nesvar, korsan hakkında ne düşünüyorsun?", False),
+        ("Nesvar, senin derdin ne?", True),
+        ("Nesvar, yük listesi tam mı?", True),
+    ):
+        game.ask(line, reply, target="guard_nesvar")
+        sent = json.dumps(game.sent[0], ensure_ascii=False)
+        assert (card["cover"] in sent) == open_topic, line
+
+
+def test_a_nearly_identical_sentence_counts_as_a_repeat(table):
+    # Canlı ölçümde Nesvar'ın art arda verdiği iki cevap.
+    game = table("yanan-rihtim")
+    first = "Rüzgâr karadan esiyor, bir olan halattır, iki olan alevdir, üçüncü istediğimse bu mahallenin ayakta kalmasıdır."
+    again = "Bir olan rüzgârdır, iki olan alevdir, üçüncü istediğimse bu mahallenin ayakta kalmasıdır;"
+    game.ask("Nesvar, senin derdin ne?", f'Nesvar listeyi itiyor. "{first}"', target="guard_nesvar")
+    decision = game.ask(
+        "Nesvar, korsan hakkında ne düşünüyorsun?",
+        f'Rıhtım muhafızı sapı kavrıyor. "{again} ona güvenmem."',
+        target="guard_nesvar",
+    )
+    assert len(game.sent) == 2 and decision.narration.endswith('"ona güvenmem."')
+
+
+def test_a_provider_that_drops_on_the_second_try_does_not_silence_the_person(table):
+    decision = table("yanan-rihtim").ask("Korsan, adın ne senin?", "Sis.", None)
+    assert decision.fallback and "Kadife Amiral Sahruun" in decision.narration
 
 
 def test_a_rejected_reply_never_falls_to_the_idle_scene_line(table):

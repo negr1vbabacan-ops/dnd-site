@@ -5,9 +5,10 @@
 - **Canlı ölçüm** (yeni beş açılış, 40 söz, ücretsiz DM zinciri): 3 söz cevapsız kaldı, bir kişi boş sahne satırına düştü, üç kişi aynı cümleyi yineledi.
 - Kişi kendi sözünde başkasını anabilir; modelin `target_id` etiketi yanlış ama konuşan doğruysa yanıt atılmaz. Rakip kendi unvanıyla da tanınır (`enemy.title`).
 - Yanıt iki kez geçersizse seslenilen kişi lafı geçiştirir, adı sorulduysa adını söyler (`npc_dodge`). "DM'nin yanıtı doğrulanamadı" satırı bu durumda çıkmaz; not yine "Yerel DM yedeği" der.
-- Kişinin yalanı ve ele veren hareketi bir kez duyulunca DM notundan çıkar. Aynen yinelenen cümle bir kez yeniden sorulur, sonra kesilir (`echoed`, `without_echo`).
+- Kişinin yalanı ve ele veren hareketi modele yalnız oyuncu o konuya değince gider, bir kez duyulunca çıkar. Aynen ya da neredeyse aynen yinelenen cümle bir kez yeniden sorulur, sonra kesilir (`echoed`, `without_echo`).
+- İkinci ölçüm (40 söz): doğrulamaya takılan cevapsız söz 3'ten 0'a indi; sekiz söz sağlayıcı hatasıyla cevapsız kaldı.
 - "Neredeyim" masa dışı sayılsa da cevapta yerin adı geçer.
-- `tools/npc_scene_eval.py` tezgâh kaydını işler ve her sözün ret nedenini yazar. Test: `test_npc_answers.py`.
+- `tools/npc_scene_eval.py` tezgâh kaydını işler ve her sözün ret nedenini, sağlayıcı hatasının kodunu yazar. Test: `test_npc_answers.py`.
 
 ## 2026-12-22 · Her campaign dünyanın başka köşesinde açılır, kayıtlı dünyalar listelenir
 

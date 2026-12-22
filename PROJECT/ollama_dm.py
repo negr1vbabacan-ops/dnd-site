@@ -60,6 +60,7 @@ from npc_profiles import (
     extra_note,
     name_note,
     speaker_note,
+    touches_worry,
 )
 from openings import DEFAULT_OPENING, ENEMY_ID, load_openings, opening_for, opening_id, person_name
 from player_intent import (
@@ -440,7 +441,16 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             decision = _decide(turn, None)
         except _Retry as again:
             # Bir kez daha sor; yalnız ilk çağrı kısa sürdüyse (oyuncu 45 sn'den fazla bekletilmez).
-            decision = _decide(turn, again.note, last=True)
+            try:
+                decision = _decide(turn, again.note, last=True)
+            except InvalidDMResponse:
+                raise
+            except ModelUnavailable:
+                # Sağlayıcı ikinci çağrıda düştü: seslenilen kişi yine de susmaz.
+                dodge = npc_dodge(turn, turn.entities(similar_name_fixture=similar_name_fixture))
+                if not dodge:
+                    raise
+                return replace(Decision(dodge), fallback=True)
         return _audited(turn, decision)
 
     def _audited(turn: TurnContext, decision: Decision) -> Decision:
@@ -664,7 +674,13 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                         ),
                     }
         if turn.npc_context:
-            context["npc_context"] = turn.npc_context
+            context["npc_context"] = {
+                **turn.npc_context,
+                "profiles": {  # yalan ve iz yalnız gerektiğinde, speaker_note içinde gider
+                    npc: {key: value for key, value in card.items() if key not in {"cover", "tell"}}
+                    for npc, card in turn.npc_context["profiles"].items()
+                },
+            }
             context["npc_direction"] = (
                 "İlk tepkiyi muhatabın hedefi, bildiği ve bu oyuncuyla yaşadığı olaydan çıkar. Her geçmiş yalnız sahibine ait. "
                 "İlişki bir kararın nedenini değiştirir, koşulsuz itaat yaratmaz. Geçmişi açıklamak yerine "
@@ -683,6 +699,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                         speaker,
                         with_habit=addressed % 2 == 0,
                         mood=turn.npc_context.get("moods", {}).get(intent.target_id),
+                        asked=touches_worry(speaker, turn.action),
                         heard=[line for who, line in turn.recent_dialogue if who == "dm"]
                         + turn.npc_context.get("said_before", {}).get(intent.target_id, []),
                     )
@@ -1170,40 +1187,54 @@ def npc_dodge(turn, entities) -> str | None:
     return next((line for line in options if words(line) not in said), options[0])
 
 
-def _spoken(text) -> list[str]:
-    """Tırnak içindeki cümleler, sırayla. Üç sözcükten kısa olanlar (selam, onay, huy sözü) sayılmaz."""
-    lines = (next(group for group in quote.groups() if group is not None) for quote in QUOTE.finditer(text or ""))
-    return [
-        words(part) for line in lines for part in re.split(r"(?<=[.!?…;])\s+", line) if len(words(part).split()) > 3
-    ]
+def _clauses(line) -> list[str]:
+    return re.split(r"(?<=[.!?…;])\s+", line)
 
 
-def _old_lines(turn) -> set[str]:
-    old = {line for who, text in turn.recent_dialogue if who == "dm" for line in _spoken(text)}
-    for lines in ((turn.npc_context or {}).get("said_before") or {}).values():
-        old |= {words(part) for line in lines for part in re.split(r"(?<=[.!?…;])\s+", line)}
-    return old
+def _key(clause) -> frozenset[str]:
+    """Cümlenin anlam taşıyan sözcük kökleri; dörtten azsa (selam, onay, huy sözü) yineleme sayılmaz."""
+    found = frozenset(word[:5] for word in words(clause).split() if len(word) > 3)
+    return found if len(found) > 3 else frozenset()
+
+
+def _same(key, others) -> bool:
+    """Cümle neredeyse aynı mı? Kök kümelerinin küçüğü dörtte üç oranında ötekinin içinde."""
+    return bool(key) and any(4 * len(key & other) >= 3 * min(len(key), len(other)) for other in others if other)
+
+
+def _quoted(text) -> list[str]:
+    return [next(group for group in quote.groups() if group is not None) for quote in QUOTE.finditer(text or "")]
+
+
+def _old_keys(turn) -> list[frozenset[str]]:
+    lines = [line for who, text in turn.recent_dialogue if who == "dm" for line in _quoted(text)]
+    for said in ((turn.npc_context or {}).get("said_before") or {}).values():
+        lines += said
+    return [_key(clause) for line in lines for clause in _clauses(line)]
 
 
 def echoed(text, turn) -> bool:
-    """Kişi eski bir cümlesini ya da bu yanıttaki bir cümleyi aynen yineliyor mu?"""
-    lines = _spoken(text)
-    return len(lines) != len(set(lines)) or bool(set(lines) & _old_lines(turn))
+    """Kişi eski bir cümlesini ya da bu yanıttaki bir cümleyi neredeyse aynen yineliyor mu?"""
+    seen = _old_keys(turn)
+    for line in _quoted(text):
+        for clause in _clauses(line):
+            if _same(_key(clause), seen):
+                return True
+            seen.append(_key(clause))
+    return False
 
 
 def without_echo(text, turn) -> str:
     """İkinci yanıttan yinelenen cümleleri atar; geriye söz kalmıyorsa metin olduğu gibi kalır."""
-    seen = _old_lines(turn)
+    seen = _old_keys(turn)
 
     def trim(quote):
-        line = next(group for group in quote.groups() if group is not None)
         kept = []
-        for part in re.split(r"(?<=[.!?…;])\s+", line):
-            plain = words(part)
-            if len(plain.split()) > 3 and plain in seen:
+        for clause in _clauses(next(group for group in quote.groups() if group is not None)):
+            if _same(_key(clause), seen):
                 continue
-            seen.add(plain)
-            kept.append(part)
+            seen.append(_key(clause))
+            kept.append(clause)
         return f'"{" ".join(kept)}"' if kept else ""
 
     if not echoed(text, turn):

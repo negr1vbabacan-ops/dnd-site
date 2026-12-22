@@ -100,7 +100,13 @@ def play(decide, lines=LINES, pause=0.0, sleep=time.sleep, spoken=False, opening
             try:
                 text = validate_turn(turn, decide(turn)).narration
             except Exception as error:  # noqa: BLE001 - bir tur düşerse sahne sürsün
-                rows.append((line, f"[YANIT YOK: {type(error).__name__}]", time.perf_counter() - started))
+                rows.append(
+                    (
+                        line,
+                        f"[YANIT YOK: {type(error).__name__} {getattr(error, 'status', None) or error}]",
+                        time.perf_counter() - started,
+                    )
+                )
                 continue
             finally:
                 dm_audit.AUDIT_LISTENER.reset(listening)
