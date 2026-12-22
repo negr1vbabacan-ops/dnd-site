@@ -1927,6 +1927,10 @@ def create_app(
                             or roll_note
                         )
                 settle_session_clocks(request, player)
+                if decision.adventure_move and scene_id == "alley":
+                    ended, _ = store.adventure.snapshot(scene)
+                    if ended and ended.ending and not turn.adventure.ending:  # zarsız biten macera da anlatılır
+                        narrate_later(background, scene_id, scene, player, "closing", ended.ending_text)
             notify_ws({"type": "refresh", "scene_id": scene_id})
             if hasattr(request.state, "playtest"):
                 request.state.playtest.update(entry_id=entry["id"])
@@ -2304,9 +2308,18 @@ def create_app(
         story, _ = store.adventure.snapshot(scene)
         if story is None or not told:
             return
+        closing = bool(story.ending) and not closing_told(scene)
+        if closing:
+            request_key = "closing"
+            told = told if story.ending_text in told else f"{told} {story.ending_text}"
         standing = foe and f"{foe} yere düştü" not in told
         said = f"{foe} ile dövüşteki hamlemin sonucu." if standing else "Hamlemin sonucu."
-        background.add_task(narrate_result, scene_id, scene, player, request_key, said, resolved_action=told)
+        background.add_task(
+            narrate_result, scene_id, scene, player, request_key, said, resolved_action=told, closing=closing
+        )
+
+    def closing_told(scene):
+        return any(store.has_table_reply(scene, f"internal-rules:narrate:{seat}:closing") for seat in roster)
 
     def narrate_result(scene_id, scene, player, request_key, said, check=None, **resolved) -> bool:
         """DM sonucu anlattıysa (ya da daha önce anlatmışsa) True."""

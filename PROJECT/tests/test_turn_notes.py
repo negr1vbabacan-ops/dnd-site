@@ -345,3 +345,25 @@ def test_the_rescued_person_can_be_talked_to():
         adventure=StoryState(open_route=True, ending="rescued", ending_text="Yolcu güvende."),
     )
     assert "ilaç kuru" in decision.narration and "güvende" in seen[0]["mahsur_kisi"]
+
+
+def test_wrapping_someone_in_a_blanket_is_not_a_rescue_roll():
+    reply = {"narration": "Taşın altından boğuk bir öksürük geliyor.", "intent": "action"}
+    reply |= {"adventure_move": "extract", "adventure_risk": "risky"}
+    decision, _ = play("Onu ateşin yanına oturtup battaniyemi veriyorum.", reply, adventure=StoryState(open_route=True))
+    assert decision.adventure_move is None
+
+
+def test_a_failed_try_makes_the_next_one_easier_and_sounds_different(tmp_path):
+    store = GameStore(tmp_path / "g.sqlite", roll_d20=lambda: 1)
+    create_app(store, {"onur": "a", "guest": "b"}, adventure=True)
+    scene, dcs = scene_for("alley"), []
+    for number in range(3):
+        note = store.post_table_message(scene, "onur", str(number), "Bir yol açıyorum.")
+        store.record_dm_decision(
+            scene, "onur", note["id"], f"Taş {number} oynuyor.", None, ("open_route", "risky", False)
+        )
+        dcs.append(store.adventure.resolve(scene, "onur", str(number), note["id"])["roll"]["dc"])
+    assert dcs == [12, 10, 8]
+    said = [m["text"] for m in store.table_messages(scene, "onur") if m["author"] == "dm"][1:]
+    assert len(said) == len(set(said))

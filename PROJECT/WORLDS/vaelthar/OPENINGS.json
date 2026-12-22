@@ -34,7 +34,7 @@
       "signal": "Yardım çağrısı yağmurun içinde kayboluyor. Yüksek yoldan karşılık gelmiyor.",
       "open_route": "Yerinden oynayan taşlar bu denemede güvenli bir yol bırakmıyor.",
       "secure": "Islak taş dayanağın tutmasına izin vermiyor. Güvenliğe kavuşmak için başka bir yol gerek.",
-      "extract": "Yolcu ilk denemede geçemiyor ve yüksek çıkıntıya geri tutunuyor."
+      "extract": "Yolcu bu denemede geçemiyor ve yüksek çıkıntıya geri tutunuyor."
     },
     "pressure": [
       "Su alt basamakları örttü.",
@@ -258,7 +258,7 @@
       "signal": "Çağrı buzun çatırtısında kayboluyor. Kayalık yoldan karşılık gelmiyor.",
       "open_route": "Buz tutmuş tahta kayıyor. Bu denemede haberciye giden bir yol kalmıyor.",
       "secure": "Donmuş direk düğümü tutmuyor. Yükü taşıtmak için başka bir yol gerek.",
-      "extract": "Haberci ilk denemede geçemiyor ve dönen levhanın ortasına geri çekiliyor."
+      "extract": "Haberci bu denemede geçemiyor ve dönen levhanın ortasına geri çekiliyor."
     },
     "pressure": [
       "İlk buz levhaları iskelenin ayaklarına dayandı.",
@@ -615,7 +615,7 @@
       "signal": "Çağrı sisin içinde boğuluyor. Yamaçtan karşılık gelmiyor.",
       "open_route": "Çürük kabuk ufalanıp oyuğu dolduruyor. Bu denemede güvenli bir yol kalmıyor.",
       "secure": "Dayanak yosunun üstünde kayıyor. Kökleri tutmak için başka bir yol gerek.",
-      "extract": "Çırak ilk denemede geçemiyor ve içerideki oyuğa geri çekiliyor."
+      "extract": "Çırak bu denemede geçemiyor ve içerideki oyuğa geri çekiliyor."
     },
     "pressure": [
       "Kökler kapının alt yarısını kapattı.",
@@ -972,7 +972,7 @@
       "signal": "Gongun sesi merceğin çınlamasına karışıyor. Alt terastan karşılık gelmiyor.",
       "open_route": "Kızmış kapı menteşesinde sıkışıyor. Bu denemede güvenli bir yol kalmıyor.",
       "secure": "Siper ısıdan eğiliyor. Işığı kesmek için başka bir yol gerek.",
-      "extract": "Kâtip ilk denemede geçemiyor ve iç odanın serin köşesine geri çekiliyor."
+      "extract": "Kâtip bu denemede geçemiyor ve iç odanın serin köşesine geri çekiliyor."
     },
     "pressure": [
       "Işık ilk rafın gölgesine ulaştı.",
@@ -1330,7 +1330,7 @@
       "signal": "Çan sesi kalabalığın bağırışında kayboluyor. Yukarı setten karşılık gelmiyor.",
       "open_route": "Izgara sıcaktan genleşip yuvasına sıkışıyor. Bu denemede güvenli bir yol kalmıyor.",
       "secure": "Tahta ısıdan yumuşayıp yükü bırakıyor. Dayanak için başka bir yol gerek.",
-      "extract": "Tercüman ilk denemede çıkamıyor ve ambarın dip tarafına geri çekiliyor."
+      "extract": "Tercüman bu denemede çıkamıyor ve ambarın dip tarafına geri çekiliyor."
     },
     "pressure": [
       "Ateş direkten güverteye indi.",
@@ -1688,7 +1688,7 @@
       "signal": "Levhanın sesi rüzgârda dağılıyor. Alt yoldan karşılık gelmiyor.",
       "open_route": "Moloz kayıp boşluğu dolduruyor. Bu denemede güvenli bir yol kalmıyor.",
       "secure": "Kazık külün içinde tutunmuyor. Hattı bağlamak için başka bir yol gerek.",
-      "extract": "Kılavuz ilk denemede kurtulamıyor ve taşın kuytusuna geri çekiliyor."
+      "extract": "Kılavuz bu denemede kurtulamıyor ve taşın kuytusuna geri çekiliyor."
     },
     "pressure": [
       "İlk kül dalgası eşiği örttü.",

@@ -73,6 +73,7 @@ from turn_notes import (
     calls_stranded,
     crowd,
     drop_worn,
+    frees,
     is_look_around,
     names_said,
     probes,
@@ -568,7 +569,15 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             context.pop("unnamed_addressee_scope", None)
             context["mahsur_kisi"] = stranded_note(person, rescued=turn.adventure.ending == "rescued")
         elif not private and turn.adventure is not None and not turn.adventure.ending:
-            context["mahsur_kisi_gorunusu"] = f"{person['who']}: {person['look']}. Adı oyuncuya söylenmediyse anılmaz."
+            context["mahsur_kisi_gorunusu"] = (
+                f"{person['who']}: {person['look']}. Adı oyuncuya söylenmediyse anılmaz. "
+                "Hâlâ mahsur: oyuncu onu yanındaymış gibi taşır, oturtur ya da sararsa henüz ulaşamadığını göster."
+            )
+        elif not private and turn.adventure is not None and turn.adventure.ending == "rescued":
+            context["kurtulan_kisi"] = (
+                f"{person['look']}. Kurtarıldı, yanınızda. Oyuncu ona bir şey verir ya da yaparsa önce onun tepkisi "
+                "görülür. Adı oyuncuya söylenmediyse anılmaz."
+            )
         seen = []
         if not private and intent.kind in {"question", "action", "open"} and is_look_around(turn.action):
             seen = visible_people(turn, entities, closed_npcs)
@@ -790,11 +799,16 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "ve tarzı kullan. Kişiler konuşabilir. Sayı, zar, tur veya kural sözü yazma. Oyuncuya ne yapacağını sorma. "
                 "allow_attack=false, adventure_move=none, check_skill=none."
             )
-            if turn.adventure is not None and turn.adventure.ending and not turn.combat:
-                freed = f"{person['who']} ({person['look']}) " if turn.adventure.ending == "rescued" else ""
+            if turn.adventure is not None and turn.closing:
+                who = f"{person['who']} ({person['look']}) "
+                freed = turn.adventure.ending == "rescued"
                 context["action_scope"] += (
                     " Bu hamle maceranın sonu, sahnenin en büyük anı: acele geçme, üç dört cümlede yaşat. "
-                    + (f"{freed}artık yanınızda; nefesi, hâli ve oyuncuya ilk kısa sözü duyulsun. " if freed else "")
+                    + (
+                        f"{who}artık yanınızda; nefesi, hâli ve oyuncuya ilk kısa sözü duyulsun. "
+                        if freed
+                        else f"{who}kurtarılamadı; kaybın ağırlığı duyulsun, kimse olmamış gibi davranmasın. "
+                    )
                     + "Orada olan bir kişinin tepkisi de görülsün. Yeni görev verme."
                 )
         elif turn.combat:
@@ -1172,6 +1186,8 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         ):
             # Kurtarma hamlesi maceranın kendi zarıyla çözülür; genel bir Athletics zarı hiçbir şeyi ilerletmiyordu.
             move = (step, "risky", False)
+        if move and move[0] == "extract" and not frees(turn.action):
+            move = None  # "onu ateşin yanına oturtuyorum" kişiyi dışarı çıkarmak değildir; zar açılmaz
         if move and move[0] == "secure" and not move[2]:
             # "Bütün gücümle çekiyorum" dayanak hazırlamak değildir; oyuncu çektiğini sanırken kişi yerinde kalıyordu.
             pull = rescue_step(turn.action, turn.adventure, person, body=False, recent=said_lately)

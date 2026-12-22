@@ -15,6 +15,12 @@ CHECK_ABILITIES = {"signal": "wis", "open_route": "str", "secure": "dex", "extra
 #: Onay sorusu gerektirebilen adımlar; soruların metni açılıştadır.
 CONFIRMABLE = ("signal", "open_route", "secure", "extract")
 
+#: Üst üste tutmayan denemede aynı cümle yinelenmez; yaklaşıldığı duyulur.
+AGAIN = (
+    "Yine olmuyor, ama aradaki mesafe bu kez bir kol boyu kalıyor.",
+    "Bu da tutmuyor, yine de tutunacak sağlam yer artık belli.",
+)
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS adventure_runs (
     scope TEXT PRIMARY KEY REFERENCES scenes(scope),
@@ -40,6 +46,8 @@ class StoryState:
     ending: str = ""
     ending_text: str = ""
     leaving: tuple[str, ...] = ()
+    #: Üst üste tutmayan denemeler: her biri sonrakini kolaylaştırır, kötü zar masayı kilitlemez.
+    tries: int = 0
 
     def context(self):
         return asdict(self)
@@ -194,7 +202,7 @@ class Adventure:
                 raise ValueError("Invalid d20")
             ability = CHECK_ABILITIES[pending["step"]] if risky else None
             modifier = self.modifier(db, scene, player, ability) if risky else None
-            dc = (15 if state.pressure >= 4 else 12) if risky else None
+            dc = (15 if state.pressure >= 4 else 12) - 2 * min(state.tries, 3) if risky else None
             success = not risky or check_success(die, modifier, dc)
             result = {"success": success, "action_id": action_id, "roll": die}
             if risky:
@@ -228,6 +236,9 @@ class Adventure:
     def _apply(self, db, scene, state, key, step, success, *, quiet=False):
         opening = opening_for(scene)
         previous_pressure = state.pressure
+        again = state.tries > 0
+        if step != "wait":
+            state = replace(state, tries=0 if success else state.tries + 1)
         if success and step in {"signal", "open_route", "secure"}:
             state = replace(state, **{step: True})
         if success and step in {"extract", "withdraw"}:
@@ -250,6 +261,8 @@ class Adventure:
             (json.dumps(state.context()), json.dumps(scene)),
         )
         text = "" if quiet else opening["results" if success else "failures"][step]
+        if text and again and not success:
+            text = AGAIN[state.tries % len(AGAIN)]
         if state.ending:
             text = (
                 state.ending_text

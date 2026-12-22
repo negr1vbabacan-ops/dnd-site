@@ -67,6 +67,15 @@ def stranded_note(person: dict, *, rescued=False) -> str:
 # ------------------------------------------------------------------ kurtarma adımı
 
 _RESCUE = re.compile(r"\b(?:kurtar|cikar|cek|yakala|uzan|asil|tut|sirtla|tasi|kaldir|kucakla)\w*")
+_FREE = re.compile(r"\b(?:disari|disariya|guvenli|getir|gotur|indir|al|aliyor|kurtul|gecir)\w*")
+
+
+def frees(action: str) -> bool:
+    """Söz mahsur kişiyi yerinden çıkarmaya benziyor mu? Benzemiyorsa kurtarma zarı açılmaz."""
+    phrase = words(action)
+    return bool(_RESCUE.search(phrase) or _FREE.search(phrase))
+
+
 #: Model zar istemese de kurtarma sayılan net hamle; "bir daha çekiyorum" önceki hamleyi sürdürür.
 _PULL = re.compile(r"\b(?:kurtar|cek|yakala|sirtla)\w*(?:yorum|yoruz|yom)\b")
 _AGAIN = re.compile(r"\b(?:bir daha|yeniden|tekrar|yine|bu kez|bu sefer)\b")
