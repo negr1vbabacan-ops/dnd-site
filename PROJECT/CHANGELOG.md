@@ -1,5 +1,15 @@
 # Değişiklik kaydı
 
+## 2026-12-23 · Oyun günlük Türkçeyi anlar
+
+- **Ölçüm (yazılı söz, mikrofon değil):** `tools/understanding_report.py` 263 uydurma sözde oyunun ne anladığını sayar. Ana set %57'den %100'e çıktı. Kalıplar yazılırken bakılmayan 87 sözlük kontrol setinde ilk ölçüm %41, düzeltmeden sonra %94; kalan beş yanlış da sonradan kapandı, iki set artık testtir.
+- **En büyük açık kişiye seslenmekti:** "Selma sen iyi misin", "Darius'a sordum", "hayduda para teklif ediyorum" konuşma sayılmıyordu, kişi cevap vermeyebiliyordu.
+- "Yürüdüm", "bakıcam", "açayım", "girelim" artık hamledir; soru işaretsiz sorular sorudur. "Kapıya tekme atıyorum" kimseye saldırı sayılmaz. "Saldıralım" öneridir, kavga başlatmaz.
+- Tek sözde iki hamle varsa DM ikisini de sırayla karşılar.
+- **Türkçe kalıplar tek yerde:** `PROJECT/turkish_speech.py`. Zar, eşya, esir ve bölüm kalıpları hâlâ kendi dosyalarında.
+- **Gerçek mikrofon ölçümü hazır, yapılmadı:** `PROJECT/tests/data/mikrofon_cumleleri.txt` okunur, `tools/mic_report.py` oyun kaydını yalnız okuyarak sonucu sayar.
+- Doğrulanmadı: gerçek mikrofon, gerçek DM modeli.
+
 ## 2026-12-22 · DM "anlamadım" demez, olanı hatırlar, hamleyi gösterir
 
 - **Kök neden:** oyuncunun 22.12 sabahki kaydında (`dm_turns.jsonl`) yedi sözlü hamlenin beşi iki kez aynı kurala takıldı ("no conversational evidence for NPC addressee") ve masaya "Son sözün tam anlaşılmadı" okundu. O kuralı PR 99 gevşetmişti; sonraki 147 kayıtlı hamlede cümle hiç çıkmadı. Kalan çıkışlar burada kapandı.

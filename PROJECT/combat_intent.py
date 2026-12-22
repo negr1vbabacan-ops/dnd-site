@@ -9,19 +9,22 @@ import re
 
 from player_intent import DEFAULT_TARGET, NPC_TARGETS, Entity, resolve
 from reflex import words
+from turkish_speech import other_object
 
 # Tek başına yeterli beyanlar: hedef söylenmese de sahnedeki düşmana yönelir.
 CHARGE = re.compile(
-    r"\b(?:saldiriyo(?:rum|ruz|m|z)|saldiriya geciyo(?:rum|ruz|m|z)|"
+    r"^saldir$|\b(?:saldiriyo(?:rum|ruz|m|z|rm)|saldirdim|saldir[iu]cam|saldiriya geciyo(?:rum|ruz|m|z)|"
     r"savasa gir(?:iyorum|iyoruz)|savasi baslatiyo(?:rum|ruz))\b"
 )
-_NOW = r"[iu]yo(?:rum|ruz|m|z)"
+_NOW = r"(?:[iu]yo(?:rum|ruz|m|z|rm)|[aeiu]?[dt][iu]m|[iu]cam)"
 _SWING = rf"(?:sall|savur|sapl|indir|gecir|firlat|at){_NOW}"
 # Bu fiiller ancak haydut da anılırsa saldırıdır ("kapıya vuruyorum" değildir).
 AIMED = re.compile(
-    rf"\b(?:(?:vur|oldur|yumrukl|tekmel|tokatl|bicakl|ates ed|uzerine atl|uzerine atil){_NOW}|"
+    rf"\b(?:(?:vur|oldur|yumrukl|tekmel|tokatl|bicakl|ates ed|(?:uzerine|ustune) at(?:il|l)|yere (?:dusur|devir|ser|yik)|"
+    rf"bir? tane (?:\w+ )?(?:cak|patlat|gecir|yapistir)){_NOW}|"
     r"(?:ok|kilic|hancer|bicag|bicak|balta|mizrag|mizrak|gurz|topuz|yumru|tekme|tokat|samar|fire bolt)\w*"
-    rf"(?: \w+)? (?:{_SWING}))\b"
+    rf"(?: \w+)? (?:{_SWING})|(?:kilic|hancer|bicag|bicak|balta|mizrag|mizrak|gurz|topuz)\w* (?:\w+ ){{1,2}}"
+    rf"(?:kafa|yuz|surat|karn|gogs|bogaz|kol|baca|omz|sirt|boyn)\w* (?:sapl|indir|gecir|savur){_NOW})\b"
 )
 # Şimdi olmayan, koşullu, şaka, aktarma ya da rol yapma sözleri.
 NOT_NOW = re.compile(
@@ -45,15 +48,6 @@ SPARE = re.compile(
     r"canli (?:\w+ )?(?:ele|yakal)\w*)\b"
 )
 JOINED = re.compile(r"\b(?:ve|veya|ya da|yada|yahut|hem)\b")
-# Hedefsiz saldırıda fiilden önceki yönelme hâli başka bir hedefi gösterir ("yemeğe saldırıyorum").
-OPEN_TARGET = {
-    "ona", "onlara", "suna", "buna", "adama", "herife", "alcaga", "serefsize", "dusmana", "dusmanlara",
-    "rakibe", "rakibime", "karsimdakine", "uzerine", "ustune", "hepsine",
-    "yine", "gene", "hala", "daha", "once", "birlikte", "beraberce", "aniden", "derhal", "hemen", "ileriye",
-}  # fmt: skip
-BODY = re.compile(
-    r"^(?:kafa|yuz|surat|karn|gogs|gogus|kolu|baca|bacag|omz|boyn|sirt|cene|dizi|eli|bogaz|burn|ense|govde|bileg|sakag|agz|goz)"
-)
 # Düşman olmayan birine saldırı: ad doğrudan fiilin hedefi olmalı, araya yalnız "nasıl" sözleri girebilir.
 _HOW = (
     r"(?:(?:hemen|aniden|birden|derhal|yine|tekrar|sert|sertce|dogru|kosup|atilip|"
@@ -80,17 +74,6 @@ def _positions(phrase: str, entity: Entity) -> list[int]:
             rf"\b{re.escape(words(name))}(?:lar|ler)?(?:ya|ye|yu|yi|a|e|u|i|in|un|nin|nun|dan|den)?\b", phrase
         )
     ]
-
-
-def _other_object(phrase: str, verb: int) -> bool:
-    """Fiilden hemen önceki yönelme hâlli sözcük düşmanı göstermiyor mu?"""
-    before = phrase[:verb].split()
-    if not before:
-        return False
-    word = before[-1]
-    if word in OPEN_TARGET or BODY.match(word) or re.search(r"(?:la|le|ca|ce)$", word):
-        return False
-    return word.endswith(("a", "e"))
 
 
 def _attacks_person(phrase: str, entity: Entity) -> bool:
@@ -163,7 +146,7 @@ def combat_order(raw: str, entities: tuple[Entity, ...], foe: str) -> str | None
         aimed = fight_target(raw, entities) == foe or intent.attack and intent.target_id == foe
     else:
         verb = CHARGE.search(phrase) or AIMED.search(phrase) or SWING.search(phrase) or KILL.search(phrase)
-        aimed = intent.attack or bool(verb) and not _other_object(phrase, verb.start())
+        aimed = intent.attack or bool(verb) and not other_object(phrase, verb.start())
     return attack_kind(raw) if aimed else None
 
 
@@ -182,7 +165,7 @@ def _attacks_foe(phrase: str, entities: tuple[Entity, ...]) -> bool:
     if foe is None:
         return False
     charge = CHARGE.search(phrase)
-    verb = charge or AIMED.search(phrase)
+    verb = charge or AIMED.search(phrase) or KILL.search(phrase)
     if not verb:
         return False
     people = [
@@ -192,7 +175,7 @@ def _attacks_foe(phrase: str, entities: tuple[Entity, ...]) -> bool:
         for position in _positions(phrase, entity)
     ]
     if not people:
-        return bool(charge) and not _other_object(phrase, verb.start())
+        return bool(charge) and not other_object(phrase, verb.start())
     # "Selma'yı korumak için hayduda saldırıyorum": hedef, fiile en yakın kişidir.
     before = sorted(item for item in people if item[0] < verb.start())
     position, target = before[-1] if before else min(people)
@@ -203,4 +186,4 @@ def _attacks_foe(phrase: str, entities: tuple[Entity, ...]) -> bool:
         return False  # "Selma'ya ve hayduda": kimin hedef olduğu belli değil
     last = phrase[: verb.start()].split()[-1:]
     named = last and any(start == phrase[: verb.start()].rstrip().rfind(last[0]) for start, _ in before)
-    return bool(named) or not _other_object(phrase, verb.start())
+    return bool(named) or not other_object(phrase, verb.start())
