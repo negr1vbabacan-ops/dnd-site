@@ -99,13 +99,32 @@ def rescue_step(action: str, story, person: dict, *, body=True, recent=()) -> st
     again = _AGAIN.search(phrase) and any(
         re.search(known, line) and _RESCUE.search(line) for line in map(words, recent)
     )
-    if not body and not (_PULL.search(phrase) and (again or re.search(known, phrase))):
+    out = reaching and re.search(r"\bdisari\w*", phrase)  # "onu dışarı çekiyorum"
+    if not body and not (_PULL.search(phrase) and (again or out or re.search(known, phrase))):
         return None
     if (reaching or again) and _RESCUE.search(phrase):
         return "extract" if story.open_route else "open_route"
     if _PATH.search(phrase) and not story.open_route:
         return "open_route"
     return None
+
+
+_GONE = re.compile(r"\b(?:iceri\w*|geride|orada)\b(?: \w+){0,4} kimse\w* (?:yok|kalma\w*)|\bgeride kalan kimse")
+_SAVED = re.compile(
+    r"\bdisari (?:cekiyor|cikariyor|cikiyor|cekti|cikardi|cikti|aliyor|aldi)\b|"
+    r"\bkurtul(?:du|uyor|mus)\b|\bkurtar(?:di|ildi|iyor|mis)\b"
+)
+
+
+def false_ending(text: str) -> list[str]:
+    """Kişi hâlâ mahsurken onu çıkarılmış ya da yok olmuş anlatan cümleler."""
+    parts = re.split(r"(?<=[.!?…])\s+", text)
+    return [part for part in parts if _GONE.search(words(part)) or _SAVED.search(words(part))]
+
+
+def without_echo(text: str) -> str:
+    """ "Sandığımı alamazsın, sandığımı alamazsın." : aynı söz tek nefeste iki kez söylenmez."""
+    return re.sub(r"([^\"“”.,;:!?…]{12,})[.,;:!?…]+ \1(?=[\"”.,;!?…])", r"\1", text, flags=re.IGNORECASE)
 
 
 _STRIKE = re.compile(r"\b(?:vur|saldir|tekmele|yumrukla|bicakla|sapla)\w*(?:yorum|yoruz|yom)\b")

@@ -73,6 +73,7 @@ from turn_notes import (
     calls_stranded,
     crowd,
     drop_worn,
+    false_ending,
     frees,
     is_look_around,
     names_said,
@@ -83,6 +84,7 @@ from turn_notes import (
     stranded_note,
     strikes_the_fallen,
     visible_people,
+    without_echo,
     worn_quote,
 )
 from v4_turn import PROMPT, committed
@@ -571,7 +573,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         elif not private and turn.adventure is not None and not turn.adventure.ending:
             context["mahsur_kisi_gorunusu"] = (
                 f"{person['who']}: {person['look']}. Adı oyuncuya söylenmediyse anılmaz. "
-                "Hâlâ mahsur: oyuncu onu yanındaymış gibi taşır, oturtur ya da sararsa henüz ulaşamadığını göster."
+                "Hâlâ içeride ve yaşıyor; kimse onu çıkarmadı, kimse çıkarmasın. Oyuncu onu yanındaymış gibi taşır, oturtur ya da sararsa henüz ulaşamadığını göster."
             )
         elif not private and turn.adventure is not None and turn.adventure.ending == "rescued":
             context["kurtulan_kisi"] = (
@@ -1104,7 +1106,18 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                     f"Bu söz daha önce söylendi: '{worn}'. Aynı cümleyi ve kalıbı kullanma; konuşan kişi oyuncunun "
                     "son sözüne özgü, yeni bir şey söylesin."
                 )
-            text = drop_worn(text, history)
+            text = without_echo(drop_worn(text, history))
+            untrue = false_ending(text) if turn.adventure is not None and not turn.adventure.ending else []
+            if untrue and retry is None:
+                dm_audit.emit({"stage": "repeat", "kinds": ["false_ending"]})
+                raise _Retry(
+                    f"{person['who']} hâlâ içeride ve yaşıyor; kimse çıkarmadı. Kurtulmuş, çıkarılmış ya da yok olmuş "
+                    "gibi anlatma; yalnız oyuncunun bu hamlesinin görünen karşılığını yaz."
+                )
+            for part in untrue:
+                text = text.replace(part, "").strip()
+            if untrue and not text:
+                text = opening_for(turn.scene)["idle"]
         if seen and asks_who(turn.action) and names_said(text, seen) < min(2, len(seen)):
             # İkinci model çağrısı oyuncuyu bekletir; eksik kişiler kayıttan tek cümleyle tamamlanır.
             text = f"{crowd(seen)} {text}"
@@ -1125,6 +1138,10 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 record = known[0] if known else place[0]
                 lead = f"{record['ad']}:" if known else f"Burası {record['ad']}."
                 text = f"{lead} {record['ozet']}"
+        if retry is None and trapped and re.search(r"\bad(?:in|iniz) ne\b", words(turn.action)):
+            if words(person["name"]) not in words(text):
+                dm_audit.emit({"stage": "silent", "kinds": ["no_name"]})
+                raise _Retry(f"Oyuncu adını sordu. {person['who']} tırnak içinde adını söylesin: {person['name']}.")
         if retry is None and npc_asked and not QUOTE.search(text):
             # Soruya yalnız jest geldi. Bir kez daha sorulur; ikinci yanıt da sözsüzse NPC susmuş sayılır.
             dm_audit.emit({"stage": "silent", "kinds": ["npc_silent"]})
@@ -1162,7 +1179,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                     text = opening_for(turn.scene)["confirm"][step]
         check = None
         wanted = output.get("check_skill")
-        said_lately = [line for author, line in turn.recent_dialogue[-6:] if author == turn.player]
+        said_lately = [line for author, line in turn.recent_dialogue if author == turn.player]
         if wanted in CHECK_KEYS and dm_style.implausible_check(turn.action, wanted):
             wanted = None  # 'şamar attım' için çeviklik zarı: anlamsız, zar açılmaz
         if (
@@ -1188,7 +1205,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             move = (step, "risky", False)
         if move and move[0] == "extract" and not frees(turn.action):
             move = None  # "onu ateşin yanına oturtuyorum" kişiyi dışarı çıkarmak değildir; zar açılmaz
-        if move and move[0] == "secure" and not move[2]:
+        if move and move[0] in {"secure", "open_route"} and not move[2]:
             # "Bütün gücümle çekiyorum" dayanak hazırlamak değildir; oyuncu çektiğini sanırken kişi yerinde kalıyordu.
             pull = rescue_step(turn.action, turn.adventure, person, body=False, recent=said_lately)
             move = (pull, move[1], False) if pull else move

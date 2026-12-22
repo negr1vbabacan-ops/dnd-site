@@ -367,3 +367,51 @@ def test_a_failed_try_makes_the_next_one_easier_and_sounds_different(tmp_path):
     assert dcs == [12, 10, 8]
     said = [m["text"] for m in store.table_messages(scene, "onur") if m["author"] == "dm"][1:]
     assert len(said) == len(set(said))
+
+
+@pytest.mark.parametrize(
+    "text, untrue",
+    [
+        ("Koyu dumanda kolların boşluğa düşer; geride kalan kimse yok.", True),
+        ("Daralan geçit içeride kimsenin kalmadığını gösterir.", True),
+        ("Cadoch oyuğa uzanıp çırağın kolunu dikkatle dışarı çekiyor.", True),
+        ("Halat gerilirken içerideki ses kesilmiyor.", False),
+        ("Kapıda kimse yok, yalnız yağmur var.", False),
+        ("Onu dışarı çekmek için iki kişi gerek.", False),
+    ],
+)
+def test_nobody_is_told_saved_or_gone_while_still_inside(text, untrue):
+    from turn_notes import false_ending
+
+    assert bool(false_ending(text)) is untrue
+
+
+def test_a_false_rescue_is_asked_again_then_cut():
+    lie = "Halat geriliyor, taşlar oynuyor. Cadoch yolcunun kolunu dışarı çekiyor."
+    decision, seen = play("Kapıya omuz veriyorum.", lie, lie, intent="action", adventure=StoryState(open_route=True))
+    assert len(seen) == 2 and decision.narration == "Halat geriliyor, taşlar oynuyor."
+
+
+def test_pulling_after_the_route_is_open_is_never_dropped():
+    reply = {"narration": "Halat avucunu yakarak kayıyor.", "intent": "action", "adventure_move": "open_route"}
+    reply["adventure_risk"] = "risky"
+    for line in ("Tekrar uzanıp onu dışarı çekiyorum!", "Yolcuyu bütün gücümle çekiyorum!"):
+        decision, _ = play(line, reply, adventure=StoryState(open_route=True))
+        assert decision.adventure_move == ("extract", "risky", False)
+
+
+def test_the_same_words_are_not_said_twice_in_one_breath():
+    from turn_notes import without_echo
+
+    said = '"Sandığımı benden alamazsın, sandığımı benden alamazsın."'
+    assert without_echo(said) == '"Sandığımı benden alamazsın."'
+
+
+def test_the_stranded_person_gives_a_name_when_asked():
+    decision, seen = play(
+        "Yolcuya sesleniyorum: Adın ne?",
+        'Aşağıdan ince bir ses geliyor. "Taşlar oynadıkça bağırıyorum!"',
+        'Aşağıdan ince bir ses geliyor. "Edda! Adım Edda!"',
+        adventure=StoryState(),
+    )
+    assert "Edda" in decision.narration and len(seen) == 2
