@@ -16,6 +16,6 @@ Mevcut görevi `AGENTS.md` kurallarına göre kapat:
 4. Yedek: Windows'taysan kökten `python -B tools/backup.py` çalıştır ve doğrula; Linux/bulut
    oturumundaysan çalıştırma, raporda belirt.
 5. Değişiklik `feat/kamikaze-v10`'a PR olarak gider; `main`'e push/merge yok.
-6. Kısa Türkçe rapor: ne değişti, test sonuçları, doğrulanmayanlar. Sonraki görevi başlatma.
+6. Kısa Türkçe rapor: ne değişti, test sonuçları, doğrulanmayanlar. Sıradaki iş belliyse sormadan devam et.
 
 $ARGUMENTS
