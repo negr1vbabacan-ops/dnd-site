@@ -212,3 +212,27 @@ def test_live_play_tool_plays_a_whole_table(tmp_path, monkeypatch):
     live_play.play_script(table, ["# yorum", "Selma, neredeyiz?"])
     assert any("Dere yükseliyor" in line for line in lines.out)
     assert (tmp_path / "oyun" / "oyun.jsonl").read_text(encoding="utf-8").count("\n") == 1
+
+
+def test_another_opening_shows_its_own_people(tmp_path, monkeypatch):
+    from openings import load_openings
+
+    assert set(load_stranded()) == set(load_openings())
+    monkeypatch.syspath_prepend(str(__import__("pathlib").Path(__file__).resolve().parents[2] / "tools"))
+    monkeypatch.setenv("VAELTHAR_OPENING", "buz-iskelesi")
+    import live_play
+
+    seen = []
+
+    def chat(payload):
+        seen.append(json.loads(payload["messages"][1]["content"]))
+        reply = {"narration": "Buz çatırdıyor.", "intent": "question", "target_id": None, "allow_attack": False}
+        return {"message": {"content": json.dumps(reply, ensure_ascii=False)}}
+
+    out = []
+    table = live_play.Table(tmp_path / "oyun", chat, "x", out=out.append, sleep=lambda _: None)
+    table.start()
+    live_play.play_script(table, ["Burada kimler var?", "Haberciye sesleniyorum: Adın ne?"])
+    assert {"Ingrun", "Halvard", "Baldomar"} <= {person["kim"] for person in seen[0]["gorunen_kisiler"]}
+    assert any("Ingrun" in line and "Baldomar" in line for line in out), out
+    assert "Sverre" in seen[-1]["mahsur_kisi"]

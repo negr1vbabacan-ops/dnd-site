@@ -9,11 +9,10 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
+from openings import opening_id
 from player_intent import DEFAULT_TARGET, NPC_TARGETS
 from reflex import words
 from voice_output import QUOTE
-
-DEFAULT_OPENING = "karanlik-gecit"
 
 
 @lru_cache(maxsize=1)
@@ -27,7 +26,7 @@ def load_stranded() -> dict[str, dict]:
 
 def stranded_for(scene) -> dict:
     """Bu açılışta mahsur kalan kişi; tanınmayan oturum Karanlık Geçit sayılır."""
-    return load_stranded().get(scene.session_id) or load_stranded()[DEFAULT_OPENING]
+    return load_stranded()[opening_id(scene)]
 
 
 _INSIDE = r"(?:iceri|icerde|ordaki|oradaki|asagidaki)\w*"
