@@ -435,15 +435,8 @@ dd { margin: 0; font-family: var(--font-mono); font-size: 11px; }
   font: 500 10px/14px var(--font-mono); color: var(--on-surface-variant);
   max-width: 26rem; overflow-wrap: anywhere;
 }
-#voice-choice { min-height: 2.1rem; font-size: 12px; }
-#voice-choice-status { margin-top: 6px; font-size: 11px; line-height: 15px; color: var(--secondary); }
-#voice-choice-status:empty { display: none; }
-.npc-voice-list { display: grid; gap: 6px; }
-.npc-voice-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 8px; align-items: center; font-size: 12px; }
-.npc-voice-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.npc-voice-row select { min-height: 2.1rem; font-size: 12px; }
-#npc-voice-status { margin-top: 6px; font-size: 11px; line-height: 15px; color: var(--secondary); }
-#npc-voice-status:empty { display: none; }
+.voice-note, #voice-status { margin: 6px 0 0; font-size: 12px; line-height: 16px; color: var(--secondary); }
+#voice-status:empty { display: none; }
 .voice-dock details[open] > .panel-content {
   position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 25;
   width: min(34rem, calc(100vw - 2 * var(--edge))); max-height: min(54dvh, 30rem); overflow: auto;
@@ -1382,7 +1375,6 @@ body.dm-thinking .narration-body::after { content: "DM düşünüyor…"; displa
 .bargein-test { display: grid; gap: .35rem; margin-block: .5rem; }
 .bargein-test output { font: 500 .8rem/1.3 var(--font-label); opacity: .8; }
 .bargein-test p { margin: 0; font-size: .85rem; }
-#npc-voice-title { margin: 10px 0 6px; font-size: 12px; }
 
 /* ======================================================================
    Epik anlatı metni (room-prose.js): kitap ritmi, ölçülü satır uzunluğu,

@@ -1,30 +1,36 @@
 {
   "dm": {
+    "gemini_voice": "Charon",
     "fish_voice": "https://api.fish.audio/model/256661d57dac41e49d2e2e584f0532b4",
     "delivery": {"rate": -4, "pitch": -4, "direction": "calm, mature narrator"},
     "design": "Tok ve karizmatik, olgun bir anlatıcı. Günlük İstanbul Türkçesi, berrak ünsüzler, konuşma dili, kısa düşünme durakları. Tehlikede sakin ve net, hayranlıkta sıcak, gizemde yavaş ve alçak sesli."
   },
   "human": {
+    "gemini_voice": "Achird",
     "fish_voice": "https://api.fish.audio/model/8257f4d6d6334d9bb1603bfcd815e707",
     "delivery": {"rate": 0, "pitch": 0, "direction": "conversational"},
     "design": "Yetişkin insan. Gündelik Türkçe, dengeli akış ve açık telaffuz."
   },
   "goblin": {
+    "gemini_voice": "Puck",
     "fish_voice": "https://api.fish.audio/model/bebebe57128a4a9b956ad00be07c8f7a",
     "delivery": {"rate": 14, "pitch": 5, "direction": "young adult, quick and wary"},
     "design": "Genç yetişkin izci. Hızlı fakat anlaşılır, kısa ve ihtiyatlı söz öbekleri, ani kesilen nefes."
   },
   "golem": {
+    "gemini_voice": "Schedar",
     "fish_voice": "https://api.fish.audio/model/ca5f4f4492b041c7814d5cc93f314f11",
     "delivery": {"rate": -19, "pitch": -18, "direction": "ageless, slow and weighty"},
     "design": "Yaşsız taş bekçi. Kısa, ayrı ayrı ağırlık verdiği sözcükler, uzun duraklar ve düz dayanıklı bir tını."
   },
   "elf": {
+    "gemini_voice": "Erinome",
     "fish_voice": "https://api.fish.audio/model/cbf6149e0ebd409bb021c05e68e4f089",
     "delivery": {"rate": -5, "pitch": 8, "direction": "mature, measured and composed"},
     "design": "Olgun ve dikkatli. Akıcı geçişler, sabırlı ritim, sakin merak."
   },
   "other": {
+    "gemini_voice": "Umbriel",
     "fish_voice": "https://api.fish.audio/model/bebebe57128a4a9b956ad00be07c8f7a",
     "delivery": {"rate": 0, "pitch": 0, "direction": "conversational"},
     "design": "Kökeni sahnede belirsiz konuşmacı. Açık telaffuz ve doğal ritim."
