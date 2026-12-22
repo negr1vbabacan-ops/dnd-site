@@ -24,7 +24,7 @@
     button.type = "submit";
     button.dataset.world = world.id;
     const art = element("img", undefined, "world-art");
-    art.src = "/art/scene-" + world.art + ".jpg";
+    art.src = "/art/scene-" + world.art + ".jpg?w=640";
     art.alt = "";
     art.loading = "lazy";
     const text = element("span", undefined, "world-text");

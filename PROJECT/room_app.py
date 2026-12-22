@@ -16,6 +16,7 @@ from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
 from functools import partial
+from hashlib import sha256
 from ipaddress import IPv4Address, IPv4Network
 from math import ceil
 from pathlib import Path
@@ -27,6 +28,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 import downtime as downtime_rules
 import player_data
 import srd_reference
+import web_assets
 import worlds
 from combat_intent import attack_kind, combat_order, fight_target, heard_once
 from dm_turn import (
@@ -43,9 +45,9 @@ from dm_turn_log import DEFAULT_PATH as DM_TURN_LOG_PATH
 from dm_turn_log import METRICS_SINK, TurnLog, record_turns
 from eval_adapter import check_player_text
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fish_voice import FishVoice, load_fish_env
 from gemini_voice import GeminiVoice
 from lobby import Lobby
@@ -147,6 +149,11 @@ def build_info() -> dict:
         "branch": git("rev-parse", "--abbrev-ref", "HEAD") or "?",
         "commit": git("rev-parse", "--short", "HEAD") or "?",
     }
+
+
+def room_page() -> str:
+    """Oyun sayfası; prova başlatıcısı buraya kendi ölçüm betiğini ekler."""
+    return web_assets.versioned((ROOT / "room.html").read_text(encoding="utf-8-sig"))
 
 
 #: Oyuncuya açık vitrin: statik site + wiki (yalnız `gorunurluk: player` sayfaların üretilmiş HTML'i).
@@ -495,6 +502,8 @@ def create_app(
             )
 
         app.add_middleware(RoomDispatch, rooms=rooms, factory=local_table)
+    if room_scope is None:  # masalar bu uygulamanın içinden servis edilir; iki kez sıkıştırılmaz
+        app.add_middleware(web_assets.TextGZip)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=[lan_ip] if lan_ip else ["127.0.0.1", "localhost"])
 
     @app.middleware("http")
@@ -503,13 +512,7 @@ def create_app(
         if ws_loop is None:
             ws_loop = get_running_loop()
         response = await call_next(request)
-        if request.url.path.startswith("/api/") or request.url.path in {
-            "/",
-            "/room.js",
-            "/room-mic.js",
-            "/room-voice.js",
-            "/room.css",
-        }:
+        if request.url.path.startswith("/api/") or request.url.path == "/":
             response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         if request.url.path == "/dunya" or request.url.path.startswith("/dunya/"):
@@ -717,8 +720,8 @@ def create_app(
     def index(request: Request):
         host = request.headers.get("host", "")
         ws_sources = f" ws://{host} wss://{host}" if host else ""
-        return FileResponse(
-            ROOT / "room.html",
+        return HTMLResponse(
+            room_page(),
             headers={
                 "Permissions-Policy": "microphone=(self), on-device-speech-recognition=(self)",
                 "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; "
@@ -865,24 +868,23 @@ def create_app(
         return RedirectResponse("/?character=saved", status_code=303)
 
     if SITE_DIR.is_dir():
-        # /dunya: starlette StaticFiles yol çıkışını (../) reddeder; yalnız site/ altı servis edilir.
-        app.mount("/dunya", StaticFiles(directory=SITE_DIR, html=True), name="dunya")
+        app.mount("/dunya", web_assets.SitePages(directory=SITE_DIR, html=True), name="dunya")
 
     @app.get("/room.css")
-    def stylesheet():
-        return FileResponse(ROOT / "room.css", media_type="text/css")
+    def stylesheet(request: Request):
+        return web_assets.text_response(request, ROOT / "room.css", "text/css")
 
     @app.get("/room.js")
-    def browser_code():
-        return FileResponse(ROOT / "room.js", media_type="text/javascript")
+    def browser_code(request: Request):
+        return web_assets.text_response(request, ROOT / "room.js", "text/javascript")
 
     @app.get("/room-mic.js")
-    def microphone_code():
-        return FileResponse(ROOT / "room-mic.js", media_type="text/javascript")
+    def microphone_code(request: Request):
+        return web_assets.text_response(request, ROOT / "room-mic.js", "text/javascript")
 
     @app.get("/room-voice.js")
-    def voice_code():
-        return FileResponse(ROOT / "room-voice.js", media_type="text/javascript")
+    def voice_code(request: Request):
+        return web_assets.text_response(request, ROOT / "room-voice.js", "text/javascript")
 
     @app.get("/api/voice/narrator")
     def narrator_status(request: Request):
@@ -957,20 +959,16 @@ def create_app(
         return FileResponse(ROOT / "REFERENCES" / "2026-12-08" / "V05.jpg")
 
     @app.get("/art/{name}")
-    def artwork(name: str):
+    def artwork(name: str, request: Request):
         if name not in ART_FILES + SCENE_ART_FILES or not (ROOT / "art" / name).is_file():
             raise HTTPException(404, "Görsel bulunamadı.")
-        return FileResponse(
-            ROOT / "art" / name, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=3600"}
-        )
+        return web_assets.art_response(request, ROOT / "art" / name)
 
     @app.get("/fonts/{name}")
-    def web_font(name: str):
+    def web_font(name: str, request: Request):
         if name not in FONT_FILES:
             raise HTTPException(404, "Yazı tipi bulunamadı.")
-        return FileResponse(
-            ROOT / "fonts" / name, media_type="font/woff2", headers={"Cache-Control": "public, max-age=604800"}
-        )
+        return web_assets.font_response(request, ROOT / "fonts" / name)
 
     @app.get("/karanlik-gecit.png")
     def passage_art():
@@ -981,60 +979,48 @@ def create_app(
         return FileResponse(ROOT / "art" / ART_FILES[1], media_type="image/jpeg")
 
     @app.get("/room-journal.js")
-    def journal_code():
-        return FileResponse(
-            ROOT / "room-journal.js", media_type="text/javascript", headers={"Cache-Control": "no-store"}
-        )
+    def journal_code(request: Request):
+        return web_assets.text_response(request, ROOT / "room-journal.js", "text/javascript")
 
     @app.get("/room-worlds.js")
-    def worlds_js():
-        return FileResponse(
-            ROOT / "room-worlds.js", media_type="text/javascript", headers={"Cache-Control": "no-store"}
-        )
+    def worlds_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-worlds.js", "text/javascript")
 
     @app.get("/room-lobby.js")
-    def lobby_code_js():
-        return FileResponse(ROOT / "room-lobby.js", media_type="text/javascript", headers={"Cache-Control": "no-store"})
+    def lobby_code_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-lobby.js", "text/javascript")
 
     @app.get("/room-creator.js")
-    def creator_js():
-        return FileResponse(
-            ROOT / "room-creator.js", media_type="text/javascript", headers={"Cache-Control": "no-store"}
-        )
+    def creator_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-creator.js", "text/javascript")
 
     @app.get("/room-creator-data.js")
-    def creator_data_js():
-        return FileResponse(
-            ROOT / "room-creator-data.js", media_type="text/javascript", headers={"Cache-Control": "no-store"}
-        )
+    def creator_data_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-creator-data.js", "text/javascript")
 
     @app.get("/room-data.js")
-    def data_js():
-        return FileResponse(ROOT / "room-data.js", media_type="text/javascript", headers={"Cache-Control": "no-store"})
+    def data_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-data.js", "text/javascript")
 
     @app.get("/room-survey.js")
-    def survey_js():
-        return FileResponse(
-            ROOT / "room-survey.js", media_type="text/javascript", headers={"Cache-Control": "no-store"}
-        )
+    def survey_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-survey.js", "text/javascript")
 
     @app.get("/room-dice.js")
-    def dice_js():
-        return FileResponse(ROOT / "room-dice.js", media_type="text/javascript", headers={"Cache-Control": "no-store"})
+    def dice_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-dice.js", "text/javascript")
 
     @app.get("/room-prose.js")
-    def prose_js():
-        return FileResponse(ROOT / "room-prose.js", media_type="text/javascript", headers={"Cache-Control": "no-store"})
+    def prose_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-prose.js", "text/javascript")
 
     @app.get("/room-reference.js")
-    def dm_reference_js():
-        return FileResponse(
-            ROOT / "room-reference.js", media_type="text/javascript", headers={"Cache-Control": "no-store"}
-        )
+    def dm_reference_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-reference.js", "text/javascript")
 
     @app.get("/room-dm.js")
-    def dm_board_js():
-        return FileResponse(ROOT / "room-dm.js", media_type="text/javascript", headers={"Cache-Control": "no-store"})
+    def dm_board_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-dm.js", "text/javascript")
 
     def lobby_actor(request: Request) -> str:
         actor = player_for(request)
@@ -1446,6 +1432,17 @@ def create_app(
 
     @app.get("/api/state")
     def state(request: Request):
+        """The table as this seat may see it; an unchanged table answers with an empty 304."""
+        with store.snapshot():
+            body = json.dumps(
+                jsonable_encoder(table_state(request)), ensure_ascii=False, separators=(",", ":")
+            ).encode()
+        tag = f'"{sha256(body).hexdigest()[:24]}"'
+        if request.headers.get("if-none-match") == tag:
+            return Response(status_code=304, headers={"ETag": tag})
+        return Response(body, media_type="application/json", headers={"ETag": tag})
+
+    def table_state(request: Request) -> dict:
         player = player_for(request)
         # Loading the table is what "sitting at it" means: the seat is present from
         # the first state read until it explicitly leaves.

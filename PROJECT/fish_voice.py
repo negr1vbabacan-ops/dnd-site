@@ -10,7 +10,7 @@ from datetime import UTC, date, datetime
 from time import monotonic
 
 import httpx
-from voice_output import delivery, playable_wav, profile
+from voice_output import delivery, playable_wav, pooled_client, profile
 
 FREE_THROUGH = date(2026, 12, 31)
 FREE_MODEL = "s3-pro-free"
@@ -125,16 +125,15 @@ class FishVoice:
             return None
 
     async def _request(self, key, body):
-        async with httpx.AsyncClient(trust_env=False, follow_redirects=False) as client:
-            async with client.stream(
-                "POST", ENDPOINT, headers={"Authorization": f"Bearer {key}", "model": FREE_MODEL}, json=body
-            ) as result:
-                result.raise_for_status()
-                audio = bytearray()
-                async for chunk in result.aiter_bytes():
-                    audio.extend(chunk)
-                    if len(audio) > 3_000_000:
-                        raise ValueError("Voice response too large")
+        async with pooled_client().stream(
+            "POST", ENDPOINT, headers={"Authorization": f"Bearer {key}", "model": FREE_MODEL}, json=body
+        ) as result:
+            result.raise_for_status()
+            audio = bytearray()
+            async for chunk in result.aiter_bytes():
+                audio.extend(chunk)
+                if len(audio) > 3_000_000:
+                    raise ValueError("Voice response too large")
         audio = normalized_wav(bytes(audio))
         if not playable_wav(audio):
             raise ValueError("Invalid voice response")
