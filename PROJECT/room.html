@@ -659,18 +659,6 @@
                 <button id="rules-rest" type="button" hidden>Uzun dinlenme (Long Rest)</button>
                 <button id="rules-check" type="button" hidden>Yetenek kontrolünü çöz</button>
                 <button id="rules-check-cancel" type="button" hidden>Zar isteğini geri al</button>
-                <form id="rules-action" hidden>
-                  <label>Eylem <select name="action">
-                      <option value="attack">Silahla saldır</option><option value="fire_bolt">Alev Oku</option>
-                      <option value="cure_wounds">Yaraları İyileştir</option><option value="potion">İyileştirme iksiri</option>
-                      <option value="breath_weapon" lang="en">Breath Weapon</option><option value="shove">Yere it</option><option value="dodge">Savunmaya geç</option>
-                      <option value="stand">Ayağa kalk</option><option value="move">Konum değiştir</option>
-                      <option value="death_save">Ölüm zarı</option><option value="end">Sırayı bitir</option>
-                    </select></label>
-                  <label data-rules-target hidden>İyileştirme hedefi <select name="target"><option value="">Kendim</option><option value="onur">Öncü</option><option value="guest">Yol arkadaşı</option><option value="p3">3. koltuk</option><option value="p4">4. koltuk</option></select></label>
-                  <label data-rules-feet hidden>Adım (fit) <input name="feet" type="number" min="-30" max="30" value="5"></label>
-                  <button type="submit">Hamleyi uygula</button>
-                </form>
               </details>
               <h3>Hamle sonuçları</h3>
               <ol id="events"></ol>
@@ -769,6 +757,20 @@
           <span class="corner corner-tl" aria-hidden="true"></span>
           <span class="corner corner-tr" aria-hidden="true"></span>
         </section>
+
+        <form id="rules-action" class="turn-dock" aria-label="Savaş hamlen" hidden>
+          <p class="turn-title">Sıra sende</p>
+          <label>Eylem <select name="action">
+              <option value="attack">Silahla saldır</option><option value="fire_bolt">Alev Oku</option>
+              <option value="cure_wounds">Yaraları İyileştir</option><option value="potion">İyileştirme iksiri</option>
+              <option value="breath_weapon" lang="en">Breath Weapon</option><option value="shove">Yere it</option><option value="dodge">Savunmaya geç</option>
+              <option value="stand">Ayağa kalk</option><option value="move">Konum değiştir</option>
+              <option value="death_save">Ölüm zarı</option><option value="end">Sırayı bitir</option>
+            </select></label>
+          <label data-rules-target hidden>İyileştirme hedefi <select name="target"><option value="">Kendim</option><option value="onur">Öncü</option><option value="guest">Yol arkadaşı</option><option value="p3">3. koltuk</option><option value="p4">4. koltuk</option></select></label>
+          <label data-rules-feet hidden>Adım (fit) <input name="feet" type="number" min="-30" max="30" value="5"></label>
+          <button type="submit">Hamleyi uygula</button>
+        </form>
 
         <section class="voice-dock controls" aria-label="DM’ye konuş">
           <div class="dock-row" role="toolbar" aria-label="Ses kontrolleri">

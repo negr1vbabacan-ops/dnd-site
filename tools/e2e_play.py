@@ -593,7 +593,7 @@ def sc_return(ctx):
     with run.step("return", "Öncü masadan ayrılıp kendi koltuğuna döner", "Dayanıklılık", page=h) as s:
         mine = h.evaluate(seat)
         h.evaluate(
-            "document.getElementById('party-panel').open = true;document.getElementById('character-sheet').open = true"
+            "document.getElementById('drawer-toggle').checked = true;document.getElementById('party-panel').open = true;document.getElementById('character-sheet').open = true"
         )
         h.click("#party-leave")
         h.click("#party-leave-yes")
@@ -620,7 +620,7 @@ def sc_return(ctx):
         s.check(h.evaluate(room) == first, "eski masaya dönülemedi")
         s.check(h.evaluate(seat) == mine, "öncü eski masada başka bir koltuğa oturdu")
     with run.step("return", "Silinen kampanyanın kodu gider, diğeri kalır", "Hata/sızıntı", page=h) as s:
-        h.evaluate("document.getElementById('party-panel').open = true")
+        h.evaluate(OPEN_PARTY)
         h.click("#party-data")
         h.fill("#data-dialog input >> nth=1", "kampanyayı sil")
         h.locator("#data-dialog button:has-text('Kampanyayı ve odayı sil')").click()
@@ -644,7 +644,7 @@ def sc_stall(ctx):
     grace = room_app.STALL_NOTICE, room_app.SKIP_GRACE
     room_app.STALL_NOTICE, room_app.SKIP_GRACE = 1, 12
     turn = "fetch('/api/state').then(r => r.json()).then(s => s.scenes.find(x => x.id === 'alley').rules.turn)"
-    panel = "for (const id of ['more-panels','dice-panel','rules-controls']) document.getElementById(id).open = true"
+    panel = OPEN_RULES
 
     def end_turn(page):
         page.evaluate(panel)
@@ -785,10 +785,22 @@ def sc_ooc_attack(ctx):
         mine = "() => !document.getElementById('rules-action').hidden"
         page = h if h.evaluate(mine) else table.g
         page.wait_for_selector("#rules-action", state="visible", timeout=8000)
-        page.click("#more-panels > summary")
-        page.wait_for_timeout(1500)
-        s.check(not page.is_visible("#rules-action"), "oyuncunun kapattığı panel aynı sırada yeniden açıldı")
+        s.check(page.is_visible("#utterance-text"), "hamle formu yazma çubuğunu kapattı")
+        s.check(
+            not page.evaluate("document.getElementById('drawer-toggle').checked"),
+            "hamle için yan panel açıldı; sahne ve düşman örtülüyor",
+        )
     table.close()
+
+
+#: Paneller geniş ekranda da istenince açılır; düğmelerine basmadan önce yan panel açılır.
+OPEN_PARTY = (
+    "document.getElementById('drawer-toggle').checked = true;document.getElementById('party-panel').open = true"
+)
+OPEN_RULES = (
+    "document.getElementById('drawer-toggle').checked = true;"
+    "for (const id of ['more-panels','dice-panel','rules-controls']) document.getElementById(id).open = true"
+)
 
 
 def close_dice(page):
@@ -801,9 +813,7 @@ def close_dice(page):
 
 def end_turn(page):
     seen = page.evaluate("fetch('/api/state').then(r => r.json()).then(s => s.scenes[0].rules.round)")
-    page.evaluate(
-        "for (const id of ['more-panels','dice-panel','rules-controls']) document.getElementById(id).open = true"
-    )
+    page.evaluate(OPEN_RULES)
     page.wait_for_selector("#rules-action", state="visible", timeout=8000)
     page.select_option("#rules-action [name=action]", "end")
     page.click("#rules-action button[type=submit]")
@@ -859,9 +869,7 @@ def sc_person_attack(ctx):
         s.check(
             all(m["hp"] == m["max_hp"] for m in now["party"] if m["id"] != "onur"), "Selma saldırmayan birine vurdu"
         )
-        h.evaluate(
-            "for (const id of ['more-panels','dice-panel','rules-controls']) document.getElementById(id).open = true"
-        )
+        h.evaluate(OPEN_RULES)
         h.wait_for_selector("#rules-start", state="visible", timeout=8000)
     with run.step("person", "Ardından haydutla savaş yine açılır", "Kural tutarlılığı", page=h) as s:
         say(h, "Hayduda saldırıyorum!")
@@ -1239,7 +1247,7 @@ def sc_data(ctx):
     table = Table(browser, server.base, run)
     table.open()
     h, g = table.h, table.g
-    g.evaluate("document.getElementById('party-panel').open = true")
+    g.evaluate(OPEN_PARTY)
     with run.step("data", "Verilerim penceresi açılır ve JSON iner", "Hata/sızıntı", page=g) as s:
         g.click("#party-data")
         g.wait_for_selector("#data-dialog[open]")
@@ -1265,7 +1273,7 @@ def sc_data(ctx):
         again = g.evaluate("fetch('/api/me/export').then(r => r.json())")
         s.check(again["background"]["hook"] is None, "silinen hook hâlâ dışa aktarımda")
     with run.step("data", "Masa sahibi kampanyayı siler ve ana menüye döner", "Hata/sızıntı", page=h) as s:
-        h.evaluate("document.getElementById('party-panel').open = true")
+        h.evaluate(OPEN_PARTY)
         h.click("#party-data")
         h.wait_for_selector("#data-dialog[open]")
         h.fill("#data-dialog input >> nth=1", "kampanyayı sil")

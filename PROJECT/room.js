@@ -943,7 +943,6 @@ function render() {
     const more = dice.closest("#more-panels");
     if (more) more.open = true;
     dice.open = true;
-    byId("drawer-toggle").checked = true;
   }
   dice.dataset.turnCue = turnCue;
   // DM zar isteyince sinematik zar kendiliğinden açılır; oyuncu kapatırsa aynı istek için yeniden açılmaz.
@@ -966,6 +965,7 @@ function render() {
   const dmReply = byId("dm-reply");
   const message = reply?.message || "";
   if (dmReply.textContent !== message) dmReply.textContent = message;
+  dmReply.hidden = narrationText.includes(message);  // aynı cümle zaten anlatımda duruyorsa iki kez yazılmaz
   byId("decision").hidden = !reply?.token;
   for (const id of ["utterance-text", "channel", "speak", "confirm-attack", "cancel-attack"]) {
     byId(id).disabled = busy || roomMic.holdsFloor || !connected;

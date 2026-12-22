@@ -79,6 +79,25 @@
       "durum": "sorunlu"
     },
     {
+      "id": "gorsel-npc-ve-veyra",
+      "kategori": "image",
+      "ad": "NPC portreleri (Selma, Darius) ve Veyra'nın parçalanışı",
+      "kayit_tarihi": "2026-12-22",
+      "kaynak_url": "bilinmiyor",
+      "yaratici": "Kullanıcının görsel setinden (gorsel-teslim: selma-1, darius-1, buyuk-kirilma-1); üretim aracı kayıtsız",
+      "lisans": "bilinmiyor",
+      "ticari_kullanim": "belirsiz",
+      "atif_gerekli": "belirsiz",
+      "dosyalar": [
+        "PROJECT/art/npc-*.jpg",
+        "PROJECT/art/npc-*.webp"
+      ],
+      "kullanim": "Konuşma sütununda repliğin yanındaki yüz; ana sayfanın açılış resmi (scene-kirilma, dosya deseni gorsel-sahne kaydında)",
+      "not": "Kullanıcının teslim ettiği set. Üretim aracı ve kullanım koşulu ticari açılıştan önce kaydedilmeli.",
+      "alternatif": "Üretim aracı, istem (prompt) ve kullanım koşulunu kaydederek yeniden üret (ör. Gemini görsel üretimi, çıktı hakları Google şartlarında yazılı), ya da CC0 kaynaklardan (Wikimedia Commons CC0/PD, Openverse CC0 filtresi) seç ya da sanatçı sipariş et ve yazılı lisans al.",
+      "durum": "sorunlu"
+    },
+    {
       "id": "gorsel-ekran-goruntusu",
       "kategori": "image",
       "ad": "layout-1366x768.png (arayüz ekran görüntüsü)",

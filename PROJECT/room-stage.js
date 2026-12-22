@@ -88,6 +88,7 @@
     return true;
   }
 
+  const wide = window.matchMedia("(min-width: 60rem)");
   let shown = "";
   let atmosphere = null;
   function render(scene, player) {
@@ -105,17 +106,30 @@
     const place = scene.id === "alley" ? byId("scene").dataset.art : "ember";
     (atmosphere ||= window.roomAtmosphere?.create(byId("atmosphere")))?.set(place);
 
+    if (document.body.classList.contains("in-lobby")) return;
     const key = scene.id + "/" + (lastDm?.id ?? 0);
     const freshNarration = key !== shown;
+    const opening = !shown;
     if (!changed && !freshNarration) return;
     shown = key;
     const box = narration.parentElement;
+    if (!wide.matches) {
+      // Telefonda bütün masa kayar: ilk açılışta sahnenin adı, sonra her yeni anlatımın başı görünür.
+      if (freshNarration) byId("table").scrollTop = opening ? 0 : byId("scene").offsetHeight;
+      return;
+    }
     const reading = box.scrollHeight - box.scrollTop - box.clientHeight > 260;
     if (freshNarration) {
-      // Yeni anlatım baştan okunur: oyuncunun az önceki sözü tepede, anlatım altında başlar.
-      const from = byId("story-past").lastElementChild || narration;
-      box.scrollTop = Math.min(from.offsetTop, narration.offsetTop) - 34;
+      // Yeni anlatım baştan okunur; kısa ise üstünde önceki sözler de görünür (tarayıcı sonda durdurur).
+      box.scrollTop = narration.offsetTop - 34;
     } else if (!reading) box.scrollTop = box.scrollHeight;
+  }
+
+  /* Yazma çubuğu büyüyünce (savaş hamlesi, uyarı satırı) son anlatım arkada kalmasın. */
+  function followNarration() {
+    const narration = byId("scene-narration");
+    const box = narration.parentElement;
+    new ResizeObserver(() => { if (wide.matches) box.scrollTop = Math.max(box.scrollTop, narration.offsetTop - 34); }).observe(box);
   }
 
   /* Arayüz geri çekilir: oyuncu okurken üst çubuk soluklaşır, ilk harekette geri gelir. */
@@ -143,7 +157,7 @@
     if (!lit && !calm) document.body.classList.add("ignite");
 
     const journey = byId("home-journey");
-    if (!journey || calm || !window.matchMedia("(min-width: 60rem)").matches) return;
+    if (!journey || calm || !wide.matches) return;
     const stage = journey.querySelector(".journey-stage");
     const lands = [...journey.querySelectorAll(".journey-land")];
     const buttons = [...journey.querySelectorAll(".journey-index button")];
@@ -174,5 +188,11 @@
   }
 
   window.roomStage = { render, split, speakersIn };
-  if (byId("scene-narration")) { home(); quiet(); }
+  if (byId("scene-narration")) {
+    home();
+    quiet();
+    followNarration();
+    // Geniş ekranda eski sözler zaten sütunda durur; "Masa akışı" paneli isteyince açılır.
+    if (wide.matches) byId("session-log").open = false;
+  }
 })();
