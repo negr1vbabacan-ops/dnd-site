@@ -9,6 +9,7 @@
 - **Keşif:** eşya artık satıcının iddiasıyla değil, görünen hâliyle adlandırılır ("Pas rengi bıçak"); asıl adı incelenince ya da kullanılınca yazılır. Gözüne çarpan ayrıntı kartta kalır. "İncele" ve "Kullan" cümleyi masaya söyler.
 - **Bulunan eşya:** yere düşen rakibin üstü aranabilir; altı açılışın her birinde ayrı, gizli özelliği olan bir eşya çıkar (`WARES.json`, `foe_of`).
 - Test: `test_foe_health.py`, `test_goods.py`, `room-pack.test.cjs`. Doğrulanmadı: gerçek telefon, gerçek DM modeli.
+
 ## 2026-12-22 · Wiki'de 3B harita, oyunda ayrıntılı çizim
 
 - **3B harita (`/harita/`):** döndürülen, yakınlaşan kıta; tek tek ağaçlar, kentler, noktalı yollar, 42 yer ve yer kartı. Gece, mevsim, kalite, ağaç yoğunluğu, rüzgâr ve dalga ayarı var. WebGL yoksa çizilmiş harita görünür. Wiki'nin menüsünden ve mekân sayfalarından açılır.
