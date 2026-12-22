@@ -10,6 +10,15 @@
 - **Karakter kâğıdı** portreyle başlar, üst çubuk kısaldı, telefonda çubuk sabit kalır.
 - Test: `test_whispers.py`, `room-stage.test.cjs`, `tools/e2e_play.py`. Doğrulanmadı: gerçek telefon, gerçek ses, gerçek DM modeli.
 
+## 2026-12-22 · Sağlayıcılar susunca masa durmuyor
+
+- **Neden:** kullanıcının bilgisayarındaki 18 hamlelik ölçümde Gemini 429, Groq 403, OpenRouter `:free` 429 döndü; 16 hamle cevapsız kaldı, en uzun bekleme 31 sn oldu. Yerel anlatıma kendiliğinden geçilmiyordu.
+- **Yerel anlatıcı (`local_fallback.py`):** kota ya da ret gibi uzun kesintide hemen, kısa kesintide tek otomatik denemeden sonra turu sürdürür. Seslenilen kişi adıyla cevap verir, hazır cümle üst üste yinelenmez, ekranda "modelden gelmedi" yazar. Zar ve sonuç yine sunucudadır.
+- **Gemma 4 yedeği:** aynı Gemini anahtarıyla, ayrı kotayla çalışan `gemma-4-31b-it` ve `gemma-4-26b-a4b-it` zincire girdi. Ücretli katmanları yok. 22.12 17.39 denemesinde ikisi de 503 (yoğun) verdi; canlı Türkçe cevabı doğrulanmadı.
+- **Kota nedeni:** 429'un günlük mü dakikalık mı olduğu, 403'ün hesaptan mı ağ kenarından mı geldiği kayda geçer (`refusal`). Günlük kota dolunca sağlayıcının verdiği açılış süresine kadar yeniden sorulmaz. Meşgul bir yedek yalnız bir kez denenir.
+- **Bekleme sınırı:** cevap vermeyen zincir 14 sn'de kesilir (`CHAIN_DEADLINE_SECONDS`).
+- Doğrulanmadı: gerçek sağlayıcıyla cevap süresi ve Türkçe kalitesi; ölçüm günü hiçbiri cevap vermedi.
+
 ## 2026-12-22 · Harita: iki tur eleştirinin düzeltmeleri
 
 - **3B harita:** denizde gemiler, sarp yamaçta kaya dokusu, yumuşak nehirler, Korvath limanında suda duran iskeleler. Kart açılınca görüntü boş yana kayar. Telefonda bütün kıta ekrana sığar, "Bir bölgeye dokun" yazar.

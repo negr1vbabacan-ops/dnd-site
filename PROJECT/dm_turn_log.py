@@ -184,7 +184,16 @@ class _Turn:
             row["provider_failures"] = [
                 {
                     key: m[key]
-                    for key in ("provider", "model", "http_status", "stream_failure", "status", "attempt", "discarded")
+                    for key in (
+                        "provider",
+                        "model",
+                        "http_status",
+                        "stream_failure",
+                        "status",
+                        "refusal",
+                        "attempt",
+                        "discarded",
+                    )
                     if m.get(key) is not None
                 }
                 for m in failures
