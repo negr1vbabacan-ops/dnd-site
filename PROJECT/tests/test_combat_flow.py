@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from ollama_dm import make_dm
 from player_intent import scene_entities
 from tests.test_combat_intent import TableCase
+from tests.test_lobby import Room
 
 from game_store import GameStore
 from room_app import create_app, scene_for
@@ -54,6 +55,11 @@ def test_a_garbled_hearing_does_not_block_a_clear_one():
 
 
 class FlowTests(TableCase):
+    def setUp(self):
+        # Sunucunun hasar zarı da sabit: rastgele yüksek hasar haydudu düşürüp savaşı erken bitirebilir.
+        self.room = Room(self, die=lambda sides: 1)
+        self.store = GameStore(self.room.path, roll_d20=lambda: 17, roll_die=lambda sides: 1)
+
     def strike(self, key="s", seat="onur"):
         return self.room.post(seat, BASE + "/rules/strike", {"request_key": key})
 
