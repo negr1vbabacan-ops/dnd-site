@@ -1317,10 +1317,10 @@
  "sources": {
   "CANON.md": "03ebfdf4b9d8",
   "NPC_PROFILES.json": "0e35b1c7cfeb",
-  "PUBLIC_LORE.md": "572d1c31c257",
+  "PUBLIC_LORE.md": "9b40c9ac078b",
   "v4_world_lore.py": "3583e6fb3309"
  },
  "world": "vaelthar",
- "world_version": "1328KS-9c53b2a0f4f0",
+ "world_version": "1328KS-f44be66bbfcb",
  "year": 1328
 }
