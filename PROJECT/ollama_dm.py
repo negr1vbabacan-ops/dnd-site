@@ -546,6 +546,15 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             "oyuncunun her serbest eylemi kabul edilir ve hayal gücü kullanılır. Zar ve kural yalnız sonuç "
             "belirsiz ve bedelli olduğunda devreye girer; yapılacak şeyi oyuncuya sen söyleme."
         )
+        npc_asked = intent.kind == "npc_speech" and "?" in turn.action
+        if npc_asked:
+            # Bağlamın sonunda durur: model ilk denemede yalnız jest yazıyor, aynı söz ancak ikinci çağrıda geliyordu.
+            context["craft_scope"] = dm_style.BEATS[0]
+            context["reply_form"] = (
+                "Oyuncu NPC'ye soru sordu: narration içinde muhatap NPC'nin çift tırnaklı kısa bir cevabı bulunsun. "
+                "Yalnız jest, bakış veya hareket cevap sayılmaz. Bilmiyorsa ya da söylemek istemiyorsa bunu kendi "
+                "ağzıyla söylesin. Biçim: <NPC adı ve en çok bir küçük hareket>. \"<cevap>\""
+            )
         address_first = (
             "Önce konuşma düzlemini seç. Türkçe masada anlatıcıya doğrudan seslenen oyuncuya anlatıcı olarak yanıt ver. "
             "Konuşmanın duyulması, yanıtın anlaşılmaması ve anlatılanın ne anlama geldiği üzerine muhatabı "
@@ -690,7 +699,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "Önceki yanıt son cevapla aynı kalıptaydı. Aynı açılışı, ortam betimini ve cümle yapısını "
                 "kullanma; NPC'nin somut yeni tepkisiyle başla."
             )
-        if retry is None and intent.kind == "npc_speech" and "?" in turn.action and not QUOTE.search(text):
+        if retry is None and npc_asked and not QUOTE.search(text):
             # Soruya yalnız jest geldi. Bir kez daha sorulur; ikinci yanıt da sözsüzse NPC susmuş sayılır.
             dm_audit.emit({"stage": "silent", "kinds": ["npc_silent"]})
             raise _Retry(

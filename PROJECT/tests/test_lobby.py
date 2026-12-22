@@ -337,9 +337,11 @@ class PrivacyTests(unittest.TestCase):
             )
 
     def test_websocket_frames_carry_no_private_text(self):
-        guest = self.room.clients["guest"]
-        cookie = {**ORIGIN, "cookie": f"{ROOM_COOKIE}={guest.cookies[ROOM_COOKIE]}"}
-        with guest.websocket_connect("ws://localhost/api/ws", headers=cookie) as socket:
+        # Oda, yayını ilk isteğin (öncünün) döngüsünden yapar; her test istemcisinin döngüsü ayrıdır.
+        # Soketi başka istemci dinlerse çerçeve döngü dışından gelir ve test ara sıra sonsuza dek bekler.
+        host = self.room.host
+        cookie = {**ORIGIN, "cookie": f"{ROOM_COOKIE}={host.cookies[ROOM_COOKIE]}"}
+        with host.websocket_connect("ws://localhost/api/ws", headers=cookie) as socket:
             self.room.post("p3", "/api/lobby/character", {"secret": "Yeni ve çok gizli."}).raise_for_status()
             frame = socket.receive_json()
         self.assertEqual(frame, {"type": "lobby", "scene_id": "alley"})
