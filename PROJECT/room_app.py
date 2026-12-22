@@ -38,6 +38,7 @@ from dm_turn import (
 )
 from dm_turn_log import DEFAULT_PATH as DM_TURN_LOG_PATH
 from dm_turn_log import METRICS_SINK, TurnLog, record_turns
+from eval_adapter import check_player_text
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
@@ -47,8 +48,9 @@ from gemini_voice import GeminiVoice
 from lobby import Lobby
 from local_rooms import ROOM_COOKIE, LocalRooms, RoomDispatch, TableFull
 from memory_store import REFERENCE, EntityRef
-from npc_profiles import can_shift
+from npc_profiles import allowed_shift, can_shift
 from ollama_dm import (
+    INJECTION_HINT,
     PROVIDER_RETRY_LISTENER,
     PROVIDER_USED_LISTENER,
     InvalidDMResponse,
@@ -56,7 +58,7 @@ from ollama_dm import (
     ProviderUnavailable,
     make_dm,
 )
-from player_intent import DEFAULT_TARGET, NPC_TARGETS, OOC, resolve, scene_entities
+from player_intent import DEFAULT_TARGET, NPC_TARGETS, OOC, VISITORS, resolve, scene_entities, visitor_for
 from pydantic import BaseModel, ConfigDict, Field
 from reflex import CANCEL, QUIET, classify, is_hallucination, words
 from roll_intent import DIFFICULTY, PLAYER_DC
@@ -425,7 +427,11 @@ def create_app(
             # seats to more only widens the shared scene's audience (never narrows).
             store.extend_scene_audience(scene, audience, table_turn=turn_owner if scene_id == "alley" else None)
 
-    store.register_combat_targets(scoped_scene("alley"), NPC_TARGETS)
+    visitor = visitor_for(scoped_scene("alley")) if adventure else None
+    absent = {person.id for person in VISITORS} - {visitor and visitor.id}
+    store.register_combat_targets(
+        scoped_scene("alley"), {npc: stats for npc, stats in NPC_TARGETS.items() if npc not in absent}
+    )
     if adventure:
         store.adventure.start(scoped_scene("alley"))
 
@@ -1404,7 +1410,7 @@ def create_app(
             }
             narration = next((message for message in reversed(view["messages"]) if message["author"] == "dm"), None)
             if narration:
-                names = {entity.id: entity.name for entity in scene_entities(scene_id, False)}
+                names = {entity.id: entity.name for entity in scene_entities(scene_id, False, visitors=VISITORS)}
                 projection["narration_speakers"] = list(
                     dict.fromkeys(names.get(actor, "DM") for actor, *_ in voice_segments(narration["text"], scene_id))
                 )
@@ -1814,8 +1820,11 @@ def create_app(
                     schedule_prewarm(scene_id, result)
                     # NP04: oyuncunun bıraktığı iz kaydolur; figüran böylece Tanıdık olur.
                     shift = turn.npc_shift
-                    if not shift and turn.extra_target and decision.npc_shift and can_shift(text, intent):
-                        shift = (intent.target_id, decision.npc_shift)
+                    proposed = decision.npc_shift
+                    if not shift and proposed and turn.npc_context and can_shift(text, intent):
+                        known = intent.target_id in turn.npc_context["profiles"]
+                        if turn.extra_target or known and allowed_shift(proposed, extra=False):
+                            shift = (intent.target_id, proposed)
                     if shift and result == decision.narration:
                         store.memory.npc_shift(
                             scene,
@@ -1824,6 +1833,7 @@ def create_app(
                             player,
                             shift[1],
                             audience=store.scene_audience(scene, player),
+                            said=None if INJECTION_HINT.search(text) or check_player_text(text) else text,
                         )
                     if (
                         decision.check
@@ -1935,7 +1945,8 @@ def create_app(
 
         Mikrofonun duyduğu her seçenek aynı kişiyi hedeflemeli: tek biri bile saldırı değilse
         ya da başkasını söylüyorsa savaş açılmaz, DM kimi hedeflediğini sorar."""
-        entities = scene_entities(scene_id, False)
+        visitor = visitor_for(scene)
+        entities = scene_entities(scene_id, False, visitors=(visitor,) if visitor else ())
         heard = (text, *(command.alternatives if command.spoken else ()))
         targets = {fight_target(option, entities) for option in heard}
         if len(targets) != 1 or None in targets or mentions(text, campaign.canon.names):

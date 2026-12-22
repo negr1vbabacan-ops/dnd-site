@@ -49,7 +49,7 @@ import dm_style
 from dm_turn import Decision, TurnContext, local_dm, unknown_memory
 from eval_adapter import check_injection, check_player_text
 from goods import GOODS_SCOPE
-from npc_profiles import NPC_SCOPE, SHIFT_SCOPE, SHIFTS, extra_note, speaker_note
+from npc_profiles import NPC_SCOPE, SHIFT_SCOPE, SHIFTS, can_shift, extra_note, speaker_note
 from player_intent import INTENTS, entity_mentions, narration_oversteps, resolve, with_context_target
 from reflex import words
 from srd_reference import ai_digest
@@ -450,12 +450,24 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                     1 for who, line in turn.recent_dialogue if who != "dm" and entity_mentions(line, (addressee,))
                 )
                 context["speaker_note"] = (
-                    speaker_note(addressee.name, speaker, with_habit=addressed % 2 == 0)
+                    speaker_note(
+                        addressee.name,
+                        speaker,
+                        with_habit=addressed % 2 == 0,
+                        mood=turn.npc_context.get("moods", {}).get(intent.target_id),
+                    )
                     if speaker
                     else extra_note(addressee.name)
                 )
-            if getattr(turn, "extra_target", False):
-                context["npc_shift_scope"] = SHIFT_SCOPE
+            if (speaker or getattr(turn, "extra_target", False)) and not turn.npc_shift:
+                if can_shift(turn.action, intent):
+                    context["npc_shift_scope"] = SHIFT_SCOPE
+            visitor = turn.npc_context.get("visitor")
+            if visitor and not visitor["tanisildi"] and not turn.combat and intent.kind != "npc_speech":
+                context["visitor_scope"] = (
+                    f"Geçit ağzında henüz anlatılmamış biri daha bekliyor: {visitor['gorunus']}. Cevaba uyuyorsa onu "
+                    "yaptığı işle, tek kısa cümlede görünür kıl. Oyuncu adını bilmiyor: adını yazma, konuşturma."
+                )
         if getattr(turn, "goods", None):
             context["esya_kaydi"] = {key: value for key, value in turn.goods.items() if value and key != "acildi"}
             context["esya_kapsami"] = GOODS_SCOPE

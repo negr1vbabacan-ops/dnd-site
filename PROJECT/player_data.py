@@ -31,6 +31,7 @@ from datetime import UTC, datetime
 
 import db_backup
 from goods import TABLES as GOODS_TABLES
+from npc_profiles import SAID
 
 FORMAT = 1
 SEAT_PHRASE = "SİL"
@@ -328,6 +329,13 @@ def delete_seat(store, scene, seat, *, lobby, surveys=None, room=None, campaign=
         db.execute(
             "DELETE FROM memory_records WHERE world_id=? AND campaign_id=? AND audience=?",
             (scene.world_id, scene.campaign_id, json.dumps([seat])),
+        )
+        # NPC'nin ortak anısı kalır, oyuncunun içindeki kendi sözü silinir (mesaj metinleri gibi).
+        db.execute(
+            "UPDATE memory_records SET content=substr(content, 1, instr(content, ?) - 1), terms=NULL, excerpt=NULL "
+            "WHERE world_id=? AND campaign_id=? AND instr(content, ?) > 1 "
+            "AND request_key LIKE 'internal-relation:turn:%' AND instr(subjects, ?)",
+            (SAID, scene.world_id, scene.campaign_id, SAID, f":{seat}:"),
         )
         key = (scene.world_id, scene.campaign_id, seat)
         for table in ("downtime_choices", "clock_session_ticks"):

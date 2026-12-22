@@ -20,6 +20,7 @@ from dice import crypto, seeded
 from goods import Goods
 from memory_store import SCHEMA as MEMORY_SCHEMA
 from memory_store import MemoryStore
+from npc_profiles import ATTACK_LINE
 from rules_room import SCHEMA as RULES_SCHEMA
 from rules_room import RulesRoom
 from world_clock import SCHEMA as WORLD_SCHEMA
@@ -479,7 +480,7 @@ class GameStore:
                 target_id,
                 player,
                 "strain",
-                "Bu oyuncu NPC'ye açıkça saldırdı.",
+                ATTACK_LINE,
                 audience=tuple(event["visible_to_players"]),
                 database=db,
             )
