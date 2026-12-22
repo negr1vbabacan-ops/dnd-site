@@ -31,6 +31,12 @@ INNER_POINTS = {
 POINTS = {name or f"s{i}": (x, y) for i, (name, x, y) in enumerate(COAST_POINTS)} | INNER_POINTS
 SHORE = [name or f"s{i}" for i, (name, _x, _y) in enumerate(COAST_POINTS)]
 
+# yakın plan haritalarının kırpımı: sol, üst, en (boy her zaman en × 10/16)
+CLOSE_UPS = {
+    "Veradan": (110, 430, 660), "Skarvheim": (290, 20, 1000), "Caerwen": (490, 322, 430),
+    "Asterion": (560, 240, 960), "Mirzahar": (520, 545, 720), "Drael": (1040, 500, 560),
+}  # fmt: skip
+
 
 def shore(first: str, last: str) -> list[str]:
     start, end = SHORE.index(first), SHORE.index(last)
@@ -47,7 +53,7 @@ CORNERS = {
 }
 ISLES = [
     (356, 128, 24), (404, 92, 13), (318, 172, 11), (520, 72, 17), (560, 50, 9), (1196, 82, 20), (1238, 116, 10),
-    (1462, 372, 17), (1486, 408, 8), (120, 700, 18), (92, 660, 9), (1010, 954, 14), (1046, 938, 8), (700, 950, 11),
+    (1462, 372, 22), (1486, 408, 8), (120, 700, 18), (92, 660, 9), (1010, 954, 14), (1046, 938, 8), (700, 950, 11),
     (1536, 700, 15), (1512, 838, 20), (1556, 806, 9),
 ]  # fmt: skip
 

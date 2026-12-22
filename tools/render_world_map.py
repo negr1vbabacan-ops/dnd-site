@@ -11,6 +11,8 @@ Yazılar resimde yoktur, build_world_map.py onları SVG olarak üstüne koyar.
 from __future__ import annotations
 
 import argparse
+import gzip
+import json
 import math
 from pathlib import Path
 
@@ -22,6 +24,7 @@ from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
 
 OUTPUT = Path(__file__).resolve().parents[1] / "PROJECT" / "art" / "world-map.jpg"
+SCENE = OUTPUT.parents[1] / "harita" / "veri"
 W, H = geo.WIDTH, geo.HEIGHT
 PAGE = np.array([13, 11, 10], np.float32) / 255  # sayfa zemini; resmin kenarı buna erir
 
@@ -37,7 +40,15 @@ RIVERS = [
     [(990, 256), (940, 236), (904, 222), (884, 196)],
     [(1220, 640), (1290, 668), (1352, 720), (1380, 806)],
 ]  # fmt: skip
-LAKES = [(1062, 474, 26, 12), (676, 462, 15, 8), (424, 436, 9, 6), (946, 760, 13, 7)]
+LAKES = [
+    (1062, 474, 26, 12),
+    (676, 462, 15, 8),
+    (424, 436, 9, 6),
+    (946, 760, 13, 7),
+    (800, 830, 36, 13),
+]  # sonuncu Pacelia lagünü
+# (x, y, yarı en, yarı boy)
+MARSHES = [(700, 514, 46, 22), (256, 692, 40, 26)]
 # (noktalar, genişlik, yükseklik)
 RANGES = [
     ([(420, 280), (520, 236), (640, 250), (740, 226), (800, 250)], 40, 74),
@@ -48,20 +59,31 @@ RANGES = [
     ([(1290, 330), (1310, 360)], 22, 34),
     ([(372, 604), (420, 584), (468, 556)], 17, 34),
     ([(318, 396), (346, 470)], 22, 26),
-    ([(760, 742), (820, 776), (842, 820)], 22, 28),
+    ([(664, 700), (712, 736), (716, 786)], 21, 28),
     ([(1060, 740), (1118, 700)], 24, 32),
     ([(1250, 580), (1330, 604), (1386, 572)], 24, 40),
     ([(1400, 700), (1416, 750)], 20, 30),
 ]
 ROADS = [
-    [(330, 690), (372, 650), (440, 616), (510, 584), (560, 556)],
-    [(420, 470), (460, 520), (510, 584)],
-    [(510, 584), (640, 610), (780, 590), (900, 560), (1010, 500), (1090, 452)],
-    [(510, 584), (600, 540), (640, 470), (640, 420)],
-    [(420, 470), (440, 400), (530, 330), (690, 300), (840, 280), (900, 226)],
-    [(900, 560), (900, 660), (880, 760), (900, 840)],
-    [(900, 840), (1010, 790), (1090, 720), (1190, 690), (1330, 690)],
-    [(330, 690), (420, 740), (520, 736), (600, 706), (690, 800), (800, 830), (900, 840)],
+    [(330, 690), (350, 640), (346, 566), (376, 520), (410, 500)],  # Korvath, Hargate, Aurelion
+    [(330, 690), (392, 676), (452, 640), (528, 602)],  # Korvath, Karanlık Geçit, Threnn
+    [(362, 660), (392, 622), (424, 592)],  # Draskeld patikası
+    [(330, 690), (300, 640)],
+    [(330, 690), (290, 700), (262, 690)],
+    [(338, 700), (392, 716), (462, 756), (540, 752), (600, 710), (680, 672), (800, 700), (955, 690)],
+    [(346, 566), (300, 524)],
+    [(420, 490), (460, 540), (528, 602)],
+    [(528, 602), (586, 566), (634, 534), (672, 556), (706, 576), (780, 590), (900, 560), (1010, 500), (1080, 462)],
+    [(634, 534), (640, 470), (640, 424)],
+    [(676, 470), (722, 438), (770, 392), (800, 330), (796, 304)],  # Cadryn'in eski taş yolu
+    [(640, 416), (604, 392), (574, 372)],
+    [(420, 470), (440, 400), (530, 330), (640, 316), (796, 304), (850, 270), (900, 222)],
+    [(640, 316), (590, 280), (604, 214)],
+    [(900, 560), (910, 640), (955, 690), (940, 770), (900, 840)],
+    [(955, 690), (800, 800), (850, 812), (900, 840)],
+    [(955, 690), (1040, 716), (1094, 716), (1160, 690), (1330, 694)],
+    [(1330, 694), (1300, 750), (1262, 796)],
+    [(1330, 694), (1390, 660), (1420, 634)],
 ]
 
 
@@ -373,7 +395,7 @@ WHITE, TILE, COPPER = (0.66, 0.63, 0.58), (0.44, 0.21, 0.14), (0.27, 0.42, 0.40)
 def towns():
     """Yapılar (x, y, yarı en, yarı boy, duvar, çatı, açı, duvar rengi, çatı rengi, biçim) ve ışıklar (x, y, yükseklik, güç)."""
     rng = np.random.default_rng(12)
-    boxes, lights, mounds = [], [], []
+    boxes, lights, mounds, afloat = [], [], [], []
 
     def town(cx, cy, count, spread, wall, roof, shape=0, size=3.2, squash=0.6, lamp=0.5, avoid=0.0):
         for _ in range(count):
@@ -444,12 +466,166 @@ def towns():
     town(1330, 694, 34, 30, ASH, (0.27, 0.25, 0.25), 1, 3.6, lamp=0.12)
     for x, y, r, t in ((1330, 684, 5.6, 30), (1316, 690, 3.6, 18), (1346, 692, 3.6, 23), (1354, 702, 2.8, 13)):
         tower(x, y, r, t, 0, ASH, ASH, 4, 0)
+
+    def pier(x, y, length, angle, wide=0.9):
+        """Suya uzanan ahşap iskele."""
+        step = length / 2
+        afloat.append(
+            (x + math.cos(angle) * step, y + math.sin(angle) * step, step, wide, 1.3, 0, angle, TIMBER, THATCH, 1)
+        )
+
+    for x, y, length, angle in (
+        (316, 722, 13, 2.0), (326, 726, 13, 1.7), (306, 716, 12, 2.4),
+        (893, 196, 10, -2.0), (886, 204, 9, -2.6),
+        (872, 884, 15, 2.0), (896, 890, 15, 1.6), (924, 886, 14, 1.3), (850, 872, 12, 2.4),
+        (606, 198, 10, -1.7), (598, 202, 9, -2.2), (1262, 806, 13, 1.7), (1252, 802, 12, 2.2),
+    ):  # fmt: skip
+        pier(x, y, length, angle)
+
+    # --- Veradan ---
+    # Threnn: üç yolun kavşağı, surlu han kenti
+    ring(528, 604, 20, 11, STONE, SLATE, 10, 5)
+    town(528, 604, 26, 18, STONE, SLATE, size=2.8, lamp=0.7)
+    tower(528, 598, 3.0, 15, 7, STONE, SLATE)
+    # Hargate: iki tepe arasında Üç Kemerli Kapı
+    mounds.extend([(330, 556, 9, 9), (364, 556, 9, 9)])
+    for x in (338, 344, 350, 356):
+        boxes.append((x, 560, 1.5, 1.7, 11, 0, 0.0, STONE, SLATE, 1))
+    boxes.append((347, 559, 11, 1.4, 13, 3, 0.0, STONE, SLATE, 0))
+    lights.extend([(341, 562, 3, 0.8), (347, 562, 3, 0.8), (353, 562, 3, 0.8)])
+    town(347, 572, 14, 13, STONE, TILE, size=2.5, lamp=0.7)
+    # Gravehold: eski cüce ocağının üstünde, tüten bacalar
+    mounds.append((296, 510, 17, 9))
+    town(296, 522, 22, 17, (0.36, 0.33, 0.31), (0.28, 0.25, 0.24), 1, 3.2, lamp=0.8)
+    for x, y, t in ((286, 512, 17), (297, 508, 21), (308, 513, 16)):
+        tower(x, y, 1.7, t, 0, (0.36, 0.31, 0.28), ASH, 2, 1.1)
+    # Ember Stacks: Aurelion'un ocak mahallesi
+    town(452, 500, 12, 10, TIMBER, (0.30, 0.22, 0.19), size=2.4, lamp=1.0)
+    for x, y, t in ((446, 497, 13), (453, 494, 16), (460, 499, 12)):
+        tower(x, y, 1.2, t, 0, (0.42, 0.27, 0.21), ASH, 2, 1.3)
+    # Draskeld: Wetholt Sırtı'nda dağ kalesi
+    mounds.append((428, 582, 15, 26))
+    ring(428, 586, 11, 6, ASH, SLATE, 8, 8)
+    for x, y, t in ((428, 580, 17), (421, 584, 12), (436, 584, 13)):
+        tower(x, y, 2.5, t, 4, ASH, SLATE, lamp=1.2)
+    # Saltholm: vinç kuleleri ve baraka sıraları
+    for k in range(9):
+        boxes.append((286 + (k % 3) * 7, 646 + (k // 3) * 5, 2.7, 1.3, 3, 1.6, 0.0, TIMBER, THATCH, 0))
+    for x, y in ((282, 628), (300, 624), (316, 632)):
+        tower(x, y, 1.1, 13, 0, TIMBER, TIMBER, 2, 0.9)
+        boxes.append((x + 2.5, y, 4.2, 0.6, 14, 0, 0.3, TIMBER, TIMBER, 1))
+    lights.extend([(288, 650, 1, 0.8), (296, 655, 1, 0.8)])
+    # Hallwyn Manastırı: revaklı avlu ve çan kulesi
+    for x, y, a, b in ((392, 722, 9, 2), (392, 734, 9, 2), (383, 728, 2, 6), (401, 728, 2, 6)):
+        boxes.append((x, y, a, b, 5, 3, 0.0 if a > b else 0.0, STONE, SLATE, 0 if a > b else 1))
+    tower(384, 721, 2.2, 15, 7, STONE, SLATE)
+    lights.append((392, 736, 3, 0.8))
+    # Marrowfen: kazıklar üstünde evler ve tahta köprüler
+    for k in range(13):
+        a, q = k * 2.4, 4.4 * math.sqrt(k + 0.5)
+        x, y = 258 + q * math.cos(a) * 1.35, 692 + q * math.sin(a) * 0.8
+        afloat.append((x, y, 2.3, 1.7, 4.2, 2.3, 0.3 * (k % 3 - 1), TIMBER, THATCH, 0))
+        lights.append((x, y + 1.7, 2.6, 0.7))
+    for x, y, a in ((250, 690, 0.1), (266, 694, -0.2), (258, 700, 1.4)):
+        pier(x - 6, y, 13, a, 0.6)
+    # Karanlık Geçit: dere kıyısında değirmen
+    boxes.append((394, 684, 4.0, 2.7, 6, 4, 0.2, STONE, SLATE, 0))
+    lights.append((394, 687, 2.5, 1.0))
+    # Hollowmere
+    town(462, 762, 11, 13, TIMBER, THATCH, size=2.6)
+
+    # --- Skarvheim ---
+    # Stillgard: çıplak yamaçta manastır, dışında çadır kampı
+    mounds.append((640, 304, 12, 8))
+    for x, y, a, b in ((640, 300, 8, 2.2), (633, 305, 2.4, 4.4), (647, 305, 2.4, 4.4)):
+        boxes.append((x, y, a, b, 6, 3.4, 0.0, STONE, SLATE, 0 if a > b else 1))
+    tower(640, 299, 2.6, 17, 8, STONE, SLATE)
+    for k in range(9):
+        boxes.append((618 + (k % 3) * 5, 318 + (k // 3) * 4, 1.9, 1.9, 0.4, 3.4, 0.0, THATCH, THATCH, 2))
+    # Tolmund: dev ortak ambar ve sur
+    ring(796, 306, 19, 11, TIMBER, SLATE, 10, 5)
+    boxes.append((796, 302, 10, 5, 9, 8, 0.0, TIMBER, (0.42, 0.36, 0.30), 0))
+    town(796, 311, 12, 13, TIMBER, SLATE, size=2.5, lamp=0.9)
+    # Skaldholm: fiyort başında uzun salonlar
+    for x, y, a in ((604, 212, 0.1), (590, 217, -0.25), (619, 217, 0.3), (606, 224, 0.0)):
+        boxes.append((x, y, 7.2, 2.8, 4.5, 5, a, TIMBER, (0.38, 0.35, 0.32), 0))
+        lights.extend([(x - 2, y + 2.8, 2, 0.8), (x + 2, y + 2.8, 2, 0.8)])
+    town(606, 222, 14, 24, TIMBER, SLATE, size=2.2, lamp=0.6)
+    # kuzey adaları: demirci ocakları ve balıkçı evleri
+    for x, y, forge in ((356, 128, 1), (404, 92, 1), (520, 72, 1), (1196, 82, 0), (1238, 116, 0), (318, 172, 0)):
+        town(x, y, 7, 11, TIMBER, SLATE, size=2.3, lamp=1.0)
+        if forge:
+            tower(x + 3, y - 2, 1.5, 10, 0, (0.36, 0.30, 0.27), ASH, 2, 1.6)
+
+    # --- Caerwen ---
+    # Brannoch Mill: nehir değirmenleri ve kereste yığınları
+    town(574, 374, 10, 13, TIMBER, THATCH, size=3.0, lamp=0.8)
+    for k in range(6):
+        boxes.append(
+            (558 + k * 3.2, 384 + (k % 2) * 3, 1.2, 3.4, 1.6, 0.8, 0.5, (0.46, 0.34, 0.20), (0.52, 0.38, 0.22), 0)
+        )
+    # Cadryn Geçidi: yosunlu taş kemerler
+    for x, y in ((700, 453), (716, 442), (734, 428), (752, 410)):
+        for side in (-3.6, 3.6):
+            boxes.append((x + side, y, 1.3, 1.3, 12, 0, 0.5, (0.40, 0.42, 0.34), MOSS, 1))
+        boxes.append((x, y, 5.2, 1.3, 14, 0, 0.0, (0.40, 0.42, 0.34), MOSS, 1))
+    # Greywood Lodge: ormandaki tek büyük ev
+    boxes.append((812, 420, 8, 3.2, 7, 5, 0.0, STONE, SLATE, 0))
+    boxes.append((805, 424, 3, 4, 7, 4, 0.0, TIMBER, SLATE, 1))
+    lights.extend([(808, 424, 3, 1.1), (814, 424, 3, 1.1), (818, 424, 3, 1.1)])
+    # Ilaurea: nehrin iki yakasında, kimsenin yönetmediği şehir
+    town(634, 530, 40, 24, STONE, (0.34, 0.33, 0.24), size=2.8, lamp=0.8)
+    tower(640, 522, 4.2, 9, 5, WHITE, COPPER, 3)
+
+    # --- Asterion ---
+    # Kalloros: beyaz kuleler ve gözlemevi kubbeleri; Ismara yanı başında
+    town(706, 578, 22, 18, WHITE, SLATE, size=2.6, lamp=0.8)
+    for x, y, q, t in ((706, 570, 4.6, 12), (696, 575, 2.6, 15), (716, 575, 2.6, 18), (702, 582, 2.0, 11)):
+        tower(x, y, q, t, q, WHITE, COPPER, 3)
+    town(738, 594, 26, 13, (0.50, 0.44, 0.38), TILE, size=2.3, lamp=0.9)
+    # Memoria Vault: kayalık adada dev arşiv
+    mounds.append((1462, 370, 15, 9))
+    for half, t in ((11, 7), (8, 14), (5, 21)):
+        boxes.append((1462, 369, half, half * 0.62, t, 0, 0.0, (0.46, 0.44, 0.42), SLATE, 1))
+    lights.extend([(1456, 376, 4, 0.9), (1462, 376, 4, 1.1), (1468, 376, 4, 0.9)])
+
+    # --- Mirzahar ---
+    # Pacelia: lagünün kıyısında ak evler, suyun içinde çan kulesi
+    town(800, 806, 38, 28, WHITE, (0.62, 0.55, 0.46), 1, 3.0, 0.32, lamp=0.6)
+    tower(786, 806, 3.0, 7, 3.6, WHITE, COPPER, 3)
+    afloat.append((804, 828, 5.5, 3.8, 1.6, 0, 0.0, STONE, SAND, 1))
+    afloat.append((804, 826, 2.2, 2.2, 24, 6, 0.0, WHITE, COPPER, 2))
+    afloat.append((804, 819, 0.9, 6, 1.8, 0, 0.0, STONE, SAND, 1))
+    lights.append((804, 828, 21, 1.4))
+    # Tessarim: üç kanalın ortasında bahçeli vaha
+    town(958, 688, 46, 28, SAND, CLAY, 1, 2.9, 0.6, lamp=0.6)
+    tower(966, 682, 2.3, 17, 3, SAND, COPPER)
+    tower(946, 684, 3.4, 6, 4, SAND, (0.72, 0.50, 0.24), 3)
+    # Anouvar: kayalık platoda rüzgâr bacaları
+    mounds.append((1094, 704, 24, 24))
+    town(1094, 706, 30, 19, SAND, CLAY, 1, 2.9, lamp=0.9)
+    for x, y in ((1082, 700), (1090, 697), (1099, 698), (1107, 702), (1094, 708)):
+        boxes.append((x, y, 1.2, 1.2, 11, 0, 0.0, SAND, CLAY, 1))
+
+    # --- Drael ---
+    # Rothek: kıyıda küçük kılavuz yerleşimi, sis çanı
+    town(1262, 794, 18, 15, TIMBER, (0.30, 0.27, 0.25), size=2.7, lamp=0.9)
+    tower(1268, 788, 1.5, 13, 3, TIMBER, SLATE)
+    # Sunken Kethmar: suyun üstünde kalan sütunlar ve çan kulesi
+    for _ in range(34):
+        a, q = rng.uniform(0, math.tau), 24 * math.sqrt(rng.random())
+        x, y = 1420 + q * math.cos(a) * 1.3, 824 + q * math.sin(a) * 0.6
+        if rng.random() < 0.6:
+            afloat.append((x, y, 1.1, 1.1, rng.uniform(3, 9), 0, 0.0, (0.40, 0.42, 0.40), MOSS, 4))
+        else:
+            afloat.append((x, y, 3.2, 2.2, rng.uniform(1, 3), 0, rng.uniform(0, 1.5), (0.34, 0.37, 0.36), MOSS, 1))
+    afloat.append((1424, 822, 2.7, 2.7, 20, 7, 0.0, (0.42, 0.43, 0.40), MOSS, 2))
+
     # yollardaki adsız köyler
     for x, y, wall, roof in (
-        (512, 582, STONE, TILE), (462, 756, TIMBER, THATCH), (250, 560, TIMBER, THATCH), (290, 640, TIMBER, THATCH),
-        (560, 200, TIMBER, SLATE), (1130, 210, TIMBER, SLATE), (780, 590, STONE, SLATE), (920, 556, WHITE, SLATE),
-        (1300, 330, WHITE, SLATE), (690, 832, SAND, CLAY), (1040, 838, SAND, CLAY), (1214, 690, ASH, ASH),
-        (520, 420, TIMBER, THATCH), (760, 420, TIMBER, MOSS),
+        (230, 590, TIMBER, THATCH), (560, 192, TIMBER, SLATE), (1130, 214, TIMBER, SLATE), (780, 596, STONE, SLATE),
+        (916, 556, WHITE, SLATE), (1290, 306, WHITE, SLATE), (1040, 838, SAND, CLAY), (1206, 684, ASH, ASH),
+        (480, 440, TIMBER, THATCH), (690, 844, SAND, CLAY), (1010, 412, WHITE, SLATE), (250, 380, TIMBER, THATCH),
     ):  # fmt: skip
         town(x, y, 9, 11, wall, roof, 1 if wall in (SAND, ASH) else 0, 2.7, lamp=0.6)
     # Hollowspire: ovada tek başına, içi boş dev kule
@@ -472,7 +648,7 @@ def towns():
                     x = cx + (k - n / 2) * 11 + out * 0.35
                     boxes.append((x, cy + out, 1.9 - bend * 0.8, 1.9, t * math.sin(bend * 1.35), 1.0, 0.0,
                                   (0.44, 0.40, 0.35), (0.60, 0.55, 0.47), 3))  # fmt: skip
-    return boxes, lights, mounds
+    return boxes, lights, mounds, afloat
 
 
 # ---------------------------------------------------------------- boya
@@ -484,7 +660,7 @@ def paint(terrain, scale):
     xx, yy = terrain["xx"], terrain["yy"]
     height, shore = terrain["height"].copy(), terrain["shore"]
     w = terrain["weights"]
-    boxes, lights, mounds = towns()
+    boxes, lights, mounds, afloat = towns()
     for x, y, radius, tall in mounds:
         bump = np.exp(-(((xx - x) / radius) ** 2 + ((yy - y) / (radius * 0.72)) ** 2))
         height = height * (1 - bump * 0.7) + bump * tall
@@ -498,8 +674,22 @@ def paint(terrain, scale):
     for x, y, rx, ry in LAKES:
         lake = (np.sqrt(((xx - x) / rx) ** 2 + ((yy - y) / ry) ** 2) - 1) * ry + (fbm((H, W), 14, 71) - 0.5) * 5
         river = np.minimum(river, lake)
-    valley = smooth(0, 26, river)
+    wet = np.zeros((H, W), np.float32)
+    pools = fbm((H, W), 11, 811, 3)
+    for x, y, rx, ry in MARSHES:
+        inside = 1 - np.sqrt(((xx - x) / rx) ** 2 + ((yy - y) / ry) ** 2)
+        wet = np.maximum(wet, smooth(0, 0.35, inside))
+        river = np.where(
+            (inside > 0.02) & (shore > 1), np.minimum(river, (0.47 - pools) * 40 + 3 * (1 - inside)), river
+        )
+    pits = np.zeros((H, W), np.float32)
+    for x, y, q in ((298, 632, 13), (278, 636, 8), (316, 640, 8)):  # Saltholm'un basamaklı tuz ocakları
+        dig = np.clip(1 - np.sqrt((xx - x) ** 2 + ((yy - y) / 0.65) ** 2) / q, 0, 1)
+        pits = np.maximum(pits, dig)
+    valley = np.where(wet > 0, 0.12, smooth(0, 26, river))
     height = height * (0.12 + 0.88 * valley)
+    height -= np.floor(np.clip(pits * 6, 0, 5)) * 0.9
+    height = np.where(pits > 0, np.maximum(height, 0.2), height)
     slope = np.hypot(*np.gradient(ndi.gaussian_filter(height, 0.7)))
 
     detail = fbm(shape, 9 * scale, 301, 4)
@@ -550,6 +740,9 @@ def paint(terrain, scale):
     plot, hedge = up(plot, 0)[..., None], up(hedge, 1)[..., None]
     crop = np.array((0.36, 0.30, 0.13), np.float32) + plot * np.array((0.34, 0.24, 0.10), np.float32)
     crop = np.where((plot * 7) % 1 < 0.3, crop * np.array((0.55, 0.72, 0.6), np.float32), crop)
+    turn = (plot * 53 % 1) * math.pi
+    along = zoom(xx)[..., None] * np.cos(turn) + zoom(yy)[..., None] * np.sin(turn)
+    crop *= 1 + 0.13 * np.sin(along * 4.2)  # saban izleri
     crop *= 0.62 + 0.38 * smooth(0.1, 0.9, hedge)
     farm = zoom(farm_small)[..., None] * 0.85
     color[..., :3] = color[..., :3] * (1 - farm) + crop * farm
@@ -584,6 +777,10 @@ def paint(terrain, scale):
     beach_tone = np.array((0.50, 0.42, 0.30), np.float32) * (1 - 0.45 * big["Drael"]) * (1 - 0.15 * big["Skarvheim"])
     color[..., :3] = color[..., :3] * (1 - beach) + beach_tone * beach
 
+    bog = zoom(wet)[..., None] * 0.7
+    color[..., :3] = color[..., :3] * (1 - bog) + np.array((0.17, 0.18, 0.09), np.float32) * (0.7 + 0.7 * fine) * bog
+    salt = smooth(0.02, 0.2, zoom(pits))[..., None] * 0.85
+    color[..., :3] = color[..., :3] * (1 - salt) + np.array((0.80, 0.77, 0.72), np.float32) * (0.8 + 0.3 * fine) * salt
     roads = zoom(distance_to([meander(points, i + 40, 2.2) for i, points in enumerate(ROADS)]))
     road = (smooth(1.35, 0.5, roads) * (~water) * (~stream))[..., None] * 0.62
     color[..., :3] = color[..., :3] * (1 - road) + np.array((0.62, 0.52, 0.36), np.float32) * road
@@ -596,17 +793,63 @@ def paint(terrain, scale):
     h = np.maximum(h, 0)
 
     kind_map = np.zeros(shape, np.uint8)
+    farmsteads(boxes, lights, farm_small, height)
     trees = plant(terrain, height, slope, river, boxes)
+    bare, bare_color = h.copy(), color[..., :3].copy()
     stamp_trees(h, color, kind_map, trees, scale)
     # yapıların altındaki zemini düzle, sonra kondur
+    standing = []
     for x, y, half_w, half_d, wall, roof, angle, tone, roof_tone, kind in sorted(boxes, key=lambda b: b[1]):
         j, i = min(max(int(y), 0), H - 1), min(max(int(x), 0), W - 1)
         if shore[j, i] < 0.5 or river[j, i] < 0.3:
             continue
+        standing.append((x, y, half_w, half_d, wall, roof, angle, tone, roof_tone, kind, float(height[j, i])))
+        if roof_tone is MOSS and half_w > 4:
+            continue  # Cadryn'in lentosu: yükseklik haritası altı boş taş çizemez, yalnız 3B'de durur
         stamp_box(h, color, kind_map, x, y, half_w, half_d, wall, roof, float(angle), float(height[j, i]),
                   np.array(tone, np.float32), np.array(roof_tone, np.float32), kind, scale)  # fmt: skip
-    return dict(h=h, color=color, kind=kind_map, water=water, stream=stream, shore=shore_big, ember=ember,
+    afloat += bridges(river, shore)
+    standing += [(*box, 0.0) for box in afloat]
+    for x, y, half_w, half_d, wall, roof, angle, tone, roof_tone, kind in afloat:
+        stamp_box(h, color, kind_map, x, y, half_w, half_d, wall, roof, float(angle), 0.0,
+                  np.array(tone, np.float32), np.array(roof_tone, np.float32), kind, scale)  # fmt: skip
+    built = kind_map == 2
+    water, stream = water & ~built, stream & ~built
+    export = dict(h=bare, color=bare_color, trees=trees, boxes=standing, height=height)
+    return dict(export=export, h=h, color=color, kind=kind_map, water=water, stream=stream, shore=shore_big, ember=ember,
                 lights=[(x, y, z + float(height[int(y), int(x)]), p) for x, y, z, p in lights])  # fmt: skip
+
+
+def farmsteads(boxes, lights, farm, height):
+    """Tarlaların arasına tek tek çiftlikler."""
+    rng = np.random.default_rng(31)
+    for x, y in zip(rng.uniform(5, W - 5, 1500), rng.uniform(5, H - 5, 1500), strict=True):
+        if farm[int(y), int(x)] > 0.5 and rng.random() < 0.55:
+            s = rng.uniform(1.6, 2.3)
+            boxes.append((x, y, s, s * 0.65, s, s * 0.8, rng.uniform(0, 1.5), TIMBER, THATCH, 0))
+            if rng.random() < 0.6:
+                lights.append((x, y + s, 1, 0.5))
+
+
+def bridges(river, shore):
+    """Yolun nehri kestiği her yere taş köprü."""
+    out = []
+    for index, points in enumerate(ROADS):
+        line = meander(points, index + 40, 2.2)
+        wet = [river[int(y), int(x)] < 0.5 and shore[int(y), int(x)] > 2 for x, y in line]
+        start = None
+        for i, over in enumerate([*wet, False]):
+            if over and start is None:
+                start = i
+            elif not over and start is not None:
+                a, b = line[max(start - 1, 0)], line[min(i, len(line) - 1)]
+                half = math.hypot(*(b - a)) / 2
+                if half < 14:
+                    x, y = (a + b) / 2
+                    angle = math.atan2(b[1] - a[1], b[0] - a[0])
+                    out.append((x, y, half + 1.2, 1.4, 2.6, 0, angle, STONE, (0.50, 0.44, 0.36), 1))
+                start = None
+    return out
 
 
 def plant(terrain, height, slope, river, boxes):
@@ -622,6 +865,10 @@ def plant(terrain, height, slope, river, boxes):
         + w["Drael"] * 0.012
     )
     density *= smooth(4, 10, shore) * smooth(1.0, 2.2, river) * smooth(0.95, 0.5, slope) * smooth(30, 18, height)
+    for x, y, rx, ry in MARSHES:
+        density *= (
+            smooth(0.3, 1.15, np.sqrt(((terrain["xx"] - x) / rx) ** 2 + ((terrain["yy"] - y) / ry) ** 2)) * 0.9 + 0.1
+        )
     for line in ROADS:
         density *= smooth(1.5, 4.5, distance_to([curve(line)]))
     keep = np.ones((H, W), np.float32)
@@ -754,7 +1001,54 @@ def ships(image, scale):
     return image * (1 - over[..., 3:]) + over[..., :3] ** 1.6 * over[..., 3:]
 
 
-def finish(image, scale, out_scale):
+def export_scene(scene, folder, scale):
+    """Aynı araziyi tarayıcıdaki 3B harita (PROJECT/harita) için yazar."""
+    folder.mkdir(parents=True, exist_ok=True)
+    part, water = scene["export"], scene["water"]
+    # kıyı altı: su yüzeyi 0'da, taban dışarı doğru alçalır
+    bed = -7.5 * (1 - np.exp(-np.clip(-scene["shore"], 0, None) / 24))
+    h = np.where(water, bed - 0.25, np.maximum(part["h"], 0.35))
+    rows, cols = 626, 1001
+    yy, xx = np.meshgrid(np.linspace(0, h.shape[0] - 1, rows), np.linspace(0, h.shape[1] - 1, cols), indexing="ij")
+    grid = ndi.map_coordinates(ndi.gaussian_filter(h, 0.35 * scale), [yy, xx], order=1, mode="nearest")
+    packed = np.clip((grid + 8) / 120 * 65535, 0, 65535).astype("<u2")
+    (folder / "yukseklik.bin.gz").write_bytes(gzip.compress(packed.tobytes(), 9, mtime=0))
+
+    small = ndi.zoom(h, 0.25, order=1)
+    pit = np.clip(ndi.gaussian_filter(small, 0.8 * scale) - small, 0, None)
+    shade = ndi.zoom(1 / (1 + pit * 0.10), 4, order=1, mode="nearest", grid_mode=True)[..., None]
+    image = Image.fromarray((np.clip(part["color"] * shade, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8))
+    image.resize((4096, 2560), Image.LANCZOS).save(folder / "zemin.jpg", quality=82, optimize=True)
+    image.resize((2048, 1280), Image.LANCZOS).save(folder / "zemin-kucuk.jpg", quality=80, optimize=True)
+    gy, gx = np.gradient(ndi.gaussian_filter(np.where(water, 0, h), 0.45 * scale), 1 / scale)
+    size = np.sqrt(gx**2 + gy**2 + 1)
+    normal = np.stack([-gx / size, 1 / size, -gy / size], -1) * 0.5 + 0.5
+    image = Image.fromarray((normal * 255).astype(np.uint8))
+    image.resize((2560, 1600), Image.LANCZOS).save(folder / "egim.jpg", quality=84, subsampling=0, optimize=True)
+    masks = np.stack([scene["ember"], np.zeros_like(scene["ember"]), scene["stream"].astype(np.float32)], -1)
+    image = Image.fromarray((np.clip(masks, 0, 1) * 255).astype(np.uint8))
+    image.resize((2048, 1280), Image.LANCZOS).save(folder / "maske.jpg", quality=80, subsampling=0, optimize=True)
+
+    def tone(c):
+        return "".join(f"{round(min(max(v, 0), 1) ** (1 / 2.2) * 255):02x}" for v in c)
+
+    def rounded(*values):
+        return [round(float(v), 2) for v in values]
+
+    data = {
+        # x, y, yarıçap, boy, taban, tür, renk
+        "agaclar": [[*rounded(t[0], t[1], t[2], t[3], part["height"][int(t[1]), int(t[0])] + t[8]), int(t[7]), tone(t[4:7])]
+                    for t in part["trees"]],
+        # x, y, yarı en, yarı boy, duvar, çatı, açı, taban, biçim, duvar rengi, çatı rengi
+        "yapilar": [[*rounded(b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[10]), b[9], tone(b[7]), tone(b[8])]
+                    for b in part["boxes"]],
+        "isiklar": [rounded(*light_) for light_ in scene["lights"]],
+        "yollar": [[rounded(*p) for p in meander(points, i + 40, 2.2)[::3]] for i, points in enumerate(ROADS)],
+    }  # fmt: skip
+    (folder / "sahne.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+
+
+def finish(image):
     rows, cols = image.shape[:2]
     # sis: kıyıların dışında ve kenarlarda
     yy, xx = np.mgrid[0:rows, 0:cols].astype(np.float32)
@@ -771,9 +1065,7 @@ def finish(image, scale, out_scale):
     image = grey[..., None] + (image - grey[..., None]) * 0.96
     image *= np.array((1.04, 0.99, 0.92), np.float32)
     image = image * (1 - away) + PAGE * away
-    f = scale / out_scale
-    picture = Image.fromarray((np.clip(image, 0, 1) * 255).astype(np.uint8))
-    return picture.resize((round(cols / f), round(rows / f)), Image.LANCZOS)
+    return Image.fromarray((np.clip(image, 0, 1) * 255).astype(np.uint8))
 
 
 def main() -> None:
@@ -784,11 +1076,20 @@ def main() -> None:
     scale = 2 if args.taslak else 4
     terrain = build_terrain()
     scene = paint(terrain, scale)
+    export_scene(scene, SCENE if not args.taslak else args.cikti.with_suffix(""), scale)
     lit, wall = light(scene, scale)
     image = project(scene["h"], lit, wall, scene["kind"], geo.TILT, scale)
     image = ships(glow(image, scene["lights"], scale), scale)
-    finish(image, scale, 1 if args.taslak else 1.5).save(args.cikti, quality=84, optimize=True, progressive=True)
+    picture = finish(image)
+    save = dict(quality=84, optimize=True, progressive=True)
+    picture.resize((W, H) if args.taslak else (2400, 1500), Image.LANCZOS).save(args.cikti, **save)
     print(args.cikti)
+    for name, (left, top, wide) in geo.CLOSE_UPS.items():
+        box = [round(v * scale) for v in (left, top, left + wide, top + wide * H / W)]
+        close = picture.crop(box).resize((1800, 1125), Image.LANCZOS)
+        path = args.cikti.with_name(f"{args.cikti.stem}-{name.lower()}.jpg")
+        close.save(path, **{**save, "quality": 80})
+        print(path)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,13 @@
 # Değişiklik kaydı
 
+## 2026-12-22 · Wiki'de 3B harita, oyunda ayrıntılı çizim
+
+- **3B harita (`/harita/`):** döndürülen, yakınlaşan kıta; tek tek ağaçlar, kentler, noktalı yollar, 42 yer ve yer kartı. Gece, mevsim, kalite, ağaç yoğunluğu, rüzgâr ve dalga ayarı var. WebGL yoksa çizilmiş harita görünür. Wiki'nin menüsünden ve mekân sayfalarından açılır.
+- **Oyunda çizim:** masadaki "Harita" düğmesi ve ana sayfa aynı pencereyi açar; altı toprağın yakın planı, yer adları ve tek cümlelik anlatım. Masada sahnenin toprağıyla başlar.
+- **Tek liste:** iki harita da adları `tools/world_map_places.py`'den alır. Arazi, ağaç ve yapılar `tools/render_world_map.py`, adlar `tools/build_world_map.py` çıktısıdır.
+- **Teknik:** three.js 0.188.0 (MIT) kendi sunucumuzdan gelir. `/harita/` kendi CSP'siyle yalnız bu sunucudan yükler; `/dunya` betiksiz kalır.
+- Doğrulanmadı: gerçek telefon ve gerçek ekran kartında akıcılık (yalnız Chromium, yazılımla çizim).
+
 ## 2026-12-22 · Dünya haritası yeniden çizildi
 
 - **Arazi:** bölge şekline kesilmiş sahne resimleri yerine tek parça kıta: karlı dağlar, orman, çöl ve delta, kül ovası, nehirler, yollar ve her başkentin kendi yapıları. `tools/render_world_map.py` çizer, dış görsel kullanmaz.

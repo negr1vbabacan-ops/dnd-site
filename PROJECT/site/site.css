@@ -160,9 +160,11 @@ td:first-child { font-weight: 600; }
 .map-name { font: 600 52px/1 var(--serif); letter-spacing: .03em; fill: #FFF6E6; text-anchor: middle; }
 .map-about { font: 400 20px/1 var(--sans); fill: #F0E5D3; text-anchor: middle; }
 .map-city { font: 600 20px/1 var(--sans); fill: #FFD99A; }
+.map-city.is-small { font-size: 19px; fill: #F0E5D3; }
+.map-open { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 20px; border: 1px solid var(--gold); border-radius: 3px; font-weight: 600; }
 .map-rose { fill: none; stroke: #B58A45; stroke-width: 1.4; pointer-events: none; }
 .map-rose path { fill: #3A2C1A; } .map-rose .map-needle { fill: var(--gold); stroke: #0D0B0A; }
 .map-rose text { font: 600 26px/1 var(--serif); fill: var(--gold); stroke: none; text-anchor: middle; }
 @media (prefers-reduced-motion: reduce) { .map-land { transition: none; } }
-@media (max-width: 60rem) { .map-about { display: none; } .map-name { font-size: 66px; } .map-city { font-size: 30px; } }
+@media (max-width: 60rem) { .map-city.is-small, .map-about { display: none; } .map-name { font-size: 66px; } .map-city { font-size: 30px; } }
 @media (max-width: 40rem) { .map-city, .map-rose { display: none; } .map-name { font-size: 82px; } .world-map text { stroke-width: 12px; } }

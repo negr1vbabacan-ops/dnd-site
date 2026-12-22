@@ -150,6 +150,8 @@ def build_info() -> dict:
 
 #: Oyuncuya açık vitrin: statik site + wiki (yalnız `gorunurluk: player` sayfaların üretilmiş HTML'i).
 SITE_DIR = ROOT / "site"
+#: 3B dünya haritası (betikli olduğu için /dunya vitrininden ayrı; verisi tools/build_world_map.py çıktısı).
+MAP_DIR = ROOT / "harita"
 # Stitch V7+ artwork for the V9 main screen: the tavern backdrop first, then the
 # party portraits, then the DM medallion. The first two also back the legacy
 # /karanlik-gecit.png and /oyuncu-portreleri.png aliases.
@@ -157,6 +159,7 @@ ART_FILES = ("img-13.jpg", "img-11.jpg", "img-06.jpg", "img-04.jpg", "img-09.jpg
 #: Per-scene art (GD15). Optional: until a file exists the stylesheet falls back to the tavern.
 SCENE_ART_FILES = (
     "world-map.jpg",
+    *(f"world-map-{land}.jpg" for land in ("veradan", "skarvheim", "caerwen", "asterion", "mirzahar", "drael")),
     "scene-alley.jpg",
     "scene-secret.jpg",
     "scene-korvath.jpg",
@@ -518,6 +521,12 @@ def create_app(
                 "default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; "
                 "base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
             )
+        elif request.url.path.startswith("/harita/"):
+            # Harita yalnız kendi betiğini ve verisini yükler; oyun API'sine ya da dışarıya bağlanmaz.
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; "
+                "connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+            )
         return response
 
     @app.exception_handler(RequestValidationError)
@@ -867,6 +876,8 @@ def create_app(
     if SITE_DIR.is_dir():
         # /dunya: starlette StaticFiles yol çıkışını (../) reddeder; yalnız site/ altı servis edilir.
         app.mount("/dunya", StaticFiles(directory=SITE_DIR, html=True), name="dunya")
+    if MAP_DIR.is_dir():
+        app.mount("/harita", StaticFiles(directory=MAP_DIR, html=True), name="harita")
 
     @app.get("/room.css")
     def stylesheet():
@@ -985,6 +996,10 @@ def create_app(
         return FileResponse(
             ROOT / "room-journal.js", media_type="text/javascript", headers={"Cache-Control": "no-store"}
         )
+
+    @app.get("/room-map.js")
+    def map_js():
+        return FileResponse(ROOT / "room-map.js", media_type="text/javascript", headers={"Cache-Control": "no-store"})
 
     @app.get("/room-worlds.js")
     def worlds_js():

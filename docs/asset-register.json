@@ -61,7 +61,7 @@
     {
       "id": "gorsel-dunya-haritasi",
       "kategori": "image",
-      "ad": "Dünya haritası (world-map.jpg)",
+      "ad": "Dünya haritası, yakın planlar ve 3B harita verisi",
       "kayit_tarihi": "2026-12-22",
       "kaynak_url": "yerel",
       "yaratici": "Vaelthar projesi (tools/render_world_map.py ile hesaplanarak çizildi)",
@@ -69,10 +69,29 @@
       "ticari_kullanim": "evet",
       "atif_gerekli": "hayir",
       "dosyalar": [
-        "PROJECT/art/world-map.jpg"
+        "PROJECT/art/world-map*.jpg",
+        "PROJECT/harita/veri/*"
       ],
-      "kullanim": "Ana sayfa ve Bölgeler sayfasındaki harita",
+      "kullanim": "Ana sayfa, Bölgeler sayfası, oyundaki harita penceresi ve /harita (3B)",
       "not": "Dış görsel, yazı tipi ya da yapay zekâ görsel üretimi kullanılmadı; araçtan yeniden üretilebilir.",
+      "durum": "tamam"
+    },
+    {
+      "id": "kod-three-js",
+      "kategori": "code",
+      "ad": "three.js 0.188.0 (yalnız kullanılan parçalar, tek dosya)",
+      "kayit_tarihi": "2026-12-22",
+      "kaynak_url": "https://github.com/mrdoob/three.js",
+      "yaratici": "three.js authors",
+      "lisans": "MIT",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "evet",
+      "dosyalar": [
+        "PROJECT/harita/three.min.js",
+        "PROJECT/harita/three-LICENSE.txt"
+      ],
+      "kullanim": "3B harita (kendi sunucumuzdan)",
+      "not": "MIT metni ve telif satırı dosyanın yanında dağıtılıyor; bu yeterli.",
       "durum": "tamam"
     },
     {

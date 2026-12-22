@@ -14,6 +14,8 @@ import re
 import sys
 from pathlib import Path
 
+from world_map_places import LANDS, PLACES
+
 KAT = {
     "dunya": "Dünya",
     "tarih": "Tarih",
@@ -37,6 +39,7 @@ PAGE = """<!DOCTYPE html>
         <a class="link" href="{root}index.html">Ana Sayfa</a>
         <a class="link" href="{root}dunya.html">Dünya</a>
         <a class="link" href="{root}bolgeler.html">Bölgeler</a>
+        <a class="link" href="/harita/">Harita</a>
         <a class="link" href="{root}karakterler.html">Karakterler</a>
         <a class="link" href="{root}oturumlar.html">Oturum Notları</a>
         <a class="link" href="{root}wiki/index.html" aria-current="page">Wiki</a>
@@ -126,6 +129,18 @@ def render(body: str) -> str:
     return "\n".join(out)
 
 
+def on_map(kat: str, slug: str, page: str) -> str:
+    """Haritada yeri olan sayfanın başlığı altına 3B haritadaki noktasına giden bağlantı koyar."""
+    lands = {name.lower() for name in LANDS}
+    target = (
+        slug if slug in lands else f"yer-{slug}" if slug in {p[0] for p in PLACES} else "" if slug == "kita" else None
+    )
+    if kat != "mekanlar" or target is None:
+        return page
+    link = f'/harita/#{target}' if target else "/harita/"
+    return page.replace("</h1>\n", f'</h1>\n<p class="on-map"><a href="{link}">3B haritada gör</a></p>\n', 1)
+
+
 def build(wiki_dir: Path, out_dir: Path) -> list[str]:
     pages = {}
     private = set()
@@ -158,12 +173,14 @@ def build(wiki_dir: Path, out_dir: Path) -> list[str]:
         target = wiki_out / kat / f"{slug}.html"
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(
-            PAGE.format(title=html.escape(title), root="../../", cls="wiki", body=render(body)), encoding="utf-8"
+            PAGE.format(title=html.escape(title), root="../../", cls="wiki", body=on_map(kat, slug, render(body))),
+            encoding="utf-8",
         )
         written.append(f"{kat}/{slug}")
     index = [
         "<h1>Wiki</h1>",
         "<p>Masada ve oturumlar arasında bakabileceğin dünya bilgisi. Her sayfa taslaktır; oynadıkça değişir.</p>",
+        '<p class="on-map"><a href="/harita/">3B haritayı aç</a></p>',
     ]
     for kat, label in KAT.items():
         items = sorted(((t, s) for (k, s), (t, _) in pages.items() if k == kat), key=lambda x: x[0].lower())
