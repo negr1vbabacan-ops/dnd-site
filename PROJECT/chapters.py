@@ -144,7 +144,10 @@ class Chapters:
 
     # --- sahnede kim var ----------------------------------------------------------------------
     def absent(self, db, scene) -> frozenset:
-        """Masa yola çıkınca geride kalanlar."""
+        """Masa yola çıkınca geride kalanlar; hayal gücü ekranında başka yerde duranlar."""
+        elsewhere = self.store.vision.away(db, scene)
+        if elsewhere is not None:
+            return elsewhere
         if not self._load(db, scene).get("there"):
             return frozenset()
         opening = opening_for(scene)
@@ -162,7 +165,7 @@ class Chapters:
             state = self._load(db, scene)
             absent = self.absent(db, scene)
         there = bool(state.get("there"))
-        guests = ((visitor,) if visitor else ()) + (LOCALS[opening_id(scene)] if there else ())
+        guests = ((visitor,) if visitor else ()) + (LOCALS.get(opening_id(scene), ()) if there else ())
         return Stage(
             there=there,
             guests=guests,
@@ -210,7 +213,7 @@ class Chapters:
         """Sözün bölümdeki karşılığı. ``told``: yazılı metin masaya işlendi, DM ayrıca cevap vermez.
         ``check``: (beceri, çerçeve) açılacak kontrol. Bölümle ilgisi yoksa None."""
         story, _ = self.store.adventure.snapshot(scene)
-        if story is None or not story.ending or self.store.rules.fight_running(scene):
+        if story is None or not story.ending or not book_for(scene) or self.store.rules.fight_running(scene):
             return None
         spoken = QUOTED.sub(" ", text)
         kind = resolve(spoken, self.entities(scene)).kind

@@ -32,7 +32,7 @@
   const gearOf = name => GEAR.find(([pattern]) => pattern.test(name)) || [null, null, "Yolda işini görmüş, bakımlı bir silah."];
   const FOUND_ART = {
     kutuyu: "brass_box", bıçağı: "rusty_knife", pusulayı: "compass", merhemi: "clay_jar", feneri: "lantern", düdüğü: "bone_whistle",
-    mührü: "lead_seal", tabanlığı: "felt_soles", camı: "smoked_glass", eldiveni: "tarred_glove", peçeyi: "ash_veil",
+    mührü: "lead_seal", tabanlığı: "felt_soles", camı: "smoked_glass", eldiveni: "tarred_glove", peçeyi: "ash_veil", zarları: "bone_dice",
   };
   const KIND_ART = { silah: "sword", zırh: "leather", iksir: "potion", kese: "purse", belge: "book", alet: "pack", çanta: "pack" };
   const KINDS = { silah: "Silah", zırh: "Zırh ve giysi", iksir: "İksir ve merhem", kese: "Para", belge: "Mühür ve belge", alet: "Alet", çanta: "Donanım" };

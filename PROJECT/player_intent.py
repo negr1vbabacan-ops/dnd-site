@@ -76,7 +76,7 @@ GUEST_OBJECTS = VISITOR_OBJECTS | {
 
 def possible_guests(scene) -> tuple[Entity, ...]:
     """Bu masanın hikâyesinde adı geçebilecek konuklar: sözün kime ait olduğunu çözmek için, sahnede olmasalar da."""
-    return VISITORS + LOCALS[opening_id(scene)]
+    return VISITORS + LOCALS.get(opening_id(scene), ())
 
 
 def visitor_for(scene) -> Entity | None:

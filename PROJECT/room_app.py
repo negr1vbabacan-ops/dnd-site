@@ -66,7 +66,7 @@ from ollama_dm import (
     ModelUnavailable,
     make_dm,
 )
-from openings import DEFAULT_OPENING, load_openings, opening_for, opening_id, person_name, public_opening
+from openings import DEFAULT_OPENING, PREVIEW, load_openings, opening_for, opening_id, person_name, public_opening
 from player_intent import (
     DEFAULT_TARGET,
     OOC,
@@ -126,6 +126,7 @@ from turn_notes import BODY
 from v4_campaign import Campaign
 from v4_campaign import public_context as v4_public_context
 from v4_turn import mentions
+from vision import load_visions, vision_of
 from voice_output import (
     gemini_voice_name,
     join_wavs,
@@ -189,7 +190,16 @@ SCENE_ART_FILES = (
     "scene-saltholm.jpg",
     "scene-hallwyn.jpg",
     "scene-kirilma.jpg",
-    *(f"scene-{opening['art']}.jpg" for opening in load_openings().values() if opening["art"] != "alley"),
+    *(
+        f"scene-{item['art']}.jpg"
+        for book in load_visions().values()
+        for item in (*book["places"].values(), *book["meet"])
+    ),
+    *(
+        f"scene-{opening['art']}.jpg"
+        for key, opening in load_openings().items()
+        if opening["art"] != "alley" and key not in load_visions()
+    ),
 )
 #: Konuşma sütununda repliğin yanında duran NPC yüzleri; dosyası olmayan kişi yalnız adıyla görünür.
 NPC_ART_FILES = tuple(sorted(path.name for path in (ROOT / "art").glob("npc-*.jpg")))
@@ -857,7 +867,8 @@ def create_app(
                     return RedirectResponse("/?menu=invalid-seats", status_code=303)
                 # A game for one keeps a second, empty chair: a friend may still join later.
                 table = seat_model.SEAT_ORDER[: max(2, int(wanted))]
-                code = await run_in_threadpool(partial(rooms.start, table, party=int(wanted)))
+                chosen = form.get("opening") if form.get("opening") in PREVIEW else None
+                code = await run_in_threadpool(partial(rooms.start, table, party=int(wanted), opening=chosen))
             else:
                 code = form.get("code", "").strip()
             access = await run_in_threadpool(rooms.lookup, code)
@@ -1055,6 +1066,14 @@ def create_app(
     @app.get("/room-foe.js")
     def foe_js(request: Request):
         return web_assets.text_response(request, ROOT / "room-foe.js", "text/javascript")
+
+    @app.get("/room-vision.js")
+    def vision_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-vision.js", "text/javascript")
+
+    @app.get("/room-vision.css")
+    def vision_css(request: Request):
+        return web_assets.text_response(request, ROOT / "room-vision.css", "text/css")
 
     @app.get("/room-pack.js")
     def pack_js(request: Request):
@@ -1605,6 +1624,8 @@ def create_app(
                 if story.ending:
                     projection["can_attack"] = False
             if scene_id == "alley":
+                told = [message["text"] for message in view["messages"] if message["author"] == "dm"]
+                projection["vision"] = store.vision.screen(scene, told)
                 projection["rules"] = store.rules.projection(scene, player)
                 projection["rules"]["foe_art"] = foe_art(scene, projection["rules"]["foe"])
                 if player != "dm":
@@ -1662,7 +1683,9 @@ def create_app(
             seat["portrait"] = faces.get(seat["id"])
         if room:
             result["local_room"] = room
-            result["local_moves"] = list(local_moves(scoped_scene("alley")))
+            # Hayal gücü ekranında hazır hamle listesi görev listesine dönerdi: oyuncu kendi sözüyle oynar.
+            alley = scoped_scene("alley")
+            result["local_moves"] = [] if vision_of(alley) else list(local_moves(alley))
         return result
 
     def can_use_darius_dialogue(scene, events):
@@ -2504,6 +2527,9 @@ def create_app(
             return None, False
         if mentions(text, campaign.canon.names):
             return None, False
+        with turn_lock:
+            if store.vision.turn(scene, player, message_id, text):
+                return None, True
         stage = store.chapters.stage(scene, store.scene_audience(scene, player))
         held = {npc: row for npc, row in (stage.captives or {}).items() if npc not in stage.absent}
         if held:

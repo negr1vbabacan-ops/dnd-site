@@ -52,5 +52,14 @@
   "voice": "Sakin ve kuru; kendi hâlini başkasınınmış gibi rapor eder.",
   "knows": "Ayağı ezilmemiş, yalnız sıkışmış. Kül duvarı gelmeden rüzgâr bir kez diner.",
   "worry": "Kervanı bu yola o soktu."
+ },
+ "varnesk": {
+  "who": "hücredeki kâtip",
+  "stems": "katip|katib|mahkum|hucredeki|tutuklu",
+  "name": "Wendel",
+  "look": "parmaklığın ardında dizlerini çekmiş, önüne çakıl dizen ince bir adam; parmakları mürekkep lekeli",
+  "voice": "Yumuşak ve düzgün; hesap verir gibi konuşur, acındırmaz.",
+  "knows": "Deftere Ansel'in adını yazmadı, kendi imzasını attı. Altı çuvalı ayrıca satıp parasını aldı. Şafakta asılacak.",
+  "worry": "Kardeşinin gömleğini kurutamayacağından korkuyor, ölümden değil."
  }
 }

@@ -1,5 +1,16 @@
 # Değişiklik kaydı
 
+## 2026-12-22 · Hayal gücü ekranı: Varnesk Kalesi
+
+- **Bir yer, içinde gezilen bir resim:** iç avlu, büyük salon, sur yolu, servis merdiveni, zindan. Resim sürüklenerek ya da "etrafıma bakıyorum" diyerek gezilir. Yalnız görünen yollar, kişiler ve duyulan sesler adıyla yazar; görev, ipucu ve seçenek listesi yoktur (`room-vision.js`, `room-vision.css`).
+- **Yürümek:** yola dokununca ya da söyleyince eski yer köz kenarıyla yanıp yenisi açılır. Masa birlikte yürür. Her yürüyüşte gizli bir d20 karşılaşma getirebilir; karşına çıkan kişi ekranı doldurur.
+- **DM aynı ekranı bilir:** yer, oradaki kişiler, duyulanlar ve karşılaşma bağlama girer (`vision.context`). Zindandaki adam yalnız hücrenin önünde cevap verir. Model susarsa kişilerin yazılı sözleri sürer.
+- **Karar:** mahkûm kaçırılabilir, hapiste bırakılabilir ya da gece karar verilmeden biter; üçünün de bedeli var. Nöbetçi oyalanır ve kapı açık tutulursa çıkış ayrıca zar istemez.
+- **Ağır zar:** taş zar düşer, kenarında dengede kalır, sonra devrilir; bonuslar tek tek vurur, Zorluk en son açılır. Cevap metni zar kapanana kadar görünmez. Sonuç yine sunucunundur (`room-dice.js`, `heavy`).
+- **İç ses:** gözlem artık ilgili olduğu yerin satırını bekleyebilir (`about`).
+- Yer tutucu resimler kendi 3B modellerimizdir (`tools/render_castle_art.py`). Kampanya şeması değişmedi; yer `chapter_runs` kaydında durur.
+- Yazılı yerel anlatıcıyla Chromium'da denendi; gerçek DM modeli, mikrofon, ses ve gerçek telefon doğrulanmadı.
+
 ## 2026-12-22 · Sunucu kapanınca oyun artık kaybolmaz
 
 - **Kök neden:** `tools/rehearsal_launcher.py` oyun veritabanını her açılışta yeni bir geçici klasörde kuruyordu; pencere kapanınca oda ve kampanya siliniyordu.

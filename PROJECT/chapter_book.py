@@ -15,8 +15,9 @@ def load_chapters() -> dict[str, dict]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def book_for(scene) -> dict:
-    return load_chapters()[opening_id(scene)]
+def book_for(scene) -> dict | None:
+    """Açılıştan sonraki bölüm; henüz yazılmamışsa None."""
+    return load_chapters().get(opening_id(scene))
 
 
 def chapter_cards() -> dict[str, dict]:
@@ -30,4 +31,5 @@ def chapter_cards() -> dict[str, dict]:
 
 def with_hook(scene, ending: str, text: str) -> str:
     """Açılışın son cümlesinin ardına, sonraki yere götüren iz."""
-    return f"{text} {book_for(scene)['hook'][ending]}"
+    book = book_for(scene)
+    return f"{text} {book['hook'][ending]}" if book else text

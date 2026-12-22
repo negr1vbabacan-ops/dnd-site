@@ -32,6 +32,7 @@ from roll_intent import detect as detect_roll
 from rules_room import ABILITIES
 from v4_campaign import public_context as v4_public_snapshot
 from v4_turn import FORBIDDEN, PARTIAL, committed
+from vision import reply
 from voice_output import voice_segments
 from whispers import heard_by
 
@@ -103,6 +104,8 @@ class TurnContext:
     foe_note: str | None = None
     #: Doluysa bu çağrı oturum özetidir: yalnız bu olgular anlatılır (recap.facts).
     recap: tuple[str, ...] = ()
+    #: Hayal gücü ekranındaki yer: görülen, duyulan, oradaki kişiler (vision.Vision.context).
+    vision: dict | None = None
 
     def entities(self, *, similar_name_fixture=False):
         entities = scene_entities(
@@ -377,6 +380,7 @@ def build_turn(
         else (),
         visitor=visitor,
         stage=stage,
+        vision=store.vision.context(scene) if scene.scene_id == "alley" else None,
         world_minute=store.world.minute(scene) if adventure is not None else None,
         combat=rules.get("combat", False),
         foe=rules["foe"] if rules.get("combat") else None,
@@ -496,6 +500,8 @@ def local_adventure_dm(turn):
         return Decision(narration, adventure_move=(step, risk, False))
     if turn.recap:
         return Decision(plain(list(turn.recap)), fallback=True)
+    if said := reply(turn):
+        return Decision(said)
     if turn.adventure and turn.intent.kind == "question" and not turn.adventure.ending:
         return Decision(opening_for(turn.scene)["question"])
     return local_dm(turn)

@@ -40,5 +40,11 @@
     {"id": "ritim", "skill": "perception", "dc": 12, "after": 3, "text": "Fırtına düzensiz değil. Her büyük esintinin ardından on nefes kadar bir durgunluk geliyor."},
     {"id": "morrick-bez", "skill": "insight", "dc": 13, "after": 3, "speaker": "companion_morrick", "text": "Morrick bezi iki kişilik ıslattı. Sana sormadan önce dışarı çıkmaya karar vermiş."},
     {"id": "dusen-tas", "skill": "perception", "dc": 14, "after": 4, "text": "Çökmüş merdivenin üstünde bir taş yuvarlandı. Rüzgâr o yandan esmiyor."}
+  ],
+  "varnesk": [
+    {"id": "ip-olcusu", "skill": "perception", "dc": 10, "after": 2, "about": "yarım bir darağacı|sarkan ıslak bir ip", "text": "İpin boyu ölçülmüş, bir kez kesilip yeniden bağlanmış. Bunu yapan ilk denemede yanılmış."},
+    {"id": "ansel-yuzuk", "skill": "insight", "dc": 11, "after": 2, "speaker": "companion_ansel", "text": "Ansel kendi suçunu anlatırken yüzüğüne dokunuyor. Başkasının suçunu anlatırken dokunmuyor."},
+    {"id": "tilda-durak", "skill": "insight", "dc": 12, "after": 2, "speaker": "guard_tilda", "text": "Tilda'nın sayısı hep aynı anahtarda takılıyor. O anahtarı saymak istemiyor."},
+    {"id": "uyumayanlar", "skill": "perception", "dc": 13, "after": 2, "about": "İçerisi sıcak ve kalabalık|Uzun bir salon", "text": "Salondaki nefeslerin hepsi uyku nefesi değil. Birkaçı fazla düzenli."}
   ]
 }
