@@ -10,6 +10,24 @@
 - Üçüncü ölçüm (üç açılış, 24 söz): hepsi yanıt aldı; biri yedek cümleydi, çünkü "Madde Kırk İki" uydurma ad sayılıyordu. Düzeltildi.
 - "Neredeyim" masa dışı sayılsa da cevapta yerin adı geçer.
 - `tools/npc_scene_eval.py` tezgâh kaydını işler ve her sözün ret nedenini, sağlayıcı hatasının kodunu yazar. Test: `test_npc_answers.py`.
+## 2026-12-22 · Ana sayfa: dünya haritası ve örnek masa sahnesi
+
+- **Harita:** altı toprak, her biri kendi resmiyle; tıklayınca o bölgenin sayfası açılır. Yerleşim KN02'ye uyar, yalnız açık adlar yazılır. Bölgeler sayfasında da var. Üreten araç: `tools/build_world_map.py`.
+- **"Masada bir an":** DM anlatımı, oyuncu sözü ve zar sonucu tek örnek sahnede.
+- **Telefon:** kayıtlı dünyalar kutu içinde kesilmez; ilk üçü görünür, "Hepsini göster" kalanı açar.
+- Kullanıcının R13 ve R14 maketlerinden uyarlandı. Doğrulanmadı: gerçek telefon.
+
+## 2026-12-22 · Ekran yenileme: masa, lobi, sihirbaz, dünya sayfaları
+
+- **Hata:** yan panel açılınca `#writing` de kapanıyor, geniş ekranda yazı kutusu geri gelmiyordu. Yazı kutusu ve masa akışı artık birbirini kapatan panel listesinde değil.
+- **Masa:** mikrofon, ses, kanal, yazı kutusu ve Gönder tek satırda. Masa akışı yan panelde hep açık, yeni söz gelince alta iner. Masa dışı kanal seçiliyken yazı kutusu bunu söyler. "Dünya saati · 0. dakika" yerine okunur süre.
+- **Telefon:** üst çubuk taşmaz (özel sahne ve ana menü ekran dışındaydı), konuşma çubuğu iki satıra indi.
+- **Lobi:** 1–2 kişilik masada "Karakterini hazırla" koltukların yanında.
+- **Sihirbaz:** kart açıklamaları kesilmez; "yüklendi" bildirimi sonraki adımda kalmaz.
+- **Anket, "Verilerim", zar, defter:** ortak görsel dile geçti; pencere boyutu değişince zar ezilmez.
+- **/dunya ve wiki:** oyunla aynı yazı tipi, palet ve düğmeler (CSP'ye `font-src 'self'`); boş karakter ve oturum şablonları kalktı. Ana sayfadan bağlantı eklendi.
+- **Ana sayfa:** kişi sayısı tek dokunuşluk düğme, kayıtlı dünyalar sağda büyük kartlar, altta altı toprağın resimli tanıtımı.
+- Doğrulanmadı: gerçek telefon ve gerçek ses.
 
 ## 2026-12-22 · Her campaign dünyanın başka köşesinde açılır, kayıtlı dünyalar listelenir
 

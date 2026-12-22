@@ -208,6 +208,17 @@
       if (canvas.height !== h) canvas.height = h;
     }
 
+    /* Telefon döndürülünce ya da pencere boyutu değişince zar ezilmesin, ekranda kalsın. */
+    win.addEventListener?.("resize", () => {
+      if (stage.hidden || !body) return;
+      fit();
+      const area = bounds();
+      if (!flight) Object.assign(body, landedAt || stage.dataset.phase === "idle" ? center()
+        : { x: Math.min(area.maxX, Math.max(area.minX, body.x)), y: Math.min(area.maxY, Math.max(area.minY, body.y)) });
+      sync();
+      draw(win.performance?.now?.() ?? 0);
+    });
+
     /* Zar düğmesi (sürükleme ve klavye hedefi) görünmez, ama zarın bulunduğu yerde durur. */
     function sync() {
       const half = size() / 2;
