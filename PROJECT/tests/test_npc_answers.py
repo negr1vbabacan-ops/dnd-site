@@ -170,3 +170,10 @@ def test_a_title_belongs_to_the_enemy_only(key):
     title = OPENINGS[key]["enemy"]["title"]
     owners = [e.id for e in scene_entities(Scene("v", "m", key, "alley"), False) if title in e.aliases]
     assert owners == ["opponent_bandit"]
+
+
+def test_a_rule_number_is_not_an_invented_name(table):
+    text = 'Kallis başını sallıyor. "Şey, Madde Kırk İki der ki hırsız çıkmaz."'
+    game = table("kirik-mercek")
+    decision = game.ask("Kallis, hırsız hakkında ne düşünüyorsun?", text, target="guard_kallis")
+    assert decision.narration == text and len(game.sent) == 1

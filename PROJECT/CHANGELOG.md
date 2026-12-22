@@ -7,6 +7,7 @@
 - Yanıt iki kez geçersizse seslenilen kişi lafı geçiştirir, adı sorulduysa adını söyler (`npc_dodge`). "DM'nin yanıtı doğrulanamadı" satırı bu durumda çıkmaz; not yine "Yerel DM yedeği" der.
 - Kişinin yalanı ve ele veren hareketi modele yalnız oyuncu o konuya değince gider, bir kez duyulunca çıkar. Aynen ya da neredeyse aynen yinelenen cümle bir kez yeniden sorulur, sonra kesilir (`echoed`, `without_echo`).
 - İkinci ölçüm (40 söz): doğrulamaya takılan cevapsız söz 3'ten 0'a indi; sekiz söz sağlayıcı hatasıyla cevapsız kaldı.
+- Üçüncü ölçüm (üç açılış, 24 söz): hepsi yanıt aldı; biri yedek cümleydi, çünkü "Madde Kırk İki" uydurma ad sayılıyordu. Düzeltildi.
 - "Neredeyim" masa dışı sayılsa da cevapta yerin adı geçer.
 - `tools/npc_scene_eval.py` tezgâh kaydını işler ve her sözün ret nedenini, sağlayıcı hatasının kodunu yazar. Test: `test_npc_answers.py`.
 
