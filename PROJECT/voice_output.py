@@ -7,14 +7,39 @@ import struct
 import sys
 import wave
 from array import array
+from asyncio import get_running_loop
 from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
+from weakref import WeakKeyDictionary
 from xml.sax.saxutils import escape
 
+import httpx
 from npc_profiles import load_profiles
 from player_intent import VISITORS, entity_mentions, scene_entities
 from reflex import words
+
+_CLIENTS = WeakKeyDictionary()
+
+
+def pooled_client() -> httpx.AsyncClient:
+    """One warm connection pool per event loop for every voice provider.
+
+    A client per clip paid for certificates and the TLS handshake each time. Callers bound
+    each request with ``wait_for``; the client's own limit must stay above that, because
+    httpx's default of 5 s silently cut clips the 9-10 s budgets were meant to allow.
+    """
+    loop = get_running_loop()
+    client = _CLIENTS.get(loop)
+    if client is None or client.is_closed:
+        client = _CLIENTS[loop] = httpx.AsyncClient(
+            trust_env=False,
+            follow_redirects=False,
+            timeout=15,
+            limits=httpx.Limits(max_connections=20, max_keepalive_connections=8, keepalive_expiry=120),
+        )
+    return client
+
 
 NARRATOR = "dm"
 # Oyuncu ses seçmez: anlatıcı sabittir, NPC sesleri cinsiyet ve kişiliğe göre atanır.

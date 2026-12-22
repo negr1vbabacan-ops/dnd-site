@@ -204,6 +204,8 @@ D20_SPOKEN = re.compile(r"\b(?:d|di|dee|dii)\s*(?:yirmi|20)\b", re.IGNORECASE)
 REPEAT_RUN = re.compile(r"\b([\wçğıöşü]+)(?:[\s,.]+\1\b){3,}", re.IGNORECASE)
 
 _CLIENT = None
+#: httpx varsayılanı boştaki bağlantıyı 5 sn sonra kapatır; masada iki söz arası bundan uzundur.
+KEEP_WARM = httpx.Limits(max_connections=100, max_keepalive_connections=20, keepalive_expiry=120)
 
 
 def http_client() -> httpx.Client:
@@ -215,7 +217,7 @@ def http_client() -> httpx.Client:
     """
     global _CLIENT
     if _CLIENT is None:
-        _CLIENT = httpx.Client(trust_env=False, follow_redirects=False, timeout=REQUEST_TIMEOUT)
+        _CLIENT = httpx.Client(trust_env=False, follow_redirects=False, timeout=REQUEST_TIMEOUT, limits=KEEP_WARM)
     return _CLIENT
 
 

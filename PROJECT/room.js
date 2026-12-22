@@ -18,6 +18,9 @@ function seatOf(snapshot) {
   return snapshot ? (snapshot.local_room?.id ?? "fixed") + "/" + snapshot.player : null;
 }
 
+/* Sunucu, masa değişmediyse boş 304 döner; o zaman eldeki durum geçerlidir ve yeniden çizilmez. */
+let stateTag = null;
+
 async function request(path, body) {
   const controller = new AbortController();
   // A DM turn may walk the whole free provider chain with retries; 45 s cut real
@@ -31,7 +34,11 @@ async function request(path, body) {
       if (state) options.headers["X-Vaelthar-Seat"] = seatOf(state);
       options.body = JSON.stringify(body);
     }
+    const readsState = path === "/api/state" && body === undefined;
+    if (readsState && state && stateTag) options.headers = { "If-None-Match": stateTag };
     const response = await fetch(path, options);
+    if (readsState && response.status === 304 && state) return state;
+    if (readsState) stateTag = null;
     const data = await response.json();
     if (!response.ok) {
       const retryAfter = Number(response.headers?.get?.("Retry-After"));
@@ -40,6 +47,7 @@ async function request(path, body) {
         ...(Number.isFinite(retryAfter) && retryAfter > 0 ? { retryAfter } : {}),
       });
     }
+    if (readsState) stateTag = response.headers?.get?.("ETag") || null;
     return data;
   } finally {
     clearTimeout(timeout);
@@ -963,12 +971,17 @@ function render() {
   }));
 }
 
-async function refresh() {
+async function refresh(quiet = false) {
   const current = ++revision;
+  const before = connected ? state : null;
   const previousSeat = seatOf(state);
   try {
     const result = await request("/api/state");
-    if (current !== revision) return false;
+    if (current !== revision) {
+      stateTag = null;  // bu yanıt ekrana hiç gelmedi; sonraki okuma tam gelsin
+      return false;
+    }
+    if (quiet && result === before) return true;
     state = result;
     connected = true;
   } catch (error) {
@@ -1492,7 +1505,7 @@ refresh().then(() => { loadVoiceStatus(); connectWs(); });
 async function pollRoom() {
   if (state && !busy && !seatConflict) {
     if (!wsReady && !wsTimer) connectWs();
-    await refresh();
+    await refresh(true);
   }
   const delay = wsReady ? 3000 : (roomVoice.playing ? 180 : roomVoice.enabled ? 350 : 800);
   setTimeout(pollRoom, delay);
