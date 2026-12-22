@@ -9,23 +9,23 @@
         "name": "İç avlu",
         "art": "kale-avlu",
         "air": "rain",
-        "focus": 38,
+        "focus": 42,
         "stems": "avlu\\w*",
         "arrive": "Avluda yağmur daha ince, ama durmamış. Çadırların arasından biri öksürüyor. Çekiç bir vuruyor, iki vuruyor.",
         "again": "Avlu bıraktığınız gibi değil: darağacının altına bir basamak daha çakılmış.",
         "sight": [
-          "Dört yanda taş duvar, üstünde ıslak bir gökyüzü. Duvar diplerinde yamalı çadırlar; birinin önünde küçük bir ateş yanıyor. Avlunun ortasında yarım bir darağacı duruyor, üstünde bir adam eğilmiş çalışıyor. Demir kapı inik. Kapının yanında kadın anahtarlarını parmağından geçiriyor. Solda, iki meşalenin arasında ışıklı bir kapı; sağda sura çıkan taş basamaklar."
+          "Dört yanda taş duvar, üstünde ıslak bir gökyüzü. Duvar diplerinde yamalı çadırlar; birinin içinde küçük bir ışık yanıyor. Avlunun ortasında yarım bir darağacı duruyor, üstünde bir adam eğilmiş çalışıyor. Demir kapı inik. Kapının yanında kadın anahtarlarını parmağından geçiriyor. Solda, ateş ışığı vuran bir kapı; sağda sura çıkan taş basamaklar."
         ],
         "hears": [
           {
             "text": "çekiç, kesik kesik",
-            "x": 53,
-            "y": 47,
+            "x": 48,
+            "y": 41,
             "until": 3
           },
           {
             "text": "gerilen bir ip",
-            "x": 50,
+            "x": 53,
             "y": 34,
             "from": 4,
             "until": 5
@@ -38,28 +38,28 @@
           },
           {
             "text": "çadırda sayı sayan bir çocuk",
-            "x": 24,
-            "y": 62
+            "x": 26,
+            "y": 53
           },
           {
             "text": "anahtar şıngırtısı",
-            "x": 36,
-            "y": 66
+            "x": 32,
+            "y": 70
           }
         ],
         "ways": [
           {
             "to": "salon",
-            "x": 15.5,
-            "y": 50,
+            "x": 13,
+            "y": 44,
             "say": "Işıklı kapıdan içeri giriyorum.",
             "stems": "salon\\w*|isikli kapi\\w*|iceri\\w*|mesaleli kapi\\w*|sol(?:a|daki|dan)?",
             "label": "Işıklı kapı"
           },
           {
             "to": "sur",
-            "x": 80,
-            "y": 42,
+            "x": 75,
+            "y": 41,
             "say": "Taş basamaklardan sura çıkıyorum.",
             "stems": "sur|sura|surlar\\w*|surun\\w*|basama\\w*|merdiven\\w*|yukari\\w*|sag(?:a|daki|dan)?",
             "label": "Taş basamaklar"
@@ -69,20 +69,20 @@
           {
             "id": "guard_tilda",
             "label": "Anahtarlı bir kadın",
-            "x": 34,
-            "y": 57
+            "x": 31,
+            "y": 61
           },
           {
             "id": "worker_peddler",
             "label": "Arabasını örten bir satıcı",
-            "x": 71.5,
-            "y": 57
+            "x": 65,
+            "y": 60
           }
         ],
         "things": [
           {
             "stems": "darag\\w*|dar agac\\w*|ilmi\\w*|ip|ipe|kalas\\w*",
-            "text": "İki direk, bir kiriş, kirişten sarkan ıslak bir ip. Marangoz ağırlık yerine bir kum torbası asmış; torba kendi çevresinde yavaşça dönüyor. Adam işini iyi yapıyor ve kimsenin yüzüne bakmıyor."
+            "text": "Bir direk, bir kiriş, kirişten sarkan ıslak bir ip. Marangoz ağırlık yerine bir kum torbası asmış; torba kendi çevresinde yavaşça dönüyor. Adam işini iyi yapıyor ve kimsenin yüzüne bakmıyor."
           },
           {
             "stems": "cadir\\w*|siginmaci\\w*",
@@ -99,29 +99,24 @@
         ],
         "fires": [
           [
-            8.7,
-            45,
-            16
+            13,
+            41,
+            15
           ],
           [
-            23.8,
-            42,
-            13
+            17.8,
+            64,
+            6
           ],
           [
-            54,
-            40,
-            12
+            49.5,
+            27,
+            4
           ],
           [
-            58.6,
-            61.5,
-            8
-          ],
-          [
-            70.5,
-            69.5,
-            18
+            64.6,
+            66,
+            7
           ]
         ],
         "sees": [
@@ -135,8 +130,8 @@
           {
             "id": "muhur",
             "label": "ters dikilmiş ordu mühürleri",
-            "x": 24,
-            "y": 68,
+            "x": 26,
+            "y": 52,
             "stems": "dikis\\w*|muhur\\w*|muhru\\w*|cadir bez\\w*",
             "tell": "muh(?:u|)r\\w*",
             "know": "Çadır bezleri ordu çuvalından. Mühürleri içeri gelecek biçimde ters dikilmiş: birileri nereden geldikleri görünmesin istemiş.",
@@ -145,8 +140,8 @@
           {
             "id": "talas",
             "label": "bu akşam kesilmiş kalaslar",
-            "x": 45,
-            "y": 76,
+            "x": 47,
+            "y": 74,
             "stems": "talas\\w*",
             "tell": "bu aksam kesil\\w*|bir gecede",
             "know": "Darağacının kalasları bu akşam kesilmiş. Bu işin bir gecede bitmesi istenmiş.",
@@ -155,8 +150,8 @@
           {
             "id": "cizik",
             "label": "beşer beşer çizikler",
-            "x": 57,
-            "y": 42,
+            "x": 35,
+            "y": 41,
             "stems": "kemer\\w*|cizik\\w*|puruz\\w*",
             "tell": "cizik\\w*|iki kati",
             "know": "Kapı kemerinin taşına beşer beşer çizik atılmış: kapıdan girenlerin sayısı. Bu haftanın sırası öbürlerinin iki katı.",
@@ -165,7 +160,7 @@
           {
             "id": "topuk",
             "label": "sürüklenmiş topuk izleri",
-            "x": 26,
+            "x": 20,
             "y": 74,
             "stems": "camur\\w*|topuk\\w*|ayak iz\\w*|yerdeki iz\\w*|izler\\w*",
             "tell": "surukle\\w*|topuk\\w*",
@@ -175,8 +170,8 @@
           {
             "id": "murekkep",
             "label": "suya karışmış mürekkep",
-            "x": 18,
-            "y": 72,
+            "x": 17,
+            "y": 69,
             "stems": "su birikinti\\w*|birikinti\\w*|esi[gk]\\w*|koyu su\\w*",
             "tell": "murekkep\\w*",
             "know": "Eşiğin dibindeki suya mürekkep karışmış. Buradan götürülen kişi yazı yazan biriymiş.",
@@ -1065,14 +1060,14 @@
               {
                 "id": "guard_tilda",
                 "label": "Anahtarlı bir kadın",
-                "x": 34,
-                "y": 57
+                "x": 31,
+                "y": 61
               },
               {
                 "id": "worker_peddler",
                 "label": "Arabasını toplayan bir satıcı",
-                "x": 71.5,
-                "y": 57
+                "x": 65,
+                "y": 60
               }
             ]
           },
@@ -1175,21 +1170,21 @@
               {
                 "text": "gülen bir çocuk",
                 "x": 24,
-                "y": 62
+                "y": 70
               }
             ],
             "people": [
               {
                 "id": "guard_tilda",
                 "label": "Anahtarlı bir kadın",
-                "x": 34,
-                "y": 57
+                "x": 31,
+                "y": 61
               },
               {
                 "id": "worker_peddler",
                 "label": "Arabasını toplayan bir satıcı",
-                "x": 71.5,
-                "y": 57
+                "x": 65,
+                "y": 60
               }
             ]
           },
@@ -1321,28 +1316,28 @@
               {
                 "text": "yazılan adlar",
                 "x": 38,
-                "y": 62
+                "y": 70
               }
             ],
             "people": [
               {
                 "id": "guard_tilda",
                 "label": "Anahtarlı bir kadın",
-                "x": 34,
-                "y": 57
+                "x": 31,
+                "y": 61
               },
               {
                 "id": "wendel",
                 "name": "Wendel",
                 "label": "Ad yazan ince bir adam",
-                "x": 44,
-                "y": 60
+                "x": 41,
+                "y": 57
               },
               {
                 "id": "worker_peddler",
                 "label": "Arabasını toplayan bir satıcı",
-                "x": 71.5,
-                "y": 57
+                "x": 65,
+                "y": 60
               }
             ]
           },
