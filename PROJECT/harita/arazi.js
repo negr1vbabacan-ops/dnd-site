@@ -103,6 +103,11 @@ function buildGround(maps) {
   patch(material, {
     head: "uniform sampler2D uMask;",
     color: `
+      // dik yamaçta doku uzayıp çizgi çizgi olur: ortalama kaya rengine yatay katmanlar koy
+      float steep = smoothstep(.78, .42, texture2D(normalMap, vMapUv).g * 2. - 1.) * smoothstep(3., 9., vWorld.y);
+      vec2 face = vec2((vWorld.x + vWorld.z) * .35, vWorld.y * .9);
+      vec3 rock = texture2D(map, vMapUv, 4.5).rgb * (.55 + .8 * fbm(face + fbm(vWorld.xz * .12) * 3.));
+      diffuseColor.rgb = mix(diffuseColor.rgb, rock, steep * .75);
       vec3 mask = texture2D(uMask, vMapUv).rgb;
       vec3 up = texture2D(normalMap, vMapUv).rgb * 2. - 1.;
       float grain = fbm(vWorld.xz * 1.7);
@@ -142,8 +147,8 @@ function buildSea() {
                    mix(texture2D(uDepth, a + vec2(0., s.y)).r, texture2D(uDepth, a + s).r, f.x), f.y); }
       void main(){
         vec2 at = vec2(vWorld.x / ${W}. + .5, .5 - vWorld.z / ${H}.);
-        float inside = step(0., min(min(at.x, at.y), min(1. - at.x, 1. - at.y)));
-        float d = mix(7.7, clamp(-bed(clamp(at, 0., 1.)), 0., 7.7), inside);
+        float border = min(min(at.x, at.y), min(1. - at.x, 1. - at.y));
+        float d = mix(7.7, clamp(-bed(clamp(at, 0., 1.)), 0., 7.7), smoothstep(0., .035, border));
         float away = -24. * log(max(1. - max(d - .25, 0.) / 7.5, .002)); // kıyıya uzaklık
         float t = uTime * uWave; vec2 p = vWorld.xz;
         float far = clamp(length(cameraPosition - vWorld) / 900., 0., 1.);
@@ -168,7 +173,7 @@ function buildSea() {
         light = mix(light, vec3(.62, .60, .52) * (uSunColor * .35 + uSky * 1.2), foam * .65);
         float ice = uSnow * smoothstep(210., 20., vWorld.z + 500.) * (smoothstep(16., 4., away) + smoothstep(.50, .53, fbm(p * .13)) * smoothstep(70., 12., away));
         light = mix(light, vec3(.55, .62, .70) * (uSunColor * .4 + uSky), clamp(ice, 0., 1.) * .8);
-        float edge = smoothstep(.86, 1.16, pow(pow(abs(vWorld.x) / 830., 5.) + pow(abs(vWorld.z) / 540., 5.), .2));
+        float edge = smoothstep(1.05, 2.3, length(vWorld.xz / vec2(880., 680.)));
         gl_FragColor = vec4(light, 1.);
         #include <tonemapping_fragment>
         gl_FragColor.rgb = mix(gl_FragColor.rgb, uPage, edge);
@@ -305,14 +310,20 @@ function buildHouses(list, group) {
     walls.geometry.setAttribute("bare", new T.InstancedBufferAttribute(bare, 1));
     some.forEach(([x, y, a, b, full, roof, angle, base, , tone, roofTone], i) => {
       const lintel = kind < 2 && b < 1.5 && a > b * 3 && full > 12, rib = kind === 3 && b === 1.9 && roof === 1;
-      const wall = lintel ? 3.2 : rib ? Math.min(full, 5) : full, broken = kind === 4 ? 0.8 : 1;
-      const foot = Math.max(Math.min(base, heightAt(x, y)), 0) - 1.2 + full - wall;
+      const wall = lintel ? (b < 1 ? 1.1 : 3.2) : rib ? Math.min(full, 5) : full, broken = kind === 4 ? 0.8 : 1;
+      // yamaca gömülmesin: taban en yüksek köşeye kalkar, duvar aşağıya uzar
+      let ground = Math.max(Math.min(base, heightAt(x, y)), 0), low = ground;
+      if (base > 0 && kind !== 3 && !lintel) for (const [i1, j1] of [[a, b], [-a, b], [a, -b], [-a, -b]]) {
+        const near = Math.max(heightAt(x + i1, y + j1), 0);
+        ground = Math.max(ground, Math.min(near, base + 5)); low = Math.min(low, near);
+      }
+      const sunk = Math.min(ground - low, 8) + 1.2, foot = ground - sunk + full - wall;
       bare[i] = lintel || rib || Math.min(a, b) < 1.75 && kind === 1 ? 1 : 0;
       turn.setFromAxisAngle(up, -angle);
       const spot = new T.Vector3(x - W / 2, foot, y - H / 2);
-      walls.setMatrixAt(i, at.compose(spot, turn, new T.Vector3(a, wall * broken + 1.2, kind > 1 ? a : b)));
+      walls.setMatrixAt(i, at.compose(spot, turn, new T.Vector3(a, wall * broken + sunk, kind > 1 ? a : b)));
       walls.setColorAt(i, color.set("#" + tone));
-      spot.y = foot + wall * broken + 1.2;
+      spot.y = foot + wall * broken + sunk;
       const tall = kind === 1 ? 0.35 : kind === 4 ? wall * 0.2 : Math.max(roof, 0.2);
       const eave = kind === 0 ? 1.14 : 1;
       tops.setMatrixAt(i, at.compose(spot, turn, new T.Vector3(a * eave, tall, (kind > 1 ? a : b) * eave)));
@@ -330,25 +341,43 @@ function jagged() { // kırık kule ağzı
 
 // ---- yollar, ışıklar, adlar
 
-function buildRoads(lines, group) {
+function buildRoads(lines, group, stops) {
   const dots = [];
   for (const line of lines) {
     let left = 0;
     for (let i = 1; i < line.length; i++) {
       const [ax, ay] = line[i - 1], [bx, by] = line[i], long = Math.hypot(bx - ax, by - ay);
-      for (; left < long; left += 5.2) {
+      for (; left < long; left += 4.2) {
         const x = ax + (bx - ax) * left / long, y = ay + (by - ay) * left / long;
-        if (heightAt(x, y) > 0.2) dots.push(place(x, y, 0.55));
+        if (heightAt(x, y) > 0.2 && stops.every((s) => Math.hypot(s.x - x, s.y - y) > (s.onem === 1 ? 26 : 13))) dots.push(place(x, y, 0.55));
       }
       left -= long;
     }
   }
   const look = new T.MeshBasicMaterial({ color: "#1d130b", transparent: true, opacity: 0.8, depthWrite: false });
-  const mesh = new T.InstancedMesh(new T.CircleGeometry(0.95, 8).rotateX(-Math.PI / 2), look, dots.length);
+  const mesh = new T.InstancedMesh(new T.CircleGeometry(0.62, 8).rotateX(-Math.PI / 2), look, dots.length);
   const at = new T.Matrix4();
   dots.forEach((spot, i) => mesh.setMatrixAt(i, at.setPosition(spot)));
   mesh.frustumCulled = false;
   group.add(mesh);
+}
+function buildShips(list, group) {
+  const wood = new T.MeshLambertMaterial({ color: "#6b4a30" }), cloth = new T.MeshLambertMaterial({ color: "#d9c39a", side: T.DoubleSide });
+  const hull = new T.CylinderGeometry(2.3, 1.1, 3, 10).scale(3.4, 1, 1).translate(0, 0.9, 0);
+  const sail = new T.CylinderGeometry(5, 5, 1, 8, 1, true, -0.75, 1.5).rotateY(Math.PI / 2).translate(-4.4, 0, 0);
+  for (const [x, y, size, way] of list) {
+    const ship = new T.Group();
+    ship.add(new T.Mesh(hull, wood));
+    for (const [at, tall] of [[-3.2, 10], [2.4, 13]]) {
+      const mast = new T.Mesh(new T.CylinderGeometry(0.18, 0.25, tall, 5).translate(at, tall / 2 + 2, 0), wood);
+      const canvas = new T.Mesh(sail, cloth);
+      canvas.scale.y = tall * 0.62; canvas.position.set(at, tall * 0.6 + 2, 0);
+      ship.add(mast, canvas);
+    }
+    ship.position.set(x - W / 2, 0, y - H / 2); ship.scale.setScalar(size * 0.8); ship.rotation.y = way < 0 ? Math.PI - 0.35 : 0.35;
+    ship.traverse((part) => { part.castShadow = true; });
+    group.add(ship);
+  }
 }
 function buildLamps(list, group) {
   const spots = list.flatMap(([x, y, z]) => [x - W / 2, Math.max(z, 1.4), y - H / 2]);
@@ -371,7 +400,7 @@ function layName(text, arc, size) {
   const style = () => { pen.font = "italic 500 120px 'Cormorant Garamond', serif"; pen.letterSpacing = "14px"; };
   style();
   canvas.width = Math.ceil(pen.measureText(text).width) + 60; canvas.height = 190;
-  style(); pen.textBaseline = "middle"; pen.fillStyle = "#B9A77F"; pen.fillText(text, 30, 100);
+  style(); pen.textBaseline = "middle"; pen.fillStyle = "#E3CF9F"; pen.fillText(text, 30, 100);
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
   const [a, b, c] = arc, at = (t) => [0, 1].map((k) => (1 - t) ** 2 * a[k] + 2 * t * (1 - t) * (2 * b[k] - (a[k] + c[k]) / 2) + t * t * c[k]);
@@ -419,5 +448,5 @@ function lightFor(hour) { // 0–24
 }
 
 export { T, W, H, $, DEFAULTS, settings, calm, level, quality, shared, loadHeights, json, texture, heightAt, place, buildGround, buildSea,
-  buildTrees, thin, buildHouses, buildRoads, buildLamps, layName, sun, sky, lightFor, PAGE };
+  buildTrees, thin, buildHouses, buildRoads, buildShips, buildLamps, layName, sun, sky, lightFor, PAGE };
 export const setHeights = (h) => { heights = h; };

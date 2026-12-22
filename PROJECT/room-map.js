@@ -46,7 +46,10 @@
     const plan = world.cizim[key] || world.cizim.butun, [left, top, wide, tall] = plan.kutu, unit = wide / 1600;
     const land = world.topraklar.find(item => item.ad.toLowerCase() === key);
     title.textContent = land ? land.ad : "Vaelthar";
-    for (const tab of tabs.children) tab.setAttribute("aria-pressed", String(tab.dataset.land === key));
+    for (const tab of tabs.children) {
+      tab.setAttribute("aria-pressed", String(tab.dataset.land === key));
+      if (tab.dataset.land === key) tabs.scrollLeft = tab.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - tab.offsetWidth) / 2;
+    }
     const picture = el("img", undefined, { src: "/art/" + plan.resim, alt: "", width: 1600, height: 1000 });
     const board = svg("svg", { viewBox: plan.kutu.join(" "), role: "group", "aria-label": title.textContent + " haritası" });
     board.style.setProperty("--unit", unit);
@@ -61,6 +64,8 @@
     for (const spot of plan.adlar) {
       const about = world.yerler.find(item => item.id === spot.id);
       const label = svg("a", { role: "button", tabindex: 0, class: "map-spot" });
+      if (!spot.id.startsWith("~")) label.append(svg("circle", { class: "map-ring", cx: about.x, cy: about.y, r: 24 * unit }));
+      if (land && about.toprak !== land.ad) label.classList.add("is-outside");
       label.append(svg("text", { class: "map-city" + (spot.onem > 1 ? " is-small" : ""), x: spot.x, y: spot.y, "text-anchor": spot.hiza }, spot.ad));
       act(label, () => {
         for (const other of board.querySelectorAll(".is-chosen")) other.classList.remove("is-chosen");
@@ -72,8 +77,22 @@
     const map = el("div", undefined, { className: "world-map" });
     map.append(picture, board);
     view.replaceChildren(map);
-    // telefonda harita ekrandan geniştir: ortasından başlat
-    view.scrollLeft = (map.scrollWidth - view.clientWidth) / 2;
+    view.classList.toggle("is-whole", !land);
+    if (!land) {
+      // telefonda kıta enine sığar, altındaki boşluğu toprakların listesi doldurur
+      const list = el("ul", undefined, { className: "map-lands" });
+      for (const item of world.topraklar) {
+        const row = el("li"), button = el("button", undefined, { type: "button" });
+        button.append(el("strong", item.ad), el("span", item.metin));
+        button.addEventListener("click", () => show(item.ad.toLowerCase()));
+        row.append(button); list.append(row);
+      }
+      view.append(list);
+    }
+    // telefonda yakın plan ekrandan geniştir: toprağın kendi yerlerini ortala
+    const xs = plan.adlar.filter(spot => land && spot.toprak === land.ad).map(spot => spot.x);
+    const middle = xs.length ? ((Math.min(...xs) + Math.max(...xs)) / 2 - left) / wide : 0.5;
+    view.scrollLeft = map.scrollWidth * middle - view.clientWidth / 2;
     if (land) tell(land.ad, land.metin + ". Bir yerin adına dokun.", `/dunya/wiki/mekanlar/${key}.html`);
     else tell("Altı toprak.", "Yakından bakmak için birine dokun.", "/harita/");
     if (!land) note.lastChild.textContent = "3B haritayı aç";

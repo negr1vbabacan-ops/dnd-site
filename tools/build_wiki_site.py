@@ -148,7 +148,7 @@ def on_map(kat: str, slug: str, page: str) -> str:
     land = next((name for name in LANDS if name.lower() == slug), None)
     if kat != "mekanlar" or not (place or land or slug == "kita"):
         return page
-    picture, box, pin, facts, art = "world-map", (0, 0, geo.WIDTH, geo.HEIGHT), "", [], ""
+    picture, box, pin, facts, roads, art = "world-map", (0, 0, geo.WIDTH, geo.HEIGHT), "", [], [], ""
     link, name = "/harita/", land or (place[1] if place else "Vaelthar")
     if place or land:
         left, top, wide = geo.CLOSE_UPS[land or place[2]]
@@ -161,8 +161,8 @@ def on_map(kat: str, slug: str, page: str) -> str:
         x, y = min(max(px - w / 2, box[0]), box[0] + box[2] - w), min(max(py - h / 2, box[1]), box[1] + box[3] - h)
         view, link = (x, y, w, h), f"/harita/#yer-{slug}"
         pin = f'<circle cx="{px:.1f}" cy="{py:.1f}" r="13"/>'
-        facts = [("Tür", KINDS[place[3]]), ("Toprak", f'<a href="{place[2].lower()}.html">{place[2]}</a>')]
-        facts += journeys(slug)
+        facts = [("Tür", KINDS[place[3]]), ("Bölge", f'<a href="{place[2].lower()}.html">{place[2]}</a>')]
+        roads = journeys(slug)
     elif land:
         facts = [
             (
@@ -177,15 +177,21 @@ def on_map(kat: str, slug: str, page: str) -> str:
     scene = SCENES.get(slug) or (LANDS[land][3] if land else "")
     if scene:
         art = f'<img class="place-art" src="/art/scene-{scene}.jpg" alt="" width="1600" height="900">\n'
-    rows = "".join(f"<dt>{key}</dt><dd>{value}</dd>" for key, value in facts)
+
+    def table(rows: list[tuple[str, str]]) -> str:
+        return f"<dl>{''.join(f'<dt>{key}</dt><dd>{value}</dd>' for key, value in rows)}</dl>" if rows else ""
+
+    lists = table(facts) + ("<h2>Yürüyerek yol</h2>" + table(roads) if roads else "")
     aside = (
         f'<aside class="place-box" aria-label="{name}, haritada">'
         f'<a class="place-map" href="{link}"><svg viewBox="{view[0]:.1f} {view[1]:.1f} {view[2]:.1f} {view[3]:.1f}" aria-hidden="true">'
         f'<image href="/art/{picture}.jpg" x="{box[0]}" y="{box[1]}" width="{box[2]}" height="{box[3]:g}"/>{pin}</svg>'
-        f"<span>3B haritada gör</span></a>{f'<dl>{rows}</dl>' if rows else ''}</aside>\n"
+        f"<span>3B haritada gör</span></a>{lists}</aside>\n"
     )
     title, rest = page.split("</h1>\n", 1)
-    return f"{art}{title}</h1>\n{aside}{rest}"
+    # önce yeri anlatan paragraf, sonra kutu: telefonda kutu metnin önüne geçmesin
+    intro = re.match(r"(?:<p>.*?</p>\n){0,2}", rest, re.S).group()
+    return f"{art}{title}</h1>\n{intro}{aside}{rest[len(intro) :]}"
 
 
 def lands_row() -> str:
@@ -197,7 +203,7 @@ def lands_row() -> str:
     return (
         '<a class="map-banner" href="/harita/"><img src="/art/world-map.jpg" alt="" width="1600" height="1000">'
         f"<strong>3B haritayı aç</strong><span>Kıtayı döndür, yakınlaş, {len(PLACES)} yeri gez</span></a>\n"
-        f'<h2>Altı toprak</h2>\n<div class="land-row">{cards}</div>'
+        f'<h2>Altı bölge</h2>\n<div class="land-row">{cards}</div>'
     )
 
 
