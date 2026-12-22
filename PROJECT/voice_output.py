@@ -16,7 +16,7 @@ from xml.sax.saxutils import escape
 
 import httpx
 from npc_profiles import load_profiles
-from player_intent import VISITORS, entity_mentions, scene_entities
+from player_intent import entity_mentions, possible_guests, scene_entities
 from reflex import words
 
 _CLIENTS = WeakKeyDictionary()
@@ -332,7 +332,8 @@ def voice_segments(text: str, scene, *, directed=False):
     """Kimin ne söylediği. ``scene``: ``Scene`` ya da sahne adı; konuşmacı, kişi kartının kimliğidir."""
     profiles = load_profiles()
     people = (
-        replace(entity, id=entity.card or entity.id) for entity in scene_entities(scene, False, visitors=VISITORS)
+        replace(entity, id=entity.card or entity.id)
+        for entity in scene_entities(scene, False, visitors=possible_guests(scene))
     )
     cast = tuple(entity for entity in people if entity.id in profiles)
     segments = []

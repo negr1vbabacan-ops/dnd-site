@@ -4,6 +4,7 @@ import hashlib
 import re
 from dataclasses import dataclass
 
+from chapter_book import load_chapters
 from openings import DEFAULT_OPENING, ENEMY_ID, load_openings, opening_for, opening_id
 from reflex import words
 
@@ -57,6 +58,27 @@ VISITOR_STATS = {
 }
 
 
+#: Bölümün geçtiği yerin insanları, açılış başına. Masa oraya varınca sahneye girerler (``chapters.py``).
+LOCALS = {
+    opening: tuple(
+        Entity(person["id"], person["name"], tuple(person["aliases"]), person["location"], person["state"])
+        for person in book["people"]
+    )
+    for opening, book in load_chapters().items()
+}
+#: (HP, AC); yöre insanı dövüşçü değildir.
+LOCAL_STATS = (7, 10)
+#: Belirtme hâli ve dövüş açılışı cümlesi: yolcularınki kodda, yöre insanlarınınki bölüm dosyasında.
+GUEST_OBJECTS = VISITOR_OBJECTS | {
+    person["id"]: person["object"] for book in load_chapters().values() for person in book["people"]
+}
+
+
+def possible_guests(scene) -> tuple[Entity, ...]:
+    """Bu masanın hikâyesinde adı geçebilecek konuklar: sözün kime ait olduğunu çözmek için, sahnede olmasalar da."""
+    return VISITORS + LOCALS[opening_id(scene)]
+
+
 def visitor_for(scene) -> Entity | None:
     """Bu masanın yolcusu: kampanya boyunca aynı kişi, başka masada başkası.
 
@@ -78,6 +100,7 @@ def combat_targets(scene) -> dict[str, tuple[int, int]]:
 #: Bütün açılışların kişileri. Kimlikler açılışlar arasında tekrar etmez.
 NPC_TARGETS = {opening[role]: stats for opening in load_openings().values() for role, stats in ROLE_STATS.items()}
 NPC_TARGETS |= {PEDDLER: PEDDLER_STATS, **VISITOR_STATS}
+NPC_TARGETS |= {person.id: LOCAL_STATS for people in LOCALS.values() for person in people}
 
 
 def scene_entities(

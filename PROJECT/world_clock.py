@@ -31,6 +31,8 @@ class WorldClock:
     def __init__(self, transaction, memory):
         self.transaction = transaction
         self.memory = memory
+        #: Bilinçsiz yatanlar (captives.Captives.down); depo bağlar.
+        self.downed = lambda db, scene: set()
 
     @staticmethod
     def _identity(scene):
@@ -110,15 +112,12 @@ class WorldClock:
             )
 
     def _alive(self, db, scene, npc):
-        return (
-            db.execute(
-                """
+        return db.execute(
+            """
             SELECT 1 FROM campaign_deaths WHERE world_id=? AND campaign_id=? AND target_id=?
         """,
-                (*self._identity(scene), npc),
-            ).fetchone()
-            is None
-        )
+            (*self._identity(scene), npc),
+        ).fetchone() is None and npc not in self.downed(db, scene)
 
     def _run_due(self, db, scene, row):
         opening = opening_for(scene)

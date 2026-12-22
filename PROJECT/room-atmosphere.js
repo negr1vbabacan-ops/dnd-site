@@ -5,6 +5,7 @@
   // n: parçacık sayısı, vx/vy: px/sn, r: yarıçap, sway: yana salınım, len: çizgi boyu (yağmur), glow: parlama.
   const KINDS = {
     alley: { color: "178,196,214", n: 70, vx: -60, vy: 620, r: .8, len: 18, alpha: .3 },
+    korvath: { color: "178,196,214", n: 34, vx: -40, vy: 560, r: .7, len: 14, alpha: .22 },
     hrafnvik: { color: "236,242,250", n: 70, vx: -26, vy: 42, r: 1.7, sway: 16, alpha: .7 },
     lethariel: { color: "206,226,142", n: 34, vx: 5, vy: -7, r: 1.7, sway: 22, alpha: .75, glow: true },
     astravel: { color: "176,206,255", n: 52, vx: 4, vy: -5, r: 1.2, sway: 8, alpha: .85, glow: true },

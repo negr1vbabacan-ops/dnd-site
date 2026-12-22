@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from fastapi.testclient import TestClient
-from rules_room import SHEETS, RulesRoom, death_save, hurt, mode_roll
+from rules_room import SHEETS, Report, RulesRoom, death_save, hurt, mode_roll
 from v4_turn import bounded_check
 
 from game_store import GameStore
@@ -536,7 +536,7 @@ class RulesRoomTests(unittest.TestCase):
     def test_fight_ends_when_last_fighter_falls_even_with_a_late_seat_alive(self):
         # A chair that joined mid-fight (not a fighter) must not keep the fight alive:
         # the enemy loop used to spin forever with nobody left to hit.
-        class Bounded(list):
+        class Bounded(Report):
             def append(self, item):
                 if len(self) >= 20:
                     raise AssertionError("fight loop does not end")

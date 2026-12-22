@@ -14,10 +14,11 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+import bargain
 from dice import crypto, seeded
 from npc_profiles import load_profiles
 from openings import opening_id
-from player_intent import DEFAULT_TARGET, card_id, entity_mentions, recent_target, resolve, scene_entities
+from player_intent import DEFAULT_TARGET, card_id, entity_mentions, recent_target, resolve
 from reflex import words
 from v4_turn import format_currency
 
@@ -111,7 +112,9 @@ GOODS_SCOPE = (
     "inanislar karakterin içtenlikle inandığı sonuçlardır ve yanlış olabilir: anlatıcı doğrulamaz, düzeltmez, "
     "yanıldığını ima etmez; oyuncu şüphelense de karakter yeni bir ayrıntı görmedikçe buna göre algılar. "
     "simdi_acilan bu turda kesinleşen bilgidir; onu açıkça ve kısa anlat. "
-    "bu_tur_olan varsa anlatıda mutlaka geçsin."
+    "bu_tur_olan varsa anlatıda mutlaka geçsin. "
+    "Fiyatı yalnız sunucu değiştirir: satıcı pazarlıkta söylenir, över, direnir ama tezgah kaydındaki fiyattan başkasını "
+    "kabul etmez ve yeni bir tutar söylemez."
 )
 
 
@@ -242,6 +245,48 @@ class Goods:
         )
         return True
 
+    def _deal(self, db, scene, player, ware):
+        """Bu oyuncunun bu malda vardığı yer: konuşulan fiyat, tutmayan denemeler, kapanan pazarlık."""
+        row = db.execute(
+            "SELECT * FROM goods_deals WHERE world=? AND campaign=? AND player=? AND ware=?",
+            (*self._key(scene), player, ware),
+        ).fetchone()
+        return dict(row) if row else {"price": None, "tries": 0, "closed": 0, "offer": None}
+
+    def _bargain(self, db, scene, player, ware, **change):
+        deal = {**self._deal(db, scene, player, ware), **change}
+        db.execute(
+            "INSERT OR REPLACE INTO goods_deals(world,campaign,player,ware,price,tries,closed,offer) "
+            "VALUES (?,?,?,?,?,?,?,?)",
+            (*self._key(scene), player, ware, deal["price"], deal["tries"], deal["closed"], deal["offer"]),
+        )
+
+    def price(self, db, scene, player, ware):
+        return self._deal(db, scene, player, ware)["price"] or wares()[ware]["price"]
+
+    def _haggle(self, db, scene, player, phrase, event):
+        """İndirim isteği ya da teklif: kabul, alay ya da zar. Pazarlık yoksa False."""
+        ware = event["ware"]
+        asking = self.price(db, scene, player, ware)
+        offer = bargain.offered(phrase, asking)
+        if offer is None and not bargain.HAGGLE.search(phrase):
+            return False
+        deal = self._deal(db, scene, player, ware)
+        verdict = "roll" if offer is None else bargain.judge(offer, asking)
+        if verdict == "accept":
+            price = min(offer, asking)
+            self._bargain(db, scene, player, ware, price=price, offer=None)
+            event["must"].append([f"Satıcı elini uzatıyor: {price_words(price)}, anlaştınız.", _amount(price)])
+        elif deal["closed"]:
+            event["must"].append([f"Pazarlık kapandı; istediği hâlâ {price_words(asking)}.", _amount(asking)])
+        elif verdict == "laugh":
+            event["must"].append([f"Satıcı bu teklife gülüyor. İstediği {price_words(asking)}.", _amount(asking)])
+        else:
+            self._bargain(db, scene, player, ware, offer=offer)
+            event["haggle"] = True
+            event["check"] = "intimidation" if bargain.THREAT.search(phrase) else "persuasion"
+        return True
+
     def _own(self, db, scene, ware, owner, taken=True):
         db.execute(
             "UPDATE goods_wares SET owner=?, taken=? WHERE world=? AND campaign=? AND ware=?",
@@ -252,13 +297,13 @@ class Goods:
         """Koltuk boşalınca: eşya karakterle gider (``heir`` onun emekli kimliği), inanış ve kese silinir."""
         key = (*self._key(scene), player)
         db.execute("UPDATE goods_wares SET owner=? WHERE world=? AND campaign=? AND owner=?", (heir, *key))
-        for table in ("goods_beliefs", "goods_purses", "goods_events"):
+        for table in ("goods_beliefs", "goods_purses", "goods_events", *bargain.TABLES):
             db.execute(f"DELETE FROM {table} WHERE world=? AND campaign=? AND player=?", key)
 
     # --- oyuncu sözü -----------------------------------------------------------------------
     def turn(self, scene, player, message_id, text) -> Turn:
         """Sözün eşya sonucunu uygular. Aynı mesaj yeniden gönderilirse ikinci kez işlemez."""
-        entities = scene_entities(scene, False)
+        entities = self.store.chapters.entities(scene)
         if not entities:
             return Turn()
         intent = resolve(text, entities)
@@ -266,7 +311,9 @@ class Goods:
         history = self.store.table_messages(scene, player)
         health = self.store.combat_status(scene, player)
         alive = health.get(SELLER, 1) > 0
-        fallen = health.get(DEFAULT_TARGET, 1) == 0
+        stage = self.store.chapters.stage(scene, (player,))
+        held = (stage.captives or {}).get(DEFAULT_TARGET, {})
+        fallen = DEFAULT_TARGET not in stage.absent and (health.get(DEFAULT_TARGET, 1) == 0 or held.get("bound", False))
         if intent.kind == "out_of_character" or self.store.rules.fight_running(scene):
             return Turn()
         with self.store._transaction(write=True) as db:
@@ -314,14 +361,19 @@ class Goods:
         if browsing and not (ware and PRICE.search(phrase)):
             stock = stock or self._stock(db, scene)
             ware = self._next_on_show(stock, lines) or ware
-        event = {"ware": ware, "person": person, "must": []}
+        event = {"ware": ware, "person": person, "player": player, "must": []}
         if browsing and ware and stock[ware]["owner"] is None and wares()[ware]["seller"]:
             # Satıcı somut bir mal çıkarır; fiyatı da sözlüdür, böylece "alıyorum" neyin alındığını bilir.
             event["must"].append([self._offer_line(ware), rf"(?:{wares()[ware]['stem']})"])
-            event["must"].append([self._price_line(ware), r"mark\w*|chime\w*"])
+            event["must"].append([self._price_line(db, scene, player, ware), r"mark\w*|chime\w*"])
             return event
+        free = ware and stock[ware]["owner"] is None and not stock[ware]["taken"] and wares()[ware]["seller"]
+        if free and person == SELLER and alive and intent.kind != "hypothetical":
+            haggled = self._haggle(db, scene, player, phrase, event)
+            if haggled and (event.get("check") or not BUY.search(phrase)):
+                return event
         if ware and person == SELLER and PRICE.search(phrase) and stock[ware]["owner"] is None:
-            event["must"].append([self._price_line(ware), r"mark\w*|chime\w*"])
+            event["must"].append([self._price_line(db, scene, player, ware), r"mark\w*|chime\w*"])
             return event
         if ware and not alive and stock[ware]["owner"] is None and wares()[ware]["seller"]:
             return event
@@ -367,9 +419,8 @@ class Goods:
         spec = wares()[ware]
         return f"Tezgâhta öne sürdüğü mal: {spec['name']}. {spec['look']}"
 
-    @staticmethod
-    def _price_line(ware):
-        return f"İstediği {price_words(wares()[ware]['price'])}."
+    def _price_line(self, db, scene, player, ware):
+        return f"İstediği {price_words(self.price(db, scene, player, ware))}."
 
     @staticmethod
     def _shown(spec, row, belief):
@@ -400,9 +451,10 @@ class Goods:
             return
         if mine and spec["seller"] and REFUND.search(phrase) and belief.get("known") and row["variant"] == "fake":
             self._own(db, scene, ware, None, taken=False)  # mal tezgâha döner
-            self._pay(db, scene, player, -spec["price"])
+            paid = self.price(db, scene, player, ware)
+            self._pay(db, scene, player, -paid)
             event["must"].append([REFUNDED, None])
-            event["note"] = f"{shown} geri verildi. Kesene {format_currency(spec['price'])} döndü."
+            event["note"] = f"{shown} geri verildi. Kesene {format_currency(paid)} döndü."
             return
         if not firm:
             if ACCUSE.search(phrase):
@@ -411,7 +463,9 @@ class Goods:
         possessive = re.search(rf"\b(?:{spec['stem']})", phrase)
         possessive = bool(possessive and re.search(r"(?:imi|umu)$", possessive.group()))
         if BUY.search(phrase) and not possessive and offered and (not IN_HAND.search(phrase) or not spec["seller"]):
-            price = 0 if row["taken"] else spec["price"]  # yere bırakılan mal yeniden satın alınmaz
+            price = (
+                0 if row["taken"] else self.price(db, scene, player, ware)
+            )  # yere bırakılan mal yeniden satın alınmaz
             if not self._pay(db, scene, player, price):
                 event["note"] = f"Kesen yetmiyor: {format_currency(price)} gerekiyor."
                 event["happened"] = "Oyuncunun parası bu mala yetmedi; alışveriş olmadı."
@@ -494,6 +548,8 @@ class Goods:
             event = self._event(db, scene, message_id) or {}
             ware, person = event.get("ware"), event.get("person")
             topic = None
+            if event.get("haggle") and key in {"persuasion", "intimidation", "deception"}:
+                return {"topic": "haggle:" + ware, "dc": bargain.DC, "advantage": False}
             if ware and (key in EXAMINING or key in READING and person == SELLER):
                 topic = "ware:" + ware
             elif person and key in READING:
@@ -520,6 +576,8 @@ class Goods:
                         (*self._key(scene), player, "skill:" + key),
                     )
             return {}
+        if topic.startswith("haggle:"):
+            return self._settle_haggle(scene, player, topic.partition(":")[2], success, die)
         with self.store._transaction(write=True) as db:
             truth, claim = self._facts(db, scene, topic)
             tried = sorted({*self._belief(db, scene, player, topic).get("tried", ()), key})
@@ -528,6 +586,21 @@ class Goods:
                 return {"gercek": truth} if truth else {}
             self._believe(db, scene, player, topic, belief=claim, fresh=False, tried=tried, sure=die == 1)
             return {"inanc": claim} if claim else {}
+
+    def _settle_haggle(self, scene, player, ware, success, die):
+        with self.store._transaction(write=True) as db:
+            deal, asking = self._deal(db, scene, player, ware), self.price(db, scene, player, ware)
+            if success:
+                price = bargain.won(asking, deal["offer"], die == 20)
+                self._bargain(db, scene, player, ware, price=price, offer=None)
+                line = f"Satıcı iç geçirip elini uzatıyor: {price_words(price)}."
+                return {"sonuc": line, "zorunlu": [line, _amount(price)]}
+            tries = deal["tries"] + 1
+            self._bargain(db, scene, player, ware, tries=tries, closed=int(tries >= bargain.PATIENCE), offer=None)
+        line = f"Satıcı başını sallıyor; istediği hâlâ {price_words(asking)}."
+        if tries >= bargain.PATIENCE:
+            line += " Bu mal için pazarlığı kapatıyor."
+        return {"sonuc": line, "zorunlu": [line, _amount(asking)]}
 
     def _facts(self, db, scene, topic):
         kind, _, key = topic.partition(":")
@@ -588,6 +661,7 @@ class Goods:
         with self.store._transaction() as db:
             event = (self._event(db, scene, message_id) if message_id else None) or {}
             rows = self._rows(db, scene)
+            prices = {key: self.price(db, scene, player, key) for key in wares()}
             beliefs = [
                 json.loads(row["data"])
                 for row in db.execute(
@@ -606,7 +680,7 @@ class Goods:
             }
         if SELLER in near and (event.get("person") == SELLER):
             context["tezgah"] = [
-                {"ad": w["name"], "gorunus": w["look"], "iddia": w["claim"], "fiyat": price_words(w["price"])}
+                {"ad": w["name"], "gorunus": w["look"], "iddia": w["claim"], "fiyat": price_words(prices[key])}
                 for key, w in wares().items()
                 if w["seller"] and not (rows.get(key) or {}).get("taken")
             ]
@@ -623,10 +697,30 @@ class Goods:
         """Sunucunun kesinleştirdiği ayrıntı anlatıda yoksa sonuna eklenir; model unutsa da masa duyar."""
         with self.store._transaction() as db:
             event = self._event(db, scene, message_id) or {}
+            narration = self._true_price(db, scene, event, narration)
         for must, keys in event.get("must", ()):
             if must not in narration and not (keys and re.search(rf"\b(?:{keys})", words(narration))):
                 narration = f"{narration.rstrip()} {must}"
         return narration
+
+    def _true_price(self, db, scene, event, narration):
+        """Satıcı bu malı konuşurken kayıtta olmayan bir tutar söylediyse gerçek fiyat yazılır."""
+        ware, player = event.get("ware"), event.get("player")
+        if event.get("person") != SELLER or not ware or not player or not wares()[ware]["seller"]:
+            return narration
+        asking, offer = self.price(db, scene, player, ware), self._deal(db, scene, player, ware)["offer"]
+        known = {self.price(db, scene, player, key) for key in wares()} | {spec["price"] for spec in wares().values()}
+        known |= {self.purse(db, scene, player), offer}
+
+        def right(match):
+            return match.group() if bargain.offered(words(match.group()), asking) in known else price_words(asking)
+
+        return bargain.SPOKEN_PRICE.sub(right, narration)
+
+
+def _amount(chime):
+    """Anlatıda bu tutar geçiyor mu? (reflex.words biçiminde)"""
+    return words(price_words(chime))
 
 
 def giveaway(text, context) -> bool:

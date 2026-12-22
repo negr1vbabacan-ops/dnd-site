@@ -6,6 +6,16 @@
 - Tam DM istemi (7,4–8,3K token) Groq'un dakikada 8K sınırını tek başına dolduruyordu. Groq'a üslup notları ve durum sözlüğü çıkarılmış istem gider; kurallar, sır korumaları, sahne ve oyuncu sözü aynen kalır. Yine sığmayan istem gönderilmez, sıradaki yedeğe geçilir.
 - Doğrulanmadı: oyunun gerçek istemiyle Groq'un cevabı, hızı ve Türkçesi.
 
+## 2026-12-22 · Bayıltma, pazarlık, altı bölgede ikinci bölüm, "Geçen bölümde"
+
+- **Bayıltma (SRD 5.2.1):** yakın dövüşte 0 HP'ye düşen rakip bayılır; yalnız "öldürüyorum" gibi açık söz ya da Fire Bolt / Breath Weapon öldürür. Baygın kişi bir dünya saati yatar; Medicine (DC 10) ile ayıltılır, bağlanır, salınır ya da öldürülür. Sorguya çekilince tuttuğu ipucunu verir (DC 13, her denemede 2 düşer; merhamet görmüşse advantage). `captives.py`.
+- **Pazarlık:** "bir buçuk marka olur mu", "indirim yap" Persuasion zarı açar (DC 13). Tutarsa fiyat gerçekten iner, 20'de yarıya; iki kez tutmazsa satıcı konuyu kapatır. Fiyatı motor belirler. `bargain.py`.
+- **Açılıştan sonrası bölgeye özel:** altı açılışın her birinin kendi hook'u, yeni yeri, iki kişisi, üç ipucu ve iki yollu sonu var (`WORLDS/vaelthar/CHAPTERS.json`, `chapters.py`). Masadaki herkes gitmeye karar verince yola çıkılır. İpucu zarı her denemede kolaylaşır.
+- **"Geçen bölümde":** masaya iki saatten uzun aradan sonra dönülünce DM olanı bir kez özetler. Yalnız kayıtlı olaylardan yazılır; model susarsa düz metin çıkar. `recap.py`.
+- **Dövüş anlatımı:** "Hamle isabet etti" gibi kuru satırlar masaya düşmez; vuruşun ağırlığı ve rakibin sahneye uygun sözü DM'e verilir (`combat_prose.py`, `FIGHT_LINES.json`).
+- **Şema 5:** `npc_captives`, `chapter_runs`, `goods_deals`, `session_recaps`; eski kampanyalar açılırken yedeklenip yükselir.
+- Test: `test_story_after.py` altı bölgeyi iki sonla da baştan sona oynar.
+
 ## 2026-12-22 · Son görsel denetim: savaş, telefon ve defter
 
 - **"Silahla saldır" düğmesi zar ekranını açar:** önceden yalnız sözle yapılan saldırı zarı gösteriyordu. Sunucu atışı zaten yapıyordu; `rules_room.act` artık sözlü saldırıdaki gibi zar, bonus ve toplamı da döndürür, hedefin zırhını döndürmez.

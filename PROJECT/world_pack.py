@@ -162,7 +162,9 @@ def _v4_entries() -> tuple[list[dict], dict]:
     return entries, {"year": lore.BASE_YEAR, "era": lore.ERA_NAME, "era_start": lore.ERA_START_YEAR}
 
 
-def _npc_entries() -> list[dict]:
+def _npc_entries(known=frozenset()) -> list[dict]:
+    """``known``: kanonda zaten kaydı olan adlar; bölüm kişisi ikinci kez yazılmaz."""
+    from chapter_book import load_chapters
     from player_intent import VISITORS, scene_entities
 
     entries = []
@@ -195,6 +197,22 @@ def _npc_entries() -> list[dict]:
             "source": "player_intent.py",
         }
         for visitor in VISITORS
+    ]
+    entries += [
+        {
+            "id": f"npc_{person['id']}",
+            "name": person["name"],
+            "aliases": [],
+            "kind": "npc",
+            "canon": "soft",
+            "region": "",
+            "reveal": "clue",
+            "summary": f"{book['place']} insanı.",
+            "source": "WORLDS/vaelthar/CHAPTERS.json",
+        }
+        for book in load_chapters().values()
+        for person in book["people"]
+        if person["name"] not in known
     ]
     return entries
 
@@ -258,7 +276,8 @@ def build_pack() -> dict:
     v4_entries, v4_facts = _v4_entries()
     facts = _public_lore_facts(lore_text)
     facts["lore_year"] = v4_facts["year"]
-    entries = parse_canon(canon_text) + v4_entries + _npc_entries()
+    entries = parse_canon(canon_text) + v4_entries
+    entries += _npc_entries({entry["name"] for entry in entries})
     for key, profile in json.loads(profiles_text).items():
         if profile.get("name") and key.startswith("npc_"):  # sahne kişileri _npc_entries'ten gelir
             entries.append(

@@ -786,9 +786,9 @@ function render() {
     reveal(byId("scene"));
   }
   byId("scene").dataset.scene = scene.id;
-  byId("scene").dataset.art = scene.id === "alley" ? state.opening?.art || "alley" : "";
+  byId("scene").dataset.art = scene.id === "alley" ? scene.art || state.opening?.art || "alley" : "";
   byId("scene-land").hidden = scene.id !== "alley" || !state.opening;
-  byId("scene-land").textContent = state.opening ? state.opening.place + " · " + state.opening.land : "";
+  byId("scene-land").textContent = state.opening ? (scene.place || state.opening.place) + " · " + state.opening.land : "";
   const latestNarration = (scene.messages || []).findLast(message => message.author === "dm");
   const narrationText = latestNarration?.text || "DM anlatımı burada görünecek.";
   if (byId("scene-narration").dataset.raw !== narrationText) {

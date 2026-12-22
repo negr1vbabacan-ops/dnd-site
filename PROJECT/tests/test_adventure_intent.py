@@ -229,7 +229,7 @@ class AdventureIntentTests(unittest.TestCase):
                 seat.post("/api/join", json={"code": "side"}).raise_for_status()
                 view = room(seat)
                 self.assertTrue(view["adventure"]["closed"])
-                self.assertEqual(view["adventure"]["message"], "Yolcu güvende. Selma kapağı kapattı.")
+                self.assertIn("Yolcu güvende. Selma kapağı kapattı.", view["adventure"]["message"])
                 self.assertEqual(view["rules"]["sheet"]["name"], "Mira")
 
     def test_failed_checks_advance_water_without_committing_success(self):

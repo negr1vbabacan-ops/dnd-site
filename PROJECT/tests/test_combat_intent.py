@@ -274,7 +274,7 @@ class AttackOnPersonTests(TableCase):
         rules = self.rules()
         self.assertEqual((rules["combat"], rules["foe"], rules["foe_name"]), (True, "guard_selma", "Selma"))
         before = self.health()
-        self.assertIn("isabet", self.act("attack", "a"))
+        self.assertIn("Selma", self.act("attack", "a"))
         after = self.health()
         self.assertEqual([target for target in before if after[target] < before[target]], ["guard_selma"])
         self.assertIn({"id": "guard_selma", "state": "huzursuz"}, self.rules()["npcs"])
@@ -330,11 +330,11 @@ class AttackOnPersonTests(TableCase):
                 self.assertFalse(self.rules()["combat"])
 
     def test_killing_them_is_remembered_and_starts_nothing_again(self):
-        self.say("Selma'ya saldırıyorum!")
+        self.say("Selma'yı öldürüyorum!")
         scene, _ = self.fight()
         with self.store._transaction(write=True) as db:
             db.execute("UPDATE combat_targets SET hp=1 WHERE target_id='guard_selma'")
-        self.assertIn("Selma yere düştü. Karşılaşma bitti.", self.act("attack", "a"))
+        self.assertIn("Karşılaşma bitti.", self.act("attack", "a"))
         self.assertIn("guard_selma", self.store.known_deaths(scene, ("onur",)))
         self.assertNotIn("roll_note", self.say("Selma'ya saldırıyorum!", key="k2"))
         self.assertFalse(self.rules()["combat"])
