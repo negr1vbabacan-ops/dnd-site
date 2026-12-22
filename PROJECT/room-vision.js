@@ -155,7 +155,7 @@
         const high = clamp(py + (at.y - py) * zoom + top, 0, view.height - floor);   // arkanda kalan yol, ayağının dibinde yazar
         mark.style.transform = "translate3d(" + left + "px," + high + "px,0) translate(-50%,-50%)";
         // Yazı konuşma sütununa taşmaz: kenarı sütuna değen etiket sütunun arkasında kalmış sayılır.
-        mark.classList.toggle("is-out", left < 30 || left + (at.w || 0) / 2 > lane - 12 || high < ceiling);
+        mark.classList.toggle("is-out", left - (at.w || 0) / 2 < 6 || left + (at.w || 0) / 2 > lane - 12 || high < ceiling);
       }
     }
 
@@ -173,7 +173,7 @@
       view = { width: box.width, height: box.height };
       size = frame(view.width, view.height);
       const narrow = window.innerWidth < 960;
-      floor = narrow ? (away ? 176 : 74) : 40;   // telefonda resmin altında yerin adı, yazı çekilince konuşma çubuğu durur
+      floor = narrow ? (away ? 236 : 74) : 40;   // telefonda resmin altında yerin adı, yazı çekilince konuşma çubuğu durur
       const column = document.getElementById("utterance-text").getBoundingClientRect();
       ceiling = narrow ? 128 : 70;                 // üstte menü, telefonda bir de grup durur
       lane = narrow || away || !column.width ? view.width : Math.min(view.width, column.left - box.left);
