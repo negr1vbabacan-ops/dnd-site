@@ -52,6 +52,7 @@ from eval_adapter import check_injection, check_player_text
 from npc_profiles import NPC_SCOPE, SHIFT_SCOPE, SHIFTS, extra_note, speaker_note
 from player_intent import (
     INTENTS,
+    asked_about,
     declared_echoes,
     entity_mentions,
     meaningless,
@@ -428,7 +429,17 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "entities kaydındaki location değerine göre gerçekten yakında, ayakta olan bir kişi varsa o cevap versin; "
                 "uzaktaki kişiyi yanına getirme. Yoksa oradan geçen sıradan, adsız biri cevap versin: "
                 "ona özel ad verme, görünüşünü birkaç sözcükle an. Cevap çift tırnak içinde tek kısa, düz cümle olsun; "
-                "sır, görev veya kesin tanıklık uydurmasın, bilmiyorsa bilmediğini söylesin. target_id=null."
+                "sorulana karşılık versin; ne istediği soruluyorsa küçük, sıradan bir şey istesin. "
+                "Sır, görev veya kesin tanıklık uydurmasın, bilmiyorsa bilmediğini söylesin. target_id=null."
+            )
+        about = None if intent.attack else asked_about(turn.action, entities)
+        if about:
+            context["kisi_sorusu"] = {"ad": about.name, "yer": about.location, "gorunen_durum": about.state}
+            context["kisi_kapsami"] = (
+                "Oyuncu bu kişiyi DM'e soruyor; kişiye seslenmiyor. Anlatıcı sesiyle, 1-2 cümlede karakterin onun "
+                "hakkında bildiğini söyle: kim olduğu, burada ne iş yaptığı, görünen hâli, varsa aranızda yaşanan. "
+                "Tırnaklı söz yazma, kişiyi konuşturma. Gizli derdini, geçmişini ve yanlış inancını açma. "
+                "intent=question, target_id=null."
             )
         misheard = misheard_names(turn.action, entities)
         if misheard:
@@ -443,7 +454,9 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "özelliklerini burası gibi anlatma. Nerede olunduğu ya da "
                 "karakterin burası hakkında ne bildiği soruluyorsa DM sesiyle, bu kayıtlardan kısa ve doğrudan "
                 "cevapla; karakterin geçmişi (player_character) ilgiliyse kat. Kayıtta olmayanı uydurma. "
-                "Bu oyun içi sorudur: intent=question, target_id=null. Söz yerle ilgili değilse bu kaydı anma."
+                "Bu oyun içi sorudur: intent=question, target_id=null. Söz yerle ilgili değilse bu kaydı anma. "
+                "Yer bilgisi son DM sözlerinde geçtiyse aynı cümleyi yineleme; henüz söylenmemiş bir ayrıntıyı ekle "
+                "(yakındaki kentin özelliği, bölge, karakterin background'uyla bağı)."
             )
         known = world_facts(" ".join((turn.action, *misheard.values())))
         if known:
@@ -552,7 +565,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             )
             context["npc_scope"] = NPC_SCOPE
             speaker = turn.npc_context["profiles"].get(intent.target_id)
-            if (speaker or getattr(turn, "extra_target", False)) and not intent.attack:
+            if (speaker or getattr(turn, "extra_target", False)) and not intent.attack and not about:
                 addressee = next(entity for entity in entities if entity.id == intent.target_id)
                 addressed = sum(
                     1 for who, line in turn.recent_dialogue if who != "dm" and entity_mentions(line, (addressee,))
