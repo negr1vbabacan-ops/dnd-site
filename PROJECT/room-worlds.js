@@ -33,7 +33,7 @@
       element("span", world.title + " · " + world.place),
     );
     if (world.characters.length) text.append(element("small", world.characters.join(", ")));
-    const state = element("span", world.current ? "Son masan" : world.status_label, "world-state " + world.status);
+    const state = element("span", world.current ? "Son masan" : world.status_label, "world-state is-" + world.status);
     button.append(art, text, state);
     form.append(id, button);
     row.append(form);

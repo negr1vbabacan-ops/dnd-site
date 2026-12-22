@@ -42,6 +42,13 @@ test("a saved world is named by its party and its land, and resumes by id", () =
   assert.ok(!second.some(node => node.tag === "small"));
 });
 
+test("a world still in its lobby does not borrow the lobby page's own class", () => {
+  const {ids, worlds} = page();
+  worlds.renderWorlds([world({status:"lobby", status_label:"Hazırlanıyor"})]);
+  const badge = all(ids["saved-table-list"]).find(node => node.textContent === "Hazırlanıyor");
+  assert.ok(!badge.className.split(" ").includes("lobby"));
+});
+
 test("an empty list hides the section", () => {
   const {ids, worlds} = page();
   worlds.renderWorlds([]);
