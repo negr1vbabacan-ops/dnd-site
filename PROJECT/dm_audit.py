@@ -21,6 +21,7 @@ import goods
 from npc_profiles import card_leaks
 from openings import load_openings, opening_for, person_name
 from reflex import words
+from turn_notes import stranded_for
 
 LOG = logging.getLogger("vaelthar.dm_audit")
 
@@ -261,6 +262,8 @@ def _other_casts(turn) -> set[str]:
 
 def unknown_names(text: str, turn, index: NameIndex) -> list[Issue]:
     context = {t for t in words(_context_blob(turn)).split()}
+    if getattr(turn, "scene", None) is not None:
+        context.add(words(stranded_for(turn.scene)["name"]))  # mahsur kişi adını ilk kez kendisi söyler
     strangers = _other_casts(turn) - context
     issues = []
     for name, initial, apostrophe in proper_names(text):

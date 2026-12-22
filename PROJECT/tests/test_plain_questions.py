@@ -35,7 +35,7 @@ def play(action, *replies, spoken=True, intent="question", target=None, **extra)
 
     turn = TurnContext(
         "Bu duruma göre şu an ne yapılmalı?",
-        Scene("vaelthar", "camp", "session", "alley"),
+        extra.pop("scene", None) or Scene("vaelthar", "camp", "session", "alley"),
         action,
         False,
         AttackOdds(Fraction(1, 2), Fraction(1, 20)),

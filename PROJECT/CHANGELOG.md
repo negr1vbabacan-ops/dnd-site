@@ -1,5 +1,19 @@
 # Değişiklik kaydı
 
+## 2026-12-22 · DM gerçek modelle oynandı, masada çıkan kusurlar kapatıldı
+
+- **Araç:** `tools/live_play.py` gerçek uçlar üzerinden, gerçek DM modeliyle oynar; DM metnini, zarı, süreyi, ret nedenini yazar. Hazır sözler `tools/play_scripts/`.
+- **Mahsur kişi konuşur** (`WORLDS/vaelthar/STRANDED.json`): altı açılışın her birinde adı, sesi ve derdi olan biri; seslenince sözle cevap verir.
+- **Kurtarma tıkanmaz:** "ipe asılıp yolcuyu çekiyorum" macera hamlesi sayılır; yol açık değilse önce yolu açmayı dener. Yeni bedensel deneme yeni zar ister.
+- **NPC kendini tekrarlamaz:** daha önce söylenmiş söz bir kez yeniden istenir, yine gelirse yinelenen cümle atılır. Kişinin yalanı ve ele veren hareketi modele yalnız oyuncu üstüne gidince verilir.
+- **Alışveriş işler:** satıcı somut bir mal ve fiyat söyler, "alıyorum" onu alır.
+- "Altın" gibi sıradan sözcükler artık lore sorusu sayılmıyor; "Baldomar! …" sesleniştir; "burada kimler var" sahnedeki kişileri adıyla sayar; yerdeki rakibe vurma sözü cevap alır; otomatik zar satırları hikâyeye karışmaz.
+- **Macera bitince oyun durmaz:** kurtarma anını DM anlatır (önceden tek satırdı), kurtulan kişiyle konuşulur; sonraki hamle ve saldırı artık reddedilmez.
+- **Kötü zar masayı kilitlemez:** üst üste tutmayan her deneme sonrakinin DC'sini 2 düşürür (en çok 6) ve başka cümleyle anlatılır. Kurtarılamayan kişinin kaybı da anlatılır.
+- "Bir daha deniyorum, çekiyorum" kurtarmayı sürdürür (önceden Insight zarı açıyordu).
+- **Gemini yoğunluğu çözülmedi:** ikinci Gemini modeli (`gemini-3.8-flash`) canlıda hiç cevap vermediği için geri alındı. Zincir kuralı iyileşti (susan model 8 sn'de bırakılır, hepsi yoğunsa tümü yeniden denenir); etkisi ikinci bir sağlayıcı açılınca görülür.
+- Test: `test_turn_notes.py`, `test_dm_chain.py`.
+
 ## 2026-12-22 · Seslenilen kişi susmaz, cümlesini yinelemez
 
 - **Canlı ölçüm** (yeni beş açılış, 40 söz, ücretsiz DM zinciri): 3 söz cevapsız kaldı, bir kişi boş sahne satırına düştü, üç kişi aynı cümleyi yineledi.
@@ -10,6 +24,7 @@
 - Üçüncü ölçüm (üç açılış, 24 söz): hepsi yanıt aldı; biri yedek cümleydi, çünkü "Madde Kırk İki" uydurma ad sayılıyordu. Düzeltildi.
 - "Neredeyim" masa dışı sayılsa da cevapta yerin adı geçer.
 - `tools/npc_scene_eval.py` tezgâh kaydını işler ve her sözün ret nedenini, sağlayıcı hatasının kodunu yazar. Test: `test_npc_answers.py`.
+
 ## 2026-12-22 · Ana sayfa: dünya haritası ve örnek masa sahnesi
 
 - **Harita:** altı toprak, her biri kendi resmiyle; tıklayınca o bölgenin sayfası açılır. Yerleşim KN02'ye uyar, yalnız açık adlar yazılır. Bölgeler sayfasında da var. Üreten araç: `tools/build_world_map.py`.

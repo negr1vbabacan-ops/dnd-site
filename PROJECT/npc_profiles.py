@@ -62,7 +62,9 @@ def extra_note(name):
 
 
 #: "Derdin ne", "bir sorun mu var": kişinin sakladığı şeye açık davet.
-TROUBLE = re.compile(r"\b(?:derdin\w*|dert\w*|sorun\w*|neyin var|sakl\w*|gizl\w*|endise\w*|canini ne sik\w*)\b")
+TROUBLE = re.compile(
+    r"\b(?:derdin\w*|dert\w*|sorun\w*|neyin var|sakl\w*|gizl\w*|yalan\w*|itiraf\w*|kandir\w*|dogruyu|korkuyor\w*|endise\w*|canini ne sik\w*)\b"
+)
 
 
 def _stems(text):
@@ -94,7 +96,8 @@ def candor_note(card, change, heard=(), asked=True):
     note = (
         "Derdini bu oyuncudan saklar ve bu konudaki sözünü zaten söyledi: aynı cümleyi yineleme, sorulana cevap ver. "
         if _heard(card["cover"], heard)
-        else f"Derdini bu oyuncudan saklar: yalnız oyuncu o konuyu sorarsa doğruyu değil şunu söyler: '{card['cover']}' "
+        else f"Derdini bu oyuncudan saklar: sorulan söze karşılık verip konuyu şu yalana getirir: '{card['cover']}' "
+        "Bu cümleyi aynen okumaz, soruya uydurup kendi sözüyle söyler. "
         "Başka soruda bunu anmaz. "
     )
     if not _heard(card["tell"], heard):
@@ -111,15 +114,19 @@ def name_note(title):
     return f" Oyuncu adını soruyor: önce adını tırnak içinde, aynen şöyle söyler: {title}."
 
 
-def speaker_note(name, card, *, with_habit=True, mood=None, heard=(), asked=True):
+def speaker_note(name, card, *, with_habit=True, mood=None, heard=(), asked=True, said=()):
     """Muhatabın kartından bu cevap için kısa oyunculuk notu; model uzun kartı değil bunu izliyor."""
     habit = f"Sözlü huy: {card['habit']}" if with_habit else "Sözlü huyunu bu cevapta kullanma, az önce duyuldu."
     bearing = f"Tavrı: {mood['manner']} Tavır ritmini bozmaz. " if mood else ""
+    candor = candor_note(card, (mood or {}).get("change"), heard, asked)
+    if said:
+        candor += f"Şunları zaten söyledi, yinelemez ve yeni bir şey söyler: {' / '.join(said)} "
     return (
         f"Bu cevapta {name} konuşuyor; tırnak içinde en az bir kısa sözü olsun, yalnız jest yetmez. Ritim: {card['rhythm']} {habit} "
-        f"{bearing}{candor_note(card, (mood or {}).get('change'), heard, asked)}"
+        f"{bearing}{candor}"
         f"Bilgi sınırı: {'; '.join(card['knows'])}. Bilmediği konu sorulursa açıklama yapmaz, bilmediğini kendi "
-        f"üslubuyla söyler; sebep, mekanizma veya çözüm uydurmaz. Konu buna değerse kendi kesin inancı olarak "
+        f"üslubuyla söyler; sebep, mekanizma veya çözüm uydurmaz. Bildiği bir şey soruluyorsa geçiştirmez, somut bir "
+        f"ayrıntıyla cevap verir; istemiyorsa neden istemediğini belli eder. Konu buna değerse kendi kesin inancı olarak "
         f"söylediği yanlış: {card['misbelief']} Bu notun cümlelerini aynen kullanma."
     )
 

@@ -106,6 +106,7 @@ from session_survey import summarize as summarize_survey
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import HTTPConnection
+from turn_notes import BODY
 from v4_campaign import Campaign
 from v4_campaign import public_context as v4_public_context
 from v4_turn import mentions
@@ -1759,8 +1760,6 @@ def create_app(
                         v4_public_context=v4_public_context(store, scene),
                         table_safety=lobby.safety(),
                     )
-                    if turn.adventure and turn.adventure.ending and turn.intent.kind not in {"npc_speech", "question"}:
-                        raise HTTPException(409, "Macera sona erdi. Sonrasını NPC'lerle konuşabilirsin.")
                     intent = turn.intent
                     alternates = (resolve(option, turn.entities()) for option in command.alternatives)
                     unclear_attack = (
@@ -1845,6 +1844,8 @@ def create_app(
                         "Anlatım sağlayıcısı şu an yoğun (geçici hata). Hamlen kayıtlı; "
                         "birkaç saniye içinde otomatik olarak yeniden denenecek."
                     )
+                    if roll_note:  # alışveriş gibi motorun bitirdiği iş, DM sussa da oyuncuya söylenir
+                        detail = f"{roll_note} {detail}"
                     if managed:
                         detail += " İstersen Yerel hamleler ile devam edebilirsin."
                     raise HTTPException(
@@ -1852,6 +1853,8 @@ def create_app(
                     ) from None
                 except ModelUnavailable:
                     detail = "DM henüz yanıt veremedi. Hamlen bekliyor. Aynı hamleyi yeniden gönderebilirsin."
+                    if roll_note:  # alışveriş gibi motorun bitirdiği iş, DM sussa da oyuncuya söylenir
+                        detail = f"{roll_note} {detail}"
                     if managed:
                         detail += " İstersen Yerel hamleler ile devam edebilirsin."
                     raise HTTPException(503, detail) from None
@@ -1928,6 +1931,10 @@ def create_app(
                             or roll_note
                         )
                 settle_session_clocks(request, player)
+                if decision.adventure_move and scene_id == "alley":
+                    ended, _ = store.adventure.snapshot(scene)
+                    if ended and ended.ending and not turn.adventure.ending:  # zarsız biten macera da anlatılır
+                        narrate_later(background, scene_id, scene, player, "closing", ended.ending_text)
             notify_ws({"type": "refresh", "scene_id": scene_id})
             if hasattr(request.state, "playtest"):
                 request.state.playtest.update(entry_id=entry["id"])
@@ -1987,7 +1994,16 @@ def create_app(
             with turn_lock:
                 frame = store.goods.frame(scene, player, key, message_id)
                 store.rules.offer_auto(
-                    scene, player, key, f"auto-check:{message_id}", dc=dc, origin=origin, frame=frame
+                    scene,
+                    player,
+                    key,
+                    f"auto-check:{message_id}",
+                    dc=dc,
+                    origin=origin,
+                    frame=frame,
+                    # Yeni bir bedensel hamle yeni bir denemedir; "aynı zar atılmaz" yalnız bilgi zarlarını ve
+                    # oyuncunun kendi istediği zarı tutar.
+                    again=origin == "dm" and key in BODY,
                 )
         except ValueError as error:
             return str(error)
@@ -2068,7 +2084,7 @@ def create_app(
         if foe is None:
             return None, False
         story, _ = store.adventure.snapshot(scene)
-        if story is None or story.ending or not store.combat_status(scene, player).get(foe):
+        if story is None or not store.combat_status(scene, player).get(foe):
             return None, False
         if foe == now["foe"] == DEFAULT_TARGET:
             return None, False  # haydutla savaş bu sahnede bitti
@@ -2238,8 +2254,16 @@ def create_app(
         scene, player = mechanics_scene(scene_id, request)
         with turn_lock:
             pending = store.rules.pending_check(scene)
+            # Sonucu DM anlatacaksa "kontrolü başarısız" satırı hikâyeye girmez; DM susarsa sonradan yazılır.
+            narrated = bool(
+                pending
+                and pending.get("auto")
+                and pending["player"] == player
+                and narrate_rolls
+                and decide not in (None, local_dm, local_adventure_dm)
+            )
             try:
-                result = store.rules.resolve_check(scene, player, command.request_key)
+                result = store.rules.resolve_check(scene, player, command.request_key, quiet=narrated)
             except ValueError as error:
                 raise HTTPException(409, str(error)) from None
             learned = {}
@@ -2248,13 +2272,7 @@ def create_app(
                     scene, player, pending, bool(result.get("success")), (result.get("roll") or {}).get("die")
                 )
         notify_ws({"type": "refresh", "scene_id": scene_id})
-        if (
-            pending
-            and pending.get("auto")
-            and pending["player"] == player
-            and narrate_rolls
-            and decide not in (None, local_dm, local_adventure_dm)
-        ):
+        if narrated:
             # Zar sonucu hemen döner; DM'in sonucu anlatan cümlesi arkadan gelir (tek ek çağrı).
             background.add_task(narrate_roll, scene_id, scene, player, pending, result, command.request_key, learned)
         return result
@@ -2280,22 +2298,40 @@ def create_app(
             **learned,
         }
         said = f"{name} kontrolümün sonucu."
-        narrate_result(scene_id, scene, player, request_key, said, check, resolved_check=resolved)
+        if not narrate_result(scene_id, scene, player, request_key, said, check, resolved_check=resolved):
+            # Model yoksa sonuç yine sahne diliyle söylenir; yanlış inanış doğrusuyla aynı kalıptadır, ele vermez.
+            plain = "İstediğin gibi oluyor." if resolved["success"] else "Olmuyor; bu kez eline bir şey geçmiyor."
+            told = learned.get("gercek") or learned.get("inanc") or plain
+            with turn_lock:
+                store.post_table_message(scene, "dm", "internal-rules:narrate:" + player + ":" + request_key, told)
+                if not resolved["success"]:
+                    store.goods.believe(scene, player, check, told)
+            notify_ws({"type": "refresh", "scene_id": scene_id})
 
     def narrate_later(background, scene_id, scene, player, request_key, told, foe=None):
         """Motorun çözdüğü hamleyi DM arkadan sahneye çevirir; zar ve sıra onu beklemez (tek model çağrısı)."""
         if scene_id != "alley" or not narrate_rolls or decide in (None, local_dm, local_adventure_dm):
             return
         story, _ = store.adventure.snapshot(scene)
-        if story is None or story.ending or not told:
+        if story is None or not told:
             return
+        closing = bool(story.ending) and not closing_told(scene)
+        if closing:
+            request_key = "closing"
+            told = told if story.ending_text in told else f"{told} {story.ending_text}"
         standing = foe and f"{foe} yere düştü" not in told
         said = f"{foe} ile dövüşteki hamlemin sonucu." if standing else "Hamlemin sonucu."
-        background.add_task(narrate_result, scene_id, scene, player, request_key, said, resolved_action=told)
+        background.add_task(
+            narrate_result, scene_id, scene, player, request_key, said, resolved_action=told, closing=closing
+        )
 
-    def narrate_result(scene_id, scene, player, request_key, said, check=None, **resolved):
+    def closing_told(scene):
+        return any(store.has_table_reply(scene, f"internal-rules:narrate:{seat}:closing") for seat in roster)
+
+    def narrate_result(scene_id, scene, player, request_key, said, check=None, **resolved) -> bool:
+        """DM sonucu anlattıysa (ya da daha önce anlatmışsa) True."""
         if store.has_table_reply(scene, "internal-rules:narrate:" + player + ":" + request_key):
-            return
+            return True
         try:
             turn = build_turn(
                 store,
@@ -2311,9 +2347,9 @@ def create_app(
             decision = validate_turn(turn, decide(turn))
         except (ModelUnavailable, ValueError, KeyError) as error:
             LOG.info("roll_narration_skipped: %s scene=%s", type(error).__name__, scene_id)
-            return
+            return False
         if getattr(decision, "fallback", False) or not decision.narration:
-            return
+            return False
         with turn_lock:
             store.post_table_message(
                 scene, "dm", "internal-rules:narrate:" + player + ":" + request_key, decision.narration
@@ -2321,6 +2357,7 @@ def create_app(
             if check and not resolved["resolved_check"]["success"]:
                 store.goods.believe(scene, player, check, decision.narration)
         notify_ws({"type": "refresh", "scene_id": scene_id})
+        return True
 
     @app.post("/api/world/advance")
     def advance_world(command: WorldAdvance, request: Request, background: BackgroundTasks):

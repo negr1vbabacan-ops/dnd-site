@@ -70,6 +70,8 @@ class TurnContext:
     resolved_check: dict | None = None
     #: Motorun az önce çözdüğü hamle, olduğu gibi: DM yalnız bunu sahneye çevirir.
     resolved_action: str | None = None
+    #: Macera bu hamleyle bitti ve sonu henüz anlatılmadı.
+    closing: bool = False
     #: Oyuncunun son konuştuğu kişi: "tokat attım" gibi hedefsiz saldırıyı ona bağlar.
     context_target: str | None = None
     #: Oyuncunun masa dışı (OOC) kanalına yazdığı son notlar; oyun içi söz değildir.
@@ -78,6 +80,8 @@ class TurnContext:
     ooc_reply: bool = False
     #: Son pencerenin dışında kalan, ilgili veya söz/karar içeren eski sahne satırları.
     earlier_dialogue: tuple[tuple[str, str], ...] = ()
+    #: Sahnede daha önce duyulan DM satırları; NPC aynı sözü ileride yeniden söylemesin.
+    heard: tuple[str, ...] = ()
     #: Oyuncunun bu turda bir NPC'de bıraktığı iz: (npc, tür). Sunucu yanıttan sonra kaydeder.
     npc_shift: tuple[str, str] | None = None
     #: Eşya, kese ve inanış kaydı (goods.Goods.context). Açılmamış hakikat burada olmaz.
@@ -331,6 +335,7 @@ def build_turn(
         # it in character ("Selma masa dışı sözlerine kaşlarını çatıp...").
         recent_dialogue=dialogue[-RECENT_WINDOW:],
         earlier_dialogue=earlier_dialogue(dialogue[:-RECENT_WINDOW], query),
+        heard=tuple(text for author, text in dialogue if author == "dm")[-40:],
         fallen_npcs=fallen,
         known_fallen_npcs=tuple(sorted(known)),
         memories=tuple(memories),

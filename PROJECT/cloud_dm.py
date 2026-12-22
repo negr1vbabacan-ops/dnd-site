@@ -22,6 +22,9 @@ BACKOFF_JITTER_SECONDS = 0.25
 # The player waits for the turn synchronously (room.js aborts at 45 s and the stream
 # guard below at 28 s), so no retry starts once this much of the turn has gone.
 RETRY_BUDGET_SECONDS = 10.0
+REQUEST_TIMEOUT_SECONDS = 12
+# A link that stays silent this long loses the turn while another free link can still answer.
+HANDOVER_TIMEOUT_SECONDS = 8
 RETRYABLE_STREAM_STATUS = {"UNAVAILABLE", "INTERNAL"}
 
 
@@ -97,6 +100,8 @@ GROQ_MODELS = {
 # VAELTHAR_FREE_TIER entry. Override with VAELTHAR_DM_CHAIN / VAELTHAR_<P>_MODELS.
 DEFAULT_CHAIN = ("gemini", "groq", "openrouter")
 DEFAULT_MODELS = {
+    # A second Gemini model is no backup: played live on 22.12, gemini-3.8-flash answered
+    # none of its calls (503, 429, timeouts) and only made the table wait.
     "gemini": ("gemini-3.5-flash-lite",),
     "groq": ("openai/gpt-oss-120b", "qwen/qwen3.8-27b"),
     # Prompts of these two are not used for training per OpenRouter's tags; NVIDIA
@@ -292,7 +297,7 @@ def link_chat(provider, model, metrics=None):
         raise ModelUnavailable(f"Ücretsiz olduğu doğrulanmamış model: {provider}")
     opener = build_opener(ProxyHandler({}), NoRedirect())
 
-    def chat(payload, started=None):
+    def chat(payload, started=None, timeout=REQUEST_TIMEOUT_SECONDS):
         started = monotonic() if started is None else started
         usage = {} if metrics is not None else None
         attempt = 0
@@ -303,7 +308,7 @@ def link_chat(provider, model, metrics=None):
             limit = TRANSIENT_MAX_ATTEMPTS
             status = None
             try:
-                with opener.open(request_for(provider, model, key, payload["messages"]), timeout=12) as response:
+                with opener.open(request_for(provider, model, key, payload["messages"]), timeout=timeout) as response:
                     content, first, total = collect_stream(response, provider, started, usage, error_meta=error_meta)
                 break
             except HTTPError as error:
@@ -468,18 +473,22 @@ def chain_chat(metrics=None, *, plan=None):
         raise ModelUnavailable("Ücretsiz DM sağlayıcısı yok: anahtar + VAELTHAR_FREE_TIER onayı gerekli")
     links = [(provider, model, link_chat(provider, model, metrics)[1]) for provider, model in plan]
     cooling: dict[tuple[str, str], float] = {}
+    busy: set[tuple[str, str]] = set()
     lock = threading.Lock()
 
     def order():
-        """Links not cooling down, in order. If all are, the one that frees up first is
-        still tried, so the chain is never worse than the old single provider. A link
-        that reported a cost is never tried again."""
+        """Links not cooling down, in order. If all are, the ones that were only busy or
+        unreachable are all tried again (an outage often clears for one model first);
+        failing that, the one that frees up first. A link that reported a cost is never
+        tried again."""
         now = monotonic()
         with lock:
             ready = [link for link in links if cooling.get(link[:2], 0.0) <= now]
             if not ready:
                 finite = [link for link in links if cooling.get(link[:2], 0.0) != float("inf")]
-                ready = [min(finite, key=lambda link: cooling[link[:2]])] if finite else []
+                ready = [link for link in finite if link[:2] in busy]
+                if not ready and finite:
+                    ready = [min(finite, key=lambda link: cooling[link[:2]])]
         return ready
 
     def chat(payload):
@@ -494,8 +503,9 @@ def chain_chat(metrics=None, *, plan=None):
             if last is not None and monotonic() - started > CHAIN_START_BUDGET_SECONDS:
                 skipped.append(f"{name} (süre)")
                 continue
+            rest = [other for other in ready[ready.index((provider, model, link)) + 1 :] if other[:2] not in shut]
             try:
-                answer = link(payload, started)
+                answer = link(payload, started, HANDOVER_TIMEOUT_SECONDS if rest else REQUEST_TIMEOUT_SECONDS)
             except ModelUnavailable as error:
                 last = error
                 wait = _cooldown(error)
@@ -509,6 +519,8 @@ def chain_chat(metrics=None, *, plan=None):
                             if (other, other_model) == (provider, model) or (whole and other == provider):
                                 cooling[(other, other_model)] = monotonic() + wait
                                 shut.add((other, other_model))
+                                short = wait <= NETWORK_COOLDOWN_SECONDS
+                                (busy.add if short else busy.discard)((other, other_model))
                 skipped.append(f"{name} ({status if status is not None else type(error).__name__})")
                 if metrics is not None:
                     metrics.append(

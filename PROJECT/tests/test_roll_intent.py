@@ -299,7 +299,7 @@ def test_model_dm_names_check_in_same_call_and_narrates_result_after_roll(tmp_pa
         assert "pending_check" not in contexts[-1]
         assert not rules_of(host)["check"]
         texts = [message["text"] for message in host.get("/api/state").json()["scenes"][0]["messages"]]
-        assert texts[-2] == "Insight (Wisdom) kontrolü başarısız."
+        assert not any("kontrolü" in text for text in texts)  # sistem satırı hikâyeye girmez
         assert texts[-1].startswith("Selma'nın sesi titriyor")
 
 
