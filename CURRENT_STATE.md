@@ -23,6 +23,7 @@ Bu dosya projenin tek yetkili operasyonel durum kaydıdır. Tarihsel ayrıntıla
 - **Oyuncu verisi dışa aktarma/silme (21.12):** `PROJECT/player_data.py`, `PROJECT/PLAYER_DATA.md`; lobi ve masadaki "Verilerim" düğmesi. Gerçek Chromium e2e (`--only data`) geçti; gerçek iki cihazla ve gerçek oyuncuyla denenmedi. Yedek geri yükleme provası ayrı iş.
 - **Kopan oyuncunun savaş sırası (22.12):** 60 sn bağlantısız kalan oyuncunun sırasını öncü geçer (`rules_room.skip_turn`, `seats.away_seconds`); bağlı oyuncunun sırası geçilemez. pytest **777 geçti, 1 atlandı**, node **124/124**, Chromium e2e `--only stall`. İki fiziksel cihazla doğrulanmadı; öncünün kendisi koparsa sırasını geçecek kimse yok.
 - **Kod envanteri + linter (21.12):** `docs/KOD-ENVANTERI.md`, `ruff.toml`, `eslint.config.mjs`, CI "Lint" işi; `room_models.py` ayrıldı. Python dosyası değişince `python tools/build_world_pack.py` gerekir.
+- **Karakter sesleri + açık mikrofon (22.12):** ses oyuncu seçimi değil, `voice_cast` cinsiyet ve kişiliğe göre atar; konuşmacı bulma DM'in gerçek diyalog kalıplarını tanır; mikrofon ikonla kapatılana kadar açık kalır. pytest, node ve Chromium (sahte mikrofon) geçti; gerçek TTS, mikrofon ve yankı fiziksel cihazda doğrulanmadı.
 - **NPC kartları (22.12):** `npc_profiles.py`, `NPC_PROFILES.json`; üç kademe, muhatap notu, figürandan Tanıdık'a yükselme. Canlı karşılaştırma: `tools/npc_scene_eval.py`. Açık: sahnede kayıtlı olmayan kişi yükselemez; NPC'ler zamanla yer değiştirmez; oyuncu kabulü yok.
 
 ## Açık Blokajlar ve Doğrulanmamış Alanlar

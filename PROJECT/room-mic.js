@@ -22,6 +22,44 @@
   let muted = false;
   let keepListening = false;
   const isHandsFree = () => Boolean(alwaysOnToggle?.checked);
+  // Sürekli dinleme: oyuncu mikrofonu bir kez açar, kendisi kapatana kadar açık kalır. Kayıt
+  // cümle cümle bölünür ama aygıt (stream) cümleler arasında bırakılmaz. Bağlantı, sahne ya da
+  // aygıt kesintisinden sonra dinleme kendiliğinden sürer.
+  const LIVE_MODES = ["live", "device"];
+  const MAX_FAILURES = 6;
+  let stream = null;
+  let failures = 0;
+  let resumeTimer = null;
+  let deliveries = Promise.resolve();
+  const hiddenPrivately = () => document.hidden && context?.split("/").at(-1) !== "alley";
+  const wantsOpen = () => isHandsFree() && keepListening && !muted && available && !installing
+    && LIVE_MODES.includes(mode.value) && !hiddenPrivately();
+
+  function release() {
+    stopTracks(stream);
+    stream = null;
+  }
+
+  async function acquire() {
+    if (stream && stream.getAudioTracks()[0]?.readyState !== "ended") return stream;
+    const fresh = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
+    });
+    if (!capture) { stopTracks(fresh); return fresh; }
+    stream = fresh;
+    fresh.getAudioTracks()[0]?.addEventListener("ended", () => {
+      if (stream !== fresh) return;
+      stream = null;
+      if (capture?.stream === fresh) end(capture, "Mikrofon bağlantısı kesildi.", null, true);
+    });
+    return fresh;
+  }
+
+  function resume(delay = 0) {
+    clearTimeout(resumeTimer);
+    if (!wantsOpen() || capture) return;
+    resumeTimer = setTimeout(() => { if (wantsOpen() && !capture) start(); }, delay);
+  }
   // Server-side STT (Groq Whisper over /api/stt) replaces the browser engine when the
   // table has a key: it is faster, it keeps working while the tab is in the
   // background and it hears Turkish correctly. `stt` caches the answer per page load.
@@ -38,6 +76,7 @@
     return voiced < 1200 ? 520 : voiced < 8000 ? 650 : 800;
   };
   const CAPTURE_CAP_MS = 60000;
+  const CAP_NOTE = "Bir dakikadır aralıksız ses var, bu kayıt gönderilmedi. Kısa cümlelerle konuş.";
   const MIN_PEAK_RMS = 0.004;  // below this the device sent silence, not a sentence
 
   // Söz kesme: konuşma algılandığı anda DM sesi bu tarayıcıda hemen susar. Eskiden ses
@@ -61,6 +100,7 @@
       if (current) current.bargeNote = true;
       status.textContent = "Araya girdin · DM sesi " + (report.totalMs ?? cut) + " ms'de kesildi.";
     }
+    changed();
   }
 
   function render() {
@@ -80,24 +120,38 @@
       const hidden = muteButton.querySelector?.(".sr-only");
       if (hidden) hidden.textContent = label;
     }
-    stopButton.hidden = capture?.phase !== "listening";
-    cancelButton.hidden = !capture;
+    // Sürekli dinlemede bu iki düğme yalnız bir cümle sürerken anlamlıdır.
+    const midSentence = !(handsFree && keepListening) || Boolean(capture?.heard || capture?.floorTaken);
+    stopButton.hidden = capture?.phase !== "listening" || !midSentence;
+    cancelButton.hidden = !capture || !midSentence;
     installButton.hidden = mode.value === "sample" || !canInstall;
     installButton.disabled = !available || Boolean(capture) || installing;
   }
 
   function changed() {
+    if (!capture && !wantsOpen()) release();
     render();
     window.dispatchEvent(new Event("room-mic-change"));
   }
 
-  function stopTracks(stream) {
-    for (const track of stream?.getTracks() || []) track.stop();
+  function stopTracks(source) {
+    for (const track of source?.getTracks() || []) track.stop();
   }
 
-  function end(current, message, draft = null, abort = false) {
+  // `fatal`: yeniden denemenin işe yaramayacağı durum (izin yok, tanıma yok). `quiet`: arıza
+  // sayılmayan iptal (sessizlik gibi); dinleme beklemeden sürer.
+  function end(current, message, draft = null, abort = false, { fatal = false, quiet = false } = {}) {
     if (!current || capture !== current) return;
     capture = null;
+    if (fatal) keepListening = false;
+    // available false iken kapanış arıza değil bağlantı kesintisidir.
+    if (!abort || quiet || !available || Date.now() - (current.startedAt || Date.now()) > 5000) failures = 0;
+    else failures += 1;
+    if (failures >= MAX_FAILURES) {
+      failures = 0;
+      keepListening = false;
+      message += " Mikrofon üst üste açılamadı; yeniden denemek için ikona bas.";
+    }
     current.upload?.abort();
     clearTimeout(current.timer);
     clearTimeout(current.pauseTimer);
@@ -114,14 +168,12 @@
         current.recorder.stop();
       }
     } catch { /* The recorder may already have stopped. */ }
-    finally { stopTracks(current.stream); }
     preview.textContent = "";
     // Never submit a prefix while a correction is still provisional.
     const review = Boolean(draft && (abort || current.interim || !current.started && current.mode !== "sample"));
     if (review) draft = { text: [draft.text, current.interim].filter(Boolean).join(" "), alternatives: [] };
     if (draft?.text && draft.text.length <= 400) {
-      staged = { ...draft, mode: review ? "local" : current.mode };
-      editor.value = draft.text;
+      stage(draft, review ? "local" : current.mode);
       status.textContent = !review && current.mode === "live"
         ? "Cümle alındı." : "Yazarak katıl bölümünde taslağı kontrol edip Gönder’e bas.";
     } else {
@@ -131,9 +183,13 @@
     if (!review && current.mode === "live" && staged?.mode === "live" && draft?.text === staged.text && draft.text.length <= 400) {
       window.dispatchEvent(new CustomEvent("room-mic-final", { detail: draft.text }));
     }
-    if (!abort && isHandsFree() && keepListening && !muted && available && current.mode === "live") {
-      setTimeout(() => { if (isHandsFree() && keepListening && !muted && !capture && available) start(); }, 120);
-    }
+    resume(failures ? Math.min(500 * 2 ** (failures - 1), 8000) : 120);
+  }
+
+  function stage(draft, stagedMode) {
+    // Sürekli dinlerken oyuncu aynı anda yazıyor olabilir: yazdığının üstüne yazılmaz.
+    if (!editor.value || editor.value === staged?.text || !keepListening) editor.value = draft.text;
+    staged = { ...draft, mode: stagedMode };
   }
 
   function readResults(event, current) {
@@ -231,7 +287,7 @@
     let note = "";
     let local = false;
     if (typeof Speech !== "function") {
-      end(current, "Bu tarayıcıda konuşma tanıma yok. Aynı kutuya yazabilirsin.");
+      end(current, "Bu tarayıcıda konuşma tanıma yok. Aynı kutuya yazabilirsin.", null, false, { fatal: true });
       return false;
     }
     if (typeof Speech.available === "function") {
@@ -249,19 +305,19 @@
     }
     if (!local && current.deviceOnly) {
       end(current, canInstall ? "Türkçe paketi kur veya yazarak katıl."
-        : "Yerel Türkçe tanıma kullanılamıyor. Yazarak katıl seçeneğini kullan.");
+        : "Yerel Türkçe tanıma kullanılamıyor. Yazarak katıl seçeneğini kullan.", null, false, { fatal: true });
       return false;
     }
     let recognizer;
     try { recognizer = new Speech(); }
     catch {
-      end(current, "Konuşma tanıma başlatılamadı. Aynı kutuya yazabilirsin.");
+      end(current, "Konuşma tanıma başlatılamadı. Aynı kutuya yazabilirsin.", null, false, { fatal: true });
       return false;
     }
     recognizer.lang = "tr-TR";
     if ("processLocally" in recognizer) recognizer.processLocally = local;
     if (local && recognizer.processLocally !== true) {
-      end(current, "Tarayıcı yerel tanımayı etkinleştiremedi. Yazarak katıl seçeneğini kullan.");
+      end(current, "Tarayıcı yerel tanımayı etkinleştiremedi. Yazarak katıl seçeneğini kullan.", null, false, { fatal: true });
       return false;
     }
     recognizer.continuous = true;
@@ -305,7 +361,10 @@
     recognizer.onerror = event => {
       // `event.error` is the only place Chrome names the real failure.
       console.warn("vaelthar: speech error", event.error, event.message);
-      end(current, describeError(event.error) + levelNote(current), null, true);
+      end(current, describeError(event.error) + levelNote(current), null, true, {
+        fatal: ["not-allowed", "service-not-allowed", "language-not-supported"].includes(event.error),
+        quiet: ["no-speech", "aborted"].includes(event.error),
+      });
     };
     current.recognizer = recognizer;
     current.local = local;
@@ -415,7 +474,9 @@
         if (loud && (!dmSpeaking || current.heard || confident || current.loudTicks >= 2)) {
           if (!current.heard) {
             current.heard = true;
+            failures = 0;
             if (current.mode === "live") takeFloor(current);
+            else changed();
           }
           current.heardAt = now;
           if (!current.bargeNote) status.textContent = "Seni duyuyorum…";
@@ -428,20 +489,16 @@
           else end(current, "Konuşma algılanmadı; mikrofon kapatıldı. Yeniden dene.", null, true);
           return;
         }
-        if (current.heard && now - current.startedAt >= CAPTURE_CAP_MS) end(current, "Kayıt süresi doldu.", null, true);
+        if (current.heard && now - current.startedAt >= CAPTURE_CAP_MS) end(current, CAP_NOTE, null, true, { quiet: true });
       }, TICK_MS);
     } catch { /* Level metering is a diagnostic, never a requirement. */ }
   }
 
   async function startServerCapture(current) {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
-    });
-    if (capture !== current) { stopTracks(stream); return; }
+    const stream = await acquire();
+    if (capture !== current) return;
     current.stream = stream;
-    const track = stream.getAudioTracks()[0];
-    if (!track) { end(current, "Ses girişi bulunamadı."); return; }
-    track.addEventListener("ended", () => end(current, "Mikrofon bağlantısı kesildi.", null, true));
+    if (!stream.getAudioTracks()[0]) { end(current, "Ses girişi bulunamadı.", null, true); return; }
     const type = recorderMime();
     try {
       current.recorder = type
@@ -450,9 +507,10 @@
     } catch { end(current, "Bu tarayıcı ses kaydını başlatamadı.", null, true); return; }
     current.clips = [];
     current.recorder.ondataavailable = event => {
-      if (capture === current && event.data?.size) current.clips.push(event.data);
+      if ((capture === current || current.detached) && event.data?.size) current.clips.push(event.data);
     };
     current.recorder.onstop = () => {
+      if (current.detached) { deliver(current); return; }
       if (capture !== current) return;
       if (current.phase === "finishing") transcribeClip(current);
       else end(current, "Kayıt kesildi. Yeniden dene.", null, true);
@@ -462,7 +520,7 @@
     current.started = true;
     current.limitTimer = setTimeout(() => {
       if (!current.heard && isHandsFree() && keepListening && !muted) end(current, "Mikrofon açık · dinliyorum.", null, false);
-      else end(current, "Kayıt süresi doldu.", null, true);
+      else end(current, CAP_NOTE, null, true, { quiet: true });
     }, CAPTURE_CAP_MS);
     current.phase = "listening";
     current.startedAt = Date.now();
@@ -485,6 +543,16 @@
     current.peak = Math.max(current.peak || 0, current.level?.peak || 0);
     stopLevel(current);
     status.textContent = "Cümle yazıya çevriliyor…";
+    if (current.mode === "live" && wantsOpen()) {
+      // Cümle arka planda çevrilir; mikrofon bir sonraki cümleyi hemen dinlemeye başlar.
+      current.detached = true;
+      current.context = context;
+      capture = null;
+      try { current.recorder.stop(); } catch { status.textContent = "Kayıt durdurulamadı."; }
+      changed();
+      start();
+      return;
+    }
     render();
     try { current.recorder?.stop(); }
     catch { end(current, "Kayıt durdurulamadı.", null, true); return; }
@@ -493,58 +561,84 @@
     }, 15000);
   }
 
-  async function transcribeClip(current) {
+  // Kaydı yazıya çevirir: {text, ms}. Cümle çıkmazsa oyuncuya gösterilecek nedenle hata atar.
+  async function readClip(current) {
     const started = clock();
+    const waited = () => Math.round(clock() - started);
+    const benign = message => Object.assign(new Error(message), { benign: true });
     const type = (current.recorder?.mimeType || "audio/webm").split(";")[0] || "audio/webm";
     const blob = new Blob(current.clips || [], { type });
     current.clips = [];
-    const waited = () => Math.round(performance.now() - started);
-    if (!blob.size) { end(current, "Ses kaydı boş; cümle alınmadı."); return; }
+    if (!blob.size) throw benign("Ses kaydı boş; cümle alınmadı.");
     // A silent clip is not a turn: the device sent room noise, so nothing is uploaded
     // and no bogus sentence reaches the table.
     if (!current.heard || (current.peak || 0) < MIN_PEAK_RMS) {
-      end(current, "Ses algılanmadı; bu kayıt masaya gönderilmedi.");
-      return;
+      throw benign("Ses algılanmadı; bu kayıt masaya gönderilmedi.");
     }
     // Öksürük/kapı sesi: yeterince uzun sesli kısım yoksa kota harcanmaz.
     if ((current.voicedTicks || 0) * TICK_MS < MIN_VOICED_MS) {
-      end(current, "Çok kısa bir ses duydum; cümle sayılmadı.");
-      return;
+      throw benign("Çok kısa bir ses duydum; cümle sayılmadı.");
     }
     try {
       const headers = { "Content-Type": type };
       if (current.seat) headers["X-Vaelthar-Seat"] = current.seat;
-      current.upload = new AbortController();
       const response = await fetch("/api/stt", {
         method: "POST", credentials: "same-origin", headers, body: blob, signal: current.upload.signal,
       });
       const data = await response.json().catch(() => ({}));
-      if (capture !== current) return;
-      if (response.status === 422) {
-        // Server-side no-speech guard (silence artefacts): benign, not a failure.
-        throw Object.assign(new Error(data.detail || "Konuşma algılanmadı."), { benign: true });
-      }
+      // Server-side no-speech guard (silence artefacts): benign, not a failure.
+      if (response.status === 422) throw benign(data.detail || "Konuşma algılanmadı.");
       if (response.status === 429) {
         // Ücretsiz kota doldu: bu sayfa açık kaldıkça tarayıcı tanımasına geçilir.
         stt.available = false;
         stt.checked = true;
-        throw Object.assign(new Error((data.detail || "Konuşma tanıma kotası doldu.") + " Tarayıcı tanımasına geçildi; tekrar söyle."), { benign: true });
+        throw benign((data.detail || "Konuşma tanıma kotası doldu.") + " Tarayıcı tanımasına geçildi; tekrar söyle.");
       }
       if (!response.ok) throw new Error(data.detail || "Konuşma çözülemedi.");
       const text = String(data.text || "").trim();
       if (!text) throw new Error("Ses geldi ama cümle çözülemedi.");
-      if (text.length > 400) {
-        end(current, "Metin 400 karakteri aşıyor. Daha kısa bir cümle kullan.");
-        return;
-      }
-      const ms = waited();
+      if (text.length > 400) throw benign("Metin 400 karakteri aşıyor. Daha kısa bir cümle kullan.");
+      return { text, ms: waited() };
+    } catch (error) {
+      if (error.name === "AbortError") throw new Error("Yazıya çevirme yanıt vermedi.");
+      if (!error.benign) error.message += " (" + waited() + " ms)";
+      throw error;
+    }
+  }
+
+  async function transcribeClip(current) {
+    current.upload = new AbortController();
+    try {
+      const { text, ms } = await readClip(current);
+      if (capture !== current) return;
       end(current, "", { text, alternatives: [] });
       status.textContent = current.mode === "live"
         ? "Cümle alındı · sunucu tanıması " + ms + " ms."
         : "Taslak hazır · sunucu tanıması " + ms + " ms. Gönder’e bas.";
     } catch (error) {
-      end(current, error.message + (error.benign ? "" : " (" + waited() + " ms)"));
+      end(current, error.message);
     }
+  }
+
+  // Sürekli dinlemede biten cümle: yeni kayıt sürerken çevrilir, masaya söylenme sırasıyla gider.
+  function deliver(current) {
+    current.upload = new AbortController();
+    const timer = setTimeout(() => current.upload.abort(), 15000);
+    const reading = readClip(current).then(result => ({ result }), error => ({ error }))
+      .finally(() => clearTimeout(timer));
+    deliveries = deliveries.then(async () => {
+      const { result, error } = await reading;
+      if (context !== current.context) return;  // sahne değişti: söz başka masaya gitmez
+      if (error) {
+        status.textContent = error.message;
+        // Kota dolduysa açık kayıt da sunucuya gidemez; tarayıcı tanımasıyla yeniden başlar.
+        if (stt.checked && !stt.available && capture?.recorder) end(capture, error.message, null, true, { quiet: true });
+        return;
+      }
+      stage({ text: result.text, alternatives: [] }, "live");
+      status.textContent = "Cümle alındı · sunucu tanıması " + result.ms + " ms.";
+      window.dispatchEvent(new CustomEvent("room-mic-final", { detail: result.text }));
+    }).catch(error => { console.warn("vaelthar: cümle iletilemedi", error); });
   }
 
   async function startBrowserCapture(current) {
@@ -553,21 +647,15 @@
       if (current.mode !== "sample" && !await attachRecognizer(Speech, current)) return;
       if (capture !== current) return;
 
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true },
-      });
-      if (capture !== current) {
-        stopTracks(stream);
-        return;
-      }
+      const stream = await acquire();
+      if (capture !== current) return;
       clearTimeout(current.startTimer);
       current.stream = stream;
-      const track = stream.getAudioTracks()[0];
-      if (!track) {
-        end(current, "Ses girişi bulunamadı.");
+      if (!stream.getAudioTracks()[0]) {
+        end(current, "Ses girişi bulunamadı.", null, true);
         return;
       }
-      track.addEventListener("ended", () => end(current, "Mikrofon bağlantısı kesildi.", null, true));
+      current.startedAt = Date.now();
       current.phase = "listening";
       status.textContent = current.mode === "sample" ? "Mikrofon açık · Deneme metni kullanılacak."
         : current.note || "Mikrofon bağlandı. Türkçe tanıma başlıyor…";
@@ -586,7 +674,7 @@
       changed();
     } catch (error) {
       end(current, error.name === "NotAllowedError" ? "Mikrofon izni verilmedi."
-        : "Mikrofon veya yerel tanıma başlatılamadı.", null, true);
+        : "Mikrofon veya yerel tanıma başlatılamadı.", null, true, { fatal: error.name === "NotAllowedError" });
     }
   }
 
@@ -614,7 +702,7 @@
       } catch (error) {
         if (capture !== current) return;
         end(current, error.name === "NotAllowedError" ? "Mikrofon izni verilmedi."
-          : "Mikrofon açılamadı. Yeniden dene veya yazarak katıl.", null, true);
+          : "Mikrofon açılamadı. Yeniden dene veya yazarak katıl.", null, true, { fatal: error.name === "NotAllowedError" });
       }
       return;
     }
@@ -643,7 +731,8 @@
 
   startButton.addEventListener("click", () => {
     muted = false;
-    keepListening = isHandsFree();
+    failures = 0;
+    keepListening = isHandsFree() && LIVE_MODES.includes(mode.value);
     return start();
   });
   muteButton?.addEventListener("click", () => {
@@ -657,19 +746,20 @@
       start();
     }
   });
-  // "Dinlemeyi bitir" ends the session, not just this clip: the dock goes back to
-  // "Mikrofonu aç" instead of staying on Sessize al / Dinlemeyi bitir / İptal.
-  stopButton.addEventListener("click", () => {
-    keepListening = false;
-    muted = false;
-    finish();
-  });
+  // İkisi de yalnız o anki cümleyle ilgilidir; sürekli dinlemeyi mikrofon ikonu kapatır.
+  stopButton.addEventListener("click", finish);
   cancelButton.addEventListener("click", () => {
-    keepListening = false;
-    muted = false;
-    end(capture, "Dinleme iptal edildi.", null, true);
+    end(capture, "Bu cümle gönderilmedi.", null, true, { quiet: true });
   });
-  mode.addEventListener("change", render);
+  mode.addEventListener("change", () => {
+    if (!LIVE_MODES.includes(mode.value)) keepListening = false;
+    changed();
+  });
+  alwaysOnToggle?.addEventListener("change", () => {
+    if (!isHandsFree()) { keepListening = false; muted = false; }
+    else if (capture && LIVE_MODES.includes(mode.value)) keepListening = true;
+    changed();
+  });
   installButton.addEventListener("click", async () => {
     const requestedContext = context;
     installing = true;
@@ -688,10 +778,14 @@
   });
   const stopOpenCapture = () => { if (capture) end(capture, "Mikrofon kapatıldı.", null, true); };
   // Keep the shared table listening across tabs, but never continue private capture.
-  window.addEventListener("pagehide", stopOpenCapture);
+  window.addEventListener("pagehide", () => { clearTimeout(resumeTimer); stopOpenCapture(); release(); });
+  window.addEventListener("pageshow", () => resume());
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden && context?.split("/").at(-1) !== "alley") stopOpenCapture();
-    if (!document.hidden) { try { capture?.wake?.(); } catch { /* Nothing to wake. */ } }
+    if (hiddenPrivately()) stopOpenCapture();
+    if (!document.hidden) {
+      try { capture?.wake?.(); } catch { /* Nothing to wake. */ }
+      resume();
+    }
   });
 
   // Söz kesme teşhisi: canlı seviye, eşik ve durum. Konsolda `roomMic.diag` ya da
@@ -785,15 +879,22 @@
     clearDraft() { staged = null; },
     setRoom(nextContext, connected, nextSeat) {
       seat = nextSeat;
-      if (context !== nextContext) {
+      const moved = context !== nextContext;
+      if (moved) {
         if (context !== null) editor.value = "";
         staged = null;
         context = nextContext;
         canInstall = false;
-        if (capture) end(capture, "Sahne değişti. Mikrofon kapatıldı.", null, true);
       }
+      if (!context) keepListening = false;  // masadan ayrılmak mikrofonu kapatır
       available = Boolean(context && connected);
-      if (!available && capture) end(capture, "Bağlantı kesildi. Mikrofon kapatıldı.", null, true);
+      if (capture && (moved || !available)) {
+        end(capture, !available && context ? "Bağlantı kesildi. Dönünce mikrofon yeniden açılır."
+          : "Sahne değişti.", null, true, { quiet: true });
+      } else if (!capture) {
+        if (!wantsOpen()) release();
+        else if (!stream || moved) resume();
+      }
       render();
     },
   };

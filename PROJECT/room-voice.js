@@ -93,7 +93,7 @@
 
   function playEffect(cue) {
     if (!online || !find("effects-enabled").checked || effectsContext?.state !== "running"
-        || roomMic.recording || audio || document.hidden || !["impact", "miss"].includes(cue)) return;
+        || holdsFloor() || audio || document.hidden || !["impact", "miss"].includes(cue)) return;
     silenceEffect();
     const tone = effectsContext.createOscillator();
     const gain = effectsContext.createGain();
@@ -118,10 +118,10 @@
 
   function render() {
     dialogue.hidden = lines.length === 0;
-    playButton.disabled = !online || Boolean(audio) || roomMic.recording;
+    playButton.disabled = !online || Boolean(audio) || holdsFloor();
     stopButton.disabled = !audio;
     narrationReplay.hidden = !latestNarration;
-    narrationReplay.disabled = !online || roomMic.recording;
+    narrationReplay.disabled = !online || holdsFloor();
   }
 
   // Mikrofon yalnız söz aldığında (ya da elle açık, sürekli dinleme kapalıyken) DM sesini

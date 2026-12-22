@@ -1219,11 +1219,11 @@
  "secret_terms": 15,
  "sources": {
   "CANON.md": "87c86d68598f",
-  "NPC_PROFILES.json": "fde7e4d4146e",
+  "NPC_PROFILES.json": "c483bfeac13b",
   "PUBLIC_LORE.md": "572d1c31c257",
   "v4_world_lore.py": "3583e6fb3309"
  },
  "world": "vaelthar",
- "world_version": "1328KS-16c6dacecc3c",
+ "world_version": "1328KS-3a02d0feb447",
  "year": 1328
 }
