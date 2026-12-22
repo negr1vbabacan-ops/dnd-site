@@ -123,7 +123,7 @@ class SitePages(StaticFiles):
 class TextGZip(GZipMiddleware):
     """Sayfa, wiki ve JSON yanıtlarını sıkıştırır; zaten sıkışık olan resim, yazı tipi ve sese dokunmaz."""
 
-    SKIP = (".jpg", ".png", ".webp", ".woff2", ".wav")
+    SKIP = (".jpg", ".png", ".webp", ".woff2", ".wav", ".gz")
 
     def __init__(self, app):
         super().__init__(app, minimum_size=1024, compresslevel=5)

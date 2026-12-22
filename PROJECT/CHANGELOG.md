@@ -10,6 +10,21 @@
 - **Şema 5:** `npc_captives`, `chapter_runs`, `goods_deals`, `session_recaps`; eski kampanyalar açılırken yedeklenip yükselir.
 - Test: `test_story_after.py` altı bölgeyi iki sonla da baştan sona oynar.
 
+## 2026-12-22 · Wiki'de 3B harita, oyunda ayrıntılı çizim
+
+- **3B harita (`/harita/`):** döndürülen, yakınlaşan kıta; tek tek ağaçlar, kentler, noktalı yollar, 42 yer ve yer kartı. Gece, mevsim, kalite, ağaç yoğunluğu, rüzgâr ve dalga ayarı var. WebGL yoksa çizilmiş harita görünür. Wiki'nin menüsünden ve mekân sayfalarından açılır.
+- **Oyunda çizim:** masadaki "Harita" düğmesi ve ana sayfa aynı pencereyi açar; altı toprağın yakın planı, yer adları ve tek cümlelik anlatım. Masada sahnenin toprağıyla başlar.
+- **Tek liste:** iki harita da adları `tools/world_map_places.py`'den alır. Arazi, ağaç ve yapılar `tools/render_world_map.py`, adlar `tools/build_world_map.py` çıktısıdır.
+- **Teknik:** three.js 0.188.0 (MIT) kendi sunucumuzdan gelir. `/harita/` kendi CSP'siyle yalnız bu sunucudan yükler; `/dunya` betiksiz kalır.
+- Doğrulanmadı: gerçek telefon ve gerçek ekran kartında akıcılık (yalnız Chromium, yazılımla çizim).
+
+## 2026-12-22 · Dünya haritası yeniden çizildi
+
+- **Arazi:** bölge şekline kesilmiş sahne resimleri yerine tek parça kıta: karlı dağlar, orman, çöl ve delta, kül ovası, nehirler, yollar ve her başkentin kendi yapıları. `tools/render_world_map.py` çizer, dış görsel kullanmaz.
+- **Coğrafya:** köşeler tek yerde, `tools/world_map_geometry.py`. Yerleşim KN02'ye uyar, yalnız açık adlar yazılır.
+- **Kullanım:** üstüne gelinen ya da klavyeyle seçilen toprak aydınlık kalır, tıklayınca bölgenin bölümü açılır. Telefonda da harita görünür, kartlar altında kalır.
+- Doğrulanmadı: gerçek telefon.
+
 ## 2026-12-22 · Hız: akıcı ekran, küçük sayfa, boş yere yenilenmeyen masa
 
 - **Kıvılcım efekti** bütün ekranı her karede yeniden boyatıyordu; artık kendi katmanında yalnız `transform` ile yükseliyor. Ekran kartı olmayan bulut makinesinde ana sayfa 3 → 58 kare/sn, masa 4 → 25 kare/sn; sahte DM ile bir turun ekrana gelmesi 1.482 → 306 ms.

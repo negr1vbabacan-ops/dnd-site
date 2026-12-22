@@ -3,7 +3,7 @@
   "private": true,
   "description": "Yalnız geliştirme araçları (JS lint). Oyun sunucusu Python; bu paket çalışma zamanında kullanılmaz.",
   "scripts": {
-    "lint:js": "eslint PROJECT/*.js PROJECT/tests/*.cjs"
+    "lint:js": "eslint PROJECT/*.js PROJECT/harita/*.js PROJECT/tests/*.cjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
