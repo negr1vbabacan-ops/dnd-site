@@ -48,6 +48,11 @@ test("gösterilen sayı sunucu cevabından gelir, hareketten değil", () => {
   assert.equal(math.describeRoll("attack", {cue: "miss", text: "x"}).verdict, "Iska");
   // Sayı uydurulmaz: zar sayısı yoksa yüz sembol olur.
   assert.equal(math.describeRoll("rules", {success: true}).face, "✦");
+  // Sözle ilan edilen saldırı: hesap görünür, hedefin zırhı söylenmez.
+  const strike = math.describeRoll("strike", {success: true, roll: {die: 17, modifier: 5, total: 22}});
+  assert.deepEqual([strike.face, strike.line, strike.verdict], ["17", "17 + 5 = 22", "İsabet"]);
+  assert.equal(math.describeRoll("strike", {success: false, roll: {die: 3, modifier: 5, total: 8}}).verdict, "Iska");
+  assert.equal(math.describeRoll("strike", {success: false, message: "Yetişemiyor."}).verdict, "Yetişemedin");
 });
 
 test("sayfa bağlantısı: pencere, kapatma yolu, hareket azaltma, sunucu isteği", () => {

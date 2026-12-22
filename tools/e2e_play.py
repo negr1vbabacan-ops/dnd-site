@@ -772,6 +772,7 @@ def sc_ooc_attack(ctx):
         h.wait_for_function("() => /^Sıra /.test(document.getElementById('rules-state').textContent)", timeout=8000)
         s.note(h.text_content("#rules-state"))
         s.check(not h.is_visible("#rules-start"), "savaş sürerken başlatma düğmesi hâlâ görünüyor")
+        close_dice(h)
     with run.step(
         "attack", "Sırası gelen oyuncunun hamle formu kendiliğinden açılır", "Kural tutarlılığı", page=h
     ) as s:
@@ -782,6 +783,30 @@ def sc_ooc_attack(ctx):
         page.wait_for_timeout(1500)
         s.check(not page.is_visible("#rules-action"), "oyuncunun kapattığı panel aynı sırada yeniden açıldı")
     table.close()
+
+
+def close_dice(page):
+    """Kendiliğinden açılan saldırı zarını kapatır; saldırı masada bekler."""
+    if page.evaluate("fetch('/api/state').then(r => r.json()).then(s => s.scenes[0].rules.strike)"):
+        page.wait_for_selector("#dice-close", state="visible", timeout=8000)
+        page.click("#dice-close")
+        page.wait_for_selector("#dice-stage", state="hidden", timeout=8000)
+
+
+def end_turn(page):
+    seen = page.evaluate("fetch('/api/state').then(r => r.json()).then(s => s.scenes[0].rules.round)")
+    page.evaluate(
+        "for (const id of ['more-panels','dice-panel','rules-controls']) document.getElementById(id).open = true"
+    )
+    page.wait_for_selector("#rules-action", state="visible", timeout=8000)
+    page.select_option("#rules-action [name=action]", "end")
+    page.click("#rules-action button[type=submit]")
+    page.wait_for_function(
+        "([round]) => fetch('/api/state').then(r => r.json()).then(s => { const x = s.scenes[0].rules;"
+        " return !x.combat || x.turn !== s.player || x.round > round; })",
+        arg=[seen],
+        timeout=8000,
+    )
 
 
 def sc_person_attack(ctx):
@@ -799,22 +824,35 @@ def sc_person_attack(ctx):
         s.note(h.text_content("#rules-state"))
         s.check(not h.is_visible("#confirm-attack"), "sıralı savaşın yanında ayrıca tek zarlı onay açıldı")
         h.screenshot(path=str(run.out / "person-attack.png"))
+    with run.step("person", "Zar atılınca sonuç, karşılık ve sıra kendiliğinden akar", "Zar/Ses akışı", page=h) as s:
+        for _ in range(4):  # sıra önce diğer oyuncudaysa o sırasını bitirir
+            if h.evaluate(rules)["turn"] == "onur":
+                break
+            end_turn(g)
+        h.wait_for_selector("#dice-throw", state="visible", timeout=8000)
+        h.click("#dice-throw")
+        h.wait_for_function(
+            "() => /\\d+ \\+ -?\\d+ = \\d+/.test(document.getElementById('dice-result').innerText)", timeout=15000
+        )
+        verdict = h.inner_text("#dice-verdict")
+        s.note(f"{h.inner_text('#dice-line')} · {verdict}")
+        s.check("İsabet" in verdict or "Iska" in verdict, f"saldırı kararı beklenmedik: {verdict}")
+        h.screenshot(path=str(run.out / "strike-roll.png"))
+        h.wait_for_selector("#dice-stage", state="hidden", timeout=20000)
+        now = h.evaluate(rules)
+        s.check(not now["strike"], "aynı saldırı için ikinci zar bekliyor")
+        s.check(now["turn"] != "onur" or now["round"] > 1, "sıra saldırıdan sonra ilerlemedi")
     with run.step("person", "Kimse vurmazsa Selma silahını indirir, savaş biter", "Kural tutarlılığı", page=h) as s:
         for _ in range(6):
             now = h.evaluate(rules)
             if not now["combat"]:
                 break
-            page = h if now["turn"] == "onur" else g
-            page.evaluate(
-                "for (const id of ['more-panels','dice-panel','rules-controls']) document.getElementById(id).open = true"
-            )
-            page.wait_for_selector("#rules-action", state="visible", timeout=8000)
-            page.select_option("#rules-action [name=action]", "end")
-            page.click("#rules-action button[type=submit]")
-            page.wait_for_selector("#rules-action", state="hidden", timeout=8000)
+            end_turn(h if now["turn"] == "onur" else g)
         now = h.evaluate(rules)
         s.check(not now["combat"], "saldırı durduğu hâlde savaş sürüyor")
-        s.check(all(m["hp"] == m["max_hp"] for m in now["party"]), "Selma saldırmayan birine vurdu")
+        s.check(
+            all(m["hp"] == m["max_hp"] for m in now["party"] if m["id"] != "onur"), "Selma saldırmayan birine vurdu"
+        )
         h.evaluate(
             "for (const id of ['more-panels','dice-panel','rules-controls']) document.getElementById(id).open = true"
         )
