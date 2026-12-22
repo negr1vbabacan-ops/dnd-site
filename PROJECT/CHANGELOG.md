@@ -10,6 +10,11 @@
 - **Şema 5:** `npc_captives`, `chapter_runs`, `goods_deals`, `session_recaps`; eski kampanyalar açılırken yedeklenip yükselir.
 - Test: `test_story_after.py` altı bölgeyi iki sonla da baştan sona oynar.
 
+## 2026-12-22 · Kurallar sadeleşti
+
+- `CLAUDE.md` + `AGENTS.md` 115 satırdan 40 satırın altına indi; kurallar tek yerde, `AGENTS.md`'de. Eski ajan listesi, depoda olmayan yollar ve skill adları çıktı.
+- `/gorev-bitir` artık sıradaki belli işe sormadan geçer. Oyun kodu değişmedi.
+
 ## 2026-12-22 · Wiki'de 3B harita, oyunda ayrıntılı çizim
 
 - **3B harita (`/harita/`):** döndürülen, yakınlaşan kıta; tek tek ağaçlar, kentler, noktalı yollar, 42 yer ve yer kartı. Gece, mevsim, kalite, ağaç yoğunluğu, rüzgâr ve dalga ayarı var. WebGL yoksa çizilmiş harita görünür. Wiki'nin menüsünden ve mekân sayfalarından açılır.
