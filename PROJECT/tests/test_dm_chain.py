@@ -216,6 +216,14 @@ class ChainTests(unittest.TestCase):
         self.assertIn("İkinci model yazdı.", results[0])
         self.assertEqual(used[0][:2], GEMINI[1])
 
+    def test_when_every_model_was_busy_the_next_turn_tries_them_all(self):
+        env = {"GEMINI_API_KEY": "g", "VAELTHAR_FREE_TIER": "gemini"}
+        busy = [URLError("timed out"), http(503), http(503), http(503)]
+        router = Router(googleapis=[*busy, URLError("timed out"), gemini_ok("Ayağa kalktı.")])
+        results, _ = run(router, env=env, plan=GEMINI, calls=2)
+        self.assertIsInstance(results[0], ProviderUnavailable)
+        self.assertIn("Ayağa kalktı.", results[1])
+
     def test_groq_403_is_skipped_not_worked_around(self):
         router = Router(
             googleapis=[http(503), http(503), http(503)], groq=[http(403)], openrouter=[openai_ok("OpenRouter yazdı.")]

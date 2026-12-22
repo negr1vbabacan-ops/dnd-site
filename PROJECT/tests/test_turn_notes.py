@@ -111,6 +111,27 @@ def test_the_stranded_person_answers_in_words():
     assert TRAVELER["name"] in seen[0]["mahsur_kisi"]
 
 
+def test_the_stranded_person_may_say_their_own_name():
+    from dm_turn import Scene
+
+    voice = 'Genç adam başını kaldırıyor. "Adım Sverre! Buz her dönüşte kırılıyor!"'
+    decision, seen = play(
+        "Haberciye bağırıyorum: Dayan! Adın ne?",
+        voice,
+        adventure=StoryState(),
+        scene=Scene("vaelthar", "camp", "buz-iskelesi", "alley"),
+    )
+    assert decision.narration == voice and len(seen) == 1
+
+
+def test_a_short_order_is_not_heard_twice():
+    past = (("dm", 'Selma başını çevirmiyor. "Seslenmek suyu durdurmuyor, kapağı tut."'),)
+    reply = 'Selma başını eğiyor. "Üç saattir buradayım. Kapağı tut."'
+    ask = "Selma, ne zamandır buradasın?"
+    decision, seen = play(ask, reply, intent="npc_speech", target="guard_selma", recent_dialogue=past)
+    assert decision.narration == 'Selma başını eğiyor. "Üç saattir buradayım."' and len(seen) == 1
+
+
 def test_every_opening_has_a_complete_stranded_person():
     for person in load_stranded().values():
         assert set(person) == {"who", "stems", "name", "look", "voice", "knows", "worry"}

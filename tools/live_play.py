@@ -44,7 +44,7 @@ def load_env(path: Path) -> None:
 class Table:
     """Bir klasörde yaşayan masa; her komut aynı masaya kaldığı yerden döner."""
 
-    def __init__(self, folder: Path, chat, model="chain", out=print, sleep=time.sleep):
+    def __init__(self, folder: Path, chat, model="chain", out=print, sleep=time.sleep, metrics=None):
         from fastapi.testclient import TestClient
         from ollama_dm import make_dm
 
@@ -52,6 +52,7 @@ class Table:
         from room_app import create_app
 
         self.folder, self.out, self.sleep, self.calls = folder, out, sleep, []
+        self.metrics = [] if metrics is None else metrics  # sağlayıcı kaydı: hangi model yazdı, hangisi neden atlandı
         folder.mkdir(parents=True, exist_ok=True)
         self.memo_path = folder / "masa.json"
         self.memo = json.loads(self.memo_path.read_text(encoding="utf-8")) if self.memo_path.exists() else {}
@@ -123,7 +124,7 @@ class Table:
         """İstek + olay kaydı: süre, model çağrıları, ret nedenleri."""
         from dm_audit import AUDIT_LISTENER
 
-        events, self.calls[:] = [], []
+        events, self.calls[:], self.metrics[:] = [], [], []
         token = AUDIT_LISTENER.set(events.append)
         started = time.perf_counter()
         try:
@@ -139,10 +140,17 @@ class Table:
             self.out(f"[HATA {answer.status_code}] {data.get('detail')}")
         lines = self.show_new()
         trouble = "; ".join(f"{e.get('stage')}:{e.get('reason') or ','.join(e.get('kinds', []))}" for e in events)
-        self.out(f"   ({seconds:.1f} sn, {len(self.calls)} çağrı{'; ' + trouble if trouble else ''})")
+        links = [{key: value for key, value in item.items() if key != "raw_reply"} for item in self.metrics]
+        wrote = ", ".join(
+            f"{item.get('model')} {'yazdı' if 'raw_reply' in item else 'atlandı ' + str(item.get('status') or 'zaman aşımı')}"
+            for item in self.metrics
+            if "raw_reply" in item or item.get("chain_fallback")
+        )
+        notes = "".join(f"; {note}" for note in (trouble, wrote) if note)
+        self.out(f"   ({seconds:.1f} sn, {len(self.calls)} çağrı{notes})")
         with (self.folder / "oyun.jsonl").open("a", encoding="utf-8") as log:
             row = {"path": path, "body": body, "status": answer.status_code, "seconds": round(seconds, 2)}
-            row |= {"answer": data, "dm": lines, "events": events, "calls": self.calls}
+            row |= {"answer": data, "dm": lines, "events": events, "calls": self.calls, "links": links}
             log.write(json.dumps(row, ensure_ascii=False) + "\n")
         self._save()
         return answer.status_code, data
@@ -215,7 +223,7 @@ def main(argv=None) -> int:
     parser.add_argument("--character", type=Path, help="start: karakter formu (JSON)")
     parser.add_argument("--spoken", action="store_true", help="Söz mikrofondan gelmiş gibi")
     parser.add_argument("--no-roll", action="store_true", help="Bekleyen zarı atma")
-    parser.add_argument("--pause", type=float, default=4.0)
+    parser.add_argument("--pause", type=float, default=6.0)
     args = parser.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
     sys.path.insert(0, str(ROOT / "PROJECT"))
@@ -228,8 +236,12 @@ def main(argv=None) -> int:
     if not chain_plan():
         print("OYNANAMADI: ücretsiz DM anahtarı yok.", file=sys.stderr)
         return 2
-    model, chat = cloud_chat("gemini", gemini_model=args.model) if args.model else cloud_chat("chain")
-    table = Table(args.dir, chat, model)
+    metrics = []
+    if args.model:
+        model, chat = cloud_chat("gemini", metrics, gemini_model=args.model)
+    else:
+        model, chat = cloud_chat("chain", metrics)
+    table = Table(args.dir, chat, model, metrics=metrics)
     if args.command == "start":
         table.start(json.loads(args.character.read_text(encoding="utf-8")) if args.character else None)
     elif args.command == "say":

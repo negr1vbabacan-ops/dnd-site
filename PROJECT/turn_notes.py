@@ -145,7 +145,7 @@ def worn_quote(text: str, history) -> str | None:
 
 
 def drop_worn(text: str, history) -> str:
-    """İkinci denemede de yinelenen cümleyi tırnağın içinden atar; geriye söz kalmıyorsa metne dokunmaz."""
+    """Yinelenen cümleyi tırnağın içinden atar; geriye söz kalmıyorsa metne dokunmaz."""
     old = [f" {words(line)} " for author, said in history if author == "dm" for line in spoken_lines(said)]
 
     def fresh(sentence):

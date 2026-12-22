@@ -1076,8 +1076,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                     f"Bu söz daha önce söylendi: '{worn}'. Aynı cümleyi ve kalıbı kullanma; konuşan kişi oyuncunun "
                     "son sözüne özgü, yeni bir şey söylesin."
                 )
-            if worn:
-                text = drop_worn(text, history)
+            text = drop_worn(text, history)
         if seen and asks_who(turn.action) and names_said(text, seen) < min(2, len(seen)):
             # İkinci model çağrısı oyuncuyu bekletir; eksik kişiler kayıttan tek cümleyle tamamlanır.
             text = f"{crowd(seen)} {text}"
