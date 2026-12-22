@@ -166,11 +166,10 @@ async function start() {
     const roads = world.yolculuk.filter((j) => j.includes(spot.id)).map(([a, b, n]) => [byId[a === spot.id ? b : a], n])
       .sort((a, b) => a[1] - b[1]).map(([to, n]) => [`${to.ad}${[to.id, spot.id].includes("rothek") ? " (deniz yolu)" : ""}`, days(n)]);
     show({ kind: `${ICONS[spot.tur][0]} · ${spot.toprak}`, title: spot.ad, text: spot.metin, roads,
-      art: ART[spot.id], href: spot.id.startsWith("~") ? "" : `/dunya/wiki/mekanlar/${spot.id}.html` });
+      art: spot.resim, href: spot.id.startsWith("~") ? "" : `/dunya/wiki/mekanlar/${spot.id}.html` });
     history.replaceState(null, "", "#yer-" + spot.id.replace("~", ""));
     fly({ target: place(spot.x, spot.y), away: spot.onem === 1 ? 190 : 150, tilt: 0.92 }, quick);
   }
-  const ART = { korvath: "korvath", saltholm: "saltholm", "hallwyn-manastiri": "hallwyn", "karanlik-gecit": "alley", hrafnvik: "hrafnvik", lethariel: "lethariel", astravel: "astravel", marhaal: "marhaal", hollowspire: "hollowspire" };
   function visit(name, quick) {
     const l = land[name], xs = l.sinir.map((p) => p[0]), ys = l.sinir.map((p) => p[1]);
     const mid = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];

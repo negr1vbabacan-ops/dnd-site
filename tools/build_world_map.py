@@ -17,7 +17,7 @@ from array import array
 from pathlib import Path
 
 import world_map_geometry as geo
-from world_map_places import JOURNEYS, LANDS, PLACES, WATERS
+from world_map_places import JOURNEYS, LANDS, PLACES, SCENES, WATERS
 
 PROJECT = Path(__file__).resolve().parents[1] / "PROJECT"
 PAGES = {PROJECT / "room.html": "/dunya/bolgeler.html", PROJECT / "site" / "bolgeler.html": ""}
@@ -95,6 +95,7 @@ def data() -> str:
     content = {
         "yerler": [
             dict(id=key, ad=name, toprak=land, tur=kind, x=x, y=y, onem=rank, metin=about)
+            | ({"resim": SCENES[key]} if key in SCENES else {})
             for key, name, land, kind, (x, y), rank, about in PLACES
         ],
         "topraklar": [

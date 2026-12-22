@@ -59,6 +59,16 @@ LANDS = {
     "Mirzahar": ("Yolların ve karşılaşmaların güneyi", ((620, 740), (840, 742), (1090, 780)), 40, "marhaal"),
     "Drael": ("Eski dünyanın ağırlığı", ((1230, 720), (1330, 748), (1440, 716)), 34, "hollowspire"),
 }
+# sahne resmi olan yerler (PROJECT/art/scene-*.jpg)
+SCENES = {
+    "korvath": "korvath", "saltholm": "saltholm", "hallwyn-manastiri": "hallwyn", "karanlik-gecit": "alley",
+    "hrafnvik": "hrafnvik", "lethariel": "lethariel", "astravel": "astravel", "marhaal": "marhaal", "hollowspire": "hollowspire",
+}  # fmt: skip
+KINDS = {
+    "baskent": "Başkent", "sehir": "Şehir", "liman": "Liman", "koy": "Köy", "kale": "Kale", "manastir": "Manastır",
+    "ocak": "Ocak", "gecit": "Geçit", "harabe": "Harabe ve kalıntı", "ada": "Ada", "bataklik": "Bataklık", "dag": "Dağ",
+    "vaha": "Vaha", "konak": "Konak", "rasathane": "Rasathane", "ova": "Ova",
+}  # fmt: skip
 WATERS = [  # ad, kemer, harf boyu
     ("Buzyemin Denizi", ((640, 26), (900, 6), (1130, 34)), 20),
     ("Çan Körfezi", ((90, 800), (200, 826), (330, 850)), 20),

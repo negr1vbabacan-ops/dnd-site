@@ -128,6 +128,40 @@ td:first-child { font-weight: 600; }
 .wiki-index li a { display: block; padding: .6rem 0; color: var(--text); text-decoration: none; }
 .wiki-index li a:hover { color: var(--gold); }
 
+/* Mekân sayfası: sahne resmi ve haritadan kesit (tools/build_wiki_site.py) */
+.place-art { width: 100%; height: auto; aspect-ratio: 16 / 6; object-fit: cover; margin-bottom: 1.6rem; mask-image: linear-gradient(0deg, transparent, #000 45%); }
+.place-art + h1 { position: relative; margin-top: -4.2rem; text-shadow: 0 1px 14px var(--bg), 0 0 3px var(--bg); }
+.place-box { margin: 1.2rem 0 1.8rem; background: var(--panel); border: 1px solid var(--line); }
+.place-map { position: relative; display: block; overflow: hidden; }
+.place-map svg { display: block; width: 100%; height: auto; transition: transform 500ms ease-out; }
+.place-map:hover svg { transform: scale(1.05); }
+.place-map circle { fill: none; stroke: #FFE0A6; stroke-width: 1.6; }
+.place-map span { position: absolute; right: 0; bottom: 0; padding: .55rem .9rem; background: rgba(13, 11, 10, .9); font-weight: 600; }
+.place-box dl { display: grid; grid-template-columns: 1fr auto; gap: .35rem 1rem; margin: 0; padding: 1rem 1.2rem; }
+.place-box dt { color: var(--muted); }
+.place-box dd { margin: 0; font-weight: 600; text-align: right; }
+@media (min-width: 62.01rem) {
+  .wiki:has(.place-box) { position: relative; max-width: 74rem; min-height: 46rem; padding-right: calc(var(--gutter) + 23rem); }
+  .wiki:has(.place-art) { padding-top: 0; }
+  .place-art { width: calc(100% + 23rem); max-width: none; aspect-ratio: 16 / 5; }
+  .place-box { position: absolute; right: var(--gutter); top: clamp(2.5rem, 6vw, 4rem); width: 20rem; margin: 0; }
+  .place-art ~ .place-box { top: clamp(13rem, 24vw, 21rem); }
+}
+/* Wiki girişi: harita ve altı toprak */
+.map-banner, .land-row a { position: relative; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; color: var(--text); text-decoration: none; border: 1px solid var(--line); }
+.map-banner { min-height: clamp(15rem, 34vw, 27rem); margin-top: 1.8rem; padding: 1.4rem 1.6rem; }
+.map-banner img, .land-row img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 500ms ease-out; }
+.map-banner:hover img, .land-row a:hover img { transform: scale(1.03); }
+.map-banner::after, .land-row a::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(13, 11, 10, .94), rgba(13, 11, 10, 0) 60%); }
+.map-banner :is(strong, span), .land-row :is(strong, span) { position: relative; z-index: 1; }
+.map-banner strong { font: 600 clamp(2rem, 4vw, 3rem)/1.1 var(--serif); }
+.land-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; }
+.land-row a { aspect-ratio: 16 / 9; padding: 1rem 1.2rem; }
+.land-row strong { font: 600 1.7rem/1.15 var(--serif); }
+.land-row span { color: var(--muted); font-size: .98rem; line-height: 1.35; }
+@media (max-width: 40rem) { .land-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } .land-row a { aspect-ratio: 4 / 5; padding: .8rem; } .place-art { aspect-ratio: 16 / 9; } }
+@media (prefers-reduced-motion: reduce) { .place-map svg, .map-banner img, .land-row img { transition: none; } }
+
 @media (max-width: 62rem) {
   .nav { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; padding-top: .6rem; }
   .nav .brand { grid-area: 1 / 1; }

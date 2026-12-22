@@ -14,7 +14,9 @@ import re
 import sys
 from pathlib import Path
 
-from world_map_places import LANDS, PLACES
+import world_map_geometry as geo
+from build_world_map import drawn, heights
+from world_map_places import JOURNEYS, KINDS, LANDS, PLACES, SCENES
 
 KAT = {
     "dunya": "Dünya",
@@ -129,16 +131,74 @@ def render(body: str) -> str:
     return "\n".join(out)
 
 
+def journeys(slug: str) -> list[tuple[str, str]]:
+    """Haritadaki yürüyüş süreleri, yakından uzağa."""
+    names = {place[0]: place[1] for place in PLACES}
+    found = [(n, b if a == slug else a) for a, b, n in JOURNEYS if slug in (a, b)]
+    words = {0.2: "4 saat", 0.5: "yarım gün"}
+    sea = {"rothek"}
+    return [
+        (names[to] + (" (deniz yolu)" if sea & {to, slug} else ""), words.get(n, f"{n} gün")) for n, to in sorted(found)
+    ]
+
+
 def on_map(kat: str, slug: str, page: str) -> str:
-    """Haritada yeri olan sayfanın başlığı altına 3B haritadaki noktasına giden bağlantı koyar."""
-    lands = {name.lower() for name in LANDS}
-    target = (
-        slug if slug in lands else f"yer-{slug}" if slug in {p[0] for p in PLACES} else "" if slug == "kita" else None
-    )
-    if kat != "mekanlar" or target is None:
+    """Haritada yeri olan sayfaya kenar kutusu koyar: haritadan kesit, tür, toprak, yol süreleri, 3B bağlantı."""
+    place = next((p for p in PLACES if p[0] == slug), None)
+    land = next((name for name in LANDS if name.lower() == slug), None)
+    if kat != "mekanlar" or not (place or land or slug == "kita"):
         return page
-    link = f'/harita/#{target}' if target else "/harita/"
-    return page.replace("</h1>\n", f'</h1>\n<p class="on-map"><a href="{link}">3B haritada gör</a></p>\n', 1)
+    picture, box, pin, facts, art = "world-map", (0, 0, geo.WIDTH, geo.HEIGHT), "", [], ""
+    link, name = "/harita/", land or (place[1] if place else "Vaelthar")
+    if place or land:
+        left, top, wide = geo.CLOSE_UPS[land or place[2]]
+        tall = wide * geo.HEIGHT / geo.WIDTH
+        picture, box, link = f"world-map-{(land or place[2]).lower()}", (left, top, wide, tall), f"/harita/#{slug}"
+    x, y, w, h = view = box
+    if place:
+        px, py = drawn(*place[4], heights())
+        w, h = 230, 150
+        x, y = min(max(px - w / 2, box[0]), box[0] + box[2] - w), min(max(py - h / 2, box[1]), box[1] + box[3] - h)
+        view, link = (x, y, w, h), f"/harita/#yer-{slug}"
+        pin = f'<circle cx="{px:.1f}" cy="{py:.1f}" r="13"/>'
+        facts = [("Tür", KINDS[place[3]]), ("Toprak", f'<a href="{place[2].lower()}.html">{place[2]}</a>')]
+        facts += journeys(slug)
+    elif land:
+        facts = [
+            (
+                "Başkent",
+                next(
+                    f'<a href="{p[0]}.html">{p[1]}</a>'
+                    for p in PLACES
+                    if p[2] == land and p[5] == 1 and p[3] != "liman"
+                ),
+            )
+        ]
+    scene = SCENES.get(slug) or (LANDS[land][3] if land else "")
+    if scene:
+        art = f'<img class="place-art" src="/art/scene-{scene}.jpg" alt="" width="1600" height="900">\n'
+    rows = "".join(f"<dt>{key}</dt><dd>{value}</dd>" for key, value in facts)
+    aside = (
+        f'<aside class="place-box" aria-label="{name}, haritada">'
+        f'<a class="place-map" href="{link}"><svg viewBox="{view[0]:.1f} {view[1]:.1f} {view[2]:.1f} {view[3]:.1f}" aria-hidden="true">'
+        f'<image href="/art/{picture}.jpg" x="{box[0]}" y="{box[1]}" width="{box[2]}" height="{box[3]:g}"/>{pin}</svg>'
+        f"<span>3B haritada gör</span></a>{f'<dl>{rows}</dl>' if rows else ''}</aside>\n"
+    )
+    title, rest = page.split("</h1>\n", 1)
+    return f"{art}{title}</h1>\n{aside}{rest}"
+
+
+def lands_row() -> str:
+    """Wiki girişindeki altı toprak kartı ve harita bağlantısı."""
+    cards = "".join(
+        f'<a href="mekanlar/{name.lower()}.html"><img src="/art/scene-{art}.jpg" alt="" loading="lazy"><strong>{name}</strong><span>{about}</span></a>'
+        for name, (about, _arc, _size, art) in LANDS.items()
+    )
+    return (
+        '<a class="map-banner" href="/harita/"><img src="/art/world-map.jpg" alt="" width="1600" height="1000">'
+        f"<strong>3B haritayı aç</strong><span>Kıtayı döndür, yakınlaş, {len(PLACES)} yeri gez</span></a>\n"
+        f'<h2>Altı toprak</h2>\n<div class="land-row">{cards}</div>'
+    )
 
 
 def build(wiki_dir: Path, out_dir: Path) -> list[str]:
@@ -180,7 +240,7 @@ def build(wiki_dir: Path, out_dir: Path) -> list[str]:
     index = [
         "<h1>Wiki</h1>",
         "<p>Masada ve oturumlar arasında bakabileceğin dünya bilgisi. Her sayfa taslaktır; oynadıkça değişir.</p>",
-        '<p class="on-map"><a href="/harita/">3B haritayı aç</a></p>',
+        lands_row(),
     ]
     for kat, label in KAT.items():
         items = sorted(((t, s) for (k, s), (t, _) in pages.items() if k == kat), key=lambda x: x[0].lower())
