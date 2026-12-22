@@ -33,19 +33,34 @@ def backoff_delay(attempt: int) -> float:
     return min(MAX_RETRY_DELAY_SECONDS, BACKOFF_BASE_SECONDS * 2**attempt + uniform(0, BACKOFF_JITTER_SECONDS))
 
 
+def _error_body(error: HTTPError) -> str:
+    """The start of an error body, lower case. The stream reads once, so it is kept on the error."""
+    if not hasattr(error, "vaelthar_body"):
+        try:
+            raw = error.read(4096) if error.fp is not None else b""
+        except (OSError, ValueError):
+            raw = b""
+        error.vaelthar_body = raw.decode("utf-8", errors="ignore").casefold()
+    return error.vaelthar_body
+
+
+def refusal(error) -> str | None:
+    """Why a provider said no, as a fixed word: safe to log, never the provider's own text."""
+    if not isinstance(error, HTTPError) or error.code not in {403, 429}:
+        return None
+    body = _error_body(error)
+    if error.code == 403:
+        return "edge" if "error code: 10" in body or "cloudflare" in body else "account"
+    if any(marker in body for marker in ("perday", "per_day", "per day", "per-day", "daily")):
+        return "day"
+    return "minute" if any(marker in body for marker in ("perminute", "per minute", "per-min")) else None
+
+
 def _retry_delay(error: HTTPError, attempt: int = 0) -> float | None:
     if error.code not in RETRYABLE_HTTP_STATUS:
         return None
-    if error.code == 429:
-        body = ""
-        try:
-            if error.fp is not None:
-                raw = error.read(4096)
-                body = raw.decode("utf-8", errors="ignore").casefold() if raw else ""
-        except (OSError, ValueError):
-            body = ""
-        if any(marker in body for marker in PERMANENT_429_MARKERS):
-            return None
+    if error.code == 429 and any(marker in _error_body(error) for marker in PERMANENT_429_MARKERS):
+        return None
     headers = getattr(error, "headers", None)
     retry_after = headers.get("Retry-After") if headers else None
     if retry_after is not None:
@@ -88,7 +103,15 @@ PROVIDERS = {
     "groq": ("openai/gpt-oss-120b", "GROQ_API_KEY"),
     "openrouter": ("google/gemma-4-31b-it:free", "OPENROUTER_API_KEY"),
 }
-GEMINI_THINKING = {"gemini-3.5-flash-lite": "minimal", "gemini-3.8-flash": "low", "gemini-4-hydrogen": "low"}
+# Gemma 4 runs on the same key with its own quota and has no paid tier at all, so it can
+# never be billed (pricing page, 22.12). It knows only the "minimal" and "high" levels.
+GEMINI_THINKING = {
+    "gemini-3.5-flash-lite": "minimal",
+    "gemini-3.8-flash": "low",
+    "gemini-4-hydrogen": "low",
+    "gemma-4-31b-it": "minimal",
+    "gemma-4-26b-a4b-it": "minimal",
+}
 # Groq free plan models (console.groq.com/docs/rate-limits, 19 Aralık 2026): 10 RPM,
 # 100 RPD, 8K TPM each. Only these ids are sent; anything else is refused locally.
 GROQ_MODELS = {
@@ -102,7 +125,7 @@ DEFAULT_CHAIN = ("gemini", "groq", "openrouter")
 DEFAULT_MODELS = {
     # A second Gemini model is no backup: played live on 22.12, gemini-3.8-flash answered
     # none of its calls (503, 429, timeouts) and only made the table wait.
-    "gemini": ("gemini-3.5-flash-lite",),
+    "gemini": ("gemini-3.5-flash-lite", "gemma-4-31b-it", "gemma-4-26b-a4b-it"),
     "groq": ("openai/gpt-oss-120b", "qwen/qwen3.8-27b"),
     # Prompts of these two are not used for training per OpenRouter's tags; NVIDIA
     # free models may train on prompts, so they are opt-in only.
@@ -225,6 +248,11 @@ def _safe_stream_error_meta(raw_error) -> dict:
     return meta
 
 
+def _unfenced(text: str) -> str:
+    """Gemma wraps its JSON in a markdown fence, or leaves one behind it, despite the schema."""
+    return re.sub(r"^\s*```(?:json)?\s*|\s*```\s*(?:json)?\s*(?:```)?\s*$", "", text)
+
+
 def collect_stream(response, provider, started, usage=None, error_meta=None):
     chunks = []
     first = None
@@ -273,7 +301,7 @@ def collect_stream(response, provider, started, usage=None, error_meta=None):
         raise ModelUnavailable(
             "Incomplete provider stream" + (" (token limit)" if finish in {"length", "MAX_TOKENS"} else "")
         )
-    return "".join(chunks), first, monotonic() - started
+    return _unfenced("".join(chunks)), first, monotonic() - started
 
 
 def provider_key(provider: str) -> str:
@@ -297,7 +325,7 @@ def link_chat(provider, model, metrics=None):
         raise ModelUnavailable(f"Ücretsiz olduğu doğrulanmamış model: {provider}")
     opener = build_opener(ProxyHandler({}), NoRedirect())
 
-    def chat(payload, started=None, timeout=REQUEST_TIMEOUT_SECONDS):
+    def chat(payload, started=None, timeout=REQUEST_TIMEOUT_SECONDS, tries=TRANSIENT_MAX_ATTEMPTS):
         started = monotonic() if started is None else started
         usage = {} if metrics is not None else None
         attempt = 0
@@ -305,7 +333,7 @@ def link_chat(provider, model, metrics=None):
             # Each attempt starts from nothing: whatever a failed attempt streamed is
             # an invalid turn and is thrown away, never stitched into the next one.
             error_meta = {}
-            limit = TRANSIENT_MAX_ATTEMPTS
+            limit = tries
             status = None
             try:
                 with opener.open(request_for(provider, model, key, payload["messages"]), timeout=timeout) as response:
@@ -313,9 +341,11 @@ def link_chat(provider, model, metrics=None):
                 break
             except HTTPError as error:
                 status = error.code
-                limit = RATE_LIMIT_MAX_ATTEMPTS if status == 429 else TRANSIENT_MAX_ATTEMPTS
+                limit = min(tries, RATE_LIMIT_MAX_ATTEMPTS) if status == 429 else tries
                 delay = _retry_delay(error, attempt) if attempt + 1 < limit else None
                 failure = {"http_status": status}
+                if reason := refusal(error):
+                    failure["refusal"] = reason
                 cause, message = error, "Cloud DM unavailable"
             except PaidUsageDetected:
                 if metrics is not None:
@@ -433,6 +463,7 @@ CHAIN_DEADLINE_SECONDS = 14.0
 #: quota; re-probing every 5 min costs one request.
 COOLDOWN_SECONDS = {401: 1800.0, 403: 1800.0, 404: 1800.0, 400: 600.0, 429: 300.0}
 TRANSIENT_COOLDOWN_SECONDS = 60.0
+MINUTE_QUOTA_COOLDOWN_SECONDS = 60.0
 PROVIDER_WIDE_STATUS = {401, 403}
 NETWORK_COOLDOWN_SECONDS = 120.0
 
@@ -458,6 +489,14 @@ def _cooldown(error) -> float:
     if isinstance(error, PaidUsageDetected):
         return float("inf")
     status = getattr(error, "status", None)
+    if status == 429:
+        reason = refusal(error.__cause__)
+        if reason == "minute":
+            return MINUTE_QUOTA_COOLDOWN_SECONDS
+        # A spent daily quota says itself when it opens again (Gemini: retryDelay "62398s").
+        opens = re.search(r'"retrydelay":\s*"(\d+)', _error_body(error.__cause__)) if reason == "day" else None
+        if opens:
+            return min(float(opens[1]), 86_400.0)
     if isinstance(status, int):
         return COOLDOWN_SECONDS.get(status, TRANSIENT_COOLDOWN_SECONDS)
     if isinstance(error.__cause__, (URLError, OSError, HTTPException)):
@@ -508,7 +547,8 @@ def chain_chat(metrics=None, *, plan=None):
             limit = HANDOVER_TIMEOUT_SECONDS if rest else REQUEST_TIMEOUT_SECONDS
             limit = min(limit, max(1.0, CHAIN_DEADLINE_SECONDS - (monotonic() - started)))
             try:
-                answer = link(payload, started, limit)
+                # A busy backup is asked once: the seconds belong to the link after it.
+                answer = link(payload, started, limit, 1 if rest and last else TRANSIENT_MAX_ATTEMPTS)
             except ModelUnavailable as error:
                 last = error
                 wait = _cooldown(error)
@@ -522,7 +562,7 @@ def chain_chat(metrics=None, *, plan=None):
                             if (other, other_model) == (provider, model) or (whole and other == provider):
                                 cooling[(other, other_model)] = monotonic() + wait
                                 shut.add((other, other_model))
-                                short = wait <= NETWORK_COOLDOWN_SECONDS
+                                short = wait <= NETWORK_COOLDOWN_SECONDS and status != 429
                                 (busy.add if short else busy.discard)((other, other_model))
                 skipped.append(f"{name} ({status if status is not None else type(error).__name__})")
                 if metrics is not None:
