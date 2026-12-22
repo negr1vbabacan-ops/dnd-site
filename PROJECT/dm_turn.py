@@ -66,6 +66,8 @@ class TurnContext:
     pending_check: dict | None = None
     #: Az önce motorun çözdüğü kontrol: {"label", "success", "natural"}. DM buna uyar.
     resolved_check: dict | None = None
+    #: Motorun az önce çözdüğü hamle, olduğu gibi: DM yalnız bunu sahneye çevirir.
+    resolved_action: str | None = None
     #: Oyuncunun son konuştuğu kişi: "tokat attım" gibi hedefsiz saldırıyı ona bağlar.
     context_target: str | None = None
     #: Oyuncunun masa dışı (OOC) kanalına yazdığı son notlar; oyun içi söz değildir.

@@ -109,6 +109,56 @@ def fight_target(raw: str, entities: tuple[Entity, ...]) -> str | None:
     return people[0].id
 
 
+#: Savaş sürerken hedef zaten bellidir; "vuruyorum" tek başına yeter.
+SWING = re.compile(rf"\b(?:vur|ates ed){_NOW}\b")
+SPELL = re.compile(r"\b(?:fire bolt|ates oku|ates topu)\w*")
+GUARD = re.compile(
+    r"\b(?:savunuyo(?:rum|m)|(?:savunmaya|gard|siper) (?:geciyo|aliyo)(?:rum|m)|savunmada (?:kaliyo|bekliyo)(?:rum|m)|"
+    r"kendimi (?:savunuyo|koruyo)(?:rum|m))\b"
+)
+PASS = re.compile(
+    r"\b(?:sirami (?:bitiriyo|geciyo|saliyo|veriyo)(?:rum|m)|pas geciyo(?:rum|m)|"
+    r"(?:silahimi|kilicimi) (?:indiriyo|birakiyo)(?:rum|m)|(?:saldirmayi|dovusmeyi|savasmayi) (?:birakiyo|kesiyo)(?:rum|m))\b"
+)
+
+
+def attack_kind(raw: str) -> str:
+    return "fire_bolt" if SPELL.search(words(raw)) else "attack"
+
+
+def combat_order(raw: str, entities: tuple[Entity, ...], foe: str) -> str | None:
+    """Süren savaşta söylenen kesin hamle: attack, fire_bolt, dodge, end; belirsizse None."""
+    spoken = QUOTED.sub(" ", raw)
+    phrase = words(re.sub(r"(?<=\w)['’](?=\w)", "", spoken))
+    intent = resolve(spoken, entities)
+    if intent.kind != "action" or NOT_NOW.search(phrase):
+        return None
+    if PASS.search(phrase):
+        return "end"
+    named = {
+        entity.id
+        for entity in entities
+        if (entity.id in NPC_TARGETS or entity.id == DEFAULT_TARGET) and _positions(phrase, entity)
+    }
+    if GUARD.search(phrase) and not named:
+        return "dodge"
+    if named:
+        aimed = fight_target(raw, entities) == foe or intent.attack and intent.target_id == foe
+    else:
+        verb = CHARGE.search(phrase) or AIMED.search(phrase) or SWING.search(phrase)
+        aimed = intent.attack or bool(verb) and not _other_object(phrase, verb.start())
+    return attack_kind(raw) if aimed else None
+
+
+def heard_once(orders: list[str | None], kinds: list[str]) -> str | None:
+    """Mikrofonun seçenekleri tek hamlede birleşiyor mu? Bozuk duyulan (open) seçenek oy sayılmaz;
+    soru, vazgeçme ya da başka bir hamle duyulduysa hamle kesin değildir."""
+    first = orders[0]
+    if first is None or any(o != first and (o is not None or kind != "open") for o, kind in zip(orders, kinds)):
+        return None
+    return first
+
+
 def _attacks_foe(phrase: str, entities: tuple[Entity, ...]) -> bool:
     """Sahnede ayakta duran hayduda, şimdi?"""
     foe = next((entity for entity in entities if entity.id == DEFAULT_TARGET), None)
