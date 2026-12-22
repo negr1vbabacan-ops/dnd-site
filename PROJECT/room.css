@@ -1714,6 +1714,7 @@ body:has(#joining:not([hidden])) .scene-canvas::after {
 .map-city.is-small { font-size: 19px; fill: #F0E5D3; }
 .map-more { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin: 0 0 20px; }
 .map-more a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+@media (min-width: 60rem) and (max-width: 79.99rem) { .sigil-button[data-open-map] .sigil-text { display: none; } }
 /* Oyun içindeki harita penceresi (room-map.js) */
 #map-dialog { width: min(100vw - 2rem, (100dvh - 11rem) * 1.6); max-width: none; max-height: calc(100dvh - 1rem); padding: 0; border: 1px solid var(--outline-variant); border-radius: 0; background: #0D0B0A; color: var(--on-surface); box-shadow: 0 40px 90px -20px #000; overflow: hidden; }
 #map-dialog::backdrop { background: rgba(5, 4, 3, .8); }

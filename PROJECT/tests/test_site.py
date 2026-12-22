@@ -19,7 +19,7 @@ import eval_adapter  # noqa: E402
 from game_store import GameStore  # noqa: E402
 from room_app import SITE_DIR, create_app  # noqa: E402
 
-sys.path.insert(0, str(ROOT / "tools"))  # build_wiki_site harita yerlerini yanındaki modülden okur
+sys.path.append(str(ROOT / "tools"))  # build_wiki_site harita yerlerini yanındaki modülden okur
 spec = importlib.util.spec_from_file_location("build_wiki_site", ROOT / "tools" / "build_wiki_site.py")
 build_wiki_site = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build_wiki_site)
