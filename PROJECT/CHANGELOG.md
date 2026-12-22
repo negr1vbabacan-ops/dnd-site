@@ -1,5 +1,12 @@
 # Değişiklik kaydı
 
+## 2026-12-23 · Kale: kendi yolun ve zara göre görmek
+
+- **Tıklama yok:** resmin üstündeki yol, kişi, ses ve gözlem yazıları yalnız bilgi verir. Tanışılmamış kişi görünüşüyle anılır ("Anahtarlı bir kadın"), adı duyulunca adı yazar.
+- **Hazır yollar sınır değil:** "çalıların arasından gidiyorum", "kaleden çıkıyorum" gibi sözler geri çevrilmez. Ekran karanlığa çekilir, yeri DM kurar; bilinen bir yerin adıyla geri dönülür.
+- **Etrafa bakmak zar ister:** 9 ve altı iki, 10 üç, 15 dört, 20 beş ayrıntı gösterir. Kalanı masaya dolaylı iz olarak yazılır, aslı tarayıcıya gitmez. İzin üstüne giden oyuncu ayrıntıyı zarsız açar. DM kaçan ayrıntının aslını söylerse cevap reddedilir (`vision.gives_away`).
+- Doğrulanmadı: gerçek DM modelinin kurduğu yerler ve verdiği dolaylı izler.
+
 ## 2026-12-22 · Hayal gücü ekranı: Varnesk Kalesi
 
 - **Bir yer, içinde gezilen bir resim:** iç avlu, büyük salon, sur yolu, servis merdiveni, zindan. Resim sürüklenerek ya da "etrafıma bakıyorum" diyerek gezilir. Yalnız görünen yollar, kişiler ve duyulan sesler adıyla yazar; görev, ipucu ve seçenek listesi yoktur (`room-vision.js`, `room-vision.css`).

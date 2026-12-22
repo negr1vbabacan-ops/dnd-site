@@ -103,7 +103,7 @@
   }
   const source = art => "/art/scene-" + art + ".jpg";
 
-  function create(behind, table, { say, address }) {
+  function create(behind, table) {
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
     const stage = element("div", "vision-stage");       // resim: anlatımın ve çubukların arkasında
     stage.setAttribute("aria-hidden", "true");
@@ -237,34 +237,24 @@
       wake();
     }
 
+    /* Yazılar bilgidir, düğme değildir: ne yapılacağını oyuncu kendi sözüyle söyler. */
     function mark(kind, spot, text) {
-      const node = element(kind === "sound" ? "span" : "button", "vision-" + kind, text);
+      const node = element("span", "vision-" + kind, text);
       node.spot = spot;
-      if (kind !== "sound") {
-        node.type = "button";
-        node.addEventListener("focus", () => { if (node.matches(":focus-visible")) look(spot.x); });
-      }
       return node;
     }
 
     function label(vision) {
-      const nodes = [];
-      for (const person of vision.people) {
-        const node = mark("person", person, person.name);
-        node.setAttribute("aria-label", person.name + ": seslen");
-        node.addEventListener("click", () => { look(person.x); address(person.name); });
-        nodes.push(node);
-      }
-      for (const way of vision.ways) {
-        const node = mark("way", way, way.label);
-        node.addEventListener("click", () => say(way.say));
-        nodes.push(node);
-      }
-      vision.hears.forEach((sound, index) => {
-        const node = mark("sound", sound, sound.text);
-        node.style.setProperty("--turn", index);
-        nodes.push(node);
-      });
+      const passing = [...vision.hears.map(item => ["sound", item]), ...vision.sees.map(item => ["sight", item])];
+      const nodes = [
+        ...vision.people.map(person => mark("person", person, person.name)),
+        ...vision.ways.map(way => mark("way", way, way.label)),
+        ...passing.map(([kind, item], index) => {
+          const node = mark(kind, item, item.text);
+          node.style.setProperty("--turn", index);
+          return node;
+        }),
+      ];
       marks.replaceChildren(...nodes);
       settle();
     }
@@ -289,7 +279,7 @@
       const first = !shown;
       const moved = first || shown.place !== vision.place || shown.visit !== vision.visit;
       if (first || shown.art !== vision.art) {
-        const from = shown?.ways.find(way => way.say === scene.messages?.findLast(m => m.author === player)?.text) || { x: shown?.focus ?? 50, y: 55 };
+        const from = vision.door ? { x: vision.door[0], y: vision.door[1] } : { x: shown?.focus ?? 50, y: 55 };
         if (!first) leave(picture, from);
         picture.src = source(vision.art);
         kindle(vision.fires);
@@ -305,7 +295,7 @@
         zoom = calm.matches || first ? 1 : 1.12;   // içeri girince bakış yerine oturur
         zoomGoal = 1;
       }
-      const key = JSON.stringify([vision.ways, vision.people, vision.hears]);
+      const key = JSON.stringify([vision.ways, vision.people, vision.hears, vision.sees]);
       if (key !== signature) { signature = key; label(vision); }
 
       const meeting = vision.meeting;
@@ -315,6 +305,7 @@
       }
       plate.hidden = !meeting;
       document.body.classList.toggle("is-met", Boolean(meeting));
+      document.body.classList.toggle("is-off", vision.off);
       document.body.classList.toggle("is-dawn", vision.light === "dawn");
 
       const lines = scene.messages || [];
@@ -344,7 +335,7 @@
     }
 
     field.addEventListener("pointerdown", event => {
-      if (event.target.closest("button") || event.button > 0) return;
+      if (event.button > 0) return;
       drag = { from: event.clientX, x };
       sweep = goal = null;
       zoomGoal = 1;
@@ -356,8 +347,7 @@
       if (event.pointerType !== "mouse") return;
       const at = event.clientX / view.width;
       const turn = at < EDGE ? at / EDGE - 1 : at > 1 - EDGE ? (at - 1 + EDGE) / EDGE : 0;
-      // Yazının üstündeyken kamera durur: tıklanacak söz imleçten kaçmaz.
-      pointer = event.target.closest("button") ? 0 : turn;
+      pointer = turn;
       if (pointer) { sweep = goal = null; wake(); }
     });
     const release = () => { drag = null; field.classList.remove("is-held"); };

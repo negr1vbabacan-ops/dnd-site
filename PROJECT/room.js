@@ -1035,17 +1035,10 @@ async function refresh(quiet = false) {
 /* Zar istekleri: asıl istek hep sunucuya gider ve sonucu sunucu belirler. Sinematik
    zar penceresi (room-dice.js) yalnız bu cevabı gösterir; yoksa istek doğrudan atılır. */
 let visionLayer;
-/* Hayal gücü ekranı: yola dokunmak o sözü söyler, kişiye dokunmak adını yazar; sözü yine oyuncu bitirir. */
+/* Hayal gücü ekranı yalnız gösterir; nereye gidileceğini oyuncu kendi sözüyle söyler. */
 function visionScreen() {
   const behind = document.querySelector?.(".scene-canvas");
-  if (visionLayer === undefined) visionLayer = window.roomVision && behind ? window.roomVision.create(behind, byId("table"), {
-    say: text => { if (!busy && connected && !roomMic.holdsFloor) sendTableTurn(text); },
-    address: name => {
-      const input = byId("utterance-text");
-      if (!input.value.startsWith(name)) input.value = name + ", " + input.value;
-      input.focus({ preventScroll: true });
-    },
-  }) : null;
+  if (visionLayer === undefined) visionLayer = window.roomVision && behind ? window.roomVision.create(behind, byId("table")) : null;
   return visionLayer;
 }
 

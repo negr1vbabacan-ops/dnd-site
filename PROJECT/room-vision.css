@@ -26,6 +26,9 @@ body.is-met .vision-marks { opacity: 0; visibility: hidden; }
 .vision-stage::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 6s ease-in; pointer-events: none;
   background: linear-gradient(196deg, rgba(186, 198, 210, .5), rgba(150, 146, 150, .24) 48%, rgba(40, 40, 46, 0) 86%); mix-blend-mode: screen; }
 body.is-dawn .vision-stage::after { opacity: 1; }
+/* Yolun dışı: resim yoktur, son görülen yer karanlığa ve sise çekilir; sahneyi söz taşır. */
+body.is-off .vision-picture { filter: blur(26px) brightness(.34) saturate(.55); transform: scale(1.08); }
+.vision-picture { transition: filter 1800ms ease-in-out, transform 1800ms ease-in-out; }
 body.is-dawn .vision-world { filter: saturate(.55) brightness(1.08); transition-duration: 6s; }
 body.is-dawn .vision-fires { opacity: .35; }
 
@@ -36,19 +39,14 @@ body.is-dawn .vision-fires { opacity: .35; }
 .vision-marks > * { position: absolute; left: 0; top: 0; margin: 0; white-space: nowrap; transition: opacity 400ms ease-out; text-shadow: 0 1px 2px #000, 0 0 6px #000, 0 0 16px #000, 0 0 26px rgba(0, 0, 0, .7); }
 .vision-marks > .is-out { opacity: 0 !important; }
 
-/* Yollar ve kişiler aynı ağırlıkta: ekran hiçbirini öne çıkarmaz. */
-.vision-field button { min-height: 2.75rem; padding: 0 12px; border: 0; border-radius: 0; background: none; box-shadow: none; opacity: .86;
-  font: 600 21px/1.1 var(--font-display); letter-spacing: .01em; color: #F4ECDF; cursor: pointer; }
-.vision-field button::after { content: ""; position: absolute; left: 50%; bottom: 7px; width: calc(100% - 24px); height: 1px; transform: translateX(-50%) scaleX(.22);
-  background: currentColor; opacity: .6; transition: transform 320ms cubic-bezier(.2, .7, .2, 1), opacity 320ms; }
-.vision-field button:not(:disabled):hover, .vision-field button:focus-visible { background: none; opacity: 1; color: #fff; }
-.vision-field button:hover::after, .vision-field button:focus-visible::after { transform: translateX(-50%) scaleX(1); opacity: 1; }
-.vision-field button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.vision-person { color: #F0D7AE !important; }
+/* Yollar ve kişiler aynı ağırlıkta, tıklanmaz: ekran bilgi verir, yön vermez. */
+.vision-way, .vision-person { padding: 6px 10px; font: 500 20px/1.15 var(--font-display); letter-spacing: .01em; color: #F4ECDF; opacity: .86; }
+.vision-person { color: #F0D7AE; }
 
-/* Ses: geldiği yerde, sırayla duyulur ve söner. */
-.vision-sound { pointer-events: none; padding: 6px 4px 6px 26px; font: italic 500 18px/1.2 var(--font-display); color: #D9D2C6; opacity: 0;
+/* Duyulan ve göze çarpan: yerinde, sırayla belirip söner. */
+.vision-sound, .vision-sight { pointer-events: none; padding: 6px 4px; font: italic 500 18px/1.2 var(--font-display); color: #D9D2C6; opacity: 0;
   animation: vision-hear 15s calc(2.2s + var(--turn) * 4.6s) ease-in-out infinite; }
+.vision-sound { padding-left: 26px; }
 .vision-sound::before { content: ""; position: absolute; left: 6px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border: 1px solid #D9D2C6; border-radius: 50%; animation: vision-ring 2.6s ease-out infinite; }
 @keyframes vision-hear { 0%, 100% { opacity: 0; } 9%, 40% { opacity: .92; } 54% { opacity: 0; } }
 @keyframes vision-ring { from { transform: scale(.35); opacity: 1; } to { transform: scale(1.7); opacity: 0; } }
@@ -88,8 +86,8 @@ body.has-vision #scene { transition: opacity 500ms; pointer-events: none; }
   body.has-vision .hud-bottom .control-status { width: 100%; }
   body.has-vision #scene { position: fixed; left: 16px; right: 16px; top: calc(47dvh - 44px); margin: 0; padding: 0; min-height: 0; background: none; text-shadow: 0 1px 4px #000, 0 0 14px #000; }
   body.has-vision #scene #scene-title { font-size: 30px; }
-  .vision-field button { font-size: 18px; padding: 0 8px; }
-  .vision-sound { font-size: 16px; }
+  .vision-way, .vision-person { font-size: 17px; padding: 4px 6px; }
+  .vision-sound, .vision-sight { font-size: 16px; }
   .vision-plate { left: 16px; bottom: 10px; font-size: 38px; }
 }
 @media (max-width: 59.99rem) and (max-height: 700px) {
@@ -99,7 +97,8 @@ body.has-vision #scene { transition: opacity 500ms; pointer-events: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .vision-marks.is-new, .vision-fires i, .vision-plate, .vision-sound::before { animation: none !important; }
+  .vision-marks.is-new, .vision-fires i, .vision-plate, .vision-sound { padding-left: 26px; }
+.vision-sound::before { animation: none !important; }
   .vision-sound { animation: none; opacity: .85; }
   .vision-close, .vision-world, .vision-stage::after, .vision-marks { transition: none !important; }
 }
