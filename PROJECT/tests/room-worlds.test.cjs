@@ -66,3 +66,16 @@ test("the lobby shows the opening scenario of this table", () => {
   worlds.renderOpening(null);
   assert.equal(ids["lobby-opening"].hidden, true);
 });
+
+test("more than three worlds offers one button that opens the rest", () => {
+  const {ids, worlds} = page();
+  const added = [];
+  worlds.renderWorlds([world()]);
+  assert.equal(ids["saved-tables-more"].hidden, true);
+  ids["saved-table-list"].classList = {add:name => added.push(name)};
+  worlds.renderWorlds([1, 2, 3, 4].map(n => world({id:"room-" + n})));
+  const more = ids["saved-tables-more"];
+  assert.deepEqual([more.hidden, more.textContent], [false, "Hepsini göster (4)"]);
+  more.onclick();
+  assert.deepEqual([added, more.hidden], [["is-all"], true]);
+});

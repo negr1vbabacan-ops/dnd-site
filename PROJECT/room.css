@@ -1661,3 +1661,71 @@ body:has(#table:not([hidden])) .build-info { display: none; }
 .menu-actions .menu-resume { margin-bottom: 8px; }
 /* Sürüm izi sayfanın sonunda durur; kaydırırken yazıların üstüne binmez. */
 body:has(#joining:not([hidden])) .build-info { position: static; padding: 0 20px 16px; text-align: center; background: var(--bg); }
+
+/* --- ana sayfa: ocak ışığı, örnek sahne, harita (maketler R13 ve R14) --- */
+body:has(#joining:not([hidden])) .scene-canvas::after {
+  background-image:
+    linear-gradient(90deg, #0D0B0A 0%, rgba(13, 11, 10, .9) 28%, rgba(13, 11, 10, .3) 52%, rgba(13, 11, 10, 0) 78%),
+    linear-gradient(0deg, #0D0B0A 0%, rgba(13, 11, 10, 0) 30%),
+    url('/art/img-13.jpg');
+  filter: none;
+}
+#joining[hidden] ~ .home-moment { display: none; }
+.home-moment { padding: 24px clamp(20px, 6vw, 88px) 72px; max-width: 92rem; margin: 0 auto; }
+.moment-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 48px; margin-bottom: 22px; }
+.moment-head h2 { margin: 0; font: 600 clamp(28px, 3.4vw, 42px)/1.1 var(--font-display); }
+.moment-head p { margin: 0; max-width: 34rem; font-size: 17px; line-height: 1.5; color: var(--on-surface-variant); }
+.moment-scene { position: relative; display: flex; align-items: flex-end; min-height: clamp(30rem, 44vw, 40rem); margin: 0; padding: clamp(16px, 3vw, 40px); overflow: hidden; border: 1px solid var(--outline-variant); }
+.moment-scene > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.moment-scene figcaption { position: relative; max-width: 39rem; padding: 26px 28px; background: var(--corners), rgba(13, 11, 10, .9); }
+.moment-scene h3 { margin: 6px 0 14px; font: 600 34px/1.05 var(--font-display); }
+.moment-dm { margin: 0 0 18px; font: 500 22px/1.42 var(--font-display); color: var(--on-surface); }
+.moment-dm::first-letter { float: left; margin: 5px 10px 0 0; font: 600 58px/.8 var(--font-display); color: var(--primary); }
+.moment-you { margin: 0 0 18px; font-size: 17px; line-height: 1.5; color: var(--on-surface-variant); }
+.moment-you strong { margin-right: 8px; color: var(--primary); }
+.moment-roll { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; padding-top: 14px; border-top: 1px solid var(--outline-variant); font-size: 15px; color: var(--on-surface-variant); }
+.moment-roll strong { color: var(--on-surface); }
+.moment-roll b { font: 600 32px/1 var(--font-display); font-variant-numeric: lining-nums; color: var(--primary); }
+.moment-roll em { font-style: normal; font-weight: 600; color: var(--secondary); }
+#saved-table-list { max-height: none; overflow: visible; }
+#saved-tables-more { width: 100%; margin-top: 8px; }
+.world-map { display: block; width: 100%; height: auto; margin: 0 0 12px; overflow: visible; }
+.map-water { fill: none; stroke: var(--primary); stroke-linejoin: round; }
+.map-water.w1 { stroke-width: 12; opacity: .13; } .map-water.w2 { stroke-width: 30; opacity: .07; } .map-water.w3 { stroke-width: 54; opacity: .045; }
+.map-shore { fill: #2A221B; stroke: var(--primary); stroke-width: 2; }
+.world-map a { text-decoration: none; }
+.world-map image { opacity: .74; transition: opacity 250ms ease-out; }
+.map-land { fill: rgba(13, 11, 10, .3); stroke: rgba(217, 170, 91, .55); stroke-width: 1.2; transition: fill 250ms ease-out; }
+.world-map a:is(:hover, :focus-visible) image { opacity: 1; }
+.world-map a:is(:hover, :focus-visible) .map-land { fill: rgba(13, 11, 10, .08); stroke: #F0CF93; stroke-width: 2.4; }
+.world-map a:focus-visible { outline: none; }
+.world-map text { paint-order: stroke; stroke: rgba(13, 11, 10, .88); stroke-width: 5px; stroke-linejoin: round; }
+.map-name { font: 600 36px/1 var(--font-display); fill: #F8F0E2; text-anchor: middle; }
+.map-about { font: 400 15.5px/1 var(--font-body); fill: #E6DAC8; text-anchor: middle; }
+.map-city { font: 600 15px/1 var(--font-body); fill: #F0CF93; }
+.map-mark { fill: var(--primary); stroke: #0D0B0A; stroke-width: 1.5; }
+.map-rose { fill: none; stroke: #9B7233; stroke-width: 1.2; } .map-rose path { fill: rgba(217, 170, 91, .22); }
+.map-rose text { font: 600 18px/1 var(--font-display); fill: var(--primary); stroke: none; text-anchor: middle; }
+@media (prefers-reduced-motion: reduce) { .world-map image, .map-land { transition: none; } }
+/* Geniş ekranda harita, telefonda okunur kartlar. */
+@media (min-width: 60rem) { .home-lands ul { display: none; } }
+@media (max-width: 59.99rem) {
+  .home-lands .world-map { display: none; }
+  #saved-table-list:not(.is-all) li:nth-child(n + 4) { display: none; }
+}
+@media (min-width: 72rem) {
+  #saved-table-list { max-height: 62dvh; overflow-y: auto; }
+  #saved-tables-more { display: none; }
+}
+@media (max-width: 40rem) {
+  .home-moment { padding: 8px 20px 44px; }
+  .moment-scene { display: block; min-height: 0; padding: 0; }
+  .moment-scene > img { position: static; height: auto; aspect-ratio: 16 / 10; }
+  .moment-scene figcaption { padding: 20px 18px; }
+  .moment-dm { font-size: 20px; }
+}
+@media (max-width: 60rem) {
+  body:has(#joining:not([hidden])) .scene-canvas::after {
+    background-image: linear-gradient(0deg, #0D0B0A 40%, rgba(13, 11, 10, .78) 66%, rgba(13, 11, 10, .3) 100%), url('/art/img-13.jpg');
+  }
+}

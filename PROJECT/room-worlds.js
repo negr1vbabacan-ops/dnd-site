@@ -42,7 +42,13 @@
 
   function renderWorlds(worlds) {
     document.getElementById("saved-tables").hidden = worlds.length === 0;
-    document.getElementById("saved-table-list").replaceChildren(...worlds.map(worldRow));
+    const list = document.getElementById("saved-table-list");
+    list.replaceChildren(...worlds.map(worldRow));
+    // Dar ekranda ilk üç dünya görünür; kalanı bu düğme açar (kutu içinde kaydırma yok).
+    const more = document.getElementById("saved-tables-more");
+    more.hidden = worlds.length <= 3;
+    more.textContent = "Hepsini göster (" + worlds.length + ")";
+    more.onclick = () => { list.classList.add("is-all"); more.hidden = true; };
   }
 
   let shownOpening = null;

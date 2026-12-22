@@ -14,6 +14,13 @@
 - **Gemini yoğunluğu çözülmedi:** ikinci Gemini modeli (`gemini-3.8-flash`) canlıda hiç cevap vermediği için geri alındı. Zincir kuralı iyileşti (susan model 8 sn'de bırakılır, hepsi yoğunsa tümü yeniden denenir); etkisi ikinci bir sağlayıcı açılınca görülür.
 - Test: `test_turn_notes.py`, `test_dm_chain.py`.
 
+## 2026-12-22 · Ana sayfa: dünya haritası ve örnek masa sahnesi
+
+- **Harita:** altı toprak, her biri kendi resmiyle; tıklayınca o bölgenin sayfası açılır. Yerleşim KN02'ye uyar, yalnız açık adlar yazılır. Bölgeler sayfasında da var. Üreten araç: `tools/build_world_map.py`.
+- **"Masada bir an":** DM anlatımı, oyuncu sözü ve zar sonucu tek örnek sahnede.
+- **Telefon:** kayıtlı dünyalar kutu içinde kesilmez; ilk üçü görünür, "Hepsini göster" kalanı açar.
+- Kullanıcının R13 ve R14 maketlerinden uyarlandı. Doğrulanmadı: gerçek telefon.
+
 ## 2026-12-22 · Ekran yenileme: masa, lobi, sihirbaz, dünya sayfaları
 
 - **Hata:** yan panel açılınca `#writing` de kapanıyor, geniş ekranda yazı kutusu geri gelmiyordu. Yazı kutusu ve masa akışı artık birbirini kapatan panel listesinde değil.
