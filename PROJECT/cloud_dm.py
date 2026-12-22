@@ -194,9 +194,15 @@ def _groq_messages(messages):
     if over():
         context.pop("earlier_in_scene_dialogue", None)
     drop_old_lines(4)
+    if over() and context.get("olan_biten"):
+        context.pop("olan_biten_kapsami", None)
+        context["olan_biten"] = context["olan_biten"][-3:]
     if over():
         context.pop("speaker_note", None)  # its facts are also in npc_context.profiles
     drop_old_lines(2)
+    for spare in ("yakin_yerler", "gorunum_kapsami", "olan_biten"):
+        if over():
+            context.pop(spare, None)
     if over():
         raise ModelUnavailable("Prompt exceeds the Groq free limit")
     return built()
