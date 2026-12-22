@@ -30,13 +30,26 @@ def shift_of(text):
 
 
 def test_her_kart_tam_ve_oyuncuya_acik_depoda_sirsiz():
-    needed = {"tier", "goal", "voice", "rhythm", "habit", "worry", "knows", "misbelief"}
+    needed = {
+        "tier",
+        "goal",
+        "voice",
+        "rhythm",
+        "habit",
+        "worry",
+        "knows",
+        "misbelief",
+        "cover",
+        "tell",
+        "warm",
+        "cold",
+    }
     cards = load_profiles()
     for npc, card in cards.items():
         assert needed <= set(card), npc
         assert card["tier"] in {"figuran", "tanidik", "onemli"}
         assert check_player_text(json.dumps(card, ensure_ascii=False)) == []
-    for field in ("rhythm", "habit", "worry"):  # ses imzası kişiye özgü
+    for field in ("rhythm", "habit", "worry", "cover", "tell", "warm", "cold"):  # ses imzası kişiye özgü
         assert len({card[field] for card in cards.values()}) == len(cards)
 
 
@@ -169,6 +182,7 @@ def test_modele_giden_baglam_kademeye_gore_degisir(store):
     assert decision.npc_shift == "iyilik"
     assert "npc_shift_scope" in sent[0] and sent[0]["npc_context"]["profiles"] == {}
     decide(build_turn(store, SCENE, "onur", "Değirmen işçisi, borcum olsun, burada bekle."))
+    # Söz zaten kesin bir iz bıraktı: modele ayrıca sorulmaz.
     assert "npc_shift_scope" not in sent[1] and WORKER in sent[1]["npc_context"]["profiles"]
 
 

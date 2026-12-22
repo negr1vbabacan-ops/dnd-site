@@ -163,7 +163,7 @@ def _v4_entries() -> tuple[list[dict], dict]:
 
 
 def _npc_entries() -> list[dict]:
-    from player_intent import scene_entities
+    from player_intent import VISITORS, scene_entities
 
     entries = []
     for entity in scene_entities("alley", False):
@@ -181,6 +181,21 @@ def _npc_entries() -> list[dict]:
                     "source": "player_intent.py",
                 }
             )
+    # Yolcular her masada yok: DM adlarını yalnız sahnede ya da hafızada geçtiyse anar.
+    entries += [
+        {
+            "id": f"npc_{visitor.id}",
+            "name": visitor.name,
+            "aliases": [],
+            "kind": "npc",
+            "canon": "soft",
+            "region": "",
+            "reveal": "clue",
+            "summary": "Karanlık Geçit'e yolu düşen kişi.",
+            "source": "player_intent.py",
+        }
+        for visitor in VISITORS
+    ]
     return entries
 
 
@@ -245,7 +260,7 @@ def build_pack() -> dict:
     facts["lore_year"] = v4_facts["year"]
     entries = parse_canon(canon_text) + v4_entries + _npc_entries()
     for key, profile in json.loads(profiles_text).items():
-        if profile.get("name"):
+        if profile.get("name") and key.startswith("npc_"):  # sahne kişileri _npc_entries'ten gelir
             entries.append(
                 {
                     "id": key,

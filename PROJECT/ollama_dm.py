@@ -49,9 +49,10 @@ import dm_audit
 import dm_style
 from dm_turn import Decision, TurnContext, local_dm, unknown_memory
 from eval_adapter import check_injection, check_player_text
-from npc_profiles import NPC_SCOPE, SHIFT_SCOPE, SHIFTS, extra_note, speaker_note
+from npc_profiles import NPC_SCOPE, SHIFT_SCOPE, SHIFTS, can_shift, extra_note, speaker_note
 from player_intent import (
     INTENTS,
+    VISITORS,
     asked_about,
     declared_echoes,
     entity_mentions,
@@ -610,12 +611,27 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                     1 for who, line in turn.recent_dialogue if who != "dm" and entity_mentions(line, (addressee,))
                 )
                 context["speaker_note"] = (
-                    speaker_note(addressee.name, speaker, with_habit=addressed % 2 == 0)
+                    speaker_note(
+                        addressee.name,
+                        speaker,
+                        with_habit=addressed % 2 == 0,
+                        mood=turn.npc_context.get("moods", {}).get(intent.target_id),
+                    )
                     if speaker
                     else extra_note(addressee.name)
                 )
-            if getattr(turn, "extra_target", False):
-                context["npc_shift_scope"] = SHIFT_SCOPE
+            if (speaker or getattr(turn, "extra_target", False)) and not turn.npc_shift:
+                if can_shift(turn.action, intent):
+                    context["npc_shift_scope"] = SHIFT_SCOPE
+            visitor = turn.npc_context.get("visitor")
+            if visitor and not visitor["tanisildi"] and not turn.combat and intent.kind != "npc_speech":
+                context["visitor_scope"] = (
+                    f"Geçit ağzında adı bilinmeyen biri var: {visitor['gorunus']}. Oyuncunun seslendiği adsız kişi "
+                    "tarife uyuyorsa odur; cevap versin ama adını yazma."
+                    if unnamed
+                    else f"Geçit ağzında henüz anlatılmamış biri daha bekliyor: {visitor['gorunus']}. Cevaba uyuyorsa onu "
+                    "yaptığı işle, tek kısa cümlede görünür kıl. Oyuncu adını bilmiyor: adını yazma, konuşturma."
+                )
         if getattr(turn, "table_safety", None):
             context["table_safety"] = turn.table_safety
             context["table_safety_scope"] = TABLE_SAFETY_SCOPE
@@ -1007,6 +1023,9 @@ def valid_prefix(text: str, *, uncommitted=False, echoes=frozenset()) -> str:
 def scene_answer(turn, entities, closed=(), *, unnamed=False, asked=True, place=False) -> str | None:
     """Model iki kez geçersiz yanıt verdiyse kayıttan cevap: çevrede kim var, neresi. Az önce söylenen atlanır."""
     away = set(turn.fallen_npcs) | set(closed)
+    visitor = (turn.npc_context or {}).get("visitor")
+    if visitor and not visitor["tanisildi"]:
+        away |= {entity.id for entity in VISITORS}  # adı henüz öğrenilmedi
     names = [
         entity.name
         for entity in entities

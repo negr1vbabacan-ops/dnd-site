@@ -2,13 +2,14 @@
 
 import json
 from fractions import Fraction
+from types import SimpleNamespace
 
 import ollama_dm
 import pytest
 from d20_odds import AttackOdds
 from dm_turn import TurnContext
 from npc_profiles import active_profiles
-from player_intent import resolve, scene_entities, unnamed_addressee
+from player_intent import VISITORS, asked_about, resolve, scene_entities, unnamed_addressee
 from reflex import words
 
 from game_store import Scene
@@ -253,3 +254,19 @@ def test_sahne_sorusu_yer_adi_istemez():
     text = "İçeriden bir yolcunun sesi geliyor."
     decision, seen = play("Geçitten hangi ses geliyor?", text)
     assert decision.narration == text and len(seen) == 1
+
+
+def test_adi_ogrenilmemis_yolcu_adiyla_anilmaz():
+    ambroz = VISITORS[0]
+    for known, expected in ((False, False), (True, True)):
+        turn = SimpleNamespace(
+            fallen_npcs=(),
+            npc_context={"visitor": {"tanisildi": known, "gorunus": "kara şallı biri"}},
+            scene=Scene("vaelthar", "camp", "session", "alley"),
+            recent_dialogue=(),
+        )
+        text = ollama_dm.scene_answer(turn, scene_entities("alley", False, visitors=(ambroz,)))
+        assert ("Ambroz" in text) is expected
+    people = scene_entities("alley", False, visitors=(ambroz,))
+    assert asked_about("Ambroz kimdir", people).id == ambroz.id
+    assert asked_about("Bu ağıtçı kimdir", people) is None

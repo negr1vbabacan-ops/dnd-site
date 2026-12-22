@@ -1,5 +1,6 @@
 """Conservative local cues for agency and stable scene identity."""
 
+import hashlib
 import re
 from dataclasses import dataclass
 
@@ -20,11 +21,49 @@ NPC_TARGETS = {
     "companion_darius": (12, 14),
     "guard_selma": (12, 15),
     "worker_mill": (6, 10),
+    "worker_ambroz": (6, 10),
+    "worker_ziri": (6, 13),
+    "worker_dorn": (9, 11),
+    "worker_urda": (11, 10),
+    "worker_marga": (8, 10),
 }
 DEFAULT_TARGET = "opponent_bandit"
 
 
-def scene_entities(scene_id: str, target_fallen: bool, *, similar_name_fixture: bool = False):
+#: Geçide yolu düşen özgün kişiler. Her masa bunlardan yalnız biriyle karşılaşır (``visitor_for``).
+VISITORS = (
+    Entity("worker_ambroz", "Ambroz", ("ağıtçı",), "geçit ağzı", "suyun çekilmesini bekliyor"),
+    Entity("worker_ziri", "Ziri", ("kurye",), "geçit ağzı", "karşıya geçecek bir yol arıyor"),
+    Entity("worker_dorn", "Dorn", ("gece bekçisi", "bekçi"), "geçit ağzı", "sesleri dinliyor"),
+    Entity(
+        "worker_urda",
+        "Urda",
+        ("taş ustası", "taş ustasını", "taş ustasına"),
+        "geçit ağzı",
+        "kemerin taşlarını yokluyor",
+    ),
+    Entity("worker_marga", "Marga", ("ebe",), "geçit ağzı", "karşı yakaya geçmek için bekliyor"),
+)
+VISITOR_OBJECTS = {
+    "worker_ambroz": "Ambroz'u",
+    "worker_ziri": "Ziri'yi",
+    "worker_dorn": "Dorn'u",
+    "worker_urda": "Urda'yı",
+    "worker_marga": "Marga'yı",
+}
+
+
+def visitor_for(scene) -> Entity | None:
+    """Bu masanın yolcusu: kampanya boyunca aynı kişi, başka masada başkası."""
+    if scene.scene_id != "alley":
+        return None
+    digest = hashlib.sha256(f"{scene.world_id}:{scene.campaign_id}".encode()).digest()
+    return VISITORS[digest[0] % len(VISITORS)]
+
+
+def scene_entities(
+    scene_id: str, target_fallen: bool, *, similar_name_fixture: bool = False, visitors: tuple[Entity, ...] = ()
+):
     if scene_id != "alley":
         return ()
     entries = (
@@ -50,6 +89,7 @@ def scene_entities(scene_id: str, target_fallen: bool, *, similar_name_fixture: 
             "worker_mill", "Değirmen işçisi", ("işçi",), "yüksek yol", "geçitten haber bekliyor ve uyarı çanını tanıyor"
         ),
     )
+    entries += visitors
     if similar_name_fixture:
         entries += (
             Entity("rescuer_selin", "Selin", ("kurtarıcı",), "dere kenarı", "yaralıları taşımak için bekliyor"),
@@ -216,7 +256,12 @@ def asked_about(raw: str, entities: tuple[Entity, ...]) -> Entity | None:
     """Oyuncu bir kişiyi DM'e mi soruyor ("Selma kimdir")? "Selma, sen kimsin?" kişiye sorudur, sayılmaz."""
     if not ABOUT.search(words(raw)) or NPC_SPEECH.search(words(raw)):
         return None
-    people = [entity for entity in entity_mentions(raw, entities) if entity.id in (*NPC_TARGETS, DEFAULT_TARGET)]
+    people = [
+        entity
+        for entity in entity_mentions(raw, entities)
+        if entity.id in (*NPC_TARGETS, DEFAULT_TARGET)
+        and (entity not in VISITORS or words(entity.name) in words(raw))  # yolcunun adı takma adla açılmaz
+    ]
     if not people or raw.split(",", 1)[0].strip().casefold() == people[0].name.casefold():
         return None
     return people[0]

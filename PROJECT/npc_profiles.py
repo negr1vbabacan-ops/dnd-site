@@ -18,7 +18,19 @@ EXTRA = "figuran"
 CARD_LIMIT = 2
 VOICE_KEYS = {"delivery", "voice_preset", "fish_voice", "voice_provider", "voice_name", "gender"}
 #: Oyuncuya kelimesi kelimesine okunmaması gereken kart alanları.
-PRIVATE_KEYS = ("goal", "past", "tension", "worry", "misbelief")
+PRIVATE_KEYS = ("goal", "past", "tension", "worry", "misbelief", "warm", "cold")
+#: Kartın tamamıyla değil, yalnız gerektiğinde ``moods`` ya da sahne notuyla giden alanlar.
+NOTE_KEYS = {"warm", "cold", "look"}
+
+#: Son ilişki değişimi -> masada görünen tavır. Ekrandaki etiket ve DM aynı kaynağı okur.
+NPC_STATES = {"strain": "huzursuz", "trust": "ısınmış", "boundary": "mesafeli", "repair": "yumuşamış"}
+OPEN_MOODS = frozenset({"trust", "repair"})
+MOOD_NOTES = {
+    "strain": "Bu oyuncunun yanında tetikte: yalnız zorunlu olanı söyler, eksik bıraktığını belirtmez, iyilik istemez.",
+    "boundary": "Bu oyuncuya mesafeli: cevap verir ama ayrıntıyı ve kendi fikrini saklar.",
+    "trust": "Bu oyuncuya ısınmış: bildiğini daha rahat paylaşır, küçük bir yardımı kendi önerebilir.",
+    "repair": "Bu oyuncuya karşı yumuşamış: olanı unutmadı ama yeniden konuşuyor, temkini azaldı.",
+}
 
 NPC_SCOPE = (
     "profiles yalnız sahnedeki tanınmış kişilerin oyunculuk notudur; oyuncu bunları görmez, okuyup aktarma. "
@@ -28,6 +40,12 @@ NPC_SCOPE = (
     "bilmediğini kendi ağzıyla söyler. misbelief içtenlikle inandığı yanlıştır: konusu açılırsa "
     "kendi iddiası olarak söyler; anlatıcı bunu ne doğrular ne düzeltir ne de yanıldığını sezdirir. "
     "Derdini ve geçmişini sorulmadan anlatmaz. "
+    "moods kişinin current_player'a şu anki tavrıdır: ne kadar açık ve sıcak olduğunu değiştirir, ritmini ve huyunu değiştirmez. "
+    "Tavrın adını anma, davranışla göster. relationship_events o oyuncuyla yaşadıklarıdır; konusu açılınca doğru hatırlar, "
+    "her cevapta yüzüne vurmaz. table_events başka oyuncuların ona yaptıklarıdır: bilir, ama hıncını ya da minnetini "
+    "yapmayan oyuncuya yüklemez. said_before kişinin daha önceki kendi sözleridir: aynı ağızla sürsün, onlarla çelişmesin, "
+    "aynen yinelemesin. cover derdini saklarken söylediği yalandır, tell o sırada görülebilen küçük izdir: anlatıcı cover'ın "
+    "yalan olduğunu asla söylemez ve ima etmez. "
     "figuranlar sıradan insanlardır: sorulana tek kısa, düz cümleyle cevap verirler; hikâye, sır, gizemli bakış, "
     "espri ve süslü jest ekleme. Görmediklerini kesin bilgi gibi söylemezler: kim geçti, kaç kişiydi, ne zaman "
     "oldu gibi kayıtta olmayan olguyu uydurma; 'ben görmedim' ya da 'öyle diyorlar' yeter."
@@ -42,11 +60,23 @@ def extra_note(name):
     )
 
 
-def speaker_note(name, card, *, with_habit=True):
+def candor_note(card, change):
+    """Kişi derdini saklıyor mu, açıyor mu? Kararı model değil, oyuncuyla geçmişi verir."""
+    if change in OPEN_MOODS:
+        return "Derdi açılırsa artık saklamaz; kendi sözüyle, kısaca doğruyu söyler. "
+    return (
+        f"Derdini bu oyuncudan saklar: konusu açılırsa doğruyu değil şunu söyler: '{card['cover']}' "
+        f"O sırada açıklamasız tek küçük hareket görülebilir: {card['tell']}. Yalan olduğunu anlatıcı belirtmez. "
+    )
+
+
+def speaker_note(name, card, *, with_habit=True, mood=None):
     """Muhatabın kartından bu cevap için kısa oyunculuk notu; model uzun kartı değil bunu izliyor."""
     habit = f"Sözlü huy: {card['habit']}" if with_habit else "Sözlü huyunu bu cevapta kullanma, az önce duyuldu."
+    bearing = f"Tavrı: {mood['manner']} Tavır ritmini bozmaz. " if mood else ""
     return (
         f"Bu cevapta {name} konuşuyor; tırnak içinde en az bir kısa sözü olsun, yalnız jest yetmez. Ritim: {card['rhythm']} {habit} "
+        f"{bearing}{candor_note(card, (mood or {}).get('change'))}"
         f"Bilgi sınırı: {'; '.join(card['knows'])}. Bilmediği konu sorulursa açıklama yapmaz, bilmediğini kendi "
         f"üslubuyla söyler; sebep, mekanizma veya çözüm uydurmaz. Konu buna değerse kendi kesin inancı olarak "
         f"söylediği yanlış: {card['misbelief']} Bu notun cümlelerini aynen kullanma."
@@ -54,15 +84,22 @@ def speaker_note(name, card, *, with_habit=True):
 
 
 SHIFT_SCOPE = (
-    "Oyuncu bir figüranla uğraşıyor. Oyuncunun bu sözü ya da hareketi o kişide gerçekten iz bırakıyorsa npc_shift "
-    "alanına borc, iyilik, tehdit veya yanlis_anlama yaz; sıradan soru ve sohbette none yaz."
+    "Oyuncunun bu sözü ya da hareketi muhatap kişide gerçekten iz bırakıyorsa npc_shift alanına borc, iyilik, tehdit, "
+    "hakaret, ozur veya yanlis_anlama yaz; sıradan soru, sohbet, nezaket ve plan için none yaz."
 )
+#: Tanıdık bir kişide modelin önerebileceği izler; borç ve tehdit yalnız oyuncunun açık sözünden çıkar.
+SOFT_SHIFTS = frozenset({"iyilik", "hakaret", "ozur", "yanlis_anlama"})
+ATTACK_LINE = "Bu oyuncu NPC'ye açıkça saldırdı."
+#: İlişki kaydında oyuncunun kendi sözünün başladığı yer; veri silinirken buradan sonrası atılır.
+SAID = " Sözü: "
 
 #: İz türü -> (ilişki değişimi, hafızaya yazılan cümle)
 SHIFTS = {
     "borc": ("trust", "Bu oyuncu ona bir borç ya da söz bıraktı."),
     "iyilik": ("trust", "Bu oyuncu ona bir iyilik yaptı."),
     "tehdit": ("strain", "Bu oyuncu onu tehdit etti."),
+    "hakaret": ("strain", "Bu oyuncu ona hakaret etti."),
+    "ozur": ("repair", "Bu oyuncu ondan özür diledi."),
     "yanlis_anlama": ("boundary", "Bu oyuncunun davranışını yanlış anladı ve ondan çekindi."),
 }
 
@@ -72,6 +109,13 @@ _CUES = (
         re.compile(
             r"\b(?:seni|sizi)\b(?:\s+\w+){0,3}\s+(?:oldurur\w*|gebertir\w*|doverim|pisman ederim|bicerim|bogarim)\b"
             r"|\b(?:canini yakarim|kemiklerini kirarim|bogazini keserim|tehdit ediyorum|pisman olursun)\b"
+        ),
+    ),
+    (
+        "hakaret",
+        re.compile(
+            r"\b(?:aptal|salak|ahmak|korkak|gerizekali|serefsiz|asagilik|yalanci|beceriksiz)(?:sin|siniz)\b"
+            r"|\b(?:seni|sizi) (?:aptal|salak|ahmak|korkak|gerizekali|serefsiz|asagilik|yalanci|beceriksiz)\w*\b"
         ),
     ),
     (
@@ -89,6 +133,7 @@ _CUES = (
             r"(?:veriyorum|uzatiyorum|paylasiyorum|birakiyorum)\b"
         ),
     ),
+    ("ozur", re.compile(r"\b(?:ozur (?:dilerim|diliyorum)|beni affet|affet beni|hata ettim|pismanim)\b")),
 )
 
 
@@ -110,7 +155,7 @@ def active_profiles(npcs, promoted=()):
         npc: {
             key: "tanidik" if key == "tier" and value == EXTRA else value
             for key, value in profiles[npc].items()
-            if key not in VOICE_KEYS
+            if key not in VOICE_KEYS | NOTE_KEYS
         }
         for npc in cast[:CARD_LIMIT]
     }
@@ -130,6 +175,37 @@ def detect_shift(action, intent):
         return None
     phrase = words(action)
     return next((kind for kind, cue in _CUES if cue.search(phrase)), None)
+
+
+def allowed_shift(kind, *, extra):
+    """Modelin önerdiği iz bu muhatapta kabul edilir mi?"""
+    return kind in (SHIFTS if extra else SOFT_SHIFTS)
+
+
+def resolve_shift(kind, events):
+    """Yeni iz, kişinin bu oyuncuyla geçmişine göre tavrı neye çevirir? None: iz bırakmaz.
+
+    Kırgın kişi tek iyilikle ısınmaz, yumuşar; saldırıya uğrayan önce yalnız mesafeye çekilir."""
+    change = SHIFTS[kind][0]
+    last = events[-1] if events else None
+    before = last["change"] if last else None
+    if change in OPEN_MOODS:
+        if before not in {"strain", "boundary"}:
+            return None if kind == "ozur" else change
+        return "boundary" if before == "strain" and last["event"].startswith(ATTACK_LINE) else "repair"
+    return "strain" if before == "strain" else change
+
+
+def moods(npcs, events):
+    """{npc: {change, state, manner}}; yalnız bu oyuncuyla kayıtlı geçmişi olanlar."""
+    result = {}
+    for npc in npcs:
+        change = events[npc][-1]["change"] if events.get(npc) else None
+        if change in NPC_STATES:
+            card = load_profiles()[npc]
+            own = card["warm" if change in OPEN_MOODS else "cold"]
+            result[npc] = {"change": change, "state": NPC_STATES[change], "manner": f"{MOOD_NOTES[change]} {own}"}
+    return result
 
 
 def can_shift(action, intent):
