@@ -47,7 +47,7 @@
   function todo(seat, mine) {
     if (!seat?.taken) return [];
     const items = [];
-    if (seat.has_sheet === false) items.push({step: "kimlik", text: "Karakter kâğıdı (ad, halk, sınıf, puanlar)"});
+    if (seat.has_sheet === false) items.push({step: "kimlik", text: "Karakter kâğıdı (ad, halk, class, puanlar)"});
     if (!mine?.character?.story) items.push({step: "hikaye", text: "Hikâyen (isteğe bağlı ama DM için çok değerli)", soft: true});
     if (!seat.has_hook) items.push({step: "bag", text: "Hook · neden buradasın"});
     if (!seat.has_secret) items.push({step: "bag", text: "Secret · sakladığın gerçek"});
@@ -303,6 +303,7 @@
       byId("lobby-code").value = code || "";
 
       const list = byId("lobby-seats");
+      if (list.dataset) list.dataset.count = String(lobby.seats.length);
       list.replaceChildren(...lobby.seats.map(seat => {
         const item = doc.createElement("li");
         const kind = seatStatus(seat);

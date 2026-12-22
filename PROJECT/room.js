@@ -412,6 +412,13 @@ function reveal(node) {
   node.classList.toggle("reveal", true);
 }
 
+/* "Dünya saati · 75. dakika" yerine oyuncunun okuyacağı süre. */
+function elapsedText(minutes) {
+  if (!minutes) return "Macera yeni başladı";
+  const hours = Math.floor(minutes / 60);
+  return "Maceranın başından beri " + [hours && hours + " saat", minutes % 60 && minutes % 60 + " dakika"].filter(Boolean).join(" ");
+}
+
 function renderSpeaker() {
   const scene = currentScene();
   const lastMessage = scene?.messages?.at(-1);
@@ -431,7 +438,9 @@ for (const event of ["playing", "pause", "ended", "emptied"]) {
   byId("narration-player").addEventListener(event, renderSpeaker);
 }
 
-const controlPanels = document.querySelectorAll(".controls details:has(> .panel-content)");
+// Masa akışı ve yazı kutusu kalıcıdır (GD04): başka panel açılınca ya da Esc ile kapanmaz.
+// Yazı kutusu bu listedeyken Karakter'i açan oyuncunun yazacak yeri kayboluyordu.
+const controlPanels = document.querySelectorAll(".controls details:has(> .panel-content):not(#session-log):not(#writing)");
 for (const panel of controlPanels) {
   panel.addEventListener("toggle", () => {
     if (panel.open) {
@@ -631,8 +640,10 @@ function renderOoc(scene) {
 
 /* Sürüm izi: hangi klasörden/commit'ten çalışıldığı köşede görünür (eski kopya kazasını yakalar). */
 fetch("/api/build").then(response => response.ok ? response.json() : null).then(info => {
-  const mark = byId("build-info");
-  if (info && mark) mark.textContent = `${info.mark} · ${info.branch}@${info.commit} · ${info.folder}`;
+  if (!info) return;
+  for (const mark of [byId("build-info"), byId("build-info-table")]) {
+    if (mark) mark.textContent = `${info.mark} · ${info.branch}@${info.commit} · ${info.folder}`;
+  }
 }).catch(() => {});
 
 /* Anlatı metni: akış sürerken "Tümünü göster", Space ve Esc metni hemen tamamlar. Metin
@@ -736,7 +747,13 @@ function render() {
     tabs.replaceChildren(...state.scenes.map(item => {
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = item.id === "alley" ? "Ortak masa" : "Özel sahne · Yalnız sen";
+      button.textContent = item.id === "alley" ? "Ortak masa" : "Özel sahne";
+      if (item.id !== "alley") {
+        const only = document.createElement("span");
+        only.className = "tab-note";
+        only.textContent = " · Yalnız sen";
+        button.append(only);
+      }
       button.dataset.scene = item.id;
       button.addEventListener("click", () => { sceneId = item.id; render(); });
       return button;
@@ -747,7 +764,7 @@ function render() {
     button.disabled = busy;
   }
 
-  byId("role").textContent = state.label;
+  byId("role").textContent = scene.id === "alley" ? "Ortak sahne" : "Yalnız sen ve DM";
   if (byId("scene-title").textContent !== scene.title) {
     byId("scene-title").textContent = scene.title;
     reveal(byId("scene"));
@@ -773,7 +790,7 @@ function render() {
   const adventureStatus = byId("adventure-status");
   const worldClock = byId("world-clock");
   worldClock.hidden = !scene.adventure;
-  worldClock.textContent = scene.adventure ? "Dünya saati · " + scene.adventure.world_minute + ". dakika" : "";
+  worldClock.textContent = scene.adventure ? elapsedText(scene.adventure.world_minute) : "";
   const advanceWorld = byId("advance-world");
   advanceWorld.hidden = !(scene.adventure?.closed && (state.player === "dm" || state.local_room?.seat === "onur"));
   advanceWorld.disabled = !connected || busy;
@@ -832,13 +849,21 @@ function render() {
   adventureCheck.hidden = rules?.combat || !scene.adventure?.check_action;
   adventureCheck.disabled = !connected || busy;
   adventureCheck.textContent = scene.adventure?.confirm ? "Bu hamleyi onayla" : "Riskli hamlenin zarını at";
-  byId("table-messages").replaceChildren(...(scene.messages || []).map(message => {
+  const log = byId("table-messages");
+  const lastLine = scene.id + "/" + (scene.messages?.at(-1)?.id ?? 0);
+  const freshLine = log.dataset.last !== lastLine;
+  log.dataset.last = lastLine;
+  const readPosition = log.scrollTop;
+  log.replaceChildren(...(scene.messages || []).map(message => {
     const item = document.createElement("li");
+    if (message.author === "dm") item.className = "is-dm";
     const who = document.createElement("strong");
     who.textContent = message.speaker;
     item.append(who, " " + message.text);
     return item;
   }));
+  // Yeni söz gelince en alta iner; oyuncu yukarıyı okurken yerinde kalır.
+  log.scrollTop = freshLine ? log.scrollHeight : readPosition;
   renderOoc(scene);
   // Repeated renders used to re-enter readMessages and nudge the message cursor;
   // only a real message or floor change should reach the voice layer.
@@ -1181,6 +1206,14 @@ byId("cancel-attack").addEventListener("click", () => talk(scene =>
 
 byId("load-dialogue").addEventListener("click", () => talk(scene => request(scenePath(scene) + "/dialogue")));
 let failedTableMessage = null;
+/* Masa dışı seçiliyken yazı kutusu bunu söyler: hamle sanılan söz sessizce OOC'ye gitmesin. */
+function showChannel() {
+  const outside = byId("channel").value === "table";
+  byId("utterance-text").placeholder = outside ? "Masa dışı söz: hikâyeye girmez" : "Ne yapıyor ya da söylüyorsun?";
+  byId("utterance-form").classList?.toggle("is-ooc", outside);
+}
+byId("channel").addEventListener("change", showChannel);
+showChannel();
 // A one-line note on the main stage. The table log is in a drawer, so an off-table
 // message that only reached the log looked like it had been dropped.
 let stageNoteTimer = null;

@@ -66,6 +66,7 @@
         <li>Sesle ya da yazarak oyna</li>
         <li>D&amp;D 5.5e · SRD 5.2.1</li>
       </ul>
+      <p class="home-world"><a href="/dunya/index.html">Vaelthar'ı tanı: dünya, bölgeler ve wiki</a></p>
     </section>
 
     <section id="table" hidden>
@@ -269,7 +270,7 @@
 
           <section id="creator-sheet-saved" class="creator-step creator-saved" data-step="kagit" data-title="Karakter kâğıdı" hidden>
             <h3>Karakter kâğıdın kayıtlı</h3>
-            <p class="step-lede">Ad, halk, sınıf ve puanlar kampanya boyunca sabittir. Hikâyeni, bond'unu, hook'unu ve secret'ını istediğin zaman düzenleyebilirsin.</p>
+            <p class="step-lede">Ad, halk, class ve puanlar kampanya boyunca sabittir. Hikâyeni, bond'unu, hook'unu ve secret'ını istediğin zaman düzenleyebilirsin.</p>
             <dl id="creator-sheet-stats" class="summary-list"></dl>
           </section>
 
@@ -341,7 +342,7 @@
 
           <section class="creator-step" data-step="ozet" data-title="Özet ve kayıt" hidden>
             <h3>Son bakış</h3>
-            <p class="step-lede">Her şey yerindeyse kaydet. Ad, halk, sınıf ve puanlar kayıttan sonra değişmez.</p>
+            <p class="step-lede">Her şey yerindeyse kaydet. Ad, halk, class ve puanlar kayıttan sonra değişmez.</p>
             <dl id="creator-summary" class="summary-list"></dl>
           </section>
         </div>
@@ -413,7 +414,7 @@
             <span aria-hidden="true">☰</span>
             <span class="sigil-text">Paneller</span>
           </label>
-          <a id="main-menu" class="sigil-button" href="/" hidden>Ana menü</a>
+          <a id="main-menu" class="sigil-button" href="/" aria-label="Ana menü" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6.5 9.5V20h11V9.5"/></svg><span class="sigil-text">Ana menü</span></a>
         </div>
 
         <div class="dm-medallion">
@@ -434,6 +435,12 @@
       <aside id="hud-drawer" class="hud-drawer controls" aria-label="Masa panelleri">
         <label for="drawer-toggle" class="drawer-close">Kapat ✕</label>
         <div class="foldouts">
+          <details class="history" id="session-log" open>
+            <summary>Masa akışı</summary>
+            <div class="panel-content">
+              <ol id="table-messages"></ol>
+            </div>
+          </details>
           <details id="journal-panel">
             <summary id="journal-label">Oturum 0 · Defter</summary>
             <div class="panel-content">
@@ -455,7 +462,7 @@
                 </div>
                 <button id="play-preset" type="button" hidden>Hazır karakterle başla</button>
                 <button id="party-open-creator" type="button" class="button-primary" hidden>Karakterini oluştur</button>
-                <details id="character-sheet" hidden>
+                <details id="character-sheet" open hidden>
                   <summary>Karakter kâğıdı</summary>
                   <dl id="character-stats"></dl>
                 </details>
@@ -531,13 +538,6 @@
             </div>
           </details>
 
-          <details class="history" id="session-log">
-            <summary>Masa akışı</summary>
-            <div class="panel-content">
-              <ol id="table-messages"></ol>
-            </div>
-          </details>
-
           <details id="ooc-panel">
             <summary>Masa Dışı (OOC) <span id="ooc-count" class="ooc-count"></span></summary>
             <div class="panel-content">
@@ -551,6 +551,7 @@
           <details id="developer-panel">
             <summary>Gelişmiş ayarlar</summary>
             <div class="panel-content">
+              <p class="hint">Sürüm: <span id="build-info-table">okunuyor…</span></p>
               <p id="reflex-help">Canlı modda konuşmaya başlaman DM sesini keser. Ses taslağı, metni göndermeden önce kontrol etmeni sağlar.</p>
               <div class="join-row">
                 <label for="mic-mode">Mikrofon modu</label>
@@ -636,6 +637,19 @@
             <button id="narration-mute" class="icon-btn" type="button" data-tip="DM sesini sessize al" aria-label="DM sesini sessize al" data-state="on" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="slash" d="M4 4l16 16"/></svg><span class="sr-only">DM sesini sessize al</span></button>
             <button id="narration-stop" class="icon-btn" type="button" data-tip="DM’i duraklat" aria-label="DM’i duraklat" data-state="playing" aria-pressed="false" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path class="ico-pause" d="M8 6v12M16 6v12"/><path class="ico-play" d="M8 5.5v13l11-6.5z"/></svg><span class="sr-only">DM’i duraklat</span></button>
             <button id="narration-replay" class="icon-btn" type="button" data-tip="Son DM yanıtını tekrar dinle" aria-label="Son DM yanıtını tekrar dinle" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4.5h4.5"/><path d="M10.5 9.5v5l4-2.5z"/></svg><span class="sr-only">Son DM yanıtını tekrar dinle</span></button>
+            <details id="sound-options">
+              <summary class="icon-btn" data-tip="Ses seçenekleri" aria-label="Ses seçenekleri"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="sr-only">Ses seçenekleri</span></summary>
+              <div class="panel-content">
+                <input id="narration-enabled" type="checkbox" checked hidden>
+                <label><input id="mic-always-on" type="checkbox" checked> Mikrofonu ben kapatana kadar açık tut (DM konuşurken araya girebilirsin)</label>
+                <p class="voice-note">Anlatıcı ve karakter sesleri kişiliklerine göre kendiliğinden seçilir.</p>
+                <p id="voice-status" role="status"></p>
+              </div>
+            </details>
+            <select id="channel" form="utterance-form" aria-label="Konuşma türü">
+              <option value="character">Karakter içi</option>
+              <option value="table">Masa dışı</option>
+            </select>
           </div>
           <audio id="narration-player" preload="none" hidden></audio>
           <div class="dock-forms">
@@ -646,10 +660,6 @@
                   <label for="utterance-text">DM’ye yaz veya konuş</label>
                   <div class="join-row">
                     <input id="utterance-text" maxlength="400" autocomplete="off" placeholder="Çan, buradan duyulur mu?" required>
-                    <select id="channel" aria-label="Konuşma türü">
-                      <option value="character">Karakter içi</option>
-                      <option value="table">Masa dışı</option>
-                    </select>
                     <button id="speak" type="submit">Gönder</button>
                   </div>
                 </form>
@@ -664,15 +674,6 @@
             </details>
 
             
-            <details id="sound-options">
-              <summary>Ses seçenekleri</summary>
-              <div class="panel-content">
-                <input id="narration-enabled" type="checkbox" checked hidden>
-                <label><input id="mic-always-on" type="checkbox" checked> Mikrofonu ben kapatana kadar açık tut (DM konuşurken araya girebilirsin)</label>
-                <p class="voice-note">Anlatıcı ve karakter sesleri kişiliklerine göre kendiliğinden seçilir.</p>
-                <p id="voice-status" role="status"></p>
-              </div>
-            </details>
           </div>
           <p id="mic-status" class="status-line" role="status">Mikrofon kapalı.</p>
         </section>

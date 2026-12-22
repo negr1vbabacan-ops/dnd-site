@@ -3,7 +3,7 @@
    Yanıtlar yalnız sunucu kaydına gider; tarayıcı deposuna veya konsola yazılmaz. */
 (() => {
   const nav = document.getElementById("cap-nav");
-  const anchor = document.getElementById("session-log");
+  const anchor = document.getElementById("ooc-panel");
   if (!nav || !anchor) return;
 
   const element = (tag, text, className) => {
@@ -32,12 +32,7 @@
   panel.append(summary, content);
   anchor.after(panel);
 
-  // Stil burada: görsel dil PR'ı room.css'i yeniden yazarken çakışma olmasın.
-  function options() {
-    const row = element("div", undefined, "survey-options");
-    row.style.cssText = "display:flex;flex-wrap:wrap;gap:.75rem;margin:.25rem 0 .75rem";
-    return row;
-  }
+  const options = () => element("div", undefined, "survey-options");
 
   let view = null, seat = null, timer = null;
 
@@ -54,7 +49,7 @@
       input.value = String(value);
       input.required = true;
       input.checked = current === value;
-      label.append(input, document.createTextNode(" " + value));
+      label.append(input, element("span", String(value)));
       row.append(label);
     }
     box.append(row);
@@ -93,7 +88,7 @@
       input.value = key;
       input.required = true;
       input.checked = answer.come_back === key;
-      label.append(input, document.createTextNode(" " + text));
+      label.append(input, element("span", text));
       row.append(label);
     }
     back.append(row);
@@ -102,6 +97,7 @@
       textField("note", "Eklemek istediğin (isteğe bağlı)", answer.note));
     const submit = element("button", view.answer ? "Yanıtımı güncelle" : "Anketi gönder");
     submit.type = "submit";
+    submit.className = "button-primary";
     form.append(submit);
     chip.textContent = view.answer ? "Anket ✓" : (view.ending ? "Anket •" : "Anket");
     chip.setAttribute("aria-label", view.answer ? "Anket gönderildi" :
