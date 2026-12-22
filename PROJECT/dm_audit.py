@@ -70,6 +70,12 @@ _ALLOWED_CAPS = {"d", "dm", "ooc", "ai", "ks", "dc", "hp", "ac"}
 #: Türkçede başlangıç ünsüz kümesi/çift ünsüz/w-x-q gibi yabancı kalıplar: sentez ad şüphesi.
 _FANTASY = re.compile(r"[wxq]|th|ck|ae|sch|^[bcdfgkprstvz][rl]|^s[kptmn]|^sh")
 _COMMON_LOAN = {
+    # "Madde Kırk İki": kural numarası söyleyen kişi ad uydurmuş sayılmaz
+    *_ONES,
+    *_TENS,
+    "madde",
+    "kural",
+    "cavuslugu",
     "kral",
     "kralice",
     "prens",

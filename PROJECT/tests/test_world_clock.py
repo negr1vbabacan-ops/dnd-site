@@ -218,7 +218,7 @@ class WorldClockTests(unittest.TestCase):
                 if key == "valid":
                     self.assertIn("işçisi duymuş", state["messages"][-1]["text"])
                 else:
-                    self.assertIn("yeniden", state["messages"][-1]["text"])
+                    self.assertTrue(state["messages"][-1]["text"].startswith("Selma "))  # muhatap susmaz
                     self.assertNotIn("kimseyi görmedim", state["messages"][-1]["text"])
                 self.assertEqual(
                     (state["adventure"]["world_minute"], state["events"], state["can_attack"]), (0, [], False)

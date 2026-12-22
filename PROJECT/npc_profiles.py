@@ -61,23 +61,64 @@ def extra_note(name):
     )
 
 
-def candor_note(card, change):
-    """Kişi derdini saklıyor mu, açıyor mu? Kararı model değil, oyuncuyla geçmişi verir."""
-    if change in OPEN_MOODS:
-        return "Derdi açılırsa artık saklamaz; kendi sözüyle, kısaca doğruyu söyler. "
-    return (
-        f"Derdini bu oyuncudan saklar: önce sorulan söze karşılık verir, ardından konuyu şu yalana getirir: "
-        f"'{card['cover']}' Bu cümleyi aynen okumaz, soruya uydurup kendi yeni sözüyle söyler. "
-        f"O sırada açıklamasız tek küçük hareket görülebilir: {card['tell']}. Yalan olduğunu anlatıcı belirtmez. "
+#: "Derdin ne", "bir sorun mu var": kişinin sakladığı şeye açık davet.
+TROUBLE = re.compile(
+    r"\b(?:derdin\w*|dert\w*|sorun\w*|neyin var|sakl\w*|gizl\w*|yalan\w*|itiraf\w*|kandir\w*|dogruyu|korkuyor\w*|endise\w*|canini ne sik\w*)\b"
+)
+
+
+def _stems(text):
+    return {word[:5] for word in words(text).split() if len(word) > 3}
+
+
+def touches_worry(card, action):
+    """Oyuncu kişinin derdine değdi mi? Değmediyse yalanı ve izi modele hiç gitmez; model her cevaba katıyordu."""
+    return bool(TROUBLE.search(words(action)) or _stems(action) & _stems(f"{card['worry']} {card['cover']}"))
+
+
+def _heard(text, lines):
+    """Kısa kart cümlesi son satırlardan birinde büyük ölçüde geçti mi? Çekim ekleri sayılmaz."""
+    stems = _stems(text)
+    return bool(stems) and any(
+        len(stems & {word[:5] for word in words(line).split()}) >= max(2, 0.6 * len(stems)) for line in lines
     )
 
 
-def speaker_note(name, card, *, with_habit=True, mood=None, probed=True, said=()):
+def candor_note(card, change, heard=(), asked=True):
+    """Kişi derdini saklıyor mu, açıyor mu? Kararı model değil, oyuncuyla geçmişi verir.
+
+    ``heard``: DM'in önceki satırları. Yalan ve iz bir kez duyulunca nota yeniden yazılmaz; model onları
+    her cevapta aynen yineliyordu."""
+    if change in OPEN_MOODS:
+        return "Derdi açılırsa artık saklamaz; kendi sözüyle, kısaca doğruyu söyler. "
+    if not asked:
+        return "Derdini bu cevapta anmaz; oyuncunun sorduğuna kendi fikriyle doğrudan cevap verir. "
+    note = (
+        "Derdini bu oyuncudan saklar ve bu konudaki sözünü zaten söyledi: aynı cümleyi yineleme, sorulana cevap ver. "
+        if _heard(card["cover"], heard)
+        else f"Derdini bu oyuncudan saklar: sorulan söze karşılık verip konuyu şu yalana getirir: '{card['cover']}' "
+        "Bu cümleyi aynen okumaz, soruya uydurup kendi sözüyle söyler. "
+        "Başka soruda bunu anmaz. "
+    )
+    if not _heard(card["tell"], heard):
+        note += f"O konu açılınca açıklamasız tek küçük hareket görülebilir: {card['tell']}. "
+    return note + "Yalan olduğunu anlatıcı belirtmez. "
+
+
+#: "Adın ne", "sen kimsin": cevapta ad geçmeli.
+NAME_QUESTION = re.compile(r"\b(?:ad(?:in|iniz) (?:ne|nedir)|ismin(?:iz)? (?:ne|nedir)|kimsin(?:iz)?|sana ne d\w+)\b")
+
+
+def name_note(title):
+    """Adı sorulan kişi için not; ad kayıttan gelir, model çevirmez ya da uydurmaz."""
+    return f" Oyuncu adını soruyor: önce adını tırnak içinde, aynen şöyle söyler: {title}."
+
+
+def speaker_note(name, card, *, with_habit=True, mood=None, heard=(), asked=True, said=()):
     """Muhatabın kartından bu cevap için kısa oyunculuk notu; model uzun kartı değil bunu izliyor."""
     habit = f"Sözlü huy: {card['habit']}" if with_habit else "Sözlü huyunu bu cevapta kullanma, az önce duyuldu."
     bearing = f"Tavrı: {mood['manner']} Tavır ritmini bozmaz. " if mood else ""
-    # Saklama cümlesi yalnız derdine dokunulunca verilir: model onu her soruda aynen okuyordu.
-    candor = candor_note(card, (mood or {}).get("change")) if probed else ""
+    candor = candor_note(card, (mood or {}).get("change"), heard, asked)
     if said:
         candor += f"Şunları zaten söyledi, yinelemez ve yeni bir şey söyler: {' / '.join(said)} "
     return (

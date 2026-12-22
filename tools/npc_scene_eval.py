@@ -68,8 +68,11 @@ def opening_lines(key):
     )
 
 
-def play(decide, lines=LINES, pause=0.0, sleep=time.sleep, spoken=False, opening=None):
-    """[(oyuncu sözü, DM yanıtı, süre sn)]; hata olursa yanıt yerine hatanın adı."""
+def play(decide, lines=LINES, pause=0.0, sleep=time.sleep, spoken=False, opening=None, notes=None):
+    """[(oyuncu sözü, DM yanıtı, süre sn)]; hata olursa yanıt yerine hatanın adı.
+
+    ``notes`` verilirse her söz için denetimin ret nedenleri eklenir."""
+    import dm_audit
     from dm_turn import build_turn, validate_turn
 
     from game_store import GameStore
@@ -88,13 +91,29 @@ def play(decide, lines=LINES, pause=0.0, sleep=time.sleep, spoken=False, opening
             if index and pause:
                 sleep(pause)
             entry = store.post_table_message(scene, "onur", f"npc-{index}", line)
+            if hasattr(store, "goods"):  # oyundaki sıra: tezgâh ve eşya kaydı DM'den önce işlenir
+                store.goods.turn(scene, "onur", entry["id"], line)
             turn = build_turn(store, scene, "onur", line, current_message_id=entry["id"], spoken=spoken)
             started = time.perf_counter()
+            events = []
+            listening = dm_audit.AUDIT_LISTENER.set(events.append)
             try:
                 text = validate_turn(turn, decide(turn)).narration
             except Exception as error:  # noqa: BLE001 - bir tur düşerse sahne sürsün
-                rows.append((line, f"[YANIT YOK: {type(error).__name__}]", time.perf_counter() - started))
+                rows.append(
+                    (
+                        line,
+                        f"[YANIT YOK: {type(error).__name__} {getattr(error, 'status', None) or error}]",
+                        time.perf_counter() - started,
+                    )
+                )
                 continue
+            finally:
+                dm_audit.AUDIT_LISTENER.reset(listening)
+                if notes is not None:
+                    notes.append(
+                        [event.get("reason") or f"{event['stage']}:{','.join(event['kinds'])}" for event in events]
+                    )
             rows.append((line, text, time.perf_counter() - started))
             store.record_dm_decision(scene, "onur", entry["id"], text, None)
             shift = getattr(turn, "npc_shift", None)
@@ -139,8 +158,11 @@ def main(argv=None) -> int:
     playtest = args.set == "playtest"
     decide = make_dm("chain", chain_chat()[1])
     lines = opening_lines(args.opening) if args.opening else PLAYTEST if playtest else LINES
-    for line, text, seconds in play(decide, lines, pause=args.pause, spoken=playtest, opening=args.opening):
-        print(f"OYUNCU: {line}\nDM ({seconds:.1f} sn): {text}\n")
+    notes = []
+    rows = play(decide, lines, pause=args.pause, spoken=playtest, opening=args.opening, notes=notes)
+    for (line, text, seconds), reasons in zip(rows, notes):
+        print(f"OYUNCU: {line}\nDM ({seconds:.1f} sn): {text}")
+        print(f"DENETİM: {' | '.join(reasons) or 'temiz'}\n")
     return 0
 
 

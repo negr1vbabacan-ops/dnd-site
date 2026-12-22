@@ -401,10 +401,10 @@ def test_pulling_after_the_route_is_open_is_never_dropped():
 
 
 def test_the_same_words_are_not_said_twice_in_one_breath():
-    from turn_notes import without_echo
+    from turn_notes import one_breath
 
     said = '"Sandığımı benden alamazsın, sandığımı benden alamazsın."'
-    assert without_echo(said) == '"Sandığımı benden alamazsın."'
+    assert one_breath(said) == '"Sandığımı benden alamazsın."'
 
 
 def test_the_stranded_person_gives_a_name_when_asked():

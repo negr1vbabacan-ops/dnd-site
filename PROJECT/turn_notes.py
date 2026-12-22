@@ -122,7 +122,7 @@ def false_ending(text: str) -> list[str]:
     return [part for part in parts if _GONE.search(words(part)) or _SAVED.search(words(part))]
 
 
-def without_echo(text: str) -> str:
+def one_breath(text: str) -> str:
     """ "Sandığımı alamazsın, sandığımı alamazsın." : aynı söz tek nefeste iki kez söylenmez."""
     return re.sub(r"([^\"“”.,;:!?…]{12,})[.,;:!?…]+ \1(?=[\"”.,;!?…])", r"\1", text, flags=re.IGNORECASE)
 
@@ -214,23 +214,6 @@ def drop_worn(text: str, history) -> str:
         return match.group().replace(body, " ".join(kept)) if kept else match.group()
 
     return QUOTE.sub(clean, text)
-
-
-# ------------------------------------------------------------------ kişinin derdi
-
-_PROBE = re.compile(
-    r"\b(?:yalan\w*|sakl\w*|gizl\w*|derdi\w*|dert\w*|dogruyu|dogru soyle\w*|itiraf\w*|numara\w*|kandir\w*|"
-    r"neyin var|bir sey mi oldu|sorun\w*|korkuyor\w*|endise\w*)\b"
-)
-
-
-def probes(action: str, card: dict) -> bool:
-    """Söz kişinin sakladığı derde değiyor mu? Değmiyorsa saklama cümlesi modele hiç verilmez."""
-    phrase = words(action)
-    if _PROBE.search(phrase):
-        return True
-    secret = {token[:5] for key in ("worry", "tell") for token in words(card.get(key, "")).split() if len(token) > 4}
-    return len({token[:5] for token in phrase.split()} & secret) >= 2
 
 
 def asks_who(action: str) -> bool:
