@@ -1091,6 +1091,45 @@
    "summary": "Tuz Ortaklığı'nın Defter Ustası, Korvath Crest'inde Vask hanesinden; borç defterlerini tutar."
   },
   {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_ambroz",
+   "kind": "npc",
+   "name": "Ambroz",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "player_intent.py"
+   ],
+   "summary": "Karanlık Geçit'e yolu düşen kişi."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_dorn",
+   "kind": "npc",
+   "name": "Dorn",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "player_intent.py"
+   ],
+   "summary": "Karanlık Geçit'e yolu düşen kişi."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_marga",
+   "kind": "npc",
+   "name": "Marga",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "player_intent.py"
+   ],
+   "summary": "Karanlık Geçit'e yolu düşen kişi."
+  },
+  {
    "aliases": [
     "işçi"
    ],
@@ -1104,6 +1143,32 @@
     "player_intent.py"
    ],
    "summary": "Sahne kişisi (Karanlık Geçit provası)."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_urda",
+   "kind": "npc",
+   "name": "Urda",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "player_intent.py"
+   ],
+   "summary": "Karanlık Geçit'e yolu düşen kişi."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_ziri",
+   "kind": "npc",
+   "name": "Ziri",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "player_intent.py"
+   ],
+   "summary": "Karanlık Geçit'e yolu düşen kişi."
   },
   {
    "aliases": [],
@@ -1219,11 +1284,11 @@
  "secret_terms": 15,
  "sources": {
   "CANON.md": "87c86d68598f",
-  "NPC_PROFILES.json": "fde7e4d4146e",
+  "NPC_PROFILES.json": "ac0936ed01a2",
   "PUBLIC_LORE.md": "572d1c31c257",
   "v4_world_lore.py": "3583e6fb3309"
  },
  "world": "vaelthar",
- "world_version": "1328KS-16c6dacecc3c",
+ "world_version": "1328KS-d96c7bde34e7",
  "year": 1328
 }

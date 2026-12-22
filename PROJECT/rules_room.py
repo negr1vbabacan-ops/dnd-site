@@ -7,7 +7,8 @@ from uuid import uuid4
 
 from d20_odds import attack_hits
 from dice import crypto
-from player_intent import DEFAULT_TARGET
+from npc_profiles import NPC_STATES
+from player_intent import DEFAULT_TARGET, VISITOR_OBJECTS, VISITORS
 
 from seats import LABELS as SEAT_LABELS
 from seats import SEAT_ORDER
@@ -42,7 +43,6 @@ ABILITIES = ("str", "dex", "con", "int", "wis", "cha")
 # NPC demeanour as the table can see it. Observable bearing only: no numbers, no
 # hidden intent, and an NPC with no witnessed history carries no label at all
 # (AUTHENTICITY D01-D30: the screen never grades what the characters cannot see).
-NPC_STATES = {"strain": "huzursuz", "trust": "ısınmış", "boundary": "mesafeli", "repair": "yumuşamış"}
 #: Ready-made sheets for the seats a table may have. The two extra seats keep the
 #: same shape as the original pair so the rules engine needs no special case; a
 #: table only ever sees the seats its scene authorizes (see ``_party``).
@@ -120,6 +120,17 @@ FOES = {
         "initiative": 0,
         "save": 0,
         "temper": "flees",
+    },
+    **{
+        visitor.id: {
+            **ENEMY,
+            "name": visitor.name,
+            "object": VISITOR_OBJECTS[visitor.id],
+            "initiative": 0,
+            "save": 0,
+            "temper": "flees",
+        }
+        for visitor in VISITORS
     },
 }
 
