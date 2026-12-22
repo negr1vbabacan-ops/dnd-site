@@ -326,10 +326,15 @@ body:has(#lobby-panel:not([hidden])) .scene-canvas::after {
   .lobby-seats { order: -1; } #lobby-count { order: -1; } .lobby-opening { order: -2; }
   .party-member.waiting { display: none; }
   #table:has(#lobby-panel[hidden]) .hud-top { position: sticky; top: 0; z-index: 20; background: linear-gradient(180deg, rgba(13, 11, 10, .9) 60%, transparent); }
-  /* Hamleler yazma çubuğunun hemen üstünde durur, yana kayar. */
+  /* Hamleler yazma çubuğunun hemen üstünde durur; hepsi görünür. */
   .turn-dock { position: sticky; bottom: calc(var(--dock, 160px) - 1px); z-index: 4; padding: 8px 0 10px 12px; background: linear-gradient(90deg, #2A1711, #14100D); }
-  .turn-actions { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
-  .turn-actions button { flex: none; }
+  .turn-actions { gap: 6px; }
+  .turn-dock .turn-title { font-size: 18px; margin-bottom: 6px; }
+  #rules-action button { padding: 6px 10px; font-size: 14px; }
+  .in-combat #scene :is(.scene-label, .scene-land) { display: none; }
+  .in-combat #scene #scene-title { font-size: 24px; }
+  .in-combat .hud-stage { min-height: 0; height: 40px; }
+  #table .party-strip .party-member progress { display: block; width: 74px; height: 4px; margin: 3px 0; }
   /* Yapışkan çubuklar ekranın kenarına kadar uzanır; arkada koyu dikdörtgen kalmaz. */
   .hud-top, .voice-dock, .turn-dock { box-shadow: -14px 0 0 #0D0B0A, 14px 0 0 #0D0B0A; }
   .voice-dock { box-shadow: -14px 0 0 #0D0B0A, 14px 0 0 #0D0B0A, 0 14px 0 14px #0D0B0A; }
@@ -342,3 +347,24 @@ body:has(#lobby-panel:not([hidden])) .scene-canvas::after {
 
 /* Durum sözleri kutu değil, sessiz satırdır. */
 .control-status p, #dm-reply:not(:empty) { padding: 0; border: 0; background: none; color: var(--on-surface-variant); }
+.in-combat #world-clock { display: none; }
+/* Can rengi düşmanınkiyle aynı dili konuşur: yeşil sağlam, sarı yaralı, kızıl ağır. */
+.party-member progress { --hp: #6FA45C; }
+.party-member progress[data-tone="hurt"] { --hp: #D9A72F; }
+.party-member progress[data-tone="grave"] { --hp: #C4402F; }
+.party-member progress::-webkit-progress-value { background: var(--hp); }
+.party-member progress::-moz-progress-bar { background: var(--hp); }
+.party-member progress, .party-member progress::-webkit-progress-bar { background: #1B1512; }
+.seat-state { flex-wrap: wrap; }
+.seat-owed { flex: 1 0 100%; font: 400 13px/1.3 var(--font-label); color: var(--on-surface-variant); }
+.seat-owed.is-missing { color: var(--primary); }
+#party-leave { border-color: transparent; }
+/* Panel açıkken sahnenin yazısı kenarından taşmaz; üst çubuk yanına kayar ki bölümler arasında gezilsin. */
+@media (min-width: 60rem) {
+  #scene, .party-strip, .hud-left { transition: opacity 200ms, margin-left 260ms cubic-bezier(.2, 0, 0, 1); }
+  #table:has(#drawer-toggle:checked) :is(#scene, .party-strip) { opacity: 0; }
+}
+@media (min-width: 60rem) and (max-width: 86rem) { #table:has(#drawer-toggle:checked) .hud-left { opacity: 0; pointer-events: none; } }
+@media (min-width: 86.01rem) { #table:has(#drawer-toggle:checked) .hud-left { margin-left: 26rem; } #table:has(#drawer-toggle:checked) .hud-left > .brand-chip { display: none; } }
+.hud-left .sigil-text { white-space: nowrap; }
+#lobby-start:not(.button-primary) { background: rgba(20, 17, 15, .9); color: var(--on-surface); border-color: var(--line-strong); box-shadow: none; }

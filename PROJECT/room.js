@@ -322,7 +322,8 @@ characterForm.addEventListener("change", event => {
 });
 
 function renderCharacterCreator(options) {
-  byId("play-preset").hidden = !options || !state.local_room;
+  // Oyun başlayınca "hazır karakterle başla" anlamını yitirir.
+  byId("play-preset").hidden = !options || !state.local_room || Boolean(currentScene()?.messages?.some(message => message.author === state.player));
   byId("party-open-creator").hidden = !state.local_room || !byId("lobby-panel").hidden;
   byId("party-open-creator").textContent = options ? "Karakterini oluştur" : "Hikâyeni ve bağını düzenle";
   if (options && !characterOptions) {
@@ -392,6 +393,7 @@ function renderParty(rules) {
       : [rules.turn === member.id ? "Sırası" : "", characterCondition(member)].filter(Boolean).join(" · ");
     const health = document.createElement("progress");
     health.max = member.max_hp;
+    health.dataset.tone = member.hp > member.max_hp * .6 ? "strong" : member.hp > member.max_hp * .25 ? "hurt" : "grave";
     // An unclaimed seat has no hit points to show: a fresh sheet's 10/10 would read
     // as a player who is already sitting there.
     health.value = member.present === false ? 0 : member.hp;
@@ -411,7 +413,7 @@ function renderParty(rules) {
   const seatFace = list.querySelector('[data-player="' + state.player + '"] .avatar');
   if (seatFace) byId("sheet-face").style.backgroundImage = getComputedStyle(seatFace).backgroundImage;
   byId("sheet-name").textContent = sheet.name || mine?.name || "";
-  byId("sheet-line").textContent = [sheet.species && sheet.species + (sheet.lineage ? " (" + sheet.lineage + ")" : ""), sheet.archetype].filter(Boolean).join(" · ");
+  byId("sheet-line").textContent = [sheet.species && sheet.species + (sheet.lineage ? " (" + sheet.lineage + ")" : ""), sheet.archetype].filter(Boolean).join(" · ") || "Hazır karakter";
   renderStats("character-stats", [
     ...(sheet.background ? [["Background", sheet.background]] : []),
     ...(sheet.proficiency ? [["Skills", sheet.skills.join(", ")], ["Origin feat", sheet.feats.join(", ")], ["Tool", sheet.tool],

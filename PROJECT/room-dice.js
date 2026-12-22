@@ -268,8 +268,8 @@
       const lightDir = vunit([-.5, .66, .56]);
       const gloss = vunit([-.28, .42, .86]);
       const stone = (level, shine) => {
-        const mix = Math.min(1, level), hot = Math.min(1, shine * .75);
-        const color = [[20, 104, 255], [15, 74, 214], [14, 56, 160]].map(([dark, light, spark]) => Math.round((dark + (light - dark) * mix) * (1 - hot) + spark * hot));
+        const mix = Math.min(1, level), hot = Math.min(1, shine * .6);
+        const color = [[12, 138, 255], [9, 98, 222], [9, 70, 168]].map(([dark, light, spark]) => Math.round((dark + (light - dark) * mix) * (1 - hot) + spark * hot));
         return { level: mix + hot, color: "rgb(" + color.join() + ")" };
       };
       // Arkadan vuran köz ışığı zarı zeminden ayırır.
@@ -290,7 +290,7 @@
         const pts = face.idx.map(i => P(qrotate(body.q, DIE.verts[i])));
         // Koyu taş: yüz ışığa göre açılır, köşeden köşeye geçiş cilalı bir eğim verir.
         const corners = face.idx.map(i => qrotate(body.q, vunit(DIE.verts[i])));
-        const glow = corners.map(v => stone(.55 * Math.max(0, vdot(n, lightDir)) + .45 * Math.max(0, vdot(v, lightDir)), Math.pow(Math.max(0, vdot(v, gloss)), 9)));
+        const glow = corners.map(v => stone(Math.pow(.6 * Math.max(0, vdot(n, lightDir)) + .4 * Math.max(0, vdot(v, lightDir)), 1.7) * 1.25, Math.pow(Math.max(0, vdot(v, gloss)), 7)));
         const order = [0, 1, 2].sort((a, b) => glow[a].level - glow[b].level);
         const fill = ctx.createLinearGradient(...pts[order[0]], ...pts[order[2]]);
         fill.addColorStop(0, glow[order[0]].color); fill.addColorStop(1, glow[order[2]].color);

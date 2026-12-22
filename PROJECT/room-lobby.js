@@ -327,7 +327,13 @@
         name.textContent = seat.taken ? (seat.name || seat.label) : "Boş koltuk";
         const state = doc.createElement("span");
         state.className = "seat-state";
-        state.textContent = (seat.taken ? STATUS[kind] : "Oda koduyla gelen oturur") + (work ? " · " + work : "");
+        state.textContent = seat.taken ? STATUS[kind] : "Oda koduyla gelen oturur";
+        if (work) {
+          const owed = doc.createElement("small");
+          owed.className = "seat-owed" + (work.startsWith("eksik") ? " is-missing" : "");
+          owed.textContent = work;
+          state.replaceChildren(state.textContent, owed);
+        }
         item.replaceChildren(portrait, who, name, state);
         return item;
       }));
@@ -344,6 +350,7 @@
       const start = byId("lobby-start");
       start.hidden = !host;
       start.disabled = !lobby.can_start;
+      start.classList?.toggle("button-primary", you?.has_sheet !== false);
       byId("lobby-blocker").textContent = host
         ? (lobby.start_blocker || (lobby.seats.some(seat => seat.taken && !(seat.has_hook && seat.has_secret))
           ? "Herkes hazır dedi. Yazılmamış hook ve secret masayı açmana engel değil."
