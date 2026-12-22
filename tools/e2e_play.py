@@ -441,7 +441,10 @@ class Table:
                 "response",
                 lambda r: (
                     run.console.append(f"HTTP {r.status} {r.url.replace(base, '')}")
-                    if r.status >= 400 and not (r.status == 401 and r.url.replace(base, "") in BENIGN_401)
+                    if r.status >= 400
+                    and not (r.status == 401 and r.url.replace(base, "") in BENIGN_401)
+                    # Açık mikrofonda sözsüz ses: /api/stt "konuşma yok" der (422), hata değildir.
+                    and not (r.status == 422 and r.url.endswith("/api/stt"))
                     else None
                 ),
             )
@@ -853,7 +856,8 @@ def sc_narration(ctx):
         st = audio_state(h)
         s.check(not st["paused"] and st["t"] > t_paused, "devam ettirince ses ilerlemedi")
     with run.step("voice-out", "Son yanıtı tekrar dinle", "Zar/Ses akışı", page=h) as s:
-        h.click("#narration-stop")
+        if h.is_visible("#narration-stop"):  # kısa test sesi bu arada bitmiş olabilir
+            h.click("#narration-stop")
         h.wait_for_timeout(300)
         h.click("#narration-replay")
         wait_audio_playing(h)
@@ -907,8 +911,8 @@ def sc_mic(ctx):
         ("zar isteği (doğru yazım)", "Insight zarı atmak istiyorum", True),
     ]
     for label, said, must_work in variants:
-        # Her cümle temiz bir masada: ilk cümleden sonra mikrofon eller serbest bekleme
-        # durumuna geçer ve sahte ses döngüsü ikinci bir cümle olarak algılanmaz.
+        # Her cümle temiz bir masada: mikrofon ilk cümleden sonra da açık kalır, sahte ses
+        # döngüsünün sonraki turlarını FakeStt "konuşma yok" diye yanıtlar.
         table = Table(browser, server.base, run)
         table.open()
         h = table.h
@@ -919,7 +923,9 @@ def sc_mic(ctx):
             h.evaluate("document.getElementById('mic-mode').value = 'live'")
             h.click("#mic-start")
             t0 = time.perf_counter()
-            h.wait_for_function("() => !document.getElementById('mic-start').disabled", timeout=30000)
+            deadline = t0 + 30
+            while time.perf_counter() < deadline and not stt.clips:
+                h.wait_for_timeout(100)
             s.metrics["mikrofon_sn"] = round(time.perf_counter() - t0, 1)
             h.wait_for_timeout(1200)
             s.metrics["gönderilen_ses_bayt"] = stt.clips[0] if stt.clips else 0
@@ -938,6 +944,32 @@ def sc_mic(ctx):
             else:
                 s.note("bozuk tanıma yine de masada tepki üretti")
         table.close()
+    table = Table(browser, server.base, run)
+    table.open()
+    h = table.h
+    with run.step("mic", "Mikrofon bir tıkla açılır, DM cevabından sonra da açık kalır", "Zar/Ses akışı", page=h) as s:
+        stt.clips.clear()
+        first, second = "Hancıya kuzey kapısını soruyorum.", "Hancıya geceyi soruyorum."
+        stt.push(first)
+        stt.push(second)
+        h.click("#mic-start")
+        try:
+            h.wait_for_function(
+                """lines => lines.every(line => document.body.textContent.includes(line))
+                   && !document.body.classList.contains('dm-thinking')""",
+                arg=[first, second],
+                timeout=45000,
+            )
+        except Exception:
+            s.check(False, "ikinci cümle tıklamadan masaya ulaşmadı")
+        h.wait_for_timeout(1500)
+        diag = h.evaluate("roomMic.diag")
+        s.metrics["kayıt sayısı"] = len(stt.clips)
+        s.check(diag["keepListening"] and diag["capturing"], f"mikrofon kapandı: {diag}")
+        h.click("#mic-mute")
+        h.wait_for_timeout(500)
+        s.check(not h.evaluate("roomMic.recording"), "mikrofon ikonu kapatmadı")
+    table.close()
 
 
 def sc_bargein(ctx):
@@ -963,7 +995,7 @@ def sc_bargein(ctx):
         if rep and rep[-1].get("totalMs") is not None:
             s.check(rep[-1]["totalMs"] < 1500, f"söz kesme çok yavaş: {rep[-1]['totalMs']} ms")
         try:
-            h.click("#mic-cancel", timeout=1000)
+            h.click("#mic-mute", timeout=1000)
         except Exception:
             pass
     table.close()

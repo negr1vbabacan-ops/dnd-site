@@ -17,21 +17,10 @@ from player_intent import entity_mentions, scene_entities
 from reflex import words
 
 NARRATOR = "dm"
-# Gemini TTS narrators offered to the table. Names are the provider's own voice
-# identifiers, so the list stays short and typed instead of free text.
+# Oyuncu ses seçmez: anlatıcı sabittir, NPC sesleri cinsiyet ve kişiliğe göre atanır.
 GEMINI_VOICE_DEFAULT = "Charon"
-# Gemini TTS only speaks its own prebuilt voice catalog. "Brian" is not in it: the
-# live endpoint answers 400 "No matching speaker voice found for name: Brian", so
-# offering it would only ever fall back to the local Windows voice. The second slot
-# is Algenib, a real catalog voice; `brian` survives as a legacy alias so an older
-# saved selector value still resolves instead of silently jumping to Charon.
-GEMINI_VOICES = {
-    "charon": ("Charon", "Derin, ağır anlatıcı"),
-    "algenib": ("Algenib", "Parlak, sıcak anlatıcı"),
-}
-GEMINI_VOICE_ALIASES = {"brian": "algenib"}
-# The full prebuilt Gemini TTS catalog (30 voices). An NPC may be given any of them by
-# name; anything else is rejected so a typo can never reach the provider.
+# The full prebuilt Gemini TTS catalog (30 voices). A profile may name any of them;
+# anything else is rejected so a typo can never reach the provider.
 GEMINI_CATALOG = {
     "zephyr": ("Zephyr", "Parlak"),
     "puck": ("Puck", "Neşeli"),
@@ -64,9 +53,44 @@ GEMINI_CATALOG = {
     "sadaltager": ("Sadaltager", "Bilgili"),
     "sulafat": ("Sulafat", "Sıcak"),
 }
-AUTO_VOICE = "auto"
+# Google'ın ses tablosundaki cinsiyetler (docs.cloud.google.com/text-to-speech/docs/gemini-tts).
+FEMALE_VOICES = frozenset(
+    "Achernar Aoede Autonoe Callirrhoe Despina Erinome Gacrux Kore Laomedeia Leda Pulcherrima Sulafat "
+    "Vindemiatrix Zephyr".split()
+)
+# Kişilik (profildeki delivery.direction) -> uygun sesler, en uygunu önce.
+PERSONA_VOICES = {
+    "female": (
+        (("firm", "stern", "commanding"), ("Kore", "Pulcherrima", "Gacrux")),
+        (("warm", "kind", "gentle"), ("Sulafat", "Vindemiatrix", "Achernar")),
+        (("urgent", "quick", "lively", "cheerful"), ("Laomedeia", "Zephyr", "Autonoe")),
+        (("dry", "old", "mature", "weary"), ("Gacrux", "Pulcherrima", "Erinome")),
+        (("calm", "measured", "soft", "quiet"), ("Despina", "Achernar", "Callirrhoe")),
+        (("young", "shy", "anxious"), ("Leda", "Aoede", "Autonoe")),
+    ),
+    "male": (
+        (("firm", "stern", "commanding"), ("Orus", "Alnilam", "Iapetus")),
+        (("gravelly", "gruff", "weary", "old"), ("Algenib", "Alnilam", "Schedar")),
+        (("warm", "kind", "friendly", "gentle"), ("Achird", "Algieba", "Umbriel")),
+        (("urgent", "quick", "lively", "cheerful"), ("Sadachbia", "Puck", "Fenrir")),
+        (("dry", "formal"), ("Alnilam", "Rasalgethi", "Iapetus")),
+        (("calm", "measured", "quiet"), ("Sadaltager", "Schedar", "Rasalgethi")),
+        (("young", "shy", "anxious"), ("Zubenelgenubi", "Enceladus", "Puck")),
+    ),
+}
+# Windows'ta tek Türkçe ses var; yedekte kadın karakter en azından perdeyle ayrılır.
+LOCAL_FEMALE_PITCH = 20
 QUOTE = re.compile(r'“([^”]+)”|"([^"]+)"|«([^»]+)»')
 SPECIES = re.compile(r"\b(goblin|golem|elf|insan)\b")
+# Tırnaktan sonra gelen konuşma eki: "Dur," dedi Selma.
+SPEECH_TAG = re.compile(
+    r"(?:de(?:di|r|yip|rken)|diye|diyor|sor(?:du|ar|uyor)|ekle(?:di|r|yip)|fisilda\w*|bagir\w*|haykir\w*|"
+    r"seslen\w*|mirildan\w*|homurdan\w*|cevap\w*|yanit\w*|karsilik)\b"
+)
+# Kayıtlı olmayan bir konuşmacı: sözü, önceki cümledeki tanıdık kişiye yazılmaz.
+STRANGER = re.compile(
+    r"\b(?:yolcu|cocuk|kadin|adam|biri|birisi|ses|sesi|sesin|sesler|kalabalik|hanci|koylu|bekci|asker|yabanci)\w*\b"
+)
 EMOTIONS = (
     (re.compile(r"\b(?:fisildadi|fisildayarak|usulca)\b"), "whispering", -9, -3),
     (re.compile(r"\b(?:bagirdi|haykirdi|kizgin|ofkeyle)\b"), "urgent", 10, 4),
@@ -76,14 +100,8 @@ EMOTIONS = (
 
 
 def gemini_voice_name(name: str | None = None) -> str:
-    """Resolve a requested narrator to a supported provider voice name."""
-    key = str(name or "").strip().lower()
-    entry = GEMINI_VOICES.get(GEMINI_VOICE_ALIASES.get(key, key))
-    return entry[0] if entry else GEMINI_VOICE_DEFAULT
-
-
-def gemini_voice_choices() -> list[dict]:
-    return [{"name": voice, "label": label} for voice, label in GEMINI_VOICES.values()]
+    """The narrator's voice: a catalog name (operator setting) or the default."""
+    return gemini_catalog_name(name) or GEMINI_VOICE_DEFAULT
 
 
 def gemini_catalog_name(name) -> str | None:
@@ -92,47 +110,62 @@ def gemini_catalog_name(name) -> str | None:
     return entry[0] if entry else None
 
 
-def gemini_catalog_choices() -> list[dict]:
-    return [{"name": voice, "label": label} for voice, label in GEMINI_CATALOG.values()]
+def voice_gender(name: str) -> str:
+    return "female" if name in FEMALE_VOICES else "male"
 
 
-def npc_voice(actor: str, overrides=None) -> dict:
-    """Which voice an actor speaks with: {"provider": "gemini"|"fish", "name": ...}.
+@lru_cache(maxsize=1)
+def voice_cast() -> dict[str, str]:
+    """NPC -> Gemini voice, chosen from the profile; players never pick.
 
-    The profile carries a permanent ``voice_provider``/``voice_name`` pair, so the same
-    NPC always speaks with the same voice. A table override (picked in the sound
-    options) wins over it; "auto" removes the override again.
+    A saved ``voice_name`` stays as long as it matches the character's gender. Everyone
+    else gets the first free voice that fits their personality; once a gender's voices
+    run out, the least used one repeats.
     """
-    chosen = gemini_catalog_name((overrides or {}).get(actor))
-    if actor != NARRATOR and chosen:
-        return {"provider": "gemini", "name": chosen}
-    record = load_profiles().get(actor) or {}
-    saved = gemini_catalog_name(record.get("voice_name")) if record.get("voice_provider") == "gemini" else None
-    if actor != NARRATOR and saved:
-        return {"provider": "gemini", "name": saved}
-    return {"provider": "fish", "name": record.get("voice_preset") or actor}
+    profiles = load_profiles()
+    cast: dict[str, str] = {}
+    for npc, record in profiles.items():
+        saved = gemini_catalog_name(record.get("voice_name"))
+        if saved and record.get("gender", voice_gender(saved)) == voice_gender(saved):
+            cast[npc] = saved
+    for npc, record in profiles.items():
+        if npc in cast:
+            continue
+        gender = "female" if record.get("gender") == "female" else "male"
+        direction = words(record.get("delivery", {}).get("direction", "")).split()
+        fitting = [
+            voice
+            for cues, voices in PERSONA_VOICES[gender]
+            if any(cue in direction for cue in cues)
+            for voice in voices
+        ]
+        rest = [name for name, _ in GEMINI_CATALOG.values() if voice_gender(name) == gender]
+        pool = [name for name in dict.fromkeys(fitting + rest) if name != GEMINI_VOICE_DEFAULT]
+        used = list(cast.values())
+        cast[npc] = min(pool, key=used.count)  # min() eşitlikte listenin başını, yani en uygunu seçer
+    return cast
 
 
-def voice_runs(segments, overrides=None):
-    """Group consecutive segments that share one provider voice.
+def npc_voice(actor: str) -> str:
+    """The Gemini voice an actor always speaks with (species voice when unregistered)."""
+    if actor == NARRATOR:
+        return GEMINI_VOICE_DEFAULT
+    return voice_cast().get(actor) or profile(actor)["gemini_voice"]
 
-    The narrator always runs on the narrator slot (Gemini first). NPCs with a Gemini
-    voice each get their own run; every other NPC line stays together in one Fish run,
-    exactly like the old multi-speaker clip, so the free quota is spent sparingly.
+
+def voice_runs(segments):
+    """Group segments into provider requests of at most two speakers.
+
+    Gemini and Fish both speak two voices in one request, so "narrator + Selma" costs a
+    single call of the small free quota and still sounds like two people.
     """
-    runs = []
+    runs: list[list[tuple]] = []
     for segment in segments:
-        actor = segment[0]
-        if actor == NARRATOR:
-            key = ("gemini", NARRATOR)
+        if runs and len({item[0] for item in runs[-1]} | {segment[0]}) <= 2:
+            runs[-1].append(segment)
         else:
-            voice = npc_voice(actor, overrides)
-            key = ("gemini", actor) if voice["provider"] == "gemini" else ("fish", "")
-        if runs and runs[-1][0] == key:
-            runs[-1][1].append(segment)
-        else:
-            runs.append((key, [segment]))
-    return [(key, tuple(items)) for key, items in runs]
+            runs.append([segment])
+    return [tuple(run) for run in runs]
 
 
 def _pcm16_mono(audio: bytes):
@@ -222,6 +255,54 @@ def voice_presets():
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _subject(sentence: str, cast):
+    """The one person a sentence is about, or None. A bare name beats an inflected one:
+    in "Selma Darius'a bakar" Selma is the subject."""
+    mentions = entity_mentions(sentence, cast)
+    if len(mentions) < 2:
+        return mentions[0].id if mentions else None
+    # Kesme işareti words() içinde boşluğa döner; ek almış adı ayırt etmek için önce işaretlenir.
+    plain = words(re.sub(r"(?<=\w)['’](?=\w)", "", sentence))
+    bare = [
+        entity.id
+        for entity in mentions
+        if any(re.search(rf"\b{re.escape(words(name))}\b", plain) for name in (entity.name, *entity.aliases))
+    ]
+    return bare[0] if len(bare) == 1 else None
+
+
+def _speaker(before: str, after: str, cast, species: bool, previous: str):
+    """(actor, cue text) of a quote from the prose around it.
+
+    ``before`` is the narration since the previous quote, ``after`` the narration up to the
+    next one, ``previous`` whoever spoke last. Unclear cases stay with the narrator.
+    """
+    # "Dur," dedi Selma.
+    tag = re.split(r"[.!?;\n]", after.lstrip(" ,-–—"))[0]
+    tagged = bool(SPEECH_TAG.match(words(tag)))
+    if tagged and entity_mentions(tag, cast):
+        return _subject(tag, cast) or NARRATOR, words(tag)
+    sentences = re.split(r"[.!?;\n]", before)
+    clause = words(sentences[-1])
+    if species and not entity_mentions(sentences[-1], cast):
+        kinds = set(SPECIES.findall(clause))
+        if len(kinds) == 1:
+            kind = kinds.pop()
+            return {"insan": "human"}.get(kind, kind), clause
+    # Selma kaşlarını çatar. "Dur."  -> en yakın cümleden geriye doğru özne aranır.
+    for sentence in reversed([item for item in sentences if item.strip()]):
+        if entity_mentions(sentence, cast):
+            return _subject(sentence, cast) or NARRATOR, clause or words(sentence)
+        if STRANGER.search(words(sentence)):
+            return NARRATOR, clause
+    if previous != NARRATOR:
+        return previous, clause  # "A." Kapağa bakar. "B."
+    # "Gel." Selma elini uzatır.
+    if not before.strip() and not tagged:
+        return _subject(tag, cast) or NARRATOR, clause
+    return NARRATOR, clause
+
+
 def voice_segments(text: str, scene, *, directed=False):
     """Kimin ne söylediği. ``scene``: ``Scene`` ya da sahne adı; konuşmacı, kişi kartının kimliğidir."""
     profiles = load_profiles()
@@ -229,19 +310,15 @@ def voice_segments(text: str, scene, *, directed=False):
     cast = tuple(entity for entity in people if entity.id in profiles)
     segments = []
     start = 0
-    for quote in QUOTE.finditer(text):
+    quotes = list(QUOTE.finditer(text))
+    previous = NARRATOR
+    for index, quote in enumerate(quotes):
         narration = text[start : quote.start()]
-        # Only use a single attribution from the immediately preceding clause.
-        clause = re.split(r"[.!?;\n]", narration)[-1]
-        mentions = entity_mentions(clause, cast)
-        cue = words(clause)
+        after = text[quote.end() : quotes[index + 1].start() if index + 1 < len(quotes) else len(text)]
         if narration.strip():
             segments.append((NARRATOR, narration.strip()))
-        actor = mentions[0].id if len(mentions) == 1 else NARRATOR
-        if not mentions and getattr(scene, "scene_id", scene) == "alley":
-            species = set(SPECIES.findall(cue))
-            if len(species) == 1:
-                actor = {"insan": "human"}.get(next(iter(species)), next(iter(species)))
+        actor, cue = _speaker(narration, after, cast, getattr(scene, "scene_id", scene) == "alley", previous)
+        previous = actor
         line = next(group for group in quote.groups() if group is not None)
         mood = next((entry[1] for entry in EMOTIONS if entry[0].search(cue)), "")
         segments.append((actor, line, mood) if directed and mood and actor != NARRATOR else (actor, line))
@@ -274,9 +351,8 @@ def _ssml(segments, voice_name):
     parts = []
     for actor, line, *mood in segments:
         style = delivery(actor, *mood)
-        parts.append(
-            f'<prosody rate="{style.get("rate", 0):+d}%" pitch="{style.get("pitch", 0):+d}%">{escape(line)}</prosody>'
-        )
+        pitch = style.get("pitch", 0) + (LOCAL_FEMALE_PITCH if profile(actor).get("gender") == "female" else 0)
+        parts.append(f'<prosody rate="{style.get("rate", 0):+d}%" pitch="{pitch:+d}%">{escape(line)}</prosody>')
     return (
         '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="tr-TR">'
         f'<voice name="{escape(voice_name, {chr(34): "&quot;"})}">'

@@ -34,7 +34,7 @@ function harness({ sttAvailable = true, text = HEARD, level = 0 } = {}) {
   const finals = [];
   const workers = [];
   const timers = new Set();
-  const state = { level, offset: 0 };
+  const state = { level, offset: 0, opened: 0, deny: null };
 
   const track = { stopped: false, addEventListener() {}, stop() { this.stopped = true; } };
   const stream = { getAudioTracks: () => [track], getTracks: () => [track] };
@@ -136,7 +136,7 @@ function harness({ sttAvailable = true, text = HEARD, level = 0 } = {}) {
 
   const sandbox = {
     window, document, console,
-    navigator: { mediaDevices: { getUserMedia: async () => stream } },
+    navigator: { mediaDevices: { getUserMedia: async () => { state.opened += 1; if (state.deny) throw state.deny; return stream; } } },
     MediaRecorder: MediaRecorderStub,
     AbortController, Blob, Event, CustomEvent, Promise, Math, JSON, Object, Array, String, Number, Boolean,
     Error, Set, Map, isNaN, parseFloat, parseInt,
@@ -150,7 +150,7 @@ function harness({ sttAvailable = true, text = HEARD, level = 0 } = {}) {
 
   runInNewContext(source, sandbox);
   return {
-    window, sandbox, byId, requests, finals, workers, elements,
+    window, sandbox, state, track, byId, requests, finals, workers, elements,
     documentListeners, windowListeners, timers,
     setLevel(value) { state.level = value; },
     advance(ms) { state.offset += ms; },
@@ -449,5 +449,98 @@ test("hiding a private scene cancels the recorder without uploading", async () =
     assert.equal(room.window.roomMic.recording, false);
     assert.equal(room.requests.some(r => r.options.method === "POST"), false);
     assert.deepEqual(room.finals, []);
+  } finally { room.stop(); }
+});
+
+async function openMic(options) {
+  const room = harness(options);
+  room.byId("mic-always-on").checked = true;
+  room.window.roomMic.setRoom("A/onur/alley", true, "A/onur");
+  await room.byId("mic-start").dispatch("click");
+  return room;
+}
+function speak(room) {
+  room.setLevel(0.05);
+  room.workers.at(-1).tick(10);
+  room.setLevel(0);
+  room.advance(900);
+  room.workers.at(-1).tick();
+}
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+test("sürekli dinlemede cümle çevrilirken mikrofon açık kalır ve aygıt yeniden istenmez", async () => {
+  const room = await openMic();
+  try {
+    const answers = [];
+    const original = room.sandbox.fetch;
+    room.sandbox.fetch = (path, options = {}) => options.method === "POST"
+      ? new Promise(resolve => answers.push(text => resolve({ ok: true, status: 200, json: async () => ({ text }) })))
+      : original(path, options);
+    speak(room);
+    await settle();
+    assert.equal(room.window.roomMic.recording, true, "çeviri beklenirken yeni kayıt başlamış olmalı");
+    speak(room);
+    await settle();
+    assert.equal(answers.length, 2);
+    answers[1]("İkinci.");               // ters sırada gelen cevaplar söylenme sırasını bozmaz
+    await settle();
+    assert.deepEqual(room.finals, []);
+    answers[0]("Birinci.");
+    await settle();
+    assert.deepEqual(room.finals, ["Birinci.", "İkinci."]);
+    assert.equal(room.state.opened, 1, "tek mikrofon izni, tek aygıt");
+    assert.equal(room.track.stopped, false);
+  } finally { room.stop(); }
+});
+
+test("bağlantı kopup dönünce ve sahne değişince mikrofon tıklamadan geri açılır", async () => {
+  const room = await openMic();
+  try {
+    room.window.roomMic.setRoom("A/onur/alley", false, "A/onur");
+    assert.equal(room.window.roomMic.recording, false);
+    assert.equal(room.track.stopped, true, "kopukken aygıt bırakılır");
+    room.window.roomMic.setRoom("A/onur/alley", true, "A/onur");
+    await wait(60);
+    assert.equal(room.window.roomMic.recording, true);
+    room.window.roomMic.setRoom("A/onur/tavern", true, "A/onur");
+    await wait(200);
+    assert.equal(room.window.roomMic.recording, true);
+    room.window.roomMic.setRoom(null, false);
+    room.window.roomMic.setRoom("A/onur/alley", true, "A/onur");
+    await wait(200);
+    assert.equal(room.window.roomMic.recording, false, "masadan ayrılmak mikrofonu kapatır");
+  } finally { room.stop(); }
+});
+
+test("sessize alınca kapanır, cümleyi gönderme düğmesi mikrofonu kapatmaz", async () => {
+  const room = await openMic();
+  try {
+    assert.equal(room.byId("mic-cancel").hidden, true, "konuşma yokken iptal düğmesi görünmez");
+    room.setLevel(0.05);
+    room.workers.at(-1).tick(3);
+    assert.equal(room.byId("mic-cancel").hidden, false);
+    await room.byId("mic-cancel").dispatch("click");
+    await wait(200);
+    assert.equal(room.window.roomMic.recording, true);
+    await room.byId("mic-mute").dispatch("click");
+    await wait(200);
+    assert.equal(room.window.roomMic.recording, false);
+    assert.equal(room.track.stopped, true);
+    assert.equal(room.requests.some(item => item.options.method === "POST"), false);
+  } finally { room.stop(); }
+});
+
+test("izin verilmezse ikon kapalıya döner ve yeniden denenmez", async () => {
+  const room = harness();
+  try {
+    room.state.deny = Object.assign(new Error("no"), { name: "NotAllowedError" });
+    room.byId("mic-always-on").checked = true;
+    room.window.roomMic.setRoom("A/onur/alley", true, "A/onur");
+    await room.byId("mic-start").dispatch("click");
+    await wait(200);
+    assert.equal(room.state.opened, 1);
+    assert.equal(room.window.roomMic.diag.keepListening, false);
+    assert.equal(room.byId("mic-start").hidden, false);
+    assert.match(room.byId("mic-status").textContent, /izni verilmedi/);
   } finally { room.stop(); }
 });

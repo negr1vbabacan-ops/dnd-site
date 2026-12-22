@@ -613,7 +613,7 @@ function renderLocalTable(scene) {
       return button;
     }));
   }
-  for (const button of list.children) button.disabled = !connected || busy || roomMic.recording;
+  for (const button of list.children) button.disabled = !connected || busy || roomMic.holdsFloor;
 }
 
 // Off-table ("masa dışı") lines live in their own stream: they are rendered in the OOC
@@ -737,10 +737,10 @@ function render() {
     return;
   }
 
-  roomMic.setRoom(seatOf(state) + "/" + scene.id, connected && !busy, seatOf(state));
+  roomMic.setRoom(seatOf(state) + "/" + scene.id, connected, seatOf(state));
   roomVoice.setRoom(seatOf(state) + "/" + scene.id, connected);
   byId("load-dialogue").hidden = !scene.has_dialogue;
-  byId("load-dialogue").disabled = busy || !connected || roomMic.recording;
+  byId("load-dialogue").disabled = busy || !connected || roomMic.holdsFloor;
   const tabs = byId("scene-tabs");
   const sceneList = state.scenes.map(item => item.id).join(",");
   if (tabs.dataset.sceneList !== sceneList || tabs.childElementCount === 0) {
@@ -836,7 +836,7 @@ function render() {
     if (byId("turn-stalled-text").textContent !== text) byId("turn-stalled-text").textContent = text;
     const skip = byId("turn-skip");
     skip.hidden = !stalled.can_skip;
-    skip.disabled = busy || roomMic.recording || !connected || stalled.wait > 0;
+    skip.disabled = busy || roomMic.holdsFloor || !connected || stalled.wait > 0;
     skip.textContent = stalled.wait > 0 ? "Sırayı geç (" + stalled.wait + " sn)" : "Sırayı geç";
   }
   adventureStatus.hidden = !scene.adventure;
@@ -871,7 +871,7 @@ function render() {
   initiativeLine.hidden = !initiative;
   const pending = sessionStorage.getItem(pendingKey(scene));
   attackButton.hidden = !scene.can_attack && !pending;
-  attackButton.disabled = busy || roomMic.recording || !connected || (!scene.can_attack && !pending);
+  attackButton.disabled = busy || roomMic.holdsFloor || !connected || (!scene.can_attack && !pending);
   attackButton.textContent = pending ? "Zar isteğini yeniden gönder" : "Saldırı zarını at";
   const dice = byId("dice-panel");
   const ownTurn = Boolean(rules?.combat && rules.turn === state.player);
@@ -916,7 +916,7 @@ function render() {
   if (dmReply.textContent !== message) dmReply.textContent = message;
   byId("decision").hidden = !reply?.token;
   for (const id of ["utterance-text", "channel", "speak", "confirm-attack", "cancel-attack"]) {
-    byId(id).disabled = busy || roomMic.recording || !connected;
+    byId(id).disabled = busy || roomMic.holdsFloor || !connected;
   }
   const lastEvent = scene.events.at(-1);
   const cueScope = seatOf(state) + "/" + scene.id;
@@ -1012,6 +1012,7 @@ async function attackRequest() {
   } finally {
     busy = false;
     try { await refresh(); } catch { render(); }
+    if (!failedTableMessage) flushSpoken();  // başarısız hamle önce yeniden denenir
   }
   return outcome;
 }
@@ -1037,7 +1038,7 @@ const DICE = {
   rules: { title: () => currentScene()?.rules?.check_label || "Kader zarı", run: () => rulesSend("check") },
 };
 function diceReady(kind) {
-  if (busy || !connected || roomMic.recording) return false;
+  if (busy || !connected || roomMic.holdsFloor) return false;
   if (kind === "attack") return !attackButton.hidden && !attackButton.disabled;
   if (kind === "adventure") return !byId("adventure-check").hidden && !byId("adventure-check").disabled;
   return !byId("rules-check").hidden;
@@ -1140,7 +1141,7 @@ function scenePath(scene) {
 
 async function talk(operation, clearInput = false) {
   const scene = currentScene();
-  if (!scene || !connected || busy || roomMic.recording) return;
+  if (!scene || !connected || busy) return;
   roomVoice.interrupt();
   busy = true;
   ++revision;
@@ -1173,6 +1174,7 @@ async function talk(operation, clearInput = false) {
   } finally {
     busy = false;
     try { await refresh(); } catch { render(); }
+    if (!failedTableMessage) flushSpoken();  // başarısız hamle önce yeniden denenir
   }
 }
 
@@ -1234,7 +1236,7 @@ function scheduleProviderRetry(seconds, signature, sceneKey, run) {
 
 async function sendTableTurn(text, speech = {}, input = byId("table-input"), prefix = "", autoRetry = false) {
   const scene = currentScene();
-  if (!scene || !text || busy || !connected || roomMic.recording) return;
+  if (!scene || !text || busy || !connected) return;
   clearTimeout(providerRetryTimer);
   providerRetryTimer = null;
   const signature = JSON.stringify([state.player, scene.id, prefix + text, speech]);
@@ -1287,19 +1289,48 @@ async function sendTableTurn(text, speech = {}, input = byId("table-input"), pre
     busy = false;
     document.body?.classList?.remove("dm-thinking");
     try { await refresh(); } catch { render(); }
+    if (!failedTableMessage) flushSpoken();  // başarısız hamle önce yeniden denenir
   }
 }
 byId("table-form").addEventListener("submit", event => {
   event.preventDefault();
   sendTableTurn(byId("table-input").value.trim());
 });
-window.addEventListener("room-mic-final", event => {
-  const channel = byId("channel").value;
-  if (state?.ai_dm) {
-    sendComposer(event.detail, true);
+/* Mikrofon DM cevap hazırlarken de açıktır. O sırada söylenenler kaybolmaz: sıraya girer ve
+   DM boşalınca tek hamle olarak gider (kota ve cevap sayısı artmasın diye birleştirilir). */
+let spokenQueue = null;
+function flushSpoken() {
+  if (!spokenQueue || busy || !connected || !state) return;
+  const { scope, channel, text } = spokenQueue;
+  spokenQueue = null;
+  const scene = currentScene();
+  if (!scene || pendingKey(scene) !== scope) return;
+  const editor = byId("utterance-text");
+  if (!editor.value) editor.value = text;  // gönderilemezse metin elde kalsın
+  if (state.ai_dm) {
+    sendTableTurn(text, { channel: channel === "table" ? "table" : "character", spoken: true,
+                          alternatives: roomMic.alternativesFor(text) }, editor);
   } else {
-    talk(scene => sendUtterance(scene, event.detail, channel), true);
+    talk(target => sendUtterance(target, text, channel), true);
   }
+}
+window.addEventListener("room-mic-final", event => {
+  const scene = currentScene();
+  if (!scene) return;
+  const scope = pendingKey(scene);
+  const channel = byId("channel").value;
+  const waiting = spokenQueue?.scope === scope && spokenQueue.channel === channel ? spokenQueue.text + " " : "";
+  if ((waiting + event.detail).length > 400) {
+    stageNote("Sıradaki sözün çok uzadı; son cümle eklenmedi. DM'in cevabını bekle.");
+    return;
+  }
+  spokenQueue = { scope, channel, text: waiting + event.detail };
+  if (busy) {
+    const editor = byId("utterance-text");
+    if (editor.value === event.detail) editor.value = "";
+    stageNote("Sözün sırada: " + spokenQueue.text);
+  }
+  flushSpoken();
 });
 window.addEventListener("room-mic-floor", () => {
   const scene = currentScene();
@@ -1403,111 +1434,20 @@ function connectWs() {
 
 window.addEventListener("room-narration-change", syncNarrationDemand);
 
-/* Narrator voice. The server owns the value; the browser only remembers which
-   one this table picked, so a reload keeps the same narrator. */
-const voiceChoice = byId("voice-choice");
-const voiceChoiceStatus = byId("voice-choice-status");
-let voiceSynced = false;
-
-function applyVoiceChoice(name, choices) {
-  if (!voiceChoice) return;
-  if (Array.isArray(choices) && choices.length) {
-    voiceChoice.replaceChildren(...choices.map(item => new Option(
-      item.label ? item.name + " · " + item.label : item.name, String(item.name).toLowerCase())));
-  }
-  if (name) voiceChoice.value = String(name).toLowerCase();
-}
-
-/* The narrator used to fall back to the local voice with no sign at all, which read as
-   "Charon is not working". The table now says why the Gemini voice is not speaking. */
-function showVoiceEngine(result) {
-  if (!voiceChoiceStatus || !result) return;
-  const engine = result.engine;
-  voiceChoiceStatus.textContent = engine && engine.available === false
-    ? "Anlatıcı: " + result.name + " · şu an yedek ses çalıyor (" + engine.reason + ")."
-    : "Anlatıcı: " + result.name;
-}
-
-async function sendVoiceChoice(name) {
-  if (!state || !voiceChoice) return;
+/* Sesleri oyuncu seçmez: anlatıcı sabit, karakter sesleri kişiliğe göre atanır. Burada yalnız
+   asıl ses servisi çalışmıyorsa nedeni gösterilir. */
+let voiceStatusRead = false;
+async function loadVoiceStatus() {
+  if (voiceStatusRead || !state) return;
+  voiceStatusRead = true;
   try {
-    const seat = seatOf(state);
-    const result = await request("/api/voice/narrator", { name });
-    if (seatOf(state) !== seat) return;
-    applyVoiceChoice(result.name, result.choices);
-    showVoiceEngine(result);
-  } catch {
-    if (voiceChoiceStatus) voiceChoiceStatus.textContent = "Anlatıcı sesi kaydedilemedi.";
-  }
+    const { engine } = await request("/api/voice/narrator");
+    byId("voice-status").textContent = engine?.available === false
+      ? "Şu an yedek ses çalıyor (" + engine.reason + ")." : "";
+  } catch { /* Bilgi satırı; masayı etkilemez. */ }
 }
 
-if (voiceChoice) {
-  voiceChoice.addEventListener("change", () => {
-    try { localStorage.setItem("vaelthar:narrator", voiceChoice.value); } catch { /* Private mode. */ }
-    sendVoiceChoice(voiceChoice.value);
-  });
-}
-
-async function loadVoiceChoice() {
-  if (voiceSynced || !state || !voiceChoice) return;
-  voiceSynced = true;
-  try {
-    const seat = seatOf(state);
-    const result = await request("/api/voice/narrator");
-    if (seat !== seatOf(state)) return;
-    applyVoiceChoice(result.name, result.choices);
-    showVoiceEngine(result);
-    let stored = null;
-    try { stored = localStorage.getItem("vaelthar:narrator"); } catch { stored = null; }
-    if (stored && stored !== String(result.name).toLowerCase()) await sendVoiceChoice(stored);
-  } catch { /* Offline: the selector keeps the default until the table answers. */ }
-}
-
-/* Character voices. Every NPC already has a saved voice; "Otomatik" keeps it. Picking a
-   name only changes how this table hears that character. */
-const npcVoiceList = byId("npc-voice-list");
-const npcVoiceStatus = byId("npc-voice-status");
-let npcVoicesSynced = false;
-
-function renderNpcVoices(result) {
-  if (!npcVoiceList || !result || !Array.isArray(result.npcs)) return;
-  npcVoiceList.replaceChildren(...result.npcs.map(npc => {
-    const row = document.createElement("div");
-    row.className = "npc-voice-row";
-    const name = document.createElement("span");
-    name.textContent = npc.name;
-    const select = document.createElement("select");
-    select.setAttribute("aria-label", npc.name + " sesi");
-    const auto = new Option(npc.provider === "gemini" ? "Otomatik · " + npc.voice : "Otomatik", "auto");
-    select.append(auto, ...result.choices.map(item => new Option(
-      item.name + " · " + item.label, String(item.name).toLowerCase())));
-    select.value = npc.auto ? "auto" : String(npc.voice).toLowerCase();
-    select.addEventListener("change", () => sendNpcVoice(npc.id, select.value));
-    row.append(name, select);
-    return row;
-  }));
-}
-
-async function sendNpcVoice(npc, voice) {
-  try {
-    renderNpcVoices(await request("/api/voice/npcs", { npc, voice }));
-    if (npcVoiceStatus) npcVoiceStatus.textContent = "";
-  } catch {
-    if (npcVoiceStatus) npcVoiceStatus.textContent = "Karakter sesi kaydedilemedi.";
-  }
-}
-
-async function loadNpcVoices() {
-  if (npcVoicesSynced || !state || !npcVoiceList) return;
-  npcVoicesSynced = true;
-  try {
-    const seat = seatOf(state);
-    const result = await request("/api/voice/npcs");
-    if (seat === seatOf(state)) renderNpcVoices(result);
-  } catch { /* Offline: the list stays empty until the table answers. */ }
-}
-
-refresh().then(() => { loadVoiceChoice(); loadNpcVoices(); connectWs(); });
+refresh().then(() => { loadVoiceStatus(); connectWs(); });
 async function pollRoom() {
   if (state && !busy && !seatConflict) {
     if (!wsReady && !wsTimer) connectWs();
