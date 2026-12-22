@@ -27,6 +27,9 @@
 
   /* Paragrafta kimin konuştuğu: repliği paragrafta geçen kişiler, tekrarsız. */
   function speakersIn(text, voices = []) {
+    // Tırnaksız cümle anlatımdır: orada yüz göstermek anlatıcıyı o kişi sandırır.
+    const quoted = (text.match(/["“«][^"”»]*/g) || []).join("").length;
+    if (quoted < text.length * .28) return [];
     const found = voices.filter(voice => text.includes(voice.text));
     return found.filter((voice, index) => found.findIndex(other => other.name === voice.name) === index);
   }
@@ -88,6 +91,54 @@
     return true;
   }
 
+  /* Savaş sırası ve tek dokunuşluk hamleler. Seçenekler formdaki listenin aynısıdır; geçersiz olan görünmez. */
+  function turn(rules, player, fresh) {
+    const order = byId("turn-order");
+    order.hidden = !rules?.combat;
+    if (order.hidden) return;
+    const names = Object.fromEntries((rules.party || []).map(member => [member.id, member.name]));
+    order.replaceChildren(...(rules.order || []).map(id => {
+      const item = element("li", id in names ? "" : "is-foe", id === player ? "Sen" : names[id] || rules.foe_name || "Rakip");
+      if (id === rules.turn) item.setAttribute("aria-current", "true");
+      return item;
+    }));
+    const form = byId("rules-action");
+    if (rules.turn !== player) return;
+    const action = form.elements.namedItem("action");
+    const target = form.elements.namedItem("target");
+    const seats = (rules.party || []).filter(member => member.present !== false && member.id !== player);
+    for (const choice of target.options) {
+      if (!choice.value) continue;
+      choice.hidden = choice.disabled = !seats.some(member => member.id === choice.value);
+      choice.textContent = names[choice.value] || choice.textContent;
+    }
+    const down = rules.own_hp === 0;
+    const possible = {
+      stand: rules.prone && !down, death_save: down, potion: rules.potions > 0, cure_wounds: rules.slots > 0, end: true,
+    };
+    const usable = [...action.options].filter(item => !item.disabled && (possible[item.value] ?? !down));
+    const asks = value => value === "move" || ((value === "potion" || value === "cure_wounds") && seats.length > 0);
+    const list = byId("turn-actions");
+    const signature = usable.map(item => item.value).join() + "/" + rules.round + "/" + seats.length;
+    if (list.dataset.key !== signature || fresh) {
+      list.dataset.key = signature;
+      form.classList.remove("asks");
+      list.replaceChildren(...usable.map(item => {
+        const button = element("button", item.value === "end" ? "turn-end" : "", item.textContent);
+        button.type = "button";
+        button.dataset.action = item.value;
+        button.addEventListener("click", () => {
+          action.value = item.value;
+          action.dispatchEvent(new Event("change", { bubbles: true }));
+          form.classList.toggle("asks", asks(item.value));
+          for (const other of list.children) other.setAttribute("aria-pressed", String(other === button));
+          if (!asks(item.value)) form.requestSubmit();
+        });
+        return button;
+      }));
+    }
+  }
+
   const wide = window.matchMedia("(min-width: 60rem)");
   let shown = "";
   let atmosphere = null;
@@ -102,6 +153,8 @@
     ].some(Boolean);
     const lastDm = messages.findLast(message => message.author === "dm");
     if (lastDm) for (const p of narration.children) introduce(p, voices[lastDm.id]);
+    // Kısa sistem sözü ("Savaş sırası belirlendi.") büyük baş harfle açılmaz.
+    narration.classList.toggle("is-brief", (lastDm?.text.length ?? 0) < 130);
     document.body.classList.toggle("in-combat", Boolean(scene.rules?.combat));
     const place = scene.id === "alley" ? byId("scene").dataset.art : "ember";
     (atmosphere ||= window.roomAtmosphere?.create(byId("atmosphere")))?.set(place);
@@ -129,6 +182,8 @@
   function followNarration() {
     const narration = byId("scene-narration");
     const box = narration.parentElement;
+    const dock = document.querySelector(".voice-dock");
+    if (dock) new ResizeObserver(() => byId("table").style.setProperty("--dock", dock.offsetHeight + "px")).observe(dock);
     new ResizeObserver(() => { if (wide.matches) box.scrollTop = Math.max(box.scrollTop, narration.offsetTop - 34); }).observe(box);
   }
 
@@ -192,12 +247,12 @@
     travel();
   }
 
-  window.roomStage = { render, split, speakersIn };
+  window.roomStage = { render, turn, split, speakersIn };
   if (byId("scene-narration")) {
     home();
     quiet();
     followNarration();
-    // Geniş ekranda eski sözler zaten sütunda durur; "Masa akışı" paneli isteyince açılır.
-    if (wide.matches) byId("session-log").open = false;
+    // "Masa akışı" isteyince açılır; geniş ekranda eski sözler zaten sütunda durur.
+    byId("session-log").open = false;
   }
 })();

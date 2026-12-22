@@ -217,8 +217,7 @@
         <p id="lobby-count" class="hint"></p>
         <section id="lobby-mine" class="lobby-mine" aria-labelledby="lobby-mine-title">
           <div>
-            <p class="eyebrow"><span lang="en">Session 0</span> · Karakterin</p>
-            <h3 id="lobby-mine-title">Karakterini hazırla</h3>
+            <h3 id="lobby-mine-title">Karakterin</h3>
             <p id="lobby-sheet-summary" class="hint"></p>
             <ul id="lobby-todo" class="lobby-todo" aria-label="Eksikler"></ul>
             <p id="lobby-clock" class="hint" hidden></p>
@@ -536,10 +535,8 @@
             <span class="sigil-sep" aria-hidden="true"></span>
             <span id="cap-nav" class="sigil-group sigil-nav-quiet" role="group" aria-label="Masa panelleri">
               <button type="button" data-panel="party-panel">Karakter</button>
-              <button type="button" data-panel="journal-panel">Defter</button>
               <button type="button" data-panel="inventory">Eşyalar</button>
-              <button type="button" data-panel="dice-panel">Zar</button>
-              <button type="button" data-panel="session-log">Günlük</button>
+              <button type="button" data-panel="journal-panel">Defter</button>
               <button type="button" data-panel="ooc-panel" id="ooc-chip">Masa dışı<span id="ooc-badge" class="ooc-badge" hidden>0</span></button>
             </span>
           </nav>
@@ -585,6 +582,15 @@
             <summary>Karakter</summary>
             <div class="panel-content">
               <div>
+                <section id="character-sheet" class="sheet" aria-label="Karakter kâğıdı" hidden>
+                  <header class="sheet-head">
+                    <span id="sheet-face" class="avatar" aria-hidden="true"></span>
+                    <div><h3 id="sheet-name"></h3><p id="sheet-line"></p></div>
+                  </header>
+                  <div id="sheet-vitals" class="sheet-vitals"></div>
+                  <div id="sheet-abilities" class="sheet-abilities"></div>
+                  <dl id="character-stats"></dl>
+                </section>
                 <p id="play-clock" class="hint play-clock" hidden></p>
                 <div id="play-downtime" class="play-downtime" hidden>
                   <p id="play-downtime-result" class="hint" role="status"></p>
@@ -596,14 +602,10 @@
                 </div>
                 <button id="play-preset" type="button" hidden>Hazır karakterle başla</button>
                 <button id="party-open-creator" type="button" class="button-primary" hidden>Karakterini oluştur</button>
-                <details id="character-sheet" open hidden>
-                  <summary>Karakter kâğıdı</summary>
-                  <div id="sheet-vitals" class="sheet-vitals"></div>
-                  <div id="sheet-abilities" class="sheet-abilities"></div>
-                  <dl id="character-stats"></dl>
-                </details>
-                <button type="button" id="party-data" data-open-data>Verilerim</button>
-                <button type="button" id="party-leave">Masadan ayrıl</button>
+                <div class="panel-foot">
+                  <button type="button" id="party-data" data-open-data>Verilerim</button>
+                  <button type="button" id="party-leave">Masadan ayrıl</button>
+                </div>
                 <div id="party-leave-confirm" class="lobby-leave-confirm" role="group" aria-labelledby="party-leave-text" hidden>
                   <p id="party-leave-text"></p>
                   <button type="button" id="party-leave-yes">Evet, ayrıl ve sil</button>
@@ -738,6 +740,7 @@
             <p class="scene-label" id="role"></p>
             <h2 id="scene-title"></h2>
             <p id="scene-land" class="scene-land" hidden></p>
+            <ol id="turn-order" class="turn-order" aria-label="Savaş sırası" hidden></ol>
             <div id="foe-bar" class="foe-bar" hidden></div>
             <p class="mono" id="hp" hidden></p>
             <p class="mono" id="world-clock" hidden></p>
@@ -757,7 +760,8 @@
 
         <form id="rules-action" class="turn-dock" aria-label="Savaş hamlen" hidden>
           <p class="turn-title">Sıra sende</p>
-          <label>Eylem <select name="action">
+          <div id="turn-actions" class="turn-actions"></div>
+          <label hidden>Eylem <select name="action">
               <option value="attack">Silahla saldır</option><option value="fire_bolt">Alev Oku</option>
               <option value="cure_wounds">Yaraları İyileştir</option><option value="potion">İyileştirme iksiri</option>
               <option value="breath_weapon" lang="en">Breath Weapon</option><option value="shove">Yere it</option><option value="dodge">Savunmaya geç</option>
@@ -843,7 +847,7 @@
   <div id="dice-stage" class="dice-stage" role="dialog" aria-modal="true" aria-labelledby="dice-title" data-phase="closed" hidden>
     <div class="dice-veil"></div>
     <header class="dice-head">
-      <p class="dice-kicker">DM zar istedi</p>
+      <p id="dice-kicker" class="dice-kicker">DM zar istedi</p>
       <h2 id="dice-title">Zar</h2>
       <p id="dice-hint" class="dice-hint" role="status"></p>
       <p id="dice-dc" class="dice-dc"><span>Zorluk</span> <b>?</b></p>

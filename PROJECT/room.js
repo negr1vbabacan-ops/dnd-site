@@ -407,9 +407,13 @@ function renderParty(rules) {
   byId("character-sheet").hidden = !sheet;
   renderCharacterCreator(rules?.creator);
   if (!sheet) return;
+  const mine = party.find(member => member.id === state.player);
+  const seatFace = list.querySelector('[data-player="' + state.player + '"] .avatar');
+  if (seatFace) byId("sheet-face").style.backgroundImage = getComputedStyle(seatFace).backgroundImage;
+  byId("sheet-name").textContent = sheet.name || mine?.name || "";
+  byId("sheet-line").textContent = [sheet.species && sheet.species + (sheet.lineage ? " (" + sheet.lineage + ")" : ""), sheet.archetype].filter(Boolean).join(" · ");
   renderStats("character-stats", [
-    ...(sheet.name ? [["İsim", sheet.name], ["Species", sheet.species + (sheet.lineage ? " (" + sheet.lineage + ")" : "")],
-      ["Class", sheet.archetype], ["Background", sheet.background]] : []),
+    ...(sheet.background ? [["Background", sheet.background]] : []),
     ...(sheet.proficiency ? [["Skills", sheet.skills.join(", ")], ["Origin feat", sheet.feats.join(", ")], ["Tool", sheet.tool],
       ["Traits", sheet.traits.join(", ")]] : []),
     ...(sheet.breath_type ? [["Breath Weapon", sheet.breath_type + " · " + sheet.breath + " kullanım"]] : []),
@@ -772,6 +776,7 @@ function render() {
   // The lobby is a page of its own that scrolls; the play screen is a fixed stage.
   // A body class instead of :has() so older browsers scroll the lobby as well.
   document.body?.classList?.toggle("in-lobby", !byId("lobby-panel").hidden);
+  if (state.opening) byId("scene").dataset.art = state.opening.art || "alley";
   window.vaelCreator?.render(state);
   dmBoard?.render(state);
   dmReference?.render(state);
@@ -865,7 +870,9 @@ function render() {
   if (byId("rules-check").textContent !== checkText) byId("rules-check").textContent = checkText;
   // Oyuncunun kendi isteğiyle açılan zar geri alınabilir; DM'in istediği zar kalır.
   byId("rules-check-cancel").hidden = !rules?.check_cancellable;
-  byId("rules-action").hidden = !(rules?.combat && rules.turn === state.player);
+  const turnForm = byId("rules-action");
+  const formWasHidden = turnForm.hidden;
+  turnForm.hidden = !(rules?.combat && rules.turn === state.player);
   const actorName = Object.fromEntries((state.seats || []).map(seat => [seat.id, seat.label]));
   const condition = !rules ? "" : rules.dead ? "Ölü" : rules.stable ? "Dengelenmiş"
     : rules.own_hp === 0 ? "Bilinçsiz" : rules.prone ? "Yerde" : "";
@@ -879,6 +886,7 @@ function render() {
     action.value = "attack";
     action.dispatchEvent(new Event("change", { bubbles: true }));
   }
+  window.roomStage?.turn(rules, state.player, formWasHidden);
   const rulesParts = [rules?.combat ? "Sıra " + actorName[rules.turn] : "", condition,
     rules?.enemy_distance ? rules.foe_name + " " + rules.enemy_distance + "." : "",
     rules?.slots ? "Büyü yuvası var." : "", rules?.potions ? "İksir var." : "", rules?.proposed_stakes || ""];
@@ -972,8 +980,8 @@ function render() {
   if (canOpen) {
     const asked = diceKind === "rules" && rules?.check_cancellable;
     if (diceKind === "strike") attackButton.click();
-    else rollDie(diceKind, asked ? "İstediğin zar hazır. Sürükleyip fırlat; vazgeçersen “Şimdi değil”."
-      : "DM bir zar istiyor.").then(() => { try { render(); } catch { /* Sahne kapandı. */ } });
+    else rollDie(diceKind, asked ? "İstediğin zar hazır. Fırlat ya da vazgeç."
+      : "Sürükleyip fırlat ya da düğmeye bas.").then(() => { try { render(); } catch { /* Sahne kapandı. */ } });
   }
   byId("dice-ready").hidden = !actionable;
 
@@ -982,7 +990,7 @@ function render() {
   const dmReply = byId("dm-reply");
   const message = reply?.message || "";
   if (dmReply.textContent !== message) dmReply.textContent = message;
-  dmReply.hidden = narrationText.includes(message);  // aynı cümle zaten anlatımda duruyorsa iki kez yazılmaz
+  dmReply.hidden = [narrationText, ...(scene.messages || []).slice(-6).map(item => item.text)].some(text => text.includes(message));  // aynı cümle sütunda duruyorsa iki kez yazılmaz
   byId("decision").hidden = !reply?.token;
   for (const id of ["utterance-text", "channel", "speak", "confirm-attack", "cancel-attack"]) {
     byId(id).disabled = busy || roomMic.holdsFloor || !connected;
@@ -1123,7 +1131,8 @@ function rollDie(kind, hint) {
   const entry = DICE[kind];
   if (!roomDice) return entry.run();
   const title = typeof entry.title === "function" ? entry.title() : entry.title;
-  return roomDice.offer({ kind, title, hint, run: entry.run, opener: document.activeElement,
+  const own = kind === "strike" || kind === "attack" || (kind === "rules" && currentScene()?.rules?.check_cancellable);
+  return roomDice.offer({ kind, title, hint, kicker: own ? "Senin hamlen" : "DM zar istedi", run: entry.run, opener: document.activeElement,
     parts: kind === "rules" ? currentScene()?.rules?.check_parts : null }).finally(renderFoe);
 }
 
@@ -1549,6 +1558,8 @@ setTimeout(pollRoom, 800);
   const nav = byId("cap-nav");
   if (!nav) return;
   const drawer = byId("drawer-toggle");
+  const drawerBody = byId("hud-drawer");
+  drawer.addEventListener("change", () => drawerBody.classList.remove("is-lone"));
   for (const button of nav.querySelectorAll("[data-panel]")) {
     button.addEventListener("click", () => {
       const panel = byId(button.dataset.panel);
@@ -1561,7 +1572,11 @@ setTimeout(pollRoom, 800);
       const more = panel.closest("#more-panels");
       if (more) more.open = true;
       panel.open = true;
-      panel.scrollIntoView({ block: "start", behavior: "smooth" });
+      // Üst çubuktan gelen oyuncu yalnız istediği bölümü görür; "Paneller" hepsini listeler.
+      drawerBody.classList.add("is-lone");
+      for (const node of drawerBody.querySelectorAll(".is-wanted")) node.classList.remove("is-wanted");
+      for (const node of [panel, more]) node?.classList.add("is-wanted");
+      drawerBody.scrollTop = 0;
       const summary = panel.querySelector(":scope > summary");
       if (summary) summary.focus({ preventScroll: true });
     });

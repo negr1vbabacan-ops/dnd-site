@@ -206,7 +206,7 @@
     let fontFamily = "Georgia, serif";
 
     const size = () => die.getBoundingClientRect().width || 120;
-    const center = () => ({ x: win.innerWidth / 2, y: win.innerHeight * .5 });
+    const center = () => ({ x: win.innerWidth / 2, y: win.innerHeight * .46 });
     const bounds = () => {
       const half = size() / 2 + 10;
       return { minX: half, maxX: win.innerWidth - half, minY: half + 60, maxY: win.innerHeight - half - 40 };
@@ -265,7 +265,18 @@
       const pulse = landedAt ? 1 + Math.max(0, 1 - (now - landedAt) / 520) * .14 * Math.cos((now - landedAt) / 70) : 1;
       const R = radius * .98 * pulse;
       const P = projector(body.x, body.y - body.h, R);
-      const lightDir = vunit([-.45, .65, .62]);
+      const lightDir = vunit([-.5, .66, .56]);
+      const gloss = vunit([-.28, .42, .86]);
+      const stone = (level, shine) => {
+        const mix = Math.min(1, level), hot = Math.min(1, shine * .75);
+        const color = [[20, 104, 255], [15, 74, 214], [14, 56, 160]].map(([dark, light, spark]) => Math.round((dark + (light - dark) * mix) * (1 - hot) + spark * hot));
+        return { level: mix + hot, color: "rgb(" + color.join() + ")" };
+      };
+      // Arkadan vuran köz ışığı zarı zeminden ayırır.
+      const halo = ctx.createRadialGradient(body.x, body.y - body.h, radius * .5, body.x, body.y - body.h, radius * 1.75);
+      halo.addColorStop(0, "rgba(232,116,58,.3)"); halo.addColorStop(1, "rgba(232,116,58,0)");
+      ctx.fillStyle = halo;
+      ctx.beginPath(); ctx.arc(body.x, body.y - body.h, radius * 1.75, 0, Math.PI * 2); ctx.fill();
       const drawn = [];
       for (const face of DIE.faces) {
         const n = qrotate(body.q, face.n);
@@ -277,16 +288,21 @@
       if (landedAt) { ctx.shadowColor = "rgba(232,116,58,.55)"; ctx.shadowBlur = 28 * dpr; }
       for (const { face, n } of drawn) {
         const pts = face.idx.map(i => P(qrotate(body.q, DIE.verts[i])));
-        const lit = .2 + .8 * Math.max(0, vdot(n, lightDir));
-        const spec = Math.pow(Math.max(0, vdot(n, vunit([-.2, .5, 1]))), 14) * .35;
-        const mix = Math.min(1, lit + spec);
-        const col = [58 + (238 - 58) * mix, 38 + (202 - 38) * mix, 18 + (122 - 18) * mix].map(Math.round);
+        // Koyu taş: yüz ışığa göre açılır, köşeden köşeye geçiş cilalı bir eğim verir.
+        const corners = face.idx.map(i => qrotate(body.q, vunit(DIE.verts[i])));
+        const glow = corners.map(v => stone(.55 * Math.max(0, vdot(n, lightDir)) + .45 * Math.max(0, vdot(v, lightDir)), Math.pow(Math.max(0, vdot(v, gloss)), 9)));
+        const order = [0, 1, 2].sort((a, b) => glow[a].level - glow[b].level);
+        const fill = ctx.createLinearGradient(...pts[order[0]], ...pts[order[2]]);
+        fill.addColorStop(0, glow[order[0]].color); fill.addColorStop(1, glow[order[2]].color);
         ctx.beginPath();
         ctx.moveTo(pts[0][0], pts[0][1]); ctx.lineTo(pts[1][0], pts[1][1]); ctx.lineTo(pts[2][0], pts[2][1]); ctx.closePath();
-        ctx.fillStyle = "rgb(" + col[0] + "," + col[1] + "," + col[2] + ")";
+        ctx.fillStyle = fill;
         ctx.fill();
         ctx.shadowColor = "transparent"; ctx.shadowBlur = 0;
-        ctx.strokeStyle = "rgba(34,22,8,.92)"; ctx.lineWidth = Math.max(1.2, R / 55);
+        // Kenar: önce koyu oluk, üstüne ince altın kakma; ışığa bakan yüzde daha parlak.
+        ctx.strokeStyle = "rgba(6,4,3,.95)"; ctx.lineWidth = Math.max(2.4, R / 22);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(226,178,98," + (.3 + .6 * Math.max(0, vdot(n, lightDir))).toFixed(2) + ")"; ctx.lineWidth = Math.max(1, R / 75);
         ctx.stroke();
         // Yüz numarası: yüzün kendi düzleminde, perspektifle birlikte eğilir.
         const c = qrotate(body.q, face.c);
@@ -301,15 +317,16 @@
         const text = face === DIE.target && label != null ? label : String(face.value);
         ctx.font = "700 " + (text.length > 1 ? 1.05 : 1.3) + "px " + fontFamily;
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillStyle = "rgba(28,18,8," + (.35 + .6 * n[2]).toFixed(2) + ")";
-        ctx.strokeStyle = "rgba(255,226,160," + (.25 * n[2]).toFixed(2) + ")"; ctx.lineWidth = .03;
+        const ink = "rgba(246,208,136," + (.3 + .7 * n[2]).toFixed(2) + ")";
+        ctx.fillStyle = ink;
+        ctx.strokeStyle = "rgba(8,5,3,.9)"; ctx.lineWidth = .1;
         ctx.strokeText(text, 0, .12); ctx.fillText(text, 0, .12);
         ctx.restore();
         if (face.value === 6 || face.value === 9) {
           // 6 ile 9 karışmasın: alt çizgi.
           ctx.save();
           ctx.setTransform(dpr * (pr[0] - o[0]), dpr * (pr[1] - o[1]), dpr * (pd[0] - o[0]), dpr * (pd[1] - o[1]), dpr * o[0], dpr * o[1]);
-          ctx.fillStyle = "rgba(28,18,8," + (.35 + .6 * n[2]).toFixed(2) + ")";
+          ctx.fillStyle = ink;
           ctx.fillRect(-.22, .62, .44, .07);
           ctx.restore();
         }
@@ -626,12 +643,14 @@
 
     /* kind: "attack" | "adventure" | "rules". run: asıl isteği yapan ve cevabı döndüren
        işlev (hata olursa null). Döndürdüğü söz, pencere kapanınca çözülür. */
-    function offer({ kind, title: heading, hint: sub, run, opener: from, parts }) {
+    function offer({ kind, title: heading, hint: sub, kicker, run, opener: from, parts }) {
       if (phase !== "closed") return Promise.resolve(null);
       return new Promise(resolve => {
         session = { kind, run, parts, done: () => resolve(session === null ? true : true), cancelled: false };
         opener = from || doc.activeElement;
         title.textContent = heading || "DM bir zar istiyor";
+        const above = doc.getElementById?.("dice-kicker");
+        if (above) above.textContent = kicker || "DM zar istedi";
         hint.textContent = sub || (reduced() ? "Zarı atmak için düğmeye bas." : "Zarı sürükleyip fırlat.");
         result.hidden = true;
         result.dataset.tone = "";

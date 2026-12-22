@@ -649,8 +649,7 @@ def sc_stall(ctx):
     def end_turn(page):
         page.evaluate(panel)
         page.wait_for_selector("#rules-action", state="visible", timeout=10000)
-        page.select_option("#rules-action [name=action]", "end")
-        page.click("#rules-action button[type=submit]")
+        page.click("#turn-actions [data-action=end]")
         page.wait_for_selector("#rules-action", state="hidden", timeout=10000)
 
     try:
@@ -815,8 +814,7 @@ def end_turn(page):
     seen = page.evaluate("fetch('/api/state').then(r => r.json()).then(s => s.scenes[0].rules.round)")
     page.evaluate(OPEN_RULES)
     page.wait_for_selector("#rules-action", state="visible", timeout=8000)
-    page.select_option("#rules-action [name=action]", "end")
-    page.click("#rules-action button[type=submit]")
+    page.click("#turn-actions [data-action=end]")
     page.wait_for_function(
         "([round]) => fetch('/api/state').then(r => r.json()).then(s => { const x = s.scenes[0].rules;"
         " return !x.combat || x.turn !== s.player || x.round > round; })",

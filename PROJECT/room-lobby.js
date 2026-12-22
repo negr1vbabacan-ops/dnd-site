@@ -48,7 +48,7 @@
     if (!seat?.taken) return [];
     const items = [];
     if (seat.has_sheet === false) items.push({step: "kimlik", text: "Karakter kâğıdı (ad, halk, class, puanlar)"});
-    if (!mine?.character?.story) items.push({step: "hikaye", text: "Hikâyen (isteğe bağlı ama DM için çok değerli)", soft: true});
+    if (!mine?.character?.story) items.push({step: "hikaye", text: "Hikâyen · DM bunu sahnelere taşır", soft: true});
     if (!seat.has_hook) items.push({step: "bag", text: "Hook · neden buradasın"});
     if (!seat.has_secret) items.push({step: "bag", text: "Secret · sakladığın gerçek"});
     return items;
@@ -282,10 +282,10 @@
       const items = todo(you, lobby.mine);
       byId("lobby-todo").replaceChildren(...items.map(item => {
         const row = doc.createElement("li");
-        row.className = item.soft ? "soft" : "";
+        row.className = item.step === "kimlik" ? "" : "soft";
         const go = doc.createElement("button");
         go.type = "button";
-        go.textContent = "Tamamla";
+        go.textContent = item.step === "kimlik" ? "Oluştur" : "Yaz";
         go.addEventListener("click", () => openCreator(item.step));
         const text = doc.createElement("span");
         text.textContent = item.text;
@@ -293,6 +293,8 @@
         return row;
       }));
       byId("open-creator").textContent = you?.has_sheet ? "Karakterini düzenle" : "Karakterini oluştur";
+      // Ekranda tek altın düğme: önce karakter, karakter varsa masayı açmak.
+      byId("open-creator").classList?.toggle("button-primary", you?.has_sheet === false);
 
       const zero = lobby.session_zero;
       if (zero?.first_line) byId("lobby-first-line").textContent = zero.first_line;
@@ -343,7 +345,9 @@
       start.hidden = !host;
       start.disabled = !lobby.can_start;
       byId("lobby-blocker").textContent = host
-        ? (lobby.start_blocker || "Herkes hazır. Masayı açabilirsin.")
+        ? (lobby.start_blocker || (lobby.seats.some(seat => seat.taken && !(seat.has_hook && seat.has_secret))
+          ? "Herkes hazır dedi. Yazılmamış hook ve secret masayı açmana engel değil."
+          : "Herkes hazır. Masayı açabilirsin."))
         : "Masayı Öncü açacak.";
 
       drawBonds(lobby, state);

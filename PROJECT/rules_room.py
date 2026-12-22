@@ -1330,6 +1330,7 @@ class RulesRoom:
                 "combat": bool(fight and not fight["ended"]),
                 "turn": self._current(fight) if fight and not fight["ended"] else None,
                 "round": fight["round"] if fight else None,
+                "order": list(fight["order"]) if fight and not fight["ended"] else [],
                 "foe": foe_id(fight) if fight else None,
                 "foe_name": foe_stats(scene, foe_id(fight))["name"] if fight else None,
                 "foe_health": self._foe_health(db, scene, fight),
