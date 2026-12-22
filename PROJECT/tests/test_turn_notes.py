@@ -415,3 +415,40 @@ def test_the_stranded_person_gives_a_name_when_asked():
         adventure=StoryState(),
     )
     assert "Edda" in decision.narration and len(seen) == 2
+
+
+def test_the_engine_says_whose_blow_landed():
+    from turn_notes import strike_verdict
+
+    hit = "Hamle isabet etti. Kaçak avcı Öncü karakterine hamle yaptı. Darbe ıskaladı."
+    miss = "Hamle ıskaladı. Kaçak avcı Öncü karakterine hamle yaptı. Darbe isabet etti."
+    assert "DEĞDİ" in strike_verdict(hit) and "BOŞA" in strike_verdict(miss)
+    assert "DEĞDİ" in strike_verdict("Haydut yere düştü. Karşılaşma bitti.")
+    assert strike_verdict("Yolcu güvende.") == ""
+
+
+def test_a_purchase_is_told_even_when_the_dm_is_silent(tmp_path):
+    from ollama_dm import ProviderUnavailable
+
+    def chat(_):
+        if chat.busy:
+            raise ProviderUnavailable("yoğun", status=503, attempts=1)
+        reply = {"narration": 'Baldomar kutuyu uzatıyor. "Kav kutusu iki mark."', "intent": "npc_speech"}
+        return {
+            "message": {
+                "content": json.dumps(
+                    {**reply, "target_id": "worker_peddler", "allow_attack": False}, ensure_ascii=False
+                )
+            }
+        }
+
+    chat.busy = False
+    store = GameStore(tmp_path / "g.sqlite", roll_d20=lambda: 2)
+    app = create_app(store, {"onur": "a", "guest": "b"}, decide=make_dm("x", chat), adventure=True)
+    client = TestClient(app, base_url="http://localhost")
+    client.post("/api/join", json={"code": "a"}).raise_for_status()
+    table = "/api/scenes/alley/table"
+    client.post(table, json={"request_key": "1", "text": "Baldomar, elinde ne var?"}).raise_for_status()
+    chat.busy = True
+    answer = client.post(table, json={"request_key": "2", "text": "Tamam, alıyorum."})
+    assert answer.status_code == 503 and "artık sende" in answer.json()["detail"]

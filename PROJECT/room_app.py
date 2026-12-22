@@ -1844,6 +1844,8 @@ def create_app(
                         "Anlatım sağlayıcısı şu an yoğun (geçici hata). Hamlen kayıtlı; "
                         "birkaç saniye içinde otomatik olarak yeniden denenecek."
                     )
+                    if roll_note:  # alışveriş gibi motorun bitirdiği iş, DM sussa da oyuncuya söylenir
+                        detail = f"{roll_note} {detail}"
                     if managed:
                         detail += " İstersen Yerel hamleler ile devam edebilirsin."
                     raise HTTPException(
@@ -1851,6 +1853,8 @@ def create_app(
                     ) from None
                 except ModelUnavailable:
                     detail = "DM henüz yanıt veremedi. Hamlen bekliyor. Aynı hamleyi yeniden gönderebilirsin."
+                    if roll_note:  # alışveriş gibi motorun bitirdiği iş, DM sussa da oyuncuya söylenir
+                        detail = f"{roll_note} {detail}"
                     if managed:
                         detail += " İstersen Yerel hamleler ile devam edebilirsin."
                     raise HTTPException(503, detail) from None
@@ -2295,10 +2299,13 @@ def create_app(
         }
         said = f"{name} kontrolümün sonucu."
         if not narrate_result(scene_id, scene, player, request_key, said, check, resolved_check=resolved):
+            # Model yoksa sonuç yine sahne diliyle söylenir; yanlış inanış doğrusuyla aynı kalıptadır, ele vermez.
+            plain = "İstediğin gibi oluyor." if resolved["success"] else "Olmuyor; bu kez eline bir şey geçmiyor."
+            told = learned.get("gercek") or learned.get("inanc") or plain
             with turn_lock:
-                store.post_table_message(
-                    scene, "dm", "internal-rules:narrate:" + player + ":" + request_key, result["text"]
-                )
+                store.post_table_message(scene, "dm", "internal-rules:narrate:" + player + ":" + request_key, told)
+                if not resolved["success"]:
+                    store.goods.believe(scene, player, check, told)
             notify_ws({"type": "refresh", "scene_id": scene_id})
 
     def narrate_later(background, scene_id, scene, player, request_key, told, foe=None):

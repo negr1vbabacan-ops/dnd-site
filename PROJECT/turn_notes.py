@@ -127,6 +127,16 @@ def one_breath(text: str) -> str:
     return re.sub(r"([^\"“”.,;:!?…]{12,})[.,;:!?…]+ \1(?=[\"”.,;!?…])", r"\1", text, flags=re.IGNORECASE)
 
 
+def strike_verdict(told: str) -> str:
+    """Motor kaydındaki ilk sonuç oyuncunun vuruşudur; model isabeti ıska gibi anlatıyordu."""
+    first = words(told).split(" hamle yapti")[0]
+    if "hamle isabet etti" in first or "yere dustu" in first:
+        return " Oyuncunun vuruşu HEDEFE DEĞDİ: ilk cümlede darbenin rakipte bıraktığı iz görülsün."
+    if "hamle iskaladi" in first:
+        return " Oyuncunun vuruşu BOŞA GİTTİ: ilk cümlede rakibin nasıl kurtulduğu görülsün."
+    return ""
+
+
 _STRIKE = re.compile(r"\b(?:vur|saldir|tekmele|yumrukla|bicakla|sapla)\w*(?:yorum|yoruz|yom)\b")
 
 

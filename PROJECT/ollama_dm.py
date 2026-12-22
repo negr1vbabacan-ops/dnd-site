@@ -92,6 +92,7 @@ from turn_notes import (
     spoken_lines,
     stranded_for,
     stranded_note,
+    strike_verdict,
     strikes_the_fallen,
     visible_people,
     worn_quote,
@@ -819,12 +820,14 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             context["action_scope"] = (
                 "resolved_action sunucunun kesinleştirdiği sonuçtur; saldırı sonucunu anlatmama kuralı bu turda geçmez. "
                 "İlk cümle oyuncunun kendi hamlesinin nasıl bittiği olsun: tuttuysa neyi başardı, tutmadıysa eli, ayağı "
-                "ya da eşyası neye takıldı. Hamleyle ilgisi olmayan kişiyi anlatma. Olanları aynı sırayla, iki ya da üç kısa cümlede sahneye çevir: hamle ne yaptı, karşılığında ne oldu, "
+                "ya da eşyası neye takıldı. Hamleyle ilgisi olmayan kişiyi anlatma. "
+                "Olanları aynı sırayla, iki ya da üç kısa cümlede sahneye çevir: hamle ne yaptı, karşılığında ne oldu, "
                 "şimdi tehlike nerede. İsabeti, ıskayı, yarayı ve kimin ayakta olduğunu değiştirme; kayıtta olmayan "
                 "darbe, ölüm veya kaçış ekleme. Kayıttaki cümleyi aynen yineleme; oyuncunun son hamle sözündeki silahı "
                 "ve tarzı kullan. Kişiler konuşabilir. Sayı, zar, tur veya kural sözü yazma. Oyuncuya ne yapacağını sorma. "
                 "allow_attack=false, adventure_move=none, check_skill=none."
             )
+            context["action_scope"] += strike_verdict(turn.resolved_action)
             if turn.adventure is not None and turn.closing:
                 who = f"{person['who']} ({person['look']}) "
                 freed = turn.adventure.ending == "rescued"
