@@ -5,6 +5,7 @@ import re
 from collections import Counter
 from contextvars import ContextVar
 from dataclasses import asdict, replace
+from difflib import get_close_matches
 from functools import cache
 from pathlib import Path
 from urllib.error import URLError
@@ -55,6 +56,7 @@ from player_intent import (
     INTENTS,
     declared_echoes,
     entity_mentions,
+    meaningless,
     narration_oversteps,
     resolve,
     unnamed_addressee,
@@ -240,6 +242,15 @@ def world_facts(text: str, limit: int = 3) -> list[dict]:
     return facts[:limit]
 
 
+def strip_record_ids(text: str, ids) -> str:
+    """Modelin cümle sonuna eklediği kişi kimliğini ("guard_selma") atar. Yalnız sahnedeki kimlikler:
+    başka alan adları (``player_action`` gibi) sızıntı denetimine takılmalı, burada gizlenmemeli."""
+    names = "|".join(re.escape(entity_id) for entity_id in ids)
+    if not names:
+        return text.strip()
+    return re.sub(rf"\s*[,;:(\[]?\s*\b(?:{names})\b\s*[)\]]?", "", text).strip()
+
+
 PLACE_QUESTION = re.compile(
     r"\b(?:nere\w*|bura\w*|bolge\w*|cevre\w*|(?:hangi|bu|su an\w*)\s+(?:sehir\w*|sehr\w*|kent\w*|kasaba\w*|koy\w*|"
     r"yer\w*|diyar\w*|ulke\w*)|karakterim\w*(?:\s+\w+){0,6}\s+(?:bil\w*|tani\w*|hatirl\w*))\b"
@@ -265,6 +276,42 @@ def place_facts(scene) -> list[dict]:
         and (e["name"] == here["bolge"] or re.search(rf"\b{re.escape(words(e['name']))}\b", said))
     ]
     return [here, *({"ad": e["name"], "bolge": e["region"], "ozet": e["summary"][:260]} for e in near[:2])]
+
+
+#: Ad gibi görünen ama sıradan Türkçe olan sözcükler yanlış ada çekilmesin diye benzerlik eşiği yüksek.
+NAME_CUTOFF = 0.75
+NOT_NAMES = {"selam", "darisi"}
+
+
+def misheard_names(text: str, entities=()) -> dict[str, str]:
+    """Konuşma tanıma / yazım hatası gibi duran adlar: {"Korvat": "Korvath"}. Yalnız DM'e ipucudur,
+    saldırı hedefini ya da muhatabı değiştirmez."""
+    world_facts("")
+    entries = (_WORLD.get("pack") or {}).get("entries", ())
+    labels = [e["name"] for e in entries if e["reveal"] == "public"] + [e.name for e in entities]
+    known = {words(label): label for label in labels if " " not in label.strip() and len(words(label)) > 4}
+    found = {}
+    for raw in re.findall(r"[^\W\d_]+", text)[:40]:
+        token = words(raw)
+        # Yalnız büyük harfli sözcük: "darısı", "kervan" gibi sıradan sözler ada çekilmez.
+        if (
+            len(token) < 4
+            or token in NOT_NAMES
+            or not raw[0].isupper()
+            or any(token.startswith(name) for name in known)
+        ):
+            continue
+        close = get_close_matches(token, known, n=1, cutoff=NAME_CUTOFF)
+        if close:
+            found[raw] = known[close[0]]
+    return found
+
+
+#: Modelin kendi kurduğu "seni anlamadım" cevabı. Söz anlamlıysa bir kez daha sorulur.
+ASKS_BACK = re.compile(
+    r"\b(?:neyi? kastet\w*|ne demek iste\w*|tam (?:olarak )?anla(?:ya)?madim|seni anla(?:ya)?madim|netles(?:tir\w*|medi)|"
+    r"(?:tekrar|daha acik) (?:eder|soyler|anlatir) mi\w*|yanlis anlama\w*)\b"
+)
 
 
 RECAP = re.compile(
@@ -408,7 +455,8 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "intent=out_of_character, target_id=null, allow_attack=false, adventure_move=none. "
                 "O durumda NPC rolüne girme. DM olarak kısa yanıt ver, gerekirse son sahneyi sadeleştir. "
                 "Açık NPC hitabı varsa oyun içi okumaya öncelik ver. "
-                "Argo, yarım söz ve düzeltmeyi son anlamlı cümleye bağla. Belirsizse kısa soru sor. "
+                "Argo, yarım söz ve düzeltmeyi son anlamlı cümleye bağla. Küçük yazım ve işitme hatalarını bağlamdan düzelt, "
+                "en olası anlamı seçip ona göre cevap ver; oyuncuya ne kastettiğini sorma. "
                 "Oyuncunun söylemediği hiçbir eylemi tamamlanmış anlatma."
             ),
             "direct_attack_available": direct_attack,
@@ -432,20 +480,27 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         if unnamed:
             context["unnamed_addressee_scope"] = (
                 "Oyuncu adını söylemediği birine sesleniyor; bu oyun içi konuşmadır, kim olduğunu sorma. Tarife uyan ve "
-                "sahnede ayakta olan bir kişi varsa o cevap versin. Yoksa oradan geçen sıradan, adsız biri cevap versin: "
+                "entities kaydındaki location değerine göre gerçekten yakında, ayakta olan bir kişi varsa o cevap versin; "
+                "uzaktaki kişiyi yanına getirme. Yoksa oradan geçen sıradan, adsız biri cevap versin: "
                 "ona özel ad verme, görünüşünü birkaç sözcükle an. Cevap çift tırnak içinde tek kısa, düz cümle olsun; "
                 "sır, görev veya kesin tanıklık uydurmasın, bilmiyorsa bilmediğini söylesin. target_id=null."
             )
-        place = place_facts(turn.scene) if PLACE_QUESTION.search(words(turn.action)) else []
+        misheard = misheard_names(turn.action, entities)
+        if misheard:
+            context["olasi_dogru_adlar"] = misheard
+        # "Neredeyim" bozuk duyulmuş olabilir; soruda yer kaydı her zaman DM'in elinde olsun.
+        asks_place = bool(PLACE_QUESTION.search(words(turn.action)))
+        place = place_facts(turn.scene) if asks_place or intent.kind in {"question", "open"} else []
         if place:
-            context["bulunulan_yer"] = place
+            context["bulunulan_yer"], context["yakin_yerler"] = place[0], place[1:]
             context["yer_kapsami"] = (
-                "İlk kayıt oyuncuların şu an bulunduğu yer, ötekiler bölgesi ve yakını. Nerede olunduğu ya da "
+                "Oyuncular bulunulan_yer kaydındaki yerdedir; yakin_yerler onların bulunduğu yer değildir, "
+                "özelliklerini burası gibi anlatma. Nerede olunduğu ya da "
                 "karakterin burası hakkında ne bildiği soruluyorsa DM sesiyle, bu kayıtlardan kısa ve doğrudan "
                 "cevapla; karakterin geçmişi (player_character) ilgiliyse kat. Kayıtta olmayanı uydurma. "
-                "Bu oyun içi sorudur: intent=question, target_id=null."
+                "Bu oyun içi sorudur: intent=question, target_id=null. Söz yerle ilgili değilse bu kaydı anma."
             )
-        known = world_facts(turn.action)
+        known = world_facts(" ".join((turn.action, *misheard.values())))
         if known:
             context["bilinen_dunya_bilgisi"] = known
             context["dunya_kapsami"] = (
@@ -477,8 +532,9 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "İlk cümlede önceki repliğe doğrudan karşılık ver. Günlük Türkçe, argo ve yarım ifadeyi "
                 "son alışverişe bağla. Oyuncu kendini düzeltirse vazgeçtiği kısmı at. "
                 "Önceki muhatap yalnız bir ipucudur. Oyuncu arada DM'ye dönmüş olabilir. "
-                "Alternatifler yalnız işitme ipucudur. Muhatap veya eylem hâlâ belirsizse, uncertain seç, "
-                "mekanik alanları boş bırak ve yalnız bir kısa açıklama sorusu sor."
+                "Alternatifler yalnız işitme ipucudur. Yanlış duyulmuş sözcüğü sessizce düzeltip en olası anlama cevap ver. "
+                "Muhatap belirsizse anlatıcı olarak cevapla. Yalnız söz boş ya da tümüyle anlamsızsa uncertain seç, "
+                "mekanik alanları boş bırak ve bir kısa açıklama sorusu sor."
             )
         if turn.earlier_dialogue:
             context["earlier_in_scene_dialogue"] = turn.earlier_dialogue
@@ -696,7 +752,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         )
         try:
             output = json.loads(answer["message"]["content"])
-            text = output["narration"].strip()
+            text = strip_record_ids(output["narration"], [entity.id for entity in entities])
             allow = output["allow_attack"]
             model_intent = output["intent"]
             if model_intent not in INTENTS:
@@ -815,8 +871,11 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 raise _Retry(note) from error
             if recap:
                 return Decision(recap[-1])  # özet üretilemedi: "anlamadım" yerine son bilgiyi yinele
-            if turn.spoken and not intent.attack and (intent.kind == "question" or unnamed) and not private:
-                scene = scene_answer(turn, entities, closed_npcs, unnamed=unnamed)
+            unclear = meaningless(turn.action, intent) or intent.kind == "correction"
+            asked = intent.kind == "question" or unnamed
+            typed_ok = asked and not INJECTION_HINT.search(turn.action)
+            if not private and not intent.attack and not unclear and (typed_ok or turn.spoken):
+                scene = scene_answer(turn, entities, closed_npcs, unnamed=unnamed, asked=asked, place=asks_place)
                 if scene:
                     return Decision(scene)
             if turn.spoken and not intent.attack and intent.kind != "npc_speech":
@@ -832,6 +891,17 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             raise _Retry(
                 "Önceki yanıt son cevapla aynı kalıptaydı. Aynı açılışı, ortam betimini ve cümle yapısını "
                 "kullanma; NPC'nin somut yeni tepkisiyle başla."
+            )
+        if (
+            retry is None
+            and ASKS_BACK.search(words(QUOTE.sub(" ", text)))
+            and not meaningless(turn.action, intent)
+            and intent.kind != "correction"
+        ):
+            dm_audit.emit({"stage": "asks_back", "kinds": ["clarification"]})
+            raise _Retry(
+                "Önceki yanıtta oyuncuya ne kastettiğini sordun. Söz anlaşılır: küçük hataları düzelt, en olası "
+                "anlamı seç ve sahne, yer ve karakter bilgisiyle doğrudan cevap ver."
             )
         if retry is None and npc_asked and not QUOTE.search(text):
             # Soruya yalnız jest geldi. Bir kez daha sorulur; ikinci yanıt da sözsüzse NPC susmuş sayılır.
@@ -931,22 +1001,28 @@ def valid_prefix(text: str, *, uncommitted=False, echoes=frozenset()) -> str:
     return " ".join(kept)
 
 
-def scene_answer(turn, entities, closed=(), *, unnamed=False) -> str | None:
-    """Model iki kez geçersiz yanıt verdiyse soruya kayıttan cevap: çevrede kim var. Az önce söylendiyse None."""
+def scene_answer(turn, entities, closed=(), *, unnamed=False, asked=True, place=False) -> str | None:
+    """Model iki kez geçersiz yanıt verdiyse kayıttan cevap: çevrede kim var, neresi. Az önce söylenen atlanır."""
     away = set(turn.fallen_npcs) | set(closed)
     names = [
         entity.name
         for entity in entities
         if entity.id.startswith(("guard_", "companion_", "rescuer_", "worker_")) and entity.id not in away
     ]
-    if not names:
-        return None
-    crowd = f"{', '.join(names[:-1])} ve {names[-1]}" if len(names) > 1 else names[0]
-    text = f"Yakınında {crowd} var."
-    text += " Seslendiğin kişi omuz silkip işine dönüyor." if unnamed else " Başka birinin geldiği görülmüyor."
-    if any(words(text) == words(line) for speaker, line in turn.recent_dialogue[-6:] if speaker == "dm"):
-        return None
-    return text
+    options = []
+    if names:
+        crowd = f"{', '.join(names[:-1])} ve {names[-1]}" if len(names) > 1 else names[0]
+        if unnamed:
+            options.append(f"Yakınında {crowd} var. Seslendiğin kişi omuz silkip işine dönüyor.")
+        elif asked:
+            options.append(f"Yakınında {crowd} var. Başka birinin geldiği görülmüyor.")
+        else:
+            options.append(f"{crowd} dönüp sana bakıyor. Kimse seni durdurmaya kalkmıyor.")
+    here = place_facts(turn.scene.scene_id)[:1]
+    if asked and here:
+        options.insert(0 if place else len(options), f"Burası {here[0]['ad']}. {here[0]['ozet']}")
+    said = {words(line) for speaker, line in turn.recent_dialogue[-6:] if speaker == "dm"}
+    return next((text for text in options if words(text) not in said), None)
 
 
 def clarification(turn) -> str:

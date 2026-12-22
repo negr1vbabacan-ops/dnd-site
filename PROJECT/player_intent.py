@@ -79,6 +79,15 @@ BLOW = re.compile(
 DECLARED = re.compile(r"\b\w+(?:yorum|yoruz|yom|yoz)\b")
 CORRECTION = re.compile(r"\b(?:vazgectim|hayir demek istedigim|duzeltiyorum|saldirmiyorum|vurmuyorum)\b")
 QUESTION = re.compile(r"\b(?:mi|mu|nasil|nedir|nerede|kim|neden|ne olur|mumkun|duyarlar|duyulur)\b")
+#: Bilgi sorusu: "neredeyim", "ne görüyorum", "o kimdir". Konuşma tanıma soru işaretini çoğu kez
+#: yazmaz ve "-yorum" bunları eylem gibi gösterir; yine de sorudur.
+INFO_QUESTION = re.compile(
+    r"\b(?:nere?de(?:y(?:im|iz|di\w*)|sin\w*)?|neresi\w*|kimdir|kimler\w*|kim(?:in)? (?:bu|o|su|var)|(?:bu|o|su) kim|nedir|"
+    r"ne(?:ler)?(?: \w+){0,3} (?:goru|duyu|bili|hatirli|seziyo|taniyo|hissedi)\w*(?:yorum|yoruz|yor)|"
+    r"ne(?:ler)? (?:var|oldu|oluyor|olmus)|hangi (?:\w+ )?\w+(?:deyim|dayim|teyim|tayim|deyiz|dayiz|teyiz|tayiz))\b"
+)
+#: Bozuk yazılmış ya da yanlış duyulmuş soru sözcüğü: "neredeym", "nerdeyiz", "kimdr".
+MISSPELT_QUESTION = re.compile(r"\b(?:ner[ed]\w*|ki?mdi?r|nedi?r)\b")
 NPC_SPEECH = re.compile(r"\b(?:soyluyorum|diyorum|sesleniyorum|seslenip|emrediyorum|itiraz ediyorum|soruyorum)\b")
 PLAYER_VERB = re.compile(r"\b\w+(?:yorsun(?:uz)?|acaksin(?:iz)?|eceksin(?:iz)?)\b")
 PLAYER_PAST = re.compile(r"\b(?:cek|don|vur|soyle|inan|karar ver|harca|kork|saldir|kalk|yuru)(?:[dt][iu])n(?:[iu]z)?\b")
@@ -165,7 +174,8 @@ def resolve(raw: str, entities: tuple[Entity, ...]) -> Intent:
     if (
         "?" in raw
         or re.search(r"\b(?:mi|mu)(?:yum|sun|yuz|sunuz)?$", phrase)
-        or (not declared and QUESTION.search(phrase))
+        or (not declared and (QUESTION.search(phrase) or MISSPELT_QUESTION.search(phrase)))
+        or (not is_attack and INFO_QUESTION.search(phrase))
     ):
         return Intent("question", first)
     if re.search(r"\b(?:belki|oneriyorum)\b", phrase) or re.search(r"\b(?:calmaliyiz|yapmaliyiz|girmeliyiz)\b", phrase):
@@ -203,6 +213,20 @@ def declared_echoes(raw: str) -> frozenset[str]:
         for match in DECLARED.finditer(words(raw))
         for end in ("sun", "sunuz")
     )
+
+
+#: Tek başına anlam taşımayan dolgu sözler; yalnız bunlardan oluşan söz gerçekten anlaşılmamıştır.
+FILLER = frozenset("sey ee eee ii hmm hm yani iste ya ha he ah oh of off aa sonra ama ve bi bir de da".split())
+
+
+def meaningless(raw: str, intent: Intent) -> bool:
+    """Açıklama istemeyi hak eden tek durum: boş, yalnız dolgu, yarım kalmış ya da tek başına anlamsız söz."""
+    tokens = [token for token in words(raw).split() if token not in FILLER and len(token) > 1]
+    if not tokens:
+        return True
+    if intent.kind == "question":
+        return False
+    return raw.rstrip().endswith(("...", "…")) or (len(tokens) == 1 and intent.kind == "open")
 
 
 def recent_target(lines, entities) -> str | None:

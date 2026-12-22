@@ -7,7 +7,7 @@ import ollama_dm
 import pytest
 from d20_odds import AttackOdds
 from dm_turn import TurnContext
-from player_intent import scene_entities, unnamed_addressee
+from player_intent import resolve, scene_entities, unnamed_addressee
 from reflex import words
 
 from game_store import Scene
@@ -37,7 +37,7 @@ def play(action, *replies, spoken=True, intent="question", target=None, **extra)
         action,
         False,
         AttackOdds(Fraction(1, 2), Fraction(1, 20)),
-        (),
+        extra.pop("recent_dialogue", ()),
         player="onur",
         spoken=spoken,
         **extra,
@@ -75,7 +75,7 @@ def test_ikinci_yanitin_gecerli_basi_kurtarilir():
 @pytest.mark.parametrize("line", PLAYTEST)
 def test_model_iki_kez_bozulsa_da_soruya_sahneden_cevap_gelir(line):
     decision, _ = play(line, {"narration": ""}, {"narration": ""})
-    assert "Selma" in decision.narration and decision.narration not in ollama_dm.CLARIFICATIONS
+    assert decision.narration.startswith(("Yakınında Selma", "Burası Karanlık Geçit"))
     fallen, _ = play(line, {"narration": ""}, {"narration": ""}, fallen_npcs=("guard_selma",))
     assert "Selma" not in fallen.narration
 
@@ -93,8 +93,8 @@ def test_adsiz_kisi_baglami_ve_sozlu_cevap():
 def test_yer_sorusu_kanon_kaydiyla_cevaplanir():
     for line in (CITY, KNOW):
         _, seen = play(line, "Karanlık Geçit'tesin; Korvath yarım gün ötede.")
-        names = [fact["ad"] for fact in seen[0]["bulunulan_yer"]]
-        assert names[0] == "Karanlık Geçit" and {"Korvath", "Veradan"} <= set(names)
+        assert seen[0]["bulunulan_yer"]["ad"] == "Karanlık Geçit"
+        assert {fact["ad"] for fact in seen[0]["yakin_yerler"]} == {"Korvath", "Veradan"}
     _, seen = play("Fenerimi söndürüyorum.", "Karanlık çöküyor, su sesi büyüyor.", intent="action")
     assert "bulunulan_yer" not in seen[0]
 
@@ -123,3 +123,81 @@ def test_sizinti_ve_dusmus_npc_hala_reddedilir():
 )
 def test_adsiz_muhatap(line, expected):
     assert unnamed_addressee(line, scene_entities("alley", False)) is expected
+
+
+# --- bilgi/lore soruları ve küçük ses ya da yazım hataları ---
+
+INFO = (
+    "neredeyim",
+    "neredeym",
+    "Nerdeyiz şu an",
+    "Bu şehir hakkında ne biliyorum",
+    "ne görüyorum",
+    "Selma kimdir",
+    "kimdr bu adam",
+    "Korvat nasıl bir yer",
+)
+
+
+@pytest.mark.parametrize("line", INFO)
+@pytest.mark.parametrize("spoken", [True, False])
+def test_bilgi_sorusu_yer_ve_karakter_bilgisiyle_modele_gider(line, spoken):
+    sheet = {"name": "Öncü", "background": "Muhafız"}
+    text = "Burası Karanlık Geçit; Korvath yarım gün ötede."
+    decision, seen = play(line, text, spoken=spoken, player_character=sheet)
+    assert decision.narration == text and len(seen) == 1
+    assert seen[0]["intent"] == "question" and seen[0]["player_character"] == sheet
+    assert seen[0]["bulunulan_yer"]["ad"] == "Karanlık Geçit"
+
+
+@pytest.mark.parametrize("line", INFO)
+@pytest.mark.parametrize("spoken", [True, False])
+def test_bilgi_sorusu_hicbir_kosulda_ne_kastettigini_sormaz(line, spoken):
+    decision, _ = play(line, {"narration": ""}, {"narration": ""}, spoken=spoken)
+    assert decision.narration not in ollama_dm.CLARIFICATIONS
+    said = (("onur", line), ("dm", decision.narration))
+    again, _ = play(line, {"narration": ""}, {"narration": ""}, spoken=spoken, recent_dialogue=said)
+    assert again.narration not in ollama_dm.CLARIFICATIONS and again.narration != decision.narration
+
+
+def test_yanlis_duyulan_ad_ipucu_olur_ama_hedef_degistirmez():
+    _, seen = play("Korvat nasıl bir yer?", "Çanlarıyla ünlü bir liman kenti.")
+    assert seen[0]["olasi_dogru_adlar"] == {"Korvat": "Korvath"}
+    assert seen[0]["bilinen_dunya_bilgisi"][0]["ad"] == "Korvath"
+    _, seen = play("Selna, su ne durumda?", 'Selma kapağa yaslanıyor. "Yükseliyor."')
+    assert seen[0]["olasi_dogru_adlar"] == {"Selna": "Selma"} and seen[0]["target_id"] is None
+    for plain in ("Selam millet", "Darısı başına", "Kervan geçiyor", "Haydi gidelim"):
+        assert ollama_dm.misheard_names(plain, scene_entities("alley", False)) == {}
+
+
+def test_model_ne_kastettigini_sorarsa_bir_kez_daha_sorulur():
+    good = "Kapağın altından su sızıyor, Selma omzuyla bastırıyor."
+    decision, seen = play("Kapağa bakıyorum", "Tam anlayamadım, ne demek istedin?", good, intent="action")
+    assert decision.narration == good and "küçük hataları düzelt" in seen[1]["retry_note"]
+    ask = "Ne demek istedin, onu anlayamadım?"
+    decision, seen = play("Şey...", ask, intent="uncertain")
+    assert decision.narration == ask and len(seen) == 1
+
+
+@pytest.mark.parametrize("line", ["Şey...", "ee", "hmm yani", "asdfgh"])
+def test_yalniz_anlamsiz_sozde_aciklama_istenir(line):
+    decision, _ = play(line, {"narration": ""}, {"narration": ""})
+    assert decision.narration in ollama_dm.CLARIFICATIONS
+
+
+def test_eylem_de_iki_bozuk_yanittan_sonra_sahnede_kalir():
+    decision, _ = play("Masanın üstüne çıkıp şarkı söylüyorum", {"narration": ""}, {"narration": ""}, intent="action")
+    assert decision.narration not in ollama_dm.CLARIFICATIONS and "Selma" in decision.narration
+
+
+@pytest.mark.parametrize("line", ["Selma'ya saldırıyorum", "Ne olursa olsun hayduda saldırıyorum"])
+def test_soru_kurallari_saldiriyi_yutmaz(line):
+    assert resolve(line, scene_entities("alley", False)).attack
+
+
+@pytest.mark.parametrize("tail", [", guard_selma", " (guard_selma)", " guard_selma"])
+def test_kayit_kimligi_oyuncu_metnine_sizmaz(tail):
+    # 22.12 canlı ölçümde gerçek model bu biçimde yanıt verdi.
+    text = 'Selma geri çekiliyor. "Aklını mı kaçırdın?"'
+    decision, _ = play("Selma, ne oldu?", text + tail, intent="npc_speech", target="guard_selma")
+    assert decision.narration == text

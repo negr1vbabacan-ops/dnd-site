@@ -38,6 +38,11 @@ PLAYTEST = (
     "Kalabalığa sesleniyorum, beni duyan var mı?",
     "Burada kimler var, bana yardım edecek biri çıkar mı?",
     "Kapağın arkasında ne var acaba, eğilip bakıyorum.",
+    "neredeym",
+    "Bu şehir hakkında ne biliyorum",
+    "Selma kimdir",
+    "Korvat nasıl bir yer",
+    "Selna, su ne durumda?",
     "Selma'ya saldırıyorum.",
 )
 

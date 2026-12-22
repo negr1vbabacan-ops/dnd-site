@@ -1,5 +1,15 @@
 # Değişiklik kaydı
 
+## 2026-12-22 · Her campaign dünyanın başka köşesinde açılır, kayıtlı dünyalar listelenir
+
+- **Altı açılış** (`PROJECT/WORLDS/vaelthar/OPENINGS.json`, `openings.py`): Karanlık Geçit (Veradan), Buz İskelesi (Skarvheim), Kök Kapısı (Caerwen), Kırık Mercek (Asterion), Yanan Rıhtım (Mirzahar), Kül Fırtınası (Drael). Her birinin giriş metni, üç NPC'si, rakibi, bond'ları, görseli ve sonuç metinleri ayrı; kural motoru ortak.
+- Yeni masa en az oynanan köşeyi alır, bir öncekinin aynısını almaz. Eski masalar Karanlık Geçit'te sürer (`local_room_worlds`, eklemeli göç).
+- **Kayıtlı dünyaların** (`worlds.py`, `POST /api/worlds`, `room-worlds.js`): ana menüde "3 kişilik oyun · Skarvheim toprakları" biçiminde kartlar; tıklayınca aynı koltuğa dönülür. Koltuk kodları HttpOnly cookie'de kalır, yanıtta yer almaz.
+- Masa **tek kişilik** açılabilir; ikinci koltuk sonradan katılacak arkadaş için boş durur.
+- DM prompt'u, ses kartları, konuşma tanıma adları ve dünya haberi açılışın kişilerini kullanır; `dm_audit` başka köşenin NPC'sini yakalar.
+- `VAELTHAR_OPENING` açılışı sabitler (test ve prova için). Test: `test_openings.py`, `room-worlds.test.cjs`, e2e `return`.
+- Açık: yeni beş açılış gerçek DM modeliyle ve oyuncuyla denenmedi; açılış sonrası bölüm henüz bölgeye özel değil.
+
 ## 2026-12-22 · DM düz sorulara sahne içinden cevap verir
 
 - **Kök neden (oyuncunun tur kaydı):** 5 sorunun 5'inde Gemini ilk denemede cevap vermişti. Mikrofonla sorulan ve kimseye adıyla seslenmeyen soruda NPC konuşunca sunucu yanıtı iki kez reddediyor (`no conversational evidence for NPC addressee`), oyuncu "yanlış anlamayayım" görüyordu.
@@ -7,6 +17,10 @@
 - "Yanımdaki adama soruyorum" gibi adsız sesleniş tanınır (`unnamed_addressee`): sahnede uyan kişi ya da adsız biri sözle cevap verir.
 - "Neredeyim", "karakterim burayı biliyor mu" sorularına bulunulan yerin public kaydı eklenir (`place_facts`). Yeni soft kanon: Karanlık Geçit, Veradan'da, Korvath'a yarım günlük yolda.
 - Oyuncunun kendi söylediği eylemi yinelemek ret sebebi değildir. İkinci yanıt da bozuksa kurala uyan baş kısmı kullanılır; o da yoksa soruya sahne kaydından cevap verilir. Netleştirme cümleleri artık "masa dışı" önermez.
+- "neredeyim", "ne biliyorum", "kimdir", "ne görüyorum" soru işareti olmadan ve küçük yazım/ses hatasıyla da soru sayılır (`INFO_QUESTION`, `MISSPELT_QUESTION`); yer kaydı ve karakter bilgisiyle modele gider. Benzer duyulan ad ("Korvat") DM'e ipucu olur, saldırı hedefini değiştirmez.
+- Açıklama yalnız boş, dolgu, yarım ya da anlamsız sözde istenir (`meaningless`). Model kendiliğinden "ne demek istedin" derse bir kez daha sorulur.
+- Canlı ölçümde görülen sahnedeki kişi kimliği sızması ("guard_selma") metinden atılır; bulunulan yer ile yakın yerler ayrı verilir.
+- Canlı ölçüm (sürüm başına bir koşu, 10 söz): "anlamadım" 5'ten 0'a indi.
 - Test: `test_plain_questions.py`. Canlı ölçüm: `tools/npc_scene_eval.py --set playtest`.
 
 ## 2026-12-22 · Kişiye saldırı da sıralı savaş açar, kopan öncünün sırası geçilir
