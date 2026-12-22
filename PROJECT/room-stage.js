@@ -138,10 +138,22 @@
     return holder;
   }
 
+  let turnSeen = "";
   /* Savaş sırası ve tek dokunuşluk hamleler. Seçenekler formdaki listenin aynısıdır; geçersiz olan görünmez. */
   function turn(rules, player, fresh) {
     const order = byId("turn-order");
     order.hidden = !rules?.combat;
+    // "Savaş başladı. Sıra sende." sıra değişince eskir; sırayı üstteki yüzler ve hamle paneli söyler.
+    const now = order.hidden ? "" : rules.turn + "/" + rules.round;
+    if (now !== turnSeen) {
+      const note = byId("turn-status");
+      if (turnSeen && /^(Savaş başladı|Sıra)/.test(note.textContent)) note.textContent = "";
+      turnSeen = now;
+    }
+    if (!order.hidden && rules.turn === player) {
+      const note = byId("turn-status");
+      if (/^Savaş başladı/.test(note.textContent)) note.textContent = "";
+    }
     setFoeScene(rules);
     if (order.hidden) return;
     const names = Object.fromEntries((rules.party || []).map(member => [member.id, member.name]));
@@ -236,6 +248,15 @@
     if (!wide.matches) {
       // Telefonda bütün masa kayar: ilk açılışta sahnenin adı, sonra her yeni anlatımın başı görünür.
       if (freshNarration) byId("table").scrollTop = opening ? 0 : byId("scene").offsetHeight;
+      // Anlatımdan sonra gelen iç ses de görünür; geri kaydırılmaz, yalnız ileri gidilir.
+      else if (!opening) byId("table").scrollTop = Math.max(byId("table").scrollTop, byId("scene").offsetHeight);
+      const dock = document.querySelector(".voice-dock");
+      if (!opening && dock) {
+        // Son söz çubuğun arkasında kalıyorsa, anlatımın başı üst çubuğa değene kadar kaydırılır.
+        const hidden = byId("story-after").getBoundingClientRect().bottom + 44 - dock.getBoundingClientRect().top;
+        const room = narration.getBoundingClientRect().top - 84;
+        if (hidden > 0 && room > 0) byId("table").scrollTop += Math.min(hidden, room);
+      }
       return;
     }
     const reading = box.scrollHeight - box.scrollTop - box.clientHeight > 260;
@@ -250,6 +271,8 @@
     const narration = byId("scene-narration");
     const box = narration.parentElement;
     const dock = document.querySelector(".voice-dock");
+    const table = byId("table");
+    table.addEventListener("scroll", () => table.classList.toggle("is-scrolled", table.scrollTop > 8), { passive: true });
     if (dock) new ResizeObserver(() => byId("table").style.setProperty("--dock", dock.offsetHeight + "px")).observe(dock);
     new ResizeObserver(() => { if (wide.matches) box.scrollTop = Math.max(box.scrollTop, narration.offsetTop - 34); }).observe(box);
   }

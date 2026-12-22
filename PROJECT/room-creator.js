@@ -874,7 +874,7 @@
       for (const button of box.children) button.setAttribute("aria-checked", String(button.dataset.face === field.value));
       const chosen = byId("portrait-chosen");
       const source = "/art/" + field.value + ".jpg";
-      if (chosen.getAttribute("src") !== source) chosen.src = source;
+      for (const image of [chosen, byId("creator-face")]) if (image && image.getAttribute("src") !== source) image.src = source;
     }
 
     /* ----------------------------------------------------------- draft */

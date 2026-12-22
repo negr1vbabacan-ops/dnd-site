@@ -1089,12 +1089,17 @@ function diceReady(kind) {
   if (kind === "adventure") return !byId("adventure-check").hidden && !byId("adventure-check").disabled;
   return !byId("rules-check").hidden;
 }
-function rollDie(kind, hint) {
+function rollDie(kind, hint, run = DICE[kind].run) {
   const entry = DICE[kind];
-  if (!roomDice) return entry.run();
+  if (!roomDice) return run();
   const title = typeof entry.title === "function" ? entry.title() : entry.title;
   const own = kind === "strike" || kind === "attack" || (kind === "rules" && currentScene()?.rules?.check_cancellable);
-  return roomDice.offer({ kind, title, hint, kicker: own ? "Senin hamlen" : "DM zar istedi", run: entry.run, opener: document.activeElement,
+  // Zar havadayken düşman düşse de arkadaki yüz değişmez.
+  const foeArt = document.body?.style?.getPropertyValue?.("--foe-art") || "";
+  const stage = byId("dice-stage");
+  stage?.style?.setProperty?.("--dice-art", foeArt);
+  stage?.classList?.toggle("has-foe", Boolean(foeArt));
+  return roomDice.offer({ kind, title, hint, kicker: own ? "Senin hamlen" + (kind === "strike" ? " · " + currentScene().rules.foe_name : "") : "DM zar istedi", run, opener: document.activeElement,
     parts: kind === "rules" ? currentScene()?.rules?.check_parts : null }).finally(renderFoe);
 }
 
@@ -1151,11 +1156,14 @@ byId("rules-action").addEventListener("submit", event => {
   event.preventDefault();
   const fields = new FormData(event.currentTarget);
   const action = fields.get("action");
-  rulesSend("action", {
+  const send = () => rulesSend("action", {
     action,
     feet: action === "move" ? Number(fields.get("feet")) : null,
     target: action === "potion" || action === "cure_wounds" ? fields.get("target") || null : null,
   });
+  // Düğmeyle yapılan saldırı da sözle yapılan gibi zar ekranında atılır.
+  if (action === "attack" || action === "fire_bolt") { if (!busy) rollDie("strike", "Saldırın hazır. Zarı fırlat.", send); }
+  else send();
 });
 
 byId("advance-world").addEventListener("click", async () => {
@@ -1523,6 +1531,11 @@ setTimeout(pollRoom, 800);
   const drawerBody = byId("hud-drawer");
   const BOOK = ["party-panel", "inventory"]; // bu ikisi yan panel değil, sahnenin üstüne açılan kitaptır
   drawer.addEventListener("change", () => drawerBody.classList.remove("is-lone", "is-book"));
+  // "Paneller" listesinden seçilince de aynı kitap açılır; telefonda tek yol budur.
+  for (const id of BOOK) byId(id).querySelector(":scope > summary").addEventListener("click", event => {
+    event.preventDefault();
+    nav.querySelector("[data-panel=" + id + "]").click();
+  });
   for (const button of document.querySelectorAll("#cap-nav [data-panel], .book-tabs [data-panel]")) {
     button.addEventListener("click", () => {
       const panel = byId(button.dataset.panel);

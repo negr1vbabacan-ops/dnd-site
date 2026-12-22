@@ -45,7 +45,8 @@ window.createJournal = (request, currentSeat) => {
     try {
       const data = await request("/api/journal", {panel: dm ? "dm" : "player", ...action});
       if (revision !== generation || seat !== currentSeat() || !panel.open) return;
-      body.replaceChildren(button("Yenile", () => load()));
+      // Oyuncunun defteri her açılışta tazelenir; "Yenile" yalnız DM masasında kalır.
+      body.replaceChildren(...(dm ? [button("Yenile", () => load())] : []));
       if (dm) renderDesk(data);
       else renderPlayer(data);
     } catch (error) {
@@ -58,6 +59,7 @@ window.createJournal = (request, currentSeat) => {
   }
   function renderPlayer(data) {
     if (data.calendar_date) body.append(element("p", calendarText(data)));
+    let cardForm = null;
     const card = data.card;
     if (!card) {
       const form = element("form");
@@ -90,7 +92,7 @@ window.createJournal = (request, currentSeat) => {
       // İsteğe bağlı kart defterin başını kaplamasın: önce duydukları, kart açılınca form.
       const fold = element("details");
       fold.append(element("summary","Hikâye kartı ekle (isteğe bağlı)"),form);
-      body.append(fold);
+      cardForm = fold;
     } else {
       const coins=card.chime;
       body.append(element("h3",card.name+" · "+card.archetype),
@@ -108,7 +110,7 @@ window.createJournal = (request, currentSeat) => {
       if (clue.visibility === "player" && clue.revealed === true)
         body.append(element("p",clue.kind.replace("_"," ")+" · "+clue.text));
     }
-    if (!data.rumors.length && !data.clues.length) body.append(element("p","Henüz kayıt yok."));
+    if (!data.rumors.length && !data.clues.length) body.append(element("p","Duydukların ve bulduğun ipuçları oynadıkça buraya yazılır."));
     if (Array.isArray(data.world_locations) && data.world_locations.length) {
       body.append(element("h3", "Dünya rehberi"));
       const filter = element("input");
@@ -119,15 +121,18 @@ window.createJournal = (request, currentSeat) => {
         const items = data.world_locations.filter(loc =>
           !q || (loc.name + " " + loc.region + " " + loc.summary).toLowerCase().includes(q)
         );
-        list.replaceChildren(...items.map(loc =>
-          element("p", loc.name + " (" + loc.region + ") · " + loc.summary)
-        ));
+        list.replaceChildren(...items.map(loc => {
+          const row = element("p");
+          row.append(element("strong", loc.name), element("small", loc.region), element("span", loc.summary));
+          return row;
+        }));
       };
       filter.addEventListener("input", drawLocations);
       drawLocations();
       list.className = "journal-lore-list";
       body.append(filter, list);
     }
+    if (cardForm) body.append(cardForm);
     if (Array.isArray(data.recent_economy) && data.recent_economy.length) {
       body.append(element("h3", "Son işlemler"));
       const eco = element("div");
@@ -245,6 +250,6 @@ window.createJournal = (request, currentSeat) => {
     seat=next;
     panel.open=false;
     selected=clock="";
-    label.textContent=seat?.endsWith("/dm") ? "DM · Özel defter" : "Oturum 0 · Defter";
+    label.textContent=seat?.endsWith("/dm") ? "DM · Özel defter" : "Defter";
   }};
 };

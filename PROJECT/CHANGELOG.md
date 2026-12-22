@@ -1,5 +1,14 @@
 # Değişiklik kaydı
 
+## 2026-12-22 · Son görsel denetim: savaş, telefon ve defter
+
+- **"Silahla saldır" düğmesi zar ekranını açar:** önceden yalnız sözle yapılan saldırı zarı gösteriyordu. Sunucu atışı zaten yapıyordu; `rules_room.act` artık sözlü saldırıdaki gibi zar, bonus ve toplamı da döndürür, hedefin zırhını döndürmez.
+- **Zar ekranı:** saldırıda arkada karşındaki düşman durur, adı üstte yazar; hiç açılmayan "Zorluk ?" saldırıda gösterilmez.
+- **Savaş:** uzun karakter adı portreyi düşman çubuğunun üstüne itmez, çubuk kırmızıdır, eskiyen "Savaş başladı" yazısı silinir, aynı uyarı iki yerde yazmaz.
+- **Telefon:** Karakter ve Eşyalar kitap ekranında açılır, son söz yazma çubuğunun arkasında kalmaz, basılan başlıklar en az 40 piksel.
+- **Defter** katlanan kutu değil sayfadır; yer adları okunur. **Karakter oluşturma** seçilen yüzü büyük gösterir. **Ana sayfa ve lobi** 768 piksel yükseklikte ekrana sığar.
+- Chromium ve sahte DM ile denendi; gerçek telefon, ses ve DM modeli doğrulanmadı.
+
 ## 2026-12-22 · Eşya resimleri, karakter kitabı ve savaş ekranı
 
 - **Eşyalar:** çizgi simgelerin yerinde 38 eşya resmi var; hepsi kendi 3B modelimizden çıkar (`tools/render_item_art.py`). Seçilen eşya büyük resmi ve bir cümlelik özgün anlatımıyla açılır. Aslı bilinmeyen eşya görünen adı ve soru işaretiyle durur (`room-pack.js`).

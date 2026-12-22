@@ -1,9 +1,9 @@
 /* Düşman can çubuğu (room-foe.js). Renkler room.css değişkenlerinden gelir. */
 
 /* --- düşman can çubuğu --- */
-.foe-bar { --left: 1; --foe: #6FA45C; width: min(100%, 26rem); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 6px 16px; transition: opacity .5s ease; }
-.foe-bar[data-tone="hurt"] { --foe: #D9A72F; }
-.foe-bar:is([data-tone="grave"], [data-tone="down"]) { --foe: #C4402F; }
+.foe-bar { --left: 1; --foe: #B5452F; width: min(100%, 26rem); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 6px 16px; transition: opacity .5s ease; }
+.foe-bar[data-tone="hurt"] { --foe: #A33A26; }
+.foe-bar:is([data-tone="grave"], [data-tone="down"]) { --foe: #8C2A1B; }
 .foe-bar[hidden] { display: none; }
 .foe-name { margin: 0; font: 600 clamp(34px, 7.4dvh, 78px)/1.12 var(--font-display); letter-spacing: -.01em; color: #F8F0E2; text-shadow: 0 2px 18px rgba(0, 0, 0, .85), 0 0 4px rgba(0, 0, 0, .6); }
 .foe-state { margin: 0; font: 600 16px/1.2 var(--font-label); color: #F1E8DA; text-shadow: 0 1px 6px #000; }
