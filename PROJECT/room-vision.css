@@ -83,7 +83,7 @@ body.has-vision #scene { transition: opacity 500ms; pointer-events: none; }
   .vision-stage, .vision-field { transition: height 900ms cubic-bezier(.4, 0, .2, 1); }
   body.is-withdrawn :is(.vision-stage, .vision-field) { height: 100dvh; }
   body.is-withdrawn .hud-bottom { pointer-events: none; }
-  body.is-withdrawn .hud-bottom .voice-dock { pointer-events: auto; background: none !important; }
+  body.is-withdrawn .hud-bottom .voice-dock { pointer-events: auto; background: none !important; box-shadow: none; }
   body.is-withdrawn.has-vision #scene { top: auto; bottom: calc(var(--dock, 100px) + 26px); }
   .vision-recall { position: fixed; z-index: 4; right: 14px; bottom: calc(var(--dock, 100px) + 28px); }
   .vision-shade { background: linear-gradient(180deg, rgba(10, 8, 7, .66) 0%, rgba(10, 8, 7, 0) 26%, rgba(10, 8, 7, 0) 58%, #0D0B0A 100%); }
