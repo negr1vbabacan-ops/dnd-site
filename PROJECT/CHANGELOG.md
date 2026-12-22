@@ -1,5 +1,15 @@
 # Değişiklik kaydı
 
+## 2026-12-22 · Bayıltma, pazarlık, altı bölgede ikinci bölüm, "Geçen bölümde"
+
+- **Bayıltma (SRD 5.2.1):** yakın dövüşte 0 HP'ye düşen rakip bayılır; yalnız "öldürüyorum" gibi açık söz ya da Fire Bolt / Breath Weapon öldürür. Baygın kişi bir dünya saati yatar; Medicine (DC 10) ile ayıltılır, bağlanır, salınır ya da öldürülür. Sorguya çekilince tuttuğu ipucunu verir (DC 13, her denemede 2 düşer; merhamet görmüşse advantage). `captives.py`.
+- **Pazarlık:** "bir buçuk marka olur mu", "indirim yap" Persuasion zarı açar (DC 13). Tutarsa fiyat gerçekten iner, 20'de yarıya; iki kez tutmazsa satıcı konuyu kapatır. Fiyatı motor belirler. `bargain.py`.
+- **Açılıştan sonrası bölgeye özel:** altı açılışın her birinin kendi hook'u, yeni yeri, iki kişisi, üç ipucu ve iki yollu sonu var (`WORLDS/vaelthar/CHAPTERS.json`, `chapters.py`). Masadaki herkes gitmeye karar verince yola çıkılır. İpucu zarı her denemede kolaylaşır.
+- **"Geçen bölümde":** masaya iki saatten uzun aradan sonra dönülünce DM olanı bir kez özetler. Yalnız kayıtlı olaylardan yazılır; model susarsa düz metin çıkar. `recap.py`.
+- **Dövüş anlatımı:** "Hamle isabet etti" gibi kuru satırlar masaya düşmez; vuruşun ağırlığı ve rakibin sahneye uygun sözü DM'e verilir (`combat_prose.py`, `FIGHT_LINES.json`).
+- **Şema 5:** `npc_captives`, `chapter_runs`, `goods_deals`, `session_recaps`; eski kampanyalar açılırken yedeklenip yükselir.
+- Test: `test_story_after.py` altı bölgeyi iki sonla da baştan sona oynar.
+
 ## 2026-12-22 · DM gerçek modelle oynandı, masada çıkan kusurlar kapatıldı
 
 - **Araç:** `tools/live_play.py` gerçek uçlar üzerinden, gerçek DM modeliyle oynar; DM metnini, zarı, süreyi, ret nedenini yazar. Hazır sözler `tools/play_scripts/`.
