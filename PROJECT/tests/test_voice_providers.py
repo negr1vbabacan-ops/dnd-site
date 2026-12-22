@@ -14,7 +14,7 @@ import httpx
 from dm_turn import Decision
 from fastapi.testclient import TestClient
 from gemini_voice import GeminiVoice
-from voice_output import gemini_voice_choices, gemini_voice_name, playable_wav, trim_silence
+from voice_output import gemini_voice_name, playable_wav, trim_silence
 
 from game_store import GameStore
 from room_app import create_app
@@ -102,19 +102,8 @@ class VoiceProviderTests(unittest.IsolatedAsyncioTestCase):
         with patch.dict(os.environ, {"GEMINI_API_KEY": ""}):
             self.assertIn("GEMINI_API_KEY", GeminiVoice().status()["reason"])
 
-    def test_narrator_names_resolve_to_supported_voices(self):
-        # Gemini TTS rejects "Brian" with 400, so the selector offers catalog voices
-        # only and the old saved value survives as an alias instead of erroring.
-        self.assertEqual([item["name"] for item in gemini_voice_choices()], ["Charon", "Algenib"])
-        for requested, expected in (
-            ("Algenib", "Algenib"),
-            ("algenib", "Algenib"),
-            ("brian", "Algenib"),
-            (" BRIAN ", "Algenib"),
-            ("Charon", "Charon"),
-            ("unknown", "Charon"),
-            (None, "Charon"),
-        ):
+    def test_narrator_is_charon_unless_the_operator_names_a_catalog_voice(self):
+        for requested, expected in (("algenib", "Algenib"), ("brian", "Charon"), (None, "Charon")):
             with self.subTest(requested=requested):
                 self.assertEqual(gemini_voice_name(requested), expected)
 
@@ -198,31 +187,22 @@ class VoiceRecoveryTests(unittest.TestCase):
                     post.assert_awaited_once()
 
 
-class NarratorChoiceTests(unittest.TestCase):
-    def room(self, tmp):
-        return create_app(
-            GameStore(Path(tmp) / "room.db"),
-            {"onur": "lead", "guest": "side"},
-            decide=lambda turn: Decision("Yağmur yağıyor."),
-        )
-
-    def test_the_table_can_switch_between_supported_narrators(self):
+class VoicesAreNotAPlayerChoiceTests(unittest.TestCase):
+    def test_players_can_read_the_engine_state_but_never_pick_a_voice(self):
         with TemporaryDirectory() as tmp, patch.dict(os.environ, {}, clear=True):
-            with TestClient(self.room(tmp), base_url="http://localhost") as client:
-                client.post("/api/join", json={"code": "lead"}).raise_for_status()
-                self.assertEqual(client.get("/api/voice/narrator").json()["name"], "Charon")
-                switched = client.post("/api/voice/narrator", json={"name": "algenib"})
-                self.assertEqual(switched.json()["name"], "Algenib")
-                self.assertEqual([item["name"] for item in switched.json()["choices"]], ["Charon", "Algenib"])
-                self.assertEqual(client.get("/api/voice/narrator").json()["name"], "Algenib")
-                self.assertEqual(client.post("/api/voice/narrator", json={"name": "unknown"}).json()["name"], "Charon")
-                self.assertEqual(client.post("/api/voice/narrator", json={"name": ""}).status_code, 422)
-
-    def test_the_endpoint_requires_a_seat(self):
-        with TemporaryDirectory() as tmp, patch.dict(os.environ, {}, clear=True):
-            with TestClient(self.room(tmp), base_url="http://localhost") as client:
+            app = create_app(
+                GameStore(Path(tmp) / "room.db"),
+                {"onur": "lead", "guest": "side"},
+                decide=lambda turn: Decision("Yağmur yağıyor."),
+            )
+            with TestClient(app, base_url="http://localhost") as client:
                 self.assertEqual(client.get("/api/voice/narrator").status_code, 401)
-                self.assertEqual(client.post("/api/voice/narrator", json={"name": "algenib"}).status_code, 401)
+                client.post("/api/join", json={"code": "lead"}).raise_for_status()
+                status = client.get("/api/voice/narrator").json()
+                self.assertEqual(status["name"], "Charon")
+                self.assertFalse(status["engine"]["available"])
+                self.assertEqual(client.post("/api/voice/narrator", json={"name": "algenib"}).status_code, 405)
+                self.assertEqual(client.get("/api/voice/npcs").status_code, 404)
 
 
 class UserVoiceBindingTests(unittest.TestCase):

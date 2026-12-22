@@ -146,7 +146,8 @@ def test_kisinin_eski_sozleri_pencereden_dusunce_de_gider(store):
         line = 'Selma: "Halka sağlam."' if index == 0 else f"Taşların arasında {index}. gölge kıpırdıyor."
         store.record_dm_decision(SCENE, "onur", entry["id"], line, None)
     context = build_turn(store, SCENE, "onur", "Selma, planın ne?").npc_context
-    assert context["said_before"] == {SELMA: ["Halka sağlam."]}
+    # Açılıştaki sözü de kendisine aittir; en yenisi sonda durur.
+    assert set(context["said_before"]) == {SELMA} and context["said_before"][SELMA][-1] == "Halka sağlam."
 
 
 def play(tmp_path, lines, shift):

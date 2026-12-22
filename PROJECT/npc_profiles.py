@@ -16,7 +16,7 @@ from reflex import words
 
 EXTRA = "figuran"
 CARD_LIMIT = 2
-VOICE_KEYS = {"delivery", "voice_preset", "fish_voice", "voice_provider", "voice_name"}
+VOICE_KEYS = {"delivery", "voice_preset", "fish_voice", "voice_provider", "voice_name", "gender"}
 #: Oyuncuya kelimesi kelimesine okunmaması gereken kart alanları.
 PRIVATE_KEYS = ("goal", "past", "tension", "worry", "misbelief", "warm", "cold")
 #: Kartın tamamıyla değil, yalnız gerektiğinde ``moods`` ya da sahne notuyla giden alanlar.
