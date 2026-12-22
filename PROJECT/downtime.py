@@ -9,7 +9,7 @@ Başarısızlık hiçbir şey kaybettirmez.
 import json
 
 from character_memory import PURSUE_DC
-from lobby import BOND_NPCS
+from lobby import BOND_NPCS, bond_npcs
 from v4_turn import format_currency
 
 ACTIVITIES = {
@@ -25,11 +25,11 @@ DOWNTIME_NPCS = {item["id"]: item["name"] for item in BOND_NPCS if item["id"] !=
 WORK_PAY = {True: 20, False: 5}
 
 
-def options():
+def options(scene=None):
     """Oyuncunun seçim listesi: etkinlikler ve bağ kurulabilecek NPC'ler."""
     return {
         "activities": [{"id": key, "label": label} for key, label in ACTIVITIES.items()],
-        "npcs": [{"id": key, "name": name} for key, name in DOWNTIME_NPCS.items()],
+        "npcs": [{"id": item["id"], "name": item["name"]} for item in bond_npcs(scene)],
     }
 
 

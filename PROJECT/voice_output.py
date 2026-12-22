@@ -7,6 +7,7 @@ import struct
 import sys
 import wave
 from array import array
+from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -302,9 +303,13 @@ def _speaker(before: str, after: str, cast, species: bool, previous: str):
     return NARRATOR, clause
 
 
-def voice_segments(text: str, scene_id: str, *, directed=False):
+def voice_segments(text: str, scene, *, directed=False):
+    """Kimin ne söylediği. ``scene``: ``Scene`` ya da sahne adı; konuşmacı, kişi kartının kimliğidir."""
     profiles = load_profiles()
-    cast = tuple(entity for entity in scene_entities(scene_id, False, visitors=VISITORS) if entity.id in profiles)
+    people = (
+        replace(entity, id=entity.card or entity.id) for entity in scene_entities(scene, False, visitors=VISITORS)
+    )
+    cast = tuple(entity for entity in people if entity.id in profiles)
     segments = []
     start = 0
     quotes = list(QUOTE.finditer(text))
@@ -314,7 +319,7 @@ def voice_segments(text: str, scene_id: str, *, directed=False):
         after = text[quote.end() : quotes[index + 1].start() if index + 1 < len(quotes) else len(text)]
         if narration.strip():
             segments.append((NARRATOR, narration.strip()))
-        actor, cue = _speaker(narration, after, cast, scene_id == "alley", previous)
+        actor, cue = _speaker(narration, after, cast, getattr(scene, "scene_id", scene) == "alley", previous)
         previous = actor
         line = next(group for group in quote.groups() if group is not None)
         mood = next((entry[1] for entry in EMOTIONS if entry[0].search(cue)), "")
@@ -358,12 +363,12 @@ def _ssml(segments, voice_name):
     )
 
 
-def split_voice_chunks(text: str, scene_id: str, *, directed: bool = True) -> list[tuple[str, tuple]]:
+def split_voice_chunks(text: str, scene, *, directed: bool = True) -> list[tuple[str, tuple]]:
     """Resolve speaker/mood on complete narration first, then split into chunks."""
     cleaned = text.strip()
     if not cleaned:
         return []
-    segments = voice_segments(cleaned, scene_id, directed=directed)
+    segments = voice_segments(cleaned, scene, directed=directed)
     if not segments:
         return [(cleaned, ((NARRATOR, cleaned),))]
     expanded = []

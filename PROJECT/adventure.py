@@ -1,49 +1,19 @@
-"""Authoritative in-room state for the Karanlık Geçit one-shot."""
+"""Authoritative in-room state for the one-shot a table opens with.
+
+The rules are the same in every corner of the world; the words come from ``openings.py``.
+"""
 
 import json
 from dataclasses import asdict, dataclass, replace
 
 from memory_store import EntityRef
+from openings import opening_for, opening_text
 from rules_room import check_success
 
-OPENING = (
-    "Geçidin demir kapağına yağmur vuruyor. İçeriden bir yolcunun sesi geliyor: "
-    "“Yukarı çıkabildim ama su yükseliyor!” Muhafız Selma kapağı tutuyor. "
-    "“Bu açık kalırsa dere, aşağıdaki evlere dolacak.” Darius sesi dinlemek için bir adım öne çıkıyor. "
-    "Yüksek yoldaki işçiyle satıcı sizi henüz fark etmedi. Kapının yanında bir çan ve bir fener var."
-)
 MOVES = ("signal", "open_route", "secure", "extract", "withdraw", "wait")
 CHECK_ABILITIES = {"signal": "wis", "open_route": "str", "secure": "dex", "extract": "str"}
-CONFIRM_ACTION = {
-    "signal": "Yardım çağrısı yapmak istediğini mi söylüyorsun?",
-    "open_route": "Yolcuya ulaşacak bir geçiş açmak mı istiyorsun?",
-    "secure": "Yolcuya güvenli bir tutunma noktası hazırlamak mı istiyorsun?",
-    "extract": "Yolcuyu şimdi geçitten çıkarmak mı istiyorsun?",
-}
-RESULTS = {
-    "signal": "Yüksek yoldaki işçi işareti anlıyor. Yardım etmek için yaklaşırken aşağıdaki evlere haber salıyor.",
-    "open_route": "Yüksek bakım çıkıntısına ulaşan bir güzergâh açılıyor. Yolcunun sesi artık daha net.",
-    "secure": "Geçidin sağlam kısmında tutunacak güvenli bir dayanak hazırlanıyor.",
-    "extract": "Yolcu sağlam yere ulaşıyor. Ancak o zaman Selma kapağı kapatıyor. Aşağıdaki evlere su ulaşmıyor.",
-    "withdraw": "Grup yüksek yola çekiliyor. Selma, aşağıdaki evleri korumak için kapağı kapatıyor. Yolcu içerideki çıkıntıda kalıyor.",
-    "wait": "Yağmur dinmiyor. Geçidin ağzında su birikmeye devam ediyor.",
-}
-FAILURES = {
-    "signal": "Yardım çağrısı yağmurun içinde kayboluyor. Yüksek yoldan karşılık gelmiyor.",
-    "open_route": "Yerinden oynayan taşlar bu denemede güvenli bir yol bırakmıyor.",
-    "secure": "Islak taş dayanağın tutmasına izin vermiyor. Güvenliğe kavuşmak için başka bir yol gerek.",
-    "extract": "Yolcu ilk denemede geçemiyor ve yüksek çıkıntıya geri tutunuyor.",
-}
-PRESSURE = (
-    "Su alt basamakları örttü.",
-    "Suyun uğultusu içerideki sesi bastırmaya başladı.",
-    "Selma kapağı tek başına tutmakta zorlanıyor.",
-)
-TERMINAL = {
-    "rescued": "Yolcu güvende. Selma kapağı kapattı.",
-    "withdrawn": "Grup çekildi. Evler korundu, yolcu içeride kaldı.",
-    "flooded": "Su geçidi doldurdu. Selma kapağı son anda kapattı. Yolcu yüksek çıkıntıda mahsur kaldı.",
-}
+#: Onay sorusu gerektirebilen adımlar; soruların metni açılıştadır.
+CONFIRMABLE = ("signal", "open_route", "secure", "extract")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS adventure_runs (
@@ -74,15 +44,15 @@ class StoryState:
     def context(self):
         return asdict(self)
 
-    def public(self):
+    def public(self, opening):
         if self.ending:
-            message = self.ending_text or TERMINAL[self.ending]
+            message = self.ending_text or opening["terminal"][self.ending]
         elif self.pressure >= 4:
-            message = PRESSURE[-1]
+            message = opening["pressure"][-1]
         elif self.pressure >= 2:
-            message = PRESSURE[0]
+            message = opening["pressure"][0]
         else:
-            message = "Yolcu içeride. Su yükseliyor."
+            message = opening["status"]
         return {"closed": bool(self.ending), "message": message}
 
 
@@ -104,7 +74,7 @@ class Adventure:
                 "INSERT OR IGNORE INTO adventure_runs(scope,state) VALUES (?,?)",
                 (json.dumps(scene), json.dumps(StoryState().context())),
             )
-            self._say(db, scene, "opening", OPENING)
+            self._say(db, scene, "opening", opening_text(opening_for(scene)))
             state = StoryState(**json.loads(self._row(db, scene)["state"]))
             if state.ending:
                 self.world.closed_adventure(db, scene, state.ending, alerted=state.signal)
@@ -115,6 +85,20 @@ class Adventure:
             "INSERT OR IGNORE INTO table_messages(scope,author,request_key,text) VALUES (?,'dm',?,?)",
             (json.dumps(scene), f"internal-adventure:{key}", text),
         )
+
+    @staticmethod
+    def _seated(db, scene, audience):
+        """Seats whose word counts. An empty chair cannot agree to leave, so a table of one
+        would otherwise never be able to withdraw."""
+        members = set()
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='local_room_members'").fetchone():
+            members = {
+                row["seat"]
+                for row in db.execute(
+                    "SELECT seat FROM local_room_members WHERE 'masa-' || room_id = ?", (scene.campaign_id,)
+                )
+            }
+        return set(audience) & members or set(audience)
 
     def snapshot(self, scene):
         with self.transaction() as db:
@@ -133,7 +117,7 @@ class Adventure:
         if state.ending:
             return
         if step == "extract" and not state.open_route:
-            self._say(db, scene, key, "Su yolcuyla aranızdaki yolu kapatıyor. Henüz güvenli bir geçiş yok.")
+            self._say(db, scene, key, opening_for(scene)["blocked"])
             return
         if step in {"signal", "open_route", "secure"} and getattr(state, step):
             return
@@ -142,7 +126,7 @@ class Adventure:
                 db.execute("SELECT visible_to FROM scenes WHERE scope=?", (json.dumps(scene),)).fetchone()["visible_to"]
             )
             leaving = set(state.leaving) | {player}
-            if not set(audience) <= leaving:
+            if not self._seated(db, scene, audience) <= leaving:
                 state = replace(state, leaving=tuple(sorted(leaving)))
                 db.execute(
                     "UPDATE adventure_runs SET state=? WHERE scope=?", (json.dumps(state.context()), json.dumps(scene))
@@ -242,6 +226,7 @@ class Adventure:
             self._apply(db, scene, state, f"combat:{event_id}", "wait", True, quiet=True)
 
     def _apply(self, db, scene, state, key, step, success, *, quiet=False):
+        opening = opening_for(scene)
         previous_pressure = state.pressure
         if success and step in {"signal", "open_route", "secure"}:
             state = replace(state, **{step: True})
@@ -253,22 +238,18 @@ class Adventure:
                 state = replace(state, ending="flooded")
         guard_present = not db.execute(
             """
-            SELECT 1 FROM campaign_deaths WHERE world_id=? AND campaign_id=? AND target_id='guard_selma'
+            SELECT 1 FROM campaign_deaths WHERE world_id=? AND campaign_id=? AND target_id=?
         """,
-            (scene.world_id, scene.campaign_id),
+            (scene.world_id, scene.campaign_id, opening["guard"]),
         ).fetchone()
         if state.ending:
-            ending = TERMINAL[state.ending]
-            if not guard_present:
-                ending = ending.replace("Selma kapağı kapattı.", "Kapak suyun ağırlığıyla kapandı.").replace(
-                    "Selma kapağı son anda kapattı.", "Kapak suyun ağırlığıyla kapandı."
-                )
-            state = replace(state, ending_text=ending)
+            endings = opening["terminal" if guard_present else "terminal_unguarded"]
+            state = replace(state, ending_text=endings[state.ending])
         db.execute(
             "UPDATE adventure_runs SET state=?, pending=NULL WHERE scope=?",
             (json.dumps(state.context()), json.dumps(scene)),
         )
-        text = "" if quiet else (RESULTS[step] if success else FAILURES[step])
+        text = "" if quiet else opening["results" if success else "failures"][step]
         if state.ending:
             text = (
                 state.ending_text
@@ -276,7 +257,7 @@ class Adventure:
                 else " ".join(part for part in (text, state.ending_text) if part)
             )
         elif not state.ending and state.pressure in {2, 4, 6} and state.pressure != previous_pressure:
-            cue = PRESSURE[state.pressure // 2 - 1]
+            cue = opening["pressure"][state.pressure // 2 - 1]
             text = " ".join(part for part in (text, cue) if part)
         if text:
             self._say(db, scene, key, text)
@@ -291,9 +272,9 @@ class Adventure:
                 "internal-adventure:ending",
                 level=3,
                 kind="fact",
-                content="Karanlık Geçit macerasının sonucu. " + state.ending_text,
-                subjects=(EntityRef("location", "karanlik_gecit"),),
+                content=opening["news"]["memory"] + " " + state.ending_text,
+                subjects=(EntityRef("location", opening["news"]["location"]),),
                 audience=tuple(audience),
-                known_by=("guard_selma", "companion_darius", "worker_mill"),
+                known_by=(opening["guard"], opening["companion"], opening["worker"]),
                 database=db,
             )

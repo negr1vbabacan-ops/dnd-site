@@ -12,6 +12,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
+from openings import load_openings
 from reflex import words
 
 EXTRA = "figuran"
@@ -140,7 +141,10 @@ _CUES = (
 @lru_cache(maxsize=1)
 def load_profiles():
     path = Path(__file__).parent / "WORLDS" / "vaelthar" / "NPC_PROFILES.json"
-    return json.loads(path.read_text(encoding="utf-8"))
+    profiles = json.loads(path.read_text(encoding="utf-8"))
+    for opening in load_openings().values():
+        profiles.update(opening.get("cards", {}))
+    return profiles
 
 
 def is_extra(npc, promoted=()):
@@ -164,9 +168,11 @@ def active_profiles(npcs, promoted=()):
 def scene_cast(people, focus=(), promoted=()):
     """(kartlar, figüran adları). ``people`` yalnız sahnede ve ayakta olanlar; ``focus`` önce gelir."""
     order = {npc: index for index, npc in enumerate(focus)}
-    ids = sorted((person.id for person in people), key=lambda npc: order.get(npc, len(order)))
-    extras = [person.name for person in people if is_extra(person.id, promoted)]
-    return active_profiles(ids, promoted), extras
+    present = sorted(people, key=lambda person: order.get(person.id, len(order)))
+    ids = {person.card or person.id: person.id for person in present}
+    extras = [person.name for person in people if is_extra(person.card or person.id, promoted)]
+    cards = active_profiles(tuple(ids), promoted)
+    return {ids[card]: profile for card, profile in cards.items()}, extras
 
 
 def detect_shift(action, intent):
@@ -196,13 +202,13 @@ def resolve_shift(kind, events):
     return "strain" if before == "strain" else change
 
 
-def moods(npcs, events):
-    """{npc: {change, state, manner}}; yalnız bu oyuncuyla kayıtlı geçmişi olanlar."""
+def moods(npcs, events, card_of=lambda npc: npc):
+    """{npc: {change, state, manner}}; yalnız bu oyuncuyla kayıtlı geçmişi olanlar. ``card_of``: kişi -> kart kimliği."""
     result = {}
     for npc in npcs:
         change = events[npc][-1]["change"] if events.get(npc) else None
         if change in NPC_STATES:
-            card = load_profiles()[npc]
+            card = load_profiles()[card_of(npc)]
             own = card["warm" if change in OPEN_MOODS else "cold"]
             result[npc] = {"change": change, "state": NPC_STATES[change], "manner": f"{MOOD_NOTES[change]} {own}"}
     return result

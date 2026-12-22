@@ -108,11 +108,22 @@ def _v3_goods(db: sqlite3.Connection) -> None:
     _execute_script(db, goods_schema)
 
 
+def _v4_room_worlds(db: sqlite3.Connection) -> None:
+    """Masanın dünyanın hangi köşesinde açıldığı ve kaç kişilik kurulduğu (kayıtlı dünyalar listesi).
+
+    Yalnız yeni bir tablo ekler. Eski masaların satırı olmaz; onlar Karanlık Geçit'te açılmıştır.
+    """
+    from local_rooms import WORLD_SCHEMA
+
+    db.execute(WORLD_SCHEMA)
+
+
 #: Sıralı göç adımları. Liste indeksi + 1 = adımın hedef sürümü.
 MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
     _v1_baseline,
     _v2_version_stamps,
     _v3_goods,
+    _v4_room_worlds,
 ]
 
 #: Bu kodun yazdığı şema sürümü.

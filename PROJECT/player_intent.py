@@ -4,6 +4,7 @@ import hashlib
 import re
 from dataclasses import dataclass
 
+from openings import DEFAULT_OPENING, ENEMY_ID, load_openings, opening_for, opening_id
 from reflex import words
 
 
@@ -14,21 +15,16 @@ class Entity:
     aliases: tuple[str, ...]
     location: str
     state: str
+    #: Kişi kartı kimliğinden farklıysa (rakibin mekanik kimliği her açılışta aynıdır).
+    card: str = ""
 
 
-# Standalone rehearsal profiles, independent of faction and campaign-level NPC sheets.
-NPC_TARGETS = {
-    "companion_darius": (12, 14),
-    "guard_selma": (12, 15),
-    "worker_mill": (6, 10),
-    "worker_peddler": (6, 11),
-    "worker_ambroz": (6, 10),
-    "worker_ziri": (6, 13),
-    "worker_dorn": (9, 11),
-    "worker_urda": (11, 10),
-    "worker_marga": (8, 10),
-}
-DEFAULT_TARGET = "opponent_bandit"
+DEFAULT_TARGET = ENEMY_ID
+#: Rol başına (HP, AC). Kişiler açılıştan açılışa değişir, dayanıklılıkları değişmez.
+ROLE_STATS = {"companion": (12, 14), "guard": (12, 15), "worker": (6, 10)}
+#: Baldomar gezgindir: her açılışın yoluna arabasını çeker.
+PEDDLER = "worker_peddler"
+PEDDLER_STATS = (6, 11)
 
 
 #: Geçide yolu düşen özgün kişiler. Her masa bunlardan yalnız biriyle karşılaşır (``visitor_for``).
@@ -52,50 +48,55 @@ VISITOR_OBJECTS = {
     "worker_urda": "Urda'yı",
     "worker_marga": "Marga'yı",
 }
+VISITOR_STATS = {
+    "worker_ambroz": (6, 10),
+    "worker_ziri": (6, 13),
+    "worker_dorn": (9, 11),
+    "worker_urda": (11, 10),
+    "worker_marga": (8, 10),
+}
 
 
 def visitor_for(scene) -> Entity | None:
-    """Bu masanın yolcusu: kampanya boyunca aynı kişi, başka masada başkası."""
-    if scene.scene_id != "alley":
+    """Bu masanın yolcusu: kampanya boyunca aynı kişi, başka masada başkası.
+
+    Beşi de Korvath çevresinin insanıdır; yalnız Karanlık Geçit'e yolları düşer."""
+    if scene.scene_id != "alley" or opening_id(scene) != DEFAULT_OPENING:
         return None
     digest = hashlib.sha256(f"{scene.world_id}:{scene.campaign_id}".encode()).digest()
     return VISITORS[digest[0] % len(VISITORS)]
 
 
+def combat_targets(scene) -> dict[str, tuple[int, int]]:
+    """Bu sahnede saldırılabilecek kişiler, rakip hariç."""
+    opening = opening_for(scene)
+    targets = {opening[role]: stats for role, stats in ROLE_STATS.items()} | {PEDDLER: PEDDLER_STATS}
+    visitor = visitor_for(scene)
+    return targets | ({visitor.id: VISITOR_STATS[visitor.id]} if visitor else {})
+
+
+#: Bütün açılışların kişileri. Kimlikler açılışlar arasında tekrar etmez.
+NPC_TARGETS = {opening[role]: stats for opening in load_openings().values() for role, stats in ROLE_STATS.items()}
+NPC_TARGETS |= {PEDDLER: PEDDLER_STATS, **VISITOR_STATS}
+
+
 def scene_entities(
-    scene_id: str, target_fallen: bool, *, similar_name_fixture: bool = False, visitors: tuple[Entity, ...] = ()
+    scene, target_fallen: bool, *, similar_name_fixture: bool = False, visitors: tuple[Entity, ...] = ()
 ):
-    if scene_id != "alley":
+    """Sahnedeki kişi ve nesneler. ``scene`` bir ``Scene``; yalnız sahne adı verilirse Karanlık Geçit sayılır."""
+    if getattr(scene, "scene_id", scene) != "alley":
         return ()
-    entries = (
-        Entity("guard_selma", "Selma", ("muhafız",), "geçit ağzı", "ana geçidi kapatmayı düşünüyor"),
-        Entity("companion_darius", "Darius", ("yoldaş",), "geçit ağzı", "içeridekiler için kaygılı"),
+    opening = opening_for(scene)
+    entries = tuple(
         Entity(
-            "opponent_bandit",
-            "Haydut",
-            ("hedef", "silahlı haydut", "haydud"),
-            "iç geçit",
-            "yerde, eylem yapamaz" if target_fallen else "silahlı, kaygan geçidi tutuyor",
-        ),
-        Entity(
-            "warning_bell",
-            "Uyarı çanı",
-            ("çan", "çanı", "çanını", "çanın ipi", "kilisenin çanı"),
-            "geçit ağzı",
-            "çalışır durumda",
-        ),
-        Entity("entrance_lantern", "Fener", ("lamba",), "geçit ağzı", "yanıyor"),
-        Entity("stream_bed", "Dere yatağı", ("dere",), "geçidin yanı", "yükselen su"),
-        Entity(
-            "worker_mill", "Değirmen işçisi", ("işçi",), "yüksek yol", "geçitten haber bekliyor ve uyarı çanını tanıyor"
-        ),
-        Entity(
-            "worker_peddler",
-            "Baldomar",
-            ("Muhterem Baldomar", "Muhterem", "satıcı", "çerçi", "tüccar"),
-            "yüksek yol",
-            "saçak altında arabasını tuvalle örtmüş, yağmurun dinmesini ve müşteri bekliyor",
-        ),
+            item["id"],
+            item["name"],
+            tuple(item["aliases"]),
+            item["location"],
+            "yerde, eylem yapamaz" if target_fallen and item["id"] == DEFAULT_TARGET else item["state"],
+            opening.get("enemy_card", "") if item["id"] == DEFAULT_TARGET else "",
+        )
+        for item in opening["entities"]
     )
     entries += visitors
     if similar_name_fixture:
@@ -296,6 +297,11 @@ def meaningless(raw: str, intent: Intent) -> bool:
     if intent.kind == "question":
         return False
     return raw.rstrip().endswith(("...", "…")) or (len(tokens) == 1 and intent.kind == "open")
+
+
+def card_id(scene, npc: str) -> str:
+    """Kişinin kart kimliği; rakip dışında kendi kimliğiyle aynıdır."""
+    return opening_for(scene).get("enemy_card", npc) if npc == DEFAULT_TARGET else npc
 
 
 def recent_target(lines, entities) -> str | None:

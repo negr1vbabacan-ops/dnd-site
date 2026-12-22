@@ -130,7 +130,7 @@
       "pitch": 3,
       "direction": "flourish"
     },
-    "goal": "Yağmur dinmeden arabasındaki maldan en az birini sat ve kimsenin gönlünü kırmadan yola çık.",
+    "goal": "Hava büsbütün bozmadan arabasındaki maldan en az birini sat ve kimsenin gönlünü kırmadan yola çık.",
     "past": "Lyrae Panayırı'nda on bir yıl tezgâh açtı. Oradan neden ayrıldığını her sorana başka türlü anlatır.",
     "tension": "Şerefine toz kondurmaz, ama malına fazla yakından bakılınca lafı şerefe getirir.",
     "voice": "“Muhterem” unvanını kendine kendi takmıştır ve kendinden üçüncü kişi gibi söz eder: “Muhterem Baldomar eksik tartmaz; terazi utanır, Baldomar utanmaz.” Suçlanınca kızmaz, yaralanmış bir beyefendi olur. Kendini ciddiye alır, şaka yaptığını düşünmez.",
@@ -140,9 +140,9 @@
     "knows": [
       "tezgâhındaki mallar ve onlar için söylediği hikâyeler",
       "panayır yolları ve fiyatlar",
-      "geçidin içinde ne olduğunu bilmez"
+      "içeride ne olduğunu bilmez"
     ],
-    "misbelief": "Yağmurun, müşterileri ona getirmek için yağdığına içtenlikle inanır.",
+    "misbelief": "Kötü havanın, müşterileri ona getirmek için çıktığına içtenlikle inanır.",
     "cover": "Baldomar'ın arabası dağ aşmıştır, bu yol ona düğün yolu gelir.",
     "tell": "ayağıyla arka tekerin dibine bir taş iter",
     "warm": "Üçüncü kişiyi bir an unutup 'ben' der, yer gösterip oturtur.",
