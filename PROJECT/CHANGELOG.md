@@ -1,5 +1,16 @@
 # Değişiklik kaydı
 
+## 2026-12-22 · Ekran yenileme: masa, lobi, sihirbaz, dünya sayfaları
+
+- **Hata:** yan panel açılınca `#writing` de kapanıyor, geniş ekranda yazı kutusu geri gelmiyordu. Yazı kutusu ve masa akışı artık birbirini kapatan panel listesinde değil.
+- **Masa:** mikrofon, ses, kanal, yazı kutusu ve Gönder tek satırda. Masa akışı yan panelde hep açık, yeni söz gelince alta iner. Masa dışı kanal seçiliyken yazı kutusu bunu söyler. "Dünya saati · 0. dakika" yerine okunur süre.
+- **Telefon:** üst çubuk taşmaz (özel sahne ve ana menü ekran dışındaydı), konuşma çubuğu iki satıra indi.
+- **Lobi:** 1–2 kişilik masada "Karakterini hazırla" koltukların yanında.
+- **Sihirbaz:** kart açıklamaları kesilmez; "yüklendi" bildirimi sonraki adımda kalmaz.
+- **Anket, "Verilerim", zar, defter:** ortak görsel dile geçti; pencere boyutu değişince zar ezilmez.
+- **/dunya ve wiki:** oyunla aynı yazı tipi, palet ve düğmeler (CSP'ye `font-src 'self'`); boş karakter ve oturum şablonları kalktı. Ana sayfadan bağlantı eklendi.
+- Doğrulanmadı: gerçek telefon ve gerçek ses.
+
 ## 2026-12-22 · Söylenen saldırı sonuna kadar akar
 
 - **Kök neden:** "Selma'ya saldırıyorum" savaşı açıyor ama saldırıyı motora iletmiyordu. DM sonucu anlatması yasak olduğundan tek tepki cümlesi yazıyor, masa yan paneldeki forma tıklanmasını bekliyordu.
