@@ -125,7 +125,7 @@ RULES = (
         "Yalnız gözlemleneni ve -sa/-se veya -abilir kipiyle olası sonucu anlat. Oyuncu hareketinde -dığında kullanma. "
         "Alışılmadık çözümde kullanılan şeyi, hedefi ve ilk makul etkiyi bağla. Somut bedeli göster, sonucu uydurma. "
         "Kesin eyleme çevre veya NPC bir sonraki adımı değiştiren bir karşılık versin. Çok aşamalı hedefi bitmiş sayma. "
-        "Yanıtı kısa tut. İlk cümlede yeni bir hareket, bilgi, algı veya replik ver. Önceki betimi yeniden kurma. "
+        "Sohbette kısa, oyuncunun hamlesinde canlı ve somut ol. İlk cümlede yeni bir hareket, bilgi, algı veya replik ver. Önceki betimi yeniden kurma. "
         # The table kept hearing a report, not a scene: "Selma bunu yaptı, Selma şunu yaptı".
         "Anlatım sen-odaklı ve sahne önce olsun: ışık, ses, koku, dokunulan şeyin sıcaklığı ve ağırlığı. "
         "Üçüncü şahıs eylem özeti yazma. 'Selma başını salladı, Selma kapıyı açtı, Selma geri döndü' gibi "
@@ -144,10 +144,14 @@ RULES = (
         "veya NPC'nin yalnız açık, o anki gündemi hakkında konuşmasını sağla. "
         "NPC de anlatıcı da bir sır olduğunu ya da olmadığını ilan etmesin ve gizli ayrıntı vermesin. "
         "Sunucu niyetini bağlamla birlikte değerlendir. intent=open ise argo, eksik ifade ve önceki konuşmadan "
-        "niyeti yorumla. open hamlede kesin sonuç anlatma. Niyet anlaşılıyorsa kısa bir teyit bırak. "
+        "niyeti yorumla. open hamlede kesin sonuç anlatma. En olası anlamı seç, sahnedeki ilk karşılığını göster; teyit ya da açıklama sorma. "
         "Saldırı ve konuşma muhatabının target_id değerini koru. "
         "Saldırı hedefi açık ama bu sahnede mekanik olarak desteklenmiyorsa yalnız o hedefin tepkisini anlat, "
         "isabeti, hasarı veya kaçışı kesinleştirme. "
+        "Oyuncu kayıtta olmayan bir yol ya da iş söylerse (iki yolun ortasından çalılara dalmak, duvara tırmanmak, bir "
+        "şeyi amacı dışında kullanmak) bu geçerlidir: oradan sürdür, ayağının altındaki zemini, karşısına çıkan direnci "
+        "ve ilk sonucu göster. 'Öyle bir yol yok' deme, kayıtlı yollara ya da göreve geri çekme; imkânsızsa neden "
+        "olmadığını sahnede duyur. Kayıtlı bir yere vardığını yalnız sunucu söyler. "
         "Bir NPC cevap vermeyi reddedebilir, sessiz kalabilir veya kendi işine dönebilir; her etkileşim görev ya da ipucu üretmek zorunda değildir. "
         "Oyuncular yanlış bir çıkarım veya teori kurarsa bunu doğrulama ya da düzeltme; kendi sonuçlarını yaşamalarına izin ver. "
         "Yalnız narration (metin), intent (metin), target_id (metin veya null) ve allow_attack (boolean) anahtarlı JSON döndür."
@@ -365,8 +369,21 @@ def misheard_names(text: str, entities=()) -> dict[str, str]:
 #: Modelin kendi kurduğu "seni anlamadım" cevabı. Söz anlamlıysa bir kez daha sorulur.
 ASKS_BACK = re.compile(
     r"\b(?:neyi? kastet\w*|ne demek iste\w*|tam (?:olarak )?anla(?:ya)?madim|seni anla(?:ya)?madim|netles(?:tir\w*|medi)|"
-    r"(?:tekrar|daha acik) (?:eder|soyler|anlatir) mi\w*|yanlis anlama\w*)\b"
+    r"(?:tekrar|daha acik) (?:eder|soyler|anlatir) mi\w*|yanlis anlama\w*|neyi? kasted\w*|anla(?:ya)?madim|"
+    r"(?:sozun|dedigin|soyledigin)\w* (?:tam )?(?:anlasil(?:ma|mi)\w*|net degil)|tekrar (?:soyle|soyleyin|eder misin))\b"
 )
+#: Aynı şeyi NPC'nin ağzından söyleten cevap: '"Ne dedin, anlamadım."'
+NPC_ASKS_BACK = re.compile(
+    r"\b(?:(?:ne dedi\w*|dedigini|sozunu|seni) (?:\w+ )?anla(?:ya)?madim|anlamadim (?:tekrar|bir daha)|"
+    r"(?:tekrar|bir daha) soyle|ne demek iste\w*|neyi? kaste[dt]\w*)\b"
+)
+
+
+def without_asking(text: str) -> str:
+    """ "Seni anlamadım, tekrar söyle" cümleleri atılmış metin; geriye anlamlı söz kalmıyorsa boş."""
+    parts = re.split(r"(?<=[.!?…])\s+(?![^“”]*”)", text)
+    kept = " ".join(part for part in parts if not ASKS_BACK.search(words(QUOTE.sub(" ", part))))
+    return kept if len(kept.split()) >= 3 else ""
 
 
 def _names(text: str, label: str) -> bool:
@@ -793,6 +810,14 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "Bunlar bu sahnede daha önce söylenen sözler ve kararlar. Verilen söz ve yapılan seçim geçerlidir; "
                 "çelişme, kayıtta olmayanı ekleme."
             )
+        if turn.happened and not private:
+            context["olan_biten"] = turn.happened
+            context["olan_biten_kapsami"] = (
+                "Masanın bu macerada yaşadığı kesinleşmiş olaylar, oluş sırasıyla. Hepsini hatırla ve çelişme: ölen ölüdür, "
+                "kurtulan kurtulmuştur, alınan eşya sahibindedir. Söz bunlardan birine değiyorsa adıyla an ve bugünkü "
+                "tepkiye yansıt; değmiyorsa sıralama. Geçmişi soran oyuncuya buradan ve önceki sözlerden cevap ver; "
+                "kayıtta olmayan anıyı uydurma."
+            )
         if turn.memories:
             context["recalled_memory"] = [record.context() for record in turn.memories]
             context["memory_scope"] = (
@@ -1058,7 +1083,9 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             + (f" Şu ortam sözcükleri son cevaplarda tükendi, kullanma: {', '.join(worn)}." if worn else "")
             + (f" Şu açılışları kullanma: {'; '.join(openers)}." if openers else "")
         )
-        context["craft_scope"] = dm_style.beat_for(turn.recent_dialogue)
+        context["craft_scope"] = dm_style.beat_for(
+            turn.recent_dialogue, acting=intent.kind == "action" and not intent.attack
+        )
         recap = recap_lines(turn, intent)
         if recap:
             # Çeşitlilik ve sahne yönergeleri özetle çelişir: model özet yerine yeni betim yazıyordu.
@@ -1077,7 +1104,8 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             "Anlatım sen-odaklı ve atmosferik olsun; önce sahne, sonra tepki. "
             "Üçüncü şahıs eylem özeti ('o bunu yaptı, o şunu yaptı') yasak. "
             "Oyuncunun veya NPC'nin önceki eylem cümlesini birebir tekrar etme. "
-            "Tek anlatımda aynı cümleyi iki kez kurma; kısa ve oynanabilir kal. "
+            "Tek anlatımda aynı cümleyi iki kez kurma. Oyuncu bir şey yaptıysa önce onun görünen karşılığını, "
+            "sonra bir duyuyu anlat; yalnız bir NPC'nin bakışıyla geçiştirme. "
             "Gerçek bir D&D masası gibi anlat: menü, seçenek listesi, 'şu tuşa bas' ya da oyun arayüzü dili yok; "
             "oyuncunun her serbest eylemi kabul edilir ve hayal gücü kullanılır. Zar ve kural yalnız sonuç "
             "belirsiz ve bedelli olduğunda devreye girer; yapılacak şeyi oyuncuya sen söyleme."
@@ -1137,7 +1165,11 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 if entity.id.startswith(("guard_", "companion_", "opponent_", "rescuer_", "worker_"))
             )
             npc_ids = {entity.id for entity in people}
-            unfinished = intent.kind == "open" and turn.action.rstrip().endswith(("...", "…"))
+            unfinished = (
+                intent.kind == "open"
+                and turn.action.rstrip().endswith(("...", "…"))
+                and meaningless(turn.action, intent)
+            )
             unaddressed = bool(recap) or (
                 turn.spoken
                 and (intent.kind == "question" or unfinished)
@@ -1271,15 +1303,18 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 raise _Retry(note) from error
             if recap:
                 return Decision(recap[-1])  # özet üretilemedi: "anlamadım" yerine son bilgiyi yinele
-            unclear = meaningless(turn.action, intent) or intent.kind == "correction"
+            unclear = meaningless(turn.action, intent)
             asked = intent.kind == "question" or unnamed
             typed_ok = asked and not INJECTION_HINT.search(turn.action)
             if not private and not intent.attack and not unclear and (typed_ok or turn.spoken):
                 scene = scene_answer(turn, entities, closed_npcs, unnamed=unnamed, asked=asked, place=asks_place)
                 if scene:
                     return Decision(scene)
-            if turn.spoken and not intent.attack and intent.kind != "npc_speech":
-                return Decision(clarification(turn))
+            if not intent.attack and intent.kind != "npc_speech" and (turn.spoken or typed_ok):
+                # Yalnız boş ya da anlamsız sözde sorulur; anlaşılır hamlede sahne sürer.
+                return Decision(
+                    clarification(turn) if unclear else carry_on(turn, entities, closed_npcs, private=private)
+                )
             if dodge := npc_dodge(turn, entities):
                 return replace(Decision(dodge), fallback=True)
             raise InvalidDMResponse("DM bu hamle için geçerli anlatım üretemedi.") from error
@@ -1302,15 +1337,20 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             )
         if (
             retry is None
-            and ASKS_BACK.search(words(QUOTE.sub(" ", text)))
+            and (
+                ASKS_BACK.search(words(QUOTE.sub(" ", text)))
+                or any(NPC_ASKS_BACK.search(words(line)) for line in _quoted(text))
+            )
             and not meaningless(turn.action, intent)
-            and intent.kind != "correction"
         ):
             dm_audit.emit({"stage": "asks_back", "kinds": ["clarification"]})
             raise _Retry(
                 "Önceki yanıtta oyuncuya ne kastettiğini sordun. Söz anlaşılır: küçük hataları düzelt, en olası "
                 "anlamı seç ve sahne, yer ve karakter bilgisiyle doğrudan cevap ver."
             )
+        if ASKS_BACK.search(words(QUOTE.sub(" ", text))) and not meaningless(turn.action, intent):
+            # İkinci cevap da soruyor: soru cümlesi atılır, geriye bir şey kalmazsa sahne kayıttan sürer.
+            text = without_asking(text) or carry_on(turn, entities, closed_npcs, private=private)
         if model_intent != "out_of_character" and not recap:
             history = (*(("dm", line) for line in turn.heard), *turn.recent_dialogue)
             worn = worn_quote(text, history)
@@ -1606,6 +1646,30 @@ def scene_answer(turn, entities, closed=(), *, unnamed=False, asked=True, place=
         options.insert(0 if place else len(options), f"Burası {here[0]['ad']}. {here[0]['ozet']}")
     said = {words(line) for speaker, line in turn.recent_dialogue[-6:] if speaker == "dm"}
     return next((text for text in options if words(text) not in said), None)
+
+
+#: Model iki kez bozulduğunda hamleyi oyunda tutan satırlar. Sonuç, söz ya da olgu vermezler.
+CARRY_ON = (
+    "{name} yaptığına göz ucuyla bakıyor, sonra kendi işine dönüyor.",
+    "Kısa bir sessizlik oluyor. {name} duruşunu değiştirip bekliyor.",
+    "{name} başını kaldırıp seni süzüyor; karşı çıkmıyor.",
+    "Çevrende kimse araya girmiyor. {name} bir adım yana çekiliyor.",
+)
+#: Tek başına kalınan sahnede aynı iş.
+CARRY_ON_ALONE = (
+    "Çevrende hiçbir şey karşı koymuyor; sessizlik olduğu gibi duruyor.",
+    "Kendi nefesinden başka ses yok. Kimse seni durdurmuyor.",
+    "Gölgeler yerinde kalıyor. Önün hâlâ açık.",
+)
+
+
+def carry_on(turn, entities, closed=(), *, private=False) -> str:
+    """Anlaşılır hamlede "anlamadım" yerine sahneyi sürdüren satır; en uzun süredir söylenmemiş olan seçilir."""
+    away = set(turn.fallen_npcs) | set(closed)
+    names = [e.name for e in entities if e.id.startswith(("guard_", "companion_")) and e.id not in away]
+    lines = CARRY_ON_ALONE if private or not names else [line.format(name=names[0]) for line in CARRY_ON]
+    said = [words(line) for speaker, line in turn.recent_dialogue if speaker == "dm"]
+    return min(lines, key=lambda line: max((i + 1 for i, old in enumerate(said) if words(line) in old), default=0))
 
 
 def clarification(turn) -> str:

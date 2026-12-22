@@ -171,8 +171,15 @@ UNCOMMITTED_ACT = re.compile(
 PERCEPTION = {
     *("goruyorsun", "goruyorsunuz", "duyuyorsun", "duyuyorsunuz", "seziyorsun", "seziyorsunuz"),
     # Durum ve bilgi: "neredeyim", "karakterim ne biliyor" sorusunun doğal cevabı; eylem değil.
+    *("isitiyorsun", "isitiyorsunuz", "hatirliyorsun", "hatirliyorsunuz", "taniyorsun", "taniyorsunuz"),
     *("bulunuyorsun", "bulunuyorsunuz", "duruyorsun", "duruyorsunuz", "biliyorsun", "biliyorsunuz"),
 }
+#: Duyu anlatımı eylem sayılmaz; duygu atfetmek ("korku hissediyorsun") hâlâ yasaktır.
+SENSING = re.compile(
+    r"\bfark ediyorsun(?:uz)?\b|"
+    r"\b(?<!kendini )(?!(?:kork|ofke|huzur|umut|umud|pisman|suclu|guven|endise|huzun|mutlu|uzgun|sevinc|nefret|kendi|icin\w*)\w*)\w+ "
+    r"hissediyorsun(?:uz)?\b"
+)
 #: Adı söylenmeyen birine sesleniş: "yanımdaki adama soruyorum", "oradakilere sesleniyorum".
 _SOMEONE = (
     r"(?:adam|kadin|kisi|insan|yabanci|koylu|nobetci|cocuk|cocug|ihtiyar|yasli|genc|tuccar|kalabalik|kalabalig|"
@@ -313,14 +320,23 @@ def declared_echoes(raw: str) -> frozenset[str]:
 FILLER = frozenset("sey ee eee ii hmm hm yani iste ya ha he ah oh of off aa sonra ama ve bi bir de da".split())
 
 
+#: Tek sözcük olsa da cevap olan sözler: NPC'nin sorusuna "Evet" demek anlaşılmaz değildir.
+SHORT_ANSWERS = frozenset(
+    "evet hayir tamam tamamdir olur olmaz peki yok var hadi haydi dur bekle git gel kos kac sus selam merhaba "
+    "elbette tabii tabi kabul anlastik tesekkurler sagol hosca belki".split()
+)
+
+
 def meaningless(raw: str, intent: Intent) -> bool:
     """Açıklama istemeyi hak eden tek durum: boş, yalnız dolgu, yarım kalmış ya da tek başına anlamsız söz."""
     tokens = [token for token in words(raw).split() if token not in FILLER and len(token) > 1]
     if not tokens:
         return True
-    if intent.kind == "question":
+    if intent.kind == "question" or (len(tokens) < 3 and tokens[0] in SHORT_ANSWERS):
         return False
-    return raw.rstrip().endswith(("...", "…")) or (len(tokens) == 1 and intent.kind == "open")
+    # Konuşma tanıma tam cümlenin sonuna da üç nokta koyar; eylem ya da sesleniş yine anlaşılır.
+    cut_off = raw.rstrip().endswith(("...", "…")) and intent.kind not in {"action", "npc_speech"}
+    return cut_off or (len(tokens) == 1 and intent.kind == "open")
 
 
 def card_id(scene, npc: str) -> str:
@@ -349,7 +365,7 @@ def narration_oversteps(text: str, *, uncommitted: bool = False, echoes=frozense
 
     ``echoes``: the player's own declared verbs; repeating them back assigns nothing new."""
     outside_quotes = re.sub(r'"[^"]*"|“[^”]*”|‘[^’]*’|(?<!\w)\x27[^\x27]*\x27(?!\w)', " ", text)
-    normalized = words(outside_quotes)
+    normalized = SENSING.sub(" ", words(outside_quotes))
     if uncommitted and UNCOMMITTED_ACT.search(normalized):
         return True
     return bool(PLAYER_PAST.search(normalized)) or any(
