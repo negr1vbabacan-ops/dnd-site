@@ -382,6 +382,8 @@ class Server:
 
         self.dir = TemporaryDirectory()
         # Silme öncesi otomatik yedek geçici klasöre gider (gerçek ~/Vaelthar-Backups'a değil).
+        # Senaryolar Karanlık Geçit'in kişileriyle yazıldı; öbür köşeleri test_openings.py oynar.
+        os.environ["VAELTHAR_OPENING"] = "karanlik-gecit"
         os.environ["VAELTHAR_BACKUP_DIR"] = str(Path(self.dir.name) / "yedekler")
         if fake_voice:
 
@@ -490,12 +492,13 @@ def say(page, text: str, channel: str = "character"):
 
 
 def narration(page) -> str:
-    return page.inner_text("#scene-narration").strip()
+    # innerText paragraf aralarını ekran görünürken ve gizliyken farklı verir; textContent değişmez.
+    return page.text_content("#scene-narration").strip()
 
 
 def wait_narration_change(page, before: str, timeout=15000):
     page.wait_for_function(
-        "([b]) => { const t = document.getElementById('scene-narration').innerText.trim(); return t && t !== b; }",
+        "([b]) => { const t = document.getElementById('scene-narration').textContent.trim(); return t && t !== b; }",
         arg=[before],
         timeout=timeout,
     )
@@ -594,9 +597,8 @@ def sc_return(ctx):
         )
         h.click("#party-leave")
         h.click("#party-leave-yes")
-        h.wait_for_selector("#join-button", state="visible", timeout=10000)
-        h.wait_for_function("() => document.getElementById('code').value !== ''", timeout=5000)
-        h.click("#join-button")
+        h.wait_for_selector(".world-card", state="visible", timeout=10000)
+        h.click(".world-card")
         h.wait_for_selector("#scene-narration", state="visible", timeout=10000)
         s.check(h.evaluate(seat) == mine, "öncü başka bir koltuğa oturdu")
     with run.step("return", "Yeni macera eski masanın dönüş kodunu silmez", "Dayanıklılık", page=h) as s:
@@ -610,9 +612,10 @@ def sc_return(ctx):
         h.fill("#code", "YANLIS-KOD")
         h.click("#join-button")
         h.wait_for_url("**/?menu=invalid")
-        h.wait_for_selector("#saved-table-list button", state="visible", timeout=5000)
-        s.check(h.locator("#saved-table-list button").count() == 1, "listede yalnız eski masa olmalıydı")
-        h.click("#saved-table-list button")
+        h.wait_for_selector(".world-card", state="visible", timeout=5000)
+        s.check(h.locator(".world-card").count() == 2, "listede iki dünya da olmalıydı")
+        s.check("toprakları" in h.inner_text(f'.world-card[data-world="{first}"]'), "dünyanın toprakları yazmıyor")
+        h.click(f'.world-card[data-world="{first}"]')
         h.wait_for_selector("#scene-narration", state="visible", timeout=10000)
         s.check(h.evaluate(room) == first, "eski masaya dönülemedi")
         s.check(h.evaluate(seat) == mine, "öncü eski masada başka bir koltuğa oturdu")
@@ -622,9 +625,9 @@ def sc_return(ctx):
         h.fill("#data-dialog input >> nth=1", "kampanyayı sil")
         h.locator("#data-dialog button:has-text('Kampanyayı ve odayı sil')").click()
         h.wait_for_url(lambda url: url.rstrip("/") == server.base, timeout=10000)
-        h.wait_for_function("() => document.getElementById('code').value !== ''", timeout=5000)
-        s.check(not h.is_visible("#saved-tables"), "silinen masa listede kaldı")
-        h.click("#join-button")
+        h.wait_for_selector(".world-card", state="visible", timeout=5000)
+        s.check(h.locator(f'.world-card[data-world="{first}"]').count() == 0, "silinen masa listede kaldı")
+        h.click(".world-card")
         h.wait_for_selector("#lobby-code", timeout=10000)
         s.check(h.evaluate(room) != first, "silinen masaya dönüldü")
     table.close()
@@ -922,7 +925,7 @@ def sc_prose(ctx):
             before = narration(h)
             say(h, "Hancıya kuzey kapısını soruyorum.")
             h.wait_for_function(
-                "([b]) => { const t = document.getElementById('scene-narration').innerText.trim(); return t && t !== b; }",
+                "([b]) => { const t = document.getElementById('scene-narration').textContent.trim(); return t && t !== b; }",
                 arg=[before],
                 timeout=15000,
             )

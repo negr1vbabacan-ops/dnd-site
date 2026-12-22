@@ -1,0 +1,64 @@
+/* Ana menüdeki "Kayıtlı dünyaların" listesi ve lobideki açılış kartı. Veri sunucudan gelir:
+   koltuk kodları yanıtta yoktur, "devam et" yalnız masanın kimliğini gönderir. */
+(() => {
+  const element = (tag, text, className) => {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  };
+
+  /** "3 kişilik oyun · Skarvheim toprakları" */
+  const worldName = world => world.party + " · " + world.land;
+
+  function worldRow(world) {
+    const row = element("li");
+    const form = element("form");
+    form.method = "post";
+    form.action = "/?menu=resume";
+    const id = element("input");
+    id.type = "hidden";
+    id.name = "world";
+    id.value = world.id;
+    const button = element("button", undefined, "world-card");
+    button.type = "submit";
+    button.dataset.world = world.id;
+    const art = element("img", undefined, "world-art");
+    art.src = "/art/scene-" + world.art + ".jpg";
+    art.alt = "";
+    art.loading = "lazy";
+    const text = element("span", undefined, "world-text");
+    text.append(
+      element("strong", worldName(world)),
+      element("span", world.title + " · " + world.place),
+    );
+    if (world.characters.length) text.append(element("small", world.characters.join(", ")));
+    const state = element("span", world.current ? "Son masan" : world.status_label, "world-state is-" + world.status);
+    button.append(art, text, state);
+    form.append(id, button);
+    row.append(form);
+    return row;
+  }
+
+  function renderWorlds(worlds) {
+    document.getElementById("saved-tables").hidden = worlds.length === 0;
+    document.getElementById("saved-table-list").replaceChildren(...worlds.map(worldRow));
+  }
+
+  let shownOpening = null;
+  function renderOpening(opening) {
+    const box = document.getElementById("lobby-opening");
+    if (!box) return;
+    box.hidden = !opening;
+    if (!opening || shownOpening === opening.id) return;
+    shownOpening = opening.id;
+    document.getElementById("lobby-opening-land").textContent = opening.place + " · " + opening.land;
+    document.getElementById("lobby-opening-title").textContent = opening.title;
+    document.getElementById("lobby-opening-text").replaceChildren(
+      ...opening.prologue.map(paragraph => element("p", paragraph)),
+    );
+    document.getElementById("creator-destination").textContent = opening.destination;
+  }
+
+  window.roomWorlds = { renderWorlds, renderOpening, worldName };
+})();

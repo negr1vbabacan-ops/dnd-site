@@ -4,6 +4,7 @@ import json
 from contextlib import nullcontext
 
 from memory_store import EntityRef
+from openings import opening_for
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS world_clock (
@@ -120,16 +121,18 @@ class WorldClock:
         )
 
     def _run_due(self, db, scene, row):
+        opening = opening_for(scene)
+        worker, news = opening["worker"], opening["news"]
         phase = row["phase"]
         next_phase = None
         if phase == "dispatch":
-            if self._alive(db, scene, "worker_mill"):
+            if self._alive(db, scene, worker):
                 result = "worker_departed"
                 next_phase = ("arrival", 15)
             else:
                 result = "no_courier"
         elif phase == "arrival":
-            if self._alive(db, scene, "worker_mill"):
+            if self._alive(db, scene, worker):
                 result = "news_delivered"
                 self._deliver(db, scene, row)
                 if row["ending"] != "rescued":
@@ -144,8 +147,8 @@ class WorldClock:
                 row,
                 "search",
                 "fact",
-                "Karanlık Geçit için işçinin çağırdığı ekip, yolcuyu aramak üzere yüksek bakım yoluna ulaştı. Yolcunun çıkarıldığı henüz doğrulanmadı.",
-                ("worker_mill",),
+                news["search"],
+                (worker,),
             )
         db.execute("UPDATE world_events SET result=? WHERE id=?", (result, row["id"]))
         if next_phase is not None:
@@ -162,35 +165,13 @@ class WorldClock:
             )
 
     def _deliver(self, db, scene, row):
+        opening = opening_for(scene)
+        news, listeners = opening["news"], (opening["worker"], opening["companion"])
         if row["ending"] == "rescued":
-            self._remember(
-                db,
-                scene,
-                row,
-                "report",
-                "fact",
-                "İşçi yüksek yola ulaşıp Karanlık Geçit'teki yolcunun sağ çıktığını haber verdi.",
-                ("worker_mill", "companion_darius"),
-            )
+            self._remember(db, scene, row, "report", "fact", news["rescued"], listeners)
         else:
-            self._remember(
-                db,
-                scene,
-                row,
-                "report",
-                "fact",
-                "İşçi yüksek yola ulaşıp Karanlık Geçit'te bir yolcunun içeride kaldığını haber verdi.",
-                ("worker_mill", "companion_darius"),
-            )
-            self._remember(
-                db,
-                scene,
-                row,
-                "rumor",
-                "rumor",
-                "Karanlık Geçit hakkında yüksek yolda kapağın parçalandığı söylentisi dolaşıyor. Bunu gören bir tanık yok.",
-                ("worker_mill", "companion_darius"),
-            )
+            self._remember(db, scene, row, "report", "fact", news["left"], listeners)
+            self._remember(db, scene, row, "rumor", "rumor", news["rumor"], listeners)
 
     def _remember(self, db, scene, row, suffix, kind, content, listeners):
         alive = tuple(npc for npc in listeners if self._alive(db, scene, npc))
@@ -200,7 +181,10 @@ class WorldClock:
             level=3,
             kind=kind,
             content=content,
-            subjects=(EntityRef("event", f"world:{row['id']}"), EntityRef("location", "karanlik_gecit")),
+            subjects=(
+                EntityRef("event", f"world:{row['id']}"),
+                EntityRef("location", opening_for(scene)["news"]["location"]),
+            ),
             audience=tuple(json.loads(row["audience"])),
             known_by=alive,
             database=db,

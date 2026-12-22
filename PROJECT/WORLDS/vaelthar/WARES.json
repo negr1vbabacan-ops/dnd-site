@@ -72,7 +72,7 @@
     }
   },
   "gate_lantern": {
-    "name": "Geçidin feneri",
+    "name": "Girişteki fener",
     "stem": "fener\\w*",
     "seller": null,
     "price": 0,
