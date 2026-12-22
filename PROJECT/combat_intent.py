@@ -33,6 +33,17 @@ NOT_NOW = re.compile(
     r"(?:diye|diyorum|diyoruz|dedim|demistim|derken|demek|desem|dersem|sanip|saniyo\w*|saniyor\w*)|"
     r"istiyor\w*|dusunuyor\w*|planliyor\w*)\b"
 )
+#: Açıkça can almaya yönelik söz. "Vuruyorum", "saldırıyorum" buna girmez; onlar yere serer, öldürmez.
+KILL = re.compile(
+    rf"\b(?:oldur{_NOW}|oldurmek icin|(?:canini|hayatini|kellesini|kafasini) (?:\w+ )?(?:al|kes|kopar|ucur){_NOW}|"
+    rf"(?:isini|onu) (?:\w+ )?(?:bitir|hakl){_NOW}|(?:bogaz|girtla)\w* (?:\w+ )?(?:kes|sapl|des){_NOW}|"
+    rf"kalbine (?:\w+ )?(?:sapl|indir){_NOW}|(?:gebert|katled|infaz ed|idam ed){_NOW})\b"
+)
+#: "Öldürmeden", "canlı yakalıyorum": can almama isteği öldürme sözünden önce gelir.
+SPARE = re.compile(
+    r"\b(?:oldurm(?:eden|uyo\w*|eye\w*|eyecegim|ek istemi\w*)|canini almadan|bayilt\w*|sersemlet\w*|"
+    r"canli (?:\w+ )?(?:ele|yakal)\w*)\b"
+)
 JOINED = re.compile(r"\b(?:ve|veya|ya da|yada|yahut|hem)\b")
 # Hedefsiz saldırıda fiilden önceki yönelme hâli başka bir hedefi gösterir ("yemeğe saldırıyorum").
 OPEN_TARGET = {
@@ -122,6 +133,12 @@ PASS = re.compile(
 )
 
 
+def wants_blood(raw: str) -> bool:
+    """Oyuncu bu sözle öldürmek istediğini açıkça söyledi mi?"""
+    phrase = words(QUOTED.sub(" ", raw))
+    return bool(KILL.search(phrase)) and not SPARE.search(phrase) and not NOT_NOW.search(phrase)
+
+
 def attack_kind(raw: str) -> str:
     return "fire_bolt" if SPELL.search(words(raw)) else "attack"
 
@@ -145,7 +162,7 @@ def combat_order(raw: str, entities: tuple[Entity, ...], foe: str) -> str | None
     if named:
         aimed = fight_target(raw, entities) == foe or intent.attack and intent.target_id == foe
     else:
-        verb = CHARGE.search(phrase) or AIMED.search(phrase) or SWING.search(phrase)
+        verb = CHARGE.search(phrase) or AIMED.search(phrase) or SWING.search(phrase) or KILL.search(phrase)
         aimed = intent.attack or bool(verb) and not _other_object(phrase, verb.start())
     return attack_kind(raw) if aimed else None
 

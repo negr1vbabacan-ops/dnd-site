@@ -1132,6 +1132,84 @@
   {
    "aliases": [],
    "canon": "soft",
+   "id": "npc_worker_ferzan",
+   "kind": "npc",
+   "name": "Ferzan",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json"
+   ],
+   "summary": "Marhaal kuş çarşısı insanı."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_grimar",
+   "kind": "npc",
+   "name": "Grimar",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json"
+   ],
+   "summary": "Hrafnvik uzun salonu insanı."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_gwenlla",
+   "kind": "npc",
+   "name": "Gwenlla",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json"
+   ],
+   "summary": "Pınar başı insanı."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_hanno",
+   "kind": "npc",
+   "name": "Hanno",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json"
+   ],
+   "summary": "Korvath kapısı insanı."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_idris",
+   "kind": "npc",
+   "name": "Idris",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json"
+   ],
+   "summary": "Pınar başı insanı."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_mareyk",
+   "kind": "npc",
+   "name": "Mareyk",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json"
+   ],
+   "summary": "Hollowspire eteğindeki kamp insanı."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
    "id": "npc_worker_marga",
    "kind": "npc",
    "name": "Marga",
@@ -1158,6 +1236,32 @@
    "summary": "Sahne kişisi (Karanlık Geçit provası)."
   },
   {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_nikos",
+   "kind": "npc",
+   "name": "Nikos",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json"
+   ],
+   "summary": "Astravel arşivi insanı."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_nilab",
+   "kind": "npc",
+   "name": "Nilab",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json"
+   ],
+   "summary": "Marhaal kuş çarşısı insanı."
+  },
+  {
    "aliases": [
     "Muhterem",
     "Muhterem Baldomar",
@@ -1175,6 +1279,45 @@
     "player_intent.py"
    ],
    "summary": "Sahne kişisi (Karanlık Geçit provası)."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_tavrek",
+   "kind": "npc",
+   "name": "Tavrek",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json"
+   ],
+   "summary": "Hollowspire eteğindeki kamp insanı."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_theano",
+   "kind": "npc",
+   "name": "Theano",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json"
+   ],
+   "summary": "Astravel arşivi insanı."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_thyra",
+   "kind": "npc",
+   "name": "Thyra",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json"
+   ],
+   "summary": "Hrafnvik uzun salonu insanı."
   },
   {
    "aliases": [],

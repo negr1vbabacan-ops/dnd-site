@@ -30,6 +30,8 @@ import json
 from datetime import UTC, datetime
 
 import db_backup
+from bargain import TABLES as BARGAIN_TABLES
+from captives import TABLES as CAPTIVE_TABLES
 from goods import TABLES as GOODS_TABLES
 from npc_profiles import SAID
 
@@ -357,6 +359,7 @@ _SCOPE_TABLES = (
     "adventure_rolls",
     "adventure_runs",
     "attack_permissions",
+    "chapter_runs",
     "combat_targets",
     "mutations",
     "rules_auto_checks",
@@ -386,6 +389,9 @@ _WORLD_CAMPAIGN_SHORT = (
     "world_clock",
     "world_events",
     *GOODS_TABLES,
+    *BARGAIN_TABLES,
+    *CAPTIVE_TABLES,
+    "session_recaps",
 )
 
 

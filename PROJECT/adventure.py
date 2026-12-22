@@ -6,6 +6,7 @@ The rules are the same in every corner of the world; the words come from ``openi
 import json
 from dataclasses import asdict, dataclass, replace
 
+from chapter_book import with_hook
 from memory_store import EntityRef
 from openings import opening_for, opening_text
 from rules_room import check_success
@@ -71,6 +72,8 @@ class Adventure:
         self.roll = roll
         self.world = world
         self.modifier = modifier
+        #: Bilinçsiz yatanlar (captives.Captives.down); depo bağlar.
+        self.downed = lambda db, scene: set()
 
     @staticmethod
     def _row(db, scene):
@@ -252,10 +255,10 @@ class Adventure:
             SELECT 1 FROM campaign_deaths WHERE world_id=? AND campaign_id=? AND target_id=?
         """,
             (scene.world_id, scene.campaign_id, opening["guard"]),
-        ).fetchone()
+        ).fetchone() and opening["guard"] not in self.downed(db, scene)
         if state.ending:
             endings = opening["terminal" if guard_present else "terminal_unguarded"]
-            state = replace(state, ending_text=endings[state.ending])
+            state = replace(state, ending_text=with_hook(scene, state.ending, endings[state.ending]))
         db.execute(
             "UPDATE adventure_runs SET state=?, pending=NULL WHERE scope=?",
             (json.dumps(state.context()), json.dumps(scene)),

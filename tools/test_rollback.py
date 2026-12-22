@@ -18,9 +18,10 @@ def tree(destination: Path, *, with_v2: bool) -> Path:
     project.mkdir(parents=True)
     for source in (ROOT / "PROJECT").glob("*.py"):
         shutil.copy2(source, project / source.name)
-    openings = Path("WORLDS", "vaelthar", "OPENINGS.json")
-    (project / openings).parent.mkdir(parents=True)
-    shutil.copy2(ROOT / "PROJECT" / openings, project / openings)
+    texts = Path("WORLDS", "vaelthar")
+    (project / texts).mkdir(parents=True)
+    for name in ("OPENINGS.json", "CHAPTERS.json"):
+        shutil.copy2(ROOT / "PROJECT" / texts / name, project / texts / name)
     if not with_v2:
         path = project / "schema.py"
         text = path.read_text(encoding="utf-8")
@@ -29,6 +30,7 @@ def tree(destination: Path, *, with_v2: bool) -> Path:
             text.replace("    _v2_version_stamps,\n", "")
             .replace("    _v3_goods,\n", "")
             .replace("    _v4_room_worlds,\n", "")
+            .replace("    _v5_story_after,\n", "")
         )
         path.write_text(text, encoding="utf-8")
     return destination

@@ -16,6 +16,7 @@ from npc_profiles import load_profiles, moods
 from ollama_dm import adventure_note, localized, make_dm, place_facts, scene_answer
 from openings import DEFAULT_OPENING, load_openings, opening_for, opening_text, pick_opening
 from player_intent import (
+    LOCALS,
     NPC_TARGETS,
     PEDDLER,
     VISITORS,
@@ -97,7 +98,7 @@ def test_no_opening_leaks_a_secret_or_moves_the_player(key):
 
 
 def test_people_do_not_repeat_and_have_their_own_card():
-    assert len(NPC_TARGETS) == 3 * len(OPENINGS) + 1 + len(VISITORS)
+    assert len(NPC_TARGETS) == 3 * len(OPENINGS) + 1 + len(VISITORS) + sum(map(len, LOCALS.values()))
     cards = load_profiles()
     for key in ELSEWHERE:
         ids = {OPENINGS[key]["enemy_card"], *combat_targets(scene_of(key))} - {PEDDLER}
@@ -170,7 +171,7 @@ def test_the_whole_story_can_be_played(key, tmp_path):
                 "/api/scenes/alley/adventure-check", json={"request_key": f"r{number}", "action_id": check}
             ).raise_for_status()
     view = next(item for item in client.get("/api/state").json()["scenes"] if item["id"] == "alley")
-    assert view["adventure"]["closed"] and view["adventure"]["message"] == opening["terminal"]["rescued"]
+    assert view["adventure"]["closed"] and view["adventure"]["message"].startswith(opening["terminal"]["rescued"])
     # Haber dünya saatiyle yola çıkar ve bu köşenin sözleriyle anlatılır.
     store.world.advance(scene, "later", 60)
     known = store.memory.retrieve(

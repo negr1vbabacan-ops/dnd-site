@@ -855,6 +855,7 @@ body:has(#lobby-panel:not([hidden])) .scene-canvas::after {
    so the tavern underneath stays the fallback. */
 body:has(#scene[data-scene^="alley"]) { --scene-art: url('/art/scene-alley.jpg'); }
 /* Ortak masanın resmi, hikâyenin açıldığı yere göre (openings.py: art). */
+body:has(#scene[data-art="korvath"]) { --scene-art: url('/art/scene-korvath.jpg'); }
 body:has(#scene[data-art="hrafnvik"]) { --scene-art: url('/art/scene-hrafnvik.jpg'); }
 body:has(#scene[data-art="lethariel"]) { --scene-art: url('/art/scene-lethariel.jpg'); }
 body:has(#scene[data-art="astravel"]) { --scene-art: url('/art/scene-astravel.jpg'); }

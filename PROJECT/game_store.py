@@ -14,6 +14,8 @@ import schema as schema_versions
 import versions
 from adventure import SCHEMA as ADVENTURE_SCHEMA
 from adventure import Adventure
+from captives import Captives
+from chapters import Chapters
 from character_memory import CharacterMemory
 from character_memory import migrate as migrate_character_memory
 from d20_odds import AttackOdds, attack_hits, attack_odds
@@ -64,6 +66,9 @@ class GameStore:
             self._transaction, self.memory, self._roll_d20, self.world, self.rules.adventure_modifier
         )
         self.goods = Goods(self)
+        self.captives = Captives(self)
+        self.chapters = Chapters(self)
+        self.adventure.downed = self.world.downed = self.captives.down
         with closing(self._connect()) as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS scenes (
@@ -219,10 +224,21 @@ class GameStore:
             if audience is None or set(audience) <= set(json.loads(death["visible_to"]))
         }
 
+    def _out(self, db, scene, audience=None) -> set[str]:
+        """Who cannot act here and now: the dead, the unconscious and whoever stayed behind."""
+        return (
+            self._visible_deaths(db, scene, audience)
+            | self.captives.down(db, scene, audience)
+            | self.chapters.absent(db, scene)
+        )
+
+    def _gone(self, db, scene, target_id) -> bool:
+        return target_id in self._out(db, scene)
+
     def _load_combat_target(self, db, scene, scene_row, target_id, audience=None):
         # A death recorded in a private scene must not zero the target for a viewer
         # who never saw that scene's outcome.
-        dead = target_id in self._visible_deaths(db, scene, audience)
+        dead = target_id in self._out(db, scene, audience)
         target = self._combat_profile(db, scene, scene_row, target_id)
         return dict(target) | {"hp": 0} if dead else target
 
@@ -425,7 +441,9 @@ class GameStore:
             )
         return True
 
-    def attack(self, scene: Scene, player: str, request_key: str, *, require_approval: bool = False) -> dict:
+    def attack(
+        self, scene: Scene, player: str, request_key: str, *, require_approval: bool = False, spare: bool = False
+    ) -> dict:
         """Accept a trusted player identity from the eventual authenticated gateway."""
         if not player or not request_key:
             raise ValueError("Player and request key are required")
@@ -466,12 +484,38 @@ class GameStore:
                 raise ValueError("Invalid d20 roll")
             hit = attack_hits(roll, target["armor_class"], row["attack_modifier"])
             damage = row["damage_on_hit"] if hit else 0
-            return self._commit_npc_strike(db, scene, player, request_key, row, target_id, target, roll, hit, damage)
+            return self._commit_npc_strike(
+                db, scene, player, request_key, row, target_id, target, roll, hit, damage, spare=spare
+            )
 
-    def _commit_npc_strike(self, db, scene, player, request_key, row, target_id, target, roll, hit, damage):
+    def finish_off(self, scene: Scene, player: str, request_key: str, target_id: str) -> dict:
+        """The player chose to kill somebody unconscious or tied up: no roll, it simply happens."""
+        with self._transaction(write=True) as db:
+            row = self._load_scene(db, json.dumps(scene), player)
+            previous = db.execute(
+                "SELECT payload FROM mutations WHERE scope=? AND actor=? AND request_key=?",
+                (json.dumps(scene), player, request_key),
+            ).fetchone()
+            if previous is not None:
+                return json.loads(previous["payload"])
+            held = self.captives.rows(db, scene).get(target_id)
+            if not held or not (held["down"] or held["bound"]) or target_id in self.chapters.absent(db, scene):
+                raise ValueError("Bu kişi savunmasız değil.")
+            target = self._combat_profile(db, scene, row, target_id)
+            return self._commit_npc_strike(
+                db, scene, player, request_key, row, target_id, target, None, True, target["hp"]
+            )
+
+    def _commit_npc_strike(
+        self, db, scene, player, request_key, row, target_id, target, roll, hit, damage, *, spare=False
+    ):
+        """``spare``: a melee blow that would kill leaves the target at 1 HP and unconscious (SRD 5.2.1)."""
         scope = json.dumps(scene)
         story = self.adventure._row(db, scene)
         hp = max(0, target["hp"] - damage)
+        knocked_out = spare and hit and hp == 0 and target_id is not None
+        if knocked_out:
+            hp, damage = 1, target["hp"] - 1
         sequence = row["last_sequence"] + 1
         event = {
             **scene._asdict(),
@@ -487,12 +531,17 @@ class GameStore:
             "damage": damage,
             "hp_before": target["hp"],
             "hp": hp,
-            "reaction": "fallen" if hp == 0 else ("wounded" if hit else "defensive"),
+            "reaction": "fallen" if hp == 0 or knocked_out else ("wounded" if hit else "defensive"),
         }
+        if knocked_out:
+            event["knocked_out"] = True
         db.execute(
             "INSERT INTO mutations VALUES (?, ?, ?, ?, ?)", (scope, sequence, player, request_key, json.dumps(event))
         )
+        if knocked_out:
+            self.captives.knock_out(db, scene, target_id)
         if hp == 0 and target_id is not None:
+            self.captives.dead(db, scene, target_id)
             db.execute(
                 "INSERT INTO campaign_deaths VALUES (?,?,?,?,?)",
                 (scene.world_id, scene.campaign_id, target_id, scope, event["event_id"]),
@@ -523,9 +572,10 @@ class GameStore:
         with self._transaction() as db:
             row = self._load_scene(db, scope, player)
             events = db.execute("SELECT payload FROM mutations WHERE scope = ? ORDER BY sequence", (scope,))
+            hp = 0 if self._primary_target(scene) in self.captives.down(db, scene, (player,)) else row["hp"]
             return {
-                "hp": row["hp"],
-                "can_attack": self._holds_turn(row, player) and row["hp"] > 0,
+                "hp": hp,
+                "can_attack": self._holds_turn(row, player) and hp > 0,
                 "events": [json.loads(event["payload"]) for event in events],
             }
 
@@ -543,7 +593,7 @@ class GameStore:
             if primary is not None:
                 health[primary] = row["hp"]
             # Canon by default; a caller passing an audience only sees its own deaths.
-            for target_id in self._visible_deaths(db, scene, audience):
+            for target_id in self._out(db, scene, audience):
                 if target_id in health:
                     health[target_id] = 0
             return health

@@ -118,12 +118,24 @@ def _v4_room_worlds(db: sqlite3.Connection) -> None:
     db.execute(WORLD_SCHEMA)
 
 
+def _v5_story_after(db: sqlite3.Connection) -> None:
+    """Esirler, açılıştan sonraki bölüm, pazarlıkla değişen fiyatlar ve oturum özeti. Yalnız yeni tablo ekler."""
+    from bargain import SCHEMA as bargain_schema
+    from captives import SCHEMA as captive_schema
+    from chapters import SCHEMA as chapter_schema
+    from recap import SCHEMA as recap_schema
+
+    for script in (captive_schema, chapter_schema, bargain_schema, recap_schema):
+        _execute_script(db, script)
+
+
 #: Sıralı göç adımları. Liste indeksi + 1 = adımın hedef sürümü.
 MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
     _v1_baseline,
     _v2_version_stamps,
     _v3_goods,
     _v4_room_worlds,
+    _v5_story_after,
 ]
 
 #: Bu kodun yazdığı şema sürümü.

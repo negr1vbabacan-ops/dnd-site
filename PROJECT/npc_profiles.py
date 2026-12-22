@@ -12,6 +12,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
+from chapter_book import chapter_cards
 from openings import load_openings
 from reflex import words
 
@@ -191,6 +192,7 @@ def load_profiles():
     profiles = json.loads(path.read_text(encoding="utf-8"))
     for opening in load_openings().values():
         profiles.update(opening.get("cards", {}))
+    profiles.update(chapter_cards())
     return profiles
 
 
