@@ -1,0 +1,541 @@
+"""Eşya, sahte mal ve inanış: hakikati sunucu tutar, oyuncu ancak keşfedince görür.
+
+* Her malın gerçek mi sahte mi olduğu **kampanya başına** zarla belirlenir ve yalnız veritabanında
+  durur. Bu dosya ile ``WARES.json`` herkese açıktır; hangi masada neyin sahte olduğunu söylemez.
+* Hakikat DM modeline de verilmez. Yalnız açığa çıktığı turda (başarılı kontrol, kullanım, yakalanan
+  ayrıntı) bağlama girer; model bilmediği sırrı sızdıramaz.
+* Kötü zar inanış yazar: karakter yanlışa içtenlikle inanır, dünya değişmez. İnanış ancak yeni bir
+  ayrıntıyla (yakalanan iz, geçen birinin uyarısı, kullanım) yeniden tartılır.
+"""
+
+import json
+import re
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+from dice import crypto, seeded
+from npc_profiles import load_profiles
+from player_intent import entity_mentions, recent_target, resolve, scene_entities
+from reflex import words
+from v4_turn import format_currency
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS goods_wares (
+    world TEXT NOT NULL, campaign TEXT NOT NULL, ware TEXT NOT NULL,
+    variant TEXT NOT NULL, owner TEXT, taken INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY(world, campaign, ware)
+);
+CREATE TABLE IF NOT EXISTS goods_beliefs (
+    world TEXT NOT NULL, campaign TEXT NOT NULL, player TEXT NOT NULL, topic TEXT NOT NULL,
+    data TEXT NOT NULL, after_id INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY(world, campaign, player, topic)
+);
+CREATE TABLE IF NOT EXISTS goods_purses (
+    world TEXT NOT NULL, campaign TEXT NOT NULL, player TEXT NOT NULL, chime INTEGER NOT NULL,
+    PRIMARY KEY(world, campaign, player)
+);
+CREATE TABLE IF NOT EXISTS goods_events (
+    world TEXT NOT NULL, campaign TEXT NOT NULL, player TEXT NOT NULL, message_id INTEGER NOT NULL,
+    data TEXT NOT NULL,
+    PRIMARY KEY(world, campaign, message_id)
+);
+"""
+TABLES = ("goods_wares", "goods_beliefs", "goods_purses", "goods_events")
+
+SELLER = "worker_peddler"
+START_CHIME = 60
+#: Mal ve satıcı kontrollerinin zorluğu tektir; gerçek mal da sahte mal da aynı DC'yle sınanır,
+#: böylece ekrandaki sayı hiçbir şey ele vermez.
+DC = 13
+#: Sonucu bilgi olan beceriler: başarısızlık yanlış inanış bırakır.
+KNOWING = {
+    "insight",
+    "investigation",
+    "perception",
+    "survival",
+    "history",
+    "arcana",
+    "nature",
+    "religion",
+    "medicine",
+    "animal_handling",
+}
+EXAMINING = {"investigation", "arcana", "perception", "history", "nature", "medicine", "int", "wis"}
+READING = {"insight"}
+
+BUY = re.compile(r"\b(?:satin al|al)(?:iyorum|iyoruz|dim|ayim)\b|\bparasini (?:veriyorum|oduyorum)\b")
+IN_HAND = re.compile(r"\b(?:elime|elimize|geri|goze|ciddiye) al")
+LOOK = re.compile(r"\b(?:bak(?:iyor|ti|ayim)\w*|elime al\w*|goz gezdir\w*|kokla\w*|kokluyor\w*|yokluyor\w*)\b")
+EXAMINE = re.compile(r"\b(?:incel\w*|inceli\w*|muayene\w*|kurcal\w*|kazi(?:yor|di)\w*|sina(?:yor|di)\w*|test ed\w*)\b")
+USE = re.compile(
+    r"\b(?:kullan(?:iyor|di)\w*|dene(?:dim|yeyim)|deniyor\w*|yak(?:iyor|ti)\w*|cak(?:iyor|ti)\w*|"
+    r"sur(?:uyor|du)\w*|kes(?:iyor|ti)\w*|takip ed\w*|pesinden git\w*)\b"
+)
+GIVE = re.compile(r"\b(?:ver(?:iyorum|dim)|uzat(?:iyorum|tim))\b")
+DROP = re.compile(r"\b(?:birak(?:iyorum|tim)|(?:yere |suya |dereye )at(?:iyorum|tim)|firlat(?:iyorum|tim))\b")
+REFUND = re.compile(r"\b(?:param\w*(?: \w+)? (?:geri|iade)|geri ver parami|iade (?:et\w*|ed\w*|ist\w*))\b")
+ACCUSE = re.compile(
+    r"\b(?:sahte\w*|taklit\w*|dolandir\w*|kandir\w*|yalan\w*|uckagit\w*|sahtekar\w*|inanmiyorum|guvenmiyorum|"
+    r"gercek degil|hile\w*|numara\w*|kazik\w*)\b"
+)
+#: Anlatıcının açığa çıkmamış malı ele vermesi (dm_audit). Tırnaklı söz sayılmaz.
+GIVEAWAY = re.compile(r"\b(?:sahte\w*|taklit\w*|dolandir\w*|uckagit\w*|sahtekar\w*|degersiz\w*)\b")
+
+WARNING = (
+    "Yüksek yoldan geçen bir arabacı dizginleri çekmeden sesleniyor: “Ondan mal alacaksanız iki kere bakın! "
+    "Geçen pazar bana da yeminle sattı.”"
+)
+WARNING_KEYS = r"arabaci\w*"
+CAUGHT = "Satıcının dili ilk kez dolanıyor; gözü mala, sonra yola kayıyor."
+REFUNDED = "Satıcı söylene söylene paraları tek tek geri sayıyor."
+
+GOODS_SCOPE = (
+    "esya_kaydi sunucunun kaydıdır; kayıtta olmayan eşya, para, alışveriş veya eşya özelliği verme. "
+    "Karakterin üzerinde olmayan bir şeyi varmış gibi anlatma. Bir malın iyi, sahte veya büyülü olduğunu anlatıcı "
+    "söylemez ve sezdirmez; oyuncu sorarsa satıcı kendi iddiasını savunur, anlatıcı yalnız görünen ayrıntıyı verir. "
+    "tezgah yalnız satıcıyla ilgilenilince anılır, liste gibi okunmaz: her seferinde tek mal öne çıkar. "
+    "inanislar karakterin içtenlikle inandığı sonuçlardır ve yanlış olabilir: anlatıcı doğrulamaz, düzeltmez, "
+    "yanıldığını ima etmez; oyuncu şüphelense de karakter yeni bir ayrıntı görmedikçe buna göre algılar. "
+    "simdi_acilan bu turda kesinleşen bilgidir; onu açıkça ve kısa anlat. "
+    "bu_tur_olan varsa anlatıda mutlaka geçsin."
+)
+
+
+@lru_cache(maxsize=1)
+def wares():
+    path = Path(__file__).parent / "WORLDS" / "vaelthar" / "WARES.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def find_ware(text):
+    """Metinde ilk anılan malın kimliği."""
+    phrase = words(text)
+    hits = [(m.start(), key) for key, ware in wares().items() if (m := re.search(rf"\b(?:{ware['stem']})", phrase))]
+    return min(hits)[1] if hits else None
+
+
+def price_words(chime):
+    """Fiyat sözle: anlatıda rakam yasak."""
+    numbers = ("", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz")
+    mark, rest = divmod(chime, 10)
+    return " ".join(f"{numbers[n]} {unit}" for n, unit in ((mark, "mark"), (rest, "chime")) if n)
+
+
+@dataclass(frozen=True)
+class Turn:
+    """Bir oyuncu sözünün eşya etkisi. ``check``: açılacak kontrol; ``note``: yalnız konuşana."""
+
+    note: str | None = None
+    check: str | None = None
+
+
+class Goods:
+    def __init__(self, store):
+        self.store = store
+        # Masanın gizli zarı ayrı akıştır: tohumlu oyunda oyuncu zarlarının sırası değişmez.
+        self.dice = crypto() if store.seed is None else seeded(store.seed + 1)
+
+    # --- kayıt ---------------------------------------------------------------------------
+    @staticmethod
+    def _key(scene):
+        return scene.world_id, scene.campaign_id
+
+    def _rows(self, db, scene):
+        found = db.execute("SELECT * FROM goods_wares WHERE world=? AND campaign=?", self._key(scene))
+        return {row["ware"]: dict(row) for row in found if row["ware"] in wares()}
+
+    def _stock(self, db, scene):
+        """Masanın malları; ilk ihtiyaçta zarla kurulur. En az bir sahte ve bir gerçek mal olur."""
+        rows = self._rows(db, scene)
+        missing = [key for key in wares() if key not in rows]
+        if missing:
+            die = self.dice.die
+            order = sorted((key for key in missing if "fake" in wares()[key]), key=lambda _: die(1000))
+            fakes = set(order[: 1 + (die(2) == 2) + (die(4) == 4)])
+            for key in missing:
+                db.execute(
+                    "INSERT OR IGNORE INTO goods_wares(world,campaign,ware,variant) VALUES (?,?,?,?)",
+                    (*self._key(scene), key, "fake" if key in fakes else "true"),
+                )
+            rows = self._rows(db, scene)
+        return rows
+
+    def _belief(self, db, scene, player, topic):
+        row = db.execute(
+            "SELECT data FROM goods_beliefs WHERE world=? AND campaign=? AND player=? AND topic=?",
+            (*self._key(scene), player, topic),
+        ).fetchone()
+        return json.loads(row["data"]) if row else {}
+
+    def _believe(self, db, scene, player, topic, **change):
+        data = {**self._belief(db, scene, player, topic), **change}
+        latest = db.execute("SELECT MAX(id) FROM table_messages").fetchone()[0] or 0
+        db.execute(
+            "INSERT INTO goods_beliefs VALUES (?,?,?,?,?,?) ON CONFLICT(world,campaign,player,topic) "
+            "DO UPDATE SET data=excluded.data, after_id=excluded.after_id",
+            (*self._key(scene), player, topic, json.dumps(data, ensure_ascii=False), latest),
+        )
+
+    def _event(self, db, scene, message_id):
+        row = db.execute(
+            "SELECT data FROM goods_events WHERE world=? AND campaign=? AND message_id=?",
+            (*self._key(scene), message_id),
+        ).fetchone()
+        return json.loads(row["data"]) if row else None
+
+    def _campaign(self, db, scene):
+        """v4_campaign kaydı; Oturum 0 kartı varsa para orada durur, ikinci bir kese olmaz."""
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='v4_campaign'").fetchone():
+            return None
+        row = db.execute("SELECT data FROM v4_campaign WHERE scope=?", (json.dumps(scene[:2]),)).fetchone()
+        return json.loads(row["data"]) if row else None
+
+    def purse(self, db, scene, player):
+        card = ((self._campaign(db, scene) or {}).get("cards") or {}).get(player)
+        if card:
+            return int(card.get("chime", 0))
+        row = db.execute(
+            "SELECT chime FROM goods_purses WHERE world=? AND campaign=? AND player=?", (*self._key(scene), player)
+        ).fetchone()
+        return row["chime"] if row else START_CHIME
+
+    def _pay(self, db, scene, player, chime):
+        left = self.purse(db, scene, player) - chime
+        if left < 0:
+            return False
+        data = self._campaign(db, scene)
+        if data and player in data["cards"]:
+            data["cards"][player]["chime"] = left
+            data["version"] += 1
+            db.execute(
+                "UPDATE v4_campaign SET data=? WHERE scope=?",
+                (json.dumps(data), json.dumps(scene[:2])),
+            )
+            return True
+        db.execute(
+            "INSERT INTO goods_purses VALUES (?,?,?,?) ON CONFLICT(world,campaign,player) "
+            "DO UPDATE SET chime=excluded.chime",
+            (*self._key(scene), player, left),
+        )
+        return True
+
+    def _own(self, db, scene, ware, owner, taken=True):
+        db.execute(
+            "UPDATE goods_wares SET owner=?, taken=? WHERE world=? AND campaign=? AND ware=?",
+            (owner, int(taken), *self._key(scene), ware),
+        )
+
+    def forget(self, db, scene, player, heir=None):
+        """Koltuk boşalınca: eşya karakterle gider (``heir`` onun emekli kimliği), inanış ve kese silinir."""
+        key = (*self._key(scene), player)
+        db.execute("UPDATE goods_wares SET owner=? WHERE world=? AND campaign=? AND owner=?", (heir, *key))
+        for table in ("goods_beliefs", "goods_purses", "goods_events"):
+            db.execute(f"DELETE FROM {table} WHERE world=? AND campaign=? AND player=?", key)
+
+    # --- oyuncu sözü -----------------------------------------------------------------------
+    def turn(self, scene, player, message_id, text) -> Turn:
+        """Sözün eşya sonucunu uygular. Aynı mesaj yeniden gönderilirse ikinci kez işlemez."""
+        entities = scene_entities(scene.scene_id, False)
+        if not entities:
+            return Turn()
+        intent = resolve(text, entities)
+        story, _ = self.store.adventure.snapshot(scene)
+        history = self.store.table_messages(scene, player)
+        alive = self.store.combat_status(scene, player).get(SELLER, 1) > 0
+        if intent.kind == "out_of_character" or self.store.rules.fight_running(scene):
+            return Turn()
+        if story and story.ending and intent.kind != "npc_speech":
+            return Turn()
+        with self.store._transaction(write=True) as db:
+            done = self._event(db, scene, message_id)
+            if done is None:
+                done = self._resolve(db, scene, player, message_id, text, entities, intent, history, alive)
+                if done["ware"] or done["person"]:
+                    db.execute(
+                        "INSERT INTO goods_events VALUES (?,?,?,?,?)",
+                        (*self._key(scene), player, message_id, json.dumps(done, ensure_ascii=False)),
+                    )
+        return Turn(done.get("note"), done.get("check"))
+
+    def _resolve(self, db, scene, player, message_id, text, entities, intent, history, alive):
+        phrase = words(text)
+        lines = [m for m in history if m["id"] != message_id and m.get("channel", "character") != "table"]
+        own = [m["text"] for m in lines if m["author"] == player][-3:]
+        mentioned = [e.id for e in entity_mentions(text, entities)]
+        named = find_ware(text)
+        dealing = (
+            SELLER in mentioned
+            or any(SELLER in {e.id for e in entity_mentions(line, entities)} for line in own)
+            or any("baldomar" in words(m["text"]) for m in lines[-6:])
+        )
+        stock = self._stock(db, scene) if named else {}
+        if named and wares()[named]["seller"] and not stock[named]["taken"] and not dealing:
+            named = None  # başka bir bıçak ya da kutu; satıcının tezgâhı değil
+        person = next((e for e in mentioned if e in load_profiles()), None) or (
+            SELLER if named and wares()[named]["seller"] and not stock[named]["taken"] else None
+        )
+        person = person or recent_target(own, entities)
+        ware = named
+        if ware is None and person == SELLER:
+            # "Tamam, alıyorum": son konuşulan mal.
+            ware = next((w for m in reversed(lines[-6:]) if (w := find_ware(m["text"]))), None)
+        if ware and not stock:
+            stock = self._stock(db, scene)
+        event = {"ware": ware, "person": person, "must": []}
+        if ware and not alive and stock[ware]["owner"] is None and wares()[ware]["seller"]:
+            return event
+        firm = intent.kind in {"action", "open", "npc_speech"} and "?" not in text and not intent.attack
+        if ware:
+            self._handle(db, scene, player, phrase, event, stock, firm, lines, bool(named))
+        if person == SELLER and alive:
+            self._passer_by(db, scene, player, event, lines)
+        return event
+
+    def _handle(self, db, scene, player, phrase, event, stock, firm, lines, named):
+        ware, topic = event["ware"], "ware:" + event["ware"]
+        spec, row = wares()[ware], stock[ware]
+        variant = spec[row["variant"]]
+        mine = row["owner"] == player
+        offered = row["owner"] is None and (spec["seller"] is not None or not row["taken"] or named)
+        belief = self._belief(db, scene, player, topic)
+        tell_seen = any(m["author"] == "dm" and variant["tell"] in m["text"] for m in lines)
+
+        def learn(must):
+            event["reveal"] = variant["truth"]
+            event["must"].append([must, None])
+            self._believe(db, scene, player, topic, known=variant["truth"], belief=None, fresh=False)
+
+        if (mine or offered) and tell_seen and ACCUSE.search(phrase) and re.search(variant["tell_keys"], phrase):
+            # İyi rol: oyuncu masada anlatılan ayrıntıyı yakalayıp yüzüne vurdu. Zar gerekmez.
+            if row["variant"] == "fake":
+                learn(CAUGHT + " " + variant["truth"])
+            elif not belief.get("known"):
+                self._believe(db, scene, player, topic, fresh=True)
+            return
+        if mine and spec["seller"] and REFUND.search(phrase) and belief.get("known") and row["variant"] == "fake":
+            self._own(db, scene, ware, None, taken=False)  # mal tezgâha döner
+            self._pay(db, scene, player, -spec["price"])
+            event["must"].append([REFUNDED, None])
+            event["note"] = f"{spec['name']} geri verildi. Kesene {format_currency(spec['price'])} döndü."
+            return
+        if not firm:
+            if ACCUSE.search(phrase):
+                self._bound(belief, event)
+            return
+        possessive = re.search(rf"\b(?:{spec['stem']})", phrase)
+        possessive = bool(possessive and re.search(r"(?:imi|umu)$", possessive.group()))
+        if BUY.search(phrase) and not possessive and offered and (not IN_HAND.search(phrase) or not spec["seller"]):
+            price = 0 if row["taken"] else spec["price"]  # yere bırakılan mal yeniden satın alınmaz
+            if not self._pay(db, scene, player, price):
+                event["note"] = f"Kesen yetmiyor: {format_currency(price)} gerekiyor."
+                event["happened"] = "Oyuncunun parası bu mala yetmedi; alışveriş olmadı."
+                return
+            self._own(db, scene, ware, player)
+            event["note"] = f"{spec['name']} artık sende." + (
+                f" Kesenden {format_currency(price)} çıktı." if price else ""
+            )
+            event["happened"] = f"{spec['name']} oyuncuya geçti" + ("; para ödendi." if price else ".")
+            return
+        if mine and GIVE.search(phrase):
+            other = self._recipient(db, scene, player, phrase)
+            if other:
+                self._own(db, scene, ware, other[0])
+                event["note"] = f"{spec['name']} artık {other[1]} karakterinde."
+                event["happened"] = f"{spec['name']} {other[1]} adlı karaktere geçti."
+            return
+        if mine and DROP.search(phrase):
+            self._own(db, scene, ware, None)
+            event["note"] = f"{spec['name']} artık sende değil."
+            event["happened"] = f"{spec['name']} elden çıktı."
+            return
+        if not mine and not offered:
+            return
+        if mine and USE.search(phrase) and not belief.get("known"):
+            learn(variant["truth"])
+            return
+        if EXAMINE.search(phrase) or LOOK.search(phrase):
+            if not tell_seen:
+                event["must"].append([variant["tell"], None])
+            if EXAMINE.search(phrase) and not belief.get("known"):
+                event["check"] = "investigation"
+            return
+        if ACCUSE.search(phrase):
+            self._bound(belief, event)
+
+    @staticmethod
+    def _bound(belief, event):
+        """Oyuncu zarı gördüğü için şüpheleniyor; karakterinin elinde yeni bir neden yok."""
+        if belief.get("belief") and not belief.get("fresh"):
+            event["note"] = (
+                "Karakterin şu an buna inanıyor. Zarı sen gördün, o görmedi; yeni bir ayrıntı yakalarsa fikri değişir."
+            )
+
+    def _recipient(self, db, scene, player, phrase):
+        from rules_room import character_name
+
+        party = self.store.rules._party(db, scene)
+        others = [(seat, character_name(party, seat)) for seat in party if seat != player]
+        return next(
+            (o for o in others if re.search(rf"\b{re.escape(words(o[1]).split()[0])}", phrase)),
+            None,
+        )
+
+    def _passer_by(self, db, scene, player, event, lines):
+        """Bir kez, satıcıyla ikinci konuşmadan sonra: malın gerçeğinden bağımsız bir söylenti."""
+        if self._belief(db, scene, "*", "warning") or event["must"]:
+            return
+        talks = db.execute(
+            "SELECT COUNT(*) FROM goods_events WHERE world=? AND campaign=? AND json_extract(data,'$.person')=?",
+            (*self._key(scene), SELLER),
+        ).fetchone()[0]
+        if talks < 2 or self.dice.die(3) != 1:
+            return
+        self._believe(db, scene, "*", "warning", known="söylendi")
+        event["must"].append([WARNING, WARNING_KEYS])
+        audience = self.store.scene_seats(scene)
+        for seat in audience:
+            for topic in ("npc:" + SELLER, *("ware:" + key for key, ware in wares().items() if ware["seller"])):
+                known = self._belief(db, scene, seat, topic)
+                if known.get("belief"):
+                    self._believe(db, scene, seat, topic, fresh=True)
+
+    # --- kontroller --------------------------------------------------------------------------
+    def frame(self, scene, player, key, message_id) -> dict:
+        """Açılacak kontrolün konusu, sabit DC'si ve yeni ayrıntı varsa advantage'ı.
+
+        Aynı konu aynı yolla ikinci kez tartılmaz: karakter kararını vermiştir (ValueError)."""
+        with self.store._transaction() as db:
+            event = self._event(db, scene, message_id) or {}
+            ware, person = event.get("ware"), event.get("person")
+            topic = None
+            if ware and (key in EXAMINING or key in READING and person == SELLER):
+                topic = "ware:" + ware
+            elif person and key in READING:
+                topic = "npc:" + person
+            if topic is None:
+                return {}
+            belief = self._belief(db, scene, player, topic)
+            fresh = bool(belief.get("fresh"))
+            if belief.get("known"):
+                raise ValueError("Karakterin bunun aslını zaten biliyor.")
+            if key in belief.get("tried", ()) and not fresh:
+                raise ValueError("Karakterin kararını verdi. Yeni bir ayrıntı yakalarsan yeniden tartabilirsin.")
+        frame = {"topic": topic, "advantage": fresh and not belief.get("sure"), "fresh": fresh}
+        return frame | ({"dc": DC} if ware or person == SELLER else {})
+
+    def settle(self, scene, player, check, success, die):
+        """Çözülen kontrolün bilgisini yazar; DM anlatısı için {"gercek"} ya da {"inanc"} döner."""
+        topic, key = check.get("topic"), check.get("skill") or check["ability"]
+        if not topic:
+            if success:
+                with self.store._transaction(write=True) as db:
+                    db.execute(
+                        "DELETE FROM goods_beliefs WHERE world=? AND campaign=? AND player=? AND topic=?",
+                        (*self._key(scene), player, "skill:" + key),
+                    )
+            return {}
+        with self.store._transaction(write=True) as db:
+            truth, claim = self._facts(db, scene, topic)
+            tried = sorted({*self._belief(db, scene, player, topic).get("tried", ()), key})
+            if success:
+                self._believe(db, scene, player, topic, known=truth, belief=None, fresh=False, tried=tried)
+                return {"gercek": truth} if truth else {}
+            self._believe(db, scene, player, topic, belief=claim, fresh=False, tried=tried, sure=die == 1)
+            return {"inanc": claim} if claim else {}
+
+    def _facts(self, db, scene, topic):
+        kind, _, key = topic.partition(":")
+        stock = self._stock(db, scene)
+        if kind == "ware":
+            spec = wares()[key]
+            return spec[stock[key]["variant"]]["truth"], spec["claim"] or "Bunda olağan dışı bir şey yok."
+        if key == SELLER:
+            fake = next((k for k, row in stock.items() if row["variant"] == "fake"), None)
+            return (
+                f"Satıcı her malını aynı güvenle övmüyor: {wares()[fake]['name']} için söylediğine kendisi de inanmıyor.",
+                "Satıcı sözünün eri; sattığı her şeye gerçekten kefil.",
+            )
+        card = load_profiles().get(key, {})
+        # ``cover``: kişinin derdini saklarken söylediği (NPC kartında varsa).
+        return (card["worry"], card["cover"]) if card.get("cover") else (None, None)
+
+    def believe(self, scene, player, check, narration):
+        """Konusu olmayan bilgi zarı kötü geldi: DM'in anlattığı sonuç karakterin inancı olarak kalır."""
+        key = check.get("skill") or check["ability"]
+        if check.get("topic") or key not in KNOWING:
+            return
+        with self.store._transaction(write=True) as db:
+            self._believe(db, scene, player, "skill:" + key, belief=narration[:240])
+
+    # --- DM bağlamı ve görünüm --------------------------------------------------------------
+    def _items(self, db, scene, player):
+        items = []
+        for key, row in self._rows(db, scene).items():
+            if row["owner"] != player:
+                continue
+            spec, belief = wares()[key], self._belief(db, scene, player, "ware:" + key)
+            item = {"name": spec["name"], "look": spec["look"]}
+            if belief.get("known"):
+                item["known"] = belief["known"]
+            elif spec["claim"]:
+                item["claim"] = spec["claim"]
+            items.append(item)
+        return items
+
+    def projection(self, scene, player):
+        """Oyuncunun gördüğü: yalnız üzerindeki eşya, keşfettiği ve kendisine söylenen. Hakikat alanı yok."""
+        with self.store._transaction() as db:
+            return {
+                "items": self._items(db, scene, player),
+                "purse": format_currency(self.purse(db, scene, player)),
+            }
+
+    def context(self, scene, player, message_id, near=()):
+        """DM modeline giden kayıt. Açılmamış hakikat burada da yoktur."""
+        with self.store._transaction() as db:
+            event = (self._event(db, scene, message_id) if message_id else None) or {}
+            rows = self._rows(db, scene)
+            beliefs = [
+                json.loads(row["data"])
+                for row in db.execute(
+                    "SELECT data FROM goods_beliefs WHERE world=? AND campaign=? AND player=? "
+                    "ORDER BY after_id DESC LIMIT 4",
+                    (*self._key(scene), player),
+                )
+            ]
+            context = {
+                "uzerindeki_esyalar": self._items(db, scene, player),
+                "kese": format_currency(self.purse(db, scene, player)),
+                "inanislar": [b["belief"] for b in beliefs if b.get("belief")],
+            }
+        if SELLER in near and (event.get("person") == SELLER):
+            context["tezgah"] = [
+                {"ad": w["name"], "gorunus": w["look"], "iddia": w["claim"], "fiyat": price_words(w["price"])}
+                for key, w in wares().items()
+                if w["seller"] and not (rows.get(key) or {}).get("taken")
+            ]
+        if event.get("reveal"):
+            context["simdi_acilan"] = event["reveal"]
+        happened = [event["happened"]] if event.get("happened") else []
+        happened += [must for must, _ in event.get("must", ()) if must != event.get("reveal")]
+        if happened:
+            context["bu_tur_olan"] = happened
+        context["acildi"] = bool(event.get("reveal")) or any(b.get("known") for b in beliefs)
+        return context
+
+    def finish(self, scene, message_id, narration):
+        """Sunucunun kesinleştirdiği ayrıntı anlatıda yoksa sonuna eklenir; model unutsa da masa duyar."""
+        with self.store._transaction() as db:
+            event = self._event(db, scene, message_id) or {}
+        for must, keys in event.get("must", ()):
+            if must not in narration and not (keys and re.search(rf"\b(?:{keys})", words(narration))):
+                narration = f"{narration.rstrip()} {must}"
+        return narration
+
+
+def giveaway(text, context) -> bool:
+    """Anlatıcı, karakterin henüz bilmediği sahteliği tırnak dışında ilan etti mi?"""
+    if not context or context.get("acildi"):
+        return False
+    return bool(GIVEAWAY.search(words(re.sub(r'"[^"]*"|“[^”]*”|«[^»]*»', " ", text))))
