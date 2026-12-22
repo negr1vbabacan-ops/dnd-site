@@ -219,7 +219,21 @@ class ChainTests(unittest.TestCase):
         router = Router(googleapis=[*busy, URLError("timed out"), gemini_ok("Ayağa kalktı.")])
         results, _ = run(router, env=env, plan=GEMINI, calls=2)
         self.assertIsInstance(results[0], ProviderUnavailable)
+        self.assertFalse(results[0].lasting)
         self.assertIn("Ayağa kalktı.", results[1])
+
+    def test_a_silent_chain_is_cut_at_the_deadline(self):
+        clock = [0.0]
+
+        class Silent(Router):
+            def open(self, request, timeout=12):
+                clock[0] += timeout
+                raise URLError("timed out")
+
+        with patch.object(cloud_dm, "monotonic", lambda: clock[0]):
+            results, _ = run(Silent())
+        self.assertIsInstance(results[0], ModelUnavailable)
+        self.assertLessEqual(clock[0], cloud_dm.CHAIN_DEADLINE_SECONDS)
 
     def test_groq_403_is_skipped_not_worked_around(self):
         router = Router(
@@ -243,6 +257,7 @@ class ChainTests(unittest.TestCase):
         results, _ = run(router, env=env, calls=2)
         self.assertIsInstance(results[0], ProviderUnavailable)
         self.assertEqual(results[0].status, 429)
+        self.assertTrue(results[0].lasting)  # kota saniyeler içinde açılmaz: oda beklemeden sürdürür
         # A lone link that is cooling down is still tried: never worse than before.
         self.assertIsInstance(results[1], ProviderUnavailable)
         self.assertEqual(router.hosts().count("googleapis"), 4)  # 429 keeps its single retry

@@ -424,9 +424,10 @@ def _report(provider, model, skipped, answer):
 
 # --- Free provider chain -------------------------------------------------------------
 
-#: No new link starts after this much of the turn: room.js aborts at 45 s and a link
-#: needs up to ~12 s (request timeout) to answer.
-CHAIN_START_BUDGET_SECONDS = 16.0
+#: No new link starts after this much of the turn, and a silent link is cut at the
+#: deadline: after that the local narrator answers, so a dead chain costs ~14 s at most.
+CHAIN_START_BUDGET_SECONDS = 10.0
+CHAIN_DEADLINE_SECONDS = 14.0
 #: How long a failed link is skipped. A 401/403 means the key or the network edge is
 #: refused: it is never worked around (E22), only skipped. A 429 is a minute or daily
 #: quota; re-probing every 5 min costs one request.
@@ -504,8 +505,10 @@ def chain_chat(metrics=None, *, plan=None):
                 skipped.append(f"{name} (süre)")
                 continue
             rest = [other for other in ready[ready.index((provider, model, link)) + 1 :] if other[:2] not in shut]
+            limit = HANDOVER_TIMEOUT_SECONDS if rest else REQUEST_TIMEOUT_SECONDS
+            limit = min(limit, max(1.0, CHAIN_DEADLINE_SECONDS - (monotonic() - started)))
             try:
-                answer = link(payload, started, HANDOVER_TIMEOUT_SECONDS if rest else REQUEST_TIMEOUT_SECONDS)
+                answer = link(payload, started, limit)
             except ModelUnavailable as error:
                 last = error
                 wait = _cooldown(error)
@@ -535,10 +538,14 @@ def chain_chat(metrics=None, *, plan=None):
                 continue
             return _report(provider, model, skipped, answer)
         if isinstance(last, ProviderUnavailable) or last is None:
+            now = monotonic()
+            with lock:
+                lasting = not busy and all(cooling.get(link[:2], 0.0) > now for link in links)
             raise ProviderUnavailable(
                 "Ücretsiz sağlayıcıların hepsi şu an kullanılamıyor",
                 status=getattr(last, "status", None) or "cooldown",
                 attempts=len(skipped),
+                lasting=lasting,
             )
         raise last
 

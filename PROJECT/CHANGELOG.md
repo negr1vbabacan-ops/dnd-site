@@ -1,5 +1,12 @@
 # Değişiklik kaydı
 
+## 2026-12-22 · Sağlayıcılar susunca masa durmuyor
+
+- **Neden:** kullanıcının bilgisayarındaki 18 hamlelik ölçümde Gemini 429, Groq 403, OpenRouter `:free` 429 döndü; 16 hamle cevapsız kaldı, en uzun bekleme 31 sn oldu. Yerel anlatıma kendiliğinden geçilmiyordu.
+- **Yerel anlatıcı (`local_fallback.py`):** kota ya da ret gibi uzun kesintide hemen, kısa kesintide tek otomatik denemeden sonra turu sürdürür. Seslenilen kişi adıyla cevap verir, hazır cümle üst üste yinelenmez, ekranda "modelden gelmedi" yazar. Zar ve sonuç yine sunucudadır.
+- **Bekleme sınırı:** cevap vermeyen zincir 14 sn'de kesilir (`CHAIN_DEADLINE_SECONDS`).
+- Doğrulanmadı: gerçek sağlayıcıyla cevap süresi ve Türkçe kalitesi; ölçüm günü hiçbiri cevap vermedi.
+
 ## 2026-12-22 · Kurallar sadeleşti
 
 - `CLAUDE.md` + `AGENTS.md` 115 satırdan 40 satırın altına indi; kurallar tek yerde, `AGENTS.md`'de. Eski ajan listesi, depoda olmayan yollar ve skill adları çıktı.
