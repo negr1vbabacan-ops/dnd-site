@@ -263,7 +263,9 @@ class Campaign:
             pc = self.store.rules._party(db, self.scene)[player]
             if pc.get("build"):
                 fields["name"] = pc["build"]["name"]
-            data["cards"][player] = dict(fields, chime=0, rented=False, seal=False)
+            data["cards"][player] = dict(
+                fields, chime=self.store.goods.purse(db, self.scene, player), rented=False, seal=False
+            )
             self.start(data, player)
             self.save(db, data)
 

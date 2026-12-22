@@ -101,10 +101,18 @@ def _v2_version_stamps(db: sqlite3.Connection) -> None:
     """)
 
 
+def _v3_goods(db: sqlite3.Connection) -> None:
+    """Eşya, sahte mal ve inanış tabloları (goods.py). Yalnız yeni tablo ekler."""
+    from goods import SCHEMA as goods_schema
+
+    _execute_script(db, goods_schema)
+
+
 #: Sıralı göç adımları. Liste indeksi + 1 = adımın hedef sürümü.
 MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
     _v1_baseline,
     _v2_version_stamps,
+    _v3_goods,
 ]
 
 #: Bu kodun yazdığı şema sürümü.

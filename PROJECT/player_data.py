@@ -30,6 +30,7 @@ import json
 from datetime import UTC, datetime
 
 import db_backup
+from goods import TABLES as GOODS_TABLES
 from npc_profiles import SAID
 
 FORMAT = 1
@@ -155,6 +156,7 @@ def export_seat(store, scene, seat, *, surveys=None, room=None, names=None, camp
         "atilan_ability_zarlari": json.loads(rolled["data"]) if rolled else None,
         "karakter_karti": card,
         "ekonomi_gunlugu": economy,
+        "esyalar": store.goods.projection(scene, seat),
         "background": {
             "hook": (own["own"] or {}).get("hook") if own["own"] else None,
             "secret": (own["own"] or {}).get("secret") if own["own"] else None,
@@ -377,7 +379,14 @@ _WORLD_CAMPAIGN = (
     "decisions",
     "campaign_version_stamps",
 )
-_WORLD_CAMPAIGN_SHORT = ("rules_characters", "rules_score_rolls", "world_advances", "world_clock", "world_events")
+_WORLD_CAMPAIGN_SHORT = (
+    "rules_characters",
+    "rules_score_rolls",
+    "world_advances",
+    "world_clock",
+    "world_events",
+    *GOODS_TABLES,
+)
 
 
 def delete_campaign(store, scene, *, room_key, rooms, room_id, surveys=None, backup_dir=None) -> dict:

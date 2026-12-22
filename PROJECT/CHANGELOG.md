@@ -1,5 +1,15 @@
 # Değişiklik kaydı
 
+## 2026-12-22 · Eşya, insight ve inanış; satıcı Muhterem Baldomar
+
+- `goods.py` + `WARES.json`: envanter yalnız gerçekten alınanı gösterir. Her malın gerçek mi sahte mi olduğu masa başına zarla belirlenir ve yalnız veritabanında durur; oyuncuya, API'ye, dışa aktarıma ve DM modeline açılmadan gitmez.
+- Hakikat dört yolla açılır: iyi insight/investigation, malı kullanmak, anlatılan ayrıntıyı rolle yakalayıp yüzüne vurmak (zarsız) ya da geçen birinin uyarısından sonra yeniden tartmak (advantage).
+- Kötü zar inanış yazar: karakter iddiaya inanır, DM düzeltmez, aynı yol yeni ayrıntı olmadan denenemez. Konusu mal olmayan bilgi zarlarında (iz, yön) DM'in anlattığı sonuç inanç olarak kalır. Dünya gerçeği değişmez.
+- `dm_audit` yeni tür `ware_leak`: anlatıcı açılmamış malı "sahte" diye ilan ederse yanıt yenilenir.
+- Yeni karakter kartı oluşturulurken kese boş değil, 6 mark. Şema sürümü 3 (yalnız yeni tablolar).
+- Test: `test_goods.py`. Gerçek DM modeliyle denenmedi.
+- Açık: pazarlıkla fiyat düşürme, çalma, şifa merheminin can iyileştirmesi ve insan DM için hakikat ekranı yok.
+
 ## 2026-12-22 · NPC'lerin ruh hâli, hafızası ve sakladıkları
 
 - **Ruh hâli DM'e gidiyor:** ekrandaki huzursuz / ısınmış / mesafeli / yumuşamış etiketi artık NPC'nin nasıl konuştuğunu da belirler (`npc_context.moods`). Tavır oyuncuya özeldir; ritim ve sözlü huy değişmez.
