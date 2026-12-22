@@ -119,9 +119,10 @@ class LocalRooms:
             for statement in (*SCHEMA, WORLD_SCHEMA):
                 db.execute(statement)
 
-    def start(self, table=seat_model.SEAT_ORDER, *, party=None):
+    def start(self, table=seat_model.SEAT_ORDER, *, party=None, opening=None):
         """Create a table and return its host code. Its campaign opens in a corner of the
         world the latest table did not use. ``party``: players the host expects (default: every seat).
+        ``opening``: a corner chosen by name (a preview scene) instead of the rotation.
 
         Raises ``ValueError`` when the seats are unknown, duplicated, lack the host,
         or exceed :data:`seats.MAX_SEATS`: a fifth seat cannot be created, so a
@@ -151,7 +152,8 @@ class LocalRooms:
                 )
             ]
             db.execute(
-                "INSERT INTO local_room_worlds VALUES (?, ?, ?)", (room_id, pick_opening(played), party or len(roster))
+                "INSERT INTO local_room_worlds VALUES (?, ?, ?)",
+                (room_id, opening or pick_opening(played), party or len(roster)),
             )
         return code
 

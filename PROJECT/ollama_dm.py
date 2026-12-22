@@ -669,6 +669,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             and turn.adventure is not None
             and turn.adventure.ending in {"", "rescued"}
             and not turn.combat
+            and (turn.vision is None or person["name"] in turn.vision["buradaki_kisiler"])
             and calls_stranded(
                 turn.action,
                 person,
@@ -689,6 +690,16 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             context["kurtulan_kisi"] = (
                 f"{person['look']}. Kurtarıldı, yanınızda. Oyuncu ona bir şey verir ya da yaparsa önce onun tepkisi "
                 "görülür. Adı oyuncuya söylenmediyse anılmaz."
+            )
+        if turn.vision:
+            context["hayal_ekrani"] = {
+                key: value for key, value in turn.vision.items() if not key.endswith("_id") and key != "people_ids"
+            }
+            context["hayal_ekrani_kapsami"] = (
+                "Oyuncunun ekranında gorunen, duyulan ve yollar kaydı duruyor; masa bu yerdedir. Yalnız "
+                "buradaki_kisiler ve karsilasma kaydındaki kişi görünür ve konuşur; başka yerdeki kişi cevap vermez. "
+                "Oyuncuyu başka yere götürme, varmış gibi anlatma. İpucu, görev, seçenek ve öğüt verme; soruya yalnız "
+                "görülen ve duyulanla karşılık ver. Kişi kendi derdiyle konuşur, oyuncuyu yargılamaz."
             )
         seen = []
         if not private and intent.kind in {"question", "action", "open"} and is_look_around(turn.action):

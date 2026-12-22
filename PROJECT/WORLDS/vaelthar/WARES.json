@@ -222,5 +222,24 @@
       "tell_keys": "tel\\b|orgu\\w*",
       "truth": "Aradaki tel örgü külü tutuyor. Peçeyi takınca fırtınada bile rahat nefes alınıyor."
     }
+  },
+  "bone_dice": {
+    "name": "Kemik zarlar",
+    "plain": "Kemik zarlar",
+    "object": "zarları",
+    "kind": "alet",
+    "stem": "kemik zar\\w*|zarlar\\w*",
+    "use": "(?:at|salla)(?:iyor|ti|di)\\w*",
+    "seller": null,
+    "foe_of": "varnesk",
+    "price": 0,
+    "look": "Köşeleri aşınmış, sararmış iki kemik zar.",
+    "claim": "",
+    "true": {
+      "name": "Hileli zarlar",
+      "tell": "Zarlardan biri avuçta ötekinden ağır duruyor.",
+      "tell_keys": "agir\\w*|kursun\\w*",
+      "truth": "Ağır zarın içinde kurşun var, hep bir geliyor. Nöbetçi aylardır kendi hilesine kaybediyormuş; zarları ona satan söylememiş."
+    }
   }
 }

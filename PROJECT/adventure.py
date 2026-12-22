@@ -10,6 +10,7 @@ from chapter_book import with_hook
 from memory_store import EntityRef
 from openings import opening_for, opening_text
 from rules_room import check_success
+from vision import check_ability
 
 MOVES = ("signal", "open_route", "secure", "extract", "withdraw", "wait")
 CHECK_ABILITIES = {"signal": "wis", "open_route": "str", "secure": "dex", "extract": "str"}
@@ -78,6 +79,10 @@ class Adventure:
     @staticmethod
     def _row(db, scene):
         return db.execute("SELECT * FROM adventure_runs WHERE scope=?", (json.dumps(scene),)).fetchone()
+
+    @staticmethod
+    def read(row) -> StoryState:
+        return StoryState(**json.loads(row["state"]))
 
     def start(self, scene):
         with self.transaction(write=True) as db:
@@ -203,7 +208,7 @@ class Adventure:
             die = self.roll() if risky else None
             if risky and (type(die) is not int or not 1 <= die <= 20):
                 raise ValueError("Invalid d20")
-            ability = CHECK_ABILITIES[pending["step"]] if risky else None
+            ability = (check_ability(scene, pending["step"]) or CHECK_ABILITIES[pending["step"]]) if risky else None
             modifier = self.modifier(db, scene, player, ability) if risky else None
             dc = (15 if state.pressure >= 4 else 12) - 2 * min(state.tries, 3) if risky else None
             success = not risky or check_success(die, modifier, dc)

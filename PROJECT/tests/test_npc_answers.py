@@ -8,6 +8,7 @@ from npc_profiles import load_profiles, speaker_note
 from ollama_dm import ProviderUnavailable, make_dm
 from openings import DEFAULT_OPENING, load_openings
 from player_intent import scene_entities
+from vision import vision_of
 
 from game_store import GameStore, Scene
 from room_app import create_app
@@ -21,6 +22,9 @@ class Table:
         self.scene = Scene("vaelthar", "masa-test", opening, "alley")
         self.store = GameStore(path / "table.sqlite")
         create_app(self.store, {"onur": "lead", "guest": "side"}, adventure=True, room_scope=self.scene)
+        if vision_of(self.scene):  # nöbetçi avluda değil, merdivendedir
+            with self.store._transaction(write=True) as db:
+                self.store.vision._save(db, self.scene, {"at": "merdiven"})
         self.count = 0
         self.sent = []
 

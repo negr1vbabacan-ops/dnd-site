@@ -1041,6 +1041,28 @@ def lead_seal():
     tube([(0.35, -0.9, 0.06), (0.35, -1.2, 0.03), (0.1, -1.42, 0.03)], 0.03, mat("cord", CLOTH))
 
 
+@item("stand", turn=0.2)
+def bone_dice():
+    bone, pit = mat("bone", BONE), mat("hole", DARK_LEATHER, color=(0.02, 0.012, 0.008))
+    pips = {
+        1: [(0, 0)],
+        2: [(-1, 1), (1, -1)],
+        3: [(-1, 1), (0, 0), (1, -1)],
+        6: [(-1, -1), (-1, 0), (-1, 1), (1, -1), (1, 0), (1, 1)],
+    }
+    # İki zarın da üstü altı: Rusk'ın adı buradan.
+    for at, turn in (((-0.62, 0.1), 0.35), ((0.66, -0.25), -0.5)):
+        c, s = math.cos(turn), math.sin(turn)
+        box((0.95, 0.95, 0.9), (at[0], at[1], 0.45), bone, 0.13, (0, 0, turn))
+        for face, count in (("top", 6), ("front", 2), ("side", 3)):
+            for u, v in pips[count]:
+                u, v = u * 0.23, v * 0.23
+                x, y, z = {"top": (u, v, 0.45), "front": (u, -0.475, v), "side": (0.475, u, v)}[face]
+                flat = {"top": (1, 1, 0.3), "front": (1, 0.3, 1), "side": (0.3, 1, 1)}[face]
+                pip = ball(0.075, (at[0] + x * c - y * s, at[1] + x * s + y * c, 0.45 + z), pit, flat)
+                (pip or bpy.context.object).rotation_euler = (0, 0, turn)
+
+
 SOLE = [
     (0, -1.15),
     (0.3, -1.05),

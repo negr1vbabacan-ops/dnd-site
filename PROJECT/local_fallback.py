@@ -12,6 +12,7 @@ from dm_turn import Decision, TurnContext, local_adventure_dm
 from ollama_dm import npc_dodge
 from openings import opening_for
 from reflex import words
+from vision import reply
 
 #: İlk denemenin bundan uzun sürdüğü turda oyuncu bir kez daha bekletilmez.
 MAX_FIRST_WAIT_SECONDS = 6.0
@@ -27,7 +28,7 @@ def gives_up(error: Exception, waited: float, retried: bool) -> bool:
 def fallback_decision(turn: TurnContext) -> Decision:
     if turn.pending_check:
         return Decision(WAITING_ROLL, fallback=True)
-    dodge = npc_dodge(turn, turn.entities())
+    dodge = reply(turn) or npc_dodge(turn, turn.entities())
     decision = Decision(dodge) if dodge else local_adventure_dm(turn)
     if turn.scene.scene_id == "alley" and not turn.combat:
         decision = replace(decision, narration=_unsaid(turn, decision.narration))

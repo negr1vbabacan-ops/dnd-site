@@ -26,6 +26,7 @@ from memory_store import MemoryStore
 from npc_profiles import ATTACK_LINE
 from rules_room import SCHEMA as RULES_SCHEMA
 from rules_room import RulesRoom
+from vision import Vision
 from world_clock import SCHEMA as WORLD_SCHEMA
 from world_clock import WorldClock
 
@@ -68,6 +69,7 @@ class GameStore:
         self.goods = Goods(self)
         self.captives = Captives(self)
         self.chapters = Chapters(self)
+        self.vision = Vision(self)
         self.adventure.downed = self.world.downed = self.captives.down
         with closing(self._connect()) as db:
             db.executescript("""

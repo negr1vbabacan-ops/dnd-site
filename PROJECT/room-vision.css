@@ -1,0 +1,118 @@
+/* Hayal gücü ekranı (GD35–GD38). Resim sahne tuvalinde, yazılar masanın üstünde durur; ikisini room-vision.js
+   aynı kamerayla kaydırır. Yalnız transform ve opacity oynar; reduced-motion'da hepsi durur. */
+.vision-stage, .vision-field { position: absolute; left: 0; overflow: hidden; }
+.vision-stage[hidden], .vision-field[hidden] { display: none; }
+.vision-stage { z-index: 0; background: #0D0B0A; }
+.vision-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; transition: filter 900ms ease-out; }
+.vision-picture { display: block; width: 100%; height: 100%; object-fit: cover; -webkit-user-drag: none; }
+.vision-fires i { position: absolute; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; mix-blend-mode: screen; opacity: .5;
+  background: radial-gradient(circle, rgba(255, 158, 74, .5) 0%, rgba(232, 116, 58, .2) 34%, transparent 68%); animation: vision-flicker var(--beat, 2s) ease-in-out infinite alternate; }
+@keyframes vision-flicker { 0% { opacity: .34; } 22% { opacity: .62; } 41% { opacity: .42; } 63% { opacity: .74; } 80% { opacity: .5; } 100% { opacity: .66; } }
+
+.vision-burning { position: absolute; left: 0; top: 0; }
+.vision-burning.is-leaving { transform-origin: var(--from); animation: vision-leave 1900ms cubic-bezier(.4, 0, .7, 1) both; }
+@keyframes vision-leave { to { scale: 1.16; } }
+
+/* Karşılaşma: her şey geri çekilir, karşındaki kişi ekranı doldurur. */
+.vision-close { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 24% 40%; opacity: 0; visibility: hidden; transform: scale(1.12);
+  transition: opacity 1100ms ease-out, transform 5s cubic-bezier(.1, .6, .2, 1), visibility 0s 1100ms; }
+body.is-met .vision-close { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+body.is-met .vision-world { filter: brightness(.35); }
+body.is-met .vision-marks { opacity: 0; visibility: hidden; }
+
+.vision-shade { position: absolute; inset: 0; background:
+  linear-gradient(180deg, rgba(10, 8, 7, .62) 0%, rgba(10, 8, 7, 0) 20%, rgba(10, 8, 7, 0) 56%, rgba(10, 8, 7, .84) 100%); }
+/* Tan: gece biter, ama ısınmaz. */
+.vision-stage::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 6s ease-in; pointer-events: none;
+  background: linear-gradient(196deg, rgba(186, 198, 210, .5), rgba(150, 146, 150, .24) 48%, rgba(40, 40, 46, 0) 86%); mix-blend-mode: screen; }
+body.is-dawn .vision-stage::after { opacity: 1; }
+body.is-dawn .vision-world { filter: saturate(.55) brightness(1.08); transition-duration: 6s; }
+body.is-dawn .vision-fires { opacity: .35; }
+
+.vision-field { z-index: 2; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.vision-field.is-held { cursor: grabbing; }
+.vision-marks { position: absolute; inset: 0; transition: opacity 700ms ease-out, visibility 700ms; }
+.vision-marks.is-new { animation: fade-in 1200ms 1500ms ease-out both; }
+.vision-marks > * { position: absolute; left: 0; top: 0; margin: 0; white-space: nowrap; transition: opacity 400ms ease-out; text-shadow: 0 1px 2px #000, 0 0 6px #000, 0 0 16px #000, 0 0 26px rgba(0, 0, 0, .7); }
+.vision-marks > .is-out { opacity: 0 !important; }
+
+/* Yollar ve kişiler aynı ağırlıkta: ekran hiçbirini öne çıkarmaz. */
+.vision-field button { min-height: 2.75rem; padding: 0 12px; border: 0; border-radius: 0; background: none; box-shadow: none; opacity: .86;
+  font: 600 21px/1.1 var(--font-display); letter-spacing: .01em; color: #F4ECDF; cursor: pointer; }
+.vision-field button::after { content: ""; position: absolute; left: 50%; bottom: 7px; width: calc(100% - 24px); height: 1px; transform: translateX(-50%) scaleX(.22);
+  background: currentColor; opacity: .6; transition: transform 320ms cubic-bezier(.2, .7, .2, 1), opacity 320ms; }
+.vision-field button:not(:disabled):hover, .vision-field button:focus-visible { background: none; opacity: 1; color: #fff; }
+.vision-field button:hover::after, .vision-field button:focus-visible::after { transform: translateX(-50%) scaleX(1); opacity: 1; }
+.vision-field button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.vision-person { color: #F0D7AE !important; }
+
+/* Ses: geldiği yerde, sırayla duyulur ve söner. */
+.vision-sound { pointer-events: none; padding: 6px 4px 6px 26px; font: italic 500 18px/1.2 var(--font-display); color: #D9D2C6; opacity: 0;
+  animation: vision-hear 15s calc(2.2s + var(--turn) * 4.6s) ease-in-out infinite; }
+.vision-sound::before { content: ""; position: absolute; left: 6px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border: 1px solid #D9D2C6; border-radius: 50%; animation: vision-ring 2.6s ease-out infinite; }
+@keyframes vision-hear { 0%, 100% { opacity: 0; } 9%, 40% { opacity: .92; } 54% { opacity: 0; } }
+@keyframes vision-ring { from { transform: scale(.35); opacity: 1; } to { transform: scale(1.7); opacity: 0; } }
+
+.vision-plate { position: absolute; margin: 0; left: 28px; font: 600 clamp(44px, 8.6dvh, 92px)/.98 var(--font-display); color: #F8F0E2; text-shadow: 0 2px 24px #000, 0 0 5px rgba(0, 0, 0, .7); animation: vision-plate 1400ms 350ms cubic-bezier(.2, .7, .2, 1) both; }
+.vision-plate[hidden] { display: none; }
+@keyframes vision-plate { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+
+/* Bu ekranda görev durumu, sayaç ve tekrar eden sahne resmi yoktur: yer ve söz yeter. */
+body.has-vision #scene :is(.scene-label, .scene-land, #world-clock), body.has-vision #adventure-status { display: none; }
+body.has-vision .scene-canvas .embers { display: none; }
+body.has-vision .scene-canvas::after, body.has-vision .scene-canvas::before { display: none !important; }
+body.is-met #scene { opacity: 0; visibility: hidden; }
+body.has-vision #scene #scene-title { font-size: clamp(34px, 5.6dvh, 60px); }
+body.has-vision #scene { transition: opacity 500ms; pointer-events: none; }
+
+@media (min-width: 60rem) {
+  .vision-stage, .vision-field { top: 0; height: 100dvh; width: calc(100vw - var(--story) * .8); }
+  .vision-field { position: fixed; }
+  body.has-vision #table:has(#lobby-panel[hidden]) { background: linear-gradient(270deg, #0C0A09 0, rgba(12, 10, 9, .97) calc(var(--story) * .8), rgba(12, 10, 9, .78) calc(var(--story) * .97), rgba(12, 10, 9, 0) calc(var(--story) * 1.22)); }
+  body.has-vision #table:has(#lobby-panel[hidden]) :is(.hud-top, .hud-bottom, .party-strip) { z-index: 3; }
+  body.has-vision #table:has(#lobby-panel[hidden]) .hud-top { pointer-events: none; }
+  body.has-vision .hud-top > * { pointer-events: auto; }
+  .vision-plate { bottom: 196px; }
+}
+@media (max-width: 59.99rem) {
+  /* Telefonda yer üstte durur, sözler altında kendi içinde kayar: bakmak için anlatımı kaybetmezsin. */
+  .vision-stage, .vision-field { top: 0; height: 47dvh; width: 100%; }
+  .vision-field { position: fixed; }
+  .vision-shade { background: linear-gradient(180deg, rgba(10, 8, 7, .66) 0%, rgba(10, 8, 7, 0) 26%, rgba(10, 8, 7, 0) 58%, #0D0B0A 100%); }
+  body.has-vision #table:has(#lobby-panel[hidden]) { height: 100dvh; min-height: 0; overflow: hidden; grid-template-rows: auto minmax(0, 1fr); }
+  body.has-vision #table .hud-stage { display: none; }
+  body.has-vision #table:has(#lobby-panel[hidden]) .hud-bottom { position: fixed; inset: 47dvh 0 0; z-index: 3; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 0; padding: 0 14px; }
+  body.has-vision .hud-bottom .dialogue-dock { flex: 1 1 auto; min-height: 0; margin: 0; padding: 0; display: flex; width: 100%; max-width: none; }
+  body.has-vision .dialogue-dock .narration-body { flex: 1; min-height: 0; padding: 10px 0 14px; overflow-y: auto; overscroll-behavior: contain; position: relative; }
+  body.has-vision .hud-bottom .voice-dock { position: static; width: 100%; padding-top: 6px; }
+  body.has-vision .hud-bottom .control-status { width: 100%; }
+  body.has-vision #scene { position: fixed; left: 16px; right: 16px; top: calc(47dvh - 44px); margin: 0; padding: 0; min-height: 0; background: none; text-shadow: 0 1px 4px #000, 0 0 14px #000; }
+  body.has-vision #scene #scene-title { font-size: 30px; }
+  .vision-field button { font-size: 18px; padding: 0 8px; }
+  .vision-sound { font-size: 16px; }
+  .vision-plate { left: 16px; bottom: 10px; font-size: 38px; }
+}
+@media (max-width: 59.99rem) and (max-height: 700px) {
+  .vision-stage, .vision-field { height: 38dvh; }
+  body.has-vision #table:has(#lobby-panel[hidden]) .hud-bottom { top: 38dvh; }
+  body.has-vision #scene { top: calc(38dvh - 40px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vision-marks.is-new, .vision-fires i, .vision-plate, .vision-sound::before { animation: none !important; }
+  .vision-sound { animation: none; opacity: .85; }
+  .vision-close, .vision-world, .vision-stage::after, .vision-marks { transition: none !important; }
+}
+
+/* Ağır zar: arkada yer durur ama kararır; ekranda yalnız taş zar kalır. */
+.dice-stage.heavy { --die: clamp(210px, 38vmin, 380px); }
+.dice-stage.heavy .dice-veil { background: radial-gradient(ellipse at 50% 48%, rgba(40, 23, 10, .8), rgba(5, 4, 3, .985) 66%); animation-duration: 1100ms; }
+body.has-vision:has(.dice-stage.heavy:not([hidden])) .vision-world { filter: brightness(.5) saturate(.6); }
+.dice-stage.heavy .dice-head { animation: fade-in 900ms 300ms ease-out both; }
+.dice-stage.heavy[data-phase="flying"] :is(.dice-head h2, .dice-kicker) { opacity: .35; transition: opacity 600ms; }
+.dice-stage.heavy .dice-parts li { transition-duration: 260ms; transition-timing-function: cubic-bezier(.7, 0, 1, .6); }
+.dice-stage.heavy.revealed .dice-verdict { animation: vision-verdict 620ms cubic-bezier(.15, .8, .25, 1) both; }
+@keyframes vision-verdict { from { transform: scale(1.35); opacity: 0; } to { transform: none; opacity: 1; } }
+/* Sonucu yalnız zar söyler: cevap metni, zar kapanana kadar arkadan okunmaz. */
+body.has-vision:has(.dice-stage.heavy:not([hidden])) :is(.hud-bottom, .vision-marks) { opacity: 0; }
+body.has-vision .hud-bottom { transition: opacity 600ms ease-out; }

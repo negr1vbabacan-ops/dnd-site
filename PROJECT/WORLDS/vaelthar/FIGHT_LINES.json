@@ -46,5 +46,22 @@
   "missed": ["Kül geliyor, görmüyor… çekil!", "Vaktim yok, senin de… yok işte!"],
   "bloodied": "Tamam! Metal kalsın, ben… kapıyı kapatmayın, yeter!",
   "strikes": ["Çekil dedim, yoksa…", "Benim o! Ben buldum, ben…"]
+ },
+ "varnesk": {
+  "stake": "sabaha kadar kapıda durmuş olmak; asılacak adamı sevmiyor ama hücre boş bulunursa ipin kime kalacağını biliyor",
+  "weapon": "kısa mızrağı",
+  "hurt": [
+   "Vay canına. Tek geldi bu.",
+   "Bu gece hiç oynamayacaktım zaten."
+  ],
+  "missed": [
+   "Bir daha at, belki çift gelir.",
+   "Merdiven dar, kolun uzun."
+  ],
+  "bloodied": "Dur! Anahtarı da al, adamı da. Yalnız sabah bana sorarlarsa uyuyordum.",
+  "strikes": [
+   "Kapıya bakıyorum ben, kapıya!",
+   "Yukarı! Geldiğin yere!"
+  ]
  }
 }

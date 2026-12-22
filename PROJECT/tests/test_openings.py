@@ -14,7 +14,7 @@ from lobby import BOND_NPC_IDS, bond_npcs
 from local_rooms import LocalRooms
 from npc_profiles import load_profiles, moods
 from ollama_dm import adventure_note, localized, make_dm, place_facts, scene_answer
-from openings import DEFAULT_OPENING, load_openings, opening_for, opening_text, pick_opening
+from openings import DEFAULT_OPENING, PREVIEW, load_openings, opening_for, opening_text, pick_opening
 from player_intent import (
     LOCALS,
     NPC_TARGETS,
@@ -36,6 +36,8 @@ from room_app import create_app
 
 OPENINGS = load_openings()
 ELSEWHERE = [key for key in OPENINGS if key != DEFAULT_OPENING]
+#: Yeni kampanyanın sırayla düştüğü köşeler; önizleme açılışı yalnız adıyla açılır.
+ROTATION = [key for key in OPENINGS if key not in PREVIEW]
 ORIGIN = {"origin": "http://localhost"}
 
 
@@ -149,7 +151,7 @@ def test_where_am_i_is_answered_from_this_opening(key):
     assert OPENINGS[key]["region"] in {fact["ad"] for fact in facts}
 
 
-@pytest.mark.parametrize("key", OPENINGS)
+@pytest.mark.parametrize("key", ROTATION)  # kalenin tamamı test_vision.py içinde yürünerek oynanır
 def test_the_whole_story_can_be_played(key, tmp_path):
     store = GameStore(tmp_path / "game.sqlite", lambda: 20)
     scene, opening = scene_of(key), OPENINGS[key]
@@ -265,11 +267,11 @@ def test_opening_places_are_public_canon():
 def test_the_next_campaign_is_never_in_the_same_corner(monkeypatch):
     monkeypatch.delenv("VAELTHAR_OPENING")
     played = []
-    for _ in range(3 * len(OPENINGS)):
+    for _ in range(3 * len(ROTATION)):
         played.append(pick_opening(played))
     assert all(a != b for a, b in zip(played, played[1:]))
     # Bir köşe, diğerleri görülmeden ikinci kez gelmez.
-    assert {played.count(key) for key in OPENINGS} == {3}
+    assert {played.count(key) for key in ROTATION} == {3} and not set(PREVIEW) & set(played)
 
 
 def test_an_old_table_counts_as_karanlik_gecit(monkeypatch, tmp_path):
@@ -280,8 +282,8 @@ def test_an_old_table_counts_as_karanlik_gecit(monkeypatch, tmp_path):
     with store._transaction(write=True) as db:
         db.execute("DELETE FROM local_room_worlds")
     assert rooms.world(old) == (DEFAULT_OPENING, 4)
-    new = {rooms.world(rooms.lookup(rooms.start())[0])[0] for _ in range(len(OPENINGS) - 1)}
-    assert new == set(ELSEWHERE)
+    new = {rooms.world(rooms.lookup(rooms.start())[0])[0] for _ in range(len(ROTATION) - 1)}
+    assert new == set(ELSEWHERE) - set(PREVIEW)
 
 
 # ------------------------------------------------------------------ kayıtlı dünyalar

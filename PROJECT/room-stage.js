@@ -235,7 +235,7 @@
     // Kısa sistem sözü ("Savaş sırası belirlendi.") büyük baş harfle açılmaz.
     narration.classList.toggle("is-brief", (lastDm?.text.length ?? 0) < 130);
     document.body.classList.toggle("in-combat", Boolean(scene.rules?.combat));
-    const place = scene.id === "alley" ? byId("scene").dataset.art : "ember";
+    const place = scene.vision ? "kale-" + scene.vision.air : scene.id === "alley" ? byId("scene").dataset.art : "ember";
     (atmosphere ||= window.roomAtmosphere?.create(byId("atmosphere")))?.set(place);
 
     if (document.body.classList.contains("in-lobby")) return;
@@ -245,7 +245,8 @@
     if (!changed && !freshNarration) return;
     shown = key;
     const box = narration.parentElement;
-    if (!wide.matches) {
+    // Hayal gücü ekranında telefonda da sözler kendi kutusunda kayar; yer hep görünür.
+    if (!wide.matches && !scene.vision) {
       // Telefonda bütün masa kayar: ilk açılışta sahnenin adı, sonra her yeni anlatımın başı görünür.
       if (freshNarration) byId("table").scrollTop = opening ? 0 : byId("scene").offsetHeight;
       // Anlatımdan sonra gelen iç ses de görünür; geri kaydırılmaz, yalnız ileri gidilir.

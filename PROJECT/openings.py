@@ -17,6 +17,8 @@ DEFAULT_OPENING = "karanlik-gecit"
 OPENING_ENV = "VAELTHAR_OPENING"
 #: Her açılışta silahlı rakibin mekanik kimliği; görünen adı açılıştan gelir.
 ENEMY_ID = "opponent_bandit"
+#: Beğenilmeyi bekleyen açılışlar: sırayla gelmez, yalnız menüden adıyla açılır.
+PREVIEW = ("varnesk",)
 
 
 @lru_cache(maxsize=1)
@@ -66,6 +68,7 @@ def pick_opening(played: list[str], choose=secrets.choice) -> str:
     forced = os.environ.get(OPENING_ENV)
     if forced in load_openings():
         return forced
-    fresh = [key for key in load_openings() if not played or key != played[-1]]
+    rotation = [key for key in load_openings() if key not in PREVIEW]
+    fresh = [key for key in rotation if not played or key != played[-1]]
     fewest = min(played.count(key) for key in fresh)
     return choose([key for key in fresh if played.count(key) == fewest])

@@ -2026,5 +2026,372 @@
     "retreat": "alt yola",
     "summary": "Drael'in kül ovasında, kapısı olmayan kara kule Hollowspire'ın eteğindeki eski taş kervan sığınağı.",
     "destination": "Hollowspire'ın eteğine"
+  },
+  "varnesk": {
+    "title": "Varnesk Kalesi",
+    "place": "Varnesk",
+    "region": "Veradan",
+    "art": "kale-avlu",
+    "teaser": "Altmış sığınmacıya açılmış bir kale, bir gecede kurulan bir darağacı ve iyiliğinin bedelini başkası ödeyen bir şövalye.",
+    "prologue": [
+      "Veradan'da ekmek ordunundur, sonra vergidir, en son yiyenindir. Bu kış Frelle Vadisi'nde sıra yiyene gelmedi. Vadinin ortasındaki ambar ağzına kadar doluydu; kapısında mühür, mührün önünde nöbetçi vardı.",
+      "Mührü Borçsuz Ansel kırdı. O gece siz de oradaydınız: karanlıkta el ele verip çuval taşıdınız, sabaha vadinin bacaları tüttü. Ansel kimseden teşekkür almadı, kimseye de ne ödeneceğini söylemedi. Yalnız “Bunun hesabı gelir,” dedi.",
+      "Hesap, Varnesk Kalesi'ne geldi. Yol sizi de bu akşam oraya getirdi."
+    ],
+    "scene": "Kapı arkanızdan iniyor, demir taşa oturuyor. İç avluda yağmur ince ince yağıyor. Duvar diplerinde yamalı çadırlar, çadırların arasında ellerini ateşe uzatmış insanlar var. Avlunun ortasında bir adam, fener ışığında kalas çakıyor; kurduğu şeyin iki direği dikilmiş, üst kirişinden bir ip sarkıyor. Kapının yanında, belinde bir halka dolusu anahtarla duran kadın, gelenleri parmağıyla sayıyor: “Altmış, altmış bir... Siz sığınmacı değilsiniz. Baştan sayacağım.” Gezgin satıcı arabasını çadırların yanına çekmiş, ıslanan mallarının üstünü örtüyor. Yukarıda, surun üstünde, kırmızı pelerinli biri aşağıya bakmadan duruyor.",
+    "status": "Yağmur, çekiç sesi, ince bir ateş kokusu.",
+    "hint": "Çekiç bir an susuyor. O arada çadırlardan birinde bir çocuğun sayı saydığı duyuluyor.",
+    "blocked": "Hücrenin kapısı kilitli. Parmaklığın öbür yanına geçen bir yol yok.",
+    "question": "Yağmur taşın üstünde ince bir su tutmuş. Çekiç vuruyor, duruyor, yeniden vuruyor.",
+    "idle": "Ateşlerden biri kısılıyor. Birisi içine ıslak bir dal atıyor, duman bir süre alçakta kalıyor.",
+    "enemy_down": "Nöbetçi yerde, kemik zarları yanına saçılmış. Merdivende ses yok.",
+    "confirm": {
+      "signal": "Çorbacıyla nöbetçiyi yukarı çağırtmak mı istiyorsun?",
+      "open_route": "Hücrenin kilidini şimdi zorlamak mı istiyorsun?",
+      "secure": "Servis kapısını açık kalacak biçimde takozlamak mı istiyorsun?",
+      "extract": "Wendel'i şimdi hücreden çıkarıp yukarı götürmek mi istiyorsun?"
+    },
+    "results": {
+      "signal": "Çorbacı kepçeyi kazanın kenarına iki kez vuruyor. Biraz sonra merdivenden ağır ayak sesleri yükseliyor. Nöbetçi ocağın başına çöküp kâseyi iki eliyle alıyor, sırtı kapıya dönük.",
+      "open_route": "Kilidin içinde bir şey yerine oturuyor. Kapı kendi ağırlığıyla bir parmak aralanıyor, menteşe ses vermiyor. Wendel ayağa kalkmıyor; önce aralığa, sonra size bakıyor.",
+      "secure": "Takoz, kapıyla eşik arasına oturuyor. Rüzgâr kapıyı itiyor, kapı yerinden oynamıyor.",
+      "extract": "Wendel basamakları sayarak çıkıyor, sesi çıkmıyor, yalnız dudakları. Salonda kimse başını kaldırmıyor. Ama ocağın yanında uyuyanlardan biri battaniyesinin ucunu açıp yana kayıyor.",
+      "withdraw": "Merdiven, salon, avlu. Arkanızda kalan ışık her dönemeçte biraz daha küçülüyor. Kimse ardınızdan seslenmiyor.",
+      "wait": "Çekiç sesi kesilmiyor. Her vuruşun ardından avludaki konuşmalar bir an duruyor."
+    },
+    "failures": {
+      "signal": "Kepçenin sesi salonun uğultusunda kayboluyor. Merdivenden kimse çıkmıyor.",
+      "open_route": "Metal metale sürtünüyor, ince ve uzun bir ses. Merdivendeki zarların tıkırtısı kesiliyor. Üç nefes sonra yeniden başlıyor. Kilit kapalı.",
+      "secure": "Takoz ıslak taşta kayıyor, kapı kendini kapatıyor.",
+      "extract": "Üst basamakta bir gölge kıpırdıyor. Wendel geri çekiliyor, hücrenin duvarına yaslanıp nefesini tutuyor."
+    },
+    "pressure": [
+      "Avludaki çekiç sesi değişti: artık tahtaya değil, tahtanın üstündeki tahtaya vuruluyor.",
+      "Çekiç sustu. Yerine başka bir ses geldi, ağırlık denenen bir ipin gıcırtısı.",
+      "İp de sustu. Doğu duvarının üstünde gökyüzü kurşun rengine dönüyor."
+    ],
+    "terminal": {
+      "rescued": "Sabah Anahtarcı Tilda sığınmacıları sayıyor. Altmışta duruyor, bir kişi daha var, ona bakıyor. “Altmış,” diyor yüksek sesle ve defteri kapatıyor. Boş hücrenin hesabını soran, onu soracak. Surdaki Ansel kılıcını çözüp taşın üstüne bırakıyor. Kimse onu suçlamadı. O, sustuğunu biliyor.",
+      "withdrawn": "Şafakta Wendel darağacına kendi yürüyor, basamakları sayıyor. Kimse adını yüksek sesle söylemiyor. Sığınmacılar kalede kalıyor, çünkü onları koruyan söz sağlam. Ansel o sözün üstünde, ipin karşısında dimdik duruyor. Hücrenin eşiğinde yedi çakıl kalmış, yedincisi ötekilerden ayrı.",
+      "flooded": "Şafak söküyor. İp Wendel'in boynuna geçmeden Ansel merdivenleri çıkıp yanında duruyor. “Ambarı ben açtım. O yalnız yazdı.” Wendel'in ipini çözüyorlar. Öğleye doğru kalenin kapısı açılıyor: sözü bozulan bir şövalyenin koruduğu altmış kişi, yağmurun altında yola çıkarılıyor."
+    },
+    "terminal_unguarded": {
+      "rescued": "Sabah sığınmacıları sayacak kimse yok. Defter kapının yanında açık duruyor, son satırı boş. Wendel ocağın yanında, herkes gibi bir battaniyenin altında. Surdaki Ansel kılıcını çözüp taşın üstüne bırakıyor. Kimse onu suçlamadı. O, sustuğunu biliyor.",
+      "withdrawn": "Şafakta Wendel darağacına kendi yürüyor, basamakları sayıyor. Kimse adını yüksek sesle söylemiyor. Sığınmacılar kalede kalıyor, çünkü onları koruyan söz sağlam. Ansel o sözün üstünde, ipin karşısında dimdik duruyor.",
+      "flooded": "Şafak söküyor. İp Wendel'in boynuna geçmeden Ansel merdivenleri çıkıp yanında duruyor. “Ambarı ben açtım. O yalnız yazdı.” Wendel'in ipini çözüyorlar. Öğleye doğru sözü bozulan bir şövalyenin koruduğu altmış kişi, yağmurun altında yola çıkarılıyor."
+    },
+    "moves": {
+      "Çorbacıya, nöbetçiyi yukarı çağırmasını söylüyorum.": [
+        "signal",
+        "safe",
+        "Çorbacı kazandan başını kaldırmıyor. “Son gece etli çorba verilir,” diyor alçak sesle. “Âdettir. Nöbetçi de âdet sever.”"
+      ],
+      "Hücrenin kilidini açmaya çalışıyorum.": [
+        "open_route",
+        "risky",
+        "Kilit eski, kolu yağlı, içi dar. Parmaklar ne kadar yavaşsa o kadar az ses çıkıyor. Merdivende zarlar tıkırdıyor."
+      ],
+      "Servis kapısını takozla açık tutuyorum.": [
+        "secure",
+        "safe",
+        "Ocağın yanındaki kapı kendi ağırlığıyla kapanıyor, her kapanışı aşağıdan duyuluyor. Eşikte odun kırıkları var."
+      ],
+      "Wendel'i merdivenden yukarı çıkarıyorum.": [
+        "extract",
+        "risky",
+        "Merdiven dar. İki kişi yan yana çıkamıyor. Yukarıda altmış kişi uyuyor, ya da uyur gibi yapıyor."
+      ],
+      "Wendel'i hücrede bırakıp gidiyorum.": [
+        "withdraw",
+        "safe",
+        "Wendel bir şey istemiyor. Yalnız fenerin biraz daha yakında bırakılıp bırakılmayacağına bakıyor."
+      ]
+    },
+    "news": {
+      "memory": "Varnesk Kalesi macerasının sonucu.",
+      "location": "varnesk_kalesi",
+      "search": "Çorbacı, Frelle yolunda sığınmacıları arayan arabaların Varnesk'ten çıktığını haber verdi. Kaçının bulunduğu henüz bilinmiyor.",
+      "rescued": "Çorbacı, Varnesk'te o sabah kimsenin asılmadığını haber verdi. Darağacını yakacak yapmışlar.",
+      "left": "Çorbacı, Varnesk'te şafakta darağacının önünde toplanıldığını haber verdi. Gerisini anlatmadı.",
+      "rumor": "Frelle Vadisi'nde ambarı açanın hiç yakalanmadığı söylentisi dolaşıyor. Bunu gören bir tanık yok."
+    },
+    "enemy": {
+      "name": "Nöbetçi",
+      "accusative": "Nöbetçi'yi",
+      "title": "Çift Altı Rusk"
+    },
+    "guard": "guard_tilda",
+    "companion": "companion_ansel",
+    "worker": "worker_soup",
+    "entities": [
+      {
+        "id": "guard_tilda",
+        "name": "Tilda",
+        "aliases": [
+          "anahtarcı",
+          "anahtarcı kadın",
+          "muhafız"
+        ],
+        "location": "avlu kapısının yanı",
+        "state": "gelenleri ve anahtarlarını sayıyor",
+        "object": "Tilda'yı"
+      },
+      {
+        "id": "companion_ansel",
+        "name": "Ansel",
+        "aliases": [
+          "şövalye",
+          "borçsuz",
+          "kırmızı pelerinli"
+        ],
+        "location": "sur yolu",
+        "state": "mazgalın önünde, avluya sırtını dönmüş duruyor",
+        "object": "Ansel'i"
+      },
+      {
+        "id": "opponent_bandit",
+        "name": "Nöbetçi",
+        "aliases": [
+          "hedef",
+          "zindan nöbetçisi",
+          "Rusk",
+          "Çift Altı Rusk"
+        ],
+        "location": "servis merdiveninin dibi",
+        "state": "silahlı, basamakta oturmuş kemik zar atıyor"
+      },
+      {
+        "id": "castle_gallows",
+        "name": "Darağacı",
+        "aliases": [
+          "dar ağacı",
+          "ip",
+          "iskele"
+        ],
+        "location": "iç avlu",
+        "state": "kuruluyor"
+      },
+      {
+        "id": "castle_cell",
+        "name": "Hücre kapısı",
+        "aliases": [
+          "parmaklık",
+          "kilit",
+          "hücre"
+        ],
+        "location": "zindan",
+        "state": "kilitli"
+      },
+      {
+        "id": "castle_cauldron",
+        "name": "Çorba kazanı",
+        "aliases": [
+          "kazan",
+          "ocak"
+        ],
+        "location": "büyük salon",
+        "state": "közün kenarında, dibi tutmak üzere"
+      },
+      {
+        "id": "worker_soup",
+        "name": "Çorbacı",
+        "aliases": [
+          "çorbacı kadın",
+          "aşçı"
+        ],
+        "location": "büyük salon",
+        "state": "ocağın başında kazanı karıştırıyor",
+        "object": "Çorbacıyı"
+      },
+      {
+        "id": "worker_peddler",
+        "name": "Baldomar",
+        "aliases": [
+          "Muhterem Baldomar",
+          "Muhterem",
+          "satıcı",
+          "çerçi",
+          "tüccar"
+        ],
+        "location": "iç avlu, çadırların yanı",
+        "state": "arabasının örtüsünü geriyor, darağacına bakmamaya çalışıyor",
+        "object": "Baldomar'ı"
+      }
+    ],
+    "reactions": {
+      "companion_ansel": {
+        "defensive": "Ansel darbeyi kılıcının kınıyla karşılıyor. Kılıcı kından çıkmıyor.",
+        "wounded": "Ansel bir dizinin üstüne düşüp kalkıyor. Kılıcını bu kez çekiyor.",
+        "fallen": "Ansel surun taşına yığılıyor. Pelerini üstüne kapanıyor."
+      },
+      "guard_tilda": {
+        "defensive": "Tilda anahtar halkasını yumruğuna geçirip darbeyi savuruyor.",
+        "wounded": "Tilda sendeliyor. Anahtarlar şıngırdıyor, birini bile düşürmüyor.",
+        "fallen": "Tilda yere yığılıyor. Halka elinden kayıp taşın üstünde açılıyor."
+      },
+      "worker_soup": {
+        "defensive": "Çorbacı kepçeyi önüne siper edip kazanın arkasına geçiyor.",
+        "wounded": "Yaralanan çorbacı ocağa doğru çekilip yardım çağırıyor.",
+        "fallen": "Çorbacı kazanın dibine çöküp hareketsiz kalıyor."
+      }
+    },
+    "bonds": [
+      {
+        "id": "guard_tilda",
+        "name": "Anahtarcı Tilda",
+        "role": "Varnesk Kalesi anahtarcısı",
+        "about": "Kalenin kırk bir anahtarını ve kapısından gireni sayan, sayının şaşmasından korkan kadın."
+      },
+      {
+        "id": "companion_ansel",
+        "name": "Borçsuz Ansel",
+        "role": "Yeminli şövalye",
+        "about": "Frelle ambarını açan, kimseye borçlu kalmamakla övünen ve ilk kez borçlu kalan şövalye."
+      }
+    ],
+    "cards": {
+      "companion_ansel": {
+        "tier": "tanidik",
+        "gender": "male",
+        "voice_preset": "human",
+        "voice_provider": "fish",
+        "voice_name": "human",
+        "fish_voice": "https://api.fish.audio/model/8ee27f84226c4a15881fa68e7b9a2b2a",
+        "delivery": {
+          "rate": -8,
+          "pitch": -10,
+          "direction": "grave"
+        },
+        "goal": "Sığınmacıları koruyan sözü ayakta tut. Wendel'in ölmesini istemez; ama kapıyı kendi açarsa sözü biter ve altmış kişi yağmura kalır.",
+        "past": "Frelle ambarının mührünü kırdı. Defteri tutan Wendel, sorulunca Ansel'in adını vermedi. Ansel bunu yakalandıktan sonra öğrendi.",
+        "tension": "Kimseye borçlu kalmamakla övünürdü. Şimdi hayatını bir kâtibe borçlu ve bunu yüksek sesle söyleyemiyor.",
+        "voice": "Alçak, ölçülü, süssüz. Kendini savunmaz, övgüyü duymazdan gelir.",
+        "rhythm": "Kısa bir cümle, uzun bir sus, sonra asıl söyleyeceği.",
+        "habit": "Söz verdiği her şeyi parmağındaki yüzüğü bir kez çevirerek anar.",
+        "worry": "Wendel'e ne diyeceğini bilmiyor, bu yüzden zindana hiç inmedi.",
+        "knows": [
+          "ambarı kendisinin açtığını",
+          "kalenin sığınmacıları yalnız onun sözüne güvenerek içeri aldığını",
+          "anahtarlar üstüne yemin ettiğini; kilitler hakkında kimsenin ondan söz almadığını"
+        ],
+        "misbelief": "Doğruyu söylemenin yalnız kendisine bedeli olsaydı çoktan söylemiş olacağına inanır.",
+        "cover": "Uyku tutmadı. Buradan yol görünüyor.",
+        "tell": "yüzüğünü çevirirken aşağıdaki ışıklı pencereye bakar",
+        "warm": "Mazgalda yer açar, yanında durulmasını ister.",
+        "cold": "Sesini yükseltmez, yalnız cevap vermeyi bırakır."
+      },
+      "guard_tilda": {
+        "tier": "tanidik",
+        "gender": "female",
+        "voice_preset": "human",
+        "voice_provider": "fish",
+        "voice_name": "human",
+        "fish_voice": "https://api.fish.audio/model/bebebe57128a4a9b956ad00be07c8f7a",
+        "delivery": {
+          "rate": 4,
+          "pitch": -4,
+          "direction": "firm"
+        },
+        "goal": "Sayı tutsun. Kırk bir anahtar, altmış sığınmacı, bir mahkûm.",
+        "past": "On dokuz yıldır bu halkayı taşır. Bir kez bir anahtarı eksik saydı ve o gece bir kapı açık kaldı.",
+        "tension": "Defter doğruyu yazmalı. Ama defterin kime yaradığını bu gece ilk kez düşünüyor.",
+        "voice": "Kuru, çabuk, sayılarla dolu.",
+        "rhythm": "Bir sayı, bir gerekçe, nokta.",
+        "habit": "Konuşurken anahtarları başparmağıyla birer birer geçirir.",
+        "worry": "Sabah defteri kendisi imzalayacak.",
+        "knows": [
+          "kalede kaç kapı, kaç kilit, kaç insan olduğunu",
+          "şafakta bir idam olacağını",
+          "ambarı kimin açtığını bilmez, sorulmasından da hoşlanmaz"
+        ],
+        "misbelief": "Sayılan şeyin kaybolmayacağına inanır.",
+        "cover": "Ben yalnız sayarım. Neyin sayıldığını yukarısı bilir.",
+        "tell": "zindan anahtarına gelince başparmağı bir an durur",
+        "warm": "Karşısındakini de sayıya katar ve bunu ona söyler.",
+        "cold": "Sayıyı baştan alır, araya girilmesine izin vermez."
+      },
+      "opponent_sentry": {
+        "tier": "tanidik",
+        "gender": "male",
+        "voice_preset": "human",
+        "voice_provider": "fish",
+        "voice_name": "human",
+        "fish_voice": "https://api.fish.audio/model/ca5f4f4492b041c7814d5cc93f314f11",
+        "delivery": {
+          "rate": 6,
+          "pitch": -2,
+          "direction": "dry"
+        },
+        "goal": "Gece bitsin, kimse kaçmasın, borcunu soran çıkmasın.",
+        "past": "Üç aylığını kemik zarda kaybetti. Alacaklısı bu kalenin çavuşu.",
+        "tension": "Mahkûmla konuşmaması gerekiyor ama gecenin yarısını onunla zar üstüne konuşarak geçirdi.",
+        "voice": "Yılışık ve yorgun. Ciddi soruya şakayla girer.",
+        "rhythm": "Yarım cümleler, araya zar sesi.",
+        "habit": "Her kararı zara sorar gibi yapar. Adını soran olursa 'Çift Altı Rusk' der; bu geceye kadar hiç çift altı atmadı.",
+        "worry": "Şafakta mahkûmun koluna girecek olan kendisi.",
+        "knows": [
+          "merdiveni ve nöbet saatlerini",
+          "mahkûmun taş dizdiğini",
+          "son gece ziyaretin serbest olduğunu"
+        ],
+        "misbelief": "Şansın er geç döneceğine inanır.",
+        "cover": "Uyumuyordum. Zarı dinliyordum.",
+        "tell": "yalan söylerken zarları avucunda sıkar",
+        "warm": "Zarları uzatır, bir el atılmasını teklif eder.",
+        "cold": "Zarları cebine koyup ayağa kalkar."
+      },
+      "worker_soup": {
+        "tier": "figuran",
+        "gender": "female",
+        "voice_preset": "human",
+        "voice_provider": "fish",
+        "voice_name": "human",
+        "fish_voice": "https://api.fish.audio/model/bebebe57128a4a9b956ad00be07c8f7a",
+        "delivery": {
+          "rate": -2,
+          "pitch": 4,
+          "direction": "calm"
+        },
+        "goal": "Kazan altmış kişiye yetsin.",
+        "past": "Frelle'li. O kış iki çocuğunu ambarın açıldığı geceye kadar kabuk suyuyla yaşattı.",
+        "tension": "Kimin sayesinde yaşadığını biliyor, kimin yüzünden olduğunu da.",
+        "voice": "Alçak ve sakin; uyuyanları kollar.",
+        "rhythm": "Kısa cümleler, arada kepçenin sesi.",
+        "habit": "Her kâseyi verirken alanın adını söyler.",
+        "worry": "Yarın bir kâse artacak.",
+        "knows": [
+          "servis merdivenini ve nöbetçinin iştahını",
+          "Wendel'in defterde altı çuvalı eksik yazdığını",
+          "ambarı kimin açtığını bilir, söylemez"
+        ],
+        "misbelief": "Aç insanın yalan söylemeyeceğine inanır.",
+        "cover": "Ben yalnız çorba taşırım.",
+        "tell": "kazanın dibini gereğinden uzun kazır",
+        "warm": "Kâsenin dibine bir parça et bırakır.",
+        "cold": "Kâseyi yere koyar, eline vermez."
+      }
+    },
+    "enemy_card": "opponent_sentry",
+    "dm_note": {
+      "setting": "Veradan, Varnesk Kalesi, yağmurlu bir gece. Kale, Frelle Vadisi'nden altmış sığınmacıyı Borçsuz Ansel'in sözüne güvenerek içeri aldı. Şafakta ambar kâtibi Wendel asılacak: açlıkta açılan ordu ambarının defterinde onun imzası var. Ambarı açan Ansel'di; oyuncular o gece yanındaydı. Ansel itiraf ederse Wendel kurtulur, sığınmacıları koruyan söz biter. Doğru cevap yok: her yolun bir bedeli var ve bedeli hep başkası da öder.",
+      "people": [
+        "Borçsuz Ansel: onurlu, az konuşan şövalye. Oyuncuları tanır. Görev vermez, yardım dilenmez; sorulursa doğruyu söyler ve kendini savunmaz.",
+        "Anahtarcı Tilda: her şeyi sayar. Zalim değildir, sayının dışına çıkmaktan korkar.",
+        "Çorbacı: Frelle'li. Salonda uyuyanları kollar, servis merdivenini kullanır.",
+        "Nöbetçi: merdivenin dibinde kemik zar atar. Son gece ziyareti serbest bırakır. Pazarlık edilebilir, korkar.",
+        "Wendel hücrede. Masum değildir: altı çuvalı kendi hesabına sattı. Bunu bir övünme ya da bahane olmadan söyler."
+      ],
+      "clues": "Kimse oyuncuya görev vermez, ne yapacağını söylemez, seçenek saymaz. Oyuncu ne gördüğünü sorarsa yalnız görüleni ve duyulanı anlat. Çekicin sesi zamanı anlatır. Kilit, merdiven, çorba, bir battaniye, bir söz ya da oyuncunun aklına gelen başka bir yol denenebilir; Wendel'i orada bırakmak da geçerli bir karardır, kimse oyuncuyu bunun için azarlamaz."
+    },
+    "fight": {
+      "opponent_bandit": "Nöbetçi zarları yere saçıp kısa kılıcını çekiyor. Savaş başladı.",
+      "guard_tilda": "Tilda halkayı yumruğuna geçirip sırtını kapıya veriyor. Savaş başladı.",
+      "companion_ansel": "Ansel bir an inanmıyor, sonra pelerinini omzundan atıyor. Savaş başladı.",
+      "worker_soup": "Çorbacı kepçeyi iki eliyle kavrayıp uyuyanlarla senin arana giriyor. Savaş başladı.",
+      "worker_peddler": "Baldomar arabasının arkasına siniyor, gözleri inik kapıya kayıyor. Savaş başladı."
+    },
+    "retreat": "avluya",
+    "summary": "Veradan'da, Frelle Vadisi'nin yolunu tutan eski bir sınır kalesi. Bu kış altmış sığınmacıya kapısını açtı.",
+    "destination": "Varnesk'e"
   }
 }

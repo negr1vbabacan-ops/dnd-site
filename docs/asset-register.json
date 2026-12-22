@@ -139,6 +139,24 @@
       "durum": "sorunlu"
     },
     {
+      "id": "gorsel-kale",
+      "kategori": "image",
+      "ad": "Varnesk Kalesi yer tutucu sahneleri (scene-kale-*)",
+      "kayit_tarihi": "2026-12-22",
+      "kaynak_url": "tools/render_castle_art.py",
+      "yaratici": "Vaelthar projesi (kendi 3B modelleri, betikle üretildi)",
+      "lisans": "Vaelthar projesi",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "hayir",
+      "dosyalar": [
+        "PROJECT/art/scene-kale-*.jpg",
+        "PROJECT/art/scene-kale-*.webp"
+      ],
+      "kullanim": "Hayal gücü ekranının beş yeri ve üç karşılaşması",
+      "not": "Hazır model, doku ya da oyun görüntüsü kullanılmadı. Accio görselleri aynı adla üstüne gelince bu kayıt yeni aracın adı ve koşuluyla güncellenmeli.",
+      "durum": "tamam"
+    },
+    {
       "id": "gorsel-esya",
       "kategori": "image",
       "ad": "Envanter eşya resimleri (item-*)",

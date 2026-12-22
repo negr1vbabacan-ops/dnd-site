@@ -175,7 +175,8 @@ class Captives:
 
     def lead(self, scene, npc) -> str | None:
         """Kişinin bildiği. Yalnız açılışın silahlı rakibi bir iz verir."""
-        return book_for(scene)["captive"]["lead"] if npc == DEFAULT_TARGET else None
+        book = book_for(scene)
+        return book["captive"]["lead"] if book and npc == DEFAULT_TARGET else None
 
     def settle(self, scene, topic, success, name) -> dict:
         """Çözülen kontrolün sonucu; DM'e ``gercek`` ya da ``sonuc`` olarak gider."""
@@ -193,7 +194,8 @@ class Captives:
                 return {"sonuc": f"{name} inliyor ama gözlerini açmıyor. Uğraşırken vakit geçiyor."}
             if not success:
                 self._set(db, scene, npc, tries=row["tries"] + 1)
-                refuses = book_for(scene)["captive"]["refuses"] if npc == DEFAULT_TARGET else ""
+                book = book_for(scene)
+                refuses = book["captive"]["refuses"] if book and npc == DEFAULT_TARGET else ""
                 return {"sonuc": f"{name} konuşmuyor. {refuses}".strip()}
             lead = self.lead(scene, npc)
             self._set(db, scene, npc, talked=1)

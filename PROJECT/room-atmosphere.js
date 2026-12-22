@@ -11,6 +11,10 @@
     astravel: { color: "176,206,255", n: 52, vx: 4, vy: -5, r: 1.2, sway: 8, alpha: .85, glow: true },
     marhaal: { color: "255,176,96", n: 46, vx: 26, vy: -34, r: 1.5, sway: 14, alpha: .8, glow: true },
     hollowspire: { color: "176,168,160", n: 64, vx: 58, vy: 20, r: 1.8, sway: 10, alpha: .5 },
+    "kale-rain": { color: "178,196,214", n: 80, vx: -90, vy: 640, r: .7, len: 20, alpha: .26 },
+    "kale-wind": { color: "178,196,214", n: 90, vx: -520, vy: 460, r: .7, len: 16, alpha: .24 },
+    "kale-ember": { color: "242,138,72", n: 30, vx: 6, vy: -26, r: 1.3, sway: 18, alpha: .75, glow: true },
+    "kale-dust": { color: "214,196,168", n: 34, vx: 5, vy: 4, r: 1.1, sway: 9, alpha: .4 },
     ember: { color: "242,138,72", n: 40, vx: 5, vy: -30, r: 1.5, sway: 18, alpha: .8, glow: true },
   };
   const FRAME_MS = 33;

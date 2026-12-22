@@ -781,8 +781,9 @@ function render() {
   }
 
   byId("role").textContent = scene.id === "alley" ? "Ortak sahne" : "Yalnız sen ve DM";
-  if (byId("scene-title").textContent !== scene.title) {
-    byId("scene-title").textContent = scene.title;
+  const sceneName = scene.vision?.name || scene.title;
+  if (byId("scene-title").textContent !== sceneName) {
+    byId("scene-title").textContent = sceneName;
     reveal(byId("scene"));
   }
   byId("scene").dataset.scene = scene.id;
@@ -802,6 +803,7 @@ function render() {
     byId("scene-narration").dataset.raw = narrationText;
   }
   window.roomStage?.render(scene, state.player);
+  visionScreen()?.render(scene, state.player);
   renderFoe();
   byId("hp").hidden = !scene.target_fallen;
   byId("hp").textContent = scene.target_fallen ? (scene.id === "alley" ? (state.opening?.enemy || "Rakip") + " yerde" : "Hedef yerde") : "";
@@ -936,6 +938,8 @@ function render() {
   dice.dataset.turnCue = turnCue;
   // DM zar isteyince sinematik zar kendiliğinden açılır; oyuncu kapatırsa aynı istek için yeniden açılmaz.
   const diceKind = ["strike", "attack", "adventure", "rules"].find(diceReady);
+  // İstek başka bir sekmede çözüldüyse atılmamış zar ekranda asılı kalmaz.
+  if (!actionable && roomDice?.phase?.() === "idle") roomDice.close();
   const diceBusy = Boolean(roomDice?.isOpen());
   // DM yanıtı beklenirken (busy) ya da mikrofon açıkken zar açılamaz; istek o zaman
   // tüketilmez ki engel kalkınca pencere yine kendiliğinden açılsın.
@@ -1030,6 +1034,21 @@ async function refresh(quiet = false) {
 
 /* Zar istekleri: asıl istek hep sunucuya gider ve sonucu sunucu belirler. Sinematik
    zar penceresi (room-dice.js) yalnız bu cevabı gösterir; yoksa istek doğrudan atılır. */
+let visionLayer;
+/* Hayal gücü ekranı: yola dokunmak o sözü söyler, kişiye dokunmak adını yazar; sözü yine oyuncu bitirir. */
+function visionScreen() {
+  const behind = document.querySelector?.(".scene-canvas");
+  if (visionLayer === undefined) visionLayer = window.roomVision && behind ? window.roomVision.create(behind, byId("table"), {
+    say: text => { if (!busy && connected && !roomMic.holdsFloor) sendTableTurn(text); },
+    address: name => {
+      const input = byId("utterance-text");
+      if (!input.value.startsWith(name)) input.value = name + ", " + input.value;
+      input.focus({ preventScroll: true });
+    },
+  }) : null;
+  return visionLayer;
+}
+
 const roomDice = window.createDice ? window.createDice(document, window) : null;
 
 async function attackRequest() {
@@ -1101,7 +1120,7 @@ function rollDie(kind, hint, run = DICE[kind].run) {
   const stage = byId("dice-stage");
   stage?.style?.setProperty?.("--dice-art", foeArt);
   stage?.classList?.toggle("has-foe", Boolean(foeArt));
-  return roomDice.offer({ kind, title, hint, kicker: own ? "Senin hamlen" + (kind === "strike" ? " · " + currentScene().rules.foe_name : "") : "DM zar istedi", run, opener: document.activeElement,
+  return roomDice.offer({ kind, heavy: Boolean(currentScene()?.vision), title, hint, kicker: own ? "Senin hamlen" + (kind === "strike" ? " · " + currentScene().rules.foe_name : "") : "DM zar istedi", run, opener: document.activeElement,
     parts: kind === "rules" ? currentScene()?.rules?.check_parts : null }).finally(renderFoe);
 }
 

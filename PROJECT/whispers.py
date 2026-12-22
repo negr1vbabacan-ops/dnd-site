@@ -9,6 +9,7 @@ Metinler ``WORLDS/vaelthar/WHISPERS.json`` içindedir, DM sırrı içermez.
 """
 
 import json
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -34,16 +35,21 @@ def heard(opening: str, messages: list[dict], speakers, passive) -> list[dict]:
 
     ``messages``: oyuncunun gördüğü hikâye satırları. ``speakers(text)``: satırda konuşan kişilerin kimlikleri.
     ``passive(skill)``: oyuncunun pasif puanı. ``after``: gözlem en erken kaçıncı DM satırından sonra gelir;
-    ``speaker`` varsa o kişinin konuştuğu ilk uygun satır beklenir.
+    ``speaker`` varsa o kişinin konuştuğu, ``about`` varsa bu düzenli ifadeyi içeren ilk uygun satır beklenir.
     """
     narration = [message for message in messages if message["author"] == "dm"]
     found = []
     for whisper in load_whispers().get(opening, ()):
         if passive(whisper["skill"]) < whisper["dc"]:
             continue
-        speaker = whisper.get("speaker")
+        speaker, about = whisper.get("speaker"), whisper.get("about", "")
         line = next(
-            (m for m in narration[whisper["after"] - 1 :] if not speaker or speaker in speakers(m["text"])), None
+            (
+                m
+                for m in narration[whisper["after"] - 1 :]
+                if re.search(about, m["text"]) and (not speaker or speaker in speakers(m["text"]))
+            ),
+            None,
         )
         if line:
             found.append(

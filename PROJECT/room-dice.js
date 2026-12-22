@@ -12,6 +12,18 @@
   const PART_MS = 460;      // bonuslar tek tek uçar, toplam sayılır
   const MIN_FLING = 380;    // px/sn: bundan yavaş bırakış "dokunuş" sayılır, varsayılan fırlatış
 
+  /* Ağır zar (hayal gücü ekranı): her şey durur, taş bir zar masaya iner, kenarında dengede kalır, sonra devrilir.
+     Sonuç yine sunucunundur; ağırlık yalnız sürede, yer çekiminde, seste ve sarsıntıdadır. */
+  const LIGHT = { flight: FLIGHT_MS, settle: SETTLE_MS, gravity: GRAVITY, bounce: BOUNCE, part: PART_MS, beat: 0, spin: 1 };
+  const HEAVY = { flight: 1900, settle: 2300, gravity: 5200, bounce: .36, part: 640, beat: 750, spin: .7 };
+  const EDGE_AT = .43;      // iki yüzün ortası: zar kenarının üstünde
+  /* Ağır zarın yerleşmesi: 0 komşu yüz, 1 asıl yüz. Kenara çıkar, titrer, sonra düşer. */
+  function teeter(t) {
+    if (t < .34) return EDGE_AT * ease(t / .34);
+    if (t < .8) return EDGE_AT + Math.sin((t - .34) * 46) * .045 * (1 - (t - .34) / .6);
+    return EDGE_AT + (1 - EDGE_AT) * Math.pow(Math.min(1, (t - .8) / .2), 2.4);
+  }
+
   /* Son 120 ms'lik imleç örneklerinden hız (px/sn). Örnekler: {x, y, t}. */
   function flingFrom(samples) {
     const last = samples[samples.length - 1];
@@ -202,6 +214,10 @@
     let countTimers = [];
     let label = null;                // inen yüzün yazısı (sayı değilse ✦ ya da ×)
     let landedAt = 0;
+    let pace = LIGHT;
+    let shake = { power: 0, at: 0 };
+    let dust = [];                   // çarpmada yerden kalkan toz
+    let audio = null;
     let dpr = 1;
     let fontFamily = "Georgia, serif";
 
@@ -239,6 +255,53 @@
       die.style.transform = "translate3d(" + (body.x - half) + "px," + (body.y - body.h - half) + "px,0)";
     }
 
+    /* Çarpma: tok bir ses, kısa bir sarsıntı, toz. power 0–1. */
+    function thud(power) {
+      if (pace !== HEAVY || reduced()) return;
+      const now = performance.now();
+      shake = { power: 15 * power, at: now };
+      if (body) for (let i = 0; i < 34 * power; i += 1) {
+        const side = Math.random() < .5 ? -1 : 1;
+        dust.push({ x: body.x + side * size() * .3, y: body.y + size() * .42, vx: side * (40 + Math.random() * 230) * power, vy: -Math.random() * 46 * power,
+          size: 26 + Math.random() * 60, life: 700 + Math.random() * 900, at: now });
+      }
+      if (!audio) return;
+      const at = audio.currentTime;
+      const tone = audio.createOscillator(), body_ = audio.createGain();
+      tone.frequency.setValueAtTime(118, at);
+      tone.frequency.exponentialRampToValueAtTime(38, at + .2);
+      body_.gain.setValueAtTime(.5 * power, at);
+      body_.gain.exponentialRampToValueAtTime(.001, at + .42);
+      tone.connect(body_).connect(audio.destination);
+      tone.start(at); tone.stop(at + .45);
+      const click = audio.createBufferSource(), snap = audio.createGain(), dull = audio.createBiquadFilter();
+      const grain = audio.createBuffer(1, Math.round(audio.sampleRate * .07), audio.sampleRate);
+      const wave = grain.getChannelData(0);
+      for (let i = 0; i < wave.length; i += 1) wave[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / wave.length, 3);
+      dull.type = "lowpass"; dull.frequency.value = 1500;
+      snap.gain.value = .35 * power;
+      click.buffer = grain;
+      click.connect(dull).connect(snap).connect(audio.destination);
+      click.start(at);
+    }
+    function tremble(now) {
+      const age = now - shake.at;
+      const left = shake.power * Math.exp(-age / 110);
+      canvas.style.transform = left > .3 ? "translate(" + (Math.sin(age * .11) * left).toFixed(1) + "px," + (Math.cos(age * .083) * left).toFixed(1) + "px)" : "";
+    }
+    function drawDust(now) {
+      dust = dust.filter(puff => now - puff.at < puff.life);
+      for (const puff of dust) {
+        const age = (now - puff.at) / 1000, left = 1 - (now - puff.at) / puff.life;
+        const slow = (1 - Math.exp(-2.6 * age)) / 2.6;
+        const x = puff.x + puff.vx * slow * 2, y = puff.y + puff.vy * slow * 2, r = puff.size * (1 + age * 1.6);
+        const cloud = ctx.createRadialGradient(x, y, 0, x, y, r);
+        cloud.addColorStop(0, "rgba(168,142,112," + (.085 * left).toFixed(3) + ")"); cloud.addColorStop(1, "rgba(168,142,112,0)");
+        ctx.fillStyle = cloud;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
     function projector(cx, cy, radius) {
       const focal = radius * 6;
       return v => { const k = focal / (focal - v[2] * radius); return [cx + v[0] * radius * k, cy - v[1] * radius * k]; };
@@ -262,7 +325,8 @@
       ctx.beginPath(); ctx.arc(0, 0, sr, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
 
-      const pulse = landedAt ? 1 + Math.max(0, 1 - (now - landedAt) / 520) * .14 * Math.cos((now - landedAt) / 70) : 1;
+      if (dust.length) drawDust(now);
+      const pulse = landedAt && pace === LIGHT ? 1 + Math.max(0, 1 - (now - landedAt) / 520) * .14 * Math.cos((now - landedAt) / 70) : 1;
       const R = radius * .98 * pulse;
       const P = projector(body.x, body.y - body.h, R);
       const lightDir = vunit([-.5, .66, .56]);
@@ -351,6 +415,7 @@
       stage.hidden = true;
       die.style.transform = "";
       if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (canvas?.style) canvas.style.transform = "";
       body = null; flight = null; landedAt = 0; label = null; DIE.target = null; sparks = [];
       countTimers.forEach(clearTimeout);
       const done = session?.done;
@@ -423,10 +488,11 @@
           sum += part.value;
           totalLine.textContent = String(sum);
           chips.children[index]?.classList.add("spent");
-        }, PART_MS * (index + 1)));
+          thud(.42);
+        }, pace.beat + pace.part * (index + 1)));
       });
-      const wait = PART_MS * (parts.length + 1);
-      countTimers.push(setTimeout(reveal, wait));
+      const wait = pace.beat + pace.part * (parts.length + 1);
+      countTimers.push(setTimeout(() => { reveal(); thud(.75); }, wait));
       return wait;
     }
 
@@ -469,6 +535,14 @@
       }
     }
 
+    /* Asıl yüzün bitişiğindeki yüz üste gelmiş duruş: zar oradan devrilir. */
+    function neighbour(rest) {
+      const target = DIE.target;
+      const next = DIE.faces.filter(face => face !== target && face.idx.filter(i => target.idx.includes(i)).length === 2);
+      const face = next[Math.floor(Math.random() * next.length)];
+      return qnorm(qmul(qfromto(qrotate(rest, face.n), qrotate(rest, target.n)), rest));
+    }
+
     function fly(dt, now) {
       if (flight.failed || (flight.ready && flight.outcome == null)) { finish(); return; }
       const elapsed = now - flight.start;
@@ -476,12 +550,15 @@
         // Yatay hareket duvardan yansır; dikey hareket yerçekimi ve sekmeyle.
         const moved = step({ x: body.x, y: body.y, vx: body.vx, vy: body.vy, angle: 0, spin: 0 }, dt, bounds());
         body.x = moved.x; body.y = moved.y; body.vx = moved.vx; body.vy = moved.vy;
+        // Önce hız, sonra yer: ters sıra her sekmeye enerji katar, ağır zar hiç durulmaz.
+        body.vh -= pace.gravity * dt;
         body.h += body.vh * dt;
-        body.vh -= GRAVITY * dt;
         if (body.h <= 0) {
           body.h = 0;
-          if (Math.abs(body.vh) > 160) {
-            body.vh = -body.vh * BOUNCE;
+          // Eşik kare süresiyle büyür: yavaş bilgisayarda yerçekiminin tek karelik payı sekme sayılmaz.
+          if (Math.abs(body.vh) > Math.max(160, pace.gravity * dt * 1.6)) {
+            thud(Math.min(1, Math.abs(body.vh) / 1500));
+            body.vh = -body.vh * pace.bounce;
             body.vx *= .82; body.vy *= .82;
             // Sekme zarın dönüşünü bozar: her çarpışmada hafif yön değiştirir, hız düşer.
             body.w = vadd(vmul(body.w, .72), [(Math.random() - .5) * 7, (Math.random() - .5) * 7, (Math.random() - .5) * 5]);
@@ -495,15 +572,28 @@
         body.q = qintegrate(body.q, body.w, dt);
         sync();
         const grounded = body.h < 6 && Math.abs(body.vh) < 200;
-        if (flight.ready && elapsed >= FLIGHT_MS && (grounded || elapsed > FLIGHT_MS + 1400)) {
+        if (flight.ready && elapsed >= pace.flight && (grounded || elapsed > pace.flight + 1400)) {
           if (!DIE.target) pickFace(describeRoll(session.kind, flight.outcome));
           flight.settle = { at: now, from: { x: body.x, y: body.y, h: body.h, q: body.q }, target: restingQuat(DIE.target) };
+          if (pace === HEAVY) flight.settle.near = neighbour(flight.settle.target);
         }
       } else {
-        const t = (now - flight.settle.at) / SETTLE_MS;
-        const k = ease(t);
+        const t = (now - flight.settle.at) / pace.settle;
         const home = center();
         const from = flight.settle.from;
+        if (pace === HEAVY) {
+          // Önce ortaya yuvarlanır ve kenarının üstüne kalkar; nefes tutulur; sonra asıl yüze devrilir.
+          const come = ease(t / .34), tilt = teeter(t);
+          const edge = qslerp(flight.settle.near, flight.settle.target, tilt);
+          body.q = come < 1 ? qslerp(from.q, edge, come) : edge;
+          body.x = from.x + (home.x - from.x) * come;
+          body.y = from.y + (home.y - from.y) * come;
+          body.h = from.h * (1 - come) + 12 * come * Math.max(0, 1 - Math.abs(tilt - EDGE_AT) / (1 - EDGE_AT));
+          sync();
+          if (t >= 1) { show(flight.outcome); thud(1); }
+          return;
+        }
+        const k = ease(t);
         // Dönüş sürer ama sönümlenir; yerleşme duruşuna yumuşakça kilitlenir.
         body.w = vmul(body.w, Math.exp(-5 * dt));
         flight.settle.free = qintegrate(flight.settle.free || from.q, body.w, dt);
@@ -523,6 +613,7 @@
       lastTick = now;
       update(dt, now);
       if (body) draw(now);
+      if (shake.power) tremble(now);
     }
     function startLoop() {
       cancelAnimationFrame(frame);
@@ -537,6 +628,8 @@
       throwButton.hidden = true;
       closeButton.textContent = "Gizle";
       const start = body || fresh();
+      const Sound = win.AudioContext;
+      if (pace === HEAVY && Sound) { try { audio ||= new Sound(); audio.resume?.(); } catch { /* Ses yoksa zar sessiz iner. */ } }
       // Gerçek istek hareketten bağımsız olarak şimdi gider; sonuç yalnız göstermeye iner.
       session.promise = Promise.resolve().then(session.run);
       // Pencere uçuş bitmeden kapanabilir (flight = null): cevap kendi uçuşuna yazılır.
@@ -555,7 +648,7 @@
       body = {
         ...start, h: Math.max(start.h, 40), vx: velocity.vx * .8, vy: velocity.vy * .8,
         vh: 760 + Math.min(340, speed * .12),
-        w: vmul(vunit([dir[1] + (Math.random() - .5) * .6, dir[0] + (Math.random() - .5) * .6, (Math.random() - .5) * .9]), spinRate),
+        w: vmul(vunit([dir[1] + (Math.random() - .5) * .6, dir[0] + (Math.random() - .5) * .6, (Math.random() - .5) * .9]), spinRate * pace.spin),
       };
       startLoop();
     }
@@ -641,9 +734,9 @@
       finish();
     }
 
-    /* kind: "attack" | "adventure" | "rules". run: asıl isteği yapan ve cevabı döndüren
+    /* kind: "attack" | "adventure" | "rules". heavy: ağır zar. run: asıl isteği yapan ve cevabı döndüren
        işlev (hata olursa null). Döndürdüğü söz, pencere kapanınca çözülür. */
-    function offer({ kind, title: heading, hint: sub, kicker, run, opener: from, parts }) {
+    function offer({ kind, title: heading, hint: sub, kicker, run, opener: from, parts, heavy }) {
       if (phase !== "closed") return Promise.resolve(null);
       return new Promise(resolve => {
         session = { kind, run, parts, done: () => resolve(session === null ? true : true), cancelled: false };
@@ -655,6 +748,10 @@
         result.hidden = true;
         result.dataset.tone = "";
         stage.classList.remove("landed", "revealed");
+        pace = heavy && !reduced() ? HEAVY : LIGHT;
+        shake = { power: 0, at: 0 };
+        dust = [];
+        stage.classList.toggle?.("heavy", pace === HEAVY);
         countTimers = [];
         showParts(parts || []);
         if (sealed) { sealed.hidden = kind === "attack" || kind === "strike"; sealed.querySelector("b").textContent = "?"; }
@@ -675,5 +772,5 @@
   }
 
   window.createDice = createDice;
-  window.roomDiceMath = { flingFrom, launchVelocity, describeRoll, bonusParts, step, buildDie, restingQuat, qrotate, qslerp, qfromto };
+  window.roomDiceMath = { flingFrom, launchVelocity, describeRoll, teeter, bonusParts, step, buildDie, restingQuat, qrotate, qslerp, qfromto };
 })();
