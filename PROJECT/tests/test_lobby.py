@@ -31,11 +31,13 @@ SEATS4 = ("onur", "guest", "p3", "p4")
 
 
 class Room:
-    def __init__(self, case, seats=4):
+    def __init__(self, case, seats=4, die=None):
         directory = TemporaryDirectory()
         case.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "room.sqlite"
-        self.app = create_app(GameStore(self.path, roll_d20=lambda: 17), {"onur": "lead", "guest": "peer"})
+        self.app = create_app(
+            GameStore(self.path, roll_d20=lambda: 17, roll_die=die), {"onur": "lead", "guest": "peer"}
+        )
         self.stack = ExitStack()
         case.addCleanup(self.stack.close)
         self.case = case
