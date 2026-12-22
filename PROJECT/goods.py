@@ -66,6 +66,12 @@ READING = {"insight"}
 
 BUY = re.compile(r"\b(?:satin al|al)(?:iyorum|iyoruz|dim|ayim)\b|\bparasini (?:veriyorum|oduyorum)\b")
 IN_HAND = re.compile(r"\b(?:elime|elimize|geri|goze|ciddiye) al")
+#: Tezgâha genel ilgi: "elinde ne var", "en iyi malını göster", "kaç para".
+BROWSE = re.compile(
+    r"\b(?:ne(?:ler)? (?:var|satiyo\w*)|mal\w* (?:\w+ )?(?:goster|var|bak)\w*|(?:en )?iyi (?:mal|sey)\w*|"
+    r"goster\w*|ne satiyo\w*|tezgah\w*|satilik\w*|oner\w*)\b"
+)
+PRICE = re.compile(r"\b(?:kac(?:a| para| mark)|fiyat\w*|ne kadar(?:a|dir)?|ucret\w*|pazarlik\w*)\b")
 LOOK = re.compile(r"\b(?:bak(?:iyor|ti|ayim)\w*|elime al\w*|goz gezdir\w*|kokla\w*|kokluyor\w*|yokluyor\w*)\b")
 EXAMINE = re.compile(r"\b(?:incel\w*|inceli\w*|muayene\w*|kurcal\w*|kazi(?:yor|di)\w*|sina(?:yor|di)\w*|test ed\w*)\b")
 USE = re.compile(
@@ -245,8 +251,6 @@ class Goods:
         alive = self.store.combat_status(scene, player).get(SELLER, 1) > 0
         if intent.kind == "out_of_character" or self.store.rules.fight_running(scene):
             return Turn()
-        if story and story.ending and intent.kind != "npc_speech":
-            return Turn()
         with self.store._transaction(write=True) as db:
             done = self._event(db, scene, message_id)
             if done is None:
@@ -282,7 +286,19 @@ class Goods:
             ware = next((w for m in reversed(lines[-6:]) if (w := find_ware(m["text"]))), None)
         if ware and not stock:
             stock = self._stock(db, scene)
+        browsing = person == SELLER and alive and dealing and named is None and BROWSE.search(phrase)
+        if browsing and not (ware and PRICE.search(phrase)):
+            stock = stock or self._stock(db, scene)
+            ware = self._next_on_show(stock, lines) or ware
         event = {"ware": ware, "person": person, "must": []}
+        if browsing and ware and stock[ware]["owner"] is None and wares()[ware]["seller"]:
+            # Satıcı somut bir mal çıkarır; fiyatı da sözlüdür, böylece "alıyorum" neyin alındığını bilir.
+            event["must"].append([self._offer_line(ware), rf"(?:{wares()[ware]['stem']})"])
+            event["must"].append([self._price_line(ware), r"mark\w*|chime\w*"])
+            return event
+        if ware and person == SELLER and PRICE.search(phrase) and stock[ware]["owner"] is None:
+            event["must"].append([self._price_line(ware), r"mark\w*|chime\w*"])
+            return event
         if ware and not alive and stock[ware]["owner"] is None and wares()[ware]["seller"]:
             return event
         firm = intent.kind in {"action", "open", "npc_speech"} and "?" not in text and not intent.attack
@@ -291,6 +307,23 @@ class Goods:
         if person == SELLER and alive:
             self._passer_by(db, scene, player, event, lines)
         return event
+
+    @staticmethod
+    def _next_on_show(stock, lines):
+        """Henüz masada anılmamış ilk mal; hepsi anıldıysa ilk satılık mal."""
+        free = [key for key, ware in wares().items() if ware["seller"] and stock[key]["owner"] is None]
+        told = [m["text"] for m in lines if m["author"] == "dm"]
+        shown = {key for text in told for key in free if re.search(rf"\b(?:{wares()[key]['stem']})", words(text))}
+        return next((key for key in free if key not in shown), free[0] if free else None)
+
+    @staticmethod
+    def _offer_line(ware):
+        spec = wares()[ware]
+        return f"Tezgâhta öne sürdüğü mal: {spec['name']}. {spec['look']}"
+
+    @staticmethod
+    def _price_line(ware):
+        return f"İstediği {price_words(wares()[ware]['price'])}."
 
     def _handle(self, db, scene, player, phrase, event, stock, firm, lines, named):
         ware, topic = event["ware"], "ware:" + event["ware"]

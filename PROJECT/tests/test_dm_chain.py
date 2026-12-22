@@ -84,6 +84,9 @@ class Router:
         return [host for host, _ in self.requests]
 
 
+GEMINI = [("gemini", "gemini-3.5-flash-lite"), ("gemini", "gemini-3.8-flash")]
+
+
 def run(router, env=ALL, calls=1, plan=None, listener=None):
     metrics, results = [], []
     with (
@@ -201,6 +204,22 @@ class ChainTests(unittest.TestCase):
         self.assertTrue(used[1][2][0].endswith("(beklemede)"))
         success = [m for m in metrics if "raw_reply" in m]
         self.assertEqual({m["provider"] for m in success}, {"groq"})
+
+    def test_an_overloaded_gemini_model_hands_the_turn_to_the_second_one(self):
+        env = {"GEMINI_API_KEY": "g", "VAELTHAR_FREE_TIER": "gemini"}
+        used = []
+        router = Router(googleapis=[http(503), http(503), http(503), gemini_ok("İkinci model yazdı.")])
+        results, _ = run(router, env=env, plan=GEMINI, listener=lambda *args: used.append(args))
+        self.assertIn("İkinci model yazdı.", results[0])
+        self.assertEqual(used[0][:2], GEMINI[1])
+
+    def test_when_every_model_was_busy_the_next_turn_tries_them_all(self):
+        env = {"GEMINI_API_KEY": "g", "VAELTHAR_FREE_TIER": "gemini"}
+        busy = [URLError("timed out"), http(503), http(503), http(503)]
+        router = Router(googleapis=[*busy, URLError("timed out"), gemini_ok("Ayağa kalktı.")])
+        results, _ = run(router, env=env, plan=GEMINI, calls=2)
+        self.assertIsInstance(results[0], ProviderUnavailable)
+        self.assertIn("Ayağa kalktı.", results[1])
 
     def test_groq_403_is_skipped_not_worked_around(self):
         router = Router(

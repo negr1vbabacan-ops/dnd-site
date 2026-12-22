@@ -431,7 +431,7 @@ class RulesRoom:
             (self._scope(scene), "internal-rules:" + key, text),
         )
 
-    def _record(self, db, scene, actor, key, action, execute):
+    def _record(self, db, scene, actor, key, action, execute, *, quiet=False):
         packed = json.dumps(action, sort_keys=True)
         prior = db.execute(
             "SELECT input,result FROM rules_commands WHERE scope=? AND actor=? AND key=?",
@@ -446,7 +446,8 @@ class RulesRoom:
             "INSERT INTO rules_commands VALUES (?,?,?,?,?)",
             (self._scope(scene), actor, key, packed, json.dumps(result)),
         )
-        self._log(db, scene, actor + ":" + key, result["text"])
+        if not quiet:
+            self._log(db, scene, actor + ":" + key, result["text"])
         return result
 
     def _save(self, db, scene, fight, party):
@@ -487,7 +488,7 @@ class RulesRoom:
                 story = self.store.adventure._row(db, scene)
                 # The bandit is fought once; a person who stood down or fled can be attacked again.
                 spent = old and (not old["ended"] or foe == foe_id(old) == DEFAULT_TARGET)
-                if spent or story and json.loads(story["state"])["ending"] or not self._enemy(db, scene, foe)["hp"]:
+                if spent or not self._enemy(db, scene, foe)["hp"]:
                     raise ValueError("Burada yeni karşılaşma açılamıyor.")
                 if db.execute(
                     """
@@ -1004,18 +1005,20 @@ class RulesRoom:
                 db.execute("INSERT INTO rules_checks VALUES (?,?)", (self._scope(scene), json.dumps(data)))
                 return {"text": data["stakes"]}
 
-            return self._record(db, scene, "dm", key, dict(data), once)
+            # Kendiliğinden açılan zar ekranda zaten görünür; hikâyeye yazılırsa DM'in sözünü örter ve seslendirilir.
+            return self._record(db, scene, "dm", key, dict(data), once, quiet=bool(data.get("auto")))
 
     #: Aynı oyuncu aynı beceriyi, sonuç çıktıktan sonra bu kadar DM anlatısı geçmeden
     #: kendiliğinden yeniden açamaz (SRD: durum değişmeden aynı kontrol tekrarlanmaz).
     AUTO_COOLDOWN = 2
 
-    def offer_auto(self, scene, player, key, request_key, *, dc, origin, frame=None):
+    def offer_auto(self, scene, player, key, request_key, *, dc, origin, frame=None, again=False):
         """Oyuncu niyetinden (``origin``: "player" ya da "dm") yetenek kontrolü açar.
 
         Zarı yine ``resolve_check`` atar; burada yalnız bekleyen kontrol yazılır.
         Açılamıyorsa ValueError ile oyuncuya söylenebilir bir neden döner. ``frame``: kontrolün
         konusu (goods.Goods.frame); konu yeni bir ayrıntıyla açıldıysa tekrar yasağı uygulanmaz.
+        ``again``: oyuncu yeni bir bedensel hamle yaptı, tekrar yasağı uygulanmaz.
         """
         from roll_intent import label
 
@@ -1028,7 +1031,7 @@ class RulesRoom:
                 "SELECT after_id FROM rules_auto_checks WHERE scope=? AND player=? AND skill=?",
                 (self._scope(scene), player, key),
             ).fetchone()
-            if last is not None and not (frame and frame.get("topic")):
+            if last is not None and not again and not (frame and frame.get("topic")):
                 turns = db.execute(
                     """SELECT COUNT(*) FROM table_messages WHERE scope=? AND author='dm'
                     AND request_key LIKE 'internal-turn:%' AND id>?""",
@@ -1075,7 +1078,8 @@ class RulesRoom:
             row = db.execute("SELECT data FROM rules_checks WHERE scope=?", (self._scope(scene),)).fetchone()
             return json.loads(row[0]) if row else None
 
-    def resolve_check(self, scene, player, key):
+    def resolve_check(self, scene, player, key, *, quiet=False):
+        """``quiet``: sonucu DM anlatacak; "kontrolü başarısız" satırı hikâyeye yazılmaz."""
         with self.store._transaction(write=True) as db:
             self.store._load_scene(db, self._scope(scene), player)
 
@@ -1142,7 +1146,7 @@ class RulesRoom:
                     check, die, success, modifier=modifier, mode=mode, parts=(("Temel", base), ("Ustalık", proficiency))
                 )
 
-            return self._record(db, scene, player, key, {"check": True}, once)
+            return self._record(db, scene, player, key, {"check": True}, once, quiet=quiet)
 
     def projection(self, scene, player):
         with self.store._transaction() as db:

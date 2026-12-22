@@ -42,7 +42,9 @@ Gemini canlı masa ana modeli **gemini-3.5-flash-lite**. **gemini-3.8-flash** ka
 
 **Ücret kilidi (Zero Cost Lock):** sağlayıcı ancak anahtarı **ve** `VAELTHAR_FREE_TIER` içinde adı varsa çağrılır. Gemini/Groq yalnız izin listesindeki modellerle, OpenRouter yalnız `:free` ile biten model kimliğiyle çalışır; `openrouter/auto`, `openrouter/free` yönlendiricisi ve `models` yedek listesi gönderilmez. OpenRouter akışı sıfırdan büyük `usage.cost` bildirirse o tur atılır ve sağlayıcı süreç boyunca kapanır.
 
-**Atlama kuralı:** 429 → 5 dk, 401/403 → 30 dk (sağlayıcının tüm modelleri), 5xx sonrası → 1 dk, ağ hatası → 2 dk beklemeye alınır. Kesik/geçersiz akış beklemesiz sonraki halkaya geçer. Turun 16. saniyesinden sonra yeni halka başlamaz (room.js 45 sn'de keser). Hepsi beklemedeyse en erken açılacak olan yine denenir.
+**Atlama kuralı:** 429 → 5 dk, 401/403 → 30 dk (sağlayıcının tüm modelleri), 5xx sonrası → 1 dk, ağ hatası → 2 dk beklemeye alınır. Kesik/geçersiz akış beklemesiz sonraki halkaya geçer. Turun 16. saniyesinden sonra yeni halka başlamaz (room.js 45 sn'de keser). Hepsi beklemedeyse yalnız yoğunluk/ağ yüzünden bekleyenlerin tümü, yoksa en erken açılacak olan yine denenir. Sırada başka halka varken susan model 8 saniyede bırakılır.
+
+**İkinci Gemini modeli yedek değil (22.12 canlı oyun):** `gemini-3.8-flash` denendiği hiçbir çağrıda cevap vermedi (503, 429, zaman aşımı) ve hamle başına 12 saniye bekletti; varsayılana eklenmedi. Yoğunlukta gerçek yedek ayrı sağlayıcıdır (Groq, OpenRouter).
 
 **Kayıt:** hangi sağlayıcı/modelin turu yazdığı ve atlananlar `PLAYTEST_LOGS/events.jsonl` sunucu satırına `dm_provider`, `dm_model`, `dm_skipped` olarak düşer; oyuncu ekranına çıkmaz.
 
