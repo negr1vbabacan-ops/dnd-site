@@ -257,6 +257,11 @@ PLACE_QUESTION = re.compile(
     r"yer\w*|diyar\w*|ulke\w*)|karakterim\w*(?:\s+\w+){0,6}\s+(?:bil\w*|tani\w*|hatirl\w*))\b"
 )
 
+#: Cevabı kesin olarak yerin adı olan sorular; "burada kimler var" buna girmez.
+WHERE_QUESTION = re.compile(
+    r"\b(?:ner[ed]\w*(?:y\w{0,2}m|yiz)|burasi neresi|(?:hangi|bu) (?:sehir|sehr|kent|kasaba|koy|yer)\w*)\b"
+)
+
 
 def place_facts(scene_id: str) -> list[dict]:
     """Sahnenin kendi yeri, bölgesi ve kaydında adı geçen yerler (yalnız public)."""
@@ -312,6 +317,38 @@ ASKS_BACK = re.compile(
     r"\b(?:neyi? kastet\w*|ne demek iste\w*|tam (?:olarak )?anla(?:ya)?madim|seni anla(?:ya)?madim|netles(?:tir\w*|medi)|"
     r"(?:tekrar|daha acik) (?:eder|soyler|anlatir) mi\w*|yanlis anlama\w*)\b"
 )
+
+
+def _names(text: str, label: str) -> bool:
+    """Metin bu adı anıyor mu (ek ve ünsüz yumuşaması dahil: Geçit, geçidi)."""
+    said = words(text).split()
+    return any(token.startswith(words(label).split()[-1][:4]) for token in said)
+
+
+def missed_info(text: str, place=(), known=(), *, about=None) -> str | None:
+    """Bilgi sorusuna verilen yanıt soruyu karşılamıyorsa yeniden deneme notu; karşılıyorsa None."""
+    if about is not None:
+        if QUOTE.search(text) or not _names(text, about.name):
+            return f"{about.name} konuşmasın; onu anlatıcı olarak tanıt: kimdir, burada ne yapıyor. Tırnak kullanma."
+        return None
+    if known:
+        if any(_names(text, fact["ad"]) for fact in known):
+            return None
+        return f"{known[0]['ad']} soruldu; kaydındaki bilgiyi anlatıcı sesiyle söyle: {known[0]['ozet']}"
+    if place:
+        here, plain = place[0], words(text)
+        # Yakındaki kentin içinde olunduğu iddiası: "Korvath sınırları içinde", "Korvath'tasın".
+        inside = any(
+            re.search(
+                rf"\b{re.escape(words(fact['ad']))}(?: sinirlari\w*| mulk\w*| icinde\w*| [td][ae](?:sin\w*|yiz)?\b)",
+                plain,
+            )
+            for fact in place[1:]
+            if fact["bolge"]
+        )
+        if inside or not _names(text, here["ad"]):
+            return f"Oyuncular {here['ad']} adlı yerde, başka yerde değil. Önce bunu söyle: {here['ozet']}"
+    return None
 
 
 RECAP = re.compile(
@@ -455,10 +492,12 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "karakterin burası hakkında ne bildiği soruluyorsa DM sesiyle, bu kayıtlardan kısa ve doğrudan "
                 "cevapla; karakterin geçmişi (player_character) ilgiliyse kat. Kayıtta olmayanı uydurma. "
                 "Bu oyun içi sorudur: intent=question, target_id=null. Söz yerle ilgili değilse bu kaydı anma. "
-                "Yer bilgisi son DM sözlerinde geçtiyse aynı cümleyi yineleme; henüz söylenmemiş bir ayrıntıyı ekle "
-                "(yakındaki kentin özelliği, bölge, karakterin background'uyla bağı)."
+                "Yer bilgisi son DM sözlerinde geçtiyse aynı cümleyi yineleme. "
+                + " ".join(f"Oyuncular {fact['ad']} içinde değil." for fact in place[1:] if fact["bolge"])
             )
-        known = world_facts(" ".join((turn.action, *misheard.values())))
+        # Sahnedeki kişi ve sahnenin kendi yeri ayrı verilir; kanon kaydı gibi gösterilirse yönergeler çelişir.
+        local = {entity.name for entity in entities} | {fact["ad"] for fact in place[:1]}
+        known = [fact for fact in world_facts(" ".join((turn.action, *misheard.values()))) if fact["ad"] not in local]
         if known:
             context["bilinen_dunya_bilgisi"] = known
             context["dunya_kapsami"] = (
@@ -856,6 +895,17 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "Önceki yanıtta oyuncuya ne kastettiğini sordun. Söz anlaşılır: küçük hataları düzelt, en olası "
                 "anlamı seç ve sahne, yer ve karakter bilgisiyle doğrudan cevap ver."
             )
+        # Bilgi sorusunun cevabını kod denetler: model yeri karıştırıyor ya da soruyu jestle geçiştiriyordu.
+        asks_info = intent.kind == "question" and not unnamed and (about is not None or intent.target_id is None)
+        if asks_info and model_intent != "out_of_character":
+            missed = missed_info(text, place if WHERE_QUESTION.search(words(turn.action)) else (), known, about=about)
+            if missed and retry is None:
+                dm_audit.emit({"stage": "missed_info", "kinds": ["info"]})
+                raise _Retry(f"Önceki yanıt bilgi sorusunu cevaplamadı. {missed}")
+            if missed and about is None:
+                record = known[0] if known else place[0]
+                lead = f"{record['ad']}:" if known else f"Burası {record['ad']}."
+                text = f"{lead} {record['ozet']}"
         if retry is None and npc_asked and not QUOTE.search(text):
             # Soruya yalnız jest geldi. Bir kez daha sorulur; ikinci yanıt da sözsüzse NPC susmuş sayılır.
             dm_audit.emit({"stage": "silent", "kinds": ["npc_silent"]})
