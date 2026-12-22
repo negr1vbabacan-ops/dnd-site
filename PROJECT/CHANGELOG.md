@@ -1,5 +1,15 @@
 # Değişiklik kaydı
 
+## 2026-12-22 · Söylenen saldırı sonuna kadar akar
+
+- **Kök neden:** "Selma'ya saldırıyorum" savaşı açıyor ama saldırıyı motora iletmiyordu. DM sonucu anlatması yasak olduğundan tek tepki cümlesi yazıyor, masa yan paneldeki forma tıklanmasını bekliyordu.
+- `rules_room.declare` / `strike` (`POST /rules/strike`): saldırı sözü motora yazılır, sırası gelince zar penceresi kendiliğinden açılır. Zar atılınca yaklaşma, darbe, karşı hamle ve sıra tek istekte çözülür. Sıra oyuncuda değilse saldırı bekler; "vazgeçtim" siler.
+- Savaş sürerken "vuruyorum", "tekrar saldırıyorum", "savunmaya geçiyorum", "silahımı indiriyorum", "sıramı bitiriyorum" da hamledir (`combat_intent.combat_order`).
+- Zar modeli beklemez. DM çözülen sonucu (`resolved_action`) zardan sonra tek çağrıda anlatır; değiştiremez. Riskli macera hamlesi ve tek zarlı saldırı da zardan sonra anlatılır.
+- Sesle söylenen net macera hamlesi ayrıca onay istemez; duyuşlar çelişirse ister. Bozuk duyulmuş seçenek saldırıyı engellemez; soru, vazgeçme ve başka hedef engeller.
+- Test: `test_combat_flow.py`, `tools/e2e_play.py --only person_attack,ooc_attack`. Gerçek DM modeli ve gerçek mikrofonla denenmedi.
+- Açık: söylenen saldırı sırayı bitirir; aynı sırada iksir içmek isteyen önce panelden içer.
+
 ## 2026-12-22 · DM düz sorulara sahne içinden cevap verir
 
 - **Kök neden (oyuncunun tur kaydı):** 5 sorunun 5'inde Gemini ilk denemede cevap vermişti. Mikrofonla sorulan ve kimseye adıyla seslenmeyen soruda NPC konuşunca sunucu yanıtı iki kez reddediyor (`no conversational evidence for NPC addressee`), oyuncu "yanlış anlamayayım" görüyordu.
@@ -14,16 +24,6 @@
 - Yer, kişi ve kanon sorusunun cevabını kod denetler (`missed_info`): yanlış yer ya da kaçamak cevap bir kez yeniden sorulur; yine olmazsa yer ve kanon için kayıttaki bilgi gösterilir.
 - Canlı ölçüm (sürüm başına bir koşu, 10 söz): "anlamadım" 5'ten 0'a indi.
 - Test: `test_plain_questions.py`. Canlı ölçüm: `tools/npc_scene_eval.py --set playtest`.
-
-## 2026-12-22 · Söylenen saldırı sonuna kadar akar
-
-- **Kök neden:** "Selma'ya saldırıyorum" savaşı açıyor ama saldırıyı motora iletmiyordu. DM sonucu anlatması yasak olduğundan tek tepki cümlesi yazıyor, masa yan paneldeki forma tıklanmasını bekliyordu.
-- `rules_room.declare` / `strike` (`POST /rules/strike`): saldırı sözü motora yazılır, sırası gelince zar penceresi kendiliğinden açılır. Zar atılınca yaklaşma, darbe, karşı hamle ve sıra tek istekte çözülür. Sıra oyuncuda değilse saldırı bekler; "vazgeçtim" siler.
-- Savaş sürerken "vuruyorum", "tekrar saldırıyorum", "savunmaya geçiyorum", "silahımı indiriyorum", "sıramı bitiriyorum" da hamledir (`combat_intent.combat_order`).
-- Zar modeli beklemez. DM çözülen sonucu (`resolved_action`) zardan sonra tek çağrıda anlatır; değiştiremez. Riskli macera hamlesi ve tek zarlı saldırı da zardan sonra anlatılır.
-- Sesle söylenen net macera hamlesi ayrıca onay istemez; duyuşlar çelişirse ister. Bozuk duyulmuş seçenek saldırıyı engellemez; soru, vazgeçme ve başka hedef engeller.
-- Test: `test_combat_flow.py`, `tools/e2e_play.py --only person_attack,ooc_attack`. Gerçek DM modeli ve gerçek mikrofonla denenmedi.
-- Açık: söylenen saldırı sırayı bitirir; aynı sırada iksir içmek isteyen önce panelden içer.
 
 ## 2026-12-22 · Eşya, insight ve inanış; satıcı Muhterem Baldomar
 
