@@ -27,9 +27,27 @@ LINES = (
     "Değirmen işçisi, su neden yükseliyor?",
     "Selma, haydut hakkında ne düşünüyorsun?",
 )
+#: 22.12 oyun testinde mikrofonla söylenen sözler; ilk beşi "anlamadım" almıştı.
+PLAYTEST = (
+    "Etrafıma bakıyorum. Ne görüyorum?",
+    "Yanımdaki bir adama soruyorum. Buralarda en son ne oldu?",
+    "Yanımdaki en yakın adama soruyorum ve diyorum ki bana yardım edersen ne istersin?",
+    "Karakterim bu şeye hakkını neler biliyor?",
+    "Şu an hangi şehirdeyim? Karakterim bu şehir hakkında neler biliyor?",
+    "Masanın üstüne çıkıp şarkı söylüyorum.",
+    "Kalabalığa sesleniyorum, beni duyan var mı?",
+    "Burada kimler var, bana yardım edecek biri çıkar mı?",
+    "Kapağın arkasında ne var acaba, eğilip bakıyorum.",
+    "neredeym",
+    "Bu şehir hakkında ne biliyorum",
+    "Selma kimdir",
+    "Korvat nasıl bir yer",
+    "Selna, su ne durumda?",
+    "Selma'ya saldırıyorum.",
+)
 
 
-def play(decide, lines=LINES, pause=0.0, sleep=time.sleep):
+def play(decide, lines=LINES, pause=0.0, sleep=time.sleep, spoken=False):
     """[(oyuncu sözü, DM yanıtı, süre sn)]; hata olursa yanıt yerine hatanın adı."""
     from dm_turn import build_turn, validate_turn
 
@@ -45,7 +63,7 @@ def play(decide, lines=LINES, pause=0.0, sleep=time.sleep):
             if index and pause:
                 sleep(pause)
             entry = store.post_table_message(scene, "onur", f"npc-{index}", line)
-            turn = build_turn(store, scene, "onur", line, current_message_id=entry["id"])
+            turn = build_turn(store, scene, "onur", line, current_message_id=entry["id"], spoken=spoken)
             started = time.perf_counter()
             try:
                 text = validate_turn(turn, decide(turn)).narration
@@ -78,6 +96,9 @@ def main(argv=None) -> int:
     parser.add_argument("--project", type=Path, default=ROOT / "PROJECT")
     parser.add_argument("--env", type=Path, action="append", default=[])
     parser.add_argument("--pause", type=float, default=4.0)
+    parser.add_argument(
+        "--set", choices=("npc", "playtest"), default="npc", help="playtest: mikrofonla söylenen sözler"
+    )
     args = parser.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
     sys.path.insert(0, str(args.project.resolve()))
@@ -89,7 +110,9 @@ def main(argv=None) -> int:
     if not chain_plan():
         print("ÖLÇÜLEMEDİ: ücretsiz DM anahtarı yok.", file=sys.stderr)
         return 2
-    for line, text, seconds in play(make_dm("chain", chain_chat()[1]), pause=args.pause):
+    playtest = args.set == "playtest"
+    decide = make_dm("chain", chain_chat()[1])
+    for line, text, seconds in play(decide, PLAYTEST if playtest else LINES, pause=args.pause, spoken=playtest):
         print(f"OYUNCU: {line}\nDM ({seconds:.1f} sn): {text}\n")
     return 0
 
