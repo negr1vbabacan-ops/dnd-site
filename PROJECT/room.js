@@ -869,7 +869,9 @@ function render() {
     skip.disabled = busy || roomMic.holdsFloor || !connected || stalled.wait > 0;
     skip.textContent = stalled.wait > 0 ? "Sırayı geç (" + stalled.wait + " sn)" : "Sırayı geç";
   }
-  adventureStatus.hidden = !scene.adventure;
+  // Sahnenin sonu anlatımda zaten okunur; altında aynı metin ikinci kez durmaz.
+  adventureStatus.hidden = !scene.adventure
+    || (scene.messages || []).some(message => message.author === "dm" && message.text.includes(scene.adventure.message));
   if (adventureStatus.textContent !== (scene.adventure?.message || "")) {
     adventureStatus.textContent = scene.adventure?.message || "";
   }

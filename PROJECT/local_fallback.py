@@ -16,6 +16,8 @@ from vision import reply
 
 #: İlk denemenin bundan uzun sürdüğü turda oyuncu bir kez daha bekletilmez.
 MAX_FIRST_WAIT_SECONDS = 6.0
+#: Zar penceresi açıkken okunan cümle: sonuç henüz belli değildir, sahne başka yere bakmaz.
+WAITING_ROLL = "Bir an kimse kıpırdamıyor. Gerisi senin zarında."
 
 
 def gives_up(error: Exception, waited: float, retried: bool) -> bool:
@@ -24,6 +26,8 @@ def gives_up(error: Exception, waited: float, retried: bool) -> bool:
 
 
 def fallback_decision(turn: TurnContext) -> Decision:
+    if turn.pending_check:
+        return Decision(WAITING_ROLL, fallback=True)
     dodge = reply(turn) or npc_dodge(turn, turn.entities())
     decision = Decision(dodge) if dodge else local_adventure_dm(turn)
     if turn.scene.scene_id == "alley" and not turn.combat:

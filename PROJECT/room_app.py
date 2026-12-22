@@ -98,6 +98,7 @@ from room_models import (
     LobbyPrivate,
     LobbyReady,
     MemoryInput,
+    SavedWorld,
     SavedWorlds,
     SurveyAnswer,
     TableMessage,
@@ -824,6 +825,20 @@ def create_app(
             cards, codes = worlds.saved_worlds(rooms, [*own_codes(request), *command.codes], current)
             remember_worlds(response, codes)
             return {"worlds": cards}
+
+        @app.post("/api/worlds/return-code")
+        def return_code(command: SavedWorld, request: Request, response: Response):
+            """This browser's own seat code, on request: the cookie is bound to the address, the code is not.
+
+            Only a table whose code the browser already holds answers, and only with that same code.
+            """
+            if not same_origin(request):
+                raise HTTPException(403, "İstek bu masadan gelmedi.")
+            code, _ = worlds.resolve_codes(rooms, own_codes(request)).get(command.world, (None, None))
+            if code is None:
+                raise HTTPException(404, "Bu dünyaya bu tarayıcıdan dönülemiyor.")
+            response.headers["Cache-Control"] = "no-store"
+            return {"code": code}
 
     @app.post("/")
     async def submit_room_form(request: Request):

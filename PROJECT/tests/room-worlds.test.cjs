@@ -6,11 +6,14 @@ const {readFileSync} = require("node:fs");
 const {join} = require("node:path");
 const source = readFileSync(join(__dirname, "../room-worlds.js"), "utf8");
 
-function page() {
+function page(extra = {}) {
   const make = () => ({
     children:[], dataset:{}, hidden:false, textContent:"",
     append(...nodes) { this.children.push(...nodes); },
     replaceChildren(...nodes) { this.children = nodes; },
+    replaceWith(node) { this.replaced = node; },
+    setAttribute() {}, focus() {}, select() {},
+    addEventListener(type, run) { this[type] = run; },
   });
   const ids = {};
   const document = {
@@ -18,7 +21,7 @@ function page() {
     getElementById: id => ids[id] ||= make(),
   };
   const window = {};
-  runInNewContext(source, {window, document});
+  runInNewContext(source, {window, document, ...extra});
   return {ids, worlds:window.roomWorlds};
 }
 const all = node => [node, ...node.children.flatMap(all)];
@@ -47,6 +50,23 @@ test("a world still in its lobby does not borrow the lobby page's own class", ()
   worlds.renderWorlds([world({status:"lobby", status_label:"Hazırlanıyor"})]);
   const badge = all(ids["saved-table-list"]).find(node => node.textContent === "Hazırlanıyor");
   assert.ok(!badge.className.split(" ").includes("lobby"));
+});
+
+test("the return code is asked for only on demand and lands in a field", async () => {
+  const asked = [];
+  const {ids, worlds} = page({
+    fetch:async (url, options) => { asked.push([url, options.body]); return {ok:true, json:async () => ({code:"gizli-kod"})}; },
+    navigator:{clipboard:{writeText:async () => { throw new Error("izin yok"); }}},
+  });
+  worlds.renderWorlds([world()]);
+  const nodes = all(ids["saved-table-list"]);
+  const button = nodes.find(node => node.textContent === "Dönüş kodunu göster");
+  assert.equal(button.type, "button");
+  assert.equal(asked.length, 0);
+  await button.click();
+  assert.deepEqual(asked, [["/api/worlds/return-code", '{"world":"room-1"}']]);
+  assert.deepEqual([button.replaced.value, button.replaced.readOnly], ["gizli-kod", true]);
+  assert.ok(nodes.some(node => /Kodu kopyala\..*Kimseyle paylaşma/.test(node.textContent)));
 });
 
 test("an empty list hides the section", () => {

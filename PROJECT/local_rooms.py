@@ -301,7 +301,7 @@ class RoomDispatch:
             game_request = (scope["type"] == "websocket" and path == "/api/ws") or (
                 scope["type"] == "http"
                 and (
-                    (path.startswith("/api/") and path not in {"/api/join", "/api/worlds"})
+                    (path.startswith("/api/") and path not in {"/api/join", "/api/worlds", "/api/worlds/return-code"})
                     or (path == "/" and scope.get("method") == "POST" and "menu" not in request.query_params)
                 )
             )

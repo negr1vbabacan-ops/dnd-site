@@ -25,6 +25,8 @@ AWAY_SECONDS = 2 * 60 * 60
 #: Özetlenecek kadar oynanmış sayılması için gereken oyuncu sözü.
 ENOUGH_LINES = 4
 LEAD = "Geçen bölümde"
+#: Uzun kaydı kısaltırken satırın ne olduğunu söyleyen başlangıçlar.
+NEXT_PLACE, GOT = "Sonra", "Yeni bir eşya el değiştirdi"
 
 
 def touch(store, scene, *, now=None):
@@ -92,7 +94,7 @@ def facts(store, scene) -> list[str]:
             )
     if stage.chapter:
         chapter = stage.chapter
-        told.append(f"Sonra {chapter['place']} yolu tutuldu. {chapter['problem']}")
+        told.append(f"{NEXT_PLACE} {chapter['place']} yolu tutuldu. {chapter['problem']}")
         told += chapter["found"]
         told += [part for part in (chapter["turn"], chapter["ending"]) if part]
     told += _bought(store, scene)
@@ -109,13 +111,17 @@ def _bought(store, scene) -> list[str]:
             (scene.world_id, scene.campaign_id),
         ).fetchall()
     return [
-        f"Yeni bir eşya el değiştirdi: {wares()[row['ware']]['plain']}. Taşıyan: {character_name(party, row['owner'])}."
+        f"{GOT}: {wares()[row['ware']]['plain']}. Taşıyan: {character_name(party, row['owner'])}."
         for row in rows
         if row["owner"] in party and row["ware"] in wares()
     ]
 
 
 def plain(told: list[str]) -> str:
-    """Model susarsa okunan özet: başlangıç, en son varılan nokta ve elde kalanlar."""
-    kept = told if len(told) <= 4 else [told[0], *told[-3:]]
+    """Model susarsa okunan özet: kısa kayıt aynen; uzunsa açılışın sonucu, yeni yer ve son varılan nokta."""
+    kept = told
+    if len(told) > 4:
+        story = [line for line in told[1:] if not line.startswith(GOT)]
+        road = [line for line in story[1:-1] if line.startswith(NEXT_PLACE)]
+        kept = [story[0], *road, story[-1], *[line for line in told if line.startswith(GOT)][-1:]]
     return f"{LEAD}: " + " ".join(kept)

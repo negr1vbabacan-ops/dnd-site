@@ -1,5 +1,5 @@
 /* Ana menüdeki "Kayıtlı dünyaların" listesi ve lobideki açılış kartı. Veri sunucudan gelir:
-   koltuk kodları yanıtta yoktur, "devam et" yalnız masanın kimliğini gönderir. */
+   koltuk kodları listede yoktur, "devam et" yalnız masanın kimliğini gönderir. Dönüş kodu yalnız istenince gelir. */
 (() => {
   const element = (tag, text, className) => {
     const node = document.createElement(tag);
@@ -10,6 +10,42 @@
 
   /** "3 kişilik oyun · Skarvheim toprakları" */
   const worldName = world => world.party + " · " + world.land;
+
+  /** Koltuk bu tarayıcıya ve bu adrese bağlıdır; dönüş kodu aynı koltuğu başka adreste ya da cihazda açar. */
+  function returnCode(world) {
+    const box = element("div", undefined, "world-return");
+    const button = element("button", "Dönüş kodunu göster");
+    button.type = "button";
+    const note = element("p", "");
+    note.setAttribute("role", "status");
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      try {
+        const answer = await fetch("/api/worlds/return-code", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ world: world.id }),
+        });
+        if (!answer.ok) throw new Error("return-code");
+        const { code } = await answer.json();
+        const field = element("input");
+        field.readOnly = true;
+        field.value = code;
+        field.setAttribute("aria-label", "Dönüş kodun");
+        button.replaceWith(field);
+        field.focus();
+        field.select();
+        const copied = await navigator.clipboard.writeText(code).then(() => true, () => false);
+        note.textContent = (copied ? "Kopyalandı. " : "Kodu kopyala. ")
+          + "Oyunun adresi değişirse bu kodu Oda kodu kutusuna yaz. Kimseyle paylaşma: koltuğunu açar.";
+      } catch {
+        button.disabled = false;
+        note.textContent = "Dönüş kodu alınamadı. Yeniden dene.";
+      }
+    });
+    box.append(button, note);
+    return box;
+  }
 
   function worldRow(world) {
     const row = element("li");
@@ -36,7 +72,7 @@
     const state = element("span", world.current ? "Son masan" : world.status_label, "world-state is-" + world.status);
     button.append(art, text, state);
     form.append(id, button);
-    row.append(form);
+    row.append(form, returnCode(world));
     return row;
   }
 

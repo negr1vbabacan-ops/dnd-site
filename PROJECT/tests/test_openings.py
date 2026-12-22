@@ -361,6 +361,30 @@ def test_a_stranger_sees_and_opens_nothing(table):
     )
 
 
+def test_a_return_code_reopens_the_same_seat_in_a_browser_that_lost_its_cookie(table):
+    """Bilgisayarın ağ adresi değişince çerez gelmez; dönüş kodu aynı koltuğu açar."""
+    _, app = table
+    host, friend = browser(app), browser(app)
+    room = start(host, 2)["local_room"]
+    friend.post("/?menu=join", data={"code": room["room_code"]})
+    answer = friend.post("/api/worlds/return-code", json={"world": room["id"]})
+    assert answer.status_code == 200 and answer.headers["cache-control"] == "no-store"
+    code = answer.json()["code"]
+    assert code != room["host_code"]
+    moved = browser(app)
+    moved.post("/?menu=join", data={"code": code})
+    assert moved.get("/api/state").json()["local_room"] == friend.get("/api/state").json()["local_room"]
+
+
+def test_a_stranger_gets_no_return_code(table):
+    _, app = table
+    host = browser(app)
+    room = start(host, 2)["local_room"]
+    ask = {"json": {"world": room["id"]}}
+    assert browser(app).post("/api/worlds/return-code", **ask).status_code == 404
+    assert host.post("/api/worlds/return-code", headers={"origin": "http://evil.example"}, **ask).status_code == 403
+
+
 def test_codes_kept_by_the_old_page_join_the_list(table):
     _, app = table
     code = start(browser(app), 2)["local_room"]["host_code"]
