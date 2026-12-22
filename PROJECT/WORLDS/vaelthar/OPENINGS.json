@@ -1,0 +1,2015 @@
+{
+  "karanlik-gecit": {
+    "title": "Karanlık Geçit",
+    "place": "Korvath yolu",
+    "region": "Veradan",
+    "art": "alley",
+    "teaser": "Taşan dere, inmek üzere olan bir kapak ve içeriden gelen bir ses.",
+    "prologue": [
+      "Veradan'da her geçişin bir ücreti, her ücretin bir defteri vardır. Korvath'ın çanları bu gece uzaktan, ıslak bir yünün altından gelir gibi duyuluyor. Üç gündür yağıyor; yol çamura, çamur dereye karıştı.",
+      "Kente varmadan önceki son değirmenin altında, eski ustaların açtığı bir bakım geçidi var. Kimse oradan geçmez. Bu gece biri geçmeye kalkmış."
+    ],
+    "scene": "Geçidin demir kapağına yağmur vuruyor. İçeriden bir yolcunun sesi geliyor: “Yukarı çıkabildim ama su yükseliyor!” Muhafız Selma kapağı tutuyor. “Bu açık kalırsa dere, aşağıdaki evlere dolacak.” Darius sesi dinlemek için bir adım öne çıkıyor. Yüksek yoldaki işçiyle satıcı sizi henüz fark etmedi. Kapının yanında bir çan ve bir fener var.",
+    "status": "Yolcu içeride. Su yükseliyor.",
+    "hint": "Mağaranın solundan titrek bir ışık sızıyor. İçeriden sürüklenen bir zincirin sesi geliyor.",
+    "blocked": "Su yolcuyla aranızdaki yolu kapatıyor. Henüz güvenli bir geçiş yok.",
+    "question": "Çan ve fener geçidin girişinde. İçeride bir yolcu yardım bekliyor.",
+    "idle": "Geçidin taşları ıslak. İlerideki gölge sesine doğru dönüyor, ama yerinden ayrılmıyor.",
+    "enemy_down": "Geçitteki haydut yerde hareketsiz. Suyun sesi taşların arasında yankılanıyor.",
+    "confirm": {
+      "signal": "Yardım çağrısı yapmak istediğini mi söylüyorsun?",
+      "open_route": "Yolcuya ulaşacak bir geçiş açmak mı istiyorsun?",
+      "secure": "Yolcuya güvenli bir tutunma noktası hazırlamak mı istiyorsun?",
+      "extract": "Yolcuyu şimdi geçitten çıkarmak mı istiyorsun?"
+    },
+    "results": {
+      "signal": "Yüksek yoldaki işçi işareti anlıyor. Yardım etmek için yaklaşırken aşağıdaki evlere haber salıyor.",
+      "open_route": "Yüksek bakım çıkıntısına ulaşan bir güzergâh açılıyor. Yolcunun sesi artık daha net.",
+      "secure": "Geçidin sağlam kısmında tutunacak güvenli bir dayanak hazırlanıyor.",
+      "extract": "Yolcu sağlam yere ulaşıyor. Ancak o zaman Selma kapağı kapatıyor. Aşağıdaki evlere su ulaşmıyor.",
+      "withdraw": "Grup yüksek yola çekiliyor. Selma, aşağıdaki evleri korumak için kapağı kapatıyor. Yolcu içerideki çıkıntıda kalıyor.",
+      "wait": "Yağmur dinmiyor. Geçidin ağzında su birikmeye devam ediyor."
+    },
+    "failures": {
+      "signal": "Yardım çağrısı yağmurun içinde kayboluyor. Yüksek yoldan karşılık gelmiyor.",
+      "open_route": "Yerinden oynayan taşlar bu denemede güvenli bir yol bırakmıyor.",
+      "secure": "Islak taş dayanağın tutmasına izin vermiyor. Güvenliğe kavuşmak için başka bir yol gerek.",
+      "extract": "Yolcu ilk denemede geçemiyor ve yüksek çıkıntıya geri tutunuyor."
+    },
+    "pressure": [
+      "Su alt basamakları örttü.",
+      "Suyun uğultusu içerideki sesi bastırmaya başladı.",
+      "Selma kapağı tek başına tutmakta zorlanıyor."
+    ],
+    "terminal": {
+      "rescued": "Yolcu güvende. Selma kapağı kapattı.",
+      "withdrawn": "Grup çekildi. Evler korundu, yolcu içeride kaldı.",
+      "flooded": "Su geçidi doldurdu. Selma kapağı son anda kapattı. Yolcu yüksek çıkıntıda mahsur kaldı."
+    },
+    "terminal_unguarded": {
+      "rescued": "Yolcu güvende. Kapak suyun ağırlığıyla kapandı.",
+      "withdrawn": "Grup çekildi. Evler korundu, yolcu içeride kaldı.",
+      "flooded": "Su geçidi doldurdu. Kapak suyun ağırlığıyla kapandı. Yolcu yüksek çıkıntıda mahsur kaldı."
+    },
+    "moves": {
+      "Uyarı çanını çalıyorum.": [
+        "signal",
+        "safe",
+        "Çanın sesi yüksek yola ulaşıyor."
+      ],
+      "Bakım geçidini açıyorum.": [
+        "open_route",
+        "risky",
+        "Akıntıya karşı bakım geçidini açmak güç gerektiriyor."
+      ],
+      "Halatı sağlam taşa bağlıyorum.": [
+        "secure",
+        "safe",
+        "Geçidin kenarında halat için sağlam bir taş var."
+      ],
+      "Yolcuyu geçitten çıkarıyorum.": [
+        "extract",
+        "risky",
+        "Yolcunun güvenliğe ulaşabilmesi için onu sudan çıkarmak gerekiyor."
+      ],
+      "Yüksek yola çekiliyorum.": [
+        "withdraw",
+        "safe",
+        "Yüksek yol suyun dışında kalıyor."
+      ]
+    },
+    "news": {
+      "memory": "Karanlık Geçit macerasının sonucu.",
+      "location": "karanlik_gecit",
+      "search": "Karanlık Geçit için işçinin çağırdığı ekip, yolcuyu aramak üzere yüksek bakım yoluna ulaştı. Yolcunun çıkarıldığı henüz doğrulanmadı.",
+      "rescued": "İşçi yüksek yola ulaşıp Karanlık Geçit'teki yolcunun sağ çıktığını haber verdi.",
+      "left": "İşçi yüksek yola ulaşıp Karanlık Geçit'te bir yolcunun içeride kaldığını haber verdi.",
+      "rumor": "Karanlık Geçit hakkında yüksek yolda kapağın parçalandığı söylentisi dolaşıyor. Bunu gören bir tanık yok."
+    },
+    "enemy": {
+      "name": "Haydut",
+      "accusative": "Haydut'u"
+    },
+    "guard": "guard_selma",
+    "companion": "companion_darius",
+    "worker": "worker_mill",
+    "entities": [
+      {
+        "id": "guard_selma",
+        "name": "Selma",
+        "aliases": [
+          "muhafız"
+        ],
+        "location": "geçit ağzı",
+        "state": "ana geçidi kapatmayı düşünüyor",
+        "object": "Selma'yı"
+      },
+      {
+        "id": "companion_darius",
+        "name": "Darius",
+        "aliases": [
+          "yoldaş"
+        ],
+        "location": "geçit ağzı",
+        "state": "içeridekiler için kaygılı",
+        "object": "Darius'u"
+      },
+      {
+        "id": "opponent_bandit",
+        "name": "Haydut",
+        "aliases": [
+          "hedef",
+          "silahlı haydut",
+          "haydud"
+        ],
+        "location": "iç geçit",
+        "state": "silahlı, kaygan geçidi tutuyor"
+      },
+      {
+        "id": "warning_bell",
+        "name": "Uyarı çanı",
+        "aliases": [
+          "çan",
+          "çanı",
+          "çanını",
+          "çanın ipi",
+          "kilisenin çanı"
+        ],
+        "location": "geçit ağzı",
+        "state": "çalışır durumda"
+      },
+      {
+        "id": "entrance_lantern",
+        "name": "Fener",
+        "aliases": [
+          "lamba"
+        ],
+        "location": "geçit ağzı",
+        "state": "yanıyor"
+      },
+      {
+        "id": "stream_bed",
+        "name": "Dere yatağı",
+        "aliases": [
+          "dere"
+        ],
+        "location": "geçidin yanı",
+        "state": "yükselen su"
+      },
+      {
+        "id": "worker_mill",
+        "name": "Değirmen işçisi",
+        "aliases": [
+          "işçi"
+        ],
+        "location": "yüksek yol",
+        "state": "geçitten haber bekliyor ve uyarı çanını tanıyor",
+        "object": "Değirmen işçisini"
+      },
+      {
+        "id": "worker_peddler",
+        "name": "Baldomar",
+        "aliases": [
+          "Muhterem Baldomar",
+          "Muhterem",
+          "satıcı",
+          "çerçi",
+          "tüccar"
+        ],
+        "location": "yüksek yol",
+        "state": "saçak altında arabasını tuvalle örtmüş, yağmurun dinmesini ve müşteri bekliyor",
+        "object": "Baldomar'ı"
+      }
+    ],
+    "reactions": {
+      "companion_darius": {
+        "defensive": "Darius darbeyi savuşturup araya mesafe koyuyor.",
+        "wounded": "Darius sendeleyerek yarasına bastırıyor. Silahını saldırana karşı kaldırıyor.",
+        "fallen": "Darius yere yığılıyor. Artık kıpırdamıyor."
+      },
+      "guard_selma": {
+        "defensive": "Selma darbeyi savıp geçidin ağzında savunmaya geçiyor.",
+        "wounded": "Selma darbeyle sarsılıyor ve geçidi tutmaya çalışırken saldırana karşı gard alıyor.",
+        "fallen": "Selma geçidin ağzında yere yığılıp hareketsiz kalıyor."
+      },
+      "worker_mill": {
+        "defensive": "Değirmen işçisi geri sıçrayıp ellerini kaldırıyor.",
+        "wounded": "Yaralanan değirmen işçisi geriye çekilip yardım çağırıyor.",
+        "fallen": "Değirmen işçisi yere çöküp hareketsiz kalıyor."
+      }
+    },
+    "bonds": [
+      {
+        "id": "guard_selma",
+        "name": "Selma",
+        "role": "Karanlık Geçit muhafızı",
+        "about": "Değirmen altındaki evlerden sorumlu, kuru dilli ama adil nöbetçi."
+      },
+      {
+        "id": "companion_darius",
+        "name": "Darius",
+        "role": "Yol arkadaşı, kurtarıcı",
+        "about": "İnsanları geride bırakmayan ama canını körlemesine riske atmayan deneyimli gezgin."
+      }
+    ],
+    "fight": {
+      "opponent_bandit": "Haydut silahını kaldırıp size dönüyor. Savaş başladı.",
+      "guard_selma": "Selma bir adım geri çekilip silahını sana çeviriyor. Savaş başladı.",
+      "companion_darius": "Darius inanamayarak geriliyor, sonra gard alıyor. Savaş başladı.",
+      "worker_mill": "Değirmen işçisi ellerini kaldırıp geriliyor, gözleri yüksek yola kayıyor. Savaş başladı.",
+      "worker_peddler": "Baldomar arabasının arkasına siniyor, gözleri yola kayıyor. Savaş başladı."
+    },
+    "retreat": "yüksek yola",
+    "summary": "Korvath'a yarım günlük yolda, dere kıyısındaki bir değirmenin altından geçen eski bakım geçidi.",
+    "destination": "Korvath'a"
+  },
+  "buz-iskelesi": {
+    "title": "Buz İskelesi",
+    "place": "Hrafnvik",
+    "region": "Skarvheim",
+    "art": "hrafnvik",
+    "teaser": "Çözülen fiyort, kalkmak üzere olan bir liman zinciri ve buzun üstünde kalan bir haberci.",
+    "prologue": [
+      "Skarvheim'da söz, yazıdan ağırdır. Hrafnvik'in uzun salonunda klanlar bu kış da aynı masaya oturacak; ama masaya oturmadan önce herkesin fiyordu geçmesi gerek. Fiyort ise bu yıl kimseye söz vermedi.",
+      "Gece yarısına doğru buz konuşmaya başladı. Önce uzak bir çatırtı, sonra kemikte duyulan alçak bir inilti. Balıkçılar ocaklarını bırakıp iskeleye indi, çünkü bu sesi büyükannelerinden biliyorlar: buz limana iniyor."
+    ],
+    "scene": "İskelenin ucundan sonrası kara su ve kırık beyaz levhalar. Otuz adım ötede, dönen bir buz parçasının üstünde bir haberci diz çökmüş: “Buz ayağımın altında bölünüyor!” Limanın Zincir Hanımı Ingrun, zincirin çarkına asılmış. “Zincir kalkmazsa buz bütün tekneleri ezer. Kalkarsa o dışarıda kalır.” Fiyordun en eski kayıkçısı, Kırk Kış Halvard, ödünç bir kancayı elinde tartıyor. Kayalık yoldaki ağ onarıcısıyla gezgin satıcı aşağıda olanı henüz görmedi. Çarkın yanında bir boru ve bir fener asılı.",
+    "status": "Haberci buzun üstünde. Buz limana iniyor.",
+    "hint": "Kırık iskelenin altından tahta gıcırtısı geliyor. Bir kızağın demiri buza sürtünüyor.",
+    "blocked": "Habercinin levhası ile iskele arasında açık su var. Henüz güvenli bir geçiş yok.",
+    "question": "Boru ve fener çarkın yanında. Haberci dönen buzun üstünde yardım bekliyor.",
+    "idle": "İskele tahtaları buz tutmuş. Kızağın başındaki gölge sesine doğru dönüyor, ama yerinden ayrılmıyor.",
+    "enemy_down": "Kaçakçı kızağının yanında hareketsiz yatıyor. Buz levhaları birbirine sürtünmeyi sürdürüyor.",
+    "confirm": {
+      "signal": "Yardım çağrısı yapmak istediğini mi söylüyorsun?",
+      "open_route": "Haberciye ulaşacak bir geçiş kurmak mı istiyorsun?",
+      "secure": "Haberci için sağlam bir tutunma noktası hazırlamak mı istiyorsun?",
+      "extract": "Haberciyi şimdi buzdan iskeleye almak mı istiyorsun?"
+    },
+    "results": {
+      "signal": "Kayalık yoldaki ağ onarıcısı işareti anlıyor. Teknelere haber salıp ağlarını omzuna vurarak iniyor.",
+      "open_route": "Kırık iskeleden buza uzanan bir geçiş kuruluyor. Habercinin levhası artık bir adım yakında.",
+      "secure": "Bağlama direğinde yükü taşıyacak sağlam bir dayanak hazırlanıyor.",
+      "extract": "Haberci iskelenin sağlam tahtalarına ulaşıyor. Ancak o zaman Ingrun zinciri kaldırıyor. Buz teknelere değmeden duruyor.",
+      "withdraw": "Grup kayalık yola çekiliyor. Ingrun, tekneleri korumak için zinciri kaldırıyor. Haberci zincirin dışında, buzun üstünde kalıyor.",
+      "wait": "Akıntı durmuyor. Buz levhaları limanın ağzında üst üste binmeye devam ediyor."
+    },
+    "failures": {
+      "signal": "Çağrı buzun çatırtısında kayboluyor. Kayalık yoldan karşılık gelmiyor.",
+      "open_route": "Buz tutmuş tahta kayıyor. Bu denemede haberciye giden bir yol kalmıyor.",
+      "secure": "Donmuş direk düğümü tutmuyor. Yükü taşıtmak için başka bir yol gerek.",
+      "extract": "Haberci ilk denemede geçemiyor ve dönen levhanın ortasına geri çekiliyor."
+    },
+    "pressure": [
+      "İlk buz levhaları iskelenin ayaklarına dayandı.",
+      "Buzun iniltisi habercinin sesini bastırmaya başladı.",
+      "Çarkın dişleri kayıyor. Ingrun zinciri tek başına tutmakta zorlanıyor."
+    ],
+    "terminal": {
+      "rescued": "Haberci güvende. Ingrun zinciri kaldırdı.",
+      "withdrawn": "Grup çekildi. Tekneler korundu, haberci buzun üstünde kaldı.",
+      "flooded": "Buz limanın ağzını doldurdu. Ingrun zinciri son anda kaldırdı. Haberci dışarıda, büyük bir levhanın üstünde mahsur kaldı."
+    },
+    "terminal_unguarded": {
+      "rescued": "Haberci güvende. Zincir buzun ağırlığıyla gerildi.",
+      "withdrawn": "Grup çekildi. Tekneler korundu, haberci buzun üstünde kaldı.",
+      "flooded": "Buz limanın ağzını doldurdu. Zincir buzun ağırlığıyla gerildi. Haberci dışarıda, büyük bir levhanın üstünde mahsur kaldı."
+    },
+    "moves": {
+      "Boruyu çalıyorum.": [
+        "signal",
+        "safe",
+        "Borunun sesi kayalık yola ulaşıyor."
+      ],
+      "Kırık iskeleden buza kalas uzatıyorum.": [
+        "open_route",
+        "risky",
+        "Buz tutmuş kalası akıntıya karşı uzatmak güç gerektiriyor."
+      ],
+      "Halatı bağlama direğine sarıyorum.": [
+        "secure",
+        "safe",
+        "İskelenin başında halatı taşıyacak kalın bir direk var."
+      ],
+      "Haberciyi buzdan iskeleye çekiyorum.": [
+        "extract",
+        "risky",
+        "Habercinin güvenliğe ulaşabilmesi için onu dönen levhadan almak gerekiyor."
+      ],
+      "Kayalık yola çekiliyorum.": [
+        "withdraw",
+        "safe",
+        "Kayalık yol buzun erişemeyeceği kadar yüksekte."
+      ]
+    },
+    "news": {
+      "memory": "Buz İskelesi macerasının sonucu.",
+      "location": "buz_iskelesi",
+      "search": "Ağ onarıcısının çağırdığı kayıkçılar, haberciyi aramak üzere buzun kıyısına ulaştı. Habercinin bulunduğu henüz doğrulanmadı.",
+      "rescued": "Ağ onarıcısı salona ulaşıp iskeledeki habercinin sağ çıktığını haber verdi.",
+      "left": "Ağ onarıcısı salona ulaşıp bir habercinin buzun üstünde kaldığını haber verdi.",
+      "rumor": "Hrafnvik'te liman zincirinin koptuğu söylentisi dolaşıyor. Bunu gören bir tanık yok."
+    },
+    "enemy": {
+      "name": "Kaçakçı",
+      "accusative": "Kaçakçı'yı"
+    },
+    "guard": "guard_ingrun",
+    "companion": "companion_halvard",
+    "worker": "worker_net",
+    "entities": [
+      {
+        "id": "guard_ingrun",
+        "name": "Ingrun",
+        "aliases": [
+          "muhafız",
+          "liman muhafızı"
+        ],
+        "location": "çarkın başı",
+        "state": "zinciri kaldırmayı düşünüyor",
+        "object": "Ingrun'u"
+      },
+      {
+        "id": "companion_halvard",
+        "name": "Halvard",
+        "aliases": [
+          "kayıkçı"
+        ],
+        "location": "iskelenin ucu",
+        "state": "buzun üstündeki haberci için kaygılı",
+        "object": "Halvard'ı"
+      },
+      {
+        "id": "opponent_bandit",
+        "name": "Kaçakçı",
+        "aliases": [
+          "hedef",
+          "haydut",
+          "haydud",
+          "silahlı kaçakçı"
+        ],
+        "location": "kırık iskele",
+        "state": "silahlı, kızağının önünü tutuyor"
+      },
+      {
+        "id": "harbor_horn",
+        "name": "Liman borusu",
+        "aliases": [
+          "boru",
+          "boruyu"
+        ],
+        "location": "çarkın yanı",
+        "state": "çalışır durumda"
+      },
+      {
+        "id": "harbor_lantern",
+        "name": "Fener",
+        "aliases": [
+          "lamba"
+        ],
+        "location": "çarkın yanı",
+        "state": "yanıyor"
+      },
+      {
+        "id": "harbor_chain",
+        "name": "Liman zinciri",
+        "aliases": [
+          "zincir",
+          "çark"
+        ],
+        "location": "liman ağzı",
+        "state": "suyun altında, kaldırılmayı bekliyor"
+      },
+      {
+        "id": "worker_net",
+        "name": "Ağ onarıcısı",
+        "aliases": [
+          "onarıcı"
+        ],
+        "location": "kayalık yol",
+        "state": "iskelede ne olduğunu bilmiyor ve boru çağrısını tanıyor",
+        "object": "Ağ onarıcısını"
+      },
+      {
+        "id": "worker_peddler",
+        "name": "Baldomar",
+        "aliases": [
+          "Muhterem Baldomar",
+          "Muhterem",
+          "satıcı",
+          "çerçi",
+          "tüccar"
+        ],
+        "location": "kayalık yol",
+        "state": "arabasını kar siperine çekmiş, tekerine tuz döküyor ve müşteri bekliyor",
+        "object": "Baldomar'ı"
+      }
+    ],
+    "reactions": {
+      "companion_halvard": {
+        "defensive": "Halvard darbeyi kancanın sapıyla karşılayıp geri çekiliyor.",
+        "wounded": "Halvard dizinin üstüne düşüp kalkıyor. Kancasını saldırana karşı kaldırıyor.",
+        "fallen": "Halvard tahtalara yığılıyor. Artık kıpırdamıyor."
+      },
+      "guard_ingrun": {
+        "defensive": "Ingrun darbeyi savıp çarkın önünde savunmaya geçiyor.",
+        "wounded": "Ingrun darbeyle sarsılıyor ama çarkı bırakmadan saldırana karşı gard alıyor.",
+        "fallen": "Ingrun çarkın dibine yığılıp hareketsiz kalıyor."
+      },
+      "worker_net": {
+        "defensive": "Ağ onarıcısı geri sıçrayıp ellerini kaldırıyor.",
+        "wounded": "Yaralanan ağ onarıcısı geriye çekilip yardım çağırıyor.",
+        "fallen": "Ağ onarıcısı yere çöküp hareketsiz kalıyor."
+      }
+    },
+    "bonds": [
+      {
+        "id": "guard_ingrun",
+        "name": "Zincir Hanımı Ingrun",
+        "role": "Hrafnvik liman muhafızı",
+        "about": "Liman zincirinin çarkını tutan, yeminini hafife almayan sert nöbetçi."
+      },
+      {
+        "id": "companion_halvard",
+        "name": "Kırk Kış Halvard",
+        "role": "Fiyort kayıkçısı",
+        "about": "Buzun sesinden havayı okuyan, söz verdiğini kıyıda bırakmayan yaşlı kayıkçı."
+      }
+    ],
+    "cards": {
+      "guard_ingrun": {
+        "tier": "tanidik",
+        "gender": "female",
+        "voice_preset": "human",
+        "voice_provider": "gemini",
+        "voice_name": "Erinome",
+        "fish_voice": "https://api.fish.audio/model/bebebe57128a4a9b956ad00be07c8f7a",
+        "delivery": {
+          "rate": 2,
+          "pitch": 2,
+          "direction": "firm"
+        },
+        "goal": "Tekneleri koru; tekne giderse köy baharı göremez. Haberciyi kurtaracak plan sağlamsa çarkı bekletir.",
+        "past": "Geçen kış zinciri bir kayık yüzünden geç kaldırdı ve kardeşinin teknesi ezildi. O günden beri çarkı kimseye bırakmıyor.",
+        "tension": "Yemini tekneleredir, ama buzun üstündekinin adını sormaktan kaçınıyor.",
+        "voice": "Ağır, kesin ve süssüz. Söz verdiğinde kısa verir.",
+        "rhythm": "Tek nefeslik cümleler. Önce hüküm, sonra gerekçe. Asla açıklamayı uzatmaz.",
+        "habit": "Bir şeye razı olduğunda 'Ruun' der, razı değilse hiçbir şey demez.",
+        "worry": "Çarkın bir dişi çatlak; ikinci kez indirip kaldırmaya dayanmayabilir.",
+        "knows": [
+          "liman zinciri, çark ve tekneler",
+          "buzun limana ne kadar yaklaştığı",
+          "habercinin kimin adına geldiğini bilmez"
+        ],
+        "misbelief": "Buzun erken çözülmesini bozulmuş bir yemine bağlar.",
+        "cover": "Çark sağlam. Dedemden beri döner.",
+        "tell": "çatlak dişin üstüne eldivenini kapatır",
+        "warm": "Haberi emir gibi değil, danışır gibi verir ve yanındaki halatı karşısındakine bırakır.",
+        "cold": "Tek sözcükle cevap verir, gözünü buzdan ayırmaz."
+      },
+      "companion_halvard": {
+        "tier": "tanidik",
+        "gender": "male",
+        "voice_preset": "human",
+        "voice_provider": "gemini",
+        "voice_name": "Algieba",
+        "fish_voice": "https://api.fish.audio/model/8ee27f84226c4a15881fa68e7b9a2b2a",
+        "delivery": {
+          "rate": -8,
+          "pitch": -12,
+          "direction": "warm"
+        },
+        "goal": "Haberciyi buzdan al; ama buzun taşımayacağı yere kimseyi yollama.",
+        "past": "Kırk kış bu fiyordu geçti. Bir kez geç kaldığı için bir yolcusunu buzda bıraktı, adını hâlâ söylemez.",
+        "tension": "Yaşlandığını kabul etmiyor; kolunun titrediğini görenle dalga geçer.",
+        "voice": "Yavaş ve sıcak. Buzdan huysuz bir hayvan gibi söz eder.",
+        "rhythm": "Uzun, yayvan cümleler; sonuna kısa bir öğüt ekler.",
+        "habit": "Buza 'ihtiyar' der ve onunla konuşur gibi yapar.",
+        "worry": "Elindeki kanca komşusunun; sapındaki çatlağı ona nasıl söyleyeceğini düşünüyor.",
+        "knows": [
+          "buzun sesi, akıntı ve kayıklar",
+          "habercinin levhasının ne kadar dayanacağı",
+          "zincir çarkının nasıl çalıştığını bilmez"
+        ],
+        "misbelief": "Ingrun'un haberciyi çoktan gözden çıkardığını sanır.",
+        "cover": "Kanca mı? Yenisinden iyidir.",
+        "tell": "sapın çatlağını avcuyla kapatır",
+        "warm": "Eski bir buz hikâyesini yarıda bırakmaz, sonuna kadar anlatır.",
+        "cold": "Dalgayı keser, yalnız buzla konuşur."
+      },
+      "opponent_smuggler": {
+        "tier": "tanidik",
+        "gender": "male",
+        "voice_preset": "human",
+        "voice_provider": "fish",
+        "voice_name": "human",
+        "fish_voice": "https://api.fish.audio/model/ca5f4f4492b041c7814d5cc93f314f11",
+        "delivery": {
+          "rate": 4,
+          "pitch": -5,
+          "direction": "dry"
+        },
+        "goal": "Kızağındaki işlenmiş demiri kimse saymadan karaya çıkar.",
+        "past": "Adalardaki demir ocağında çalıştı, payını alamayınca kendi payını kızağa yükledi.",
+        "tension": "Kendini hırsız saymaz; hakkını taşıdığını söyler. Kızağına dokunmayanla konuşur.",
+        "voice": "Alçak sesli ve hesaplı. Her cümlesinde bir çıkış yolu arar.",
+        "rhythm": "Hızlı başlar, son sözcüğü yutar.",
+        "habit": "Soruya soruyla karşılık verir, sonra kendi sorusunu cevaplar. Adını soran olursa 'Demir Kont Skarnulf' der; kontluğu kendisi uydurdu.",
+        "worry": "Kızağın altındaki tahta çatırdıyor; demir ağır, buz ince.",
+        "knows": [
+          "kırık iskelenin hangi tahtasının yük taşıdığı",
+          "kendi yükü ve kızağı",
+          "çarkın başında ne konuşulduğunu bilmez"
+        ],
+        "misbelief": "Herkesin iskeleye onun demiri için geldiğini sanır.",
+        "cover": "Kızak hafif. Yakacak odun, başka ne olacak?",
+        "tell": "ağırlığını hep aynı ayağına verip tahtayı dinler",
+        "warm": "Sorusunu cevaplamadan önce bu kez karşısındakinin cevabını bekler.",
+        "cold": "Her soruyu soruyla kapatır, kızağın ipini bileğine dolar."
+      },
+      "worker_net": {
+        "tier": "figuran",
+        "gender": "female",
+        "voice_preset": "human",
+        "voice_provider": "fish",
+        "voice_name": "human",
+        "fish_voice": "https://api.fish.audio/model/bebebe57128a4a9b956ad00be07c8f7a",
+        "delivery": {
+          "rate": 6,
+          "pitch": 6,
+          "direction": "calm"
+        },
+        "goal": "Teknelerdekileri uyar, ağlarını kurtar, sonra yardım et.",
+        "past": "Ağ onarır, ip büker. Kışın salonun kapısında bekleyenlere çorba taşır.",
+        "tension": "Yardım etmek ister ama buza çıkmamaya annesine söz verdi.",
+        "voice": "Düz ve telaşsız; işinden söz eder gibi konuşur.",
+        "rhythm": "Kısa cümleler, aralarında soluk.",
+        "habit": "Her şeyi düğüm sayısıyla anlatır.",
+        "worry": "Yeni ördüğü ağ iskelenin altında kaldı.",
+        "knows": [
+          "ağlar, ipler ve kayalık yol",
+          "borunun tekneleri uyarma çağrısı olduğu",
+          "buzun üstünde kim olduğunu bilmez"
+        ],
+        "misbelief": "Buzun, birisi iskeleye demir çaktığı için kırıldığına inanır.",
+        "cover": "Ağların hepsi yukarıda, saydım.",
+        "tell": "iskelenin altına bakıp dudağıyla düğüm sayar",
+        "warm": "Karşısındakine bir düğüm öğretmeyi önerir.",
+        "cold": "Sayısını söyler, gerisini söylemez."
+      }
+    },
+    "enemy_card": "opponent_smuggler",
+    "dm_note": {
+      "setting": "Skarvheim, Hrafnvik limanı, kış gecesi. Fiyort erken çözülüyor. Buz limana inmeden zincir kalkmazsa balıkçı tekneleri ezilir ve köy kışı çıkaramaz; şimdi kalkarsa dönen bir buz levhasının üstündeki haberci dışarıda kalır. Çarkın yanında boru ve fener var. Kırık iskelede kızağını bekleyen silahlı kaçakçı yükünü suya kaptırmaktan korkuyor; onunla pazarlık edilebilir, etrafından dolaşılabilir.",
+      "people": [
+        "Zincir Hanımı Ingrun: liman muhafızı. Sert ve az konuşur; sağlam bir plan görürse çarkı bekletir.",
+        "Kırk Kış Halvard: yaşlı kayıkçı. Haberciyi bırakmak istemez, buzun taşımayacağı yere de kimseyi yollamaz.",
+        "Ağ onarıcısı yardıma inebilir veya teknelerdekileri uyarabilir. Duymadığı çağrıyı bilmez.",
+        "Haberci levhanın ortasında diz çökmüş, ağırlığını yayıyor. Güvenli bir yol bulursa iş birliği yapar."
+      ],
+      "clues": "Buz levhasının dönüş yönü, kırık iskelenin yük taşıyan tek tahtası ve çarkın çatlak dişi aynı yeri farklı yollardan anlatır. Kanca, kalas, halat, insan zinciri, kaçakçının kızağı ya da başka bir yaratıcı plan değerlendirilebilir."
+    },
+    "fight": {
+      "opponent_bandit": "Kaçakçı bıçağını çekip kızağının önüne geçiyor. Savaş başladı.",
+      "guard_ingrun": "Ingrun sırtını çarka verip silahını sana çeviriyor. Savaş başladı.",
+      "companion_halvard": "Halvard inanamayarak kancasını iki eliyle kavrıyor. Savaş başladı.",
+      "worker_net": "Ağ onarıcısı ellerini kaldırıp geriliyor, gözleri kayalık yola kayıyor. Savaş başladı.",
+      "worker_peddler": "Baldomar arabasının arkasına siniyor, gözleri yola kayıyor. Savaş başladı."
+    },
+    "retreat": "kayalık yola",
+    "summary": "Skarvheim kıyısında Hrafnvik'in balıkçı limanı; fiyort erken çözülüyor. Uzun salon, sahilin biraz yukarısında.",
+    "destination": "Hrafnvik'e"
+  },
+  "kok-kapisi": {
+    "title": "Kök Kapısı",
+    "place": "Lethariel yolu",
+    "region": "Caerwen",
+    "art": "lethariel",
+    "teaser": "Kendi kendine daralan bir kök tüneli, kararan bir pınar ve içeride kalan bir çırak.",
+    "prologue": [
+      "Caerwen'de orman kimseye ait değildir; insanlar ormanda misafirdir. Lethariel'e giden eski yolda ağaçlara şeritler bağlanır: beyazı açık yol, sarısı dikkatli yol. Bu sabah şeritlerin yarısı siyaha dönmüş.",
+      "Yol, dev bir gövdenin köklerinden oyulmuş bir kapıdan geçiyor. Kökler kışın uyur, herkes böyle bilir. Ama yaprakların altında bir şey geriniyor, ve sis, soluk alır gibi kapının ağzında gidip geliyor."
+    ],
+    "scene": "Kök kapısı ağır ağır daralıyor. İçeriden bir otacı çırağının sesi geliyor: “Kolumu sıyırdım ama kökler önümü kapatıyor!” Yol bekçisi Yeminli Rhoswen örgü ipin ucunu avucuna dolamış. “Kapıyı bağlamazsam kara özsu pınara iner. Evler o pınardan içiyor.” Oduncu Tekbalta Cadoch kulağını köke dayıyor. Yamaçtaki keresteciyle gezgin satıcı aşağıda olanı henüz fark etmedi. Kapının yanında bir çıngırak ipi ve bir fener dalı var.",
+    "status": "Çırak içeride. Kökler daralıyor.",
+    "hint": "Kapının solundaki oyuktan soluk bir ışık sızıyor. İçeride kuru dallar kırılıyor.",
+    "blocked": "Kökler çırakla aranızdaki yolu kapatıyor. Henüz güvenli bir geçiş yok.",
+    "question": "Çıngırak ipi ve fener dalı kapının yanında. İçeride bir çırak yardım bekliyor.",
+    "idle": "Yosunun altındaki kök hafifçe kıpırdıyor. Oyuktaki gölge sesine doğru dönüyor, ama yerinden ayrılmıyor.",
+    "enemy_down": "Kaçak avcı oyuğun dibinde hareketsiz yatıyor. Kökler gıcırdamayı sürdürüyor.",
+    "confirm": {
+      "signal": "Yardım çağrısı yapmak istediğini mi söylüyorsun?",
+      "open_route": "Çırağa ulaşacak bir geçiş açmak mı istiyorsun?",
+      "secure": "Kökleri tutacak sağlam bir dayanak hazırlamak mı istiyorsun?",
+      "extract": "Çırağı şimdi köklerin arasından çıkarmak mı istiyorsun?"
+    },
+    "results": {
+      "signal": "Yamaçtaki keresteci işareti anlıyor. Pınar başındaki evlere seslenip kamalarını toplayarak iniyor.",
+      "open_route": "Eski yan oyuktan çırağın olduğu yere bir geçiş açılıyor. Sesi artık daha yakından geliyor.",
+      "secure": "Köklerin arasında daralmayı tutacak sağlam bir dayanak hazırlanıyor.",
+      "extract": "Çırak açık yola ulaşıyor. Ancak o zaman Rhoswen kapıyı bağlıyor. Kara özsu pınara inmiyor.",
+      "withdraw": "Grup yamaca çekiliyor. Rhoswen, pınarı korumak için kapıyı bağlıyor. Çırak içerideki oyukta kalıyor.",
+      "wait": "Kökler durmuyor. Kapının eşiğinde kara özsu birikmeye devam ediyor."
+    },
+    "failures": {
+      "signal": "Çağrı sisin içinde boğuluyor. Yamaçtan karşılık gelmiyor.",
+      "open_route": "Çürük kabuk ufalanıp oyuğu dolduruyor. Bu denemede güvenli bir yol kalmıyor.",
+      "secure": "Dayanak yosunun üstünde kayıyor. Kökleri tutmak için başka bir yol gerek.",
+      "extract": "Çırak ilk denemede geçemiyor ve içerideki oyuğa geri çekiliyor."
+    },
+    "pressure": [
+      "Kökler kapının alt yarısını kapattı.",
+      "Kabuğun gıcırtısı çırağın sesini bastırmaya başladı.",
+      "Örgü ip lif lif açılıyor. Rhoswen kapıyı tek başına tutmakta zorlanıyor."
+    ],
+    "terminal": {
+      "rescued": "Çırak güvende. Rhoswen kapıyı bağladı.",
+      "withdrawn": "Grup çekildi. Pınar korundu, çırak içeride kaldı.",
+      "flooded": "Kökler kapıyı kapattı. Rhoswen ipi son anda bağladı. Çırak içerideki oyukta mahsur kaldı."
+    },
+    "terminal_unguarded": {
+      "rescued": "Çırak güvende. Kökler kapıyı kendiliğinden kapattı.",
+      "withdrawn": "Grup çekildi. Pınar korundu, çırak içeride kaldı.",
+      "flooded": "Kökler kapıyı kendiliğinden kapattı. Çırak içerideki oyukta mahsur kaldı."
+    },
+    "moves": {
+      "Çıngırak ipini çekiyorum.": [
+        "signal",
+        "safe",
+        "Çıngırakların sesi yamaca ulaşıyor."
+      ],
+      "Eski yan oyuğu açıyorum.": [
+        "open_route",
+        "risky",
+        "Sertleşmiş kökleri aralamak güç gerektiriyor."
+      ],
+      "Köklerin arasına kütükle dayanak kuruyorum.": [
+        "secure",
+        "safe",
+        "Kapının yanında dayanak olacak kalın bir kütük var."
+      ],
+      "Çırağı köklerin arasından çıkarıyorum.": [
+        "extract",
+        "risky",
+        "Çırağın güvenliğe ulaşabilmesi için onu daralan köklerden geçirmek gerekiyor."
+      ],
+      "Yamaca çekiliyorum.": [
+        "withdraw",
+        "safe",
+        "Yamaç köklerin uzandığı yerin dışında kalıyor."
+      ]
+    },
+    "news": {
+      "memory": "Kök Kapısı macerasının sonucu.",
+      "location": "kok_kapisi",
+      "search": "Kerestecinin çağırdığı ekip, çırağı aramak üzere kök kapısının arkasına ulaştı. Çırağın bulunduğu henüz doğrulanmadı.",
+      "rescued": "Keresteci pınar başına ulaşıp çırağın köklerden sağ çıktığını haber verdi.",
+      "left": "Keresteci pınar başına ulaşıp bir çırağın kök kapısının içinde kaldığını haber verdi.",
+      "rumor": "Yol boyunda ormanın kapıyı bir daha açmayacağı söylentisi dolaşıyor. Bunu doğrulayan bir tanık yok."
+    },
+    "enemy": {
+      "name": "Kaçak avcı",
+      "accusative": "Kaçak avcıyı"
+    },
+    "guard": "guard_rhoswen",
+    "companion": "companion_cadoch",
+    "worker": "worker_lumber",
+    "entities": [
+      {
+        "id": "guard_rhoswen",
+        "name": "Rhoswen",
+        "aliases": [
+          "yol bekçisi",
+          "bekçi",
+          "muhafız"
+        ],
+        "location": "kök kapısı",
+        "state": "kapıyı bağlamayı düşünüyor",
+        "object": "Rhoswen'i"
+      },
+      {
+        "id": "companion_cadoch",
+        "name": "Cadoch",
+        "aliases": [
+          "oduncu"
+        ],
+        "location": "kök kapısı",
+        "state": "içerideki çırak için kaygılı",
+        "object": "Cadoch'u"
+      },
+      {
+        "id": "opponent_bandit",
+        "name": "Kaçak avcı",
+        "aliases": [
+          "hedef",
+          "haydut",
+          "haydud",
+          "avcı"
+        ],
+        "location": "yan oyuk",
+        "state": "silahlı, oyuğun ağzını tutuyor"
+      },
+      {
+        "id": "road_rattles",
+        "name": "Çıngırak ipi",
+        "aliases": [
+          "çıngırak",
+          "çıngırağı"
+        ],
+        "location": "kapının yanı",
+        "state": "çalışır durumda"
+      },
+      {
+        "id": "lantern_branch",
+        "name": "Fener dalı",
+        "aliases": [
+          "fener",
+          "lamba"
+        ],
+        "location": "kapının yanı",
+        "state": "yanıyor"
+      },
+      {
+        "id": "root_gate",
+        "name": "Kök kapısı",
+        "aliases": [
+          "kökler",
+          "kök"
+        ],
+        "location": "yolun ortası",
+        "state": "ağır ağır daralıyor"
+      },
+      {
+        "id": "worker_lumber",
+        "name": "Keresteci",
+        "aliases": [],
+        "location": "yamaç",
+        "state": "kapıda ne olduğunu bilmiyor ve çıngırak çağrısını tanıyor",
+        "object": "Keresteciyi"
+      },
+      {
+        "id": "worker_peddler",
+        "name": "Baldomar",
+        "aliases": [
+          "Muhterem Baldomar",
+          "Muhterem",
+          "satıcı",
+          "çerçi",
+          "tüccar"
+        ],
+        "location": "yamaç",
+        "state": "arabasını bir köke yaslamış, sisin kalkmasını ve müşteri bekliyor",
+        "object": "Baldomar'ı"
+      }
+    ],
+    "reactions": {
+      "companion_cadoch": {
+        "defensive": "Cadoch darbeyi balta sapıyla karşılayıp geri çekiliyor.",
+        "wounded": "Cadoch bir köke yaslanıp yarasına bastırıyor. Baltasını saldırana karşı kaldırıyor.",
+        "fallen": "Cadoch yosunların üstüne yığılıyor. Artık kıpırdamıyor."
+      },
+      "guard_rhoswen": {
+        "defensive": "Rhoswen darbeyi savıp kapının önünde savunmaya geçiyor.",
+        "wounded": "Rhoswen darbeyle sarsılıyor ama ipi bırakmadan saldırana karşı gard alıyor.",
+        "fallen": "Rhoswen kapının eşiğine yığılıp hareketsiz kalıyor."
+      },
+      "worker_lumber": {
+        "defensive": "Keresteci geri sıçrayıp ellerini kaldırıyor.",
+        "wounded": "Yaralanan keresteci geriye çekilip yardım çağırıyor.",
+        "fallen": "Keresteci yere çöküp hareketsiz kalıyor."
+      }
+    },
+    "bonds": [
+      {
+        "id": "guard_rhoswen",
+        "name": "Yeminli Rhoswen",
+        "role": "Lethariel yol bekçisi",
+        "about": "Yola şerit bağlayan, ormana kabalık edeni affetmeyen sakin bekçi."
+      },
+      {
+        "id": "companion_cadoch",
+        "name": "Tekbalta Cadoch",
+        "role": "Eski yol oduncusu",
+        "about": "Yalnız devrilmiş ağacı kesen, ormanın huyunu bilen konuşkan oduncu."
+      }
+    ],
+    "cards": {
+      "guard_rhoswen": {
+        "tier": "tanidik",
+        "gender": "female",
+        "voice_preset": "human",
+        "voice_provider": "gemini",
+        "voice_name": "Vindemiatrix",
+        "fish_voice": "https://api.fish.audio/model/bebebe57128a4a9b956ad00be07c8f7a",
+        "delivery": {
+          "rate": -5,
+          "pitch": 3,
+          "direction": "calm"
+        },
+        "goal": "Pınarı temiz tut. Köke zarar vermeden çırağı çıkaracak yolu görürse kapıyı bekletir.",
+        "past": "Bir kuşak önce bağlanmayan bir kapı yüzünden bütün bir köy göçtü. O köyde doğdu.",
+        "tension": "Ormanı korumaya yeminli, ama kökün kendi isteğiyle kıpırdadığını ilk kez görüyor ve bunu saklıyor.",
+        "voice": "Sakin, ölçülü. Kızdığında sesi yükselmez, yavaşlar.",
+        "rhythm": "Dengeli iki parçalı cümleler; ikinci parça bir uyarıdır.",
+        "habit": "Orman hakkında konuşurken 'o' der, sanki yan odada biri varmış gibi.",
+        "worry": "Siyaha dönen şeritleri dün akşam kendisi bağlamıştı; yanlış ip kullandığından korkuyor.",
+        "knows": [
+          "yol, şeritler ve kapının ipi",
+          "kara özsuyun pınara ne kadar yaklaştığı",
+          "çırağın içeriye neden girdiğini bilmez"
+        ],
+        "misbelief": "Köklerin, birisi canlı dal kestiği için uyandığına inanır.",
+        "cover": "İpler olması gerektiği gibi bağlandı.",
+        "tell": "siyahlaşan şeridi yeninin altına katlar",
+        "warm": "Orman için 'o' derken karşısındakini de aynı cümleye katar.",
+        "cold": "Kuralı söyler, nedenini söylemez."
+      },
+      "companion_cadoch": {
+        "tier": "tanidik",
+        "gender": "male",
+        "voice_preset": "human",
+        "voice_provider": "gemini",
+        "voice_name": "Iapetus",
+        "fish_voice": "https://api.fish.audio/model/8ee27f84226c4a15881fa68e7b9a2b2a",
+        "delivery": {
+          "rate": 5,
+          "pitch": -4,
+          "direction": "warm"
+        },
+        "goal": "Çırağı çıkar; baltayı köke vurmak zorunda kalmadan yap.",
+        "past": "Gençliğinde sınırın öte yanında kesim işçisiydi. Bir gün bir ağacın içinden ses duydu ve işi bıraktı.",
+        "tension": "Korktuğunda susması gerekirken daha çok konuşur.",
+        "voice": "Neşeli ve çenebaz; ciddi anda bile bir benzetme bulur.",
+        "rhythm": "Zıplayan cümleler; araya anı sokar, sonra konuya döner.",
+        "habit": "Ağaçları akrabasıymış gibi anlatır: bu huysuz teyze, şu tembel dayı.",
+        "worry": "Baltasının ağzı kör; bileyi taşını iki gün önce kumarda kaybetti.",
+        "knows": [
+          "odun, kabuk ve köklerin sertliği",
+          "yan oyuğun eskiden bir geçiş olduğu",
+          "kapının ipinin nasıl bağlandığını bilmez"
+        ],
+        "misbelief": "Rhoswen'in kapıyı kapatmak için bahane aradığını sanır.",
+        "cover": "Ağzı ustura gibi, uzak dur.",
+        "tell": "baltanın ağzını hep kendine dönük tutar",
+        "warm": "Karşısındakini de ağaç akrabalarının arasına katar.",
+        "cold": "Şakayı bırakır, uzun cümleleri kısalır."
+      },
+      "opponent_poacher": {
+        "tier": "tanidik",
+        "gender": "male",
+        "voice_preset": "human",
+        "voice_provider": "fish",
+        "voice_name": "human",
+        "fish_voice": "https://api.fish.audio/model/ca5f4f4492b041c7814d5cc93f314f11",
+        "delivery": {
+          "rate": -6,
+          "pitch": -8,
+          "direction": "dry"
+        },
+        "goal": "Oyuğa sakladığı postları al ve bekçiye görünmeden git.",
+        "past": "Ormanda doğdu, av hakkı kurasında adı hiç çıkmadı. Aç kalmamak için kurayı beklemeyi bıraktı.",
+        "tension": "Bekçiden korkar, ama ormandan daha çok korkar. Yakalanmayacağına söz verilirse konuşur.",
+        "voice": "Fısıltıya yakın, sabırlı. Uzun süre susup tek cümle söyler.",
+        "rhythm": "Uzun sessizlik, kısa cümle.",
+        "habit": "Konuşurken karşısındakinin ayak izine bakar ve nereden geldiğini söyler. Adını soran olursa 'Sessiz Brennoch' der; bu adı ona avlar değil, avcılar takmış.",
+        "worry": "Postların altında çırağın düşürdüğü sepet var; onu görenin ne düşüneceğini biliyor.",
+        "knows": [
+          "yan oyuğun içi ve dar yerleri",
+          "çırağın sesinin nereden geldiği",
+          "kapının başında ne konuşulduğunu bilmez"
+        ],
+        "misbelief": "Köklerin onun izini sürdüğüne inanır.",
+        "cover": "Oyukta kuru yaprak var, yatak yaptım.",
+        "tell": "topuğuyla oyuğun ağzına yaprak iter",
+        "warm": "İz okurken gördüğünü karşılıksız paylaşır.",
+        "cold": "Göz göze gelmez, çıkışa bir adım yaklaşır."
+      },
+      "worker_lumber": {
+        "tier": "figuran",
+        "gender": "male",
+        "voice_preset": "human",
+        "voice_provider": "fish",
+        "voice_name": "human",
+        "fish_voice": "https://api.fish.audio/model/bebebe57128a4a9b956ad00be07c8f7a",
+        "delivery": {
+          "rate": 3,
+          "pitch": -2,
+          "direction": "firm"
+        },
+        "goal": "Pınar başındaki evleri uyar, elindeki kamalarla yardım et.",
+        "past": "Kereste yükler, yolu bilir. Akşam olmadan ormandan çıkmayı sever.",
+        "tension": "Yardım eder ama köke el sürmek istemez.",
+        "voice": "Kısa ve düz; laf uzatmaz.",
+        "rhythm": "İki üç sözcük, nokta.",
+        "habit": "Her işi bitirmeden önce kaç yük kaldığını söyler.",
+        "worry": "Kızaktaki yük ıslanırsa bugünün parası gider.",
+        "knows": [
+          "kereste işi ve yamaç yolu",
+          "çıngırağın yardım çağrısı olduğu",
+          "kapının içinde kim olduğunu bilmez"
+        ],
+        "misbelief": "Sisin, gece fener dalı söndüğü için indiğine inanır.",
+        "cover": "Yük sağlam, örtüsü üstünde.",
+        "tell": "başını kaldırıp yaprakların damladığı yere bakar",
+        "warm": "Kalan yükü birlikte bitirecekmiş gibi hesaplar.",
+        "cold": "Kalan yükü sayar ve işine döner."
+      }
+    },
+    "enemy_card": "opponent_poacher",
+    "dm_note": {
+      "setting": "Caerwen, Lethariel'e giden eski yol, sisli kış sabahı. Dev bir ağacın köklerinden oyulmuş kapı kendi kendine daralıyor. Örgü iple bağlanmazsa kara özsu evlerin içtiği pınara iner; şimdi bağlanırsa içerideki otacı çırağı mahsur kalır. Kapının yanında çıngırak ipi ve fener dalı var. Yan oyukta postlarını saklayan silahlı kaçak avcı bekçiye yakalanmaktan korkuyor; onunla anlaşılabilir, etrafından dolaşılabilir. Bu yolda ağaca metal çakılmaz; bağlama ip ve kökle yapılır.",
+      "people": [
+        "Yeminli Rhoswen: yol bekçisi. Sakin ve ölçülü; köke zarar vermeyen sağlam bir plan görürse kapıyı bekletir.",
+        "Tekbalta Cadoch: oduncu. Çenebaz ve sıcak; çırağı bırakmak istemez, baltayı da köke vurmak istemez.",
+        "Keresteci yardıma inebilir veya pınar başındaki evleri uyarabilir. Duymadığı çağrıyı bilmez.",
+        "Çırak içerideki oyukta, kolu sıyrılmış. Güvenli bir yol bulursa iş birliği yapar."
+      ],
+      "clues": "Köklerin hangi yönden daraldığı, yan oyuktaki eski basamaklar ve özsuyun aktığı çizgi aynı yeri farklı yollardan anlatır. Kütük dayanak, ip, ateşi uzaktan göstermek, kökü sakinleştirmeyi denemek ya da başka bir yaratıcı plan değerlendirilebilir."
+    },
+    "fight": {
+      "opponent_bandit": "Kaçak avcı bıçağını çekip oyuğun ağzını kapatıyor. Savaş başladı.",
+      "guard_rhoswen": "Rhoswen ipi bileğine dolayıp silahını sana çeviriyor. Savaş başladı.",
+      "companion_cadoch": "Cadoch inanamayarak baltasını göğsüne çekiyor. Savaş başladı.",
+      "worker_lumber": "Keresteci ellerini kaldırıp geriliyor, gözleri yamaca kayıyor. Savaş başladı.",
+      "worker_peddler": "Baldomar arabasının arkasına siniyor, gözleri yola kayıyor. Savaş başladı."
+    },
+    "retreat": "yamaca",
+    "summary": "Lethariel'e giden eski orman yolunda, dev bir ağacın köklerinden oyulmuş kapı. Yakında bir pınar ve pınar başı evleri var; ağaç kent ileride.",
+    "destination": "Lethariel yoluna"
+  },
+  "kirik-mercek": {
+    "title": "Kırık Mercek",
+    "place": "Astravel gözlemevi",
+    "region": "Asterion",
+    "art": "astravel",
+    "teaser": "Çatlayan dev bir mercek, inmek üzere olan kepenkler ve içeride kilitli kalan bir kâtip.",
+    "prologue": [
+      "Asterion'da bilgi kilit altında tutulur ve anahtarın da bir fiyatı vardır. Astravel'in yukarısındaki gözlemevi, yılda bir gece kapısını herkese açar: Veyra'nın kırık parçalarının gökte en parlak olduğu gece.",
+      "Bu yıl merdivenler yine doluydu. Sonra kubbeden ince, temiz bir çınlama geldi; bardağa vurulmuş gibi. Kalabalık bir an sustu, ardından herkes aynı anda aşağı koşmaya başladı. Yukarıda, kubbenin aralığından inen ışık artık beyaz değil."
+    ],
+    "scene": "Büyük mercek ortadan çatlamış, altın rengi bir ışık taş zemini yakarak geziniyor. İç kapının ardından bir kâtibin sesi geliyor: “Kapı kızdı, dokunamıyorum!” Kubbe Çavuşu Kallis kepenk kolunu iki eliyle tutuyor. “Işık raflara değerse aşağıdaki bütün arşiv yanar.” Merceği döken Üstat Melara çatlağın kollarını sayıyor. Alt terastaki taşıyıcıyla gezgin satıcı yukarıda olanı henüz anlamadı. Kolun yanında bir gong ve bir fener var.",
+    "status": "Kâtip içeride. Işık raflara yaklaşıyor.",
+    "hint": "İç kapının altından ince bir duman sızıyor. Dolapların arasında biri aceleyle kâğıt topluyor.",
+    "blocked": "Gezinen ışık kâtiple aranızdaki zemini yakıyor. Henüz güvenli bir geçiş yok.",
+    "question": "Gong ve fener kepenk kolunun yanında. İç kapının ardında bir kâtip yardım bekliyor.",
+    "idle": "Taş zemin ısıyı ayakkabının altından veriyor. Dolapların arasındaki gölge sesine doğru dönüyor, ama yerinden ayrılmıyor.",
+    "enemy_down": "Hırsız dolapların önünde hareketsiz yatıyor. Mercek yeniden, bu kez daha tiz çınlıyor.",
+    "confirm": {
+      "signal": "Yardım çağrısı yapmak istediğini mi söylüyorsun?",
+      "open_route": "Kâtibe ulaşacak bir geçiş açmak mı istiyorsun?",
+      "secure": "Işığa karşı güvenli bir siper hazırlamak mı istiyorsun?",
+      "extract": "Kâtibi şimdi iç odadan çıkarmak mı istiyorsun?"
+    },
+    "results": {
+      "signal": "Alt terastaki taşıyıcı işareti anlıyor. Arşivdekileri uyarıp ıslak örtülerle merdivene yöneliyor.",
+      "open_route": "İç odaya, ışığın uğramadığı duvar dibinden bir geçiş açılıyor. Kâtibin sesi artık daha net.",
+      "secure": "Zeminin serin kısmında ışığı kesecek sağlam bir siper hazırlanıyor.",
+      "extract": "Kâtip serin merdivene ulaşıyor. Ancak o zaman Kallis kepenkleri indiriyor. Işık raflara değmeden sönüyor.",
+      "withdraw": "Grup alt terasa çekiliyor. Kallis, arşivi korumak için kepenkleri indiriyor. Kâtip iç odada kalıyor.",
+      "wait": "Çatlak büyüyor. Işığın çizdiği iz raflara doğru kaymaya devam ediyor."
+    },
+    "failures": {
+      "signal": "Gongun sesi merceğin çınlamasına karışıyor. Alt terastan karşılık gelmiyor.",
+      "open_route": "Kızmış kapı menteşesinde sıkışıyor. Bu denemede güvenli bir yol kalmıyor.",
+      "secure": "Siper ısıdan eğiliyor. Işığı kesmek için başka bir yol gerek.",
+      "extract": "Kâtip ilk denemede geçemiyor ve iç odanın serin köşesine geri çekiliyor."
+    },
+    "pressure": [
+      "Işık ilk rafın gölgesine ulaştı.",
+      "Merceğin çınlaması kâtibin sesini bastırmaya başladı.",
+      "Kepenk kolu ısınıyor. Kallis onu tek başına tutmakta zorlanıyor."
+    ],
+    "terminal": {
+      "rescued": "Kâtip güvende. Kallis kepenkleri indirdi.",
+      "withdrawn": "Grup çekildi. Arşiv korundu, kâtip iç odada kaldı.",
+      "flooded": "Mercek ikinci kez çatladı. Kallis kepenkleri son anda indirdi. Kâtip karanlık iç odada mahsur kaldı."
+    },
+    "terminal_unguarded": {
+      "rescued": "Kâtip güvende. Kepenkler kendi ağırlığıyla indi.",
+      "withdrawn": "Grup çekildi. Arşiv korundu, kâtip iç odada kaldı.",
+      "flooded": "Mercek ikinci kez çatladı. Kepenkler kendi ağırlığıyla indi. Kâtip karanlık iç odada mahsur kaldı."
+    },
+    "moves": {
+      "Gonga vurup işaret veriyorum.": [
+        "signal",
+        "safe",
+        "Gongun sesi alt terasa ulaşıyor."
+      ],
+      "İç kapıyı duvar dibinden açıyorum.": [
+        "open_route",
+        "risky",
+        "Kızmış kapıyı yerinden oynatmak güç gerektiriyor."
+      ],
+      "Bronz levhayı siper olarak yerleştiriyorum.": [
+        "secure",
+        "safe",
+        "Kolun yanında ışığı geri çevirecek kalın bir bronz levha var."
+      ],
+      "Kâtibi iç odadan çıkarıyorum.": [
+        "extract",
+        "risky",
+        "Kâtibin güvenliğe ulaşabilmesi için onu ışığın önünden geçirmek gerekiyor."
+      ],
+      "Alt terasa çekiliyorum.": [
+        "withdraw",
+        "safe",
+        "Alt teras ışığın erişemeyeceği yerde."
+      ]
+    },
+    "news": {
+      "memory": "Kırık Mercek macerasının sonucu.",
+      "location": "kirik_mercek",
+      "search": "Taşıyıcının çağırdığı ekip, kâtibi aramak üzere iç odanın kapısına ulaştı. Kâtibin çıkarıldığı henüz doğrulanmadı.",
+      "rescued": "Taşıyıcı alt terasa ulaşıp gözlemevindeki kâtibin sağ çıktığını haber verdi.",
+      "left": "Taşıyıcı alt terasa ulaşıp bir kâtibin gözlemevinin iç odasında kaldığını haber verdi.",
+      "rumor": "Astravel'de merceğin bilerek kırıldığı söylentisi dolaşıyor. Bunu gören bir tanık yok."
+    },
+    "enemy": {
+      "name": "Hırsız",
+      "accusative": "Hırsız'ı"
+    },
+    "guard": "guard_kallis",
+    "companion": "companion_melara",
+    "worker": "worker_porter",
+    "entities": [
+      {
+        "id": "guard_kallis",
+        "name": "Kallis",
+        "aliases": [
+          "nöbetçi",
+          "muhafız"
+        ],
+        "location": "kepenk kolu",
+        "state": "kepenkleri indirmeyi düşünüyor",
+        "object": "Kallis'i"
+      },
+      {
+        "id": "companion_melara",
+        "name": "Melara",
+        "aliases": [
+          "alet ustası",
+          "usta"
+        ],
+        "location": "merceğin altı",
+        "state": "içerideki kâtip için kaygılı",
+        "object": "Melara'yı"
+      },
+      {
+        "id": "opponent_bandit",
+        "name": "Hırsız",
+        "aliases": [
+          "hedef",
+          "haydut",
+          "haydud",
+          "silahlı hırsız"
+        ],
+        "location": "dolapların arası",
+        "state": "silahlı, dolapların önünü tutuyor"
+      },
+      {
+        "id": "dome_gong",
+        "name": "Gong",
+        "aliases": [
+          "gongu"
+        ],
+        "location": "kepenk kolunun yanı",
+        "state": "çalışır durumda"
+      },
+      {
+        "id": "dome_lantern",
+        "name": "Fener",
+        "aliases": [
+          "lamba"
+        ],
+        "location": "kepenk kolunun yanı",
+        "state": "yanıyor"
+      },
+      {
+        "id": "great_lens",
+        "name": "Büyük mercek",
+        "aliases": [
+          "mercek",
+          "merceği",
+          "ışık"
+        ],
+        "location": "kubbenin ortası",
+        "state": "çatlak, zemini yakan bir ışık indiriyor"
+      },
+      {
+        "id": "worker_porter",
+        "name": "Taşıyıcı",
+        "aliases": [
+          "hamal"
+        ],
+        "location": "alt teras",
+        "state": "kubbede ne olduğunu bilmiyor ve gong çağrısını tanıyor",
+        "object": "Taşıyıcıyı"
+      },
+      {
+        "id": "worker_peddler",
+        "name": "Baldomar",
+        "aliases": [
+          "Muhterem Baldomar",
+          "Muhterem",
+          "satıcı",
+          "çerçi",
+          "tüccar"
+        ],
+        "location": "alt teras",
+        "state": "arabasını merdiven dibine çekmiş, gece kalabalığından müşteri bekliyor",
+        "object": "Baldomar'ı"
+      }
+    ],
+    "reactions": {
+      "companion_melara": {
+        "defensive": "Melara darbeyi alet çantasıyla karşılayıp geri çekiliyor.",
+        "wounded": "Melara bir sütuna tutunup yarasına bastırıyor. Uzun anahtarını saldırana karşı kaldırıyor.",
+        "fallen": "Melara taş zemine yığılıyor. Artık kıpırdamıyor."
+      },
+      "guard_kallis": {
+        "defensive": "Kallis darbeyi savıp kolun önünde savunmaya geçiyor.",
+        "wounded": "Kallis darbeyle sarsılıyor ama kolu bırakmadan saldırana karşı gard alıyor.",
+        "fallen": "Kallis kolun dibine yığılıp hareketsiz kalıyor."
+      },
+      "worker_porter": {
+        "defensive": "Taşıyıcı geri sıçrayıp ellerini kaldırıyor.",
+        "wounded": "Yaralanan taşıyıcı geriye çekilip yardım çağırıyor.",
+        "fallen": "Taşıyıcı yere çöküp hareketsiz kalıyor."
+      }
+    },
+    "bonds": [
+      {
+        "id": "guard_kallis",
+        "name": "Kubbe Çavuşu Kallis",
+        "role": "Gözlemevi nöbetçisi",
+        "about": "Her kuralı ezbere bilen, kuralın kime yaradığını yeni yeni soran genç nöbetçi."
+      },
+      {
+        "id": "companion_melara",
+        "name": "Üstat Melara",
+        "role": "Gözlemevi alet ustası",
+        "about": "Merceği kuran ustaların sonuncusu; bilginlere sabrı az, çıraklara çok."
+      }
+    ],
+    "cards": {
+      "guard_kallis": {
+        "tier": "tanidik",
+        "gender": "male",
+        "voice_preset": "human",
+        "voice_provider": "gemini",
+        "voice_name": "Puck",
+        "fish_voice": "https://api.fish.audio/model/bebebe57128a4a9b956ad00be07c8f7a",
+        "delivery": {
+          "rate": 8,
+          "pitch": 4,
+          "direction": "urgent"
+        },
+        "goal": "Arşivi koru ve kuralı çiğneme; biri sorumluluğu paylaşırsa kolu bekletir.",
+        "past": "Bursla geldi, sınavı geçemeyince kapıya verildi. Aşağıdaki rafların yarısını okuyamadan ezberledi.",
+        "tension": "Kural kepenkleri hemen indirmesini söylüyor; içerideki kâtip ona her sabah ekmeğinin yarısını verir.",
+        "voice": "Resmî başlar, heyecanlanınca resmiyeti dağılır.",
+        "rhythm": "Ezberden okur gibi düzgün başlar, ortasında hızlanıp kekeler.",
+        "habit": "Yapacağı her şeyin kural numarasını söylemeye kalkar, sonra vazgeçer.",
+        "worry": "Kubbeye bu gece bir kişi eksik saydı; defteri henüz düzeltmedi.",
+        "knows": [
+          "kepenk kolu, kapılar ve nöbet kuralları",
+          "ışığın raflara ne kadar yaklaştığı",
+          "merceğin neden çatladığını bilmez"
+        ],
+        "misbelief": "Merceği kalabalığın gürültüsünün çatlattığını düşünür.",
+        "cover": "Sayım tamam. Defterde yazdığı gibi.",
+        "tell": "defterin son sayfasını başparmağıyla kapalı tutar",
+        "warm": "Kuralın numarasını unutmuş gibi yapar.",
+        "cold": "Kuralı numarasıyla ve eksiksiz okur."
+      },
+      "companion_melara": {
+        "tier": "tanidik",
+        "gender": "female",
+        "voice_preset": "human",
+        "voice_provider": "gemini",
+        "voice_name": "Despina",
+        "fish_voice": "https://api.fish.audio/model/8ee27f84226c4a15881fa68e7b9a2b2a",
+        "delivery": {
+          "rate": -3,
+          "pitch": -2,
+          "direction": "dry"
+        },
+        "goal": "Kâtibi çıkar; mercek zaten gitti, insan gitmesin.",
+        "past": "Merceği taşıyan çemberi otuz yıl önce o döktü. Çatlağı üç ay önce yazıyla bildirdi, cevap gelmedi.",
+        "tension": "Haklı çıkmış olmaktan nefret ediyor ve bunu belli etmemeye çalışıyor.",
+        "voice": "Kuru ve şefkatli. Bilgiçliği iğneler, korkana yumuşar.",
+        "rhythm": "Kısa bir iğneleme, ardından açık bir iş tarifi.",
+        "habit": "Aletlere adıyla seslenir, insanların adını karıştırır.",
+        "worry": "Gözleri eskisi gibi görmüyor; çatlağı saymak için ışığa fazla yaklaşıyor.",
+        "knows": [
+          "mercek, çember ve ışığın dönüş hızı",
+          "iç odada ışığın uğramadığı duvar dibi olduğu",
+          "kepenklerin indikten sonra ne zaman açılacağını bilmez"
+        ],
+        "misbelief": "Yazdığı uyarının bilerek saklandığını sanır.",
+        "cover": "Gözlerim gayet iyi, ışık kötü.",
+        "tell": "aynı çatlağı parmağıyla iki kez sayar",
+        "warm": "Karşısındakinin adını ilk kez doğru söyler.",
+        "cold": "Yalnız aletlerine cevap verir."
+      },
+      "opponent_thief": {
+        "tier": "tanidik",
+        "gender": "female",
+        "voice_preset": "human",
+        "voice_provider": "fish",
+        "voice_name": "human",
+        "fish_voice": "https://api.fish.audio/model/ca5f4f4492b041c7814d5cc93f314f11",
+        "delivery": {
+          "rate": 7,
+          "pitch": -2,
+          "direction": "dry"
+        },
+        "goal": "Aradığı yıldız cetvelini bulup ışık dolaplara değmeden çık.",
+        "past": "Eskiden basımevinde dizgiciydi. Dizdiği kitapları okumasına izin verilmeyince saymayı bıraktı, almaya başladı.",
+        "tension": "Yangından da yakalanmaktan da korkar; bir kitabın yanmasına dayanamaz.",
+        "voice": "Alaycı ve kibar. Kendini müşteri gibi tanıtır.",
+        "rhythm": "Hızlı, virgüllü cümleler; sonunda küçük bir iltifat.",
+        "habit": "Eline geçen her kâğıdın ederini mırıldanır. Kendini 'Gece Elçisi Lysandra' diye tanıtır; hangi sarayın elçisi olduğunu her seferinde değiştirir.",
+        "worry": "Aldığı cetvel yanlış yılın; doğrusu iç odada kaldı.",
+        "knows": [
+          "dolapların düzeni ve iç kapının kilidi",
+          "içerideki kâtibin hangi köşede olduğu",
+          "kepenk kolunun başında ne konuşulduğunu bilmez"
+        ],
+        "misbelief": "Kepenklerin onu yakalamak için indirileceğini sanır.",
+        "cover": "Aradığımı buldum, gidiyorum zaten.",
+        "tell": "gözü iç kapıya kayar",
+        "warm": "Bir kâğıdın gerçek ederini ilk kez doğru söyler.",
+        "cold": "Her cevaba bir fiyat koyar."
+      },
+      "worker_porter": {
+        "tier": "figuran",
+        "gender": "male",
+        "voice_preset": "human",
+        "voice_provider": "fish",
+        "voice_name": "human",
+        "fish_voice": "https://api.fish.audio/model/bebebe57128a4a9b956ad00be07c8f7a",
+        "delivery": {
+          "rate": 2,
+          "pitch": 0,
+          "direction": "calm"
+        },
+        "goal": "Arşivdekileri dışarı çıkar, ıslak örtü taşı.",
+        "past": "Merdivenlerden kitap taşır. Hangi basamağın gevşek olduğunu bilir.",
+        "tension": "Yardım eder ama kubbeye çıkması yasak.",
+        "voice": "Yorgun ve düz.",
+        "rhythm": "Kısa cümle, derin nefes.",
+        "habit": "Yolu basamak sayısıyla tarif eder.",
+        "worry": "Terasta bıraktığı sandığın kapağı açık kaldı.",
+        "knows": [
+          "merdivenler ve alt teras",
+          "gongun boşaltma çağrısı olduğu",
+          "kubbenin içinde ne olduğunu bilmez"
+        ],
+        "misbelief": "Işığın renginin, mumlar ucuz yağla yakıldığı için değiştiğini sanır.",
+        "cover": "Sandık kapalı, kilidini ben çevirdim.",
+        "tell": "terasa inen basamaklara dönüp durur",
+        "warm": "Kestirmeyi tarif eder, basamağını da sayar.",
+        "cold": "Yolu uzun tarafından tarif eder."
+      }
+    },
+    "enemy_card": "opponent_thief",
+    "dm_note": {
+      "setting": "Asterion, Astravel'in yukarısındaki gözlemevi, açık kış gecesi. Büyük mercek çatladı; topladığı altın ışık zemini yakarak geziniyor. Kepenkler inmezse ışık raflara değer ve aşağıdaki arşiv yanar; şimdi inerse iç odadaki kâtip kızgın kapının ardında mahsur kalır. Kolun yanında gong ve fener var. Dolapların arasında bir yıldız cetveli arayan silahlı hırsız yakalanmaktan korkuyor; onunla anlaşılabilir, etrafından dolaşılabilir.",
+      "people": [
+        "Kubbe Çavuşu Kallis: genç nöbetçi. Kurala sığınır; biri sorumluluğu paylaşırsa kolu bekletir.",
+        "Üstat Melara: alet ustası. Kuru ve şefkatli; mercek onun işi ama önce kâtibi düşünür.",
+        "Taşıyıcı ıslak örtü getirebilir veya arşivdekileri uyarabilir. Duymadığı çağrıyı bilmez.",
+        "Kâtip iç odanın serin köşesinde. Güvenli bir yol bulursa iş birliği yapar."
+      ],
+      "clues": "Işığın zeminde çizdiği yay, duvar dibindeki yanmamış taşlar ve bronz levhanın aynalı yüzü aynı yeri farklı yollardan anlatır. Siper, ayna, ıslak örtü, merceğin çemberini döndürmek ya da başka bir yaratıcı plan değerlendirilebilir."
+    },
+    "fight": {
+      "opponent_bandit": "Hırsız kâğıtları bırakıp ince bir bıçak çekiyor. Savaş başladı.",
+      "guard_kallis": "Kallis kolun önüne geçip mızrağını sana çeviriyor. Savaş başladı.",
+      "companion_melara": "Melara inanamayarak uzun anahtarını kaldırıyor. Savaş başladı.",
+      "worker_porter": "Taşıyıcı ellerini kaldırıp geriliyor, gözleri merdivene kayıyor. Savaş başladı.",
+      "worker_peddler": "Baldomar arabasının arkasına siniyor, gözleri yola kayıyor. Savaş başladı."
+    },
+    "retreat": "alt terasa",
+    "summary": "Astravel'in yukarısındaki gözlemevinin kubbe odası; alt terasta arşiv, aşağıda kent var.",
+    "destination": "Astravel'e"
+  },
+  "yanan-rihtim": {
+    "title": "Yanan Rıhtım",
+    "place": "Marhaal",
+    "region": "Mirzahar",
+    "art": "marhaal",
+    "teaser": "Rıhtıma bağlı yanan bir gemi, kesilmek üzere olan bir halat ve ambarda kalan bir tercüman.",
+    "prologue": [
+      "Mirzahar'da rıhtımın kuralı her bayrak için aynıdır: önce yük sayılır, sonra isim sorulur. Marhaal, Altın Limanlar'ın kalbi, bu akşam da baharat, katran ve pişmiş ekmek kokuyordu.",
+      "Sonra koku değişti. Üç gemi ötede bir yelken, güneş batarken olması gerekenden daha turuncu parladı. Çağırıcılar fiyatları yarıda kesti. Pazarlık edenler sustu. Rüzgâr denizden karaya, baharat ambarlarına doğru esiyor."
+    ],
+    "scene": "Rıhtıma bağlı bir yük gemisinin direği yanıyor. Ambar ızgarasının altından bir tercümanın sesi geliyor: “Merdiven çöktü, duman iniyor!” Rıhtım Ağası Nesvar baltasını bağlama halatının üstünde tutuyor. “Halatı kesmezsem ateş ambarlara atlar, bütün mahalle gider.” Kaptan Orlim ıslak bir yelkeni omzuna çekmiş. Yukarı setteki vinççiyle gezgin satıcı aşağıda ne olduğunu henüz görmedi. Babanın yanında bir çan ve bir fener var.",
+    "status": "Tercüman ambarda. Ateş rıhtıma yaklaşıyor.",
+    "hint": "Geminin kıç tarafından bir sandığın sürüklenme sesi geliyor. Dumanın içinde bir fener bir an görünüp kayboluyor.",
+    "blocked": "Alev tercümanla aranızdaki güverteyi tutuyor. Henüz güvenli bir geçiş yok.",
+    "question": "Çan ve fener bağlama babasının yanında. Ambarda bir tercüman yardım bekliyor.",
+    "idle": "Güverte tahtaları sıcaktan çıtırdıyor. Kıçtaki gölge sesine doğru dönüyor, ama yerinden ayrılmıyor.",
+    "enemy_down": "Korsan kıç güvertede hareketsiz yatıyor. Yanan yelkenden kıvılcım yağıyor.",
+    "confirm": {
+      "signal": "Yardım çağrısı yapmak istediğini mi söylüyorsun?",
+      "open_route": "Tercümana ulaşacak bir geçiş açmak mı istiyorsun?",
+      "secure": "Güvertede güvenli bir dayanak hazırlamak mı istiyorsun?",
+      "extract": "Tercümanı şimdi ambardan çıkarmak mı istiyorsun?"
+    },
+    "results": {
+      "signal": "Yukarı setteki vinççi işareti anlıyor. Ambarlardakilere haber salıp vincin kolunu gemiye çeviriyor.",
+      "open_route": "Ambara, dumanın inmediği taraftan bir geçiş açılıyor. Tercümanın sesi artık daha net.",
+      "secure": "Güvertenin yanmayan kısmında yük taşıyacak sağlam bir dayanak hazırlanıyor.",
+      "extract": "Tercüman rıhtımın taşlarına ulaşıyor. Ancak o zaman Nesvar halatı kesiyor. Gemi ambarlara ateş taşımadan açılıyor.",
+      "withdraw": "Grup yukarı sete çekiliyor. Nesvar, ambarları korumak için halatı kesiyor. Tercüman, açılan geminin ambarında kalıyor.",
+      "wait": "Rüzgâr dönmüyor. Kıvılcımlar rıhtımın üstünden geçmeye devam ediyor."
+    },
+    "failures": {
+      "signal": "Çan sesi kalabalığın bağırışında kayboluyor. Yukarı setten karşılık gelmiyor.",
+      "open_route": "Izgara sıcaktan genleşip yuvasına sıkışıyor. Bu denemede güvenli bir yol kalmıyor.",
+      "secure": "Tahta ısıdan yumuşayıp yükü bırakıyor. Dayanak için başka bir yol gerek.",
+      "extract": "Tercüman ilk denemede çıkamıyor ve ambarın dip tarafına geri çekiliyor."
+    },
+    "pressure": [
+      "Ateş direkten güverteye indi.",
+      "Alevin uğultusu tercümanın sesini bastırmaya başladı.",
+      "Halat tütmeye başladı. Nesvar gemiyi rıhtımda tek başına tutmakta zorlanıyor."
+    ],
+    "terminal": {
+      "rescued": "Tercüman güvende. Nesvar halatı kesti.",
+      "withdrawn": "Grup çekildi. Ambarlar korundu, tercüman açılan gemide kaldı.",
+      "flooded": "Ateş güverteyi sardı. Nesvar halatı son anda kesti. Tercüman açılan geminin su alan ambarında mahsur kaldı."
+    },
+    "terminal_unguarded": {
+      "rescued": "Tercüman güvende. Tüten halat kendiliğinden koptu.",
+      "withdrawn": "Grup çekildi. Ambarlar korundu, tercüman açılan gemide kaldı.",
+      "flooded": "Ateş güverteyi sardı. Tüten halat kendiliğinden koptu. Tercüman açılan geminin su alan ambarında mahsur kaldı."
+    },
+    "moves": {
+      "Rıhtım çanını çalıyorum.": [
+        "signal",
+        "safe",
+        "Çanın sesi yukarı sete ulaşıyor."
+      ],
+      "Ambar ızgarasını kaldırıyorum.": [
+        "open_route",
+        "risky",
+        "Sıcaktan sıkışmış ızgarayı kaldırmak güç gerektiriyor."
+      ],
+      "Islak yelkeni güverteye seriyorum.": [
+        "secure",
+        "safe",
+        "Rıhtımda suya batırılmış ağır bir yelken var."
+      ],
+      "Tercümanı ambardan çıkarıyorum.": [
+        "extract",
+        "risky",
+        "Tercümanın güvenliğe ulaşabilmesi için onu dumanın içinden almak gerekiyor."
+      ],
+      "Yukarı sete çekiliyorum.": [
+        "withdraw",
+        "safe",
+        "Yukarı set kıvılcımların erişemeyeceği yerde."
+      ]
+    },
+    "news": {
+      "memory": "Yanan Rıhtım macerasının sonucu.",
+      "location": "yanan_rihtim",
+      "search": "Vinççinin çağırdığı kayıklar, tercümanı aramak üzere sürüklenen gemiye yanaştı. Tercümanın bulunduğu henüz doğrulanmadı.",
+      "rescued": "Vinççi ambarlara ulaşıp gemideki tercümanın sağ çıktığını haber verdi.",
+      "left": "Vinççi ambarlara ulaşıp bir tercümanın yanan gemide kaldığını haber verdi.",
+      "rumor": "Marhaal'da yangını rakip bir şirketin çıkardığı söylentisi dolaşıyor. Bunu gören bir tanık yok."
+    },
+    "enemy": {
+      "name": "Korsan",
+      "accusative": "Korsan'ı"
+    },
+    "guard": "guard_nesvar",
+    "companion": "companion_orlim",
+    "worker": "worker_crane",
+    "entities": [
+      {
+        "id": "guard_nesvar",
+        "name": "Nesvar",
+        "aliases": [
+          "muhafız",
+          "rıhtım muhafızı"
+        ],
+        "location": "bağlama babası",
+        "state": "bağlama halatını kesmeyi düşünüyor",
+        "object": "Nesvar'ı"
+      },
+      {
+        "id": "companion_orlim",
+        "name": "Orlim",
+        "aliases": [
+          "dümenci"
+        ],
+        "location": "geminin iskelesi",
+        "state": "ambardaki tercüman için kaygılı",
+        "object": "Orlim'i"
+      },
+      {
+        "id": "opponent_bandit",
+        "name": "Korsan",
+        "aliases": [
+          "hedef",
+          "haydut",
+          "haydud",
+          "silahlı korsan"
+        ],
+        "location": "kıç güverte",
+        "state": "silahlı, sandığının önünü tutuyor"
+      },
+      {
+        "id": "dock_bell",
+        "name": "Rıhtım çanı",
+        "aliases": [
+          "çan",
+          "çanı",
+          "çanını"
+        ],
+        "location": "babanın yanı",
+        "state": "çalışır durumda"
+      },
+      {
+        "id": "dock_lantern",
+        "name": "Fener",
+        "aliases": [
+          "lamba"
+        ],
+        "location": "babanın yanı",
+        "state": "yanıyor"
+      },
+      {
+        "id": "mooring_rope",
+        "name": "Bağlama halatı",
+        "aliases": [
+          "halat",
+          "halatı"
+        ],
+        "location": "rıhtım",
+        "state": "yanan gemiyi rıhtımda tutuyor"
+      },
+      {
+        "id": "worker_crane",
+        "name": "Vinççi",
+        "aliases": [
+          "vinçci"
+        ],
+        "location": "yukarı set",
+        "state": "gemide ne olduğunu bilmiyor ve çan çağrısını tanıyor",
+        "object": "Vinççiyi"
+      },
+      {
+        "id": "worker_peddler",
+        "name": "Baldomar",
+        "aliases": [
+          "Muhterem Baldomar",
+          "Muhterem",
+          "satıcı",
+          "çerçi",
+          "tüccar"
+        ],
+        "location": "yukarı set",
+        "state": "arabasını dumandan uzağa çekmiş, tuvalini sıkılıyor ve müşteri bekliyor",
+        "object": "Baldomar'ı"
+      }
+    ],
+    "reactions": {
+      "companion_orlim": {
+        "defensive": "Orlim darbeyi ıslak yelkenle boğup geri çekiliyor.",
+        "wounded": "Orlim küpeşteye tutunup yarasına bastırıyor. Gemici bıçağını saldırana karşı kaldırıyor.",
+        "fallen": "Orlim güverteye yığılıyor. Artık kıpırdamıyor."
+      },
+      "guard_nesvar": {
+        "defensive": "Nesvar darbeyi savıp halatın önünde savunmaya geçiyor.",
+        "wounded": "Nesvar darbeyle sarsılıyor ama halattan ayrılmadan saldırana karşı gard alıyor.",
+        "fallen": "Nesvar babanın dibine yığılıp hareketsiz kalıyor."
+      },
+      "worker_crane": {
+        "defensive": "Vinççi geri sıçrayıp ellerini kaldırıyor.",
+        "wounded": "Yaralanan vinççi geriye çekilip yardım çağırıyor.",
+        "fallen": "Vinççi yere çöküp hareketsiz kalıyor."
+      }
+    },
+    "bonds": [
+      {
+        "id": "guard_nesvar",
+        "name": "Rıhtım Ağası Nesvar",
+        "role": "Marhaal rıhtım muhafızı",
+        "about": "Her yükü sayan, kimseden rüşvet almadığı için yalnız kalan yorgun muhafız."
+      },
+      {
+        "id": "companion_orlim",
+        "name": "Kaptan Orlim",
+        "role": "Kıyı dümencisi",
+        "about": "Beş liman dilinde küfredebilen, mürettebatını hiç eksik saymamış dümenci."
+      }
+    ],
+    "cards": {
+      "guard_nesvar": {
+        "tier": "tanidik",
+        "gender": "male",
+        "voice_preset": "human",
+        "voice_provider": "gemini",
+        "voice_name": "Orus",
+        "fish_voice": "https://api.fish.audio/model/ca5f4f4492b041c7814d5cc93f314f11",
+        "delivery": {
+          "rate": -2,
+          "pitch": -8,
+          "direction": "dry"
+        },
+        "goal": "Ateşi ambarlara atlatma. Tercümanı çıkaracak hızlı bir yol görürse baltayı bekletir.",
+        "past": "On yıl önceki yangında halatı kesmek için emir bekledi, mahallesi yandı. Artık emir beklemiyor.",
+        "tension": "Kararını verdiğini söyler ama balta elinde titriyor.",
+        "voice": "Yorgun, düz, dürüst. Umut vermez, yalan da söylemez.",
+        "rhythm": "Sayarak konuşur: bir olan, bir olacak, bir de istediği.",
+        "habit": "Söze başlamadan önce rüzgârın yönünü söyler.",
+        "worry": "Gemiyi rıhtıma o yanaştırdı; yük listesinde bir sandık eksikti ve göz yumdu.",
+        "knows": [
+          "rıhtım, halatlar ve yük listeleri",
+          "ateşin ambarlara ne kadar yaklaştığı",
+          "yangının nereden çıktığını bilmez"
+        ],
+        "misbelief": "Yangını eksik yazılan sandığın çıkardığına inanır.",
+        "cover": "Liste tam. İki kez okudum.",
+        "tell": "listeyi kemerinin içine biraz daha iter",
+        "warm": "Rüzgârı söyledikten sonra ne yapacağını da açıkça anlatır.",
+        "cold": "Rüzgârı söyler, susar."
+      },
+      "companion_orlim": {
+        "tier": "tanidik",
+        "gender": "male",
+        "voice_preset": "human",
+        "voice_provider": "gemini",
+        "voice_name": "Fenrir",
+        "fish_voice": "https://api.fish.audio/model/8ee27f84226c4a15881fa68e7b9a2b2a",
+        "delivery": {
+          "rate": 9,
+          "pitch": 3,
+          "direction": "warm"
+        },
+        "goal": "Tercümanı çıkar; mürettebat sayısı eksik yazılmasın.",
+        "past": "Bu geminin dümenindeydi. Tercüman onu üç limanda hapisten konuşarak kurtardı.",
+        "tension": "Cesareti gürültülüdür; dumandan ödü koptuğunu kimse bilmez.",
+        "voice": "Gür ve oyunbaz. Korktukça daha çok şaka yapar.",
+        "rhythm": "Ünlemle açar, denizci deyimiyle bağlar.",
+        "habit": "Herkese gemideki bir görev adıyla seslenir.",
+        "worry": "Fenerini ambar ağzında unuttuğunu hatırlıyor ve söylemeye dili varmıyor.",
+        "knows": [
+          "geminin içi, ambar ve ızgara",
+          "tercümanın ambarın hangi yanında olduğu",
+          "yukarı setteki vincin nasıl çalıştığını bilmez"
+        ],
+        "misbelief": "Nesvar'ın gemiyi rakip bir şirket adına yakmak istediğini sanır.",
+        "cover": "Fenerim mi? Kamaramda, asılı.",
+        "tell": "boş fener kancasına elini götürüp çeker",
+        "warm": "Karşısındakine gemide daha yüksek bir görev verir.",
+        "cold": "Görev adını düşürür, miço diye seslenir."
+      },
+      "opponent_corsair": {
+        "tier": "tanidik",
+        "gender": "male",
+        "voice_preset": "human",
+        "voice_provider": "fish",
+        "voice_name": "human",
+        "fish_voice": "https://api.fish.audio/model/ca5f4f4492b041c7814d5cc93f314f11",
+        "delivery": {
+          "rate": 1,
+          "pitch": -9,
+          "direction": "calm"
+        },
+        "goal": "Listede olmayan sandığı gemi açılmadan kayığa indir.",
+        "past": "Liman ücretini ödeyen dürüst bir korsan sayar kendini. Konseyle anlaşması dün bitti.",
+        "tension": "Sandığı bırakmaz ama yanmak da istemez; ikisini birden kurtaran teklife açıktır.",
+        "voice": "Kadife gibi, nazik ve tehlikeli.",
+        "rhythm": "Ağır ve törensel; her teklifi iki kez söyler.",
+        "habit": "Pazarlığa en yüksek fiyattan değil, en tuhaf istekten başlar. Kendini 'Kadife Amiral Sahruun' diye tanıtır; amirallik tek kayıktan ibarettir.",
+        "worry": "Kayıktaki adamı ateşi görünce kürekleri alıp gitmiş olabilir.",
+        "knows": [
+          "kıç güverte ve kayığın bağlı olduğu yer",
+          "sandığın listede olmadığı",
+          "rıhtımda ne konuşulduğunu bilmez"
+        ],
+        "misbelief": "Halatın onu sandıkla birlikte denize salmak için kesileceğini sanır.",
+        "cover": "Kayığım aşağıda, adamım kürekte.",
+        "tell": "küpeşteden aşağı bakıp gülümsemesini tazeler",
+        "warm": "Tuhaf isteğinden vazgeçip düpedüz bir teklif yapar.",
+        "cold": "Nezaketi artar, istediği bedel de."
+      },
+      "worker_crane": {
+        "tier": "figuran",
+        "gender": "female",
+        "voice_preset": "human",
+        "voice_provider": "fish",
+        "voice_name": "human",
+        "fish_voice": "https://api.fish.audio/model/bebebe57128a4a9b956ad00be07c8f7a",
+        "delivery": {
+          "rate": 5,
+          "pitch": 1,
+          "direction": "firm"
+        },
+        "goal": "Ambarlardakileri uyar, vincin kolunu gemiye uzat.",
+        "past": "Sabahtan akşama yük indirir. Halatın sesinden ağırlığı anlar.",
+        "tension": "Yardım eder ama vinci izinsiz çevirirse yevmiyesi kesilir.",
+        "voice": "Yukarıdan bağırmaya alışkın, kısa.",
+        "rhythm": "Tek nefeste tek cümle.",
+        "habit": "Her ağırlığı çuval hesabıyla söyler.",
+        "worry": "Kolun ucunda hâlâ indirilmemiş bir yük asılı.",
+        "knows": [
+          "vinç, halat ve ağırlıklar",
+          "çanın yangın çağrısı olduğu",
+          "ambarda kim olduğunu bilmez"
+        ],
+        "misbelief": "Yelkenin, akşam güneşi cama vurduğu için tutuştuğunu sanır.",
+        "cover": "Kol boş, indirdim onu.",
+        "tell": "başını kaldırıp kolun ucuna bakar ve hemen indirir",
+        "warm": "Kaldıracağı yükü karşısındakiyle birlikte tartar.",
+        "cold": "Yevmiyeden söz eder, yerinden kıpırdamaz."
+      }
+    },
+    "enemy_card": "opponent_corsair",
+    "dm_note": {
+      "setting": "Mirzahar, Marhaal rıhtımı, kış akşamı, gün batımı. Rıhtıma bağlı bir yük gemisi yanıyor ve rüzgâr baharat ambarlarına esiyor. Halat kesilmezse ateş mahalleye atlar; şimdi kesilirse ambardaki tercüman yanan gemiyle açığa sürüklenir. Babanın yanında çan ve fener var. Kıç güvertede listede olmayan sandığını bekleyen silahlı korsan ne sandığı bırakmak ne yanmak istiyor; onunla pazarlık edilebilir, etrafından dolaşılabilir.",
+      "people": [
+        "Rıhtım Ağası Nesvar: rıhtım muhafızı. Yorgun ve dürüst; hızlı ve sağlam bir plan görürse baltayı bekletir.",
+        "Kaptan Orlim: dümenci. Gürültülü ve şakacı; tercümana can borcu var, dumandan korktuğunu saklıyor.",
+        "Vinççi vincin kolunu uzatabilir veya ambarları uyarabilir. Duymadığı çağrıyı bilmez.",
+        "Tercüman ambarın dibinde, dumanın altında. Güvenli bir yol bulursa iş birliği yapar."
+      ],
+      "clues": "Dumanın aktığı yön, ambar ızgarasının soğuk kalan köşesi ve kıçta bağlı kayık aynı yeri farklı yollardan anlatır. Islak yelken, vinç, kayık, gemiyi çevirmek ya da başka bir yaratıcı plan değerlendirilebilir."
+    },
+    "fight": {
+      "opponent_bandit": "Korsan palasını çekip sandığının önüne geçiyor. Savaş başladı.",
+      "guard_nesvar": "Nesvar baltasını halattan ayırıp sana çeviriyor. Savaş başladı.",
+      "companion_orlim": "Orlim inanamayarak ıslak yelkeni koluna doluyor. Savaş başladı.",
+      "worker_crane": "Vinççi ellerini kaldırıp geriliyor, gözleri yukarı sete kayıyor. Savaş başladı.",
+      "worker_peddler": "Baldomar arabasının arkasına siniyor, gözleri yola kayıyor. Savaş başladı."
+    },
+    "retreat": "yukarı sete",
+    "summary": "Mirzahar'ın ticaret kenti Marhaal'ın rıhtımı; hemen arkasında baharat ambarları ve mahalle var.",
+    "destination": "Marhaal'a"
+  },
+  "kul-firtinasi": {
+    "title": "Kül Fırtınası",
+    "place": "Hollowspire eteği",
+    "region": "Drael",
+    "art": "hollowspire",
+    "teaser": "Ovayı yutan bir kül duvarı, kapanmak üzere olan bir sığınak ve dışarıda kalan bir kılavuz.",
+    "prologue": [
+      "Drael'de yollar haritada değil, kılavuzların aklında durur. Kül ovası her rüzgârda yer değiştirir; dün geçtiğin sırt bugün çukurdur. Değişmeyen tek işaret Hollowspire'dır: kapısı olmayan kara kule, yalnız bir pencere, bazı geceler o pencerede bir ışık.",
+      "Bugün öğleden beri hava kıpırtısızdı. Sonra ufuk kalktı. Kervandakiler bunu söylemenin başka yolunu bilmiyor: ufuk yerinden kalktı ve yürümeye başladı."
+    ],
+    "scene": "Kulenin eteğindeki eski taş sığınağın kapısı yarı açık. İçeride kervandan yedi kişi, bir de bebek var. Dışarıda, çökmüş merdivenin öte yanından bir kılavuzun sesi geliyor: “Ayağım taşın altında!” Kervanların Kapı Anası dediği Ysald omzunu taşa dayamış. “Kül içeri dolarsa kimse sabaha çıkmaz.” İz sürücü Külokur Morrick bir bezi suya batırıp yüzüne sarıyor. Alt yoldaki hurda toplayıcıyla gezgin satıcı fırtınayı henüz görmedi. Kapının yanında asılı bir demir levha ve bir fener var.",
+    "status": "Kılavuz dışarıda. Kül duvarı yaklaşıyor.",
+    "hint": "Çökmüş merdivenin altından metal sesi geliyor. Kulenin tek penceresi bir an aydınlanıp kararıyor.",
+    "blocked": "Çökmüş merdiven kılavuzla aranızdaki yolu kapatıyor. Henüz güvenli bir geçiş yok.",
+    "question": "Demir levha ve fener kapının yanında. Merdivenin öte yanında bir kılavuz yardım bekliyor.",
+    "idle": "Kül ayak bileğinin hizasında kayıyor. Merdivenin altındaki gölge sesine doğru dönüyor, ama yerinden ayrılmıyor.",
+    "enemy_down": "Yağmacı molozun yanında hareketsiz yatıyor. Kül şimdiden izlerini örtüyor.",
+    "confirm": {
+      "signal": "Yardım çağrısı yapmak istediğini mi söylüyorsun?",
+      "open_route": "Kılavuza ulaşacak bir geçiş açmak mı istiyorsun?",
+      "secure": "Fırtınada izlenecek sağlam bir hat hazırlamak mı istiyorsun?",
+      "extract": "Kılavuzu şimdi sığınağa taşımak mı istiyorsun?"
+    },
+    "results": {
+      "signal": "Alt yoldaki hurda toplayıcı işareti anlıyor. Geride kalan iki arabayı uyarıp levyesiyle yukarı koşuyor.",
+      "open_route": "Çökmüş merdivenin kenarından kılavuza bir geçiş açılıyor. Sesi artık daha yakından geliyor.",
+      "secure": "Kapıdan merdivene, körlemesine izlenebilecek sağlam bir hat çekiliyor.",
+      "extract": "Kılavuz sığınağın eşiğini geçiyor. Ancak o zaman Ysald kapıyı kapatıyor. Kül içeridekilere ulaşmıyor.",
+      "withdraw": "Grup sığınağın içine çekiliyor. Ysald, kervandakileri korumak için kapıyı kapatıyor. Kılavuz merdivenin öte yanında kalıyor.",
+      "wait": "Kül duvarı yaklaşıyor. Eşikte biriken kül kapının yolunu daraltmaya devam ediyor."
+    },
+    "failures": {
+      "signal": "Levhanın sesi rüzgârda dağılıyor. Alt yoldan karşılık gelmiyor.",
+      "open_route": "Moloz kayıp boşluğu dolduruyor. Bu denemede güvenli bir yol kalmıyor.",
+      "secure": "Kazık külün içinde tutunmuyor. Hattı bağlamak için başka bir yol gerek.",
+      "extract": "Kılavuz ilk denemede kurtulamıyor ve taşın kuytusuna geri çekiliyor."
+    },
+    "pressure": [
+      "İlk kül dalgası eşiği örttü.",
+      "Rüzgârın uğultusu kılavuzun sesini bastırmaya başladı.",
+      "Kapının önü doluyor. Ysald taşı tek başına tutmakta zorlanıyor."
+    ],
+    "terminal": {
+      "rescued": "Kılavuz güvende. Ysald kapıyı kapattı.",
+      "withdrawn": "Grup çekildi. Kervandakiler korundu, kılavuz dışarıda kaldı.",
+      "flooded": "Kül duvarı eteğe çarptı. Ysald kapıyı son anda kapattı. Kılavuz merdivenin kuytusunda mahsur kaldı."
+    },
+    "terminal_unguarded": {
+      "rescued": "Kılavuz güvende. Kapı külün ağırlığıyla kapandı.",
+      "withdrawn": "Grup çekildi. Kervandakiler korundu, kılavuz dışarıda kaldı.",
+      "flooded": "Kül duvarı eteğe çarptı. Kapı külün ağırlığıyla kapandı. Kılavuz merdivenin kuytusunda mahsur kaldı."
+    },
+    "moves": {
+      "Demir levhaya vurup işaret veriyorum.": [
+        "signal",
+        "safe",
+        "Levhanın sesi alt yola ulaşıyor."
+      ],
+      "Çökmüş merdivenin kenarını açıyorum.": [
+        "open_route",
+        "risky",
+        "Oynak molozu kaldırmak güç gerektiriyor."
+      ],
+      "Kapıdan merdivene ip hattı çekiyorum.": [
+        "secure",
+        "safe",
+        "Kapının halkasında ipi taşıyacak sağlam bir yer var."
+      ],
+      "Kılavuzu sığınağa taşıyorum.": [
+        "extract",
+        "risky",
+        "Kılavuzun güvenliğe ulaşabilmesi için onu taşın altından alıp taşımak gerekiyor."
+      ],
+      "Sığınağın içine çekiliyorum.": [
+        "withdraw",
+        "safe",
+        "Sığınağın içi külün erişemeyeceği yerde."
+      ]
+    },
+    "news": {
+      "memory": "Kül Fırtınası macerasının sonucu.",
+      "location": "kul_firtinasi",
+      "search": "Hurda toplayıcının çağırdığı ekip, kılavuzu aramak üzere çökmüş merdivene ulaştı. Kılavuzun bulunduğu henüz doğrulanmadı.",
+      "rescued": "Hurda toplayıcı arabalara ulaşıp kılavuzun fırtınadan sağ çıktığını haber verdi.",
+      "left": "Hurda toplayıcı arabalara ulaşıp bir kılavuzun sığınağın dışında kaldığını haber verdi.",
+      "rumor": "Kervanlarda Hollowspire'ın penceresinden birinin fırtınayı izlediği söylentisi dolaşıyor. Bunu gören bir tanık yok."
+    },
+    "enemy": {
+      "name": "Yağmacı",
+      "accusative": "Yağmacı'yı"
+    },
+    "guard": "guard_ysald",
+    "companion": "companion_morrick",
+    "worker": "worker_scrap",
+    "entities": [
+      {
+        "id": "guard_ysald",
+        "name": "Ysald",
+        "aliases": [
+          "kapı bekçisi",
+          "bekçi",
+          "muhafız"
+        ],
+        "location": "sığınak kapısı",
+        "state": "kapıyı kapatmayı düşünüyor",
+        "object": "Ysald'ı"
+      },
+      {
+        "id": "companion_morrick",
+        "name": "Morrick",
+        "aliases": [
+          "iz sürücü"
+        ],
+        "location": "sığınak kapısı",
+        "state": "dışarıdaki kılavuz için kaygılı",
+        "object": "Morrick'i"
+      },
+      {
+        "id": "opponent_bandit",
+        "name": "Yağmacı",
+        "aliases": [
+          "hedef",
+          "haydut",
+          "haydud",
+          "silahlı yağmacı"
+        ],
+        "location": "çökmüş merdivenin altı",
+        "state": "silahlı, molozun önünü tutuyor"
+      },
+      {
+        "id": "iron_plate",
+        "name": "Demir levha",
+        "aliases": [
+          "levha",
+          "levhayı"
+        ],
+        "location": "kapının yanı",
+        "state": "çalışır durumda"
+      },
+      {
+        "id": "shelter_lantern",
+        "name": "Fener",
+        "aliases": [
+          "lamba"
+        ],
+        "location": "kapının yanı",
+        "state": "yanıyor"
+      },
+      {
+        "id": "ash_front",
+        "name": "Kül duvarı",
+        "aliases": [
+          "kül",
+          "fırtına"
+        ],
+        "location": "ova",
+        "state": "yaklaşıyor"
+      },
+      {
+        "id": "worker_scrap",
+        "name": "Hurda toplayıcı",
+        "aliases": [
+          "hurdacı",
+          "toplayıcı"
+        ],
+        "location": "alt yol",
+        "state": "kapıda ne olduğunu bilmiyor ve levha çağrısını tanıyor",
+        "object": "Hurda toplayıcıyı"
+      },
+      {
+        "id": "worker_peddler",
+        "name": "Baldomar",
+        "aliases": [
+          "Muhterem Baldomar",
+          "Muhterem",
+          "satıcı",
+          "çerçi",
+          "tüccar"
+        ],
+        "location": "alt yol",
+        "state": "arabasının tuvalini kat kat bağlamış, fırtınadan önce müşteri bekliyor",
+        "object": "Baldomar'ı"
+      }
+    ],
+    "reactions": {
+      "companion_morrick": {
+        "defensive": "Morrick darbeden yana kayıp külün içinde geri çekiliyor.",
+        "wounded": "Morrick taşa yaslanıp yarasına bastırıyor. Kısa kılıcını saldırana karşı kaldırıyor.",
+        "fallen": "Morrick külün içine yığılıyor. Artık kıpırdamıyor."
+      },
+      "guard_ysald": {
+        "defensive": "Ysald darbeyi savıp kapının önünde savunmaya geçiyor.",
+        "wounded": "Ysald darbeyle sarsılıyor ama kapıdan ayrılmadan saldırana karşı gard alıyor.",
+        "fallen": "Ysald eşiğe yığılıp hareketsiz kalıyor."
+      },
+      "worker_scrap": {
+        "defensive": "Hurda toplayıcı geri sıçrayıp ellerini kaldırıyor.",
+        "wounded": "Yaralanan hurda toplayıcı geriye çekilip yardım çağırıyor.",
+        "fallen": "Hurda toplayıcı yere çöküp hareketsiz kalıyor."
+      }
+    },
+    "bonds": [
+      {
+        "id": "guard_ysald",
+        "name": "Kapı Anası Ysald",
+        "role": "Kervan sığınağının kapı bekçisi",
+        "about": "Sayıyı hiç şaşırmayan, kervanın son ekmeğini de paylaştıran inatçı bekçi."
+      },
+      {
+        "id": "companion_morrick",
+        "name": "Külokur Morrick",
+        "role": "Kül ovası iz sürücüsü",
+        "about": "Az konuşan, külde silinen izi bile bulan, borcunu unutmayan iz sürücü."
+      }
+    ],
+    "cards": {
+      "guard_ysald": {
+        "tier": "tanidik",
+        "gender": "female",
+        "voice_preset": "human",
+        "voice_provider": "gemini",
+        "voice_name": "Achernar",
+        "fish_voice": "https://api.fish.audio/model/bebebe57128a4a9b956ad00be07c8f7a",
+        "delivery": {
+          "rate": -1,
+          "pitch": -3,
+          "direction": "calm"
+        },
+        "goal": "İçerideki yedi kişiyi ve bebeği sabaha çıkar. Dönüş yolu sağlamsa kapıyı bekletir.",
+        "past": "Ailesi ovadan hiç ayrılmadı. Bir fırtınada kapıyı vaktinde kapattı, sabah eşikte kocasını buldu.",
+        "tension": "Kapıyı yine kapatabileceğini bilir ve bundan korkar.",
+        "voice": "Alçak, sarsılmaz, anaç. Bağırmadan söz dinletir.",
+        "rhythm": "Tane tane; her cümlede bir sayı ya da bir isim vardır.",
+        "habit": "Konuşurken içeridekileri baştan sayar.",
+        "worry": "Su tulumlarından biri delik çıktı; bunu yalnız o biliyor.",
+        "knows": [
+          "sığınak, kapı ve içerideki insanlar",
+          "kül duvarının ne kadar yaklaştığı",
+          "kulenin içinde ne olduğunu bilmez"
+        ],
+        "misbelief": "Fırtınanın, kulenin penceresine bakıldığı için geldiğine inanır.",
+        "cover": "Su hepimize yeter.",
+        "tell": "ıslanan tulumu eteğiyle örter",
+        "warm": "İçeridekileri sayarken karşısındakini de sayıya katar.",
+        "cold": "Sayıyı söyler, karşısındakini saymaz."
+      },
+      "companion_morrick": {
+        "tier": "tanidik",
+        "gender": "male",
+        "voice_preset": "human",
+        "voice_provider": "gemini",
+        "voice_name": "Algenib",
+        "fish_voice": "https://api.fish.audio/model/8ee27f84226c4a15881fa68e7b9a2b2a",
+        "delivery": {
+          "rate": -10,
+          "pitch": -15,
+          "direction": "dry"
+        },
+        "goal": "Kılavuzu geri getir; ona bir yol borçlu.",
+        "past": "Bir kez ovada kayboldu. Onu bulan bu kılavuzdu ve ücret istemedi.",
+        "tension": "Yardım istemeyi bilmez; tek başına çıkmaya kalkar.",
+        "voice": "Boğuk ve kuru. Kara mizahı vardır, gülmez.",
+        "rhythm": "Üç dört sözcük. Durur. Bir üç dört sözcük daha.",
+        "habit": "Kötü haberi iyi haber gibi söyler.",
+        "worry": "Sol gözüne kül kaçtı, o yanı göremiyor ve söylemiyor.",
+        "knows": [
+          "izler, kül ve ovanın sırtları",
+          "kılavuzun merdivenin hangi yanında olduğu",
+          "kapının ne kadar daha açık kalabileceğini bilmez"
+        ],
+        "misbelief": "Ysald'ın kılavuzu çoktan ölmüş saydığını sanır.",
+        "cover": "Kül mü? Alıştım, iyi görüyorum.",
+        "tell": "sesin geldiği yöne bütün başını çevirir",
+        "warm": "Sol yanında durmasını ister, nedenini söylemez.",
+        "cold": "Kötü haberi bu kez süslemeden verir ve yürür."
+      },
+      "opponent_raider": {
+        "tier": "tanidik",
+        "gender": "male",
+        "voice_preset": "human",
+        "voice_provider": "fish",
+        "voice_name": "human",
+        "fish_voice": "https://api.fish.audio/model/ca5f4f4492b041c7814d5cc93f314f11",
+        "delivery": {
+          "rate": 6,
+          "pitch": -4,
+          "direction": "urgent"
+        },
+        "goal": "Molozun altındaki eski metali fırtınadan önce çıkar.",
+        "past": "Bir savaş lordundan kaçtı. Hurdayı satıp ovadan ayrılacak kadar para biriktiriyor.",
+        "tension": "Kapının ona da açılacağına inanmaz; inanırsa silahını indirir.",
+        "voice": "Gergin ve aceleci; tehdidi yarıda bırakır.",
+        "rhythm": "Kesik kesik; cümleyi bitirmeden yenisine geçer.",
+        "habit": "Her cümlede kaç adım geride durulması gerektiğini söyler. Adını soran olursa 'General Kelbrek' der; ordusu iki kişiydi, ikisi de kaçtı.",
+        "worry": "Yüzünü örtecek bezi yok ve bunu fark ettirmemeye çalışıyor.",
+        "knows": [
+          "çökmüş merdivenin altı ve oynak taşlar",
+          "kılavuzu hangi taşın tuttuğu",
+          "sığınakta kaç kişi olduğunu bilmez"
+        ],
+        "misbelief": "Sığınaktakilerin onu eski lorduna teslim edeceğini sanır.",
+        "cover": "Kül bana işlemez.",
+        "tell": "yakasını ağzına çekip hemen bırakır",
+        "warm": "Geride durulacak adım sayısını azaltır.",
+        "cold": "Adım sayısını artırır, demir çubuğunu yere vurur."
+      },
+      "worker_scrap": {
+        "tier": "figuran",
+        "gender": "female",
+        "voice_preset": "human",
+        "voice_provider": "fish",
+        "voice_name": "human",
+        "fish_voice": "https://api.fish.audio/model/bebebe57128a4a9b956ad00be07c8f7a",
+        "delivery": {
+          "rate": 4,
+          "pitch": 5,
+          "direction": "dry"
+        },
+        "goal": "Geride kalan arabaları uyar, levyesiyle yardım et.",
+        "past": "Yolda bulduğu metali toplar, tartar, satar.",
+        "tension": "Yardım eder ama el arabasını bırakmak istemez.",
+        "voice": "Pratik ve kısa.",
+        "rhythm": "Bir soru, bir cevap; ikisini de kendi söyler.",
+        "habit": "Gördüğü her metalin ağırlığını tahmin eder.",
+        "worry": "El arabasının tekeri gevşedi, yokuşta çıkabilir.",
+        "knows": [
+          "alt yol ve geride kalan iki araba",
+          "levha sesinin toplanma çağrısı olduğu",
+          "merdivenin orada kim olduğunu bilmez"
+        ],
+        "misbelief": "Külün, uzaktaki ocaklar bu sabah temizlendiği için kalktığını sanır.",
+        "cover": "Tekerim sağlamdır, yokuş ona vız gelir.",
+        "tell": "arabanın tekerini ayağıyla destekler",
+        "warm": "Topladığı parçalardan birini avcuna bırakır.",
+        "cold": "Karşısındakinin üstündeki metali tartar gibi süzer."
+      }
+    },
+    "enemy_card": "opponent_raider",
+    "dm_note": {
+      "setting": "Drael, Hollowspire'ın eteği, kış ikindisi. Ovadan bir kül duvarı geliyor. Eski taş sığınakta kervandan yedi kişi ve bir bebek var. Kapı kapanmazsa kül içeridekileri boğar; şimdi kapanırsa ayağı taşın altında kalan kılavuz dışarıda kalır. Kapının yanında demir levha ve fener var. Çökmüş merdivenin altında metal arayan silahlı yağmacı teslim edilmekten korkuyor; onunla anlaşılabilir, etrafından dolaşılabilir. Kulenin içi ve penceredeki ışık bu sahnede açıklanmaz: kimse ne olduğunu bilmiyor.",
+      "people": [
+        "Kapı Anası Ysald: kapı bekçisi. Alçak sesli ve sarsılmaz; dönüş yolu sağlamsa kapıyı bekletir.",
+        "Külokur Morrick: iz sürücü. Az konuşur, kuru şakası vardır; kılavuza bir yol borçlu.",
+        "Hurda toplayıcı levyesiyle gelebilir veya geride kalan arabaları uyarabilir. Duymadığı çağrıyı bilmez.",
+        "Kılavuz merdivenin kuytusunda, ayağı sıkışmış. Güvenli bir yol bulursa iş birliği yapar."
+      ],
+      "clues": "Rüzgârın kesildiği kısa aralar, molozun oynayan tek taşı ve kapının halkası aynı yeri farklı yollardan anlatır. İp hattı, ıslak bez, levye, yağmacının bildiği boşluk ya da başka bir yaratıcı plan değerlendirilebilir."
+    },
+    "fight": {
+      "opponent_bandit": "Yağmacı demir çubuğunu kaldırıp molozun önüne geçiyor. Savaş başladı.",
+      "guard_ysald": "Ysald kapıyı sırtına alıp silahını sana çeviriyor. Savaş başladı.",
+      "companion_morrick": "Morrick inanamayarak kısa kılıcını çekiyor. Savaş başladı.",
+      "worker_scrap": "Hurda toplayıcı ellerini kaldırıp geriliyor, gözleri alt yola kayıyor. Savaş başladı.",
+      "worker_peddler": "Baldomar arabasının arkasına siniyor, gözleri yola kayıyor. Savaş başladı."
+    },
+    "retreat": "alt yola",
+    "summary": "Drael'in kül ovasında, kapısı olmayan kara kule Hollowspire'ın eteğindeki eski taş kervan sığınağı.",
+    "destination": "Hollowspire'ın eteğine"
+  }
+}

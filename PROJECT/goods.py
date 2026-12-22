@@ -16,7 +16,7 @@ from pathlib import Path
 
 from dice import crypto, seeded
 from npc_profiles import load_profiles
-from player_intent import entity_mentions, recent_target, resolve, scene_entities
+from player_intent import card_id, entity_mentions, recent_target, resolve, scene_entities
 from reflex import words
 from v4_turn import format_currency
 
@@ -83,7 +83,7 @@ ACCUSE = re.compile(
 GIVEAWAY = re.compile(r"\b(?:sahte\w*|taklit\w*|dolandir\w*|uckagit\w*|sahtekar\w*|degersiz\w*)\b")
 
 WARNING = (
-    "Yüksek yoldan geçen bir arabacı dizginleri çekmeden sesleniyor: “Ondan mal alacaksanız iki kere bakın! "
+    "Yoldan geçen bir arabacı dizginleri çekmeden sesleniyor: “Ondan mal alacaksanız iki kere bakın! "
     "Geçen pazar bana da yeminle sattı.”"
 )
 WARNING_KEYS = r"arabaci\w*"
@@ -236,7 +236,7 @@ class Goods:
     # --- oyuncu sözü -----------------------------------------------------------------------
     def turn(self, scene, player, message_id, text) -> Turn:
         """Sözün eşya sonucunu uygular. Aynı mesaj yeniden gönderilirse ikinci kez işlemez."""
-        entities = scene_entities(scene.scene_id, False)
+        entities = scene_entities(scene, False)
         if not entities:
             return Turn()
         intent = resolve(text, entities)
@@ -456,7 +456,7 @@ class Goods:
                 f"Satıcı her malını aynı güvenle övmüyor: {wares()[fake]['name']} için söylediğine kendisi de inanmıyor.",
                 "Satıcı sözünün eri; sattığı her şeye gerçekten kefil.",
             )
-        card = load_profiles().get(key, {})
+        card = load_profiles().get(card_id(scene, key), {})
         # ``cover``: kişinin derdini saklarken söylediği (NPC kartında varsa).
         return (card["worry"], card["cover"]) if card.get("cover") else (None, None)
 

@@ -732,7 +732,15 @@ main.app:has(#joining:not([hidden])) { padding: 0; }
 #new-adventure button { grid-column: 1 / -1; min-height: 3rem; font-size: 16px; }
 #saved-tables { max-width: 30rem; }
 #saved-tables h3 { margin: 0 0 8px; font: 600 11px/16px var(--font-label); letter-spacing: .4px; color: var(--on-surface-variant); text-transform: uppercase; }
-#saved-table-list { display: grid; gap: 6px; max-height: 9.5rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+#saved-table-list { display: grid; gap: 8px; max-height: 17rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+#saved-table-list .world-card { display: grid; grid-template-columns: 6rem minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 0 14px 0 0; min-height: 4.75rem; overflow: hidden; }
+.world-art { width: 6rem; height: 100%; max-height: 7rem; min-height: 4.75rem; object-fit: cover; }
+.world-text { display: grid; gap: 3px; padding: 8px 0; min-width: 0; font: 400 14px/1.3 var(--font-body, inherit); }
+.world-text strong { font: 600 18px/1.15 var(--font-display); color: var(--on-surface); }
+.world-text span { color: var(--on-surface-variant); }
+.world-text small { font-size: 13px; color: var(--on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.world-state { font: 600 12px/1.2 var(--font-label); color: var(--primary); white-space: nowrap; }
+.world-state.is-ended { color: var(--on-surface-variant); }
 #saved-table-list button { width: 100%; text-align: left; background: transparent; color: var(--on-surface); border-color: var(--line-strong); box-shadow: none; }
 #saved-table-list button:hover { background: var(--surface-high); border-color: var(--primary); }
 #join-form { border-top: 1px solid var(--outline-variant); padding-top: 18px; max-width: 30rem; }
@@ -764,6 +772,10 @@ body:has(#lobby-panel:not([hidden])) .scene-canvas::after {
 #lobby-code-row label { margin: 0; white-space: nowrap; }
 #lobby-code { width: 9.5rem; text-align: center; font: 700 19px/1 var(--font-label); letter-spacing: .26em; text-transform: uppercase;
   border: 1px dashed var(--primary-container); background: transparent; }
+.lobby-opening { padding: 18px 0 4px; border-top: 1px solid var(--outline-variant); }
+.lobby-opening h3 { margin: 4px 0 10px; font: 600 clamp(26px, 3vw, 36px)/1.05 var(--font-display); color: var(--on-surface); }
+.lobby-opening p:not(.eyebrow) { margin: 0 0 10px; max-width: 46rem; font-size: 17px; line-height: 1.6; color: var(--on-surface-variant); }
+.scene-land { margin: 2px 0 0; font: 600 12px/1.3 var(--font-label); letter-spacing: .04em; color: var(--on-surface-variant); }
 .lobby-seats { margin: 10px 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .lobby-seat { position: relative; aspect-ratio: 3 / 4; padding: 14px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px;
   border: 1px solid var(--outline-variant); border-radius: 0; background: var(--surface-low); }
@@ -845,6 +857,12 @@ body:has(#lobby-panel:not([hidden])) .scene-canvas::after {
 /* GD15: each scene has its own picture; a missing file is a transparent layer,
    so the tavern underneath stays the fallback. */
 body:has(#scene[data-scene^="alley"]) { --scene-art: url('/art/scene-alley.jpg'); }
+/* Ortak masanın resmi, hikâyenin açıldığı yere göre (openings.py: art). */
+body:has(#scene[data-art="hrafnvik"]) { --scene-art: url('/art/scene-hrafnvik.jpg'); }
+body:has(#scene[data-art="lethariel"]) { --scene-art: url('/art/scene-lethariel.jpg'); }
+body:has(#scene[data-art="astravel"]) { --scene-art: url('/art/scene-astravel.jpg'); }
+body:has(#scene[data-art="marhaal"]) { --scene-art: url('/art/scene-marhaal.jpg'); }
+body:has(#scene[data-art="hollowspire"]) { --scene-art: url('/art/scene-hollowspire.jpg'); }
 body:has(#scene[data-scene^="secret"]) { --scene-art: url('/art/scene-secret.jpg'); }
 body:has(#scene[data-scene^="korvath"]) { --scene-art: url('/art/scene-korvath.jpg'); }
 body:has(#scene[data-scene^="saltholm"]) { --scene-art: url('/art/scene-saltholm.jpg'); }
@@ -1594,3 +1612,52 @@ body:has(#table:not([hidden])) .build-info { display: none; }
   .creator-foot { padding-block: 10px; }
   .drawer-close { min-height: 2.75rem; display: flex; align-items: center; justify-content: flex-end; }
 }
+
+/* --- ana sayfa: solda başlangıç, sağda kayıtlı dünyalar, altta altı toprak --- */
+#joining[hidden] ~ .home-lands { display: none; }
+#joining { width: 100%; max-width: 92rem; margin-inline: auto; }
+#joining > * { width: 100%; max-width: 32rem; }
+.menu-actions { grid-template-columns: minmax(0, 1fr); }
+#new-adventure { display: grid; gap: 14px; }
+.seat-choice { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.seat-choice legend { padding: 0; margin-bottom: 8px; font: 600 15px/1.3 var(--font-label); color: var(--on-surface-variant); }
+.seat-choice label { position: relative; flex: 1 1 0; margin: 0; cursor: pointer; }
+.seat-choice input[type="radio"] { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.seat-choice span { display: grid; place-items: center; min-height: 3rem; border: 1px solid var(--line-strong); border-radius: 3px; background: rgba(13, 11, 10, .8); font: 600 17px/1 var(--font-label); letter-spacing: 0; text-transform: none; color: var(--on-surface-variant); }
+.seat-choice label:hover span { border-color: var(--primary); color: var(--on-surface); }
+.seat-choice input:checked + span { border-color: var(--primary); background: rgba(217, 170, 91, .18); color: var(--on-surface); box-shadow: inset 0 0 0 1px var(--primary); }
+.seat-choice input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 2px; }
+#saved-tables h3 { margin: 0 0 14px; font: 600 28px/1.1 var(--font-display); letter-spacing: 0; text-transform: none; color: var(--on-surface); }
+.home-lands { padding: 8px clamp(20px, 6vw, 88px) 56px; max-width: 92rem; margin: 0 auto; }
+.home-lands h2 { margin: 0 0 22px; font: 600 clamp(28px, 3.4vw, 42px)/1.1 var(--font-display); text-wrap: balance; }
+.home-lands ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.home-lands a { position: relative; display: flex; flex-direction: column; justify-content: flex-end; aspect-ratio: 16 / 10; padding: 18px 20px; overflow: hidden; color: var(--on-surface); border: 1px solid var(--outline-variant); }
+.home-lands a:hover { text-decoration: none; border-color: var(--primary); }
+.home-lands img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 500ms ease-out; }
+.home-lands a:hover img { transform: scale(1.04); }
+.home-lands a::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(13, 11, 10, .94), rgba(13, 11, 10, 0) 62%); }
+.home-lands :is(strong, span) { position: relative; z-index: 1; }
+.home-lands strong { font: 600 clamp(24px, 2.4vw, 34px)/1.1 var(--font-display); }
+.home-lands span { font-size: 15px; line-height: 1.35; color: var(--on-surface-variant); }
+#joining:not([hidden]) ~ .srd-attribution { position: static; max-width: 60rem; margin: 0 auto; padding: 0 20px 44px; text-align: center; }
+@media (min-width: 72rem) {
+  #joining:has(#saved-tables:not([hidden])) { display: grid; grid-template-columns: minmax(0, 32rem) minmax(0, 38rem); justify-content: space-between; align-content: center; column-gap: 56px; }
+  #joining:has(#saved-tables:not([hidden])) > * { grid-column: 1; }
+  #joining:has(#saved-tables:not([hidden])) > #saved-tables { grid-column: 2; grid-row: 1 / span 9; align-self: center; max-width: none; padding: 26px; background: var(--corners), rgba(13, 11, 10, .88); }
+  #saved-table-list { max-height: 62dvh; }
+}
+@media (max-width: 40rem) {
+  .home-lands { padding: 8px 20px 32px; }
+  .home-lands ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .home-lands a { aspect-ratio: 4 / 5; padding: 12px; }
+  #saved-table-list .world-card { grid-template-columns: 5rem minmax(0, 1fr); }
+  .world-art { width: 5rem; }
+  .world-state { grid-column: 2; padding-bottom: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .home-lands img { transition: none; } }
+
+/* Altı toprağın başlığı ekranın altında görünsün ki sayfanın sürdüğü anlaşılsın. */
+#joining { min-height: calc(100dvh - 5rem); }
+.menu-actions .menu-resume { margin-bottom: 8px; }
+/* Sürüm izi sayfanın sonunda durur; kaydırırken yazıların üstüne binmez. */
+body:has(#joining:not([hidden])) .build-info { position: static; padding: 0 20px 16px; text-align: center; background: var(--bg); }

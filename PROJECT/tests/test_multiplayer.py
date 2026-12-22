@@ -164,7 +164,7 @@ class SeatSessionTests(unittest.TestCase):
             seat_model.roster(("onur", "onur", "guest"))
         # The room endpoint rejects an out-of-range width instead of clamping it.
         with TestClient(self.table.app, base_url="http://localhost") as client:
-            for width in ("1", "5", "0", "-2", "four"):
+            for width in ("5", "0", "-2", "four"):
                 location = client.post(f"/?menu=start&seats={width}", headers=ORIGIN, follow_redirects=False).headers[
                     "location"
                 ]

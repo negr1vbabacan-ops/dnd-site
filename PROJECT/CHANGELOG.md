@@ -9,7 +9,18 @@
 - **Sihirbaz:** kart açıklamaları kesilmez; "yüklendi" bildirimi sonraki adımda kalmaz.
 - **Anket, "Verilerim", zar, defter:** ortak görsel dile geçti; pencere boyutu değişince zar ezilmez.
 - **/dunya ve wiki:** oyunla aynı yazı tipi, palet ve düğmeler (CSP'ye `font-src 'self'`); boş karakter ve oturum şablonları kalktı. Ana sayfadan bağlantı eklendi.
+- **Ana sayfa:** kişi sayısı tek dokunuşluk düğme, kayıtlı dünyalar sağda büyük kartlar, altta altı toprağın resimli tanıtımı.
 - Doğrulanmadı: gerçek telefon ve gerçek ses.
+
+## 2026-12-22 · Her campaign dünyanın başka köşesinde açılır, kayıtlı dünyalar listelenir
+
+- **Altı açılış** (`PROJECT/WORLDS/vaelthar/OPENINGS.json`, `openings.py`): Karanlık Geçit (Veradan), Buz İskelesi (Skarvheim), Kök Kapısı (Caerwen), Kırık Mercek (Asterion), Yanan Rıhtım (Mirzahar), Kül Fırtınası (Drael). Gezgin satıcı Baldomar altı bölgede de tezgâh açar. Her birinin giriş metni, üç NPC'si, rakibi, bond'ları, görseli ve sonuç metinleri ayrı; kural motoru ortak.
+- Yeni masa en az oynanan köşeyi alır, bir öncekinin aynısını almaz. Eski masalar Karanlık Geçit'te sürer (`local_room_worlds`, eklemeli göç).
+- **Kayıtlı dünyaların** (`worlds.py`, `POST /api/worlds`, `room-worlds.js`): ana menüde "3 kişilik oyun · Skarvheim toprakları" biçiminde kartlar; tıklayınca aynı koltuğa dönülür. Koltuk kodları HttpOnly cookie'de kalır, yanıtta yer almaz.
+- Masa **tek kişilik** açılabilir; ikinci koltuk sonradan katılacak arkadaş için boş durur.
+- DM prompt'u, ses kartları, konuşma tanıma adları ve dünya haberi açılışın kişilerini kullanır; `dm_audit` başka köşenin NPC'sini yakalar.
+- `VAELTHAR_OPENING` açılışı sabitler (test ve prova için). Test: `test_openings.py`, `room-worlds.test.cjs`, e2e `return`.
+- Açık: yeni beş açılış gerçek DM modeliyle ve oyuncuyla denenmedi; açılış sonrası bölüm henüz bölgeye özel değil.
 
 ## 2026-12-22 · Söylenen saldırı sonuna kadar akar
 

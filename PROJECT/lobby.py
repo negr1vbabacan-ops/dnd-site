@@ -25,6 +25,7 @@ import json
 import time
 
 from character_memory import BOND_QUESTIONS, CLOCK_SIZE, NPC_BOND_KINDS
+from openings import DEFAULT_OPENING, load_openings, opening_for, opening_id
 
 import seats as seat_model
 
@@ -50,7 +51,7 @@ SESSION_ZERO_LINE = "Dünyayı ayakta tutan şey, kimsenin bilmediği bir bedel.
 #: Public people of Korvath a character may be bound to (KN11, KN21). Only what a
 #: player may know: name and the role the city knows them by. "korvath" lets the
 #: player name somebody else of the city in the bond sentence itself.
-BOND_NPCS = (
+CITY_NPCS = (
     {
         "id": "severin_vask",
         "name": "Severin Vask",
@@ -75,19 +76,17 @@ BOND_NPCS = (
         "role": "Saltholm borçlu kampının kâhyası",
         "about": "Borçluların kampında yemek, iş ve izin dağıtan kâhya.",
     },
-    {
-        "id": "guard_selma",
-        "name": "Selma",
-        "role": "Karanlık Geçit muhafızı",
-        "about": "Değirmen altındaki evlerden sorumlu, kuru dilli ama adil nöbetçi.",
-    },
-    {
-        "id": "companion_darius",
-        "name": "Darius",
-        "role": "Yol arkadaşı, kurtarıcı",
-        "about": "İnsanları geride bırakmayan ama canını körlemesine riske atmayan deneyimli gezgin.",
-    },
 )
+#: Every person a bond may name: the people of Korvath and those met in each opening.
+BOND_NPCS = CITY_NPCS + tuple(person for opening in load_openings().values() for person in opening["bonds"])
+
+
+def bond_npcs(scene):
+    """The people this table may know: the city's, and the ones where its story opens."""
+    here = tuple(opening_for(scene)["bonds"])
+    return CITY_NPCS + here if opening_id(scene) == DEFAULT_OPENING else here + CITY_NPCS
+
+
 #: "custom": a person the player names themself (LB34); "korvath" is the old id of
 #: the same choice and stays valid for saved packages.
 CUSTOM_BOND = "custom"
@@ -179,9 +178,7 @@ assert set(CLOCK_SUGGESTIONS) == {hook for hooks in HOOK_SUGGESTIONS.values() fo
 CLOCK_NAME_LIMIT, CLOCK_DETAIL_LIMIT = 60, 240
 #: LB27: the session-end line when clocks tick. Names no one, reveals no hook or
 #: secret; each player sees their own clock move in the Karakter panel.
-CLOCK_OMEN = (
-    "Macera kapanırken Korvath'ın sisinde başka bir şey kıpırdıyor. Geride bıraktığınız bir şey bir adım daha yaklaştı."
-)
+CLOCK_OMEN = "Macera kapanırken uzaktaki sisin içinde başka bir şey kıpırdıyor. Geride bıraktığınız bir şey bir adım daha yaklaştı."
 CLOCK_OMEN_FULL = "Biriniz için bekleme bitti: geçmişi bir sonraki oturumda kapıyı çalacak."
 CLOCK_OPS = ("set", "tick", "intervene", "clear")
 
@@ -584,7 +581,7 @@ class Lobby:
             "session_zero": {
                 "first_line": SESSION_ZERO_LINE,
                 "bond_questions": list(BOND_QUESTIONS),
-                "npcs": [dict(item) for item in BOND_NPCS],
+                "npcs": [dict(item) for item in bond_npcs(self.scene)],
                 "npc_bond_kinds": [{"id": kind, "label": NPC_BOND_LABELS[kind]} for kind in NPC_BOND_KINDS],
                 "relation_ideas": list(BOND_RELATION_IDEAS),
                 "hook_suggestions": {key: list(value) for key, value in HOOK_SUGGESTIONS.items()},
@@ -613,7 +610,7 @@ class Lobby:
             if downtime_open:
                 from downtime import options  # downtime imports lobby; import here, not at top
 
-                result["mine"]["downtime"]["options"] = options()
+                result["mine"]["downtime"]["options"] = options(self.scene)
             result["mine"]["asked_by"] = self.ring(taken | present).get(viewer)
         if viewer == seat_model.HOST and phase == LOBBY:
             result["start_blocker"] = self.blocker(present)

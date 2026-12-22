@@ -10,7 +10,7 @@ from npc_profiles import ATTACK_LINE, SAID, detect_shift, load_profiles, resolve
 from ollama_dm import make_dm
 from player_data import delete_seat
 from player_intent import NPC_TARGETS, VISITORS, resolve, scene_entities, visitor_for
-from rules_room import FOES
+from rules_room import foe_stats
 from voice_output import voice_segments
 
 from game_store import GameStore
@@ -194,7 +194,7 @@ def test_yolcu_masaya_gore_degisir_ama_masada_sabittir():
     assert visitor_for(SCENE) == visitor_for(SCENE._replace(session_id="baska"))
     assert visitor_for(scene_for("secret")) is None
     for visitor in VISITORS:
-        assert visitor.id in FOES and visitor.id in NPC_TARGETS
+        assert foe_stats(SCENE, visitor.id)["temper"] == "flees" and visitor.id in NPC_TARGETS
         card = load_profiles()[visitor.id]
         assert card["look"] and visitor.name in card["name"]
         assert any(alias in card["look"] for alias in visitor.aliases)  # görünüşünden seslenilebilir

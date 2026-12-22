@@ -176,7 +176,7 @@ def test_kullaninca_ogrenir_ve_sahteyse_parasini_geri_alir(table):
 
 def test_birakilan_esya_envanterden_cikar(table):
     table.say("Feneri alıyorum.")
-    assert table.names() == ["Geçidin feneri"]
+    assert table.names() == ["Girişteki fener"]
     table.say("Feneri yere bırakıyorum.")
     assert table.names() == []
 

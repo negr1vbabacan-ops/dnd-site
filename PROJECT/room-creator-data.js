@@ -207,7 +207,7 @@
     "Hayatını ikiye bölen gün neydi?",
     "Kimi kaybettin ya da kimi geride bıraktın?",
     "Kime borçlusun, kim sana borçlu?",
-    "Korvath'a, Veradan'a neden geldin?",
+    "Bu topraklara neden geldin?",
     "En büyük korkun ne, kimse bilmese de?",
     "Seni hâlâ gece uyandıran bir hata var mı?",
     "Bir gün neyi başarırsan huzur bulursun?",

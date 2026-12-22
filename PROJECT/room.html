@@ -17,6 +17,7 @@
   <script defer src="/room-prose.js"></script>
   <script defer src="/room-dice.js"></script>
   <script defer src="/room-survey.js"></script>
+  <script defer src="/room-worlds.js"></script>
   <script defer src="/room-data.js"></script>
   <script defer src="/room.js"></script>
 </head>
@@ -32,25 +33,26 @@
         </div>
       </div>
       <div class="menu-intro">
-        <p class="eyebrow">Dört kişilik masa · <span lang="en">AI DM</span></p>
+        <p class="eyebrow">1–4 kişilik masa · <span lang="en">AI DM</span></p>
         <h2 id="menu-title">Küllerin <em>Mirası</em></h2>
-        <p class="lede">Veyra 1328 yıl önce gökte parçalandı; Veradan bugün çözülüyor. Macera masanı kur ya da bir arkadaşının masasına otur.</p>
+        <p class="lede">Veyra 1328 yıl önce gökte parçalandı; Veradan bugün çözülüyor. Her yeni macera dünyanın başka bir köşesinde açılır.</p>
       </div>
       <p id="menu-feedback" role="status"></p>
       <div class="menu-actions">
         <a class="menu-resume" id="continue-adventure" href="/?play=1" hidden>Kayıtlı maceraya devam et</a>
         <form method="post" action="/?menu=start" id="new-adventure">
-          <label class="seat-choice" for="seat-count">Masa kaç kişilik?</label>
-          <select id="seat-count" name="seats">
-            <option value="2" selected>2 oyunculu (sen + 1 arkadaş)</option>
-            <option value="3">3 oyunculu (sen + 2 arkadaş)</option>
-            <option value="4">4 oyunculu (sen + 3 arkadaş)</option>
-          </select>
+          <fieldset class="seat-choice">
+            <legend>Kaç kişi oynayacaksınız?</legend>
+            <label><input type="radio" name="seats" value="1"><span>Tek</span></label>
+            <label><input type="radio" name="seats" value="2" checked><span>2</span></label>
+            <label><input type="radio" name="seats" value="3"><span>3</span></label>
+            <label><input type="radio" name="seats" value="4"><span>4</span></label>
+          </fieldset>
           <button class="button-primary" type="submit">Yeni macera başlat</button>
         </form>
       </div>
       <section id="saved-tables" aria-labelledby="saved-tables-title" hidden>
-        <h3 id="saved-tables-title">Önceki masaların</h3>
+        <h3 id="saved-tables-title">Kayıtlı dünyaların</h3>
         <ul id="saved-table-list"></ul>
       </section>
       <form id="join-form" method="post" action="/?menu=join">
@@ -69,6 +71,18 @@
       <p class="home-world"><a href="/dunya/index.html">Vaelthar'ı tanı: dünya, bölgeler ve wiki</a></p>
     </section>
 
+    <section id="home-lands" class="home-lands" aria-labelledby="home-lands-title">
+      <h2 id="home-lands-title">Hikâyen bu altı topraktan birinde açılır</h2>
+      <ul>
+        <li><a href="/dunya/bolgeler.html"><img src="/art/scene-hrafnvik.jpg" alt="" loading="lazy"><strong>Skarvheim</strong><span>Sözlerin ve değişimin kuzeyi</span></a></li>
+        <li><a href="/dunya/bolgeler.html"><img src="/art/scene-lethariel.jpg" alt="" loading="lazy"><strong>Caerwen</strong><span>Ormanın içindeki farklı yaşamlar</span></a></li>
+        <li><a href="/dunya/bolgeler.html"><img src="/art/scene-astravel.jpg" alt="" loading="lazy"><strong>Asterion</strong><span>Bilginin güç olduğu yer</span></a></li>
+        <li><a href="/dunya/bolgeler.html"><img src="/art/scene-alley.jpg" alt="" loading="lazy"><strong>Veradan</strong><span>Görkemin ve yükün merkezi</span></a></li>
+        <li><a href="/dunya/bolgeler.html"><img src="/art/scene-marhaal.jpg" alt="" loading="lazy"><strong>Mirzahar</strong><span>Yolların ve karşılaşmaların güneyi</span></a></li>
+        <li><a href="/dunya/bolgeler.html"><img src="/art/scene-hollowspire.jpg" alt="" loading="lazy"><strong>Drael</strong><span>Eski dünyanın ağırlığı</span></a></li>
+      </ul>
+    </section>
+
     <section id="table" hidden>
       <input type="checkbox" id="drawer-toggle" class="drawer-switch" aria-label="Panelleri aç veya kapat">
 
@@ -80,6 +94,11 @@
           <input id="lobby-code" readonly>
           <button type="button" id="lobby-code-copy">Kopyala</button>
         </div>
+        <section id="lobby-opening" class="lobby-opening" aria-labelledby="lobby-opening-title" hidden>
+          <p id="lobby-opening-land" class="eyebrow"></p>
+          <h3 id="lobby-opening-title"></h3>
+          <div id="lobby-opening-text"></div>
+        </section>
         <ul id="lobby-seats" class="lobby-seats" aria-label="Koltuklar"></ul>
         <p id="lobby-count" class="hint"></p>
         <section id="lobby-mine" class="lobby-mine" aria-labelledby="lobby-mine-title">
@@ -302,7 +321,7 @@
               <h3>Neden buradasın?</h3>
               <p class="step-lede">Hook, secret ve bond yalnız sana ve DM'e görünür. Masadakiler yalnız yazıp yazmadığını görür.</p>
               <div class="field" data-field="hook">
-                <label for="creator-hook">Hook · seni bugün Korvath'a getiren şey (tek cümle, somut)</label>
+                <label for="creator-hook">Hook · seni bugün <span id="creator-destination">buraya</span> getiren şey (tek cümle, somut)</label>
                 <textarea id="creator-hook" name="hook" maxlength="240" rows="2"></textarea>
                 <details class="ideas"><summary>Hook fikirleri</summary><div id="lobby-hook-suggestions" class="lobby-suggestions"></div></details>
               </div>
@@ -613,6 +632,7 @@
           <section id="scene" class="scene-copy" aria-labelledby="scene-title">
             <p class="scene-label" id="role"></p>
             <h2 id="scene-title"></h2>
+            <p id="scene-land" class="scene-land" hidden></p>
             <p class="mono" id="hp" hidden></p>
             <p class="mono" id="world-clock" hidden></p>
           </section>
@@ -659,7 +679,7 @@
                 <form id="utterance-form">
                   <label for="utterance-text">DM’ye yaz veya konuş</label>
                   <div class="join-row">
-                    <input id="utterance-text" maxlength="400" autocomplete="off" placeholder="Çan, buradan duyulur mu?" required>
+                    <input id="utterance-text" maxlength="400" autocomplete="off" placeholder="Ne yapıyor ya da söylüyorsun?" required>
                     <button id="speak" type="submit">Gönder</button>
                   </div>
                 </form>
