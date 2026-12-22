@@ -51,6 +51,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fish_voice import FishVoice, load_fish_env
 from gemini_voice import GeminiVoice
 from lobby import Lobby
+from local_fallback import fallback_decision, gives_up
 from local_rooms import ROOM_COOKIE, LocalRooms, RoomDispatch, TableFull
 from memory_store import REFERENCE, EntityRef
 from npc_profiles import allowed_shift, can_shift
@@ -60,7 +61,6 @@ from ollama_dm import (
     PROVIDER_USED_LISTENER,
     InvalidDMResponse,
     ModelUnavailable,
-    ProviderUnavailable,
     make_dm,
 )
 from openings import DEFAULT_OPENING, load_openings, opening_for, opening_id, person_name, public_opening
@@ -407,6 +407,8 @@ def create_app(
     proposals: dict[tuple[str, str], Proposal] = {}
     proposal_lock = Lock()
     turn_lock = Lock()
+    #: Sağlayıcı yüzünden bir kez 503 dönen hamleler; aynı hamle ikinci kez bekletilmez.
+    stalled_turns: set[int] = set()
     voice_lock = AsyncLock()
     voice_cache = {}
     voice_inflight: dict[tuple, Task] = {}
@@ -1835,6 +1837,7 @@ def create_app(
 
                         listening = PROVIDER_RETRY_LISTENER.set(provider_retry)
                         used = PROVIDER_USED_LISTENER.set(provider_used)
+                        asked = monotonic()
                         try:
                             decision = (local_adventure_dm if command.local else decide)(turn)
                         finally:
@@ -1848,41 +1851,44 @@ def create_app(
                     decision = Decision(
                         "DM'nin yanıtı doğrulanamadı. Soruyu yeniden sorabilir veya Yerel hamleler ile devam edebilirsin."
                     )
-                except ProviderUnavailable as error:
+                except ModelUnavailable as error:
                     # Every attempt was discarded as an invalid turn; the player's own
                     # line is stored, so re-sending the same request_key resumes it.
+                    status = getattr(error, "status", None)
+                    attempts = getattr(error, "attempts", 1)
                     LOG.warning(
                         "dm_provider_error: sağlayıcı hatası status=%s attempts=%s scene=%s message=%s",
-                        error.status,
-                        error.attempts,
+                        status,
+                        attempts,
                         scene_id,
                         entry["id"],
                     )
                     if hasattr(request.state, "playtest"):
                         request.state.playtest.update(
-                            provider_error=f"sağlayıcı hatası ({error.status})",
-                            provider_attempts=error.attempts,
+                            provider_error=f"sağlayıcı hatası ({status})",
+                            provider_attempts=attempts,
                             turn="invalid",
                             entry_id=entry["id"],
                         )
-                    detail = (
-                        "Anlatım sağlayıcısı şu an yoğun (geçici hata). Hamlen kayıtlı; "
-                        "birkaç saniye içinde otomatik olarak yeniden denenecek."
-                    )
-                    if roll_note:  # alışveriş gibi motorun bitirdiği iş, DM sussa da oyuncuya söylenir
-                        detail = f"{roll_note} {detail}"
-                    if managed:
-                        detail += " İstersen Yerel hamleler ile devam edebilirsin."
-                    raise HTTPException(
-                        503, detail, headers={"Retry-After": str(PROVIDER_RETRY_AFTER_SECONDS)}
-                    ) from None
-                except ModelUnavailable:
-                    detail = "DM henüz yanıt veremedi. Hamlen bekliyor. Aynı hamleyi yeniden gönderebilirsin."
-                    if roll_note:  # alışveriş gibi motorun bitirdiği iş, DM sussa da oyuncuya söylenir
-                        detail = f"{roll_note} {detail}"
-                    if managed:
-                        detail += " İstersen Yerel hamleler ile devam edebilirsin."
-                    raise HTTPException(503, detail) from None
+                    if gives_up(error, monotonic() - asked, entry["id"] in stalled_turns):
+                        # Ücretsiz sağlayıcıların hepsi sustu: masa durmaz, yerel anlatıcı sürdürür.
+                        stalled_turns.discard(entry["id"])
+                        decision = fallback_decision(turn)
+                        if hasattr(request.state, "playtest"):
+                            request.state.playtest.update(turn="local")
+                    else:
+                        stalled_turns.add(entry["id"])
+                        detail = (
+                            "Anlatım sağlayıcısı şu an yoğun (geçici hata). Hamlen kayıtlı; "
+                            "birkaç saniye içinde otomatik olarak yeniden denenecek."
+                        )
+                        if roll_note:  # alışveriş gibi motorun bitirdiği iş, DM sussa da oyuncuya söylenir
+                            detail = f"{roll_note} {detail}"
+                        if managed:
+                            detail += " İstersen Yerel hamleler ile devam edebilirsin."
+                        raise HTTPException(
+                            503, detail, headers={"Retry-After": str(PROVIDER_RETRY_AFTER_SECONDS)}
+                        ) from None
                 decision = validate_turn(turn, decision)
                 if scene_id == "alley":
                     decision = replace(decision, narration=store.goods.finish(scene, entry["id"], decision.narration))

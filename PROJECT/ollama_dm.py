@@ -198,12 +198,14 @@ class ProviderUnavailable(ModelUnavailable):
 
     Every failed attempt was discarded as an invalid turn: nothing it produced reaches
     the table. ``status`` is the HTTP/stream code, ``attempts`` how many were made.
+    ``lasting`` marks an outage (quota, refused key) that a retry in seconds cannot clear.
     """
 
-    def __init__(self, message="Provider unavailable", *, status=None, attempts=1):
+    def __init__(self, message="Provider unavailable", *, status=None, attempts=1, lasting=False):
         super().__init__(message)
         self.status = status
         self.attempts = attempts
+        self.lasting = lasting
 
 
 # Set by the room for the duration of one DM decision; a transport calls it as
