@@ -29,7 +29,7 @@ def stranded_for(scene) -> dict:
     return load_stranded()[opening_id(scene)]
 
 
-_INSIDE = r"(?:iceri|icerde|ordaki|oradaki|asagidaki)\w*"
+_INSIDE = r"(?:iceri|icerde|ordaki|oradaki|asagidaki|kurtardig|mahsur)\w*"
 _CALL = re.compile(
     r"\b(?:bagir|seslen|sor|soyle|konus|haykir|fisilda)\w*(?:yorum|yoruz|yom|dum|dim|tim)\b|"
     r"\b(?:dayan|duyuyor musun|beni duy\w*|iyi misin|yarali misin|adin ne)\b"
@@ -48,7 +48,14 @@ def calls_stranded(action: str, person: dict, *, addressed: bool, recent=()) -> 
     return any(re.search(rf"\b(?:{person['stems']}|{words(person['name'])})", words(line)) for line in recent[-2:])
 
 
-def stranded_note(person: dict) -> str:
+def stranded_note(person: dict, *, rescued=False) -> str:
+    if rescued:
+        return (
+            f"Oyuncu, az önce kurtardığı kişiyle konuşuyor. Bu cevapta konuşan {person['name']} ({person['look']}); artık "
+            f"yanınızda ve güvende. Konuşması: {person['voice']} Derdi: {person['worry']} Çift tırnak içinde, sorulana "
+            "doğrudan karşılık versin; kendini kurtaranı tanır. Başka kimse onun yerine konuşmasın. target_id=null, "
+            "check_skill=none."
+        )
     return (
         f"Oyuncu mahsur kişiye sesleniyor. Bu cevapta konuşan {person['who']}: {person['look']}. Adı {person['name']}; "
         f"sorulursa söyler. Konuşması: {person['voice']} Bildiği: {person['knows']} Derdi: {person['worry']} "
@@ -78,7 +85,7 @@ def rescue_step(action: str, story, person: dict, *, body=True, recent=()) -> st
     if story is None or story.ending:
         return None
     phrase = words(action)
-    known = rf"\b(?:{person['stems']}|{words(person['name'])})\w*"
+    known = rf"\b(?:mahsur|{person['stems']}|{words(person['name'])})\w*"
     reaching = re.search(rf"{known}|\b(?:adam|kadin|kiz|onu|kisi)\w*", phrase)
     again = _AGAIN.search(phrase) and any(
         re.search(known, line) and _RESCUE.search(line) for line in map(words, recent)

@@ -554,7 +554,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         trapped = (
             not private
             and turn.adventure is not None
-            and not turn.adventure.ending
+            and turn.adventure.ending in {"", "rescued"}
             and not turn.combat
             and calls_stranded(
                 turn.action,
@@ -566,7 +566,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         if trapped:
             unnamed = False
             context.pop("unnamed_addressee_scope", None)
-            context["mahsur_kisi"] = stranded_note(person)
+            context["mahsur_kisi"] = stranded_note(person, rescued=turn.adventure.ending == "rescued")
         elif not private and turn.adventure is not None and not turn.adventure.ending:
             context["mahsur_kisi_gorunusu"] = f"{person['who']}: {person['look']}. Adı oyuncuya söylenmediyse anılmaz."
         seen = []
@@ -686,7 +686,10 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 context["world_scope"] = (
                     "Macera kapandı. Oyuncuyu geri çağırma veya yeni görev dayatma. "
                     "Yalnız yetkili hafızadaki haberlerden konuş. Haber geldiyse taşıyanı söyle; "
-                    "söylentiyi olgu yapma ve haberi kimin öğrendiğini uydurma."
+                    "söylentiyi olgu yapma ve haberi kimin öğrendiğini uydurma. "
+                    f"Az önce olan ve sahnedeki herkesin bildiği: {turn.adventure.ending_text} Olanları soran oyuncuya "
+                    "önce bundan söz edilir. Sahne sürüyor: oyuncunun her hamlesi yapılır, görünen karşılığını anlat. "
+                    "adventure_move=none."
                 )
                 if intent.kind == "npc_speech" and re.search(
                     r"\b(?:haber\w*|duydun\w*|duymus\w*)\b", words(turn.action)
@@ -787,6 +790,13 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "ve tarzı kullan. Kişiler konuşabilir. Sayı, zar, tur veya kural sözü yazma. Oyuncuya ne yapacağını sorma. "
                 "allow_attack=false, adventure_move=none, check_skill=none."
             )
+            if turn.adventure is not None and turn.adventure.ending and not turn.combat:
+                freed = f"{person['who']} ({person['look']}) " if turn.adventure.ending == "rescued" else ""
+                context["action_scope"] += (
+                    " Bu hamle maceranın sonu, sahnenin en büyük anı: acele geçme, üç dört cümlede yaşat. "
+                    + (f"{freed}artık yanınızda; nefesi, hâli ve oyuncuya ilk kısa sözü duyulsun. " if freed else "")
+                    + "Orada olan bir kişinin tepkisi de görülsün. Yeni görev verme."
+                )
         elif turn.combat:
             context["combat_scope"] = (
                 "Etkin inisiyatif var. Serbest metin eylemi tarif eder; savaş paneli veya yetkili kontrol sonucu "

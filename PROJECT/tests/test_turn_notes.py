@@ -301,3 +301,47 @@ def test_a_pull_is_not_counted_as_tying_a_rope():
     assert decision.adventure_move == ("extract", "risky", False)
     decision, _ = play("İpi demire bağlıyorum.", reply, adventure=StoryState(open_route=True))
     assert decision.adventure_move == ("secure", "risky", False)
+
+
+def test_the_rescue_is_told_and_the_table_goes_on(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(__import__("pathlib").Path(__file__).resolve().parents[2] / "tools"))
+    monkeypatch.setenv("VAELTHAR_OPENING", "karanlik-gecit")
+    import live_play
+
+    import room_app
+
+    real = room_app.GameStore if hasattr(room_app, "GameStore") else GameStore
+    monkeypatch.setattr("game_store.GameStore", lambda path: real(path, roll_d20=lambda: 18))
+    seen = []
+
+    def chat(payload):
+        context = json.loads(payload["messages"][1]["content"])
+        seen.append(context)
+        line = {
+            0: "Halat avucunu yakarak kayıyor.",
+            1: "Taşlar yana devriliyor; önünde dar bir çıkıntı beliriyor.",
+            2: "Genç kadının bileği avucuna oturuyor.",
+            3: 'Genç kadın taşa yığılıp öksürüyor. "Geldiniz... Gerçekten geldiniz." Darius heybesini sudan kapıyor.',
+            4: "Omzunun altına girdiğin kadın dişlerini sıkıp doğruluyor.",
+        }.get(len(seen) - 1, "Demir halka taşa vuruyor.")
+        reply = {"narration": line, "intent": "action", "target_id": None, "allow_attack": False}
+        return {"message": {"content": json.dumps(reply, ensure_ascii=False)}}
+
+    out = []
+    table = live_play.Table(tmp_path / "oyun", chat, "x", out=out.append, sleep=lambda _: None)
+    table.start()
+    script = ["Yolcuyu kolundan yakalayıp çekiyorum!", "Yolcuyu yukarı çekiyorum!", "Kadını ateşin yanına götürüyorum."]
+    live_play.play_script(table, [*script, "Haydut'a saldırıyorum."])
+    ended = [context for context in seen if "maceranın sonu" in context.get("action_scope", "")]
+    assert len(ended) == 1 and any("Gerçekten geldiniz" in line for line in out), out
+    assert not any("HATA" in line for line in out), out
+    assert any("Savaş başladı" in line for line in out), out
+
+
+def test_the_rescued_person_can_be_talked_to():
+    decision, seen = play(
+        "Kurtardığım kişiye soruyorum: İyi misin?",
+        'Edda heybesini göğsüne bastırıyor. "Bileğim sızlıyor ama ilaç kuru."',
+        adventure=StoryState(open_route=True, ending="rescued", ending_text="Yolcu güvende."),
+    )
+    assert "ilaç kuru" in decision.narration and "güvende" in seen[0]["mahsur_kisi"]

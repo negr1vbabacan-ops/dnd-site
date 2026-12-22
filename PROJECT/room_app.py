@@ -1760,8 +1760,6 @@ def create_app(
                         v4_public_context=v4_public_context(store, scene),
                         table_safety=lobby.safety(),
                     )
-                    if turn.adventure and turn.adventure.ending and turn.intent.kind not in {"npc_speech", "question"}:
-                        raise HTTPException(409, "Macera sona erdi. Sonrasını NPC'lerle konuşabilirsin.")
                     intent = turn.intent
                     alternates = (resolve(option, turn.entities()) for option in command.alternatives)
                     unclear_attack = (
@@ -2078,7 +2076,7 @@ def create_app(
         if foe is None:
             return None, False
         story, _ = store.adventure.snapshot(scene)
-        if story is None or story.ending or not store.combat_status(scene, player).get(foe):
+        if story is None or not store.combat_status(scene, player).get(foe):
             return None, False
         if foe == now["foe"] == DEFAULT_TARGET:
             return None, False  # haydutla savaş bu sahnede bitti
@@ -2304,7 +2302,7 @@ def create_app(
         if scene_id != "alley" or not narrate_rolls or decide in (None, local_dm, local_adventure_dm):
             return
         story, _ = store.adventure.snapshot(scene)
-        if story is None or story.ending or not told:
+        if story is None or not told:
             return
         standing = foe and f"{foe} yere düştü" not in told
         said = f"{foe} ile dövüşteki hamlemin sonucu." if standing else "Hamlemin sonucu."

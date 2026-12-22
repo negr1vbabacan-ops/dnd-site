@@ -251,8 +251,6 @@ class Goods:
         alive = self.store.combat_status(scene, player).get(SELLER, 1) > 0
         if intent.kind == "out_of_character" or self.store.rules.fight_running(scene):
             return Turn()
-        if story and story.ending and intent.kind != "npc_speech":
-            return Turn()
         with self.store._transaction(write=True) as db:
             done = self._event(db, scene, message_id)
             if done is None:

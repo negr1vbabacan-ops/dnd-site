@@ -488,7 +488,7 @@ class RulesRoom:
                 story = self.store.adventure._row(db, scene)
                 # The bandit is fought once; a person who stood down or fled can be attacked again.
                 spent = old and (not old["ended"] or foe == foe_id(old) == DEFAULT_TARGET)
-                if spent or story and json.loads(story["state"])["ending"] or not self._enemy(db, scene, foe)["hp"]:
+                if spent or not self._enemy(db, scene, foe)["hp"]:
                     raise ValueError("Burada yeni karşılaşma açılamıyor.")
                 if db.execute(
                     """
