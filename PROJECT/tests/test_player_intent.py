@@ -194,7 +194,6 @@ class PlayerIntentTests(unittest.TestCase):
 
     def test_named_interlocutor_cannot_be_replaced_in_prose(self):
         from dm_turn import TurnContext
-        from ollama_dm import ModelUnavailable
 
         from game_store import Scene
 
@@ -221,5 +220,6 @@ class PlayerIntentTests(unittest.TestCase):
             None,
             (),
         )
-        with self.assertRaises(ModelUnavailable):
-            decide(turn)
+        decision = decide(turn)
+        self.assertTrue(decision.fallback and decision.narration.startswith("Selin "))
+        self.assertNotIn("kilerde", decision.narration)

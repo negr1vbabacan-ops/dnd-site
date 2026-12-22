@@ -312,7 +312,8 @@
     },
     "enemy": {
       "name": "Kaçakçı",
-      "accusative": "Kaçakçı'yı"
+      "accusative": "Kaçakçı'yı",
+      "title": "Demir Kont Skarnulf"
     },
     "guard": "guard_ingrun",
     "companion": "companion_halvard",
@@ -346,7 +347,9 @@
           "hedef",
           "haydut",
           "haydud",
-          "silahlı kaçakçı"
+          "silahlı kaçakçı",
+          "Demir Kont Skarnulf",
+          "Skarnulf"
         ],
         "location": "kırık iskele",
         "state": "silahlı, kızağının önünü tutuyor"
@@ -669,7 +672,8 @@
     },
     "enemy": {
       "name": "Kaçak avcı",
-      "accusative": "Kaçak avcıyı"
+      "accusative": "Kaçak avcıyı",
+      "title": "Sessiz Brennoch"
     },
     "guard": "guard_rhoswen",
     "companion": "companion_cadoch",
@@ -704,7 +708,9 @@
           "hedef",
           "haydut",
           "haydud",
-          "avcı"
+          "avcı",
+          "Sessiz Brennoch",
+          "Brennoch"
         ],
         "location": "yan oyuk",
         "state": "silahlı, oyuğun ağzını tutuyor"
@@ -1026,7 +1032,8 @@
     },
     "enemy": {
       "name": "Hırsız",
-      "accusative": "Hırsız'ı"
+      "accusative": "Hırsız'ı",
+      "title": "Gece Elçisi Lysandra"
     },
     "guard": "guard_kallis",
     "companion": "companion_melara",
@@ -1061,7 +1068,9 @@
           "hedef",
           "haydut",
           "haydud",
-          "silahlı hırsız"
+          "silahlı hırsız",
+          "Gece Elçisi Lysandra",
+          "Lysandra"
         ],
         "location": "dolapların arası",
         "state": "silahlı, dolapların önünü tutuyor"
@@ -1384,7 +1393,8 @@
     },
     "enemy": {
       "name": "Korsan",
-      "accusative": "Korsan'ı"
+      "accusative": "Korsan'ı",
+      "title": "Kadife Amiral Sahruun"
     },
     "guard": "guard_nesvar",
     "companion": "companion_orlim",
@@ -1418,7 +1428,9 @@
           "hedef",
           "haydut",
           "haydud",
-          "silahlı korsan"
+          "silahlı korsan",
+          "Kadife Amiral Sahruun",
+          "Sahruun"
         ],
         "location": "kıç güverte",
         "state": "silahlı, sandığının önünü tutuyor"
@@ -1742,7 +1754,8 @@
     },
     "enemy": {
       "name": "Yağmacı",
-      "accusative": "Yağmacı'yı"
+      "accusative": "Yağmacı'yı",
+      "title": "General Kelbrek"
     },
     "guard": "guard_ysald",
     "companion": "companion_morrick",
@@ -1777,7 +1790,9 @@
           "hedef",
           "haydut",
           "haydud",
-          "silahlı yağmacı"
+          "silahlı yağmacı",
+          "General Kelbrek",
+          "Kelbrek"
         ],
         "location": "çökmüş merdivenin altı",
         "state": "silahlı, molozun önünü tutuyor"

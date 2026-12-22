@@ -61,23 +61,48 @@ def extra_note(name):
     )
 
 
-def candor_note(card, change):
-    """Kişi derdini saklıyor mu, açıyor mu? Kararı model değil, oyuncuyla geçmişi verir."""
-    if change in OPEN_MOODS:
-        return "Derdi açılırsa artık saklamaz; kendi sözüyle, kısaca doğruyu söyler. "
-    return (
-        f"Derdini bu oyuncudan saklar: konusu açılırsa doğruyu değil şunu söyler: '{card['cover']}' "
-        f"O sırada açıklamasız tek küçük hareket görülebilir: {card['tell']}. Yalan olduğunu anlatıcı belirtmez. "
+def _heard(text, lines):
+    """Kısa kart cümlesi son satırlardan birinde büyük ölçüde geçti mi? Çekim ekleri sayılmaz."""
+    stems = {word[:5] for word in words(text).split() if len(word) > 3}
+    return bool(stems) and any(
+        len(stems & {word[:5] for word in words(line).split()}) >= max(2, 0.6 * len(stems)) for line in lines
     )
 
 
-def speaker_note(name, card, *, with_habit=True, mood=None):
+def candor_note(card, change, heard=()):
+    """Kişi derdini saklıyor mu, açıyor mu? Kararı model değil, oyuncuyla geçmişi verir.
+
+    ``heard``: DM'in önceki satırları. Yalan ve iz bir kez duyulunca nota yeniden yazılmaz; model onları
+    her cevapta aynen yineliyordu."""
+    if change in OPEN_MOODS:
+        return "Derdi açılırsa artık saklamaz; kendi sözüyle, kısaca doğruyu söyler. "
+    note = (
+        "Derdini bu oyuncudan saklar ve bu konudaki sözünü zaten söyledi: aynı cümleyi yineleme, sorulana cevap ver. "
+        if _heard(card["cover"], heard)
+        else f"Derdini bu oyuncudan saklar: yalnız oyuncu o konuyu sorarsa doğruyu değil şunu söyler: '{card['cover']}' "
+        "Başka soruda bunu anmaz. "
+    )
+    if not _heard(card["tell"], heard):
+        note += f"O konu açılınca açıklamasız tek küçük hareket görülebilir: {card['tell']}. "
+    return note + "Yalan olduğunu anlatıcı belirtmez. "
+
+
+#: "Adın ne", "sen kimsin": cevapta ad geçmeli.
+NAME_QUESTION = re.compile(r"\b(?:ad(?:in|iniz) (?:ne|nedir)|ismin(?:iz)? (?:ne|nedir)|kimsin(?:iz)?|sana ne d\w+)\b")
+
+
+def name_note(title):
+    """Adı sorulan kişi için not; ad kayıttan gelir, model çevirmez ya da uydurmaz."""
+    return f" Oyuncu adını soruyor: önce adını tırnak içinde, aynen şöyle söyler: {title}."
+
+
+def speaker_note(name, card, *, with_habit=True, mood=None, heard=()):
     """Muhatabın kartından bu cevap için kısa oyunculuk notu; model uzun kartı değil bunu izliyor."""
     habit = f"Sözlü huy: {card['habit']}" if with_habit else "Sözlü huyunu bu cevapta kullanma, az önce duyuldu."
     bearing = f"Tavrı: {mood['manner']} Tavır ritmini bozmaz. " if mood else ""
     return (
         f"Bu cevapta {name} konuşuyor; tırnak içinde en az bir kısa sözü olsun, yalnız jest yetmez. Ritim: {card['rhythm']} {habit} "
-        f"{bearing}{candor_note(card, (mood or {}).get('change'))}"
+        f"{bearing}{candor_note(card, (mood or {}).get('change'), heard)}"
         f"Bilgi sınırı: {'; '.join(card['knows'])}. Bilmediği konu sorulursa açıklama yapmaz, bilmediğini kendi "
         f"üslubuyla söyler; sebep, mekanizma veya çözüm uydurmaz. Konu buna değerse kendi kesin inancı olarak "
         f"söylediği yanlış: {card['misbelief']} Bu notun cümlelerini aynen kullanma."
