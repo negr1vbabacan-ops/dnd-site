@@ -103,7 +103,8 @@
     "tier": "tanidik",
     "voice_preset": "human",
     "voice_provider": "gemini",
-    "voice_name": "Sadachbia",
+    "gender": "male",
+    "voice_name": "Puck",
     "delivery": {
       "rate": 7,
       "pitch": 3,

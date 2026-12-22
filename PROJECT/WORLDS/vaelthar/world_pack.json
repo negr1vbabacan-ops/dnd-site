@@ -1238,11 +1238,11 @@
  "secret_terms": 15,
  "sources": {
   "CANON.md": "87c86d68598f",
-  "NPC_PROFILES.json": "ce97f8f6a4f4",
+  "NPC_PROFILES.json": "46969baa51f8",
   "PUBLIC_LORE.md": "572d1c31c257",
   "v4_world_lore.py": "3583e6fb3309"
  },
  "world": "vaelthar",
- "world_version": "1328KS-a71889d50868",
+ "world_version": "1328KS-38f98c2d25e8",
  "year": 1328
 }
