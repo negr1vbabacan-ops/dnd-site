@@ -5,11 +5,12 @@ import re
 from collections import Counter
 from contextvars import ContextVar
 from dataclasses import asdict, replace
+from functools import cache
 from pathlib import Path
 from urllib.error import URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
-from adventure import CONFIRM_ACTION, MOVES
+from adventure import CONFIRMABLE, MOVES
 from character_memory import DM_SCOPE as CHARACTER_MEMORY_SCOPE
 from roll_intent import DIFFICULTY
 from srd52 import SKILLS
@@ -49,6 +50,7 @@ import dm_style
 from dm_turn import Decision, TurnContext, local_dm, unknown_memory
 from eval_adapter import check_injection, check_player_text
 from npc_profiles import NPC_SCOPE, SHIFT_SCOPE, SHIFTS, extra_note, speaker_note
+from openings import DEFAULT_OPENING, ENEMY_ID, load_openings, opening_for, opening_id, person_name
 from player_intent import (
     INTENTS,
     declared_echoes,
@@ -238,32 +240,31 @@ def world_facts(text: str, limit: int = 3) -> list[dict]:
     return facts[:limit]
 
 
-#: Sahnenin world pack'teki yeri. DM "neredeyim" sorusunu buradan cevaplar.
-SCENE_PLACE = {"alley": "loc_karanlik_gecit"}
 PLACE_QUESTION = re.compile(
     r"\b(?:nere\w*|bura\w*|bolge\w*|cevre\w*|(?:hangi|bu|su an\w*)\s+(?:sehir\w*|sehr\w*|kent\w*|kasaba\w*|koy\w*|"
     r"yer\w*|diyar\w*|ulke\w*)|karakterim\w*(?:\s+\w+){0,6}\s+(?:bil\w*|tani\w*|hatirl\w*))\b"
 )
 
 
-def place_facts(scene_id: str) -> list[dict]:
-    """Sahnenin kendi yeri, bölgesi ve kaydında adı geçen yerler (yalnız public)."""
+def place_facts(scene) -> list[dict]:
+    """Masanın açıldığı yer, bölgesi ve kaydında adı geçen yerler (yalnız public)."""
+    if getattr(scene, "scene_id", scene) != "alley":
+        return []
+    opening = opening_for(scene)
+    here = {"ad": opening["title"], "bolge": opening["region"], "ozet": opening["summary"]}
     world_facts("")  # paketi yükler
     pack = _WORLD.get("pack")
     entries = (pack or {}).get("entries", ())
-    here = next((e for e in entries if e["id"] == SCENE_PLACE.get(scene_id) and e["reveal"] == "public"), None)
-    if here is None:
-        return []
-    said = f" {words(here['summary'])} "
+    said = f" {words(here['ozet'])} "
     near = [
         e
         for e in entries
-        if e is not here
+        if words(e["name"]) != words(here["ad"])
         and e["reveal"] == "public"
         and e["kind"] in {"place", "region"}
-        and (e["name"] == here["region"] or re.search(rf"\b{re.escape(words(e['name']))}\b", said))
+        and (e["name"] == here["bolge"] or re.search(rf"\b{re.escape(words(e['name']))}\b", said))
     ]
-    return [{"ad": e["name"], "bolge": e["region"], "ozet": e["summary"][:260]} for e in (here, *near[:2])]
+    return [here, *({"ad": e["name"], "bolge": e["region"], "ozet": e["summary"][:260]} for e in near[:2])]
 
 
 RECAP = re.compile(
@@ -280,9 +281,63 @@ def recap_lines(turn, intent, limit: int = 3) -> list[str]:
     return [line for who, line in turn.recent_dialogue if who == "dm" and words(line) not in asked_back][-limit:]
 
 
+#: Kural metnindeki örnekler Karanlık Geçit'in kişileriyle yazıldı. Başka köşede açılan masada
+#: o adlar DM'in ağzına düşmesin diye örnekler masanın kendi kişilerine çevrilir.
+_EXAMPLES = (
+    (
+        "Selma kısa ve emir kipinde; Darius sıcak, kendi sözünü düzelterek; haydut hesap diliyle.",
+        "ritmi kartındaki rhythm satırıdır.",
+    ),
+    ("çenesini sıkıp kapağa yaslanır", "çenesini sıkıp duvara yaslanır"),
+    ("Yağmurun taşı döven sesi", "Rüzgârın uğultusu"),
+    ("Selma'nın yüzündeki", "karşısındakinin yüzündeki"),
+    ("Darius'a oyun içi sorudur", "bir NPC'ye oyun içi sorudur"),
+)
+
+
+def localized(text: str, opening: str) -> str:
+    """DM kurallarındaki örnek adları masanın açılışına uyarlar; Karanlık Geçit'te metin aynen kalır."""
+    if opening == DEFAULT_OPENING:
+        return text
+    record = load_openings()[opening]
+    for old, new in _EXAMPLES:
+        text = text.replace(old, new)
+    guard, companion = (person_name(record, record[role]) for role in ("guard", "companion"))
+    return text.replace("Selma", guard).replace("Darius", companion)
+
+
+@cache
+def adventure_note(opening: str) -> str:
+    """DM'in sahne notu: yer, kişiler, ipuçları ve bütün açılışlarda aynı olan karar kuralları."""
+    base = (Path(__file__).parent / "WORLDS" / "vaelthar" / "KARANLIK_GECIT.md").read_text(encoding="utf-8")
+    if opening == DEFAULT_OPENING:
+        return base
+    record = load_openings()[opening]
+    note = record["dm_note"]
+    rules = base[base.index("## Yapılandırılmış karar") :]
+    for old, new in (
+        ("Yolcuya doğru", "Mahsur kişiye doğru"),
+        ("Selma'ya soru", "bir NPC'ye soru"),
+        ("yolcuyu geçitten güvenli yere", "mahsur kişiyi güvenli yere"),
+    ):
+        rules = rules.replace(old, new)
+    people = "\n".join(f"- {line}" for line in note["people"])
+    return (
+        f"# {record['title']} · 20–30 dakikalık mini macera\n\n## Açılış ve ortam\n\n{note['setting']}\n\n"
+        f"## Kişiler\n\n{people}\n\n## İpuçları ve tempo\n\n{note['clues']} Çağrıyı duyanların neye ihtiyaç "
+        "olduğunu kendiliğinden bildiğini varsayma. Tek ipucu kaçarsa macera durmasın. Kapanışta kimin güvene "
+        f"kavuştuğu ve kimin geride kaldığı duyulsun.\n\n{rules}"
+    )
+
+
+def speakers_in(text: str, scene, entities) -> set[str]:
+    """Anlatıda tırnak içinde konuşan sahne kişilerinin kimlikleri."""
+    ids = {entity.card or entity.id: entity.id for entity in entities}
+    return {ids.get(actor, actor) for actor, *_ in voice_segments(text, scene) if actor != "dm"}
+
+
 def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
     scene_note = (Path(__file__).parent / "WORLDS" / "vaelthar" / "MAĞARA_DEVRI.md").read_text(encoding="utf-8")
-    adventure_note = (Path(__file__).parent / "WORLDS" / "vaelthar" / "KARANLIK_GECIT.md").read_text(encoding="utf-8")
 
     def decide(turn: TurnContext) -> Decision:
         try:
@@ -343,7 +398,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             "player_action": turn.action,
             "intent": intent.kind,
             "target_id": intent.target_id,
-            "entities": [asdict(entity) for entity in entities],
+            "entities": [{key: value for key, value in asdict(entity).items() if key != "card"} for entity in entities],
             "recent_in_scene_dialogue": turn.recent_dialogue,
             "current_player": turn.player,
             "conversation_scope": (
@@ -381,7 +436,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "ona özel ad verme, görünüşünü birkaç sözcükle an. Cevap çift tırnak içinde tek kısa, düz cümle olsun; "
                 "sır, görev veya kesin tanıklık uydurmasın, bilmiyorsa bilmediğini söylesin. target_id=null."
             )
-        place = place_facts(turn.scene.scene_id) if PLACE_QUESTION.search(words(turn.action)) else []
+        place = place_facts(turn.scene) if PLACE_QUESTION.search(words(turn.action)) else []
         if place:
             context["bulunulan_yer"] = place
             context["yer_kapsami"] = (
@@ -520,10 +575,10 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "mekaniği kesinleştirir. Yaratıcı hamlede yarar ve bedeli söyle, sonucu ilan etme."
             )
             foe = next((e.name for e in entities if e.id == getattr(turn, "foe", None)), None)
-            if foe and turn.foe != "opponent_bandit":
+            if foe and turn.foe != ENEMY_ID:
                 context["combat_scope"] += (
                     f" Karşı taraf {foe}: bu dövüşü istemiyor, yalnız kendini korur, öldürmeye çalışmaz. "
-                    "Haydut bu dövüşün dışında; onu saldırtma."
+                    f"{opening_for(turn.scene)['enemy']['name']} bu dövüşün dışında; onu saldırtma."
                 )
         roll = getattr(turn, "roll_request", None)
         if roll is not None and roll.key and not getattr(turn, "pending_check", None):
@@ -592,7 +647,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         # because the model followed the JSON context far more closely than the rules.
         context["style_scope"] = (
             "Anlatım sen-odaklı ve atmosferik olsun; önce sahne, sonra tepki. "
-            "Üçüncü şahıs eylem özeti ('Selma bunu yaptı, Selma şunu yaptı') yasak. "
+            "Üçüncü şahıs eylem özeti ('o bunu yaptı, o şunu yaptı') yasak. "
             "Oyuncunun veya NPC'nin önceki eylem cümlesini birebir tekrar etme. "
             "Tek anlatımda aynı cümleyi iki kez kurma; kısa ve oynanabilir kal. "
             "Gerçek bir D&D masası gibi anlat: menü, seçenek listesi, 'şu tuşa bas' ya da oyun arayüzü dili yok; "
@@ -621,7 +676,12 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             "yaz ve anlatıcı sesiyle somut bilgi ver; oyuncuya ne demek istediğini geri sorma. "
             "Masa dışında yeni NPC sözü veya olay uydurma. Aşağıdaki rol yapma kuralları oyun içi yanıtlar içindir.\n"
         )
-        note = PRIVATE_NOTE if private else (adventure_note if turn.adventure is not None else scene_note)
+        note = (
+            PRIVATE_NOTE
+            if private
+            else (adventure_note(opening_id(turn.scene)) if turn.adventure is not None else scene_note)
+        )
+        rules = localized(address_first + RULES + CHECK_RULE + INJECTION_RULE, opening_id(turn.scene))
         answer = chat(
             {
                 "model": model,
@@ -629,7 +689,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "format": "json",
                 "options": {"num_predict": 250},
                 "messages": [
-                    {"role": "system", "content": address_first + RULES + CHECK_RULE + INJECTION_RULE + "\n" + note},
+                    {"role": "system", "content": rules + "\n" + note},
                     {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
                 ],
             }
@@ -711,7 +771,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             if inactive:
                 if output.get("target_id") in inactive:
                     raise ValueError("inactive or closed NPC targeted")
-                spoken_actors = {actor for actor, *_ in voice_segments(text, turn.scene.scene_id) if actor != "dm"}
+                spoken_actors = speakers_in(text, turn.scene, entities)
                 if spoken_actors & inactive:
                     raise ValueError("inactive or closed NPC spoke")
             if intent.attack or intent.kind == "npc_speech":
@@ -720,7 +780,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                     raise ValueError("narration did not keep the confirmed interaction target")
                 if turn.memories and intent.kind == "npc_speech":
                     # An attributed speaker can mention another NPC inside their own words.
-                    speakers = {actor for actor, *_ in voice_segments(text, turn.scene.scene_id) if actor != "dm"}
+                    speakers = speakers_in(text, turn.scene, entities)
                     named_outside_quotes = {entity.id for entity in entity_mentions(QUOTE.sub(" ", text), people)}
                     if speakers - {intent.target_id} or named_outside_quotes != {intent.target_id}:
                         raise ValueError("memory-bearing dialogue must stay with the addressed NPC")
@@ -804,9 +864,9 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             if risk in {"safe", "risky"}:
                 if intent.kind == model_intent == "action" and step in MOVES and committed(turn):
                     move = (step, risk, False)
-                elif intent.kind == "open" and step in CONFIRM_ACTION:
+                elif intent.kind == "open" and step in CONFIRMABLE:
                     move = (step, risk, True)
-                    text = CONFIRM_ACTION[step]
+                    text = opening_for(turn.scene)["confirm"][step]
         check = None
         wanted = output.get("check_skill")
         if wanted in CHECK_KEYS and dm_style.implausible_check(turn.action, wanted):

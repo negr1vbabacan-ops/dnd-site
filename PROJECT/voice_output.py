@@ -7,6 +7,7 @@ import struct
 import sys
 import wave
 from array import array
+from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -221,9 +222,11 @@ def voice_presets():
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def voice_segments(text: str, scene_id: str, *, directed=False):
+def voice_segments(text: str, scene, *, directed=False):
+    """Kimin ne söylediği. ``scene``: ``Scene`` ya da sahne adı; konuşmacı, kişi kartının kimliğidir."""
     profiles = load_profiles()
-    cast = tuple(entity for entity in scene_entities(scene_id, False) if entity.id in profiles)
+    people = (replace(entity, id=entity.card or entity.id) for entity in scene_entities(scene, False))
+    cast = tuple(entity for entity in people if entity.id in profiles)
     segments = []
     start = 0
     for quote in QUOTE.finditer(text):
@@ -235,7 +238,7 @@ def voice_segments(text: str, scene_id: str, *, directed=False):
         if narration.strip():
             segments.append((NARRATOR, narration.strip()))
         actor = mentions[0].id if len(mentions) == 1 else NARRATOR
-        if not mentions and scene_id == "alley":
+        if not mentions and getattr(scene, "scene_id", scene) == "alley":
             species = set(SPECIES.findall(cue))
             if len(species) == 1:
                 actor = {"insan": "human"}.get(next(iter(species)), next(iter(species)))
@@ -282,12 +285,12 @@ def _ssml(segments, voice_name):
     )
 
 
-def split_voice_chunks(text: str, scene_id: str, *, directed: bool = True) -> list[tuple[str, tuple]]:
+def split_voice_chunks(text: str, scene, *, directed: bool = True) -> list[tuple[str, tuple]]:
     """Resolve speaker/mood on complete narration first, then split into chunks."""
     cleaned = text.strip()
     if not cleaned:
         return []
-    segments = voice_segments(cleaned, scene_id, directed=directed)
+    segments = voice_segments(cleaned, scene, directed=directed)
     if not segments:
         return [(cleaned, ((NARRATOR, cleaned),))]
     expanded = []

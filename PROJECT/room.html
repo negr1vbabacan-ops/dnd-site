@@ -17,6 +17,7 @@
   <script defer src="/room-prose.js"></script>
   <script defer src="/room-dice.js"></script>
   <script defer src="/room-survey.js"></script>
+  <script defer src="/room-worlds.js"></script>
   <script defer src="/room-data.js"></script>
   <script defer src="/room.js"></script>
 </head>
@@ -32,9 +33,9 @@
         </div>
       </div>
       <div class="menu-intro">
-        <p class="eyebrow">Dört kişilik masa · <span lang="en">AI DM</span></p>
+        <p class="eyebrow">1–4 kişilik masa · <span lang="en">AI DM</span></p>
         <h2 id="menu-title">Küllerin <em>Mirası</em></h2>
-        <p class="lede">Veyra 1328 yıl önce gökte parçalandı; Veradan bugün çözülüyor. Macera masanı kur ya da bir arkadaşının masasına otur.</p>
+        <p class="lede">Veyra 1328 yıl önce gökte parçalandı; Veradan bugün çözülüyor. Her yeni macera dünyanın başka bir köşesinde açılır.</p>
       </div>
       <p id="menu-feedback" role="status"></p>
       <div class="menu-actions">
@@ -42,6 +43,7 @@
         <form method="post" action="/?menu=start" id="new-adventure">
           <label class="seat-choice" for="seat-count">Masa kaç kişilik?</label>
           <select id="seat-count" name="seats">
+            <option value="1">Tek kişilik (arkadaşın sonradan katılabilir)</option>
             <option value="2" selected>2 oyunculu (sen + 1 arkadaş)</option>
             <option value="3">3 oyunculu (sen + 2 arkadaş)</option>
             <option value="4">4 oyunculu (sen + 3 arkadaş)</option>
@@ -50,7 +52,7 @@
         </form>
       </div>
       <section id="saved-tables" aria-labelledby="saved-tables-title" hidden>
-        <h3 id="saved-tables-title">Önceki masaların</h3>
+        <h3 id="saved-tables-title">Kayıtlı dünyaların</h3>
         <ul id="saved-table-list"></ul>
       </section>
       <form id="join-form" method="post" action="/?menu=join">
@@ -79,6 +81,11 @@
           <input id="lobby-code" readonly>
           <button type="button" id="lobby-code-copy">Kopyala</button>
         </div>
+        <section id="lobby-opening" class="lobby-opening" aria-labelledby="lobby-opening-title" hidden>
+          <p id="lobby-opening-land" class="eyebrow"></p>
+          <h3 id="lobby-opening-title"></h3>
+          <div id="lobby-opening-text"></div>
+        </section>
         <ul id="lobby-seats" class="lobby-seats" aria-label="Koltuklar"></ul>
         <p id="lobby-count" class="hint"></p>
         <section id="lobby-mine" class="lobby-mine" aria-labelledby="lobby-mine-title">
@@ -301,7 +308,7 @@
               <h3>Neden buradasın?</h3>
               <p class="step-lede">Hook, secret ve bond yalnız sana ve DM'e görünür. Masadakiler yalnız yazıp yazmadığını görür.</p>
               <div class="field" data-field="hook">
-                <label for="creator-hook">Hook · seni bugün Korvath'a getiren şey (tek cümle, somut)</label>
+                <label for="creator-hook">Hook · seni bugün <span id="creator-destination">buraya</span> getiren şey (tek cümle, somut)</label>
                 <textarea id="creator-hook" name="hook" maxlength="240" rows="2"></textarea>
                 <details class="ideas"><summary>Hook fikirleri</summary><div id="lobby-hook-suggestions" class="lobby-suggestions"></div></details>
               </div>
@@ -612,6 +619,7 @@
           <section id="scene" class="scene-copy" aria-labelledby="scene-title">
             <p class="scene-label" id="role"></p>
             <h2 id="scene-title"></h2>
+            <p id="scene-land" class="scene-land" hidden></p>
             <p class="mono" id="hp" hidden></p>
             <p class="mono" id="world-clock" hidden></p>
           </section>
@@ -645,7 +653,7 @@
                 <form id="utterance-form">
                   <label for="utterance-text">DM’ye yaz veya konuş</label>
                   <div class="join-row">
-                    <input id="utterance-text" maxlength="400" autocomplete="off" placeholder="Çan, buradan duyulur mu?" required>
+                    <input id="utterance-text" maxlength="400" autocomplete="off" placeholder="Ne yapıyor ya da söylüyorsun?" required>
                     <select id="channel" aria-label="Konuşma türü">
                       <option value="character">Karakter içi</option>
                       <option value="table">Masa dışı</option>

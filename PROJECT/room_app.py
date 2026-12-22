@@ -15,6 +15,7 @@ from asyncio import Lock as AsyncLock
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
+from functools import partial
 from ipaddress import IPv4Address, IPv4Network
 from math import ceil
 from pathlib import Path
@@ -26,13 +27,14 @@ from urllib.parse import parse_qs, urlencode, urlparse
 import downtime as downtime_rules
 import player_data
 import srd_reference
+import worlds
 from combat_intent import fight_target
 from dm_turn import (
-    LOCAL_ADVENTURE_ACTIONS,
     Decision,
     build_turn,
     local_adventure_dm,
     local_dm,
+    local_moves,
     public_outcome,
     validate_turn,
 )
@@ -56,7 +58,8 @@ from ollama_dm import (
     ProviderUnavailable,
     make_dm,
 )
-from player_intent import DEFAULT_TARGET, NPC_TARGETS, OOC, resolve, scene_entities
+from openings import DEFAULT_OPENING, load_openings, opening_for, opening_id, person_name, public_opening
+from player_intent import DEFAULT_TARGET, OOC, combat_targets, resolve, scene_entities
 from pydantic import BaseModel, ConfigDict, Field
 from reflex import CANCEL, QUIET, classify, is_hallucination, words
 from roll_intent import DIFFICULTY, PLAYER_DC
@@ -79,6 +82,7 @@ from room_models import (
     MemoryInput,
     Narrator,
     NpcVoice,
+    SavedWorlds,
     SurveyAnswer,
     TableMessage,
     TurnSkip,
@@ -160,6 +164,7 @@ SCENE_ART_FILES = (
     "scene-korvath.jpg",
     "scene-saltholm.jpg",
     "scene-hallwyn.jpg",
+    *(f"scene-{opening['art']}.jpg" for opening in load_openings().values() if opening["art"] != "alley"),
 )
 #: Self-hosted web fonts (SIL OFL 1.1, licences beside them in fonts/). Nothing loads from a font CDN.
 FONT_FILES = tuple(sorted(path.name for path in (ROOT / "fonts").glob("*.woff2")))
@@ -183,11 +188,12 @@ STALL_PHRASES = {"ne yapacagimi bilmiyorum", "karar veremedim"}
 # now authoritative; the prefix is stripped from older clients so the OOC panel shows
 # the sentence the player actually wrote.
 OOC_PREFIX = re.compile(r"^\s*(?:\(?ooc\)?\s*[::\-]?|oyun dışı\s*[::\-]?|masa dışı\s*[::\-]?)", re.IGNORECASE)
-PACING_HINT = {
-    "kind": "initiative",
-    "speaker": "Anlatıcı",
-    "message": "Mağaranın solundan titrek bir ışık sızıyor. İçeriden sürüklenen bir zincirin sesi geliyor.",
-}
+
+
+def pacing_hint(scene):
+    """Masa uzun süre sessiz kalınca sahneden gelen küçük işaret."""
+    return {"kind": "initiative", "speaker": "Anlatıcı", "message": opening_for(scene)["hint"]}
+
 
 LOG = logging.getLogger("vaelthar.room")
 # Seconds the client waits before re-sending a turn the provider dropped (HTTP 503).
@@ -204,8 +210,12 @@ DIALOGUE = (
 )
 
 
-def has_darius_dialogue(scene_id, events):
-    return scene_id == "alley" and not any(event.get("target_id") == "companion_darius" for event in events)
+def has_darius_dialogue(scene, events):
+    return (
+        scene.scene_id == "alley"
+        and opening_id(scene) == DEFAULT_OPENING
+        and not any(event.get("target_id") == "companion_darius" for event in events)
+    )
 
 
 def dialogue():
@@ -434,7 +444,7 @@ def create_app(
             # seats to more only widens the shared scene's audience (never narrows).
             store.extend_scene_audience(scene, audience, table_turn=turn_owner if scene_id == "alley" else None)
 
-    store.register_combat_targets(scoped_scene("alley"), NPC_TARGETS)
+    store.register_combat_targets(scoped_scene("alley"), combat_targets(scoped_scene("alley")))
     if adventure:
         store.adventure.start(scoped_scene("alley"))
 
@@ -472,7 +482,8 @@ def create_app(
             # A new adventure uses its own campaign so characters and world outcomes stay isolated.
             # The room's own seats decide how wide this table is: a room created before
             # seats were explicit reports two and behaves exactly as it always did.
-            scope = Scene("vaelthar", "masa-" + room_id, "karanlik-gecit", "alley")
+            # Where its story opens is the session id (``openings.opening_for``).
+            scope = Scene("vaelthar", "masa-" + room_id, rooms.world(room_id)[0], "alley")
             return create_app(
                 store,
                 {seat: secrets.token_urlsafe(24) for seat in table_seats},
@@ -650,7 +661,9 @@ def create_app(
             return await speak_run(("fish", ""), segments, narrator)
 
     async def synthesize_clip(scene_id: str, text: str, segments: tuple | None = None) -> tuple[bytes, str]:
-        resolved_segments = segments if segments is not None else voice_segments(text, scene_id, directed=True)
+        resolved_segments = (
+            segments if segments is not None else voice_segments(text, scoped_scene(scene_id), directed=True)
+        )
         # The narrator is part of the identity of a clip: switching voice must not
         # return audio already cached for the previous one.
         narrator = active_narrator()
@@ -683,7 +696,7 @@ def create_app(
         return await shield(inflight)
 
     async def prewarm_narration(scene_id: str, text: str):
-        chunks = split_voice_chunks(text, scene_id, directed=True)
+        chunks = split_voice_chunks(text, scoped_scene(scene_id), directed=True)
         if len(chunks) <= 1:
             return
         for chunk_text, chunk_segments in chunks[:2]:
@@ -723,10 +736,45 @@ def create_app(
             },
         )
 
+    def remember_worlds(response, codes):
+        response.set_cookie(
+            worlds.WORLDS_COOKIE,
+            worlds.join_codes(codes),
+            httponly=True,
+            samesite="strict",
+            secure=lan_ip is not None,
+            max_age=31_536_000,
+        )
+
+    def own_codes(request: Request) -> list[str]:
+        """Seat codes this browser holds; the table it sits at comes first."""
+        current = request.cookies.get(ROOM_COOKIE)
+        return ([current] if current else []) + worlds.split_codes(request.cookies.get(worlds.WORLDS_COOKIE))
+
+    def seat_browser(request: Request, response, code: str):
+        """This browser now sits at that table; the tables it already knew stay on its list."""
+        response.set_cookie(
+            ROOM_COOKIE, code, httponly=True, samesite="strict", secure=lan_ip is not None, max_age=31_536_000
+        )
+        remember_worlds(response, [code, *own_codes(request)])
+        response.delete_cookie(COOKIE)
+
+    if rooms:
+
+        @app.post("/api/worlds")
+        def list_worlds(command: SavedWorlds, request: Request, response: Response):
+            """The tables this browser holds a seat at. Codes come in, never out."""
+            if not same_origin(request):
+                raise HTTPException(403, "İstek bu masadan gelmedi.")
+            current = request.cookies.get(ROOM_COOKIE)
+            cards, codes = worlds.saved_worlds(rooms, [*own_codes(request), *command.codes], current)
+            remember_worlds(response, codes)
+            return {"worlds": cards}
+
     @app.post("/")
     async def submit_room_form(request: Request):
         menu = request.query_params.get("menu")
-        player = None if rooms and menu in {"start", "join"} else player_for(request)
+        player = None if rooms and menu in {"start", "join", "resume"} else player_for(request)
         if player == "dm":
             raise HTTPException(403, "Karakteri kendi oyuncu koltuğunda oluştur.")
         if not same_origin(request):
@@ -744,15 +792,28 @@ def create_app(
             form = {key: values[0] for key, values in fields.items()}
         except ValueError:
             raise HTTPException(422, "Geçersiz karakter formu.") from None
+        if rooms and menu == "resume":
+            held = await run_in_threadpool(worlds.resolve_codes, rooms, own_codes(request))
+            code, seat = held.get(form.get("world", ""), (None, None))
+            if code is None:
+                return RedirectResponse("/?menu=invalid-world", status_code=303)
+            if code != request.cookies.get(ROOM_COOKIE) and busy_seat(seat, request, form["world"]):
+                return RedirectResponse("/?menu=full", status_code=303)
+            await run_in_threadpool(rooms.mark_member, form["world"], seat)
+            response = RedirectResponse("/?play=1", status_code=303)
+            seat_browser(request, response, code)
+            return response
         if rooms and menu in {"start", "join"}:
             if menu == "start":
                 # A room opens with two seats unless the host asked for three or
                 # four: the existing two-player table stays exactly what it was.
                 # The menu form posts the width; a plain link may also name it.
                 wanted = form.get("seats") or request.query_params.get("seats", "2")
-                if wanted not in {str(count) for count in range(2, seat_model.MAX_SEATS + 1)}:
+                if wanted not in {str(count) for count in range(1, seat_model.MAX_SEATS + 1)}:
                     return RedirectResponse("/?menu=invalid-seats", status_code=303)
-                code = await run_in_threadpool(rooms.start, seat_model.SEAT_ORDER[: int(wanted)])
+                # A game for one keeps a second, empty chair: a friend may still join later.
+                table = seat_model.SEAT_ORDER[: max(2, int(wanted))]
+                code = await run_in_threadpool(partial(rooms.start, table, party=int(wanted)))
             else:
                 code = form.get("code", "").strip()
             access = await run_in_threadpool(rooms.lookup, code)
@@ -796,10 +857,7 @@ def create_app(
             setup = menu == "start" or seat != seat_model.HOST
             response = RedirectResponse("/?play=1&setup=1" if setup else "/?play=1", status_code=303)
             if access:
-                response.set_cookie(
-                    ROOM_COOKIE, code, httponly=True, samesite="strict", secure=lan_ip is not None, max_age=31_536_000
-                )
-                response.delete_cookie(COOKIE)
+                seat_browser(request, response, code)
             else:
                 response.set_cookie(
                     COOKIE, tokens[legacy_player], httponly=True, samesite="strict", secure=lan_ip is not None
@@ -908,9 +966,14 @@ def create_app(
             payload.extend(chunk)
             if len(payload) > STT_MAX_AUDIO_BYTES:
                 raise HTTPException(413, "Ses kaydı çok uzun.")
+        opening = opening_for(scoped_scene("alley"))
+        here = [person_name(opening, opening[role]) for role in ("companion", "guard", "worker")]
+        here += [opening["enemy"]["name"], opening["place"], opening["region"]]
         started = monotonic()
         try:
-            text = await run_in_threadpool(transcribe_clip, bytes(payload), content_type)
+            text = await run_in_threadpool(
+                partial(transcribe_clip, extra_terms=here, speakers=here[:2]), bytes(payload), content_type
+            )
         except STTNoSpeech as error:
             # 422, not 503: an empty clip is a normal outcome, not a service failure.
             raise HTTPException(422, str(error)) from error
@@ -967,6 +1030,12 @@ def create_app(
     def journal_code():
         return FileResponse(
             ROOT / "room-journal.js", media_type="text/javascript", headers={"Cache-Control": "no-store"}
+        )
+
+    @app.get("/room-worlds.js")
+    def worlds_js():
+        return FileResponse(
+            ROOT / "room-worlds.js", media_type="text/javascript", headers={"Cache-Control": "no-store"}
         )
 
     @app.get("/room-lobby.js")
@@ -1451,17 +1520,17 @@ def create_app(
                 continue
             projection = {
                 "id": scene_id,
-                "title": title,
+                "title": opening_for(scene)["title"] if scene_id == "alley" else title,
                 "has_dialogue": can_use_darius_dialogue(scene, view["events"]),
                 **view,
             }
             narration = next((message for message in reversed(view["messages"]) if message["author"] == "dm"), None)
             if narration:
-                names = {entity.id: entity.name for entity in scene_entities(scene_id, False)}
+                names = {entity.card or entity.id: entity.name for entity in scene_entities(scene, False)}
                 projection["narration_speakers"] = list(
-                    dict.fromkeys(names.get(actor, "DM") for actor, *_ in voice_segments(narration["text"], scene_id))
+                    dict.fromkeys(names.get(actor, "DM") for actor, *_ in voice_segments(narration["text"], scene))
                 )
-                projection["narration_parts"] = len(split_voice_chunks(narration["text"], scene_id, directed=True))
+                projection["narration_parts"] = len(split_voice_chunks(narration["text"], scene, directed=True))
             projection["voice_floor"] = voice_floor.get(scene_id)
             if decide is not None:
                 projection["can_attack"] = player != "dm" and store.attack_approved(scene, player)
@@ -1469,7 +1538,7 @@ def create_app(
             projection["events"] = [public_outcome(event) for event in projection["events"]]
             story, pending = store.adventure.snapshot(scene)
             if story is not None:
-                projection["adventure"] = story.public()
+                projection["adventure"] = story.public(opening_for(scene))
                 projection["adventure"]["world_minute"] = store.world.minute(scene)
                 if pending and pending["player"] == player:
                     projection["adventure"]["check_action"] = pending["action_id"]
@@ -1484,7 +1553,7 @@ def create_app(
             if len(stalls) == 3:
                 for view in scenes:
                     if view["id"] == "alley":
-                        view["initiative"] = PACING_HINT
+                        view["initiative"] = pacing_hint(scoped_scene("alley"))
         shared = next((view["rules"]["party"] for view in scenes if view["id"] == "alley"), ())
         names = PLAYERS | {member["id"]: member["name"] for member in shared}
         for member in shared:
@@ -1507,6 +1576,7 @@ def create_app(
             "scenes": scenes,
             "ai_dm": decide is not None,
             "state_version": store.state_version(),
+            "opening": public_opening(scoped_scene("alley")),
             "lobby": lobby.view(
                 player, taken=taken, present=presence, connected=live, names=names, downtime_open=session_closed()
             ),
@@ -1525,12 +1595,12 @@ def create_app(
         }
         if room:
             result["local_room"] = room
-            result["local_moves"] = list(LOCAL_ADVENTURE_ACTIONS)
+            result["local_moves"] = list(local_moves(scoped_scene("alley")))
         return result
 
     def can_use_darius_dialogue(scene, events):
         return (
-            has_darius_dialogue(scene.scene_id, events)
+            has_darius_dialogue(scene, events)
             and store.npc_can_speak(scene, "companion_darius")
             and campaign.can_speak(scene, "companion_darius")
         )
@@ -1645,7 +1715,7 @@ def create_app(
                 raise HTTPException(422, "Geçersiz istek anahtarı.")
             managed = getattr(request.state, "local_room", None) is not None
             if command.local and (
-                not managed or scene_id != "alley" or command.spoken or text not in LOCAL_ADVENTURE_ACTIONS
+                not managed or scene_id != "alley" or command.spoken or text not in local_moves(scoped_scene(scene_id))
             ):
                 raise HTTPException(422, "Bu girdi yerel macera hamlesi olarak kullanılamaz.")
             if command.spoken and (
@@ -1973,7 +2043,7 @@ def create_app(
 
         Mikrofonun duyduğu her seçenek aynı kişiyi hedeflemeli: tek biri bile saldırı değilse
         ya da başkasını söylüyorsa savaş açılmaz, DM kimi hedeflediğini sorar."""
-        entities = scene_entities(scene_id, False)
+        entities = scene_entities(scene, False)
         heard = (text, *(command.alternatives if command.spoken else ()))
         targets = {fight_target(option, entities) for option in heard}
         if len(targets) != 1 or None in targets or mentions(text, campaign.canon.names):
@@ -2001,7 +2071,9 @@ def create_app(
         turn = store.rules.projection(scene, player)["turn"]
         if turn == player:
             return "Savaş başladı. Sıra sende."
-        return f"Savaş başladı. Sıra: {table_names().get(turn, PLAYERS.get(turn, 'Haydut'))}."
+        return (
+            f"Savaş başladı. Sıra: {table_names().get(turn, PLAYERS.get(turn, opening_for(scene)['enemy']['name']))}."
+        )
 
     @app.post("/api/scenes/{scene_id}/attack")
     def attack(scene_id: str, command: Attack, request: Request):
@@ -2239,7 +2311,7 @@ def create_app(
             raise HTTPException(404, "Ses bulunamadı.") from None
         segments = None
         if part is not None:
-            chunks = split_voice_chunks(text, scene_id, directed=True)
+            chunks = split_voice_chunks(text, scoped_scene(scene_id), directed=True)
             if part < 0 or part >= len(chunks):
                 raise HTTPException(404, "Ses parçası bulunamadı.")
             text, segments = chunks[part]
@@ -2445,7 +2517,7 @@ def create_app(
                     if progress != pacing_progress:
                         stalls.clear()
                         pacing_progress = progress
-                    cue = PACING_HINT if len(stalls) == 2 else {"kind": "ignored"}
+                    cue = pacing_hint(scoped_scene(scene_id)) if len(stalls) == 2 else {"kind": "ignored"}
                     stalls[key] = cue
                     return cue
             return {"kind": result}

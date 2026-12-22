@@ -9,6 +9,7 @@ from combat_intent import fight_target
 from d20_odds import AttackOdds
 from memory_store import EntityRef, MemoryRecord, matches, terms
 from npc_profiles import SHIFTS, detect_shift, is_extra, scene_cast
+from openings import load_openings, opening_for
 from player_intent import (
     Intent,
     entity_mentions,
@@ -76,7 +77,7 @@ class TurnContext:
     extra_target: bool = False
 
     def entities(self, *, similar_name_fixture=False):
-        entities = scene_entities(self.scene.scene_id, self.target_fallen, similar_name_fixture=similar_name_fixture)
+        entities = scene_entities(self.scene, self.target_fallen, similar_name_fixture=similar_name_fixture)
         known = self.fallen_npcs if self.known_fallen_npcs is None else self.known_fallen_npcs
         return tuple(
             replace(entity, state="yerde, konuşamaz ve eylem yapamaz" if entity.id in known else "sahnede değil")
@@ -157,7 +158,7 @@ def build_turn(
     state = store.view(scene, player)
     history = store.table_messages(scene, player)
     health = store.combat_status(scene, player)
-    entities = scene_entities(scene.scene_id, state["hp"] == 0)
+    entities = scene_entities(scene, state["hp"] == 0)
     channel_lines = [entry for entry in history if entry["id"] != current_message_id]
     own_lines = [
         entry["text"]
@@ -341,14 +342,6 @@ def unknown_memory(name: str) -> Decision:
     return Decision(f"{name} duraksıyor. Bu konuda söyleyebileceği bir şey olmadığını belirtiyor.")
 
 
-FIGHT_OPENINGS = {
-    "opponent_bandit": "Haydut silahını kaldırıp size dönüyor. Savaş başladı.",
-    "guard_selma": "Selma bir adım geri çekilip silahını sana çeviriyor. Savaş başladı.",
-    "companion_darius": "Darius inanamayarak geriliyor, sonra gard alıyor. Savaş başladı.",
-    "worker_mill": "Değirmen işçisi ellerini kaldırıp geriliyor, gözleri yüksek yola kayıyor. Savaş başladı.",
-}
-
-
 def local_dm(turn: TurnContext) -> Decision:
     """Small local fallback for the demo, independent of the background rules."""
     intent = turn.intent
@@ -369,56 +362,32 @@ def local_dm(turn: TurnContext) -> Decision:
             f"{target.name} yaklaşan hamleye karşı savunmaya geçiyor.", allow_attack=True, target_id=intent.target_id
         )
     if intent.attack and turn.combat and intent.target_id == turn.foe:
-        return Decision(FIGHT_OPENINGS[turn.foe])
+        return Decision(opening_for(turn.scene)["fight"][turn.foe])
     if turn.target_fallen:
-        return Decision("Geçitteki haydut yerde hareketsiz. Suyun sesi taşların arasında yankılanıyor.")
+        return Decision(opening_for(turn.scene)["enemy_down"])
     if turn.scene.scene_id == "secret":
         return Decision("Köşedeki fener kısık yanıyor. Konuşacaklarını duyabilecek başka biri görünmüyor.")
-    return Decision("Geçidin taşları ıslak. İlerideki gölge sesine doğru dönüyor, ama yerinden ayrılmıyor.")
+    return Decision(opening_for(turn.scene)["idle"])
 
 
-LOCAL_ADVENTURE_ACTIONS = {
-    "Uyarı çanını çalıyorum.": ("signal", "safe", "Çanın sesi yüksek yola ulaşıyor."),
-    "Bakım geçidini açıyorum.": ("open_route", "risky", "Akıntıya karşı bakım geçidini açmak güç gerektiriyor."),
-    "Halatı sağlam taşa bağlıyorum.": ("secure", "safe", "Geçidin kenarında halat için sağlam bir taş var."),
-    "Yolcuyu geçitten çıkarıyorum.": (
-        "extract",
-        "risky",
-        "Yolcunun güvenliğe ulaşabilmesi için onu sudan çıkarmak gerekiyor.",
-    ),
-    "Yüksek yola çekiliyorum.": ("withdraw", "safe", "Yüksek yol suyun dışında kalıyor."),
-}
+def local_moves(scene) -> dict[str, list[str]]:
+    """Masanın kendi açılışındaki hazır hamleler: cümle -> (adım, risk, anlatı)."""
+    return opening_for(scene)["moves"]
 
 
 def local_adventure_dm(turn):
-    action = LOCAL_ADVENTURE_ACTIONS.get(turn.action)
+    action = local_moves(turn.scene).get(turn.action)
     if turn.scene.scene_id == "alley" and turn.adventure and action and not turn.combat:
         step, risk, narration = action
         if step == "extract" and turn.adventure.signal and turn.adventure.secure:
             risk = "safe"
         return Decision(narration, adventure_move=(step, risk, False))
     if turn.adventure and turn.intent.kind == "question" and not turn.adventure.ending:
-        return Decision("Çan ve fener geçidin girişinde. İçeride bir yolcu yardım bekliyor.")
+        return Decision(opening_for(turn.scene)["question"])
     return local_dm(turn)
 
 
-NPC_REACTIONS = {
-    "companion_darius": {
-        "defensive": "Darius darbeyi savuşturup araya mesafe koyuyor.",
-        "wounded": "Darius sendeleyerek yarasına bastırıyor. Silahını saldırana karşı kaldırıyor.",
-        "fallen": "Darius yere yığılıyor. Artık kıpırdamıyor.",
-    },
-    "guard_selma": {
-        "defensive": "Selma darbeyi savıp geçidin ağzında savunmaya geçiyor.",
-        "wounded": "Selma darbeyle sarsılıyor ve geçidi tutmaya çalışırken saldırana karşı gard alıyor.",
-        "fallen": "Selma geçidin ağzında yere yığılıp hareketsiz kalıyor.",
-    },
-    "worker_mill": {
-        "defensive": "Değirmen işçisi geri sıçrayıp ellerini kaldırıyor.",
-        "wounded": "Yaralanan değirmen işçisi geriye çekilip yardım çağırıyor.",
-        "fallen": "Değirmen işçisi yere çöküp hareketsiz kalıyor.",
-    },
-}
+NPC_REACTIONS = {npc: lines for opening in load_openings().values() for npc, lines in opening["reactions"].items()}
 
 
 def public_outcome(event: dict) -> dict:

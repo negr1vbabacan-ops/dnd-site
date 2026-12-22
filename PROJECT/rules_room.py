@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from d20_odds import attack_hits
 from dice import crypto
+from openings import opening_for
 from player_intent import DEFAULT_TARGET
 
 from seats import LABELS as SEAT_LABELS
@@ -37,7 +38,6 @@ CREATE TABLE IF NOT EXISTS rules_auto_checks (
  after_id INTEGER NOT NULL, PRIMARY KEY(scope,player,skill)
 );
 """
-LABELS = {**SEAT_LABELS, "enemy": "Haydut"}
 ABILITIES = ("str", "dex", "con", "int", "wis", "cha")
 # NPC demeanour as the table can see it. Observable bearing only: no numbers, no
 # hidden intent, and an NPC with no witnessed history carries no label at all
@@ -102,26 +102,29 @@ def speed(sheet):
 
 
 def character_name(party, actor):
-    return party[actor].get("build", {}).get("name", LABELS[actor])
+    return party[actor].get("build", {}).get("name", SEAT_LABELS[actor])
 
 
 ENEMY = {"initiative": 1, "hit": 3, "weapon": (6, 1), "save": 1, "edition": 2014}
 #: Who can stand on the other side of a fight (KR16). Only the bandit wants one. ``holds``:
 #: fights back against whoever attacked, never kills, stops when the attacks stop.
-#: ``flees``: runs instead of fighting. HP and AC live in ``NPC_TARGETS``.
+#: ``flees``: runs instead of fighting. HP and AC live in ``player_intent.ROLE_STATS``.
 FOES = {
-    DEFAULT_TARGET: {**ENEMY, "name": "Haydut", "object": "Haydut'u"},
-    "guard_selma": {**ENEMY, "name": "Selma", "object": "Selma'yı", "temper": "holds"},
-    "companion_darius": {**ENEMY, "name": "Darius", "object": "Darius'u", "temper": "holds"},
-    "worker_mill": {
-        **ENEMY,
-        "name": "Değirmen işçisi",
-        "object": "Değirmen işçisini",
-        "initiative": 0,
-        "save": 0,
-        "temper": "flees",
-    },
+    "enemy": ENEMY,
+    "guard": {**ENEMY, "temper": "holds"},
+    "companion": {**ENEMY, "temper": "holds"},
+    "worker": {**ENEMY, "initiative": 0, "save": 0, "temper": "flees"},
 }
+
+
+def foe_stats(scene, foe):
+    """The foe's rules plus the name this table knows them by."""
+    opening = opening_for(scene)
+    if foe == DEFAULT_TARGET:
+        return {**FOES["enemy"], "name": opening["enemy"]["name"], "object": opening["enemy"]["accusative"]}
+    role = next(role for role in ("guard", "companion", "worker") if opening[role] == foe)
+    person = next(item for item in opening["entities"] if item["id"] == foe)
+    return {**FOES[role], "name": person["name"], "object": person["object"], "retreat": opening["retreat"]}
 
 
 def foe_id(fight):
@@ -457,7 +460,7 @@ class RulesRoom:
 
     def start(self, scene, key, distance, seated=None, foe=DEFAULT_TARGET):
         """``seated``: seats somebody holds. An empty chair is never in the fight (its
-        turn would never end). None means every invited seat. ``foe``: a key of FOES."""
+        turn would never end). None means every invited seat. ``foe``: DEFAULT_TARGET or one of the scene's people."""
         with self.store._transaction(write=True) as db:
 
             def start_once():
@@ -497,7 +500,7 @@ class RulesRoom:
                     )
                     for actor in party
                 }
-                stats["enemy"] = FOES[foe]["initiative"]
+                stats["enemy"] = foe_stats(scene, foe)["initiative"]
                 initiative = {
                     # Initiative is a Dexterity check, so Halfling Luck applies to it (KR08).
                     actor: (
@@ -555,7 +558,7 @@ class RulesRoom:
     def _automatic(self, db, scene, fight, party, messages):
         # Only those in the fight count: a chair taken mid-fight joins the next one (LB30).
         fighters = {name: pc for name, pc in party.items() if name in fight["position"]}
-        foe = FOES[foe_id(fight)]
+        foe = foe_stats(scene, foe_id(fight))
         if not self._enemy(db, scene, foe_id(fight))["hp"] or all(
             pc["dead"] or pc["stable"] for pc in fighters.values()
         ):
@@ -578,7 +581,7 @@ class RulesRoom:
                     )
                     self._foe_strikes(fight, party, target, foe, messages)
                 else:
-                    messages.append("Haydut ayakta kalan bir rakip görmeyince mesafesini koruyor.")
+                    messages.append(f"{foe['name']} ayakta kalan bir rakip görmeyince mesafesini koruyor.")
             # Only fighters count here too: a chair that joined mid-fight must not keep an
             # all-down fight alive (the loop would otherwise never find anyone to act).
             if all(pc["dead"] or pc["stable"] for pc in fighters.values()):
@@ -626,7 +629,7 @@ class RulesRoom:
             messages.append(f"{foe['name']} geri çekilip gard aldı ama ilk darbeyi vurmadı.")
         elif foe["temper"] == "flees":
             fight["ended"] = True
-            messages.append(f"{foe['name']} dövüşmedi, yüksek yola doğru kaçtı. Karşılaşma bitti.")
+            messages.append(f"{foe['name']} dövüşmedi, {foe['retreat']} doğru kaçtı. Karşılaşma bitti.")
         elif attackers:
             self._foe_strikes(fight, party, attackers[-1], foe, messages)
         else:
@@ -758,7 +761,7 @@ class RulesRoom:
             raise ValueError("Bu sıradaki ilgili eylem harcandı.")
         if action in {"attack", "fire_bolt", "shove", "breath_weapon"}:
             gap = abs(positions[player] - positions["enemy"])
-            foe = FOES[foe_id(fight)]
+            foe = foe_stats(scene, foe_id(fight))
             enemy = self._enemy(db, scene, foe_id(fight))
             reach = {"fire_bolt": 120, "breath_weapon": BREATH_REACH}.get(action, 5)
             if not enemy["hp"] or gap > reach:
@@ -1157,7 +1160,7 @@ class RulesRoom:
                 "turn": self._current(fight) if fight and not fight["ended"] else None,
                 "round": fight["round"] if fight else None,
                 "foe": foe_id(fight) if fight else None,
-                "foe_name": FOES[foe_id(fight)]["name"] if fight else None,
+                "foe_name": foe_stats(scene, foe_id(fight))["name"] if fight else None,
                 "own_hp": pc["hp"] if pc else None,
                 "slots": pc["slots"] if pc else None,
                 "potions": pc["potion"] if pc else None,

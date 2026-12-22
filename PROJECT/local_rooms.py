@@ -18,6 +18,7 @@ from functools import lru_cache
 from hashlib import sha256
 from threading import Lock
 
+from openings import DEFAULT_OPENING, pick_opening
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import HTTPConnection
 
@@ -104,17 +105,23 @@ SCHEMA = (
         PRIMARY KEY (room_id, seat)
     )""",
 )
+#: Where a table's campaign opens (``openings.py``) and how many players the host asked
+#: for. Rooms created before openings existed have no row: they opened in Karanlık Geçit.
+WORLD_SCHEMA = """CREATE TABLE IF NOT EXISTS local_room_worlds (
+    room_id TEXT PRIMARY KEY, opening TEXT NOT NULL, party INTEGER NOT NULL
+)"""
 
 
 class LocalRooms:
     def __init__(self, transaction):
         self.transaction = transaction
         with transaction(write=True) as db:
-            for statement in SCHEMA:
+            for statement in (*SCHEMA, WORLD_SCHEMA):
                 db.execute(statement)
 
-    def start(self, table=seat_model.SEAT_ORDER):
-        """Create a table and return its host code.
+    def start(self, table=seat_model.SEAT_ORDER, *, party=None):
+        """Create a table and return its host code. Its campaign opens in a corner of the
+        world the latest table did not use. ``party``: players the host expects (default: every seat).
 
         Raises ``ValueError`` when the seats are unknown, duplicated, lack the host,
         or exceed :data:`seats.MAX_SEATS`: a fifth seat cannot be created, so a
@@ -135,7 +142,24 @@ class LocalRooms:
                 "INSERT INTO local_room_lobby VALUES (?, ?)", (room_id, digest(normalize_lobby(lobby_code(code))))
             )
             db.execute("INSERT INTO local_room_members VALUES (?, ?, NULL)", (room_id, seat_model.HOST))
+            played = [
+                row["opening"] or DEFAULT_OPENING
+                for row in db.execute(
+                    """SELECT opening FROM local_rooms LEFT JOIN local_room_worlds ON room_id=id
+                    WHERE id<>? ORDER BY local_rooms.rowid""",
+                    (room_id,),
+                )
+            ]
+            db.execute(
+                "INSERT INTO local_room_worlds VALUES (?, ?, ?)", (room_id, pick_opening(played), party or len(roster))
+            )
         return code
+
+    def world(self, room_id):
+        """``(opening id, expected players)`` of a room."""
+        with self.transaction() as db:
+            row = db.execute("SELECT opening, party FROM local_room_worlds WHERE room_id=?", (room_id,)).fetchone()
+        return (row["opening"], row["party"]) if row else (DEFAULT_OPENING, len(self.seats(room_id)))
 
     def ensure_lobby(self, room_id, host_code):
         """Give a room created before room codes existed its room code (idempotent)."""
@@ -275,7 +299,7 @@ class RoomDispatch:
             game_request = (scope["type"] == "websocket" and path == "/api/ws") or (
                 scope["type"] == "http"
                 and (
-                    (path.startswith("/api/") and path != "/api/join")
+                    (path.startswith("/api/") and path not in {"/api/join", "/api/worlds"})
                     or (path == "/" and scope.get("method") == "POST" and "menu" not in request.query_params)
                 )
             )

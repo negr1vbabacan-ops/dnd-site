@@ -359,7 +359,7 @@ class Campaign:
 
     def manual(self, db, scene, line):
         data = self.load(db)
-        names = {e.id: e.name for e in scene_entities(scene.scene_id, False)}
+        names = {e.id: e.name for e in scene_entities(scene, False)}
         names.update(self.canon.names)
         closed = data["closed"].setdefault(scene.session_id, {}).setdefault(scene.scene_id, [])
         if self.canon.blocked(line, data) or set(closed) & mentions(line, names):

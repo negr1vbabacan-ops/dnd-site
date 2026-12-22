@@ -228,3 +228,10 @@ class MemoryInput(Attack):
 class Confirmation(BaseModel):
     model_config = ConfigDict(extra="forbid")
     token: str = Field(min_length=1, max_length=80)
+
+
+class SavedWorlds(BaseModel):
+    """Seat codes an older version of the page kept in the browser."""
+
+    model_config = ConfigDict(extra="forbid")
+    codes: list[Annotated[str, Field(min_length=1, max_length=128)]] = Field(default_factory=list, max_length=20)

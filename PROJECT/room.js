@@ -469,8 +469,9 @@ const menuRefusals = {
   "same-browser": "Bu tarayıcı bu masada zaten bir koltukta oturuyor (başka sekmede açık). Bir tarayıcı tek koltuk tutar: "
     + "ikinci oyuncuyu denemek için gizli pencere, başka bir tarayıcı ya da başka bir cihaz kullan.",
   invalid: "Oda veya dönüş kodu geçersiz.",
+  "invalid-world": "Bu dünyaya bu tarayıcıdan artık dönülemiyor: masa silinmiş ya da koltuğun bırakılmış.",
   full: "Bu koltuk şu anda bağlı. Önce o cihazdan ayrıl, sonra aynı kodla dön.",
-  "invalid-seats": "Masa 2, 3 veya 4 oyunculu olabilir.",
+  "invalid-seats": "Masa 1, 2, 3 veya 4 oyunculu olabilir.",
   "room-full": "Masa dolu: dört koltuğun hepsi alınmış.",
 };
 const menuRefusal = menuRefusals[characterResult.get("menu")];
@@ -520,6 +521,19 @@ if (characterResult.get("menu") === "invalid") {
     const tables = savedTables();
     if (tried && tables.some(item => item.code === tried)) saveTables(tables.filter(item => item.code !== tried));
   } catch { /* Private mode. */ }
+}
+/* Sunucu her masanın yerini, kişilerini ve durumunu bilir; bu tarayıcıdaki kodlar yalnız eski
+   sürümden kalan masaları listeye katmak ve sunucu yanıt vermezse yedek olmak için gönderilir. */
+let worldsAsked = false;
+async function showWorlds() {
+  if (worldsAsked || !window.roomWorlds) return;
+  worldsAsked = true;
+  try {
+    const { worlds } = await request("/api/worlds", { codes: savedTables().map(item => item.code).slice(0, returnCodeLimit) });
+    const known = new Set(worlds.map(world => world.id));
+    saveTables(savedTables().filter(item => !item.id || known.has(item.id)));
+    window.roomWorlds.renderWorlds(worlds);
+  } catch { offerReturnCode(); }
 }
 function offerReturnCode() {
   const tables = savedTables();
@@ -693,7 +707,8 @@ function render() {
   table.hidden = showingMenu;
   byId("continue-adventure").hidden = !state?.local_room;
   rememberTable(state?.local_room);
-  if (showingMenu) offerReturnCode();
+  if (showingMenu) showWorlds();
+  window.roomWorlds?.renderOpening(state?.opening);
   if (showingMenu) {
     roomMic.setRoom(null, false);
     roomVoice.setRoom(null, false);
@@ -750,6 +765,9 @@ function render() {
     reveal(byId("scene"));
   }
   byId("scene").dataset.scene = scene.id;
+  byId("scene").dataset.art = scene.id === "alley" ? state.opening?.art || "alley" : "";
+  byId("scene-land").hidden = scene.id !== "alley" || !state.opening;
+  byId("scene-land").textContent = state.opening ? state.opening.place + " · " + state.opening.land : "";
   const latestNarration = (scene.messages || []).findLast(message => message.author === "dm");
   const narrationText = latestNarration?.text || "DM anlatımı burada görünecek.";
   if (byId("scene-narration").dataset.raw !== narrationText) {
@@ -763,7 +781,7 @@ function render() {
     byId("scene-narration").dataset.raw = narrationText;
   }
   byId("hp").hidden = !scene.target_fallen;
-  byId("hp").textContent = scene.target_fallen ? (scene.id === "alley" ? "Haydut yerde" : "Hedef yerde") : "";
+  byId("hp").textContent = scene.target_fallen ? (scene.id === "alley" ? (state.opening?.enemy || "Rakip") + " yerde" : "Hedef yerde") : "";
   byId("table-label").textContent = state.player === "dm" ? "Sahne anlatımı / NPC repliği" : "Oyuncu hamlesi";
   byId("table-send").disabled = !connected || busy;
   byId("table-form").hidden = Boolean(state.ai_dm && state.player !== "dm");

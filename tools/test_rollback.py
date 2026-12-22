@@ -13,16 +13,20 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def tree(destination: Path, *, with_v2: bool) -> Path:
-    """PROJECT'in yalnız .py dosyalarından bir kod ağacı; ``with_v2=False`` v2 göçünü çıkarır (eski sürüm)."""
+    """PROJECT'in .py dosyalarından (ve onların açılışta okuduğu metin dosyasından) bir kod ağacı; ``with_v2=False`` v2 göçünü çıkarır (eski sürüm)."""
     project = destination / "PROJECT"
     project.mkdir(parents=True)
     for source in (ROOT / "PROJECT").glob("*.py"):
         shutil.copy2(source, project / source.name)
+    openings = Path("WORLDS", "vaelthar", "OPENINGS.json")
+    (project / openings).parent.mkdir(parents=True)
+    shutil.copy2(ROOT / "PROJECT" / openings, project / openings)
     if not with_v2:
         path = project / "schema.py"
         text = path.read_text(encoding="utf-8")
         assert "    _v2_version_stamps,\n" in text
-        path.write_text(text.replace("    _v2_version_stamps,\n", ""), encoding="utf-8")
+        text = text.replace("    _v2_version_stamps,\n", "").replace("    _v3_room_worlds,\n", "")
+        path.write_text(text, encoding="utf-8")
     return destination
 
 

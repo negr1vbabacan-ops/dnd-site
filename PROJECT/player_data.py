@@ -400,7 +400,7 @@ def delete_campaign(store, scene, *, room_key, rooms, room_id, surveys=None, bac
         db.execute("DELETE FROM table_lobby WHERE room_key=?", (room_key,))
         db.execute("DELETE FROM table_lobby_phase WHERE room_key=?", (room_key,))
         if room_id:
-            for table in ("local_room_members", "local_room_seats", "local_room_lobby"):
+            for table in ("local_room_members", "local_room_seats", "local_room_lobby", "local_room_worlds"):
                 db.execute(f"DELETE FROM {table} WHERE room_id=?", (room_id,))
             db.execute("DELETE FROM local_rooms WHERE id=?", (room_id,))
         left = leftovers(db, scene, room_id)

@@ -75,10 +75,9 @@ DEFAULT_TERMS = (
     "d20",
     "DM",
     "Vaelthar",
-    "Selma",
-    "Darius",
 )
-PROMPT_BASE = "Vaelthar masasında Dungeons & Dragons oturumu. Darius ve Selma konuşuyor. "
+PROMPT_BASE = "Vaelthar masasında Dungeons & Dragons oturumu. {} ve {} konuşuyor. "
+DEFAULT_SPEAKERS = ("Darius", "Selma")
 MAX_PROMPT_CHARS = 420
 
 
@@ -245,8 +244,10 @@ def models() -> tuple[str, ...]:
 # --- prompt ---------------------------------------------------------------------------
 
 
-def build_prompt(extra_terms=()) -> str:
-    """The vocabulary hint sent as Whisper's `prompt`, capped well under 224 tokens."""
+def build_prompt(extra_terms=(), speakers=DEFAULT_SPEAKERS) -> str:
+    """The vocabulary hint sent as Whisper's `prompt`, capped well under 224 tokens.
+
+    ``speakers``: the two people this table talks to most; Whisper spells their names right."""
     env = [term.strip() for term in os.environ.get("VAELTHAR_STT_TERMS", "").split(",")]
     seen, terms = set(), []
     for term in [*extra_terms, *env, *DEFAULT_TERMS]:
@@ -254,7 +255,7 @@ def build_prompt(extra_terms=()) -> str:
         if term and term.casefold() not in seen:
             seen.add(term.casefold())
             terms.append(term)
-    text = PROMPT_BASE + "Terimler: "
+    text = PROMPT_BASE.format(*speakers) + "Terimler: "
     for term in terms:
         piece = term + ", "
         if len(text) + len(piece) > MAX_PROMPT_CHARS:
@@ -414,7 +415,9 @@ def retry_after(response) -> float:
         return 60.0
 
 
-def transcribe(audio: bytes, content_type: str, *, timeout: float = REQUEST_TIMEOUT, extra_terms=()) -> str:
+def transcribe(
+    audio: bytes, content_type: str, *, timeout: float = REQUEST_TIMEOUT, extra_terms=(), speakers=DEFAULT_SPEAKERS
+) -> str:
     """Return the Turkish sentence in `audio`, or raise STTUnavailable."""
     key = api_key()
     if not key:
@@ -427,7 +430,7 @@ def transcribe(audio: bytes, content_type: str, *, timeout: float = REQUEST_TIME
         raise STTUnavailable("Ses kaydı çok kısa; cümleyi tekrar söyle.")
     if len(audio) > MAX_AUDIO_BYTES:
         raise STTUnavailable("Ses kaydı çok uzun; daha kısa bir cümle kullan.")
-    prompt = build_prompt(extra_terms)
+    prompt = build_prompt(extra_terms, speakers)
     failure: STTUnavailable | None = None
     spent = False
     for model in models():

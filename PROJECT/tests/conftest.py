@@ -52,3 +52,6 @@ def _clean_provider_environment(monkeypatch):
             name.endswith("_API_KEY") or name.startswith("VAELTHAR_") or name.startswith("FISH_AUDIO_")
         ):
             monkeypatch.delenv(name, raising=False)
+    # Yeni masa her seferinde başka bir köşede açılır; testler Karanlık Geçit'in metnine bakar.
+    # Açılış seçimini sınayan test bu değişkeni siler.
+    monkeypatch.setenv("VAELTHAR_OPENING", "karanlik-gecit")

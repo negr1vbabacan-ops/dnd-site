@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 import eval_adapter
 from npc_profiles import card_leaks
+from openings import load_openings, opening_for, person_name
 from reflex import words
 
 LOG = logging.getLogger("vaelthar.dm_audit")
@@ -137,6 +138,9 @@ def _context_blob(turn) -> str:
         value = getattr(turn, field, None)
         if value:
             parts.append(json.dumps(value, ensure_ascii=False, default=str))
+    if getattr(turn, "scene", None) is not None:
+        opening = opening_for(turn.scene)
+        parts += [opening["title"], opening["place"], opening["summary"]]
     try:
         for entity in turn.entities():
             parts.append(" ".join((entity.name, *entity.aliases, entity.state)))
@@ -233,12 +237,27 @@ def proper_names(text: str) -> list[tuple[str, bool]]:
     return [(name, initial, apos) for name, initial, apos in found]
 
 
+def _other_casts(turn) -> set[str]:
+    """Başka köşelerde açılan masaların kişileri: adları bilinir ama bu masada kimse tanımaz."""
+    here = opening_for(getattr(turn, "scene", None))
+    return {
+        words(person_name(opening, opening[role]))
+        for opening in load_openings().values()
+        if opening is not here
+        for role in ("guard", "companion")
+    }
+
+
 def unknown_names(text: str, turn, index: NameIndex) -> list[Issue]:
     context = {t for t in words(_context_blob(turn)).split()}
+    strangers = _other_casts(turn) - context
     issues = []
     for name, initial, apostrophe in proper_names(text):
         token = words(name)
         if not token or " " in token:
+            continue
+        if token in strangers:
+            issues.append(Issue("unknown_name", name))
             continue
         if token in index.clue and token not in index.public and token not in context:
             issues.append(Issue("unknown_name", name))  # ipucu kapılı ad: bağlamda geçmeden anılamaz
