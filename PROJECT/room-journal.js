@@ -66,8 +66,8 @@ window.createJournal = (request, currentSeat) => {
       name.maxLength = 36;
       field(form,"Karakter adı",name);
       const inputs = {};
-      for (const [key,title] of Object.entries({archetype:"Sınıf",background:"D&D 2024 geçmişi",
-          local:"Yerel geçmiş",witness:"Soy Tanıkları",people:"Halk"})) {
+      for (const [key,title] of Object.entries({archetype:"Class",background:"Background",
+          local:"Yerel background",witness:"Soy Tanıkları",people:"Halk"})) {
         inputs[key] = choice(title,Object.fromEntries(data.options[key].map(v => [v,v])));
         field(form,title,inputs[key]);
       }
@@ -87,7 +87,10 @@ window.createJournal = (request, currentSeat) => {
         for (const [k,input] of Object.entries(inputs)) fields[k]=input.value;
         load({op:"create",fields});
       });
-      body.append(form);
+      // İsteğe bağlı kart defterin başını kaplamasın: önce duydukları, kart açılınca form.
+      const fold = element("details");
+      fold.append(element("summary","Hikâye kartı ekle (isteğe bağlı)"),form);
+      body.append(fold);
     } else {
       const coins=card.chime;
       body.append(element("h3",card.name+" · "+card.archetype),

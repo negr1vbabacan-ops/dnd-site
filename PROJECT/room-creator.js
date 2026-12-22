@@ -180,13 +180,7 @@
       if (info.extra) head.append(el("span", "choice-extra", info.extra));
       button.append(head);
       if (info.tag) button.append(el("span", "choice-tag", info.tag));
-      /* Kartta tek satırlık tagline; tam metin hover/odakta açılan alanda (dokunmatikte açık). */
-      if (info.desc) {
-        button.append(el("span", "choice-desc", info.desc));
-        const more = el("span", "choice-more", info.desc);
-        more.setAttribute("role", "tooltip");
-        button.append(more);
-      }
+      if (info.desc) button.append(el("span", "choice-desc", info.desc));
       button.addEventListener("click", onPick);
       return button;
     }
@@ -480,9 +474,9 @@
       drawPeople();
       sync();
       saveDraft();
+      go("beceri");
       const note = byId("character-feedback");
       if (note) note.textContent = pregen.title + " yüklendi. Adımlara bakıp istediğini değiştir; hikâyeni 'Hikâye' adımında yaz.";
-      go("beceri");
     }
 
     byId("creator-random-name")?.addEventListener("click", () => {
@@ -719,6 +713,9 @@
       current = step;
       for (const pane of root.querySelectorAll(".creator-step")) pane.hidden = pane.dataset.step !== step;
       byId("creator-alert").hidden = true;
+      // Önceki adımın bildirimi ("… yüklendi") yeni adımda anlamsız kalır.
+      const note = byId("character-feedback");
+      if (note && !saving) note.textContent = "";
       const index = steps.indexOf(step);
       byId("creator-back").disabled = index === 0;
       byId("creator-next").hidden = index === steps.length - 1;

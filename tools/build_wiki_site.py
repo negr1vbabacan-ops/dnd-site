@@ -33,16 +33,18 @@ PAGE = """<!DOCTYPE html>
   <header class="site-header">
     <nav class="nav" aria-label="Ana menü">
       <a class="brand" href="{root}index.html"><img src="{root}img/16.jpg" alt="">VAELTHAR</a>
-      <a class="link" href="{root}index.html">Ana Sayfa</a>
-      <a class="link" href="{root}dunya.html">Dünya</a>
-      <a class="link" href="{root}bolgeler.html">Bölgeler</a>
-      <a class="link" href="{root}karakterler.html">Karakterler</a>
-      <a class="link" href="{root}oturumlar.html">Oturum Notları</a>
-      <a class="link" href="{root}wiki/index.html" aria-current="page">Wiki</a>
+      <div class="nav-links">
+        <a class="link" href="{root}index.html">Ana Sayfa</a>
+        <a class="link" href="{root}dunya.html">Dünya</a>
+        <a class="link" href="{root}bolgeler.html">Bölgeler</a>
+        <a class="link" href="{root}karakterler.html">Karakterler</a>
+        <a class="link" href="{root}oturumlar.html">Oturum Notları</a>
+        <a class="link" href="{root}wiki/index.html" aria-current="page">Wiki</a>
+      </div>
       <a class="link join" href="/">Masaya katıl</a>
     </nav>
   </header>
-  <main class="wiki">
+  <main class="{cls}">
 {body}
   </main>
 </body>
@@ -155,7 +157,9 @@ def build(wiki_dir: Path, out_dir: Path) -> list[str]:
     for (kat, slug), (title, body) in sorted(pages.items()):
         target = wiki_out / kat / f"{slug}.html"
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(PAGE.format(title=html.escape(title), root="../../", body=render(body)), encoding="utf-8")
+        target.write_text(
+            PAGE.format(title=html.escape(title), root="../../", cls="wiki", body=render(body)), encoding="utf-8"
+        )
         written.append(f"{kat}/{slug}")
     index = [
         "<h1>Wiki</h1>",
@@ -169,7 +173,8 @@ def build(wiki_dir: Path, out_dir: Path) -> list[str]:
                 + "".join(f'<li><a href="{kat}/{s}.html">{html.escape(t)}</a></li>' for t, s in items)
                 + "</ul>"
             )
-    (wiki_out / "index.html").write_text(PAGE.format(title="Wiki", root="../", body="\n".join(index)), encoding="utf-8")
+    page = PAGE.format(title="Wiki", root="../", cls="wiki wiki-index", body="\n".join(index))
+    (wiki_out / "index.html").write_text(page, encoding="utf-8")
     return written
 
 
