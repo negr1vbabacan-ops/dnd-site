@@ -5,7 +5,7 @@ The rehearsal launcher (``tools/rehearsal_launcher.py``) appends to one persiste
 ``session-start`` row, closes with ``session-end``, and every row carries the same
 ``session`` id. Between them there is one row per watched server request
 (``layer="server"``, with ``scene``) and per browser probe event (``layer="browser"``).
-Narration ids restart with each launch's fresh database, so a report always covers a
+Launches are timed separately, so a report always covers a
 single session (the newest one unless ``--session`` is given).
 Browser clocks are aligned to the server clock (``aligned_ms``), so both layers share one
 timeline. This script reads that log and reports:

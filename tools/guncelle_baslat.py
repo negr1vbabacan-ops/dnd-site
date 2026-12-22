@@ -6,7 +6,7 @@ Yalniz standart kutuphane kullanir (venv yokken de calisir). Anahtar degeri hicb
     python tools/guncelle_baslat.py              # normal: durdur + guncelle + baslat
     python tools/guncelle_baslat.py --dry-run    # hicbir sey degistirmeden ne olacagini yazar
     python tools/guncelle_baslat.py --no-update  # git adimini atla
-    python tools/guncelle_baslat.py --dev        # .py degisince sunucuyu yeniden baslat (oda sifirlanir!)
+    python tools/guncelle_baslat.py --dev        # .py degisince sunucuyu yeniden baslat (kayit durur)
     python tools/guncelle_baslat.py --check      # sunucu yerine rehearsal_launcher --check
 """
 
@@ -402,7 +402,7 @@ def serve_once(python, check, port, dev):
             if now != before:
                 time.sleep(1)  # kaydetme bitsin
                 changed = [p.name for p in now if now.get(p) != before.get(p)]
-                say(f"\n[dev] Kod degisti ({', '.join(changed[:3])}); sunucu yeniden baslatiliyor. Odalar sifirlanir.")
+                say(f"\n[dev] Kod degisti ({', '.join(changed[:3])}); sunucu yeniden baslatiliyor. Oyun kaydi durur.")
                 kill_tree(proc.pid)
                 return 0, True
         return proc.returncode, False
@@ -491,7 +491,7 @@ def main(argv=None):
             step(
                 6,
                 "Sunucu aciliyor"
-                + (" (gelistirici modu: .py degisince yeniden baslar, oda sifirlanir)" if args.dev else ""),
+                + (" (gelistirici modu: .py degisince yeniden baslar, kayit durur)" if args.dev else ""),
             )
             say("  Durdurmak icin Ctrl+C. Adres/CA/Log satirlari asagida.\n")
             while True:
