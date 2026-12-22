@@ -550,11 +550,13 @@
         // Yatay hareket duvardan yansır; dikey hareket yerçekimi ve sekmeyle.
         const moved = step({ x: body.x, y: body.y, vx: body.vx, vy: body.vy, angle: 0, spin: 0 }, dt, bounds());
         body.x = moved.x; body.y = moved.y; body.vx = moved.vx; body.vy = moved.vy;
-        body.h += body.vh * dt;
+        // Önce hız, sonra yer: ters sıra her sekmeye enerji katar, ağır zar hiç durulmaz.
         body.vh -= pace.gravity * dt;
+        body.h += body.vh * dt;
         if (body.h <= 0) {
           body.h = 0;
-          if (Math.abs(body.vh) > 160) {
+          // Eşik kare süresiyle büyür: yavaş bilgisayarda yerçekiminin tek karelik payı sekme sayılmaz.
+          if (Math.abs(body.vh) > Math.max(160, pace.gravity * dt * 1.6)) {
             thud(Math.min(1, Math.abs(body.vh) / 1500));
             body.vh = -body.vh * pace.bounce;
             body.vx *= .82; body.vy *= .82;

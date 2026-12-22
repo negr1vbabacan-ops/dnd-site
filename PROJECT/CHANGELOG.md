@@ -7,6 +7,7 @@
 - **DM aynı ekranı bilir:** yer, oradaki kişiler, duyulanlar ve karşılaşma bağlama girer (`vision.context`). Zindandaki adam yalnız hücrenin önünde cevap verir. Model susarsa kişilerin yazılı sözleri sürer.
 - **Karar:** mahkûm kaçırılabilir, hapiste bırakılabilir ya da gece karar verilmeden biter; üçünün de bedeli var. Nöbetçi oyalanır ve kapı açık tutulursa çıkış ayrıca zar istemez.
 - **Ağır zar:** taş zar düşer, kenarında dengede kalır, sonra devrilir; bonuslar tek tek vurur, Zorluk en son açılır. Cevap metni zar kapanana kadar görünmez. Sonuç yine sunucunundur (`room-dice.js`, `heavy`).
+- **Zarın sekmesi durulur:** hesap sırası her sekmeye enerji kattığı için ağır zar 60 Hz ekranda 20 kez vuruyordu; artık 2–3 (`room-dice.js`).
 - **İç ses:** gözlem artık ilgili olduğu yerin satırını bekleyebilir (`about`).
 - Yer tutucu resimler kendi 3B modellerimizdir (`tools/render_castle_art.py`). Kampanya şeması değişmedi; yer `chapter_runs` kaydında durur.
 - Yazılı yerel anlatıcıyla Chromium'da denendi; gerçek DM modeli, mikrofon, ses ve gerçek telefon doğrulanmadı.

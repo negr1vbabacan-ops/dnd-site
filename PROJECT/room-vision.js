@@ -129,7 +129,7 @@
 
     let shown = null, signature = "", lastLine = null;
     let size = frame(1, 1), view = { width: 1, height: 1 };
-    let floor = 40, x = 0, goal = null, zoom = 1, zoomGoal = 1, focus = { x: 50, y: 50 };
+    let floor = 40, lane = 0, x = 0, goal = null, zoom = 1, zoomGoal = 1, focus = { x: 50, y: 50 };
     let sweep = null, drag = null, pointer = 0, burn = null, clock = 0, running = 0;
     let flame;
 
@@ -144,7 +144,8 @@
         const left = px + (at.x - px) * zoom - x;
         const high = clamp(py + (at.y - py) * zoom + top, 0, view.height - floor);   // arkanda kalan yol, ayağının dibinde yazar
         mark.style.transform = "translate3d(" + left + "px," + high + "px,0) translate(-50%,-50%)";
-        mark.classList.toggle("is-out", left < 30 || left > view.width - 30 || high < 70);
+        // Yazı konuşma sütununa taşmaz: kenarı sütuna değen etiket sütunun arkasında kalmış sayılır.
+        mark.classList.toggle("is-out", left < 30 || left + (at.w || 0) / 2 > lane || high < 70);
       }
     }
 
@@ -161,6 +162,8 @@
       view = { width: box.width, height: box.height };
       size = frame(view.width, view.height);
       floor = window.innerWidth < 960 ? 74 : 40;   // telefonda resmin altında yerin adı durur
+      const column = document.getElementById("utterance-text").getBoundingClientRect();
+      lane = window.innerWidth < 960 || !column.width ? view.width : Math.min(view.width, column.left - box.left);
       stage.style.width = view.width + "px";
       stage.style.height = view.height + "px";
       stage.style.top = box.top + "px";
@@ -361,7 +364,9 @@
     field.addEventListener("pointerup", release);
     field.addEventListener("pointercancel", release);
     field.addEventListener("pointerleave", () => { pointer = 0; });
-    new ResizeObserver(fit).observe(field);
+    const sizes = new ResizeObserver(fit);
+    sizes.observe(field);
+    sizes.observe(document.getElementById("utterance-text"));   // sütun sonradan açılır
     window.addEventListener("resize", fit);
     document.fonts?.ready.then(() => { settle(); place(); });
     return { render };
