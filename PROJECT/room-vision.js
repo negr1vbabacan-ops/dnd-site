@@ -9,6 +9,8 @@
   const TURN_SPEED = 420;     // px/sn, kenarda en çok
   const SWEEP_MS = 9000;      // "etrafıma bakıyorum": ağır bir tur
   const BURN_MS = 1900;       // yer değişimi: eski yerin resmi köz kenarıyla yanar
+  const READ_MS = 62;         // yazı, harf başına bu kadar okunmadan geri çekilmez
+  const READ_LEAST = 6500;
   const LOOKING = /(?:etraf|çevre)\S* (?:\S+ ){0,3}bak|ne(?:ler)? (?:\S+ ){0,2}gör|göz (?:gezdir|at)/i;
 
   const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
@@ -20,8 +22,11 @@
     return { width: h * WIDE, height: h, reach: Math.max(0, h * WIDE - width), rise: (h - height) / 2 };
   }
 
-  /** Resmin % x noktasını görüşün ortasına alan kamera konumu. */
-  const aim = (x, size, view) => clamp(size.width * x / 100 - view / 2, 0, size.reach);
+  /** Resmin % x noktasını görüşün ortasına alan kamera konumu. ``extra``: sağdaki yazı sütununun örttüğü pay. */
+  const aim = (x, size, view, extra = 0) => clamp(size.width * x / 100 - view / 2, 0, size.reach + extra);
+
+  /** Bu söz okunana kadar yazı durur. */
+  const readingTime = text => Math.max(READ_LEAST, 2500 + text.length * READ_MS);
 
   /** Yazılar üst üste binmesin: sırası gelen, çakıştığı yazının altına iner; altta yer (``floor``) yoksa üstüne çıkar.
       Kutular: {x, y, w, h}, orta nokta. */
@@ -117,19 +122,24 @@
     const close = element("img", "vision-close");       // karşılaşma: kişi ekranı doldurur
     close.alt = "";
     stage.append(world, burning, close, element("i", "vision-shade"));
+    stage.append(element("i", "vision-veil"));         // yazı sütununun zemini; yazı çekilince açılır
     behind.prepend(stage);
 
-    const field = element("section", "vision-field");   // yazılar: resmin üstünde, tıklanır
+    const field = element("section", "vision-field");   // yazılar: resmin üstünde, yalnız bilgi
     field.setAttribute("aria-label", "Gördüğün yer");
     const marks = element("div", "vision-marks");
     const plate = element("p", "vision-plate");
     plate.hidden = true;
     field.append(marks, plate);
     table.append(field);
+    const recall = element("button", "vision-recall", "Son sözü göster");
+    recall.type = "button";
+    recall.hidden = true;
+    table.append(recall);
 
     let shown = null, signature = "", lastLine = null;
     let size = frame(1, 1), view = { width: 1, height: 1 };
-    let floor = 40, lane = 0, x = 0, goal = null, zoom = 1, zoomGoal = 1, focus = { x: 50, y: 50 };
+    let floor = 40, ceiling = 70, lane = 0, extra = 0, resting = 0, x = 0, goal = null, zoom = 1, zoomGoal = 1, focus = { x: 50, y: 50 };
     let sweep = null, drag = null, pointer = 0, burn = null, clock = 0, running = 0;
     let flame;
 
@@ -145,7 +155,7 @@
         const high = clamp(py + (at.y - py) * zoom + top, 0, view.height - floor);   // arkanda kalan yol, ayağının dibinde yazar
         mark.style.transform = "translate3d(" + left + "px," + high + "px,0) translate(-50%,-50%)";
         // Yazı konuşma sütununa taşmaz: kenarı sütuna değen etiket sütunun arkasında kalmış sayılır.
-        mark.classList.toggle("is-out", left < 30 || left + (at.w || 0) / 2 > lane || high < 70);
+        mark.classList.toggle("is-out", left < 30 || left + (at.w || 0) / 2 > lane - 12 || high < ceiling);
       }
     }
 
@@ -158,23 +168,53 @@
     function fit() {
       const box = field.getBoundingClientRect();
       if (!box.width || !box.height) return;
-      const middle = size.width > 1 ? (x + view.width / 2) / size.width * 100 : focus.x;
+      const middle = size.width > 1 ? (x + (lane || view.width) / 2) / size.width * 100 : focus.x;
+      const away = document.body.classList.contains("is-withdrawn");
       view = { width: box.width, height: box.height };
       size = frame(view.width, view.height);
-      floor = window.innerWidth < 960 ? 74 : 40;   // telefonda resmin altında yerin adı durur
+      const narrow = window.innerWidth < 960;
+      floor = narrow ? (away ? 176 : 74) : 40;   // telefonda resmin altında yerin adı, yazı çekilince konuşma çubuğu durur
       const column = document.getElementById("utterance-text").getBoundingClientRect();
-      lane = window.innerWidth < 960 || !column.width ? view.width : Math.min(view.width, column.left - box.left);
+      ceiling = narrow ? 128 : 70;                 // üstte menü, telefonda bir de grup durur
+      lane = narrow || away || !column.width ? view.width : Math.min(view.width, column.left - box.left);
+      extra = (view.width - lane) * .8;   // yazı dururken kamera sütunun arkasına kadar kayabilir
       stage.style.width = view.width + "px";
       stage.style.height = view.height + "px";
       stage.style.top = box.top + "px";
       world.style.width = size.width + "px";
       world.style.height = size.height + "px";
-      x = aim(middle, size, view.width);
+      x = aim(middle, size, lane, extra);
       settle();
       place();
     }
 
-    const look = to => { goal = aim(to, size, view.width); wake(); };
+    const look = to => { goal = aim(to, size, lane, extra); wake(); };
+
+    /* Yazı okununca geri çekilir, mekân bütün ekranı alır. Yeni söz, sütuna gelen imleç ya da düğme geri getirir. */
+    function withdraw(on) {
+      if (document.body.classList.contains("is-withdrawn") === on) return;
+      const middle = (x + lane / 2) / size.width * 100;
+      const from = x;
+      document.body.classList.toggle("is-withdrawn", on);
+      recall.hidden = !on;
+      fit();
+      if (window.innerWidth >= 960) { x = from; look(middle); }
+    }
+    const hovers = window.matchMedia("(hover: hover)");   // dokunmatikte son dokunulan yer "hover" kalır
+    const busy = () => document.hidden || document.querySelector(".dice-stage:not([hidden]), #prose-skip:not([hidden]), #drawer-toggle:checked" + (hovers.matches ? ", .narration-body:hover" : ""))
+      || document.body.classList.contains("in-combat");
+    function rest(wait) {
+      clearTimeout(resting);
+      resting = setTimeout(() => { if (busy()) rest(1500); else if (shown) withdraw(true); }, wait);
+    }
+    const story = document.querySelector(".narration-body");
+    function read() {
+      withdraw(false);
+      rest(readingTime(story.lastElementChild ? document.getElementById("scene-narration").textContent : ""));
+    }
+    recall.addEventListener("click", read);
+    story.addEventListener("pointerenter", event => { if (event.pointerType === "mouse") read(); });
+    story.addEventListener("focusin", read);
 
     function tick(now) {
       running = 0;
@@ -196,7 +236,7 @@
         x += (goal - x) * Math.min(1, dt * 3.2);
         if (Math.abs(goal - x) < .4) { x = goal; goal = null; } else busy = true;
       } else if (pointer && !drag) {
-        x = clamp(x + pointer * TURN_SPEED * dt, 0, size.reach);
+        x = clamp(x + pointer * TURN_SPEED * dt, 0, size.reach + extra);
         busy = true;
       }
       if (Math.abs(zoomGoal - zoom) > .0008) { zoom += (zoomGoal - zoom) * Math.min(1, dt * 1.7); busy = true; } else zoom = zoomGoal;
@@ -274,7 +314,7 @@
       const vision = scene?.id === "alley" ? scene.vision : null;
       document.body.classList.toggle("has-vision", Boolean(vision));
       stage.hidden = field.hidden = !vision;
-      if (!vision) { shown = null; signature = ""; return; }
+      if (!vision) { shown = null; signature = ""; clearTimeout(resting); withdraw(false); return; }
       if (view.width <= 1) fit();
       const first = !shown;
       const moved = first || shown.place !== vision.place || shown.visit !== vision.visit;
@@ -291,7 +331,7 @@
         if (!first) marks.classList.add("is-new");
         sweep = goal = null;
         focus = { x: vision.focus, y: 55 };
-        x = aim(vision.focus, size, view.width);
+        x = aim(vision.focus, size, lane, extra);
         zoom = calm.matches || first ? 1 : 1.12;   // içeri girince bakış yerine oturur
         zoomGoal = 1;
       }
@@ -310,6 +350,7 @@
 
       const lines = scene.messages || [];
       const last = lines.at(-1);
+      const news = first || moved || (last && last.id !== lastLine);
       if (last && last.id !== lastLine && last.author === "dm" && !moved && !meeting) {
         const asked = lines.findLast(line => line.author !== "dm");
         const voices = (scene.voices?.[last.id] || []).map(voice => voice.name);
@@ -322,14 +363,15 @@
           look(speaker.x);
         } else {
           zoomGoal = 1;
-          if (asked && LOOKING.test(asked.text) && !calm.matches && size.reach) {
-            const near = x > size.reach / 2 ? size.reach : 0;
-            sweep = { start: performance.now(), home: aim(vision.focus, size, view.width), first: near, second: size.reach - near };
+          if (asked && LOOKING.test(asked.text) && !calm.matches && size.reach + extra) {
+            const far = size.reach + extra, near = x > far / 2 ? far : 0;
+            sweep = { start: performance.now(), home: aim(vision.focus, size, lane, extra), first: near, second: size.reach + extra - near };
           }
         }
       }
       if (last) lastLine = last.id;
       shown = vision;
+      if (news) read();
       place();
       wake();
     }
@@ -343,9 +385,9 @@
       field.classList.add("is-held");
     });
     field.addEventListener("pointermove", event => {
-      if (drag) { x = clamp(drag.x - (event.clientX - drag.from), 0, size.reach); wake(); return; }
+      if (drag) { x = clamp(drag.x - (event.clientX - drag.from), 0, size.reach + extra); wake(); return; }
       if (event.pointerType !== "mouse") return;
-      const at = event.clientX / view.width;
+      const at = event.clientX / lane;
       const turn = at < EDGE ? at / EDGE - 1 : at > 1 - EDGE ? (at - 1 + EDGE) / EDGE : 0;
       pointer = turn;
       if (pointer) { sweep = goal = null; wake(); }
@@ -363,5 +405,5 @@
   }
 
   window.roomVision = { create };
-  window.roomVisionMath = { frame, aim, spread, LOOKING };
+  window.roomVisionMath = { frame, aim, spread, readingTime, LOOKING };
 })();

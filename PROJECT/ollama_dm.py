@@ -704,7 +704,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 f"{person['who']}: {person['look']}. Adı oyuncuya söylenmediyse anılmaz. "
                 "Hâlâ içeride ve yaşıyor; kimse onu çıkarmadı, kimse çıkarmasın. Oyuncu onu yanındaymış gibi taşır, oturtur ya da sararsa henüz ulaşamadığını göster."
             )
-        elif not private and turn.adventure is not None and turn.adventure.ending == "rescued":
+        elif not private and turn.adventure is not None and turn.adventure.ending == "rescued" and not turn.vision:
             context["kurtulan_kisi"] = (
                 f"{person['look']}. Kurtarıldı, yanınızda. Oyuncu ona bir şey verir ya da yaparsa önce onun tepkisi "
                 "görülür. Adı oyuncuya söylenmediyse anılmaz."

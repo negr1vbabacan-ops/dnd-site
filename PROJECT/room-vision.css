@@ -64,9 +64,13 @@ body.has-vision #scene #scene-title { font-size: clamp(34px, 5.6dvh, 60px); }
 body.has-vision #scene { transition: opacity 500ms; pointer-events: none; }
 
 @media (min-width: 60rem) {
-  .vision-stage, .vision-field { top: 0; height: 100dvh; width: calc(100vw - var(--story) * .8); }
+  .vision-stage, .vision-field { top: 0; height: 100dvh; width: 100vw; }
   .vision-field { position: fixed; }
-  body.has-vision #table:has(#lobby-panel[hidden]) { background: linear-gradient(270deg, #0C0A09 0, rgba(12, 10, 9, .97) calc(var(--story) * .8), rgba(12, 10, 9, .78) calc(var(--story) * .97), rgba(12, 10, 9, 0) calc(var(--story) * 1.22)); }
+  body.has-vision #table:has(#lobby-panel[hidden]) { background: none; }
+  .vision-veil { position: absolute; inset: 0; transition: opacity 1200ms 300ms ease-in-out; background: linear-gradient(270deg, #0C0A09 0, rgba(12, 10, 9, .97) calc(var(--story) * .8), rgba(12, 10, 9, .78) calc(var(--story) * .97), rgba(12, 10, 9, 0) calc(var(--story) * 1.22)); }
+  body.is-withdrawn .hud-bottom { pointer-events: none; }
+  body.is-withdrawn .hud-bottom .voice-dock { pointer-events: auto; background: none !important; text-shadow: 0 1px 2px #000, 0 0 8px #000; }
+  .vision-recall { position: fixed; z-index: 4; right: 36px; bottom: calc(var(--dock, 90px) + 44px); }
   body.has-vision #table:has(#lobby-panel[hidden]) :is(.hud-top, .hud-bottom, .party-strip) { z-index: 3; }
   body.has-vision #table:has(#lobby-panel[hidden]) .hud-top { pointer-events: none; }
   body.has-vision .hud-top > * { pointer-events: auto; }
@@ -76,6 +80,12 @@ body.has-vision #scene { transition: opacity 500ms; pointer-events: none; }
   /* Telefonda yer üstte durur, sözler altında kendi içinde kayar: bakmak için anlatımı kaybetmezsin. */
   .vision-stage, .vision-field { top: 0; height: 47dvh; width: 100%; }
   .vision-field { position: fixed; }
+  .vision-stage, .vision-field { transition: height 900ms cubic-bezier(.4, 0, .2, 1); }
+  body.is-withdrawn :is(.vision-stage, .vision-field) { height: 100dvh; }
+  body.is-withdrawn .hud-bottom { pointer-events: none; }
+  body.is-withdrawn .hud-bottom .voice-dock { pointer-events: auto; background: none !important; }
+  body.is-withdrawn.has-vision #scene { top: auto; bottom: calc(var(--dock, 100px) + 26px); }
+  .vision-recall { position: fixed; z-index: 4; right: 14px; bottom: calc(var(--dock, 100px) + 28px); }
   .vision-shade { background: linear-gradient(180deg, rgba(10, 8, 7, .66) 0%, rgba(10, 8, 7, 0) 26%, rgba(10, 8, 7, 0) 58%, #0D0B0A 100%); }
   body.has-vision #table:has(#lobby-panel[hidden]) { height: 100dvh; min-height: 0; overflow: hidden; grid-template-rows: auto minmax(0, 1fr); }
   body.has-vision #table .hud-stage { display: none; }
@@ -91,14 +101,22 @@ body.has-vision #scene { transition: opacity 500ms; pointer-events: none; }
   .vision-plate { left: 16px; bottom: 10px; font-size: 38px; }
 }
 @media (max-width: 59.99rem) and (max-height: 700px) {
-  .vision-stage, .vision-field { height: 38dvh; }
+  body:not(.is-withdrawn) :is(.vision-stage, .vision-field) { height: 38dvh; }
   body.has-vision #table:has(#lobby-panel[hidden]) .hud-bottom { top: 38dvh; }
   body.has-vision #scene { top: calc(38dvh - 40px); }
 }
 
+/* Yazı geri çekilir: mekân bütün ekranı alır, konuşma çubuğu kalır. */
+body.has-vision .narration-body { transition: opacity 900ms ease-in-out, visibility 0s; }
+body.is-withdrawn :is(.narration-body, .hud-bottom > .control-status) { opacity: 0; }
+body.is-withdrawn .vision-veil { opacity: 0; }
+.vision-recall { min-height: 44px; padding: 8px 14px; border: 0; background: none; font: 500 16px/1.2 var(--font-body); color: #EFE4D3; text-shadow: 0 1px 2px #000, 0 0 10px #000; animation: fade-in 900ms 900ms ease-out both; }
+.vision-recall:hover { color: var(--primary); }
+.vision-recall[hidden] { display: none; }
+
 @media (prefers-reduced-motion: reduce) {
-  .vision-marks.is-new, .vision-fires i, .vision-plate, .vision-sound { padding-left: 26px; }
-.vision-sound::before { animation: none !important; }
+  .vision-stage, .vision-field, .vision-veil, .vision-recall, body.has-vision .narration-body { transition: none !important; animation: none !important; }
+  .vision-marks.is-new, .vision-fires i, .vision-plate, .vision-sound::before { animation: none !important; }
   .vision-sound { animation: none; opacity: .85; }
   .vision-close, .vision-world, .vision-stage::after, .vision-marks { transition: none !important; }
 }

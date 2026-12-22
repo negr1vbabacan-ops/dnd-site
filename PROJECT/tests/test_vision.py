@@ -95,6 +95,11 @@ def test_the_book_is_consistent():
         for stems in (place["stems"], *(item["stems"] for item in (*place["ways"], *place["things"]))):
             re.compile(stems)
     assert BOOK["endings"].keys() == opening["terminal"].keys()
+    for after in BOOK["after"].values():
+        assert after["places"].keys() == PLACES.keys()
+        present = {person["id"] for place in after["places"].values() for person in place["people"]}
+        assert after["talk"].keys() <= present
+    assert BOOK["after"].keys() == BOOK["endings"].keys()
     assert BOOK["talk"].keys() <= BOOK["small_talk"].keys() <= people
 
 
@@ -308,6 +313,31 @@ def test_the_dm_knows_the_screen_and_not_more(tmp_path):
     assert states["Tilda"] == "sahnede değil" and states["Ansel"] != "sahnede değil"
 
 
+# ------------------------------------------------------------------ kararın sonucu
+
+
+@pytest.mark.parametrize("ending", ["rescued", "withdrawn", "flooded"])
+def test_the_choice_is_seen_later_in_every_place(tmp_path, ending):
+    table, after = Table(tmp_path), BOOK["after"][ending]["places"]
+    finish(table, ending)
+    start = BOOK["endings"][ending]["at"]
+    assert table.place == start and table.view()["vision"]["light"] == "dawn"
+    for to, said in {"avlu": "Avluya dönüyorum.", "sur": "Sura çıkıyorum."}.items():
+        if to != table.place:
+            assert table.say(said) == after[to]["arrive"]
+    ansel = table.say("Ansel, şimdi ne olacak?")
+    assert ansel in BOOK["after"][ending]["talk"]["companion_ansel"]
+    assert table.say("Etrafıma bakıyorum.").startswith(after["sur"]["sight"][0])
+    assert not table.store.rules.pending_check(table.scene)
+
+
+def finish(table, ending):
+    with table.store._transaction(write=True) as db:
+        row = db.execute("SELECT scope, state FROM adventure_runs").fetchone()
+        state = json.dumps({**json.loads(row["state"]), "ending": ending})
+        db.execute("UPDATE adventure_runs SET state=? WHERE scope=?", (state, row["scope"]))
+
+
 # ------------------------------------------------------------------ kendi yolu
 
 
@@ -395,7 +425,7 @@ def test_the_prisoner_can_be_taken_out(tmp_path):
     table.say("Wendel'i merdivenden yukarı çıkarıyorum.")
     view = table.view()
     assert opening_for(table.scene)["terminal"]["rescued"] in [m["text"] for m in view["messages"]]
-    assert view["adventure"]["closed"] and view["vision"]["place"] == "salon" and not view["vision"]["ways"]
+    assert view["adventure"]["closed"] and view["vision"]["place"] == "salon" and view["vision"]["ways"]
 
 
 def test_or_left_to_rot(table):
