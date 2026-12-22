@@ -113,17 +113,6 @@ class AdventureCheck(Attack):
     action_id: int = Field(gt=0)
 
 
-class NpcVoice(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    npc: str = Field(min_length=1, max_length=64)
-    voice: str = Field(min_length=1, max_length=32)
-
-
-class Narrator(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    name: str = Field(min_length=1, max_length=32)
-
-
 class EncounterStart(Attack):
     distance: int = Field(default=5, ge=5, le=120)
 

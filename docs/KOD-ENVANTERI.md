@@ -27,7 +27,7 @@ Bu belge bir **anlık görüntüdür**; gerçek durum için `CURRENT_STATE.md` y
 | Durum/WS | `/api/state`, `/api/ws`, `/api/build`, `/api/seat-live` | keep |
 | Masa eylemi | `/api/scenes/{id}/{table,attack,adventure-check,confirm,utterance,dialogue,memory}` | keep (`table` ~230 satır, refactor adayı) |
 | Kural motoru | `/api/scenes/{id}/rules/{start,action,roll-scores,rest,offer,check,check/cancel}` | keep |
-| Ses | `/api/voice/{narrator,npcs}`, `/api/stt`, `/api/scenes/{id}/{voice-floor,voice/*.wav,narration/*.wav}` | keep (Türkçe STT kalitesi: fix, yerel Whisper denenecek) |
+| Ses | `/api/voice/narrator`, `/api/stt`, `/api/scenes/{id}/{voice-floor,voice/*.wav,narration/*.wav}` | keep (Türkçe STT kalitesi: fix, yerel Whisper denenecek) |
 | Dünya/DM | `/api/world/advance`, `/api/dm/{survey,session-zero,reference,clock}`, `/api/downtime`, `/api/journal` | keep |
 | Oyuncu verisi | `/api/me/{data,export,delete}`, `/api/campaign/{export,delete}` | keep |
 | Anket | `/api/survey` (GET/POST) | keep |
