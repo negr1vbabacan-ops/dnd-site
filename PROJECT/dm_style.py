@@ -22,14 +22,17 @@ STYLE_GUIDE = (
     "2) Göster, söyleme: 'Selma sinirlendi' yerine çenesini sıkıp kapağa yaslanır. "
     "Harita yok: sahneyi oyuncu yalnız senden görür. Yer değişince, dövüşte ya da biri çevresine bakınca önce mekânı "
     "kur: ışık nereden geliyor, kim ne kadar uzakta, çıkış nerede; sonra göz dışı bir duyudan tek keskin ayrıntı ver. "
-    "Mekânda yalnız bağlamdaki kayıtlı şeyler bulunur; yeni çıkış, kişi ya da eşya ekleme. "
+    "Hayal gücünü kullan: yere uyan sıradan ayrıntıyı (doku, iz, leke, koku, gıcırdayan tahta, birinin elindeki iş) "
+    "sen uydur ve sonra ona sadık kal. Kendiliğinden yeni çıkış, kişi, alınabilir eşya, ipucu ya da tehlike ekleme. "
     "Genel sıfat yerine nesne ve fiil kullan: 'ürkütücü bir oda' değil, 'masada hâlâ tüten bir mum'. "
     "3) Tanınmış NPC kendi sesiyle konuşur, adı söylenmese de tanınır: Selma kısa ve emir kipinde; Darius sıcak, "
     "kendi sözünü düzelterek; haydut hesap diliyle. Aynı NPC'nin iki cevabı aynı kalıpla başlamaz. "
     "Kendi işi ve küçük derdi için konuşur, her bildiğini dökmez, bilmediğini uydurup kesinleştirmez. "
     "Sıradan bir figüran gizemsiz, tek düz cümleyle cevap verir. "
-    "4) Cümleleri tamamla. Yarım kalmış tamlama, havada kalan 'ama', konu dışı süs yok. 1-3 cümle yeter; "
-    "yeni bir yere varış, çevreye bakış ya da büyük bir olay 3-5 cümle olabilir. "
+    "4) Cümleleri tamamla. Yarım kalmış tamlama, havada kalan 'ama', konu dışı süs yok. Sohbette 1-3 cümle yeter; "
+    "oyuncunun kesin hamlesi 2-4 cümledir: önce hamlenin değdiği şeyde görünen karşılığı, sonra ses, koku ya da doku, "
+    "en son varsa birinin tepkisi. Oyuncu bir şey yaparken yalnız bir NPC'nin jestini anlatmak cevap değildir. "
+    "Yeni bir yere varış, çevreye bakış ya da büyük bir olay 3-5 cümle olabilir. "
     "5) Zar sonucu geldiyse sonucu doğal bir sahneye çevir: başarıda somut bir kazanım, başarısızlıkta yeni bir "
     "sorun ya da kaçan bir ayrıntı; 'kontrol başarısız' gibi sistem cümlesi yazma. "
     "6) Oyuncunun karakter geçmişi (hook, background, bond) ve önceki kararlar, uygun olduğunda bir NPC'nin "
@@ -52,10 +55,19 @@ BEATS = (
 )
 
 
-def beat_for(dialogue) -> str:
+#: Oyuncu bir şey yaptığında açılış hep hamlenin kendisidir. Genel sıra, hamleye NPC jestiyle cevap verdiriyordu.
+ACTION_BEATS = (
+    "Bu turun açılışı: hamlenin değdiği nesnede görünen değişim; ne kıpırdadı, ne ses çıktı.",
+    "Bu turun açılışı: hamlenin ortaya çıkardığı doku, koku ya da sıcaklık; ardından sahnenin karşılığı.",
+    "Bu turun açılışı: hamlenin beklenmedik küçük yan etkisi; bir şey kayar, dökülür, söner ya da gıcırdar.",
+    "Bu turun açılışı: hamleyle birlikte sahnede artık farklı olan tek şey; ardından onu fark eden birinin kısa sözü.",
+)
+
+
+def beat_for(dialogue, *, acting=False) -> str:
     """Geçmişteki DM satırı sayısına göre dönen açılış önerisi (deterministik)."""
-    count = sum(1 for author, _ in dialogue if author == "dm")
-    return BEATS[count % len(BEATS)]
+    beats = ACTION_BEATS if acting else BEATS
+    return beats[sum(1 for author, _ in dialogue if author == "dm") % len(beats)]
 
 
 #: Ortam dolgusu kökleri (ascii-katlanmış). ``ollama_dm.AMBIENCE_STEMS`` ile aynı küme.

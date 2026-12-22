@@ -25,7 +25,7 @@ from player_intent import (
     visitor_for,
     with_context_target,
 )
-from recap import plain
+from recap import facts, plain
 from reflex import words
 from roll_intent import RollRequest
 from roll_intent import detect as detect_roll
@@ -86,6 +86,8 @@ class TurnContext:
     ooc_reply: bool = False
     #: Son pencerenin dışında kalan, ilgili veya söz/karar içeren eski sahne satırları.
     earlier_dialogue: tuple[tuple[str, str], ...] = ()
+    #: Masanın hep birlikte yaşadığı, sunucunun kesinleştirdiği olaylar (recap.facts); hep DM'in önünde durur.
+    happened: tuple[str, ...] = ()
     #: Sahnede daha önce duyulan DM satırları; NPC aynı sözü ileride yeniden söylemesin.
     heard: tuple[str, ...] = ()
     #: Oyuncunun bu turda bir NPC'de bıraktığı iz: (npc, tür). Sunucu yanıttan sonra kaydeder.
@@ -143,16 +145,20 @@ class TurnContext:
 
     def unverified_recall(self, intent: Intent) -> bool:
         lived = (self.npc_context or {}).get("relationship_events", {}).get(intent.target_id)
-        return not self.memories and not self.earlier_dialogue and not lived and self.asks_for_recall(intent)
+        # Az önce konuşulan ya da masanın yaşadığı bir şey varken kişi "söyleyecek bir şeyim yok" demez.
+        met = any(author != "dm" for author, _ in self.recent_dialogue)
+        eventful = len(self.happened) > 1 or getattr(self.adventure, "ending", "")  # tek satır yalnız şu anki hâldir
+        known = self.memories or self.earlier_dialogue or lived or eventful or met
+        return not known and self.asks_for_recall(intent)
 
 
 COMMITMENT = re.compile(
     r"\b(?:soz\w*|vaat\w*|yemin\w*|anlas\w*|karar\w*|sakla\w*|biraktim|"
     r"birakiyorum|verecegim|getirecegim|gostermeyecegim|ogrendi\w*|bil)\b"
 )
-RECENT_WINDOW = 10
+RECENT_WINDOW = 20
 SAID_BEFORE = 3
-EARLIER_LIMIT = 6
+EARLIER_LIMIT = 10
 EARLIER_CHARS = 220
 
 
@@ -363,6 +369,7 @@ def build_turn(
         recent_dialogue=dialogue[-RECENT_WINDOW:],
         earlier_dialogue=earlier_dialogue(dialogue[:-RECENT_WINDOW], query),
         heard=tuple(text for author, text in dialogue if author == "dm")[-40:],
+        happened=tuple(facts(store, scene)[1:]) if adventure is not None else (),
         fallen_npcs=fallen,
         known_fallen_npcs=tuple(sorted(known)),
         memories=tuple(memories),

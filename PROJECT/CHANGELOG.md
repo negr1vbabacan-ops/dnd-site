@@ -1,5 +1,14 @@
 # Değişiklik kaydı
 
+## 2026-12-22 · DM "anlamadım" demez, olanı hatırlar, hamleyi gösterir
+
+- **Kök neden:** oyuncunun 22.12 sabahki kaydında (`dm_turns.jsonl`) yedi sözlü hamlenin beşi iki kez aynı kurala takıldı ("no conversational evidence for NPC addressee") ve masaya "Son sözün tam anlaşılmadı" okundu. O kuralı PR 99 gevşetmişti; sonraki 147 kayıtlı hamlede cümle hiç çıkmadı. Kalan çıkışlar burada kapandı.
+- **Tahmin edip sürdürür:** açıklama yalnız boş ya da anlamsız sözde istenir. "Evet", düzeltme ve sonu üç noktayla biten tam cümle artık anlaşılır sayılır. Model iki kez bozulursa sahneyi sürdüren kısa satır gelir (`ollama_dm.carry_on`). Modelin ya da NPC'nin "anlamadım, tekrar söyle" cevabı bir kez yeniden sorulur, ikincide atılır.
+- **Listede olmayan yol ve iş geçerlidir:** DM oradan sürdürür, kayıtlı yollara geri çekmez.
+- **Hafıza:** kesinleşmiş olaylar her hamlede DM'in önündedir (`olan_biten`, kaynağı `recap.facts`). Aynen gördüğü konuşma 10 satırdan 20'ye çıktı. Yeni konuşulan kişi "Bu konuda söyleyebileceğim bir şey yok" demez.
+- **Anlatım:** oyuncunun hamlesine NPC jestiyle değil hamlenin görünen karşılığıyla cevap verilir (`dm_style.ACTION_BEATS`), 2–4 cümle. Yere uyan sıradan ayrıntı serbesttir; çıkış, eşya ve ipucu yine kayıttan gelir. "Hissediyorsun" ve "fark ediyorsun" gibi duyu sözleri artık reddedilmez; duygu atfetmek yasak kalır.
+- Doğrulanmadı: gerçek DM modeli, ses, gerçek telefon. Yalnız sahte modelle denendi.
+
 ## 2026-12-22 · Hayal gücü ekranı: Varnesk Kalesi
 
 - **Bir yer, içinde gezilen bir resim:** iç avlu, büyük salon, sur yolu, servis merdiveni, zindan. Resim sürüklenerek ya da "etrafıma bakıyorum" diyerek gezilir. Yalnız görünen yollar, kişiler ve duyulan sesler adıyla yazar; görev, ipucu ve seçenek listesi yoktur (`room-vision.js`, `room-vision.css`).

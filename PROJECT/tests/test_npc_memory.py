@@ -141,7 +141,7 @@ def test_hatirliyor_musun_sorusu_yasanan_olaydan_cevaplanir(store):
 
 
 def test_kisinin_eski_sozleri_pencereden_dusunce_de_gider(store):
-    for index in range(8):
+    for index in range(13):
         entry = store.post_table_message(SCENE, "onur", f"k{index}", f"Etrafa bakıyorum {index}.")
         line = 'Selma: "Halka sağlam."' if index == 0 else f"Taşların arasında {index}. gölge kıpırdıyor."
         store.record_dm_decision(SCENE, "onur", entry["id"], line, None)
