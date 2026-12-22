@@ -25,6 +25,7 @@ Bu dosya projenin tek yetkili operasyonel durum kaydıdır. Tarihsel ayrıntıla
 - **Kişiye saldırı (22.12):** Selma, Darius ya da işçiye kesin saldırı sözü o kişiyle sıralı savaş açar (`rules_room.FOES`, `combat_intent.fight_target`); öldürmezler, saldırı durunca savaş biter. pytest **919 geçti, 1 atlandı**, node **125/125**, Chromium e2e `--only stall,person_attack,ooc_attack`. Gerçek DM modeli ve fiziksel cihazla doğrulanmadı.
 - **Kod envanteri + linter (21.12):** `docs/KOD-ENVANTERI.md`, `ruff.toml`, `eslint.config.mjs`, CI "Lint" işi; `room_models.py` ayrıldı. Python dosyası değişince `python tools/build_world_pack.py` gerekir.
 - **NPC kartları (22.12):** `npc_profiles.py`, `NPC_PROFILES.json`; üç kademe, muhatap notu, figürandan Tanıdık'a yükselme. Canlı karşılaştırma: `tools/npc_scene_eval.py`. Açık: sahnede kayıtlı olmayan kişi yükselemez; NPC'ler zamanla yer değiştirmez; oyuncu kabulü yok.
+- **Düz sorular (22.12):** adıyla kimseye seslenmeyen, yazımı bozuk ya da soru işaretsiz sorular sahne içinden cevap alır; açıklama yalnız anlamsız sözde istenir (`test_plain_questions.py`). Gerçek modelle ölçüldü; mikrofonla ve oyuncuyla denenmedi.
 
 ## Açık Blokajlar ve Doğrulanmamış Alanlar
 
