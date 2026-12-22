@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from lobby import BOND_NPC_IDS, bond_npcs
 from local_rooms import LocalRooms
 from npc_profiles import load_profiles
-from ollama_dm import adventure_note, localized, make_dm, place_facts
+from ollama_dm import adventure_note, localized, make_dm, place_facts, scene_answer
 from openings import DEFAULT_OPENING, load_openings, opening_for, opening_text, pick_opening
 from player_intent import NPC_TARGETS, combat_targets, narration_oversteps, resolve, scene_entities
 from reflex import words
@@ -194,6 +194,14 @@ def test_the_dm_prompt_belongs_to_the_opening(key, tmp_path):
     assert opening["dm_note"]["setting"][:60] in sent[0]["messages"][0]["content"]
     context = json.loads(sent[0]["messages"][1]["content"])
     assert context["npc_context"]["profiles"].keys() == {opening["guard"]}
+
+
+def test_the_fallback_answer_names_the_place_of_this_opening():
+    scene = scene_of("buz-iskelesi")
+    turn = TurnContext("", scene, "Neredeyim?", False, None, (), adventure=StoryState())
+    answer = scene_answer(turn, scene_entities(scene, False), place=True)
+    assert answer.startswith("Burası ") and "Hrafnvik" in answer
+    assert "Karanlık Geçit" not in answer
 
 
 def test_a_stranger_from_another_opening_is_an_invented_name():

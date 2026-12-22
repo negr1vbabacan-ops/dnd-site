@@ -1031,7 +1031,7 @@ def scene_answer(turn, entities, closed=(), *, unnamed=False, asked=True, place=
             options.append(f"Yakınında {crowd} var. Başka birinin geldiği görülmüyor.")
         else:
             options.append(f"{crowd} dönüp sana bakıyor. Kimse seni durdurmaya kalkmıyor.")
-    here = place_facts(turn.scene.scene_id)[:1]
+    here = place_facts(turn.scene)[:1]
     if asked and here:
         options.insert(0 if place else len(options), f"Burası {here[0]['ad']}. {here[0]['ozet']}")
     said = {words(line) for speaker, line in turn.recent_dialogue[-6:] if speaker == "dm"}

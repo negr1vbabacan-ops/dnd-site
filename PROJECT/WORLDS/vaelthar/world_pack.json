@@ -1232,11 +1232,11 @@
  "secret_terms": 15,
  "sources": {
   "CANON.md": "03ebfdf4b9d8",
-  "NPC_PROFILES.json": "fde7e4d4146e",
+  "NPC_PROFILES.json": "c483bfeac13b",
   "PUBLIC_LORE.md": "572d1c31c257",
   "v4_world_lore.py": "3583e6fb3309"
  },
  "world": "vaelthar",
- "world_version": "1328KS-eae05d0016ef",
+ "world_version": "1328KS-08a813a9c9ec",
  "year": 1328
 }
