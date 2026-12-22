@@ -176,6 +176,7 @@ body:has(#joining:not([hidden])) .scene-canvas::after {
   background-position: center, center, 78% 40%;
 }
 #joining { position: relative; }
+body:has(#joining:not([hidden])) .scene-canvas::after { animation: none; }
 .home-frame, .home-corner, .scroll-cue { display: none; }
 @media (min-width: 60rem) {
   body:has(#joining:not([hidden])) .home-frame { display: block; position: fixed; inset: 18px; z-index: 5; pointer-events: none; border: 1px solid rgba(217, 170, 91, .2); }
