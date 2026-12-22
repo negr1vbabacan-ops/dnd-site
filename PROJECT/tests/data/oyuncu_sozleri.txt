@@ -1,0 +1,178 @@
+# Oyunun anlaması gereken sözler. Hepsi uydurmadır, gerçek oyuncu kaydı değildir. Biçim: beklenen | söz
+# eylem: kesin hamle · soru · konuş:<kim> · saldır:<kim> · kararsız: henüz yapılmayan · düzelt · boş · masa: DM'e söz
+eylem | Kapağın kenarından içeri bakıyorum
+eylem | kapağa doğru yürüdüm
+eylem | Feneri kaldırıp içeri tutayım
+eylem | halatı belime bağlıcam
+eylem | Çalıların arasından dolanıyorum
+eylem | iki yolun ortasından dalıyom çalılara
+eylem | ya ben şu duvara tırmanıyım
+eylem | Yerdeki taşı alıp suya attım
+eylem | suya giricem
+eylem | hadi içeri girelim
+eylem | gidip kapıyı açalım
+eylem | çantamı karıştırıyorum bi ip var mı diye
+eylem | sessizce arkadan dolaşıyorum
+eylem | Kapıyı omuzluyorum
+eylem | kapağı kaldırmaya çalışıyorum
+eylem | kapağı kaldırmayı deniyorum
+eylem | onu dışarı çekmeye çalışacağım
+eylem | Yere çömelip izlere baktım
+eylem | bi ateş yakayım şurda
+eylem | elimi suya sokuyorum soğuk mu diye
+eylem | meşaleyi suya atıyorum
+eylem | botlarımı çıkarıp suya atlıyorum
+eylem | kulağımı kapağa dayıyorum
+eylem | Kapağı kaldırıyorum sonra içeri iniyorum
+eylem | arabanın altına bakıcam bi
+eylem | cebimden bıçağı çıkarıp ipi kesiyorum
+eylem | Ortadaki patikadan değil ormanın içinden gidiyorum
+eylem | geri dönüyorum
+eylem | burdan uzaklaşıyoruz
+eylem | bekliyorum
+eylem | Hiçbir şey yapmadan bekliyorum
+eylem | gölgeye saklanıyım
+eylem | arabayı itiyoruz hep beraber
+eylem | şarkı söylemeye başlıyorum
+eylem | taşa tekme atıyorum
+eylem | kapıya yumruk atıyorum
+eylem | kılıcımı çekiyorum
+eylem | Kılıcımı kınına sokuyorum
+eylem | feneri söndürdüm bekliyorum
+eylem | derenin kenarından yukarı tırmanalım
+eylem | su matarasını dolduruyum
+eylem | kapagi actim
+eylem | kapıyı açıyorm
+eylem | yuruyorum ileri dogru
+eylem | Battaniyeyi omzuna örtüyorum
+eylem | Selma'nın yanına gidiyorum
+eylem | Selma'ya yardım ediyorum kapağı tutmasına
+eylem | Darius'un attığı ipi yakalıyorum
+eylem | Selma'nın elinden feneri alıyorum
+eylem | haydutun üstünü arıyorum
+eylem | haydudun arkasından dolanıyorum sessizce
+eylem | ormana dalıyorum yolu boşver
+eylem | duvardaki yazıyı okumaya çalışıyorum
+eylem | ne varsa topluyorum yerden
+eylem | nereye gidiyorsa peşinden gidiyorum
+eylem | kim varsa içeride çıkarıyorum
+eylem | nasıl olsa açık, kapıdan giriyorum
+soru | Ne görüyorum
+soru | burası neresi
+soru | nerdeyiz şu an
+soru | etrafta kim var
+soru | bu su niye yükseliyor
+soru | kapak açık mı
+soru | kapak kilitli mi değil mi
+soru | içeride biri var mı acaba
+soru | kaç kişiyiz burda
+soru | yanımda ne var
+soru | çantamda ne var benim
+soru | bu adam bana güveniyor mu
+soru | su ne kadar derin
+soru | duvarda bir şey yazıyor mu
+soru | burdan çıkış var mı
+soru | hangi yol daha güvenli görünüyor
+soru | ses nereden geliyor
+soru | az önce ne oldu
+soru | Selma kim ya
+soru | Selma ne yapıyor şu an
+soru | haydut nerde
+soru | haydut hala burda mı
+soru | bu mühür ne anlama geliyor
+soru | karakterim bu işareti tanır mı
+soru | hava kararmış mı
+soru | ne kadar vaktimiz var
+soru | ne duyuyorum
+soru | orda bi hareket görüyor muyum
+soru | bu ip beni taşır mı
+soru | tırmanabilir miyim buradan
+soru | kapağı kaldırabilir miyim
+soru | Selma yaralı mı
+soru | kaç tane yol var
+soru | kapağın arkasında ne olabilir
+konuş:selma | Selma, kapağı biraz daha tut
+konuş:selma | Selma'ya soruyorum içeride kaç kişi var
+konuş:selma | selma sen iyi misin
+konuş:selma | Selma sen burada ne kadar zamandır bekliyorsun
+konuş:selma | Selma'ya dönüp fısıldıyorum burada kalamayız
+konuş:selma | Selma'ya diyorum ki geri çekil
+konuş:selma | selmaya söyle kapağı bıraksın
+konuş:selma | Selma bana ip verir misin
+konuş:selma | hey Selma, duyuyor musun beni
+konuş:selma | Merhaba Selma
+konuş:selma | Selma teşekkür ederim
+konuş:selma | Selma'ya adını soruyorum
+konuş:selma | Selma'ya teşekkür ettim
+konuş:selma | Selma'yla konuşuyorum
+konuş:selma | Selma ile konuşmak istiyorum
+konuş:selma | Selma'ya bağırıyorum dikkat et diye
+konuş:selma | Selma'ya sorayım bi anahtar kimde
+konuş:selma | bak Selma ben sana yalan söylemem
+konuş:selma | Selma hadi gel gidelim
+konuş:selma | tamam Selma, sen kapakta kal
+konuş:darius | Darius ne düşünüyorsun
+konuş:darius | Darius'a sordum burayı bilir mi
+konuş:darius | Dariusa dedim ki ipi at
+konuş:darius | Darius şu ipi bana at
+konuş:darius | peki Darius sen nerelisin
+konuş:darius | Darius'a derdini anlatıyorum
+konuş:darius | Darius'u ikna etmeye çalışıyorum bizimle gelsin
+konuş:haydut | Haydut, kılıcını bırak yoksa pişman olursun
+konuş:haydut | hayduda sesleniyorum ne istiyorsun
+konuş:haydut | haydut ne istiyorsun bizden
+konuş:haydut | hayduda para teklif ediyorum
+konuş:haydut | haydudu tehdit ediyorum çekil yoldan
+saldır:haydut | Hayduda saldırıyorum
+saldır:haydut | haydutun kafasına vuruyorum
+saldır:haydut | hayduda kılıç savurdum
+saldır:haydut | haydudu bıçaklıyorum
+saldır:haydut | hayduda yumruk attım
+saldır:haydut | Hayduda ok atıyorum
+saldır:haydut | haydutun üstüne atlıyorum
+saldır:haydut | hayduta saldırıcam
+saldır:haydut | haydutu öldürüyorum
+saldır:haydut | saldırıyorum
+saldır:haydut | saldır
+kararsız | hadi saldıralım şu hayduda
+saldır:haydut | kılıcımı çekip hayduda saldırıyorum
+saldır:haydut | koşup hayduda bi tane çakıyorum
+saldır:haydut | haydudu itip yere düşürüyorum
+saldır:haydut | baltamı hayduda fırlatıyorum
+saldır:haydut | hayduda saldıriyom
+saldır:haydut | haydutun karnına hançeri sapladım
+saldır:selma | Selma'ya saldırıyorum
+saldır:selma | Selma'ya tokat atıyorum
+saldır:selma | Selma'nın suratına yumruğu geçiriyorum
+saldır:darius | Darius'a vuruyorum
+kararsız | saldırsam mı acaba
+kararsız | hayduda saldırsak ne olur
+kararsız | belki içeri girerim
+kararsız | kapağı açsam ne olur
+kararsız | bence önce konuşalım
+kararsız | arkadaşlar ne yapalım
+kararsız | içeri girmeyi düşünüyorum
+kararsız | bilmiyorum ki ne yapsam
+kararsız | hayduda saldırmak istemiyorum
+kararsız | hayduda saldırmayalım
+kararsız | saldırmıyorum
+kararsız | eğer yaklaşırsa hayduda vururum
+kararsız | istersen içeri girelim mi
+kararsız | dün hayduda saldırdım
+düzelt | yok yok vazgeçtim kapağı tutuyorum
+düzelt | pardon Darius'a demek istedim
+düzelt | dur dur öyle değil, içeri girmiyorum
+düzelt | hayır hayır Selma'ya değil hayduda diyorum
+düzelt | vazgeçtim bekliyorum
+boş | şey
+boş | ııı
+boş | hmm yani işte
+boş | ee şey ya
+masa | sesim geliyor mu
+masa | DM az önce dediğini tekrar eder misin
+masa | bu ne zarıydı
+masa | oyunu durduralım mı bi
+masa | sıra kimde
+masa | ooc bir dakika geliyorum
+masa | kaydediyor mu oyun
+masa | kısa anlatır mısın biraz

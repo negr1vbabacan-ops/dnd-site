@@ -1,0 +1,88 @@
+# Kontrol seti: kalıplar yazılmadan önce hazırlandı, düzeltme sırasında bakılmadı. Hepsi uydurmadır.
+eylem | merdivenlerden yavaşça indim
+eylem | Taşın arkasına saklandım
+eylem | şu kutuyu bi açayım
+eylem | odunları toplayıp yığıyorum
+eylem | köprünün altından geçicem
+eylem | önce feneri yakıyorum sonra aşağı bakıyorum
+eylem | kayanın üstüne çıkalım
+eylem | kapağa iki kere vuruyorum ses gelsin diye
+eylem | tarladan kestirme gidiyorum
+eylem | Atın yanına yaklaşıyom
+eylem | elimi uzatıp mühre dokundum
+eylem | nefesimi tutup suya daldım
+eylem | anahtarı deliğe sokmayı deniyorum
+eylem | kapıya tekme attım
+eylem | Selma'nın arkasına geçiyorum
+eylem | Darius'un yanına oturdum
+eylem | haydudun bıraktığı çantayı açıyorum
+eylem | pelerinimi çıkarıp Selma'ya veriyorum
+eylem | duvarın dibinden sürünerek ilerliyorum
+eylem | biraz dinleneyim
+eylem | yerden bi avuç çamur alıp yüzüme sürüyorum
+eylem | nereden geldiyse o tarafa yürüyorum
+eylem | ipi çekiyorm
+eylem | ateşin başına oturucam
+soru | bu ne
+soru | şu kapı nereye açılıyor
+soru | kim bağırdı öyle
+soru | yanımda bıçak var mıydı benim
+soru | niye kimse konuşmuyor
+soru | oraya zıplayabilir miyim
+soru | saat kaç oldu
+soru | bu taşlar neden ıslak
+soru | haydut neye bakıyor
+soru | Darius nereye gitti
+soru | köprü sağlam mı sence
+soru | bunu daha önce görmüş müydüm
+soru | içerisi nasıl kokuyor
+soru | kaç kişi duyuyorum içeride
+soru | Selma'nın elinde ne var
+soru | bu işin sonunda ne kazanacağız
+konuş:selma | Selma bekle
+konuş:selma | Selma korkma, buradayım
+konuş:selma | peki Selma bu kapağı kim yaptı biliyor musun
+konuş:selma | Selma'dan özür diliyorum
+konuş:selma | Selma'ya anlattım olanları
+konuş:selma | Selma'yı sakinleştirmeye çalışıyorum
+konuş:selma | selam Selma nasılsın
+konuş:selma | Selma'ya soralım belki biliyordur
+konuş:selma | Selma nerelisin sen
+konuş:darius | Darius gel buraya
+konuş:darius | Darius'tan yardım istiyorum
+konuş:darius | Darius ipi sıkı tut düşmeyeyim
+konuş:darius | ya Darius sen niye bu kadar sessizsin
+konuş:darius | Darius'a göz kırpıp susmasını söylüyorum
+konuş:haydut | haydut dur, konuşalım
+konuş:haydut | haydutla pazarlık yapıyorum
+konuş:haydut | haydudun adını soruyorum
+konuş:haydut | hayduda yalan söylüyorum askerler geliyor diye
+saldır:haydut | hayduda vurdum
+saldır:haydut | haydudun boğazına sarılıp kesiyorum
+saldır:haydut | haydudun bacağına tekme attım
+saldır:haydut | hayduda hançerimi saplıyorum
+saldır:haydut | kılıcı haydudun koluna indiriyorum
+saldır:haydut | hayduda saldırıyoz
+saldır:haydut | hayduda ateş ediyorum
+saldır:haydut | haydudu yumrukladım
+saldır:selma | Selma'yı bıçaklıyorum
+saldır:darius | Darius'un yüzüne tokat attım
+kararsız | acaba suya mı girsem
+kararsız | önce Selma'yla mı konuşsak
+kararsız | şimdilik saldırmayı düşünmüyorum
+kararsız | hayduda vurmak istemem aslında
+kararsız | geçen sefer kapağı açmıştım
+kararsız | karar veremiyorum
+kararsız | haydut saldırırsa ben de vururum
+kararsız | keşke ipim olsaydı
+düzelt | yok ya öyle demedim, kapağa bakıyorum
+düzelt | yanlış söyledim, Darius'a soruyorum
+düzelt | hayır dur vazgeçtim gitmiyorum
+düzelt | şaka şaka, saldırmıyorum
+boş | aaa
+boş | yani şey ee
+boş | hı hı hmm
+masa | sesini açar mısın biraz
+masa | DM burda mısın
+masa | az önce ne dedin duyamadım
+masa | kaç canım kaldı

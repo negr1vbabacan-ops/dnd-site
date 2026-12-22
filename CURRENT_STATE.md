@@ -42,6 +42,7 @@ Bu dosya projenin tek yetkili operasyonel durum kaydıdır. Tarihsel ayrıntıla
 - **Hız (22.12):** `web_assets.py` (sürümlü adres, gzip, WebP), ETag'li `/api/state`, transform ile oynayan kıvılcımlar. Yeni görsel ekleyince `python tools/build_art_webp.py`. Kural: tam ekran öğede yalnız `transform`/`opacity` oynatılır. Chromium e2e geçti; gerçek telefon ve gerçek ses servisiyle ölçülmedi.
 - **Hayal gücü ekranı, yalnız kale (22.12):** Varnesk Kalesi ana menüdeki "Kale sahnesini dene" düğmesiyle açılır, rastgele açılışlara girmez (`openings.PREVIEW`). Masa beş yeri yürüyerek gezer (`vision.py`, `VISIONS.json`, `room-vision.js/css`); bakmak, dinlemek ve yürümek DM modelini beklemez. Ağır zar yalnız bu ekrandadır. Resimler yer tutucudur, Accio listesi `docs/KALE-GORSEL-LISTESI.md`. Kaleden sonra ikinci bölüm yoktur. Chromium (masaüstü, 390 px) ve yazılı yerel anlatıcıyla iki oyuncu denendi; gerçek DM modeli, mikrofon, ses ve gerçek telefon doğrulanmadı.
 - **DM tahmin eder, hatırlar, hamleyi gösterir (22.12):** "anlamadım" yalnız boş sözde (`ollama_dm.carry_on`), kesinleşmiş olaylar her hamlede bağlamda (`olan_biten`), hamle açılışları `dm_style.ACTION_BEATS`. Sahte modelle denendi; gerçek DM modeli, ses ve gerçek telefon doğrulanmadı.
+- **Oyuncu sözünü anlama (23.12):** kalıplar `PROJECT/turkish_speech.py`, ölçüm `tools/understanding_report.py` (yazılı kontrol setinde %41 → %94). Gerçek mikrofon ölçümü `tools/mic_report.py` ile yapılacak; gerçek mikrofon ve gerçek DM modeli doğrulanmadı.
 
 ## Açık Blokajlar ve Doğrulanmamış Alanlar
 
