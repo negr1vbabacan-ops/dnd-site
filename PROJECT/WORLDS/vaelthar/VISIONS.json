@@ -1656,6 +1656,11 @@
           "rescued": "Wendel kalabalığın içinden sana bakıyor. Avucunu açıyor: yedinci taş. Onu cebine koyuyor, senin tarafına bırakmıyor artık. Verdiğin sözü tuttun, bunu ondan başka kimse bilmiyor.",
           "withdrawn": "Zindandan çıkardıkları eşyanın arasında yedi çakıl var. Altısı bir bezde. Yedincisi ayrı sarılmış, üstünde küçük, düzgün bir yazı: “Söz verenindir.” Sana uzatıyorlar.",
           "flooded": "Wendel kapıda ad yazarken seninkini sormuyor. Yazıp sana çeviriyor: doğru yazmış. “Söz verenleri ezberlerim,” diyor. Kapıyı açan sen değildin; o bunu söylemiyor."
+        },
+        "word": {
+          "salon": "“Kız kardeşi sabaha kadar burada oturdu,” diyor kadın, sormadan bir kâse uzatıyor. “Birinin söz verdiğini anlattı. Kim diye sormadım. O da söylemedi.”",
+          "avlu": "Tilda seni görünce sayısını yarıda bırakıyor. “Altmış,” diyor. “Bir de tutulmamış söz. Onu deftere yazmadım. Kız kardeşi söyledi.”",
+          "sur": "“Kız kardeşi bana da çıktı,” diyor Ansel. “Söz vereni sordu. Bilmiyorum dedim.” Yüzüne bakıyor. “Artık biliyorum.”"
         }
       },
       "companion_ansel": {
@@ -1763,6 +1768,162 @@
           "now": "“Ticarette olur,” diyor Baldomar. Örtünün bir ucunu açıyor."
         }
       }
+    },
+    "gestures": {
+      "ses": {
+        "avlu": [
+          "Çadırlardan bir çocuk kıkırdıyor, biri onu susturuyor. Marangoz çekici havada, sana bakıyor. Bu gece ilk kez başka bir şeye bakıyor.",
+          "İki sığınmacı dönüp bakıyor, sonra birbirlerine. Biri omuz silkiyor. Yağmur aldırmıyor."
+        ],
+        "salon": [
+          "En yakındaki döşekten bir el kalkıyor, sus işareti yapıp düşüyor. Bir çocuk ise gözlerini açmış, devamını bekliyor.",
+          "Uyuyanlardan biri uykusunda sana karşılık veriyor. Ne dediği belli değil, ama aynı fikirde."
+        ],
+        "sur": [
+          "Rüzgâr sesini alıp vadiye götürüyor. Bir süre sonra yarısı geri geliyor.",
+          "Uzaktaki nöbet ateşinin başında biri ayağa kalkıyor, dinliyor, yeniden oturuyor."
+        ],
+        "merdiven": [
+          "Merdiven sesini tekrarlıyor, her kıvrımda biraz daha ciddi.",
+          "Sesin aşağıya kadar iniyor. Orada bir şey duruyor, dinliyor gibi."
+        ],
+        "zindan": [
+          "Taş duvarlar sesini büyütüp geri veriyor. Parmaklığın ardında bir gülüş başlıyor, öksürüğe dönüyor.",
+          "Sesin dar pencereden çıkıp yağmura karışıyor. Yukarıda çekiç bir vuruş atlıyor."
+        ]
+      },
+      "dinlenme": {
+        "avlu": [
+          "Bulduğun kuru yer bir karış. Yağmur dizlerine vuruyor, sırtın kuru kalıyor. Kimse kalk demiyor.",
+          "Taş soğuk, ama ayakların bunu dert etmiyor. Avlu senin önünde olup bitmeye devam ediyor."
+        ],
+        "salon": [
+          "Ocağın sıcağı önce ellerine, sonra yüzüne geliyor. Yanındaki uyuyan, yer açmak için uykusunda kıvrılıyor.",
+          "Döşeklerin arasında sana kadar bir yer var. Saman eski, sıcak bir kokuyla çöküyor altında."
+        ],
+        "sur": [
+          "Mazgalın dibi rüzgârı kesiyor. Sırtını verdiğin taş gündüzden kalma bir ılıklık taşımıyor, ama sağlam.",
+          "Çöktüğün yerden yalnız gökyüzü görünüyor. Yağmur oradan bakınca yavaş düşüyor."
+        ],
+        "merdiven": [
+          "Basamak otura otura oyulmuş; sırtın kendiliğinden duvarı buluyor.",
+          "Taş serin, basamak dar. Burada kimse uzun oturmasın diye yapılmış gibi."
+        ],
+        "zindan": [
+          "Saman ıslak tarafıyla karşılıyor seni. Kuru yerini bulmak biraz sürüyor.",
+          "Duvarın dibi soğuk ve alçak. Buradan parmaklık daha yüksek görünüyor."
+        ]
+      },
+      "bikkin": {
+        "avlu": [
+          "Yağmurun altında biri aynı ipi üçüncü kez geriyor. Sıkıntı bu gece sana özel değil.",
+          "Bir at uzun uzun iç çekiyor. Haklı bulmuş olabilir."
+        ],
+        "salon": [
+          "Ocağın karşısındaki yaşlı adam esniyor, esnemesi iki döşek dolaşıp sana geliyor.",
+          "Kazanın buharı tavana kadar çıkıp orada kalıyor. Yapacak daha iyi bir işi yok."
+        ],
+        "sur": [
+          "Vadi hiçbir şey sunmuyor. Bunu da çok geniş bir yerden yapıyor.",
+          "Rüzgâr pelerinin ucunu çekiştiriyor, sonra o da vazgeçiyor."
+        ],
+        "merdiven": [
+          "Damla düşüyor. Uzun bir ara. Bir tane daha düşüyor.",
+          "Mum, erimekten başka bir şey yapmıyor. Onu da yavaş yapıyor."
+        ],
+        "zindan": [
+          "Burada zaman taşla ölçülüyor. Taşlar da kıpırdamıyor.",
+          "Bir fare çıkıyor, bakıyor, ilgisini çeken bir şey bulamayıp dönüyor."
+        ]
+      },
+      "kisa": {
+        "avlu": [
+          "Söylediğin yağmurda kalıyor. Islak bir köpek yanına kadar gelip ayağının dibine oturuyor.",
+          "Marangoz bir çiviyi ağzından alıyor, sanki o da bir şey diyecekti. Demiyor."
+        ],
+        "salon": [
+          "Yan döşekteki çocuk başını sallıyor, konuyu biliyormuş gibi.",
+          "Sesin uyuyanların üstünden geçip duvarda kalıyor. Kimse uyanmıyor."
+        ],
+        "sur": [
+          "Ağzından çıkan buhar sözden uzun sürüyor.",
+          "Taşların arasındaki kuş başını çeviriyor, bekliyor, yeniden tüylerine gömülüyor."
+        ],
+        "merdiven": [
+          "Merdiven onu bir kez daha söylüyor, soru gibi.",
+          "Mumun alevi nefesinle eğilip doğruluyor."
+        ],
+        "zindan": [
+          "Çakıl sesi bir an duruyor, sonra sürüyor.",
+          "Söz taşa değip düşüyor. Burada çok sözün düştüğü belli."
+        ]
+      },
+      "neden": {
+        "avlu": [
+          "Çizmelerinde hâlâ Frelle'nin çamuru var. Yağmur onu yıkamaya çalışıyor, beceremiyor."
+        ],
+        "salon": [
+          "Döşeklerin arasında tanıdık bir battaniye görüyorsun. Onu Frelle'den buraya gelen yolda görmüştün."
+        ],
+        "sur": [
+          "Aşağıda Frelle'den gelen yol görünüyor. Geldiğiniz izler yağmurla dolmuş, ama hâlâ iz."
+        ],
+        "merdiven": [
+          "Aşağıdan yukarı, yukarıdan aşağı aynı soru gidip geliyor. Çekiç aralarına giriyor."
+        ],
+        "zindan": [
+          "Soru parmaklığa kadar gidiyor. Orada bunu bütün gece düşünmüş biri var."
+        ]
+      },
+      "beden": {
+        "avlu": [
+          "Yağmur yüzünden akıyor, ağzına kadar geliyor. Tadı taş gibi. Salonun kapısından çorba kokusu sızıyor."
+        ],
+        "salon": [
+          "Kazanın kokusu midenin yerini hatırlatıyor. Ocağın önünde ellerin yavaş yavaş kendine geliyor."
+        ],
+        "sur": [
+          "Rüzgâr yakandan içeri giriyor. Mangalın közü avuçlarını ısıtacak kadar, fazlası değil."
+        ],
+        "merdiven": [
+          "Taşın serini ayaktan başlıyor. Yukarıdan ince bir çorba kokusu iniyor, yarı yolda soğuyor."
+        ],
+        "zindan": [
+          "Nemli soğuk önce parmaklarını buluyor. Testideki su buz gibi, ama temiz."
+        ]
+      },
+      "kendi": {
+        "avlu": [
+          "Kimse bir şey demiyor. Yalnız defterli kadın başını kaldırıp seni görüyor, sonra satırına dönüyor.",
+          "Bir çocuk seni taklit ediyor, birebir. Annesi onu kolundan çekene kadar.",
+          "Çadırların önünden geçen biri adımını yavaşlatıyor, gülümsemekle gülümsememek arasında."
+        ],
+        "salon": [
+          "Ocağın ışığı yaptığını duvara büyük büyük yansıtıyor. Uyanık bir çift göz onu izliyor.",
+          "Yanındaki döşekte biri tek gözünü açıyor, bakıyor, kapatıyor.",
+          "Saman hışırdıyor, biri uykusunda homurdanıyor. Sonra yine nefes sesleri."
+        ],
+        "sur": [
+          "Burada seni gören bir tek nöbet ateşi var. O da uzakta.",
+          "Rüzgâr bir an kesiliyor, sen bitirene kadar beklemiş gibi. Sonra yeniden.",
+          "Pelerinli adam yandan bakıyor. Bir şey sormuyor."
+        ],
+        "merdiven": [
+          "Mumun ışığında gölgen aynı şeyi senden biraz geç yapıyor.",
+          "Basamaktan küçük bir taş kopup aşağı yuvarlanıyor. Uzun sürüyor.",
+          "Dar duvarlar arasında en küçük hareket bile ses çıkarıyor. Aşağıda biri kulak kabartıyor."
+        ],
+        "zindan": [
+          "Parmaklığın ardındaki adam görüyor, bakışını kibarca taşlarına indiriyor.",
+          "Fenerin ışığı kıpırdıyor. Duvardaki gölgeler yer değiştirip duruluyor.",
+          "Saman ayağının altında eziliyor. Burada her ses biraz fazla."
+        ]
+      }
+    },
+    "reunion": {
+      "story": "{friend} yine yanında. Ayrı kaldığınız sürede sen şuraları gördün: {places}. {friend} orada seninle değildi.",
+      "vow": "Verdiğin sözü de duymadı.",
+      "blank": "{friend} yine yanında. Nerede ne gördüğünü yalnız kendisi biliyor."
     }
   }
 }

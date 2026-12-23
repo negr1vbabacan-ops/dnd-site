@@ -14,6 +14,10 @@
   "arrival": "Yağmur kentin duvarında inceliyor. Korvath kapısının önünde yirmi kadar insan çamurun içinde bekliyor; kimi çocuğunu kucağına almış, kimi kesesindeki son parayı sayıyor. Herkes aynı şeyi dinliyor: çan önce bir kez, sonra bir kez daha vuruyor ve susuyor. Kalabalıktan alçak bir uğultu yükseliyor. “Yine iki,” diyor biri. Kemerin altındaki kulübede sıska bir yazıcı defterini açıyor ve sıradakine, başını kaldırmadan, elini uzatıyor. Çanın ipinin dibinde yaşlı bir çancı oturmuş, kendi avuçlarına bakıyor.",
   "problem": "Kapı çanı gecelerdir üçüncü kez çalmıyor; parası olmayanlar ücretsiz geçiş saatini boşuna bekliyor.",
   "idle": "Kapının önündeki sıra bir adım bile ilerlemiyor. Çan ipi rüzgârda hafifçe sallanıyor.",
+  "word": {
+   "by": "worker_orrin",
+   "text": "“Değirmenden bir işçi geçti, iki çan önceydi,” diyor Orrin Pike, herkesin duyacağı bir sesle. “Biri geçitteki yolcuya söz vermiş, sonra yürüyüp gitmiş.” Avucunu ceketine siliyor. “Yüzünü tarif etti.”"
+  },
   "clues": [
    {
     "key": "defter",
@@ -127,6 +131,10 @@
   "arrival": "Uzun salonun kapısı içeriden zor açılıyor; eşikte kar birikmiş. Ateş çukurunun iki yanında klanların sandalyeleri dizili, her birinin arkalığında başka bir hayvan. Meclis sabaha; hepsi boş. Ama yalnız kurt başlı sandalyenin kolçağında kesilmiş bir yemin ipi duruyor. Salonun anası Thyra elindeki değneğe çentikleri sayıyor, sayı tutmuyor, baştan başlıyor. Arkadaki ambar kapısının önünde iri bir adam anahtarını avcunda çevirip duruyor. “Sabaha hepsi oturacak,” diyor Thyra kimseye bakmadan. “Oturmazsa bahara kadar herkes kendi kapısının önünü bekler.”",
   "problem": "Kurt klanı meclise oturmuyor; ortak ambarın sayısı tutmazsa bu kış kimse kimseye tahıl vermeyecek.",
   "idle": "Ateş çukurunda bir kütük çöküyor. Boş sandalyenin gölgesi duvarda uzuyor.",
+  "word": {
+   "by": "worker_thyra",
+   "text": "“Ağ onarıcısı salona uğradı,” diyor Thyra ateşe bakarak. “Buzdaki haberciye söz verilmiş.” Değneğine bir çentik atıyor, kimin için olduğunu söylemiyor."
+  },
   "clues": [
    {
     "key": "mesaj",
@@ -240,6 +248,10 @@
   "arrival": "Yol, pınar başında açılıyor. Taş oluktan su akıyor ama kimse testi doldurmuyor; testiler evlerin önünde ağzı aşağı dizilmiş. Ağaçların hepsinde siyah şerit var, bir tanesinde bile beyaz kalmamış. Alçak bir evin kapısından ot kokusuyla birlikte öksürük geliyor; biri susunca öteki başlıyor. Otacı Gwenlla eşikte havanını dövüyor, uykusuzluktan gözleri çökmüş. Oluğun yanında genç bir adam şerit yumağını arkasına saklayıp ayağa kalkıyor. “Yol kapalı,” diyor. “Geri dönseniz iyi olur.”",
   "problem": "Bütün şeritler siyaha dönmüş, yol kapalı; evlerde ateşli hastalar var ve pınardan kimse içmiyor.",
   "idle": "Siyah şeritler rüzgârsız havada kıpırdıyor. Evin içinden bir öksürük daha geliyor.",
+  "word": {
+   "by": "worker_gwenlla",
+   "text": "Gwenlla'nın havanı ilk kez duruyor. “Keresteci su istemeye uğradı,” diyor. “Kapının içindeki çırağa ‘seni çıkaracağım’ denmiş. Denmiş, o kadar.” Havan yeniden başlıyor."
+  },
   "clues": [
    {
     "key": "serit",
@@ -353,6 +365,10 @@
   "arrival": "Arşivin kapısından serin bir kâğıt kokusu geliyor. Raflar karanlığa doğru yükseliyor; her cildin sırtında bir gece yazılı. Uzun masada Arşiv Nazırı Theano oturmuş, önündeki dilekçeleri ölçülü hareketlerle istifliyor. Merdivenlerden kalabalığın sesi iniyor: merceği kimin kırdığını soruyorlar, birbirlerine isimler veriyorlar. Cam ustasının çırağı Nikos duvarın dibinde, avcu sargılı; sesler her yükseldiğinde irkiliyor. “Suçlu bulunacak,” diyor Theano. “Kayıtlar düzenli olduğu sürece her şey bulunur.” Arkasındaki rafta tek bir cildin yeri boş.",
   "problem": "Kalabalık merceği kıran bir suçlu istiyor; gözler Hırsız'da ve sargılı çırakta, arşivden ise tam bir gece eksik.",
   "idle": "Merdivenlerdeki uğultu bir kabarıyor, bir iniyor. Raftaki boşluk karanlık duruyor.",
+  "word": {
+   "by": "worker_theano",
+   "text": "“Taşıyıcı bir ifade bıraktı,” diyor Theano, kâğıdı masanın kenarına hizalayarak. “İç odadaki kâtibe bir söz verilmiş. Tutulmayan sözlerin rafı yok bizde. Açtırayım mı?”"
+  },
   "clues": [
    {
     "key": "cilt",
@@ -466,6 +482,10 @@
   "arrival": "Yangının kokusu ambarların arkasında ot, tahıl ve kuş kokusuna karışıyor. Kuş çarşısının tenteleri altında kafesler sıra sıra; ama yüksek tüneklerin yarısı boş ve bu yüzden bütün çarşı fısıldayarak konuşuyor. Haberci kuş gelmeyince kimse yarının fiyatını bilmiyor. Kuşçu Nilab boş bir kafesin kapısını açıp kapatıyor, açıp kapatıyor. Yük kâtibi Ferzan elinde listesiyle tezgâhtan tezgâha koşuyor, herkese aynı şeyi söylüyor: “Her şey yazılı. Her şey ödenmiş. Endişe edecek bir şey yok.” Kimse onu dinlemiyor.",
   "problem": "Marhaal'ın haberci kuşları kayıp; haber gelmezse sabah çarşıda fiyatı ilk kim bağırırsa o belirleyecek.",
   "idle": "Boş tüneklerin altında birkaç tüy dönüyor. Çarşı fısıldamayı sürdürüyor.",
+  "word": {
+   "by": "worker_nilab",
+   "text": "Nilab boş kafesin kapısını açık bırakıyor. “Kuş gelmedi ama vinççi geldi,” diyor. “Ambardaki tercümana söz veren kırlangıç sizin aranızdaymış.” Gözü kimsede durmuyor."
+  },
   "clues": [
    {
     "key": "liste",
@@ -579,6 +599,10 @@
   "arrival": "Fırtına geçtikten sonra ovada ses kalmıyor; insana kendi soluğu bile fazla geliyor. Kervan, üç gecedir konakladığı yerde, Hollowspire'ın rüzgâr almayan yanında, arabalarını külden kazıyor. Kervanbaşı Tavrek adları yüksek sesle okuyor, her ada bir el kalkıyor. Su arabasının yanında sucu Mareyk tulumları sayıyor ve ikinci kez saymaya başlıyor. Arabaların çevresinde fırtınadan sonraki bütün izler çizme izi; biri hariç. Çıplak bir ayak kampın ortasından geçmiş, su arabasında durmuş, sonra kuleye doğru gitmiş. Dönüş izi yok. “Kimse eksik değil,” diyor Tavrek, defteri kapatırken. “Kimse de fazla değil.”",
   "problem": "Kampta kimsenin tanımadığı biri dolaşıyor ve su eksiliyor; kervan yarına kadar yola çıkmazsa su yetmeyecek.",
   "idle": "Kül, arabaların tekerleklerine usul usul yığılıyor. Çıplak ayak izi olduğu gibi duruyor.",
+  "word": {
+   "by": "worker_tavrek",
+   "text": "Tavrek defterin bir satırında duruyor. “Hurda toplayıcı bir ad daha verdi. Dışarıda kalan kılavuz.” Kalemi kaldırmıyor. “Yanına ‘söz verildi’ diye yazdırdı. Ben öyle bir sütun açmamıştım.”"
+  },
   "clues": [
    {
     "key": "iz",

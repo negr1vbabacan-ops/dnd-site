@@ -106,7 +106,7 @@ class Adventure:
             if state.ending:
                 self.world.closed_adventure(db, scene, state.ending, alerted=state.signal)
 
-    def _say(self, db, scene, key, text, *, near=None, seats=None):
+    def _say(self, db, scene, key, text, *, near=None, seats=None, own=False):
         """``near``: yalnız bu oyuncunun yanındakiler duyar. ``seats``: yalnız bu koltuklar duyar."""
         said = db.execute(
             "INSERT OR IGNORE INTO table_messages(scope,author,request_key,text) VALUES (?,'dm',?,?)",
@@ -115,7 +115,7 @@ class Adventure:
         if near and seats is None:
             seats = self.vision.near(db, scene, near)
         if seats is not None and said.rowcount == 1:
-            self.vision.overhear(db, scene, said.lastrowid, seats)
+            self.vision.overhear(db, scene, said.lastrowid, seats, own=own)
 
     @staticmethod
     def waiting(row) -> dict[str, dict]:

@@ -1,5 +1,12 @@
 # Değişiklik kaydı
 
+## 2026-12-23 · Sözün haberi, buluşma ve karşılıksız sözler
+
+- **Tutulmamış sözün haberi:** mahsur kişiye "seni çıkaracağım" deyip gidersen haber sonraki yere ulaşabilir. Üç koşul birden gerekir: sözü duyan olmalı (fısıltı duyulmaz), haberi taşıyan kişi sağ olmalı, karardan sonra masada en az sekiz söz geçmeli. Hemen yola çıkan masa haberi geçer; haber sonradan yetişebilir. Altı bölgede birer kişi haberi kendi ağzıyla söyler (`deeds.Deeds.travels`, `CHAPTERS.json` `word`). Kalede sabah, sözü yalnız kız kardeşi duyduysa bir kişi bilir.
+- **Buluşma:** ayrılıp ayrı şeyler yaşayan arkadaşlar buluşunca herkes yalnız kendi gördüğünün kısa hatırlatmasını alır; ötekinin neyi yaşadığı söylenmez. "Ne gördün?", "Zindanda bir adam gördüm", "Kael, dinle" gibi sözlere DM karışmaz.
+- **Karşılıksız söz:** "Sıkıldım", "evet", "ötüyorum" gibi sözlerin bulunulan yere göre yazılı karşılığı var (`VISIONS.json` `gestures`). Yerel anlatıcı sık sorulan 5e 2024 kurallarını cevaplar (`table_rules.py`).
+- Doğrulanmadı: gerçek DM modeli, mikrofon, gerçek oyuncu.
+
 ## 2026-12-23 · Üçüncü gerçek DM denemesinde kalan iki hata
 
 - **Nasıl sorulursa sorulsun hatırlar:** "kimi kaybettiğimi söylemiştim, kimdi?", "sana ne demiştim?" gibi sorular da güvencededir; eski sözden hiçbir şey anmayan cevap unutma sayılır (`ollama_dm.told_answer`, `forgets`).

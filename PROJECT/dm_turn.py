@@ -27,9 +27,10 @@ from player_intent import (
 )
 from recap import facts, plain
 from reflex import words
-from roll_intent import RollRequest
+from roll_intent import RollRequest, rule_question
 from roll_intent import detect as detect_roll
 from rules_room import ABILITIES
+from table_rules import table_rule
 from v4_campaign import public_context as v4_public_snapshot
 from v4_turn import FORBIDDEN, PARTIAL, committed
 from vision import reply
@@ -548,6 +549,8 @@ def local_adventure_dm(turn):
         return Decision(narration, adventure_move=(step, risk, False))
     if turn.recap:
         return Decision(plain(list(turn.recap)), fallback=True)
+    if not turn.combat and (rule := rule_question(turn.action) or table_rule(turn.action)):
+        return Decision(rule)
     if said := reply(turn):
         return Decision(said)
     if turn.adventure and turn.intent.kind == "question" and not turn.adventure.ending:

@@ -246,9 +246,9 @@ def play(folder, size, careless=False, log=False):
                 found["bekleten"].append((seat, text, note))
             if not keep:
                 party.roll(seat)
-            for other in party.seats:
-                view = party.view(other)
-                where[other] = view["vision"]["place"] if view["vision"] else "dışarı"
+            views = {other: party.view(other) for other in party.seats}
+            where.update({other: v["vision"]["place"] if v["vision"] else "dışarı" for other, v in views.items()})
+            for other, view in views.items():
                 fresh = [m for m in view["messages"] if m["id"] not in seen[other]]
                 seen[other] |= {m["id"] for m in fresh}
                 lines = [m["text"] for m in fresh if m["author"] == "dm"]
