@@ -1562,11 +1562,11 @@ body:has(#table:not([hidden])) .build-info { display: none; }
 .survey-options label:hover span { border-color: var(--primary-container); color: var(--on-surface); }
 .survey-options input:checked + span { border-color: var(--primary); background: rgba(217, 170, 91, .16); color: var(--on-surface); box-shadow: inset 0 0 0 1px var(--primary); }
 .survey-options input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 2px; }
-#data-dialog { width: calc(100vw - 2rem); max-width: 36rem; max-height: calc(100dvh - 2rem); padding: 26px 28px; border: 0; border-radius: 0;
+:is(#data-dialog, #record-dialog) { width: calc(100vw - 2rem); max-width: 36rem; max-height: calc(100dvh - 2rem); padding: 26px 28px; border: 0; border-radius: 0;
   background: var(--corners), #14110F; color: var(--on-surface); box-shadow: 0 40px 90px -20px #000; }
-#data-dialog::backdrop { background: rgba(5, 4, 3, .78); }
-#data-dialog h3 { margin: 0 0 8px; font: 600 32px/1.1 var(--font-display); }
-#data-dialog p { color: var(--on-surface-variant); }
+:is(#data-dialog, #record-dialog)::backdrop { background: rgba(5, 4, 3, .78); }
+:is(#data-dialog, #record-dialog) h3 { margin: 0 0 8px; font: 600 32px/1.1 var(--font-display); }
+:is(#data-dialog, #record-dialog) p { color: var(--on-surface-variant); }
 .data-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; }
 .data-links a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 3px; font: 600 14px/1.2 var(--font-label); color: var(--on-surface); }
 .data-links a:hover { border-color: var(--primary); text-decoration: none; }
@@ -1574,6 +1574,12 @@ body:has(#table:not([hidden])) .build-info { display: none; }
 .data-danger button { justify-self: start; border-color: var(--error); color: var(--error); }
 #data-status:not(:empty) { margin-top: 14px; }
 #data-dialog > button { margin-top: 20px; }
+
+/* --- oturum kaydı --- */
+#record-dialog > button { margin: 20px 10px 0 0; }
+.record-dot { width: 10px; height: 10px; border: 2px solid currentColor; border-radius: 50%; }
+.record-lobby:not([hidden]) { display: inline-flex; align-items: center; gap: 8px; }
+.is-recording .record-dot { border-color: #E5563F; background: #E5563F; }
 
 /* --- zar --- */
 #dice-throw { background: linear-gradient(180deg, #E2B567, #B98838); border-color: #E7C27F; color: var(--on-primary); padding-inline: 30px; }

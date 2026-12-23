@@ -21,7 +21,7 @@ Onay sözcüğü Türkçe İ/ı farkından etkilenmez (`sil`, `SIL`, `SİL` geç
 **Oyuncu dışa aktarımı:** karakter kâğıdı ve atılan ability zarları, v4 karakter kartı, hook / secret /
 NPC bond / story / traits, kişisel saat (ayrıntısız), bond'lar, kendi verdiği kararlar, oturum arası
 seçimler, kendi mesajları, yalnız kendisine görünen hafıza, Session 0 lines/veils notları,
-`PLAYTEST_LOGS/surveys.jsonl` anket satırları.
+`PLAYTEST_LOGS/surveys.jsonl` anket satırları, `PLAYTEST_LOGS/transcript.jsonl` oturum kaydındaki kendi sözleri ve zarları.
 
 **Hiçbir dışa aktarıma girmez:** DM'e özel kararlar, DM'in kişisel saat ayrıntısı, başka koltukların
 hook/secret/lines/veils'i ve özel hafızası (testler tohumlanmış sırlarla sınar).
@@ -35,7 +35,7 @@ hook/secret/lines/veils'i ve özel hafızası (testler tohumlanmış sırlarla s
    (`VAELTHAR_BACKUP_DIR`, varsayılan `~/Vaelthar-Backups/campaign`). Yedek alınamazsa 503 ve hiçbir şey silinmez.
 2. Savaş sürerken silme reddedilir (409).
 3. **Oyuncu silme:** karakter kâğıdı, hook/secret/bond/lines/veils, oturum arası ve saat kayıtları,
-   v4 kart ve ekonomi günlüğü, yalnız ona görünen hafıza, anket satırları silinir; mesaj metinleri
+   v4 kart ve ekonomi günlüğü, yalnız ona görünen hafıza, anket satırları, oturum kaydındaki sözleri silinir; mesaj metinleri
    "[Oyuncu bu mesajı sildi]" olur. **Karar defteri ortak hikâye olduğu için silinmez**: kimlik emekli
    takma ada (`koltuk.rN`, ad saklanmaz) taşınır. Tam silme için masa sahibi kampanyayı siler.
 4. **Kampanya silme:** kampanyanın bütün satırları, oda kimlikleri (kod geçersiz olur), lobi ve oda

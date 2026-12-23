@@ -122,6 +122,8 @@ from session_survey import RETURN_CHOICES as SURVEY_RETURN_CHOICES
 from session_survey import SurveyLog
 from session_survey import public_questions as survey_questions
 from session_survey import summarize as summarize_survey
+from session_transcript import DEFAULT_PATH as TRANSCRIPT_PATH
+from session_transcript import Recorder, TranscriptLog
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import HTTPConnection
@@ -366,6 +368,7 @@ def create_app(
     room_key: str | None = None,
     seat_registry: LocalRooms | None = None,
     survey_log: SurveyLog | None = None,
+    transcript: TranscriptLog | None = None,
 ) -> FastAPI:
     #: Zar sonrası DM anlatısı zar başına bir ek model çağrısıdır; kota darsa 0 ile kapatılır.
     narrate_rolls = os.environ.get("VAELTHAR_ROLL_NARRATION", "1") != "0"
@@ -401,6 +404,16 @@ def create_app(
         characters=store.characters,
         scene=scoped_scene("alley"),
         memory=store.memory,
+    )
+    #: Oturum kaydı (K95): açılış anlatımından önce kurulur ki ilk satır da kayda girsin.
+    recorder = Recorder(
+        transcript,
+        store,
+        scoped_scene("alley"),
+        room_key or FIXED_ROOM_KEY,
+        roster=roster,
+        names=lambda: table_names(),
+        safety=lobby.safety,
     )
     #: An AI DM table has no human DM to tick personal clocks: the server applies
     #: the session-end rule there (LB24). A DM desk keeps the clocks in human hands.
@@ -553,6 +566,8 @@ def create_app(
                 self_service=False,
                 room_key=room_id,
                 seat_registry=rooms,
+                survey_log=survey_log,
+                transcript=transcript,
             )
 
         app.add_middleware(RoomDispatch, rooms=rooms, factory=local_table)
@@ -679,6 +694,7 @@ def create_app(
                 ws_narration_demand.pop(item, None)
 
     def notify_ws(payload: dict):
+        recorder.capture()  # masada bir şey değişti; yeni sözler ve zarlar kayda geçer
         if ws_loop is not None and ws_clients:
             try:
                 ws_loop.call_soon_threadsafe(lambda: track_task(broadcast_ws(payload)))
@@ -1131,6 +1147,10 @@ def create_app(
     def survey_js(request: Request):
         return web_assets.text_response(request, ROOT / "room-survey.js", "text/javascript")
 
+    @app.get("/room-record.js")
+    def record_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-record.js", "text/javascript")
+
     @app.get("/room-dice.js")
     def dice_js(request: Request):
         return web_assets.text_response(request, ROOT / "room-dice.js", "text/javascript")
@@ -1287,6 +1307,29 @@ def create_app(
             raise HTTPException(503, "Anket kaydedilemedi. Birazdan yeniden dene.") from None
         return {"saved": True}
 
+    # ------------------------------------------------------------ Oturum kaydı
+    class RecordingChoice(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        on: bool
+
+    @app.get("/api/recording")
+    def recording_view(request: Request):
+        return JSONResponse(recorder.view(player_for(request)), headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/recording")
+    def recording_choose(command: RecordingChoice, request: Request):
+        player = player_for(request)
+        if not same_origin(request) or not request.headers.get("x-vaelthar-seat"):
+            raise HTTPException(403, "Bu masada oturum açmalısın.")
+        if player == "dm":
+            raise HTTPException(403, "Kaydı oyuncular açıp kapatır.")
+        try:
+            recorder.choose(player, command.on)
+        except OSError:
+            LOG.exception("transcript: seçim yazılamadı")
+            raise HTTPException(503, "Seçimin kaydedilemedi. Birazdan yeniden dene.") from None
+        return recorder.view(player)
+
     # ------------------------------------------------------------ Oyuncu verisi: dışa aktar / sil
     class DeleteData(BaseModel):
         model_config = ConfigDict(extra="forbid")
@@ -1342,6 +1385,7 @@ def create_app(
             scoped_scene("alley"),
             actor,
             surveys=surveys,
+            transcript=transcript,
             room=data_room(request),
             names=table_names(),
             campaign=campaign,
@@ -1360,6 +1404,7 @@ def create_app(
                 actor,
                 lobby=lobby,
                 surveys=surveys,
+                transcript=transcript,
                 room=data_room(request),
                 campaign=campaign,
             )
@@ -1386,6 +1431,7 @@ def create_app(
             names=table_names(),
             campaign=campaign,
             surveys=surveys,
+            transcript=transcript,
         )
         return data_response(data, format, "vaelthar-kampanya")
 
@@ -1405,6 +1451,7 @@ def create_app(
                 rooms=seat_registry,
                 room_id=room["id"],
                 surveys=surveys,
+                transcript=transcript,
             )
         except player_data.DeleteRefused as error:
             raise HTTPException(error.status, str(error)) from None
@@ -1536,6 +1583,7 @@ def create_app(
             # An explicit leave frees the chair for the next person with the room code,
             # who must not find the previous holder's secret or notes in it.
             if player != seat_model.HOST:
+                recorder.leave(player)
                 # LB29: memory follows the character. Before play the sheet goes with
                 # the player; after it the sheet stays in the story under the departed
                 # character's retired id, and the next holder creates their own.
@@ -3019,6 +3067,8 @@ def main():
     )
     parser.add_argument("--no-dm-turn-log", action="store_true", help="DM tur kaydını kapat")
     parser.add_argument("--survey-log", type=Path, default=SURVEY_LOG_PATH, help="Oturum sonu anketi kaydı (JSONL)")
+    parser.add_argument("--transcript", type=Path, default=TRANSCRIPT_PATH, help="Oturum kaydı (JSONL; söz ve zar)")
+    parser.add_argument("--no-transcript", action="store_true", help="Oturum kaydını kapat")
     parser.add_argument("--fish-env", type=Path, help="Local file with optional Fish Free settings")
     args = parser.parse_args()
     if args.lan_ip is not None:
@@ -3098,6 +3148,7 @@ def main():
         adventure=args.adventure,
         lan_ip=lan_ip,
         survey_log=SurveyLog(args.survey_log),
+        transcript=None if args.no_transcript else TranscriptLog(args.transcript),
     )
     host, scheme = (lan_ip, "https") if lan_ip else ("127.0.0.1", "http")
     print(f"Vaelthar {scheme}://{host}:{args.port}", flush=True)
