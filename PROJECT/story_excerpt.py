@@ -21,7 +21,8 @@ _SENTENCE = re.compile(r"[^.!?…\n]+(?:[.!?…]+[\"”’')\]]*)?")
 _BRACKETS = re.compile(r"\[[^\]]*(?:\]|$)")
 #: ``reflex.words`` çıktısında aranır (küçük harf, Türkçe işaretsiz).
 _HIDDEN = re.compile(
-    r"\b(?:sir|sirri\w*|sirrim\w*|sirlar\w*|gizli\w*|gizle\w*|gizliyor\w*|sakla(?:d|r|m|y)\w*|sakliyor\w*|itiraf\w*|"
+    r"\b(?:sir|sirri\w*|sirrim\w*|sirlar\w*|gizli\w*|gizle\w*|gizliyor\w*|sakla(?:d|r|m|y)\w*|sakliyor\w*|itiraf\w*|casus\w*|"
+    r"soyleyem\w*|soylemed\w*|anlatmad\w*|anlatam\w*|"
     r"kimseye|kimse (?:bil|duy|ogren|gorme|anlama)\w*|kimsenin (?:bil|haber)\w*|bilen yok|haberi yok|"
     r"(?:arkadas|yoldas|yol arkadas)\w* bilm\w*|gercek (?:adi|kimli)\w*|"
     r"ihanet et\w*|yalan soyle\w*|sucum\w*|suclu\w*|"

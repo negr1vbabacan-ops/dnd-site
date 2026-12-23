@@ -41,6 +41,8 @@ class PublicPartTests(unittest.TestCase):
             "Aslında bir prensim.",
             "Gerçek adım Serin.",
             "Bu benim sırrım.",
+            "Doran'ı seviyorum ama ona söyleyemem.",
+            "Abim lonca için casusluk yapıyor.",
         ):
             with self.subTest(line):
                 self.assertEqual(public_part(line), "")
