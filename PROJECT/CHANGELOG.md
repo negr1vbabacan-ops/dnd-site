@@ -1,5 +1,12 @@
 # Değişiklik kaydı
 
+## 2026-12-23 · Geç başlayan DM cevabı
+
+- **Yedeğe de sorulur:** ilk model 3 saniyede söze başlamazsa aynı hamle Groq'a da sorulur; ilk kullanılabilir cevap turun tek cevabı olur (`cloud_dm.chain_chat`, `HEDGE_*`). Geç kalan cevap atılır: masaya, zara ve oyun kaydına ulaşmaz, yeni istek de harcamaz.
+- **Kota:** yedeğe dakikada en çok bir, günde en çok 50 kez böyle sorulur; Groq'un günlük 100 isteğinin kalanı Gemini'nin gerçekten sustuğu turlara kalır. Sayaç sunucu yeniden açılınca sıfırlanır.
+- **Kayıt:** `dm_turns.jsonl` satırında `hedge` alanı kime sorulduğunu ve kimin yazdığını tutar.
+- Doğrulanmadı: yalnız sahte sağlayıcıyla denendi; gerçek süre 24 Aralık'ta ölçülecek.
+
 ## 2026-12-23 · Windows'ta kalan iki test
 
 - **Oyuncu silme testi:** test yedek dosyasını açıp kapatmıyordu, Windows geçici klasörü silemiyordu. Oyun kodunda açık bağlantı yok.

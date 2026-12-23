@@ -162,7 +162,10 @@ class _Turn:
         row["duration_ms"] = round((perf_counter() - self.started) * 1000, 1)
         row["outcome"] = outcome
         calls = [m for m in self.metrics if "total_seconds" in m or "first_text_seconds" in m]
-        failures = [m for m in self.metrics if m not in calls]
+        hedge = next((m for m in self.metrics if m.get("hedge")), None)
+        if hedge:  # geç başlayan cevapta yedeğe de soruldu; hata değildir
+            row["hedge"] = {"asked": hedge["asked"], "won": hedge["won"]}
+        failures = [m for m in self.metrics if m not in calls and not m.get("hedge")]
         if calls:
             last = calls[-1]
             row.setdefault("provider", last.get("provider"))
