@@ -191,7 +191,7 @@
         "name": "Büyük salon",
         "art": "kale-salon",
         "air": "ember",
-        "focus": 46,
+        "focus": 58,
         "stems": "(?:buyuk )?salon\\w*",
         "arrive": "İçerisi sıcak ve kalabalık. Yerde yan yana altmış döşek, döşeklerin arasında ancak bir ayaklık yol. Devrilmiş masalar rüzgâra karşı dizilmiş. Ocağın önünde bir kadın kazan karıştırıyor.",
         "again": "Salonda birkaç kişi yer değiştirmiş. Ocağın közü biraz daha alçalmış.",
@@ -201,26 +201,26 @@
         "hears": [
           {
             "text": "közün çıtırtısı",
-            "x": 57,
-            "y": 56
+            "x": 69,
+            "y": 47
           },
           {
             "text": "altmış kişinin nefesi",
-            "x": 34,
-            "y": 70
+            "x": 42,
+            "y": 66
           },
           {
             "text": "kapanıp açılan alçak kapı",
-            "x": 43,
-            "y": 61,
+            "x": 53,
+            "y": 62,
             "unless": "secure"
           }
         ],
         "ways": [
           {
             "to": "merdiven",
-            "x": 42,
-            "y": 54,
+            "x": 53,
+            "y": 55,
             "say": "Alçak kapıdan aşağı iniyorum.",
             "stems": "merdiven\\w*|alcak kapi\\w*|aralik kapi\\w*|asagi\\w*|servis\\w*|zindan\\w*",
             "label": "Alçak kapı"
@@ -237,14 +237,14 @@
         "people": [
           {
             "id": "worker_soup",
-            "x": 54,
-            "y": 53,
+            "x": 60,
+            "y": 50,
             "label": "Kazan karıştıran bir kadın"
           },
           {
             "id": "opponent_bandit",
-            "x": 63,
-            "y": 62,
+            "x": 81,
+            "y": 57,
             "if": "signal",
             "label": "Çorba içen bir asker"
           }
@@ -268,33 +268,23 @@
         ],
         "fires": [
           [
-            57,
-            62,
-            26
-          ],
-          [
-            41,
+            69,
             58,
-            9
-          ],
-          [
-            16,
-            72,
-            13
+            20
           ]
         ],
         "sees": [
           {
             "text": "pencerede soluk bir ışık",
-            "x": 17,
-            "y": 28
+            "x": 11,
+            "y": 22
           }
         ],
         "details": [
           {
             "id": "ayakkabi",
             "label": "kapıya dönük ayakkabılar",
-            "x": 24,
+            "x": 14,
             "y": 80,
             "stems": "ayakkabi\\w*|masalarin alt\\w*|masa alt\\w*",
             "tell": "ayakkabi\\w*",
@@ -304,8 +294,8 @@
           {
             "id": "bos-dosek",
             "label": "boş bir döşek",
-            "x": 50,
-            "y": 76,
+            "x": 56,
+            "y": 68,
             "stems": "bosluk\\w*|bosluga|bos dose[gk]\\w*",
             "tell": "bos (?:bir )?dose[gk]\\w*|dose[gk]\\w* bos",
             "know": "Ocağa yakın bir döşek boş. Samanı yeni, battaniyesi katlı: burada yatması gereken kişi bu gece gelmemiş.",
@@ -314,8 +304,8 @@
           {
             "id": "un",
             "label": "unlu küçük bir kepçe",
-            "x": 36,
-            "y": 72,
+            "x": 64,
+            "y": 64,
             "stems": "koku\\w*|un|una|kepce\\w*",
             "tell": "un|unla|unlu",
             "know": "Bir döşeğin başında unlu, küçük bir tahta kepçe duruyor. Burada geceleri un ölçülüp paylaştırılmış.",
@@ -324,8 +314,8 @@
           {
             "id": "yarim-kase",
             "label": "yarım kalan kâseler",
-            "x": 61,
-            "y": 72,
+            "x": 82,
+            "y": 68,
             "stems": "kase\\w*|kazanin dib\\w*",
             "tell": "yetmiyor\\w*|yetmeyecek\\w*|yarim (?:kal\\w*|dol\\w*)",
             "know": "Son sıradaki kâseler hep yarım. Çorba bu kadar insana yetmiyor, kadın da bunu biliyor.",
@@ -334,8 +324,8 @@
           {
             "id": "uyanik",
             "label": "kapıyı izleyen gözler",
-            "x": 30,
-            "y": 66,
+            "x": 37,
+            "y": 58,
             "stems": "nefes\\w*|uyumayan\\w*|gozleri acik\\w*",
             "tell": "uyumuyor\\w*|uyanik\\w*|izliyor\\w*",
             "know": "Yatanlardan üçü uyumuyor. Kirpiklerinin arasından alçak kapıyı izliyorlar; aşağıda kimin yattığını biliyorlar.",
@@ -351,7 +341,7 @@
         "name": "Sur yolu",
         "art": "kale-sur",
         "air": "wind",
-        "focus": 44,
+        "focus": 42,
         "stems": "sur(?:a|da|un|lar\\w*)?|sur yolu\\w*",
         "arrive": "Yukarıda yağmur yandan geliyor. Bir mangal, külünün içinde kendini koruyor. Mazgalın önünde kırmızı pelerinli adam duruyor; ayak seslerini duyuyor, dönmüyor. “Frelle'de çuvalı sol omzunuza alıyordunuz,” diyor. “Adımdan tanıdım.”",
         "again": "Ansel aynı mazgalın önünde. Mangaldaki köz yarılanmış.",
@@ -362,25 +352,25 @@
           {
             "text": "mazgalda ıslık çalan rüzgâr",
             "x": 28,
-            "y": 44
+            "y": 52
           },
           {
             "text": "aşağıda, çok aşağıda çekiç",
             "x": 14,
-            "y": 78,
+            "y": 72,
             "until": 3
           },
           {
             "text": "mangalın içe çöken közü",
-            "x": 65,
-            "y": 58
+            "x": 67,
+            "y": 59
           }
         ],
         "ways": [
           {
             "to": "avlu",
-            "x": 84,
-            "y": 80,
+            "x": 88,
+            "y": 78,
             "say": "Basamaklardan avluya iniyorum.",
             "stems": "avlu\\w*|asagi\\w*|basama\\w*|merdiven\\w*|iniyor\\w*",
             "label": "Avluya inen basamaklar"
@@ -389,8 +379,8 @@
         "people": [
           {
             "id": "companion_ansel",
-            "x": 41.5,
-            "y": 44,
+            "x": 39,
+            "y": 41,
             "label": "Kırmızı pelerinli bir adam"
           }
         ],
@@ -413,9 +403,9 @@
         ],
         "fires": [
           [
-            65,
-            55,
-            18
+            67.3,
+            66.5,
+            11
           ]
         ],
         "sees": [
@@ -426,16 +416,16 @@
           },
           {
             "text": "doğuda ince, kirli bir kızıllık",
-            "x": 14,
-            "y": 38
+            "x": 22,
+            "y": 37
           }
         ],
         "details": [
           {
             "id": "corba",
             "label": "dokunulmamış çorba",
-            "x": 33,
-            "y": 64,
+            "x": 27,
+            "y": 56,
             "stems": "kase\\w*|corba\\w*|yemek\\w*|koku\\w*",
             "tell": "corba\\w*",
             "know": "Mazgalın taşında bir kâse çorba duruyor, üstü zar tutmuş. Şövalye saatlerdir hiçbir şey yemiyor.",
@@ -444,8 +434,8 @@
           {
             "id": "arma",
             "label": "kazınmış bir arma",
-            "x": 38,
-            "y": 52,
+            "x": 36,
+            "y": 46,
             "stems": "arma\\w*|omuz\\w*",
             "tell": "arma(?:si|yi|nin)?|kazin\\w*",
             "know": "Omuz zırhındaki arma bıçakla kazınmış. Çiziklerin yönüne bakılırsa bunu zırhın sahibi kendi yapmış.",
@@ -454,8 +444,8 @@
           {
             "id": "bag",
             "label": "kınına bağlı kılıç",
-            "x": 45,
-            "y": 68,
+            "x": 36,
+            "y": 60,
             "stems": "kabza\\w*|kilic\\w*|kin(?:i|ina)?|serit\\w*",
             "tell": "serit\\w*|dugum\\w*|kinina bagl\\w*",
             "know": "Kılıcın kabzası kınına yeni bir şeritle bağlanmış. Çekmek isterse önce düğümü çözmesi gerekir.",
@@ -464,8 +454,8 @@
           {
             "id": "un",
             "label": "un tutmuş bir etek",
-            "x": 40,
-            "y": 78,
+            "x": 42,
+            "y": 82,
             "stems": "ete[gk]\\w*|pelerin\\w*",
             "tell": "un|unla|unlu",
             "know": "Pelerinin eteği unla sertleşmiş. Ambarın açıldığı geceden beri yıkanmamış.",
@@ -474,8 +464,8 @@
           {
             "id": "yer",
             "label": "avluyu görmeyen tek yer",
-            "x": 28,
-            "y": 54,
+            "x": 23,
+            "y": 64,
             "stems": "mazgal\\w*|durdugu yer\\w*|avuc\\w*",
             "tell": "gormemek icin|gormesin diye|avuc iz\\w*",
             "know": "Taşta iki avuç izi kuru kalmış: saatlerdir yerinden kımıldamamış. Darağacını görmemek için burayı seçmiş.",
@@ -646,36 +636,36 @@
         "name": "Zindan",
         "art": "kale-zindan",
         "air": "dust",
-        "focus": 40,
+        "focus": 42,
         "stems": "zindan\\w*|hucre\\w*",
         "arrive": "Zindanda tek hücre dolu. Parmaklığın ardında ince bir adam dizlerini çekmiş oturuyor, önüne çakıl taşları diziyor. Altı taş yan yana. Yedinciyi elinde tutuyor, koyacağı yere karar veremiyor. “Fenerin fitili kısaldı,” diyor. “Siz yukarıdan geliyorsunuz. Yağmur dindi mi?”",
         "again": "Wendel taşların yerini değiştirmiş. Bu kez dördü bir yanda, üçü öbür yanda.",
         "sight": [
-          "Alçak tavanlı, kesme taş bir oda. Sağda bir kütüğün üstünde fener yanıyor. Kemerin altında yere kadar parmaklık, parmaklığın ortasında kalın bir kilit. Arkasında samanın üstünde bir adam oturuyor. Yukarıdaki dar pencereden soğuk bir ışık tam üstüne düşüyor."
+          "Alçak tavanlı, kesme taş bir oda. Sağda bir fıçının üstünde fener yanıyor. Kemerin altında yere kadar parmaklık, parmaklığın ortasında kalın bir kilit. Arkasında samanın üstünde bir adam oturuyor. Yukarıdaki dar pencereden soğuk bir ışık tam üstüne düşüyor."
         ],
         "hears": [
           {
             "text": "samana sürtünen bir ayak",
-            "x": 43,
-            "y": 76
+            "x": 36,
+            "y": 62
           },
           {
             "text": "merdivende yuvarlanan zarlar",
-            "x": 9,
+            "x": 8,
             "y": 50,
             "unless": "signal"
           },
           {
             "text": "pencerede yağmur",
-            "x": 47,
-            "y": 32
+            "x": 38,
+            "y": 22
           }
         ],
         "ways": [
           {
             "to": "merdiven",
-            "x": 9,
-            "y": 57,
+            "x": 8,
+            "y": 60,
             "say": "Merdivene dönüyorum.",
             "stems": "merdiven\\w*|yukari\\w*|cikiyor\\w*|geri\\w*",
             "label": "Merdiven"
@@ -686,8 +676,8 @@
             "id": "wendel",
             "name": "Wendel",
             "label": "Dizlerini çekmiş bir adam",
-            "x": 43.6,
-            "y": 52
+            "x": 44,
+            "y": 46
           }
         ],
         "things": [
@@ -714,24 +704,24 @@
         ],
         "fires": [
           [
-            78,
-            62,
-            18
+            77.5,
+            52,
+            14
           ]
         ],
         "sees": [
           {
             "text": "kısalmış bir fitil",
-            "x": 78,
-            "y": 54
+            "x": 77.5,
+            "y": 44
           }
         ],
         "details": [
           {
             "id": "parmak",
             "label": "mürekkepli parmaklar",
-            "x": 44,
-            "y": 64,
+            "x": 48,
+            "y": 61,
             "stems": "parmak\\w*|eller\\w*",
             "tell": "murekkep\\w*",
             "know": "Adamın parmakları mürekkep lekeli, tırnaklarının içi bile. Ömrü yazıyla geçmiş.",
@@ -740,8 +730,8 @@
           {
             "id": "ayakkabi",
             "label": "yan yana ayakkabılar",
-            "x": 37,
-            "y": 73,
+            "x": 38,
+            "y": 66,
             "stems": "aya[gk]\\w*|ayakkabi\\w*",
             "tell": "ayakkabi\\w*",
             "know": "Ayakkabılarını yan yana koymuş, bağcıklarını içine sokmuş. Onları bir daha giymeyeceğini düşünüyor.",
@@ -750,8 +740,8 @@
           {
             "id": "bez",
             "label": "katlanmış bir bez",
-            "x": 35,
-            "y": 82,
+            "x": 33,
+            "y": 60,
             "stems": "kase\\w*|bez\\w*|parmakligin dib\\w*",
             "tell": "tesekkur\\w*|katlanmis (?:bir )?bez\\w*",
             "know": "Parmaklığın dışında sıyrılmış bir kâse var, kenarında özenle katlanmış bir bez. Adam, yemeği getirene böyle teşekkür etmiş.",
@@ -760,8 +750,8 @@
           {
             "id": "yag",
             "label": "yağlanmış menteşeler",
-            "x": 52,
-            "y": 50,
+            "x": 58,
+            "y": 42,
             "stems": "mentese\\w*|yag\\w*",
             "tell": "yagla\\w*|yagli\\w*|ses cikarma\\w*",
             "know": "Menteşeler yeni yağlanmış. Biri bu kapının ses çıkarmasını istemiyor.",
@@ -770,8 +760,8 @@
           {
             "id": "mektup",
             "label": "yarım bir mektup",
-            "x": 47,
-            "y": 76,
+            "x": 43,
+            "y": 63,
             "stems": "saman\\w*|kagit\\w*|kagid\\w*|mektup\\w*|alt(?:i|in)da\\w*",
             "tell": "mektup\\w*|kagit\\w*|kagid\\w*",
             "know": "Samanın altından bir kâğıdın ucu görünüyor. Bir kız kardeşe başlanmış, ilk satırda bırakılmış.",
@@ -1123,7 +1113,7 @@
             "hears": [
               {
                 "text": "kaşıkların kâseye değişi",
-                "x": 58,
+                "x": 69,
                 "y": 66
               }
             ],
@@ -1131,14 +1121,14 @@
               {
                 "id": "worker_soup",
                 "label": "Kazan karıştıran bir kadın",
-                "x": 54,
-                "y": 53
+                "x": 60,
+                "y": 50
               },
               {
                 "id": "wendel",
                 "name": "Wendel",
                 "label": "Ellerini saklayan bir adam",
-                "x": 46,
+                "x": 56,
                 "y": 70
               }
             ]
@@ -1193,8 +1183,8 @@
               {
                 "id": "companion_ansel",
                 "label": "Kırmızı pelerinli bir adam",
-                "x": 41.5,
-                "y": 44
+                "x": 39,
+                "y": 41
               }
             ]
           },
@@ -1230,8 +1220,8 @@
               {
                 "id": "opponent_bandit",
                 "label": "Miğfersiz bir asker",
-                "x": 43.6,
-                "y": 52
+                "x": 44,
+                "y": 46
               }
             ]
           }
@@ -1310,8 +1300,8 @@
               {
                 "id": "worker_soup",
                 "label": "Kazan karıştıran bir kadın",
-                "x": 54,
-                "y": 53
+                "x": 60,
+                "y": 50
               }
             ]
           },
@@ -1332,8 +1322,8 @@
               {
                 "id": "companion_ansel",
                 "label": "Kırmızı pelerinli bir adam",
-                "x": 41.5,
-                "y": 44
+                "x": 39,
+                "y": 41
               }
             ]
           },
@@ -1376,8 +1366,8 @@
               {
                 "id": "varnesk_sister",
                 "label": "Gömlekli bir kadın",
-                "x": 43.6,
-                "y": 52,
+                "x": 44,
+                "y": 46,
                 "name": "Wendel’in kız kardeşi"
               }
             ]
@@ -1455,16 +1445,16 @@
             "hears": [
               {
                 "text": "kendi kendine sönen köz",
-                "x": 57,
-                "y": 58
+                "x": 69,
+                "y": 60
               }
             ],
             "people": [
               {
                 "id": "worker_soup",
                 "label": "Kazan karıştıran bir kadın",
-                "x": 54,
-                "y": 53
+                "x": 60,
+                "y": 50
               }
             ]
           },
@@ -1485,8 +1475,8 @@
               {
                 "id": "companion_ansel",
                 "label": "Kırmızı pelerinli bir adam",
-                "x": 41.5,
-                "y": 44
+                "x": 39,
+                "y": 41
               }
             ]
           },
@@ -1522,8 +1512,8 @@
               {
                 "id": "opponent_bandit",
                 "label": "Miğferini çıkarmış bir asker",
-                "x": 43.6,
-                "y": 52
+                "x": 44,
+                "y": 46
               }
             ]
           }
