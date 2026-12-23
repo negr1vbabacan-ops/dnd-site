@@ -195,13 +195,13 @@ Kullanıcı onaylı görsel yön. Kanonik ayrıntı: [ARCHITECTURE.md](ARCHITECT
 
 **Uygulama durumu:** kayıt kararı. Arayüz kodu, render, animasyon ve varlık üretimi yapılmadı; `ANTIGRAVITY-005` aktif uygulama gereksinimi olarak korunur; G3 ve MASTER TASK 009 başlatılmadı.
 
-## 2026-12-24 · Oturum kaydı (K95)
-
-- **K95 · Masada söylenenler oyundan sonra okunmak için yazılır.** Kullanıcı isteği (24.12): kendisinin ve arkadaşının oyunu DM'i geliştirsin. YH09'un "oyuncu ve DM metni yazılmaz" sınırı yalnız ayrı bir dosya için değişir: `PLAYTEST_LOGS/transcript.jsonl` metin taşır, `dm_turns.jsonl` taşımamaya devam eder. Sınırlar: kayıt sunucunun bilgisayarında kalır ve depoya girmez; ses yok; açık olduğu lobide ve masada görünür; bir oyuncu kapatırsa bütün masanın kaydı durur ve yalnız o yeniden açar; secret, lines/veils konusuna değen ve masanın bir kısmının duyduğu sözlerin metni yazılmaz; oyuncu kendi sözlerini Verilerim'den indirir ve siler. Gerekçe: DM'in "anlamadım" dediği ya da unuttuğu an, iki tarafın sözü birlikte okunmadan düzeltilemiyor.
-
 ## 2026-12-23 · Dağılmış masa (K93)
 
 - **K93 · Parti ayrılabilir; bilgi kulakla taşınır.** Oyuncu yalnız bulunduğu yerde görüneni ve söyleneni alır; arkadaşı ona anlatmadıkça oyun başka yeri açık etmez. Kimse başka yerdekinin sırasını beklemez. Verilen söz ve yapılan zarar dünyaya kaydedilir, ahlak puanı olarak gösterilmez; yankısı bir kişinin davranışıyla gelir. Gerekçe: Baldur's Gate 3'te ayrılan partinin konuşmaları yalnız yakındakilerce duyulur; sözün bedeli sayı değil sahnedir.
+
+## 2026-12-24 · Oturum kaydı (K95)
+
+- **K95 · Masada söylenenler oyundan sonra okunmak için yazılır.** Kullanıcı isteği (24.12): kendisinin ve arkadaşının oyunu DM'i geliştirsin. YH09'un "oyuncu ve DM metni yazılmaz" sınırı yalnız ayrı bir dosya için değişir: `PLAYTEST_LOGS/transcript.jsonl` metin taşır, `dm_turns.jsonl` taşımamaya devam eder. Sınırlar: kayıt sunucunun bilgisayarında kalır ve depoya girmez; ses yok; açık olduğu lobide ve masada görünür; bir oyuncu kapatırsa bütün masanın kaydı durur ve yalnız o yeniden açar; secret, lines/veils konusuna değen ve masanın bir kısmının duyduğu sözlerin metni yazılmaz; oyuncu kendi sözlerini Verilerim'den indirir ve siler. Gerekçe: DM'in "anlamadım" dediği ya da unuttuğu an, iki tarafın sözü birlikte okunmadan düzeltilemiyor.
 
 ## 2026-12-20 · Ajan sahipliği güncellemesi (K92)
 

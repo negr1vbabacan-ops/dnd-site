@@ -1,18 +1,18 @@
 # Değişiklik kaydı
 
-## 2026-12-24 · Oturum kaydı ve raporu
-
-- **Kayıt:** masadaki sözler ve kontrol zarları `PLAYTEST_LOGS/transcript.jsonl`'a yazılır (`session_transcript.py`, K95). Lobide ve masada görünür, her oyuncu kapatabilir. Şema aynı; ses kaydı yok. Sunucuda kapatmak için `--no-transcript`.
-- **Rapor:** `tools/Vaelthar-Oturum-Raporu.cmd` (ya da `tools/session_report.py`) son oyunu okur: DM'in anlamadığı, unuttuğu, kendini tekrar ettiği, geciktiği anlar, araya giren zarların sıklığı, kim ne yaptı, anket ve bütün konuşma. Model çağrısı yok.
-- **Anket düzeltmesi:** oda koduyla kurulan masaların anketi dosyaya değil belleğe yazılıyordu ve sunucu kapanınca kayboluyordu; artık `surveys.jsonl`'a yazılır.
-- Doğrulanmadı: gerçek DM modeli, mikrofon, gerçek oyuncu, Windows'ta `.cmd`. Rapordaki işaretler kalıp eşleşmesidir; gerçek bir oyunla ayarlanmadı.
-
 ## 2026-12-23 · Geç başlayan DM cevabı
 
 - **Yedeğe de sorulur:** ilk model 3 saniyede söze başlamazsa aynı hamle Groq'a da sorulur; ilk kullanılabilir cevap turun tek cevabı olur (`cloud_dm.chain_chat`, `HEDGE_*`). Geç kalan cevap atılır: masaya, zara ve oyun kaydına ulaşmaz, yeni istek de harcamaz.
 - **Kota:** yedeğe dakikada en çok bir, günde en çok 50 kez böyle sorulur; Groq'un günlük 100 isteğinin kalanı Gemini'nin gerçekten sustuğu turlara kalır. Sayaç sunucu yeniden açılınca sıfırlanır.
 - **Kayıt:** `dm_turns.jsonl` satırında `hedge` alanı kime sorulduğunu ve kimin yazdığını tutar.
 - Doğrulanmadı: yalnız sahte sağlayıcıyla denendi; gerçek süre 24 Aralık'ta ölçülecek.
+
+## 2026-12-24 · Oturum kaydı ve raporu
+
+- **Kayıt:** masadaki sözler ve kontrol zarları `PLAYTEST_LOGS/transcript.jsonl`'a yazılır (`session_transcript.py`, K95). Lobide ve masada görünür, her oyuncu kapatabilir. Şema aynı; ses kaydı yok. Sunucuda kapatmak için `--no-transcript`.
+- **Rapor:** `tools/Vaelthar-Oturum-Raporu.cmd` (ya da `tools/session_report.py`) son oyunu okur: DM'in anlamadığı, unuttuğu, kendini tekrar ettiği, geciktiği anlar, araya giren zarların sıklığı, kim ne yaptı, anket ve bütün konuşma. Model çağrısı yok.
+- **Anket düzeltmesi:** oda koduyla kurulan masaların anketi dosyaya değil belleğe yazılıyordu ve sunucu kapanınca kayboluyordu; artık `surveys.jsonl`'a yazılır.
+- Doğrulanmadı: gerçek DM modeli, mikrofon, gerçek oyuncu, Windows'ta `.cmd`. Rapordaki işaretler kalıp eşleşmesidir; gerçek bir oyunla ayarlanmadı.
 
 ## 2026-12-23 · Windows'ta kalan iki test
 
