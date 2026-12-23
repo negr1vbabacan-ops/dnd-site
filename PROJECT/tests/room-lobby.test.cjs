@@ -233,7 +233,7 @@ test("between sessions the seat picks one activity and sees only the outcome", a
 
 test("karakter sihirbazı klavye yığınını bond/hook alanında reddeder", () => {
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../room-creator.js"), "utf8");
-  const body = src.match(/const VOWELS[\s\S]*?\n {2}}\n/)[0];
+  const body = src.match(/const VOWELS[\s\S]*?\r?\n {2}}\r?\n/)[0];
   const plausible = new Function(body + "; return plausible;")();
   for (const bad of ["asdfghjkl qwertyu zxcv", "jjjjj kkkk lll", "hhhh hhhh hhhh", "xcvbn mnbvc"]) {
     assert.equal(plausible(bad, 3), false, bad);
