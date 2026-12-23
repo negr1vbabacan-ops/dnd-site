@@ -1,5 +1,12 @@
 # Değişiklik kaydı
 
+## 2026-12-24 · Dört küçük yer daha ve yolun dışının resmi
+
+- **Dört yer:** Hrafnvik uzun salonu, Marhaal kuş çarşısı, Hollowspire kampı ve pınar başı artık arşiv gibi bakılan, dinlenen, çıkılıp dönülen yerlerdir (`CHAPTERS.json` `scene`). Her birinde beş ayrıntı ve iki kararın ayrı sonrası var. Hrafnvik'in varış metni resme uyduruldu: köylüler ateşin başında, boş klan sandalyeleri geride. Hollowspire ve pınar başı eldeki bölge resmini, Marhaal gece pazarını geçici kullanır.
+- **Yolun dışı artık resimli:** hazır yerden çıkan oyuncuya söylediği yere, yer söylemediyse DM'in ilk anlattığına en yakın Accio karesi gelir (`elsewhere.py`, on üç arazi, bölgeye göre değişir). Emin olunamazsa ekran eskisi gibi kararır. Resim, oyuncu orada kaldıkça değişmez; peşinden gelen arkadaş aynı resmi görür. Kale de bundan yararlanır.
+- **Söz anlama (her yerde):** "yola devam ediyorum", "karanlığa karışıyorum", "kampın dışına çıkıyorum" yürümek; "arabanın altına giriyorum" yerinde kalmak sayılır. "Ellerini göster" kişiye baskı sayılır.
+- Şema değişmedi. Doğrulanmadı: yalnız sahte DM ve Chromium ile denendi; gerçek DM modeli, mikrofon ve gerçek telefon denenmedi.
+
 ## 2026-12-23 · İlk küçük yer: Astravel arşivi
 
 - **Bölümün kendi yeri:** Kırık Mercek'ten sonra varılan arşiv artık kendi Accio resmiyle, bakılabilen bir mekân olarak açılır. Yazılı olan yalnız görülen, duyulan ve beş ayrıntıdır; gerisini DM anlatır (`CHAPTERS.json` `scene`, `chapter_book.nook_for`). Yeni bir yer için resim ve bu kayıt yeter, kod gerekmez.

@@ -28,6 +28,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from chapter_book import book_for, nook_for
+from elsewhere import picture
 from openings import opening_for, opening_id
 from player_intent import LOCALS, entity_mentions, resolve, scene_entities
 from reflex import words
@@ -41,7 +42,21 @@ MEETING_ON = 7
 #: Kaç yürüyüşte bir zaman ilerler (macera baskısı bir artar).
 WALKS_PER_TICK = 4
 #: Oyuncunun kendine ait olan durum; eski kayıtta masa birlikteydi ve bunlar en üstte dururdu.
-OWN = ("at", "from", "off", "door", "meeting", "ended", "visited", "visited_after", "found", "looks", "walks", "since")
+OWN = (
+    "at",
+    "from",
+    "off",
+    "off_at",
+    "door",
+    "meeting",
+    "ended",
+    "visited",
+    "visited_after",
+    "found",
+    "looks",
+    "walks",
+    "since",
+)
 
 _STEP = (
     r"(?:gid|git|gir|in|cik|don|gec|yuru|ilerl|tirman|kos|var|yonel|atl|sap|dal|sivis|suzul|surun|ayril|uzaklas|dolan)"
@@ -49,6 +64,8 @@ _STEP = (
 #: "iniyorum", "indim", "inicem", "ineyim": konuşurken söylenen bütün biçimler (turkish_speech.MINE ile aynı kapsam).
 MOVE = re.compile(
     rf"\b{_STEP}(?:[iu]?yo(?:rum|ruz|m|z)|[dt][iu][mk]|y?[iu]?c[ae][mz]|y?[ae]c[ae](?:[mz]|g[iu][mz])|y?[ae]y[iu]m|y?[ae]l[iu]m)\b"
+    r"|\b(?:yol(?:a|dan|uma|umuza)|patikadan|ileri(?:ye)?) devam (?:ed|et)\w*"
+    r"|\b(?:karanlig|golge|sis|agac|cali)\w*(?: arasina)? karis(?:iyo|ti[mk]|ac|ay|al)\w*"
 )
 LISTEN = re.compile(r"\b(?:dinli\w*|dinle\w*|kulak (?:ver|kabart)\w*|ne(?:ler)? (?:\w+ )?duy\w*|(?:hangi|ne) ses\w*)\b")
 LOOK = re.compile(
@@ -74,7 +91,7 @@ OUT_OF = re.compile(
 PARTING = re.compile(r"\byanindan ayril\w*")
 #: Yerinden ayrılmadan yapılan hareket: birinin karşısına geçmek, ateşin başına çökmek.
 NEARBY = re.compile(
-    r"\b(?:one|karsi\w*|yan(?:i|lari)na|basina|onune|dibine|kenarina|arkasina|kose\w*|ortaya|ortasina|ates\w*|asker\w*"
+    r"\b(?:one|karsi\w*|yan(?:i|lari)na|basina|onune|altina|dibine|kenarina|arkasina|kose\w*|ortaya|ortasina|ates\w*|asker\w*"
     r"|nobetci\w*|cocu\w*|kiz\w*|kadin\w*|adam\w*|marangoz\w*)\b"
 )
 #: "İniyoruz", "indik", "inelim": masa adına söylenen yürüyüş.
@@ -498,10 +515,13 @@ class Vision:
             return None
         book, story, state, at, place, people, meeting = now
         heard = " ".join(told)
+        outside = self._outside(scene, state) if state.get("off") else None
         return {
             "place": at,
-            "name": place["name"],
-            "art": place["art"],
+            "name": outside["name"] if outside else place["name"],
+            "art": outside["art"] if outside else place["art"],
+            #: Dışarının kendi resmi var: ekran kararmaz.
+            "framed": bool(outside),
             "air": place["air"],
             "focus": place["focus"],
             "fires": place["fires"],
@@ -533,6 +553,15 @@ class Vision:
             ],
             "meeting": {key: meeting[key] for key in ("name", "art")} if meeting else None,
         }
+
+    def _outside(self, scene, state) -> dict | None:
+        """Dışarının resmi: yola çıkış sözüne ve DM'in ona verdiği cevaba göre. Sonraki sözler resmi değiştirmez."""
+        with self.store._transaction() as db:
+            row = db.execute(
+                "SELECT text FROM table_messages WHERE scope=? AND author='dm' AND request_key=?",
+                (json.dumps(scene), f"internal-turn:{state.get('off_at')}"),
+            ).fetchone()
+        return picture(state["off"], row["text"] if row else "", opening_for(scene)["region"])
 
     def context(self, scene, player) -> dict | None:
         """DM'in bildiği: oyuncunun ekranındakinin aynısı, fazlası değil."""
@@ -789,7 +818,7 @@ class Vision:
         """Oyuncu hazır yollarda olmayan bir çıkış mı söylüyor ("çalıların arasından", "pencereden", "kaleden")?"""
         rest = PARTING.sub(" ", phrase)
         if book.get("small"):  # tek odalı yerde "arşivden çıkıyorum" da kendi yoludur
-            return bool(OUT_OF.search(rest))
+            return bool(OUT_OF.search(rest) or re.search(r"\bdisina\b", rest))
         for stems in (*(way["stems"] for way in place["ways"]), *(p["stems"] for p in book["places"].values())):
             rest = re.sub(rf"\b(?:{stems})\b", " ", rest)
         return bool(OUT_OF.search(rest))
@@ -798,7 +827,7 @@ class Vision:
     def _strays(book, at, place, phrase, entities) -> bool:
         """Çıkış söylenmeden başka yöne gitmek ("ormana giriyorum"). Yanı başındaki şeye yaklaşmak
         sayılmaz; uzakta duran (``far``) ise başka yerdedir."""
-        if any(thing.get("far") and _match(thing["stems"], phrase) for thing in place["things"]):
+        if any(thing.get("far") and _match(thing["stems"], phrase) for thing in (*place["things"], *place["details"])):
             return True
         return not (
             len(phrase.split()) < 2
@@ -857,7 +886,8 @@ class Vision:
         if friend is None:
             return None
         to, off = spots[friend]
-        return self._walk(scene, player, message_id, book, to, alone=True, text="", off=off)
+        off_at = self._own(state, friend).get("off_at") if off else None
+        return self._walk(scene, player, message_id, book, to, alone=True, text="", off=off, off_at=off_at)
 
     @staticmethod
     def _route(book, at, to) -> str:
@@ -910,7 +940,7 @@ class Vision:
         if state["steps"] % (WALKS_PER_TICK * len(state["where"])) == 0 and not story.ending:
             self.store.adventure.combat(db, scene, f"walk:{message_id}")
 
-    def _walk(self, scene, player, message_id, book, to, *, alone, text, party=False, off=None) -> bool:
+    def _walk(self, scene, player, message_id, book, to, *, alone, text, party=False, off=None, off_at=None) -> bool:
         """Oyuncu yeni yere geçer. ``alone``: söz yalnız yürümekse cevap budur; değilse DM kalanına cevap verir."""
         adventure = self.store.adventure
         with self.store._transaction(write=True) as db:
@@ -944,6 +974,7 @@ class Vision:
                     "from": leaving,
                     "at": to,
                     "off": off,
+                    "off_at": off_at,
                     "meeting": meeting["id"] if meeting else None,
                     seen: [*(own.get(seen) or [leaving]), to],
                 }
@@ -974,7 +1005,14 @@ class Vision:
         with self.store._transaction(write=True) as db:
             state, story = self._state(db, scene), self._ground(db, scene)[1]
             at, _ = self._spot(book, state, story, player)
-            change = {"at": at, "ended": story.ending, "off": said[:200], "meeting": None, "door": None}
+            change = {
+                "at": at,
+                "ended": story.ending,
+                "off": said[:200],
+                "off_at": message_id,
+                "meeting": None,
+                "door": None,
+            }
             movers = self._movers(db, scene, state, player, party)
             self._go(db, scene, state, movers, message_id, lambda own: change)
             self._tick(db, scene, state, story, message_id)

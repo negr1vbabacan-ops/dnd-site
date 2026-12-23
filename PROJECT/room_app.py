@@ -27,6 +27,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 
 import combat_prose
 import downtime as downtime_rules
+import elsewhere
 import player_data
 import recap
 import srd_reference
@@ -200,6 +201,7 @@ SCENE_ART_FILES = (
         for item in (*book["places"].values(), *book["meet"])
     ),
     *(f"scene-{book['scene']['art']}.jpg" for book in load_chapters().values() if "scene" in book),
+    *(f"scene-{art}.jpg" for art in elsewhere.ARTS),
     *(
         f"scene-{opening['art']}.jpg"
         for key, opening in load_openings().items()

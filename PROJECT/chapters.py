@@ -58,7 +58,7 @@ ONWARD = re.compile(
 #: Kişiden bir şey öğrenmeye çalışan söz. Selam ve hâl hatır ipucu sayılmaz.
 PROBE = re.compile(
     r"\b(?:neden|niye|nicin|ne oldu|ne var|anlat\w*|soyle\w*|sakl\w*|gizl\w*|dogru\w*|bili\w*|gordu\w*|derdi\w*|"
-    r"yardim\w*|yalan\w*|kim\w*|sor(?:uyor|gulu)\w*|can\w*|ambar\w*|anahtar\w*|serit\w*|cam\w*|mektup\w*|kus\w*|su\w*)\b"
+    r"yardim\w*|goster\w*|yalan\w*|kim\w*|sor(?:uyor|gulu)\w*|can\w*|ambar\w*|anahtar\w*|serit\w*|cam\w*|mektup\w*|kus\w*|su\w*)\b"
 )
 SMALL_TALK = re.compile(
     r"^(?:\w+ )?(?:selam\w*|merhaba\w*|nasilsin\w*|iyi (?:gunler|geceler|aksamlar)|adin ne\w*|kimsin\w*)"

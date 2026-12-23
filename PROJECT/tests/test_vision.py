@@ -209,7 +209,7 @@ def test_listening_and_looking_at_one_thing(table):
 def test_the_screen_never_lists_tasks_or_moves(table):
     screen = table.view()["vision"]
     assert screen.keys() == {
-        *("place", "name", "art", "air", "focus", "fires", "light", "visit", "off", "door"),
+        *("place", "name", "art", "air", "focus", "fires", "light", "visit", "off", "framed", "door"),
         *("ways", "people", "hears", "sees", "meeting", "beside"),
     }
     assert all("say" not in way and "to" not in way for way in screen["ways"])  # yazı bilgidir, düğme değildir
@@ -386,7 +386,8 @@ def test_an_unlisted_way_is_taken_not_refused(tmp_path, said):
 
     table = Table(tmp_path, decide=decide)
     told, screen = table.say(said), table.view()["vision"]
-    assert screen["off"] and screen["name"] == "Yolun dışı"
+    wood = any(word in said for word in ("Çalıların", "Ormana"))
+    assert screen["off"] and screen["framed"] == wood and screen["name"] == ("Orman içi" if wood else "Yolun dışı")
     assert not (screen["ways"] or screen["people"] or screen["hears"] or screen["sees"])
     assert asked[0]["kendi_yolu"] == said and told in BOOK["off"]["go"]
     assert table.say("Etrafıma bakıyorum.") in BOOK["off"]["stay"]

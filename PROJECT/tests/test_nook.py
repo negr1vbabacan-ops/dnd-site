@@ -1,4 +1,4 @@
-"""Bölümün küçük yeri (Astravel arşivi): tek Accio resmi, kısa bilgi, gerisi DM'in betimlemesi."""
+"""Bölümlerin küçük yerleri (Astravel arşivi ve ötekiler): tek Accio resmi, kısa bilgi, gerisi DM'in betimlemesi."""
 
 import json
 
@@ -70,7 +70,10 @@ def test_the_archive_has_its_own_picture_and_short_facts(table):
     assert "Theano duruyor" in table.heard()[-1]
 
 
-def test_a_chapter_without_a_picture_is_played_as_before(tmp_path):
+def test_a_chapter_without_a_picture_is_played_as_before(tmp_path, monkeypatch, request):
+    request.addfinalizer(nook_for.cache_clear)
+    monkeypatch.delitem(load_chapters()["yanan-rihtim"], "scene")
+    nook_for.cache_clear()
     table = arrive(tmp_path, "yanan-rihtim", "Marhaal'a gidiyoruz.")
     assert screen(table) is None
     table.say("Etrafıma bakıyorum.")
@@ -157,7 +160,11 @@ def test_the_player_leaves_by_any_way_and_the_dm_builds_it(table, said):
     assert turn.vision["kendi_yolu"] == said and turn.vision["hava"] == "gece"
     assert table.heard()[-1] == "DM anlatıyor."
     seen = screen(table)
-    assert seen["off"] and seen["people"] == [] and seen["art"] == "astravel-arsiv"
+    assert seen["off"] and seen["people"] == []
+    if "sokağa" in said:
+        assert (seen["art"], seen["name"], seen["framed"]) == ("dis-sokak", "Sokak arası", True)
+    else:
+        assert seen["art"] == "astravel-arsiv" and not seen["framed"]
 
 
 @pytest.mark.parametrize(
@@ -243,4 +250,54 @@ def test_the_seat_leaves_no_trace_when_the_player_is_gone(table):
 
 
 def test_the_shared_lines_are_not_copied(table):
-    assert nook_for("kirik-mercek")["small"] and nook_for("yanan-rihtim") is None
+    assert nook_for("kirik-mercek")["small"] and nook_for("karanlik-gecit") is None
+
+
+# --- öteki dört yer
+
+
+#: Açılış, varış sözü, dışarı çıkan söz, dışarının resmi, içeride kalan söz.
+ROADS = (
+    ("buz-iskelesi", "Hrafnvik'e gidiyoruz.", "ormana dalıyorum", "dis-kis-orman", "ateşin başına oturuyorum"),
+    ("yanan-rihtim", "Marhaal'a gidiyoruz.", "limana iniyorum", "dis-yangin-liman", "Ferzan'ın önüne geçiyorum"),
+    ("kul-firtinasi", "Hollowspire'a gidiyoruz.", "kuleye doğru yürüyorum", "hollowspire", "arabanın altına giriyorum"),
+    ("kok-kapisi", "Lethariel'e gidiyoruz.", "ağaçların arasına karışıyorum", "lethariel", "eşiğe oturuyorum"),
+)
+
+
+@pytest.mark.parametrize(("key", "road", "leaving", "art", "staying"), ROADS)
+def test_every_place_is_seen_searched_left_and_found_again(tmp_path, key, road, leaving, art, staying):
+    place = load_chapters()[key]["scene"]
+    table = arrive(tmp_path, key, road)
+    assert screen(table)["art"] == place["art"] and len(screen(table)["people"]) == 2
+    told = look(table, 3)
+    assert place["details"][0]["know"] in told and place["details"][4]["hint"] in told
+    table.say(staying)
+    assert not screen(table)["off"]
+    table.say(leaving)
+    assert screen(table)["off"] and screen(table)["art"] == art and screen(table)["framed"]
+    table.say("Geri dönüyorum.")
+    assert not screen(table)["off"] and place["again"] in table.heard()[-1]
+
+
+# --- dışarının resmi
+
+
+def test_the_dm_picks_the_picture_when_the_player_did_not_name_a_place(table):
+    table.dm = "Mahzenin kapısı açılıyor; fıçıların arasında dar bir yol var."
+    table.say("Pencereden dışarı çıkıyorum.")
+    seen = screen(table)
+    assert (seen["name"], seen["art"]) == ("Mahzen", "dis-mahzen")
+    # Sonraki söz resmi değiştirmez: oyuncu hâlâ aynı yerdedir.
+    table.dm = "Ormanın ağaçları, orman, orman."
+    table.say("Bir süre bekliyorum.")
+    assert screen(table)["art"] == "dis-mahzen"
+
+
+def test_a_friend_who_follows_sees_the_same_place(table):
+    table.say("Ben de buradayım.", "guest")
+    table.dm = "Mahzenin kapısı açılıyor; fıçıların arasında dar bir yol var."
+    table.say("Pencereden dışarı çıkıyorum.")
+    assert screen(table, "guest")["art"] == "astravel-arsiv"
+    table.say("Arkadaşımın yanına gidiyorum.", "guest")
+    assert screen(table, "guest")["art"] == screen(table)["art"] == "dis-mahzen"
