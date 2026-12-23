@@ -1,5 +1,10 @@
 # Değişiklik kaydı
 
+## 2026-12-23 · Windows'ta kalan iki test
+
+- **Oyuncu silme testi:** test yedek dosyasını açıp kapatmıyordu, Windows geçici klasörü silemiyordu. Oyun kodunda açık bağlantı yok.
+- **Karakter sihirbazı testi:** kaynak dosyayı Windows satır sonuyla da okur.
+
 ## 2026-12-23 · Sözün haberi, buluşma ve karşılıksız sözler
 
 - **Tutulmamış sözün haberi:** mahsur kişiye "seni çıkaracağım" deyip gidersen haber sonraki yere ulaşabilir. Üç koşul birden gerekir: sözü duyan olmalı (fısıltı duyulmaz), haberi taşıyan kişi sağ olmalı, karardan sonra masada en az sekiz söz geçmeli. Hemen yola çıkan masa haberi geçer; haber sonradan yetişebilir. Altı bölgede birer kişi haberi kendi ağzıyla söyler (`deeds.Deeds.travels`, `CHAPTERS.json` `word`). Kalede sabah, sözü yalnız kız kardeşi duyduysa bir kişi bilir.

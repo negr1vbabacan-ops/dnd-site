@@ -4,6 +4,7 @@ import json
 import os
 import sqlite3
 import unittest
+from contextlib import closing
 from unittest import mock
 
 import player_data
@@ -187,7 +188,7 @@ class DeleteSeatTests(PlayerDataCase):
         self.assertEqual(again["mesajlarim"], before["mesajlarim"])
         # Yedek silinen veriyi hâlâ içerir (geri alma yolu).
         backup = next(self.backups.glob("vaelthar-campaign-*.sqlite"))
-        with sqlite3.connect(backup) as db:
+        with closing(sqlite3.connect(backup)) as db:
             self.assertEqual(
                 db.execute("SELECT secret FROM character_backstories WHERE seat=?", (self.guest,)).fetchone()[0],
                 OTHER_SECRET,
