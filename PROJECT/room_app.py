@@ -33,6 +33,7 @@ import srd_reference
 import web_assets
 import worlds
 from bargain import true_prices
+from chapter_book import load_chapters
 from chapters import ABSENT
 from combat_intent import attack_kind, combat_order, fight_target, heard_once, wants_blood
 from dm_turn import (
@@ -198,6 +199,7 @@ SCENE_ART_FILES = (
         for book in load_visions().values()
         for item in (*book["places"].values(), *book["meet"])
     ),
+    *(f"scene-{book['scene']['art']}.jpg" for book in load_chapters().values() if "scene" in book),
     *(
         f"scene-{opening['art']}.jpg"
         for key, opening in load_openings().items()

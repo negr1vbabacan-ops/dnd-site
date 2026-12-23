@@ -362,7 +362,7 @@
    "flooded": "İç kapının altından ince bir kitabın yarısı dışarı itilmiş. Sırtında bir tarih var; üstüne kırmızıyla ‘verilmez’ yazılmış."
   },
   "hook_keys": "cilt\\w*|cild\\w*|kitap\\w*|kitab\\w*",
-  "arrival": "Arşivin kapısından serin bir kâğıt kokusu geliyor. Raflar karanlığa doğru yükseliyor; her cildin sırtında bir gece yazılı. Uzun masada Arşiv Nazırı Theano oturmuş, önündeki dilekçeleri ölçülü hareketlerle istifliyor. Merdivenlerden kalabalığın sesi iniyor: merceği kimin kırdığını soruyorlar, birbirlerine isimler veriyorlar. Cam ustasının çırağı Nikos duvarın dibinde, avcu sargılı; sesler her yükseldiğinde irkiliyor. “Suçlu bulunacak,” diyor Theano. “Kayıtlar düzenli olduğu sürece her şey bulunur.” Arkasındaki rafta tek bir cildin yeri boş.",
+  "arrival": "Arşivin kapısından serin bir kâğıt kokusu geliyor. Raflar karanlığa doğru yükseliyor; her cildin sırtında bir gece yazılı. Uzun masanın başında Arşiv Nazırı Theano duruyor, önündeki dilekçeleri ölçülü hareketlerle istifliyor. Merdivenlerden kalabalığın sesi iniyor: merceği kimin kırdığını soruyorlar, birbirlerine isimler veriyorlar. Cam ustasının çırağı Nikos duvarın dibinde, avcu sargılı; sesler her yükseldiğinde irkiliyor. “Suçlu bulunacak,” diyor Theano. “Kayıtlar düzenli olduğu sürece her şey bulunur.” Arkasındaki rafta tek bir cildin yeri boş.",
   "problem": "Kalabalık merceği kıran bir suçlu istiyor; gözler Hırsız'da ve sargılı çırakta, arşivden ise tam bir gece eksik.",
   "idle": "Merdivenlerdeki uğultu bir kabarıyor, bir iniyor. Raftaki boşluk karanlık duruyor.",
   "word": {
@@ -405,6 +405,123 @@
     "text": "Theano merdivene kendi çıkıyor. Sesi titremiyor, elleri titriyor. “Yorgun bir camı dinlendirmedim,” diyor; fazlasını söylemiyor. Kalabalık homurdanarak dağılıyor, çırak serbest kalıyor. Gözlemevi gelecek yıl da açılacak. Eksik cilt ise hâlâ sizde ve Theano bunu biliyor."
    }
   ],
+  "scene": {
+    "id": "arsiv",
+    "art": "astravel-arsiv",
+    "air": "dust",
+    "focus": 62,
+    "stems": "arsiv\\w*|iceri\\w*",
+    "arrive": "Arşive dönünce ilk gelen yine kâğıt kokusu. Merdivenlerdeki uğultu yer değiştirmiş, ama dinmemiş.",
+    "again": "Yeniden kâğıt kokusu, yeniden o serinlik. Raflar bıraktığın gibi; mum bir parmak kısalmış.",
+    "sight": ["Raflar karanlığa doğru yükseliyor, her cildin sırtında bir gece yazılı. Önünde pirinç bir lamba, yanında boş sayfası açık duran büyük bir defter. Uzakta, yüksek mavi pencerelerin altında iki kişi ayakta: biri kâğıtlarını hizalıyor, öbürü sargılı avcunu tutuyor. Arkalarındaki rafta tek bir cildin yeri boş."],
+    "hears": [
+      {"text": "merdivenden inen uğultu", "x": 94, "y": 40},
+      {"text": "masaya vurulup hizalanan kâğıt", "x": 66, "y": 60},
+      {"text": "bir cepte şıkırdayan cam", "x": 86, "y": 62}
+    ],
+    "people": [
+      {"id": "worker_theano", "label": "Kâğıtlarını hizalayan bir kadın", "x": 76, "y": 50},
+      {"id": "worker_nikos", "label": "Avcu sargılı bir genç", "x": 83, "y": 57}
+    ],
+    "fires": [[53.4, 64.5, 3]],
+    "things": [
+      {
+        "stems": "dilekce\\w*|masa(?:ya|yi|nin|daki\\w*)?",
+        "text": "Dilekçelerin hepsi aynı açıyla duruyor. En üsttekinin köşesi kıvrık: çok okunmuş, hiç cevaplanmamış."
+      },
+      {
+        "stems": "kalabalig\\w*|insanlar\\w*",
+        "far": true,
+        "text": "Merdivenin başında insanlar omuz omuza. Fener yüzlerine alttan vuruyor. Biri bir ad söylüyor, arkadakiler onu tekrar ediyor; adı ilk söyleyen çoktan susmuş."
+      },
+      {
+        "stems": "lamba\\w*|kandil\\w*",
+        "text": "Pirinç lamba soğuk, bu gece hiç yakılmamış. Kulpu, taşınmaktan altın gibi parlıyor."
+      },
+      {
+        "stems": "rulo\\w*|parsomen\\w*|tomar\\w*",
+        "text": "Ruloların her birinin ucunda ipli bir etiket var: ay, gün, bulut. Bazılarında yalnız tek sözcük yazıyor: ‘görülmedi’."
+      }
+    ],
+    "details": [
+      {
+        "id": "mum",
+        "label": "günlerin mum gölü",
+        "x": 53,
+        "y": 69,
+        "stems": "mum\\w*",
+        "tell": "gecelerdir|mum gol\\w*",
+        "know": "Küçük mum yeni, ama dibindeki mum gölü kat kat: biri bu masada gecelerdir oturuyor.",
+        "hint": "Masadaki mum küçücük; dibine akan mum ise ondan kat kat fazla."
+      },
+      {
+        "id": "defter",
+        "label": "tarihi atılmış boş sayfa",
+        "x": 37,
+        "y": 72,
+        "stems": "defter\\w*|(?:bos |acik )?sayfa\\w*",
+        "tell": "tarih\\w* atil\\w*|tek satir",
+        "know": "Açık defterin sayfasına bu gecenin tarihi atılmış, altına tek satır yazılmamış. Kalem yanında kurumuş.",
+        "hint": "Açık defterin yanındaki kalemin ucunda mürekkep var, sayfada yok gibi."
+      },
+      {
+        "id": "kayar",
+        "label": "tozu silinmiş tekerlek",
+        "x": 46,
+        "y": 57,
+        "stems": "kayar merdiven\\w*|tekerle\\w*",
+        "tell": "tekerle\\w*|merdiven\\w* cek\\w*",
+        "know": "Kayar merdivenin tekerleğinde toz yok. Yıllardır kıpırdamayan bir köşede, onu yakınlarda biri çekip yerine geri itmiş.",
+        "hint": "Her şeyin tozlu durduğu köşede kayar merdiven biraz fazla temiz."
+      },
+      {
+        "id": "cizgi",
+        "label": "aşınmamış taş",
+        "x": 80,
+        "y": 74,
+        "stems": "cizgi\\w*|yer(?:e|deki\\w*)|doseme\\w*|zemin\\w*",
+        "tell": "asinma\\w*",
+        "know": "Döşemedeki sarı çizgi ziyaretçinin nerede duracağını gösteriyor. Çizginin iç yanındaki taş hiç aşınmamış: buraya yıllardır izinsiz kimse girmemiş.",
+        "hint": "Döşemenin bir yanı, öbür yanından daha yeni duruyor."
+      },
+      {
+        "id": "fener",
+        "label": "camın önünden geçen fenerler",
+        "x": 74,
+        "y": 22,
+        "stems": "pencere\\w*",
+        "tell": "fener\\w*|arka soka\\w*",
+        "know": "Yüksek pencerenin önünden sıra sıra fener geçiyor. Kalabalık yalnız merdivende değil; bir kolu arka sokağa dolanıyor.",
+        "hint": "Yüksek pencerelerin mavisi ara sıra bir an koyulaşıp geri geliyor."
+      }
+    ],
+    "off": {
+      "go": [
+        "Arşivin ışığı arkada kalıyor. Taş burada daha soğuk; hava artık kâğıt kokmuyor.",
+        "Kimsenin ziyaretçi beklemediği bir yer burası. Toz, ayağının altında ses çıkarmadan dağılıyor.",
+        "Uğultu bir duvarın öbür yanında kalıyor. Birkaç adım sonra duyulan yalnız kendi soluğun."
+      ],
+      "stay": [
+        "Bir süre hiçbir şey olmuyor. Sonra uzakta bir kapı kapanıyor, çok yavaş.",
+        "Göz karanlığa alışıyor: bir taşın köşesi, erimiş bir mum, eski bir ayak izi.",
+        "İnce bir esinti kâğıt kokusunu bir an getiriyor, sonra geri alıyor."
+      ]
+    },
+    "after": {
+      "oku": {
+        "people": [{"id": "worker_nikos", "x": 83, "y": 57}],
+        "again": "Arşiv sessiz. Mum hâlâ yanıyor, ama artık kimse kâğıt hizalamıyor.",
+        "sight": ["Raflar yerinde, uzun masanın başı boş. Bir mühür, dilekçelerin üstünde öylece duruyor. Nikos onun karşısında ayakta; sargısını çözmüş, avcuna bakıyor. Yukarıdan adını söyleyen yok."],
+        "hears": [{"text": "merdivende uzaklaşan ayak sesleri", "x": 94, "y": 40}]
+      },
+      "theano": {
+        "people": [{"id": "worker_theano", "x": 76, "y": 50}, {"id": "worker_nikos", "x": 83, "y": 57}],
+        "again": "Arşiv sessiz. Mum hâlâ yanıyor; dilekçeler ilk kez dağınık duruyor.",
+        "sight": ["Merdiven boşalmış. Theano masanın başına dönmüş, elleri kâğıtların üstünde; bu kez hizalamıyor. Nikos ondan iki adım uzakta sargısını gevşetiyor. Raftaki boşluk yerinde duruyor."],
+        "hears": [{"text": "boş merdivende damlayan su", "x": 94, "y": 40}]
+      }
+    }
+  },
   "captive": {
    "keys": "nikos\\w*",
    "gives": "nikos",

@@ -3,7 +3,7 @@
 Metinler herkese açıktır; DM sırrı yazılmaz. Oyunun hangi aşamada olduğunu ``chapters.py`` tutar."""
 
 import json
-from functools import lru_cache
+from functools import cache, lru_cache
 from pathlib import Path
 
 from openings import opening_id
@@ -18,6 +18,29 @@ def load_chapters() -> dict[str, dict]:
 def book_for(scene) -> dict | None:
     """Açılıştan sonraki bölüm; henüz yazılmamışsa None."""
     return load_chapters().get(opening_id(scene))
+
+
+@cache
+def nook_for(opening: str) -> dict | None:
+    """Bölümün küçük yeri: tek resim, kısa bilgi ve beş ayrıntı (``scene`` kaydı). Yazılmamışsa None.
+
+    ``vision.Vision`` bunu tek odalı bir kitap gibi okur; oda dışını DM kurar. Kapı, hazır hamle ve hazır
+    replik yoktur. Ortak cümleler kaleninkilerdir."""
+    chapter = load_chapters().get(opening) or {}
+    if "scene" not in chapter:
+        return None
+    path = Path(__file__).parent / "WORLDS" / "vaelthar" / "VISIONS.json"
+    shared = json.loads(path.read_text(encoding="utf-8"))["varnesk"]
+    place = {"name": chapter["place"], "ways": [], "sees": [], "things": [], "again_more": [], **chapter["scene"]}
+    return {
+        "small": True,
+        "start": place["id"],
+        "places": {place["id"]: place},
+        "off": place["off"],
+        **{key: shared[key] for key in ("missing", "nothing", "reunion")},
+        **{key: {} for key in ("acts", "needs", "elsewhere", "deeds", "endings", "ripples")},
+        "meet": [],
+    }
 
 
 def chapter_cards() -> dict[str, dict]:

@@ -67,7 +67,7 @@ THREAT = re.compile(
     r"\b(?:yoksa|tehdit\w*|korkut\w*|kirarim|keserim|oldururum|bagir(?:iyorum|arak)|kilic\w*|son kez)\b"
 )
 LOOKING = re.compile(
-    r"\b(?:bak\w*|incel\w*|arastir\w*|ara(?:yor|sti)\w*|oku\w*|kontrol\w*|yokl\w*|goz (?:at|gezdir)\w*|ac(?:iyor|ip)\w*|"
+    r"\b(?:bak\w*|incel\w*|arastir\w*|ar(?:ayor|asti|iyor)\w*|oku\w*|kontrol\w*|yokl\w*|goz (?:at|gezdir)\w*|ac(?:iyor|ip)\w*|"
     r"dokun\w*|takip\w*|izli\w*|tak(?:ip|il)\w*|sor(?:uyor)\w*|al(?:iyor|ip)\w*|kokla\w*|say(?:iyor)\w*|ne yaz\w*)\b|\?"
 )
 
@@ -146,17 +146,15 @@ class Chapters:
     # --- sahnede kim var ----------------------------------------------------------------------
     def absent(self, db, scene, player=None) -> frozenset:
         """Masa yola çıkınca geride kalanlar; hayal gücü ekranında bu oyuncudan başka yerde duranlar."""
-        elsewhere = self.store.vision.away(db, scene, player)
-        if elsewhere is not None:
-            return elsewhere
+        elsewhere = self.store.vision.away(db, scene, player) or frozenset()
         if not self._load(db, scene).get("there"):
-            return frozenset()
+            return elsewhere
         opening = opening_for(scene)
         away = {opening["guard"], opening["worker"], *(person.id for person in VISITORS)}
         enemy = self.store.captives.rows(db, scene).get(DEFAULT_TARGET)
         if not (enemy and enemy["bound"]):
             away.add(DEFAULT_TARGET)
-        return frozenset(away)
+        return elsewhere | away
 
     def stage(self, scene, audience=None, player=None) -> Stage:
         if scene.scene_id != "alley":
@@ -204,7 +202,7 @@ class Chapters:
         return {
             "title": chapter["title"],
             "place": chapter["place"],
-            "art": book_for(scene).get("art"),
+            "art": book_for(scene).get("scene", {}).get("art") or book_for(scene).get("art"),
             "message": chapter["ending"] or chapter["problem"],
             "closed": bool(chapter["ending"]),
         }
@@ -231,7 +229,7 @@ class Chapters:
             elif state.get("choice"):
                 return None
             else:
-                result = self._investigate(db, scene, message_id, phrase, text, kind, state)
+                result = self._investigate(db, scene, player, phrase, text, kind, state)
             if result is not None:
                 state["said"][str(message_id)] = result
                 self._save(db, scene, state)
@@ -270,6 +268,7 @@ class Chapters:
     def _arrive(self, db, scene, state, story, audience):
         book, opening = book_for(scene), opening_for(scene)
         captive = self.store.captives.rows(db, scene).get(DEFAULT_TARGET)
+        state.pop("vision", None)  # açılışın köşeleri geride kaldı
         state.update(there=True, clues=state.get("clues", []), ready=[])
         for person in LOCALS[opening_id(scene)]:
             db.execute(
@@ -288,16 +287,20 @@ class Chapters:
         self._news(db, scene, state)
         self._turned(db, scene, state)
 
-    def _investigate(self, db, scene, message_id, phrase, text, kind, state):
+    def claims(self, scene, spoken, text, kind) -> bool:
+        """Söz bir ipucuna ya da karara mı değiyor? Hayal gücü ekranı o sözü bölüme bırakır."""
+        with self.store._transaction() as db:
+            state = self._load(db, scene)
+            return not state.get("choice") and bool(self._reads(db, scene, words(spoken), text, kind, state))
+
+    def _reads(self, db, scene, phrase, text, kind, state):
+        """Sözün karşılığı: ("choice", karar), ("clue", ipucu) ya da None."""
         book = book_for(scene)
         firm = kind != "question" and "?" not in text and not NOT_NOW.search(phrase)
         if state.get("turned") and firm and kind != "planning" and not REFUSAL.search(phrase):
             choice = next((c for c in book["choices"] if re.search(rf"\b(?:{c['stems']})", words(text))), None)
             if choice:
-                state["choice"] = choice["id"]
-                self._say(db, scene, "choice", choice["text"])
-                self._remember(db, scene, "choice", f"{book['title']} böyle kapandı: {choice['text']}")
-                return {"told": True}
+                return "choice", choice
         locals_ = {person.id: person for person in LOCALS[opening_id(scene)]}
         gone = {npc for npc in locals_ if self.store._gone(db, scene, npc)}
         for clue in book["clues"]:
@@ -309,16 +312,31 @@ class Chapters:
                 continue
             if person is None and not LOOKING.search(phrase) and "?" not in text:
                 continue
-            if clue["skill"] is None:
-                self._found(db, scene, state, clue)
-                return {"told": True}
-            skill = clue["skill"]
-            if person and skill == "persuasion" and THREAT.search(phrase):
-                skill = "intimidation"
-            tries = state.get("tries", {}).get(clue["key"], 0)
-            frame = {"topic": "clue:" + clue["key"], "dc": CLUE_DC - 2 * min(tries, 3), "advantage": False}
-            return {"check": [skill, frame]}
+            return "clue", clue
         return None
+
+    def _investigate(self, db, scene, player, phrase, text, kind, state):
+        found = self._reads(db, scene, phrase, text, kind, state)
+        if found is None:
+            return None
+        what, item = found
+        if what == "choice":
+            state["choice"] = item["id"]
+            self._say(db, scene, "choice", item["text"])
+            self._remember(db, scene, "choice", f"{book_for(scene)['title']} böyle kapandı: {item['text']}")
+            return {"told": True}
+        if self.store.vision.strayed(db, scene, player):
+            return None  # dışarıdaki oyuncu buradaki rafı okuyamaz
+        if item["skill"] is None:
+            self._found(db, scene, state, item)
+            return {"told": True}
+        skill = item["skill"]
+        person = any(self._names(item, local) for local in LOCALS[opening_id(scene)])
+        if person and skill == "persuasion" and THREAT.search(phrase):
+            skill = "intimidation"
+        tries = state.get("tries", {}).get(item["key"], 0)
+        frame = {"topic": "clue:" + item["key"], "dc": CLUE_DC - 2 * min(tries, 3), "advantage": False}
+        return {"check": [skill, frame]}
 
     @staticmethod
     def _names(clue, person):
@@ -328,11 +346,24 @@ class Chapters:
     def _found(self, db, scene, state, clue):
         """İpucu yazılı metniyle masaya işlenir; yeterince ipucu varsa düğüm çözülür."""
         state["clues"] = [*state["clues"], clue["key"]]
-        self._say(db, scene, "clue:" + clue["key"], clue["text"])
-        self._remember(db, scene, "clue:" + clue["key"], clue["text"])
+        self._tell(db, scene, state, "clue:" + clue["key"], clue["text"])
         self._news(db, scene, state)
         self._turned(db, scene, state)
         self._save(db, scene, state)
+
+    def _tell(self, db, scene, state, key, text):
+        """Yerin içinde öğrenilen: dışarı çıkmış oyuncu onu duymaz, arkadaşından öğrenir."""
+        seats = self.store.vision._seats(db, scene)
+        inside = [seat for seat in seats if not self.store.vision.strayed(db, scene, seat)] or seats
+        self._say(db, scene, key, text)
+        self._remember(db, scene, key, text, audience=inside)
+        line = db.execute(
+            "SELECT id FROM table_messages WHERE scope=? AND request_key=?",
+            (json.dumps(scene), "internal-chapter:" + key),
+        ).fetchone()
+        self._save(db, scene, state)
+        self.store.vision.overhear(db, scene, line["id"], inside)
+        state.update(self._load(db, scene))
 
     def _news(self, db, scene, state):
         """Tutulmamış sözün haberi buraya ulaştıysa oranın bir insanı onu bilir (deeds.Deeds.travels)."""
@@ -351,8 +382,7 @@ class Chapters:
         if state.get("there") and not state.get("turned") and len(state["clues"]) >= ENOUGH:
             state["turned"] = True
             text = book_for(scene)["turn"]
-            self._say(db, scene, "turn", text)
-            self._remember(db, scene, "turn", text)
+            self._tell(db, scene, state, "turn", text)
         self._save(db, scene, state)
 
     def learn(self, db, scene, key):

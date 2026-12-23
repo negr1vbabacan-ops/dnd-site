@@ -157,6 +157,24 @@
       "durum": "sorunlu"
     },
     {
+      "id": "gorsel-bolum-yerleri",
+      "kategori": "image",
+      "ad": "Bölümlerin küçük yerleri (scene-astravel-arsiv)",
+      "kayit_tarihi": "2026-12-23",
+      "kaynak_url": "yerel: gorsel-teslim/yeni/gen-kutuphane-1.jpg",
+      "yaratici": "Kullanıcının Accio oturumunda üretildi; kare olduğu gibi kullanıldı",
+      "lisans": "Accio kullanım koşulları",
+      "ticari_kullanim": "belirsiz",
+      "atif_gerekli": "belirsiz",
+      "dosyalar": [
+        "PROJECT/art/scene-astravel-arsiv*.jpg",
+        "PROJECT/art/scene-astravel-arsiv*.webp"
+      ],
+      "kullanim": "Astravel arşivinin arka planı",
+      "not": "Site herkese açılmadan ya da satılmadan önce Accio'nun ticari kullanım koşulu okunmalı.",
+      "durum": "sorunlu"
+    },
+    {
       "id": "gorsel-esya",
       "kategori": "image",
       "ad": "Envanter eşya resimleri (item-*)",
