@@ -22,6 +22,7 @@ from d20_odds import AttackOdds, attack_hits, attack_odds
 from deeds import Deeds
 from dice import crypto, seeded
 from goods import Goods
+from interludes import Interludes
 from memory_store import SCHEMA as MEMORY_SCHEMA
 from memory_store import MemoryStore
 from npc_profiles import ATTACK_LINE
@@ -72,6 +73,7 @@ class GameStore:
         self.chapters = Chapters(self)
         self.vision = Vision(self)
         self.deeds = Deeds(self)
+        self.interludes = Interludes(self)
         self.adventure.vision, self.adventure.deeds = self.vision, self.deeds
         self.adventure.downed = self.world.downed = self.captives.down
         with closing(self._connect()) as db:

@@ -195,6 +195,10 @@ Kullanıcı onaylı görsel yön. Kanonik ayrıntı: [ARCHITECTURE.md](ARCHITECT
 
 **Uygulama durumu:** kayıt kararı. Arayüz kodu, render, animasyon ve varlık üretimi yapılmadı; `ANTIGRAVITY-005` aktif uygulama gereksinimi olarak korunur; G3 ve MASTER TASK 009 başlatılmadı.
 
+## 2026-12-24 · DM araya girip zar atar (K94)
+
+- **K94 · DM sözü keser, kendi zarını atar, sonucu yaşatır.** Kullanıcı isteği (24.12). Zarın yüzü oyuncuya söylenir: gizli karşılaşma zarından farkı, masanın beklemeyi birlikte yaşamasıdır. Ne zaman ve kaç geldiği sunucunundur, soru ve sonuç modelindir. Tepki zar ile durumun ciddiyetinden çıkar. Sosyal sahnede oyuncu karakteri öldürülmez; kovulma, ceza, tutuklanma olur ve macera kapanmaz. Tek hamlede tek zar: DM araya girdiyse oyuncudan ayrıca zar istenmez, oyuncu kendi zarını istediyse DM girmez. Gerekçe: Critical Role masasında Matt Mercer'ın açık "bakalım ne olacak" zarları, 5e'nin karşılaşma ve komplikasyon tabloları.
+
 ## 2026-12-23 · Dağılmış masa (K93)
 
 - **K93 · Parti ayrılabilir; bilgi kulakla taşınır.** Oyuncu yalnız bulunduğu yerde görüneni ve söyleneni alır; arkadaşı ona anlatmadıkça oyun başka yeri açık etmez. Kimse başka yerdekinin sırasını beklemez. Verilen söz ve yapılan zarar dünyaya kaydedilir, ahlak puanı olarak gösterilmez; yankısı bir kişinin davranışıyla gelir. Gerekçe: Baldur's Gate 3'te ayrılan partinin konuşmaları yalnız yakındakilerce duyulur; sözün bedeli sayı değil sahnedir.

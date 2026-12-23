@@ -12,6 +12,8 @@ from random import uniform
 from time import monotonic, sleep
 from urllib.error import HTTPError, URLError
 
+import interludes
+
 RETRYABLE_HTTP_STATUS = {429, 500, 502, 503, 504}
 MAX_RETRY_DELAY_SECONDS = 3.0
 PERMANENT_429_MARKERS = ("quota", "billing", "perday", "per_day", "per day", "daily", "limit: 0")
@@ -194,6 +196,12 @@ def _groq_messages(messages):
         while over() and len(context.get("recent_in_scene_dialogue") or ()) > keep:
             context["recent_in_scene_dialogue"] = context["recent_in_scene_dialogue"][1:]
 
+    if over() and (context.get("dm_zari") or {}).get("tur") == "serbest":
+        for optional in ("dm_zari", "dm_zari_kapsami"):  # araya girmek bu turda isteğe bağlı; sahne bilgisi öncelikli
+            context.pop(optional)
+    if over() and (roll := context.get("dm_zari")):
+        context["dm_zari"] = {key: roll[key] for key in ("sonuc", "ciddiyet")}
+        context["dm_zari_kapsami"] = interludes.SHORT_SCOPE
     if over():
         context.pop("earlier_in_scene_dialogue", None)
     screen = context.get("hayal_ekrani") or {}
@@ -208,7 +216,16 @@ def _groq_messages(messages):
     if over():
         context.pop("speaker_note", None)  # its facts are also in npc_context.profiles
     drop_old_lines(2)
-    for spare in ("muhataba_kapsam", "sirali_hamle_kapsami", "yakin_yerler", "gorunum_kapsami", "olan_biten"):
+    for spare in (
+        "muhataba_kapsam",
+        "sirali_hamle_kapsami",
+        "yakin_yerler",
+        "gorunum_kapsami",
+        "onceki_araya_giris_kapsami",
+        "onceki_araya_girisler",
+        "olan_biten",
+        "answer_scope",
+    ):
         if over():
             context.pop(spare, None)
     if over():

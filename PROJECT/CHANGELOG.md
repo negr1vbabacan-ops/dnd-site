@@ -1,5 +1,15 @@
 # Değişiklik kaydı
 
+## 2026-12-24 · DM araya girip zar atar
+
+- **Araya giriş:** DM uygun anda sözü keser, kendi zarını atar ve sonucu anlatır: "Bir dakika, araya giriyorum. Sesin ne kadar yükseliyor? Zar atıyorum… On yedi." (`interludes.py`, `INTERLUDES.json`). Ne zaman ve kaç geldiği sunucunundur; model yalnız soruyu ve sonucu sahneye uydurur. Ek model çağrısı yok.
+- **Anlar:** bağırmak ve kavga, arkadaşını NPC önünde yalanlamak, geliş amacını söylemek, yürürken rastlantı, adını duymuş biri, bu ikisinin devamı (soylu evde ağırlanmak gibi) ve modelin kendi bulduğu serbest an.
+- **Bedel:** tepki zar ile durumun ciddiyetinden çıkar; kötü çelişki zarında kişi oyuncuya soğur. Oyuncu karakteri bu yüzden öldürülmez (`kills_player`).
+- **Hafıza:** son sonuçlar DM'in önünde kalır. Kayıt `chapter_runs.state` içindedir, şema değişmedi; "Verilerim" bunları da verir ve siler.
+- **Bölünmeyen yerler:** savaş, bekleyen zar, oyuncunun istediği zar, kural sorusu, saldırı, bedensel hamle.
+- **Koltuk devri:** ayrılan oyuncunun söz ve borçları kale dışında da yeni oturana geçmez (`vision.retire`).
+- Doğrulanmadı: gerçek DM modeli, ses, mikrofon, gerçek oyuncu.
+
 ## 2026-12-23 · Geç başlayan DM cevabı
 
 - **Yedeğe de sorulur:** ilk model 3 saniyede söze başlamazsa aynı hamle Groq'a da sorulur; ilk kullanılabilir cevap turun tek cevabı olur (`cloud_dm.chain_chat`, `HEDGE_*`). Geç kalan cevap atılır: masaya, zara ve oyun kaydına ulaşmaz, yeni istek de harcamaz.

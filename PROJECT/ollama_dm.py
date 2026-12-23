@@ -48,6 +48,7 @@ INPUT_SCOPE = (
 )
 import dm_audit
 import dm_style
+import interludes
 import whispers
 from chapters import Stage
 from dm_turn import Decision, TurnContext, local_dm, unknown_memory
@@ -192,6 +193,7 @@ DM_SCHEMA = {
         "check_difficulty": {"type": "string", "enum": list(DIFFICULTY)},
         "check_reason": {"type": "string"},
         "npc_shift": {"type": "string", "enum": ["none", *SHIFTS]},
+        "araya_giris": {"type": "string"},
     },
     "required": ["narration", "intent", "target_id", "allow_attack"],
 }
@@ -775,6 +777,8 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         if intent.attack and intent.target_id is None:
             return Decision("Kime saldırmak istiyorsun?")
         direct_attack = turn.attack_odds is not None and intent.attack and committed(turn)
+        ooc = getattr(turn, "ooc_reply", False)
+        interlude = None if private or ooc or turn.combat else getattr(turn, "interlude", None)
         context = {
             "question": turn.question,
             "player_action": turn.action,
@@ -1241,6 +1245,8 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "allow_attack=false, adventure_move=none, check_skill=none. Sahneyi ilerletme, yeni olay, NPC sözü "
                 "veya hava betimi ekleme; rakam yazma."
             )
+        if not private and not ooc:
+            context |= interludes.notes(interlude, getattr(turn, "interludes", ()))
         if INJECTION_HINT.search(turn.action) or any(INJECTION_HINT.search(option) for option in turn.alternatives):
             context["input_scope"] = INPUT_SCOPE
         repeats = repeated_phrases(turn.recent_dialogue)
@@ -1405,6 +1411,8 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             uncommitted = intent.kind in protected or model_intent in protected
             hedged = intent.attack or intent.kind in {"hypothetical", "planning", "uncertain", "correction"}
             echoes = frozenset() if hedged else declared_echoes(turn.action)
+            if interlude:
+                echoes |= interludes.INVOLUNTARY
             if retry is not None:
                 text = without_echo(text, turn)
                 text = valid_prefix(text, uncommitted=uncommitted, echoes=echoes)
@@ -1709,8 +1717,23 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 )
             text = kept if len(kept.split()) > 2 else "Bir an kimse kıpırdamıyor. Gerisi senin zarında."
         text = without_script(text)
+        question = None
+        if interlude and model_intent != "out_of_character":
+            if interludes.kills_player(text):
+                dm_audit.emit({"stage": "repeat", "kinds": ["player_death"]})
+                if retry is None:
+                    raise _Retry(
+                        "Oyuncu karakteri bu yüzden ölmez. Sonuç kovulma, tutuklanma ya da ağır bir bedel olsun."
+                    )
+                text = interludes.without_killing(text) or "Silahlar doğruluyor ama kimse son adımı atmıyor."
+            question = interludes.clean_question(output.get("araya_giris")) or ""
+            if question and (
+                check_player_text(question) or check_injection(question) or dm_audit.audit(question, turn)
+            ):
+                question = ""
         return Decision(
             text,
+            interlude=question,
             allow_attack=direct_attack and model_intent == "action",
             target_id=intent.target_id,
             adventure_move=move,

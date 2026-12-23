@@ -56,7 +56,7 @@
   function narrationLine(text, voices) {
     const item = element("li", "story-dm prose");
     for (const paragraph of window.roomProse.paragraphs(text)) {
-      const p = element("p", "prose-p");
+      const p = element("p", window.roomProse.kindOf(window.roomProse.segments(paragraph)) === "roll" ? "prose-p is-roll" : "prose-p");
       for (const part of window.roomProse.segments(paragraph)) {
         p.append(part.kind === "plain" ? part.text : element("span", "prose-" + part.kind, part.text));
       }

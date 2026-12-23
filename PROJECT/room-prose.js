@@ -8,6 +8,8 @@
   const STEP_MS = 75;     // kelime başına en çok gecikme artışı
   const PARAGRAPH_GAP_MS = 260;
 
+  const ROLL = /Zar atıyorum… \S+(?: \S+)?\.$/;  // DM'in araya girip attığı zar (interludes.opening)
+
   /* Satır sonlarında böler; tek parça uzun metni cümle sınırlarında 2-3 cümlelik paragraflara ayırır. */
   function paragraphs(text) {
     const blocks = String(text || "").split(/\n+/).map(part => part.trim()).filter(Boolean);
@@ -45,6 +47,7 @@
   function kindOf(segs) {
     const total = segs.reduce((sum, seg) => sum + seg.text.length, 0);
     if (!total) return "scene";
+    if (ROLL.test(segs.map(seg => seg.text).join(""))) return "roll";
     const sum = kind => segs.filter(seg => seg.kind === kind).reduce((n, seg) => n + seg.text.length, 0);
     const say = sum("say");
     const first = segs[0];

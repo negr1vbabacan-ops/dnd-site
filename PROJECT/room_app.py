@@ -27,6 +27,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 
 import combat_prose
 import downtime as downtime_rules
+import interludes
 import player_data
 import recap
 import srd_reference
@@ -1930,6 +1931,9 @@ def create_app(
                     answered = answered or handled
             note = None
             if not answered:
+                if player != "dm" and scene_id == "alley" and not command.local:
+                    with turn_lock:  # DM'in araya giren zarı, modelden önce atılır ve saklanır
+                        store.interludes.prepare(scene, player, entry["id"], text)
                 try:
                     turn = build_turn(
                         store,
@@ -2047,6 +2051,17 @@ def create_app(
                 decision = validate_turn(turn, decision)
                 if scene_id == "alley":
                     decision = replace(decision, narration=store.goods.finish(scene, entry["id"], decision.narration))
+                broke_in = None
+                if turn.interlude and not decision.adventure_move and not campaign.reserved(turn):
+                    canned = decision.fallback or decide in (local_dm, local_adventure_dm)
+                    if canned or decision.interlude is not None:
+                        broke_in = interludes.stage(
+                            turn.interlude, decision.narration, decision.interlude, local=canned
+                        )
+                if broke_in:
+                    # Tek hamlede tek zar: DM araya girdiyse oyuncudan ayrıca zar istenmez.
+                    plain_narration = decision.narration
+                    decision = replace(decision, narration=broke_in[0], check=None)
                 permitted = (
                     not (turn.adventure and turn.adventure.ending)
                     and decision.allow_attack
@@ -2085,6 +2100,12 @@ def create_app(
                     )
                 if result:
                     schedule_prewarm(scene_id, result)
+                    if broke_in and result == decision.narration:
+                        store.interludes.finish(scene, player, turn.interlude, broke_in[1], plain_narration)
+                        if hasattr(request.state, "playtest"):
+                            request.state.playtest.update(
+                                interlude=turn.interlude["kind"], interlude_roll=turn.interlude["roll"]
+                            )
                     # NP04: oyuncunun bıraktığı iz kaydolur; figüran böylece Tanıdık olur.
                     shift = turn.npc_shift
                     proposed = decision.npc_shift
@@ -2092,6 +2113,9 @@ def create_app(
                         known = intent.target_id in turn.npc_context["profiles"]
                         if turn.extra_target or known and allowed_shift(proposed, extra=False):
                             shift = (intent.target_id, proposed)
+                    if not shift and broke_in and interludes.soured(turn.interlude) and intent.target_id:
+                        if turn.npc_context and intent.target_id in turn.npc_context["profiles"]:
+                            shift = (intent.target_id, "yanlis_anlama")
                     if shift and result == decision.narration:
                         store.memory.npc_shift(
                             scene,
