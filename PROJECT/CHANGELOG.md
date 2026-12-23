@@ -1,5 +1,12 @@
 # Değişiklik kaydı
 
+## 2026-12-24 · Hikâyedeki sır ve hikâyenin sonu
+
+- **Hikâyedeki sır korunur:** arkadaşın da sahnedeyken DM, hikâye ve kişilik alanındaki gizli cümleleri görmez, bu yüzden ağzından kaçıramaz (`story_excerpt.public_part`). Köşeli parantez içi, "kimse bilmiyor", "gizli", "çaldım" gibi sözler ve secret alanıyla aynı şeyi anlatan cümleler çıkarılır. Oyuncu tek başınayken DM hepsini görür.
+- **Hikâyenin sonu da okunur:** uzun hikâyede ilk 900 karakter yerine başı, sonu ve o an konuşulanla ilgili cümleler gider (`story_excerpt.excerpt`). DM'e giden uzunluk ve veritabanı değişmedi.
+- **Sihirbaz:** hikâye adımında köşeli parantez ipucu var.
+- Sınır: hiçbir işaret taşımayan sırrı ("Ustamın yüzüğü bende.") kural tanıyamaz; oyuncu parantez kullanmalı. Yalnız sahte modelle denendi, gerçek model doğrulanmadı.
+
 ## 2026-12-23 · Geç başlayan DM cevabı
 
 - **Yedeğe de sorulur:** ilk model 3 saniyede söze başlamazsa aynı hamle Groq'a da sorulur; ilk kullanılabilir cevap turun tek cevabı olur (`cloud_dm.chain_chat`, `HEDGE_*`). Geç kalan cevap atılır: masaya, zara ve oyun kaydına ulaşmaz, yeni istek de harcamaz.

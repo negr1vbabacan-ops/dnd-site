@@ -386,7 +386,8 @@ def build_turn(
         ):
             if sheet.get(key) is not None:
                 player_character[key] = sheet[key]
-    character_memory = store.characters.dm_context(scene, player, audience, tuple(speakers)) or None
+    lately = " ".join([action, *(entity.name for entity in addressed), *(text for _, text in dialogue[-4:])])
+    character_memory = store.characters.dm_context(scene, player, audience, tuple(speakers), focus=lately) or None
     pending = store.rules.pending_check(scene, player) if scene.scene_id == "alley" else None
     pending_check = (
         {"label": pending.get("label") or pending["ability"], "origin": pending.get("auto") or "dm"}
