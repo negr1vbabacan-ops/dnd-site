@@ -499,27 +499,27 @@
         "hears": [
           {
             "text": "taşa çarpan kemik zarlar",
-            "x": 49,
-            "y": 60,
+            "x": 51,
+            "y": 62,
             "unless": "signal"
           },
           {
             "text": "kapanan kapı",
             "x": 50,
-            "y": 10,
+            "y": 14,
             "unless": "secure"
           },
           {
             "text": "damlayan su",
-            "x": 33,
+            "x": 30,
             "y": 70
           }
         ],
         "ways": [
           {
             "to": "zindan",
-            "x": 49,
-            "y": 46,
+            "x": 58,
+            "y": 53,
             "say": "Işığa doğru, zindana iniyorum.",
             "stems": "zindan\\w*|isi[gk]\\w*|asagi\\w*|dib\\w*|hucre\\w*|iniyor\\w*",
             "label": "Dipteki ışık"
@@ -536,8 +536,8 @@
         "people": [
           {
             "id": "opponent_bandit",
-            "x": 49,
-            "y": 54,
+            "x": 48,
+            "y": 43,
             "unless": "signal",
             "label": "Zar atan bir asker"
           }
@@ -558,14 +558,9 @@
         ],
         "fires": [
           [
-            28,
-            48,
-            12
-          ],
-          [
-            49,
-            46,
-            14
+            52,
+            51,
+            13
           ]
         ],
         "sees": [
@@ -579,8 +574,8 @@
           {
             "id": "omuz-izi",
             "label": "omuz yüksekliğinde bir iz",
-            "x": 24,
-            "y": 52,
+            "x": 22,
+            "y": 45,
             "stems": "duvar\\w*|serit\\w*|parlak iz\\w*",
             "tell": "yaslan\\w*|omuz yuksek\\w*",
             "know": "Duvarda omuz yüksekliğinde parlak bir iz var. Yıllarca insanlar buradan duvara yaslana yaslana indirilmiş.",
@@ -589,8 +584,8 @@
           {
             "id": "mum",
             "label": "üflenmiş iki mum",
-            "x": 28,
-            "y": 40,
+            "x": 56,
+            "y": 47,
             "stems": "mum\\w*|nis\\w*|is kokusu\\w*",
             "tell": "ufle\\w*",
             "know": "Nişteki üç mumdan ikisi sönmüş, ama bitmemiş: biri onları üflemiş.",
@@ -599,7 +594,7 @@
           {
             "id": "corba",
             "label": "dökülmüş çorba",
-            "x": 53,
+            "x": 52,
             "y": 70,
             "stems": "yapiskan\\w*|basama[gk]\\w* yakin\\w*|damla\\w*|lekeler\\w*",
             "tell": "corba\\w*",
@@ -609,7 +604,7 @@
           {
             "id": "cocuk-izi",
             "label": "küçük bir ayak izi",
-            "x": 60,
+            "x": 62,
             "y": 80,
             "stems": "toz\\w*|kose\\w*|ayak iz\\w*|izler\\w*",
             "tell": "cocu[gk]\\w*|kucuk (?:bir )?ayak\\w*",
@@ -619,7 +614,7 @@
           {
             "id": "komur",
             "label": "kömürle çekilmiş çizgiler",
-            "x": 38,
+            "x": 36,
             "y": 68,
             "stems": "komur\\w*|cizgi\\w*|yere yakin\\w*|duvarin dib\\w*",
             "tell": "komur\\w*|kac kez acil\\w*",
@@ -1344,8 +1339,8 @@
               {
                 "id": "opponent_bandit",
                 "label": "Zarlarına bakan bir asker",
-                "x": 49,
-                "y": 54
+                "x": 48,
+                "y": 43
               }
             ]
           },
