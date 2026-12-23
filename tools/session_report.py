@@ -31,7 +31,7 @@ from session_survey import DEFAULT_PATH as SURVEY_PATH  # noqa: E402
 from session_survey import QUESTIONS, latest  # noqa: E402
 from session_survey import read_rows as read_surveys  # noqa: E402
 from session_transcript import DEFAULT_PATH as TRANSCRIPT_PATH  # noqa: E402
-from session_transcript import parse  # noqa: E402
+from session_transcript import FIELDS, HELD, parse  # noqa: E402
 
 OUT = TRANSCRIPT_PATH.parent / "oturum"
 #: Bu kadar ara veren masa yeni oyun sayılır.
@@ -69,6 +69,13 @@ FORGOT = re.compile(
     r"daha once (?:soyledim|dedim|anlattim))\b"
 )
 ANNOYED = re.compile(r"\b(?:yine mi|yeter|surekli zar|her seferinde|zar atma|araya girme|birak da|kesme)\b")
+#: Her anlatımda geçen, hikâyeye özgü olmayan kökler (ilk altı harf).
+COMMON = {
+    words(word)[:6]
+    for word in "sonra önce şimdi bütün başka kendi kadar değil şekilde zaman birlikte karşı doğru içinde üzerinde "
+    "altında arkasında yanında önünde olarak olduğu olduğunu yıllar yıllardır gözleri elleri sessizce yavaşça "
+    "adam kadın insan insanlar çocuk biraz hiçbir birkaç söylüyor bakıyor duruyor geliyor gidiyor kapıyı".split()
+}
 BROKE_IN = re.compile(r"Zar atıyorum… [^\n.]+\.")  # interludes.opening (PR 128)
 
 
@@ -81,7 +88,7 @@ def games(rows) -> list[list[dict]]:
     found: list[list[dict]] = []
     current: dict[str, list[dict]] = {}
     for row in rows:
-        if row["type"] == "consent":
+        if row["type"] not in {"line", "roll"}:
             continue
         game = current.get(row["room"])
         if game is None or when(row) - when(game[-1]) > BREAK:
@@ -176,6 +183,62 @@ def analyse(game, turns=()) -> dict:
     }
 
 
+def _roots(text: str) -> set[str]:
+    return {word[:6] for word in words(text).split() if len(word) > 4} - COMMON
+
+
+def _names(text: str) -> set[str]:
+    """Cümle ortasında büyük harfle yazılan adlar."""
+    return {words(name)[:6] for name in re.findall(r"(?<=[a-zçğıöşü,] )[A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,}", text)}
+
+
+def story_use(game, written) -> list[dict]:
+    """Karakterin her alanı için: ne yazıldı, kaç kez değişti, DM oyunda nerede andı.
+
+    ``own``: DM bunu kendi getirdi; değilse son iki sözde oyuncu zaten açmıştı."""
+    lines = [row for row in game if row["type"] == "line" and "text" in row]
+    told = [row for row in lines if row["seat"] == "dm"]
+    # Açılışta zaten geçen adlar evrenindir, oyuncunun hikâyesinden gelmez.
+    known = _roots(told[0]["text"]) | _names(told[0]["text"]) if told else set()
+    found: dict[tuple, dict] = {}
+    for row in written:
+        for key, text in row["fields"].items():
+            item = found.setdefault(
+                (row["seat"], key), {"name": row.get("name") or row["seat"], "key": key, "saves": 0, "uses": []}
+            )
+            item |= {"text": text, "since": when(row), "name": row.get("name") or item["name"]}
+            item["saves"] += 1
+    for item in found.values():
+        if item["key"] in {"secret", "sheet"}:
+            continue
+        clauses = [_roots(part) - known for part in re.split(r"[.!?;\n]", item["text"].replace(HELD, ""))]
+        names = _names(item["text"]) - known
+        for at, line in enumerate(lines):
+            if line["seat"] != "dm" or when(line) < item["since"] or line is told[0]:
+                continue
+            said_roots = _roots(line["text"]) | {word[:6] for word in words(line["text"]).split()} & names
+            hits = (said_roots & names) or next((c & said_roots for c in clauses if len(c & said_roots) >= 2), None)
+            if hits:
+                before = " ".join(row["text"] for row in lines[max(0, at - 2) : at] if row["seat"] != "dm")
+                opened = hits & {word[:6] for word in words(before).split()}
+                item["uses"].append({"line": line, "own": not opened})
+    return [item for item in found.values() if item["text"]]
+
+
+def render_stories(game, uses) -> str:
+    out = [
+        f"# Karakter hikâyeleri · {when(game[0]).astimezone():%d.%m.%Y %H.%M}",
+        "",
+        "Bu dosyada masadaki herkesin yazdığı hikâye var. Arkadaşının hikâyesini oyunda öğrenmek istiyorsan okuma.",
+        "",
+    ]
+    for item in uses:
+        out += [f"## {item['name']} · {FIELDS.get(item['key'], 'Oyuncu bond’u')}", "", item["text"], ""]
+        out += [f"- {'DM kendi getirdi' if use['own'] else 'Oyuncu açtı'}: {said(use['line'])}" for use in item["uses"]]
+        out.append("")
+    return "\n".join(out)
+
+
 def said(row) -> str:
     who = "DM" if row["seat"] == "dm" else (row.get("name") or row["seat"])
     text = " ".join(row["text"].split()) if "text" in row else f"[metin yazılmadı: {row['hidden']}]"
@@ -188,7 +251,7 @@ def rolled(row) -> str:
     return f"_{row.get('name') or row['seat']} zar attı: {row['die']} (toplam {row['total']}{dc}). {text}_"
 
 
-def render(game, turns=(), surveys=()) -> str:
+def render(game, turns=(), surveys=(), uses=()) -> str:
     found = analyse(game, turns)
     local = when(game[0]).astimezone()
     count = Counter(kind for kind, _ in found["marks"])
@@ -225,6 +288,21 @@ def render(game, turns=(), surveys=()) -> str:
     out += ["", "## Kim ne yaptı", ""]
     for name, kinds in found["kinds"].items():
         out.append(f"- **{name}**: " + ", ".join(f"{kind} {times}" for kind, times in kinds.most_common()))
+    if uses:
+        out += ["", "## DM karakter hikâyelerini kullandı mı", ""]
+        for item in uses:
+            label = f"- **{item['name']}**, {FIELDS.get(item['key'], 'oyuncu bond’u')}"
+            label += f" ({len(item['text'].split())} sözcük, {item['saves']} kez kaydedildi)"
+            if item["key"] == "secret":
+                out.append(f"- **{item['name']}**, Secret: yazıldı; metni ve kullanımı rapora girmez")
+            elif item["key"] != "sheet":
+                own = sum(use["own"] for use in item["uses"])
+                out.append(
+                    f"{label}: DM {len(item['uses'])} kez andı, {own} kez kendisi getirdi"
+                    if item["uses"]
+                    else f"{label}: **hiç kullanılmadı**"
+                )
+        out.append("- Metinler ayrı dosyada; arkadaşının hikâyesini açık etmesin diye buraya yazılmaz.")
     if surveys:
         out += ["", "## Anket", ""]
         for row in surveys:
@@ -252,7 +330,8 @@ def main(argv=None) -> int:
     parser.add_argument("--out", type=Path, default=OUT)
     parser.add_argument("--all", action="store_true", help="Kayıttaki bütün oyunlar")
     args = parser.parse_args(argv)
-    played = games(parse(args.log.read_text(encoding="utf-8").splitlines())) if args.log.exists() else []
+    rows = parse(args.log.read_text(encoding="utf-8").splitlines()) if args.log.exists() else []
+    played = games(rows)
     if not played:
         print(f"Oturum kaydı yok: {args.log}. Kayıt açıkken bir oyun oynayınca dolar.")
         return 1
@@ -264,8 +343,16 @@ def main(argv=None) -> int:
         start, end = when(game[0]), when(game[-1]) + BREAK
         own = [row for row in answers if row.get("room") == game[0]["room"] and start <= when(row) <= end]
         path = args.out / f"{start.astimezone(UTC):%Y%m%d-%H%M%S}-{re.sub(r'[^a-zA-Z0-9]', '', game[0]['room'])[:8]}.md"
-        path.write_text(render(game, turns, own), encoding="utf-8")
+        # Karakter oyundan günler önce yazılmış olabilir.
+        written = [r for r in rows if r["type"] == "character" and r["room"] == game[0]["room"] and when(r) <= end]
+        uses = story_use(game, written)
+        path.write_text(render(game, turns, own, uses), encoding="utf-8")
         print(path)
+        if uses:
+            stories = args.out / "hikayeler" / path.name
+            stories.parent.mkdir(exist_ok=True)
+            stories.write_text(render_stories(game, uses), encoding="utf-8")
+            print(stories)
     return 0
 
 

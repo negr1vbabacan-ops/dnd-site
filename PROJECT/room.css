@@ -1576,8 +1576,10 @@ body:has(#table:not([hidden])) .build-info { display: none; }
 #data-dialog > button { margin-top: 20px; }
 
 /* --- oturum kaydı --- */
+.record-mine { margin-top: 14px; }
+.record-mine > div { max-height: 30dvh; margin-top: 8px; overflow-y: auto; white-space: pre-line; }
 #record-dialog > button { margin: 20px 10px 0 0; }
-.record-dot { width: 10px; height: 10px; border: 2px solid currentColor; border-radius: 50%; }
+.record-dot { flex: none; width: 10px; height: 10px; border: 2px solid currentColor; border-radius: 50%; }
 .record-lobby:not([hidden]) { display: inline-flex; align-items: center; gap: 8px; }
 .is-recording .record-dot { border-color: #E5563F; background: #E5563F; }
 

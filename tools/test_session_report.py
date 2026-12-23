@@ -63,3 +63,29 @@ def test_a_long_break_starts_a_new_game_and_the_last_one_is_written(tmp_path, ca
     assert session_report.main([*argv, "--all"]) == 0
     assert len(list((tmp_path / "out").glob("*.md"))) == 2
     assert session_report.main(["--log", str(tmp_path / "yok")]) == 1
+
+
+def test_shows_which_part_of_a_story_the_dm_used(tmp_path):
+    fields = {"story": "Demirci ustam Torvald beni büyüttü.", "hook": "Kayıp gümüş çekici arıyorum.", "secret": "x"}
+    written = {"format": 1, "type": "character", "room": "oda1", "session": "s", "seat": "onur", "name": "Kael"}
+    written |= {"ts": (START - timedelta(days=2)).isoformat(), "fields": fields}
+    game = rows(
+        ("dm", "Rıhtımda akşam oluyor."),
+        ("onur", "Etrafa bakıyorum."),
+        ("dm", "Tezgâhın ardındaki yaşlı adam, Torvald gibi örsün başında duruyor."),
+        ("onur", "Torvald benim ustamdı."),
+        ("dm", "Torvald adını duyunca başını kaldırıyor."),
+    )
+    uses = {item["key"]: item for item in session_report.story_use(game, [written])}
+    assert [use["own"] for use in uses["story"]["uses"]] == [True, False]
+    assert uses["hook"]["uses"] == []
+    log = tmp_path / "t.jsonl"
+    log.write_text("".join(json.dumps(row) + "\n" for row in [written, *game]), encoding="utf-8")
+    none = str(tmp_path / "yok")
+    argv = ["--log", str(log), "--turns", none, "--surveys", none, "--out", str(tmp_path / "out")]
+    assert session_report.main(argv) == 0
+    (report,) = (tmp_path / "out").glob("*.md")
+    (stories,) = (tmp_path / "out" / "hikayeler").glob("*.md")
+    text = report.read_text(encoding="utf-8")
+    assert "Hook (4 sözcük, 1 kez kaydedildi): **hiç kullanılmadı**" in text
+    assert "gümüş" not in text and "gümüş" in stories.read_text(encoding="utf-8")

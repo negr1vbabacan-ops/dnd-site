@@ -21,7 +21,7 @@ Onay sözcüğü Türkçe İ/ı farkından etkilenmez (`sil`, `SIL`, `SİL` geç
 **Oyuncu dışa aktarımı:** karakter kâğıdı ve atılan ability zarları, v4 karakter kartı, hook / secret /
 NPC bond / story / traits, kişisel saat (ayrıntısız), bond'lar, kendi verdiği kararlar, oturum arası
 seçimler, kendi mesajları, yalnız kendisine görünen hafıza, Session 0 lines/veils notları,
-`PLAYTEST_LOGS/surveys.jsonl` anket satırları, `PLAYTEST_LOGS/transcript.jsonl` oturum kaydındaki kendi sözleri ve zarları.
+`PLAYTEST_LOGS/surveys.jsonl` anket satırları, `PLAYTEST_LOGS/transcript.jsonl` oturum kaydındaki kendi sözleri, zarları ve karakterini yazarken kaydettikleri (secret metni hariç). Masadaki **Oturum kaydı** penceresinden yalnız bu kayıt da silinebilir.
 
 **Hiçbir dışa aktarıma girmez:** DM'e özel kararlar, DM'in kişisel saat ayrıntısı, başka koltukların
 hook/secret/lines/veils'i ve özel hafızası (testler tohumlanmış sırlarla sınar).

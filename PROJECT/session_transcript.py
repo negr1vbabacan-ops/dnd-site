@@ -10,6 +10,9 @@ kapatabilir: biri kapattıysa kimsenin sözü yazılmaz, o arada söylenenler so
 * bir oyuncunun secret'ına ya da masanın lines/veils notlarına değen sözler.
 
 Bunların yalnız kimden geldiği ve neden boş olduğu kalır (``hidden``).
+
+Karakter yaratırken kaydedilen hikâye, hook, bond ve kişilik notları da ``character`` satırı olur; her satır
+yalnız o kaydetmede değişeni taşır. Secret'ın metni hiç yazılmaz, hikâyenin ona değen cümleleri çıkarılır.
 """
 
 from __future__ import annotations
@@ -21,12 +24,27 @@ from datetime import UTC, datetime
 from pathlib import Path
 from threading import RLock
 
+from character_memory import BOND_QUESTIONS
 from reflex import words
 
 LOG = logging.getLogger("vaelthar.transcript")
 
 DEFAULT_PATH = Path(__file__).resolve().parents[1] / "PLAYTEST_LOGS" / "transcript.jsonl"
 ROW_FORMAT = 1
+#: Hikâyeden çıkarılan cümlenin yerinde duran işaret.
+HELD = "[gizli cümle yazılmadı]"
+
+FIELDS = {
+    "sheet": "Karakter kâğıdı",
+    "story": "Hikâye",
+    "hook": "Hook",
+    "npc_bond": "NPC bond",
+    "secret": "Secret",
+    "look": "Görünüş",
+    "personality": "Kişilik",
+    "ideal": "İdeal",
+    "flaw": "Kusur",
+}
 
 #: lines/veils notlarında konuyu değil isteği anlatan sözler.
 _FILLER = re.compile(
@@ -53,6 +71,39 @@ def touches(text: str, notes, *, topics: bool = False) -> bool:
             if shared >= (len(topic) if len(topic) < 3 else max(2, -(-len(topic) // 2))):
                 return True
     return False
+
+
+def without_notes(text: str, private) -> str:
+    """Uzun metnin gizli notlara değen cümleleri çıkarılmış hâli. ``private(cümle)``: çıkarılsın mı?"""
+    parts = re.split(r"(?<=[.!?…])\s+|\n+", text)
+    return " ".join(HELD if private(part) else part for part in parts if part.strip())
+
+
+def packages(db, scene) -> dict[str, dict]:
+    """Koltukların yazdığı karakter paketleri, secret dahil; süzmek ``Recorder``'ın işidir."""
+    key = (scene.world_id, scene.campaign_id)
+    found: dict[str, dict] = {}
+    for row in db.execute("SELECT * FROM character_backstories WHERE world_id=? AND campaign_id=?", key):
+        bond = ("npc_bond_name", "npc_bond_npc", "npc_bond_kind", "npc_bond_text", "npc_bond_quest")
+        found[row["seat"]] = {
+            "hook": row["hook"],
+            "secret": row["secret"],
+            "story": row["story"],
+            "npc_bond": ". ".join(row[name] for name in bond if row[name] and not (name == bond[1] and row[bond[0]])),
+            **json.loads(row["traits"] or "{}"),
+        }
+    for row in db.execute(
+        "SELECT asker, answerer, question, answer FROM player_bonds WHERE world_id=? AND campaign_id=?", key
+    ):
+        found.setdefault(row["answerer"], {})["bond:" + row["asker"]] = (
+            f"{BOND_QUESTIONS[row['question']]} {row['answer']}"
+        )
+    for row in db.execute("SELECT player, data FROM rules_characters WHERE world=? AND campaign=?", key):
+        build = json.loads(row["data"]).get("build") or {}
+        parts = [str(build[name]) for name in ("name", "species", "archetype", "background") if build.get(name)]
+        if parts:
+            found.setdefault(row["player"], {})["sheet"] = ", ".join(parts)
+    return {seat: {key: text for key, text in fields.items() if text} for seat, fields in found.items()}
 
 
 class TranscriptLog:
@@ -132,7 +183,7 @@ class TranscriptLog:
 
     def own(self, *, room: str, seat: str) -> list[dict]:
         rows = [row for row in self.rows() if row["room"] == room and row["seat"] == seat and row["type"] != "consent"]
-        return [{key: row[key] for key in ("ts", "type", "text", "hidden") if key in row} for row in rows]
+        return [{key: row[key] for key in ("ts", "type", "text", "hidden", "fields") if key in row} for row in rows]
 
 
 def parse(lines) -> list[dict]:
@@ -157,6 +208,11 @@ class Recorder:
         self.off = log.off(room) if log else set()
         # Bu açılıştan önceki sözler ya kayıtlıdır ya da kayıt kapalıyken söylenmiştir; geriye dönülmez.
         self._message, self._roll = self._ends() if log else (0, 0)
+        self._written: dict[str, dict] = {}
+        #: Oyuncunun sonradan değiştirdiği secret da secret kalır.
+        self._secrets: set[str] = set()
+        if log:
+            self._read_packages()
 
     def _ends(self) -> tuple[int, int]:
         scope = (json.dumps(self.scene),)
@@ -165,6 +221,23 @@ class Recorder:
                 db.execute(f"SELECT COALESCE(MAX({key}), 0) FROM {table} WHERE scope=?", scope).fetchone()[0]
                 for key, table in (("id", "table_messages"), ("rowid", "rules_commands"))
             )
+
+    def _read_packages(self) -> dict[str, dict]:
+        """Son bakıştan beri değişen alanlar; koltuğu boşalmış paket değişiklik sayılmaz."""
+        with self.store._transaction() as db:
+            now = packages(db, self.scene)
+        self._secrets |= {fields["secret"] for fields in now.values() if "secret" in fields}
+        before, self._written = self._written, now
+        changed = {}
+        for seat, fields in now.items():
+            old = before.get(seat, {})
+            if new := {
+                key: fields.get(key, "")
+                for key in (*fields, *(old.keys() - fields.keys()))
+                if fields.get(key) != old.get(key)
+            }:
+                changed[seat] = new
+        return changed
 
     def capture(self) -> None:
         """Yeni satırları kayda ekler. Kayıt yazılamadı diye oyun durmaz."""
@@ -179,7 +252,17 @@ class Recorder:
     def _capture(self) -> None:
         if self.off:
             self._message, self._roll = self._ends()
+            self._read_packages()
             return
+        written = self._written
+        changed = self._read_packages()
+        try:
+            self._write_new(changed)
+        except Exception:
+            self._written = written  # yazılamayan değişiklik sonraki bakışta yeniden bulunur
+            raise
+
+    def _write_new(self, changed) -> None:
         scope = json.dumps(self.scene)
         with self.store._transaction() as db:
             said = db.execute(
@@ -190,17 +273,9 @@ class Recorder:
                 "SELECT rowid, actor, result FROM rules_commands WHERE scope=? AND rowid>? ORDER BY rowid",
                 (scope, self._roll),
             ).fetchall()
-            if not said and not rolls:
+            if not said and not rolls and not changed:
                 return
             apart = set().union(*(self.store.vision.unheard(db, self.scene, seat) for seat in self.roster))
-            secrets = [
-                row["secret"]
-                for row in db.execute(
-                    "SELECT secret FROM character_backstories WHERE world_id=? AND campaign_id=? "
-                    "AND secret IS NOT NULL",
-                    (self.scene.world_id, self.scene.campaign_id),
-                )
-            ]
         limits = [note for kind in (self.safety() or {}).values() for note in kind]
         names = self.names()
         base = {
@@ -209,14 +284,23 @@ class Recorder:
             "session": self.scene.session_id,
         }
 
-        def worded(text, private=False):
-            if private:
+        def private(text):
+            return touches(text, self._secrets) or touches(text, limits, topics=True)
+
+        def worded(text, apart=False):
+            if apart:
                 return {"hidden": "ayrı"}
-            return (
-                {"hidden": "gizli"} if touches(text, secrets) or touches(text, limits, topics=True) else {"text": text}
-            )
+            return {"hidden": "gizli"} if private(text) else {"text": text}
 
         rows = []
+        for seat, fields in changed.items():
+            kept = {
+                key: ("[yazıldı, metni saklanmadı]" if text else "")
+                if key == "secret"
+                else without_notes(text, private)
+                for key, text in fields.items()
+            }
+            rows.append({**base, "type": "character", "seat": seat, "name": names.get(seat), "fields": kept})
         for row in rolls:  # zar, sonucunu anlatan DM satırından önce gelir
             result = json.loads(row["result"])
             if isinstance(roll := result.get("roll"), dict) and "die" in roll:
@@ -252,6 +336,13 @@ class Recorder:
             )
             self.off = self.off - {seat} if on else self.off | {seat}
 
+    def forget(self, seat: str) -> None:
+        """Oyuncunun şimdiye kadar kayda giren her şeyi silinir; oyundaki karakteri ve sözleri durur."""
+        with self._lock:
+            if self.log is not None:
+                self._capture()
+                self.log.forget(room=self.room, seat=seat)
+
     def leave(self, seat: str) -> None:
         """Kalkan oyuncunun sözleri ve seçimi koltuğun yeni sahibine geçmez."""
         self.capture()
@@ -262,6 +353,14 @@ class Recorder:
                     self.log.retire(room=self.room, seat=seat)
             except OSError:
                 LOG.exception("transcript: kayıt yazılamadı")
+
+    def story(self, seat: str) -> dict[str, str]:
+        """Bu oyuncunun karakterinden kayıtta duran son metinler; yalnız kendisine gösterilir."""
+        kept: dict[str, str] = {}
+        for row in self.log.rows() if self.log else ():
+            if row["type"] == "character" and (row["room"], row["seat"]) == (self.room, seat):
+                kept |= row["fields"]
+        return {FIELDS.get(key, "Oyuncu bond'u"): text for key, text in kept.items() if text}
 
     def view(self, seat: str) -> dict:
         names = self.names()

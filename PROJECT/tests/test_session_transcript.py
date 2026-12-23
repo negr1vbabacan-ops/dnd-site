@@ -131,7 +131,7 @@ def test_apart_lines_secrets_and_limits_leave_no_text(tmp_path):
     post(table.scene, "onur", "c", "Merdiveni çıkıyorum.")
     post(table.scene, "dm", "d", "Yalnız senin gördüğün bir iz var.", near="onur", private=True)
     recorder.capture()
-    rows = log.rows()
+    rows = [row for row in log.rows() if row["type"] == "line"]
     assert [row.get("hidden") for row in rows] == ["gizli", "gizli", None, "ayrı"]
     packed = json.dumps(rows, ensure_ascii=False)
     assert "öldür" not in packed and "kence" not in packed and "iz var" not in packed
@@ -186,3 +186,46 @@ def test_a_room_opened_from_the_menu_keeps_its_record_and_survey(tmp_path):
     assert rows[0]["seat"] == "dm"  # açılış anlatımı da kayıtta
     assert any(row.get("text") == "Etrafa bakıyorum." for row in rows)
     assert len(surveys.rows()) == 1
+
+
+STORY = "Marhaal'da bir demircinin yanında büyüdüm. Babamı ben öldürdüm ve kaçtım. Ustam Torvald beni aramadı."
+
+
+def character(room, client, **fields):
+    body = {"hook": "Kayıp çekici arıyorum.", "secret": "Babamı ben öldürdüm.", "story": STORY, **fields}
+    client.post("/api/lobby/character", json=body).raise_for_status()
+
+
+def test_the_character_is_written_without_the_secret_and_shown_to_its_writer(room):
+    onur, guest = room.sit("lead"), room.sit("peer")
+    character(room, guest)
+    character(room, guest, hook="Çekici buldum, sahibini arıyorum.")
+    first, second = room.rows("character")
+    assert first["seat"] == "guest" and "Torvald" in first["fields"]["story"]
+    assert list(second["fields"]) == ["hook"]  # yalnız değişen alan
+    assert "öldürdüm" not in room.path.read_text(encoding="utf-8")
+    mine = guest.get("/api/recording/mine").json()["story"]
+    assert mine["Hook"].startswith("Çekici buldum") and "gizli cümle" in mine["Hikâye"]
+    assert onur.get("/api/recording/mine").json()["story"] == {}
+
+
+def test_a_changed_secret_stays_secret(room):
+    guest = room.sit("peer")
+    character(room, guest, story="Kısa hikâye.")
+    character(room, guest, story="Kısa hikâye.", secret="Aslında bir casusum ben.")
+    room.say(guest, "Babamı ben öldürdüm.")
+    assert "öldürdüm" not in room.path.read_text(encoding="utf-8")
+
+
+def test_a_story_written_while_off_or_wiped_is_not_kept(room):
+    guest = room.sit("peer")
+    guest.post("/api/recording", json={"on": False})
+    character(room, guest)
+    guest.post("/api/recording", json={"on": True})
+    room.say(guest, "Selam.")
+    assert not room.rows("character")
+    character(room, guest, hook="Yeni hook.")
+    assert guest.post("/api/recording/forget").json() == {"story": {}}
+    text = room.path.read_text(encoding="utf-8")
+    assert "Yeni hook." not in text and "Selam." not in text
+    assert guest.get("/api/me/export").json()["background"]["hook"] == "Yeni hook."

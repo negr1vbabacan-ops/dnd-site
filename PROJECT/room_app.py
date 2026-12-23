@@ -1330,6 +1330,22 @@ def create_app(
             raise HTTPException(503, "Seçimin kaydedilemedi. Birazdan yeniden dene.") from None
         return recorder.view(player)
 
+    @app.get("/api/recording/mine")
+    def recording_mine(request: Request):
+        return JSONResponse({"story": recorder.story(player_for(request))}, headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/recording/forget")
+    def recording_forget(request: Request):
+        player = player_for(request)
+        if player == "dm" or not same_origin(request) or not request.headers.get("x-vaelthar-seat"):
+            raise HTTPException(403, "Bu masada oturum açmalısın.")
+        try:
+            recorder.forget(player)
+        except OSError:
+            LOG.exception("transcript: kayıt silinemedi")
+            raise HTTPException(503, "Kayıt silinemedi. Birazdan yeniden dene.") from None
+        return {"story": recorder.story(player)}
+
     # ------------------------------------------------------------ Oyuncu verisi: dışa aktar / sil
     class DeleteData(BaseModel):
         model_config = ConfigDict(extra="forbid")
