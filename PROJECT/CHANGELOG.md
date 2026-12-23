@@ -1,5 +1,15 @@
 # Değişiklik kaydı
 
+## 2026-12-23 · Gerçek DM ölçümünde çıkan altı hata
+
+- **Söyleneni bilir:** oyuncunun bir kişiye sahne boyunca söyledikleri (`dm_turn.told_to`) o kişinin bilgisi sayılır. "Adı neydi?" sorusuna "bilmiyorum" cevabı bir kez geri çevrilir.
+- **Kural sorusu:** "Gizlenmek için hangi zarı atmam gerekir?" kısa cevap alır, zar açmaz (`roll_intent.rule_question`).
+- **Başarılı Stealth:** birinin irkildiği, döndüğü ya da silahına davrandığı anlatım bir kez geri çevrilir.
+- **Yürümek:** "Merdivenden indim" geçit açma zarı istemez (`turn_notes.strolls`).
+- **Oyun dili:** "… gerekiyor" cümlesi anlatıma eklenmez; `Wendel: "…"` biçimi düz anlatıma çevrilir.
+- **Tekrar ve para:** kişi son iki sözünde geçen konuya dönmez; kayıtlı satış yoksa para sayılmaz (istem kuralı).
+- Doğrulanmadı: gerçek DM modeliyle tekrar ölçülmedi; sahte modelle denendi.
+
 ## 2026-12-23 · Dağılmış masa: herkes kendi yerinde, sözler hatırlanır
 
 - **Ayrı yerler:** kalede her oyuncunun kendi yeri, resmi, zarı ve konuşması vardır. Söz ve cevap yalnız aynı yerdekilere gider; bakmak ve dinlemek yalnız yapana. Kimse başka yerdekinin zarını ya da sırasını beklemez. Uzaktan yalnız yazılmış sesler (çekiç, kapı) duyulur.

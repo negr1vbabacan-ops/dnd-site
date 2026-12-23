@@ -112,7 +112,8 @@ GOODS_SCOPE = (
     "inanislar karakterin içtenlikle inandığı sonuçlardır ve yanlış olabilir: anlatıcı doğrulamaz, düzeltmez, "
     "yanıldığını ima etmez; oyuncu şüphelense de karakter yeni bir ayrıntı görmedikçe buna göre algılar. "
     "simdi_acilan bu turda kesinleşen bilgidir; onu açıkça ve kısa anlat. "
-    "bu_tur_olan varsa anlatıda mutlaka geçsin. "
+    "bu_tur_olan varsa anlatıda mutlaka geçsin; satış orada yazmıyorsa alışveriş olmadı: kimse para saymaz, para almaz, "
+    "mal uzatmaz. "
     "Fiyatı yalnız sunucu değiştirir: satıcı pazarlıkta söylenir, över, direnir ama tezgah kaydındaki fiyattan başkasını "
     "kabul etmez ve yeni bir tutar söylemez."
 )

@@ -247,7 +247,7 @@ def answering(*narrations):
 def test_soruya_sozsuz_jest_bir_kez_daha_sorulur(store):
     turn = build_turn(store, SCENE, "onur", "Selma, senin derdin ne?")
     decide, sent = answering("Selma yüzünü sana çevirir.", 'Selma: "Ne için soruyorsun?"')
-    assert decide(turn).narration.endswith('soruyorsun?"') and len(sent) == 2
+    assert decide(turn).narration.startswith('"Ne için soruyorsun?"') and len(sent) == 2
     # NPC susmakta diretebilir: ikinci sözsüz yanıt kabul edilir, sonsuz döngü yok.
     decide, sent = answering("Selma yüzünü sana çevirir.", "Selma sırtını dönüyor, cevap vermiyor.")
     assert "cevap vermiyor" in decide(turn).narration and len(sent) == 2
