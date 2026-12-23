@@ -13,7 +13,7 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 
 from adventure import CONFIRMABLE, MOVES
 from character_memory import DM_SCOPE as CHARACTER_MEMORY_SCOPE
-from roll_intent import DIFFICULTY
+from roll_intent import DIFFICULTY, rule_question
 from srd52 import SKILLS
 
 #: DX16 lines & veils. Session 0 safety tools; they bind every narration.
@@ -99,6 +99,7 @@ from turn_notes import (
     stranded_note,
     strike_verdict,
     strikes_the_fallen,
+    strolls,
     visible_people,
     worn_quote,
 )
@@ -173,8 +174,8 @@ CHECK_RULE = (
     "okuma = insight (wis); ikna, pazarlık = persuasion; tehdit, gözdağı = intimidation; yalan, blöf = "
     "deception (cha). dex (Çeviklik) yalnız hız, denge veya incelik gerektiğinde seçilir; 'şamar attım' gibi "
     "bir kişiye yönelen saldırıda ya da sohbette çeviklik zarı isteme. Bir kontrol seçersen check_reason alanına "
-    "nedenini tek kısa cümleyle yaz ('Selma'nın yüzündeki kararsızlığı okumak için sezgi gerekiyor.'); sayı veya "
-    "zar yüzü yazma. Kontrol yoksa check_reason boş kalsın."
+    "hamleyi zorlaştıran şeyi sahne diliyle tek kısa cümlede yaz ('Selma'nın yüzü fenerin gölgesinde kalıyor.'); "
+    "'gerekiyor', beceri adı, sayı veya zar yüzü yazma. Kontrol yoksa check_reason boş kalsın."
 )
 
 DM_SCHEMA = {
@@ -387,6 +388,39 @@ def without_asking(text: str) -> str:
     return kept if len(kept.split()) >= 3 else ""
 
 
+#: "Kardeşimin adı neydi, hatırlıyor musun": kişiye söylenmiş bir şey soruluyor.
+REMINDING = re.compile(
+    r"\b(?:hatirl\w*|unut\w*|ney ?di\w*|kimdi\w*|neredeydi|soyle(?:mis|dig)\w*|demis\w*|anlatmis\w*)\b"
+)
+FORGETS = re.compile(r"\b(?:bilmiyorum|bilmem|hatirlamiyorum|haberim yok|duymadim|kim bilir)\b")
+#: Başarılı gizlenmeyi yalanlayan anlatım.
+NOTICED = re.compile(
+    r"\b(?:irkil\w*|(?:seni|sizi) (?:fark ed|gor|duy)\w*|(?:sana|size|sesine|senden yana) (?:\w+ )?(?:don|bak)\w*|"
+    r"(?:silah|kilic|bicag|sopa|balta)\w* (?:\w+ )?(?:kavr|davran|cek|saril)\w*)\b"
+)
+#: "irkilmiyor", "bakmadan", "kimse dönmüyor": gizlenmeyi doğrulayan olumsuz söz.
+_UNNOTICED = re.compile(r"\b(?:kimse|hicbiri|degil|\w+m[aeiu](?:yor|dan|den|di|du|z)\w*)\b")
+
+
+def gives_up_hider(text: str) -> bool:
+    parts = [words(part) for part in re.split(r"[.!?;,…]", text)]
+    return any(NOTICED.search(part) and not _UNNOTICED.search(part) for part in parts)
+
+
+#: Sahneye ait olmayan oyun dili.
+SYSTEM_TALK = re.compile(
+    r"\b(?:gerek(?:iyor|ir|li|ecek)?|kontrol\w*|beceri\w*|zar(?:i|in|la)?|basari\w*|yetenek\w*|deneme\w*)\b"
+)
+_SCRIPT = re.compile(
+    r"(?:(?<=^)|(?<=[.!?…”\"] ))(?P<who>[A-ZÇĞİÖŞÜ][\w'’]*(?: [\w'’]+){0,3}): ?(?P<said>\"[^\"]+\"|“[^”]+”)"
+)
+
+
+def without_script(text: str) -> str:
+    """'Wendel: "Gel."' tiyatro biçimidir; masada '"Gel." diyor Wendel.' okunur."""
+    return _SCRIPT.sub(lambda found: f"{found['said']} diyor {found['who']}.", text)
+
+
 def _names(text: str, label: str) -> bool:
     """Metin bu adı anıyor mu (ek ve ünsüz yumuşaması dahil: Geçit, geçidi)."""
     said = words(text).split()
@@ -570,6 +604,8 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
     def decide(turn: TurnContext) -> Decision:
         if turn.recap:
             return _retold(turn)
+        if not turn.combat and (rule := rule_question(turn.action)):
+            return Decision(rule)  # sunucunun cümlesi; uydurma ad denetimine girmez
         try:
             decision = _decide(turn, None)
         except _Retry as again:
@@ -826,6 +862,12 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "Muhatap belirsizse anlatıcı olarak cevapla. Yalnız söz boş ya da tümüyle anlamsızsa uncertain seç, "
                 "mekanik alanları boş bırak ve bir kısa açıklama sorusu sor."
             )
+        if turn.told_to:
+            context["muhataba_soylenenler"] = list(turn.told_to)
+            context["muhataba_kapsam"] = (
+                "Oyuncuların bu kişiye daha önce söyledikleri. Kişi bunları duydu ve hatırlar: sorulursa doğru cevabı "
+                "verir, 'bilmiyorum' demez."
+            )
         if turn.earlier_dialogue:
             context["earlier_in_scene_dialogue"] = turn.earlier_dialogue
             context["earlier_scope"] = (
@@ -1071,7 +1113,8 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             context["resolved_check"] = turn.resolved_check
             context["check_scope"] = (
                 "Sunucunun zarı bu kontrolü çözdü. success=true ise karakterin fark ettiği ya da başardığı "
-                "somut, sahneyle tutarlı bir ayrıntıyı anlat; gercek alanı varsa yalnız onu anlat. sonuc alanı varsa "
+                "somut, sahneyle tutarlı bir ayrıntıyı anlat ve hamle tam olarak işe yarasın: gizlenen fark edilmez, kimse "
+                "irkilmez, silahına davranmaz, ondan yana dönmez; gercek alanı varsa yalnız onu anlat. sonuc alanı varsa "
                 "olan tam olarak odur: aynısını kişinin tepkisi ve kısa bir sözüyle canlandır, başka sonuç, tutar, ad veya "
                 "bilgi ekleme; aşağıdaki yanlış kanaat kuralı o zaman geçmez. success=false ise "
                 "kaçan ayrıntıyı ya da bedeli anlat; soru bir bilgiyse (iz, niyet, yön, eşya) karakterin içtenlikle "
@@ -1436,6 +1479,17 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "Önceki yanıtta NPC soruya sözle karşılık vermedi. Muhatap NPC tırnak içinde kısa bir cevap versin; "
                 "bilmiyorsa ya da söylemek istemiyorsa bunu kendi ağzıyla söylesin."
             )
+        if retry is None and turn.told_to and FORGETS.search(words(" ".join(_quoted(text)))):
+            if REMINDING.search(words(turn.action)):
+                dm_audit.emit({"stage": "forgot", "kinds": ["told"]})
+                raise _Retry(
+                    "Oyuncu bunu kişiye daha önce söyledi: muhataba_soylenenler kaydına bak, kişi doğru cevabı versin."
+                )
+        resolved = getattr(turn, "resolved_check", None) or {}
+        if retry is None and resolved.get("success") and resolved.get("label", "").startswith("Stealth"):
+            if gives_up_hider(text):
+                dm_audit.emit({"stage": "contradiction", "kinds": ["stealth"]})
+                raise _Retry("Gizlenme BAŞARILI oldu: kimse fark etmedi, irkilmedi, silahına davranmadı. Öyle anlat.")
         if news_answer is not None and re.search(
             r"\bhaber\w*(?:\s+\w+){0,3}\s+(?:yok|gelmedi|ulasmadi)\b", words(text)
         ):
@@ -1490,6 +1544,8 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         ):
             # Kurtarma hamlesi maceranın kendi zarıyla çözülür; genel bir Athletics zarı hiçbir şeyi ilerletmiyordu.
             move = (step, "risky", False)
+        if move and move[0] == "open_route" and not move[2] and strolls(turn.action):
+            move = wanted = None  # "Merdivenden indim" yürümektir; geçidi açma zarı değil
         if move and move[0] == "extract" and not frees(turn.action):
             move = None  # "onu ateşin yanına oturtuyorum" kişiyi dışarı çıkarmak değildir; zar açılmaz
         if move and move[0] in {"secure", "open_route"} and not move[2]:
@@ -1522,6 +1578,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 and not check_player_text(reason)
                 and not check_injection(reason)
                 and words(reason) not in words(text)
+                and not SYSTEM_TALK.search(words(reason))
             ):
                 text = f"{text.rstrip()} {reason}"
         down = [entity.name for entity in entities if entity.id in turn.fallen_npcs]
@@ -1530,6 +1587,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             if turn.unconscious:
                 name = next(entity.name for entity in entities if entity.id in turn.unconscious)
                 text = f"{name} baygın, kendini savunacak hâli yok. Bir darbe daha canını alır; niyet buysa açıkça söylenmeli."
+        text = without_script(text)
         return Decision(
             text,
             allow_attack=direct_attack and model_intent == "action",

@@ -82,6 +82,41 @@ REFUSE = re.compile(
 )
 # Kurala bakmak zar istemek değildir: "insight nedir", "algı nasıl çalışıyor".
 ASK_RULE = re.compile(r"\b(?:nedir|ne demek|nasil calisir|nasil calisiyor|ne ise yarar)\b")
+#: "Gizlenmek için hangi zarı atmam gerekir": cevap ister, zar istemez.
+WHICH_ROLL = re.compile(
+    r"\b(?:hangi|ne|neyin|kac) (?:\w+ )?(?:zar|zari|zarini|zarla|zarlari)\b|"
+    r"\b(?:hangi|ne) (?:kontrol|check|beceri|yetenek|skill)\w* (?:\w+ ){0,3}(?:gerek\w*|lazim|at\w*|yap\w*|kullan\w*)\b|"
+    r"\bzar(?:i)? (?:\w+ ){0,2}(?:gerek\w*|lazim|atmali) ?m[iu]\w*|\bzar(?:i)? atmam (?:\w+ )?(?:gerek\w*|lazim)"
+)
+#: Kural sorusunda beceri ekiyle değil işin kendisiyle anılır: "gizlenmek için", "kapıyı kırmak için".
+_ASKED_WORK = (
+    ("stealth", r"\b(?:gizlen|saklan|sessiz|sez(?:dir|il))\w*"),
+    ("athletics", r"\b(?:kir|tirman|yuz|it|kaldir|zorla|atla|gures)(?:mak|mek|mam|mem|arak|erek)\b"),
+    ("acrobatics", r"\b(?:denge|takla|suzul)\w*"),
+    ("persuasion", r"\b(?:ikna|pazarlik|razi)\w*"),
+    ("deception", r"\b(?:yalan soyle|kandir|blof)\w*"),
+    ("intimidation", r"\b(?:korkut|tehdit|gozdagi)\w*"),
+    ("insight", r"\b(?:niyet|yalan soyle\w* mi|dogru soyle)\w*"),
+    ("investigation", r"\b(?:incele|arastir|ipucu)\w*"),
+    ("perception", r"\b(?:dinle|fark et|gor|duy|bak)(?:mek|mak|mem|mam)\b"),
+    ("sleight_of_hand", r"\b(?:kilit|kilid|cep|cebin|cal|yankesici)\w*"),
+    ("survival", r"\b(?:iz sur|izleri|yon bul)\w*"),
+    ("medicine", r"\b(?:yara|iyilestir|ilk yardim)\w*"),
+)
+
+
+def rule_question(text: str) -> str | None:
+    """Oyuncu hangi zarın gerektiğini soruyorsa kısa cevap; zar açılmaz. Beceri anlaşılmazsa genel cevap."""
+    phrase = words(text)
+    if not WHICH_ROLL.search(phrase) or REFUSE.search(phrase):
+        return None
+    if "?" not in text and not re.search(r"\b(?:hangi|ne|neyin|gerek\w* m[iu]|lazim m[iu]|atmali m[iu])\b", phrase):
+        return None
+    key = _first(phrase, SKILL_NAMES) or next((k for k, pattern in _ASKED_WORK if re.search(pattern, phrase)), None)
+    if key is None:
+        return "Zar ancak sonucu belirsiz bir işte gerekir. Ne yapacağını söyle; gerekiyorsa doğru zar önüne gelir."
+    return f"Bunun zarı {label(key)}. Nasıl yaptığını söylediğinde zar önüne gelir."
+
 
 # Eylemden beceri ipucu. Sıra önemli: "yalan söylüyor mu" (Insight) "yalan
 # söylüyorum"dan (Deception) önce gelir.
@@ -296,7 +331,7 @@ def _first(phrase, table):
 def detect(text: str) -> RollRequest | None:
     """Oyuncu satırından zar isteğini çıkarır. Belirsiz veya ret ise None."""
     phrase = words(text)
-    if not phrase or REFUSE.search(phrase) or ASK_RULE.search(phrase):
+    if not phrase or REFUSE.search(phrase) or ASK_RULE.search(phrase) or rule_question(text):
         return None
     skill = _first(phrase, SKILL_NAMES)
     ability = None if skill else _first(phrase, ABILITY_NAMES)

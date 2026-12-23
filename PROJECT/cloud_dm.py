@@ -205,7 +205,7 @@ def _groq_messages(messages):
     if over():
         context.pop("speaker_note", None)  # its facts are also in npc_context.profiles
     drop_old_lines(2)
-    for spare in ("yakin_yerler", "gorunum_kapsami", "olan_biten"):
+    for spare in ("muhataba_kapsam", "sirali_hamle_kapsami", "yakin_yerler", "gorunum_kapsami", "olan_biten"):
         if over():
             context.pop(spare, None)
     if over():
