@@ -82,6 +82,12 @@ FOLLOW = re.compile(
 FRIENDS = re.compile(r"\b(?:arkadas|yoldas|bizimkiler|digerler|oteki(?:ler)?|grub|grup)\w*\b")
 BESIDE = re.compile(r"\b(?:yan(?:i|lari)na|yanina|bul\w*|don\w*|gid\w*|git\w*)\b")
 OFF_NAME = "Yolun dışı"
+#: "Arkadaşım nerede, kiminle ne konuşuyor": ayrı yerdeki oyuncu soruluyor.
+FRIEND_ASKED = re.compile(r"\b(?:arkadas(?:im|lar)\w*|yoldas\w*|bizimkiler\w*|digerleri\w*|otekiler\w*)\b")
+WHEREABOUTS = re.compile(
+    r"\b(?:ner(?:e)?de(?:ler|dir)?|buralarda|burada m[iu]\w*|kiminle|kimle|ne halde\w*|iyi mi|hayatta mi|napiyo(?:r|lar|rlar)?|"
+    r"ne (?:yapiyo|konusuyo|diyo)(?:r|lar|rlar)?|(?:gor|duy)(?:uyor|ebil|unuyor)\w*)\b"
+)
 NOT_ACTING = {"out_of_character", "hypothetical", "uncertain", "correction", "planning"}
 
 
@@ -430,6 +436,8 @@ class Vision:
         joined = self._joins(scene, player, message_id, phrase, spoken, book)
         if joined is not None:
             return joined
+        if intent.kind != "npc_speech" and (absent := self._absent(scene, player, phrase)):
+            return tell(absent)
         missing = self._missing(intent, phrase, entities, here)
         if missing:
             return tell(f"{missing} {self._fresh(scene, player, book['missing'])}")
@@ -486,6 +494,25 @@ class Vision:
         ):
             return tell(self._look(scene, player, book, at, story))
         return False
+
+    def _absent(self, scene, player, phrase) -> str | None:
+        """Ayrı yerdeki arkadaş sorulduysa sunucunun cevabı: nerede olduğu ve ne yaptığı söylenmez."""
+        if not WHEREABOUTS.search(phrase):
+            return None
+        from rules_room import character_name
+
+        near = self.company(scene, player)
+        with self.store._transaction() as db:
+            party = self.store.rules._party(db, scene)
+        apart = [seat for seat in party if seat != player and seat not in near]
+        called = [seat for seat in apart if _calls_by_name(phrase, party[seat], seat)]
+        asked = called or (apart if FRIEND_ASKED.search(phrase) else [])
+        if not asked:
+            return None
+        names = " ve ".join(character_name(party, seat) for seat in asked)
+        if len(asked) > 1:
+            return f"{names} yanında değil. Buradan ne görünüyorlar ne de sesleri geliyor."
+        return f"{names} yanında değil. Buradan ne görünüyor ne de sesi geliyor."
 
     @staticmethod
     def _missing(intent, phrase, entities, here) -> str | None:
