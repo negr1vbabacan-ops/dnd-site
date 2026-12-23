@@ -29,6 +29,7 @@ from player_intent import (
     visitor_for,
 )
 from reflex import words
+from turn_notes import stranded_for
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS chapter_runs (
@@ -284,6 +285,7 @@ class Chapters:
         self._say(db, scene, "arrival", text)
         self.store.world.advance(scene, "chapter:" + json.dumps(scene), TRAVEL_MINUTES, database=db)
         self._remember(db, scene, "arrival", f"Grup {book['place']} yerine vardı. {book['problem']}", audience)
+        self._news(db, scene, state)
         self._turned(db, scene, state)
 
     def _investigate(self, db, scene, message_id, phrase, text, kind, state):
@@ -328,8 +330,22 @@ class Chapters:
         state["clues"] = [*state["clues"], clue["key"]]
         self._say(db, scene, "clue:" + clue["key"], clue["text"])
         self._remember(db, scene, "clue:" + clue["key"], clue["text"])
+        self._news(db, scene, state)
         self._turned(db, scene, state)
         self._save(db, scene, state)
+
+    def _news(self, db, scene, state):
+        """Tutulmamış sözün haberi buraya ulaştıysa oranın bir insanı onu bilir (deeds.Deeds.travels)."""
+        word = book_for(scene)["word"]
+        self._save(db, scene, state)
+        if self.store._gone(db, scene, word["by"]) or self.store.deeds.travels(db, scene) is None:
+            return
+        state["deeds"] = self._load(db, scene)["deeds"]
+        self._say(db, scene, "word", word["text"])
+        locals_ = tuple(person.id for person in LOCALS[opening_id(scene)])
+        person = stranded_for(scene)
+        told = f"Haber buraya ulaştı: gruptan biri {person['who']} için söz vermişti, o kişi kurtarılmadı."
+        self._remember(db, scene, "word", told, known_by=locals_)
 
     def _turned(self, db, scene, state):
         if state.get("there") and not state.get("turned") and len(state["clues"]) >= ENOUGH:
@@ -361,7 +377,7 @@ class Chapters:
             self._save(db, scene, state)
         return {"sonuc": f"Bu kez bir şey çıkmıyor. Yine de gözden kaçmayan bir şey var: {clue['hint']}."}
 
-    def _remember(self, db, scene, key, content, audience=None):
+    def _remember(self, db, scene, key, content, audience=None, known_by=None):
         if audience is None:
             row = db.execute("SELECT visible_to FROM scenes WHERE scope=?", (json.dumps(scene),)).fetchone()
             audience = json.loads(row["visible_to"])
@@ -373,6 +389,6 @@ class Chapters:
             content=content[:1000],
             subjects=(EntityRef("location", opening_id(scene) + ":bolum"),),
             audience=tuple(audience),
-            known_by=(opening_for(scene)["companion"],),
+            known_by=known_by or (opening_for(scene)["companion"],),
             database=db,
         )

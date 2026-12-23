@@ -13,6 +13,7 @@ import re
 from npc_profiles import detect_shift
 from player_intent import recent_target, resolve
 from reflex import words
+from turn_notes import stranded_for
 from vision import NOT_ACTING, vision_of
 
 PROMISE, DEBT, KINDNESS, HARM, AMENDS = "soz", "borc", "iyilik", "zarar", "ozur"
@@ -32,6 +33,15 @@ VOW = re.compile(
 )
 #: Söz gelecekle ilgilidir: "seni çıkardım" ya da "kardeşini çıkar" bir söz değildir.
 WILL = re.compile(r"\b(?:soz|yemin|namus|\w+(?:aca[gk]|ece[gk])\w*|\w+[iu]r[iu][mz]|\w+[ae]r[iu][mz]|birakmam)\b")
+#: Mahsur kişiye verilen söz; o kişi sahnede duran biri değildir, kaydı bu adla tutulur.
+TRAPPED = "mahsur"
+RESCUE_VOW = re.compile(
+    r"\b(?:(?:seni|sizi|onu)(?: \w+){0,4} (?:cikar|kurtar|birakma)\w*|(?:cikara|kurtara)ca[gk]\w* (?:seni|sizi|onu))\b"
+)
+#: Yalnız muhatabın duyacağı söz: gören olmaz.
+HUSHED = re.compile(r"\b(?:fisil\w*|kulagina|sessizce|kimse duymadan|alcak sesle|gizlice)\b")
+#: Haber yaya gelir. Karardan sonra masada bu kadar söz geçmeden sonraki yere varmaz: hemen yürüyen onu geçer.
+NEWS_AFTER = 8
 NOT_A_VOW = re.compile(
     r"\b(?:veremem|vermem|veremeyiz|vermiyor\w*|etmiyor\w*|edemem|belki|keske|eger|\w+s[ae]m|\w+s[ae]k|sanma\w*|"
     r"gelmeyece\w*|donmeyece\w*|cikarmayaca\w*|kurtarmayaca\w*|\w*saydi\w*|vazgec\w*)\b"
@@ -78,7 +88,7 @@ class Deeds:
         whole = self.store.chapters._load(db, scene)
         self.store.chapters._save(db, scene, {**whole, "deeds": deeds})
 
-    def _add(self, db, scene, player, npc, kind, key, said=None):
+    def _add(self, db, scene, player, npc, kind, key, said=None, *, hushed=False):
         deeds = self._load(db, scene)
         if any(deed["key"] == key for deed in deeds):
             return
@@ -98,6 +108,7 @@ class Deeds:
                 "near": list(self.store.vision.near(db, scene, player)),
                 "state": KEPT if kind in {AMENDS, KINDNESS} else OPEN,
                 "echoes": [],
+                "hushed": hushed,
             }
         )
         self._save(db, scene, deeds)
@@ -124,11 +135,23 @@ class Deeds:
             npc = recent_target(own[-2:], entities)
             if present is not None and npc not in present:
                 npc = present[0] if len(present) == 1 else None
+        if kind == PROMISE and present is None and self._to_trapped(scene, text, npc):
+            npc = TRAPPED
         if npc is None:
             return None
         with self.store._transaction(write=True) as db:
-            self._add(db, scene, player, npc, kind, f"say:{message_id}", quote(text))
+            hushed = bool(HUSHED.search(words(text)))
+            self._add(db, scene, player, npc, kind, f"say:{message_id}", quote(text), hushed=hushed)
         return kind
+
+    def _to_trapped(self, scene, text, npc) -> bool:
+        """Söz, içeride mahsur kalan kişiye mi verildi? (Macera sürerken; adıyla ya da başka muhatap yokken.)"""
+        phrase = words(text)
+        story, _ = self.store.adventure.snapshot(scene)
+        if story is None or story.ending or not RESCUE_VOW.search(phrase):
+            return False
+        person = stranded_for(scene)
+        return npc is None or bool(re.search(rf"\b(?:{person['stems']}|{words(person['name'])})", phrase))
 
     def harmed(self, db, scene, player, npc, event_id):
         """Vurulan kişi vuranı hatırlar; aynı dövüşün her darbesi ayrı kayıt değildir."""
@@ -206,18 +229,72 @@ class Deeds:
     def reckon(self, db, scene, ending, key):
         """Macera bitti: açık sözler tutuldu mu? Karşılığı yalnız sözü veren oyuncuya gelir."""
         book = vision_of(scene)
-        if not book:
-            return
         deeds, told = self._load(db, scene), {}
+        if not book:
+            for deed in deeds:
+                if deed["npc"] == TRAPPED and deed["state"] == OPEN:
+                    deed["state"] = KEPT if ending == "rescued" else BROKEN
+            self._save(db, scene, deeds)
+            return
         for deed in deeds:
             fates = book["deeds"].get(deed["npc"], {}).get("ending")
             if deed["kind"] != PROMISE or deed["state"] != OPEN or not fates:
                 continue
             deed["state"] = BROKEN if ending == "withdrawn" else KEPT
+            # Haberi kız kardeşi taşır: sözü ancak gizli verilmediyse ve gece ona ulaşacak kadar sürdüyse bilir.
+            deed["spread"] = not deed.get("hushed") and self._since(db, scene, deed["seat"], deed["at"]) >= RIPE
             told[deed["seat"]] = fates[ending]
         self._save(db, scene, deeds)
         for seat, line in told.items():
             self.store.adventure._say(db, scene, f"{key}:soz:{seat}", line, seats=(seat,))
+
+    def vowed(self, db, scene, player, since, friends) -> bool:
+        """Oyuncu o satırdan sonra, bu arkadaşları yokken söz verdi mi?"""
+        return any(
+            deed["seat"] == player
+            and deed["kind"] == PROMISE
+            and deed["at"] >= since
+            and not set(friends) & set(deed["near"])
+            for deed in self._load(db, scene)
+        )
+
+    # --- haber --------------------------------------------------------------------------------
+    def rumour(self, db, scene, player, to, book) -> str | None:
+        """Tutulmamış sözün kale içindeki haberi: sabah bir kişi onu biliyor. Bir kez."""
+        deeds = self._load(db, scene)
+        for deed in deeds:
+            line = book["deeds"].get(deed["npc"], {}).get("word", {}).get(to)
+            if deed["seat"] == player and deed["state"] == BROKEN and deed.get("spread") and line:
+                if "word" not in deed["echoes"]:
+                    self._echo(db, scene, deeds, deed, "word")
+                    return line
+        return None
+
+    def travels(self, db, scene) -> dict | None:
+        """Tutulmamış söz sonraki yere vardı mı? Gören, taşıyan ve yeterli zaman gerekir; vardıysa kaydı işaretler.
+
+        Gören: açık söz geçitteki herkesçe duyulur, fısıldanan duyulmaz. Taşıyan: haberi götüren kişi sağ ve ayakta
+        olmalıdır (``world_clock``). Zaman: masa oyalanmadıysa haber henüz yoldadır."""
+        deeds = self._load(db, scene)
+        deed = next((d for d in deeds if d["npc"] == TRAPPED and d["state"] == BROKEN and not d.get("hushed")), None)
+        if deed is None or "word" in deed["echoes"]:
+            return None
+        carried = db.execute(
+            "SELECT 1 FROM world_events WHERE scope=? AND phase='arrival' AND result='news_delivered'",
+            (json.dumps(scene),),
+        ).fetchone()
+        ended = db.execute(
+            "SELECT MAX(id) FROM table_messages WHERE scope=? AND request_key LIKE 'internal-adventure:%'",
+            (json.dumps(scene),),
+        ).fetchone()[0]
+        said = db.execute(
+            "SELECT COUNT(*) FROM table_messages WHERE scope=? AND author!='dm' AND channel='character' AND id>?",
+            (json.dumps(scene), ended or 0),
+        ).fetchone()[0]
+        if not carried or said < NEWS_AFTER:
+            return None
+        self._echo(db, scene, deeds, deed, "word")
+        return deed
 
     # --- DM ---------------------------------------------------------------------------------
     def context(self, scene, player, people, message_id=None) -> dict | None:
