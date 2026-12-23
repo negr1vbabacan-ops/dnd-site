@@ -4,7 +4,10 @@ import json
 import os
 import re
 import threading
+from collections import deque
+from contextvars import copy_context
 from http.client import HTTPException
+from queue import Empty, Queue
 from random import uniform
 from time import monotonic, sleep
 from urllib.error import HTTPError, URLError
@@ -310,7 +313,7 @@ def _unfenced(text: str) -> str:
     return re.sub(r"^\s*```(?:json)?\s*|\s*```\s*(?:json)?\s*(?:```)?\s*$", "", text)
 
 
-def collect_stream(response, provider, started, usage=None, error_meta=None):
+def collect_stream(response, provider, started, usage=None, error_meta=None, speaking=None):
     chunks = []
     first = None
     finish = None
@@ -344,6 +347,8 @@ def collect_stream(response, provider, started, usage=None, error_meta=None):
                     chunks.append(part)
                     if first is None and part.strip():
                         first = monotonic() - started
+                        if speaking is not None:
+                            speaking.set()
                 finish = choice.get("finish_reason") or finish
         else:
             for candidate in data.get("candidates", []):
@@ -353,6 +358,8 @@ def collect_stream(response, provider, started, usage=None, error_meta=None):
                         chunks.append(value)
                         if first is None and value.strip():
                             first = monotonic() - started
+                            if speaking is not None:
+                                speaking.set()
                 finish = candidate.get("finishReason") or finish
     if first is None or finish not in {"stop", "STOP"}:
         raise ModelUnavailable(
@@ -382,8 +389,12 @@ def link_chat(provider, model, metrics=None):
         raise ModelUnavailable(f"Ücretsiz olduğu doğrulanmamış model: {provider}")
     opener = build_opener(ProxyHandler({}), NoRedirect())
 
-    def chat(payload, started=None, timeout=REQUEST_TIMEOUT_SECONDS, tries=TRANSIENT_MAX_ATTEMPTS):
+    shared = metrics
+
+    def chat(payload, started=None, timeout=REQUEST_TIMEOUT_SECONDS, tries=TRANSIENT_MAX_ATTEMPTS, leg=None):
         started = monotonic() if started is None else started
+        # A link in a race keeps its own notes: only what the turn used reaches the turn's record.
+        metrics = shared if leg is None or shared is None else leg.metrics
         usage = {} if metrics is not None else None
         attempt = 0
         while True:
@@ -394,7 +405,9 @@ def link_chat(provider, model, metrics=None):
             status = None
             try:
                 with opener.open(request_for(provider, model, key, payload["messages"]), timeout=timeout) as response:
-                    content, first, total = collect_stream(response, provider, started, usage, error_meta=error_meta)
+                    content, first, total = collect_stream(
+                        response, provider, started, usage, error_meta, leg.speaking if leg else None
+                    )
                 break
             except HTTPError as error:
                 status = error.code
@@ -436,6 +449,8 @@ def link_chat(provider, model, metrics=None):
             elapsed = monotonic() - started
             if delay is not None and elapsed + delay > RETRY_BUDGET_SECONDS:
                 delay = None
+            if leg is not None and leg.over.is_set():  # the other link already answered: spend no more quota
+                delay = None
             if delay is None:
                 if metrics is not None:
                     metrics.append(
@@ -465,6 +480,8 @@ def link_chat(provider, model, metrics=None):
                 except Exception:
                     pass  # A UI notice must never break the turn itself.
             sleep(delay)
+            if leg is not None and leg.over.is_set():
+                raise ProviderUnavailable(message, status=status, attempts=attempt)
         if metrics is not None:
             metrics.append(
                 {
@@ -522,6 +539,17 @@ COOLDOWN_SECONDS = {401: 1800.0, 403: 1800.0, 404: 1800.0, 400: 600.0, 429: 300.
 TRANSIENT_COOLDOWN_SECONDS = 60.0
 MINUTE_QUOTA_COOLDOWN_SECONDS = 60.0
 PROVIDER_WIDE_STATUS = {401, 403}
+#: The first link is asked alone. If it has not begun to speak by now, one Groq link is asked
+#: too and the first usable answer is the turn (measured 23.12: a third of the calls waited
+#: longer than this before the first word; Groq answers whole in about 1.5 s).
+HEDGE_AFTER_SECONDS = 3.0
+HEDGE_PROVIDER = "groq"
+#: A first link that is already speaking gets this long to finish: its prose is the better one.
+HEDGE_GRACE_SECONDS = 0.7
+#: One Groq prompt fills its 8K tokens a minute, and its 100 requests a day must also cover
+#: the turns where Gemini is really down.
+HEDGE_GAP_SECONDS = 60.0
+HEDGE_DAILY_LIMIT = 50
 NETWORK_COOLDOWN_SECONDS = 120.0
 
 
@@ -563,6 +591,40 @@ def _cooldown(error) -> float:
     return 0.0  # A truncated/invalid stream is a model defect: try the next link now.
 
 
+class _Leg:
+    """One link of a race: runs in its own thread and touches nothing but its own notes."""
+
+    def __init__(self, name, over, finished):
+        self.name, self.over, self.finished = name, over, finished
+        self.speaking = threading.Event()
+        self.metrics: list[dict] = []
+        self.answer = self.error = None
+        self.shut = 0.0, set()
+
+    def start(self, link, on_error, *args):
+        def work():
+            listener = PROVIDER_RETRY_LISTENER.get()
+            if listener is not None:  # no "trying again" notice after the turn is answered
+                PROVIDER_RETRY_LISTENER.set(lambda *told: None if self.over.is_set() else listener(*told))
+            try:
+                self.answer = link(*args, leg=self)
+            except Exception as error:
+                self.error = error
+                self.shut = on_error(self.name, error)  # also when it comes late: the next turn must know
+            self.finished.put(self)
+
+        threading.Thread(target=copy_context().run, args=(work,), daemon=True, name="dm-link").start()
+        return self
+
+
+def _usable(answer) -> bool:
+    try:
+        turn = json.loads(answer["message"]["content"])
+    except ValueError:
+        return False
+    return isinstance(turn, dict) and isinstance(turn.get("narration"), str) and bool(turn["narration"].strip())
+
+
 def chain_chat(metrics=None, *, plan=None):
     """Try each free link in order; a failed link is discarded and skipped for a while."""
     plan = chain_plan() if plan is None else list(plan)
@@ -588,12 +650,100 @@ def chain_chat(metrics=None, *, plan=None):
                     ready = [min(finite, key=lambda link: cooling[link[:2]])]
         return ready
 
+    hedges: deque[float] = deque()
+
+    def cool(name, error):
+        """Remember a failed link. Returns its wait and every link that wait shuts."""
+        provider, model = name
+        wait = _cooldown(error) if isinstance(error, ModelUnavailable) else 0.0
+        status = getattr(error, "status", None)
+        # A refused key or network edge (401/403) refuses every model of that
+        # provider, and a reported cost shuts the whole account out.
+        whole = status in PROVIDER_WIDE_STATUS or isinstance(error, PaidUsageDetected)
+        hit = {link[:2] for link in links if link[:2] == name or (whole and link[0] == provider)}
+        if wait:
+            with lock:
+                for other in hit:
+                    cooling[other] = monotonic() + wait
+                    short = wait <= NETWORK_COOLDOWN_SECONDS and status != 429
+                    (busy.add if short else busy.discard)(other)
+        return wait, hit if wait else set()
+
+    def may_hedge():
+        now = monotonic()
+        with lock:
+            while hedges and now - hedges[0] > 86_400:
+                hedges.popleft()
+            if len(hedges) >= HEDGE_DAILY_LIMIT or (hedges and now - hedges[-1] < HEDGE_GAP_SECONDS):
+                return False
+            hedges.append(now)
+            return True
+
+    def race(first, second, payload, started, limit):
+        """Ask ``first``; if it stays silent, ask ``second`` too. Returns (winner or None, legs that failed)."""
+        over, finished = threading.Event(), Queue()
+        main = _Leg(first[:2], over, finished).start(first[2], cool, payload, started, limit)
+        legs, failed, held = [main], [], None
+        try:
+            done = finished.get(timeout=HEDGE_AFTER_SECONDS)
+        except Empty:
+            done = None
+            if not main.speaking.is_set() and may_hedge():
+                legs.append(_Leg(second[:2], over, finished).start(second[2], cool, payload, started, limit, 1))
+        while True:
+            if done is None:
+                try:
+                    done = finished.get(timeout=HEDGE_GRACE_SECONDS if held else None)
+                except Empty:
+                    done = held
+            if done.error is None and (done is main or _usable(done.answer)):
+                if done is main or held or main in failed or not main.speaking.is_set():
+                    winner = done
+                    break
+                held = done
+            else:
+                failed.append(done)
+                if held or len(failed) == len(legs):
+                    winner = held
+                    break
+            done = None
+        over.set()
+        if metrics is not None:
+            for leg in [*failed, *([winner] if winner else [])]:
+                metrics.extend(leg.metrics)
+            if len(legs) > 1:
+                metrics.append({"hedge": True, "asked": second[1], "won": winner.name[1] if winner else None})
+        return winner, failed
+
     def chat(payload):
         started = monotonic()
-        skipped, last, shut = [], None, set()
+        skipped, last, shut, asked = [], None, set(), set()
         ready = order()
+
+        def failure(name, error):
+            nonlocal last
+            last = error
+            asked.add(name)
+            status = getattr(error, "status", None)
+            skipped.append(f"{name[0]}:{name[1]} ({status if status is not None else type(error).__name__})")
+            return status
+
+        def note(name, status, wait):
+            if metrics is not None:
+                metrics.append(
+                    {
+                        "provider": name[0],
+                        "model": name[1],
+                        "chain_fallback": True,
+                        "status": status,
+                        "cooldown_seconds": None if wait == float("inf") else wait,
+                    }
+                )
+
         for provider, model, link in links:
             name = f"{provider}:{model}"
+            if (provider, model) in asked:
+                continue
             if (provider, model, link) not in ready or (provider, model) in shut:
                 skipped.append(f"{name} (beklemede)")
                 continue
@@ -603,35 +753,28 @@ def chain_chat(metrics=None, *, plan=None):
             rest = [other for other in ready[ready.index((provider, model, link)) + 1 :] if other[:2] not in shut]
             limit = HANDOVER_TIMEOUT_SECONDS if rest else REQUEST_TIMEOUT_SECONDS
             limit = min(limit, max(1.0, CHAIN_DEADLINE_SECONDS - (monotonic() - started)))
+            backup = next((other for other in rest if other[0] == HEDGE_PROVIDER), None)
+            if last is None and backup and provider != HEDGE_PROVIDER:
+                winner, failed = race((provider, model, link), backup, payload, started, limit)
+                for leg in failed:
+                    error = leg.error or ModelUnavailable("Unusable provider answer")
+                    if not isinstance(error, ModelUnavailable):
+                        raise error
+                    wait, hit = leg.shut
+                    shut |= hit
+                    note(leg.name, failure(leg.name, error), wait)
+                if winner is None:
+                    continue
+                if winner.name != (provider, model) and (provider, model) not in asked:
+                    skipped.append(f"{name} (gecikti)")
+                return _report(*winner.name, skipped, winner.answer)
             try:
                 # A busy backup is asked once: the seconds belong to the link after it.
                 answer = link(payload, started, limit, 1 if rest and last else TRANSIENT_MAX_ATTEMPTS)
             except ModelUnavailable as error:
-                last = error
-                wait = _cooldown(error)
-                status = getattr(error, "status", None)
-                # A refused key or network edge (401/403) refuses every model of that
-                # provider, and a reported cost shuts the whole account out.
-                whole = status in PROVIDER_WIDE_STATUS or isinstance(error, PaidUsageDetected)
-                if wait:
-                    with lock:
-                        for other, other_model, _ in links:
-                            if (other, other_model) == (provider, model) or (whole and other == provider):
-                                cooling[(other, other_model)] = monotonic() + wait
-                                shut.add((other, other_model))
-                                short = wait <= NETWORK_COOLDOWN_SECONDS and status != 429
-                                (busy.add if short else busy.discard)((other, other_model))
-                skipped.append(f"{name} ({status if status is not None else type(error).__name__})")
-                if metrics is not None:
-                    metrics.append(
-                        {
-                            "provider": provider,
-                            "model": model,
-                            "chain_fallback": True,
-                            "status": status,
-                            "cooldown_seconds": None if wait == float("inf") else wait,
-                        }
-                    )
+                wait, hit = cool((provider, model), error)
+                shut |= hit
+                note((provider, model), failure((provider, model), error), wait)
                 continue
             return _report(provider, model, skipped, answer)
         if isinstance(last, ProviderUnavailable) or last is None:

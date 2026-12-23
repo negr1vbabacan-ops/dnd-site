@@ -6,6 +6,7 @@ Every provider call is faked with a scripted opener; no test sends a request or 
 import io
 import json
 import os
+import threading
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -17,7 +18,7 @@ from cloud_dm import GROQ_PROMPT_CHARS, allowed_model, chain_chat, chain_plan, c
 from dm_turn import Decision
 from fastapi.testclient import TestClient
 from free_tier import confirmed, confirmed_providers
-from ollama_dm import PROVIDER_USED_LISTENER, ModelUnavailable, ProviderUnavailable, make_dm
+from ollama_dm import PROVIDER_RETRY_LISTENER, PROVIDER_USED_LISTENER, ModelUnavailable, ProviderUnavailable, make_dm
 from openings import load_openings
 
 from game_store import GameStore
@@ -360,6 +361,142 @@ class ChainTests(unittest.TestCase):
         huge = [{"role": "system", "content": "k" * 40_000}, {"role": "user", "content": '{"player_action": "bak"}'}]
         with self.assertRaises(ModelUnavailable):
             request_for("groq", "openai/gpt-oss-120b", "q", huge)
+
+
+class Slow:
+    """A provider that says nothing until ``gate`` opens; ``begun`` lets its first words out before that."""
+
+    def __init__(self, body, gate, begun=False):
+        lines = body.getvalue().splitlines(keepends=True)
+        if begun:
+            first = json.dumps({"candidates": [{"content": {"parts": [{"text": " {"}]}}]})
+            whole = json.loads(lines[0][5:])
+            part = whole["candidates"][0]["content"]["parts"][0]
+            part["text"] = part["text"][1:]
+            lines = [f"data: {first}\n".encode(), f"data: {json.dumps(whole)}\n".encode()]
+        self.lines, self.gate, self.free = lines, gate, int(begun)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+    def readline(self, _limit=-1):
+        if self.free:
+            self.free -= 1
+        elif not self.gate.wait(5):
+            raise TimeoutError
+        return self.lines.pop(0) if self.lines else b""
+
+
+class HedgeTests(unittest.TestCase):
+    """A first link that starts late: Groq is asked too, and one answer becomes the turn."""
+
+    def setUp(self):
+        self.gate = threading.Event()
+        self.addCleanup(self.gate.set)
+        for name, value in (("HEDGE_AFTER_SECONDS", 0.05), ("HEDGE_GRACE_SECONDS", 0.05)):
+            patcher = patch(f"cloud_dm.{name}", value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_a_silent_first_link_loses_the_turn_to_groq_once(self):
+        used = []
+        router = Router(
+            googleapis=[Slow(gemini_ok("Geç geldi."), self.gate), gemini_ok("Sonraki tur.")], groq=[openai_ok("Groq.")]
+        )
+        results, metrics = run(router, calls=2, listener=lambda *args: used.append(args))
+        self.assertIn("Groq.", results[0])
+        self.assertIn("Sonraki tur.", results[1])  # a late link is not a broken link
+        self.assertEqual(router.hosts(), ["googleapis", "groq", "googleapis"])
+        self.assertEqual([args[0] for args in used], ["groq", "gemini"])
+        self.assertEqual(used[0][2], ("gemini:gemini-3.5-flash-lite (gecikti)",))
+        self.gate.set()
+        for thread in [t for t in threading.enumerate() if t.name == "dm-link"]:
+            thread.join(5)
+        self.assertNotIn("Geç geldi.", json.dumps(metrics, ensure_ascii=False))
+        self.assertEqual([m["won"] for m in metrics if m.get("hedge")], ["openai/gpt-oss-120b"])
+
+    def test_a_link_that_already_speaks_is_not_hedged(self):
+        threading.Timer(0.2, self.gate.set).start()
+        router = Router(googleapis=[Slow(gemini_ok("Gemini bitirdi."), self.gate, begun=True)])
+        results, metrics = run(router)
+        self.assertIn("Gemini bitirdi.", results[0])
+        self.assertEqual(router.hosts(), ["googleapis"])
+        self.assertFalse(any(m.get("hedge") for m in metrics))
+
+    def test_groq_is_asked_too_at_most_once_a_minute(self):
+        gates = [threading.Event(), threading.Event()]
+        self.addCleanup(gates[0].set)
+        threading.Timer(0.4, gates[1].set).start()
+        router = Router(
+            googleapis=[Slow(gemini_ok("Bir."), gates[0]), Slow(gemini_ok("İki."), gates[1])], groq=[openai_ok("Groq.")]
+        )
+        results, _ = run(router, calls=2)
+        self.assertIn("Groq.", results[0])
+        self.assertIn("İki.", results[1])
+        self.assertEqual(router.hosts().count("groq"), 1)
+
+    def test_the_daily_share_for_late_answers_is_bounded(self):
+        threading.Timer(0.2, self.gate.set).start()
+        router = Router(googleapis=[Slow(gemini_ok("Bekledik."), self.gate)])
+        with patch("cloud_dm.HEDGE_DAILY_LIMIT", 0):
+            results, _ = run(router)
+        self.assertIn("Bekledik.", results[0])
+
+    def test_a_refused_or_broken_backup_leaves_the_turn_to_gemini(self):
+        for reply in (http(429), http(403), openai_ok("")):
+            with self.subTest(reply=reply):
+                gate = threading.Event()
+                threading.Timer(0.3, gate.set).start()
+                router = Router(googleapis=[Slow(gemini_ok("Gemini yazdı."), gate)], groq=[reply])
+                results, _ = run(router)
+                self.assertIn("Gemini yazdı.", results[0])
+                self.assertEqual(router.hosts(), ["googleapis", "groq"])
+
+    def test_when_both_fail_the_chain_goes_on_and_asks_neither_again(self):
+        class Dead(Router):
+            def open(self, request, timeout=12):
+                if "googleapis" in request.host:
+                    self.requests.append(("googleapis", {}))
+                    threading.Event().wait(0.15)
+                    raise URLError("timed out")
+                return super().open(request, timeout)
+
+        router = Dead(groq=[http(503)], openrouter=[openai_ok("OpenRouter yazdı.")])
+        plan = [
+            ("gemini", "gemini-3.5-flash-lite"),
+            ("groq", "openai/gpt-oss-120b"),
+            ("openrouter", "z-ai/glm-5.3:free"),
+        ]
+        results, _ = run(router, plan=plan)
+        self.assertIn("OpenRouter yazdı.", results[0])
+        self.assertEqual(router.hosts(), ["googleapis", "groq", "openrouter"])
+
+    def test_a_late_link_neither_retries_nor_talks_after_the_turn(self):
+        told, gate = [], self.gate
+
+        class Busy(Router):
+            def open(self, request, timeout=12):
+                if "googleapis" in request.host:
+                    self.requests.append(("googleapis", {}))
+                    gate.wait(5)
+                    raise http(503)
+                return super().open(request, timeout)
+
+        router = Busy(groq=[openai_ok("Groq.")])
+        token = PROVIDER_RETRY_LISTENER.set(lambda *args: told.append(args))
+        try:
+            results, _ = run(router)
+        finally:
+            PROVIDER_RETRY_LISTENER.reset(token)
+        gate.set()
+        for thread in [t for t in threading.enumerate() if t.name == "dm-link"]:
+            thread.join(5)
+        self.assertIn("Groq.", results[0])
+        self.assertEqual(router.hosts(), ["googleapis", "groq"])
+        self.assertEqual(told, [])
 
 
 class EventLogTests(unittest.TestCase):
