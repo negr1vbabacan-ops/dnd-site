@@ -88,6 +88,8 @@ class TurnContext:
     earlier_dialogue: tuple[tuple[str, str], ...] = ()
     #: Masanın hep birlikte yaşadığı, sunucunun kesinleştirdiği olaylar (recap.facts); hep DM'in önünde durur.
     happened: tuple[str, ...] = ()
+    #: Oyuncuların muhataba daha önce söyledikleri: o kişi bunları bilir.
+    told_to: tuple[str, ...] = ()
     #: Sahnede daha önce duyulan DM satırları; NPC aynı sözü ileride yeniden söylemesin.
     heard: tuple[str, ...] = ()
     #: Oyuncunun bu turda bir NPC'de bıraktığı iz: (npc, tür). Sunucu yanıttan sonra kaydeder.
@@ -150,7 +152,7 @@ class TurnContext:
         # Az önce konuşulan ya da masanın yaşadığı bir şey varken kişi "söyleyecek bir şeyim yok" demez.
         met = any(author != "dm" for author, _ in self.recent_dialogue)
         eventful = len(self.happened) > 1 or getattr(self.adventure, "ending", "")  # tek satır yalnız şu anki hâldir
-        known = self.memories or self.earlier_dialogue or lived or eventful or met
+        known = self.told_to or self.memories or self.earlier_dialogue or lived or eventful or met
         return not known and self.asks_for_recall(intent)
 
 
@@ -188,6 +190,31 @@ def said_before(older, npcs, scene):
                 if actor in people:
                     lines.setdefault(people[actor], []).append(line[:EARLIER_CHARS])
     return {npc: said[-SAID_BEFORE:] for npc, said in lines.items()}
+
+
+TOLD_LIMIT = 6
+
+
+def told_to(dialogue, npc, entities, query) -> tuple[str, ...]:
+    """Oyuncuların bu kişiye söyledikleri, sahnenin tamamından: soruya değenler ve en yeniler, söylenme sırasıyla.
+
+    Adı bir kez söylenen kişiyle konuşma sürer: ardından gelen adsız söz de ona söylenmiştir."""
+    if npc is None:
+        return ()
+    said, partner = [], {}
+    for author, text in dialogue:
+        if author == "dm":
+            continue
+        intent = resolve(text, entities)
+        if intent.kind == "npc_speech":
+            partner[author] = intent.target_id
+        elif intent.kind != "open" or intent.target_id:
+            partner[author] = None
+        if partner.get(author) == npc:
+            said.append(text[:EARLIER_CHARS])
+    wanted = terms(query)
+    best = sorted(range(len(said)), key=lambda i: (-matches(wanted, terms(said[i])) if wanted else 0, -i))[:TOLD_LIMIT]
+    return tuple(said[i] for i in sorted(best))
 
 
 def ooc_notes_for(history, player) -> tuple[str, ...]:
@@ -379,6 +406,7 @@ def build_turn(
         recent_dialogue=dialogue[-RECENT_WINDOW:],
         earlier_dialogue=earlier_dialogue(dialogue[:-RECENT_WINDOW], query),
         heard=tuple(text for author, text in dialogue if author == "dm")[-40:],
+        told_to=told_to(dialogue, addressed[0].id if addressed else None, entities, query),
         happened=tuple(facts(store, scene, player)[1:]) if adventure is not None else (),
         fallen_npcs=fallen,
         known_fallen_npcs=tuple(sorted(known)),

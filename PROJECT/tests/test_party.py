@@ -364,3 +364,14 @@ def test_nobody_new_steps_in_right_after_a_meeting(party):
     assert first
     party.say("onur", "Avluya çıkıyorum.")
     assert party.view("onur")["vision"]["meeting"] is None
+
+
+@pytest.mark.parametrize("said", ["Arkadaşım şu an nerede, kiminle ne konuşuyor?", "arkadaşlarım nerde ne yapıyolar"])
+def test_asking_about_a_friend_elsewhere_gets_a_plain_answer(party, said):
+    scatter(party)
+    party.say("onur", VOW)
+    party.say("guest", said)
+    line = party.last("guest")
+    assert (
+        "yanında değil" in line and "Wendel" not in line and "zindan" not in line.lower() and "masa" not in line.lower()
+    )

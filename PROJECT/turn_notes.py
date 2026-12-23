@@ -12,6 +12,7 @@ from pathlib import Path
 from openings import opening_id
 from player_intent import DEFAULT_TARGET, NPC_TARGETS
 from reflex import words
+from turkish_speech import MINE
 from voice_output import QUOTE
 
 
@@ -82,6 +83,21 @@ _AGAIN = re.compile(r"\b(?:bir daha|yeniden|tekrar|yine|bu kez|bu sefer)\b")
 _PATH = re.compile(
     r"\b(?:ip|ipi|ipe|iple|halat|cikinti|gecit|gecid|yol|yolu|merdiven|kapag|kapak|kapi|kalas|oyuk|oyug|izgara|suya|iceri)\w*"
 )
+_STROLL = re.compile(
+    r"^(?:in|cik|yuru|git|gid|gel|ilerl|gec|gir|don|yaklas|dolan|dolas|bak|dur|bekl|otur|kalk|sus|"
+    r"yak(?!al)|sondur|dinl|dinil|kokl|izl|gor|duy|sor|soyl|konus|dusun)"
+)
+
+
+def strolls(action: str) -> bool:
+    """Söz yalnız yürümek, bakmak, fener yakmak gibi zararsız bir iş mi? O zaman macera zarı istemez."""
+    phrase = words(action)
+    moves = [match.group() for match in MINE.finditer(phrase)]
+    # "geçidi açıp içeri giriyorum": asıl iş -ip ekli fiildedir.
+    moves += re.findall(r"\b\w{2,}(?:ip|up)\b", phrase) if moves else []
+    return bool(moves) and all(_STROLL.match(word) for word in moves) and not _RESCUE.search(phrase)
+
+
 #: Kurtarmayı ilerleten bedensel beceriler; başka zarlar (insight, persuasion...) kendi yolunda kalır.
 BODY = {"athletics", "acrobatics", "sleight_of_hand", "str", "dex", "con"}
 

@@ -13,7 +13,7 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 
 from adventure import CONFIRMABLE, MOVES
 from character_memory import DM_SCOPE as CHARACTER_MEMORY_SCOPE
-from roll_intent import DIFFICULTY
+from roll_intent import DIFFICULTY, rule_question
 from srd52 import SKILLS
 
 #: DX16 lines & veils. Session 0 safety tools; they bind every narration.
@@ -53,6 +53,7 @@ from chapters import Stage
 from dm_turn import Decision, TurnContext, local_dm, unknown_memory
 from eval_adapter import check_injection, check_player_text
 from goods import GOODS_SCOPE
+from memory_store import matches, terms
 from npc_profiles import (
     NAME_QUESTION,
     NPC_SCOPE,
@@ -99,6 +100,7 @@ from turn_notes import (
     stranded_note,
     strike_verdict,
     strikes_the_fallen,
+    strolls,
     visible_people,
     worn_quote,
 )
@@ -173,8 +175,8 @@ CHECK_RULE = (
     "okuma = insight (wis); ikna, pazarlık = persuasion; tehdit, gözdağı = intimidation; yalan, blöf = "
     "deception (cha). dex (Çeviklik) yalnız hız, denge veya incelik gerektiğinde seçilir; 'şamar attım' gibi "
     "bir kişiye yönelen saldırıda ya da sohbette çeviklik zarı isteme. Bir kontrol seçersen check_reason alanına "
-    "nedenini tek kısa cümleyle yaz ('Selma'nın yüzündeki kararsızlığı okumak için sezgi gerekiyor.'); sayı veya "
-    "zar yüzü yazma. Kontrol yoksa check_reason boş kalsın."
+    "hamleyi zorlaştıran şeyi sahne diliyle tek kısa cümlede yaz ('Selma'nın yüzü fenerin gölgesinde kalıyor.'); "
+    "'gerekiyor', beceri adı, sayı veya zar yüzü yazma. Kontrol yoksa check_reason boş kalsın."
 )
 
 DM_SCHEMA = {
@@ -387,6 +389,98 @@ def without_asking(text: str) -> str:
     return kept if len(kept.split()) >= 3 else ""
 
 
+#: "Kardeşimin adı neydi, hatırlıyor musun": kişiye söylenmiş bir şey soruluyor.
+REMINDING = re.compile(
+    r"\b(?:hatirl\w*|unut\w*|ney ?di\w*|kimdi\w*|neredeydi|soyle(?:mis|dig)\w*|demis\w*|anlatmis\w*)\b"
+)
+FORGETS = re.compile(
+    r"\b(?:bilmiyorum|bilmem|bilemem|hatirlam\w*|cikaramadim|unuttum|haberim yok|duymadim|kim bilir|"
+    r"(?:soyle|anlat|bahset)me\w*)\b"
+)
+#: Oyun içi soruya "burası oyun masası değil" denmesi.
+TABLE_TALK = re.compile(r"\b(?:masanin disinda\w*|masa disi\w*|oyun masasi\w*|oyun disi\w*)\b")
+_NAME_ASKED = re.compile(r"\b(?:(\w+) )?(?:ad|ism)(i|im|ini|imi)\b")
+_NOT_NAMES = {"ne", "neydi", "nedir", "neyse", "ney", "da", "de", "bu", "su", "o", "mi", "mu", "var", "yok", "benim"}
+
+
+def told_answer(action: str, told) -> tuple[str, str | None] | None:
+    """Oyuncu daha önce söylediği bir şeyi soruyorsa (kişinin cevabı, geçmesi gereken ad). Söylenmemişse None."""
+    phrase = words(action)
+    if not told or not REMINDING.search(phrase):
+        return None
+    lines = [line for line in told if "?" not in line and not REMINDING.search(words(line))]
+    if asked := _NAME_ASKED.search(phrase):
+        mine = asked[2] in {"im", "imi"}
+        owner = "" if mine else asked[1]
+        if not mine and not owner:
+            return None
+        for line in reversed(lines):
+            # words() harfleri düzleştirir; ad ekrana oyuncunun yazdığı gibi çıkar.
+            raw = re.findall(r"\w+", line)
+            plain = [words(word) for word in raw]
+            for at in range(len(plain) - 1):
+                name = plain[at + 1]
+                if len(name) < 2 or name in _NOT_NAMES:
+                    continue
+                if mine:
+                    hit = plain[at] in {"adim", "ismim"}
+                else:
+                    kin = owner[:5]
+                    hit = plain[at] in {"adi", "ismi"} and at > 0 and plain[at - 1].startswith(kin)
+                    hit = hit or (len(kin) > 3 and plain[at].startswith(kin) and raw[at + 1][0].isupper())
+                if hit and name not in phrase.split():
+                    shown = raw[at + 1][0].upper() + raw[at + 1][1:]
+                    return f"{shown} demiştin.", name
+        return None
+    wanted = {term for term in terms(REMINDING.sub(" ", phrase)) if len(term) > 3}
+    best = max(lines, key=lambda line: matches(wanted, terms(line)), default=None)
+    if best is None or matches(wanted, terms(best)) < 2 or check_injection(best) or any(c.isdigit() for c in best):
+        return None
+    return f"Unutmadım. Bana şunu söylemiştin: {best.rstrip(' .!…')}.", None
+
+
+def forgets(text: str, recall) -> bool:
+    """Kişi, kendisine söyleneni inkâr mı ediyor? Sorulan ad cevapta yoksa o da unutmaktır."""
+    if recall[1]:
+        return not re.search(rf"\b{re.escape(recall[1])}", words(text))
+    return bool(FORGETS.search(words(" ".join(_quoted(text)))))
+
+
+def remembered(turn, entities, answer: str) -> str | None:
+    """Muhatabın hatırladığını söyleyen sunucu cümlesi."""
+    target = resolve(turn.action, entities).target_id
+    person = next((entity for entity in entities if entity.id == target), None)
+    return f'{person.name} başını sallıyor. "{answer}"' if person else None
+
+
+#: Başarılı gizlenmeyi yalanlayan anlatım.
+NOTICED = re.compile(
+    r"\b(?:irkil\w*|(?:seni|sizi) (?:fark ed|gor|duy)\w*|(?:sana|size|sesine|senden yana) (?:\w+ )?(?:don|bak)\w*|"
+    r"(?:silah|kilic|bicag|sopa|balta)\w* (?:\w+ )?(?:kavr|davran|cek|saril)\w*)\b"
+)
+#: "irkilmiyor", "bakmadan", "kimse dönmüyor": gizlenmeyi doğrulayan olumsuz söz.
+_UNNOTICED = re.compile(r"\b(?:kimse|hicbiri|degil|\w+m[aeiu](?:yor|dan|den|di|du|z)\w*)\b")
+
+
+def gives_up_hider(text: str) -> bool:
+    parts = [words(part) for part in re.split(r"[.!?;,…]", text)]
+    return any(NOTICED.search(part) and not _UNNOTICED.search(part) for part in parts)
+
+
+#: Sahneye ait olmayan oyun dili.
+SYSTEM_TALK = re.compile(
+    r"\b(?:gerek(?:iyor|ir|li|ecek)?|kontrol\w*|beceri\w*|zar(?:i|in|la)?|basari\w*|yetenek\w*|deneme\w*)\b"
+)
+_SCRIPT = re.compile(
+    r"(?:(?<=^)|(?<=[.!?…”\"] ))(?P<who>[A-ZÇĞİÖŞÜ][\w'’]*(?: [\w'’]+){0,3}): ?(?P<said>\"[^\"]+\"|“[^”]+”)"
+)
+
+
+def without_script(text: str) -> str:
+    """'Wendel: "Gel."' tiyatro biçimidir; masada '"Gel." diyor Wendel.' okunur."""
+    return _SCRIPT.sub(lambda found: f"{found['said']} diyor {found['who']}.", text)
+
+
 def _names(text: str, label: str) -> bool:
     """Metin bu adı anıyor mu (ek ve ünsüz yumuşaması dahil: Geçit, geçidi)."""
     said = words(text).split()
@@ -570,6 +664,8 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
     def decide(turn: TurnContext) -> Decision:
         if turn.recap:
             return _retold(turn)
+        if not turn.combat and (rule := rule_question(turn.action)):
+            return Decision(rule)  # sunucunun cümlesi; uydurma ad denetimine girmez
         try:
             decision = _decide(turn, None)
         except _Retry as again:
@@ -826,6 +922,12 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "Muhatap belirsizse anlatıcı olarak cevapla. Yalnız söz boş ya da tümüyle anlamsızsa uncertain seç, "
                 "mekanik alanları boş bırak ve bir kısa açıklama sorusu sor."
             )
+        if turn.told_to:
+            context["muhataba_soylenenler"] = list(turn.told_to)
+            context["muhataba_kapsam"] = (
+                "Oyuncuların bu kişiye daha önce söyledikleri. Kişi bunları duydu ve hatırlar: sorulursa doğru cevabı "
+                "verir, 'bilmiyorum' demez."
+            )
         if turn.earlier_dialogue:
             context["earlier_in_scene_dialogue"] = turn.earlier_dialogue
             context["earlier_scope"] = (
@@ -1071,7 +1173,8 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             context["resolved_check"] = turn.resolved_check
             context["check_scope"] = (
                 "Sunucunun zarı bu kontrolü çözdü. success=true ise karakterin fark ettiği ya da başardığı "
-                "somut, sahneyle tutarlı bir ayrıntıyı anlat; gercek alanı varsa yalnız onu anlat. sonuc alanı varsa "
+                "somut, sahneyle tutarlı bir ayrıntıyı anlat ve hamle tam olarak işe yarasın: gizlenen fark edilmez, kimse "
+                "irkilmez, silahına davranmaz, ondan yana dönmez; gercek alanı varsa yalnız onu anlat. sonuc alanı varsa "
                 "olan tam olarak odur: aynısını kişinin tepkisi ve kısa bir sözüyle canlandır, başka sonuç, tutar, ad veya "
                 "bilgi ekleme; aşağıdaki yanlış kanaat kuralı o zaman geçmez. success=false ise "
                 "kaçan ayrıntıyı ya da bedeli anlat; soru bir bilgiyse (iz, niyet, yön, eşya) karakterin içtenlikle "
@@ -1233,6 +1336,10 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             ):
                 model_intent = "question"  # "neredeyim" masa dışı sayılınca yerin adı söylenmeden geçiyordu
             if model_intent == "out_of_character":
+                if retry is None and intent.kind != "out_of_character" and TABLE_TALK.search(words(text)):
+                    raise _Retry(
+                        "Soru oyun içidir. Masadan, oyun dışından söz etme; anlatıcı sesiyle buradan görüleni söyle."
+                    )
                 if (
                     not text
                     or len(text) > 720
@@ -1330,6 +1437,9 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 raise _Retry(note) from error
             if recap:
                 return Decision(recap[-1])  # özet üretilemedi: "anlamadım" yerine son bilgiyi yinele
+            if not intent.attack and (recall := told_answer(turn.action, turn.told_to)):
+                if line := remembered(turn, entities, recall[0]):
+                    return replace(Decision(line), fallback=True)
             unclear = meaningless(turn.action, intent)
             asked = intent.kind == "question" or unnamed
             typed_ok = asked and not INJECTION_HINT.search(turn.action)
@@ -1436,6 +1546,17 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "Önceki yanıtta NPC soruya sözle karşılık vermedi. Muhatap NPC tırnak içinde kısa bir cevap versin; "
                 "bilmiyorsa ya da söylemek istemiyorsa bunu kendi ağzıyla söylesin."
             )
+        if (recall := told_answer(turn.action, turn.told_to)) and forgets(text, recall):
+            dm_audit.emit({"stage": "forgot", "kinds": ["told"]})
+            if retry is None:
+                raise _Retry(f'Oyuncu bunu kişiye daha önce söyledi. Kişi hatırlar ve şunu der: "{recall[0]}"')
+            # Model ikinci kez de inkâr etti: sözü sunucu söyler, oyuncu inkârı hiç duymaz.
+            text = remembered(turn, entities, recall[0]) or text
+        resolved = getattr(turn, "resolved_check", None) or {}
+        if retry is None and resolved.get("success") and resolved.get("label", "").startswith("Stealth"):
+            if gives_up_hider(text):
+                dm_audit.emit({"stage": "contradiction", "kinds": ["stealth"]})
+                raise _Retry("Gizlenme BAŞARILI oldu: kimse fark etmedi, irkilmedi, silahına davranmadı. Öyle anlat.")
         if news_answer is not None and re.search(
             r"\bhaber\w*(?:\s+\w+){0,3}\s+(?:yok|gelmedi|ulasmadi)\b", words(text)
         ):
@@ -1490,6 +1611,8 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         ):
             # Kurtarma hamlesi maceranın kendi zarıyla çözülür; genel bir Athletics zarı hiçbir şeyi ilerletmiyordu.
             move = (step, "risky", False)
+        if move and move[0] in {"open_route", "secure"} and not move[2] and strolls(turn.action):
+            move = wanted = None  # "Merdivenden indim" yürümektir; geçidi açma zarı değil
         if move and move[0] == "extract" and not frees(turn.action):
             move = None  # "onu ateşin yanına oturtuyorum" kişiyi dışarı çıkarmak değildir; zar açılmaz
         if move and move[0] in {"secure", "open_route"} and not move[2]:
@@ -1522,6 +1645,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 and not check_player_text(reason)
                 and not check_injection(reason)
                 and words(reason) not in words(text)
+                and not SYSTEM_TALK.search(words(reason))
             ):
                 text = f"{text.rstrip()} {reason}"
         down = [entity.name for entity in entities if entity.id in turn.fallen_npcs]
@@ -1530,6 +1654,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             if turn.unconscious:
                 name = next(entity.name for entity in entities if entity.id in turn.unconscious)
                 text = f"{name} baygın, kendini savunacak hâli yok. Bir darbe daha canını alır; niyet buysa açıkça söylenmeli."
+        text = without_script(text)
         return Decision(
             text,
             allow_attack=direct_attack and model_intent == "action",
@@ -1612,6 +1737,8 @@ def npc_dodge(turn, entities) -> str | None:
     person = next((entity for entity in entities if entity.id == intent.target_id), None)
     if intent.kind != "npc_speech" or person is None or person.id in turn.fallen_npcs:
         return None
+    if recall := told_answer(turn.action, turn.told_to):
+        return remembered(turn, entities, recall[0])
     if NAME_QUESTION.search(words(turn.action)):
         return f'{person.name} sana bakıyor. "Adım {own_name(turn.scene, person)}."'
     said = {words(line) for who, line in turn.recent_dialogue if who == "dm"}

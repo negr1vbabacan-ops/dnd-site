@@ -41,7 +41,8 @@ STYLE_GUIDE = (
     "Sahne doğal bir yere varınca cümleyi bırak, bekle. "
     "Kötü: 'Yağmurun taşı döven sesi kulaklarında yankılanırken, Selma gözlerini senden ayırmadan başını sallar.' "
     "İyi: 'Hancı bardağı kurulamayı bırakmaz. \"Konuşacaksan çabuk konuş.\"' ya da jestsiz: "
-    "'Hancı: \"Konuşacaksan çabuk konuş.\"' Örnekler yalnız biçimdir, sözlerini ve jestini kullanma. "
+    "'\"Konuşacaksan çabuk konuş,\" diyor hancı.' Tiyatro metni gibi 'Ad: söz' yazma; 'gerekiyor', 'kontrol', 'başarılı' "
+    "gibi oyun dili kullanma. Örnekler yalnız biçimdir, sözlerini ve jestini kullanma. "
     "Her replikten önce jest gerekmez; son cevaplarda geçen jesti yineleme."
 )
 

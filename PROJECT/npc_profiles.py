@@ -115,6 +115,13 @@ def name_note(title):
     return f" Oyuncu adını soruyor: önce adını tırnak içinde, aynen şöyle söyler: {title}."
 
 
+def _worn_topics(said):
+    """Son sözlerin en az ikisinde geçen kökler: kişi her cevapta aynı işe dönüyordu ("kapağı tutuyorum")."""
+    lines = [{word[:5]: word for word in words(line).split() if len(word) > 4} for line in said]
+    worn = [word for key, word in (lines[-1].items() if lines else ()) if sum(key in line for line in lines) > 1]
+    return f"Şunlardan yeterince söz etti, bu cevapta hiç anmaz: {', '.join(worn[:4])}. " if worn else ""
+
+
 def speaker_note(name, card, *, with_habit=True, mood=None, heard=(), asked=True, said=()):
     """Muhatabın kartından bu cevap için kısa oyunculuk notu; model uzun kartı değil bunu izliyor."""
     habit = f"Sözlü huy: {card['habit']}" if with_habit else "Sözlü huyunu bu cevapta kullanma, az önce duyuldu."
@@ -125,7 +132,8 @@ def speaker_note(name, card, *, with_habit=True, mood=None, heard=(), asked=True
     return (
         f"Bu cevapta {name} konuşuyor; tırnak içinde en az bir kısa sözü olsun, yalnız jest yetmez. Ritim: {card['rhythm']} {habit} "
         f"{bearing}{candor}"
-        f"Bilgi sınırı: {'; '.join(card['knows'])}. Bilmediği konu sorulursa açıklama yapmaz, bilmediğini kendi "
+        f"{_worn_topics(said)}Bilgi sınırı: {'; '.join(card['knows'])}. Oyuncuların bu masada ona söylediklerini ve "
+        f"yanında olanları da bilir, sorulursa söyler. Bunların dışında bilmediği konu sorulursa açıklama yapmaz, bilmediğini kendi "
         f"üslubuyla söyler; sebep, mekanizma veya çözüm uydurmaz. Bildiği bir şey soruluyorsa geçiştirmez, somut bir "
         f"ayrıntıyla cevap verir; istemiyorsa neden istemediğini belli eder. Konu buna değerse kendi kesin inancı olarak "
         f"söylediği yanlış: {card['misbelief']} Bu notun cümlelerini aynen kullanma."

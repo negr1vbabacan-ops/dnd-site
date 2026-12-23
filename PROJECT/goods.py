@@ -112,7 +112,8 @@ GOODS_SCOPE = (
     "inanislar karakterin içtenlikle inandığı sonuçlardır ve yanlış olabilir: anlatıcı doğrulamaz, düzeltmez, "
     "yanıldığını ima etmez; oyuncu şüphelense de karakter yeni bir ayrıntı görmedikçe buna göre algılar. "
     "simdi_acilan bu turda kesinleşen bilgidir; onu açıkça ve kısa anlat. "
-    "bu_tur_olan varsa anlatıda mutlaka geçsin. "
+    "bu_tur_olan varsa anlatıda mutlaka geçsin; satış orada yazmıyorsa alışveriş olmadı: kimse para saymaz, para almaz, "
+    "mal uzatmaz. "
     "Fiyatı yalnız sunucu değiştirir: satıcı pazarlıkta söylenir, över, direnir ama tezgah kaydındaki fiyattan başkasını "
     "kabul etmez ve yeni bir tutar söylemez."
 )
@@ -594,13 +595,22 @@ class Goods:
                 price = bargain.won(asking, deal["offer"], die == 20)
                 self._bargain(db, scene, player, ware, price=price, offer=None)
                 line = f"Satıcı iç geçirip elini uzatıyor: {price_words(price)}."
-                return {"sonuc": line, "zorunlu": [line, _amount(price)]}
+                return {
+                    "sonuc": line,
+                    "zorunlu": [line, _amount(price)],
+                    "fiyat": [price_words(price), [price, asking, deal["offer"]]],
+                }
             tries = deal["tries"] + 1
             self._bargain(db, scene, player, ware, tries=tries, closed=int(tries >= bargain.PATIENCE), offer=None)
         line = f"Satıcı başını sallıyor; istediği hâlâ {price_words(asking)}."
         if tries >= bargain.PATIENCE:
             line += " Bu mal için pazarlığı kapatıyor."
-        return {"sonuc": line, "zorunlu": [line, _amount(asking)]}
+        # Satıcının ağzından başka tutar çıkmasın: masada iki fiyat duyuluyordu.
+        return {
+            "sonuc": line,
+            "zorunlu": [line, _amount(asking)],
+            "fiyat": [price_words(asking), [asking, deal["offer"]]],
+        }
 
     def _facts(self, db, scene, topic):
         kind, _, key = topic.partition(":")
@@ -712,10 +722,7 @@ class Goods:
         known = {self.price(db, scene, player, key) for key in wares()} | {spec["price"] for spec in wares().values()}
         known |= {self.purse(db, scene, player), offer}
 
-        def right(match):
-            return match.group() if bargain.offered(words(match.group()), asking) in known else price_words(asking)
-
-        return bargain.SPOKEN_PRICE.sub(right, narration)
+        return bargain.true_prices(narration, price_words(asking), known)
 
 
 def _amount(chime):
