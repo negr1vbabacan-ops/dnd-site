@@ -2,9 +2,10 @@
 
 import pytest
 from adventure import StoryState
+from bargain import true_prices
 from dm_turn import told_to
 from npc_profiles import _worn_topics
-from ollama_dm import gives_up_hider, without_script
+from ollama_dm import gives_up_hider, told_answer, without_script
 from player_intent import scene_entities
 from roll_intent import detect, rule_question
 from test_plain_questions import play
@@ -102,3 +103,70 @@ def test_sistem_dili_ve_senaryo_bicimi_masaya_ulasmaz():
 def test_ayni_konuya_uc_kez_donulmez():
     said = ["Kapağı tutuyorum, konuş.", "Kapağı bırakamam."]
     assert "kapagi" in _worn_topics(said) and _worn_topics(said[:1]) == ""
+
+
+# ------------------------------------------------------------------ ikinci ölçüm (76d038e)
+
+ASKED = "Selma, kardeşimin adı neydi, hatırlıyor musun?"
+DENIALS = ('Selma sana bakıyor. "Adını bilmem, kapağı tut."', 'Selma dönüyor. "Kapak kayıyor, sonra konuşuruz."')
+
+
+@pytest.mark.parametrize("denial", DENIALS)
+def test_model_iki_kez_inkar_ederse_oyuncu_inkari_duymaz(denial):
+    decision, seen = play(ASKED, denial, denial, told_to=TOLD, **SELMA)
+    assert decision.narration == 'Selma başını sallıyor. "Ilgın demiştin."' and len(seen) == 2
+
+
+def test_gecersiz_cevaplardan_sonra_da_kisi_hatirlar():
+    broken = {"narration": "", "target_id": "guard_selma"}
+    decision, _ = play(ASKED, broken, broken, told_to=TOLD, **SELMA)
+    assert "Ilgın" in decision.narration
+
+
+@pytest.mark.parametrize(
+    ("ask", "told", "answer"),
+    [
+        ("Kardeşimin adını hatırlıyor musun?", ("Kardeşim Ilgın bu yolda kayboldu.",), "Ilgın demiştin."),
+        ("Benim adım neydi?", ("Selma, benim adım Mira.",), "Mira demiştin."),
+        ("Annemin adı neydi?", ("Kardeşimin adı Ilgın.",), None),
+        ("Kardeşimin adı neydi?", ("Kardeşimin adı neydi?",), None),
+        ("Kardeşimin adı Ilgın, unutma.", TOLD, None),
+        ("Kapağı kim açtı?", TOLD, None),
+    ],
+)
+def test_yalniz_soylenmis_olan_hatirlanir(ask, told, answer):
+    found = told_answer(ask, told)
+    assert (found and found[0]) == answer
+
+
+def test_soylenmemis_seyi_bilmemek_gecerli_cevaptir():
+    text = 'Selma omuz silkiyor. "Onu bana söylemedin."'
+    decision, seen = play("Selma, annemin adı neydi?", text, told_to=TOLD, **SELMA)
+    assert decision.narration == text and len(seen) == 1
+
+
+def test_oyun_ici_soru_masa_disina_atilmaz():
+    good = "Buradan yalnız yağmur görünüyor."
+    bad = "Masanın dışındasın; burası oyun masası değil."
+    decision, seen = play("Surda ne var?", bad, good, intent="out_of_character")
+    assert decision.narration == good and len(seen) == 2
+
+
+@pytest.mark.parametrize("step", ["open_route", "secure"])
+def test_fener_yakip_bakmak_macera_zari_acmaz(step):
+    reply = {
+        "narration": "Alev titreyip tutuyor; aşağıda su parlıyor.",
+        "adventure_move": step,
+        "adventure_risk": "risky",
+    }
+    decision, _ = play("Feneri yakıyorum sonra aşağı bakıyorum.", reply, intent="action", adventure=StoryState())
+    assert decision.adventure_move is None and decision.check is None
+    assert not strolls("Adamı yakalıyorum")
+
+
+def test_ayni_cevapta_iki_fiyat_olmaz():
+    told = 'Baldomar gülüyor. "Beş marktan aşağısı kâr değil. Üç mark mı dedin?"'
+    fixed = true_prices(told, "dört mark", [40, 30])
+    assert "dört marktan" in fixed and "Üç mark mı" in fixed and "Beş" not in fixed
+    assert true_prices("Beş marka olur.", "iki mark beş chime", [25]) == "iki mark beş chime'a olur."
+    assert true_prices("Beş markalı kese.", "dört mark", [40]) == "Beş markalı kese."

@@ -32,6 +32,7 @@ import recap
 import srd_reference
 import web_assets
 import worlds
+from bargain import true_prices
 from chapters import ABSENT
 from combat_intent import attack_kind, combat_order, fight_target, heard_once, wants_blood
 from dm_turn import (
@@ -2488,7 +2489,7 @@ def create_app(
 
     def narrate_roll(scene_id, scene, player, check, result, request_key, learned):
         name = check.get("label") or check["ability"]
-        must = learned.pop("zorunlu", None)
+        must, price = learned.pop("zorunlu", None), learned.pop("fiyat", None)
         die = (result.get("roll") or {}).get("die")
         resolved = {
             "label": name,
@@ -2497,7 +2498,9 @@ def create_app(
             **learned,
         }
         said = f"{name} kontrolümün sonucu."
-        if not narrate_result(scene_id, scene, player, request_key, said, check, must=must, resolved_check=resolved):
+        if not narrate_result(
+            scene_id, scene, player, request_key, said, check, must=must, price=price, resolved_check=resolved
+        ):
             # Model yoksa sonuç yine sahne diliyle söylenir; yanlış inanış doğrusuyla aynı kalıptadır, ele vermez.
             plain = "İstediğin gibi oluyor." if resolved["success"] else "Olmuyor; bu kez eline bir şey geçmiyor."
             told = learned.get("gercek") or learned.get("sonuc") or learned.get("inanc") or plain
@@ -2654,10 +2657,13 @@ def create_app(
     def closing_told(scene):
         return any(store.has_table_reply(scene, f"internal-rules:narrate:{seat}:closing") for seat in roster)
 
-    def narrate_result(scene_id, scene, player, request_key, said, check=None, must=None, **resolved) -> bool:
+    def narrate_result(
+        scene_id, scene, player, request_key, said, check=None, must=None, price=None, **resolved
+    ) -> bool:
         """DM sonucu anlattıysa (ya da daha önce anlatmışsa) True.
 
-        ``must``: [cümle, kalıp]; anlatıda kalıp geçmiyorsa cümle sonuna eklenir."""
+        ``must``: [cümle, kalıp]; anlatıda kalıp geçmiyorsa cümle sonuna eklenir.
+        ``price``: [gerçek fiyat, geçebilecek tutarlar]; başka tutar gerçek fiyatla değişir."""
         if store.has_table_reply(scene, "internal-rules:narrate:" + player + ":" + request_key):
             return True
         try:
@@ -2678,6 +2684,8 @@ def create_app(
             return False
         if getattr(decision, "fallback", False) or not decision.narration:
             return False
+        if price:
+            decision = replace(decision, narration=true_prices(decision.narration, *price))
         if must and not re.search(rf"\b(?:{must[1]})", words(decision.narration)):
             decision = replace(decision, narration=f"{decision.narration.rstrip()} {must[0]}")
         with turn_lock:

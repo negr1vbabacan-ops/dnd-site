@@ -1,5 +1,13 @@
 # Değişiklik kaydı
 
+## 2026-12-23 · İkinci gerçek DM ölçümünde kalan dört hata
+
+- **İnkâr oyuncuya ulaşmaz:** kişi kendisine söylenen adı ya da sözü ikinci cevapta da bilmezse sözü sunucu söyler ("Ilgın demiştin."); söylenmemiş şeyi bilmemek geçerli cevaptır (`ollama_dm.told_answer`).
+- **Ayrı yerdeki arkadaş:** "Arkadaşım nerede, ne yapıyor?" sorusunu sunucu cevaplar, yerini ve yaptığını söylemez (`vision._absent`). Oyun içi soruya "masanın dışındasın" denirse cevap bir kez geri çevrilir.
+- **Zararsız hamle:** fener yakmak, dinlemek, bakmak geçit ya da dayanak zarı açmaz.
+- **Tek fiyat:** pazarlık zarından sonra satıcının ağzından kayıttaki dışında tutar çıkmaz; "beş marktan" gibi ekli tutarlar da düzeltilir (`bargain.true_prices`).
+- Birinci düzeltme turu gerçek modelde ölçüldü: kural sorusu, yürüyüş ve sistem dili geçti; başarılı Stealth sınanmadı. Bu dört düzeltme yalnız sahte modelle denendi.
+
 ## 2026-12-23 · Gerçek DM ölçümünde çıkan altı hata
 
 - **Söyleneni bilir:** oyuncunun bir kişiye sahne boyunca söyledikleri (`dm_turn.told_to`) o kişinin bilgisi sayılır. "Adı neydi?" sorusuna "bilmiyorum" cevabı bir kez geri çevrilir.

@@ -9,6 +9,8 @@
 
 import re
 
+from reflex import words
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS goods_deals (
     world TEXT NOT NULL, campaign TEXT NOT NULL, player TEXT NOT NULL, ware TEXT NOT NULL,
@@ -42,10 +44,30 @@ _CHIME = re.compile(rf"\b({_NUMBER}) (?:chime|caym|cayim|kurus)\w*")
 _BARE = re.compile(rf"\b({_NUMBER})(?:y?[ae])?\b")
 #: Anlatıda geçen fiyat: "iki mark beş chime".
 SPOKEN_PRICE = re.compile(
-    r"\b(?:bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on)(?: buçuk)? mark(?: (?:bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz) chime)?\b|"
-    r"\b(?:(?:on|yirmi|otuz|kırk|elli) )?(?:bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|yirmi|otuz|kırk|elli) chime\b",
+    r"\b(?:(?:bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on)(?: buçuk)? mark(?: (?:bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz) chime)?|"
+    r"(?:(?:on|yirmi|otuz|kırk|elli) )?(?:bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on|yirmi|otuz|kırk|elli) chime)"
+    r"(?:['’]?(?P<ek>tan|dan|den|ta|da|de|a|e|ı|i|lık|lik))?\b",
     re.IGNORECASE,
 )
+_AFTER_CHIME = {"t": "dan", "d": "dan", "a": "a", "e": "a", "ı": "ı", "i": "ı", "l": "lık"}
+
+
+def true_prices(narration: str, asking: str, known) -> str:
+    """Kayıtta olmayan her tutarın yerine gerçek fiyat (``asking``, sözle) yazılır; hâl eki korunur."""
+
+    def right(match):
+        suffix = (match["ek"] or "").lower()
+        bare = match.group()[: match.start("ek") - match.start()] if suffix else match.group()
+        if offered(words(bare), 0) in known:
+            return match.group()
+        if not suffix:
+            return asking
+        if asking.endswith("mark"):
+            back = {"dan": "tan", "den": "tan", "da": "ta", "de": "ta", "e": "a", "i": "ı", "lik": "lık"}
+            return asking + back.get(suffix, suffix)
+        return f"{asking}'{'da' if suffix in {'ta', 'da', 'de'} else _AFTER_CHIME[suffix[0]]}"
+
+    return SPOKEN_PRICE.sub(right, narration)
 
 
 def _value(word):
