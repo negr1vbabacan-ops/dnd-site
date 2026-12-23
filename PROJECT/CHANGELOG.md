@@ -1,5 +1,12 @@
 # Değişiklik kaydı
 
+## 2026-12-23 · Üçüncü gerçek DM denemesinde kalan iki hata
+
+- **Nasıl sorulursa sorulsun hatırlar:** "kimi kaybettiğimi söylemiştim, kimdi?", "sana ne demiştim?" gibi sorular da güvencededir; eski sözden hiçbir şey anmayan cevap unutma sayılır (`ollama_dm.told_answer`, `forgets`).
+- **Ad denetimi:** oyuncunun kişiye daha önce söylediği ad artık "uydurma ad" sayılmaz; doğru cevap bu yüzden geri çevrilebiliyordu (`dm_audit`).
+- **Gizlenme zarından önce sonuç yok:** zar beklerken kimse dönmez, konuşmaz; "haberi yok" da denmez (`ollama_dm.without_outcome`).
+- PR 122'nin dört düzeltmesi gerçek DM ile geçti. Bu bölümdekiler yalnız sahte modelle denendi.
+
 ## 2026-12-23 · İkinci gerçek DM ölçümünde kalan dört hata
 
 - **İnkâr oyuncuya ulaşmaz:** kişi kendisine söylenen adı ya da sözü ikinci cevapta da bilmezse sözü sunucu söyler ("Ilgın demiştin."); söylenmemiş şeyi bilmemek geçerli cevaptır (`ollama_dm.told_answer`).

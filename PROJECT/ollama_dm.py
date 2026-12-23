@@ -53,7 +53,7 @@ from chapters import Stage
 from dm_turn import Decision, TurnContext, local_dm, unknown_memory
 from eval_adapter import check_injection, check_player_text
 from goods import GOODS_SCOPE
-from memory_store import matches, terms
+from memory_store import terms
 from npc_profiles import (
     NAME_QUESTION,
     NPC_SCOPE,
@@ -391,8 +391,21 @@ def without_asking(text: str) -> str:
 
 #: "Kardeşimin adı neydi, hatırlıyor musun": kişiye söylenmiş bir şey soruluyor.
 REMINDING = re.compile(
-    r"\b(?:hatirl\w*|unut\w*|ney ?di\w*|kimdi\w*|neredeydi|soyle(?:mis|dig)\w*|demis\w*|anlatmis\w*)\b"
+    r"\b(?:hatirl(?!a\b|ayin\b)\w*|unut(?!ma\b|mayin\b)\w*|ney ?di\w*|kimdi\w*|ner(?:e)?deydi|soyle(?:mis|dig)\w*|"
+    r"demis\w*|dedi(?:m|ydim|gim\w*)|anlatmis\w*|bahsetmis\w*|biliyor mu\w*|"
+    r"(?:kim\w*|neyi?|nere\w*) (?:\w+ ){0,3}\w+[dt][iu]m)\b"
 )
+#: Soru işareti yazılmamış konuşmada sorunun kendisi.
+_ASKING = re.compile(
+    r"\?|\b(?:kim(?:i|e|in|le|di\w*)?|ne|neyi|ney ?di\w*|nere\w*|nerde\w*|hangi\w*|m[iu](?:sin\w*|ydi\w*)?)\b",
+    re.IGNORECASE,
+)
+#: Sorunun kendi sözleri; konu sayılmaz.
+_FRAME = re.compile(
+    r"\b(?:hatirl\w*|unut\w*|soyle\w*|demis\w*|dedi\w*|anlat\w*|bahset\w*|bili(?:yor|r)\w*|kim\w*|ney\w*|ner\w*|"
+    r"sana|seni|size|hani|peki|once|demin)\b"
+)
+_WHAT_SAID = re.compile(r"\bne (?:demis|soyle|anlat|dedi)\w*")
 FORGETS = re.compile(
     r"\b(?:bilmiyorum|bilmem|bilemem|hatirlam\w*|cikaramadim|unuttum|haberim yok|duymadim|kim bilir|"
     r"(?:soyle|anlat|bahset)me\w*)\b"
@@ -403,12 +416,17 @@ _NAME_ASKED = re.compile(r"\b(?:(\w+) )?(?:ad|ism)(i|im|ini|imi)\b")
 _NOT_NAMES = {"ne", "neydi", "nedir", "neyse", "ney", "da", "de", "bu", "su", "o", "mi", "mu", "var", "yok", "benim"}
 
 
-def told_answer(action: str, told) -> tuple[str, str | None] | None:
-    """Oyuncu daha önce söylediği bir şeyi soruyorsa (kişinin cevabı, geçmesi gereken ad). Söylenmemişse None."""
+def _roots(text: str) -> set[str]:
+    """Sözün anlam taşıyan kökleri; "kaybettiğimi" ile "kaybettim" aynı köke iner."""
+    return {word[:5] for word in terms(_FRAME.sub(" ", words(text))) if len(word) > 3}
+
+
+def told_answer(action: str, told) -> tuple[str, frozenset[str]] | None:
+    """Oyuncu daha önce söylediği bir şeyi soruyorsa (cevap, cevapta geçmesi gereken kökler). Söylenmemişse None."""
     phrase = words(action)
-    if not told or not REMINDING.search(phrase):
+    if not told or not REMINDING.search(phrase) or not (_ASKING.search(action) or _ASKING.search(phrase)):
         return None
-    lines = [line for line in told if "?" not in line and not REMINDING.search(words(line))]
+    lines = [line for line in told if "?" not in line and not _ASKING.search(words(line))]
     if asked := _NAME_ASKED.search(phrase):
         mine = asked[2] in {"im", "imi"}
         owner = "" if mine else asked[1]
@@ -430,19 +448,27 @@ def told_answer(action: str, told) -> tuple[str, str | None] | None:
                     hit = hit or (len(kin) > 3 and plain[at].startswith(kin) and raw[at + 1][0].isupper())
                 if hit and name not in phrase.split():
                     shown = raw[at + 1][0].upper() + raw[at + 1][1:]
-                    return f"{shown} demiştin.", name
+                    return f"{shown} demiştin.", frozenset({name})
         return None
-    wanted = {term for term in terms(REMINDING.sub(" ", phrase)) if len(term) > 3}
-    best = max(lines, key=lambda line: matches(wanted, terms(line)), default=None)
-    if best is None or matches(wanted, terms(best)) < 2 or check_injection(best) or any(c.isdigit() for c in best):
+    # "Kimi kaybettiğimi söylemiştim, kimdi?", "sana ne demiştim?": soruya en çok değen eski söz.
+    wanted = _roots(action)
+    best = max(reversed(lines), key=lambda line: len(wanted & _roots(line)), default=None)
+    called = phrase.split()[0]
+    enough = 0 if _WHAT_SAID.search(phrase) and wanted <= {called[:5]} else 1 if _WHAT_SAID.search(phrase) else 2
+    if best is None or len((wanted - {called[:5]}) & _roots(best)) < enough:
         return None
-    return f"Unutmadım. Bana şunu söylemiştin: {best.rstrip(' .!…')}.", None
+    if check_injection(best) or any(c.isdigit() for c in best):
+        return None
+    head, comma, rest = best.partition(",")
+    if comma and words(head) == called:  # "Selma, ...": kişi kendi adını tekrarlamaz
+        best = rest.strip()
+    return f"Unutmadım. Bana şunu söylemiştin: {best.rstrip(' .!…')}.", frozenset(_roots(best) - wanted)
 
 
 def forgets(text: str, recall) -> bool:
-    """Kişi, kendisine söyleneni inkâr mı ediyor? Sorulan ad cevapta yoksa o da unutmaktır."""
-    if recall[1]:
-        return not re.search(rf"\b{re.escape(recall[1])}", words(text))
+    """Kişi, kendisine söyleneni inkâr mı ediyor? Söylenenden hiçbir şey anmayan cevap da unutmaktır."""
+    if recall[1] and not any(re.search(rf"\b{re.escape(root)}", words(text)) for root in recall[1]):
+        return True
     return bool(FORGETS.search(words(" ".join(_quoted(text)))))
 
 
@@ -465,6 +491,23 @@ _UNNOTICED = re.compile(r"\b(?:kimse|hicbiri|degil|\w+m[aeiu](?:yor|dan|den|di|d
 def gives_up_hider(text: str) -> bool:
     parts = [words(part) for part in re.split(r"[.!?;,…]", text)]
     return any(NOTICED.search(part) and not _UNNOTICED.search(part) for part in parts)
+
+
+#: Gizlenme zarı atılmadan önce kimin neyi fark ettiği belli değildir: ne "döndü" ne "haberi yok".
+_SENSED = re.compile(
+    r"\b(?:fark (?:et|ed)\w*|farkinda\w*|irkil\w*|haber(?:i|siz|in)\w*|kulak kabart\w*|sezi\w*|"
+    r"(?:duy|gor)(?:uyor|du|dugu\w*|muyor|m[eu]\w*)|(?:basini|kafasini|bakisini|gozlerini|yuzunu) (?:\w+ ){0,3}(?:cevir|don|kaldir|dik)\w*|"
+    r"(?:yone|tarafa|sana|size|senden yana) (?:\w+ ){0,3}(?:don|bak|cevir)\w*)\b"
+)
+
+
+def without_outcome(text: str) -> str:
+    """Bekleyen gizlenme zarının sonucunu söyleyen cümleler ve kişilerin sözleri çıkar."""
+    parts = re.split(r"(?<=[.!?…])\s+(?![^“”]*”)", text)
+    if QUOTE.search(text):  # söz birkaç cümleye bölünebilir: ilk tırnaktan sonrası bütünüyle o kişinindir
+        parts = re.split(r"(?<=[.!?…])\s+", text[: QUOTE.search(text).start()])
+        parts = [part for part in parts if part.rstrip().endswith((".", "!", "?", "…"))]
+    return " ".join(part for part in parts if not (_SENSED.search(words(part)) or NOTICED.search(words(part))))
 
 
 #: Sahneye ait olmayan oyun dili.
@@ -1654,6 +1697,17 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             if turn.unconscious:
                 name = next(entity.name for entity in entities if entity.id in turn.unconscious)
                 text = f"{name} baygın, kendini savunacak hâli yok. Bir darbe daha canını alır; niyet buysa açıkça söylenmeli."
+        hiding = (getattr(turn, "pending_check", None) or {}).get("label", "").startswith("Stealth") or bool(
+            check and check[0] == "stealth"
+        )
+        if hiding and not resolved and (kept := without_outcome(text)) != text:
+            dm_audit.emit({"stage": "outcome", "kinds": ["stealth"]})
+            if retry is None:
+                raise _Retry(
+                    "Gizlenme zarı henüz atılmadı. Kimsenin fark ettiğini ya da etmediğini söyleme, kimse dönmesin, "
+                    "konuşmasın; yalnız oyuncunun çevresini, zemini ve sesi bir iki cümleyle anlat."
+                )
+            text = kept if len(kept.split()) > 2 else "Bir an kimse kıpırdamıyor. Gerisi senin zarında."
         text = without_script(text)
         return Decision(
             text,
