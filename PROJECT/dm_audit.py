@@ -141,6 +141,7 @@ def _context_blob(turn) -> str:
     """Bağlamdaki tüm düz metin: oyuncu sözü, diyalog, hafıza, karakter, bağlam JSON'u."""
     parts = [getattr(turn, "action", "") or ""]
     parts += [text for _, text in getattr(turn, "recent_dialogue", ()) or ()]
+    parts += getattr(turn, "told_to", ()) or ()  # oyuncunun bu kişiye söylediği ad uydurma değildir
     parts += [record.content for record in getattr(turn, "memories", ()) or () if hasattr(record, "content")]
     parts += list(getattr(turn, "ooc_notes", ()) or ())
     for field in ("player_character", "v4_public_context", "character_memory", "npc_context", "table_safety", "goods"):

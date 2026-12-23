@@ -170,3 +170,55 @@ def test_ayni_cevapta_iki_fiyat_olmaz():
     assert "dört marktan" in fixed and "Üç mark mı" in fixed and "Beş" not in fixed
     assert true_prices("Beş marka olur.", "iki mark beş chime", [25]) == "iki mark beş chime'a olur."
     assert true_prices("Beş markalı kese.", "dört mark", [40]) == "Beş markalı kese."
+
+
+# ------------------------------------------------------------------ üçüncü deneme (8107917)
+
+
+@pytest.mark.parametrize(
+    "ask",
+    [
+        "Selma, bu yolda kimi kaybettiğimi sana söylemiştim, kimdi?",
+        "Selma sana ne demiştim",
+        "Selma, ben bu yolda kimi kaybettim?",
+        "Selma, bu yolda kimi kaybettiğimi biliyor musun?",
+    ],
+)
+def test_baska_turlu_sorulan_eski_soz_de_hatirlanir(ask):
+    dodge = 'Selma halkayı yokluyor. "Ölülerin hesabını tutmuyorum, halka sağlam, sen suya bak."'
+    good = 'Selma başını eğiyor. "Kardeşini, Ilgın\'ı."'
+    assert play(ask, dodge, good, told_to=TOLD, **SELMA)[0].narration == good
+    decision, seen = play(ask, dodge, dodge, told_to=TOLD, **SELMA)
+    assert "kardeşimin adı Ilgın" in decision.narration and "Ölülerin" not in decision.narration and len(seen) == 2
+
+
+@pytest.mark.parametrize(
+    "ask",
+    ["Selma, bu yolu biliyor musun?", "Selma, sen kimdin?", "Selma, kapağı kim açtı?", "Selma, kardeşimi unutma."],
+)
+def test_yeni_soru_eski_sozu_geri_okutmaz(ask):
+    assert told_answer(ask, TOLD) is None
+
+
+HIDE = "Çalıların arasından haydudun arkasına sessizce sızıyorum, Stealth zarı atıyorum."
+WAITS = {"label": "Stealth (Dexterity)", "origin": "player"}
+
+
+def test_gizlenme_zarindan_once_sonuc_soylenmez():
+    bad = (
+        "Islak dallar koluna sürtünüyor. Haydut sesin geldiği yöne doğru başını çeviriyor. "
+        '"Geçidin bedeli ödenmeden adım atmak usulden değildir," diyor.'
+    )
+    good = "Islak dallar koluna sürtünüyor, çamur ayağının altında çöküyor."
+    assert play(HIDE, bad, good, intent="action", pending_check=WAITS)[0].narration == good
+    decision, seen = play(HIDE, bad, bad, intent="action", pending_check=WAITS)
+    assert decision.narration == "Islak dallar koluna sürtünüyor." and len(seen) == 2
+    unaware = "Haydut senin varlığından haberi yok, taş sayıyor."
+    assert "haber" not in play(HIDE, unaware, unaware, intent="action", pending_check=WAITS)[0].narration
+
+
+def test_modelin_istedigi_gizlenme_zari_da_sonucu_beklemez():
+    bad = {"narration": "Haydut irkilip sana dönüyor.", "check_skill": "stealth"}
+    good = {"narration": "Çamur ayağının altında sessizce çöküyor.", "check_skill": "stealth"}
+    decision, _ = play("Sessizce haydudun arkasına geçiyorum.", bad, good, intent="action")
+    assert decision.narration == good["narration"] and decision.check[0] == "stealth"
