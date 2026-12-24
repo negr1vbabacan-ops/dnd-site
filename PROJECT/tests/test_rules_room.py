@@ -183,6 +183,7 @@ class RulesRoomTests(unittest.TestCase):
                 store, _ = self.room([20, 19, 1, 15, 15], lambda sides: 2)
                 store.rules.start(self.scene, "start", 5)
                 if not near:
+                    store.rules.act(self.scene, "guest", "slip", "disengage")
                     store.rules.act(self.scene, "guest", "back", "move", feet=-20)
                 for seat in ("guest", "onur"):
                     store.rules.act(self.scene, seat, "end-" + seat, "end")

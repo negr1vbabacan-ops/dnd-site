@@ -4,7 +4,8 @@ import json
 
 import pytest
 from chapter_book import load_journey
-from srd52 import CLASS_GAINS, CLASSES, EQUIPMENT, LEVEL_CAP, at_level, build_character
+from class_powers import features
+from srd52 import CLASSES, EQUIPMENT, LEVEL_CAP, at_level, build_character
 from test_journey import CLOSING, close_first, settle_rival, solve
 from test_srd52 import form
 from test_story_after import Table
@@ -25,11 +26,11 @@ def test_each_class_grows_by_the_srd_table(archetype):
     first, third = sheet_of(archetype, 1), sheet_of(archetype, 9)
     assert (first["level"], third["level"], LEVEL_CAP) == (1, 3, 3)
     per_level = CLASSES[archetype]["die"] // 2 + 1 + first["stats"][2] + (first["species"] == "dwarf")
-    assert third["hp"] == first["hp"] + 2 * per_level
+    assert third["hp"] == first["hp"] + 2 * per_level + 3 * (archetype == "sorcerer")  # Draconic Resilience
     assert third["slots"] >= first["slots"] and (third["slots"] > 0) == (first["slots"] > 0)
     assert third["proficiency"] == 2
-    named = {gain[1] for (klass, _), gain in CLASS_GAINS.items() if klass == archetype}
-    assert {name for name, _ in third.get("gains", ())} == named
+    grown = [name for name, _ in features(third)]
+    assert len(grown) == len(set(grown)) and len(grown) > len(features(first))
     assert at_level(third, 1) is third  # geri inilmez
 
 

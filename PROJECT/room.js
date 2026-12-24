@@ -916,6 +916,12 @@ function render() {
   for (const spell of ["fire_bolt", "cure_wounds"]) {
     action.querySelector('option[value="' + spell + '"]').disabled = Boolean(rules && !rules.spells?.includes(spell));
   }
+  // Class güçleri: yalnız karakterin bildiği ve hakkı kalanlar görünür.
+  const powers = new Map((rules?.powers || []).map(power => [power.id, power]));
+  for (const id of ["rage", "reckless", "martial_arts", "flurry", "sacred_weapon", "scorching_ray", "shatter", "cure_wounds_2"]) {
+    const power = powers.get(id);
+    action.querySelector('option[value="' + id + '"]').disabled = !power || power.left === 0;
+  }
   action.querySelector('option[value="breath_weapon"]').disabled = !rules?.sheet?.breath;
   byId("rules-rest").hidden = !rules || !gameMaster || rules.combat;
   if (action.selectedOptions[0]?.disabled) {
@@ -1236,7 +1242,7 @@ byId("rules-action").addEventListener("change", event => {
   const form = event.currentTarget;
   const action = form.elements.namedItem("action").value;
   form.querySelector("[data-rules-feet]").hidden = action !== "move";
-  form.querySelector("[data-rules-target]").hidden = action !== "potion" && action !== "cure_wounds";
+  form.querySelector("[data-rules-target]").hidden = !["potion", "cure_wounds", "cure_wounds_2"].includes(action);
 });
 byId("rules-action").addEventListener("submit", event => {
   event.preventDefault();
@@ -1245,10 +1251,10 @@ byId("rules-action").addEventListener("submit", event => {
   const send = () => rulesSend("action", {
     action,
     feet: action === "move" ? Number(fields.get("feet")) : null,
-    target: action === "potion" || action === "cure_wounds" ? fields.get("target") || null : null,
+    target: ["potion", "cure_wounds", "cure_wounds_2"].includes(action) ? fields.get("target") || null : null,
   });
   // Düğmeyle yapılan saldırı da sözle yapılan gibi zar ekranında atılır.
-  if (action === "attack" || action === "fire_bolt") { if (!busy) rollDie("strike", "Saldırın hazır. Zarı fırlat.", send); }
+  if (["attack", "fire_bolt", "reckless", "scorching_ray"].includes(action)) { if (!busy) rollDie("strike", "Saldırın hazır. Zarı fırlat.", send); }
   else send();
 });
 

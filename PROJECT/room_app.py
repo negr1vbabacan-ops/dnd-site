@@ -25,6 +25,7 @@ from time import monotonic
 from typing import Annotated, NamedTuple
 from urllib.parse import parse_qs, urlencode, urlparse
 
+import class_powers
 import combat_prose
 import downtime as downtime_rules
 import elsewhere
@@ -114,7 +115,7 @@ from room_models import (
     Utterance,
     WorldAdvance,
 )
-from rules_room import foe_stats
+from rules_room import DECLARED, foe_stats
 from server_stt import LANES as STT_LANES
 from server_stt import LANGUAGE as STT_LANGUAGE
 from server_stt import MAX_AUDIO_BYTES as STT_MAX_AUDIO_BYTES
@@ -2439,18 +2440,26 @@ def create_app(
             rules.withdraw_declaration(scene, player)
             return None, False
         order = heard_once([combat_order(option, entities, now["foe"]) for option in heard], intents)
-        if order is None or (order in {"dodge", "end"} and now["turn"] != player):
+        if order is None or (order in {"dodge", "retreat", "end"} and now["turn"] != player):
+            return None, False
+        power = order in class_powers.POWERS
+        waits = now["turn"] != player and order not in DECLARED
+        if power and (waits or order not in {own["id"] for own in now["powers"]}):
             return None, False
         try:
             with turn_lock:
-                if order in {"attack", "fire_bolt"}:
+                if order in DECLARED:
                     rules.declare(scene, player, order, lethal=wants_blood(text))
                     result = None
                 else:
                     quiet = narrates(scene)
-                    if order == "dodge":
+                    if power:
+                        result = rules.act(scene, player, f"said:{message_id}:{order}", order, quiet=quiet)
+                    elif order == "dodge":
                         rules.act(scene, player, f"said:{message_id}:dodge", "dodge", quiet=quiet)
-                    result = rules.act(scene, player, f"said:{message_id}:end", "end", quiet=quiet)
+                    if not power:
+                        last = "retreat" if order == "retreat" else "end"
+                        result = rules.act(scene, player, f"said:{message_id}:{last}", last, quiet=quiet)
                 rules.said(scene, player, message_id, mark=True)
         except ValueError as error:
             return str(error), True
@@ -2474,8 +2483,10 @@ def create_app(
             return None, False
         if store.rules.fight_running(scene) and not store.rules.fight_running(scene, player):
             return "Kalenin başka bir yerinde kılıçlar çekilmiş. Senin dövüşün o bitince başlayabilir.", False
-        if foe == now["foe"] == DEFAULT_TARGET and foe not in (
-            store.chapters.stage(scene, player=player).captives or {}
+        if (
+            foe == now["foe"] == DEFAULT_TARGET
+            and not now["retreated"]
+            and foe not in (store.chapters.stage(scene, player=player).captives or {})
         ):
             return None, False  # haydutla savaş bu sahnede bitti
         if attack and attack not in now["spells"]:

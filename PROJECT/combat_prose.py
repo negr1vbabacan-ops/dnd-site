@@ -61,6 +61,31 @@ CLOSER = (
     "{f} yan yan ilerliyor, her adımda biraz daha yakın.",
 )
 
+RETREATED = "Ayak sesleri geride kalıyor. Kimse peşinizden gelmiyor; bir süre yalnız kendi nefesiniz duyuluyor."
+FELL_BACK = (
+    "{p} gözünü rakibinden ayırmadan adım adım geriliyor.",
+    "{p} gardını indirmeden araya mesafe koyuyor.",
+)
+
+
+def fell_back(name, turn) -> str:
+    return _pick(FELL_BACK, turn).format(p=name)
+
+
+def quip(foe, name, *, turned) -> str:
+    if turned:
+        return _upper(f"{name} tek bir laf ediyor. {foe['name']} bir an duraksıyor ve darbe boşa gidiyor.")
+    return _upper(f"{name} araya bir laf atıyor ama {foe['name']} oralı olmuyor.")
+
+
+def burst(foe, *, fallen) -> str:
+    end = "yere yığılıyor" if fallen else "kulaklarını tutup sendeliyor"
+    return _upper(f"Hava tek bir çınlamayla yırtılıyor; taşlardan toz kalkıyor. {foe['name']} {end}.")
+
+
+def turned_back(foe, name) -> str:
+    return _upper(f"{name} sırtını dönüyor; {foe['name']} o anı bekliyormuş.")
+
 
 @lru_cache(maxsize=1)
 def fight_lines() -> dict[str, dict]:

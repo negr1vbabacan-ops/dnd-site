@@ -27,7 +27,7 @@
   function facts(sheet, story, lobby) {
     const filled = rows => rows.filter(([, value]) => value);
     return {
-      line: [sheet.level && "Level " + sheet.level, sheet.species && sheet.species + (sheet.lineage ? " (" + sheet.lineage + ")" : ""), sheet.archetype || "Hazır karakter"]
+      line: [sheet.level && "Level " + sheet.level, sheet.species && sheet.species + (sheet.lineage ? " (" + sheet.lineage + ")" : ""), (sheet.archetype || "Hazır karakter") + (sheet.subclass ? " (" + sheet.subclass + ")" : "")]
         .filter(Boolean).join(" · "),
       vitals: filled([["Armor Class", String(sheet.armor)], ["Speed", sheet.speed && sheet.speed + " ft"],
         ["Proficiency", sheet.proficiency && "+" + sheet.proficiency], ["Spell slot", sheet.slots && String(sheet.slots)]]),
