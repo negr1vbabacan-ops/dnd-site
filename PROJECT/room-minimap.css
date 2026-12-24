@@ -1,0 +1,21 @@
+/* Köşedeki sisli harita (room-minimap.js). Önce PC: dar ekranda yalnız büyük hâli açılır. */
+.minimap { position: fixed; z-index: 4; top: 88px; left: 28px; width: 264px; height: 165px; overflow: hidden; border: 1px solid rgba(217, 170, 91, .38); background: #14110F; box-shadow: 0 10px 34px rgba(0, 0, 0, .5); }
+.minimap[hidden], .minimap-tab[hidden] { display: none; }
+.minimap svg { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.minimap svg:active { cursor: grabbing; }
+.minimap button { position: absolute; top: 0; display: grid; place-items: center; width: 32px; height: 32px; min-height: 0; padding: 0; border: 0; background: rgba(13, 11, 10, .72); color: #DDD0BD; }
+.minimap button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; cursor: inherit; }
+.minimap button:hover, .minimap button:focus-visible { color: var(--primary); }
+.minimap .minimap-hide { left: 0; }
+.minimap .minimap-size { right: 0; }
+.minimap text { font: 600 15px/1 var(--font-body); fill: #F3E7D3; paint-order: stroke; stroke: rgba(10, 8, 7, .92); stroke-width: 4px; text-anchor: middle; pointer-events: none; }
+.minimap .is-heard circle { fill: none; stroke: #DDD0BD; stroke-width: 2; }
+.minimap .is-seen circle { fill: #DDD0BD; }
+.minimap .is-here circle { fill: var(--primary); }
+.minimap .minimap-pulse { fill: none; stroke: var(--primary); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: minimap-pulse 2.8s ease-out infinite; }
+@keyframes minimap-pulse { from { transform: scale(.5); opacity: .9; } to { transform: scale(1.7); opacity: 0; } }
+.minimap.is-large { z-index: 32; inset: 0; margin: auto; width: min(92vw, 140dvh); height: min(86dvh, 57.5vw); box-shadow: 0 0 0 100vmax rgba(5, 4, 3, .78); }
+.minimap-tab { position: fixed; z-index: 4; left: 50%; bottom: 0; translate: -50% 0; min-height: 0; padding: 5px 18px 6px; border: 1px solid rgba(217, 170, 91, .38); border-bottom: 0; background: #14110F; color: #DDD0BD; font: 600 14px/1.2 var(--font-body); }
+body.in-combat .minimap:not(.is-large), body.is-met .minimap:not(.is-large) { visibility: hidden; }
+@media (max-width: 59.99rem) { .minimap:not(.is-large), .minimap-tab { display: none; } }
+@media (prefers-reduced-motion: reduce) { .minimap .minimap-pulse { animation: none; opacity: .5; } }

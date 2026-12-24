@@ -1,5 +1,13 @@
 # Değişiklik kaydı
 
+## 2026-12-24 · Köşede sisli harita
+
+- **Harita (`journey_map.py`, `room-minimap.js`):** masanın sol üstünde küçük, sisli bir harita durur. Gidilen yerin çevresi açılır; yalnız adı duyulan yer sisin üstünde ad olarak yazar. Sürüklenir, tekerlekle yakınlaşır, M ya da köşedeki düğmeyle büyür. Sol üstteki ok onu ekranın altındaki sekmeye indirir, seçim hatırlanır.
+- **Herkesin haritası kendi bildiğidir:** adlar yalnız o oyuncunun gördüğü mesajlardan okunur; yeni kayıt ya da şema yok. Dövüşte ve kişiyle karşılaşınca küçük harita çekilir. Kalede (`varnesk`) harita yok.
+- **Masadaki Harita düğmesi** artık bütün kıtayı değil bu sisli haritayı büyütür; ana sayfadaki dünya haritası değişmedi.
+- **Bölge adı:** Saltholm ve Hallwyn'de ekran, masanın başladığı bölgeyi değil bulunduğu bölgeyi yazar.
+- Açık: "haritasız başla" seçeneği ve oyunda bulunan ya da verilen harita eşyası yok. Doğrulanmadı: yalnız Chromium'da, sahte DM ile bakıldı.
+
 ## 2026-12-24 · Uzun hikâye: Saltholm, Hallwyn ve level
 
 - **Yol birleşir (`WORLDS/vaelthar/JOURNEY.json`):** ikinci bölümün kararı artık bir iz bırakır; altı açılışın izi de Saltholm tartı evine çıkar. Üç ipucu, bir düğüm, iki karar, iki kişi (Wenna Tull, Kelm Borric), beş ayrıntı ve kararın ayrı sonrası yazılı. Tahtadaki satır ve oraya götüren kâğıt, masanın geldiği bölüme ve verdiği karara göre değişir; son kâğıtta oyuncuların karakter adları yazar.

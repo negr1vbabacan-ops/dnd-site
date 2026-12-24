@@ -258,6 +258,7 @@ class Chapters:
         return {
             "title": chapter["title"],
             "place": chapter["place"],
+            "land": chapter["region"],
             "art": book.get("scene", {}).get("art") or book.get("art"),
             "message": chapter["ending"] or chapter["problem"],
             "closed": bool(chapter["ending"]),

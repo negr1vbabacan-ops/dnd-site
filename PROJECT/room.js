@@ -855,7 +855,7 @@ function render() {
   byId("scene").dataset.scene = scene.id;
   byId("scene").dataset.art = scene.id === "alley" ? scene.art || state.opening?.art || "alley" : "";
   byId("scene-land").hidden = scene.id !== "alley" || !state.opening;
-  byId("scene-land").textContent = state.opening ? (scene.place || state.opening.place) + " · " + state.opening.land : "";
+  byId("scene-land").textContent = state.opening ? (scene.place || state.opening.place) + " · " + (scene.land || state.opening.land) : "";
   const latestNarration = (scene.messages || []).findLast(message => message.author === "dm");
   const narrationText = latestNarration?.text || "DM anlatımı burada görünecek.";
   if (byId("scene-narration").dataset.raw !== narrationText) {
@@ -871,6 +871,7 @@ function render() {
   byId("scene-narration").classList.toggle("is-own", Boolean(latestNarration?.own));
   window.roomStage?.render(scene, state.player);
   visionScreen()?.render(scene, state.player);
+  window.roomMinimap?.render(byId("lobby-panel").hidden ? scene.map : null);
   renderFoe();
   byId("hp").hidden = !scene.target_fallen;
   byId("hp").textContent = scene.target_fallen ? (scene.id === "alley" ? (state.opening?.enemy || "Rakip") + " yerde" : "Hedef yerde") : "";

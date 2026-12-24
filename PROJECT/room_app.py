@@ -29,6 +29,7 @@ import combat_prose
 import downtime as downtime_rules
 import elsewhere
 import interludes
+import journey_map
 import player_data
 import recap
 import srd_reference
@@ -1117,6 +1118,14 @@ def create_app(
     def map_js(request: Request):
         return web_assets.text_response(request, ROOT / "room-map.js", "text/javascript")
 
+    @app.get("/room-minimap.js")
+    def minimap_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-minimap.js", "text/javascript")
+
+    @app.get("/room-minimap.css")
+    def minimap_css(request: Request):
+        return web_assets.text_response(request, ROOT / "room-minimap.css", "text/css")
+
     @app.get("/room-worlds.js")
     def worlds_js(request: Request):
         return web_assets.text_response(request, ROOT / "room-worlds.js", "text/javascript")
@@ -1752,7 +1761,7 @@ def create_app(
             if story is not None:
                 projection["adventure"] = story.public(opening_for(scene))
                 if chapter:
-                    projection.update({key: chapter[key] for key in ("title", "place", "art")})
+                    projection.update({key: chapter[key] for key in ("title", "place", "land", "art")})
                     projection["adventure"]["message"] = chapter["message"]
                 projection["adventure"]["world_minute"] = store.world.minute(scene)
                 if pending:
@@ -1767,6 +1776,9 @@ def create_app(
                     if message["id"] in own_lines:
                         message["own"] = True
                 projection["vision"] = store.vision.screen(scene, player, told)
+                projection["map"] = journey_map.projection(
+                    scene, store.chapters.state(scene), [message["text"] for message in view["messages"]]
+                )
                 projection["rules"] = store.rules.projection(scene, player)
                 projection["rules"]["foe_art"] = foe_art(scene, projection["rules"]["foe"])
                 if player != "dm":
