@@ -150,8 +150,8 @@ def test_hallwyn_closes_in_two_ways_and_the_written_road_ends(tmp_path, choice):
     assert trace("hallwyn", "karanlik-gecit")["iz"] in " ".join(table.heard())
     table.say("Kılavuz Perrin'e burada ne aradığını soruyorum.")
     table.check(20)
-    assert table.heard()[-2].startswith(HALLWYN["turn"][:40])
-    assert table.heard()[-1] == HALLWYN["foe"]["enters"]
+    assert table.heard()[-3].startswith(HALLWYN["turn"][:40])  # ardından Cassim ve ona karşı çıkan Varra
+    assert table.heard()[-2:] == [HALLWYN["foe"]["enters"], HALLWYN["returns"]["*"]["stands"]]
     if choice in HALLWYN["foe"]["against"]:
         settle_rival(table, END[choice])
     table.say(END[choice])
@@ -358,8 +358,9 @@ def test_pity_for_the_birds_does_not_open_their_cage():
 # ------------------------------------------------------------------ DM'e giden metin
 
 
-def test_the_backup_model_still_fits_when_the_road_is_long_and_the_characters_are_full(tmp_path):
-    """Saltholm'un en dolu anı: iki uzun hikâye, silahlı rakip, geride kalan yol. Groq sınırı aşılırsa yedek susar."""
+@pytest.mark.parametrize("mercy", [False, True])
+def test_the_backup_model_still_fits_when_the_road_is_long_and_the_characters_are_full(tmp_path, mercy):
+    """Saltholm'un en dolu anı: iki uzun hikâye, silahlı rakip, geri dönen eski rakip, geride kalan yol. Groq sınırı aşılırsa yedek susar."""
     table = Table(tmp_path)
     long_words = "yorgun bir demirci " * 10
     keys = ("look", "personality", "ideal", "flaw", "origin", "joy", "unfinished", "together", "hands_off")
@@ -372,6 +373,8 @@ def test_the_backup_model_still_fits_when_the_road_is_long_and_the_characters_ar
             hook=long_words,
             traits=dict.fromkeys(keys, long_words),
         )
+    if mercy:
+        table.fight()
     close_first(tmp_path, table=table)
     table.go("Saltholm'a doğru yola çıkıyoruz.")
     solve(table)
@@ -405,6 +408,7 @@ def test_the_backup_model_still_fits_when_the_road_is_long_and_the_characters_ar
         assert sum(len(item["content"]) for item in sent) <= GROQ_PROMPT_CHARS
         rules, context = sent[0]["content"], json.loads(sent[1]["content"])
         assert "Varra Thane ne istiyor" in rules and BOOK["turn"].split("{adlar}")[0] in rules
+        assert ("## Geri dönen" in rules) is mercy
         assert "hands_off" in context["character_memory"]["current_character"]["traits"]
         assert {"worker_varra", "worker_wenna"} <= {person["id"] for person in context["entities"]}
 

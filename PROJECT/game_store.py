@@ -243,6 +243,14 @@ class GameStore:
     def _gone(self, db, scene, target_id) -> bool:
         return target_id in self._out(db, scene)
 
+    def heal_foe(self, db, scene, target_id):
+        """Bayıltılıp bırakılan rakip iyileşti: canı dövüşe girdiği hâline döner."""
+        scope = json.dumps(scene)
+        if target_id == self._primary_target(scene):
+            db.execute("UPDATE scenes SET hp=checkpoint_hp WHERE scope=?", (scope,))
+        else:
+            db.execute("UPDATE combat_targets SET hp=checkpoint_hp WHERE scope=? AND target_id=?", (scope, target_id))
+
     def _load_combat_target(self, db, scene, scene_row, target_id, audience=None):
         # A death recorded in a private scene must not zero the target for a viewer
         # who never saw that scene's outcome.

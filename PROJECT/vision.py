@@ -293,7 +293,10 @@ class Vision:
             if not own.get("off"):
                 met |= {p["id"] for p in _place(book, self._at(book, own, story), story)["people"] if _holds(p, story)}
         if book.get("small") and player in seats and self._today(state, player, story).get("off"):
-            everyone |= self._travellers(scene)  # tek başına çıkanın yanında yol arkadaşı da yoktur
+            back = self.store.chapters.returned(db, scene)
+            everyone |= self._travellers(scene) | (
+                {back["id"]} if back else set()
+            )  # tek başına çıkanın yanında yol arkadaşı da yoktur
         return frozenset(everyone - met)
 
     def strayed(self, db, scene, player) -> bool:
@@ -489,6 +492,7 @@ class Vision:
             state = self._today(self._state(db, scene), player, story)
             gone = self.store.captives.down(db, scene) | self.store._visible_deaths(db, scene)
             left = self.store.chapters.absent(db, scene, player) if book.get("small") else frozenset()
+            back = self.store.chapters.returned(db, scene) if book.get("small") else None
         at = self._at(book, state, story)
         place = _place(book, at, story)
         if state.get("off"):
@@ -508,7 +512,14 @@ class Vision:
         if book.get("small"):
             # Yol arkadaşları da yanındadır, ama resimde yerleri yoktur: ekranda adları yazmaz.
             came = self._travellers(scene) - left - gone
-            people += [{"id": e.id, "name": e.name} for e in scene_entities(scene, False) if e.id in came]
+            if back:
+                came |= {back["id"]} - left - gone
+            around = {e.id: e.name for e in (*scene_entities(scene, False), *possible_guests(scene)) if e.id in came}
+            spot = {key: back[key] for key in ("label", "x", "y")} if back else {}
+            people += [
+                {"id": npc, "name": name, **(spot if back and npc == back["id"] else {})}
+                for npc, name in around.items()
+            ]
         meeting = next((m for m in book["meet"] if m["id"] == state.get("meeting") and not story.ending), None)
         return book, story, state, at, place, people, meeting
 

@@ -678,6 +678,8 @@ def chapter_note(opening: str, chapter: dict) -> str:
         )
     if chapter.get("rival"):
         lines.append(f"## Silahlı olan\n\n{chapter['rival']}")
+    if chapter.get("back"):
+        lines.append(f"## Geri dönen\n\n{chapter['back']}")
     if chapter["hints"]:
         hints = "; ".join(chapter["hints"])
         lines.append(

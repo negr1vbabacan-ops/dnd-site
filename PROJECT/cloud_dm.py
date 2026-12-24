@@ -344,6 +344,15 @@ def _groq_messages(messages):
         context.pop("ic_ses_kapsami", None)
     if over() and "conversation_scope" in context:
         context["conversation_scope"] = SHORT_CONVERSATION
+    if over() and context.get("hayal_ekrani"):  # bulunulan yer ekran kaydında ve bölüm notunda da yazar
+        context.pop("yer_kapsami", None)
+        context.pop("bulunulan_yer", None)
+    if over() and (cards := (context.get("npc_context") or {}).get("profiles")):  # derdi ve sesi kalır
+        cards = {
+            npc: {key: text for key, text in card.items() if key not in ("past", "rhythm")}
+            for npc, card in cards.items()
+        }
+        context["npc_context"] = {**context["npc_context"], "profiles": cards}
     if over():
         raise ModelUnavailable("Prompt exceeds the Groq free limit")
     return built()

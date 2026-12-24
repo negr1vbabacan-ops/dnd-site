@@ -45,6 +45,12 @@ def trace(key: str, opening: str) -> dict:
     return ways.get("*", {}) | ways[opening]
 
 
+def guest_back(key: str, opening: str) -> dict | None:
+    """``key`` yerinde yeniden karşılaşılabilecek eski rakip (``returns``): canı bağışlandıysa gelir."""
+    ways = load_journey().get(key, {}).get("returns", {})
+    return ways.get("*") or ways.get(opening)
+
+
 def book_keys(opening: str) -> tuple[str, ...]:
     """Bu masanın gidebileceği bütün yerler, sırasıyla."""
     return (opening, *(key for key, book in load_journey().items() if opening in book["from"]))

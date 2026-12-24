@@ -1,5 +1,13 @@
 # Değişiklik kaydı
 
+## 2026-12-24 · Canı bağışlanan rakip geri döner
+
+- **Geri dönüş (`JOURNEY.json` `returns`, `chapters.returned`):** açılışta bayıltılıp serbest bırakılan rakip Saltholm'da, sözle vazgeçirilen ya da bayıltılan Varra Thane Hallwyn'de, ilk ipucundan sonra iyileşmiş olarak karşınıza çıkar. Öldürülen, dövüşülmeyen ya da elleri bağlı olan gelmez. Altı açılışın rakibinin kendi sahnesi var.
+- **Karşılığı:** oranın silahlı rakibi gelince masadan yana konuşur; o rakibi sözle vazgeçirme denemesi Advantage alır. Ona yeniden saldırılabilir; adı söylenmeyen saldırı ona gitmez.
+- DM onun kim olduğunu, canını kimin bağışladığını ve yeni derdini bilir; "geçen bölümde" özeti de anlatır. Şema değişmedi, eski kayıtlar olduğu gibi sürer.
+- Groq metni: altı açılış, iki yer, bağışlanan rakiple ve onsuz ölçüldü, hepsi sınıra sığıyor. En dolu anda kişi kartının geçmişi ile yer kaydı düşer.
+- Doğrulanmadı: gerçek DM modeli ve oyuncu.
+
 ## 2026-12-24 · Sağlamlaştırma: yedek DM, eski kayıtlar, ölçümün bulguları
 
 - **Yedek DM uzun yolda susuyordu:** Saltholm'da dolu iki karakter ve silahlı rakiple hamlelerin yaklaşık yarısı Groq sınırına (23.400 karakter) sığmıyordu; Gemini yoğunsa oyuncu yazılı yerel anlatıcıya düşerdi. `cloud_dm._groq_messages` artık önce aynı şeyi iki kez söyleyen kayıtları, o turda karşılığı olmayan kuralları ve burada olmayan kişilerin takma adlarını atar. Ölçüm: altı açılış, dört bölüm, 24 durağın hepsi sığıyor.

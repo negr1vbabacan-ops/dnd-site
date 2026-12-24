@@ -12,7 +12,17 @@ from combat_intent import fight_target
 from d20_odds import AttackOdds
 from interludes import FREE, without_opening
 from memory_store import EntityRef, MemoryRecord, matches, terms
-from npc_profiles import SHIFTS, detect_shift, is_extra, load_profiles, moods, on_the_road, resolve_shift, scene_cast
+from npc_profiles import (
+    SHIFTS,
+    come_back,
+    detect_shift,
+    is_extra,
+    load_profiles,
+    moods,
+    on_the_road,
+    resolve_shift,
+    scene_cast,
+)
 from openings import load_openings, opening_for
 from player_intent import (
     LOCALS,
@@ -306,6 +316,8 @@ def build_turn(
         if entity.id.startswith(("guard_", "companion_", "opponent_", "rescuer_", "worker_"))
         and entity.id not in fallen
     ]
+    if stage.back:  # söz ona değilse buranın kişileri önce gelir
+        people.sort(key=lambda entity: entity.id == stage.back["id"])
     addressed = [entity for entity in people if entity.id == intent.target_id and intent.kind == "npc_speech"]
     speakers = [entity.id for entity in addressed or people]
     name_terms = set().union(*(terms(" ".join((entity.name, *entity.aliases))) for entity in people))
@@ -348,6 +360,8 @@ def build_turn(
         cast, extras = scene_cast(addressed or people, tuple(focus), promoted)
         if stage.there:
             cast = {npc: on_the_road(card) if npc.startswith("companion_") else card for npc, card in cast.items()}
+            if stage.back and stage.back["id"] in cast:
+                cast[stage.back["id"]] = come_back(cast[stage.back["id"]], stage.back["goal"])
         extra_target = intent.target_id in present and is_extra(intent.target_id, promoted)
         if cast or extras:
             events = store.memory.relationship_context(scene, tuple(cast), player, audience)

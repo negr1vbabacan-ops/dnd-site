@@ -81,6 +81,7 @@ from player_intent import (
     VISITORS,
     Entity,
     combat_targets,
+    entity_mentions,
     possible_guests,
     recent_target,
     resolve,
@@ -2435,6 +2436,9 @@ def create_app(
         if rules.said(scene, player, message_id):
             return None, True
         entities = tuple(e for e in store.chapters.entities(scene, player=player) if e.state != ABSENT)
+        if back := store.chapters.stage(scene, player=player).back:
+            # Adı söylenmeyen saldırı, masadan yana duran eski rakibe gitmez.
+            entities = tuple(e for e in entities if e.id != back["id"] or entity_mentions(text, (e,)))
         heard = (text, *(command.alternatives if command.spoken else ()))
         intents = [resolve(option, entities).kind for option in heard]
         if mentions(text, campaign.canon.names):
@@ -2489,12 +2493,14 @@ def create_app(
         story, _ = store.adventure.snapshot(scene)
         if story is None or not store.combat_status(scene, player).get(foe):
             return None, False
+        stage = store.chapters.stage(scene, player=player)
         if store.rules.fight_running(scene) and not store.rules.fight_running(scene, player):
             return "Kalenin başka bir yerinde kılıçlar çekilmiş. Senin dövüşün o bitince başlayabilir.", False
         if (
             foe == now["foe"] == DEFAULT_TARGET
             and not now["retreated"]
-            and foe not in (store.chapters.stage(scene, player=player).captives or {})
+            and foe not in (stage.captives or {})
+            and not (stage.back and stage.back["id"] == foe)
         ):
             return None, False  # haydutla savaş bu sahnede bitti
         if attack and attack not in now["spells"]:

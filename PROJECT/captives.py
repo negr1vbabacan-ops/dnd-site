@@ -82,6 +82,7 @@ class Captives:
                 "tries": row["tries"],
                 "down": not row["awake"] and minute < row["since"] + OUT_MINUTES,
                 "scope": row["scope"],
+                "awake": bool(row["awake"]),
             }
             for row in db.execute("SELECT * FROM npc_captives WHERE world=? AND campaign=?", self._key(scene))
         }
@@ -108,6 +109,10 @@ class Captives:
             ON CONFLICT(world,campaign,npc) DO UPDATE SET since=excluded.since, awake=0""",
             (*self._key(scene), npc, json.dumps(scene), self.store.world.minute(scene, db)),
         )
+
+    def recovered(self, db, scene, npc):
+        """Yolda iyileşti: ayakta ve serbest. Kayıt kalır; ona yeniden saldırılabilir."""
+        self._set(db, scene, npc, awake=1, bound=0)
 
     def _set(self, db, scene, npc, **change):
         fields = ", ".join(f"{name}=?" for name in change)
