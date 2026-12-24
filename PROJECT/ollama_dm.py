@@ -326,7 +326,12 @@ def place_facts(scene, chapter=None) -> list[dict]:
     opening = opening_for(scene)
     here = {"ad": opening["title"], "bolge": opening["region"], "ozet": opening["summary"]}
     if chapter:
-        here = {**here, "ad": chapter["place"], "ozet": chapter["summary"]}
+        here = {
+            **here,
+            "ad": chapter["place"],
+            "ozet": chapter["summary"],
+            "bolge": chapter.get("region") or opening["region"],
+        }
     world_facts("")  # paketi yükler
     pack = _WORLD.get("pack")
     entries = (pack or {}).get("entries", ())
@@ -631,6 +636,12 @@ def chapter_note(opening: str, chapter: dict) -> str:
         f"anlatırsa bilir. {record['title']} geride kaldı: orayı, oranın eşyasını ve orada kalan kişileri buradaymış "
         "gibi anlatma.",
     ]
+    if chapter.get("past"):
+        lines.append(
+            "## Geride kalan yol\n\n"
+            + "\n".join(f"- {left['place']}: {left['ending']}" for left in chapter["past"])
+            + "\nBuradakiler bunu bilmez; oyuncular anlatırsa ya da izi buraya vardıysa konu olur."
+        )
     if chapter["found"] or chapter["turn"]:
         lines.append("## Masanın öğrendiği\n\n" + "\n".join(f"- {part}" for part in chapter["found"]))
     if chapter["ending"]:

@@ -454,6 +454,26 @@ class RulesRoom:
                 (json.dumps(pc), scene.world_id, scene.campaign_id, actor),
             )
 
+    def rest_on_the_road(self, db, scene):
+        """Günler süren yolda herkes uyur: kayıtlı ve sağ karakterler Long Rest almış sayılır."""
+        for row in db.execute(
+            "SELECT player, data FROM rules_characters WHERE world=? AND campaign=?",
+            (scene.world_id, scene.campaign_id),
+        ).fetchall():
+            pc = json.loads(row["data"])
+            if pc["dead"] or row["player"] not in SHEETS:
+                continue
+            rested(pc, pc.get("build", SHEETS[row["player"]]))
+            db.execute(
+                "UPDATE rules_characters SET data=? WHERE world=? AND campaign=? AND player=?",
+                (json.dumps(pc), scene.world_id, scene.campaign_id, row["player"]),
+            )
+
+    def travellers(self, db, scene) -> list[str]:
+        """Yola çıkan sağ karakterlerin oyuncunun verdiği adları; hazır kâğıdın adı yoktur."""
+        party = self._party(db, scene)
+        return [pc["build"]["name"] for pc in party.values() if not pc["dead"] and pc.get("build", {}).get("name")]
+
     def condition(self, scene, actor):
         """``"dead"``, ``"down"`` (0 HP) ya da ayaktaysa None."""
         with self.store._transaction() as db:

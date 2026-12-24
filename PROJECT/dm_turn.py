@@ -6,7 +6,7 @@ from time import perf_counter
 
 from adventure import StoryState
 from backstory import due
-from chapter_book import load_chapters
+from chapter_book import all_books
 from chapters import Stage
 from combat_intent import fight_target
 from d20_odds import AttackOdds
@@ -531,7 +531,7 @@ VISITOR_FIGHTS = {
 }
 
 
-LOCAL_FIGHTS = {person["id"]: person["fight"] for book in load_chapters().values() for person in book["people"]}
+LOCAL_FIGHTS = {person["id"]: person["fight"] for book in all_books().values() for person in book["people"]}
 
 
 def fight_opening(scene, foe: str) -> str:

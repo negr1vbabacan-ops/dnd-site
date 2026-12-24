@@ -1,0 +1,357 @@
+{
+ "saltholm": {
+  "title": "Erken Gelen Kâğıt",
+  "place": "Saltholm tartı evi",
+  "region": "Veradan",
+  "summary": "Saltholm tuz ocağının girişi: basamak basamak oyulmuş beyaz bir çukur, vinçler, tahta köprüler ve borçluların tuzunun tartıldığı küçük kulübe. Kulübenin önünde adlarla dolu kara bir tahta durur. Tartılan tuz borçtan düşülür; öyle söylenir.",
+  "to": "saltholm|tuz(?:a|la)|tarti|oca[kg]",
+  "travel": 4320,
+  "arrival": "Yol üç gün sürüyor. Geceleri uyuyacak yer, yaraları saracak zaman bulunuyor; son sabah yağmur kesiliyor ve dudakta tuz tadı kalıyor. Saltholm, kazıla kazıla basamak olmuş beyaz bir çukur. Vinçler sepet indirip kaldırıyor, insanlar tahta köprülerde tek sıra yürüyor. Tartı kulübesinin önünde kara bir tahta var: üstü adla dolu, altı da adla dolu. Tartıcı Wenna Tull bir sepeti kefeye oturtup ibreye bakıyor, sonra tuzu getirene bakmamaya çalışıyor. “Düşmedi,” diyor. Kimse itiraz etmiyor; belli ki bu sözü dün de duymuşlar. Kulübenin eşiğinde Kâhya Kelm Borric yeni gelenleri parmağıyla sayıyor. Sıra size gelince parmağı havada kalıyor. “Siz,” diyor, “yarın bekleniyordunuz.”",
+  "problem": "Saltholm'da kimsenin borcu azalmıyor; tahtaya her gün, buraya hiç gelmemiş insanların adı ekleniyor.",
+  "idle": "Bir sepet iniyor, ibre kıpırdıyor, kimsenin borcu düşmüyor. Kelm'in parmağı tahtanın en altındaki boş satırda duruyor.",
+  "word": {
+   "by": "worker_wenna",
+   "text": "“Haberiniz sizden önce geldi,” diyor Wenna Tull, sesini alçaltmadan. “Biri orada söz vermiş, sonra arkasını dönüp yürümüş.” İbreyi parmağıyla durduruyor. “Buradakilerin çoğu, tutulmamış bir sözün ardından geldi.”"
+  },
+  "clues": [
+   {
+    "key": "tahta",
+    "stems": "tahta(?:ya|yi|nin|da|daki\\w*)?|adlar\\w*|liste\\w*|yazi\\w*",
+    "skill": null,
+    "hint": "kulübenin önündeki kara tahta",
+    "text": "Tahtadaki adların çoğu Saltholm'u hiç görmemiş insanların. {iz} Her adın yanında bir borç, borcun yanında bir gün yazılı."
+   },
+   {
+    "key": "terazi",
+    "stems": "terazi\\w*|kefe\\w*|ibre\\w*|agirli[kg]\\w*|kursun\\w*|sepet\\w*",
+    "skill": "investigation",
+    "hint": "kefenin altında ışığı yutan koyu leke",
+    "text": "Kefenin altına parmak kalınlığında kurşun dökülmüş; buradan geçen her sepet olduğundan hafif görünüyor. Kurşunun bir kenarı parlak. Biri onu azar azar kazıyor."
+   },
+   {
+    "key": "wenna",
+    "stems": "wenna\\w*|tull\\w*|tartici\\w*",
+    "skill": "persuasion",
+    "hint": "tartıcının tırnaklarındaki kurşun karası",
+    "text": "Kurşunu Wenna dökmemiş, o kazıyor. Her gece bir tırnak ucu alıyor ki sabah birinin sepeti tam çeksin. Kime denk geleceğini kendi de bilmiyor. “Bir kişi yeter,” diyor. “Biri yürüyüp çıkarsa ötekiler kapının açıldığını hatırlar.”"
+   }
+  ],
+  "turn": "Kelm Borric kulübenin döşemesinden bir kapak kaldırıyor. Altındaki sandık borç kâğıdıyla dolu. “Ben uydurmuyorum,” diyor. “Geliyorlar, yazıyorum.” En üstteki kâğıtta bir felaket yazılı, altında bir gün. Gün, felaketten önce. Ötekiler de öyle: yanmadan yazılmış yük, kırılmadan yazılmış cam, ölmeden yazılmış ölü. Sandığın dibinde mürekkebi çoktan kurumuş bir kâğıt daha var. Üstünde {adlar} yazıyor. Borcun yeri boş, günü yarın. Kelm sandığı iki eliyle tutuyor. “Bunlar yanarsa sabaha burada kimse kalmaz,” diyor. “Ama kimin yazdığını da bir daha kimse bilemez.”",
+  "choices": [
+   {
+    "id": "yak",
+    "stems": "(?:kagi(?:t|d)\\w*|sandi[gk]\\w*|borc\\w*|hepsini|bunlari|onlari)(?: \\w+){0,4} (?:yak|yirt|atese|parcala|yok ed)\\w*",
+    "text": "Kâğıt tuz kokarak yanıyor; alev önce yeşil, sonra sıradan. Haber köprülerden bağırılmadan geçiyor. Bir kazma yere bırakılıyor, sonra bir tane daha. Gece yarısı vinçler duruyor ve insanlar, kimse onlara yol göstermeden, yola çıkıyor. Wenna tahtayı silmiyor; söküp sırtına alıyor. “Kapı lazım olur,” diyor. Sizin kâğıdınız da yandı. Külden yalnız mührün balmumu çıkıyor, üstünde Aurelion'un tacı. Yarına ise birkaç saat var."
+   },
+   {
+    "id": "gotur",
+    "stems": "(?:kagi(?:t|d)\\w*|sandi[gk]\\w*|borc\\w*|hepsini|bunlari|onlari)(?: \\w+){0,4} (?:al(?:iyo|ip|ali|iri|aca)|gotur|sakla|tasi|kanit|delil|goster|yanimiz)\\w*",
+    "text": "Sandık arabaya yükleniyor. Köprülerde kimse konuşmuyor; sepetler inip kalkmayı sürdürüyor. Wenna kurşunun son parçasını söküp avucunuza bırakıyor. “Geri gelirseniz,” diyor, “kapıya çakarım.” Kâğıtların hepsinde aynı mühür var: Aurelion'un tacı. Kelm sizin kâğıdınızı ayrıca uzatıyor, köşesinden tutarak. “Bunu ben koymadım,” diyor. “Dün sandıkta yoktu.” Yarına birkaç saat var."
+   }
+  ],
+  "scene": {
+   "id": "tarti",
+   "art": "saltholm",
+   "air": "dust",
+   "sky": "gündüz, alçak ve kurşuni bulut, yerde tuz ve eski kar",
+   "focus": 22,
+   "stems": "kulube\\w*|tarti ev\\w*|iceri\\w*",
+   "arrive": "Kulübenin önüne dönünce ibrenin tıkırtısı karşılıyor. Sıra ilerlemiş, sepetler aynı.",
+   "again": "Yeniden vinç gıcırtısı, yeniden o beyazlık. Kara tahtaya bir ad daha eklenmiş.",
+   "sight": [
+    "Çukur aşağı doğru genişliyor; her basamağında insanlar, kazma sesleri, sepetler. Yakında alçak bir kulübe, kapısında yanan bir fener, eşiğinde kemerine tebeşir asmış iri bir adam. Az ötede kısa saçlı bir kadın kefeye eğilmiş, ibrenin durmasını bekliyor. Köprülerden geçenler ikisine de bakmıyor."
+   ],
+   "hears": [
+    {
+     "text": "yük altında gıcırdayan vinç",
+     "x": 74,
+     "y": 18
+    },
+    {
+     "text": "tuza inen kazmalar",
+     "x": 82,
+     "y": 72
+    },
+    {
+     "text": "tahtaya değen tebeşir",
+     "x": 25,
+     "y": 66
+    }
+   ],
+   "people": [
+    {
+     "id": "worker_kelm",
+     "label": "Kemerinde tebeşir asılı iri bir adam",
+     "x": 17,
+     "y": 66
+    },
+    {
+     "id": "worker_wenna",
+     "label": "Kefeye eğilmiş kısa saçlı bir kadın",
+     "x": 35,
+     "y": 70
+    }
+   ],
+   "fires": [
+    [
+     29.5,
+     76,
+     5
+    ],
+    [
+     26.4,
+     60,
+     3
+    ]
+   ],
+   "things": [
+    {
+     "stems": "insanlar\\w*|isci\\w*|borclu\\w*|yuzler\\w*",
+     "text": "Yüzleri tuzdan ağarmış, yaşları belli değil. Biri durup size bakıyor, dudağını oynatarak sayı sayıyor, sonra kaldığı yerden yürüyor."
+    },
+    {
+     "stems": "ates\\w*|mangal\\w*",
+     "text": "Mangalın başında ısınan yok. Yine de biri küllerini düzenli aralıklarla karıştırmış."
+    },
+    {
+     "stems": "fici\\w*|varil\\w*",
+     "text": "Fıçılar ağzına kadar tuz. Kapaklarındaki damga birkaç kez kazınıp yeniden vurulmuş."
+    }
+   ],
+   "details": [
+    {
+     "id": "zincir",
+     "label": "kilidi olmayan zincir",
+     "x": 15,
+     "y": 88,
+     "stems": "zincir\\w*",
+     "tell": "kilid\\w*|kilit\\w*|kimseyi bagla\\w*",
+     "know": "Kapının dibindeki zincirin kilidi yok; yıllardır kimseyi bağlamamış. Burada insanları tutan demir değil.",
+     "hint": "Kapının dibindeki zincir fazla paslı, fazla rahat duruyor."
+    },
+    {
+     "id": "vinc",
+     "label": "dolu inen sepet",
+     "x": 70.5,
+     "y": 52,
+     "stems": "vinc\\w*|makara\\w*|cukur\\w*",
+     "tell": "dolu in\\w*|geri in\\w*|ayni tuz\\w*",
+     "know": "Büyük vincin sepeti çukura dolu iniyor. Tartılan tuzun bir kısmı geri dönüyor; aynı tuz iki kez kazılıyor.",
+     "hint": "Büyük vincin halatı inerken de gergin."
+    },
+    {
+     "id": "kopru",
+     "label": "köprüde bırakılan boşluk",
+     "x": 51,
+     "y": 62,
+     "stems": "kopru\\w*|korkulu[kg]\\w*",
+     "tell": "bos bira\\w*|ucuncu\\w*",
+     "know": "Köprüden geçenler üçüncü korkuluğun yanında bir adımlık yeri boş bırakıyor. Biri orada durmuş olmalı, uzun zaman önce.",
+     "hint": "Köprüdeki sıra hep aynı noktada hafifçe bükülüyor."
+    },
+    {
+     "id": "direk",
+     "label": "çizikli ip direği",
+     "x": 74,
+     "y": 90,
+     "stems": "dire[kg]\\w*|halat\\w*|ip(?:i|e|in|ler\\w*)?",
+     "tell": "cocu[kg]\\w*|boy\\w*",
+     "know": "Yol kenarındaki direkte bir çocuğun boyu çizilmiş: her yıl bir çizgi. Son çizgi bir yetişkinin omzuna geliyor.",
+     "hint": "Yol kenarındaki direklerden birinin yüzü çizik çizik."
+    },
+    {
+     "id": "su",
+     "label": "kızıl su",
+     "x": 53,
+     "y": 73,
+     "stems": "su(?:ya|yu|yun|da)?|golet\\w*|kizil\\w*|kirmizi\\w*",
+     "tell": "demir\\w*|pas\\w*|kan degil",
+     "know": "Çukurun dibindeki kızıllık kan değil, eski demir pası. Tuzun altında bir zamanlar başka bir şey çıkarılmış.",
+     "hint": "Çukurun dibinde beyaz olması gereken su beyaz değil."
+    }
+   ],
+   "off": {
+    "go": [
+     "Kazma sesleri arkada kalıyor. Tuz her adımda buz gibi çatırdıyor ama soğuk değil.",
+     "Basamağın kenarı ufalanıyor; aşağıdaki insanlar karınca kadar. Rüzgâr yalnız tuz getiriyor.",
+     "Fenerin ışığı görünmez oluyor. Beyazlıkta kendi ayak izin birkaç adım sonra belirsizleşiyor."
+    ],
+    "stay": [
+     "Bir süre hiçbir şey olmuyor. Sonra bir sepet boş bir sesle duvara çarpıyor.",
+     "Göz beyaza alışıyor: kırık bir kazma sapı, tek bir eldiven, tuz bağlamış bir ip.",
+     "Rüzgâr dönüyor; bir an uzaktan bir şarkı geliyor, kimse sonunu getirmiyor."
+    ]
+   },
+   "after": {
+    "yak": {
+     "people": [
+      {
+       "id": "worker_kelm",
+       "x": 17,
+       "y": 66
+      },
+      {
+       "id": "worker_wenna",
+       "x": 35,
+       "y": 70
+      }
+     ],
+     "again": "Vinçler duruyor. Çukurun içinde ilk kez rüzgârdan başka ses yok.",
+     "sight": [
+      "Köprüler boş. Yola dizilmiş yüzlerce ayak izi, hepsi dışarı doğru. Mangalın içinde kâğıt külü hâlâ kıvrılıyor. Wenna sırtında kara tahtayla yolun başında bekliyor, birini tanımaya çalışır gibi. Kelm eşikte oturuyor; elindeki tebeşirle yazacak yer bulamıyor."
+     ],
+     "hears": [
+      {
+       "text": "uzaklaşan bir kalabalık",
+       "x": 66,
+       "y": 60
+      }
+     ]
+    },
+    "gotur": {
+     "people": [
+      {
+       "id": "worker_kelm",
+       "x": 17,
+       "y": 66
+      },
+      {
+       "id": "worker_wenna",
+       "x": 35,
+       "y": 70
+      }
+     ],
+     "again": "Vinçler çalışıyor. Kulübenin döşemesinde bir sandıklık boşluk var.",
+     "sight": [
+      "Sepetler inip kalkıyor, sıra ilerliyor. Kefenin altı temiz: ibre bu kez olması gereken yerde duruyor. Wenna her tartıda başını kaldırıp yüze bakıyor. Kelm tahtanın önünde; yeni gelen adı yazmak için tebeşiri kaldırıyor, sonra indiriyor."
+     ],
+     "hears": [
+      {
+       "text": "ibrenin durma sesi",
+       "x": 34,
+       "y": 62
+      }
+     ]
+    }
+   }
+  },
+  "people": [
+   {
+    "id": "worker_wenna",
+    "name": "Wenna Tull",
+    "aliases": [
+     "Wenna",
+     "Tull",
+     "tartıcı"
+    ],
+    "object": "Wenna Tull'u",
+    "location": "terazinin başı",
+    "state": "kefeye eğilmiş, ibreyi izliyor",
+    "fight": "Wenna Tull bir kefe ağırlığını iki eliyle kavrıyor. Savaş başladı.",
+    "card": {
+     "tier": "tanidik",
+     "gender": "female",
+     "voice_preset": "human",
+     "voice_provider": "gemini",
+     "delivery": {
+      "rate": 3,
+      "pitch": -2,
+      "direction": "dry"
+     },
+     "look": "kısa saçlı, omuzları geniş, tırnakları kurşun karası bir kadın",
+     "goal": "Her sabah en az bir sepetin doğru tartılmasını sağlamak.",
+     "past": "Babasının borcuyla on iki yaşında geldi; borç bitti, gidecek yer aramadı. Teraziyi o günden beri o tutuyor.",
+     "tension": "Az şey yapıyor diye utanır, daha fazlasını yaparsa o azı da kaybetmekten korkar.",
+     "voice": "Kuru ve şakacı; en kötü haberi hava durumu gibi söyler.",
+     "rhythm": "Kısa cümle, bekleme, sonra asıl söz.",
+     "habit": "Konuştuğu herkesin ağırlığını gözüyle tahmin edip söyler, çoğu kez tutturur.",
+     "worry": "Kazıdığı kurşunu ekmek hamuruna saklıyor; biri o ekmeği yerse diye uyuyamıyor.",
+     "cover": "Terazi eskidir, nazlanır.",
+     "tell": "tırnaklarını önlüğünün altına saklar",
+     "knows": [
+      "terazi, sepetler ve kimin ne kadar tuz getirdiği",
+      "Kelm'in kâğıtları nerede sakladığı",
+      "kâğıtları kimin gönderdiğini bilmez"
+     ],
+     "misbelief": "Tuzun yalanı kuruttuğuna, burada söylenen yalanın dudakta çatladığına inanır.",
+     "warm": "Ağırlığını eksik söyler, ‘yol zayıflatmış’ der ve ekmeğinden böler.",
+     "cold": "İbreye bakar, yalnız sayı söyler."
+    }
+   },
+   {
+    "id": "worker_kelm",
+    "name": "Kelm Borric",
+    "aliases": [
+     "Kelm",
+     "Borric",
+     "kâhya"
+    ],
+    "object": "Kelm Borric'i",
+    "location": "tartı kulübesinin eşiği",
+    "state": "gelenleri parmağıyla sayıyor",
+    "fight": "Kelm Borric kulübenin kapısını sırtıyla kapatıyor. Savaş başladı.",
+    "card": {
+     "tier": "tanidik",
+     "gender": "male",
+     "voice_preset": "human",
+     "voice_provider": "gemini",
+     "delivery": {
+      "rate": -4,
+      "pitch": -6,
+      "direction": "calm"
+     },
+     "look": "iri yapılı, sakalında tuz taneleri olan, parmak uçları tebeşirli bir kâhya",
+     "goal": "Tahtadaki sayıyla kapıdaki sayıyı her akşam denk getirmek.",
+     "past": "Eskiden köy köy gezip kayıp insan arardı. Bulduklarını buraya getirince ona bir iş verdiler, sormadı.",
+     "tension": "Adları önceden bilen bir kâğıttan ürker ama kâğıt olmasa ne işe yaradığını bilmez.",
+     "voice": "Yumuşak ve törensel; insanları misafir gibi karşılar.",
+     "rhythm": "Ağır, eksiksiz cümleler; ad söylerken durur.",
+     "habit": "Herkese adıyla seslenir, daha kendini tanıtmadan.",
+     "worry": "Geçen ay sandıkta kendi adını buldu, günü silikti. Kimseye söylemedi.",
+     "cover": "Kâğıt ne diyorsa o. Ben kapıya bakarım.",
+     "tell": "döşemedeki kapağın üstüne ayağını koyar",
+     "knows": [
+      "tahtadaki adlar, kapı ve borçluların düzeni",
+      "kâğıtların geceleri sandıkta kendiliğinden çoğaldığı",
+      "kâğıtları kimin yazdığını bilmez"
+     ],
+     "misbelief": "Bir adı tahtadan silerse o insanın yolda öleceğine inanır.",
+     "warm": "Tebeşiri kemerine asar, içeri buyur eder, çay koyar.",
+     "cold": "Adını tahtadaki gibi, borcuyla birlikte söyler."
+    }
+   }
+  ],
+  "from": {
+   "karanlik-gecit": {
+    "iz": "Korvath kapısından hiç geçmemiş yolcular burada geçiş ücreti borçlusu.",
+    "can": "Hanno'nun bıraktığı defterin son yaprağında, kapıda bekletilenlerin adları bir de borç diye yazılmış. Alıcının yeri tek sözcük: Saltholm.",
+    "hanno": "Yırttığı yaprakta kızının borcunun satıldığı yer de yazıyor: Saltholm, tartı evi."
+   },
+   "buz-iskelesi": {
+    "iz": "Hrafnvik'in ambarından eksilen her çuval, o gece salonda uyuyan birinin borcu olmuş.",
+    "salon": "Anahtarın deri kılıfı ateşte yanmıyor; içinden bir borç kâğıdı çıkıyor. Eksik tahılın borcu çoktan satılmış, alıcının yeri güneyde: Saltholm.",
+    "grimar": "Kızakta, çuvalların arasında bir kâğıt var: gelmeyen yarı, salondakilere borç yazılıp satılmış. Alıcının yeri güneyde: Saltholm."
+   },
+   "kok-kapisi": {
+    "iz": "Pınar başındaki hastaların her biri, içtiği ilacın borçlusu.",
+    "kok": "Kaldırdığı testinin altında katlı bir kâğıt kalıyor: ilacın parası her hastaya borç yazılmış, borç da satılmış. Ödeneceği yer Saltholm.",
+    "ilac": "Aynı sabah her kapının altında birer kâğıt bulunuyor: iyileşen herkes ilacın borçlusu. Ödeneceği yer Saltholm; kâğıdı getireni gören yok."
+   },
+   "kirik-mercek": {
+    "iz": "Kırılan merceğin bedeli, o gece merdivende duran herkese bölünmüş.",
+    "oku": "Bıraktığı mührün altından bir kâğıt çıkıyor: merceğin bedeli, o gece merdivende duran herkese borç yazılmış. Ödeneceği yer Saltholm.",
+    "theano": "Sabah, merdivende duran herkesin kapısında aynı kâğıt var: merceğin bedelinden payına düşen. Ödeneceği yer Saltholm."
+   },
+   "yanan-rihtim": {
+    "iz": "Marhaal rıhtımında yanan yükün zararı, kuş çarşısındaki tezgâhlara tek tek yazılmış.",
+    "sal": "Boşalan sandığın dibinde katlı bir kâğıt kalıyor: yanan yükün zararı çarşıya borç yazılmış ve satılmış. Ödeneceği yer Saltholm.",
+    "konsey": "Aynı defterde bir satır daha var: yanan yükün zararı çarşıya borç yazılmış, borç da satılmış. Ödeneceği yer Saltholm."
+   },
+   "kul-firtinasi": {
+    "iz": "Kervanda içilen her tas su burada borç; geçen yıl ölü yazılanların payı da duruyor.",
+    "al": "Battaniyesinin arasından buruşuk bir kâğıt düşüyor: geçen yıl içtiği su borç yazılmış, borç da satılmış. Ödeneceği yer Saltholm.",
+    "birak": "Defterin arasından bir kâğıt kayıyor: ölü yazılanların içtiği su borç diye satılmış. Ödeneceği yer Saltholm."
+   }
+  }
+ }
+}

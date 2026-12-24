@@ -8,7 +8,7 @@ import combat_prose
 import eval_adapter
 import pytest
 import recap
-from chapter_book import load_chapters
+from chapter_book import load_chapters, load_journey
 from chapters import ENOUGH
 from combat_intent import wants_blood
 from dm_turn import Decision, build_turn, local_adventure_dm, local_moves
@@ -422,6 +422,7 @@ def test_each_corner_goes_on_in_its_own_way(key, choice, tmp_path):
     assert table.heard()[-1] == book["turn"]
     table.say(choices[choice])
     ending = next(item for item in book["choices"] if item["id"] == choice)["text"]
+    ending += " " + load_journey()["saltholm"]["from"][key][choice]  # sonraki yere götüren iz
     assert table.heard()[-1] == ending and table.view()["adventure"]["message"] == ending
     fact = table.store.memory.retrieve(table.scene, book["title"], viewers=("onur",), budget=4000)
     assert any(ending[:80] in record.content for record in fact)

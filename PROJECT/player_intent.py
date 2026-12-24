@@ -4,7 +4,7 @@ import hashlib
 import re
 from dataclasses import dataclass
 
-from chapter_book import load_chapters
+from chapter_book import all_books, book_keys
 from openings import DEFAULT_OPENING, ENEMY_ID, load_openings, opening_for, opening_id
 from reflex import words
 from turkish_speech import (
@@ -71,25 +71,25 @@ VISITOR_STATS = {
 }
 
 
-#: Bölümün geçtiği yerin insanları, açılış başına. Masa oraya varınca sahneye girerler (``chapters.py``).
+#: Bölümün geçtiği yerin insanları, yer başına. Masa oraya varınca sahneye girerler (``chapters.py``).
 LOCALS = {
     opening: tuple(
         Entity(person["id"], person["name"], tuple(person["aliases"]), person["location"], person["state"])
         for person in book["people"]
     )
-    for opening, book in load_chapters().items()
+    for opening, book in all_books().items()
 }
 #: (HP, AC); yöre insanı dövüşçü değildir.
 LOCAL_STATS = (7, 10)
 #: Belirtme hâli ve dövüş açılışı cümlesi: yolcularınki kodda, yöre insanlarınınki bölüm dosyasında.
 GUEST_OBJECTS = VISITOR_OBJECTS | {
-    person["id"]: person["object"] for book in load_chapters().values() for person in book["people"]
+    person["id"]: person["object"] for book in all_books().values() for person in book["people"]
 }
 
 
 def possible_guests(scene) -> tuple[Entity, ...]:
     """Bu masanın hikâyesinde adı geçebilecek konuklar: sözün kime ait olduğunu çözmek için, sahnede olmasalar da."""
-    return VISITORS + LOCALS.get(opening_id(scene), ())
+    return VISITORS + tuple(person for key in book_keys(opening_id(scene)) for person in LOCALS.get(key, ()))
 
 
 def visitor_for(scene) -> Entity | None:

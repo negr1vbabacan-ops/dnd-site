@@ -27,10 +27,10 @@ from functools import lru_cache
 from pathlib import Path
 from types import SimpleNamespace
 
-from chapter_book import book_for, nook_for
+from chapter_book import book_keys, nook_for
 from elsewhere import picture
 from openings import opening_for, opening_id
-from player_intent import LOCALS, entity_mentions, resolve, scene_entities
+from player_intent import entity_mentions, possible_guests, resolve, scene_entities
 from reflex import words
 from turkish_speech import MINE
 from turn_notes import LOOKS_AROUND
@@ -266,7 +266,7 @@ class Vision:
             return None, None
         whole = self.store.chapters._load(db, scene)
         if whole.get("there"):
-            book = nook_for(opening_id(scene))
+            book = nook_for(self.store.chapters.key(scene, whole))
             return (book, SimpleNamespace(ending="", pressure=0, choice=whole.get("choice"))) if book else (None, None)
         book = vision_of(scene)
         story = self._story(db, scene) if book else None
@@ -475,9 +475,7 @@ class Vision:
             self.store.chapters._save(db, scene, whole)
 
     def _people(self, place, story, scene) -> list[dict]:
-        names = {
-            entity.id: entity.name for entity in (*scene_entities(scene, False), *LOCALS.get(opening_id(scene), ()))
-        }
+        names = {entity.id: entity.name for entity in (*scene_entities(scene, False), *possible_guests(scene))}
         return [{**p, "name": p.get("name") or names[p["id"]]} for p in place["people"] if _holds(p, story)]
 
     # --- ekran ve DM ---------------------------------------------------------------------------
@@ -579,7 +577,7 @@ class Vision:
                 "yer": None,
                 "place_id": None,
                 "kendi_yolu": state["off"],
-                "hava": "gece" if book.get("small") else "gece ve yağmur",
+                "hava": place.get("sky", "gece") if book.get("small") else "gece ve yağmur",
                 "ayrildigi_yer": book["places"][at]["name"],
                 "buradaki_kisiler": [],
                 "people_ids": [],
@@ -667,7 +665,9 @@ class Vision:
                     line = book["elsewhere"][step]  # aşağıdaki adamı görmeyen, onun hâlini okumaz
                 # Nöbetçi yukarıda, kapı açıksa merdiven zar istemez; değilse macera kuralı riski geri koyar.
                 return tell(line, (step, "safe" if step == "extract" else risk, False))
-        onward = book_for(scene) if story.ending else None
+        whole = self.store.chapters.state(scene)
+        done = whole.get("choice") if whole.get("there") else story.ending
+        onward = self.store.chapters.onward(scene, whole) if done else None
         if onward and self.store.chapters.sets_out(onward, phrase, spoken):
             return False  # kale geride kalıyor: yolu sonraki bölüm açar
         if firm and MOVE.search(phrase):
@@ -1024,12 +1024,12 @@ class Vision:
 
 
 def _has_screen(scene) -> bool:
-    return bool(vision_of(scene) or nook_for(opening_id(scene)))
+    return bool(vision_of(scene) or any(map(nook_for, book_keys(opening_id(scene)))))
 
 
 def _details(scene, at) -> list[dict]:
     """Yerin ayrıntıları; ``at`` kalenin bir köşesi ya da bölümün küçük yeridir."""
-    books = (vision_of(scene), nook_for(opening_id(scene)))
+    books = (vision_of(scene), *map(nook_for, book_keys(opening_id(scene))))
     return next(book["places"][at]["details"] for book in books if book and at in book["places"])
 
 
@@ -1083,7 +1083,7 @@ def reply(turn) -> str | None:
     if not seen or turn.combat or turn.intent.attack:
         return None
     small = turn.stage.there
-    book = nook_for(opening_id(turn.scene)) if small else vision_of(turn.scene)
+    book = nook_for(turn.stage.book) if small else vision_of(turn.scene)
     phrase, target = words(turn.action), turn.intent.target_id
     if seen.get("kendi_yolu"):
         lines = book["off"]["go" if turn.action.strip().startswith(seen["kendi_yolu"][:40]) else "stay"]

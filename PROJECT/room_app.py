@@ -35,7 +35,7 @@ import srd_reference
 import web_assets
 import worlds
 from bargain import true_prices
-from chapter_book import load_chapters
+from chapter_book import all_books
 from chapters import ABSENT
 from combat_intent import attack_kind, combat_order, fight_target, heard_once, wants_blood
 from dm_queue import DMQueue
@@ -204,7 +204,7 @@ SCENE_ART_FILES = (
         for book in load_visions().values()
         for item in (*book["places"].values(), *book["meet"])
     ),
-    *(f"scene-{book['scene']['art']}.jpg" for book in load_chapters().values() if "scene" in book),
+    *(f"scene-{book['scene']['art']}.jpg" for book in all_books().values() if "scene" in book),
     *(f"scene-{art}.jpg" for art in elsewhere.ARTS),
     *(
         f"scene-{opening['art']}.jpg"
