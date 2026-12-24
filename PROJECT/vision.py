@@ -454,10 +454,14 @@ class Vision:
 
     def retire(self, scene, seat, alias, *, erase=False):
         """Koltuk boşaldı: yeni oturan, öncekinin yalnız gördüklerini okumaz; kendisi kapıdan girer."""
-        if not _has_screen(scene):
-            return
         with self.store._transaction(write=True) as db:
             whole = self.store.chapters._load(db, scene)
+            self.store.interludes.retire(whole, seat, alias, erase=erase)
+            if not _has_screen(scene):
+                if whole:
+                    self.store.deeds.retire(whole, seat, alias, erase=erase)
+                    self.store.chapters._save(db, scene, whole)
+                return
             whole["heard"] = {
                 key: sorted({alias if name == seat else name for name in seats})
                 for key, seats in whole.get("heard", {}).items()

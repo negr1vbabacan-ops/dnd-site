@@ -23,10 +23,10 @@ VOW = "Sana söz veriyorum, seni buradan çıkaracağım."
 
 
 class Party:
-    def __init__(self, path, size=4, dice=(), decide=local_adventure_dm):
+    def __init__(self, path, size=4, dice=(), decide=local_adventure_dm, session="varnesk"):
         self.dice, self.asked = list(dice), []
         self.store = GameStore(path / "game.sqlite", lambda: self.dice.pop(0) if self.dice else 20)
-        self.scene = Scene("vaelthar", "masa-parti", "varnesk", "alley")
+        self.scene = Scene("vaelthar", "masa-parti", session, "alley")
         self.names, self.count = SEATS[:size], 0
 
         def remember(turn):

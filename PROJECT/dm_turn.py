@@ -9,6 +9,7 @@ from chapter_book import load_chapters
 from chapters import Stage
 from combat_intent import fight_target
 from d20_odds import AttackOdds
+from interludes import without_opening
 from memory_store import EntityRef, MemoryRecord, matches, terms
 from npc_profiles import SHIFTS, detect_shift, is_extra, load_profiles, moods, resolve_shift, scene_cast
 from openings import load_openings, opening_for
@@ -113,6 +114,10 @@ class TurnContext:
     vision: dict | None = None
     #: Yanındaki kişilerle arasındaki sözler, borçlar ve zararlar (deeds.Deeds.context).
     deeds: dict | None = None
+    #: DM'in bu hamlede araya girip attığı zar (interludes.Interludes); sonucu sunucu belirledi.
+    interlude: dict | None = None
+    #: Daha önce araya giren zarların bu oyuncunun yanında yaşanan sonuçları.
+    interludes: tuple[dict, ...] = ()
 
     def entities(self, *, similar_name_fixture=False):
         entities = scene_entities(
@@ -314,7 +319,7 @@ def build_turn(
     )
     memory_lookup_ms = (perf_counter() - started) * 1000
     dialogue = tuple(
-        (entry["author"], entry["text"])
+        (entry["author"], without_opening(entry["text"]) if entry["author"] == "dm" else entry["text"])
         for entry in history
         if entry["id"] != current_message_id
         and entry.get("channel", "character") != "table"
@@ -393,7 +398,12 @@ def build_turn(
         if pending and pending["player"] == player
         else None
     )
+    interlude, interludes = (
+        store.interludes.context(scene, player, current_message_id) if adventure is not None else (None, ())
+    )
     return TurnContext(
+        interlude=interlude,
+        interludes=interludes,
         question="Bu duruma göre şu an ne yapılmalı?",
         context_target=context_target,
         ooc_notes=ooc_notes_for(channel_lines, player),
@@ -457,6 +467,8 @@ class Decision:
     check: tuple[str, str] | None = None
     #: Figüranda kalan iz için modelin önerisi; sunucu yalnız figüran muhatapta kabul eder.
     npc_shift: str | None = None
+    #: Model araya giren zarı anlattıysa sorusu ("" : soru yazmadı). None: cevap modelden gelmedi.
+    interlude: str | None = None
     # True when the line did not come from the DM model but from a canned local
     # fallback. The table has to say that instead of presenting it as a reply.
     fallback: bool = False

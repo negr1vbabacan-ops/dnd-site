@@ -1,0 +1,44 @@
+{
+  "ses": {
+    "sorular": ["Sesin şu an ne kadar yüksek çıkıyor", "Bu gürültüyü kaç kişi duyuyor", "Sözlerin nereye kadar taşınıyor"],
+    "yon": "Yüksek zar daha gür ses, daha çok kulak demektir; iyi ya da kötü olması duruma bağlıdır.",
+    "bantlar": ["ses çatallanıyor, neredeyse çıkmıyor; söylenen komik kaçıyor", "yalnız burnunun dibindeki duyuyor", "yakındaki herkes dönüp bakıyor", "ses uzağa taşınıyor, iş güç duruyor", "duymayan kalmıyor; ilgisi olmayanlar bile işe karışıyor"],
+    "yerel": ["Ses tam en gerekli yerde çatallanıyor. Çıkan şey bağırıştan çok gıcırtı.", "Ses iki adım öteye ancak ulaşıyor. Uzaktakiler hiç dönmüyor.", "Yakındaki sesler kesiliyor. Bir iki baş bu yana dönüyor.", "Ses taştan taşa çarpıp uzuyor. Uzakta süren iş bir anda duruyor.", "Yankı bitmek bilmiyor. Bu sözü duymayan kalmadı."]
+  },
+  "celiski": {
+    "sorular": ["Ağzınızdan çıkan iki ayrı söz ne kadar göze batıyor", "Karşınızdaki bu çelişkiyi nasıl karşılıyor", "Bu falso ne kadar pahalıya patlıyor"],
+    "yon": "Yüksek zar oyuncuların lehinedir.",
+    "bantlar": ["yalan apaçık ortada; tepki durumun izin verdiği en ağır karşılık", "karşıdaki kandırıldığını düşünüyor, kinleniyor ve bedel ödetiyor", "kuşkulanıyor, hesap soruyor, araya mesafe koyuyor", "kendi aranızdaki bir atışma sanıp geçiyor, yalnız aklına yazıyor", "çelişki öyle tuhaf ki gülüyor ya da ona acındırıcı bir açıklama buluyor; kapı aralanıyor"],
+    "yerel": ["Ortalık buz kesiyor. İki söz birbirini tutmadı ve bunu herkes duydu.", "Bakışlar birinden ötekine gidip geliyor. Hiçbiri dostça değil.", "Kısa bir sessizlik oluyor. İki sözden hangisinin doğru olduğu tartılıyor.", "Atışma bir yol yorgunluğuna veriliyor. Yine de söz akılda kalıyor.", "Biri gülmemek için dudağını ısırıyor. Gerginlik bir anda dağılıyor."]
+  },
+  "beyan": {
+    "sorular": ["Bu söz karşındakine ne kadar inandırıcı geliyor", "Bunu söylerken yüzün ne kadar düz duruyor", "Anlattığın ne kadar sağlam duruyor"],
+    "yon": "Yüksek zar oyuncuların lehinedir. Söz doğru olsa bile düşük zarda yanlış anlaşılabilir.",
+    "bantlar": ["tek kelimesine inanılmıyor; söz ters bir şeyi çağrıştırıyor", "bir ayrıntı kulağa yanlış geliyor, sorular sıklaşıyor", "ne inanıyor ne inanmıyor; bir kanıt ya da ayrıntı istiyor", "söz yerine oturuyor, karşıdaki gevşiyor", "öyle inandırıcı ki kendiliğinden kolaylık gösteriyor"],
+    "yerel": ["Söz havada kalıyor. Kimse başını bile sallamıyor.", "Bir kaş kalkıyor. Sözün bir yeri kulağa yanlış geldi.", "Söz ne kabul ediliyor ne geri çevriliyor. Devamı bekleniyor.", "Omuzlar gevşiyor. Söz yerine oturdu.", "Söz öyle doğal çıktı ki kimse üstünde durmuyor."]
+  },
+  "yolda": {
+    "sorular": ["Yürürken neye çarptın", "Ayağın neye takıldı", "Bu adımda üstünden ne düştü", "Yolun ortasında karşına ne çıktı"],
+    "yon": "Yüksek zar daha şanslı bir rastlantıdır.",
+    "bantlar": ["en olmayacak kişiye, yere ya da eşyaya denk geliyor; utanç ve gerçek bir dert", "küçük bir rezillik ya da ufak bir kayıp", "zararsız, akılda kalan bir aksilik", "aksilik işe yarar bir şeyi ya da kişiyi ortaya çıkarıyor", "büyük şans: rastlantı bir kapı açıyor"],
+    "yerel": ["Ayak ıslak taşta kayıyor. Çıkan gürültü bütün bakışları topluyor.", "Diz sivri bir taşa çarpıyor. Yara yok ama ses fazla çıktı.", "Çizmenin ucu gevşek bir taşa takılıyor. Taş yuvarlanıp duruyor.", "Gevşek taş kayınca altındaki sağlam zemin görünüyor. Burası düşündüğünden güvenli.", "Taş tam düşecekken yerine oturuyor. Şans bu adımda senden yana."]
+  },
+  "nam": {
+    "sorular": ["Seni burada tanıyan biri çıkıyor mu", "Hakkında anlatılanlar buraya nasıl ulaşmış", "Bu bakışların arkasında ne var"],
+    "yon": "Yüksek zar adının daha büyük ve daha sıcak anlatıldığını gösterir. Çok yüksek zarda hayranlık yapışkan ve utandırıcı olabilir.",
+    "bantlar": ["ad berbat bir hikâyeyle duyulmuş; biri herkesin önünde yüzüne vuruyor", "yarım yamalak ve yanlış duyulmuş, alay konusu", "biri tanır gibi oluyor ama çıkaramıyor", "biri hayran; peşine takılıyor, soru üstüne soru soruyor", "hayranlık taşkın: açık yerde övüyor, yapışıyor, kurtulmak güç"],
+    "yerel": ["Bir fısıltı dolaşıyor. Anlatılan hikâye pek övücü değil.", "Bir ad yanlış söyleniyor, arkasından kısa bir gülüş geliyor.", "Bir bakış biraz fazla uzuyor, sonra vazgeçip kaçıyor.", "Fısıltının içinde bir hayranlık var. Bakışlar peşini bırakmıyor.", "Adın neredeyse saygıyla fısıldanıyor. Saklanmak artık zor."]
+  },
+  "devam": {
+    "sorular": ["Az önceki rastlantı nereye varıyor", "Bu işin altından kim çıkıyor", "Bu tanışma sana ne getiriyor"],
+    "yon": "Yüksek zar oyuncuların lehinedir. Önceki rastlantıdaki aynı kişi ya da eşya sürer.",
+    "bantlar": ["iş büyüyor: kişinin arkasında güçlü, kızgın biri var", "peşini bırakmıyor, utanç ya da küçük bir bedel sürüyor", "iş kendiliğinden dağılıyor, geride bir iz kalıyor", "kişi beklenenden önemli çıkıyor, küçük bir iyilik öneriyor", "kişi zengin ya da soylu bir evdenmiş; bir günlüğüne konuk etmek gibi gerçek bir kapı açılıyor"],
+    "yerel": ["Az önceki olay unutulmuyor. Bakışlar şimdi daha sert.", "Az önceki sessiz gülüşme hâlâ sürüyor.", "Az önceki olay yavaş yavaş unutuluyor.", "Az önceki olay buzları eritmiş gibi. Bakışlar yumuşuyor.", "Az önceki olay hoş bir hikâyeye dönüşüyor. Yüzler artık daha açık."]
+  },
+  "serbest": {
+    "sorular": [],
+    "yon": "Yüksek zar oyuncuların lehinedir.",
+    "bantlar": ["olabilecek en kötü rastlantı", "ters giden küçük bir şey", "ortada, iki yana da çekilebilir", "işe yarar bir rastlantı", "beklenmedik, büyük bir şans"],
+    "yerel": []
+  }
+}
