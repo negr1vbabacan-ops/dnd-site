@@ -1,5 +1,13 @@
 # Değişiklik kaydı
 
+## 2026-12-24 · Ortam sesi, lobi mumu, harita seçimi
+
+- **Ortam sesi (`room-ambience.js`):** sahneye göre yağmur, rüzgâr, ateş, deniz ya da mağara damlası duyulur; yolun dışına çıkınca gidilen yerin sesi gelir. Sesler tarayıcıda üretilir, ses dosyası ve lisans gerekmez; müzik yok. Ses seçeneklerinde ve lobide ayarı var. DM konuşurken kısılır, mikrofon söz alınca neredeyse susar. İlk tıklamada ya da tuşta başlar.
+- **Hava:** yolun dışında içerinin közü ya da yağmuru sürmez, gidilen yerin karı, külü ya da kıvılcımı görünür.
+- **Lobi mumu (`room-candle.js`):** lobide ve karakter ekranında geniş ekranda bir mum yanar, sayfa açık kaldıkça ağır ağır erir ve ışığı odaya vurur; ateş sesi eşlik eder.
+- **"Köşede harita olsun":** masayı açan, lobide haritasız başlamayı seçebilir (`journey_map.choose`). Seçim bölüm kaydında durur, şema değişmedi.
+- Doğrulanmadı: sesin kulağa nasıl geldiği dinlenmedi, yalnız düzeyi ve patlamadığı ölçüldü; hoparlördeki ortam sesinin gerçek mikrofonla konuşma tanımaya etkisi denenmedi.
+
 ## 2026-12-24 · Konuşan yüzler
 
 - **Yüzler (`speaking_faces.py`, `room-faces.js`):** sözünü duyduğun ve yanında olan kişiler sahnenin sağ altında durur. Konuşan öne çıkar; ses çalarken sesi, ses yokken yazının belirişini izler. Öfkede titrer, korkuda geri çekilir, yerdekinin yüzü kararır. Söz sendeyken kendi portren öne çıkar.
@@ -15,7 +23,7 @@
 - **Herkesin haritası kendi bildiğidir:** adlar yalnız o oyuncunun gördüğü mesajlardan okunur; yeni kayıt ya da şema yok. Dövüşte ve kişiyle karşılaşınca küçük harita çekilir. Kalede (`varnesk`) harita yok.
 - **Masadaki Harita düğmesi** artık bütün kıtayı değil bu sisli haritayı büyütür; ana sayfadaki dünya haritası değişmedi.
 - **Bölge adı:** Saltholm ve Hallwyn'de ekran, masanın başladığı bölgeyi değil bulunduğu bölgeyi yazar.
-- Açık: "haritasız başla" seçeneği ve oyunda bulunan ya da verilen harita eşyası yok. Doğrulanmadı: yalnız Chromium'da, sahte DM ile bakıldı.
+- Açık: oyunda bulunan ya da verilen harita eşyası yok. Doğrulanmadı: yalnız Chromium'da, sahte DM ile bakıldı.
 
 ## 2026-12-24 · Uzun hikâye: Saltholm, Hallwyn ve level
 

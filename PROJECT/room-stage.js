@@ -5,6 +5,7 @@
 (function () {
   const byId = id => document.getElementById(id);
   const PAST = 40;            // sütunda tutulan eski satır; tamamı "Masa akışı" panelinde
+  const OUTSIDE = { snow: "hrafnvik", blaze: "marhaal", ash: "hollowspire", forest: "lethariel", rain: "alley" };
   const QUIET_MS = 7000;      // bu kadar dokunulmazsa üst çubuk geri çekilir
 
   function element(tag, className, text) {
@@ -239,7 +240,9 @@
     // Kısa sistem sözü ("Savaş sırası belirlendi.") büyük baş harfle açılmaz.
     narration.classList.toggle("is-brief", (lastDm?.text.length ?? 0) < 130);
     document.body.classList.toggle("in-combat", Boolean(scene.rules?.combat));
-    const place = scene.vision ? "kale-" + scene.vision.air : scene.id === "alley" ? byId("scene").dataset.art : "ember";
+    // Yolun dışında içerinin havası sürmez: gidilen yerin karı, külü ya da kıvılcımı görünür.
+    const outside = scene.vision?.framed && window.roomAmbienceMath?.placeOf(scene, "", false);
+    const place = outside ? OUTSIDE[outside] || "kale-dust" : scene.vision ? "kale-" + scene.vision.air : scene.id === "alley" ? byId("scene").dataset.art : "ember";
     (atmosphere ||= window.roomAtmosphere?.create(byId("atmosphere")))?.set(place);
 
     if (document.body.classList.contains("in-lobby")) return;

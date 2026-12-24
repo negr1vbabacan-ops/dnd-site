@@ -790,6 +790,7 @@ function render() {
   if (showingMenu) showWorlds();
   window.roomWorlds?.renderOpening(state?.opening);
   if (showingMenu) {
+    window.roomAmbience?.render(null, "", false);
     roomMic.setRoom(null, false);
     roomVoice.setRoom(null, false);
     byId("scene-tabs").replaceChildren();
@@ -871,6 +872,8 @@ function render() {
   byId("scene-narration").classList.toggle("is-own", Boolean(latestNarration?.own));
   window.roomStage?.render(scene, state.player);
   window.roomFaces?.render(scene);
+  for (const button of document.querySelectorAll("#table [data-open-map]")) button.hidden = Boolean(scene.map_off);
+  window.roomAmbience?.render(scene, byId("scene").dataset.art, !byId("lobby-panel").hidden);
   visionScreen()?.render(scene, state.player);
   window.roomMinimap?.render(byId("lobby-panel").hidden ? scene.map : null);
   renderFoe();

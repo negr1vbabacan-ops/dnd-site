@@ -68,10 +68,18 @@ def visited(scene, state) -> list[str]:
     return list(dict.fromkeys(spots))
 
 
+def choose(store, scene, wanted: bool):
+    """Masayı açanın "köşede harita olsun" seçimi; bölüm kaydında durur."""
+    with store._transaction(write=True) as db:
+        state = store.chapters._load(db, scene)
+        if bool(state.get("nomap")) == wanted:
+            store.chapters._save(db, scene, {**state, "nomap": not wanted})
+
+
 def projection(scene, state, texts) -> dict | None:
     """Ekrana giden harita: bulunulan yer ve bilinen yerler. ``seen``: çevresi açık; değilse yalnız adı biliniyor."""
     spots = visited(scene, state)
-    if not spots:
+    if not spots or state.get("nomap"):
         return None
     heard = frozenset().union(*map(_heard, texts)) - set(spots)
     known = [(key, True) for key in spots] + [(key, False) for key in sorted(heard)]

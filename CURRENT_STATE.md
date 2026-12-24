@@ -54,7 +54,8 @@ Bu dosya projenin tek yetkili operasyonel durum kaydıdır. Tarihsel ayrıntıla
 - **Uzun hikâye (24.12):** altı açılış Saltholm'da birleşir, Hallwyn Manastırı'na sürer (`JOURNEY.json`, `chapters.py`); sonrası (Aurelion izi) yazılmadı, orada DM serbest anlatır. Yazılı DM ve Chromium ile denendi; gerçek DM modeli ve oyuncuyla doğrulanmadı.
 - **Level ilerlemesi (24.12):** bölüm kapanınca grup yükselir, en çok level 3 (`srd52.at_level`). Subclass, 2. seviye büyü ve seçim isteyen class özellikleri yok; karakter başka masaya taşınmaz.
 - **Savaş zorluğu (24.12):** rakip masadaki oyuncu sayısına göre güçlenir; ölçüm `tools/combat_difficulty.py`. Silahlı rakip yalnız açılışta var; sonraki bölümlerde dövüş isteyen kimse yok. Opportunity attack yok: konuşarak geri çekilme hamlesi olmadığı için ertelendi.
-- **Sisli harita (24.12):** `journey_map.py` + `room-minimap.js`; yeni bölüm eklenince `BOOK_SPOTS`'a yeri yazılır (testi var). Açık: "haritasız başla" seçeneği, bulunan ya da verilen harita eşyası.
+- **Sisli harita (24.12):** `journey_map.py` + `room-minimap.js`; yeni bölüm eklenince `BOOK_SPOTS`'a yeri yazılır (testi var). Lobide haritasız başlanabilir. Açık: bulunan ya da verilen harita eşyası.
+- **Ortam sesi ve lobi mumu (24.12):** `room-ambience.js` (sesler tarayıcıda üretilir, dosya yok) ve `room-candle.js`. Kulakla dinlenmedi; gerçek mikrofonla birlikte doğrulanmadı.
 - **Konuşan yüzler (24.12):** `speaking_faces.py` + `room-faces.js`. Resim `PROJECT/art/npc-<kart kimliği>.jpg` eklenince kendiliğinden gelir; şu an yalnız Selma ve Darius'un var. Çalan gerçek sesle eşleşme doğrulanmadı.
 - **Oyuncu sözünü anlama (23.12):** kalıplar `PROJECT/turkish_speech.py`, ölçüm `tools/understanding_report.py` (yazılı kontrol setinde %41 → %94). Gerçek mikrofon ölçümü `tools/mic_report.py` ile yapılacak; gerçek mikrofon ve gerçek DM modeli doğrulanmadı.
 

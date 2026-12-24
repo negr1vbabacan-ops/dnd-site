@@ -60,5 +60,15 @@ def test_a_table_from_the_north_reads_the_land_it_stands_in(tmp_path):
     assert table.view()["land"] == "Veradan"
 
 
+def test_a_table_may_start_without_a_map(tmp_path):
+    table = Table(tmp_path)
+    journey_map.choose(table.store, table.scene, False)
+    assert table.view()["map"] is None and table.view()["map_off"] is True
+    table = close_first(tmp_path, table=table)
+    assert table.view()["map"] is None  # seçim yeni bölümde de sürer
+    journey_map.choose(table.store, table.scene, True)
+    assert table.view()["map"]["here"] == "korvath" and table.view()["map_off"] is False
+
+
 def test_the_castle_has_no_map():
     assert journey_map.projection(Scene("vaelthar", "m", "varnesk", "alley"), {}, ["Korvath"]) is None

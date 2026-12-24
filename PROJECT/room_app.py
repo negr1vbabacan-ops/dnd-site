@@ -1135,6 +1135,18 @@ def create_app(
     def faces_css(request: Request):
         return web_assets.text_response(request, ROOT / "room-faces.css", "text/css")
 
+    @app.get("/room-candle.js")
+    def candle_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-candle.js", "text/javascript")
+
+    @app.get("/room-candle.css")
+    def candle_css(request: Request):
+        return web_assets.text_response(request, ROOT / "room-candle.css", "text/css")
+
+    @app.get("/room-ambience.js")
+    def ambience_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-ambience.js", "text/javascript")
+
     @app.get("/room-worlds.js")
     def worlds_js(request: Request):
         return web_assets.text_response(request, ROOT / "room-worlds.js", "text/javascript")
@@ -1282,8 +1294,12 @@ def create_app(
         notify_ws({"type": "lobby", "scene_id": "alley"})
         return {"saved": True}
 
+    class LobbyStart(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        map: bool = True
+
     @app.post("/api/lobby/start")
-    def lobby_start(request: Request):
+    def lobby_start(request: Request, body: LobbyStart | None = None):
         actor = lobby_actor(request)
         presence = joined | set(ws_clients.values())
         try:
@@ -1292,6 +1308,7 @@ def create_app(
             raise HTTPException(403, str(error)) from None
         except ValueError as error:
             raise HTTPException(409, str(error)) from None
+        journey_map.choose(store, scoped_scene("alley"), body is None or body.map)
         notify_ws({"type": "lobby", "scene_id": "alley"})
         return {"phase": "playing"}
 
@@ -1785,8 +1802,10 @@ def create_app(
                     if message["id"] in own_lines:
                         message["own"] = True
                 projection["vision"] = store.vision.screen(scene, player, told)
+                journey = store.chapters.state(scene)
+                projection["map_off"] = bool(journey.get("nomap"))
                 projection["map"] = journey_map.projection(
-                    scene, store.chapters.state(scene), [message["text"] for message in view["messages"]]
+                    scene, journey, [message["text"] for message in view["messages"]]
                 )
                 projection["faces"] = speaking_faces.projection(
                     store, scene, player, view["messages"], NPC_ART_FILES.__contains__

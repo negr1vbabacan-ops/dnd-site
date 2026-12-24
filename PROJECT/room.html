@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="/room-sheet.css">
   <link rel="stylesheet" href="/room-minimap.css">
   <link rel="stylesheet" href="/room-faces.css">
+  <link rel="stylesheet" href="/room-candle.css">
   <script defer src="/room-mic.js"></script>
   <script defer src="/room-voice.js"></script>
   <script defer src="/room-journal.js"></script>
@@ -37,10 +38,12 @@
   <script defer src="/room-map.js"></script>
   <script defer src="/room-minimap.js"></script>
   <script defer src="/room-faces.js"></script>
+  <script defer src="/room-candle.js"></script>
+  <script defer src="/room-ambience.js"></script>
   <script defer src="/room.js"></script>
 </head>
 <body>
-  <div class="scene-canvas" aria-hidden="true"><i class="embers"></i><canvas id="atmosphere" class="atmosphere"></canvas></div>
+  <div class="scene-canvas" aria-hidden="true"><i class="embers"></i><canvas id="atmosphere" class="atmosphere"></canvas><div id="candle-glow" class="candle-glow"></div><canvas id="candle" class="candle"></canvas></div>
   <main class="app">
     <div class="home-frame" aria-hidden="true"></div>
     <nav class="home-corner" aria-label="Sayfa bölümleri">
@@ -237,7 +240,9 @@
         <div class="lobby-actions">
           <button type="button" id="lobby-ready" aria-pressed="false">Hazırım</button>
           <button type="button" id="lobby-start" class="button-primary" hidden disabled>Masayı aç</button>
+          <label id="lobby-map" class="lobby-choice" hidden><input type="checkbox" checked> Köşede harita olsun</label>
           <button type="button" id="lobby-data" data-open-data>Verilerim</button>
+          <label class="lobby-choice lobby-sound">Ateş sesi <input type="range" data-ambience min="0" max="100" step="5"></label>
           <button type="button" id="lobby-leave">Masadan ayrıl</button>
         </div>
         <div id="lobby-leave-confirm" class="lobby-leave-confirm" role="group" aria-labelledby="lobby-leave-text" hidden>
@@ -851,6 +856,7 @@
               <div class="panel-content">
                 <input id="narration-enabled" type="checkbox" checked hidden>
                 <label><input id="mic-always-on" type="checkbox" checked> Mikrofonu ben kapatana kadar açık tut (DM konuşurken araya girebilirsin)</label>
+                <label class="ambience-level">Ortam sesi (yağmur, rüzgâr, ateş) <input type="range" data-ambience min="0" max="100" step="5"></label>
                 <p class="voice-note">Anlatıcı ve karakter sesleri kişiliklerine göre kendiliğinden seçilir.</p>
                 <p id="voice-status" role="status"></p>
               </div>
