@@ -483,6 +483,19 @@ body:has(#lobby-panel:not([hidden])) .scene-canvas::after {
 @media (max-width: 59.99rem) { #scene .scene-label { display: none; } }
 @media (max-width: 59.99rem) { body:not(.in-combat) #table.is-scrolled:has(#lobby-panel[hidden]) .hud-top { background: linear-gradient(180deg, #0D0B0A 86%, transparent); } }
 
+/* Portre canı anlatır: renk çekilir, 0 canda kuru kafa belirir, ölünün yüzü kararır. */
+.party-member[data-life="hurt"] .avatar { filter: grayscale(.45); }
+.party-member:is([data-life="grave"], [data-life="down"], [data-life="dead"]) .avatar { filter: grayscale(1) contrast(1.08); }
+.party-member:is([data-life="down"], [data-life="dead"]) .avatar::before {
+  content: ""; position: absolute; inset: 0; background: rgba(6, 5, 6, .42) center / 46% no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23E9E4DA' fill-rule='evenodd'%3E%3Cpath d='M12 2C6.8 2 3 5.7 3 10.5c0 2.9 1.4 5 3.5 6.300V20c0 1 .8 2 2 2h7c1.200 0 2-1 2-2v-3.200c2.100-1.300 3.500-3.400 3.500-6.300C21 5.700 17.200 2 12 2ZM8.500 9a2.300 2.300 0 1 1 0 4.600 2.300 2.300 0 0 1 0-4.600Zm7 0a2.300 2.300 0 1 1 0 4.600 2.300 2.300 0 0 1 0-4.600ZM12 13.500l1.500 3h-3Z'/%3E%3C/svg%3E");
+}
+.party-member[data-life="dead"] .avatar::before { background-color: rgba(6, 5, 6, .86); }
+.party-member[data-life="dead"] strong { opacity: .6; }
+.fallen { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 14px; padding: 14px 16px; border: 1px solid var(--line-strong); background: #0D0B0A; }
+.fallen[hidden] { display: none; }
+.fallen p { flex: 1 1 260px; margin: 0; font: 400 17px/1.5 var(--font-body); color: var(--on-surface); }
+
 /* Dağılmış masa: başka yerdeki arkadaşın portresi geri çekilir, yalnız senin gördüğün söz işaretlenir. */
 .party-member.apart .avatar { filter: grayscale(.85) brightness(.62); }
 .party-member.apart strong { opacity: .72; }

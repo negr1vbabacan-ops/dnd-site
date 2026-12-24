@@ -274,9 +274,7 @@ def build_turn(
     entities = stage.place(scene_entities(scene, state["hp"] == 0, visitors=stage.guests))
     channel_lines = [entry for entry in history if entry["id"] != current_message_id]
     own_entries = [
-        entry
-        for entry in channel_lines
-        if entry["author"] == player and entry.get("channel", "character") != "table"
+        entry for entry in channel_lines if entry["author"] == player and entry.get("channel", "character") != "table"
     ]
     own_lines = [entry["text"] for entry in own_entries]
     # Hedefsiz "Saldırıyorum!" sahnedeki düşmanadır; az önce konuşulan yoldaşa değil.
@@ -396,6 +394,13 @@ def build_turn(
         ):
             if sheet.get(key) is not None:
                 player_character[key] = sheet[key]
+        if store.rules.condition(scene, player) == "down":
+            player_character["condition"] = "0 HP, baygın: konuşamaz, hareket edemez"
+        before = [name for who, name in store.rules.fallen(scene).items() if who.startswith(player + ".")]
+        if before:
+            player_character["predecessor"] = (
+                f"{before[-1]} öldü; bu oyuncunun o zamana kadarki sözleri ona aitti. Bu karakter hikâyeye sonradan katıldı."
+            )
     lately = " ".join([action, *(entity.name for entity in addressed), *(text for _, text in dialogue[-4:])])
     pending = store.rules.pending_check(scene, player) if scene.scene_id == "alley" else None
     pending_check = (

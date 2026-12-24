@@ -232,6 +232,19 @@ class Report(list):
         return {"text": " ".join(self), "facts": " ".join(self.facts), **more}
 
 
+def rested(pc, sheet):
+    """Long Rest (SRD 5.2.1): can, spell slot ve günlük kullanımlar döner. Ölüye uygulanmaz."""
+    pc.update(
+        hp=pc["max_hp"],
+        slots=sheet["slots"],
+        stable=False,
+        prone=False,
+        successes=0,
+        failures=0,
+        **daily_uses(sheet),
+    )
+
+
 class RulesRoom:
     def __init__(self, store, d20, die=None):
         self.store = store
@@ -413,15 +426,7 @@ class RulesRoom:
                     if pc["dead"]:
                         continue
                     sheet = pc.get("build", SHEETS[actor])
-                    pc.update(
-                        hp=pc["max_hp"],
-                        slots=sheet["slots"],
-                        stable=False,
-                        prone=False,
-                        successes=0,
-                        failures=0,
-                        **self._daily(sheet),
-                    )
+                    rested(pc, sheet)
                 for actor, pc in party.items():
                     db.execute(
                         """INSERT INTO rules_characters VALUES (?,?,?,?)
@@ -432,7 +437,44 @@ class RulesRoom:
 
             return self._record(db, scene, "dm", key, {"long_rest": True}, once)
 
-    def retire_character(self, scene, actor, alias, *, name=None):
+    def rest_alone(self, scene, actor):
+        """Oturum arasında tek oyuncunun Long Rest'i. Kâğıdı olmayan koltuğa satır yazılmaz
+        (karakter oluşturma açık kalır), ölü dinlenmez."""
+        with self.store._transaction(write=True) as db:
+            row = db.execute(
+                "SELECT data FROM rules_characters WHERE world=? AND campaign=? AND player=?",
+                (scene.world_id, scene.campaign_id, actor),
+            ).fetchone()
+            pc = json.loads(row["data"]) if row else None
+            if pc is None or pc["dead"]:
+                return
+            rested(pc, pc.get("build", SHEETS[actor]))
+            db.execute(
+                "UPDATE rules_characters SET data=? WHERE world=? AND campaign=? AND player=?",
+                (json.dumps(pc), scene.world_id, scene.campaign_id, actor),
+            )
+
+    def condition(self, scene, actor):
+        """``"dead"``, ``"down"`` (0 HP) ya da ayaktaysa None."""
+        with self.store._transaction() as db:
+            pc = self._party(db, scene).get(actor)
+        return None if pc is None else "dead" if pc["dead"] else None if pc["hp"] else "down"
+
+    def fallen(self, scene) -> dict[str, str]:
+        """Ölen oyuncu karakterleri: koltuk ya da emekli kimlik -> ad."""
+        with self.store._transaction() as db:
+            party = self._party(db, scene)
+            rows = db.execute(
+                "SELECT player, data FROM rules_characters WHERE world=? AND campaign=? ORDER BY rowid",
+                (scene.world_id, scene.campaign_id),
+            ).fetchall()
+        dead = {row["player"]: pc for row in rows if (pc := json.loads(row["data"])).get("dead")}
+        return {
+            who: character_name(party, who) if who in party else pc.get("build", {}).get("name") or "Bir yol arkadaşı"
+            for who, pc in dead.items()
+        }
+
+    def retire_character(self, scene, actor, alias, *, name=None, died=False):
         """LB29: after play the sheet stays in the story under the departed character's
         retired id; the seat's next holder creates their own character."""
         with self.store._transaction(write=True) as db:
@@ -443,7 +485,8 @@ class RulesRoom:
             self.store.goods.forget(db, scene, actor, heir=alias)
             # LB30: a fight in progress loses the departed character; the next holder
             # of the chair is not dropped into it (they join the next encounter).
-            self._drop(db, scene, {actor: name or "Bir yol arkadaşı"}, "retire:" + alias)
+            verb = "savaş alanında kaldı" if died else "savaştan çekildi"
+            self._drop(db, scene, {actor: name or "Bir yol arkadaşı"}, "retire:" + alias, verb)
 
     def withdraw(self, scene, leavers, *, keep_last=False):
         """Take seats nobody holds out of the running fight; ``leavers`` maps seat -> name.
@@ -473,7 +516,7 @@ class RulesRoom:
             return ()
         return tuple(seat for seat in fight["position"] if seat != "enemy" and seat not in taken)
 
-    def _drop(self, db, scene, leavers, key):
+    def _drop(self, db, scene, leavers, key, verb="savaştan çekildi"):
         # An open check of someone who left would block every later check at the table.
         self._spend_checks(db, scene, leavers)
         fight = self._load(db, scene)
@@ -492,13 +535,13 @@ class RulesRoom:
             del fight["position"][seat]
             fight.get("declared", {}).pop(seat, None)
         party = self._party(db, scene)
-        messages = Report(*(f"{leavers[seat]} savaştan çekildi." for seat in gone))
+        messages = Report(*(f"{leavers[seat]} {verb}." for seat in gone))
         if current in gone:
             # Their turn ends with them; the next in order acts now.
             fight["index"] -= 1
             self._next(fight, party)
             self._automatic(db, scene, fight, party, messages)
-        self._save(db, scene, fight, party)
+        self._save(db, scene, fight, party, messages)
         self._log(db, scene, "dm:" + key, " ".join(messages), next(iter(gone)))
         return True
 
@@ -539,7 +582,22 @@ class RulesRoom:
             )
         return result
 
-    def _save(self, db, scene, fight, party):
+    @staticmethod
+    def _come_round(fight, party, messages):
+        """Biten dövüşte 0 HP'de kalıp ölmeyen 1 HP ile ayılır. SRD'nin 1d4 saatlik beklemesi atlanır:
+        savaş dışında ölüm zarı yok, oyuncu yoksa dinlenmeye kadar oyunun dışında kalırdı."""
+        for actor in fight["position"]:
+            pc = party.get(actor)
+            if pc is None or pc["dead"]:
+                continue
+            pc["prone"] = False
+            if not pc["hp"]:
+                pc.update(hp=1, stable=False, successes=0, failures=0)
+                messages.tell(f"{character_name(party, actor)} güçlükle kendine geldi.")
+
+    def _save(self, db, scene, fight, party, messages=None):
+        if messages is not None and fight["ended"]:
+            self._come_round(fight, party, messages)
         db.execute(
             """
             INSERT INTO rules_encounters VALUES (?,?)
@@ -672,7 +730,7 @@ class RulesRoom:
                 db.execute("DELETE FROM attack_permissions WHERE scope=?", (self._scope(scene),))
                 messages = Report(opening or "Savaş sırası belirlendi.")
                 self._automatic(db, scene, fight, party, messages)
-                self._save(db, scene, fight, party)
+                self._save(db, scene, fight, party, messages)
                 self._overheard(db, scene, party, key)
                 return messages.result()
 
@@ -830,7 +888,7 @@ class RulesRoom:
         if fallen:
             fight["ended"] = True
             messages.tell("Karşılaşma bitti.")
-        self._save(db, scene, fight, party)
+        self._save(db, scene, fight, party, messages)
 
     def declare(self, scene, player, attack, *, lethal=False):
         """The player said the attack aloud: hold it until their turn, where ``strike`` rolls it."""
@@ -938,7 +996,7 @@ class RulesRoom:
                 fight.get("declared", {}).pop(seat, None)
                 self._next(fight, party)
                 self._automatic(db, scene, fight, party, messages)
-                self._save(db, scene, fight, party)
+                self._save(db, scene, fight, party, messages)
                 return messages.result()
 
             return self._record(db, scene, "dm", key, {"skip": seat, "round": round_number}, once)

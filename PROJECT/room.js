@@ -357,6 +357,27 @@ function hearingLine(scene) {
   return names.length ? "Sözünü duyanlar: " + names.join(", ") + "." : "Burada yalnızsın. Sözünü arkadaşların duymaz.";
 }
 
+/* Karakteri ölen oyuncu ne olduğunu ve nereden devam edeceğini sahnede görür. */
+function renderFallen(mine) {
+  byId("fallen").hidden = !mine?.dead || !state.local_room;
+  if (!mine?.dead) return;
+  byId("fallen-name").textContent = mine.name + " öldü.";
+  byId("fallen-text").textContent = "Yaptıkları hatırlanacak. Hikâye sürüyor; ona yeni bir karakterle katılabilirsin.";
+}
+
+byId("next-character").addEventListener("click", async () => {
+  const button = byId("next-character");
+  button.disabled = true;
+  try {
+    await request("/api/lobby/next-character", {});
+    try { localStorage.removeItem("vaelthar:creator:" + state.local_room.id + "/" + state.player); } catch { /* Private mode. */ }
+    location.href = "/?play=1&setup=1";  // sihirbaz ölen karakterin formuyla değil, boş açılır
+  } catch (error) {
+    stageNote(error.message || "Yeni karaktere geçilemedi.");
+    button.disabled = false;
+  }
+});
+
 function renderParty(rules, beside = null) {
   const list = byId("party");
   byId("party-panel").hidden = !rules;
@@ -376,6 +397,9 @@ function renderParty(rules, beside = null) {
     card.classList.toggle("waiting", member.present === false);
     const apart = Boolean(beside) && member.present !== false && member.id !== state.player && !beside.includes(member.id);
     card.classList.toggle("apart", apart);
+    // Can azaldıkça portrenin rengi çekilir; 0 canda kuru kafa, ölünce kararır.
+    if (member.present !== false) card.dataset.life = member.dead ? "dead" : member.hp === 0 ? "down"
+      : member.hp <= member.max_hp * .25 ? "grave" : member.hp <= member.max_hp * .6 ? "hurt" : "well";
     const avatar = document.createElement("span");
     avatar.className = "avatar " + (member.art || member.id);
     if (member.portrait) avatar.style.backgroundImage = "url('/art/" + member.portrait + "')";
@@ -407,6 +431,7 @@ function renderParty(rules, beside = null) {
     card.append(avatar, info);
     return card;
   }));
+  renderFallen(party.find(member => member.id === state.player));
   const sheet = rules?.sheet;
   byId("character-sheet").hidden = !sheet;
   renderCharacterCreator(rules?.creator);

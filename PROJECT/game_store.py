@@ -732,8 +732,10 @@ class GameStore:
             if entry.rowcount != 1:
                 return
             self._heard(db, scene, entry.lastrowid, player, private=private)
+            # Masa dışı bir söz ("çay alıp geliyorum") bekleyen hikâye cevabını geçersiz kılmaz.
             latest = db.execute(
-                "SELECT MAX(id) FROM table_messages WHERE scope = ? AND author = ?", (scope, player)
+                "SELECT MAX(id) FROM table_messages WHERE scope = ? AND author = ? AND (channel <> 'table' OR id = ?)",
+                (scope, player, action_id),
             ).fetchone()[0]
             if latest != action_id:
                 if adjudicate:

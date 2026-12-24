@@ -362,6 +362,9 @@ def scene_for(scene_id: str) -> Scene:
     return Scene("vaelthar", "kullerin-mirasi", "masa-denemesi", scene_id)
 
 
+DEAD_NOTE = "Karakterin öldü; bu söz hikâyeye girmedi. Yeni karakterini yaratabilir ya da masa dışından konuşabilirsin."
+
+
 def create_app(
     store: GameStore,
     join_codes: dict[str, str],
@@ -1218,6 +1221,27 @@ def create_app(
         notify_ws({"type": "lobby", "scene_id": "alley"})
         return {"saved": True}
 
+    def breathing(scene, player):
+        return scene.scene_id != "alley" or store.rules.condition(scene, player) != "dead"
+
+    @app.post("/api/lobby/next-character")
+    def next_character(request: Request):
+        """Karakteri ölen oyuncu, koltuğundan kalkmadan yeni karakterine yer açar (öncü dahil).
+
+        Ölen karakter hikâyede kalır: kâğıdı, kararları ve onu hatırlayan NPC'ler emekli kimliğe geçer."""
+        actor = lobby_actor(request)
+        scene = scoped_scene("alley")
+        with turn_lock:
+            if breathing(scene, actor):
+                raise HTTPException(409, "Karakterin hâlâ hayatta.")
+            name = table_names().get(actor)
+            name = None if name == PLAYERS.get(actor) else name
+            alias = lobby.next_character(actor, name=name)
+            store.vision.retire(scene, actor, alias)
+            store.rules.retire_character(scene, actor, alias, name=name, died=True)
+        notify_ws({"type": "refresh", "scene_id": "alley"})
+        return {"ready": True}
+
     @app.post("/api/lobby/bond")
     def lobby_bond(command: LobbyBond, request: Request):
         actor = lobby_actor(request)
@@ -1527,6 +1551,8 @@ def create_app(
     @app.post("/api/downtime")
     def downtime(command: Downtime, request: Request):
         actor = lobby_actor(request)
+        if not breathing(scoped_scene("alley"), actor):
+            raise HTTPException(409, DEAD_NOTE)
         if not session_closed():
             raise HTTPException(409, "Oturum arası etkinliği macera bitince açılır.")
         try:
@@ -1955,6 +1981,8 @@ def create_app(
                             payload["dm_note"] = reply
                 notify_ws({"type": "refresh", "scene_id": scene_id})
                 return payload
+            if player != "dm" and not OOC.search(text) and not breathing(scene, player):
+                return {"kind": "ignored", "message": DEAD_NOTE}
             # The turn lock only guards short state reads and atomic writes. The DM
             # decision is a blocking model call (12-35 s); holding the lock across it
             # stalled every other turn, roll and combat request in the room.
@@ -2420,6 +2448,8 @@ def create_app(
     def attack(scene_id: str, command: Attack, request: Request, background: BackgroundTasks):
         player = player_for(request)
         scene, _ = visible_scene(scene_id, player)
+        if not breathing(scene, player):
+            raise HTTPException(409, DEAD_NOTE)
         with proposal_lock:
             proposals.pop((scene_id, player), None)
             if command.request_key.startswith(("speech:", "internal-rules:")):
@@ -2433,6 +2463,8 @@ def create_app(
     def adventure_check(scene_id: str, command: AdventureCheck, request: Request, background: BackgroundTasks):
         player = player_for(request)
         scene, _ = visible_scene(scene_id, player)
+        if not breathing(scene, player):
+            raise HTTPException(409, DEAD_NOTE)
         with turn_lock:
             try:
                 result = store.adventure.resolve(scene, player, command.request_key, command.action_id)
@@ -2561,6 +2593,8 @@ def create_app(
     @app.post("/api/scenes/{scene_id}/rules/check")
     def resolve_check(scene_id: str, command: Attack, request: Request, background: BackgroundTasks):
         scene, player = mechanics_scene(scene_id, request)
+        if not breathing(scene, player):
+            raise HTTPException(409, DEAD_NOTE)
         with turn_lock:
             pending = store.rules.pending_check(scene, player)
             # Sonucu DM anlatacaksa "kontrolü başarısız" satırı hikâyeye girmez; DM susarsa sonradan yazılır.
