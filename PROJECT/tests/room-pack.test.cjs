@@ -65,3 +65,14 @@ test("karakter ekranı yalnız dolu satırı gösterir; bond cümledir", () => {
   const own = plain(roomSheet.facts(sheet, { hook: "Ustam kayıp.", npc_bond: { npc: "vask", kind: "borçlu", text: "Defterinde adım var." } }, lobby)).own;
   assert.deepEqual(own, [["Hook", "Ustam kayıp."], ["Bond", "Severin Vask: Ona borçluyum. Defterinde adım var."]]);
 });
+
+test("level atlayan oyuncu yalnız yeni kazandığını okur; ilk bakışta ve yeni karakterde haber yoktur", () => {
+  const now = { name: "Asel", level: 2, max_hp: 20, slots_max: 3, gains: [["Danger Sense", "Dexterity save zarlarını Advantage ile atarsın."]] };
+  const seen = { name: "Asel", level: 1, max_hp: 13, slots_max: 2, gains: [] };
+  assert.deepEqual(plain(roomSheet.risen(seen, now)), {
+    title: "Level 2", text: "Can 13 → 20 · Spell slot 2 → 3 · Danger Sense: Dexterity save zarlarını Advantage ile atarsın",
+  });
+  assert.equal(roomSheet.risen(null, now), null);
+  assert.equal(roomSheet.risen(now, now), null);
+  assert.equal(roomSheet.risen({ ...seen, name: "Bora" }, now), null);
+});

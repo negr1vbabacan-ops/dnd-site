@@ -385,6 +385,7 @@ def build_turn(
             "skills",
             "saves",
             "feats",
+            "level",
             "proficiency",
             "speed",
             "lineage",

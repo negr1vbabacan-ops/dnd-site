@@ -493,6 +493,8 @@ body:has(#lobby-panel:not([hidden])) .scene-canvas::after {
 .party-member[data-life="dead"] strong { opacity: .6; }
 .fallen { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 10px; padding: 14px 16px; border: 1px solid var(--line-strong); background: #0D0B0A; }
 .fallen[hidden] { display: none; }
+.risen { border-color: var(--primary); }
+.risen strong { color: var(--primary); }
 .fallen p { flex: 1 1 260px; margin: 0; font: 400 17px/1.5 var(--font-body); color: var(--on-surface); }
 
 /* Dağılmış masa: başka yerdeki arkadaşın portresi geri çekilir, yalnız senin gördüğün söz işaretlenir. */

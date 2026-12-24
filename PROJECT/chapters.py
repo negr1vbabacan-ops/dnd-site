@@ -29,6 +29,7 @@ from player_intent import (
     visitor_for,
 )
 from reflex import words
+from srd52 import LEVEL
 from turn_notes import stranded_for
 
 SCHEMA = """
@@ -187,6 +188,11 @@ class Chapters:
         """Satır ve hafıza anahtarı: ilk bölümünki eski kayıtlarla aynı kalır, sonrakiler yerin adını taşır."""
         return f"{state['book']}:{key}" if state.get("book") else key
 
+    @staticmethod
+    def level(state) -> int:
+        """Kapanan her bölüm bir level'dır (milestone); açılış sayılmaz."""
+        return LEVEL + len(state.get("past", ())) + bool(state.get("choice"))
+
     # --- sahnede kim var ----------------------------------------------------------------------
     def absent(self, db, scene, player=None) -> frozenset:
         """Masa yola çıkınca geride kalanlar; hayal gücü ekranında bu oyuncudan başka yerde duranlar."""
@@ -327,6 +333,7 @@ class Chapters:
             {"place": public["place"], "problem": public["problem"], "ending": choice["text"]},
         ]
         state["book"] = next_book(opening_id(scene), state.get("book"))
+        self.store.rules.advance_party(db, scene, self.level({"past": state["past"]}))  # eski kayıtlar için
         state["names"] = self.store.rules.travellers(db, scene)
         for old in ("choice", "turned", "tries"):
             state.pop(old, None)
@@ -403,6 +410,7 @@ class Chapters:
             state["choice"] = item["id"]
             ending = self._ending(scene, state, item)
             self._say(db, scene, self._line(state, "choice"), ending)
+            self.store.rules.advance_party(db, scene, self.level(state))
             title = self.book(scene, state)["title"]
             self._remember(db, scene, self._line(state, "choice"), f"{title} böyle kapandı: {ending}")
             return {"told": True}

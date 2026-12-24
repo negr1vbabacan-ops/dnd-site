@@ -365,6 +365,22 @@ function renderFallen(mine) {
   byId("fallen-text").textContent = "Yaptıkları hatırlanacak. Hikâye sürüyor; ona yeni bir karakterle katılabilirsin.";
 }
 
+/* Level atlayan oyuncu ne kazandığını bir kez görür; "Tamam" deyince ya da sonraki level'da yenilenir. */
+function renderRisen(sheet) {
+  if (!state.local_room) return;
+  const key = "vaelthar:level:" + state.local_room.id + "/" + state.player;
+  const now = { name: sheet.name || "", level: sheet.level, max_hp: sheet.max_hp, slots_max: sheet.slots_max, gains: sheet.gains };
+  const keep = () => { try { localStorage.setItem(key, JSON.stringify(now)); } catch { /* Private mode. */ } };
+  let seen = null;
+  try { seen = JSON.parse(localStorage.getItem(key)); } catch { /* Private mode. */ }
+  const news = window.roomSheet?.risen(seen, sheet);
+  byId("risen").hidden = !news;
+  if (!news) return keep();
+  byId("risen-title").textContent = news.title;
+  byId("risen-text").textContent = news.text;
+  byId("risen-close").onclick = () => { keep(); byId("risen").hidden = true; };
+}
+
 byId("next-character").addEventListener("click", async () => {
   const button = byId("next-character");
   button.disabled = true;
@@ -436,6 +452,7 @@ function renderParty(rules, beside = null) {
   byId("character-sheet").hidden = !sheet;
   renderCharacterCreator(rules?.creator);
   if (!sheet) return;
+  renderRisen(sheet);
   const mine = party.find(member => member.id === state.player);
   const seatFace = list.querySelector('[data-player="' + state.player + '"] .avatar');
   window.roomSheet?.render(sheet, mine?.name, state.lobby, seatFace && getComputedStyle(seatFace).backgroundImage);

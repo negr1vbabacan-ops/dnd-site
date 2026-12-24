@@ -18,9 +18,9 @@ WAYS = [(key, choice) for key, played in PLAYED.items() for choice in played[3]]
 CLOSING = {"yak": "Kâğıtları mangalda yakıyorum.", "gotur": "Sandığı yanımıza alıyorum."}
 
 
-def close_first(path, key="karanlik-gecit", choice=None):
+def close_first(path, key="karanlik-gecit", choice=None, table=None):
     """Açılışı ve ikinci bölümü bitirir."""
-    table = Table(path, key)
+    table = table or Table(path, key)
     go, free, guarded, choices = PLAYED[key]
     table.finish_opening()
     table.go(go)

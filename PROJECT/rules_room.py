@@ -63,12 +63,15 @@ from srd52 import (
     CLASSES,
     DAMAGE_LABELS,
     EQUIPMENT,
+    LEVEL,
+    LEVEL_CAP,
     ORIGIN_FEATS,
     SKILLS,
     SPECIES,
     SPECIES_RARITY,
     SPELL_LISTS,
     CharacterError,
+    at_level,
     build_character,
     creator_options,
     daily_uses,
@@ -119,6 +122,9 @@ FOES = {
     "worker": {**ENEMY, "initiative": 0, "save": 0, "temper": "flees"},
 }
 
+
+#: Class'ı olmayan hazır karakterin level başına kazandığı can (d10 gibi: 6 + CON'suz).
+PRESET_HP = 6
 
 #: Attacks and their reach in feet; a weapon reaches 5.
 REACH = {"fire_bolt": 120, "breath_weapon": BREATH_REACH}
@@ -375,10 +381,49 @@ class RulesRoom:
             ).fetchone()
             if previous:
                 raise ValueError("Bu kampanyada kayıtlı karakterin var. Mevcut kayıt korundu.")
+            # Sonradan gelen ya da ölenin yerine geçen, grubun kazandığı level'da başlar.
+            build = at_level(build, self.party_level(db, scene))
             pc = self._fresh(actor, build)
             pc["build"] = build
             db.execute(
                 "INSERT INTO rules_characters VALUES (?,?,?,?)",
+                (scene.world_id, scene.campaign_id, actor, json.dumps(pc)),
+            )
+
+    @staticmethod
+    def party_level(db, scene) -> int:
+        """Bu kampanyada ulaşılan en yüksek level; ölen ve ayrılan karakterler de sayılır."""
+        rows = db.execute(
+            "SELECT data FROM rules_characters WHERE world=? AND campaign=?", (scene.world_id, scene.campaign_id)
+        )
+        pcs = [json.loads(row["data"]) for row in rows]
+        return max((pc.get("build", pc).get("level", LEVEL) for pc in pcs), default=LEVEL)
+
+    def advance_party(self, db, scene, level):
+        """Kapanan bölüm grubu ``level``'a çıkarır (milestone). Ölüye ve zaten orada olana dokunmaz."""
+        for actor, pc in self._party(db, scene).items():
+            if pc["dead"]:
+                continue
+            old = pc.get("build", {"hp": pc["max_hp"], "slots": pc["slots"]})
+            if "build" in pc:
+                new = at_level(old, level)
+            elif pc.get("level", LEVEL) < min(level, LEVEL_CAP):  # hazır karakterin class'ı yoktur: yalnız canı artar
+                rise = min(level, LEVEL_CAP) - pc.get("level", LEVEL)
+                new = {**old, "hp": old["hp"] + PRESET_HP * rise}
+                pc["level"] = min(level, LEVEL_CAP)
+            else:
+                continue
+            if new is old:
+                continue
+            if "build" in pc:
+                pc["build"] = new
+            rise = new["hp"] - old["hp"]
+            pc["max_hp"] += rise
+            pc["hp"] += rise if pc["hp"] else 0  # baygın olan level ile ayılmaz
+            pc["slots"] += new["slots"] - old["slots"]
+            db.execute(
+                """INSERT INTO rules_characters VALUES (?,?,?,?)
+                ON CONFLICT(world,campaign,player) DO UPDATE SET data=excluded.data""",
                 (scene.world_id, scene.campaign_id, actor, json.dumps(pc)),
             )
 
@@ -1162,7 +1207,8 @@ class RulesRoom:
                     swing.update(die=roll, modifier=mod, total=roll + mod, hit=hit)
                 sides, fixed = (10, 0) if action == "fire_bolt" else sheet["weapon"]
                 count = 1 if action == "fire_bolt" else sheet.get("weapon_dice", 1)
-                dice = count * (2 if roll == 20 else 1)
+                critical = roll == 20 or hit and roll == 19 and action == "attack" and bool(sheet.get("crit"))
+                dice = count * (2 if critical else 1)
                 damage = sum(self.die(sides) for _ in range(dice)) if hit else 0
                 if hit and action == "attack" and "savage_attacker" in sheet.get("feats", ()):
                     # Savage Attacker: roll the weapon's damage dice twice, use either total.
@@ -1185,11 +1231,7 @@ class RulesRoom:
                     self._fall(foe, event)
                     if event["reaction"] == "fallen"
                     else (
-                        "Kritik darbe isabet etti."
-                        if roll == 20
-                        else "Hamle isabet etti."
-                        if hit
-                        else "Hamle ıskaladı."
+                        "Kritik darbe isabet etti." if critical else "Hamle isabet etti." if hit else "Hamle ıskaladı."
                     )
                 )
                 prose = (
@@ -1201,7 +1243,7 @@ class RulesRoom:
                         foe,
                         event["sequence"],
                         hit=hit,
-                        critical=roll == 20,
+                        critical=critical,
                         hp=event["hp"],
                         was=enemy["hp"],
                         top=enemy["checkpoint_hp"],
@@ -1342,7 +1384,11 @@ class RulesRoom:
             proficient = skill in sheet["skills"]
         else:
             proficient = check["proficient"]
-        return base, sheet.get("proficiency", 2) if proficient else 0
+        bonus = sheet.get("proficiency", 2)
+        if not proficient:
+            # Jack of All Trades (SRD 5.2.1): bilinmeyen skill'e bonusun yarısı; save'e eklenmez.
+            return base, bonus // 2 if skill and sheet.get("jack") and not check.get("save") else 0
+        return base, bonus
 
     def _public_parts(self, own, player, check):
         base, proficiency = self._check_parts(own.get("build", SHEETS[player]), check)
@@ -1385,6 +1431,8 @@ class RulesRoom:
                 sheet = pc.get("build", SHEETS[player])
                 base, proficiency = self._check_parts(sheet, check)
                 modifier = base + proficiency
+                if check.get("save") and check["ability"] == "dex" and sheet.get("danger_sense"):
+                    check = {**check, "advantage": True}
                 die = mode_roll(lambda: lucky(sheet, self.d20(), self.d20), check["advantage"], check["disadvantage"])
                 success = check_success(die, modifier, check["dc"])
                 # mode_roll rolls a single die when both flags agree, so report "normal".
@@ -1542,6 +1590,9 @@ class RulesRoom:
                     "potions": own["potion"],
                     "breath": own.get("breath", 0),
                     "relentless": own.get("relentless", False),
+                    "level": sheet.get("level", own.get("level", LEVEL)),
+                    "gains": sheet.get("gains", []),
+                    "slots_max": sheet["slots"],
                     "free_casts": own.get("free_casts", {}),
                     **identity,
                 }

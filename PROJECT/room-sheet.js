@@ -27,8 +27,8 @@
   function facts(sheet, story, lobby) {
     const filled = rows => rows.filter(([, value]) => value);
     return {
-      line: [sheet.species && sheet.species + (sheet.lineage ? " (" + sheet.lineage + ")" : ""), sheet.archetype]
-        .filter(Boolean).join(" · ") || "Hazır karakter",
+      line: [sheet.level && "Level " + sheet.level, sheet.species && sheet.species + (sheet.lineage ? " (" + sheet.lineage + ")" : ""), sheet.archetype || "Hazır karakter"]
+        .filter(Boolean).join(" · "),
       vitals: filled([["Armor Class", String(sheet.armor)], ["Speed", sheet.speed && sheet.speed + " ft"],
         ["Proficiency", sheet.proficiency && "+" + sheet.proficiency], ["Spell slot", sheet.slots && String(sheet.slots)]]),
       abilities: ABILITIES.map(([key, short, name], index) => ({
@@ -37,7 +37,7 @@
       skills: (sheet.skills || []).map(name => [name, sheet.skill_bonuses?.[name]]),
       gifts: filled([["Origin feat", sheet.feats?.join(", ")], ["Tool", sheet.tool], ["Traits", sheet.traits?.join(", ")],
         ["Breath Weapon", sheet.breath_type && sheet.breath_type + " · " + sheet.breath + " kullanım"],
-        ["Relentless Endurance", sheet.relentless && "hazır"]]),
+        ["Relentless Endurance", sheet.relentless && "hazır"], ...(sheet.gains || [])]),
       // Büyünün yanındaki söz SRD'den: cantrip sınırsızdır, seçilen büyü uzun dinlenmeye kadar bir kez ücretsizdir.
       spells: (sheet.magic_initiate || []).flatMap(choice => [...choice.cantrips.map(name => [name, "cantrip"]),
         [choice.spell, sheet.free_casts?.[choice.spell.toLowerCase().replaceAll(" ", "_")] ? "1 ücretsiz" : "spell slot ile"]]),
@@ -49,6 +49,20 @@
         ["Hook", story?.hook],
         ["Bond", story?.npc_bond && bondLine(story.npc_bond, lobby)],
         ["Secret", story?.secret]]),
+    };
+  }
+
+  /** Level atlayınca ne değişti; ``seen`` oyuncunun son gördüğü hâl. İlk bakışta ve yeni karakterde haber yoktur. */
+  function risen(seen, sheet) {
+    if (!seen || seen.name !== (sheet.name || "") || !(sheet.level > seen.level)) return null;
+    const known = new Set((seen.gains || []).map(([name]) => name));
+    return {
+      title: "Level " + sheet.level,
+      text: [
+        sheet.max_hp > seen.max_hp && "Can " + seen.max_hp + " → " + sheet.max_hp,
+        sheet.slots_max > seen.slots_max && "Spell slot " + seen.slots_max + " → " + sheet.slots_max,
+        ...(sheet.gains || []).filter(([name]) => !known.has(name)).map(([name, what]) => name + ": " + what.replace(/\.$/, "")),
+      ].filter(Boolean).join(" · "),
     };
   }
 
@@ -98,5 +112,5 @@
     byId("sheet-story").hidden = !all.story && !all.own.length;
   }
 
-  window.roomSheet = { render, facts };
+  window.roomSheet = { render, facts, risen };
 })();
