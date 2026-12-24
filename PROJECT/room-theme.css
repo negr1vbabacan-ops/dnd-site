@@ -1,0 +1,16 @@
+/* Karakterin rengi ve sembolü (room-theme.js). Renk yalnız ayırt ettirir; hiçbir bilgi yalnız renkle verilmez. */
+.sigil {
+  position: absolute; left: -1px; bottom: -1px; display: grid; place-items: center; width: 24px; height: 24px;
+  background: #0D0B0A; border: 1px solid var(--theme); color: var(--theme);
+}
+.sigil svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#party .party-member:not(.waiting) .avatar { border-color: var(--theme, var(--line-strong)); }
+#party .party-member.active-turn .avatar { border-color: var(--ember); }
+#sheet-face { position: relative; border-color: var(--theme, var(--line-strong)); }
+#sheet-face .sigil { width: 34px; height: 34px; }
+#sheet-face .sigil svg { width: 21px; height: 21px; }
+.story-player[data-seat="onur"] > strong { color: var(--theme-onur, var(--primary)); }
+.story-player[data-seat="guest"] > strong { color: var(--theme-guest, var(--primary)); }
+.story-player[data-seat="p3"] > strong { color: var(--theme-p3, var(--primary)); }
+.story-player[data-seat="p4"] > strong { color: var(--theme-p4, var(--primary)); }
+@media (max-width: 59.99rem) { #party .sigil { width: 18px; height: 18px; } #party .sigil svg { width: 11px; height: 11px; } }

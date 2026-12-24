@@ -79,6 +79,7 @@
       return told;
     }
     const item = element("li", "story-player" + (entry.author === player ? " is-you" : ""));
+    item.dataset.seat = entry.author;
     item.append(element("strong", "", entry.author === player ? "Sen" : entry.speaker), " " + entry.text);
     return item;
   }

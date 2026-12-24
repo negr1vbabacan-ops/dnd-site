@@ -1,5 +1,16 @@
 # Değişiklik kaydı
 
+## 2026-12-24 · Sonraki bölümlerde dövüş, class güçleri, karakterin izi
+
+- **Silahlı rakip (`JOURNEY.json` `foe`):** Saltholm'a tahsildar Varra Thane, Hallwyn'e Cassim Rook gelir. Düğüm çözülünce girerler; istemedikleri kararda yolu bir kez uyararak keserler, karar yinelenirse dövüşürler. İki kez sözle vazgeçirilebilirler (bütün ipuçları bulunduysa Advantage ile). Yenerlerse kendi istediklerini alıp giderler, hikâye tıkanmaz. Bayıltılan rakip sorguda bir iz verir. Canları oyuncu sayısı ve level'a göre belirlenir (`rules_room.RIVAL_HP`).
+- **Geri çekilme:** "geri çekiliyorum" dövüşten çıkarır; ayakta kalan herkes çekilince dövüş biter, düşen arkadaş taşınır, rakip kovalamaz ve dövüş sonra yeniden açılabilir. Panelde "Geri çekil" ve "Disengage" var.
+- **Opportunity attack:** Disengage etmeden silahlı rakibin dibinden uzaklaşan, turda bir kez karşılık yer.
+- **Class ve subclass güçleri (`class_powers.py`):** Rage, Sneak Attack, Martial Arts, Reckless Attack, Flurry of Blows; level 3'te on iki class'ın SRD subclass'ı ve büyücülere 2. seviye slot, Scorching Ray, Shatter, güçlü Cure Wounds. SRD her class'a tek subclass verdiği için seçim ekranı yok. Adı söylenince de kullanılır ("Öfkeleniyorum"). Kullanımlar Long Rest ile döner; şema değişmedi.
+- **Karakterin izi (`room-theme.js`):** portrede, kâğıtta ve yazılan sözde class'tan gelen renk ve sembol; level atlayınca ve doğal 20'de adından doğan dört notalık ezgi.
+- Dövüşte sahnedeki yer yazıları gizlenir; rakibin adıyla üst üste biniyorlardı.
+- Ölçüm (`tools/combat_difficulty.py --rival`, yalnız silahla, 100'er dövüş): iki oyuncu Varra'yı 3,4, Cassim'i 4,5 turda yener; birinin düştüğü dövüş %12 ve %21, galibiyet %100.
+- Eksik: Divine Smite, Action Surge, Eldritch Blast, Lore bard'ın ek skill'leri ve Thief'in Fast Hands'i yok. Doğrulanmadı: gerçek DM modeli, mikrofon ve oyuncu; ezgi kulakla dinlenmedi.
+
 ## 2026-12-24 · Başka evden katılma
 
 - **Tailscale ile bağlantı:** oyunu açan bilgisayarda Tailscale açıksa başlatıcı onun adresini kendisi bulur, sertifikaya ekler ve arkadaşa verilecek adresi yazar (`--remote-ip`, yalnız 100.64.0.0/10). Önceden bu adresler reddediliyordu. Sunucu yalnız ev ağı ve bu adresi dinler, internete açılmaz. Adımlar `START_ROOM.md` içinde.

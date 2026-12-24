@@ -1147,6 +1147,14 @@ def create_app(
     def candle_css(request: Request):
         return web_assets.text_response(request, ROOT / "room-candle.css", "text/css")
 
+    @app.get("/room-theme.js")
+    def theme_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-theme.js", "text/javascript")
+
+    @app.get("/room-theme.css")
+    def theme_css(request: Request):
+        return web_assets.text_response(request, ROOT / "room-theme.css", "text/css")
+
     @app.get("/room-ambience.js")
     def ambience_js(request: Request):
         return web_assets.text_response(request, ROOT / "room-ambience.js", "text/javascript")

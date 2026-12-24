@@ -223,6 +223,23 @@
       mix(4);
       if (!place) audio?.suspend();
     },
+    /* Karakterin kısa ezgisi: yumuşak dört nota. Mikrofon söz almışken çalmaz, ortam sesi kapalıysa susar. */
+    motif(notes) {
+      if (!audio || audio.state !== "running" || !volume || window.roomMic?.holdsFloor) return;
+      notes.forEach((pitch, index) => {
+        const at = audio.currentTime + .05 + index * .26, long = index === notes.length - 1 ? 2.2 : .9;
+        for (const [ratio, loud] of [[1, .11], [2, .03], [3, .009]]) {
+          const tone = audio.createOscillator(), level = audio.createGain();
+          tone.frequency.value = pitch * ratio;
+          level.gain.setValueAtTime(0, at);
+          level.gain.linearRampToValueAtTime(loud, at + .012);
+          level.gain.exponentialRampToValueAtTime(.0003, at + long / ratio);
+          tone.connect(level).connect(room);
+          tone.start(at);
+          tone.stop(at + long);
+        }
+      });
+    },
     state: () => ({ place, volume, running: audio?.state === "running", layers: Object.keys(layers) }),
   };
 })();

@@ -1804,6 +1804,7 @@ class RulesRoom:
                     "id": actor,
                     "name": character_name(party, actor),
                     "portrait": art_file(member.get("build", {}).get("portrait")),
+                    "archetype": member.get("build", {}).get("archetype"),
                     **{key: member[key] for key in ("hp", "max_hp", "dead", "stable", "prone", "dodge")},
                 }
                 for actor, member in party.items()

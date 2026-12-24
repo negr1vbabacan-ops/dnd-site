@@ -63,6 +63,8 @@ function announce(name, detail) {
   }
 }
 
+window.roomPlayer = () => state?.player;
+
 function currentScene() {
   return state?.scenes.find(scene => scene.id === sceneId);
 }
@@ -369,11 +371,12 @@ function renderFallen(mine) {
 function renderRisen(sheet) {
   if (!state.local_room) return;
   const key = "vaelthar:level:" + state.local_room.id + "/" + state.player;
-  const now = { name: sheet.name || "", level: sheet.level, max_hp: sheet.max_hp, slots_max: sheet.slots_max, gains: sheet.gains };
+  const now = { name: sheet.name || "", level: sheet.level, max_hp: sheet.max_hp, slots_max: sheet.slots_max, gains: sheet.gains, subclass: sheet.subclass };
   const keep = () => { try { localStorage.setItem(key, JSON.stringify(now)); } catch { /* Private mode. */ } };
   let seen = null;
   try { seen = JSON.parse(localStorage.getItem(key)); } catch { /* Private mode. */ }
   const news = window.roomSheet?.risen(seen, sheet);
+  if (news && byId("risen").hidden) window.roomTheme?.sound(state.player);
   byId("risen").hidden = !news;
   if (!news) return keep();
   byId("risen-title").textContent = news.title;
@@ -447,6 +450,7 @@ function renderParty(rules, beside = null) {
     card.append(avatar, info);
     return card;
   }));
+  window.roomTheme?.dress(party.filter(member => member.present !== false), state.player);
   renderFallen(party.find(member => member.id === state.player));
   const sheet = rules?.sheet;
   byId("character-sheet").hidden = !sheet;
