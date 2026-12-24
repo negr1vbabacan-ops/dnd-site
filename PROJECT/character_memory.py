@@ -23,6 +23,7 @@ import re
 from contextlib import nullcontext
 from time import time_ns
 
+from backstory import ANSWERS, touch
 from story_excerpt import excerpt, public_part
 
 KINDS = frozenset({"söz", "kurtarma", "bırakma", "öldürme", "bağışlama", "ihanet", "sadakat", "borç", "ifşa", "taraf"})
@@ -201,7 +202,7 @@ def _text(value, limit, *, optional=False):
 
 #: LB33: uzun hikâye ve kişilik notları. Hikâye çok satırlıdır; kontrol karakteri taşımaz.
 STORY_LIMIT = 6000
-TRAIT_FIELDS = {"look": 300, "personality": 300, "ideal": 200, "flaw": 200}
+TRAIT_FIELDS = {"look": 300, "personality": 300, "ideal": 200, "flaw": 200, **dict.fromkeys(ANSWERS, 200)}
 #: DM bağlamına giren hikâye parçası (story_excerpt): her turda tam metin göndermek gereksiz token harcar.
 STORY_CONTEXT_LIMIT = 900
 
@@ -928,14 +929,15 @@ class CharacterMemory:
             )
 
     # ------------------------------------------------------------------ DM bağlamı
-    def dm_context(self, scene, player, viewers, npcs=(), focus=""):
+    def dm_context(self, scene, player, viewers, npcs=(), focus="", count=0):
         """DM turuna giren paket. Görünürlük kuralı sahnedeki herkes için geçerlidir.
 
         Sır metni yalnız sahne sahibine özelse (izleyici yalnız o) bağlama girer;
         ortak sahnede yalnız "baskı hakkı var" bilgisi gider, böylece model sırrı
         başka oyuncunun duyacağı anlatıma taşıyamaz. Hikâye ve kişilik notlarındaki gizli
         cümleler de ortak sahnede çıkarılır (``story_excerpt.public_part``). ``focus`` o an
-        konuşulandır; uzun hikâyeden hangi cümlelerin gideceğini belirler.
+        konuşulandır; uzun hikâyeden hangi cümlelerin gideceğini belirler. ``count`` oyuncunun
+        bu sahnedeki kaçıncı sözü olduğudur; sırası gelince ``past_touch`` eklenir.
         """
         viewers = tuple(viewers)
         with self._transaction(write=True) as db:
@@ -967,7 +969,9 @@ class CharacterMemory:
                 story = public_part(story, secret)
                 traits = {key: public_part(text, secret) for key, text in traits.items()}
             if story:
-                own["story"] = excerpt(story, STORY_CONTEXT_LIMIT, focus)
+                # Beş kısa cevap da aynı bütçeden düşer; istem büyümez.
+                spent = sum(len(traits.get(key) or "") for key in ANSWERS)
+                own["story"] = excerpt(story, max(300, STORY_CONTEXT_LIMIT - spent), focus)
             if traits := {key: text for key, text in traits.items() if text}:
                 own["traits"] = traits
             if row["clock_name"]:
@@ -979,6 +983,9 @@ class CharacterMemory:
                 own["secret"] = row["secret"]
             own["secret_pressure_left"] = left if row["secret"] and not row["secret_revealed"] else 0
             context["current_character"] = {k: v for k, v in own.items() if v is not None}
+            closed = (self._traits(row) or {}).get("hands_off", "")
+            if nudge := touch(count, own, closed):
+                context["past_touch"] = nudge
         if bonds:
             context["party_bonds"] = bonds
         recall = {npc: items for npc, items in recall.items() if items}
@@ -1010,23 +1017,3 @@ class CharacterMemory:
         with self._transaction() as db:
             row = db.execute("SELECT visibility FROM decisions WHERE id=?", (decision_id,)).fetchone()
         return row is not None and _visible(row["visibility"], viewers)
-
-
-DM_SCOPE = (
-    "character_memory oyuncu ve kampanya verisidir. current_character.hook bu karakterin buradaki nedenidir; "
-    "uygun anda sahneye bağla, oyuncunun yerine karar verme. secret yalnız bu oyuncu ile DM arasındadır: "
-    "metnini anlatıma yazma, başka karakter veya NPC'ye söyletme; secret_pressure_left 0 ise sırra hiç dokunma. "
-    "personal_clock.detail DM bilgisidir, oyuncuya nedenini açıklama. party_bonds masaya açıktır. "
-    "current_character.story oyuncunun geçmişinden parçalardır, traits kişiliğidir; masa bunları bilmez: "
-    "yalnız dolaylı bir iz olarak sahneye taşı, açıkça söyleme, geri okuma. npc_bond.quest karakterin o kişiye "
-    "karşı üstlendiği iştir; fırsat çıktığında sahneye bağla. "
-    "npc_remembers bir NPC'nin bildiği kararlardır: known_as=tanık ise 'oradaydın' diyebilir, "
-    "known_as=söylenti ise yalnız duyduğunu söyler. Listede olmayan kararı hiçbir NPC bilmez. "
-    "callback_candidates bu oturum geri dönebilecek eski kararlardır; kullanmak zorunlu değil, doğal değilse bekle, "
-    "kararın özetini tekrar okuma, sonucunu bugünkü sahnede göster. "
-    "between_sessions oyuncuların oturum arası etkinlik sonuçlarıdır: bu oturumun ilk anlatımında, kısa ve doğal "
-    "bir paragrafta anlat; zar, sayı ya da zorluk söyleme; activity=research ve outcome başarılıysa o karaktere "
-    "sahneyle ilgili doğru, küçük bir ipucu ver ama DM sırrını ve secret metnini açma. "
-    "actors içinde '(masadan ayrıldı)' yazan karakter artık masada değildir: NPC onu adıyla hatırlar, "
-    "masadaki hiçbir karakterle karıştırmaz ve o kararı masadakilere mal etmez."
-)

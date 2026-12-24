@@ -425,18 +425,22 @@
           <form id="lobby-character" novalidate>
             <section class="creator-step creator-story" data-step="hikaye" data-title="Hikâye" hidden>
               <h3>Hikâyen</h3>
-              <p class="step-lede">Karakterinin geçmişini acele etmeden yaz. DM bunu okuyarak seni tanır ve uygun anda sahneye taşır. Arkadaşından saklamak istediğin cümleyi [köşeli parantez] içine al ya da secret alanına yaz; DM onu arkadaşının yanında görmez. Taslağın bu cihazda kendiliğinden saklanır.</p>
-              <div class="story-layout">
-                <div class="field" data-field="story">
-                  <label for="creator-story">Geçmiş hikâyen</label>
-                  <textarea id="creator-story" name="story" maxlength="6000" rows="16" placeholder="Doğduğum yer, beni büyütenler, kaybettiklerim, neden yola çıktığım…"></textarea>
-                  <p class="story-meta"><output id="story-count">0 kelime · 0 / 6000</output> <span id="story-saved" class="hint"></span></p>
-                  <label class="check"><input type="checkbox" name="story_later" id="story-later"> Hikâyemi sonra yazacağım</label>
-                </div>
-                <aside class="story-prompts">
-                  <p class="field-label">Takılırsan şu sorulara cevap ver</p>
-                  <ul id="story-prompts"></ul>
-                </aside>
+              <p class="step-lede">Oyunu yöneten anlatıcı (DM) seni bu cevaplardan tanır. Her soruya bir cümle yeter; aklına bir şey gelmezse geç, oynarken bulursun. Yazdıkların bu cihazda kendiliğinden saklanır.</p>
+              <div class="field" data-field="answers">
+                <ol class="short-answers">
+                <li class="field"><label for="answer-origin">Nereden geliyorsun ve oradan neden ayrıldın?</label><textarea id="answer-origin" name="origin" maxlength="200" rows="2" placeholder="ör. Bir balıkçı köyünden. Babamın borcu yüzünden kaçtım."></textarea></li>
+                <li class="field"><label for="answer-joy">Kimi görünce yüzün güler? Adı ne?</label><textarea id="answer-joy" name="joy" maxlength="200" rows="2" placeholder="ör. Kız kardeşim Mira. Benden iyi kürek çeker."></textarea></li>
+                <li class="field"><label for="answer-unfinished">Hangi iş yarım kaldı?</label><textarea id="answer-unfinished" name="unfinished" maxlength="200" rows="2" placeholder="ör. Komşumuza yeni bir tekne sözü verdim, daha yapmadım."></textarea></li>
+                <li class="field"><label for="answer-together">Neden tek başına değil de yanındakiyle yola çıktın?</label><textarea id="answer-together" name="together" maxlength="200" rows="2" placeholder="ör. Yolu o biliyor, ben de geceleri iyi görürüm."></textarea></li>
+                <li class="field"><label for="answer-hands_off">Hikâyende hiç dokunulmasını istemediğin bir şey var mı? <small>· boş bırakabilirsin</small></label><textarea id="answer-hands_off" name="hands_off" maxlength="200" rows="2" placeholder="ör. Annem yaşıyor, ona bir şey olmasın."></textarea></li>
+                </ol>
+              </div>
+              <div class="field" data-field="story">
+                <label for="creator-story">Uzun hikâyen <small>· istersen</small></label>
+                <textarea id="creator-story" name="story" maxlength="6000" rows="8" placeholder="Anlatmak istediğin daha çok şey varsa buraya yaz…"></textarea>
+                <p class="story-meta"><output id="story-count">0 kelime · 0 / 6000</output> <span id="story-saved" class="hint"></span></p>
+                <p class="field-hint">Arkadaşından saklamak istediğin cümleyi [köşeli parantez] içine al. DM o cümleyi arkadaşının yanında görmez.</p>
+                <label class="check"><input type="checkbox" name="story_later" id="story-later"> Hikâyemi sonra yazacağım</label>
               </div>
               <div class="field-pair">
                 <div class="field"><label for="trait-look">Görünüş</label><textarea id="trait-look" name="look" maxlength="300" rows="2"></textarea></div>

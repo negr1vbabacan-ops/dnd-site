@@ -16,6 +16,7 @@ import re
 from contextvars import ContextVar
 from dataclasses import dataclass
 
+import backstory
 import eval_adapter
 import goods
 import whispers
@@ -113,7 +114,7 @@ _COMMON_LOAN = {
 
 @dataclass(frozen=True)
 class Issue:
-    kind: str  # mechanic_number | event_claim | unknown_name | secret_leak | card_leak | ware_leak | whisper_leak
+    kind: str  # mechanic_number | event_claim | unknown_name | secret_leak | card_leak | ware_leak | whisper_leak | loved_harm
     detail: str  # günlüğe yalnız tür yazılır; ayrıntı yeniden deneme notunda kullanılır
 
     def __str__(self):
@@ -329,6 +330,10 @@ def audit(text: str, turn, *, pack: dict | None = None, index: NameIndex | None 
         spoken = " ".join([turn.action, *opening, *turn.heard, *(line for _, line in turn.recent_dialogue)])
         if whispers.repeats(text, inner, spoken):
             issues.append(Issue("whisper_leak", "iç ses"))
+    if own := (getattr(turn, "character_memory", None) or {}).get("current_character"):
+        lines = [turn.action, *turn.heard, *(line for _, line in turn.recent_dialogue), own.get("story") or ""]
+        if backstory.harms(text, own, "\n".join([*lines, own.get("hook") or "", *(own.get("traits") or {}).values()])):
+            issues.append(Issue("loved_harm", "sevilen kişi"))
     issues += mechanic_numbers(text, allowed_numbers(turn))
     issues += event_claims(text, turn)
     if index is not None:
@@ -352,6 +357,10 @@ def retry_note(issues) -> str:
         parts.append("Malın iyi ya da sahte olduğunu anlatıcı söylemez; yalnız görünen ayrıntıyı ver.")
     if "whisper_leak" in kinds:
         parts.append("Oyuncunun iç sesini masaya söyleme; öbür oyuncular onu duymadı.")
+    if "loved_harm" in kinds:
+        parts.append(
+            "Oyuncunun sevdiği kişiye sahne dışında olmuş bir kötülük yazma; en çok yaklaşan tehlikeyi sezdir."
+        )
     if "card_leak" in kinds:
         parts.append("NPC notunu aynen okuma; kişiyi kendi kısa sözüyle konuştur.")
     return " ".join(parts)

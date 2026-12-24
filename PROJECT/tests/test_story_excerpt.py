@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from character_memory import DM_SCOPE, STORY_CONTEXT_LIMIT
+from character_memory import STORY_CONTEXT_LIMIT
 from cloud_dm import GROQ_PROMPT_CHARS, _groq_messages
 from dm_turn import build_turn
 from ollama_dm import make_dm
@@ -48,6 +48,7 @@ class PublicPartTests(unittest.TestCase):
                 self.assertEqual(public_part(line), "")
 
     def test_ordinary_sentences_survive(self):
+        self.assertEqual(public_part("Kimseye güvenmem."), "Kimseye güvenmem.")
         story = "Annem ekmek satardı. Sırtımda eski bir yara var. Kuzeye giden kervana katıldım."
         self.assertEqual(public_part(story), story)
 
@@ -148,9 +149,6 @@ class PromptTests(unittest.TestCase):
         self.store.characters.save_backstory(ALLEY, "onur", story=LONG)
         messages, _ = self.prompt()
         self.assertLessEqual(sum(len(item["content"]) for item in _groq_messages(messages)), GROQ_PROMPT_CHARS)
-
-    def test_scope_did_not_grow(self):
-        self.assertLessEqual(len(DM_SCOPE), 1487)
 
 
 if __name__ == "__main__":

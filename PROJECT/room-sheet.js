@@ -44,6 +44,8 @@
       look: story?.traits?.look || "",
       story: story?.story || "",
       own: filled([["Kişilik", story?.traits?.personality], ["Ideal", story?.traits?.ideal], ["Flaw", story?.traits?.flaw],
+        ["Geldiğin yer", story?.traits?.origin], ["Yüzünü güldüren", story?.traits?.joy], ["Yarım kalan iş", story?.traits?.unfinished],
+        ["Neden birlikte", story?.traits?.together], ["Dokunulmasın", story?.traits?.hands_off],
         ["Hook", story?.hook],
         ["Bond", story?.npc_bond && bondLine(story.npc_bond, lobby)],
         ["Secret", story?.secret]]),

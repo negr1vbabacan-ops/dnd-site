@@ -23,7 +23,7 @@ _BRACKETS = re.compile(r"\[[^\]]*(?:\]|$)")
 _HIDDEN = re.compile(
     r"\b(?:sir|sirri\w*|sirrim\w*|sirlar\w*|gizli\w*|gizle\w*|gizliyor\w*|sakla(?:d|r|m|y)\w*|sakliyor\w*|itiraf\w*|casus\w*|"
     r"soyleyem\w*|soylemed\w*|anlatmad\w*|anlatam\w*|"
-    r"kimseye|kimse (?:bil|duy|ogren|gorme|anlama)\w*|kimsenin (?:bil|haber)\w*|bilen yok|haberi yok|"
+    r"kimseye (?:hic )?(?:soyl|anlat|bahset|ac)\w*|kimse (?:bil|duy|ogren|gorme|anlama)\w*|kimsenin (?:bil|haber)\w*|bilen yok|haberi yok|"
     r"(?:arkadas|yoldas|yol arkadas)\w* bilm\w*|gercek (?:adi|kimli)\w*|"
     r"ihanet et\w*|yalan soyle\w*|sucum\w*|suclu\w*|"
     r"(?:oldur|cal|zehirle|ele ver)(?:dum|dim|tim|mistim|mustum)|yaktim)\b"
@@ -38,7 +38,8 @@ _STEM = 4
 _GAP = " … "
 
 
-def _stems(text: str) -> set[str]:
+def stems(text: str) -> set[str]:
+    """Türkçe eki yok sayan kaba konu kökleri."""
     return {word[:_STEM] for word in words(text).split() if len(word) >= 4 and word not in _STOP}
 
 
@@ -50,19 +51,19 @@ def public_part(text: str, secret: str | None = None) -> str:
     """Ortak sahnede DM'e gidebilecek cümleler; satır düzeni tek boşluğa iner."""
     kept, hidden = [], set()
     parts = _sentences(_BRACKETS.sub(" ", text))
-    themes = [_stems(note) for note in (secret or "", *_BRACKETS.findall(text))]
+    themes = [stems(note) for note in (secret or "", *_BRACKETS.findall(text))]
     for index, part in enumerate(parts):
         if _HIDDEN.search(words(part)):
             hidden |= {index - 1, index, index + 1}
-            themes.append(_stems(part))
+            themes.append(stems(part))
         elif _TURN.search(words(part)):
             hidden.add(index)
-            themes.append(_stems(part))
+            themes.append(stems(part))
     for index, part in enumerate(parts):
         if index in hidden:
             continue
-        stems = _stems(part)
-        if any(len(stems & theme) >= min(2, len(theme)) for theme in themes if theme):
+        topic = stems(part)
+        if any(len(topic & theme) >= min(2, len(theme)) for theme in themes if theme):
             continue
         kept.append(part)
     return " ".join(kept)
@@ -73,12 +74,12 @@ def excerpt(text: str, limit: int, focus: str = "") -> str:
     if len(text) <= limit:
         return text
     parts = _sentences(text)
-    wanted = _stems(focus)
+    wanted = stems(focus)
     last = len(parts) - 1
     # Baş ve son her zaman önce gelir; kalan yeri konuşulanla ilgisi, sonra sona yakınlığı doldurur.
     order = sorted(
         range(len(parts)),
-        key=lambda i: (i not in (0, last), -len(_stems(parts[i]) & wanted), i != last - 1, i != 1, -i),
+        key=lambda i: (i not in (0, last), -len(stems(parts[i]) & wanted), i != last - 1, i != 1, -i),
     )
     chosen: list[int] = []
     for index in order:

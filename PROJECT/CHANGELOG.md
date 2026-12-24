@@ -1,5 +1,14 @@
 # Değişiklik kaydı
 
+## 2026-12-24 · DM'in geçmiş kuralları ve beş kısa soru
+
+- **Beş kısa soru:** hikâye adımı artık terimsiz beş soruyla açılır (nereden geldin, kimi seversin, ne yarım kaldı, neden birlikte, neye dokunulmasın). Dördünden üçüne birer cümle yeter; uzun hikâye isteğe bağlıdır. Cevaplar `traits` içinde tutulur, veritabanı şeması değişmedi.
+- **DM kuralları (DX40, `backstory.py`):** ad ve yer adını aynen kullan, boşluğu doldurma, yalnız acı getirme, geçmişi açıkça söyleme, dokunulmaz konuya girme.
+- **Sıra sunucuda:** oyuncunun 3. sözünde, sonra her 8 sözünde bir geçmişinden bir parça önerilir: önce benzeri, sonra izi, sonra sözü. Savaşta ve zar beklerken gelmez. DM sahneye uymuyorsa atlayabilir.
+- **Sevilen kişi korunur:** DM onu sahne dışında öldü, kaçırıldı ya da ihanet etti diye yazarsa cevap yeniden istenir (`dm_audit` `loved_harm`). Tehdit serbesttir.
+- **Yedek DM:** dolu bir karakter Groq isteminin sınırını aşıyor, yedek çoğu turda devre dışı kalıyordu. İstem artık yalnız o tur bulunan alanların kuralını taşır; Groq'ta önce hikâye kısalır.
+- Doğrulanmadı: gerçek model, gerçek oyuncu, telefon.
+
 ## 2026-12-24 · Hikâyedeki sır ve hikâyenin sonu
 
 - **Hikâyedeki sır korunur:** arkadaşın da sahnedeyken DM, hikâye ve kişilik alanındaki gizli cümleleri görmez, bu yüzden ağzından kaçıramaz (`story_excerpt.public_part`). Köşeli parantez içi, "kimse bilmiyor", "gizli", "çaldım" gibi sözler ve secret alanıyla aynı şeyi anlatan cümleler çıkarılır. Oyuncu tek başınayken DM hepsini görür.

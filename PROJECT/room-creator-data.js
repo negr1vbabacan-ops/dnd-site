@@ -201,18 +201,6 @@
     {name: "Yılan halkı", base: "tiefling", rarity: "Çok nadir", about: "Eski imparatorlukların pullu, soğuk gözlü mirasçıları."},
   ];
 
-  /* Long-story step: questions that help a player who stares at an empty page. */
-  const STORY_PROMPTS = [
-    "Nerede doğdun, seni kim büyüttü?",
-    "Hayatını ikiye bölen gün neydi?",
-    "Kimi kaybettin ya da kimi geride bıraktın?",
-    "Kime borçlusun, kim sana borçlu?",
-    "Bu topraklara neden geldin?",
-    "En büyük korkun ne, kimse bilmese de?",
-    "Seni hâlâ gece uyandıran bir hata var mı?",
-    "Bir gün neyi başarırsan huzur bulursun?",
-  ];
-
   /* Hazır karakterler (LB41). Değerler srd52.build_character ile test edilir
      (tests/test_lobby.py: PregenTests); JSON bloğu oradan okunur. */
   const PREGENS = /* PREGENS-JSON */[
@@ -385,7 +373,7 @@
    }
   ]/* /PREGENS-JSON */;
 
-  const data = {ABILITY, ABILITY_TR, PREGENS, SKILLS, CLASSES, SPECIES, LINEAGES, FEATS, BACKGROUNDS, SPELLS, PEOPLES, STORY_PROMPTS};
+  const data = {ABILITY, ABILITY_TR, PREGENS, SKILLS, CLASSES, SPECIES, LINEAGES, FEATS, BACKGROUNDS, SPELLS, PEOPLES};
   if (typeof window !== "undefined") window.VAELTHAR_CREATOR_DATA = data;
   if (typeof module !== "undefined") module.exports = data;
 })();

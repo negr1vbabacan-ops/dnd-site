@@ -41,6 +41,9 @@
   const STEPS = ["kimlik", "sinif", "puan", "beceri", "kagit", "hikaye", "bag", "ozet"];
   const MECHANICAL = new Set(["kimlik", "sinif", "puan", "beceri"]);
   const STORY_MIN = 200;
+  const ANSWERS = ["origin", "joy", "unfinished", "together", "hands_off"];
+  const TRAITS = ["look", "personality", "ideal", "flaw", ...ANSWERS];
+  const ANSWERS_MIN = 3;
   const NAMES = ["Ysra", "Kaelen", "Mirela", "Doran", "Thessaly", "Varo", "Iselde", "Bram", "Corvin", "Ashka",
     "Lirien", "Odric", "Seren", "Tamsin", "Halvar", "Neve", "Rusk", "Elowen", "Garrick", "Vesna"];
   const SURNAMES = ["Tuzbilen", "Külgöz", "Sisdeler", "Çanoğlu", "Demirdil", "Karasu", "Ölmezer", "Bedelsiz",
@@ -564,7 +567,7 @@
       return {
         hook: one(f.hook.value), secret: one(f.secret.value), npc_bond: npcBond,
         story: f.story.value.trim(),
-        traits: {look: one(f.look.value), personality: one(f.personality.value), ideal: one(f.ideal.value), flaw: one(f.flaw.value)},
+        traits: Object.fromEntries(TRAITS.map(key => [key, one(f[key].value)])),
       };
     }
 
@@ -576,9 +579,12 @@
     }
     storyForm.elements.story?.addEventListener("input", () => {
       drawStoryMeta();
-      if (storyForm.elements.story.value.trim().length >= STORY_MIN) clearError(storyForm.elements.story.closest(".field"));
+      if (storyTold()) clearError(root.querySelector("[data-field=answers]"));
     });
-    byId("story-prompts")?.replaceChildren(...(DATA.STORY_PROMPTS || []).map(text => el("li", "", text)));
+    /* "Dokunulmasın" cevabı isteğe bağlıdır; hikâyeyi anlatan dört sorudan üçü yeter. */
+    const answered = () => ANSWERS.filter(key => key !== "hands_off" && storyForm.elements[key].value.trim()).length;
+    const storyTold = () => storyForm.elements.story_later.checked || answered() >= ANSWERS_MIN
+      || storyForm.elements.story.value.trim().length >= STORY_MIN;
 
     /* ----------------------------------------------------------- validation */
     function setError(field, message) {
@@ -650,8 +656,8 @@
         }
       }
       if (step === "hikaye") {
-        need(s.story_later.checked || s.story.value.trim().length >= STORY_MIN, fieldOf(s.story),
-          "Hikâyen için en az " + STORY_MIN + " karakter yaz ya da \"Hikâyemi sonra yazacağım\"ı işaretle.");
+        need(storyTold(), root.querySelector("[data-field=answers]"),
+          "İlk dört sorudan üçüne birer cümle yaz, uzun hikâyeni yaz ya da \"Hikâyemi sonra yazacağım\"ı işaretle.");
       }
       if (step === "bag") {
         need(Boolean(s.hook.value.trim()), fieldOf(s.hook), "Önce hook'unu yaz: seni buraya getiren tek bir somut neden.");
@@ -785,7 +791,8 @@
           ["Skill'ler", [...sheetForm.querySelectorAll("select[data-cards=skill]")].map(label).filter(text => text !== "Seç…").join(", ") || "—"]);
       }
       const body = characterBody();
-      rows.push(["Hikâye", body.story ? body.story.split(/\s+/).length + " kelime" : "Sonra yazılacak"],
+      rows.push(["Hikâye", [answered() && answered() + " kısa cevap",
+          body.story && body.story.split(/\s+/).length + " kelime"].filter(Boolean).join(" · ") || "Sonra yazılacak"],
         ["Hook", body.hook || "—"], ["Secret", body.secret ? "Yazıldı (yalnız sen ve DM)" : "—"],
         ["Bond", body.npc_bond ? (body.npc_bond.name || bondTargets().find(t => t.id === body.npc_bond.npc)?.name || "")
           + " · " + body.npc_bond.kind + (body.npc_bond.quest ? " · Quest: " + body.npc_bond.quest : "") : "Bond yok"]);
@@ -949,7 +956,7 @@
       s.hook.value = character?.hook || "";
       s.secret.value = character?.secret || "";
       s.story.value = character?.story || "";
-      for (const key of ["look", "personality", "ideal", "flaw"]) s[key].value = character?.traits?.[key] || "";
+      for (const key of TRAITS) s[key].value = character?.traits?.[key] || "";
       const bond = character?.npc_bond;
       bondMode = !character ? "" : !bond ? (character.hook ? "none" : "") : (bond.npc === "custom" || bond.npc === "korvath") ? "custom" : "target";
       bondTarget = bondMode === "target" ? bond.npc : "";

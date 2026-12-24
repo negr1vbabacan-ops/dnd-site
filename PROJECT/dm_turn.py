@@ -387,12 +387,18 @@ def build_turn(
             if sheet.get(key) is not None:
                 player_character[key] = sheet[key]
     lately = " ".join([action, *(entity.name for entity in addressed), *(text for _, text in dialogue[-4:])])
-    character_memory = store.characters.dm_context(scene, player, audience, tuple(speakers), focus=lately) or None
     pending = store.rules.pending_check(scene, player) if scene.scene_id == "alley" else None
     pending_check = (
         {"label": pending.get("label") or pending["ability"], "origin": pending.get("auto") or "dm"}
         if pending and pending["player"] == player
         else None
+    )
+    calm = adventure is not None and not rules.get("combat") and not pending
+    character_memory = (
+        store.characters.dm_context(
+            scene, player, audience, tuple(speakers), focus=lately, count=len(own_lines) + 1 if calm else 0
+        )
+        or None
     )
     return TurnContext(
         question="Bu duruma göre şu an ne yapılmalı?",
