@@ -799,10 +799,6 @@
             <button id="prose-skip" class="prose-skip" type="button" hidden aria-keyshortcuts="Space Escape" title="Boşluk veya Esc">Tümünü göster</button>
             <ol id="story-after" class="story-after" aria-label="Son sözler" aria-live="polite"></ol>
             <p id="stage-note" role="status" hidden></p>
-            <div id="fallen" class="fallen" role="status" hidden>
-              <p><strong id="fallen-name"></strong> <span id="fallen-text"></span></p>
-              <button id="next-character" type="button" class="button-primary">Yeni karakterini yarat</button>
-            </div>
             <p id="adventure-status" role="status" hidden></p>
           </div>
           <span class="corner corner-tl" aria-hidden="true"></span>
@@ -823,6 +819,11 @@
           <label data-rules-feet hidden>Adım (fit) <input name="feet" type="number" min="-30" max="30" value="5"></label>
           <button type="submit">Hamleyi uygula</button>
         </form>
+
+        <div id="fallen" class="fallen" role="status" hidden>
+          <p><strong id="fallen-name"></strong> <span id="fallen-text"></span></p>
+          <button id="next-character" type="button" class="button-primary">Yeni karakterini yarat</button>
+        </div>
 
         <section class="voice-dock controls" aria-label="DM’ye konuş">
           <div class="dock-row" role="toolbar" aria-label="Ses kontrolleri">

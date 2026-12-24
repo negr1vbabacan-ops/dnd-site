@@ -1,5 +1,16 @@
 # Değişiklik kaydı
 
+## 2026-12-24 · Söz sırası, ölümden sonrası, dinlenme
+
+- **Söz sırası (`dm_queue.py`):** aynı yerdeki oyuncular aynı anda konuşunca DM önce ilk sözü cevaplar; ikinci söz o cevabı bilerek anlatılır. Bekleyen oyuncu "Sözün sırada" görür. Ayrı yerdekiler, zar, masa dışı söz ve ekran beklemez; takılan tur sırayı en çok 40 saniye tutar.
+- **Masa dışı söz cevabı silmez:** DM düşünürken yazılan masa dışı not, hikâye cevabını "Daha yeni bir hamle geldi" satırına çeviriyordu.
+- **Ölüm:** ölen karakter hikâyede konuşamaz ve zar atamaz, masa dışı açık kalır. Oyuncu (öncü dahil) masadan kalkmadan yeni karakter yaratır (`POST /api/lobby/next-character`); lines ve veils kalır, eski karakter emekli kimlikle hatırlanır. DM ölümü ve yeni gelenin başkası olduğunu bilir.
+- **Ayılma:** dövüş bitince 0 HP'de kalıp ölmeyen oyuncu 1 HP ile ayılır; önceden dinlenmeye kadar oyunun dışında kalıyordu. DM baygın karakteri baygın bilir.
+- **Portre:** can azaldıkça renk çekilir, 0 canda kuru kafa belirir, ölünün yüzü kararır.
+- **Oturum arası dinlenme** spell slot'ları ve günlük kullanımları da geri verir (`rules_room.rested`, uzun dinlenmeyle ortak).
+- **Araya giren zar ve geçmiş:** ikisi aynı söze denk gelirse zar o sözü alır, geçmişe dokunuş bir sonrakine kalır.
+- Şema değişmedi. Doğrulanmadı: sahte DM ve Chromium ile denendi; gerçek DM modeli, mikrofon ve iki gerçek oyuncu denenmedi.
+
 ## 2026-12-24 · Dört küçük yer daha ve yolun dışının resmi
 
 - **Dört yer:** Hrafnvik uzun salonu, Marhaal kuş çarşısı, Hollowspire kampı ve pınar başı artık arşiv gibi bakılan, dinlenen, çıkılıp dönülen yerlerdir (`CHAPTERS.json` `scene`). Her birinde beş ayrıntı ve iki kararın ayrı sonrası var. Hrafnvik'in varış metni resme uyduruldu: köylüler ateşin başında, boş klan sandalyeleri geride. Hollowspire ve pınar başı eldeki bölge resmini, Marhaal gece pazarını geçici kullanır.

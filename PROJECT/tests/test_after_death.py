@@ -116,3 +116,8 @@ def test_a_rest_between_sessions_gives_spell_slots_back(tmp_path):
     change(table.store, table.scene, "guest", hp=0, dead=True)
     table.store.rules.rest_alone(table.scene, "guest")
     assert sheet_of(table.store, table.scene, "guest")["hp"] == 0
+
+
+def test_the_skull_is_served_to_the_portrait(tmp_path):
+    reply = Table(tmp_path).players["onur"].get("/skull.svg")
+    assert reply.headers["content-type"].startswith("image/svg+xml") and reply.text.endswith("</svg>")

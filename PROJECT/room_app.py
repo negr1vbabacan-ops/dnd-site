@@ -1067,6 +1067,18 @@ def create_app(
         'stroke-linejoin="round"/></svg>'
     )
 
+    # CSP "data:" görsellerine izin vermez; portredeki kuru kafa bu yüzden ayrı adrestir.
+    skull_svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#E9E4DA" fill-rule="evenodd">'
+        '<path d="M12 2C6.8 2 3 5.7 3 10.5c0 2.9 1.4 5 3.5 6.3V20c0 1 .8 2 2 2h7c1.2 0 2-1 2-2v-3.2'
+        "c2.1-1.3 3.5-3.4 3.5-6.3C21 5.7 17.2 2 12 2ZM8.5 9a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6Z"
+        'm7 0a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6ZM12 13.5l1.5 3h-3Z"/></svg>'
+    )
+
+    @app.get("/skull.svg")
+    def skull():
+        return Response(skull_svg, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
+
     @app.get("/favicon.svg")
     @app.get("/favicon.ico")
     def favicon():
