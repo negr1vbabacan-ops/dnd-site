@@ -1,5 +1,13 @@
 # Değişiklik kaydı
 
+## 2026-12-24 · Üçüncü bölüm: Saltholm
+
+- **Yol birleşir (`WORLDS/vaelthar/JOURNEY.json`):** ikinci bölümün kararı artık bir iz bırakır; altı açılışın izi de Saltholm tartı evine çıkar. Üç ipucu, bir düğüm, iki karar, iki kişi (Wenna Tull, Kelm Borric), beş ayrıntı ve kararın ayrı sonrası yazılı. Tahtadaki satır ve oraya götüren kâğıt, masanın geldiği bölüme ve verdiği karara göre değişir; son kâğıtta oyuncuların karakter adları yazar.
+- **Bölümler zincirlenir:** `chapters.py` tek bölüm yerine sıradaki yeri okur (`chapter_book.next_book`). Yeni bölüm JOURNEY.json'a bir kayıttır, kod gerekmez. Geride kalan bölüm özetlerde ve DM'in sahne notunda durur.
+- **Yolda dinlenme:** günler süren yolculuk Long Rest sayılır, dünya saati ilerler.
+- **Söz anlama:** "yakından bakıyorum", "sandığa yaklaşıyorum" karar sayılmaz; "yakmak yerine yanımıza alıyoruz" almak demektir. Kuş çarşısında "kuşlara acıyorum" artık kafesi açmaz.
+- Şema değişmedi. Doğrulanmadı: yazılı ve sahte DM ile, Chromium'da bakıldı; gerçek DM modeli, mikrofon ve gerçek oyuncu denenmedi.
+
 ## 2026-12-24 · Söz sırası, ölümden sonrası, dinlenme
 
 - **Söz sırası (`dm_queue.py`):** aynı yerdeki oyuncular aynı anda konuşunca DM önce ilk sözü cevaplar; ikinci söz o cevabı bilerek anlatılır. Bekleyen oyuncu "Sözün sırada" görür. Ayrı yerdekiler, zar, masa dışı söz ve ekran beklemez; takılan tur sırayı en çok 40 saniye tutar.

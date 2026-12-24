@@ -1,4 +1,5 @@
-"""Bölüm metinleri: açılıştan sonra gidilen yer ve oranın insanları (``WORLDS/vaelthar/CHAPTERS.json``).
+"""Bölüm metinleri: açılıştan sonra gidilen yer ve oranın insanları (``WORLDS/vaelthar/CHAPTERS.json``,
+sonrası ``JOURNEY.json``).
 
 Metinler herkese açıktır; DM sırrı yazılmaz. Oyunun hangi aşamada olduğunu ``chapters.py`` tutar."""
 

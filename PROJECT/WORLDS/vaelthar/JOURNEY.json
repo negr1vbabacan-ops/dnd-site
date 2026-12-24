@@ -30,7 +30,7 @@
    },
    {
     "key": "wenna",
-    "stems": "wenna\\w*|tull\\w*|tartici\\w*",
+    "stems": "wenna\\w*|tull\\w*|tartici\\w*|kadin(?:a|la|in)",
     "skill": "persuasion",
     "hint": "tartıcının tırnaklarındaki kurşun karası",
     "text": "Kurşunu Wenna dökmemiş, o kazıyor. Her gece bir tırnak ucu alıyor ki sabah birinin sepeti tam çeksin. Kime denk geleceğini kendi de bilmiyor. “Bir kişi yeter,” diyor. “Biri yürüyüp çıkarsa ötekiler kapının açıldığını hatırlar.”"
@@ -40,12 +40,12 @@
   "choices": [
    {
     "id": "yak",
-    "stems": "(?:kagi(?:t|d)\\w*|sandi[gk]\\w*|borc\\w*|hepsini|bunlari|onlari)(?: \\w+){0,4} (?:yak|yirt|atese|parcala|yok ed)\\w*",
+    "stems": "(?:kagi(?:t|d)(?!im)\\w*|belge\\w*|sandi[gk]\\w*|borc\\w*|hepsini|bunlari|sunlari|onlari)(?: \\w+){0,4} (?:yak(?!m|in|las|al(?!im\\b))|yirt(?!m)|parcal(?!am)|yok ed(?!em)|kule cevir(?!m)|(?:atese|alevlere|mangala) (?:at|ver|dok|firlat)(?!m))\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b|(?:yak(?!m|in|las|al(?!im\\b))|yirt(?!m)|parcal(?!am)|yok ed(?!em)|kule cevir(?!m)|(?:atese|alevlere|mangala) (?:at|ver|dok|firlat)(?!m))\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b(?: \\w+){0,2} (?:kagi(?:t|d)(?!im)\\w*|belge\\w*|sandi[gk]\\w*|borc\\w*|hepsini|bunlari|sunlari|onlari)",
     "text": "Kâğıt tuz kokarak yanıyor; alev önce yeşil, sonra sıradan. Haber köprülerden bağırılmadan geçiyor. Bir kazma yere bırakılıyor, sonra bir tane daha. Gece yarısı vinçler duruyor ve insanlar, kimse onlara yol göstermeden, yola çıkıyor. Wenna tahtayı silmiyor; söküp sırtına alıyor. “Kapı lazım olur,” diyor. Sizin kâğıdınız da yandı. Külden yalnız mührün balmumu çıkıyor, üstünde Aurelion'un tacı. Yarına ise birkaç saat var."
    },
    {
     "id": "gotur",
-    "stems": "(?:kagi(?:t|d)\\w*|sandi[gk]\\w*|borc\\w*|hepsini|bunlari|onlari)(?: \\w+){0,4} (?:al(?:iyo|ip|ali|iri|aca)|gotur|sakla|tasi|kanit|delil|goster|yanimiz)\\w*",
+    "stems": "(?!.*\\b(?:bak|oku|incel|goz at))(?:(?:kagi(?:t|d)(?!im)\\w*|belge\\w*|sandi[gk]\\w*|borc\\w*|hepsini|bunlari|sunlari|onlari)(?: \\w+){0,4} (?:al(?!m)|gotur(?!m)|sakl(?!am)|tasi(?!m)|yukl(?!em)|(?:cantama|yanima|yanimiza|sirtima|arabaya|heybeye) (?:koy|at)(?!m)|el koy(?!m))\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b|(?:al(?!m)|gotur(?!m)|sakl(?!am)|tasi(?!m)|yukl(?!em)|(?:cantama|yanima|yanimiza|sirtima|arabaya|heybeye) (?:koy|at)(?!m)|el koy(?!m))\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b(?: \\w+){0,2} (?:kagi(?:t|d)(?!im)\\w*|belge\\w*|sandi[gk]\\w*|borc\\w*|hepsini|bunlari|sunlari|onlari))",
     "text": "Sandık arabaya yükleniyor. Köprülerde kimse konuşmuyor; sepetler inip kalkmayı sürdürüyor. Wenna kurşunun son parçasını söküp avucunuza bırakıyor. “Geri gelirseniz,” diyor, “kapıya çakarım.” Kâğıtların hepsinde aynı mühür var: Aurelion'un tacı. Kelm sizin kâğıdınızı ayrıca uzatıyor, köşesinden tutarak. “Bunu ben koymadım,” diyor. “Dün sandıkta yoktu.” Yarına birkaç saat var."
    }
   ],

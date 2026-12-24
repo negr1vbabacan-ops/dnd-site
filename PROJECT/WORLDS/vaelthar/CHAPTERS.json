@@ -867,7 +867,7 @@
   "choices": [
    {
     "id": "sal",
-    "stems": "(?:kus\\w*|sandi\\w*|kafes\\w*|onlari)(?: \\w+){0,4} (?:sal|serbest|aci|ucur|birak)\\w*",
+    "stems": "(?:kus\\w*|sandi\\w*|kafes\\w*|onlari)(?: \\w+){0,4} (?:sal(?!d)|serbest|ucur|birak)\\w*|(?:sandi\\w*|kafes\\w*)(?: \\w+){0,4} aci\\w*",
     "text": "Kapak kalkıyor ve çarşının üstü bir anda uçuk maviye dönüyor. Kuşlar gemilere doğru açılıyor; sabaha gerçek fiyat herkesin elinde olacak. Kanıt da onlarla uçup gidiyor. Ferzan bunu anlıyor ve kalabalığın içinde eriyor. Nilab ilk kez gülüyor, sonra ıslık çalıyor. Bir kuş geri dönüyor."
    },
    {

@@ -7,7 +7,7 @@ import pytest
 from chapter_book import all_books, book_keys, load_chapters, load_journey, next_book
 from dm_turn import build_turn
 from ollama_dm import chapter_note
-from player_intent import LOCALS, narration_oversteps
+from player_intent import LOCALS, narration_oversteps, resolve
 from recap import facts
 from reflex import words
 from test_story_after import PLAYED, Table, strings
@@ -159,3 +159,43 @@ def test_a_check_left_open_on_the_road_does_not_break(tmp_path):
     with table.store._transaction(write=True) as db:
         table.store.chapters.learn(db, table.scene, "defter")
     assert table.store.chapters.state(table.scene)["clues"] == []
+
+
+SPOKEN = {
+    "yak": ("Hepsini ateşe veriyorum.", "Yakalım şunları.", "Sandığı alıp ateşe atıyorum.", "Kâğıtları parçalıyorum."),
+    "gotur": (
+        "Sandığa el koyuyoruz.",
+        "Kâğıtları yakmak yerine yanımıza alıyoruz.",
+        "Yakmayalım, hepsini götürelim.",
+        "Belgeleri çantama koyuyorum.",
+    ),
+    None: (
+        "Kâğıtlara yakından bakıyorum.",
+        "Sandığa yaklaşıyorum.",
+        "Onları yakalıyorum.",
+        "Kâğıtları alıp bakıyorum.",
+        "Kelm, bu kâğıtları neden saklıyorsun?",
+        "Sandığı almıyoruz.",
+        "Kâğıtları yaksak mı?",
+    ),
+}
+
+
+def test_only_a_clear_word_decides_and_looking_never_does(tmp_path):
+    table = close_first(tmp_path)
+    table.go("Saltholm'a doğru yola çıkıyoruz.")
+    solve(table)
+    chapters = table.store.chapters
+    state = chapters.state(table.scene)
+    for choice, said in SPOKEN.items():
+        for text in said:
+            kind = resolve(text, ()).kind
+            with table.store._transaction() as db:
+                found = chapters._reads(db, table.scene, words(text), text, kind, state)
+            assert (found[1].get("id") if found and found[0] == "choice" else None) == choice, text
+
+
+def test_pity_for_the_birds_does_not_open_their_cage():
+    stems = next(c for c in load_chapters()["yanan-rihtim"]["choices"] if c["id"] == "sal")["stems"]
+    assert not _match(stems, words("Kuşlara acıyorum."))
+    assert _match(stems, words("Kafesi açıyorum.")) and _match(stems, words("Kuşları salıyorum."))
