@@ -90,6 +90,12 @@
      "label": "Kefeye eğilmiş kısa saçlı bir kadın",
      "x": 35,
      "y": 70
+    },
+    {
+     "id": "worker_varra",
+     "label": "Göğsünde taçlı mühür taşıyan bir kadın",
+     "x": 23,
+     "y": 74
     }
    ],
    "fires": [
@@ -194,6 +200,11 @@
        "id": "worker_wenna",
        "x": 35,
        "y": 70
+      },
+      {
+       "id": "worker_varra",
+       "x": 23,
+       "y": 74
       }
      ],
      "again": "Vinçler duruyor. Çukurun içinde ilk kez rüzgârdan başka ses yok.",
@@ -219,6 +230,11 @@
        "id": "worker_wenna",
        "x": 35,
        "y": 70
+      },
+      {
+       "id": "worker_varra",
+       "x": 23,
+       "y": 74
       }
      ],
      "again": "Vinçler çalışıyor. Kulübenin döşemesinde bir sandıklık boşluk var.",
@@ -319,6 +335,48 @@
      "warm": "Tebeşiri kemerine asar, içeri buyur eder, çay koyar.",
      "cold": "Adını tahtadaki gibi, borcuyla birlikte söyler."
     }
+   },
+   {
+    "id": "worker_varra",
+    "name": "Varra Thane",
+    "aliases": [
+     "Varra",
+     "Thane",
+     "tahsildar"
+    ],
+    "object": "Varra Thane'i",
+    "location": "kulübenin kapısı",
+    "state": "demir uçlu asasını kapının eşiğine dayamış, bekliyor",
+    "fight": "Varra Thane pelerinini omzundan atıyor ve asasının demir ucunu size çeviriyor. Savaş başladı.",
+    "card": {
+     "tier": "tanidik",
+     "gender": "female",
+     "voice_preset": "human",
+     "voice_provider": "gemini",
+     "delivery": {
+      "rate": -2,
+      "pitch": -4,
+      "direction": "dry"
+     },
+     "look": "kısa kesilmiş kır saçlı, tuzlu yolda yürümekten çizmeleri beyazlaşmış, göğsünde taçlı bir mühür taşıyan bir tahsildar",
+     "goal": "Sandığı mührü bozulmadan Aurelion'a götürmek.",
+     "past": "On yedi yıldır yalnız borcu dolanın kapısını çaldı ve kimseden fazla bir kuruş almadı. Geçen yıl bir kapıyı borç doğmadan çaldı; o evi hâlâ düşünüyor.",
+     "tension": "Adil olduğuna inanmak zorunda; kâğıtların günlerine bakmamak için gözünü hep mühürde tutar.",
+     "voice": "Düz ve nazik; tehdidi teslimat bildirir gibi söyler.",
+     "rhythm": "Sayar gibi konuşur, her cümleyi bitirir, ardından susar.",
+     "habit": "Konuşmadan önce karşısındakine doğru tek adım atar ve durur.",
+     "worry": "Boş elle dönen tahsildarların adını sonraki ay kendi elindeki kâğıtlarda gördü.",
+     "cover": "Ben toplarım. Yazan ben değilim.",
+     "tell": "mührünü avucuyla örter",
+     "knows": [
+      "yol, mühür ve sandığın nasıl teslim edildiği",
+      "boş dönen tahsildarların başına ne geldiği",
+      "kâğıtları kimin yazdığını bilmez; sormanın da yazıldığını duymuştur"
+     ],
+     "misbelief": "Mühür sağlam kaldığı sürece suçun mührü basana ait olduğuna inanır.",
+     "warm": "Asasını duvara yaslar ve kâğıttaki günü ilk kez yüksek sesle okur.",
+     "cold": "Adınızı değil borcunuzu söyler."
+    }
    }
   ],
   "from": {
@@ -352,6 +410,46 @@
     "al": "Battaniyesinin arasından buruşuk bir kâğıt düşüyor: geçen yıl içtiği su borç yazılmış, borç da satılmış. Ödeneceği yer Saltholm.",
     "birak": "Defterin arasından bir kâğıt kayıyor: ölü yazılanların içtiği su borç diye satılmış. Ödeneceği yer Saltholm."
    }
+  },
+  "foe": {
+   "id": "worker_varra",
+   "against": [
+    "yak",
+    "gotur"
+   ],
+   "rules": {
+    "armor_class": 13,
+    "hit": 4,
+    "weapon": [
+     8,
+     1
+    ],
+    "initiative": 1
+   },
+   "enters": "Kapıdaki ışık kesiliyor. Göğsünde Aurelion'un tacını taşıyan bir kadın eşikte duruyor; çizmeleri tuzdan bembeyaz. “Sandık için geldim,” diyor tahsildar Varra Thane, çay ister gibi. “Yarını beklemedim, çünkü yarın burada olmayabilirsiniz.” Demir uçlu asasını kapının eşiğine dayıyor. İçeridekilere değil, sandığın mührüne bakıyor.",
+   "bars": "Varra asasını eşiğe indiriyor; demir, taşta kısa ve tok bir ses çıkarıyor. Yol artık kapalı. “O mühür bozulursa bu kapıdan ya siz çıkarsınız ya ben,” diyor Varra. Sesi hiç yükselmiyor. “Bunu bir kez söylüyorum. İkincisinde konuşmam.”",
+   "yields": "Varra uzun süre susuyor. Sonra sandığın üstündeki kâğıdı çevirip gününü okuyor; belli ki bunu ilk kez yapıyor. “Yarın,” diyor. “Borç daha doğmamış.” Mührünü göğsünden söküp eşiğe bırakıyor. “Geldim, sandık yoktu. Raporum bu.” Asasını omzuna alıp yola çıkıyor. Arkasına bakmıyor ama adımları gelirkenkinden hızlı.",
+   "refuses": "Varra avucunu mührünün üstüne kapatıyor. “On yedi yıldır herkesin bir sebebi var,” diyor Varra.",
+   "wins": "Varra nefesini toplayıp asasını yere dayıyor. Kimseye bir daha vurmuyor. Sizin kâğıdınızın üstüne eğiliyor, boş bırakılmış yeri parmağıyla gösteriyor. “Bir gün önce yazılmıştı,” diyor. “Bugün oldu sayarım.” Sandığın geri kalanına dokunmadan çıkıyor; belki yorgunluktan, belki ilk kez günlere baktığı için.",
+   "wants": "sandık mührü bozulmadan Aurelion'a gitsin; kâğıtlar yakılırsa ya da götürülürse dövüşür, inandırılırsa boş elle dönebilir",
+   "lines": {
+    "stake": "sandığı sağlam teslim etmek; boş dönerse kendi adı da bir kâğıda yazılır",
+    "weapon": "demir uçlu asası",
+    "hurt": [
+     "Bunu da kaydederim.",
+     "Güzel. Demek hâlâ borçlu değilsiniz, öfkelisiniz."
+    ],
+    "missed": [
+     "Acele etmeyin. Gün yarın.",
+     "Mühre dikkat edin, bana değil."
+    ],
+    "bloodied": "Yeter… Boş dönemem. Anlıyor musunuz? Boş dönenin adı yazılıyor!",
+    "strikes": [
+     "Kapı burada kapanıyor.",
+     "Kişisel değil. Hiçbiri kişisel değildi."
+    ]
+   },
+   "lead": "Varra'nın sandığı götüreceği yer Aurelion'daki Defter Kapısı'dır; orada kâğıtları teslim alan kişi yüzünü göstermez, yalnız eldivenli elini uzatır. O eldivenin parmak uçları her seferinde mürekkepten ıslaktır."
   }
  },
  "hallwyn": {
@@ -445,6 +543,12 @@
      "x": 61.8,
      "y": 55,
      "label": "Çamurlu paltolu bir adam"
+    },
+    {
+     "id": "worker_cassim",
+     "label": "Mızrağına yaslanmış ıslak bir adam",
+     "x": 33,
+     "y": 70
     }
    ],
    "fires": [
@@ -559,6 +663,11 @@
        "id": "worker_perrin",
        "x": 61.8,
        "y": 55
+      },
+      {
+       "id": "worker_cassim",
+       "x": 33,
+       "y": 70
       }
      ],
      "again": "Çan susmuş. Bahçede yürüyenler size bakmamaya özen gösteriyor.",
@@ -584,6 +693,11 @@
        "id": "worker_perrin",
        "x": 61.8,
        "y": 55
+      },
+      {
+       "id": "worker_cassim",
+       "x": 33,
+       "y": 70
       }
      ],
      "again": "Defter kapalı. İlk kez kimse kürsünün önünde sıra beklemiyor.",
@@ -682,6 +796,47 @@
      "warm": "Yolun tehlikeli yerlerini tek tek, elini tutar gibi anlatır.",
      "cold": "Ayakkabılarına bakıp yalnız ‘haklısınız’ der."
     }
+   },
+   {
+    "id": "worker_cassim",
+    "name": "Cassim Rook",
+    "aliases": [
+     "Cassim",
+     "Rook"
+    ],
+    "object": "Cassim Rook'u",
+    "location": "bahçe kapısının kemeri",
+    "state": "yağmurdan sırılsıklam, kısa mızrağına yaslanmış",
+    "fight": "Cassim Rook ıslak eldivenlerini dişiyle çekip çıkarıyor ve mızrağını iki eline alıyor. Savaş başladı.",
+    "card": {
+     "tier": "onemli",
+     "gender": "male",
+     "voice_preset": "human",
+     "voice_provider": "gemini",
+     "delivery": {
+      "rate": -3,
+      "pitch": -5,
+      "direction": "calm"
+     },
+     "look": "uzun boylu, bir kulağı eksik, yağmurluğundan su damlayan, kısa bir mızrağa yaslanmış yorgun bir avcı",
+     "goal": "Bu gece satırın karşısına ‘oldu’ yazıldığını görüp parasını almak.",
+     "past": "Kaybolanları arardı; bulduğu her insan için teşekkür, bulamadığı her insan için para aldı. Bir süre sonra daha az bulmaya başladı.",
+     "tension": "Kimseyi kızgınlıkla incitmediğiyle övünür ama kızmadan yaptığının daha kötü olduğunu bilir.",
+     "voice": "Sıcak ve sohbetçi; en ağır sözü bir iş arkadaşına anlatır gibi söyler.",
+     "rhythm": "Uzun başlar, güler, sonra tek kelimeyle bitirir.",
+     "habit": "Köprüde beklerken saydığı şeyleri anlatır: dalgaları, basamakları, kaç kişinin geçmediğini.",
+     "worry": "Mektupta kendi ücretinin yanında bir gün yazılıydı ve o gün de bu geceydi.",
+     "cover": "Ben köprünün öbür ucuyum. Bu tarafı hep başkasının işi.",
+     "tell": "eksik kulağının olduğu yanı duvara verir",
+     "knows": [
+      "uçurum köprüsünün öte ucu ve geçenleri beklemenin yolu",
+      "işi Perrin'inkine benzeyen bir mektupla aldığı",
+      "mektubu kimin yazdığını bilmez"
+     ],
+     "misbelief": "Yağmurda verilen sözün tutulmak zorunda olmadığına inanır.",
+     "warm": "Mızrağını kemere yaslar, ateşe yer açılmasını bekler ve ilk soruyu o sorar.",
+     "cold": "Sizinle konuşurken Perrin'e bakar."
+    }
    }
   ],
   "from": {
@@ -707,6 +862,45 @@
    "kul-firtinasi": {
     "iz": "Bir satırda bir kervanın bir kişi eksik döneceği yazıyor; kişinin adı yazılmış, sonra atlanmış."
    }
+  },
+  "foe": {
+   "id": "worker_cassim",
+   "against": [
+    "olmadi"
+   ],
+   "rules": {
+    "armor_class": 14,
+    "hit": 5,
+    "weapon": [
+     8,
+     2
+    ],
+    "initiative": 2
+   },
+   "enters": "Bahçe kapısının altında biri gülüyor, usulca. Uzun boylu bir adam yağmurluğundan sular akıtarak kemere yaslanmış; elinde kısa bir mızrak, bir kulağı yok. Perrin'in yüzü kireç gibi oluyor; Cassim Rook'u tanıyor. “Köprünün öbür ucunda bekledim,” diyor Cassim. “Dört yüz on dalga saydım, sonra üşüdüm.” Size dönüp nazikçe başını eğiyor. “Yarım kalan işlerin öteki yarısıyım. Rahibe, sen yaz. ‘Oldu’ yazarsan ben gerçekten olmuş sayar, giderim. Öteki kelimeyi yazarsan yorulmam gerekecek.”",
+   "bars": "Kalemin ucu sayfaya değmeden mızrağın sapı defterin üstüne iniyor. Cassim gülümsemiyor artık. “O kelime bana bir kış ediyor,” diyor. “Bir daha düşünün. Yağmur dinene kadar vaktim var, sonra yok.” Hastalar yataklarında doğruluyor. Osanna kalemi bırakmıyor.",
+   "yields": "Cassim avucunu açıyor, içindeki buruşuk mektuba bakıyor. Ücretin yanındaki güne parmağıyla basıyor. “Bu gece,” diyor. “Benimki de bu gece yazılmış. Fark etmişsinizdir diye umuyordum; ben edememiştim.” Mektubu ateşe bırakıyor, mızrağını kapının yanına. “Kemerin altında kuru bir yer varsa sabaha kadar otururum. Yoksa yürürüm.” Kimse cevap vermeyince gülüp yağmura çıkıyor.",
+   "refuses": "Cassim başını sallıyor, neredeyse üzgün. “İyi konuşuyorsunuz,” diyor. “Karnı tok adama anlatılacak şeyler.” Mızrak yerinden oynamıyor.",
+   "wins": "Cassim mızrağını indirip yanınıza çömeliyor, nefesinizi dinliyor. “Yaşıyorlar,” diyor Cassim, “ama bana sorarsanız oldu.” Defterdeki boş yere bakıyor, kalemi almıyor. “Ne yazacağınız size kalmış. Ben gördüğümü söylerim.” Kapıdan çıkarken durup Perrin'in battaniyesini omzuna çekiyor.",
+   "wants": "satıra ‘oldu’ yazılsın ki parasını alsın; ‘olmadı’ yazdırılırsa dövüşür, mektubundaki güne baktırılırsa vazgeçebilir",
+   "lines": {
+    "stake": "satıra ‘oldu’ yazıldığını görüp ücretini almak; dövüşten hoşlanmıyor, yarım işten daha az hoşlanıyor",
+    "weapon": "kısa mızrağı",
+    "hurt": [
+     "Ha! Perrin böyle olduğunuzu söylemedi.",
+     "Bunu hak ettim. Bir öncekini de etmiştim."
+    ],
+    "missed": [
+     "Yağmur kayganlaştırıyor, dert etmeyin.",
+     "Yaklaştınız. Bir dalga daha."
+    ],
+    "bloodied": "Tamam… tamam. Bir kış için fazla kan bu, sizce de öyle değil mi?",
+    "strikes": [
+     "Kızgın değilim, bilin istedim.",
+     "Köprüde olsaydı daha kısa sürerdi."
+    ]
+   },
+   "lead": "Cassim'in mektubu postayla gelmedi; bir sabah kendi masasının üstünde, kendi mürekkebiyle yazılmış duruyordu. Aurelion'daki Defter Kapısı'nda ücret alırken başkalarının da aynı şeyi anlattığını duydu."
   }
  }
 }

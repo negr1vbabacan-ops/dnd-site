@@ -412,6 +412,8 @@ class Vision:
         (book, story), state = self._ground(db, scene), self._state(db, scene)
         at, off = self._spot(book, state, story, player)
         gone = self.store.captives.down(db, scene) | self.store._visible_deaths(db, scene)
+        if book.get("small"):
+            gone |= self.store.chapters.absent(db, scene, player)
         return set() if off else {p["id"] for p in _place(book, at, story)["people"] if _holds(p, story)} - gone
 
     def present(self, scene, player) -> list[str] | None:
@@ -502,7 +504,7 @@ class Vision:
                 "things": [],
                 "fires": [],
             }
-        people = [person for person in self._people(place, story, scene) if person["id"] not in gone]
+        people = [person for person in self._people(place, story, scene) if person["id"] not in gone | left]
         if book.get("small"):
             # Yol arkadaşları da yanındadır, ama resimde yerleri yoktur: ekranda adları yazmaz.
             came = self._travellers(scene) - left - gone

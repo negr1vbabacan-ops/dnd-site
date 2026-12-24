@@ -6,6 +6,7 @@ from pathlib import Path
 from uuid import uuid4
 
 import combat_prose
+from chapter_book import rivals
 from d20_odds import attack_hits
 from dice import crypto
 from npc_profiles import NPC_STATES
@@ -138,8 +139,10 @@ def foe_stats(scene, foe):
         return {**FOES["enemy"], "name": opening["enemy"]["name"], "object": opening["enemy"]["accusative"]}
     visitor = next((person for person in possible_guests(scene) if person.id == foe), None)
     if visitor:
+        rival = rivals().get(foe)
+        role = {**ENEMY, **rival["rules"], "weapon": tuple(rival["rules"]["weapon"])} if rival else FOES["worker"]
         return {
-            **FOES["worker"],
+            **role,
             "name": visitor.name,
             "object": GUEST_OBJECTS[foe],
             "retreat": opening["retreat"],
@@ -154,6 +157,8 @@ def foe_stats(scene, foe):
 #: Silahlı rakibin canı, karşısındaki oyuncu sayısına göre. Bir kişiye SRD Bandit'i (11); kalabalık onu bir turda
 #: bitirmesin diye her oyuncu canını artırır. Ölçüm: tools/combat_difficulty.py.
 FOE_HP = {1: 11, 2: 24, 3: 36, 4: 48}
+#: Sonraki bölümlerin silahlı rakibi: oyuncu sayısına göre, grubun level'ı başına.
+RIVAL_HP = {1: 8, 2: 15, 3: 22, 4: 29}
 
 
 def foe_strikes(fighters: int) -> int:
@@ -695,13 +700,20 @@ class RulesRoom:
         row = self.store._load_scene(db, self._scope(scene))
         return self.store._load_combat_target(db, scene, row, self._target(scene, foe))
 
-    def _size_up(self, db, scene, party):
-        """Yara almamış rakip, karşısındaki gruba denk bir canla başlar."""
-        if self._wounds(db, scene, DEFAULT_TARGET):
+    def _size_up(self, db, scene, party, foe):
+        """Yara almamış silahlı rakip, karşısındaki gruba denk bir canla başlar."""
+        if self._wounds(db, scene, foe):
             return
         count = min(sum(not pc["dead"] for pc in party.values()), max(FOE_HP))
+        if foe != DEFAULT_TARGET:
+            hp = RIVAL_HP[count] * self.party_level(db, scene)
+            db.execute(
+                "UPDATE combat_targets SET hp=?, checkpoint_hp=? WHERE scope=? AND target_id=?",
+                (hp, hp, self._scope(scene), foe),
+            )
+            return
         hp = FOE_HP[count]
-        # Silahlı rakibin canı sahne satırındadır (game_store._combat_profile).
+        # Açılıştaki rakibin canı sahne satırındadır (game_store._combat_profile).
         db.execute("UPDATE scenes SET hp=?, checkpoint_hp=? WHERE scope=?", (hp, hp, self._scope(scene)))
 
     def _wounds(self, db, scene, foe):
@@ -775,8 +787,8 @@ class RulesRoom:
                     raise ValueError("Önce masadaki açık kontrolü çöz.")
                 for pc in party.values():
                     pc["dodge"] = False
-                if foe == DEFAULT_TARGET:
-                    self._size_up(db, scene, party)
+                if foe == DEFAULT_TARGET or foe in rivals():
+                    self._size_up(db, scene, party, foe)
                 # Alert (origin feat) adds the Proficiency Bonus to Initiative.
                 stats = {
                     actor: party[actor].get("build", SHEETS[actor])["stats"][1]

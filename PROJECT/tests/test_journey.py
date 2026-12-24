@@ -47,6 +47,13 @@ def solve(table):
     table.check(20)
 
 
+def settle_rival(table, said):
+    """Silahlı rakip kararın yolunu keser; masa onu sözle vazgeçirir."""
+    table.say(said)
+    table.say("Vazgeç, bunun için ölmeye gerek yok.")
+    table.check(20)
+
+
 @pytest.mark.parametrize("key", load_journey())
 def test_every_book_is_complete_and_public(key):
     book = load_journey()[key]
@@ -113,6 +120,7 @@ def test_saltholm_closes_in_two_ways_and_opens_the_road_to_hallwyn(tmp_path, cho
     table.say(CLOSING[choice])
     assert "choice" not in table.store.chapters.state(table.scene)  # düğüm çözülmeden karar verilmez
     solve(table)
+    settle_rival(table, CLOSING[choice])
     table.say(CLOSING[choice])
     ending = next(item for item in BOOK["choices"] if item["id"] == choice)["text"]
     assert table.heard()[-1] == ending + " " + trace("hallwyn", "karanlik-gecit")[choice]
@@ -130,13 +138,17 @@ def test_hallwyn_closes_in_two_ways_and_the_written_road_ends(tmp_path, choice):
     table = close_first(tmp_path)
     table.go("Saltholm'a doğru yola çıkıyoruz.")
     solve(table)
+    settle_rival(table, CLOSING["yak"])
     table.say(CLOSING["yak"])
     table.go("Manastıra doğru yola çıkıyoruz.")
     table.say("Açık duran deftere bakıyorum.")
     assert trace("hallwyn", "karanlik-gecit")["iz"] in " ".join(table.heard())
     table.say("Kılavuz Perrin'e burada ne aradığını soruyorum.")
     table.check(20)
-    assert table.heard()[-1].startswith(HALLWYN["turn"][:40])
+    assert table.heard()[-2].startswith(HALLWYN["turn"][:40])
+    assert table.heard()[-1] == HALLWYN["foe"]["enters"]
+    if choice in HALLWYN["foe"]["against"]:
+        settle_rival(table, END[choice])
     table.say(END[choice])
     ending = next(item for item in HALLWYN["choices"] if item["id"] == choice)["text"]
     assert table.heard()[-1] == ending
@@ -144,6 +156,67 @@ def test_hallwyn_closes_in_two_ways_and_the_written_road_ends(tmp_path, choice):
     table.go("Yola çıkıyoruz.")
     state = table.store.chapters.state(table.scene)
     assert (state["book"], state["choice"], len(state["past"])) == ("hallwyn", choice, 2)
+
+
+def at_saltholm(path):
+    table = close_first(path)
+    table.go("Saltholm'a doğru yola çıkıyoruz.")
+    return table
+
+
+def test_the_armed_rival_comes_late_warns_once_and_then_fights(tmp_path):
+    foe = BOOK["foe"]
+    table = at_saltholm(tmp_path)
+    assert foe["id"] not in table.store.vision.present(table.scene, "onur")
+    solve(table)
+    assert table.heard()[-1] == foe["enters"] and foe["id"] in table.store.vision.present(table.scene, "onur")
+    turn = build_turn(table.store, table.scene, "onur", "Etrafıma bakıyorum.")
+    assert foe["wants"] in turn.stage.chapter["rival"]
+    table.say(CLOSING["yak"])
+    assert table.heard()[-1] == foe["bars"] and not table.view()["rules"]["combat"]
+    table.say(CLOSING["yak"])  # uyarıya rağmen
+    rules = table.view()["rules"]
+    assert rules["combat"] and rules["foe"] == foe["id"] and "choice" not in table.store.chapters.state(table.scene)
+    for _ in range(12):
+        if not (rules := table.view()["rules"])["combat"]:
+            break
+        seat, table.die, table.next = rules["turn"], 2, [20]
+        table.say("Varra'ya saldırıyorum!", seat)
+        table.post("/rules/strike", {}, seat).raise_for_status()
+    assert table.held()[foe["id"]]["down"]  # bayıltıldı
+    table.say(CLOSING["yak"])
+    assert table.heard()[-1].startswith(BOOK["choices"][0]["text"][:40])
+
+
+def test_two_refusals_end_the_talk_and_a_lost_fight_ends_the_quarrel(tmp_path):
+    foe = BOOK["foe"]
+    table = at_saltholm(tmp_path)
+    solve(table)
+    for _ in range(2):
+        table.say("Varra, vazgeç, buna gerek yok.")
+        table.check(1)
+    table.say("Varra, vazgeç, buna gerek yok.")
+    assert table.store.rules.pending_check(table.scene) is None
+    table.say(CLOSING["yak"])
+    table.say(CLOSING["yak"])
+    scope = json.dumps(table.scene)
+    with table.store._transaction(write=True) as db:  # masa yenildi, rakip ayakta
+        data = json.loads(db.execute("SELECT data FROM rules_encounters WHERE scope=?", (scope,)).fetchone()["data"])
+        db.execute("UPDATE rules_encounters SET data=? WHERE scope=?", (json.dumps(data | {"ended": True}), scope))
+    table.say(CLOSING["yak"])
+    assert foe["wins"] in table.heard() and foe["id"] not in table.store.vision.present(table.scene, "onur")
+    assert table.store.chapters.state(table.scene)["choice"] == "yak"
+
+
+@pytest.mark.parametrize("key", load_journey())
+def test_every_rival_record_is_whole(key):
+    book = load_journey()[key]
+    foe = book["foe"]
+    assert foe["id"] in {person["id"] for person in book["people"]}
+    assert foe["against"] and set(foe["against"]) <= {choice["id"] for choice in book["choices"]}
+    assert set(foe["lines"]) == {"stake", "weapon", "hurt", "missed", "bloodied", "strikes"}
+    for field in ("enters", "bars", "yields", "refuses", "wins", "lead"):
+        assert not any(c.isdigit() for c in foe[field]) and not narration_oversteps(foe[field]), field
 
 
 def test_the_story_so_far_tells_both_chapters(tmp_path):

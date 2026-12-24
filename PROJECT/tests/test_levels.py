@@ -5,7 +5,7 @@ import json
 import pytest
 from chapter_book import load_journey
 from srd52 import CLASS_GAINS, CLASSES, EQUIPMENT, LEVEL_CAP, at_level, build_character
-from test_journey import CLOSING, close_first, solve
+from test_journey import CLOSING, close_first, settle_rival, solve
 from test_srd52 import form
 from test_story_after import Table
 
@@ -52,6 +52,7 @@ def test_a_closed_chapter_raises_the_party_once(tmp_path):
     assert stored(table)["onur"]["max_hp"] == second["max_hp"]  # yol tekrar yükseltmez
     solve(table)
     assert "Üstünde Asel yazıyor." in " ".join(table.heard())
+    settle_rival(table, CLOSING["yak"])
     table.say(CLOSING["yak"])
     last = stored(table)
     assert last["onur"]["build"]["level"] == 3

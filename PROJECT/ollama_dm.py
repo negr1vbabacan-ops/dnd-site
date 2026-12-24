@@ -13,6 +13,7 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 
 from adventure import CONFIRMABLE, MOVES
 from backstory import scope_for
+from chapter_book import rivals
 from roll_intent import DIFFICULTY, rule_question
 from srd52 import SKILLS
 
@@ -654,6 +655,8 @@ def chapter_note(opening: str, chapter: dict) -> str:
             f"## Şimdi\n\n{chapter['turn']} Karar oyuncuların: seçenek sayma, ne yapacaklarını sorma, kararı onların "
             "yerine verme ve sonucunu ilan etme; kişiler tedirgin bekler."
         )
+    if chapter.get("rival"):
+        lines.append(f"## Silahlı olan\n\n{chapter['rival']}")
     if chapter["hints"]:
         hints = "; ".join(chapter["hints"])
         lines.append(
@@ -1215,7 +1218,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "mekaniği kesinleştirir. Yaratıcı hamlede yarar ve bedeli söyle, sonucu ilan etme."
             )
             foe = next((e.name for e in entities if e.id == getattr(turn, "foe", None)), None)
-            if foe and turn.foe != ENEMY_ID:
+            if foe and turn.foe != ENEMY_ID and turn.foe not in rivals():
                 context["combat_scope"] += (
                     f" Karşı taraf {foe}: bu dövüşü istemiyor, yalnız kendini korur, öldürmeye çalışmaz. "
                     f"{opening_for(turn.scene)['enemy']['name']} bu dövüşün dışında; onu saldırtma."

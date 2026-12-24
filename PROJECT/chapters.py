@@ -19,11 +19,11 @@ from memory_store import EntityRef
 from openings import opening_for, opening_id, person_name
 from player_intent import (
     DEFAULT_TARGET,
-    LOCAL_STATS,
     LOCALS,
     PEDDLER,
     VISITORS,
     Entity,
+    local_stats,
     resolve,
     scene_entities,
     visitor_for,
@@ -47,6 +47,8 @@ NIGHT = 24 * 60
 #: Karara varmak için gereken ipucu.
 ENOUGH = 2
 CLUE_DC = 12
+#: Silahlı rakibi sözle vazgeçirmek: iki kez denenir.
+PLEA_DC, PLEAS = 13, 2
 
 GO = re.compile(
     r"\b(?:gid(?:iyoruz|iyorum|iyom|iyoz|elim|eyim)|yuru(?:yoruz|yorum|yom|yelim)|"
@@ -69,6 +71,12 @@ SMALL_TALK = re.compile(
 )
 THREAT = re.compile(
     r"\b(?:yoksa|tehdit\w*|korkut\w*|kirarim|keserim|oldururum|bagir(?:iyorum|arak)|kilic\w*|son kez)\b"
+)
+#: Silahlı rakibi vazgeçirmeye çalışan söz.
+PLEA = re.compile(
+    r"\b(?:vazgec\w*|birak(?:in|sana|san|sin|in lutfen)?|cekil\w*|yol ver\w*|izin ver\w*|indir\w*|dovusme\w*|gerek yok|"
+    r"dusun\w*|ikna\w*|inan\w*|anlas(?:alim|abiliriz|ma)\w*|yalvar\w*|bir daha bak\w*|gunu(?:ne|nu)?\w*|tarih\w*|"
+    r"zorunda degil\w*|git(?:ebilirsin|sene|men)\w*|bos don\w*|soz veri\w*|dinle\w*|adil\w*|haksiz\w*|suc\w*)\b"
 )
 LOOKING = re.compile(
     r"\b(?:bak\w*|incel\w*|arastir\w*|ar(?:ayor|asti|iyor)\w*|oku\w*|kontrol\w*|yokl\w*|goz (?:at|gezdir)\w*|ac(?:iyor|ip)\w*|"
@@ -201,12 +209,33 @@ class Chapters:
         elsewhere = self.store.vision.away(db, scene, player) or frozenset()
         if not self._load(db, scene).get("there"):
             return elsewhere
+        state = self._load(db, scene)
+        foe = (all_books().get(self.key(scene, state)) or {}).get("foe")
+        if foe and not self._rival_here(db, scene, state, foe["id"]):
+            elsewhere |= {foe["id"]}
         opening = opening_for(scene)
         away = {opening["guard"], opening["worker"], *(person.id for person in VISITORS)}
         enemy = self.store.captives.rows(db, scene).get(DEFAULT_TARGET)
         if not (enemy and enemy["bound"]):
             away.add(DEFAULT_TARGET)
         return elsewhere | away
+
+    def _beaten(self, db, scene, foe) -> bool:
+        """Silahlı rakip bir daha yol kesemez: öldü, baygın ya da esir."""
+        return foe in self.store._visible_deaths(db, scene) or foe in self.store.captives.rows(db, scene)
+
+    def _rival_here(self, db, scene, state, foe) -> bool:
+        """Düğüm çözülünce gelir; çekilince, kazanınca ya da karar verilince gider. Yenilen kaldığı yerdedir."""
+        if not state.get("turned"):
+            return False
+        return self._beaten(db, scene, foe) or not (state.get("foe") in {"yielded", "won"} or state.get("choice"))
+
+    def _rival(self, db, scene, state) -> dict | None:
+        """Şu an ayakta ve karşı koyan silahlı rakip."""
+        foe = self.book(scene, state).get("foe")
+        if foe and self._rival_here(db, scene, state, foe["id"]) and not self._beaten(db, scene, foe["id"]):
+            return foe
+        return None
 
     def stage(self, scene, audience=None, player=None) -> Stage:
         if scene.scene_id != "alley":
@@ -215,6 +244,7 @@ class Chapters:
         with self.store._transaction() as db:
             state = self._load(db, scene)
             absent = self.absent(db, scene, player)
+            rival = self._rival(db, scene, state) if state.get("there") else None
         there = bool(state.get("there"))
         guests = ((visitor,) if visitor else ()) + (LOCALS.get(self.key(scene, state), ()) if there else ())
         return Stage(
@@ -222,7 +252,7 @@ class Chapters:
             guests=guests,
             absent=absent,
             captives=self.store.captives.visible(scene, audience),
-            chapter=self._public(scene, state) if there else None,
+            chapter=self._public(scene, state, rival) if there else None,
             book=self.key(scene, state) if there else None,
         )
 
@@ -231,7 +261,7 @@ class Chapters:
         stage = self.stage(scene, audience, player)
         return stage.place(scene_entities(scene, False, visitors=stage.guests))
 
-    def _public(self, scene, state) -> dict:
+    def _public(self, scene, state, foe=None) -> dict:
         book, found = self.book(scene, state), state.get("clues", [])
         choice = next((c for c in book["choices"] if c["id"] == state.get("choice")), None)
         return {
@@ -246,6 +276,10 @@ class Chapters:
             "ending": self._ending(scene, state, choice) if choice else None,
             "region": book.get("region"),
             "past": state.get("past", []),
+            "rival": f"{next(p['name'] for p in book['people'] if p['id'] == foe['id'])} ne istiyor: {foe['wants']}. "
+            "Kendiliğinden saldırmaz, sözünü geri almaz; oyuncuların ne yapması gerektiğini söylemez."
+            if foe
+            else None,
         }
 
     def status(self, scene) -> dict | None:
@@ -286,6 +320,7 @@ class Chapters:
             done = state.setdefault("said", {}).get(str(message_id))
             if done is not None:
                 return done or None
+            self._lost(db, scene, state)
             onward = self.onward(scene, state)
             if onward:
                 result = self._travel(db, scene, player, message_id, phrase, spoken, state, onward)
@@ -338,7 +373,7 @@ class Chapters:
         state["book"] = next_book(opening_id(scene), state.get("book"))
         self.store.rules.advance_party(db, scene, self.level({"past": state["past"]}))  # eski kayıtlar için
         state["names"] = self.store.rules.travellers(db, scene)
-        for old in ("choice", "turned", "tries"):
+        for old in ("choice", "turned", "tries", "foe", "foe_tries"):
             state.pop(old, None)
         state["clues"] = []
 
@@ -354,7 +389,7 @@ class Chapters:
             db.execute(
                 """INSERT INTO combat_targets(scope,target_id,hp,armor_class,checkpoint_hp) VALUES (?,?,?,?,?)
                 ON CONFLICT(scope,target_id) DO NOTHING""",
-                (json.dumps(scene), person.id, LOCAL_STATS[0], LOCAL_STATS[1], LOCAL_STATS[0]),
+                (json.dumps(scene), person.id, *local_stats(person.id), local_stats(person.id)[0]),
             )
         self._save(db, scene, state)
         text = book["arrival"]
@@ -407,8 +442,15 @@ class Chapters:
     def _investigate(self, db, scene, player, phrase, text, kind, state):
         found = self._reads(db, scene, phrase, text, kind, state)
         if found is None:
-            return None
+            return self._plead(db, scene, player, phrase, text, state)
         what, item = found
+        foe = self._rival(db, scene, state) if what == "choice" else None
+        if foe and item["id"] in foe["against"]:
+            if state.get("foe") == "barred":
+                return {"fight": foe["id"]}
+            state["foe"] = "barred"
+            self._tell(db, scene, state, "foe:bars", foe["bars"])
+            return {"told": True}
         if what == "choice":
             state["choice"] = item["id"]
             ending = self._ending(scene, state, item)
@@ -429,6 +471,51 @@ class Chapters:
         tries = state.get("tries", {}).get(item["key"], 0)
         frame = {"topic": "clue:" + item["key"], "dc": CLUE_DC - 2 * min(tries, 3), "advantage": False}
         return {"check": [skill, frame]}
+
+    # --- silahlı rakip --------------------------------------------------------------------------
+    def _lost(self, db, scene, state):
+        """Dövüş, rakip ayaktayken bittiyse istediğini almıştır; yolu açar ve gider. Geri çekilen masa sayılmaz."""
+        foe = self._rival(db, scene, state) if state.get("there") else None
+        fight = self.store.rules._load(db, scene) if foe else None
+        if not fight or not fight["ended"] or fight.get("foe") != foe["id"] or fight.get("retreated"):
+            return
+        state["foe"] = "won"
+        self._tell(db, scene, state, "foe:wins", foe["wins"])
+
+    def _plead(self, db, scene, player, phrase, text, state):
+        """Rakibi vazgeçirmeye çalışan söz: masanın öğrendiği her şey işe yarar, iki ret son sözdür."""
+        foe = self._rival(db, scene, state)
+        tries = state.get("foe_tries", 0)
+        if not foe or tries >= PLEAS or self.store.vision.strayed(db, scene, player):
+            return None
+        if not (PLEA.search(phrase) or THREAT.search(phrase)):
+            return None
+        person = next(p for p in LOCALS[self.key(scene, state)] if p.id == foe["id"])
+        named = re.search(rf"\b(?:{'|'.join(words(name) for name in (person.name, *person.aliases))})", phrase)
+        others = [p for p in LOCALS[self.key(scene, state)] if p.id != foe["id"]]
+        if not named and (
+            state.get("foe") != "barred"
+            or any(re.search(rf"\b{words(name)}", phrase) for p in others for name in (p.name, *p.aliases))
+        ):
+            return None
+        skill = "intimidation" if THREAT.search(phrase) and not PLEA.search(phrase) else "persuasion"
+        known = len(state["clues"]) == len(self.book(scene, state)["clues"])
+        return {"check": [skill, {"topic": "foe:" + foe["id"], "dc": PLEA_DC, "advantage": known}]}
+
+    def answer(self, scene, topic, success) -> dict:
+        """Rakibi vazgeçirme kontrolünün sonucu."""
+        with self.store._transaction(write=True) as db:
+            state = self._load(db, scene)
+            foe = self._rival(db, scene, state)
+            if foe is None or foe["id"] != topic.partition(":")[2]:
+                return {}
+            if success:
+                state["foe"] = "yielded"
+                self._tell(db, scene, state, "foe:yields", foe["yields"])
+                return {"told": True}
+            state["foe_tries"] = state.get("foe_tries", 0) + 1
+            self._save(db, scene, state)
+        return {"sonuc": foe["refuses"]}
 
     @staticmethod
     def _names(clue, person):
@@ -476,6 +563,8 @@ class Chapters:
             state["turned"] = True
             text = self.book(scene, state)["turn"]
             self._tell(db, scene, state, "turn", text)
+            if foe := self.book(scene, state).get("foe"):
+                self._tell(db, scene, state, "foe:enters", foe["enters"])
         self._save(db, scene, state)
 
     def learn(self, db, scene, key):

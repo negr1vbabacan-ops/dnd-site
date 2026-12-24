@@ -2076,7 +2076,7 @@ def create_app(
                         auto_offer(scene, player, goods.check, entry["id"], dc=PLAYER_DC, origin="player") or roll_note
                     )
                 if not OOC.search(text) and not answered:
-                    story_note, handled = story_flow(scene, scene_id, player, entry["id"], text, background)
+                    story_note, handled = story_flow(scene, scene_id, player, entry["id"], text, request, background)
                     roll_note = story_note or roll_note
                     answered = answered or handled
                 # Savaş hamlesi de DM'i beklemez: inisiyatif ve zar hemen gelir, DM sonucu sonra anlatır.
@@ -2478,7 +2478,7 @@ def create_app(
             store.chapters.stage(scene, player=player).captives or {}
         ):
             return None, False  # haydutla savaş bu sahnede bitti
-        if attack not in now["spells"]:
+        if attack and attack not in now["spells"]:
             attack = "attack"
         try:
             with turn_lock:
@@ -2488,7 +2488,7 @@ def create_app(
                     EncounterStart.model_fields["distance"].default,
                     seated=held_seats(request) | {player},
                     foe=foe,
-                    declared={player: attack},
+                    declared={player: attack} if attack else {},
                     opening=fight_opening(scene, foe),
                     lethal=(player,) if lethal else (),
                 )
@@ -2764,12 +2764,14 @@ def create_app(
             return store.vision.settle(scene, player, topic, result)
         if topic.startswith("clue:"):
             return store.chapters.settle(scene, topic, success)
+        if topic.startswith("foe:"):
+            return store.chapters.answer(scene, topic, success)
         if topic.startswith(("wake:", "captive:")):
             name = foe_stats(scene, topic.partition(":")[2])["name"]
             return store.captives.settle(scene, topic, success, name)
         return store.goods.settle(scene, player, check, success, (result.get("roll") or {}).get("die"))
 
-    def story_flow(scene, scene_id, player, message_id, text, background):
+    def story_flow(scene, scene_id, player, message_id, text, request, background):
         """Esirler ve açılıştan sonraki bölüm: (ekran notu, DM'in yerine cevap verildi mi)."""
         if store.adventure.snapshot(scene)[0] is None or store.rules.fight_running(scene, player):
             return None, False
@@ -2801,6 +2803,9 @@ def create_app(
         if step.get("check"):
             skill, frame = step["check"]
             return auto_offer(scene, player, skill, message_id, dc=PLAYER_DC, origin="player", frame=frame), False
+        if step.get("fight"):
+            now = store.rules.projection(scene, player)
+            return open_fight(scene, scene_id, player, message_id, None, step["fight"], now, request)
         background.add_task(index_memory)
         return None, True
 

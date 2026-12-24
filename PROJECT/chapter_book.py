@@ -50,6 +50,15 @@ def book_keys(opening: str) -> tuple[str, ...]:
     return (opening, *(key for key, book in load_journey().items() if opening in book["from"]))
 
 
+@lru_cache(maxsize=1)
+def rivals() -> dict[str, dict]:
+    """Sonraki bölümlerin silahlı rakipleri (``foe`` kaydı), kişi kimliğiyle. Açılışınki ``openings.py``'dedir.
+
+    Düğüm çözülünce gelir. ``against``: karşı çıktığı kararlar. Karar önce yolunu keser (``bars``), yinelenirse
+    dövüş açar; inandırılırsa çekilir (``yields``)."""
+    return {book["foe"]["id"]: book["foe"] for book in all_books().values() if "foe" in book}
+
+
 @cache
 def nook_for(key: str) -> dict | None:
     """Bölümün küçük yeri: tek resim, kısa bilgi ve beş ayrıntı (``scene`` kaydı). Yazılmamışsa None.

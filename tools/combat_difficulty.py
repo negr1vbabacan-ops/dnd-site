@@ -1,7 +1,7 @@
 """Açılıştaki rakiple dövüşün zorluğunu gerçek kural motoruyla ölçer; zarı sunucunun zarı atar, DM modeli yoktur.
 
 ``python tools/combat_difficulty.py [--n 300]``: masadaki oyuncu sayısı ve level başına galibiyet, düşen oyuncu
-ve tur sayısı. Oyuncular her sıralarında silahla vurur; iyileştirme ve kaçınma kullanmazlar.
+ve tur sayısı; ``--rival worker_varra`` sonraki bölümün rakibiyle. Oyuncular her sıralarında silahla vurur; iyileştirme ve kaçınma kullanmazlar.
 """
 
 import argparse
@@ -13,6 +13,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "PROJECT"))
+
+from chapter_book import rivals
+from player_intent import DEFAULT_TARGET, local_stats
 
 from game_store import GameStore, Scene
 
@@ -35,7 +38,7 @@ PARTY = (
 )  # fmt: skip
 
 
-def fight(path, players, level, dice):
+def fight(path, players, level, dice, rival=None):
     """Bir dövüş: (kazanıldı mı, düşen oyuncu, tur)."""
     store = GameStore(path, roll_d20=lambda: dice.randint(1, 20), roll_die=lambda sides: dice.randint(1, sides))
     scene, seats = Scene("vaelthar", "olcum", "karanlik-gecit", "alley"), SEATS[:players]
@@ -47,7 +50,9 @@ def fight(path, players, level, dice):
         rules.create_character(scene, seat, {**BASE, "name": seat, "species_skill": "stealth", **form})
     with store._transaction(write=True) as db:
         rules.advance_party(db, scene, level)
-    rules.start(scene, "basla", 20)
+    if rival:
+        store.register_combat_targets(scene, {rival: local_stats(rival)})
+    rules.start(scene, "basla", 20, foe=rival or DEFAULT_TARGET)
     down = set()
     for turn in range(400):
         with store._transaction() as db:
@@ -69,11 +74,11 @@ def fight(path, players, level, dice):
     raise RuntimeError("dövüş bitmedi")
 
 
-def measure(players, level, count, seed=7):
+def measure(players, level, count, seed=7, rival=None):
     dice, results = random.Random(seed), []
     with tempfile.TemporaryDirectory() as directory:
         for index in range(count):
-            results.append(fight(Path(directory) / f"{index}.sqlite", players, level, dice))
+            results.append(fight(Path(directory) / f"{index}.sqlite", players, level, dice, rival))
     return {
         "oyuncu": players,
         "level": level,
@@ -88,10 +93,11 @@ def main(argv=None):
     parser.add_argument("--n", type=int, default=300)
     parser.add_argument("--players", type=int, nargs="*", default=(1, 2, 3, 4))
     parser.add_argument("--levels", type=int, nargs="*", default=(1, 2, 3))
+    parser.add_argument("--rival", choices=sorted(rivals()), help="sonraki bölümlerin silahlı rakibi")
     args = parser.parse_args(argv)
     for players in args.players:
         for level in args.levels:
-            print(json.dumps(measure(players, level, args.n), ensure_ascii=False))
+            print(json.dumps(measure(players, level, args.n, rival=args.rival), ensure_ascii=False))
 
 
 if __name__ == "__main__":

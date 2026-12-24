@@ -4,7 +4,7 @@ import hashlib
 import re
 from dataclasses import dataclass
 
-from chapter_book import all_books, book_keys
+from chapter_book import all_books, book_keys, rivals
 from openings import DEFAULT_OPENING, ENEMY_ID, load_openings, opening_for, opening_id
 from reflex import words
 from turkish_speech import (
@@ -81,6 +81,14 @@ LOCALS = {
 }
 #: (HP, AC); yöre insanı dövüşçü değildir.
 LOCAL_STATS = (7, 10)
+
+
+def local_stats(person: str) -> tuple[int, int]:
+    """Bölüm insanının (HP, AC) değeri; silahlı rakibin canı dövüş açılırken gruba göre kurulur."""
+    rival = rivals().get(person)
+    return (LOCAL_STATS[0], rival["rules"]["armor_class"]) if rival else LOCAL_STATS
+
+
 #: Belirtme hâli ve dövüş açılışı cümlesi: yolcularınki kodda, yöre insanlarınınki bölüm dosyasında.
 GUEST_OBJECTS = VISITOR_OBJECTS | {
     person["id"]: person["object"] for book in all_books().values() for person in book["people"]
@@ -113,7 +121,7 @@ def combat_targets(scene) -> dict[str, tuple[int, int]]:
 #: Bütün açılışların kişileri. Kimlikler açılışlar arasında tekrar etmez.
 NPC_TARGETS = {opening[role]: stats for opening in load_openings().values() for role, stats in ROLE_STATS.items()}
 NPC_TARGETS |= {PEDDLER: PEDDLER_STATS, **VISITOR_STATS}
-NPC_TARGETS |= {person.id: LOCAL_STATS for people in LOCALS.values() for person in people}
+NPC_TARGETS |= {person.id: local_stats(person.id) for people in LOCALS.values() for person in people}
 
 
 def scene_entities(

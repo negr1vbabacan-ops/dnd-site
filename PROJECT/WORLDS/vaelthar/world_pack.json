@@ -1119,6 +1119,19 @@
   {
    "aliases": [],
    "canon": "soft",
+   "id": "npc_worker_cassim",
+   "kind": "npc",
+   "name": "Cassim Rook",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
+   ],
+   "summary": "Hallwyn Manastırı insanı."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
    "id": "npc_worker_dorn",
    "kind": "npc",
    "name": "Dorn",
@@ -1357,6 +1370,19 @@
     "player_intent.py"
    ],
    "summary": "Karanlık Geçit'e yolu düşen kişi."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_varra",
+   "kind": "npc",
+   "name": "Varra Thane",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
+   ],
+   "summary": "Saltholm tartı evi insanı."
   },
   {
    "aliases": [],
