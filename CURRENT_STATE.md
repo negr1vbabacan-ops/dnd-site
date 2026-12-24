@@ -53,6 +53,7 @@ Bu dosya projenin tek yetkili operasyonel durum kaydıdır. Tarihsel ayrıntıla
 - **Söz sırası, ölümden sonrası, dinlenme (24.12):** `dm_queue.py`, `rules_room` (`rested`, `_come_round`, `fallen`), `/api/lobby/next-character`. pytest **2051 geçti, 1 atlandı**, node **160/160**, Chromium e2e **76 adım**. Şema aynı. Gerçek DM modeli, mikrofon ve iki gerçek oyuncuyla doğrulanmadı.
 - **Uzun hikâye (24.12):** altı açılış Saltholm'da birleşir, Hallwyn Manastırı'na sürer (`JOURNEY.json`, `chapters.py`); sonrası (Aurelion izi) yazılmadı, orada DM serbest anlatır. Yazılı DM ve Chromium ile denendi; gerçek DM modeli ve oyuncuyla doğrulanmadı.
 - **Level ilerlemesi (24.12):** bölüm kapanınca grup yükselir, en çok level 3 (`srd52.at_level`). Subclass, 2. seviye büyü ve seçim isteyen class özellikleri yok; karakter başka masaya taşınmaz.
+- **Savaş zorluğu (24.12):** rakip masadaki oyuncu sayısına göre güçlenir; ölçüm `tools/combat_difficulty.py`. Silahlı rakip yalnız açılışta var; sonraki bölümlerde dövüş isteyen kimse yok. Opportunity attack yok: konuşarak geri çekilme hamlesi olmadığı için ertelendi.
 - **Oyuncu sözünü anlama (23.12):** kalıplar `PROJECT/turkish_speech.py`, ölçüm `tools/understanding_report.py` (yazılı kontrol setinde %41 → %94). Gerçek mikrofon ölçümü `tools/mic_report.py` ile yapılacak; gerçek mikrofon ve gerçek DM modeli doğrulanmadı.
 
 ## Açık Blokajlar ve Doğrulanmamış Alanlar

@@ -151,6 +151,16 @@ def foe_stats(scene, foe):
     return {**FOES[role], "name": person["name"], "object": person["object"], "retreat": opening["retreat"]}
 
 
+#: Silahlı rakibin canı, karşısındaki oyuncu sayısına göre. Bir kişiye SRD Bandit'i (11); kalabalık onu bir turda
+#: bitirmesin diye her oyuncu canını artırır. Ölçüm: tools/combat_difficulty.py.
+FOE_HP = {1: 11, 2: 24, 3: 36, 4: 48}
+
+
+def foe_strikes(fighters: int) -> int:
+    """Rakibin sırasındaki hamle sayısı: iki ve daha çok kişiyle çevrilince iki ayrı kişiye vurur."""
+    return 2 if fighters > 1 else 1
+
+
 #: Can çubuğunun kademe sayısı. Oyuncuya can, hasar ya da yüzde değil, yalnız bu kaba kademe gider.
 #: Haydudun 8 canı var: kademe can sayısına yaklaşırsa çubuk gerçek canı ele verir.
 HEALTH_STEPS = 5
@@ -685,6 +695,23 @@ class RulesRoom:
         row = self.store._load_scene(db, self._scope(scene))
         return self.store._load_combat_target(db, scene, row, self._target(scene, foe))
 
+    def _size_up(self, db, scene, party):
+        """Yara almamış rakip, karşısındaki gruba denk bir canla başlar."""
+        if self._wounds(db, scene, DEFAULT_TARGET):
+            return
+        count = min(sum(not pc["dead"] for pc in party.values()), max(FOE_HP))
+        hp = FOE_HP[count]
+        # Silahlı rakibin canı sahne satırındadır (game_store._combat_profile).
+        db.execute("UPDATE scenes SET hp=?, checkpoint_hp=? WHERE scope=?", (hp, hp, self._scope(scene)))
+
+    def _wounds(self, db, scene, foe):
+        return db.execute(
+            """SELECT json_extract(payload,'$.hp_before') hp FROM mutations
+            WHERE scope=? AND json_extract(payload,'$.target_id') IS ? AND json_extract(payload,'$.damage')>0
+            ORDER BY sequence""",
+            (self._scope(scene), self._target(scene, foe)),
+        ).fetchall()
+
     def _foe_health(self, db, scene, fight):
         """Rakibin çubuğu; rakip savaşı bırakıp gittiyse çubuk da yoktur."""
         if not fight:
@@ -693,12 +720,7 @@ class RulesRoom:
         now = self._enemy(db, scene, foe)["hp"]
         if fight["ended"] and now:
             return None
-        hits = db.execute(
-            """SELECT json_extract(payload,'$.hp_before') hp FROM mutations
-            WHERE scope=? AND json_extract(payload,'$.target_id') IS ? AND json_extract(payload,'$.damage')>0
-            ORDER BY sequence""",
-            (self._scope(scene), self._target(scene, foe)),
-        ).fetchall()
+        hits = self._wounds(db, scene, foe)
         start = hits[0]["hp"] if hits else now
         return {
             "id": foe,
@@ -753,6 +775,8 @@ class RulesRoom:
                     raise ValueError("Önce masadaki açık kontrolü çöz.")
                 for pc in party.values():
                     pc["dodge"] = False
+                if foe == DEFAULT_TARGET:
+                    self._size_up(db, scene, party)
                 # Alert (origin feat) adds the Proficiency Bonus to Initiative.
                 stats = {
                     actor: party[actor].get("build", SHEETS[actor])["stats"][1]
@@ -848,11 +872,14 @@ class RulesRoom:
             elif actor == "enemy":
                 targets = [name for name, pc in fighters.items() if pc["hp"] > 0]
                 if targets:
-                    target = min(
-                        targets,
-                        key=lambda name: (abs(fight["position"].get(name, 0) - fight["position"]["enemy"]), name),
+                    targets.sort(
+                        key=lambda name: (abs(fight["position"].get(name, 0) - fight["position"]["enemy"]), name)
                     )
-                    self._foe_strikes(scene, fight, party, target, foe, messages)
+                    self._foe_strikes(scene, fight, party, targets[0], foe, messages)
+                    # İkinci hamle yalnız yanına kadar gelmiş başka birine: uzakta duran güvendedir.
+                    for other in targets[1 : foe_strikes(len(fighters))]:
+                        if abs(fight["position"].get(other, 0) - fight["position"]["enemy"]) <= 5:
+                            self._foe_strikes(scene, fight, party, other, foe, messages)
                 else:
                     messages.tell(f"{foe['name']} ayakta kalan bir rakip görmeyince mesafesini koruyor.")
             # Only fighters count here too: a chair that joined mid-fight must not keep an

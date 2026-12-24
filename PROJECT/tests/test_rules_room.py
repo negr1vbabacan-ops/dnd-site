@@ -2,7 +2,9 @@ import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
+import rules_room
 from fastapi.testclient import TestClient
 from rules_room import SHEETS, Report, RulesRoom, death_save, hurt, mode_roll
 from v4_turn import bounded_check
@@ -116,6 +118,7 @@ class RulesRoomTests(unittest.TestCase):
         sheet = reopened.rules.projection(self.scene, "onur")["sheet"]
         self.assertEqual((sheet["hp"], sheet["armor"], sheet["slots"]), (8, 12, 2))
 
+    @patch.dict(rules_room.FOE_HP, {2: 9})  # ikinci darbede düşsün
     def test_close_fight_critical_then_fire_bolt_at_disadvantage(self):
         store, app = self.room([20, 12, 5, 20, 17, 10], lambda sides: 2)
         with (
@@ -151,7 +154,7 @@ class RulesRoomTests(unittest.TestCase):
             dice.append(sides)
             return 4
 
-        store, _ = self.room([2, 5, 19, 18], die)
+        store, _ = self.room([2, 5, 19, 18, 2], die)  # rakip iki oyuncuya da vurur, ikincisini ıskalar
         store.rules.start(self.scene, "start", 5)
         self.assertEqual(store.rules.projection(self.scene, "guest")["own_hp"], 5)
         store.rules.act(self.scene, "guest", "cast", "cure_wounds")
@@ -161,6 +164,34 @@ class RulesRoomTests(unittest.TestCase):
         self.assertEqual((view["own_hp"], view["slots"], view["potions"]), (10, 1, 0))
         with self.assertRaises(ValueError):
             store.rules.act(self.scene, "guest", "second-potion", "potion")
+
+    def test_the_opponent_meets_the_size_of_the_group(self):
+        store, _ = self.room([18, 12, 2], lambda sides: 2)
+        store.rules.start(self.scene, "start", 5)
+        self.assertEqual(self.foe_hp(store), rules_room.FOE_HP[2])
+        self.assertEqual(store.rules.projection(self.scene, "onur")["foe_health"]["step"], rules_room.HEALTH_STEPS)
+
+    def test_one_player_meets_the_srd_bandit(self):
+        store, _ = self.room([18, 2], lambda sides: 2)
+        store.rules.start(self.scene, "start", 5, seated={"onur"})
+        self.assertEqual(self.foe_hp(store), 11)
+
+    def test_a_second_blow_reaches_only_someone_close(self):
+        for near, wounded in ((True, 2), (False, 1)):
+            with self.subTest(near=near):
+                self.setUp()
+                store, _ = self.room([20, 19, 1, 15, 15], lambda sides: 2)
+                store.rules.start(self.scene, "start", 5)
+                if not near:
+                    store.rules.act(self.scene, "guest", "back", "move", feet=-20)
+                for seat in ("guest", "onur"):
+                    store.rules.act(self.scene, seat, "end-" + seat, "end")
+                party = store.rules.projection(self.scene, "onur")["party"]
+                self.assertEqual(sum(member["hp"] < member["max_hp"] for member in party), wounded)
+
+    def foe_hp(self, store):
+        with store._transaction() as db:
+            return store.rules._enemy(db, self.scene, rules_room.DEFAULT_TARGET)["hp"]
 
     def test_distance_shove_and_prone_advance(self):
         store, _ = self.room([18, 12, 2, 1], lambda sides: 2)

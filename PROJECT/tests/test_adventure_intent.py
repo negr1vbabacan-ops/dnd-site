@@ -4,7 +4,9 @@ import unittest
 from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
+import rules_room
 from dm_turn import Decision
 from fastapi.testclient import TestClient
 from ollama_dm import make_dm
@@ -83,6 +85,7 @@ class AdventureIntentTests(unittest.TestCase):
                 self.assertEqual(resolved.pressure, 1)
                 self.assertEqual(len(requests), 2)
 
+    @patch.dict(rules_room.FOE_HP, {2: 9})  # tek darbede düşsün; burada denenen maceranın bütünü
     def test_created_party_explores_fights_and_saves_rescue_in_one_adventure(self):
         moves = {
             "Çan nerede?": Decision("Çan, fenerin hemen yanında."),
