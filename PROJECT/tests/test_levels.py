@@ -35,7 +35,9 @@ def test_each_class_grows_by_the_srd_table(archetype):
 
 def stored(table):
     with table.store._transaction() as db:
-        return {row["player"]: json.loads(row["data"]) for row in db.execute("SELECT player,data FROM rules_characters")}
+        return {
+            row["player"]: json.loads(row["data"]) for row in db.execute("SELECT player,data FROM rules_characters")
+        }
 
 
 def test_a_closed_chapter_raises_the_party_once(tmp_path):
@@ -56,7 +58,7 @@ def test_a_closed_chapter_raises_the_party_once(tmp_path):
     # Hazır karakterin class'ı yok; o da geride kalmaz.
     assert last["guest"]["level"] == 3 and last["guest"]["max_hp"] == 10 + 12
     assert table.view()["rules"]["sheet"]["level"] == 3
-    assert load_journey()["saltholm"]["choices"][0]["text"] == table.heard()[-1]
+    assert table.heard()[-1].startswith(load_journey()["saltholm"]["choices"][0]["text"])
 
 
 def test_a_new_character_starts_where_the_party_stands(tmp_path):

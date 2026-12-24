@@ -39,6 +39,12 @@ def next_book(opening: str, current: str | None) -> str | None:
     return left[0] if left else None
 
 
+def trace(key: str, opening: str) -> dict:
+    """``key`` yerine getiren izler: her masaya aynı olanlar (``*``) ve bu açılışa özel olanlar."""
+    ways = load_journey()[key]["from"]
+    return ways.get("*", {}) | ways[opening]
+
+
 def book_keys(opening: str) -> tuple[str, ...]:
     """Bu masanın gidebileceği bütün yerler, sırasıyla."""
     return (opening, *(key for key, book in load_journey().items() if opening in book["from"]))

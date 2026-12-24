@@ -1262,6 +1262,19 @@
    "summary": "Marhaal kuş çarşısı insanı."
   },
   {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_osanna",
+   "kind": "npc",
+   "name": "Osanna",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
+   ],
+   "summary": "Hallwyn Manastırı insanı."
+  },
+  {
    "aliases": [
     "Muhterem",
     "Muhterem Baldomar",
@@ -1279,6 +1292,19 @@
     "player_intent.py"
    ],
    "summary": "Sahne kişisi (Karanlık Geçit provası)."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_perrin",
+   "kind": "npc",
+   "name": "Perrin Sedge",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
+   ],
+   "summary": "Hallwyn Manastırı insanı."
   },
   {
    "aliases": [],

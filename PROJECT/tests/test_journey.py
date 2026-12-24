@@ -1,10 +1,10 @@
-"""Üçüncü bölüm: altı açılışın yolu Saltholm'da birleşir (``WORLDS/vaelthar/JOURNEY.json``)."""
+"""Uzun hikâye: altı açılışın yolu Saltholm'da birleşir, Hallwyn'e sürer (``WORLDS/vaelthar/JOURNEY.json``)."""
 
 import json
 
 import eval_adapter
 import pytest
-from chapter_book import all_books, book_keys, load_chapters, load_journey, next_book
+from chapter_book import all_books, book_keys, load_chapters, load_journey, next_book, trace
 from dm_turn import build_turn
 from ollama_dm import chapter_note
 from player_intent import LOCALS, narration_oversteps, resolve
@@ -13,7 +13,9 @@ from reflex import words
 from test_story_after import PLAYED, Table, strings
 from vision import _match
 
-BOOK = load_journey()["saltholm"]
+from room_app import SCENE_ART_FILES
+
+BOOK, HALLWYN = load_journey()["saltholm"], load_journey()["hallwyn"]
 WAYS = [(key, choice) for key, played in PLAYED.items() for choice in played[3]]
 CLOSING = {"yak": "Kâğıtları mangalda yakıyorum.", "gotur": "Sandığı yanımıza alıyorum."}
 
@@ -45,41 +47,50 @@ def solve(table):
     table.check(20)
 
 
-def test_the_book_is_complete_and_public():
-    assert set(BOOK["from"]) == set(load_chapters())
-    for key, trace in BOOK["from"].items():
-        assert set(trace) == {"iz", *(choice["id"] for choice in load_chapters()[key]["choices"])}
-        assert all("Saltholm" in text for name, text in trace.items() if name != "iz")
-    for text in strings(BOOK):
+@pytest.mark.parametrize("key", load_journey())
+def test_every_book_is_complete_and_public(key):
+    book = load_journey()[key]
+    roads = list(load_journey())
+    for opening, first in load_chapters().items():
+        before = load_journey()[roads[roads.index(key) - 1]] if key != roads[0] else first
+        way = trace(key, opening)
+        assert set(way) == {"iz", *(choice["id"] for choice in before["choices"])}
+        assert all(book["place"].split()[0] in text for name, text in way.items() if name != "iz")
+    for text in strings(book):
         assert not eval_adapter.check_player_text(text), text
-    shown = [BOOK[field] for field in ("arrival", "problem", "idle", "turn")]
-    shown += [c["text"] for c in BOOK["clues"] + BOOK["choices"]]
-    shown += [text for trace in BOOK["from"].values() for text in trace.values()]
+    shown = [book[field] for field in ("arrival", "problem", "idle", "turn")]
+    shown += [c["text"] for c in book["clues"] + book["choices"]]
+    shown += [text for way in book["from"].values() for text in way.values()]
     for text in shown:
         assert not any(c.isdigit() for c in text) and not narration_oversteps(text), text
-    place = BOOK["scene"]
-    assert len(place["details"]) == 5 and set(place["after"]) == {choice["id"] for choice in BOOK["choices"]}
-    assert {p["id"] for p in place["people"]} == {p["id"] for p in BOOK["people"]}
+    assert "{iz}" in json.dumps(book["clues"]) and "{adlar}" in book["turn"]
+    assert sum(clue["skill"] is None for clue in book["clues"]) == 1
+    fields = {"tier", "gender", "look", "goal", "past", "voice", "worry", "cover", "tell", "warm", "cold", "knows"}
+    assert all(fields <= person["card"].keys() for person in book["people"])
+    place = book["scene"]
+    assert f"scene-{place['art']}.jpg" in SCENE_ART_FILES
+    assert len(place["details"]) == 5 and set(place["after"]) == {choice["id"] for choice in book["choices"]}
+    assert {p["id"] for p in place["people"]} == {p["id"] for p in book["people"]}
     for detail in place["details"]:
         assert _match(detail["tell"], words(detail["know"])), detail["id"]
-        assert not _match(detail["tell"], words(" ".join((detail["hint"], place["sight"][0], BOOK["arrival"])))), detail
+        assert not _match(detail["tell"], words(" ".join((detail["hint"], place["sight"][0], book["arrival"])))), detail
 
 
 def test_nobody_on_the_road_shares_a_name_or_a_place():
     people = [person["id"] for book in all_books().values() for person in book["people"]]
     places = [book["scene"]["id"] for book in all_books().values() if "scene" in book]
     assert len(people) == len(set(people)) and len(places) == len(set(places))
-    here = {words(alias) for person in LOCALS["saltholm"] for alias in (person.name, *person.aliases)}
     for key in load_chapters():
-        assert not here & {words(alias) for person in LOCALS[key] for alias in (person.name, *person.aliases)}
-        assert book_keys(key) == (key, "saltholm")
-        assert (next_book(key, None), next_book(key, "saltholm")) == ("saltholm", None)
+        names = [words(name) for road in book_keys(key) for p in LOCALS[road] for name in (p.name, *p.aliases)]
+        assert len(names) == len(set(names))
+        assert book_keys(key) == (key, "saltholm", "hallwyn")
+        assert [next_book(key, now) for now in (None, "saltholm", "hallwyn")] == ["saltholm", "hallwyn", None]
 
 
 @pytest.mark.parametrize(("key", "choice"), WAYS)
 def test_every_road_leads_to_saltholm_and_carries_what_happened(tmp_path, key, choice):
     table = close_first(tmp_path, key, choice)
-    assert BOOK["from"][key][choice] in table.heard()[-1]
+    assert trace("saltholm", key)[choice] in table.heard()[-1]
     table.go("Saltholm'a doğru yola çıkıyoruz.")
     assert BOOK["arrival"] in table.heard()[-1]
     view = table.view()
@@ -96,7 +107,7 @@ def test_every_road_leads_to_saltholm_and_carries_what_happened(tmp_path, key, c
 
 
 @pytest.mark.parametrize("choice", CLOSING)
-def test_saltholm_closes_in_two_ways_and_the_road_waits_there(tmp_path, choice):
+def test_saltholm_closes_in_two_ways_and_opens_the_road_to_hallwyn(tmp_path, choice):
     table = close_first(tmp_path)
     table.go("Saltholm'a doğru yola çıkıyoruz.")
     table.say(CLOSING[choice])
@@ -104,12 +115,35 @@ def test_saltholm_closes_in_two_ways_and_the_road_waits_there(tmp_path, choice):
     solve(table)
     table.say(CLOSING[choice])
     ending = next(item for item in BOOK["choices"] if item["id"] == choice)["text"]
+    assert table.heard()[-1] == ending + " " + trace("hallwyn", "karanlik-gecit")[choice]
+    table.go("Manastıra doğru yola çıkıyoruz.")
+    assert HALLWYN["arrival"] in table.heard()[-1]
+    assert table.view()["vision"]["art"] == "hallwyn"
+    assert [left["place"] for left in table.store.chapters.state(table.scene)["past"]][1:] == [BOOK["place"]]
+
+
+END = {"oldu": "Oldu yaz.", "olmadi": "Olmadı."}
+
+
+@pytest.mark.parametrize("choice", END)
+def test_hallwyn_closes_in_two_ways_and_the_written_road_ends(tmp_path, choice):
+    table = close_first(tmp_path)
+    table.go("Saltholm'a doğru yola çıkıyoruz.")
+    solve(table)
+    table.say(CLOSING["yak"])
+    table.go("Manastıra doğru yola çıkıyoruz.")
+    table.say("Açık duran deftere bakıyorum.")
+    assert trace("hallwyn", "karanlik-gecit")["iz"] in " ".join(table.heard())
+    table.say("Kılavuz Perrin'e burada ne aradığını soruyorum.")
+    table.check(20)
+    assert table.heard()[-1].startswith(HALLWYN["turn"][:40])
+    table.say(END[choice])
+    ending = next(item for item in HALLWYN["choices"] if item["id"] == choice)["text"]
     assert table.heard()[-1] == ending
-    assert BOOK["scene"]["after"][choice]["again"]
     # Yazılmış yol burada biter: gitmek isteyen masa bölümü silmez, aynı metni yeniden duymaz.
     table.go("Yola çıkıyoruz.")
     state = table.store.chapters.state(table.scene)
-    assert (state["book"], state["choice"], len(state["past"])) == ("saltholm", choice, 1)
+    assert (state["book"], state["choice"], len(state["past"])) == ("hallwyn", choice, 2)
 
 
 def test_the_story_so_far_tells_both_chapters(tmp_path):
@@ -162,32 +196,74 @@ def test_a_check_left_open_on_the_road_does_not_break(tmp_path):
 
 
 SPOKEN = {
-    "yak": ("Hepsini ateşe veriyorum.", "Yakalım şunları.", "Sandığı alıp ateşe atıyorum.", "Kâğıtları parçalıyorum."),
-    "gotur": (
-        "Sandığa el koyuyoruz.",
-        "Kâğıtları yakmak yerine yanımıza alıyoruz.",
-        "Yakmayalım, hepsini götürelim.",
-        "Belgeleri çantama koyuyorum.",
-    ),
-    None: (
-        "Kâğıtlara yakından bakıyorum.",
-        "Sandığa yaklaşıyorum.",
-        "Onları yakalıyorum.",
-        "Kâğıtları alıp bakıyorum.",
-        "Kelm, bu kâğıtları neden saklıyorsun?",
-        "Sandığı almıyoruz.",
-        "Kâğıtları yaksak mı?",
-    ),
+    "saltholm": {
+        "yak": (
+            "Hepsini ateşe veriyorum.",
+            "Yakalım şunları.",
+            "Sandığı alıp ateşe atıyorum.",
+            "Kâğıtları parçalıyorum.",
+        ),
+        "gotur": (
+            "Sandığa el koyuyoruz.",
+            "Kâğıtları yakmak yerine yanımıza alıyoruz.",
+            "Yakmayalım, hepsini götürelim.",
+            "Belgeleri çantama koyuyorum.",
+        ),
+        None: (
+            "Kâğıtlara yakından bakıyorum.",
+            "Sandığa yaklaşıyorum.",
+            "Onları yakalıyorum.",
+            "Kâğıtları alıp bakıyorum.",
+            "Kelm, bu kâğıtları neden saklıyorsun?",
+            "Sandığı almıyoruz.",
+            "Kâğıtları yaksak mı?",
+        ),
+    },
+    "hallwyn": {
+        "oldu": (
+            "Oldu yaz.",
+            "Osanna, oldu diye yaz.",
+            "Öldüğümüzü yazsın.",
+            "Bizi ölü göster.",
+            "Oldu.",
+            "Yaz oldu.",
+        ),
+        "olmadi": (
+            "Olmadı yaz.",
+            "Oldu değil, olmadı yaz.",
+            "Ölmedik diye yaz.",
+            "Yaşadığımızı yazsın.",
+            "Adımızı sil o defterden.",
+            "Olmadı.",
+        ),
+        None: (
+            "Ne oldu burada?",
+            "Oldu diyelim.",
+            "Oldu mu olmadı mı diye düşünüyorum.",
+            "Bana ne oldu bilmiyorum.",
+            "Oldu yazarsan ne olur?",
+            "Bir şey yazma.",
+            "Oldu yazma.",
+            "Defterde ne yazıyor?",
+            "Tamam, oldu, gidelim.",
+            "Kim öldü, söyle.",
+        ),
+    },
 }
 
 
-def test_only_a_clear_word_decides_and_looking_never_does(tmp_path):
+@pytest.mark.parametrize("book", SPOKEN)
+def test_only_a_clear_word_decides_and_looking_never_does(tmp_path, book):
     table = close_first(tmp_path)
-    table.go("Saltholm'a doğru yola çıkıyoruz.")
-    solve(table)
     chapters = table.store.chapters
-    state = chapters.state(table.scene)
-    for choice, said in SPOKEN.items():
+    state = {
+        **chapters.state(table.scene),
+        "book": book,
+        "turned": True,
+        "clues": ["tahta", "terazi", "defter", "perrin"],
+    }
+    state.pop("choice")
+    for choice, said in SPOKEN[book].items():
         for text in said:
             kind = resolve(text, ()).kind
             with table.store._transaction() as db:

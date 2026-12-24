@@ -1,12 +1,13 @@
 # Değişiklik kaydı
 
-## 2026-12-24 · Üçüncü bölüm: Saltholm
+## 2026-12-24 · Uzun hikâye: Saltholm, Hallwyn ve level
 
 - **Yol birleşir (`WORLDS/vaelthar/JOURNEY.json`):** ikinci bölümün kararı artık bir iz bırakır; altı açılışın izi de Saltholm tartı evine çıkar. Üç ipucu, bir düğüm, iki karar, iki kişi (Wenna Tull, Kelm Borric), beş ayrıntı ve kararın ayrı sonrası yazılı. Tahtadaki satır ve oraya götüren kâğıt, masanın geldiği bölüme ve verdiği karara göre değişir; son kâğıtta oyuncuların karakter adları yazar.
+- **Dördüncü bölüm, Hallwyn Manastırı:** Saltholm'daki "yarın" burada gelir. İnsanlar işleyecekleri suçun bağışını önceden istiyor; bu gecenin satırında grubun adı var ve satıra ne yazılacağına oyuncular karar verir. İki kişi (Osanna, Perrin Sedge), beş ayrıntı, iki son. Yazılı yol burada, askıda bir soru bırakmadan durur; Aurelion izi sonraki bölüm için açıktır.
 - **Bölümler zincirlenir:** `chapters.py` tek bölüm yerine sıradaki yeri okur (`chapter_book.next_book`). Yeni bölüm JOURNEY.json'a bir kayıttır, kod gerekmez. Geride kalan bölüm özetlerde ve DM'in sahne notunda durur.
 - **Level ilerlemesi:** kapanan her bölüm grubu bir level yükseltir, şimdilik en çok 3 (`chapters.level`, `rules_room.advance_party`, `srd52.at_level`). Can ve spell slot SRD tablosuna göre artar; motorun uygulayabildiği class özellikleri işler: Danger Sense, Jack of All Trades, Unarmored Movement, Improved Critical. Ölenin yerine ya da masaya sonradan gelen karakter grubun level'ında başlar. Oyuncu ne kazandığını sahnede bir kez okur, karakter ekranı level'ı gösterir. Subclass seçimi, 2. seviye büyüler ve seçim isteyen özellikler (Action Surge, Cunning Action) yok.
 - **Yolda dinlenme:** günler süren yolculuk Long Rest sayılır, dünya saati ilerler.
-- **Söz anlama:** "yakından bakıyorum", "sandığa yaklaşıyorum" karar sayılmaz; "yakmak yerine yanımıza alıyoruz" almak demektir. Kuş çarşısında "kuşlara acıyorum" artık kafesi açmaz.
+- **Söz anlama:** "oldu diye yaz" buyruk sayılır; "yakından bakıyorum", "sandığa yaklaşıyorum" karar sayılmaz; "yakmak yerine yanımıza alıyoruz" almak demektir. Kuş çarşısında "kuşlara acıyorum" artık kafesi açmaz.
 - Şema değişmedi. Doğrulanmadı: yazılı ve sahte DM ile, Chromium'da bakıldı; gerçek DM modeli, mikrofon ve gerçek oyuncu denenmedi.
 
 ## 2026-12-24 · Söz sırası, ölümden sonrası, dinlenme

@@ -13,7 +13,7 @@ import json
 import re
 from dataclasses import dataclass, replace
 
-from chapter_book import all_books, load_journey, next_book
+from chapter_book import all_books, next_book, trace
 from combat_intent import NOT_NOW, QUOTED
 from memory_store import EntityRef
 from openings import opening_for, opening_id, person_name
@@ -77,6 +77,8 @@ LOOKING = re.compile(
 
 
 #: "Herkese anlatmıyorum": söylenenin tersi karar sayılmaz.
+#: "Oldu diye yaz" bir buyruktur; niyet anlatan "yakarım diye düşünüyorum" değildir.
+ORDERED = re.compile(r"\bdiye (?=yaz|soyle|goster)")
 REFUSAL = re.compile(r"\b\w+m[iu]yo(?:rum|ruz|m|z)\b")
 
 
@@ -161,10 +163,10 @@ class Chapters:
             return book
         names = state.get("names") or []
         told = " ve ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names) or "sizin adlarınız"
-        trace = book["from"][opening_id(scene)]["iz"]
+        way = trace(self.key(scene, state), opening_id(scene))
         return {
             **book,
-            "clues": [{**clue, "text": clue["text"].replace("{iz}", trace)} for clue in book["clues"]],
+            "clues": [{**clue, "text": clue["text"].replace("{iz}", way["iz"])} for clue in book["clues"]],
             "turn": book["turn"].replace("{adlar}", told),
         }
 
@@ -180,8 +182,8 @@ class Chapters:
     def _ending(self, scene, state, choice) -> str:
         """Kararın sonu ve varsa sonraki yere götüren iz."""
         key = next_book(opening_id(scene), state.get("book"))
-        trace = load_journey()[key]["from"][opening_id(scene)].get(choice["id"]) if key else None
-        return f"{choice['text']} {trace}" if trace else choice["text"]
+        way = trace(key, opening_id(scene)).get(choice["id"]) if key else None
+        return f"{choice['text']} {way}" if way else choice["text"]
 
     @staticmethod
     def _line(state, key) -> str:
@@ -382,7 +384,7 @@ class Chapters:
     def _reads(self, db, scene, phrase, text, kind, state):
         """Sözün karşılığı: ("choice", karar), ("clue", ipucu) ya da None."""
         book = self.book(scene, state)
-        firm = kind != "question" and "?" not in text and not NOT_NOW.search(phrase)
+        firm = kind != "question" and "?" not in text and not NOT_NOW.search(ORDERED.sub("", phrase))
         if state.get("turned") and firm and kind != "planning" and not REFUSAL.search(phrase):
             choice = next((c for c in book["choices"] if re.search(rf"\b(?:{c['stems']})", words(text))), None)
             if choice:
