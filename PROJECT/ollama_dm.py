@@ -850,7 +850,12 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 f"{person['who']}: {person['look']}. Adı oyuncuya söylenmediyse anılmaz. "
                 "Hâlâ içeride ve yaşıyor; kimse onu çıkarmadı, kimse çıkarmasın. Oyuncu onu yanındaymış gibi taşır, oturtur ya da sararsa henüz ulaşamadığını göster."
             )
-        elif not private and turn.adventure is not None and turn.adventure.ending == "rescued" and not turn.vision:
+        elif (
+            not private
+            and turn.adventure is not None
+            and turn.adventure.ending == "rescued"
+            and (not turn.vision or stage.there and not turn.vision.get("kendi_yolu"))
+        ):
             context["kurtulan_kisi"] = (
                 f"{person['look']}. Kurtarıldı, yanınızda. Oyuncu ona bir şey verir ya da yaparsa önce onun tepkisi "
                 "görülür. Adı oyuncuya söylenmediyse anılmaz."
@@ -873,7 +878,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                     "Masa hazır yerlerden ayrıldı; kendi_yolu oyuncunun kendi sözüdür. Oraya gidildiğini kabul et ve o yeri "
                     "sen kur: zemin, ışık, ses, koku, bir somut ayrıntı. Söz bir yöne gitmekse vardığı yeri anlat. 'Orada yol "
                     "yok', 'gidemezsin' deme, hazır yere geri döndürme, hangi yoldan gideceğini sorma. Engel çıkarsa somut ve "
-                    "aşılabilir olsun. Bu yerde önce söylediklerin geçerlidir, değiştirme. Gece ve yağmur sürer. Kaledeki "
+                    "aşılabilir olsun. Bu yerde önce söylediklerin geçerlidir, değiştirme. hava kaydı sürer. Ayrıldığı yerdeki "
                     "kişiler burada değildir; sıradan, adsız biri olabilir. İpucu, görev, seçenek ve öğüt verme."
                 )
                 if turn.vision.get("kendi_yolu")
@@ -916,7 +921,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         # "Neredeyim" bozuk duyulmuş olabilir; soruda yer kaydı her zaman DM'in elinde olsun.
         asks_place = bool(PLACE_QUESTION.search(words(turn.action)))
         place = place_facts(turn.scene, chapter) if asks_place or intent.kind in {"question", "open"} else []
-        if place:
+        if place and not (turn.vision or {}).get("kendi_yolu"):
             context["bulunulan_yer"], context["yakin_yerler"] = place[0], place[1:]
             context["yer_kapsami"] = (
                 "Oyuncular bulunulan_yer kaydındaki yerdedir; yakin_yerler onların bulunduğu yer değildir, "

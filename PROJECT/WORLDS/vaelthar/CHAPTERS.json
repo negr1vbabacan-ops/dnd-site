@@ -120,7 +120,7 @@
  "buz-iskelesi": {
   "title": "Boş Sandalye",
   "place": "Hrafnvik uzun salonu",
-  "summary": "Hrafnvik'in uzun salonu: ortada bir ateş çukuru, iki yanda klanların oyma sandalyeleri, arkada ortak kış ambarının kapısı. Meclis sabah toplanacak.",
+  "summary": "Hrafnvik'in uzun salonu: ortada bir ateş çukuru, çevresinde fırtınadan kaçan köylüler, en geride klanların boş oyma sandalyeleri ve ortak kış ambarının kapısı. Meclis sabah toplanacak.",
   "to": "hrafnvik|salon|meclis",
   "hook": {
    "rescued": "Haberci koynundaki tüpü çıkarıyor; mühür kırık. “Bunu salona götürmem gerekiyordu,” diyor, “ama içindekini okuyan salona giremez.”",
@@ -128,7 +128,7 @@
    "flooded": "Buz kırıklarının arasından mühürlü bir tüp iskeleye vuruyor; habercinin tüpü. Mühür kırılmış, içindeki deride Hrafnvik uzun salonunun işareti var."
   },
   "hook_keys": "tup\\w*|muhur\\w*|muhr\\w*",
-  "arrival": "Uzun salonun kapısı içeriden zor açılıyor; eşikte kar birikmiş. Ateş çukurunun iki yanında klanların sandalyeleri dizili, her birinin arkalığında başka bir hayvan. Meclis sabaha; hepsi boş. Ama yalnız kurt başlı sandalyenin kolçağında kesilmiş bir yemin ipi duruyor. Salonun anası Thyra elindeki değneğe çentikleri sayıyor, sayı tutmuyor, baştan başlıyor. Arkadaki ambar kapısının önünde iri bir adam anahtarını avcunda çevirip duruyor. “Sabaha hepsi oturacak,” diyor Thyra kimseye bakmadan. “Oturmazsa bahara kadar herkes kendi kapısının önünü bekler.”",
+  "arrival": "Uzun salonun kapısı içeriden zor açılıyor; eşikte kar birikmiş. Fırtınadan kaçan köylüler ateş çukurunun çevresindeki banklara sıkışmış. Klanların oyma sandalyeleri ise en geride, karanlıkta dizili, her birinin arkalığında başka bir hayvan. Meclis sabaha; hepsi boş. Ama yalnız kurt başlı sandalyenin kolçağında kesilmiş bir yemin ipi duruyor. Salonun anası Thyra elindeki değneğe çentikleri sayıyor, sayı tutmuyor, baştan başlıyor. Arkadaki ambar kapısının önünde iri bir adam anahtarını avcunda çevirip duruyor. “Sabaha hepsi oturacak,” diyor Thyra kimseye bakmadan. “Oturmazsa bahara kadar herkes kendi kapısının önünü bekler.”",
   "problem": "Kurt klanı meclise oturmuyor; ortak ambarın sayısı tutmazsa bu kış kimse kimseye tahıl vermeyecek.",
   "idle": "Ateş çukurunda bir kütük çöküyor. Boş sandalyenin gölgesi duvarda uzuyor.",
   "word": {
@@ -171,6 +171,124 @@
     "text": "Ayak sesleri eşiğe varmadan Grimar arka kapıdan çıkıyor; kızak şafakta tahılın yarısıyla dönüyor. Meclis oturuyor, sayı kıl payı tutuyor. Thyra değneğine bakıyor, sonra size; hiçbir şey sormuyor. Tahılın karşılığı olan demir ise hâlâ fiyortta bir yerde."
    }
   ],
+  "scene": {
+    "id": "salon",
+    "art": "hrafnvik-salon",
+    "air": "ember",
+    "focus": 52,
+    "stems": "salon\\w*|iceri\\w*",
+    "arrive": "Salonun kapısı yine zor açılıyor. Önce ateşin sıcağı vuruyor yüze, sonra fısıltılar.",
+    "again": "Yeniden duman ve ıslak yün kokusu. Fısıltılar siz girince bir an kesiliyor, sonra sürüyor.",
+    "sight": ["Uzun salonun ortasında taşla çevrili bir ateş çukuru yanıyor; fırtınadan kaçan köylüler çevresindeki banklara sıkışmış. Ateşin başında geniş omuzlu bir kadın elindeki değneği sayıyor. Onun arkasında iri bir adam ayakta, avcunda bir anahtar çeviriyor. En geride, ışığın zor yettiği yerde klanların oyma sandalyeleri dizili: hepsi boş."],
+    "hears": [
+      {"text": "çöken bir kütük", "x": 51, "y": 64},
+      {"text": "kar yüklü çatının gıcırtısı", "x": 66, "y": 10},
+      {"text": "avuçta dönen anahtar", "x": 72, "y": 44}
+    ],
+    "people": [
+      {"id": "worker_thyra", "label": "Değneğindeki çentikleri sayan bir kadın", "x": 60, "y": 52},
+      {"id": "worker_grimar", "label": "Avcunda anahtar çeviren iri bir adam", "x": 67, "y": 43}
+    ],
+    "fires": [[51.5, 57, 8], [96.4, 62, 3]],
+    "things": [
+      {
+        "stems": "sandalye\\w*|kurt(?:lu|un|a)?|ip(?:i|e|in)?",
+        "text": "Kurt başlı sandalyenin kolçağında kesilmiş bir yemin ipi duruyor. Kesik düz: öfkeyle değil, düşünülerek kesilmiş."
+      },
+      {
+        "stems": "koylu\\w*|kalabalig\\w*|insanlar\\w*",
+        "text": "Köylüler ateşe değil, birbirlerinin ellerine bakıyor. Kimin çantasında ekmek olduğunu herkes biliyor."
+      },
+      {
+        "stems": "ates\\w*|kutuk\\w*|kutug\\w*",
+        "text": "Ateş çukurunun taşları yılların isinden parlıyor. Odunlar ince seçilmiş: biri şimdiden idareli yakıyor."
+      },
+      {"stems": "esi[kg]\\w*", "text": "Eşikteki kar içeri doğru sokulmuş, taşın üstünde eriyip yeniden donuyor."},
+      {
+        "stems": "kar(?:a|i|in)|kiza[kg]\\w*",
+        "far": true,
+        "text": "Kapının dışında kar diz boyu. Kızakların yalnız kolları görünüyor, gerisi çoktan aynı beyazın altında."
+      }
+    ],
+    "details": [
+      {
+        "id": "rune",
+        "label": "herkesin dokunduğu kurt",
+        "x": 14,
+        "y": 40,
+        "stems": "tas(?:a|i|in|taki\\w*)?|rune\\w*|dikili tas\\w*|oyma(?:ya|yi|lar\\w*)",
+        "tell": "burnu|ugur\\w*",
+        "know": "Kapının yanındaki dikili taşa klanların hayvanları oyulmuş. Kurdun burnu parlıyor: geçenler yıllardır uğur diye ona dokunuyor.",
+        "hint": "Kapının yanındaki dikili taşta bir oyma, ötekilerden daha parlak."
+      },
+      {
+        "id": "kalkan",
+        "label": "indirilip asılan kalkan",
+        "x": 29,
+        "y": 35,
+        "stems": "kalkan\\w*",
+        "tell": "indiril\\w*|civi\\w*",
+        "know": "Duvardaki kalkanlar toz içinde, biri hariç. Çivisi eğilmiş: yakın zamanda indirilip yerine geri asılmış.",
+        "hint": "Duvardaki kalkanlardan biri hafif yan duruyor."
+      },
+      {
+        "id": "ors",
+        "label": "yeni sarılmış çekiç sapı",
+        "x": 78,
+        "y": 69,
+        "stems": "ors(?:e|u|un)?|cekic\\w*",
+        "tell": "yeni saril\\w*|bu kis",
+        "know": "Örs buz gibi, ama dibindeki çekicin sapı yeni sarılmış: onu bu kış hâlâ kullanan biri var.",
+        "hint": "Örsün dibindeki çekiçlerden birinin sapı ötekilerden açık renkli."
+      },
+      {
+        "id": "bank",
+        "label": "kimsenin oturmadığı yer",
+        "x": 24,
+        "y": 74,
+        "stems": "bank\\w*|post(?:a|u|un|lar\\w*)?|kurk\\w*",
+        "tell": "eldiven\\w*|cocu[kg]\\w*",
+        "know": "Salon bu kadar doluyken bir bankın ucuna kimse oturmuyor. Postun üstünde küçük bir çocuk eldiveni var; herkes onu görüyor, kimse kaldırmıyor.",
+        "hint": "Bankların birinde bir kişilik yer açık duruyor."
+      },
+      {
+        "id": "duman",
+        "label": "hava alan arka duvar",
+        "x": 53,
+        "y": 13,
+        "stems": "duman\\w*|tavan\\w*|cati\\w*|kiris\\w*",
+        "tell": "hava ali\\w*|arali[kg]\\w*",
+        "know": "Duman dosdoğru çıkmıyor, hep arkaya doğru eğiliyor. Salonun arkasında bir yer hava alıyor: tam kapanmamış bir aralık var.",
+        "hint": "Duman çatıya varmadan yolunu biraz değiştiriyor."
+      }
+    ],
+    "off": {
+      "go": [
+        "Salonun sıcağı sırtından bir adımda çekiliyor. Soluğun önünde beyaz bir duman oluyor.",
+        "Fısıltılar arkada kalıyor. Burada yalnız karın kendi sesi var: çok ince, çok sürekli.",
+        "Işık arkanda daralıyor. Tahta gıcırdıyor, sonra gıcırdamayı bırakıyor."
+      ],
+      "stay": [
+        "Bir süre hiçbir şey olmuyor. Sonra bir yerden kar kütlesi kayıp yumuşak bir sesle düşüyor.",
+        "Göz karanlığa alışıyor: donmuş bir ip, ters bir kova, eski bir kızak izi.",
+        "Rüzgâr ateşin kokusunu bir an getiriyor, sonra geri alıyor."
+      ]
+    },
+    "after": {
+      "salon": {
+        "people": [{"id": "worker_thyra", "x": 60, "y": 52}],
+        "again": "Salon bu kez gürültülü. Sandalyelerin hiçbiri boş değil.",
+        "sight": ["Klanlar oyma sandalyelerine oturmuş; kurt başlı olanın kolçağına yeni bir ip bağlanmış. Ateş çukurunda bir anahtar kızarıyor. Thyra değneğini yanına bırakmış, çuvalların tek tek açılışını izliyor. Kimse kapıya bakmıyor."],
+        "hears": [{"text": "sayılan çuvallar", "x": 82, "y": 50}]
+      },
+      "grimar": {
+        "people": [{"id": "worker_thyra", "x": 60, "y": 52}],
+        "again": "Salon dolu ve kibar. Herkes yerinde oturuyor, kimse arkasına yaslanmıyor.",
+        "sight": ["Klanlar oyma sandalyelerinde, sırtları dik. Ateş iyi yanıyor. Thyra değneğindeki son çentiği baş parmağıyla kapatmış. Ambar kapısının önü boş; eşiğinde kızaktan düşmüş bir avuç tahıl var."],
+        "hears": [{"text": "uzaklaşan bir kızak", "x": 4, "y": 60}]
+      }
+    }
+  },
   "captive": {
    "keys": "grimar\\w*",
    "gives": "grimar",
@@ -288,6 +406,125 @@
     "text": "Son kesik gece yarısı atılıyor. Havan sabaha kadar susmuyor ve şafakta evlerden öksürük değil, konuşma sesi geliyor; en küçüğü ekmek istiyor. Ama pınar kapkara akıyor ve ormanın içinden, yolun ilerisinden, bir ağacın devrildiği duyuluyor. Ardından bütün kuşlar susuyor."
    }
   ],
+  "scene": {
+    "id": "pinar",
+    "art": "lethariel",
+    "air": "dust",
+    "focus": 44,
+    "stems": "pinar bas\\w*|koy(?:e|un|de)?|acikli[kg]\\w*",
+    "arrive": "Pınar başına dönünce ilk değişen şey öksürükler: sıraları karışmış, sayıları azalmamış.",
+    "again": "Yeniden ıslak yosun ve acı ot kokusu. Havan aynı hızda vuruyor.",
+    "sight": ["Ağaçlar pınar başında açılıyor; dallarının hepsinde siyah şeritler sarkıyor. Yosunlu taş oluktan su akıyor, kimse testi doldurmuyor. Alçak bir evin eşiğinde gözleri çökmüş bir kadın havan dövüyor. Oluğun yanında genç bir adam ellerini arkasında tutuyor."],
+    "hears": [
+      {"text": "havanın içinde ezilen ot", "x": 62, "y": 66},
+      {"text": "birbirini bekleyen öksürükler", "x": 84, "y": 56},
+      {"text": "taşa akan su", "x": 36, "y": 74}
+    ],
+    "people": [
+      {"id": "worker_gwenlla", "label": "Havan döven yorgun bir kadın", "x": 62, "y": 62},
+      {"id": "worker_idris", "label": "Ellerini arkasında tutan genç bir adam", "x": 44, "y": 66}
+    ],
+    "fires": [],
+    "things": [
+      {
+        "stems": "havan\\w*",
+        "text": "Havanın içi koyu, kenarı aşınmış. Tokmak hiç durmuyor; dursa evin içi daha çok duyulacak."
+      },
+      {
+        "stems": "hasta\\w*|oksuru[kg]\\w*",
+        "text": "Aralık kapıdan sıra sıra yer yatakları görünüyor. Birinin ayakları yatağın dışında kalmış, ötekininki yarısına bile varmıyor."
+      },
+      {
+        "stems": "yosun\\w*|egrelti\\w*",
+        "text": "Yosun oluğun taşını yastık gibi sarmış. Bastırınca parmağın çukuru uzun süre kalıyor."
+      },
+      {
+        "stems": "sis(?:e|i|in)?|orman\\w*|agac\\w*",
+        "far": true,
+        "text": "Gövdelerin arasında ince bir sis duruyor. Ne yaklaşıyor ne çekiliyor."
+      }
+    ],
+    "details": [
+      {
+        "id": "testi",
+        "label": "boncuklu küçük testi",
+        "x": 56,
+        "y": 88,
+        "stems": "testi\\w*",
+        "tell": "boncu[kg]\\w*|cocu[kg]\\w*",
+        "know": "Ağzı aşağı dizilmiş testilerin biri çok küçük, kulpuna boncuk bağlanmış. Bir çocuğun testisi.",
+        "hint": "Testiler boy boy dizili; biri sıraya uymuyor."
+      },
+      {
+        "id": "yol",
+        "label": "otları doğrulmuş patika",
+        "x": 43,
+        "y": 82,
+        "stems": "yol(?:a|u|un)?|patika\\w*|ot(?:a|lar\\w*)|topra[kg]\\w*",
+        "far": true,
+        "tell": "dogrulmus\\w*|gunlerdir",
+        "know": "Patikanın ortasındaki otlar doğrulmuş: günlerdir buradan kimse geçmemiş.",
+        "hint": "Patika, kullanılan bir yol için fazla yeşil."
+      },
+      {
+        "id": "govde",
+        "label": "kırık gövdedeki sürgün",
+        "x": 27,
+        "y": 55,
+        "stems": "govde\\w*|kutu[kg]\\w*",
+        "tell": "surgun\\w*|yaprak\\w*",
+        "know": "Kırık gövde ölü değil: tepesinden taze bir sürgün çıkmış, iki yaprağı var.",
+        "hint": "Kırık gövdenin tepesinde karanlığa uymayan açık bir renk var."
+      },
+      {
+        "id": "ev",
+        "label": "odadan odaya gezen lamba",
+        "x": 86,
+        "y": 52,
+        "stems": "ev(?:e|i|in|ler\\w*)|pencere\\w*|isi[kg]\\w*",
+        "far": true,
+        "tell": "lamba\\w*|yataktan yata\\w*",
+        "know": "Alçak evin penceresinde lamba durmadan yer değiştiriyor. İçeride biri yataktan yatağa dolaşıyor, hiç oturmuyor.",
+        "hint": "Evin penceresindeki ışık bir sönüp bir geliyor."
+      },
+      {
+        "id": "kus",
+        "label": "suya inmeyen kuşlar",
+        "x": 52,
+        "y": 18,
+        "stems": "dal(?:a|i|lar\\w*)|kus(?:a|lar\\w*)?|yukari(?:ya)?",
+        "tell": "onlarca kus|suya in\\w*",
+        "know": "Dallarda onlarca kuş var, hepsi uyanık. Suyun başında dizilmişler ama hiçbiri suya inmiyor.",
+        "hint": "Dalların arasında bir sürü küçük karaltı, kıpırdamadan duruyor."
+      }
+    ],
+    "off": {
+      "go": [
+        "Havanın sesi arkada kalıyor. Orman burada daha sık, yer daha yumuşak.",
+        "Şeritler bitiyor; bundan sonrasını kimse işaretlememiş. Ağaçlar birbirine daha yakın duruyor.",
+        "Birkaç adım sonra öksürükler duyulmuyor. Yalnız ayağının altında ezilen yaprak."
+      ],
+      "stay": [
+        "Bir süre hiçbir şey olmuyor. Sonra bir kozalak düşüyor, düştüğü yerde kalıyor.",
+        "Göz karanlığa alışıyor: bir kök, bir kök daha, arasında unutulmuş bir ip.",
+        "Sis dizine kadar geliyor, bir süre kalıyor, çekiliyor."
+      ]
+    },
+    "after": {
+      "kok": {
+        "people": [{"id": "worker_idris", "x": 44, "y": 66}],
+        "again": "Pınarın sesi değişmiş: daha hafif, daha hızlı. Havan susuyor.",
+        "sight": ["Oluktan akan su berrak; testilerden birkaçı düz çevrilip altına konmuş. Pınarın gözünde yosunla sarılmış bir bez var. Evin eşiği boş, havan orada bırakılmış. Idris ağaçlardan birinin şeridini çözüyor, yerine henüz bir şey bağlamıyor."],
+        "hears": [{"text": "evin içinde tek bir öksürük", "x": 84, "y": 56}]
+      },
+      "ilac": {
+        "people": [{"id": "worker_gwenlla", "x": 62, "y": 62}, {"id": "worker_idris", "x": 44, "y": 66}],
+        "again": "Evlerden konuşma sesi geliyor. Ormandan hiçbir ses gelmiyor.",
+        "sight": ["Evin kapısı açık; içeride biri ekmek istiyor, biri gülüyor. Gwenlla eşikte oturmuş, elleri ilk kez boş. Oluktan akan su kapkara. Idris ona değil ormana bakıyor; şerit yumağı ayağının dibinde."],
+        "hears": [{"text": "bölüşülen ekmek", "x": 84, "y": 56}]
+      }
+    }
+  },
   "captive": {
    "keys": "gwenl\\w*",
    "gives": "pinar",
@@ -362,7 +599,7 @@
    "flooded": "İç kapının altından ince bir kitabın yarısı dışarı itilmiş. Sırtında bir tarih var; üstüne kırmızıyla ‘verilmez’ yazılmış."
   },
   "hook_keys": "cilt\\w*|cild\\w*|kitap\\w*|kitab\\w*",
-  "arrival": "Arşivin kapısından serin bir kâğıt kokusu geliyor. Raflar karanlığa doğru yükseliyor; her cildin sırtında bir gece yazılı. Uzun masada Arşiv Nazırı Theano oturmuş, önündeki dilekçeleri ölçülü hareketlerle istifliyor. Merdivenlerden kalabalığın sesi iniyor: merceği kimin kırdığını soruyorlar, birbirlerine isimler veriyorlar. Cam ustasının çırağı Nikos duvarın dibinde, avcu sargılı; sesler her yükseldiğinde irkiliyor. “Suçlu bulunacak,” diyor Theano. “Kayıtlar düzenli olduğu sürece her şey bulunur.” Arkasındaki rafta tek bir cildin yeri boş.",
+  "arrival": "Arşivin kapısından serin bir kâğıt kokusu geliyor. Raflar karanlığa doğru yükseliyor; her cildin sırtında bir gece yazılı. Uzun masanın başında Arşiv Nazırı Theano duruyor, önündeki dilekçeleri ölçülü hareketlerle istifliyor. Merdivenlerden kalabalığın sesi iniyor: merceği kimin kırdığını soruyorlar, birbirlerine isimler veriyorlar. Cam ustasının çırağı Nikos duvarın dibinde, avcu sargılı; sesler her yükseldiğinde irkiliyor. “Suçlu bulunacak,” diyor Theano. “Kayıtlar düzenli olduğu sürece her şey bulunur.” Arkasındaki rafta tek bir cildin yeri boş.",
   "problem": "Kalabalık merceği kıran bir suçlu istiyor; gözler Hırsız'da ve sargılı çırakta, arşivden ise tam bir gece eksik.",
   "idle": "Merdivenlerdeki uğultu bir kabarıyor, bir iniyor. Raftaki boşluk karanlık duruyor.",
   "word": {
@@ -405,6 +642,123 @@
     "text": "Theano merdivene kendi çıkıyor. Sesi titremiyor, elleri titriyor. “Yorgun bir camı dinlendirmedim,” diyor; fazlasını söylemiyor. Kalabalık homurdanarak dağılıyor, çırak serbest kalıyor. Gözlemevi gelecek yıl da açılacak. Eksik cilt ise hâlâ sizde ve Theano bunu biliyor."
    }
   ],
+  "scene": {
+    "id": "arsiv",
+    "art": "astravel-arsiv",
+    "air": "dust",
+    "focus": 62,
+    "stems": "arsiv\\w*|iceri\\w*",
+    "arrive": "Arşive dönünce ilk gelen yine kâğıt kokusu. Merdivenlerdeki uğultu yer değiştirmiş, ama dinmemiş.",
+    "again": "Yeniden kâğıt kokusu, yeniden o serinlik. Raflar bıraktığın gibi; mum bir parmak kısalmış.",
+    "sight": ["Raflar karanlığa doğru yükseliyor, her cildin sırtında bir gece yazılı. Önünde pirinç bir lamba, yanında boş sayfası açık duran büyük bir defter. Uzakta, yüksek mavi pencerelerin altında iki kişi ayakta: biri kâğıtlarını hizalıyor, öbürü sargılı avcunu tutuyor. Arkalarındaki rafta tek bir cildin yeri boş."],
+    "hears": [
+      {"text": "merdivenden inen uğultu", "x": 94, "y": 40},
+      {"text": "masaya vurulup hizalanan kâğıt", "x": 66, "y": 60},
+      {"text": "bir cepte şıkırdayan cam", "x": 86, "y": 62}
+    ],
+    "people": [
+      {"id": "worker_theano", "label": "Kâğıtlarını hizalayan bir kadın", "x": 76, "y": 50},
+      {"id": "worker_nikos", "label": "Avcu sargılı bir genç", "x": 83, "y": 57}
+    ],
+    "fires": [[53.4, 64.5, 3]],
+    "things": [
+      {
+        "stems": "dilekce\\w*|masa(?:ya|yi|nin|daki\\w*)?",
+        "text": "Dilekçelerin hepsi aynı açıyla duruyor. En üsttekinin köşesi kıvrık: çok okunmuş, hiç cevaplanmamış."
+      },
+      {
+        "stems": "kalabalig\\w*|insanlar\\w*",
+        "far": true,
+        "text": "Merdivenin başında insanlar omuz omuza. Fener yüzlerine alttan vuruyor. Biri bir ad söylüyor, arkadakiler onu tekrar ediyor; adı ilk söyleyen çoktan susmuş."
+      },
+      {
+        "stems": "lamba\\w*|kandil\\w*",
+        "text": "Pirinç lamba soğuk, bu gece hiç yakılmamış. Kulpu, taşınmaktan altın gibi parlıyor."
+      },
+      {
+        "stems": "rulo\\w*|parsomen\\w*|tomar\\w*",
+        "text": "Ruloların her birinin ucunda ipli bir etiket var: ay, gün, bulut. Bazılarında yalnız tek sözcük yazıyor: ‘görülmedi’."
+      }
+    ],
+    "details": [
+      {
+        "id": "mum",
+        "label": "günlerin mum gölü",
+        "x": 53,
+        "y": 69,
+        "stems": "mum\\w*",
+        "tell": "gecelerdir|mum gol\\w*",
+        "know": "Küçük mum yeni, ama dibindeki mum gölü kat kat: biri bu masada gecelerdir oturuyor.",
+        "hint": "Masadaki mum küçücük; dibine akan mum ise ondan kat kat fazla."
+      },
+      {
+        "id": "defter",
+        "label": "tarihi atılmış boş sayfa",
+        "x": 37,
+        "y": 72,
+        "stems": "defter\\w*|(?:bos |acik )?sayfa\\w*",
+        "tell": "tarih\\w* atil\\w*|tek satir",
+        "know": "Açık defterin sayfasına bu gecenin tarihi atılmış, altına tek satır yazılmamış. Kalem yanında kurumuş.",
+        "hint": "Açık defterin yanındaki kalemin ucunda mürekkep var, sayfada yok gibi."
+      },
+      {
+        "id": "kayar",
+        "label": "tozu silinmiş tekerlek",
+        "x": 46,
+        "y": 57,
+        "stems": "kayar merdiven\\w*|tekerle\\w*",
+        "tell": "tekerle\\w*|merdiven\\w* cek\\w*",
+        "know": "Kayar merdivenin tekerleğinde toz yok. Yıllardır kıpırdamayan bir köşede, onu yakınlarda biri çekip yerine geri itmiş.",
+        "hint": "Her şeyin tozlu durduğu köşede kayar merdiven biraz fazla temiz."
+      },
+      {
+        "id": "cizgi",
+        "label": "aşınmamış taş",
+        "x": 80,
+        "y": 74,
+        "stems": "cizgi\\w*|yer(?:e|deki\\w*)|doseme\\w*|zemin\\w*",
+        "tell": "asinma\\w*",
+        "know": "Döşemedeki sarı çizgi ziyaretçinin nerede duracağını gösteriyor. Çizginin iç yanındaki taş hiç aşınmamış: buraya yıllardır izinsiz kimse girmemiş.",
+        "hint": "Döşemenin bir yanı, öbür yanından daha yeni duruyor."
+      },
+      {
+        "id": "fener",
+        "label": "camın önünden geçen fenerler",
+        "x": 74,
+        "y": 22,
+        "stems": "pencere\\w*",
+        "tell": "fener\\w*|arka soka\\w*",
+        "know": "Yüksek pencerenin önünden sıra sıra fener geçiyor. Kalabalık yalnız merdivende değil; bir kolu arka sokağa dolanıyor.",
+        "hint": "Yüksek pencerelerin mavisi ara sıra bir an koyulaşıp geri geliyor."
+      }
+    ],
+    "off": {
+      "go": [
+        "Arşivin ışığı arkada kalıyor. Taş burada daha soğuk; hava artık kâğıt kokmuyor.",
+        "Kimsenin ziyaretçi beklemediği bir yer burası. Toz, ayağının altında ses çıkarmadan dağılıyor.",
+        "Uğultu bir duvarın öbür yanında kalıyor. Birkaç adım sonra duyulan yalnız kendi soluğun."
+      ],
+      "stay": [
+        "Bir süre hiçbir şey olmuyor. Sonra uzakta bir kapı kapanıyor, çok yavaş.",
+        "Göz karanlığa alışıyor: bir taşın köşesi, erimiş bir mum, eski bir ayak izi.",
+        "İnce bir esinti kâğıt kokusunu bir an getiriyor, sonra geri alıyor."
+      ]
+    },
+    "after": {
+      "oku": {
+        "people": [{"id": "worker_nikos", "x": 83, "y": 57}],
+        "again": "Arşiv sessiz. Mum hâlâ yanıyor, ama artık kimse kâğıt hizalamıyor.",
+        "sight": ["Raflar yerinde, uzun masanın başı boş. Bir mühür, dilekçelerin üstünde öylece duruyor. Nikos onun karşısında ayakta; sargısını çözmüş, avcuna bakıyor. Yukarıdan adını söyleyen yok."],
+        "hears": [{"text": "merdivende uzaklaşan ayak sesleri", "x": 94, "y": 40}]
+      },
+      "theano": {
+        "people": [{"id": "worker_theano", "x": 76, "y": 50}, {"id": "worker_nikos", "x": 83, "y": 57}],
+        "again": "Arşiv sessiz. Mum hâlâ yanıyor; dilekçeler ilk kez dağınık duruyor.",
+        "sight": ["Merdiven boşalmış. Theano masanın başına dönmüş, elleri kâğıtların üstünde; bu kez hizalamıyor. Nikos ondan iki adım uzakta sargısını gevşetiyor. Raftaki boşluk yerinde duruyor."],
+        "hears": [{"text": "boş merdivende damlayan su", "x": 94, "y": 40}]
+      }
+    }
+  },
   "captive": {
    "keys": "nikos\\w*",
    "gives": "nikos",
@@ -522,6 +876,126 @@
     "text": "Sandık mühürlenip ticaret konseyinin kapısına taşınıyor, Ferzan da yanında yürüyor. Konsey bir ad istiyor, Ferzan veriyor; adın sahibi gece yarısı limandan sessizce demir alıyor. Kuşlar delil diye kilitli kalıyor. Sabah fiyatı en yüksek sesli olan bağırıyor. Konseyin defterinde ise artık sizin adınız da yazılı, borç değil alacak hanesinde."
    }
   ],
+  "scene": {
+    "id": "carsi",
+    "art": "marhaal-kus-carsisi",
+    "air": "ember",
+    "focus": 40,
+    "stems": "carsi\\w*|kus carsi\\w*|iceri\\w*",
+    "arrive": "Çarşıya dönünce fısıltı yine aynı yerden başlıyor. Yangın kokusu hafiflemiş, merak artmış.",
+    "again": "Yeniden ot, tahıl ve kuş kokusu. Fenerler biraz kısılmış; kimse eve gitmemiş.",
+    "sight": ["Taş duvarların arasından aşağı inen uzun bir çarşı; tentelerin altında fenerler, örtülü kafesler, ayakta bekleyen insanlar. Sağda yüksüz bir eşek duruyor, yanında elinde listesiyle terleyen bir adam var. Soldaki tezgâhta bir kadın boş bir kafesin kapısını açıp kapatıyor. Damların üstünde yüksek kuleler, tepelerinde kuş tünekleri; yarısı boş."],
+    "hears": [
+      {"text": "açılıp kapanan küçük bir kapı", "x": 29, "y": 66},
+      {"text": "çarşı boyu süren fısıltı", "x": 56, "y": 60},
+      {"text": "kırışan kâğıt", "x": 70, "y": 66}
+    ],
+    "people": [
+      {"id": "worker_nilab", "label": "Boş kafesi açıp kapatan bir kadın", "x": 29, "y": 60},
+      {"id": "worker_ferzan", "label": "Elinde listesiyle terleyen bir adam", "x": 70.5, "y": 70}
+    ],
+    "fires": [[22.8, 54, 3], [41.7, 55, 3], [84.5, 61, 3]],
+    "things": [
+      {"stems": "tente\\w*", "text": "Tentelerin kenarına is yapışmış. Rüzgâr bu gece rıhtımdan çarşıya doğru esmiş."},
+      {
+        "stems": "fener\\w*",
+        "text": "Fenerlerin camı kırmızı boyalı: kuşlar beyaz ışıkta uyumazmış. Uyuyacak kuş kalmamış, ama camları kimse değiştirmemiş."
+      },
+      {
+        "stems": "kalabalig\\w*|insanlar\\w*|satici\\w*",
+        "text": "Herkes gökyüzüne bakıyormuş gibi yapıyor, aslında komşusunun yüzüne bakıyor. İlk fiyatı kimin söyleyeceğini kolluyorlar."
+      },
+      {
+        "stems": "liman\\w*|gemi\\w*|yangin\\w*",
+        "far": true,
+        "text": "Damların ardında liman hâlâ kızıl. Direklerin ucu görünüyor; bir tanesi ötekilerden kısa kalmış."
+      },
+      {
+        "stems": "ambar\\w*",
+        "far": true,
+        "text": "Ambarlar çarşının arkasında kör bir duvar gibi uzanıyor. Kapılarında bekleyen kimse yok; bekçiler yangına koşmuş."
+      }
+    ],
+    "details": [
+      {
+        "id": "kule",
+        "label": "sönmeyen kule ışıkları",
+        "x": 31,
+        "y": 10,
+        "stems": "kule\\w*",
+        "far": true,
+        "tell": "isaret\\w*|sondur\\w*",
+        "know": "Kulelerin tepesindeki ışıklar gemilere verilen bir işaret: ‘haber bekliyoruz’. Saati çoktan geçmiş, kimse söndürmeye çıkmamış.",
+        "hint": "Kulelerin tepesi bu saatte hâlâ ışıklı."
+      },
+      {
+        "id": "esek",
+        "label": "yüksüz ama terli eşek",
+        "x": 79,
+        "y": 72,
+        "stems": "ese[kg]\\w*|semer\\w*",
+        "tell": "terli\\w*|agir bir sey",
+        "know": "Eşeğin semeri boş, sırtı ise terli. Az önce ağır bir şey taşımış.",
+        "hint": "Eşek boş duruyor, yine de sık sık soluyor."
+      },
+      {
+        "id": "tezgah",
+        "label": "ters çevrilmiş teraziler",
+        "x": 45,
+        "y": 69,
+        "stems": "tezgah\\w*|terazi\\w*",
+        "tell": "terazi\\w*|ters cevr\\w*",
+        "know": "Tezgâhlardaki terazilerin kefeleri ters çevrilmiş. Burada bu, ‘fiyat bilmeden satmam’ demek.",
+        "hint": "Tezgâhların başında herkes ayakta, ama alışveriş eden yok."
+      },
+      {
+        "id": "kilim",
+        "label": "kilimin altındaki kedi",
+        "x": 17,
+        "y": 66,
+        "stems": "kilim\\w*|hali(?:ya|yi|lar\\w*)?|ortu\\w*",
+        "tell": "kedi\\w*",
+        "know": "Duvara yaslı kilimlerin kıvrımında bir yavru kedi uyuyor. Kuş çarşısında kedi yasak; biri onu buraya saklamış.",
+        "hint": "Duvara yaslı kilimlerin bir kıvrımı kıpırdıyor, sonra duruyor."
+      },
+      {
+        "id": "yem",
+        "label": "dünden kalan yem",
+        "x": 50,
+        "y": 84,
+        "stems": "yer(?:e|deki\\w*)|zemin\\w*|yem(?:e|i|ler\\w*)?",
+        "tell": "dun aksam\\w*|kus izi",
+        "know": "Yola serpilmiş yem dün akşamdan beri duruyor; üstünde tek bir kuş izi yok.",
+        "hint": "Yola yem serpilmiş, olduğu gibi duruyor."
+      }
+    ],
+    "off": {
+      "go": [
+        "Fısıltı arkada kalıyor. Fenerlerin kırmızısı bir köşede bitiyor, ötesi yalnız ay.",
+        "Taş hâlâ günün sıcağını veriyor. Buraya çarşının kokusu değil, denizin kokusu geliyor.",
+        "Son fener de arkanda kalıyor. Bir kepenk yavaşça çekiliyor, sesi uzun sürüyor."
+      ],
+      "stay": [
+        "Bir süre hiçbir şey olmuyor. Sonra damların birinden küçük bir taş yuvarlanıp duruyor.",
+        "Göz karanlığa alışıyor: kırık bir küp, asılı bir halat, duvarda solmuş bir el izi.",
+        "Rüzgâr dönüyor; is kokusu bir an geliyor, sonra gidiyor."
+      ]
+    },
+    "after": {
+      "sal": {
+        "people": [{"id": "worker_nilab", "x": 29, "y": 60}],
+        "again": "Çarşı yukarı bakıyor. Fısıltı bitmiş, yerine kanat sesi gelmiş.",
+        "sight": ["Kafeslerin kapıları açık, içleri boş; bu kez kimse üzülmüyor. Kulelerin tepesine uçuk mavi noktalar inip kalkıyor. Nilab tezgâhında, omzunda tek bir kuşla oturuyor. Eşeğin yanındaki yer boş, yerde buruşmuş bir liste var."],
+        "hears": [{"text": "uzaktan cevap veren kanatlar", "x": 45, "y": 22}]
+      },
+      "konsey": {
+        "people": [{"id": "worker_nilab", "x": 29, "y": 60}],
+        "again": "Çarşı erken toplanmış. Fenerlerin çoğu sönük, sesler alçak.",
+        "sight": ["Tenteler yarı indirilmiş. Kulelerin tepesindeki tünekler hâlâ boş. Nilab tezgâhında kapalı bir kafese bakıyor; kapısında konseyin mührü var. Eşeği götürmüşler, yük kâtibinin durduğu yerde yalnız ayak izleri kalmış."],
+        "hears": [{"text": "fiyat deneyen bir ses", "x": 58, "y": 60}]
+      }
+    }
+  },
   "captive": {
    "keys": "ferzan\\w*",
    "gives": "nilab",
@@ -639,6 +1113,116 @@
     "text": "Dedek'e iki tulum, bir battaniye ve dönüş yolunun haritası kalıyor. “Gelecek kervanı beklerim,” diyor, bunu daha önce de söylemiş gibi. Tavrek defterdeki ‘öldü’ sözünü kazıyıp yerine ‘bekliyor’ yazıyor. Kervan vaktinde, ama iki tulum eksikle yola çıkıyor; ilk moladan önce kimse su istemiyor. Arkada, kara duvarın dibinde küçük bir ateş yanıyor."
    }
   ],
+  "scene": {
+    "id": "kamp",
+    "art": "hollowspire",
+    "air": "dust",
+    "focus": 48,
+    "stems": "kamp(?:a|in|ta\\w*)?|kervan\\w*|iceri\\w*",
+    "arrive": "Kampa dönünce kürek sesleri karşılıyor. Arabaların biri çıkmış, öteki hâlâ yarıya kadar külde.",
+    "again": "Yeniden kül kokusu, yeniden o sessizlik. Kervan biraz daha ortaya çıkmış, kule hiç değişmemiş.",
+    "sight": ["Kül her yeri aynı renge boyamış: kayaları, yarı gömülü arabaları, insanların kaşlarını. Göğsünde kalın bir defter tutan bir adam adları okumayı yeni bitirmiş. Su arabasının yanında bir kadın dudaklarını kıpırdatarak tulum sayıyor. Hepsinin üstünde Hollowspire yükseliyor. Düz külde kampın ortasından geçip ona doğru giden tek sıra çıplak ayak izi var."],
+    "hears": [
+      {"text": "küle giren kürek", "x": 30, "y": 82},
+      {"text": "deriye vuran bir parmak", "x": 31, "y": 73},
+      {"text": "yukarıda, çok uzakta rüzgâr", "x": 54, "y": 24}
+    ],
+    "people": [
+      {"id": "worker_tavrek", "label": "Göğsünde defter tutan bir adam", "x": 35, "y": 66},
+      {"id": "worker_mareyk", "label": "Tulumları sayan bir kadın", "x": 45, "y": 64}
+    ],
+    "fires": [],
+    "things": [
+      {"stems": "defter\\w*", "text": "Defter kapalı, ama parmağı hâlâ bir sayfanın arasında."},
+      {
+        "stems": "ates\\w*|kor(?:a|u|lar\\w*)",
+        "text": "Ateş küle bastırılmış, altından ince bir kızıllık sızıyor. Isınmak için değil, sönmesin diye yakılmış."
+      },
+      {
+        "stems": "kervanci\\w*|insanlar\\w*|yuzler\\w*",
+        "text": "Yüzleri külden birbirine benziyor. Su arabasına bakan her göz, bakarken yakalanınca başka yere dönüyor."
+      }
+    ],
+    "details": [
+      {
+        "id": "isik",
+        "label": "kapısız kulede ışık",
+        "x": 50.5,
+        "y": 12,
+        "stems": "kule\\w*",
+        "far": true,
+        "tell": "isi[kg]\\w*|tek bir pencere",
+        "know": "Kulenin tepesine yakın tek bir pencerede soluk bir ışık var. Kapısı olmayan bir yer için tuhaf.",
+        "hint": "Kulenin tepesinde bir nokta, bulutlara göre fazla parlak."
+      },
+      {
+        "id": "bez",
+        "label": "solmuş kervan bezi",
+        "x": 14,
+        "y": 35,
+        "stems": "bez(?:e|i|in)?|yikinti\\w*|kaya\\w*|bayra[kg]\\w*",
+        "tell": "konak yeri|yenilenme\\w*",
+        "know": "Soldaki kayalığın ucuna kırmızı bir bez bağlanmış: kervanların ‘burası konak yeri’ demesi. Bez solmuş, bu yıl yenilenmemiş.",
+        "hint": "Soldaki kayalığın ucunda kül rengi olmayan tek bir şey kıpırdıyor."
+      },
+      {
+        "id": "bulut",
+        "label": "kulenin çevresinde dönen bulut",
+        "x": 33,
+        "y": 14,
+        "stems": "gok\\w*|gog\\w*|bulut\\w*|ufu[kg]\\w*|ruzgar\\w*",
+        "tell": "cevresinde don\\w*|ustunden gec\\w*",
+        "know": "Bulutlar kulenin üstünden geçmiyor, çevresinde dönüyor. Kampta rüzgâr susmuş, orada sürüyor.",
+        "hint": "Bulutların gidişinde bir tuhaflık var; göz izlemeye kalkınca yoruluyor."
+      },
+      {
+        "id": "tas",
+        "label": "konak çentikleri",
+        "x": 87,
+        "y": 76,
+        "stems": "tas(?:a|i|in|lar\\w*)?|blo[kg]\\w*|centi[kg]\\w*",
+        "tell": "centi[kg]\\w*",
+        "know": "Yan yatmış taşta sıra sıra çentik var; her kervan geçtiği yıl bir tane atmış. Geçen yılınki yarım bırakılmış.",
+        "hint": "Yan yatmış taşlardan birinin yüzü düz değil."
+      },
+      {
+        "id": "kurek",
+        "label": "üstü çizilmiş ad",
+        "x": 24,
+        "y": 88,
+        "stems": "kure[kg]\\w*",
+        "tell": "kazinmis\\w*|ustu cizil\\w*",
+        "know": "Bir kürek ötekilerden ayrı, kimse ona dokunmuyor. Sapına bir ad kazınmış, sonra adın üstü çizilmiş.",
+        "hint": "Küreklerden biri yığının dışında, tek başına duruyor."
+      }
+    ],
+    "off": {
+      "go": [
+        "Kampın sesi birkaç adımda kesiliyor. Kül diz altına kadar, yumuşak ve soğuk.",
+        "Arkanda bıraktığın iz şimdiden doluyor. Önündeki kül ise dümdüz.",
+        "Işık her yerde aynı: gölge yok, uzaklık belli değil. Yalnız kulenin nerede olduğu biliniyor."
+      ],
+      "stay": [
+        "Bir süre hiçbir şey olmuyor. Sonra uzakta bir taş kayıyor, sesi çok geç geliyor.",
+        "Göz griye alışıyor: bir tekerlek göbeği, yarım bir ip, küle gömülmüş bir tas.",
+        "İnce kül havada asılı kalıyor, inmeye karar verememiş gibi."
+      ]
+    },
+    "after": {
+      "al": {
+        "people": [{"id": "worker_tavrek", "x": 35, "y": 66}, {"id": "worker_mareyk", "x": 45, "y": 64}],
+        "again": "Kamp toplanmış. Arabalar yola dönük, yükler bağlı.",
+        "sight": ["Arabalar külden çıkmış, yola dizilmiş. Su arabasında, tulumların arasında yaşlı bir adam battaniyeye sarılı oturuyor. Mareyk onun payını eline veriyor. Tavrek defterini açık tutuyor; bu kez okurken kimseyi atlamıyor. Kule arkalarında, her zamanki yerinde."],
+        "hears": [{"text": "yaşlı bir adamın öksürüp gülmesi", "x": 50, "y": 88}]
+      },
+      "birak": {
+        "people": [{"id": "worker_tavrek", "x": 35, "y": 66}, {"id": "worker_mareyk", "x": 45, "y": 64}],
+        "again": "Kamp toplanmış. Yola çıkmadan önce herkes bir kez kuleye bakıyor.",
+        "sight": ["Arabalar yola dizilmiş. Su arabasında iki tulumluk yer boş. Tavrek defterini koltuğunun altına almış, bir sayfayı parmağıyla kuruyana kadar açık tutuyor. Mareyk arkasına bakıyor: kara duvarın dibinde küçük bir ateş yanıyor."],
+        "hears": [{"text": "tekerleklerin altında ezilen kül", "x": 60, "y": 90}]
+      }
+    }
+  },
   "captive": {
    "keys": "dedek\\w*",
    "gives": "mareyk",

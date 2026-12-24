@@ -178,7 +178,8 @@ def strikes_the_fallen(action: str, text: str, down: list[str]) -> bool:
 # ------------------------------------------------------------------ görünen kişiler
 
 LOOKS_AROUND = re.compile(
-    r"\b(?:etraf|cevre|ortalig|sagima soluma)\w*(?: \w+){0,3} (?:bak|goz|incele|suz)\w*|"
+    r"\b(?:etraf|cevre|ortalig|sagima soluma)\w*(?: \w+){0,3} (?:bak|goz|incele|suz|kolacan)\w*|"
+    r"\bne(?:ler)? var (?:bur(?:a|)da|etraf|cevre)\w*|\b(?:bur(?:a|)da|etrafta|cevrede) ne(?:ler)? var\b|"
     r"\b(?:ne(?:ler)?|kim(?:ler|leri)?) (?:\w+ ){0,2}(?:goruyor|gorunuyor)\w*|"
     r"\bkim(?:ler)? (?:\w+ ){0,2}var\b|\b(?:burada|burda|yanimda|cevrede|etrafta) (?:\w+ ){0,2}kim\w*|"
     r"\bbaska (?:kimse|biri) (?:\w+ )?(?:var|yok)\b"

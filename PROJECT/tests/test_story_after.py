@@ -44,6 +44,8 @@ class Table:
 
         def decide(turn):
             self.turns.append(turn)
+            if self.dm is None:
+                return local_adventure_dm(turn)
             return Decision(self.dm(turn) if callable(self.dm) else self.dm)
 
         app = create_app(

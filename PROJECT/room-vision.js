@@ -336,7 +336,8 @@
       const moved = first || shown.place !== vision.place || shown.visit !== vision.visit;
       if (first || shown.art !== vision.art) {
         const from = vision.door ? { x: vision.door[0], y: vision.door[1] } : { x: shown?.focus ?? 50, y: 55 };
-        if (!first) leave(picture, from);
+        // Karanlıktan yeni yere geçerken eski yer bir an aydınlanmasın.
+        if (!first && !(shown.off && !shown.framed)) leave(picture, from);
         picture.src = source(vision.art);
         kindle(vision.fires);
       }
@@ -362,7 +363,7 @@
       }
       plate.hidden = !meeting;
       document.body.classList.toggle("is-met", Boolean(meeting));
-      document.body.classList.toggle("is-off", vision.off);
+      document.body.classList.toggle("is-off", vision.off && !vision.framed);
       document.body.classList.toggle("is-dawn", vision.light === "dawn");
 
       const lines = scene.messages || [];
