@@ -375,6 +375,7 @@ def create_app(
     room_scope: Scene | None = None,
     adventure: bool = False,
     lan_ip: str | None = None,
+    remote_ip: str | None = None,
     self_service: bool = True,
     room_key: str | None = None,
     seat_registry: LocalRooms | None = None,
@@ -575,6 +576,7 @@ def create_app(
                 room_scope=scope,
                 adventure=True,
                 lan_ip=lan_ip,
+                remote_ip=remote_ip,
                 self_service=False,
                 room_key=room_id,
                 seat_registry=rooms,
@@ -585,7 +587,8 @@ def create_app(
         app.add_middleware(RoomDispatch, rooms=rooms, factory=local_table)
     if room_scope is None:  # masalar bu uygulamanın içinden servis edilir; iki kez sıkıştırılmaz
         app.add_middleware(web_assets.TextGZip)
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=[lan_ip] if lan_ip else ["127.0.0.1", "localhost"])
+    hosts = [address for address in (lan_ip, remote_ip) if address] or ["127.0.0.1", "localhost"]
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)
 
     @app.middleware("http")
     async def protect_private_responses(request: Request, call_next):
@@ -3195,6 +3198,7 @@ def main():
     parser.add_argument("--db", type=Path, default=Path("local-room.sqlite"))
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--lan-ip", type=IPv4Address, help="Private IPv4 address for the two-device HTTPS rehearsal")
+    parser.add_argument("--remote-ip", type=IPv4Address, help="This computer's Tailscale IPv4 address (100.64.0.0/10)")
     parser.add_argument("--tls-cert", type=Path, help="Certificate trusted by both rehearsal devices")
     parser.add_argument("--tls-key", type=Path, help="Local TLS private key")
     default = scene_for("alley")
@@ -3237,6 +3241,9 @@ def main():
             parser.error("--lan-ip requires a TLS certificate and key")
     elif args.tls_cert or args.tls_key:
         parser.error("--tls-cert and --tls-key require --lan-ip")
+    # Uzak arkadaş yalnız özel ağdan (Tailscale) gelir; internete açık adres dinlenmez.
+    if args.remote_ip is not None and (args.lan_ip is None or args.remote_ip not in IPv4Network("100.64.0.0/10")):
+        parser.error("--remote-ip must be a Tailscale address (100.64.0.0/10) and requires --lan-ip")
     if args.gemini_model and args.cloud_dm != "gemini":
         parser.error("--gemini-model requires --cloud-dm gemini")
     if args.fish_env is not None:
@@ -3298,6 +3305,7 @@ def main():
     if not args.no_dm_turn_log:
         decide = record_turns(decide, TurnLog(args.dm_turn_log), configured=configured)
     lan_ip = str(args.lan_ip) if args.lan_ip else None
+    remote_ip = str(args.remote_ip) if args.remote_ip else None
     app = create_app(
         GameStore(args.db),
         codes,
@@ -3305,6 +3313,7 @@ def main():
         room_scope=room_scope,
         adventure=args.adventure,
         lan_ip=lan_ip,
+        remote_ip=remote_ip,
         survey_log=SurveyLog(args.survey_log),
         transcript=None if args.no_transcript else TranscriptLog(args.transcript),
     )
@@ -3318,7 +3327,9 @@ def main():
     for player, code in codes.items():
         if player != "dm":
             print(f"{PLAYERS[player]}: {code}", flush=True)
-    uvicorn.run(app, host=host, port=args.port, ssl_certfile=args.tls_cert, ssl_keyfile=args.tls_key)
+    # İki adres ayrı ayrı dinlenir; 0.0.0.0 kullanılmaz, başka ağ kartı açılmaz.
+    listen = [host, remote_ip] if remote_ip else host
+    uvicorn.run(app, host=listen, port=args.port, ssl_certfile=args.tls_cert, ssl_keyfile=args.tls_key)
 
 
 if __name__ == "__main__":

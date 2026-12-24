@@ -15,7 +15,7 @@ if _PROJECT_DIR not in _parts:
 if os.environ.get("VAELTHAR_BLOCK_NETWORK") == "1":
     import socket
 
-    _LOCAL = {"localhost", "127.0.0.1", "::1", "testserver"}
+    _LOCAL = {"localhost", "127.0.0.1", "127.0.0.2", "127.0.0.3", "::1", "testserver"}
     _real_connect = socket.socket.connect
     _real_getaddrinfo = socket.getaddrinfo
 

@@ -1,5 +1,10 @@
 # Değişiklik kaydı
 
+## 2026-12-24 · Başka evden katılma
+
+- **Tailscale ile bağlantı:** oyunu açan bilgisayarda Tailscale açıksa başlatıcı onun adresini kendisi bulur, sertifikaya ekler ve arkadaşa verilecek adresi yazar (`--remote-ip`, yalnız 100.64.0.0/10). Önceden bu adresler reddediliyordu. Sunucu yalnız ev ağı ve bu adresi dinler, internete açılmaz. Adımlar `START_ROOM.md` içinde.
+- Doğrulanmadı: iki adresi dinleme, sertifika ve oda koduyla katılma testle denendi; gerçek Tailscale ağı ve iki ayrı ev denenmedi.
+
 ## 2026-12-24 · Ortam sesi, lobi mumu, harita seçimi
 
 - **Ortam sesi (`room-ambience.js`):** sahneye göre yağmur, rüzgâr, ateş, deniz ya da mağara damlası duyulur; yolun dışına çıkınca gidilen yerin sesi gelir. Sesler tarayıcıda üretilir, ses dosyası ve lisans gerekmez; müzik yok. Ses seçeneklerinde ve lobide ayarı var. DM konuşurken kısılır, mikrofon söz alınca neredeyse susar. İlk tıklamada ya da tuşta başlar.

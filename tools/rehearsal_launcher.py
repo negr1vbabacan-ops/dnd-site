@@ -11,7 +11,7 @@ import tempfile
 import threading
 import time
 from datetime import UTC, datetime, timedelta
-from ipaddress import ip_address
+from ipaddress import ip_address, ip_network
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -184,6 +184,17 @@ def detect_lan_ip() -> str:
             return socket.gethostbyname(socket.gethostname())
 
 
+def detect_remote_ip() -> str | None:
+    """Bu bilgisayarin Tailscale adresi; Tailscale kapaliysa None. Ag istegi gondermez, yalniz yonlendirmeye bakar."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        try:
+            sock.connect(("100.100.100.100", 80))
+            found = sock.getsockname()[0]
+        except OSError:
+            return None
+    return found if ip_address(found) in ip_network("100.64.0.0/10") else None
+
+
 def open_save(path=None) -> Path:
     """Kalici oyun kaydinin yolu; kayit varsa once yedegi alinir. Bozuk kayitla oyun acilmaz."""
     path = Path(path or SAVE_DB)
@@ -200,7 +211,7 @@ def open_save(path=None) -> Path:
     return path
 
 
-def ensure_tls(host: str, directory=TLS_DIR, public_ca=PUBLIC_CA) -> None:
+def ensure_tls(host: str, directory=TLS_DIR, public_ca=PUBLIC_CA, remote: str | None = None) -> None:
     """Reuse the playtest CA and server certificate; regenerate only what expired or no longer matches ``host``."""
     from cryptography import x509
     from cryptography.exceptions import InvalidSignature
@@ -208,6 +219,7 @@ def ensure_tls(host: str, directory=TLS_DIR, public_ca=PUBLIC_CA) -> None:
     from cryptography.hazmat.primitives.asymmetric import rsa
     from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
+    addresses = [x509.IPAddress(ip_address(item)) for item in (host, remote) if item]
     directory.mkdir(parents=True, exist_ok=True)
     ca_path = directory / "ca.pem"
     ca_key_path = directory / "ca-key.pem"
@@ -276,7 +288,7 @@ def ensure_tls(host: str, directory=TLS_DIR, public_ca=PUBLIC_CA) -> None:
     if server is not None and server_key is not None:
         try:
             names = server.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
-            same_host = x509.IPAddress(ip_address(host)) in names
+            same_host = all(address in names for address in addresses)
         except x509.ExtensionNotFound:
             same_host = False
         same_key = server.public_key().public_numbers() == server_key.public_key().public_numbers()
@@ -294,7 +306,7 @@ def ensure_tls(host: str, directory=TLS_DIR, public_ca=PUBLIC_CA) -> None:
         .add_extension(x509.BasicConstraints(ca=False, path_length=None), True)
         .add_extension(x509.KeyUsage(True, False, True, False, False, False, False, False, False), True)
         .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(root.public_key()), False)
-        .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ip_address(host))]), False)
+        .add_extension(x509.SubjectAlternativeName(addresses), False)
         .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), False)
         .sign(root_key, hashes.SHA256())
     )
@@ -447,6 +459,7 @@ def serve(check: bool = False) -> None:
     if AutoWebSocketsProtocol is None:
         raise SystemExit("WebSocket eksik. .venv icinde PROJECT/requirements.txt bagimliliklarini kurun.")
     host = detect_lan_ip()
+    remote = detect_remote_ip()
     origin = f"https://{host}:{PORT}"
     console = sys.stdout
     try:
@@ -499,7 +512,7 @@ def serve(check: bool = False) -> None:
 
     with tempfile.TemporaryDirectory(prefix="vaelthar-playtest-db-") as work:
         tls = Path(work) if check else TLS_DIR
-        ensure_tls(host, tls, tls / "check.cer" if check else PUBLIC_CA)
+        ensure_tls(host, tls, tls / "check.cer" if check else PUBLIC_CA, remote=remote)
         # --check yalitilmis kalir: kalici kayda deneme satiri yazmaz.
         log_dir = Path(work) if check else LOG_DIR
         save = Path(work) / "rehearsal.sqlite" if check else open_save()
@@ -525,7 +538,7 @@ def serve(check: bool = False) -> None:
 
                 @app.post("/__voice_probe")
                 async def probe_event(request: Request):
-                    if request.headers.get("origin") != origin:
+                    if request.headers.get("origin") not in (origin, f"https://{remote}:{PORT}"):
                         return Response(status_code=403)
                     body = await request.body()
                     if len(body) > 512:
@@ -638,7 +651,9 @@ def serve(check: bool = False) -> None:
                     return
 
                 print(
-                    f"PC ve 2. cihaz: {origin}/\nCA: {PUBLIC_CA}\nOyun kaydi: {save}\nLog: {log_path}\nDurdurmak icin Ctrl+C basin.",
+                    f"PC ve 2. cihaz: {origin}/\n"
+                    + (f"Uzaktaki arkadas (Tailscale): https://{remote}:{PORT}/\n" if remote else "")
+                    + f"CA: {PUBLIC_CA}\nOyun kaydi: {save}\nLog: {log_path}\nDurdurmak icin Ctrl+C basin.",
                     file=console,
                     flush=True,
                 )
@@ -659,6 +674,7 @@ def serve(check: bool = False) -> None:
                 *(["--cloud-dm", "chain"] if plan else []),
                 "--lan-ip",
                 host,
+                *(["--remote-ip", remote] if remote else []),
                 "--port",
                 str(PORT),
                 "--tls-cert",
