@@ -446,6 +446,7 @@
       result.hidden = false;
       stage.classList.add("landed");
       const wait = countUp(outcome?.roll);
+      if (outcome?.roll?.die === 20) window.roomTheme?.sound(window.roomPlayer?.());
       if (info.natural && !reduced()) sparks = burst(info.tone === "good");
       setPhase("settled");
       hint.textContent = "";

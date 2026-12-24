@@ -1,0 +1,906 @@
+{
+ "saltholm": {
+  "title": "Erken Gelen Kâğıt",
+  "place": "Saltholm tartı evi",
+  "region": "Veradan",
+  "summary": "Saltholm tuz ocağının girişi: basamak basamak oyulmuş beyaz bir çukur, vinçler, tahta köprüler ve borçluların tuzunun tartıldığı küçük kulübe. Kulübenin önünde adlarla dolu kara bir tahta durur. Tartılan tuz borçtan düşülür; öyle söylenir.",
+  "to": "saltholm|tuz(?:a|la)|tarti|oca[kg]",
+  "travel": 4320,
+  "arrival": "Yol üç gün sürüyor. Geceleri uyuyacak yer, yaraları saracak zaman bulunuyor; son sabah yağmur kesiliyor ve dudakta tuz tadı kalıyor. Saltholm, kazıla kazıla basamak olmuş beyaz bir çukur. Vinçler sepet indirip kaldırıyor, insanlar tahta köprülerde tek sıra yürüyor. Tartı kulübesinin önünde kara bir tahta var: üstü adla dolu, altı da adla dolu. Tartıcı Wenna Tull bir sepeti kefeye oturtup ibreye bakıyor, sonra tuzu getirene bakmamaya çalışıyor. “Düşmedi,” diyor. Kimse itiraz etmiyor; belli ki bu sözü dün de duymuşlar. Kulübenin eşiğinde Kâhya Kelm Borric yeni gelenleri parmağıyla sayıyor. Sıra size gelince parmağı havada kalıyor. “Siz,” diyor, “yarın bekleniyordunuz.”",
+  "problem": "Saltholm'da kimsenin borcu azalmıyor; tahtaya her gün, buraya hiç gelmemiş insanların adı ekleniyor.",
+  "idle": "Bir sepet iniyor, ibre kıpırdıyor, kimsenin borcu düşmüyor. Kelm'in parmağı tahtanın en altındaki boş satırda duruyor.",
+  "word": {
+   "by": "worker_wenna",
+   "text": "“Haberiniz sizden önce geldi,” diyor Wenna Tull, sesini alçaltmadan. “Biri orada söz vermiş, sonra arkasını dönüp yürümüş.” İbreyi parmağıyla durduruyor. “Buradakilerin çoğu, tutulmamış bir sözün ardından geldi.”"
+  },
+  "clues": [
+   {
+    "key": "tahta",
+    "stems": "tahta(?:ya|yi|nin|da|daki\\w*)?|adlar\\w*|liste\\w*|yazi\\w*",
+    "skill": null,
+    "hint": "kulübenin önündeki kara tahta",
+    "text": "Tahtadaki adların çoğu Saltholm'u hiç görmemiş insanların. {iz} Her adın yanında bir borç, borcun yanında bir gün yazılı."
+   },
+   {
+    "key": "terazi",
+    "stems": "terazi\\w*|kefe\\w*|ibre\\w*|agirli[kg]\\w*|kursun\\w*|sepet\\w*",
+    "skill": "investigation",
+    "hint": "kefenin altında ışığı yutan koyu leke",
+    "text": "Kefenin altına parmak kalınlığında kurşun dökülmüş; buradan geçen her sepet olduğundan hafif görünüyor. Kurşunun bir kenarı parlak. Biri onu azar azar kazıyor."
+   },
+   {
+    "key": "wenna",
+    "stems": "wenna\\w*|tull\\w*|tartici\\w*|kadin(?:a|la|in)",
+    "skill": "persuasion",
+    "hint": "tartıcının tırnaklarındaki kurşun karası",
+    "text": "Kurşunu Wenna dökmemiş, o kazıyor. Her gece bir tırnak ucu alıyor ki sabah birinin sepeti tam çeksin. Kime denk geleceğini kendi de bilmiyor. “Bir kişi yeter,” diyor. “Biri yürüyüp çıkarsa ötekiler kapının açıldığını hatırlar.”"
+   }
+  ],
+  "turn": "Kelm Borric kulübenin döşemesinden bir kapak kaldırıyor. Altındaki sandık borç kâğıdıyla dolu. “Ben uydurmuyorum,” diyor. “Geliyorlar, yazıyorum.” En üstteki kâğıtta bir felaket yazılı, altında bir gün. Gün, felaketten önce. Ötekiler de öyle: yanmadan yazılmış yük, kırılmadan yazılmış cam, ölmeden yazılmış ölü. Sandığın dibinde mürekkebi çoktan kurumuş bir kâğıt daha var. Üstünde {adlar} yazıyor. Borcun yeri boş, günü yarın. Kelm sandığı iki eliyle tutuyor. “Bunlar yanarsa sabaha burada kimse kalmaz,” diyor. “Ama kimin yazdığını da bir daha kimse bilemez.”",
+  "choices": [
+   {
+    "id": "yak",
+    "stems": "(?:kagi(?:t|d)(?!im)\\w*|belge\\w*|sandi[gk]\\w*|borc\\w*|hepsini|bunlari|sunlari|onlari)(?: \\w+){0,4} (?:yak(?!m|in|las|al(?!im\\b))|yirt(?!m)|parcal(?!am)|yok ed(?!em)|kule cevir(?!m)|(?:atese|alevlere|mangala) (?:at|ver|dok|firlat)(?!m))\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b|(?:yak(?!m|in|las|al(?!im\\b))|yirt(?!m)|parcal(?!am)|yok ed(?!em)|kule cevir(?!m)|(?:atese|alevlere|mangala) (?:at|ver|dok|firlat)(?!m))\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b(?: \\w+){0,2} (?:kagi(?:t|d)(?!im)\\w*|belge\\w*|sandi[gk]\\w*|borc\\w*|hepsini|bunlari|sunlari|onlari)",
+    "text": "Kâğıt tuz kokarak yanıyor; alev önce yeşil, sonra sıradan. Haber köprülerden bağırılmadan geçiyor. Bir kazma yere bırakılıyor, sonra bir tane daha. Gece yarısı vinçler duruyor ve insanlar, kimse onlara yol göstermeden, yola çıkıyor. Wenna tahtayı silmiyor; söküp sırtına alıyor. “Kapı lazım olur,” diyor. Sizin kâğıdınız da yandı. Külden yalnız mührün balmumu çıkıyor, üstünde Aurelion'un tacı. Yarına ise birkaç saat var."
+   },
+   {
+    "id": "gotur",
+    "stems": "(?!.*\\b(?:bak|oku|incel|goz at))(?:(?:kagi(?:t|d)(?!im)\\w*|belge\\w*|sandi[gk]\\w*|borc\\w*|hepsini|bunlari|sunlari|onlari)(?: \\w+){0,4} (?:al(?!m)|gotur(?!m)|sakl(?!am)|tasi(?!m)|yukl(?!em)|(?:cantama|yanima|yanimiza|sirtima|arabaya|heybeye) (?:koy|at)(?!m)|el koy(?!m))\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b|(?:al(?!m)|gotur(?!m)|sakl(?!am)|tasi(?!m)|yukl(?!em)|(?:cantama|yanima|yanimiza|sirtima|arabaya|heybeye) (?:koy|at)(?!m)|el koy(?!m))\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b(?: \\w+){0,2} (?:kagi(?:t|d)(?!im)\\w*|belge\\w*|sandi[gk]\\w*|borc\\w*|hepsini|bunlari|sunlari|onlari))",
+    "text": "Sandık arabaya yükleniyor. Köprülerde kimse konuşmuyor; sepetler inip kalkmayı sürdürüyor. Wenna kurşunun son parçasını söküp avucunuza bırakıyor. “Geri gelirseniz,” diyor, “kapıya çakarım.” Kâğıtların hepsinde aynı mühür var: Aurelion'un tacı. Kelm sizin kâğıdınızı ayrıca uzatıyor, köşesinden tutarak. “Bunu ben koymadım,” diyor. “Dün sandıkta yoktu.” Yarına birkaç saat var."
+   }
+  ],
+  "scene": {
+   "id": "tarti",
+   "art": "saltholm",
+   "air": "dust",
+   "sky": "gündüz, alçak ve kurşuni bulut, yerde tuz ve eski kar",
+   "focus": 22,
+   "stems": "kulube\\w*|tarti ev\\w*|iceri\\w*",
+   "arrive": "Kulübenin önüne dönünce ibrenin tıkırtısı karşılıyor. Sıra ilerlemiş, sepetler aynı.",
+   "again": "Yeniden vinç gıcırtısı, yeniden o beyazlık. Kara tahtaya bir ad daha eklenmiş.",
+   "sight": [
+    "Çukur aşağı doğru genişliyor; her basamağında insanlar, kazma sesleri, sepetler. Yakında alçak bir kulübe, kapısında yanan bir fener, eşiğinde kemerine tebeşir asmış iri bir adam. Az ötede kısa saçlı bir kadın kefeye eğilmiş, ibrenin durmasını bekliyor. Köprülerden geçenler ikisine de bakmıyor."
+   ],
+   "hears": [
+    {
+     "text": "yük altında gıcırdayan vinç",
+     "x": 74,
+     "y": 18
+    },
+    {
+     "text": "tuza inen kazmalar",
+     "x": 82,
+     "y": 72
+    },
+    {
+     "text": "tahtaya değen tebeşir",
+     "x": 25,
+     "y": 66
+    }
+   ],
+   "people": [
+    {
+     "id": "worker_kelm",
+     "label": "Kemerinde tebeşir asılı iri bir adam",
+     "x": 17,
+     "y": 66
+    },
+    {
+     "id": "worker_wenna",
+     "label": "Kefeye eğilmiş kısa saçlı bir kadın",
+     "x": 35,
+     "y": 70
+    },
+    {
+     "id": "worker_varra",
+     "label": "Göğsünde taçlı mühür taşıyan bir kadın",
+     "x": 23,
+     "y": 74
+    }
+   ],
+   "fires": [
+    [
+     29.5,
+     76,
+     5
+    ],
+    [
+     26.4,
+     60,
+     3
+    ]
+   ],
+   "things": [
+    {
+     "stems": "insanlar\\w*|isci\\w*|borclu\\w*|yuzler\\w*",
+     "text": "Yüzleri tuzdan ağarmış, yaşları belli değil. Biri durup size bakıyor, dudağını oynatarak sayı sayıyor, sonra kaldığı yerden yürüyor."
+    },
+    {
+     "stems": "ates\\w*|mangal\\w*",
+     "text": "Mangalın başında ısınan yok. Yine de biri küllerini düzenli aralıklarla karıştırmış."
+    },
+    {
+     "stems": "fici\\w*|varil\\w*",
+     "text": "Fıçılar ağzına kadar tuz. Kapaklarındaki damga birkaç kez kazınıp yeniden vurulmuş."
+    }
+   ],
+   "details": [
+    {
+     "id": "zincir",
+     "label": "kilidi olmayan zincir",
+     "x": 15,
+     "y": 88,
+     "stems": "zincir\\w*",
+     "tell": "kilid\\w*|kilit\\w*|kimseyi bagla\\w*",
+     "know": "Kapının dibindeki zincirin kilidi yok; yıllardır kimseyi bağlamamış. Burada insanları tutan demir değil.",
+     "hint": "Kapının dibindeki zincir fazla paslı, fazla rahat duruyor."
+    },
+    {
+     "id": "vinc",
+     "label": "dolu inen sepet",
+     "x": 70.5,
+     "y": 52,
+     "stems": "vinc\\w*|makara\\w*|cukur\\w*",
+     "tell": "dolu in\\w*|geri in\\w*|ayni tuz\\w*",
+     "know": "Büyük vincin sepeti çukura dolu iniyor. Tartılan tuzun bir kısmı geri dönüyor; aynı tuz iki kez kazılıyor.",
+     "hint": "Büyük vincin halatı inerken de gergin."
+    },
+    {
+     "id": "kopru",
+     "label": "köprüde bırakılan boşluk",
+     "x": 51,
+     "y": 62,
+     "stems": "kopru\\w*|korkulu[kg]\\w*",
+     "tell": "bos bira\\w*|ucuncu\\w*",
+     "know": "Köprüden geçenler üçüncü korkuluğun yanında bir adımlık yeri boş bırakıyor. Biri orada durmuş olmalı, uzun zaman önce.",
+     "hint": "Köprüdeki sıra hep aynı noktada hafifçe bükülüyor."
+    },
+    {
+     "id": "direk",
+     "label": "çizikli ip direği",
+     "x": 74,
+     "y": 90,
+     "stems": "dire[kg]\\w*|halat\\w*|ip(?:i|e|in|ler\\w*)?",
+     "tell": "cocu[kg]\\w*|boy\\w*",
+     "know": "Yol kenarındaki direkte bir çocuğun boyu çizilmiş: her yıl bir çizgi. Son çizgi bir yetişkinin omzuna geliyor.",
+     "hint": "Yol kenarındaki direklerden birinin yüzü çizik çizik."
+    },
+    {
+     "id": "su",
+     "label": "kızıl su",
+     "x": 53,
+     "y": 73,
+     "stems": "su(?:ya|yu|yun|da)?|golet\\w*|kizil\\w*|kirmizi\\w*",
+     "tell": "demir\\w*|pas\\w*|kan degil",
+     "know": "Çukurun dibindeki kızıllık kan değil, eski demir pası. Tuzun altında bir zamanlar başka bir şey çıkarılmış.",
+     "hint": "Çukurun dibinde beyaz olması gereken su beyaz değil."
+    }
+   ],
+   "off": {
+    "go": [
+     "Kazma sesleri arkada kalıyor. Tuz her adımda buz gibi çatırdıyor ama soğuk değil.",
+     "Basamağın kenarı ufalanıyor; aşağıdaki insanlar karınca kadar. Rüzgâr yalnız tuz getiriyor.",
+     "Fenerin ışığı görünmez oluyor. Beyazlıkta kendi ayak izin birkaç adım sonra belirsizleşiyor."
+    ],
+    "stay": [
+     "Bir süre hiçbir şey olmuyor. Sonra bir sepet boş bir sesle duvara çarpıyor.",
+     "Göz beyaza alışıyor: kırık bir kazma sapı, tek bir eldiven, tuz bağlamış bir ip.",
+     "Rüzgâr dönüyor; bir an uzaktan bir şarkı geliyor, kimse sonunu getirmiyor."
+    ]
+   },
+   "after": {
+    "yak": {
+     "people": [
+      {
+       "id": "worker_kelm",
+       "x": 17,
+       "y": 66
+      },
+      {
+       "id": "worker_wenna",
+       "x": 35,
+       "y": 70
+      },
+      {
+       "id": "worker_varra",
+       "x": 23,
+       "y": 74
+      }
+     ],
+     "again": "Vinçler duruyor. Çukurun içinde ilk kez rüzgârdan başka ses yok.",
+     "sight": [
+      "Köprüler boş. Yola dizilmiş yüzlerce ayak izi, hepsi dışarı doğru. Mangalın içinde kâğıt külü hâlâ kıvrılıyor. Wenna sırtında kara tahtayla yolun başında bekliyor, birini tanımaya çalışır gibi. Kelm eşikte oturuyor; elindeki tebeşirle yazacak yer bulamıyor."
+     ],
+     "hears": [
+      {
+       "text": "uzaklaşan bir kalabalık",
+       "x": 66,
+       "y": 60
+      }
+     ]
+    },
+    "gotur": {
+     "people": [
+      {
+       "id": "worker_kelm",
+       "x": 17,
+       "y": 66
+      },
+      {
+       "id": "worker_wenna",
+       "x": 35,
+       "y": 70
+      },
+      {
+       "id": "worker_varra",
+       "x": 23,
+       "y": 74
+      }
+     ],
+     "again": "Vinçler çalışıyor. Kulübenin döşemesinde bir sandıklık boşluk var.",
+     "sight": [
+      "Sepetler inip kalkıyor, sıra ilerliyor. Kefenin altı temiz: ibre bu kez olması gereken yerde duruyor. Wenna her tartıda başını kaldırıp yüze bakıyor. Kelm tahtanın önünde; yeni gelen adı yazmak için tebeşiri kaldırıyor, sonra indiriyor."
+     ],
+     "hears": [
+      {
+       "text": "ibrenin durma sesi",
+       "x": 34,
+       "y": 62
+      }
+     ]
+    }
+   }
+  },
+  "people": [
+   {
+    "id": "worker_wenna",
+    "name": "Wenna Tull",
+    "aliases": [
+     "Wenna",
+     "Tull",
+     "tartıcı"
+    ],
+    "object": "Wenna Tull'u",
+    "location": "terazinin başı",
+    "state": "kefeye eğilmiş, ibreyi izliyor",
+    "fight": "Wenna Tull bir kefe ağırlığını iki eliyle kavrıyor. Savaş başladı.",
+    "card": {
+     "tier": "tanidik",
+     "gender": "female",
+     "voice_preset": "human",
+     "voice_provider": "gemini",
+     "delivery": {
+      "rate": 3,
+      "pitch": -2,
+      "direction": "dry"
+     },
+     "look": "kısa saçlı, omuzları geniş, tırnakları kurşun karası bir kadın",
+     "goal": "Her sabah en az bir sepetin doğru tartılmasını sağlamak.",
+     "past": "Babasının borcuyla on iki yaşında geldi; borç bitti, gidecek yer aramadı. Teraziyi o günden beri o tutuyor.",
+     "tension": "Az şey yapıyor diye utanır, daha fazlasını yaparsa o azı da kaybetmekten korkar.",
+     "voice": "Kuru ve şakacı; en kötü haberi hava durumu gibi söyler.",
+     "rhythm": "Kısa cümle, bekleme, sonra asıl söz.",
+     "habit": "Konuştuğu herkesin ağırlığını gözüyle tahmin edip söyler, çoğu kez tutturur.",
+     "worry": "Kazıdığı kurşunu ekmek hamuruna saklıyor; biri o ekmeği yerse diye uyuyamıyor.",
+     "cover": "Terazi eskidir, nazlanır.",
+     "tell": "tırnaklarını önlüğünün altına saklar",
+     "knows": [
+      "terazi, sepetler ve kimin ne kadar tuz getirdiği",
+      "Kelm'in kâğıtları nerede sakladığı",
+      "kâğıtları kimin gönderdiğini bilmez"
+     ],
+     "misbelief": "Tuzun yalanı kuruttuğuna, burada söylenen yalanın dudakta çatladığına inanır.",
+     "warm": "Ağırlığını eksik söyler, ‘yol zayıflatmış’ der ve ekmeğinden böler.",
+     "cold": "İbreye bakar, yalnız sayı söyler."
+    }
+   },
+   {
+    "id": "worker_kelm",
+    "name": "Kelm Borric",
+    "aliases": [
+     "Kelm",
+     "Borric",
+     "kâhya"
+    ],
+    "object": "Kelm Borric'i",
+    "location": "tartı kulübesinin eşiği",
+    "state": "gelenleri parmağıyla sayıyor",
+    "fight": "Kelm Borric kulübenin kapısını sırtıyla kapatıyor. Savaş başladı.",
+    "card": {
+     "tier": "tanidik",
+     "gender": "male",
+     "voice_preset": "human",
+     "voice_provider": "gemini",
+     "delivery": {
+      "rate": -4,
+      "pitch": -6,
+      "direction": "calm"
+     },
+     "look": "iri yapılı, sakalında tuz taneleri olan, parmak uçları tebeşirli bir kâhya",
+     "goal": "Tahtadaki sayıyla kapıdaki sayıyı her akşam denk getirmek.",
+     "past": "Eskiden köy köy gezip kayıp insan arardı. Bulduklarını buraya getirince ona bir iş verdiler, sormadı.",
+     "tension": "Adları önceden bilen bir kâğıttan ürker ama kâğıt olmasa ne işe yaradığını bilmez.",
+     "voice": "Yumuşak ve törensel; insanları misafir gibi karşılar.",
+     "rhythm": "Ağır, eksiksiz cümleler; ad söylerken durur.",
+     "habit": "Herkese adıyla seslenir, daha kendini tanıtmadan.",
+     "worry": "Geçen ay sandıkta kendi adını buldu, günü silikti. Kimseye söylemedi.",
+     "cover": "Kâğıt ne diyorsa o. Ben kapıya bakarım.",
+     "tell": "döşemedeki kapağın üstüne ayağını koyar",
+     "knows": [
+      "tahtadaki adlar, kapı ve borçluların düzeni",
+      "kâğıtların geceleri sandıkta kendiliğinden çoğaldığı",
+      "kâğıtları kimin yazdığını bilmez"
+     ],
+     "misbelief": "Bir adı tahtadan silerse o insanın yolda öleceğine inanır.",
+     "warm": "Tebeşiri kemerine asar, içeri buyur eder, çay koyar.",
+     "cold": "Adını tahtadaki gibi, borcuyla birlikte söyler."
+    }
+   },
+   {
+    "id": "worker_varra",
+    "name": "Varra Thane",
+    "aliases": [
+     "Varra",
+     "Thane",
+     "tahsildar"
+    ],
+    "object": "Varra Thane'i",
+    "location": "kulübenin kapısı",
+    "state": "demir uçlu asasını kapının eşiğine dayamış, bekliyor",
+    "fight": "Varra Thane pelerinini omzundan atıyor ve asasının demir ucunu size çeviriyor. Savaş başladı.",
+    "card": {
+     "tier": "tanidik",
+     "gender": "female",
+     "voice_preset": "human",
+     "voice_provider": "gemini",
+     "delivery": {
+      "rate": -2,
+      "pitch": -4,
+      "direction": "dry"
+     },
+     "look": "kısa kesilmiş kır saçlı, tuzlu yolda yürümekten çizmeleri beyazlaşmış, göğsünde taçlı bir mühür taşıyan bir tahsildar",
+     "goal": "Sandığı mührü bozulmadan Aurelion'a götürmek.",
+     "past": "On yedi yıldır yalnız borcu dolanın kapısını çaldı ve kimseden fazla bir kuruş almadı. Geçen yıl bir kapıyı borç doğmadan çaldı; o evi hâlâ düşünüyor.",
+     "tension": "Adil olduğuna inanmak zorunda; kâğıtların günlerine bakmamak için gözünü hep mühürde tutar.",
+     "voice": "Düz ve nazik; tehdidi teslimat bildirir gibi söyler.",
+     "rhythm": "Sayar gibi konuşur, her cümleyi bitirir, ardından susar.",
+     "habit": "Konuşmadan önce karşısındakine doğru tek adım atar ve durur.",
+     "worry": "Boş elle dönen tahsildarların adını sonraki ay kendi elindeki kâğıtlarda gördü.",
+     "cover": "Ben toplarım. Yazan ben değilim.",
+     "tell": "mührünü avucuyla örter",
+     "knows": [
+      "yol, mühür ve sandığın nasıl teslim edildiği",
+      "boş dönen tahsildarların başına ne geldiği",
+      "kâğıtları kimin yazdığını bilmez; sormanın da yazıldığını duymuştur"
+     ],
+     "misbelief": "Mühür sağlam kaldığı sürece suçun mührü basana ait olduğuna inanır.",
+     "warm": "Asasını duvara yaslar ve kâğıttaki günü ilk kez yüksek sesle okur.",
+     "cold": "Adınızı değil borcunuzu söyler."
+    }
+   }
+  ],
+  "from": {
+   "karanlik-gecit": {
+    "iz": "Korvath kapısından hiç geçmemiş yolcular burada geçiş ücreti borçlusu.",
+    "can": "Hanno'nun bıraktığı defterin son yaprağında, kapıda bekletilenlerin adları bir de borç diye yazılmış. Alıcının yeri tek sözcük: Saltholm.",
+    "hanno": "Yırttığı yaprakta kızının borcunun satıldığı yer de yazıyor: Saltholm, tartı evi."
+   },
+   "buz-iskelesi": {
+    "iz": "Hrafnvik'in ambarından eksilen her çuval, o gece salonda uyuyan birinin borcu olmuş.",
+    "salon": "Anahtarın deri kılıfı ateşte yanmıyor; içinden bir borç kâğıdı çıkıyor. Eksik tahılın borcu çoktan satılmış, alıcının yeri güneyde: Saltholm.",
+    "grimar": "Kızakta, çuvalların arasında bir kâğıt var: gelmeyen yarı, salondakilere borç yazılıp satılmış. Alıcının yeri güneyde: Saltholm."
+   },
+   "kok-kapisi": {
+    "iz": "Pınar başındaki hastaların her biri, içtiği ilacın borçlusu.",
+    "kok": "Kaldırdığı testinin altında katlı bir kâğıt kalıyor: ilacın parası her hastaya borç yazılmış, borç da satılmış. Ödeneceği yer Saltholm.",
+    "ilac": "Aynı sabah her kapının altında birer kâğıt bulunuyor: iyileşen herkes ilacın borçlusu. Ödeneceği yer Saltholm; kâğıdı getireni gören yok."
+   },
+   "kirik-mercek": {
+    "iz": "Kırılan merceğin bedeli, o gece merdivende duran herkese bölünmüş.",
+    "oku": "Bıraktığı mührün altından bir kâğıt çıkıyor: merceğin bedeli, o gece merdivende duran herkese borç yazılmış. Ödeneceği yer Saltholm.",
+    "theano": "Sabah, merdivende duran herkesin kapısında aynı kâğıt var: merceğin bedelinden payına düşen. Ödeneceği yer Saltholm."
+   },
+   "yanan-rihtim": {
+    "iz": "Marhaal rıhtımında yanan yükün zararı, kuş çarşısındaki tezgâhlara tek tek yazılmış.",
+    "sal": "Boşalan sandığın dibinde katlı bir kâğıt kalıyor: yanan yükün zararı çarşıya borç yazılmış ve satılmış. Ödeneceği yer Saltholm.",
+    "konsey": "Aynı defterde bir satır daha var: yanan yükün zararı çarşıya borç yazılmış, borç da satılmış. Ödeneceği yer Saltholm."
+   },
+   "kul-firtinasi": {
+    "iz": "Kervanda içilen her tas su burada borç; geçen yıl ölü yazılanların payı da duruyor.",
+    "al": "Battaniyesinin arasından buruşuk bir kâğıt düşüyor: geçen yıl içtiği su borç yazılmış, borç da satılmış. Ödeneceği yer Saltholm.",
+    "birak": "Defterin arasından bir kâğıt kayıyor: ölü yazılanların içtiği su borç diye satılmış. Ödeneceği yer Saltholm."
+   }
+  },
+  "foe": {
+   "id": "worker_varra",
+   "against": [
+    "yak",
+    "gotur"
+   ],
+   "rules": {
+    "armor_class": 13,
+    "hit": 4,
+    "weapon": [
+     8,
+     1
+    ],
+    "initiative": 1
+   },
+   "enters": "Kapıdaki ışık kesiliyor. Göğsünde Aurelion'un tacını taşıyan bir kadın eşikte duruyor; çizmeleri tuzdan bembeyaz. “Sandık için geldim,” diyor tahsildar Varra Thane, çay ister gibi. “Yarını beklemedim, çünkü yarın burada olmayabilirsiniz.” Demir uçlu asasını kapının eşiğine dayıyor. İçeridekilere değil, sandığın mührüne bakıyor.",
+   "bars": "Varra asasını eşiğe indiriyor; demir, taşta kısa ve tok bir ses çıkarıyor. Yol artık kapalı. “O mühür bozulursa bu kapıdan ya siz çıkarsınız ya ben,” diyor Varra. Sesi hiç yükselmiyor. “Bunu bir kez söylüyorum. İkincisinde konuşmam.”",
+   "yields": "Varra uzun süre susuyor. Sonra sandığın üstündeki kâğıdı çevirip gününü okuyor; belli ki bunu ilk kez yapıyor. “Yarın,” diyor. “Borç daha doğmamış.” Mührünü göğsünden söküp eşiğe bırakıyor. “Geldim, sandık yoktu. Raporum bu.” Asasını omzuna alıp yola çıkıyor. Arkasına bakmıyor ama adımları gelirkenkinden hızlı.",
+   "refuses": "Varra avucunu mührünün üstüne kapatıyor. “On yedi yıldır herkesin bir sebebi var,” diyor Varra.",
+   "wins": "Varra nefesini toplayıp asasını yere dayıyor. Kimseye bir daha vurmuyor. Sizin kâğıdınızın üstüne eğiliyor, boş bırakılmış yeri parmağıyla gösteriyor. “Bir gün önce yazılmıştı,” diyor. “Bugün oldu sayarım.” Sandığın geri kalanına dokunmadan çıkıyor; belki yorgunluktan, belki ilk kez günlere baktığı için.",
+   "wants": "sandık mührü bozulmadan Aurelion'a gitsin; kâğıtlar yakılırsa ya da götürülürse dövüşür, inandırılırsa boş elle dönebilir",
+   "lines": {
+    "stake": "sandığı sağlam teslim etmek; boş dönerse kendi adı da bir kâğıda yazılır",
+    "weapon": "demir uçlu asası",
+    "hurt": [
+     "Bunu da kaydederim.",
+     "Güzel. Demek hâlâ borçlu değilsiniz, öfkelisiniz."
+    ],
+    "missed": [
+     "Acele etmeyin. Gün yarın.",
+     "Mühre dikkat edin, bana değil."
+    ],
+    "bloodied": "Yeter… Boş dönemem. Anlıyor musunuz? Boş dönenin adı yazılıyor!",
+    "strikes": [
+     "Kapı burada kapanıyor.",
+     "Kişisel değil. Hiçbiri kişisel değildi."
+    ]
+   },
+   "lead": "Varra'nın sandığı götüreceği yer Aurelion'daki Defter Kapısı'dır; orada kâğıtları teslim alan kişi yüzünü göstermez, yalnız eldivenli elini uzatır. O eldivenin parmak uçları her seferinde mürekkepten ıslaktır."
+  }
+ },
+ "hallwyn": {
+  "title": "Önceden Bağışlanan",
+  "place": "Hallwyn Manastırı",
+  "region": "Veradan",
+  "summary": "Deniz kıyısında, yolcuyu ve ölmek üzere olanı geri çevirmeyen taş manastır: alçak bir duvar, sürgüsüz kapı, revakta sıra sıra yatak, yamaçta mezarlık. Rahibe Osanna burada bağış defterini tutar; içini dökmek isteyen ona yazdırır.",
+  "to": "hallwyn|manastir",
+  "travel": 720,
+  "arrival": "Yol gece boyunca denize iniyor. Yağmur başlayıp vazgeçiyor; ardından yalnız dalga sesi kalıyor. Hallwyn Manastırı'nın kapısı açık. Kapıda duran yok, ne iş için geldiğinizi soran da. Revakta yataklar dizili, aralarında fenerle dolaşan rahipler var. Rahibe Osanna bir hastanın battaniyesini düzeltiyor, doğruluyor ve size bakıyor. Yüzündeki şaşkınlık bir korku değil; yanlış hesaplamış birinin şaşkınlığı. “Bu gece çan çalacaktık,” diyor. “Sizin için.” Arkasında, ateşe en yakın yatakta çamurlu paltosuyla oturan bir adam ayağa kalkıyor, sonra kalktığına pişman olmuş gibi geri çöküyor.",
+  "problem": "Hallwyn'de insanlar, işleyecekleri suçun bağışını önceden istiyor; bu gece için yazılmış satırda grubun kendi adı var.",
+  "idle": "Osanna'nın kalemi hokkanın kenarında kuruyor. Denizden gelen rüzgâr defterin sayfasını kaldırıyor, sayfa kendiliğinden geri yatıyor.",
+  "word": {
+   "by": "worker_osanna",
+   "text": "“Geçenlerde biri için bağış istediler,” diyor Osanna. “Söz verip dönmeyen biri için.” Battaniyenin ucunu kıvırıyor. “İsteyen, bekleyen kişiymiş. Kızgın değildi. Yalnız sizi tarif etti.”"
+  },
+  "clues": [
+   {
+    "key": "defter",
+    "stems": "defter\\w*|satir\\w*|kayit\\w*|kayd\\w*|itiraf\\w*",
+    "skill": null,
+    "hint": "revaktaki kürsüde açık duran defter",
+    "text": "Defterde işlenmiş suç yok; hepsi işlenecek olanlar. {iz} Her satırın sonunda aynı söz: “Olursa bağışlansın.” Hepsinin günü, olaydan bir gün önce."
+   },
+   {
+    "key": "mezar",
+    "stems": "mezar\\w*|cukur\\w*|kure[kg]\\w*|kazil\\w*",
+    "skill": "investigation",
+    "hint": "duvar dibinde yeni kazılmış toprak",
+    "text": "Duvarın dibinde taze çukurlar var; sayıları sizin sayınız kadar. Sonuncusu yarım. Kazan kişi küreği içinde bırakıp gitmiş ve küreğin sapında dağ kılavuzlarının attığı bir düğüm var."
+   },
+   {
+    "key": "perrin",
+    "stems": "perrin\\w*|sedge\\w*|kilavuz\\w*|(?:paltolu|camurlu) adam\\w*",
+    "skill": "persuasion",
+    "hint": "ateşin başındaki adamın avucunda sakladığı demir",
+    "text": "Kılavuz Perrin sizi bu gece uçurum köprüsünden geçirecekti; köprünün pimi avucunda. Bağışını önceden istemeye gelmiş, ateşin başına oturmuş ve günlerdir ilk kez uyuyakalmış. “Uyandığımda vakit geçmişti,” diyor. “Sevindim. Sonra sevindiğime utandım.”"
+   }
+  ],
+  "turn": "Osanna defteri kürsüden alıp kucağına koyuyor. Her satırın bir kopyası, tasdik için, her ay atlıyla Aurelion'a gidiyor; orada borca çevrildiğini o da bu gece anlıyor. “Rahat uyusunlar diye yazdım,” diyor. “Biri uykularını satmış.” Son satırda {adlar} yazıyor, karşısı boş. Atlı sabah gelecek ve o boşlukta ya ‘oldu’ okuyacak ya ‘olmadı’. Perrin köprünün pimini avucunda çeviriyor. “Oldu denirse arkanızdan kimse gelmez,” diyor. “Ama sizi bekleyen de beklemeyi bırakır.” Osanna kalemi hokkaya batırıyor. Mürekkep damlıyor, o yazmıyor.",
+  "choices": [
+   {
+    "id": "oldu",
+    "stems": "(?:oldu(?:k|gumuz\\w*)?|olmus\\w*|olu)(?: (?!degil\\b|olmadi|olmedi)\\w+){0,3} (?:yaz(?!ma|i\\b|ilan)|de(?:yin|yiver|sin)?\\b|di(?:yelim|yorum|yoruz)|goster(?!me)|bilsin|sansin)\\w*|(?<!.)(?:oldu|olduk)$|yaz\\w* oldu\\b",
+    "text": "‘Oldu.’ Osanna mürekkebin üstüne kum döküyor ve çan bir kez vuruyor. Bahçedeki hastalar kimin için olduğunu bilmeden başlarını eğiyor. Çukurlar boş kapatılıyor. Sabah atlı satırı okuyor, soru sormadan dönüyor; Perrin pimi denize atıyor. Artık kâğıt üstünde kimseye borcunuz yok, kimsenin de size. Aynı atlı, aynı haberi sizi tanıyanlara da götürüyor."
+   },
+   {
+    "id": "olmadi",
+    "stems": "(?:olmadi\\w*|olmedi\\w*)(?: \\w+){0,3} (?:yaz(?!ma|i\\b|ilan)|de(?:yin|yiver|sin)?\\b|di(?:yelim|yorum|yoruz)|goster(?!me)|bilsin|sansin)\\w*|(?<!.)(?:olmadi|olmedik)$|yaz\\w* olm[ae]di|yasa(?:digimiz|yoruz)\\w*(?: \\w+){0,3} (?:yaz(?!ma)|soyl|duyur|bil)\\w*|(?:adimi\\w*|adlarimi\\w*|satiri\\w*)(?: \\w+){0,3} (?:sil(?!me)|ciz(?!me)|karala(?!ma))\\w*",
+    "text": "‘Olmadı.’ Osanna sözcüğün altını çiziyor; defterde altı çizili tek satır bu. Sonra kapağı kapatıp üstüne oturuyor. Perrin pimi yarım çukurun içine bırakıyor ve bildiğini, ilk kez bağış istemeden anlatıyor. Osanna dinliyor, yazmıyor. Sabah atlı eli boş dönüyor. Satırı yazdıran her kimse artık tutmadığını biliyor. Adlarınızı da biliyor."
+   }
+  ],
+  "scene": {
+   "id": "manastir",
+   "art": "hallwyn",
+   "air": "wind",
+   "sky": "gece, yağmur yeni dinmiş, denizden rüzgâr",
+   "focus": 46,
+   "stems": "manastir\\w*|avlu\\w*|bahce\\w*|iceri\\w*",
+   "arrive": "Kapı bıraktığın gibi açık. Fenerlerden birinin yağı tazelenmiş.",
+   "again": "Yeniden dalga sesi, yeniden fenerlerin ağır yürüyüşü. Yataklardan biri boşalmış.",
+   "sight": [
+    "Islak taş yol kemerli bir kapıdan bahçeye giriyor. Kilisenin uzun pencereleri sarı, geri kalan her şey deniz renginde. Revakların altında yataklar, başlarında fenerli insanlar. Yaşlı bir kadın bir hastanın üstüne eğilmiş. Ateşin yanında çamurlu paltolu bir adam ellerine bakıyor. Sağda duvar yamaca dönüyor; orada mezar taşları ve taze toprak var."
+   ],
+   "hears": [
+    {
+     "text": "kayaları döven deniz",
+     "x": 92,
+     "y": 56
+    },
+    {
+     "text": "uykuda konuşan bir hasta",
+     "x": 49,
+     "y": 48
+    },
+    {
+     "text": "rüzgârda gıcırdayan kapı",
+     "x": 28,
+     "y": 50
+    }
+   ],
+   "people": [
+    {
+     "id": "worker_osanna",
+     "x": 55.8,
+     "y": 59,
+     "label": "Hastaya eğilmiş yaşlı bir rahibe"
+    },
+    {
+     "id": "worker_perrin",
+     "x": 61.8,
+     "y": 55,
+     "label": "Çamurlu paltolu bir adam"
+    },
+    {
+     "id": "worker_cassim",
+     "label": "Mızrağına yaslanmış ıslak bir adam",
+     "x": 33,
+     "y": 70
+    }
+   ],
+   "fires": [
+    [
+     23.9,
+     58,
+     4
+    ],
+    [
+     38.7,
+     58.5,
+     4
+    ],
+    [
+     50.2,
+     53.5,
+     3
+    ],
+    [
+     62.5,
+     55.4,
+     3
+    ]
+   ],
+   "things": [
+    {
+     "stems": "hasta\\w*|rahip\\w*|insanlar\\w*",
+     "text": "Hastaların bir kısmı uyuyor, bir kısmı uyuyor gibi yapıyor. Rahipler ikisine de aynı sessizlikte su veriyor."
+    },
+    {
+     "stems": "deniz\\w*|dalga\\w*|ucurum\\w*",
+     "text": "Deniz kayaların çok altında, siyah. Dalga vurunca duvarın taşları bile bir an ürperiyor."
+    },
+    {
+     "stems": "can(?:a|i|in)?|kule\\w*",
+     "text": "Çanın ipi bir çiviye dolanmış, ucunda taze bir düğüm. Bu akşam birinin eli oraya gitmiş ve vazgeçmiş."
+    }
+   ],
+   "details": [
+    {
+     "id": "surgu",
+     "label": "sürgüsüz kapı",
+     "x": 28.5,
+     "y": 62,
+     "stems": "kapi\\w*|kemer\\w*|surgu\\w*",
+     "tell": "surgu\\w*",
+     "know": "Kapının sürgü yuvası var, sürgüsü yok; yuvada kuş yuva yapmış. Bu kapı çok uzun zamandır kimseye kapanmamış.",
+     "hint": "Kapının kanadı duvara yaslı duruyor, sanki kapanmayı unutmuş."
+    },
+    {
+     "id": "pencere",
+     "label": "titremeyen ışık",
+     "x": 49.5,
+     "y": 34,
+     "stems": "pencere\\w*|kilise\\w*|isik\\w*",
+     "tell": "titremi\\w*|okuyo\\w*|sayfa\\w*",
+     "know": "Pencerelerden birinin ışığı hiç titremiyor. İçeride biri, uyumayan bir çocuğa saatlerdir aynı sayfayı okuyor.",
+     "hint": "Uzun pencerelerden biri ötekilerden daha sakin."
+    },
+    {
+     "id": "ayakkabi",
+     "label": "kapıya dönük ayakkabılar",
+     "x": 51,
+     "y": 56,
+     "stems": "yata[gk]\\w*|ayakkabi\\w*|battaniye\\w*|reva[gk]\\w*",
+     "tell": "ayakkabi\\w*",
+     "know": "Her yatağın ucunda bir çift ayakkabı var, hepsi kapıya dönük dizilmiş. İyileşen çıkarken eğilmesin diye.",
+     "hint": "Yatakların ayak ucunda hepsinde aynı biçimde dizilmiş bir şey var."
+    },
+    {
+     "id": "agac",
+     "label": "boş kâğıtlar asılı ağaç",
+     "x": 87,
+     "y": 48,
+     "stems": "agac\\w*|dal(?:lar\\w*|a|i|da)?",
+     "tell": "kagi[td]\\w*|bos",
+     "know": "Rüzgârın eğdiği ağaca küçük kâğıtlar bağlanmış, hepsi boş. Yazdıracak sözü bulamayanlar da bir şey bırakmak istemiş.",
+     "hint": "Rüzgârın eğdiği ağaç, yaprağı olmadığı hâlde hışırdıyor."
+    },
+    {
+     "id": "nal",
+     "label": "oyulmuş yol taşı",
+     "x": 35,
+     "y": 77,
+     "stems": "yol(?:a|u|daki)?|tas(?:lar\\w*|a|i)?|iz(?:ler\\w*|e|i)?",
+     "tell": "nal\\w*|oyul\\w*",
+     "know": "Kapının önündeki taş nalla oyulmuş, hep aynı yerden. Atlı buraya yıllardır geliyor ve hiç içeri girmiyor.",
+     "hint": "Kapının önündeki taşlardan birinde yağmur suyu ötekilerden derin duruyor."
+    }
+   ],
+   "off": {
+    "go": [
+     "Duvarın dışında yol bitiyor, çimen başlıyor. Denizin sesi her adımda daha yakından geliyor.",
+     "Fenerlerin ışığı arkada küçülüyor. Önde yalnız rüzgâr var, bir de kayaların altı.",
+     "Yamaç kaygan. Aşağıda bir köprünün karaltısı seçiliyor, ortasında bir boşluk varmış gibi."
+    ],
+    "stay": [
+     "Rüzgâr bir an duruyor ve hastalardan birinin güldüğü duyuluyor.",
+     "Bir rahip geçiyor, başıyla selam veriyor, bir şey sormuyor.",
+     "Yağmur yeniden deniyor, üç damla, sonra vazgeçiyor."
+    ]
+   },
+   "after": {
+    "oldu": {
+     "people": [
+      {
+       "id": "worker_osanna",
+       "x": 55.8,
+       "y": 59
+      },
+      {
+       "id": "worker_perrin",
+       "x": 61.8,
+       "y": 55
+      },
+      {
+       "id": "worker_cassim",
+       "x": 33,
+       "y": 70
+      }
+     ],
+     "again": "Çan susmuş. Bahçede yürüyenler size bakmamaya özen gösteriyor.",
+     "sight": [
+      "Çukurlar kapanmış, üstlerinde adsız birer taş. Osanna deftere bakmadan yatakları dolaşıyor. Perrin kapının yanında, gitmek için izin bekler gibi duruyor; biri geçerken ona, sizin için başsağlığı diliyor."
+     ],
+     "hears": [
+      {
+       "text": "uzaklaşan nal sesi",
+       "x": 18,
+       "y": 72
+      }
+     ]
+    },
+    "olmadi": {
+     "people": [
+      {
+       "id": "worker_osanna",
+       "x": 55.8,
+       "y": 59
+      },
+      {
+       "id": "worker_perrin",
+       "x": 61.8,
+       "y": 55
+      },
+      {
+       "id": "worker_cassim",
+       "x": 33,
+       "y": 70
+      }
+     ],
+     "again": "Defter kapalı. İlk kez kimse kürsünün önünde sıra beklemiyor.",
+     "sight": [
+      "Çukurlar hâlâ açık, yağmur suyu dolmuş, içinde pencerelerin sarısı. Osanna kapalı defterin üstünde oturup bir hastaya çorba içiriyor. Perrin çizmelerini temizliyor; kapıya dönük dizmiş."
+     ],
+     "hears": [
+      {
+       "text": "kaşığın kâseye değişi",
+       "x": 55,
+       "y": 50
+      }
+     ]
+    }
+   }
+  },
+  "people": [
+   {
+    "id": "worker_osanna",
+    "name": "Osanna",
+    "aliases": [
+     "rahibe"
+    ],
+    "object": "Osanna'yı",
+    "location": "revaktaki yatakların arası",
+    "state": "bir hastanın üstüne eğilmiş",
+    "fight": "Osanna hastayla aranıza giriyor. Savaş başladı.",
+    "card": {
+     "tier": "tanidik",
+     "gender": "female",
+     "voice_preset": "human",
+     "voice_provider": "gemini",
+     "delivery": {
+      "rate": -5,
+      "pitch": -3,
+      "direction": "calm"
+     },
+     "look": "ince, yaşlı, kolları dirseğe kadar sıvalı, parmaklarında mürekkep ve merhem lekesi olan bir rahibe",
+     "goal": "Kimsenin içinde tutarak ölmemesini sağlamak.",
+     "past": "Gençliğinde mahkeme yazıcısıydı; yazdığı bir ifade birini astırdı. O günden beri yalnız bağışlanacak şeyleri yazıyor.",
+     "tension": "Yazmanın hafiflettiğine inanır ama önceden yazılan suçu neden durdurmadığını kendine soramaz.",
+     "voice": "Alçak sesle ve acele etmeden konuşur; ağır sözü günlük bir işin arasında söyler.",
+     "rhythm": "Önce bir iş yapar, sonra yarım cümle, sonra tamamı.",
+     "habit": "Konuşurken karşısındakinin yakasını, düğmesini düzeltir.",
+     "worry": "Bir satırı yazarken yazdırana engel olmak istedi, olmadı. O satır tuttu.",
+     "cover": "Ben yalnız yazarım. Bağışlayan başkası.",
+     "tell": "mürekkepli parmaklarını önlüğüne siler, leke çıkmaz",
+     "knows": [
+      "defterdeki satırlar ve kimin ne zaman geldiği",
+      "kopyaların her ay atlıyla Aurelion'a gittiği",
+      "satırları kimin borca çevirdiğini bilmez"
+     ],
+     "misbelief": "Yüksek sesle söylenen kötülüğün gücünü yitirdiğine inanır.",
+     "warm": "Islak pelerini alıp ateşe asar, adını sormadan çorba koyar.",
+     "cold": "Hastasına döner ve cevabı ona anlatır gibi verir."
+    }
+   },
+   {
+    "id": "worker_perrin",
+    "name": "Perrin Sedge",
+    "aliases": [
+     "Perrin",
+     "Sedge",
+     "kılavuz"
+    ],
+    "object": "Perrin Sedge'i",
+    "location": "ateşe en yakın yatağın ucu",
+    "state": "avucunda bir demir çeviriyor",
+    "fight": "Perrin Sedge köprünün pimini yumruğunun içine alıyor. Savaş başladı.",
+    "card": {
+     "tier": "tanidik",
+     "gender": "male",
+     "voice_preset": "human",
+     "voice_provider": "gemini",
+     "delivery": {
+      "rate": 4,
+      "pitch": 1,
+      "direction": "anxious"
+     },
+     "look": "rüzgâr yanığı yüzlü, uykusuz, çamurlu paltolu bir dağ kılavuzu",
+     "goal": "Yapmadığı şey için teşekkür de ceza da almadan evine dönmek.",
+     "past": "Yirmi yıl boyunca uçurum köprüsünden yolcu geçirdi, hiçbirini düşürmedi. Geçen kış borcu yüzünden köprüsü elinden alındı.",
+     "tension": "Kötü bir adam olmadığını kanıtlamak ister ama bu gece ne olduğunu uykusunun belirlediğini bilir.",
+     "voice": "Hızlı ve dürüst; kendini savunurken kendini ele verir.",
+     "rhythm": "Cümleye başlar, vazgeçer, daha doğrusunu söyler.",
+     "habit": "Bastığı yeri konuşurken bile ayağıyla yoklar.",
+     "worry": "Uyumasaydı yapacağından emin.",
+     "cover": "Yolumu kaybettim, dinleniyorum.",
+     "tell": "avucunu yumruk yapıp arkasına saklar",
+     "knows": [
+      "uçurum köprüsü, pimi ve kıyı yolları",
+      "işi bir mektupla aldığı, mektupta borcunun silineceği yazdığı",
+      "mektubu kimin yazdığını bilmez"
+     ],
+     "misbelief": "Köprülerin kendilerinden geçenleri hatırladığına inanır.",
+     "warm": "Yolun tehlikeli yerlerini tek tek, elini tutar gibi anlatır.",
+     "cold": "Ayakkabılarına bakıp yalnız ‘haklısınız’ der."
+    }
+   },
+   {
+    "id": "worker_cassim",
+    "name": "Cassim Rook",
+    "aliases": [
+     "Cassim",
+     "Rook"
+    ],
+    "object": "Cassim Rook'u",
+    "location": "bahçe kapısının kemeri",
+    "state": "yağmurdan sırılsıklam, kısa mızrağına yaslanmış",
+    "fight": "Cassim Rook ıslak eldivenlerini dişiyle çekip çıkarıyor ve mızrağını iki eline alıyor. Savaş başladı.",
+    "card": {
+     "tier": "onemli",
+     "gender": "male",
+     "voice_preset": "human",
+     "voice_provider": "gemini",
+     "delivery": {
+      "rate": -3,
+      "pitch": -5,
+      "direction": "calm"
+     },
+     "look": "uzun boylu, bir kulağı eksik, yağmurluğundan su damlayan, kısa bir mızrağa yaslanmış yorgun bir avcı",
+     "goal": "Bu gece satırın karşısına ‘oldu’ yazıldığını görüp parasını almak.",
+     "past": "Kaybolanları arardı; bulduğu her insan için teşekkür, bulamadığı her insan için para aldı. Bir süre sonra daha az bulmaya başladı.",
+     "tension": "Kimseyi kızgınlıkla incitmediğiyle övünür ama kızmadan yaptığının daha kötü olduğunu bilir.",
+     "voice": "Sıcak ve sohbetçi; en ağır sözü bir iş arkadaşına anlatır gibi söyler.",
+     "rhythm": "Uzun başlar, güler, sonra tek kelimeyle bitirir.",
+     "habit": "Köprüde beklerken saydığı şeyleri anlatır: dalgaları, basamakları, kaç kişinin geçmediğini.",
+     "worry": "Mektupta kendi ücretinin yanında bir gün yazılıydı ve o gün de bu geceydi.",
+     "cover": "Ben köprünün öbür ucuyum. Bu tarafı hep başkasının işi.",
+     "tell": "eksik kulağının olduğu yanı duvara verir",
+     "knows": [
+      "uçurum köprüsünün öte ucu ve geçenleri beklemenin yolu",
+      "işi Perrin'inkine benzeyen bir mektupla aldığı",
+      "mektubu kimin yazdığını bilmez"
+     ],
+     "misbelief": "Yağmurda verilen sözün tutulmak zorunda olmadığına inanır.",
+     "warm": "Mızrağını kemere yaslar, ateşe yer açılmasını bekler ve ilk soruyu o sorar.",
+     "cold": "Sizinle konuşurken Perrin'e bakar."
+    }
+   }
+  ],
+  "from": {
+   "*": {
+    "yak": "Balmumunun arkasında ikinci bir damga var: Hallwyn Manastırı. Yarım günlük yol.",
+    "gotur": "Her kâğıdın arkasında ikinci bir damga var: Hallwyn Manastırı. Yarım günlük yol."
+   },
+   "karanlik-gecit": {
+    "iz": "Bir satırda Korvath'ın üçüncü çanı susacak diye yazıyor; yazdıran, harfleri bir yazıcı gibi düzgün saydırmış."
+   },
+   "buz-iskelesi": {
+    "iz": "Bir satırda kuzeyde bir ambarın eksileceği yazıyor; yanına titrek bir elle “ama silahsız kalmayacağız” eklenmiş."
+   },
+   "kok-kapisi": {
+    "iz": "Bir satırda bir pınarın kararacağı yazıyor; yazdıran, bağışı kendisi için değil hastaları için istemiş."
+   },
+   "kirik-mercek": {
+    "iz": "Bir satırda bir merceğin çatlayacağı yazıyor; yazdıran, mührünü basıp sonra kazımış."
+   },
+   "yanan-rihtim": {
+    "iz": "Bir satırda bir rıhtımdan yalnız duman çıkacağı yazıyor; “yalnız” sözcüğü iki kez yazılmış."
+   },
+   "kul-firtinasi": {
+    "iz": "Bir satırda bir kervanın bir kişi eksik döneceği yazıyor; kişinin adı yazılmış, sonra atlanmış."
+   }
+  },
+  "foe": {
+   "id": "worker_cassim",
+   "against": [
+    "olmadi"
+   ],
+   "rules": {
+    "armor_class": 14,
+    "hit": 5,
+    "weapon": [
+     8,
+     2
+    ],
+    "initiative": 2
+   },
+   "enters": "Bahçe kapısının altında biri gülüyor, usulca. Uzun boylu bir adam yağmurluğundan sular akıtarak kemere yaslanmış; elinde kısa bir mızrak, bir kulağı yok. Perrin'in yüzü kireç gibi oluyor; Cassim Rook'u tanıyor. “Köprünün öbür ucunda bekledim,” diyor Cassim. “Dört yüz on dalga saydım, sonra üşüdüm.” Size dönüp nazikçe başını eğiyor. “Yarım kalan işlerin öteki yarısıyım. Rahibe, sen yaz. ‘Oldu’ yazarsan ben gerçekten olmuş sayar, giderim. Öteki kelimeyi yazarsan yorulmam gerekecek.”",
+   "bars": "Kalemin ucu sayfaya değmeden mızrağın sapı defterin üstüne iniyor. Cassim gülümsemiyor artık. “O kelime bana bir kış ediyor,” diyor. “Bir daha düşünün. Yağmur dinene kadar vaktim var, sonra yok.” Hastalar yataklarında doğruluyor. Osanna kalemi bırakmıyor.",
+   "yields": "Cassim avucunu açıyor, içindeki buruşuk mektuba bakıyor. Ücretin yanındaki güne parmağıyla basıyor. “Bu gece,” diyor. “Benimki de bu gece yazılmış. Fark etmişsinizdir diye umuyordum; ben edememiştim.” Mektubu ateşe bırakıyor, mızrağını kapının yanına. “Kemerin altında kuru bir yer varsa sabaha kadar otururum. Yoksa yürürüm.” Kimse cevap vermeyince gülüp yağmura çıkıyor.",
+   "refuses": "Cassim başını sallıyor, neredeyse üzgün. “İyi konuşuyorsunuz,” diyor. “Karnı tok adama anlatılacak şeyler.” Mızrak yerinden oynamıyor.",
+   "wins": "Cassim mızrağını indirip yanınıza çömeliyor, nefesinizi dinliyor. “Yaşıyorlar,” diyor Cassim, “ama bana sorarsanız oldu.” Defterdeki boş yere bakıyor, kalemi almıyor. “Ne yazacağınız size kalmış. Ben gördüğümü söylerim.” Kapıdan çıkarken durup Perrin'in battaniyesini omzuna çekiyor.",
+   "wants": "satıra ‘oldu’ yazılsın ki parasını alsın; ‘olmadı’ yazdırılırsa dövüşür, mektubundaki güne baktırılırsa vazgeçebilir",
+   "lines": {
+    "stake": "satıra ‘oldu’ yazıldığını görüp ücretini almak; dövüşten hoşlanmıyor, yarım işten daha az hoşlanıyor",
+    "weapon": "kısa mızrağı",
+    "hurt": [
+     "Ha! Perrin böyle olduğunuzu söylemedi.",
+     "Bunu hak ettim. Bir öncekini de etmiştim."
+    ],
+    "missed": [
+     "Yağmur kayganlaştırıyor, dert etmeyin.",
+     "Yaklaştınız. Bir dalga daha."
+    ],
+    "bloodied": "Tamam… tamam. Bir kış için fazla kan bu, sizce de öyle değil mi?",
+    "strikes": [
+     "Kızgın değilim, bilin istedim.",
+     "Köprüde olsaydı daha kısa sürerdi."
+    ]
+   },
+   "lead": "Cassim'in mektubu postayla gelmedi; bir sabah kendi masasının üstünde, kendi mürekkebiyle yazılmış duruyordu. Aurelion'daki Defter Kapısı'nda ücret alırken başkalarının da aynı şeyi anlattığını duydu."
+  }
+ }
+}

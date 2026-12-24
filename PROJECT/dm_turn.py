@@ -5,12 +5,14 @@ from dataclasses import dataclass, replace
 from time import perf_counter
 
 from adventure import StoryState
-from chapter_book import load_chapters
+from backstory import due
+from chapter_book import all_books
 from chapters import Stage
 from combat_intent import fight_target
 from d20_odds import AttackOdds
+from interludes import FREE, without_opening
 from memory_store import EntityRef, MemoryRecord, matches, terms
-from npc_profiles import SHIFTS, detect_shift, is_extra, load_profiles, moods, resolve_shift, scene_cast
+from npc_profiles import SHIFTS, detect_shift, is_extra, load_profiles, moods, on_the_road, resolve_shift, scene_cast
 from openings import load_openings, opening_for
 from player_intent import (
     LOCALS,
@@ -113,6 +115,10 @@ class TurnContext:
     vision: dict | None = None
     #: Yanındaki kişilerle arasındaki sözler, borçlar ve zararlar (deeds.Deeds.context).
     deeds: dict | None = None
+    #: DM'in bu hamlede araya girip attığı zar (interludes.Interludes); sonucu sunucu belirledi.
+    interlude: dict | None = None
+    #: Daha önce araya giren zarların bu oyuncunun yanında yaşanan sonuçları.
+    interludes: tuple[dict, ...] = ()
 
     def entities(self, *, similar_name_fixture=False):
         entities = scene_entities(
@@ -255,6 +261,9 @@ def build_turn(
 ) -> TurnContext:
     state = store.view(scene, player)
     history = store.table_messages(scene, player)
+    if current_message_id is not None:
+        # Sırada bekleyen sonraki sözler henüz söylenmemiş sayılır; onların kendi turu gelecek.
+        history = [entry for entry in history if entry["author"] == "dm" or entry["id"] <= current_message_id]
     health = store.combat_status(scene, player)
     adventure, _ = store.adventure.snapshot(scene)
     store.scene_audience(scene, player)  # erişim denetimi
@@ -264,11 +273,10 @@ def build_turn(
     visitor = visitor_for(scene) if adventure is not None and not stage.there else None
     entities = stage.place(scene_entities(scene, state["hp"] == 0, visitors=stage.guests))
     channel_lines = [entry for entry in history if entry["id"] != current_message_id]
-    own_lines = [
-        entry["text"]
-        for entry in channel_lines
-        if entry["author"] == player and entry.get("channel", "character") != "table"
+    own_entries = [
+        entry for entry in channel_lines if entry["author"] == player and entry.get("channel", "character") != "table"
     ]
+    own_lines = [entry["text"] for entry in own_entries]
     # Hedefsiz "Saldırıyorum!" sahnedeki düşmanadır; az önce konuşulan yoldaşa değil.
     context_target = fight_target(action, entities) or recent_target(own_lines[-4:], entities)
     intent = with_context_target(resolve(action, entities), context_target)
@@ -314,7 +322,7 @@ def build_turn(
     )
     memory_lookup_ms = (perf_counter() - started) * 1000
     dialogue = tuple(
-        (entry["author"], entry["text"])
+        (entry["author"], without_opening(entry["text"]) if entry["author"] == "dm" else entry["text"])
         for entry in history
         if entry["id"] != current_message_id
         and entry.get("channel", "character") != "table"
@@ -338,6 +346,8 @@ def build_turn(
             if entity_id in present
         )
         cast, extras = scene_cast(addressed or people, tuple(focus), promoted)
+        if stage.there:
+            cast = {npc: on_the_road(card) if npc.startswith("companion_") else card for npc, card in cast.items()}
         extra_target = intent.target_id in present and is_extra(intent.target_id, promoted)
         if cast or extras:
             events = store.memory.relationship_context(scene, tuple(cast), player, audience)
@@ -377,6 +387,7 @@ def build_turn(
             "skills",
             "saves",
             "feats",
+            "level",
             "proficiency",
             "speed",
             "lineage",
@@ -386,14 +397,40 @@ def build_turn(
         ):
             if sheet.get(key) is not None:
                 player_character[key] = sheet[key]
-    character_memory = store.characters.dm_context(scene, player, audience, tuple(speakers)) or None
+        if store.rules.condition(scene, player) == "down":
+            player_character["condition"] = "0 HP, baygın: konuşamaz, hareket edemez"
+        before = [name for who, name in store.rules.fallen(scene).items() if who.startswith(player + ".")]
+        if before:
+            player_character["predecessor"] = (
+                f"{before[-1]} öldü; bu oyuncunun o zamana kadarki sözleri ona aitti. Bu karakter hikâyeye sonradan katıldı."
+            )
+    lately = " ".join([action, *(entity.name for entity in addressed), *(text for _, text in dialogue[-4:])])
     pending = store.rules.pending_check(scene, player) if scene.scene_id == "alley" else None
     pending_check = (
         {"label": pending.get("label") or pending["ability"], "origin": pending.get("auto") or "dm"}
         if pending and pending["player"] == player
         else None
     )
+    interlude, interludes = (
+        store.interludes.context(scene, player, current_message_id) if adventure is not None else (None, ())
+    )
+    # Araya giren zorunlu zar o turun olayıdır; geçmişe dokunuş onunla aynı söze binmez.
+    calm = adventure is not None and not rules.get("combat") and not pending
+    calm = calm and (interlude is None or interlude["kind"] == FREE)
+    touch_count = 0
+    if calm:
+        # Araya giren zarın kestiği dokunuş kaybolmaz, bir sonraki söze kalır.
+        touch_count, broken = len(own_entries) + 1, store.interludes.broken(scene, player)
+        while not due(touch_count) and touch_count > 1 and own_entries[touch_count - 2]["id"] in broken:
+            touch_count -= 1
+    character_memory = (
+        store.characters.dm_context(scene, player, audience, tuple(speakers), focus=lately, count=touch_count) or None
+    )
+    if character_memory and character_memory.get("past_touch"):
+        interlude = None  # isteğe bağlı zar, sırası gelen geçmişe yer açar
     return TurnContext(
+        interlude=interlude,
+        interludes=interludes,
         question="Bu duruma göre şu an ne yapılmalı?",
         context_target=context_target,
         ooc_notes=ooc_notes_for(channel_lines, player),
@@ -457,6 +494,8 @@ class Decision:
     check: tuple[str, str] | None = None
     #: Figüranda kalan iz için modelin önerisi; sunucu yalnız figüran muhatapta kabul eder.
     npc_shift: str | None = None
+    #: Model araya giren zarı anlattıysa sorusu ("" : soru yazmadı). None: cevap modelden gelmedi.
+    interlude: str | None = None
     # True when the line did not come from the DM model but from a canned local
     # fallback. The table has to say that instead of presenting it as a reply.
     fallback: bool = False
@@ -495,7 +534,7 @@ VISITOR_FIGHTS = {
 }
 
 
-LOCAL_FIGHTS = {person["id"]: person["fight"] for book in load_chapters().values() for person in book["people"]}
+LOCAL_FIGHTS = {person["id"]: person["fight"] for book in all_books().values() for person in book["people"]}
 
 
 def fight_opening(scene, foe: str) -> str:

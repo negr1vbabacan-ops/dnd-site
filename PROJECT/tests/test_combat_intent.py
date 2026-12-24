@@ -307,9 +307,11 @@ class AttackOnPersonTests(TableCase):
             party["onur"].update(hp=1)
             self.store.rules._save(db, scene, fight, party)
         self.act("attack", "a")
-        self.assertIn("Selma son darbeyi indirmedi", self.act("end", "e"))
+        ended = self.act("end", "e")
+        self.assertIn("Selma son darbeyi indirmedi", ended)
+        self.assertIn("güçlükle kendine geldi", ended)  # dövüş bitti; oyuncu 0 HP'de takılı kalmaz
         me = self.member()
-        self.assertEqual((me["hp"], me["stable"], me["dead"]), (0, True, False))
+        self.assertEqual((me["hp"], me["stable"], me["dead"]), (1, False, False))
         self.assertFalse(self.rules()["combat"])
 
     def test_the_worker_runs_instead_of_fighting(self):

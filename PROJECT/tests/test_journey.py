@@ -1,0 +1,423 @@
+"""Uzun hikâye: altı açılışın yolu Saltholm'da birleşir, Hallwyn'e sürer (``WORLDS/vaelthar/JOURNEY.json``)."""
+
+import json
+from contextlib import suppress
+from dataclasses import replace
+
+import eval_adapter
+import pytest
+from chapter_book import all_books, book_keys, load_chapters, load_journey, next_book, trace
+from cloud_dm import GROQ_PROMPT_CHARS, _groq_messages
+from dm_turn import build_turn
+from npc_profiles import speaker_note
+from ollama_dm import InvalidDMResponse, chapter_note, make_dm
+from player_intent import LOCALS, narration_oversteps, resolve
+from recap import facts
+from reflex import words
+from test_srd52 import form
+from test_story_after import PLAYED, Table, strings
+from vision import _match
+
+from room_app import SCENE_ART_FILES
+
+BOOK, HALLWYN = load_journey()["saltholm"], load_journey()["hallwyn"]
+WAYS = [(key, choice) for key, played in PLAYED.items() for choice in played[3]]
+CLOSING = {"yak": "Kâğıtları mangalda yakıyorum.", "gotur": "Sandığı yanımıza alıyorum."}
+
+
+def close_first(path, key="karanlik-gecit", choice=None, table=None):
+    """Açılışı ve ikinci bölümü bitirir."""
+    table = table or Table(path, key)
+    go, free, guarded, choices = PLAYED[key]
+    table.finish_opening()
+    table.go(go)
+    state = lambda: table.store.chapters.state(table.scene)  # noqa: E731
+    for _ in range(4):
+        if state().get("turned"):
+            break
+        for said in (free, guarded):
+            if not state().get("turned"):
+                table.say(said)
+            if table.store.rules.pending_check(table.scene):
+                table.check(20)
+    table.say(choices[choice or next(iter(choices))])
+    assert state()["choice"] == (choice or next(iter(choices)))
+    return table
+
+
+def solve(table):
+    """Saltholm'un iki ipucunu bulur; düğüm açılır."""
+    table.say("Kara tahtaya bakıyorum.")
+    table.say("Terazinin kefesini inceliyorum.")
+    table.check(20)
+
+
+def settle_rival(table, said):
+    """Silahlı rakip kararın yolunu keser; masa onu sözle vazgeçirir."""
+    table.say(said)
+    table.say("Vazgeç, bunun için ölmeye gerek yok.")
+    table.check(20)
+
+
+@pytest.mark.parametrize("key", load_journey())
+def test_every_book_is_complete_and_public(key):
+    book = load_journey()[key]
+    roads = list(load_journey())
+    for opening, first in load_chapters().items():
+        before = load_journey()[roads[roads.index(key) - 1]] if key != roads[0] else first
+        way = trace(key, opening)
+        assert set(way) == {"iz", *(choice["id"] for choice in before["choices"])}
+        assert all(book["place"].split()[0] in text for name, text in way.items() if name != "iz")
+    for text in strings(book):
+        assert not eval_adapter.check_player_text(text), text
+    shown = [book[field] for field in ("arrival", "problem", "idle", "turn")]
+    shown += [c["text"] for c in book["clues"] + book["choices"]]
+    shown += [text for way in book["from"].values() for text in way.values()]
+    for text in shown:
+        assert not any(c.isdigit() for c in text) and not narration_oversteps(text), text
+    assert "{iz}" in json.dumps(book["clues"]) and "{adlar}" in book["turn"]
+    assert sum(clue["skill"] is None for clue in book["clues"]) == 1
+    fields = {"tier", "gender", "look", "goal", "past", "voice", "worry", "cover", "tell", "warm", "cold", "knows"}
+    assert all(fields <= person["card"].keys() for person in book["people"])
+    place = book["scene"]
+    assert f"scene-{place['art']}.jpg" in SCENE_ART_FILES
+    assert len(place["details"]) == 5 and set(place["after"]) == {choice["id"] for choice in book["choices"]}
+    assert {p["id"] for p in place["people"]} == {p["id"] for p in book["people"]}
+    for detail in place["details"]:
+        assert _match(detail["tell"], words(detail["know"])), detail["id"]
+        assert not _match(detail["tell"], words(" ".join((detail["hint"], place["sight"][0], book["arrival"])))), detail
+
+
+def test_nobody_on_the_road_shares_a_name_or_a_place():
+    people = [person["id"] for book in all_books().values() for person in book["people"]]
+    places = [book["scene"]["id"] for book in all_books().values() if "scene" in book]
+    assert len(people) == len(set(people)) and len(places) == len(set(places))
+    for key in load_chapters():
+        names = [words(name) for road in book_keys(key) for p in LOCALS[road] for name in (p.name, *p.aliases)]
+        assert len(names) == len(set(names))
+        assert book_keys(key) == (key, "saltholm", "hallwyn")
+        assert [next_book(key, now) for now in (None, "saltholm", "hallwyn")] == ["saltholm", "hallwyn", None]
+
+
+@pytest.mark.parametrize(("key", "choice"), WAYS)
+def test_every_road_leads_to_saltholm_and_carries_what_happened(tmp_path, key, choice):
+    table = close_first(tmp_path, key, choice)
+    assert trace("saltholm", key)[choice] in table.heard()[-1]
+    table.go("Saltholm'a doğru yola çıkıyoruz.")
+    assert BOOK["arrival"] in table.heard()[-1]
+    view = table.view()
+    assert (view["title"], view["place"]) == (BOOK["title"], BOOK["place"])
+    assert view["vision"]["art"] == "saltholm" and len(view["vision"]["people"]) == 2
+    turn = build_turn(table.store, table.scene, "onur", "Etrafıma bakıyorum.")
+    here = {entity.id for entity in turn.entities()}
+    assert {"worker_wenna", "worker_kelm"} <= here
+    assert not here & {person["id"] for person in load_chapters()[key]["people"]}
+    assert turn.stage.chapter["found"] == [] and turn.stage.chapter["ending"] is None
+    solve(table)
+    heard = " ".join(table.heard())
+    assert BOOK["from"][key]["iz"] in heard and "sizin adlarınız yazıyor" in heard and "{" not in heard
+
+
+@pytest.mark.parametrize("choice", CLOSING)
+def test_saltholm_closes_in_two_ways_and_opens_the_road_to_hallwyn(tmp_path, choice):
+    table = close_first(tmp_path)
+    table.go("Saltholm'a doğru yola çıkıyoruz.")
+    table.say(CLOSING[choice])
+    assert "choice" not in table.store.chapters.state(table.scene)  # düğüm çözülmeden karar verilmez
+    solve(table)
+    settle_rival(table, CLOSING[choice])
+    table.say(CLOSING[choice])
+    ending = next(item for item in BOOK["choices"] if item["id"] == choice)["text"]
+    assert table.heard()[-1] == ending + " " + trace("hallwyn", "karanlik-gecit")[choice]
+    table.go("Manastıra doğru yola çıkıyoruz.")
+    assert HALLWYN["arrival"] in table.heard()[-1]
+    assert table.view()["vision"]["art"] == "hallwyn"
+    assert [left["place"] for left in table.store.chapters.state(table.scene)["past"]][1:] == [BOOK["place"]]
+
+
+END = {"oldu": "Oldu yaz.", "olmadi": "Olmadı."}
+
+
+@pytest.mark.parametrize("choice", END)
+def test_hallwyn_closes_in_two_ways_and_the_written_road_ends(tmp_path, choice):
+    table = close_first(tmp_path)
+    table.go("Saltholm'a doğru yola çıkıyoruz.")
+    solve(table)
+    settle_rival(table, CLOSING["yak"])
+    table.say(CLOSING["yak"])
+    table.go("Manastıra doğru yola çıkıyoruz.")
+    table.say("Açık duran deftere bakıyorum.")
+    assert trace("hallwyn", "karanlik-gecit")["iz"] in " ".join(table.heard())
+    table.say("Kılavuz Perrin'e burada ne aradığını soruyorum.")
+    table.check(20)
+    assert table.heard()[-2].startswith(HALLWYN["turn"][:40])
+    assert table.heard()[-1] == HALLWYN["foe"]["enters"]
+    if choice in HALLWYN["foe"]["against"]:
+        settle_rival(table, END[choice])
+    table.say(END[choice])
+    ending = next(item for item in HALLWYN["choices"] if item["id"] == choice)["text"]
+    assert table.heard()[-1] == ending
+    # Yazılmış yol burada biter: gitmek isteyen masa bölümü silmez, aynı metni yeniden duymaz.
+    table.go("Yola çıkıyoruz.")
+    state = table.store.chapters.state(table.scene)
+    assert (state["book"], state["choice"], len(state["past"])) == ("hallwyn", choice, 2)
+
+
+def at_saltholm(path):
+    table = close_first(path)
+    table.go("Saltholm'a doğru yola çıkıyoruz.")
+    return table
+
+
+def test_the_armed_rival_comes_late_warns_once_and_then_fights(tmp_path):
+    foe = BOOK["foe"]
+    table = at_saltholm(tmp_path)
+    assert foe["id"] not in table.store.vision.present(table.scene, "onur")
+    solve(table)
+    assert table.heard()[-1] == foe["enters"] and foe["id"] in table.store.vision.present(table.scene, "onur")
+    turn = build_turn(table.store, table.scene, "onur", "Etrafıma bakıyorum.")
+    assert foe["wants"] in turn.stage.chapter["rival"]
+    table.say(CLOSING["yak"])
+    assert table.heard()[-1] == foe["bars"] and not table.view()["rules"]["combat"]
+    table.say(CLOSING["yak"])  # uyarıya rağmen
+    rules = table.view()["rules"]
+    assert rules["combat"] and rules["foe"] == foe["id"] and "choice" not in table.store.chapters.state(table.scene)
+    for _ in range(12):
+        if not (rules := table.view()["rules"])["combat"]:
+            break
+        seat, table.die, table.next = rules["turn"], 2, [20]
+        table.say("Varra'ya saldırıyorum!", seat)
+        table.post("/rules/strike", {}, seat).raise_for_status()
+    assert table.held()[foe["id"]]["down"]  # bayıltıldı
+    table.say(CLOSING["yak"])
+    assert table.heard()[-1].startswith(BOOK["choices"][0]["text"][:40])
+
+
+def test_two_refusals_end_the_talk_and_a_lost_fight_ends_the_quarrel(tmp_path):
+    foe = BOOK["foe"]
+    table = at_saltholm(tmp_path)
+    solve(table)
+    for _ in range(2):
+        table.say("Varra, vazgeç, buna gerek yok.")
+        table.check(1)
+    table.say("Varra, vazgeç, buna gerek yok.")
+    assert table.store.rules.pending_check(table.scene) is None
+    table.say(CLOSING["yak"])
+    table.say(CLOSING["yak"])
+    scope = json.dumps(table.scene)
+    with table.store._transaction(write=True) as db:  # masa yenildi, rakip ayakta
+        data = json.loads(db.execute("SELECT data FROM rules_encounters WHERE scope=?", (scope,)).fetchone()["data"])
+        db.execute("UPDATE rules_encounters SET data=? WHERE scope=?", (json.dumps(data | {"ended": True}), scope))
+    table.say(CLOSING["yak"])
+    assert foe["wins"] in table.heard() and foe["id"] not in table.store.vision.present(table.scene, "onur")
+    assert table.store.chapters.state(table.scene)["choice"] == "yak"
+
+
+@pytest.mark.parametrize("key", load_journey())
+def test_every_rival_record_is_whole(key):
+    book = load_journey()[key]
+    foe = book["foe"]
+    assert foe["id"] in {person["id"] for person in book["people"]}
+    assert foe["against"] and set(foe["against"]) <= {choice["id"] for choice in book["choices"]}
+    assert set(foe["lines"]) == {"stake", "weapon", "hurt", "missed", "bloodied", "strikes"}
+    for field in ("enters", "bars", "yields", "refuses", "wins", "lead"):
+        assert not any(c.isdigit() for c in foe[field]) and not narration_oversteps(foe[field]), field
+
+
+def test_the_story_so_far_tells_both_chapters(tmp_path):
+    table = close_first(tmp_path)
+    first = load_chapters()["karanlik-gecit"]
+    table.go("Saltholm'a doğru yola çıkıyoruz.")
+    told = json.dumps(facts(table.store, table.scene, "onur"), ensure_ascii=False)
+    assert first["choices"][0]["text"][:60] in told and BOOK["problem"] in told
+    chapter = table.store.chapters.stage(table.scene).chapter
+    note = chapter_note("karanlik-gecit", chapter)
+    assert first["choices"][0]["text"] in note and BOOK["turn"][:40] not in note
+
+
+def test_the_road_waits_until_the_place_is_settled(tmp_path):
+    table = Table(tmp_path)
+    table.finish_opening()
+    table.go(PLAYED["karanlik-gecit"][0])
+    table.go("Saltholm'a doğru yola çıkıyoruz.")
+    assert "book" not in table.store.chapters.state(table.scene)
+
+
+def test_days_on_the_road_heal_the_party_and_pass_the_time(tmp_path):
+    table = close_first(tmp_path)
+    with table.store._transaction(write=True) as db:
+        for row in db.execute("SELECT player, data FROM rules_characters").fetchall():
+            pc = json.loads(row["data"]) | {"hp": 1}
+            db.execute("UPDATE rules_characters SET data=? WHERE player=?", (json.dumps(pc), row["player"]))
+        before = table.store.world.minute(table.scene, db)
+    table.go("Saltholm'a doğru yola çıkıyoruz.")
+    with table.store._transaction() as db:
+        rows = [json.loads(row["data"]) for row in db.execute("SELECT data FROM rules_characters")]
+        assert table.store.world.minute(table.scene, db) - before == BOOK["travel"]
+    assert all(pc["hp"] == pc["max_hp"] for pc in rows)
+
+
+def test_the_last_paper_carries_the_names_the_players_gave(tmp_path):
+    table = close_first(tmp_path)
+    chapters, state = table.store.chapters, {"book": "saltholm"}
+    assert "Üstünde Asel ve Bora yazıyor." in chapters.book(table.scene, state | {"names": ["Asel", "Bora"]})["turn"]
+    assert "Üstünde Asel yazıyor." in chapters.book(table.scene, state | {"names": ["Asel"]})["turn"]
+
+
+def test_a_check_left_open_on_the_road_does_not_break(tmp_path):
+    table = close_first(tmp_path)
+    table.go("Saltholm'a doğru yola çıkıyoruz.")
+    assert "Üstünde" not in " ".join(table.heard()[-1:])
+    with table.store._transaction(write=True) as db:
+        table.store.chapters.learn(db, table.scene, "defter")
+    assert table.store.chapters.state(table.scene)["clues"] == []
+
+
+SPOKEN = {
+    "saltholm": {
+        "yak": (
+            "Hepsini ateşe veriyorum.",
+            "Yakalım şunları.",
+            "Sandığı alıp ateşe atıyorum.",
+            "Kâğıtları parçalıyorum.",
+        ),
+        "gotur": (
+            "Sandığa el koyuyoruz.",
+            "Kâğıtları yakmak yerine yanımıza alıyoruz.",
+            "Yakmayalım, hepsini götürelim.",
+            "Belgeleri çantama koyuyorum.",
+        ),
+        None: (
+            "Kâğıtlara yakından bakıyorum.",
+            "Sandığa yaklaşıyorum.",
+            "Onları yakalıyorum.",
+            "Kâğıtları alıp bakıyorum.",
+            "Kelm, bu kâğıtları neden saklıyorsun?",
+            "Sandığı almıyoruz.",
+            "Kâğıtları yaksak mı?",
+        ),
+    },
+    "hallwyn": {
+        "oldu": (
+            "Oldu yaz.",
+            "Osanna, oldu diye yaz.",
+            "Öldüğümüzü yazsın.",
+            "Bizi ölü göster.",
+            "Oldu.",
+            "Yaz oldu.",
+        ),
+        "olmadi": (
+            "Olmadı yaz.",
+            "Oldu değil, olmadı yaz.",
+            "Ölmedik diye yaz.",
+            "Yaşadığımızı yazsın.",
+            "Adımızı sil o defterden.",
+            "Olmadı.",
+        ),
+        None: (
+            "Ne oldu burada?",
+            "Oldu diyelim.",
+            "Oldu mu olmadı mı diye düşünüyorum.",
+            "Bana ne oldu bilmiyorum.",
+            "Oldu yazarsan ne olur?",
+            "Bir şey yazma.",
+            "Oldu yazma.",
+            "Defterde ne yazıyor?",
+            "Tamam, oldu, gidelim.",
+            "Kim öldü, söyle.",
+        ),
+    },
+}
+
+
+@pytest.mark.parametrize("book", SPOKEN)
+def test_only_a_clear_word_decides_and_looking_never_does(tmp_path, book):
+    table = close_first(tmp_path)
+    chapters = table.store.chapters
+    state = {
+        **chapters.state(table.scene),
+        "book": book,
+        "turned": True,
+        "clues": ["tahta", "terazi", "defter", "perrin"],
+    }
+    state.pop("choice")
+    for choice, said in SPOKEN[book].items():
+        for text in said:
+            kind = resolve(text, ()).kind
+            with table.store._transaction() as db:
+                found = chapters._reads(db, table.scene, words(text), text, kind, state)
+            assert (found[1].get("id") if found and found[0] == "choice" else None) == choice, text
+
+
+def test_pity_for_the_birds_does_not_open_their_cage():
+    stems = next(c for c in load_chapters()["yanan-rihtim"]["choices"] if c["id"] == "sal")["stems"]
+    assert not _match(stems, words("Kuşlara acıyorum."))
+    assert _match(stems, words("Kafesi açıyorum.")) and _match(stems, words("Kuşları salıyorum."))
+
+
+# ------------------------------------------------------------------ DM'e giden metin
+
+
+def test_the_backup_model_still_fits_when_the_road_is_long_and_the_characters_are_full(tmp_path):
+    """Saltholm'un en dolu anı: iki uzun hikâye, silahlı rakip, geride kalan yol. Groq sınırı aşılırsa yedek susar."""
+    table = Table(tmp_path)
+    long_words = "yorgun bir demirci " * 10
+    keys = ("look", "personality", "ideal", "flaw", "origin", "joy", "unfinished", "together", "hands_off")
+    for seat, name in (("onur", "Asel"), ("guest", "Bora")):
+        table.store.rules.create_character(table.scene, seat, form(name=name))
+        table.store.characters.save_backstory(
+            table.scene,
+            seat,
+            story="Kumaş pazarında uzun uzun oyalandım. " * 150,
+            hook=long_words,
+            traits=dict.fromkeys(keys, long_words),
+        )
+    close_first(tmp_path, table=table)
+    table.go("Saltholm'a doğru yola çıkıyoruz.")
+    solve(table)
+    table.say(CLOSING["yak"])
+    assert table.store.chapters.state(table.scene)["foe"] == "barred"
+
+    seen = []
+
+    def chat(payload):
+        seen.append(payload["messages"])
+        reply = {"narration": "Lamba titriyor.", "intent": "open", "target_id": None, "allow_attack": False}
+        return {"message": {"content": json.dumps(reply)}}
+
+    dm = make_dm("mock", chat)
+    lines = (
+        "Etrafıma bakıyorum, ne görüyorum?",
+        "Varra, bunu neden yapıyorsun?",
+        "Wenna, sana söz veriyorum, bunu düzelteceğim.",
+        "Wenna, burası neresi, yakında hangi şehir var?",
+        "Sessizce kapıya sızıyorum.",
+        "Masaya vurup bağırıyorum: yalan söylüyorsunuz!",
+        "Darius, sen burayı biliyor musun?",
+    )
+    for line in lines:
+        for check in ({}, {"resolved_check": {"label": "Stealth (Dexterity)", "success": False}}):
+            with suppress(InvalidDMResponse):  # sahte cevabın kendisi önemli değil, giden metin ölçülür
+                dm(replace(build_turn(table.store, table.scene, "onur", line), **check))
+    assert len(seen) >= 2 * len(lines)
+    for messages in seen:
+        sent = _groq_messages(messages)
+        assert sum(len(item["content"]) for item in sent) <= GROQ_PROMPT_CHARS
+        rules, context = sent[0]["content"], json.loads(sent[1]["content"])
+        assert "Varra Thane ne istiyor" in rules and BOOK["turn"].split("{adlar}")[0] in rules
+        assert "hands_off" in context["character_memory"]["current_character"]["traits"]
+        assert {"worker_varra", "worker_wenna"} <= {person["id"] for person in context["entities"]}
+
+
+def test_the_companion_leaves_the_first_errand_behind(tmp_path):
+    table = close_first(tmp_path)
+    card = lambda: build_turn(table.store, table.scene, "onur", "Darius, ne düşünüyorsun?").npc_context["profiles"]  # noqa: E731
+    darius = card()["companion_darius"]
+    assert "Yolcuyu çıkar" not in darius["goal"] and "misbelief" not in darius
+    assert "kapağın" not in " ".join(darius["knows"]) and darius["rhythm"] and darius["past"]
+    note = speaker_note("Darius", darius)
+    assert "yanlış:" not in note and "Selma" not in note
+    (tmp_path / "yeni").mkdir()
+    fresh = Table(tmp_path / "yeni")
+    first = build_turn(fresh.store, fresh.scene, "onur", "Darius, ne düşünüyorsun?").npc_context["profiles"]
+    assert "Yolcuyu çıkar" in first["companion_darius"]["goal"]

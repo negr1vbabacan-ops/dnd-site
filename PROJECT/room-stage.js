@@ -5,6 +5,7 @@
 (function () {
   const byId = id => document.getElementById(id);
   const PAST = 40;            // sütunda tutulan eski satır; tamamı "Masa akışı" panelinde
+  const OUTSIDE = { snow: "hrafnvik", blaze: "marhaal", ash: "hollowspire", forest: "lethariel", rain: "alley" };
   const QUIET_MS = 7000;      // bu kadar dokunulmazsa üst çubuk geri çekilir
 
   function element(tag, className, text) {
@@ -56,7 +57,7 @@
   function narrationLine(text, voices) {
     const item = element("li", "story-dm prose");
     for (const paragraph of window.roomProse.paragraphs(text)) {
-      const p = element("p", "prose-p");
+      const p = element("p", window.roomProse.kindOf(window.roomProse.segments(paragraph)) === "roll" ? "prose-p is-roll" : "prose-p");
       for (const part of window.roomProse.segments(paragraph)) {
         p.append(part.kind === "plain" ? part.text : element("span", "prose-" + part.kind, part.text));
       }
@@ -78,6 +79,7 @@
       return told;
     }
     const item = element("li", "story-player" + (entry.author === player ? " is-you" : ""));
+    item.dataset.seat = entry.author;
     item.append(element("strong", "", entry.author === player ? "Sen" : entry.speaker), " " + entry.text);
     return item;
   }
@@ -117,6 +119,8 @@
       potion: { art: "potion", text: rules.potions + " adet" },
       cure_wounds: { text: rules.slots + " spell slot" },
       breath_weapon: { text: (sheet?.breath || 0) + " kullanım" },
+      ...Object.fromEntries((rules.powers || []).filter(power => power.left !== null)
+        .map(power => [power.id, { text: power.left + " kullanım" }])),
     };
   }
 
@@ -126,6 +130,16 @@
     breath_weapon: "M3 12h7M9 8c4-3 8-3 12-2-2 1-3 2-3 3 2 0 3 1 3 3s-1 3-3 3c0 1 1 2 3 3-4 1-8 1-12-2",
     shove: "M4 12h11M11 7l5 5-5 5M20 5v14",
     dodge: "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z",
+    rage: "M13 2L6 13h5l-1 9 8-12h-5z",
+    reckless: "M5 19L17 7M14 5l5 5M5 14l5 5M19 19L9 9",
+    martial_arts: "M7 11V7a2 2 0 0 1 4 0V6a2 2 0 0 1 4 0v2a2 2 0 0 1 3 2v4a6 6 0 0 1-6 6h-1a5 5 0 0 1-5-5v-2a2 2 0 0 1 1-2",
+    flurry: "M4 8h9M4 12h13M4 16h9M15 5l5 7-5 7",
+    sacred_weapon: "M12 2v14M8 12h8M10 20h4M12 16v4M5 5l2 2M19 5l-2 2",
+    scorching_ray: "M3 6l18 3M3 12h18M3 18l18-3",
+    shatter: "M12 3l3 6 6 1-4 4 1 7-6-4-6 4 1-7-4-4 6-1zM12 8v5l3 3",
+    cure_wounds_2: "M12 20C5 15 3 11 5 7.5c1.6-2.6 5-2.300 7 .5 2-2.8 5.4-3.1 7-.5 2 3.5 0 7.5-7 12.5M12 9.5v5M9.5 12h5",
+    disengage: "M20 12H7M11 7l-5 5 5 5M20 5v14",
+    retreat: "M21 7H9a5 5 0 0 0 0 10h4M13 3L9 7l4 4",
     stand: "M12 20V5M6 11l6-6 6 6",
     move: "M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3",
     death_save: "M12 3a7 7 0 0 0-7 7c0 3 1 4 3 5v4h8v-4c2-1 3-2 3-5a7 7 0 0 0-7-7M9 11h.01M15 11h.01M12 14v1",
@@ -195,7 +209,7 @@
       stand: rules.prone && !down, death_save: down, potion: rules.potions > 0, cure_wounds: rules.slots > 0, end: true,
     };
     const usable = [...action.options].filter(item => !item.disabled && (possible[item.value] ?? !down));
-    const asks = value => value === "move" || ((value === "potion" || value === "cure_wounds") && seats.length > 0);
+    const asks = value => value === "move" || (["potion", "cure_wounds", "cure_wounds_2"].includes(value) && seats.length > 0);
     const list = byId("turn-actions");
     const details = moveDetails(rules);
     const signature = usable.map(item => item.value + (details[item.value]?.text || "")).join() + "/" + rules.round + "/" + seats.length;
@@ -239,7 +253,9 @@
     // Kısa sistem sözü ("Savaş sırası belirlendi.") büyük baş harfle açılmaz.
     narration.classList.toggle("is-brief", (lastDm?.text.length ?? 0) < 130);
     document.body.classList.toggle("in-combat", Boolean(scene.rules?.combat));
-    const place = scene.vision ? "kale-" + scene.vision.air : scene.id === "alley" ? byId("scene").dataset.art : "ember";
+    // Yolun dışında içerinin havası sürmez: gidilen yerin karı, külü ya da kıvılcımı görünür.
+    const outside = scene.vision?.framed && window.roomAmbienceMath?.placeOf(scene, "", false);
+    const place = outside ? OUTSIDE[outside] || "kale-dust" : scene.vision ? "kale-" + scene.vision.air : scene.id === "alley" ? byId("scene").dataset.art : "ember";
     (atmosphere ||= window.roomAtmosphere?.create(byId("atmosphere")))?.set(place);
 
     if (document.body.classList.contains("in-lobby")) return;

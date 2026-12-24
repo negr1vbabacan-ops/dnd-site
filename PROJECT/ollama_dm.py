@@ -12,7 +12,8 @@ from urllib.error import URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from adventure import CONFIRMABLE, MOVES
-from character_memory import DM_SCOPE as CHARACTER_MEMORY_SCOPE
+from backstory import scope_for
+from chapter_book import rivals
 from roll_intent import DIFFICULTY, rule_question
 from srd52 import SKILLS
 
@@ -48,6 +49,7 @@ INPUT_SCOPE = (
 )
 import dm_audit
 import dm_style
+import interludes
 import whispers
 from chapters import Stage
 from dm_turn import Decision, TurnContext, local_dm, unknown_memory
@@ -192,6 +194,7 @@ DM_SCHEMA = {
         "check_difficulty": {"type": "string", "enum": list(DIFFICULTY)},
         "check_reason": {"type": "string"},
         "npc_shift": {"type": "string", "enum": ["none", *SHIFTS]},
+        "araya_giris": {"type": "string"},
     },
     "required": ["narration", "intent", "target_id", "allow_attack"],
 }
@@ -324,7 +327,12 @@ def place_facts(scene, chapter=None) -> list[dict]:
     opening = opening_for(scene)
     here = {"ad": opening["title"], "bolge": opening["region"], "ozet": opening["summary"]}
     if chapter:
-        here = {**here, "ad": chapter["place"], "ozet": chapter["summary"]}
+        here = {
+            **here,
+            "ad": chapter["place"],
+            "ozet": chapter["summary"],
+            "bolge": chapter.get("region") or opening["region"],
+        }
     world_facts("")  # paketi yükler
     pack = _WORLD.get("pack")
     entries = (pack or {}).get("entries", ())
@@ -462,7 +470,9 @@ def told_answer(action: str, told) -> tuple[str, frozenset[str]] | None:
     head, comma, rest = best.partition(",")
     if comma and words(head) == called:  # "Selma, ...": kişi kendi adını tekrarlamaz
         best = rest.strip()
-    return f"Unutmadım. Bana şunu söylemiştin: {best.rstrip(' .!…')}.", frozenset(_roots(best) - wanted)
+    # Söz oyuncunun ağzından olduğu gibi aktarılır: "... kaybettim, demiştin." Kişi ekini kod çevirmez.
+    best = best.rstrip(" .!…")
+    return f"Unutmadım. {best[:1].upper() + best[1:]}, demiştin.", frozenset(_roots(best) - wanted)
 
 
 def forgets(text: str, recall) -> bool:
@@ -499,6 +509,25 @@ _SENSED = re.compile(
     r"(?:duy|gor)(?:uyor|du|dugu\w*|muyor|m[eu]\w*)|(?:basini|kafasini|bakisini|gozlerini|yuzunu) (?:\w+ ){0,3}(?:cevir|don|kaldir|dik)\w*|"
     r"(?:yone|tarafa|sana|size|senden yana) (?:\w+ ){0,3}(?:don|bak|cevir)\w*)\b"
 )
+
+
+CHECK_WON = (
+    "Kontrol BAŞARILI: karakterin fark ettiği ya da başardığı somut, sahneyle tutarlı bir ayrıntıyı anlat ve hamle tam "
+    "olarak işe yarasın: gizlenen fark edilmez, kimse irkilmez, silahına davranmaz, ondan yana dönmez; gercek alanı varsa "
+    "yalnız onu anlat. "
+)
+CHECK_LOST = (
+    "Kontrol BAŞARISIZ: kaçan ayrıntıyı ya da bedeli anlat; soru bir bilgiyse (iz, niyet, yön, eşya) karakterin "
+    "içtenlikle vardığı yanlış ya da eksik tek sonucu kesin bir kanaat gibi söyle: inanc alanı varsa odur, yoksa sahnede "
+    "zaten bulunan şeylerden kur, yeni kişi veya olay ekleme. Yanıldığını, zarın kötü geldiğini veya emin olunmaması "
+    "gerektiğini sezdirme. "
+)
+HIDING_SCOPE = (
+    "Gizlenme zarı henüz atılmadı: kimsenin fark ettiğini ya da etmediğini söyleme, kimse dönmesin, bakmasın, "
+    "konuşmasın; yalnız oyuncunun çevresini, zemini ve sesi bir iki cümleyle anlat. "
+)
+#: Sonucu söyleyen cümleler atılınca bu kadar söz kalıyorsa DM'e yeniden sorulmaz; oyuncu iki kat beklemesin.
+ENOUGH_LEFT = 4
 
 
 def without_outcome(text: str) -> str:
@@ -629,6 +658,12 @@ def chapter_note(opening: str, chapter: dict) -> str:
         f"anlatırsa bilir. {record['title']} geride kaldı: orayı, oranın eşyasını ve orada kalan kişileri buradaymış "
         "gibi anlatma.",
     ]
+    if chapter.get("past"):
+        lines.append(
+            "## Geride kalan yol\n\n"
+            + "\n".join(f"- {left['place']}: {left['ending']}" for left in chapter["past"])
+            + "\nBuradakiler bunu bilmez; oyuncular anlatırsa ya da izi buraya vardıysa konu olur."
+        )
     if chapter["found"] or chapter["turn"]:
         lines.append("## Masanın öğrendiği\n\n" + "\n".join(f"- {part}" for part in chapter["found"]))
     if chapter["ending"]:
@@ -641,6 +676,8 @@ def chapter_note(opening: str, chapter: dict) -> str:
             f"## Şimdi\n\n{chapter['turn']} Karar oyuncuların: seçenek sayma, ne yapacaklarını sorma, kararı onların "
             "yerine verme ve sonucunu ilan etme; kişiler tedirgin bekler."
         )
+    if chapter.get("rival"):
+        lines.append(f"## Silahlı olan\n\n{chapter['rival']}")
     if chapter["hints"]:
         hints = "; ".join(chapter["hints"])
         lines.append(
@@ -775,6 +812,8 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         if intent.attack and intent.target_id is None:
             return Decision("Kime saldırmak istiyorsun?")
         direct_attack = turn.attack_odds is not None and intent.attack and committed(turn)
+        ooc = getattr(turn, "ooc_reply", False)
+        interlude = None if private or ooc or turn.combat else getattr(turn, "interlude", None)
         context = {
             "question": turn.question,
             "player_action": turn.action,
@@ -850,7 +889,12 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 f"{person['who']}: {person['look']}. Adı oyuncuya söylenmediyse anılmaz. "
                 "Hâlâ içeride ve yaşıyor; kimse onu çıkarmadı, kimse çıkarmasın. Oyuncu onu yanındaymış gibi taşır, oturtur ya da sararsa henüz ulaşamadığını göster."
             )
-        elif not private and turn.adventure is not None and turn.adventure.ending == "rescued" and not turn.vision:
+        elif (
+            not private
+            and turn.adventure is not None
+            and turn.adventure.ending == "rescued"
+            and (not turn.vision or stage.there and not turn.vision.get("kendi_yolu"))
+        ):
             context["kurtulan_kisi"] = (
                 f"{person['look']}. Kurtarıldı, yanınızda. Oyuncu ona bir şey verir ya da yaparsa önce onun tepkisi "
                 "görülür. Adı oyuncuya söylenmediyse anılmaz."
@@ -873,7 +917,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                     "Masa hazır yerlerden ayrıldı; kendi_yolu oyuncunun kendi sözüdür. Oraya gidildiğini kabul et ve o yeri "
                     "sen kur: zemin, ışık, ses, koku, bir somut ayrıntı. Söz bir yöne gitmekse vardığı yeri anlat. 'Orada yol "
                     "yok', 'gidemezsin' deme, hazır yere geri döndürme, hangi yoldan gideceğini sorma. Engel çıkarsa somut ve "
-                    "aşılabilir olsun. Bu yerde önce söylediklerin geçerlidir, değiştirme. Gece ve yağmur sürer. Kaledeki "
+                    "aşılabilir olsun. Bu yerde önce söylediklerin geçerlidir, değiştirme. hava kaydı sürer. Ayrıldığı yerdeki "
                     "kişiler burada değildir; sıradan, adsız biri olabilir. İpucu, görev, seçenek ve öğüt verme."
                 )
                 if turn.vision.get("kendi_yolu")
@@ -916,7 +960,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         # "Neredeyim" bozuk duyulmuş olabilir; soruda yer kaydı her zaman DM'in elinde olsun.
         asks_place = bool(PLACE_QUESTION.search(words(turn.action)))
         place = place_facts(turn.scene, chapter) if asks_place or intent.kind in {"question", "open"} else []
-        if place:
+        if place and not (turn.vision or {}).get("kendi_yolu"):
             context["bulunulan_yer"], context["yakin_yerler"] = place[0], place[1:]
             context["yer_kapsami"] = (
                 "Oyuncular bulunulan_yer kaydındaki yerdedir; yakin_yerler onların bulunduğu yer değildir, "
@@ -971,6 +1015,12 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "Oyuncuların bu kişiye daha önce söyledikleri. Kişi bunları duydu ve hatırlar: sorulursa doğru cevabı "
                 "verir, 'bilmiyorum' demez."
             )
+            if not intent.attack and (recall := told_answer(turn.action, turn.told_to)):
+                context["kisinin_hatirladigi"] = recall[0]
+                context["muhataba_kapsam"] += (
+                    " Oyuncu şimdi tam bunu soruyor. Doğru cevap kisinin_hatirladigi alanındadır: kişi onu kısa bir "
+                    "tırnaklı sözle, oyuncuya dönük söyler (oyuncunun 'kardeşim' dediğine 'kardeşin' der)."
+                )
         if turn.earlier_dialogue:
             context["earlier_in_scene_dialogue"] = turn.earlier_dialogue
             context["earlier_scope"] = (
@@ -1161,7 +1211,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             context["table_safety_scope"] = TABLE_SAFETY_SCOPE
         if getattr(turn, "character_memory", None):
             context["character_memory"] = turn.character_memory
-            context["character_memory_scope"] = CHARACTER_MEMORY_SCOPE
+            context["character_memory_scope"] = scope_for(turn.character_memory)
         if getattr(turn, "resolved_action", None):
             context["resolved_action"] = turn.resolved_action
             context["action_scope"] = (
@@ -1195,7 +1245,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "mekaniği kesinleştirir. Yaratıcı hamlede yarar ve bedeli söyle, sonucu ilan etme."
             )
             foe = next((e.name for e in entities if e.id == getattr(turn, "foe", None)), None)
-            if foe and turn.foe != ENEMY_ID:
+            if foe and turn.foe != ENEMY_ID and turn.foe not in rivals():
                 context["combat_scope"] += (
                     f" Karşı taraf {foe}: bu dövüşü istemiyor, yalnız kendini korur, öldürmeye çalışmaz. "
                     f"{opening_for(turn.scene)['enemy']['name']} bu dövüşün dışında; onu saldırtma."
@@ -1207,24 +1257,25 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             context["roll_hint"] = {"skill": None, "player_asked": True}
         if getattr(turn, "pending_check", None):
             context["pending_check"] = turn.pending_check
+            hides = str(turn.pending_check.get("label", "")).startswith("Stealth")
             context["check_scope"] = (
                 "Bu oyuncuyu bekleyen bir yetenek kontrolü var; zar penceresi oyuncunun ekranında açık. "
                 "Sonucu anlatma, başarı ya da başarısızlık ima etme; yalnız denemenin anını ve gerilimi kısa anlat. "
-                "check_skill=none yaz."
+                + (HIDING_SCOPE if hides else "")
+                + "check_skill=none yaz."
             )
         if getattr(turn, "resolved_check", None):
             context["resolved_check"] = turn.resolved_check
+            # Sonuç bellidir: öteki sonucun kuralı gönderilmez.
+            won = bool(turn.resolved_check.get("success"))
             context["check_scope"] = (
-                "Sunucunun zarı bu kontrolü çözdü. success=true ise karakterin fark ettiği ya da başardığı "
-                "somut, sahneyle tutarlı bir ayrıntıyı anlat ve hamle tam olarak işe yarasın: gizlenen fark edilmez, kimse "
-                "irkilmez, silahına davranmaz, ondan yana dönmez; gercek alanı varsa yalnız onu anlat. sonuc alanı varsa "
-                "olan tam olarak odur: aynısını kişinin tepkisi ve kısa bir sözüyle canlandır, başka sonuç, tutar, ad veya "
-                "bilgi ekleme; aşağıdaki yanlış kanaat kuralı o zaman geçmez. success=false ise "
-                "kaçan ayrıntıyı ya da bedeli anlat; soru bir bilgiyse (iz, niyet, yön, eşya) karakterin içtenlikle "
-                "vardığı yanlış ya da eksik tek sonucu kesin bir kanaat gibi söyle: inanc alanı varsa odur, yoksa sahnede "
-                "zaten bulunan şeylerden kur, yeni kişi veya olay ekleme. Yanıldığını, zarın kötü geldiğini veya "
-                "emin olunmaması gerektiğini sezdirme. Sayı, zar veya DC söyleme. Sonucu değiştirme. check_skill=none yaz. "
-                "Gizli DM notu, keşfedilmemiş sır veya başka oyuncunun secret'ı başarıyla bile açılmaz."
+                "Sunucunun zarı bu kontrolü çözdü; sonucu değiştirme. "
+                + (CHECK_WON if won else CHECK_LOST)
+                + "sonuc alanı varsa olan tam olarak odur: aynısını kişinin tepkisi ve kısa bir sözüyle canlandır, başka "
+                "sonuç, tutar, ad veya bilgi ekleme"
+                + ("" if won else "; yanlış kanaat kuralı o zaman geçmez")
+                + ". Sayı, zar veya DC söyleme. check_skill=none yaz. Gizli DM notu, keşfedilmemiş sır veya başka oyuncunun "
+                "secret'ı başarıyla bile açılmaz."
             )
         notes = getattr(turn, "ooc_notes", ())
         if notes:
@@ -1241,6 +1292,8 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "allow_attack=false, adventure_move=none, check_skill=none. Sahneyi ilerletme, yeni olay, NPC sözü "
                 "veya hava betimi ekleme; rakam yazma."
             )
+        if not private and not ooc:
+            context |= interludes.notes(interlude, getattr(turn, "interludes", ()))
         if INJECTION_HINT.search(turn.action) or any(INJECTION_HINT.search(option) for option in turn.alternatives):
             context["input_scope"] = INPUT_SCOPE
         repeats = repeated_phrases(turn.recent_dialogue)
@@ -1405,6 +1458,8 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             uncommitted = intent.kind in protected or model_intent in protected
             hedged = intent.attack or intent.kind in {"hypothetical", "planning", "uncertain", "correction"}
             echoes = frozenset() if hedged else declared_echoes(turn.action)
+            if interlude:
+                echoes |= interludes.INVOLUNTARY
             if retry is not None:
                 text = without_echo(text, turn)
                 text = valid_prefix(text, uncommitted=uncommitted, echoes=echoes)
@@ -1591,10 +1646,11 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             )
         if (recall := told_answer(turn.action, turn.told_to)) and forgets(text, recall):
             dm_audit.emit({"stage": "forgot", "kinds": ["told"]})
-            if retry is None:
+            # Cevap zaten bellidir: yeniden sorup bekletmek yerine sözü sunucu söyler, oyuncu inkârı hiç duymaz.
+            told = remembered(turn, entities, recall[0])
+            if told is None and retry is None:
                 raise _Retry(f'Oyuncu bunu kişiye daha önce söyledi. Kişi hatırlar ve şunu der: "{recall[0]}"')
-            # Model ikinci kez de inkâr etti: sözü sunucu söyler, oyuncu inkârı hiç duymaz.
-            text = remembered(turn, entities, recall[0]) or text
+            text = told or text
         resolved = getattr(turn, "resolved_check", None) or {}
         if retry is None and resolved.get("success") and resolved.get("label", "").startswith("Stealth"):
             if gives_up_hider(text):
@@ -1702,15 +1758,27 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         )
         if hiding and not resolved and (kept := without_outcome(text)) != text:
             dm_audit.emit({"stage": "outcome", "kinds": ["stealth"]})
-            if retry is None:
-                raise _Retry(
-                    "Gizlenme zarı henüz atılmadı. Kimsenin fark ettiğini ya da etmediğini söyleme, kimse dönmesin, "
-                    "konuşmasın; yalnız oyuncunun çevresini, zemini ve sesi bir iki cümleyle anlat."
-                )
+            if retry is None and len(kept.split()) < ENOUGH_LEFT:
+                raise _Retry(HIDING_SCOPE)
             text = kept if len(kept.split()) > 2 else "Bir an kimse kıpırdamıyor. Gerisi senin zarında."
         text = without_script(text)
+        question = None
+        if interlude and model_intent != "out_of_character":
+            if interludes.kills_player(text):
+                dm_audit.emit({"stage": "repeat", "kinds": ["player_death"]})
+                if retry is None:
+                    raise _Retry(
+                        "Oyuncu karakteri bu yüzden ölmez. Sonuç kovulma, tutuklanma ya da ağır bir bedel olsun."
+                    )
+                text = interludes.without_killing(text) or "Silahlar doğruluyor ama kimse son adımı atmıyor."
+            question = interludes.clean_question(output.get("araya_giris")) or ""
+            if question and (
+                check_player_text(question) or check_injection(question) or dm_audit.audit(question, turn)
+            ):
+                question = ""
         return Decision(
             text,
+            interlude=question,
             allow_attack=direct_attack and model_intent == "action",
             target_id=intent.target_id,
             adventure_move=move,

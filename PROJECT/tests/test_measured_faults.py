@@ -21,9 +21,11 @@ def test_kisi_kendisine_soyleneni_hatirlar():
     talk += [("onur", f"Taşlara bakıyorum {n}.") for n in range(40)]
     assert told_to(talk, "guard_selma", ENTITIES, "kardeşimin adı neydi") == TOLD
     ask = "Selma, kardeşimin adı neydi, hatırlıyor musun?"
-    good = 'Selma başını eğiyor. "Ilgın demiştin."'
-    decision, seen = play(ask, 'Selma omuz silkiyor. "Bilmiyorum."', good, told_to=TOLD, **SELMA)
+    good = 'Selma başını eğiyor. "Kardeşin Ilgın\'dı."'
+    decision, seen = play(ask, good, told_to=TOLD, **SELMA)
     assert decision.narration == good and seen[0]["muhataba_soylenenler"] == list(TOLD)
+    assert seen[0]["kisinin_hatirladigi"] == "Ilgın demiştin."  # doğru cevap ilk istekte
+    assert "kisinin_hatirladigi" not in play("Selma, kapağı kim açtı?", good, told_to=TOLD, **SELMA)[1][0]
 
 
 def test_adsiz_devam_sozu_de_ayni_kisiye_soylenmistir():
@@ -112,9 +114,9 @@ DENIALS = ('Selma sana bakıyor. "Adını bilmem, kapağı tut."', 'Selma dönü
 
 
 @pytest.mark.parametrize("denial", DENIALS)
-def test_model_iki_kez_inkar_ederse_oyuncu_inkari_duymaz(denial):
-    decision, seen = play(ASKED, denial, denial, told_to=TOLD, **SELMA)
-    assert decision.narration == 'Selma başını sallıyor. "Ilgın demiştin."' and len(seen) == 2
+def test_model_inkar_ederse_oyuncu_ne_inkari_duyar_ne_bekler(denial):
+    decision, seen = play(ASKED, denial, told_to=TOLD, **SELMA)
+    assert decision.narration == 'Selma başını sallıyor. "Ilgın demiştin."' and len(seen) == 1
 
 
 def test_gecersiz_cevaplardan_sonra_da_kisi_hatirlar():
@@ -187,9 +189,10 @@ def test_ayni_cevapta_iki_fiyat_olmaz():
 def test_baska_turlu_sorulan_eski_soz_de_hatirlanir(ask):
     dodge = 'Selma halkayı yokluyor. "Ölülerin hesabını tutmuyorum, halka sağlam, sen suya bak."'
     good = 'Selma başını eğiyor. "Kardeşini, Ilgın\'ı."'
-    assert play(ask, dodge, good, told_to=TOLD, **SELMA)[0].narration == good
-    decision, seen = play(ask, dodge, dodge, told_to=TOLD, **SELMA)
-    assert "kardeşimin adı Ilgın" in decision.narration and "Ölülerin" not in decision.narration and len(seen) == 2
+    assert play(ask, good, told_to=TOLD, **SELMA)[0].narration == good
+    decision, seen = play(ask, dodge, told_to=TOLD, **SELMA)
+    assert '"Unutmadım. Kardeşimin adı Ilgın, onu bu yolda kaybettim, demiştin."' in decision.narration
+    assert "Ölülerin" not in decision.narration and len(seen) == 1
 
 
 @pytest.mark.parametrize(
@@ -210,9 +213,11 @@ def test_gizlenme_zarindan_once_sonuc_soylenmez():
         '"Geçidin bedeli ödenmeden adım atmak usulden değildir," diyor.'
     )
     good = "Islak dallar koluna sürtünüyor, çamur ayağının altında çöküyor."
-    assert play(HIDE, bad, good, intent="action", pending_check=WAITS)[0].narration == good
-    decision, seen = play(HIDE, bad, bad, intent="action", pending_check=WAITS)
-    assert decision.narration == "Islak dallar koluna sürtünüyor." and len(seen) == 2
+    decision, seen = play(HIDE, good, intent="action", pending_check=WAITS)
+    assert decision.narration == good and "kimse dönmesin" in seen[0]["check_scope"]
+    # Geriye anlamlı bir cümle kalıyorsa oyuncu ikinci çağrıyı beklemez.
+    decision, seen = play(HIDE, bad, intent="action", pending_check=WAITS)
+    assert decision.narration == "Islak dallar koluna sürtünüyor." and len(seen) == 1
     unaware = "Haydut senin varlığından haberi yok, taş sayıyor."
     assert "haber" not in play(HIDE, unaware, unaware, intent="action", pending_check=WAITS)[0].narration
 

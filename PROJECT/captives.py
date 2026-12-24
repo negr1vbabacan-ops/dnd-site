@@ -10,7 +10,7 @@
 import json
 import re
 
-from chapter_book import book_for
+from chapter_book import book_for, rivals
 from combat_intent import NOT_NOW, QUOTED, wants_blood
 from memory_store import EntityRef
 from player_intent import DEFAULT_TARGET, NPC_TARGETS, entity_mentions, resolve
@@ -174,7 +174,9 @@ class Captives:
         return "intimidation" if threat else "persuasion", frame
 
     def lead(self, scene, npc) -> str | None:
-        """Kişinin bildiği. Yalnız açılışın silahlı rakibi bir iz verir."""
+        """Kişinin bildiği. Yalnız silahlı rakipler bir iz verir."""
+        if npc in rivals():
+            return rivals()[npc]["lead"]
         book = book_for(scene)
         return book["captive"]["lead"] if book and npc == DEFAULT_TARGET else None
 
@@ -217,6 +219,8 @@ class Captives:
                 known_by=(npc,),
                 database=db,
             )
+            if npc in rivals():
+                return {"gercek": f"{name} sonunda çözülüyor. {lead}"}
             self.store.chapters.learn(db, scene, book_for(scene)["captive"]["gives"])
             return {
                 "gercek": f"{name} sonunda çözülüyor. {lead}",

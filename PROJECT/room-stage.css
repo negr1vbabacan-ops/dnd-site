@@ -30,6 +30,11 @@ body.past-hero .scene-canvas { display: none; }
 .prose .prose-p[data-speaker]::before { content: attr(data-speaker); display: block; margin: 0 0 3px; vertical-align: 0;
   font: 600 14px/1.3 var(--font-label); letter-spacing: .06em; color: var(--primary); }
 .prose .prose-p[data-speaker]:first-child::first-letter { float: none; margin: 0; font-size: inherit; line-height: inherit; font-weight: inherit; color: inherit; }
+/* DM araya girip zar attı: anlatımdan ayrı, tek satırlık altın bant. */
+.prose .prose-p.is-roll { margin: 0 0 .7em; padding: 8px 14px 8px 40px; position: relative; text-indent: 0; border-left: 2px solid var(--primary);
+  background: linear-gradient(90deg, rgba(217, 170, 91, .16), transparent 90%); font: italic 500 .92em/1.45 var(--font-display); color: var(--primary); }
+.prose .prose-p.is-roll::before { content: "⬢"; position: absolute; left: 13px; top: 6px; font-style: normal; }
+.prose .prose-p.is-roll:first-child::first-letter { all: unset; }
 .prose .prose-p.has-face { display: flow-root; min-height: 92px; padding-left: 90px; position: relative; }
 .voice-face { position: absolute; left: 0; top: 2px; width: 72px; height: 88px; object-fit: cover; border: 1px solid var(--primary-container); outline: 1px solid rgba(217, 170, 91, .22); outline-offset: 2px; }
 
@@ -42,6 +47,8 @@ body.in-combat #table::after { content: ""; position: fixed; inset: 0; z-index: 
 /* Savaşta sol taraf rakibindir: sahnenin adı çekilir, rakibin adı, hâli ve resmi kalır. */
 body.in-combat .party-member.active-turn { transform: none; }
 body.in-combat #scene > :is(.scene-label, #scene-title, .scene-land) { display: none; }
+/* Dövüşte resmin altını rakibin adı ve canı tutar; yer yazıları onunla çakışmasın. */
+body.in-combat .vision-marks { display: none; }
 .turn-order { display: flex; gap: 14px; list-style: none; margin: 0; padding: 0; }
 .turn-order[hidden] { display: none; }
 .turn-order li { position: relative; display: grid; justify-items: center; align-content: start; gap: 7px; width: 62px; padding: 0; }
@@ -477,6 +484,20 @@ body:has(#lobby-panel:not([hidden])) .scene-canvas::after {
 @media (max-width: 59.99rem) { .lobby-seat { padding: 18px 16px; } }
 @media (max-width: 59.99rem) { #scene .scene-label { display: none; } }
 @media (max-width: 59.99rem) { body:not(.in-combat) #table.is-scrolled:has(#lobby-panel[hidden]) .hud-top { background: linear-gradient(180deg, #0D0B0A 86%, transparent); } }
+
+/* Portre canı anlatır: renk çekilir, 0 canda kuru kafa belirir, ölünün yüzü kararır. */
+.party-member[data-life="hurt"] .avatar { filter: grayscale(.45); }
+.party-member:is([data-life="grave"], [data-life="down"], [data-life="dead"]) .avatar { filter: grayscale(1) contrast(1.08); }
+.party-member:is([data-life="down"], [data-life="dead"]) .avatar::before {
+  content: ""; position: absolute; inset: 0; background: rgba(6, 5, 6, .42) center / 46% no-repeat url("/skull.svg");
+}
+.party-member[data-life="dead"] .avatar::before { background-color: rgba(6, 5, 6, .86); }
+.party-member[data-life="dead"] strong { opacity: .6; }
+.fallen { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 10px; padding: 14px 16px; border: 1px solid var(--line-strong); background: #0D0B0A; }
+.fallen[hidden] { display: none; }
+.risen { border-color: var(--primary); }
+.risen strong { color: var(--primary); }
+.fallen p { flex: 1 1 260px; margin: 0; font: 400 17px/1.5 var(--font-body); color: var(--on-surface); }
 
 /* Dağılmış masa: başka yerdeki arkadaşın portresi geri çekilir, yalnız senin gördüğün söz işaretlenir. */
 .party-member.apart .avatar { filter: grayscale(.85) brightness(.62); }

@@ -17,8 +17,8 @@
   const dialog = el("dialog", undefined, { id: "data-dialog" });
   dialog.setAttribute("aria-labelledby", "data-title");
   const title = el("h3", "Verilerim", { id: "data-title" });
-  const intro = el("p", "Karakterini, hook ve background kayıtlarını, bond'larını, mesajlarını ve anket " +
-    "yanıtlarını indirebilir ya da silebilirsin. DM'e özel notlar ve başkalarının sırları hiçbir dosyada olmaz.");
+  const intro = el("p", "Karakterini, hook ve background kayıtlarını, bond'larını, mesajlarını, anket " +
+    "yanıtlarını ve oturum kaydındaki sözlerini indirebilir ya da silebilirsin. DM'e özel notlar ve başkalarının sırları hiçbir dosyada olmaz.");
   const links = el("p", undefined, { className: "data-links" });
   const status = el("p", "", { id: "data-status" });
   status.setAttribute("role", "status");
@@ -69,7 +69,7 @@
       links.append(a);
     }
     sections.replaceChildren(danger("Verimi kalıcı olarak sil", info.seat_phrase, "/api/me/delete",
-      "Karakterin, hook/secret/bond kayıtların, mesajların ve anket yanıtların silinir. Bu geri alınamaz; " +
+      "Karakterin, hook/secret/bond kayıtların, mesajların, anket yanıtların ve oturum kaydındaki sözlerin silinir. Bu geri alınamaz; " +
       "silmeden önce sunucuda yedek alınır. Savaş sürerken silinemez."));
     if (info.owner) {
       const a = el("a", "Kampanyayı indir (JSON)", { href: "/api/campaign/export", download: "" });

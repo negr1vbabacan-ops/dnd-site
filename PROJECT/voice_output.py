@@ -114,7 +114,8 @@ SPEECH_TAG = re.compile(
 )
 # Kayıtlı olmayan bir konuşmacı: sözü, önceki cümledeki tanıdık kişiye yazılmaz.
 STRANGER = re.compile(
-    r"\b(?:yolcu|cocuk|kadin|adam|biri|birisi|ses|sesi|sesin|sesler|kalabalik|hanci|koylu|bekci|asker|yabanci)\w*\b"
+    # "Birinin sepeti" ve cümle başındaki "Sesi titriyor" yeni birini anlatmaz.
+    r"\b(?:yolcu|cocuk|kadin|adam|biri(?!nin\b)|(?!^)sesi|ses(?!i)|kalabalik|hanci|koylu|bekci|asker|yabanci)\w*\b"
 )
 EMOTIONS = (
     (re.compile(r"\b(?:fisildadi|fisildayarak|usulca)\b"), "whispering", -9, -3),

@@ -129,14 +129,16 @@ def speaker_note(name, card, *, with_habit=True, mood=None, heard=(), asked=True
     candor = candor_note(card, (mood or {}).get("change"), heard, asked)
     if said:
         candor += f"Şunları zaten söyledi, yinelemez ve yeni bir şey söyler: {' / '.join(said)} "
+    wrong = card.get("misbelief")
+    wrong = f"Konu buna değerse kendi kesin inancı olarak söylediği yanlış: {wrong} " if wrong else ""
     return (
         f"Bu cevapta {name} konuşuyor; tırnak içinde en az bir kısa sözü olsun, yalnız jest yetmez. Ritim: {card['rhythm']} {habit} "
         f"{bearing}{candor}"
         f"{_worn_topics(said)}Bilgi sınırı: {'; '.join(card['knows'])}. Oyuncuların bu masada ona söylediklerini ve "
         f"yanında olanları da bilir, sorulursa söyler. Bunların dışında bilmediği konu sorulursa açıklama yapmaz, bilmediğini kendi "
         f"üslubuyla söyler; sebep, mekanizma veya çözüm uydurmaz. Bildiği bir şey soruluyorsa geçiştirmez, somut bir "
-        f"ayrıntıyla cevap verir; istemiyorsa neden istemediğini belli eder. Konu buna değerse kendi kesin inancı olarak "
-        f"söylediği yanlış: {card['misbelief']} Bu notun cümlelerini aynen kullanma."
+        f"ayrıntıyla cevap verir; istemiyorsa neden istemediğini belli eder. {wrong}Bu notun "
+        f"cümlelerini aynen kullanma."
     )
 
 
@@ -230,6 +232,15 @@ def scene_cast(people, focus=(), promoted=()):
     extras = [person.name for person in people if is_extra(person.card or person.id, promoted)]
     cards = active_profiles(tuple(ids), promoted)
     return {ids[card]: profile for card, profile in cards.items()}, extras
+
+
+def on_the_road(card):
+    """Yol arkadaşının açılıştan sonraki kartı: oradaki işi bitti, geldiği yeri ve kişilerini bilmez."""
+    left = {key: value for key, value in card.items() if key != "misbelief"}
+    return left | {
+        "goal": "Açılıştaki işi bitti, masayla yola çıktı: buradan herkesle birlikte sağ çıkmak ister.",
+        "knows": [*card["knows"][:1], "yolda masayla yaşadıkları", "burayı ve buradaki kişileri ilk kez görüyor"],
+    }
 
 
 def detect_shift(action, intent):

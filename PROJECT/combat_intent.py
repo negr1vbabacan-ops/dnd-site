@@ -110,6 +110,30 @@ GUARD = re.compile(
     r"\b(?:savunuyo(?:rum|m)|(?:savunmaya|gard|siper) (?:geciyo|aliyo)(?:rum|m)|savunmada (?:kaliyo|bekliyo)(?:rum|m)|"
     r"kendimi (?:savunuyo|koruyo)(?:rum|m))\b"
 )
+#: Class gücünün adı söylenir ya da Türkçesiyle anlatılır. Hakkı ve class'ı motor denetler.
+POWER_SAID = {
+    "rage": re.compile(
+        rf"\b(?:rage|reyc)\w*|\b(?:ofkelen|cilgina don){_NOW}\b|\b(?:ofkem|gazab)\w* (?:\w+ )?(?:birak|sal){_NOW}\b"
+    ),
+    "reckless": re.compile(r"\breckless\w*|\b(?:pervasizca|gozumu karartip|gozum kararmis) \w+"),
+    "flurry": re.compile(rf"\bflurry\w*|\byumruk yagdir{_NOW}\b"),
+    "martial_arts": re.compile(r"\bmartial arts?\b|\b(?:bir|ikinci) yumruk daha\b"),
+    "sacred_weapon": re.compile(rf"\bsacred weapon\w*|\bsilahimi kutsa{_NOW}\b|\bsilahimi kutsuyo(?:rum|m)\b"),
+    "scorching_ray": re.compile(r"\b(?:scorching ray|ates isin)\w*"),
+    "shatter": re.compile(r"\bshatter\w*"),
+}
+
+
+def power_said(phrase: str) -> str | None:
+    return next((power for power, said in POWER_SAID.items() if said.search(phrase)), None)
+
+
+#: Dövüşten çıkmak. Bir adım geri atmak ya da yana kaçılmak çekilmek değildir.
+RETREAT = re.compile(
+    rf"\b(?:geri(?:ye)? cekil{_NOW}|(?:savastan|dovusten|kavgadan) (?:\w+ )?(?:cekil|cik|kac|ayril){_NOW}|"
+    rf"(?:arkami|sirtimi) donup (?:\w+ )?(?:kac|kos|git|gid){_NOW}|kac{_NOW}|(?:kosarak )?uzaklas{_NOW}|"
+    rf"(?:kosarak|kosa kosa) (?:\w+ )?(?:cik|git|gid|kac){_NOW})\b"
+)
 PASS = re.compile(
     r"\b(?:sirami (?:bitiriyo|geciyo|saliyo|veriyo)(?:rum|m)|pas geciyo(?:rum|m)|"
     r"(?:silahimi|kilicimi) (?:indiriyo|birakiyo)(?:rum|m)|(?:saldirmayi|dovusmeyi|savasmayi) (?:birakiyo|kesiyo)(?:rum|m))\b"
@@ -127,7 +151,7 @@ def attack_kind(raw: str) -> str:
 
 
 def combat_order(raw: str, entities: tuple[Entity, ...], foe: str) -> str | None:
-    """Süren savaşta söylenen kesin hamle: attack, fire_bolt, dodge, end; belirsizse None."""
+    """Süren savaşta söylenen kesin hamle: attack, fire_bolt, dodge, retreat, end ya da class gücü; belirsizse None."""
     spoken = QUOTED.sub(" ", raw)
     phrase = words(re.sub(r"(?<=\w)['’](?=\w)", "", spoken))
     intent = resolve(spoken, entities)
@@ -135,6 +159,10 @@ def combat_order(raw: str, entities: tuple[Entity, ...], foe: str) -> str | None
         return None
     if PASS.search(phrase):
         return "end"
+    if RETREAT.search(phrase):
+        return "retreat"
+    if power := power_said(phrase):
+        return power
     named = {
         entity.id
         for entity in entities

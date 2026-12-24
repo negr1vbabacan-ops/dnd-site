@@ -80,7 +80,7 @@ def _campaign_scopes(db, scene):
 
 
 # --------------------------------------------------------------------------- koltuk dışa aktarımı
-def export_seat(store, scene, seat, *, surveys=None, room=None, names=None, campaign=None) -> dict:
+def export_seat(store, scene, seat, *, surveys=None, transcript=None, room=None, names=None, campaign=None) -> dict:
     """Bir oyuncunun kendi verisi. ``seat`` gerçek bir oyuncu koltuğu olmalı ("dm" değil)."""
     if seat == "dm":
         raise PermissionError("DM oyuncu verisi dışa aktaramaz.")
@@ -170,17 +170,21 @@ def export_seat(store, scene, seat, *, surveys=None, room=None, names=None, camp
         "bondlar": [bond for bond in own["bonds"] if seat in bond["between"]],
         "kararlar": ledger,
         "sozler_ve_izler": store.deeds.own(scene, seat),
+        "araya_giren_zarlar": store.interludes.own(scene, seat),
         "oturum_arasi": downtime,
         "mesajlarim": messages,
         "kisisel_hafiza": private_memory,
         "session_0_notlari": dict(lobby_row) if lobby_row else None,
         "anket_yanitlari": survey,
+        "oturum_kaydi": transcript.own(room=room, seat=seat) if transcript is not None and room is not None else [],
         "kapsam_disi": OUT_OF_SCOPE,
     }
 
 
 # --------------------------------------------------------------------------- kampanya dışa aktarımı
-def export_campaign(store, scene, owner, *, room=None, names=None, campaign=None, surveys=None) -> dict:
+def export_campaign(
+    store, scene, owner, *, room=None, names=None, campaign=None, surveys=None, transcript=None
+) -> dict:
     """Masa sahibinin *görebildiği* kampanya: ortak hikâye + sahibin kendi verisi."""
     names = names or {}
     with store._transaction() as db:
@@ -214,7 +218,9 @@ def export_campaign(store, scene, owner, *, room=None, names=None, campaign=None
             {k: v for k, v in entry.items() if k != "known_as"} for entry in store.characters.ledger(scene, owner)
         ],
         "hikaye": story,
-        "benim_verim": export_seat(store, scene, owner, surveys=surveys, room=room, names=names, campaign=campaign),
+        "benim_verim": export_seat(
+            store, scene, owner, surveys=surveys, transcript=transcript, room=room, names=names, campaign=campaign
+        ),
         "kapsam_disi": OUT_OF_SCOPE + ["Diğer oyuncuların kişisel verisi (her oyuncu kendi verisini kendi indirir)."],
     }
 
@@ -319,7 +325,9 @@ def make_backup(store, backup_dir=None):
 
 
 # --------------------------------------------------------------------------- koltuk silme
-def delete_seat(store, scene, seat, *, lobby, surveys=None, room=None, campaign=None, backup_dir=None) -> dict:
+def delete_seat(
+    store, scene, seat, *, lobby, surveys=None, transcript=None, room=None, campaign=None, backup_dir=None
+) -> dict:
     """Oyuncunun kendi verisini siler. Karar defteri ortak hikâyedir: kimlik emekli takma
     ada çevrilir (bkz. ``CharacterMemory.retire_seat``), kayıt silinmez."""
     if seat == "dm":
@@ -354,6 +362,8 @@ def delete_seat(store, scene, seat, *, lobby, surveys=None, room=None, campaign=
     if campaign is not None:
         campaign.forget_player(seat)
     removed_surveys = surveys.forget(room=room, seat=seat) if surveys is not None and room is not None else 0
+    if transcript is not None and room is not None:
+        transcript.forget(room=room, seat=seat)
     return {"deleted": True, "backup": backup is not None, "alias": alias, "surveys_removed": removed_surveys}
 
 
@@ -398,7 +408,7 @@ _WORLD_CAMPAIGN_SHORT = (
 )
 
 
-def delete_campaign(store, scene, *, room_key, rooms, room_id, surveys=None, backup_dir=None) -> dict:
+def delete_campaign(store, scene, *, room_key, rooms, room_id, surveys=None, transcript=None, backup_dir=None) -> dict:
     """Kampanyayı ve odayı kapatır: kampanya satırları, oda kimlikleri, lobi, anketler."""
     if store.rules.fight_running(scene):
         raise DeleteRefused("Savaş sürerken kampanya silinemez.")
@@ -433,6 +443,8 @@ def delete_campaign(store, scene, *, room_key, rooms, room_id, surveys=None, bac
         if left:
             raise DeleteRefused("Silme tamamlanamadı, geri alındı: " + ", ".join(left), 500)
     removed_surveys = surveys.forget(room=room_key) if surveys is not None else 0
+    if transcript is not None:
+        transcript.forget(room=room_key)
     return {"deleted": True, "backup": backup is not None, "surveys_removed": removed_surveys}
 
 

@@ -63,6 +63,8 @@ function announce(name, detail) {
   }
 }
 
+window.roomPlayer = () => state?.player;
+
 function currentScene() {
   return state?.scenes.find(scene => scene.id === sceneId);
 }
@@ -357,6 +359,44 @@ function hearingLine(scene) {
   return names.length ? "Sözünü duyanlar: " + names.join(", ") + "." : "Burada yalnızsın. Sözünü arkadaşların duymaz.";
 }
 
+/* Karakteri ölen oyuncu ne olduğunu ve nereden devam edeceğini sahnede görür. */
+function renderFallen(mine) {
+  byId("fallen").hidden = !mine?.dead || !state.local_room;
+  if (!mine?.dead) return;
+  byId("fallen-name").textContent = mine.name + " öldü.";
+  byId("fallen-text").textContent = "Yaptıkları hatırlanacak. Hikâye sürüyor; ona yeni bir karakterle katılabilirsin.";
+}
+
+/* Level atlayan oyuncu ne kazandığını bir kez görür; "Tamam" deyince ya da sonraki level'da yenilenir. */
+function renderRisen(sheet) {
+  if (!state.local_room) return;
+  const key = "vaelthar:level:" + state.local_room.id + "/" + state.player;
+  const now = { name: sheet.name || "", level: sheet.level, max_hp: sheet.max_hp, slots_max: sheet.slots_max, gains: sheet.gains, subclass: sheet.subclass };
+  const keep = () => { try { localStorage.setItem(key, JSON.stringify(now)); } catch { /* Private mode. */ } };
+  let seen = null;
+  try { seen = JSON.parse(localStorage.getItem(key)); } catch { /* Private mode. */ }
+  const news = window.roomSheet?.risen(seen, sheet);
+  if (news && byId("risen").hidden) window.roomTheme?.sound(state.player);
+  byId("risen").hidden = !news;
+  if (!news) return keep();
+  byId("risen-title").textContent = news.title;
+  byId("risen-text").textContent = news.text;
+  byId("risen-close").onclick = () => { keep(); byId("risen").hidden = true; };
+}
+
+byId("next-character").addEventListener("click", async () => {
+  const button = byId("next-character");
+  button.disabled = true;
+  try {
+    await request("/api/lobby/next-character", {});
+    try { localStorage.removeItem("vaelthar:creator:" + state.local_room.id + "/" + state.player); } catch { /* Private mode. */ }
+    location.href = "/?play=1&setup=1";  // sihirbaz ölen karakterin formuyla değil, boş açılır
+  } catch (error) {
+    stageNote(error.message || "Yeni karaktere geçilemedi.");
+    button.disabled = false;
+  }
+});
+
 function renderParty(rules, beside = null) {
   const list = byId("party");
   byId("party-panel").hidden = !rules;
@@ -376,6 +416,9 @@ function renderParty(rules, beside = null) {
     card.classList.toggle("waiting", member.present === false);
     const apart = Boolean(beside) && member.present !== false && member.id !== state.player && !beside.includes(member.id);
     card.classList.toggle("apart", apart);
+    // Can azaldıkça portrenin rengi çekilir; 0 canda kuru kafa, ölünce kararır.
+    if (member.present !== false) card.dataset.life = member.dead ? "dead" : member.hp === 0 ? "down"
+      : member.hp <= member.max_hp * .25 ? "grave" : member.hp <= member.max_hp * .6 ? "hurt" : "well";
     const avatar = document.createElement("span");
     avatar.className = "avatar " + (member.art || member.id);
     if (member.portrait) avatar.style.backgroundImage = "url('/art/" + member.portrait + "')";
@@ -407,10 +450,13 @@ function renderParty(rules, beside = null) {
     card.append(avatar, info);
     return card;
   }));
+  window.roomTheme?.dress(party.filter(member => member.present !== false), state.player);
+  renderFallen(party.find(member => member.id === state.player));
   const sheet = rules?.sheet;
   byId("character-sheet").hidden = !sheet;
   renderCharacterCreator(rules?.creator);
   if (!sheet) return;
+  renderRisen(sheet);
   const mine = party.find(member => member.id === state.player);
   const seatFace = list.querySelector('[data-player="' + state.player + '"] .avatar');
   window.roomSheet?.render(sheet, mine?.name, state.lobby, seatFace && getComputedStyle(seatFace).backgroundImage);
@@ -748,6 +794,7 @@ function render() {
   if (showingMenu) showWorlds();
   window.roomWorlds?.renderOpening(state?.opening);
   if (showingMenu) {
+    window.roomAmbience?.render(null, "", false);
     roomMic.setRoom(null, false);
     roomVoice.setRoom(null, false);
     byId("scene-tabs").replaceChildren();
@@ -813,7 +860,7 @@ function render() {
   byId("scene").dataset.scene = scene.id;
   byId("scene").dataset.art = scene.id === "alley" ? scene.art || state.opening?.art || "alley" : "";
   byId("scene-land").hidden = scene.id !== "alley" || !state.opening;
-  byId("scene-land").textContent = state.opening ? (scene.place || state.opening.place) + " · " + state.opening.land : "";
+  byId("scene-land").textContent = state.opening ? (scene.place || state.opening.place) + " · " + (scene.land || state.opening.land) : "";
   const latestNarration = (scene.messages || []).findLast(message => message.author === "dm");
   const narrationText = latestNarration?.text || "DM anlatımı burada görünecek.";
   if (byId("scene-narration").dataset.raw !== narrationText) {
@@ -828,7 +875,11 @@ function render() {
   }
   byId("scene-narration").classList.toggle("is-own", Boolean(latestNarration?.own));
   window.roomStage?.render(scene, state.player);
+  window.roomFaces?.render(scene);
+  for (const button of document.querySelectorAll("#table [data-open-map]")) button.hidden = Boolean(scene.map_off);
+  window.roomAmbience?.render(scene, byId("scene").dataset.art, !byId("lobby-panel").hidden);
   visionScreen()?.render(scene, state.player);
+  window.roomMinimap?.render(byId("lobby-panel").hidden ? scene.map : null);
   renderFoe();
   byId("hp").hidden = !scene.target_fallen;
   byId("hp").textContent = scene.target_fallen ? (scene.id === "alley" ? (state.opening?.enemy || "Rakip") + " yerde" : "Hedef yerde") : "";
@@ -868,6 +919,12 @@ function render() {
   const action = byId("rules-action").elements.action;
   for (const spell of ["fire_bolt", "cure_wounds"]) {
     action.querySelector('option[value="' + spell + '"]').disabled = Boolean(rules && !rules.spells?.includes(spell));
+  }
+  // Class güçleri: yalnız karakterin bildiği ve hakkı kalanlar görünür.
+  const powers = new Map((rules?.powers || []).map(power => [power.id, power]));
+  for (const id of ["rage", "reckless", "martial_arts", "flurry", "sacred_weapon", "scorching_ray", "shatter", "cure_wounds_2"]) {
+    const power = powers.get(id);
+    action.querySelector('option[value="' + id + '"]').disabled = !power || power.left === 0;
   }
   action.querySelector('option[value="breath_weapon"]').disabled = !rules?.sheet?.breath;
   byId("rules-rest").hidden = !rules || !gameMaster || rules.combat;
@@ -1189,7 +1246,7 @@ byId("rules-action").addEventListener("change", event => {
   const form = event.currentTarget;
   const action = form.elements.namedItem("action").value;
   form.querySelector("[data-rules-feet]").hidden = action !== "move";
-  form.querySelector("[data-rules-target]").hidden = action !== "potion" && action !== "cure_wounds";
+  form.querySelector("[data-rules-target]").hidden = !["potion", "cure_wounds", "cure_wounds_2"].includes(action);
 });
 byId("rules-action").addEventListener("submit", event => {
   event.preventDefault();
@@ -1198,10 +1255,10 @@ byId("rules-action").addEventListener("submit", event => {
   const send = () => rulesSend("action", {
     action,
     feet: action === "move" ? Number(fields.get("feet")) : null,
-    target: action === "potion" || action === "cure_wounds" ? fields.get("target") || null : null,
+    target: ["potion", "cure_wounds", "cure_wounds_2"].includes(action) ? fields.get("target") || null : null,
   });
   // Düğmeyle yapılan saldırı da sözle yapılan gibi zar ekranında atılır.
-  if (action === "attack" || action === "fire_bolt") { if (!busy) rollDie("strike", "Saldırın hazır. Zarı fırlat.", send); }
+  if (["attack", "fire_bolt", "reckless", "scorching_ray"].includes(action)) { if (!busy) rollDie("strike", "Saldırın hazır. Zarı fırlat.", send); }
   else send();
 });
 
@@ -1487,6 +1544,9 @@ function connectWs() {
                    && msg.player === state?.player && busy) {
           byId("turn-status").textContent = "Anlatım sağlayıcısı yoğun, DM turu yeniden deneniyor ("
             + msg.attempt + "/" + msg.attempts + ")…";
+        } else if (msg.type === "dm_queue" && scene && msg.scene_id === scene.id
+                   && msg.player === state?.player && busy) {
+          byId("turn-status").textContent = "DM önce arkadaşının sözünü cevaplıyor. Sözün sırada…";
         } else if (msg.type === "campaign_deleted") {
           // Bu çerçeve silme isteğinin yanıtından önce gelebilir; sayfa değişmeden kod burada da düşer.
           window.vaelForgetTable(state?.local_room?.id);

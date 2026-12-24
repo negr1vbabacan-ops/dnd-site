@@ -338,6 +338,18 @@ class Lobby:
             self.memory.retire_seat(self.scene, seat, alias)
         return alias
 
+    def next_character(self, seat, *, name=None):
+        """Karakteri ölen oyuncu yenisine geçer: koltuk ve kişi aynı, bu yüzden ``forget``ten farklı
+        olarak lines ve veils yerinde kalır. Ölen karakterin emekli kimliği döner."""
+        self._seat(seat)
+        with self.transaction(write=True) as db:
+            row = self._row(db, seat)
+            kept = {key: row[key] for key in PRIVATE_FIELDS}
+        alias = self.forget(seat, name=name)
+        self.set_private(seat, kept)
+        self.set_ready(seat, True)
+        return alias
+
     def ring(self, taken):
         """Who asks whom in the bond round: each seated player asks the next one."""
         seated = [seat for seat in self.roster if seat in taken]

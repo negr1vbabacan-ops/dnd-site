@@ -1247,12 +1247,14 @@ body.creating #table > :not(#creator):not(.drawer-switch) { visibility: hidden; 
 .ability .stepper { min-height: 2.4rem; width: 2.4rem; padding: 0; font-size: 18px; }
 .ability-final { grid-column: 1 / -1; font: 600 13px/1 var(--font-label); color: var(--primary); }
 
-/* Uzun hikâye ekranı: geniş yazı alanı ve yanında soru listesi. */
-.story-layout { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; gap: 18px; align-items: start; }
-#creator-story { min-height: 22rem; font: 400 18px/1.65 var(--font-display) !important; }
+/* Hikâye adımı: beş kısa soru, altında isteğe bağlı uzun hikâye. */
+.short-answers { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; counter-reset: soru; }
+.short-answers li { counter-increment: soru; }
+.short-answers label { font-size: 16px !important; letter-spacing: 0 !important; color: var(--on-surface) !important; }
+.short-answers label::before { content: counter(soru) ". "; color: var(--primary); }
+.creator-story small { font-size: 13px; color: var(--on-surface-variant); }
+#creator-story { min-height: 12rem; font: 400 18px/1.65 var(--font-display) !important; }
 .story-meta { display: flex; gap: 12px; margin: 0; font-size: 13px; color: var(--on-surface-variant); }
-.story-prompts { padding: 14px; border: 1px solid var(--outline-variant); background: rgba(20, 17, 15, .7); }
-.story-prompts ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 8px; color: var(--on-surface-variant); font-size: 15px; }
 .check { display: flex; align-items: center; gap: 8px; font-size: 14px !important; letter-spacing: 0 !important; }
 .ideas summary { cursor: pointer; color: var(--primary); font-size: 14px; }
 .ideas-theme { margin: 8px 0 0; font: 600 12px/1 var(--font-label); letter-spacing: .14em; text-transform: uppercase; color: var(--primary); }
@@ -1264,7 +1266,6 @@ body.creating #table > :not(#creator):not(.drawer-switch) { visibility: hidden; 
 .summary-list dt { font: 700 14px/1.4 var(--font-label); color: var(--primary); }
 .summary-list dd { margin: 0; color: var(--on-surface); overflow-wrap: anywhere; }
 @media (max-width: 48rem) {
-  .story-layout { grid-template-columns: 1fr; }
   .creator-foot { flex-wrap: wrap; }
   .creator-foot #character-feedback { order: -1; flex-basis: 100%; }
 }
@@ -1562,11 +1563,11 @@ body:has(#table:not([hidden])) .build-info { display: none; }
 .survey-options label:hover span { border-color: var(--primary-container); color: var(--on-surface); }
 .survey-options input:checked + span { border-color: var(--primary); background: rgba(217, 170, 91, .16); color: var(--on-surface); box-shadow: inset 0 0 0 1px var(--primary); }
 .survey-options input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 2px; }
-#data-dialog { width: calc(100vw - 2rem); max-width: 36rem; max-height: calc(100dvh - 2rem); padding: 26px 28px; border: 0; border-radius: 0;
+:is(#data-dialog, #record-dialog) { width: calc(100vw - 2rem); max-width: 36rem; max-height: calc(100dvh - 2rem); padding: 26px 28px; border: 0; border-radius: 0;
   background: var(--corners), #14110F; color: var(--on-surface); box-shadow: 0 40px 90px -20px #000; }
-#data-dialog::backdrop { background: rgba(5, 4, 3, .78); }
-#data-dialog h3 { margin: 0 0 8px; font: 600 32px/1.1 var(--font-display); }
-#data-dialog p { color: var(--on-surface-variant); }
+:is(#data-dialog, #record-dialog)::backdrop { background: rgba(5, 4, 3, .78); }
+:is(#data-dialog, #record-dialog) h3 { margin: 0 0 8px; font: 600 32px/1.1 var(--font-display); }
+:is(#data-dialog, #record-dialog) p { color: var(--on-surface-variant); }
 .data-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; }
 .data-links a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 3px; font: 600 14px/1.2 var(--font-label); color: var(--on-surface); }
 .data-links a:hover { border-color: var(--primary); text-decoration: none; }
@@ -1574,6 +1575,14 @@ body:has(#table:not([hidden])) .build-info { display: none; }
 .data-danger button { justify-self: start; border-color: var(--error); color: var(--error); }
 #data-status:not(:empty) { margin-top: 14px; }
 #data-dialog > button { margin-top: 20px; }
+
+/* --- oturum kaydı --- */
+.record-mine { margin-top: 14px; }
+.record-mine > div { max-height: 30dvh; margin-top: 8px; overflow-y: auto; white-space: pre-line; }
+#record-dialog > button { margin: 20px 10px 0 0; }
+.record-dot { flex: none; width: 10px; height: 10px; border: 2px solid currentColor; border-radius: 50%; }
+.record-lobby:not([hidden]) { display: inline-flex; align-items: center; gap: 8px; }
+.is-recording .record-dot { border-color: #E5563F; background: #E5563F; }
 
 /* --- zar --- */
 #dice-throw { background: linear-gradient(180deg, #E2B567, #B98838); border-color: #E7C27F; color: var(--on-primary); padding-inline: 30px; }

@@ -96,7 +96,7 @@
       const ready = !current?.mine?.ready;
       send("/api/lobby/ready", {ready}, ready ? "Hazır olarak işaretlendin." : "Hazır işaretin kaldırıldı.");
     });
-    byId("lobby-start").addEventListener("click", () => send("/api/lobby/start", {}, "Masa açıldı."));
+    byId("lobby-start").addEventListener("click", () => send("/api/lobby/start", {map: byId("lobby-map").querySelector("input").checked}, "Masa açıldı."));
     byId("lobby-private").addEventListener("submit", event => {
       event.preventDefault();
       const form = event.target;
@@ -350,6 +350,7 @@
       const host = lobby.can_start !== undefined;
       const start = byId("lobby-start");
       start.hidden = !host;
+      byId("lobby-map").hidden = !host;
       start.disabled = !lobby.can_start;
       start.classList?.toggle("button-primary", you?.has_sheet !== false);
       byId("lobby-blocker").textContent = host

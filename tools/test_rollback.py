@@ -20,7 +20,7 @@ def tree(destination: Path, *, with_v2: bool) -> Path:
         shutil.copy2(source, project / source.name)
     texts = Path("WORLDS", "vaelthar")
     (project / texts).mkdir(parents=True)
-    for name in ("OPENINGS.json", "CHAPTERS.json", "VISIONS.json"):
+    for name in ("OPENINGS.json", "CHAPTERS.json", "JOURNEY.json", "VISIONS.json"):
         shutil.copy2(ROOT / "PROJECT" / texts / name, project / texts / name)
     if not with_v2:
         path = project / "schema.py"
@@ -33,6 +33,8 @@ def tree(destination: Path, *, with_v2: bool) -> Path:
             .replace("    _v5_story_after,\n", "")
         )
         path.write_text(text, encoding="utf-8")
+        # Eski sürümde yolun devamı da yoktu; bölüm tablosunu yalnız yeni kod okur.
+        (project / texts / "JOURNEY.json").write_text("{}", encoding="utf-8")
     return destination
 
 

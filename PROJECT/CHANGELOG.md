@@ -1,11 +1,135 @@
 # Değişiklik kaydı
 
+## 2026-12-24 · Sağlamlaştırma: yedek DM, eski kayıtlar, ölçümün bulguları
+
+- **Yedek DM uzun yolda susuyordu:** Saltholm'da dolu iki karakter ve silahlı rakiple hamlelerin yaklaşık yarısı Groq sınırına (23.400 karakter) sığmıyordu; Gemini yoğunsa oyuncu yazılı yerel anlatıcıya düşerdi. `cloud_dm._groq_messages` artık önce aynı şeyi iki kez söyleyen kayıtları, o turda karşılığı olmayan kuralları ve burada olmayan kişilerin takma adlarını atar. Ölçüm: altı açılış, dört bölüm, 24 durağın hepsi sığıyor.
+- **Zar sonucunun kuralı** yalnız çıkan sonucu anlatır (başarı ya da başarısızlık); her modele giden metin kısaldı.
+- **Yol arkadaşı açılışı geride bırakır:** Darius ve öbürleri sonraki bölümlerde hâlâ açılıştaki kişiyi kurtarmaya çalışan kartla gidiyordu (`npc_profiles.on_the_road`).
+- **DM'e iki kez sormak azaldı (11.15 gerçek ölçümü: hafıza 7,6 sn, gizlenme 6,8 sn):** oyuncunun sorduğu eski sözün cevabı ilk isteğe konur; model yine inkâr ederse yeniden sorulmaz, sözü sunucu söyler. Gizlenmede "kimse fark etmesin" kuralı ilk istektedir; sonucu söyleyen cümle atılınca geriye yeterli söz kalıyorsa yeniden sorulmaz.
+- **Hatırlama cümlesi:** "Bana şunu söylemiştin: kardeşimin adı…" yerine "Kardeşimin adı Ilgın, onu bu yolda kaybettim, demiştin."
+- **Eski kayıtlar:** `35a58af` sürümünde altı açılıştan ve kaleden üretilen 128 kayıt yeni sürümde açıldı ve oynandı; açılışlardaki 120'si Hallwyn'e kadar oynandı. Kaleden sonra bölüm yok.
+- Doğrulanmadı: yeni sürüm gerçek DM modeliyle oynanmadı; süre kazancı ölçülmedi.
+
+## 2026-12-24 · Sonraki bölümlerde dövüş, class güçleri, karakterin izi
+
+- **Silahlı rakip (`JOURNEY.json` `foe`):** Saltholm'a tahsildar Varra Thane, Hallwyn'e Cassim Rook gelir. Düğüm çözülünce girerler; istemedikleri kararda yolu bir kez uyararak keserler, karar yinelenirse dövüşürler. İki kez sözle vazgeçirilebilirler (bütün ipuçları bulunduysa Advantage ile). Yenerlerse kendi istediklerini alıp giderler, hikâye tıkanmaz. Bayıltılan rakip sorguda bir iz verir. Canları oyuncu sayısı ve level'a göre belirlenir (`rules_room.RIVAL_HP`).
+- **Geri çekilme:** "geri çekiliyorum" dövüşten çıkarır; ayakta kalan herkes çekilince dövüş biter, düşen arkadaş taşınır, rakip kovalamaz ve dövüş sonra yeniden açılabilir. Panelde "Geri çekil" ve "Disengage" var.
+- **Opportunity attack:** Disengage etmeden silahlı rakibin dibinden uzaklaşan, turda bir kez karşılık yer.
+- **Class ve subclass güçleri (`class_powers.py`):** Rage, Sneak Attack, Martial Arts, Reckless Attack, Flurry of Blows; level 3'te on iki class'ın SRD subclass'ı ve büyücülere 2. seviye slot, Scorching Ray, Shatter, güçlü Cure Wounds. SRD her class'a tek subclass verdiği için seçim ekranı yok. Adı söylenince de kullanılır ("Öfkeleniyorum"). Kullanımlar Long Rest ile döner; şema değişmedi.
+- **Karakterin izi (`room-theme.js`):** portrede, kâğıtta ve yazılan sözde class'tan gelen renk ve sembol; level atlayınca ve doğal 20'de adından doğan dört notalık ezgi.
+- Dövüşte sahnedeki yer yazıları gizlenir; rakibin adıyla üst üste biniyorlardı.
+- Ölçüm (`tools/combat_difficulty.py --rival`, yalnız silahla, 100'er dövüş): iki oyuncu Varra'yı 3,4, Cassim'i 4,5 turda yener; birinin düştüğü dövüş %12 ve %21, galibiyet %100.
+- Eksik: Divine Smite, Action Surge, Eldritch Blast, Lore bard'ın ek skill'leri ve Thief'in Fast Hands'i yok. Doğrulanmadı: gerçek DM modeli, mikrofon ve oyuncu; ezgi kulakla dinlenmedi.
+
+## 2026-12-24 · Başka evden katılma
+
+- **Tailscale ile bağlantı:** oyunu açan bilgisayarda Tailscale açıksa başlatıcı onun adresini kendisi bulur, sertifikaya ekler ve arkadaşa verilecek adresi yazar (`--remote-ip`, yalnız 100.64.0.0/10). Önceden bu adresler reddediliyordu. Sunucu yalnız ev ağı ve bu adresi dinler, internete açılmaz. Adımlar `START_ROOM.md` içinde.
+- Doğrulanmadı: iki adresi dinleme, sertifika ve oda koduyla katılma testle denendi; gerçek Tailscale ağı ve iki ayrı ev denenmedi.
+
+## 2026-12-24 · Ortam sesi, lobi mumu, harita seçimi
+
+- **Ortam sesi (`room-ambience.js`):** sahneye göre yağmur, rüzgâr, ateş, deniz ya da mağara damlası duyulur; yolun dışına çıkınca gidilen yerin sesi gelir. Sesler tarayıcıda üretilir, ses dosyası ve lisans gerekmez; müzik yok. Ses seçeneklerinde ve lobide ayarı var. DM konuşurken kısılır, mikrofon söz alınca neredeyse susar. İlk tıklamada ya da tuşta başlar.
+- **Hava:** yolun dışında içerinin közü ya da yağmuru sürmez, gidilen yerin karı, külü ya da kıvılcımı görünür.
+- **Lobi mumu (`room-candle.js`):** lobide ve karakter ekranında geniş ekranda bir mum yanar, sayfa açık kaldıkça ağır ağır erir ve ışığı odaya vurur; ateş sesi eşlik eder.
+- **"Köşede harita olsun":** masayı açan, lobide haritasız başlamayı seçebilir (`journey_map.choose`). Seçim bölüm kaydında durur, şema değişmedi.
+- Doğrulanmadı: sesin kulağa nasıl geldiği dinlenmedi, yalnız düzeyi ve patlamadığı ölçüldü; hoparlördeki ortam sesinin gerçek mikrofonla konuşma tanımaya etkisi denenmedi.
+
+## 2026-12-24 · Konuşan yüzler
+
+- **Yüzler (`speaking_faces.py`, `room-faces.js`):** sözünü duyduğun ve yanında olan kişiler sahnenin sağ altında durur. Konuşan öne çıkar; ses çalarken sesi, ses yokken yazının belirişini izler. Öfkede titrer, korkuda geri çekilir, yerdekinin yüzü kararır. Söz sendeyken kendi portren öne çıkar.
+- **İlk karşılaşma:** kişi ilk kez konuşunca adı ve görünüşü bir kez büyük geçer. Kartında `onemli` yazan güçlü kişi sahneyi karartarak girer (yazılı hikâyede henüz böyle biri konuşmuyor), figüran girişsiz katılır. Sayfa yenilenince giriş yinelenmez.
+- **Kart:** yüzün üstüne gelince görünüşü, sana karşı tavrı ve ona verdiğin sözler açılır; bilinmeyen "?" kalır. Kartın gizli alanları ekrana gitmez.
+- **Kimin konuştuğu:** "birinin şaşkınlığı" ya da "Sesi titremiyor" geçen metinde söz artık anlatıcıya kalmaz; Osanna, Wenna ve Theano'nun bazı yazılı sözleri kendi adları ve sesleriyle gelir.
+- Haritada üst üste binen adlardan bulunulan yerinki öne geçer.
+- Eksik: yalnız Selma ve Darius'un resmi var, ötekilerde adının baş harfi durur. Şema değişmedi. Doğrulanmadı: çalan gerçek sesle eşleşme, gerçek DM modeli ve gerçek oyuncu; yalnız Chromium'da, sahte DM ile bakıldı.
+
+## 2026-12-24 · Köşede sisli harita
+
+- **Harita (`journey_map.py`, `room-minimap.js`):** masanın sol üstünde küçük, sisli bir harita durur. Gidilen yerin çevresi açılır; yalnız adı duyulan yer sisin üstünde ad olarak yazar. Sürüklenir, tekerlekle yakınlaşır, M ya da köşedeki düğmeyle büyür. Sol üstteki ok onu ekranın altındaki sekmeye indirir, seçim hatırlanır.
+- **Herkesin haritası kendi bildiğidir:** adlar yalnız o oyuncunun gördüğü mesajlardan okunur; yeni kayıt ya da şema yok. Dövüşte ve kişiyle karşılaşınca küçük harita çekilir. Kalede (`varnesk`) harita yok.
+- **Masadaki Harita düğmesi** artık bütün kıtayı değil bu sisli haritayı büyütür; ana sayfadaki dünya haritası değişmedi.
+- **Bölge adı:** Saltholm ve Hallwyn'de ekran, masanın başladığı bölgeyi değil bulunduğu bölgeyi yazar.
+- Açık: oyunda bulunan ya da verilen harita eşyası yok. Doğrulanmadı: yalnız Chromium'da, sahte DM ile bakıldı.
+
+## 2026-12-24 · Uzun hikâye: Saltholm, Hallwyn ve level
+
+- **Yol birleşir (`WORLDS/vaelthar/JOURNEY.json`):** ikinci bölümün kararı artık bir iz bırakır; altı açılışın izi de Saltholm tartı evine çıkar. Üç ipucu, bir düğüm, iki karar, iki kişi (Wenna Tull, Kelm Borric), beş ayrıntı ve kararın ayrı sonrası yazılı. Tahtadaki satır ve oraya götüren kâğıt, masanın geldiği bölüme ve verdiği karara göre değişir; son kâğıtta oyuncuların karakter adları yazar.
+- **Dördüncü bölüm, Hallwyn Manastırı:** Saltholm'daki "yarın" burada gelir. İnsanlar işleyecekleri suçun bağışını önceden istiyor; bu gecenin satırında grubun adı var ve satıra ne yazılacağına oyuncular karar verir. İki kişi (Osanna, Perrin Sedge), beş ayrıntı, iki son. Yazılı yol burada, askıda bir soru bırakmadan durur; Aurelion izi sonraki bölüm için açıktır.
+- **Bölümler zincirlenir:** `chapters.py` tek bölüm yerine sıradaki yeri okur (`chapter_book.next_book`). Yeni bölüm JOURNEY.json'a bir kayıttır, kod gerekmez. Geride kalan bölüm özetlerde ve DM'in sahne notunda durur.
+- **Level ilerlemesi:** kapanan her bölüm grubu bir level yükseltir, şimdilik en çok 3 (`chapters.level`, `rules_room.advance_party`, `srd52.at_level`). Can ve spell slot SRD tablosuna göre artar; motorun uygulayabildiği class özellikleri işler: Danger Sense, Jack of All Trades, Unarmored Movement, Improved Critical. Ölenin yerine ya da masaya sonradan gelen karakter grubun level'ında başlar. Oyuncu ne kazandığını sahnede bir kez okur, karakter ekranı level'ı gösterir. Subclass seçimi, 2. seviye büyüler ve seçim isteyen özellikler (Action Surge, Cunning Action) yok.
+- **Açılış dövüşü artık bir formalite değil:** silahlı rakibin canı karşısındaki oyuncu sayısına göre belirlenir (bir kişiye 11, iki kişiye 24) ve iki kişiyle çevrilince yanındaki ikinci kişiye de vurur; geride duran güvendedir (`rules_room.FOE_HP`, `foe_strikes`). `tools/combat_difficulty.py` ile 150'şer dövüş: iki oyuncuda ortalama 1,3 tur yerine 2,5 tur; birinin yere düştüğü dövüş %1'den %13'e çıktı, galibiyet %99.
+- **Yolda dinlenme:** günler süren yolculuk Long Rest sayılır, dünya saati ilerler.
+- **Söz anlama:** "oldu diye yaz" buyruk sayılır; "yakından bakıyorum", "sandığa yaklaşıyorum" karar sayılmaz; "yakmak yerine yanımıza alıyoruz" almak demektir. Kuş çarşısında "kuşlara acıyorum" artık kafesi açmaz.
+- Şema değişmedi. Doğrulanmadı: yazılı ve sahte DM ile, Chromium'da bakıldı; gerçek DM modeli, mikrofon ve gerçek oyuncu denenmedi.
+
+## 2026-12-24 · Söz sırası, ölümden sonrası, dinlenme
+
+- **Söz sırası (`dm_queue.py`):** aynı yerdeki oyuncular aynı anda konuşunca DM önce ilk sözü cevaplar; ikinci söz o cevabı bilerek anlatılır. Bekleyen oyuncu "Sözün sırada" görür. Ayrı yerdekiler, zar, masa dışı söz ve ekran beklemez; takılan tur sırayı en çok 40 saniye tutar.
+- **Masa dışı söz cevabı silmez:** DM düşünürken yazılan masa dışı not, hikâye cevabını "Daha yeni bir hamle geldi" satırına çeviriyordu.
+- **Ölüm:** ölen karakter hikâyede konuşamaz ve zar atamaz, masa dışı açık kalır. Oyuncu (öncü dahil) masadan kalkmadan yeni karakter yaratır (`POST /api/lobby/next-character`); lines ve veils kalır, eski karakter emekli kimlikle hatırlanır. DM ölümü ve yeni gelenin başkası olduğunu bilir.
+- **Ayılma:** dövüş bitince 0 HP'de kalıp ölmeyen oyuncu 1 HP ile ayılır; önceden dinlenmeye kadar oyunun dışında kalıyordu. DM baygın karakteri baygın bilir.
+- **Portre:** can azaldıkça renk çekilir, 0 canda kuru kafa belirir, ölünün yüzü kararır.
+- **Oturum arası dinlenme** spell slot'ları ve günlük kullanımları da geri verir (`rules_room.rested`, uzun dinlenmeyle ortak).
+- **Araya giren zar ve geçmiş:** ikisi aynı söze denk gelirse zar o sözü alır, geçmişe dokunuş bir sonrakine kalır.
+- Şema değişmedi. Doğrulanmadı: sahte DM ve Chromium ile denendi; gerçek DM modeli, mikrofon ve iki gerçek oyuncu denenmedi.
+
+## 2026-12-24 · Dört küçük yer daha ve yolun dışının resmi
+
+- **Dört yer:** Hrafnvik uzun salonu, Marhaal kuş çarşısı, Hollowspire kampı ve pınar başı artık arşiv gibi bakılan, dinlenen, çıkılıp dönülen yerlerdir (`CHAPTERS.json` `scene`). Her birinde beş ayrıntı ve iki kararın ayrı sonrası var. Hrafnvik'in varış metni resme uyduruldu: köylüler ateşin başında, boş klan sandalyeleri geride. Hollowspire ve pınar başı eldeki bölge resmini, Marhaal gece pazarını geçici kullanır.
+- **Yolun dışı artık resimli:** hazır yerden çıkan oyuncuya söylediği yere, yer söylemediyse DM'in ilk anlattığına en yakın Accio karesi gelir (`elsewhere.py`, on üç arazi, bölgeye göre değişir). Emin olunamazsa ekran eskisi gibi kararır. Resim, oyuncu orada kaldıkça değişmez; peşinden gelen arkadaş aynı resmi görür. Kale de bundan yararlanır.
+- **Söz anlama (her yerde):** "yola devam ediyorum", "karanlığa karışıyorum", "kampın dışına çıkıyorum" yürümek; "arabanın altına giriyorum" yerinde kalmak sayılır. "Ellerini göster" kişiye baskı sayılır.
+- Şema değişmedi. Doğrulanmadı: yalnız sahte DM ve Chromium ile denendi; gerçek DM modeli, mikrofon ve gerçek telefon denenmedi.
+
+## 2026-12-23 · İlk küçük yer: Astravel arşivi
+
+- **Bölümün kendi yeri:** Kırık Mercek'ten sonra varılan arşiv artık kendi Accio resmiyle, bakılabilen bir mekân olarak açılır. Yazılı olan yalnız görülen, duyulan ve beş ayrıntıdır; gerisini DM anlatır (`CHAPTERS.json` `scene`, `chapter_book.nook_for`). Yeni bir yer için resim ve bu kayıt yeter, kod gerekmez.
+- **Perception:** ilk bakışta zar gelir. Düşük zarda ayrıntıların ikisi açıkça, kalanı yalnız dolaylı iz olarak görünür; izin üstüne giden zarsız öğrenir.
+- **Hazır yol yok:** pencere, raf arası, dam, kalabalığın arası serbesttir; orayı DM kurar. Tek kişi çıkarsa yalnız o çıkar, yol arkadaşları içeride kalır. Dışarıdaki oyuncu içeride bulunan ipucunu duymaz.
+- **Karar sonrası:** kararı verince yer de değişir (kim gitti, ne duyuluyor).
+- **Söz anlama (her yerde):** "neler var burda", "burada ne var", "çevreyi kolaçan ediyorum" bakmak; "süzülüyorum" yürümek sayılır.
+- Şema değişmedi: kayıt `chapter_runs.state` içindedir. Resmi yazılmamış bölümler eskisi gibi oynanır.
+- Doğrulanmadı: yalnız sahte DM ve Chromium ile denendi; gerçek DM modeli, mikrofon ve gerçek telefon denenmedi.
+
+## 2026-12-24 · DM araya girip zar atar
+
+- **Araya giriş:** DM uygun anda sözü keser, kendi zarını atar ve sonucu anlatır: "Bir dakika, araya giriyorum. Sesin ne kadar yükseliyor? Zar atıyorum… On yedi." (`interludes.py`, `INTERLUDES.json`). Ne zaman ve kaç geldiği sunucunundur; model yalnız soruyu ve sonucu sahneye uydurur. Ek model çağrısı yok.
+- **Anlar:** bağırmak ve kavga, arkadaşını NPC önünde yalanlamak, geliş amacını söylemek, yürürken rastlantı, adını duymuş biri, bu ikisinin devamı (soylu evde ağırlanmak gibi) ve modelin kendi bulduğu serbest an.
+- **Bedel:** tepki zar ile durumun ciddiyetinden çıkar; kötü çelişki zarında kişi oyuncuya soğur. Oyuncu karakteri bu yüzden öldürülmez (`kills_player`).
+- **Hafıza:** son sonuçlar DM'in önünde kalır. Kayıt `chapter_runs.state` içindedir, şema değişmedi; "Verilerim" bunları da verir ve siler.
+- **Bölünmeyen yerler:** savaş, bekleyen zar, oyuncunun istediği zar, kural sorusu, saldırı, bedensel hamle.
+- **Koltuk devri:** ayrılan oyuncunun söz ve borçları kale dışında da yeni oturana geçmez (`vision.retire`).
+- Doğrulanmadı: gerçek DM modeli, ses, mikrofon, gerçek oyuncu.
+
+## 2026-12-24 · DM'in geçmiş kuralları ve beş kısa soru
+
+- **Beş kısa soru:** hikâye adımı artık terimsiz beş soruyla açılır (nereden geldin, kimi seversin, ne yarım kaldı, neden birlikte, neye dokunulmasın). Dördünden üçüne birer cümle yeter; uzun hikâye isteğe bağlıdır. Cevaplar `traits` içinde tutulur, veritabanı şeması değişmedi.
+- **DM kuralları (DX40, `backstory.py`):** ad ve yer adını aynen kullan, boşluğu doldurma, yalnız acı getirme, geçmişi açıkça söyleme, dokunulmaz konuya girme.
+- **Sıra sunucuda:** oyuncunun 3. sözünde, sonra her 8 sözünde bir geçmişinden bir parça önerilir: önce benzeri, sonra izi, sonra sözü. Savaşta ve zar beklerken gelmez. DM sahneye uymuyorsa atlayabilir.
+- **Sevilen kişi korunur:** DM onu sahne dışında öldü, kaçırıldı ya da ihanet etti diye yazarsa cevap yeniden istenir (`dm_audit` `loved_harm`). Tehdit serbesttir.
+- **Yedek DM:** dolu bir karakter Groq isteminin sınırını aşıyor, yedek çoğu turda devre dışı kalıyordu. İstem artık yalnız o tur bulunan alanların kuralını taşır; Groq'ta önce hikâye kısalır.
+- Doğrulanmadı: gerçek model, gerçek oyuncu, telefon.
+
+## 2026-12-24 · Hikâyedeki sır ve hikâyenin sonu
+
+- **Hikâyedeki sır korunur:** arkadaşın da sahnedeyken DM, hikâye ve kişilik alanındaki gizli cümleleri görmez, bu yüzden ağzından kaçıramaz (`story_excerpt.public_part`). Köşeli parantez içi, "kimse bilmiyor", "gizli", "çaldım" gibi sözler ve secret alanıyla aynı şeyi anlatan cümleler çıkarılır. Oyuncu tek başınayken DM hepsini görür.
+- **Hikâyenin sonu da okunur:** uzun hikâyede ilk 900 karakter yerine başı, sonu ve o an konuşulanla ilgili cümleler gider (`story_excerpt.excerpt`). DM'e giden uzunluk ve veritabanı değişmedi.
+- **Sihirbaz:** hikâye adımında köşeli parantez ipucu var.
+- Sınır: hiçbir işaret taşımayan sırrı ("Ustamın yüzüğü bende.") kural tanıyamaz; oyuncu parantez kullanmalı. Yalnız sahte modelle denendi, gerçek model doğrulanmadı.
+
 ## 2026-12-23 · Geç başlayan DM cevabı
 
 - **Yedeğe de sorulur:** ilk model 3 saniyede söze başlamazsa aynı hamle Groq'a da sorulur; ilk kullanılabilir cevap turun tek cevabı olur (`cloud_dm.chain_chat`, `HEDGE_*`). Geç kalan cevap atılır: masaya, zara ve oyun kaydına ulaşmaz, yeni istek de harcamaz.
 - **Kota:** yedeğe dakikada en çok bir, günde en çok 50 kez böyle sorulur; Groq'un günlük 100 isteğinin kalanı Gemini'nin gerçekten sustuğu turlara kalır. Sayaç sunucu yeniden açılınca sıfırlanır.
 - **Kayıt:** `dm_turns.jsonl` satırında `hedge` alanı kime sorulduğunu ve kimin yazdığını tutar.
 - Doğrulanmadı: yalnız sahte sağlayıcıyla denendi; gerçek süre 24 Aralık'ta ölçülecek.
+
+## 2026-12-24 · Oturum kaydı ve raporu
+
+- **Kayıt:** masadaki sözler ve kontrol zarları `PLAYTEST_LOGS/transcript.jsonl`'a yazılır (`session_transcript.py`, K95). Lobide ve masada görünür, her oyuncu kapatabilir. Şema aynı; ses kaydı yok. Sunucuda kapatmak için `--no-transcript`.
+- **Rapor:** `tools/Vaelthar-Oturum-Raporu.cmd` (ya da `tools/session_report.py`) son oyunu okur: DM'in anlamadığı, unuttuğu, kendini tekrar ettiği, geciktiği anlar, araya giren zarların sıklığı, kim ne yaptı, anket ve bütün konuşma. Model çağrısı yok.
+- **Karakter kaydı:** karakter yaratırken kaydedilen hikâye, hook, bond ve kişilik notları, sonraki değişiklikleriyle kayda girer; secret'ın metni girmez. Oyuncu "Oturum kaydı" penceresinde ne saklandığını görür ve kayıttan siler. Rapor her parçanın DM tarafından anılıp anılmadığını sayar; hikâye metinleri ayrı dosyadadır (`PLAYTEST_LOGS/oturum/hikayeler/`).
+- **Anket düzeltmesi:** oda koduyla kurulan masaların anketi dosyaya değil belleğe yazılıyordu ve sunucu kapanınca kayboluyordu; artık `surveys.jsonl`'a yazılır.
+- Doğrulanmadı: gerçek DM modeli, mikrofon, gerçek oyuncu, Windows'ta `.cmd`. Rapordaki işaretler kalıp eşleşmesidir; gerçek bir oyunla ayarlanmadı.
 
 ## 2026-12-23 · Windows'ta kalan iki test
 

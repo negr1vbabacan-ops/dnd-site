@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from cryptography import x509
 from cryptography.hazmat.primitives.serialization import Encoding
 
-from tools.rehearsal_launcher import ensure_tls, read_session, session_log, watched_scene
+from tools.rehearsal_launcher import detect_remote_ip, ensure_tls, read_session, session_log, watched_scene
 
 
 class RehearsalTests(unittest.TestCase):
@@ -31,6 +31,26 @@ class RehearsalTests(unittest.TestCase):
             (root / "ca-key.pem").unlink()
             self.assertNotEqual(first, prepare())
 
+    def test_a_remote_friend_gets_the_same_certificate(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            server = root / "server.pem"
+            ensure_tls("192.168.1.22", root, root / "public.cer")
+            alone = server.read_bytes()
+            ensure_tls("192.168.1.22", root, root / "public.cer", remote="100.101.102.103")
+            cert = x509.load_pem_x509_certificate(server.read_bytes())
+            names = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+            self.assertNotEqual(alone, server.read_bytes())
+            self.assertEqual(
+                {"192.168.1.22", "100.101.102.103"}, {str(ip) for ip in names.get_values_for_type(x509.IPAddress)}
+            )
+
+    def test_only_a_tailscale_address_counts_as_remote(self):
+        for found, expected in (("100.101.102.103", "100.101.102.103"), ("192.168.1.22", None), ("100.20.1.1", None)):
+            with unittest.mock.patch("socket.socket") as sock:
+                sock.return_value.__enter__.return_value.getsockname.return_value = (found, 1)
+                self.assertEqual(expected, detect_remote_ip())
+
     def test_launcher_prints_public_instructions_without_join_secrets(self):
         import subprocess
         import sys
@@ -46,6 +66,7 @@ with tempfile.TemporaryDirectory() as tmp:
     r.LOG_DIR = Path(tmp) / "logs"
     r.SAVE_DB = Path(tmp) / "save" / "oyun.sqlite"
     r.detect_lan_ip = lambda: "192.168.1.22"
+    r.detect_remote_ip = lambda: None
     with patch.dict(r.os.environ, {"VAELTHAR_FREE_TIER": ""}), patch.object(r, 'load_gemini_key', return_value='fake-key'), patch('uvicorn.Server.run') as run:
         try:
             r.serve()
@@ -92,6 +113,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     r.LOG_DIR = Path(tmp) / "logs"
     r.SAVE_DB = Path(tmp) / "save" / "oyun.sqlite"
     r.detect_lan_ip = lambda: "192.168.1.22"
+    r.detect_remote_ip = lambda: None
     seen, cookies = [], {}
 
     def visit(server, *args, **kwargs):

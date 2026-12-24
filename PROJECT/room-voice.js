@@ -20,6 +20,7 @@
   let latestNarration = null;
   let cursor = null;
   let narrating = null;
+  let playingPart = 0;
   let floor = null;
   let floorRequest = null;
   let interruptedThrough = 0;
@@ -239,6 +240,7 @@
     if (generation !== run || !message || !online || holdsFloor()) return;
     const parts = message.parts > 1 ? message.parts : 1;
     const clip = narrationPlayer;
+    playingPart = partIndex;
     try { clip.volume = 1; } catch { /* Salt okunur ses öğesi. */ }
     audio = clip;
     narrationStatus.textContent = partIndex === 0 ? "DM sesi hazırlanıyor…" : "DM konuşuyor.";
@@ -419,6 +421,7 @@
     },
     get enabled() { return narrationEnabled.checked; },
     get playing() { return narrating !== null; },
+    get part() { return playingPart; },
     readMessages(path, messages, nextFloor, narrationParts = 1) {
       const last = messages.at(-1);
       if (cursor !== null && (last?.id ?? 0) < cursor) return;

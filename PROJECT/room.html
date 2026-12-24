@@ -12,6 +12,10 @@
   <link rel="stylesheet" href="/room-vision.css">
   <link rel="stylesheet" href="/room-pack.css">
   <link rel="stylesheet" href="/room-sheet.css">
+  <link rel="stylesheet" href="/room-minimap.css">
+  <link rel="stylesheet" href="/room-faces.css">
+  <link rel="stylesheet" href="/room-candle.css">
+  <link rel="stylesheet" href="/room-theme.css">
   <script defer src="/room-mic.js"></script>
   <script defer src="/room-voice.js"></script>
   <script defer src="/room-journal.js"></script>
@@ -23,6 +27,7 @@
   <script defer src="/room-prose.js"></script>
   <script defer src="/room-dice.js"></script>
   <script defer src="/room-survey.js"></script>
+  <script defer src="/room-record.js"></script>
   <script defer src="/room-worlds.js"></script>
   <script defer src="/room-data.js"></script>
   <script defer src="/room-atmosphere.js"></script>
@@ -32,10 +37,15 @@
   <script defer src="/room-pack.js"></script>
   <script defer src="/room-sheet.js"></script>
   <script defer src="/room-map.js"></script>
+  <script defer src="/room-minimap.js"></script>
+  <script defer src="/room-faces.js"></script>
+  <script defer src="/room-candle.js"></script>
+  <script defer src="/room-ambience.js"></script>
+  <script defer src="/room-theme.js"></script>
   <script defer src="/room.js"></script>
 </head>
 <body>
-  <div class="scene-canvas" aria-hidden="true"><i class="embers"></i><canvas id="atmosphere" class="atmosphere"></canvas></div>
+  <div class="scene-canvas" aria-hidden="true"><i class="embers"></i><canvas id="atmosphere" class="atmosphere"></canvas><div id="candle-glow" class="candle-glow"></div><canvas id="candle" class="candle"></canvas></div>
   <main class="app">
     <div class="home-frame" aria-hidden="true"></div>
     <nav class="home-corner" aria-label="Sayfa bölümleri">
@@ -232,7 +242,9 @@
         <div class="lobby-actions">
           <button type="button" id="lobby-ready" aria-pressed="false">Hazırım</button>
           <button type="button" id="lobby-start" class="button-primary" hidden disabled>Masayı aç</button>
+          <label id="lobby-map" class="lobby-choice" hidden><input type="checkbox" checked> Köşede harita olsun</label>
           <button type="button" id="lobby-data" data-open-data>Verilerim</button>
+          <label class="lobby-choice lobby-sound">Ateş sesi <input type="range" data-ambience min="0" max="100" step="5"></label>
           <button type="button" id="lobby-leave">Masadan ayrıl</button>
         </div>
         <div id="lobby-leave-confirm" class="lobby-leave-confirm" role="group" aria-labelledby="lobby-leave-text" hidden>
@@ -425,18 +437,22 @@
           <form id="lobby-character" novalidate>
             <section class="creator-step creator-story" data-step="hikaye" data-title="Hikâye" hidden>
               <h3>Hikâyen</h3>
-              <p class="step-lede">Karakterinin geçmişini acele etmeden yaz. DM bunu okuyarak seni tanır ve uygun anda sahneye taşır. Taslağın bu cihazda kendiliğinden saklanır.</p>
-              <div class="story-layout">
-                <div class="field" data-field="story">
-                  <label for="creator-story">Geçmiş hikâyen</label>
-                  <textarea id="creator-story" name="story" maxlength="6000" rows="16" placeholder="Doğduğum yer, beni büyütenler, kaybettiklerim, neden yola çıktığım…"></textarea>
-                  <p class="story-meta"><output id="story-count">0 kelime · 0 / 6000</output> <span id="story-saved" class="hint"></span></p>
-                  <label class="check"><input type="checkbox" name="story_later" id="story-later"> Hikâyemi sonra yazacağım</label>
-                </div>
-                <aside class="story-prompts">
-                  <p class="field-label">Takılırsan şu sorulara cevap ver</p>
-                  <ul id="story-prompts"></ul>
-                </aside>
+              <p class="step-lede">Oyunu yöneten anlatıcı (DM) seni bu cevaplardan tanır. Her soruya bir cümle yeter; aklına bir şey gelmezse geç, oynarken bulursun. Yazdıkların bu cihazda kendiliğinden saklanır.</p>
+              <div class="field" data-field="answers">
+                <ol class="short-answers">
+                <li class="field"><label for="answer-origin">Nereden geliyorsun ve oradan neden ayrıldın?</label><textarea id="answer-origin" name="origin" maxlength="200" rows="2" placeholder="ör. Bir balıkçı köyünden. Babamın borcu yüzünden kaçtım."></textarea></li>
+                <li class="field"><label for="answer-joy">Kimi görünce yüzün güler? Adı ne?</label><textarea id="answer-joy" name="joy" maxlength="200" rows="2" placeholder="ör. Kız kardeşim Mira. Benden iyi kürek çeker."></textarea></li>
+                <li class="field"><label for="answer-unfinished">Hangi iş yarım kaldı?</label><textarea id="answer-unfinished" name="unfinished" maxlength="200" rows="2" placeholder="ör. Komşumuza yeni bir tekne sözü verdim, daha yapmadım."></textarea></li>
+                <li class="field"><label for="answer-together">Neden tek başına değil de yanındakiyle yola çıktın?</label><textarea id="answer-together" name="together" maxlength="200" rows="2" placeholder="ör. Yolu o biliyor, ben de geceleri iyi görürüm."></textarea></li>
+                <li class="field"><label for="answer-hands_off">Hikâyende hiç dokunulmasını istemediğin bir şey var mı? <small>· boş bırakabilirsin</small></label><textarea id="answer-hands_off" name="hands_off" maxlength="200" rows="2" placeholder="ör. Annem yaşıyor, ona bir şey olmasın."></textarea></li>
+                </ol>
+              </div>
+              <div class="field" data-field="story">
+                <label for="creator-story">Uzun hikâyen <small>· istersen</small></label>
+                <textarea id="creator-story" name="story" maxlength="6000" rows="8" placeholder="Anlatmak istediğin daha çok şey varsa buraya yaz…"></textarea>
+                <p class="story-meta"><output id="story-count">0 kelime · 0 / 6000</output> <span id="story-saved" class="hint"></span></p>
+                <p class="field-hint">Arkadaşından saklamak istediğin cümleyi [köşeli parantez] içine al. DM o cümleyi arkadaşının yanında görmez.</p>
+                <label class="check"><input type="checkbox" name="story_later" id="story-later"> Hikâyemi sonra yazacağım</label>
               </div>
               <div class="field-pair">
                 <div class="field"><label for="trait-look">Görünüş</label><textarea id="trait-look" name="look" maxlength="300" rows="2"></textarea></div>
@@ -776,6 +792,9 @@
         </div>
       </aside>
 
+      <ol id="faces" class="faces" aria-label="Konuştuğun kişiler" hidden></ol>
+      <div id="face-entrance" class="face-entrance" aria-hidden="true" hidden></div>
+
       <footer class="hud-bottom">
         <section class="dialogue-dock" aria-labelledby="narration-heading">
           <section id="scene" class="scene-copy" aria-labelledby="scene-title">
@@ -806,7 +825,8 @@
           <label hidden>Eylem <select name="action">
               <option value="attack">Silahla saldır</option><option value="fire_bolt">Alev Oku</option>
               <option value="cure_wounds">Yaraları İyileştir</option><option value="potion">İyileştirme iksiri</option>
-              <option value="breath_weapon" lang="en">Breath Weapon</option><option value="shove">Yere it</option><option value="dodge">Savunmaya geç</option>
+              <option value="breath_weapon" lang="en">Breath Weapon</option><option value="shove">Yere it</option><option value="dodge">Savunmaya geç</option><option value="rage" lang="en">Rage</option><option value="reckless" lang="en">Reckless Attack</option><option value="martial_arts" lang="en">Martial Arts</option><option value="flurry" lang="en">Flurry of Blows</option><option value="sacred_weapon" lang="en">Sacred Weapon</option><option value="scorching_ray" lang="en">Scorching Ray</option><option value="shatter" lang="en">Shatter</option><option value="cure_wounds_2">Cure Wounds (2. seviye)</option>
+              <option value="disengage" lang="en">Disengage</option><option value="retreat">Geri çekil</option>
               <option value="stand">Ayağa kalk</option><option value="move">Konum değiştir</option>
               <option value="death_save">Ölüm zarı</option><option value="end">Sırayı bitir</option>
             </select></label>
@@ -814,6 +834,15 @@
           <label data-rules-feet hidden>Adım (fit) <input name="feet" type="number" min="-30" max="30" value="5"></label>
           <button type="submit">Hamleyi uygula</button>
         </form>
+
+        <div id="risen" class="fallen risen" role="status" hidden>
+          <p><strong id="risen-title"></strong> <span id="risen-text"></span></p>
+          <button id="risen-close" type="button">Tamam</button>
+        </div>
+        <div id="fallen" class="fallen" role="status" hidden>
+          <p><strong id="fallen-name"></strong> <span id="fallen-text"></span></p>
+          <button id="next-character" type="button" class="button-primary">Yeni karakterini yarat</button>
+        </div>
 
         <section class="voice-dock controls" aria-label="DM’ye konuş">
           <div class="dock-row" role="toolbar" aria-label="Ses kontrolleri">
@@ -830,6 +859,7 @@
               <div class="panel-content">
                 <input id="narration-enabled" type="checkbox" checked hidden>
                 <label><input id="mic-always-on" type="checkbox" checked> Mikrofonu ben kapatana kadar açık tut (DM konuşurken araya girebilirsin)</label>
+                <label class="ambience-level">Ortam sesi (yağmur, rüzgâr, ateş) <input type="range" data-ambience min="0" max="100" step="5"></label>
                 <p class="voice-note">Anlatıcı ve karakter sesleri kişiliklerine göre kendiliğinden seçilir.</p>
                 <p id="voice-status" role="status"></p>
               </div>

@@ -26,6 +26,16 @@ Her cihazın bağlandığı özel IP’yi içeren ve iki cihazın da güvendiği
 python -B room_app.py --cloud-dm gemini --adventure --lan-ip <özel-ip> --tls-cert <sertifika.pem> --tls-key <anahtar.pem>
 ```
 
+### Arkadaş başka evdeyse
+
+Oyun internete açılmaz; arkadaş [Tailscale](https://tailscale.com/docs/features/sharing) özel ağından gelir.
+
+1. Oyunu açan bilgisayara Tailscale kur ve oturum aç. Yönetim sayfasında bu bilgisayarı **Share** ile arkadaşına paylaş; o da Tailscale kurup daveti kabul eder.
+2. Oyunu her zamanki dosyayla başlat. Tailscale açıksa pencerede ayrıca `Uzaktaki arkadas (Tailscale): https://100.…:8765/` satırı çıkar. Windows güvenlik duvarı sorarsa izin ver.
+3. Arkadaş, aynı pencerede `CA:` satırında yazan sertifikayı kendi bilgisayarına kurar (yerel ağdaki ikinci cihazla aynı adım), sonra o adrese girip oda kodunu yazar. Oyunlar bitince sertifikayı kaldırabilir. `ca-key.pem` dosyasını kimseye gönderme.
+
+Sunucu yalnız ev ağı ve Tailscale adresini dinler. İki ayrı evden henüz denenmedi. Elle başlatırken `--remote-ip <tailscale-adresi>` eklenir.
+
 #### Gecikme ölçümü
 
 `tools\Start-Vaelthar-Playtest.cmd` ile açılan provada sunucu ve tarayıcı olayları tek zaman çizgisinde kalıcı `PLAYTEST_LOGS\events.jsonl` kaydına eklenir (yol başlangıçta `Log:` satırında görünür; klasör `.gitignore` içindedir). Her açılış bir oturumdur: `session-start` / `session-end` satırlarıyla ayrılır ve her satırda aynı `session` kimliği bulunur. Prova kapanınca (Ctrl+C) başlatıcı o oturumun rapor komutunu yazar. Raporu depo kökünden al:

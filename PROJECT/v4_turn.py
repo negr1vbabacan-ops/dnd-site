@@ -64,7 +64,7 @@ def resting(pc, site, sheet):
     if safe:
         pc["hp"] = pc["max_hp"]
         pc["slots"] = sheet["slots"]
-        pc.update(daily_uses(sheet))  # a safe rest is the Long Rest (KR12)
+        pc.update(spent={}, **daily_uses(sheet))  # a safe rest is the Long Rest (KR12)
     else:
         pc["hp"] = max(pc["hp"], (pc["max_hp"] + 1) // 2)
     pc["hit_dice"] = 1  # current game uses level-one sheets

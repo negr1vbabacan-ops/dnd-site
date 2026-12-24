@@ -6,8 +6,6 @@ oturumun açılışında anlatır (``character_memory.dm_context`` → ``between
 Başarısızlık hiçbir şey kaybettirmez.
 """
 
-import json
-
 from character_memory import PURSUE_DC
 from lobby import BOND_NPCS, bond_npcs
 from v4_turn import format_currency
@@ -85,25 +83,5 @@ def resolve(store, scene, seat, activity, roll, *, npc=None, campaign=None):
     elif activity == "work" and campaign is not None:
         campaign.earn(seat, WORK_PAY[success], "Oturum arası çalışma")
     elif activity == "recover":
-        _recover(store, scene, seat)
+        store.rules.rest_alone(scene, seat)
     return dict(activity=activity, success=success, detail=detail)
-
-
-def _recover(store, scene, seat):
-    """Uzun dinlenme: kayıtlı karakter ölü değilse can dolar, ölüm zarları sıfırlanır.
-    Kâğıdı olmayan koltuğa satır yazılmaz (karakter oluşturma açık kalır)."""
-    with store._transaction(write=True) as db:
-        row = db.execute(
-            "SELECT data FROM rules_characters WHERE world=? AND campaign=? AND player=?",
-            (scene.world_id, scene.campaign_id, seat),
-        ).fetchone()
-        if row is None:
-            return
-        pc = json.loads(row["data"])
-        if pc.get("dead"):
-            return
-        pc.update(hp=pc["max_hp"], stable=False, successes=0, failures=0)
-        db.execute(
-            "UPDATE rules_characters SET data=? WHERE world=? AND campaign=? AND player=?",
-            (json.dumps(pc), scene.world_id, scene.campaign_id, seat),
-        )

@@ -109,8 +109,11 @@ def facts(store, scene, player=None) -> list[str]:
                 f"{names[npc]} dövüşte yenildi, öldürülmedi; "
                 + ("elleri bağlı, elinizde." if held["bound"] else "canı bağışlandı.")
             )
+    told += [f"{name} öldü." for name in store.rules.fallen(scene).values()]
     if stage.chapter:
         chapter = stage.chapter
+        for left in chapter["past"]:
+            told += [f"{left['place']}: {left['problem']}", left["ending"]]
         told.append(f"{NEXT_PLACE} {chapter['place']} yolu tutuldu. {chapter['problem']}")
         told += chapter["found"]
         told += [part for part in (chapter["turn"], chapter["ending"]) if part]

@@ -1119,6 +1119,19 @@
   {
    "aliases": [],
    "canon": "soft",
+   "id": "npc_worker_cassim",
+   "kind": "npc",
+   "name": "Cassim Rook",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
+   ],
+   "summary": "Hallwyn Manastırı insanı."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
    "id": "npc_worker_dorn",
    "kind": "npc",
    "name": "Dorn",
@@ -1138,7 +1151,7 @@
    "region": "",
    "reveal": "clue",
    "sources": [
-    "WORLDS/vaelthar/CHAPTERS.json"
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
    ],
    "summary": "Marhaal kuş çarşısı insanı."
   },
@@ -1151,7 +1164,7 @@
    "region": "",
    "reveal": "clue",
    "sources": [
-    "WORLDS/vaelthar/CHAPTERS.json"
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
    ],
    "summary": "Hrafnvik uzun salonu insanı."
   },
@@ -1164,7 +1177,7 @@
    "region": "",
    "reveal": "clue",
    "sources": [
-    "WORLDS/vaelthar/CHAPTERS.json"
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
    ],
    "summary": "Pınar başı insanı."
   },
@@ -1177,7 +1190,7 @@
    "region": "",
    "reveal": "clue",
    "sources": [
-    "WORLDS/vaelthar/CHAPTERS.json"
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
    ],
    "summary": "Korvath kapısı insanı."
   },
@@ -1190,7 +1203,7 @@
    "region": "",
    "reveal": "clue",
    "sources": [
-    "WORLDS/vaelthar/CHAPTERS.json"
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
    ],
    "summary": "Pınar başı insanı."
   },
@@ -1203,7 +1216,7 @@
    "region": "",
    "reveal": "clue",
    "sources": [
-    "WORLDS/vaelthar/CHAPTERS.json"
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
    ],
    "summary": "Hollowspire eteğindeki kamp insanı."
   },
@@ -1244,7 +1257,7 @@
    "region": "",
    "reveal": "clue",
    "sources": [
-    "WORLDS/vaelthar/CHAPTERS.json"
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
    ],
    "summary": "Astravel arşivi insanı."
   },
@@ -1257,9 +1270,22 @@
    "region": "",
    "reveal": "clue",
    "sources": [
-    "WORLDS/vaelthar/CHAPTERS.json"
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
    ],
    "summary": "Marhaal kuş çarşısı insanı."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_osanna",
+   "kind": "npc",
+   "name": "Osanna",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
+   ],
+   "summary": "Hallwyn Manastırı insanı."
   },
   {
    "aliases": [
@@ -1283,13 +1309,26 @@
   {
    "aliases": [],
    "canon": "soft",
+   "id": "npc_worker_perrin",
+   "kind": "npc",
+   "name": "Perrin Sedge",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
+   ],
+   "summary": "Hallwyn Manastırı insanı."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
    "id": "npc_worker_tavrek",
    "kind": "npc",
    "name": "Tavrek",
    "region": "",
    "reveal": "clue",
    "sources": [
-    "WORLDS/vaelthar/CHAPTERS.json"
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
    ],
    "summary": "Hollowspire eteğindeki kamp insanı."
   },
@@ -1302,7 +1341,7 @@
    "region": "",
    "reveal": "clue",
    "sources": [
-    "WORLDS/vaelthar/CHAPTERS.json"
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
    ],
    "summary": "Astravel arşivi insanı."
   },
@@ -1315,7 +1354,7 @@
    "region": "",
    "reveal": "clue",
    "sources": [
-    "WORLDS/vaelthar/CHAPTERS.json"
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
    ],
    "summary": "Hrafnvik uzun salonu insanı."
   },
@@ -1331,6 +1370,32 @@
     "player_intent.py"
    ],
    "summary": "Karanlık Geçit'e yolu düşen kişi."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_varra",
+   "kind": "npc",
+   "name": "Varra Thane",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
+   ],
+   "summary": "Saltholm tartı evi insanı."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_wenna",
+   "kind": "npc",
+   "name": "Wenna Tull",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
+   ],
+   "summary": "Saltholm tartı evi insanı."
   },
   {
    "aliases": [],

@@ -31,6 +31,12 @@ test("vurgu ve konuşma ayrılır, işaretler vurguda silinir", () => {
   assert.equal(parts[3].text, "“Gir,”");
 });
 
+test("DM'in araya giren zarı kendi bandında durur, anlatım ayrı kalır", () => {
+  const [roll, story] = prose.paragraphs("Bir dakika, araya giriyorum. Sesin ne kadar yükseliyor? Zar atıyorum… On yedi.\nSelma dönüyor.");
+  assert.equal(prose.kindOf(prose.segments(roll)), "roll");
+  assert.notEqual(prose.kindOf(prose.segments(story)), "roll");
+});
+
 test("belirme toplamı süre bütçesini aşmaz; ilk kelime hemen görünür", () => {
   const plan = prose.delays([300, 300, 300]);
   const last = Math.max(...plan.flat());

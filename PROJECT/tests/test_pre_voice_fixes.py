@@ -44,7 +44,7 @@ class PreVoiceFixTests(unittest.TestCase):
         return [message for message in self.messages(client, scene) if message["author"] == "dm"]
 
     # (a) ------------------------------------------------------------------
-    def test_slow_dm_decision_does_not_block_another_turn(self):
+    def test_slow_dm_decision_blocks_nothing_but_the_next_answer(self):
         entered, release = threading.Event(), threading.Event()
         decisions = []
 
@@ -73,19 +73,33 @@ class PreVoiceFixTests(unittest.TestCase):
 
             worker = threading.Thread(target=slow_turn)
             worker.start()
-            try:
-                self.assertTrue(entered.wait(10), "İlk DM kararı başlamadı")
-                started = perf_counter()
-                fast = guest.post(
+            waiting = {}
+
+            def next_turn():
+                waiting["response"] = guest.post(
                     "/api/scenes/alley/table", json={"text": "Kapıya bakıyorum.", "request_key": "fast-1"}
                 )
+
+            follower = threading.Thread(target=next_turn)
+            try:
+                self.assertTrue(entered.wait(10), "İlk DM kararı başlamadı")
+                follower.start()
+                started = perf_counter()
+                # Masanın geri kalanı DM düşünürken de çalışır; yalnız ikinci hikâye cevabı sırasını bekler.
+                self.assertEqual(guest.get("/api/state").status_code, 200)
+                aside = guest.post(
+                    "/api/scenes/alley/table",
+                    json={"text": "Bir çay alıp geliyorum.", "request_key": "ooc-1", "channel": "table"},
+                )
                 elapsed = perf_counter() - started
+                self.assertEqual(len(decisions), 1)
             finally:
                 release.set()
                 worker.join(20)
-            self.assertFalse(worker.is_alive(), "Yavaş istek kapanmadı")
-            self.assertEqual(fast.status_code, 200)
-            self.assertLess(elapsed, 1.5, f"İkinci hamle yavaş DM kararına takıldı: {elapsed:.2f} s")
+                follower.join(20)
+            self.assertFalse(worker.is_alive() or follower.is_alive(), "Yavaş istek kapanmadı")
+            self.assertEqual((aside.status_code, waiting["response"].status_code), (200, 200))
+            self.assertLess(elapsed, 1.5, f"Masa yavaş DM kararına takıldı: {elapsed:.2f} s")
             self.assertEqual(first["response"].status_code, 200)
 
             # Ayni istek anahtari tek mesaj ve tek DM yaniti uretir (idempotency korunur).

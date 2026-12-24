@@ -164,7 +164,7 @@ def _v4_entries() -> tuple[list[dict], dict]:
 
 def _npc_entries(known=frozenset()) -> list[dict]:
     """``known``: kanonda zaten kaydı olan adlar; bölüm kişisi ikinci kez yazılmaz."""
-    from chapter_book import load_chapters
+    from chapter_book import all_books
     from player_intent import VISITORS, scene_entities
 
     entries = []
@@ -208,9 +208,9 @@ def _npc_entries(known=frozenset()) -> list[dict]:
             "region": "",
             "reveal": "clue",
             "summary": f"{book['place']} insanı.",
-            "source": "WORLDS/vaelthar/CHAPTERS.json",
+            "source": "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json",
         }
-        for book in load_chapters().values()
+        for book in all_books().values()
         for person in book["people"]
         if person["name"] not in known
     ]

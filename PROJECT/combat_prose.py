@@ -9,6 +9,7 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
+from chapter_book import rivals
 from openings import opening_id
 from player_intent import DEFAULT_TARGET
 
@@ -60,11 +61,43 @@ CLOSER = (
     "{f} yan yan ilerliyor, her adımda biraz daha yakın.",
 )
 
+RETREATED = "Ayak sesleri geride kalıyor. Kimse peşinizden gelmiyor; bir süre yalnız kendi nefesiniz duyuluyor."
+FELL_BACK = (
+    "{p} gözünü rakibinden ayırmadan adım adım geriliyor.",
+    "{p} gardını indirmeden araya mesafe koyuyor.",
+)
+
+
+def fell_back(name, turn) -> str:
+    return _pick(FELL_BACK, turn).format(p=name)
+
+
+def quip(foe, name, *, turned) -> str:
+    if turned:
+        return _upper(f"{name} tek bir laf ediyor. {foe['name']} bir an duraksıyor ve darbe boşa gidiyor.")
+    return _upper(f"{name} araya bir laf atıyor ama {foe['name']} oralı olmuyor.")
+
+
+def burst(foe, *, fallen) -> str:
+    end = "yere yığılıyor" if fallen else "kulaklarını tutup sendeliyor"
+    return _upper(f"Hava tek bir çınlamayla yırtılıyor; taşlardan toz kalkıyor. {foe['name']} {end}.")
+
+
+def turned_back(foe, name) -> str:
+    return _upper(f"{name} sırtını dönüyor; {foe['name']} o anı bekliyormuş.")
+
 
 @lru_cache(maxsize=1)
 def fight_lines() -> dict[str, dict]:
     path = Path(__file__).parent / "WORLDS" / "vaelthar" / "FIGHT_LINES.json"
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def lines_for(scene, foe_id) -> dict | None:
+    """Silahlı rakibin savaş sözleri; dövüşmek istemeyen kişinin yoktur."""
+    if foe_id == DEFAULT_TARGET:
+        return fight_lines()[opening_id(scene)]
+    return rivals().get(foe_id, {}).get("lines")
 
 
 def _pick(options, turn):
@@ -77,10 +110,10 @@ def _upper(text):
 
 def _own(scene, foe_id, key, turn):
     """Rakibin kendi ağzından bir söz; her darbede konuşmaz. Dövüşmek istemeyen kişiler susar."""
-    if foe_id != DEFAULT_TARGET or turn % 2:
+    lines = lines_for(scene, foe_id)
+    if not lines or turn % 2:
         return ""
-    lines = fight_lines()[opening_id(scene)][key]
-    return f" “{_pick(lines, turn // 2)}”"
+    return f" “{_pick(lines[key], turn // 2)}”"
 
 
 def player_blow(scene, foe_id, foe, turn, *, hit, critical, hp, was, top, spell=False) -> str:
@@ -91,7 +124,8 @@ def player_blow(scene, foe_id, foe, turn, *, hit, critical, hp, was, top, spell=
         options = FIRE_MISS if spell else MISS
     text = _pick(options, turn).format(f=foe["name"], o=foe["object"])
     if hit and 2 * hp <= top < 2 * was:
-        cry = f" “{fight_lines()[opening_id(scene)]['bloodied']}”" if foe_id == DEFAULT_TARGET else ""
+        lines = lines_for(scene, foe_id)
+        cry = f" “{lines['bloodied']}”" if lines else ""
         return _upper(f"{text} {BLOODIED.format(f=foe['name'])}{cry}")
     return _upper(text + _own(scene, foe_id, "hurt" if hit else "missed", turn))
 
@@ -101,7 +135,7 @@ def fallen(foe, turn, *, spared) -> str:
 
 
 def foe_blow(scene, foe_id, foe, name, turn, *, hit) -> str:
-    weapon = fight_lines()[opening_id(scene)]["weapon"] if foe_id == DEFAULT_TARGET else "darbesi"
+    weapon = (lines_for(scene, foe_id) or {"weapon": "darbesi"})["weapon"]
     text = _pick(FOE_HIT if hit else FOE_MISS, turn).format(f=foe["name"], p=name, w=weapon)
     return _upper(text) + _own(scene, foe_id, "strikes", turn)
 
@@ -120,10 +154,11 @@ def foe_note(scene, foe_id, name, hp, top, *, spared=False) -> str:
     if not hp:
         return f"{name} öldü; konuşturma."
     state = "zor ayakta duruyor" if 2 * hp <= top else "yaralı ama ayakta" if hp < top else "yara almadı"
-    if foe_id != DEFAULT_TARGET:
+    lines = lines_for(scene, foe_id)
+    if not lines:
         return f"{name} {state}; bu dövüşü istemiyor, yalnız kendini koruyor."
     return (
-        f"{name} {state}. Derdi: {fight_lines()[opening_id(scene)]['stake']}. Konuşursa tek, kısa, bu darbeye verilmiş "
+        f"{name} {state}. Derdi: {lines['stake']}. Konuşursa tek, kısa, bu darbeye verilmiş "
         "bir söz söylesin: acı, öfke, korku ya da pazarlık. Genel tehdit ve sahneyle ilgisiz laf etmesin; dövüşte "
         "daha önce söylediğini yinelemesin."
     )

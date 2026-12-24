@@ -128,7 +128,11 @@
   }
 
   close.addEventListener("click", () => dialog.close?.());
-  for (const button of document.querySelectorAll("[data-open-map]")) button.addEventListener("click", () => open());
+  for (const button of document.querySelectorAll("[data-open-map]")) button.addEventListener("click", () => {
+    // Masada sisli harita büyür; bütün kıta yalnız ana sayfada ve masanın yeri bilinmiyorsa açılır.
+    if (button.closest("#table") && window.roomMinimap?.ready()) window.roomMinimap.grow(true);
+    else open();
+  });
   // Ana sayfa: toprağa tıklayınca bölge sayfasına gitmek yerine yakın plan açılır (yeni sekme kısayolları bozulmaz).
   for (const link of document.querySelectorAll(".home-lands .world-map a")) link.addEventListener("click", event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || !dialog.showModal) return;

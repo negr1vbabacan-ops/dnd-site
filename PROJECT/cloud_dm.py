@@ -12,6 +12,8 @@ from random import uniform
 from time import monotonic, sleep
 from urllib.error import HTTPError, URLError
 
+import interludes
+
 RETRYABLE_HTTP_STATUS = {429, 500, 502, 503, 504}
 MAX_RETRY_DELAY_SECONDS = 3.0
 PERMANENT_429_MARKERS = ("quota", "billing", "perday", "per_day", "per day", "daily", "limit: 0")
@@ -90,6 +92,8 @@ def _stream_retry_delay(meta: dict, attempt: int) -> float | None:
 
 from urllib.request import ProxyHandler, Request, build_opener
 
+from backstory import scope_for
+from chapters import ABSENT
 from dm_style import STYLE_GUIDE
 from free_tier import confirmed
 from ollama_dm import (
@@ -101,6 +105,7 @@ from ollama_dm import (
     ProviderUnavailable,
 )
 from srd_reference import CONDITIONS
+from story_excerpt import excerpt
 
 # Default model for a single-provider run (``--cloud-dm gemini`` etc.).
 PROVIDERS = {
@@ -170,6 +175,94 @@ GROQ_PROMPT_CHARS = (8_000 - GROQ_ANSWER_TOKENS - 200) * 325 // 100
 STYLE_ONLY_FIELDS = ("style_scope", "variety_scope", "craft_scope", "npc_direction")
 
 
+def _shorten_past(context, over, last=False):
+    """Uzun geçmişi olan oyuncu yedek modeli kaybetmesin: önce hikâye kısalır, ``last`` ise tamamen çıkar.
+
+    Hook, secret kuralı, sevilen kişi ve dokunulmaz konu her durumda kalır."""
+    memory = context.get("character_memory") or {}
+    own = memory.get("current_character")
+    if not over() or not own:
+        return
+    traits = {key: text for key, text in (own.get("traits") or {}).items() if key in ("joy", "hands_off")}
+    if not last:
+        traits = {key: text if key in traits else text[:120] for key, text in (own.get("traits") or {}).items()}
+    own = {**own, "traits": traits}
+    own["story"] = "" if last else excerpt(own.get("story") or "", 350)
+    own = {key: value for key, value in own.items() if value != ""}
+    context["character_memory"] = memory = {**memory, "current_character": own}
+    if last:
+        memory.pop("past_touch", None)
+        own["traits"] = {key: text[:120] for key, text in traits.items()}
+        if own.get("hook"):
+            own["hook"] = own["hook"][:120]
+    context["character_memory_scope"] = scope_for(memory)
+
+
+def _drop_idle_goods_rules(context):
+    """Kayıtta tezgâh ya da inanış yoksa onların kuralı da gerekmez; alışveriş yasağı hep kalır."""
+    goods, rules = context.get("esya_kaydi") or {}, context.get("esya_kapsami")
+    if not rules:
+        return
+    owners = {"tezgah ": "tezgah", "Fiyatı ": "tezgah", "inanislar ": "inanislar", "simdi_acilan ": "simdi_acilan"}
+    kept = [
+        line
+        for line in re.split(r"(?<=\.) ", rules)
+        if all(not line.startswith(start) or goods.get(key) for start, key in owners.items())
+    ]
+    context["esya_kapsami"] = " ".join(kept)
+
+
+#: conversation_scope'un yer kalmayınca giden kısası; kuralları aynıdır.
+SHORT_CONVERSATION = (
+    "İlk alan oyuncu kimliği ya da dm'dir. Söz bir karaktere mi, masadaki DM'ye mi, önce onu çöz; açık NPC hitabı "
+    "önceliklidir. DM'ye yönelikse (mikrofon, itiraz) intent=out_of_character, target_id=null, allow_attack=false, "
+    "adventure_move=none: DM olarak kısa yanıt ver. Yarım ya da yanlış duyulmuş sözü en olası anlamıyla cevapla, ne "
+    "kastettiğini sorma. Oyuncunun söylemediği eylemi olmuş anlatma."
+)
+#: Kişi kartında o alan yoksa npc_scope'taki kuralı da gerekmez.
+_NPC_RULES = ("misbelief", "moods", "relationship_events", "table_events", "said_before", "cover", "figuranlar")
+
+
+def _drop_repeats(context, rules):
+    """Aynı şeyi iki kez söyleyenler çıkar; modelin bildiği eksilmez.
+
+    Bölüm notu (sistem mesajının sonu) geride kalan yolu ve bulunan ipuçlarını zaten anlatır; hafıza kaydı aynı
+    cümlelerle gelirse gerekmez. Burada olmayan kişinin yalnız adı ve yokluğu kalır."""
+    records = context.get("recalled_memory") or []
+    told = [
+        record
+        for record in records
+        if any(len(part) > 40 and part in rules for part in re.split(r"(?<=[.!?]) ", record.get("content", "")))
+    ]
+    if told:
+        context["recalled_memory"] = [record for record in records if record not in told]
+        if not context["recalled_memory"]:
+            context.pop("recalled_memory")
+            context.pop("memory_scope", None)
+    context["entities"] = [
+        {key: item[key] for key in ("id", "name", "state")} if item.get("state") == ABSENT else item
+        for item in context.get("entities") or ()
+    ]
+    if scope := context.get("npc_scope"):
+        cards = json.dumps(context.get("npc_context") or {}, ensure_ascii=False)
+        idle = tuple(f"{key} " for key in _NPC_RULES if f'"{key}"' not in cards)
+        kept = re.split(r"(?<=\.) ", scope)
+        context["npc_scope"] = " ".join(line for line in kept if not idle or not line.startswith(idle))
+
+
+def _shorten_road(context, rules):
+    """Sonraki bölümlerde açılışın sayaçları bitmiştir; geride kalan her yerden ilk iki cümle yeter."""
+    if "## Geride kalan yol" in rules or "geride kaldı:" in rules:
+        if adventure := context.get("adventure"):
+            context["adventure"] = {"ending": adventure.get("ending")}
+    head, mark, rest = rules.partition("## Geride kalan yol\n\n")
+    if not mark:
+        return rules
+    road, gap, tail = rest.partition("\nBuradakiler bunu bilmez")
+    short = [" ".join(re.split(r"(?<=[.!?]) ", line)[:2]) for line in road.split("\n")]
+    return head + mark + "\n".join(short) + gap + tail
+
+
 def _groq_messages(messages):
     """The same turn without its style coaching. Rules, secrets, scene facts and injection guards stay."""
     states = "; ".join(f"{item['name']}: {item['ai']}" for item in CONDITIONS)
@@ -195,12 +288,26 @@ def _groq_messages(messages):
             context["recent_in_scene_dialogue"] = context["recent_in_scene_dialogue"][1:]
 
     if over():
+        _drop_repeats(context, rules)
+    if over() and (context.get("dm_zari") or {}).get("tur") == "serbest":
+        for optional in ("dm_zari", "dm_zari_kapsami"):  # araya girmek bu turda isteğe bağlı; sahne bilgisi öncelikli
+            context.pop(optional)
+    if over() and (roll := context.get("dm_zari")):
+        context["dm_zari"] = {key: roll[key] for key in ("sonuc", "ciddiyet")}
+        context["dm_zari_kapsami"] = interludes.SHORT_SCOPE
+    if over():
         context.pop("earlier_in_scene_dialogue", None)
+        context.pop("earlier_scope", None)
+    if over():
+        _drop_idle_goods_rules(context)
+    _shorten_past(context, over)
     screen = context.get("hayal_ekrani") or {}
     if over() and screen.get("fark_edilmeyen"):
         # Kaçan ayrıntının aslı değil, yalnız sezdirilecek izi gider.
         left = [item["dolayli_iz"] for item in screen["fark_edilmeyen"]]
         context["hayal_ekrani"] = {**screen, "fark_edilmeyen": left}
+    elif over() and context.get("hayal_ekrani_kapsami"):  # kaçan ayrıntı yoksa onu saklama kuralı da gerekmez
+        context["hayal_ekrani_kapsami"] = context["hayal_ekrani_kapsami"].partition(" fark_edilmeyen kaydının")[0]
     drop_old_lines(4)
     if over() and context.get("olan_biten"):
         context.pop("olan_biten_kapsami", None)
@@ -208,9 +315,35 @@ def _groq_messages(messages):
     if over():
         context.pop("speaker_note", None)  # its facts are also in npc_context.profiles
     drop_old_lines(2)
-    for spare in ("muhataba_kapsam", "sirali_hamle_kapsami", "yakin_yerler", "gorunum_kapsami", "olan_biten"):
+    if "?" not in str(context.get("player_action")):
+        # Yer ya da dünya sorulmadı; nerede olunduğu ekran kaydında zaten yazıyor.
+        place = ("yer_kapsami", "bulunulan_yer", "yakin_yerler")
+        place = place if context.get("hayal_ekrani") or context.get("resolved_check") else ()
+        for spare in (*place, "dunya_kapsami", "bilinen_dunya_bilgisi"):
+            if over():
+                context.pop(spare, None)
+    for spare in (
+        "muhataba_kapsam",
+        "sirali_hamle_kapsami",
+        "yakin_yerler",
+        "gorunum_kapsami",
+        "onceki_araya_giris_kapsami",
+        "onceki_araya_girisler",
+        "olan_biten",
+        "answer_scope",
+    ):
         if over():
             context.pop(spare, None)
+    if over():
+        rules = _shorten_road(context, rules)
+    if over():
+        _shorten_past(context, over, last=True)
+    if over():
+        # İç sesi görmeyen model onu masaya da söyleyemez.
+        context.pop("ic_ses", None)
+        context.pop("ic_ses_kapsami", None)
+    if over() and "conversation_scope" in context:
+        context["conversation_scope"] = SHORT_CONVERSATION
     if over():
         raise ModelUnavailable("Prompt exceeds the Groq free limit")
     return built()

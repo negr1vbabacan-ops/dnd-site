@@ -31,6 +31,12 @@ ENTITIES = scene_entities("alley", False)
         ("Savunmaya geçiyorum.", "guard_selma", "dodge"),
         ("Silahımı indiriyorum.", "guard_selma", "end"),
         ("Sıramı bitiriyorum.", "opponent_bandit", "end"),
+        ("Geri çekiliyorum.", "opponent_bandit", "retreat"),
+        ("Dövüşten çekiliyorum.", "guard_selma", "retreat"),
+        ("Arkamı dönüp kaçıyorum!", "opponent_bandit", "retreat"),
+        ("Geri çekilelim mi?", "opponent_bandit", None),
+        ("Bir adım geri atıyorum.", "opponent_bandit", None),
+        ("Geri çekilmiyorum.", "opponent_bandit", None),
         # başka hedef, soru, plan, vazgeçme: hamle değil
         ("Darius'a saldırıyorum.", "guard_selma", None),
         ("Hayduda saldırıyorum.", "guard_selma", None),

@@ -912,6 +912,48 @@ def build_character(form, rolled=None):
     }
 
 
+#: Level ilerlemesinin bugün vardığı yer: yazılmış hikâye burada biter.
+LEVEL_CAP = 3
+#: SRD 5.2.1 class tabloları, 1–3. seviye slot sayısı. Tam büyücülerin 2. seviye slot'ları ``class_powers.pools``'dadır.
+SLOTS_BY_LEVEL = {
+    **dict.fromkeys(("bard", "cleric", "druid", "sorcerer", "wizard"), (2, 3, 4)),
+    **dict.fromkeys(("paladin", "ranger"), (2, 2, 3)),
+    "warlock": (1, 2, 2),
+}
+#: Level ile kâğıda yazılan class özellikleri. Adları ve savaş güçleri ``class_powers.py``'dedir.
+CLASS_FLAGS = {
+    ("barbarian", 2): "danger_sense",
+    ("bard", 2): "jack",
+    ("monk", 2): "fleet",
+    ("fighter", 3): "crit",
+    ("sorcerer", 3): "scales",
+}
+
+
+def at_level(sheet, level):
+    """``sheet``'in ``level``'a çıkmış hâli (SRD 5.2.1, can için sabit değer). Geriye inilmez."""
+    level = min(level, LEVEL_CAP)
+    if "archetype" not in sheet or sheet.get("level", LEVEL) >= level:
+        return sheet
+    sheet = dict(sheet)
+    klass = sheet["archetype"]
+    for reached in range(sheet.get("level", LEVEL) + 1, level + 1):
+        hp = max(1, CLASSES[klass]["die"] // 2 + 1 + sheet["stats"][2]) + (sheet["species"] == "dwarf")
+        sheet.update(level=reached, hp=sheet["hp"] + hp)
+        if klass in SLOTS_BY_LEVEL:
+            sheet["slots"] = SLOTS_BY_LEVEL[klass][reached - 1]
+        if flag := CLASS_FLAGS.get((klass, reached)):
+            sheet[flag] = True
+            if flag == "fleet":
+                sheet["speed"] = sheet.get("speed", 30) + 10
+            elif flag == "scales":  # Draconic Resilience
+                sheet["hp"] += 3
+                sheet["ac"] = max(sheet["ac"], 10 + sheet["stats"][1] + sheet["stats"][5])
+    if "proficiency" in sheet:
+        sheet["proficiency"] = proficiency_bonus(level)
+    return sheet
+
+
 def daily_uses(sheet):
     """What a Long Rest gives back (SRD 5.2.1): Breath Weapon uses, Relentless Endurance,
     Magic Initiate's free cast. Sheets made before SRD 5.2.1 have none of them."""
