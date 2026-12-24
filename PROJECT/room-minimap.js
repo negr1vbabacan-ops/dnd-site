@@ -75,6 +75,14 @@
     // Yazılar ve noktalar yakınlaşınca büyümez: ekranda hep aynı boydadır.
     const unit = box.wide / (panel.clientWidth || 264);
     for (const mark of marks.children) mark.setAttribute("transform", `translate(${mark.dataset.x} ${mark.dataset.y}) scale(${unit})`);
+    // Üst üste binen adlardan önce bulunulan yerin, sonra son gidilenlerin adı kalır; yakınlaşınca hepsi açılır.
+    const kept = [];
+    for (const mark of [...marks.children].reverse().sort((a, b) => b.classList.contains("is-here") - a.classList.contains("is-here"))) {
+      const name = mark.querySelector("text"), area = name.getBoundingClientRect();
+      const free = kept.every(other => area.right < other.left || area.left > other.right || area.bottom < other.top || area.top > other.bottom);
+      name.style.opacity = free ? "" : "0";
+      if (free) kept.push(area);
+    }
   }
   function place() {
     panel.hidden = !map || (away && !large());

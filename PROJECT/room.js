@@ -870,6 +870,7 @@ function render() {
   }
   byId("scene-narration").classList.toggle("is-own", Boolean(latestNarration?.own));
   window.roomStage?.render(scene, state.player);
+  window.roomFaces?.render(scene);
   visionScreen()?.render(scene, state.player);
   window.roomMinimap?.render(byId("lobby-panel").hidden ? scene.map : null);
   renderFoe();

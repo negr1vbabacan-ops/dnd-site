@@ -1,5 +1,14 @@
 # Değişiklik kaydı
 
+## 2026-12-24 · Konuşan yüzler
+
+- **Yüzler (`speaking_faces.py`, `room-faces.js`):** sözünü duyduğun ve yanında olan kişiler sahnenin sağ altında durur. Konuşan öne çıkar; ses çalarken sesi, ses yokken yazının belirişini izler. Öfkede titrer, korkuda geri çekilir, yerdekinin yüzü kararır. Söz sendeyken kendi portren öne çıkar.
+- **İlk karşılaşma:** kişi ilk kez konuşunca adı ve görünüşü bir kez büyük geçer. Kartında `onemli` yazan güçlü kişi sahneyi karartarak girer (yazılı hikâyede henüz böyle biri konuşmuyor), figüran girişsiz katılır. Sayfa yenilenince giriş yinelenmez.
+- **Kart:** yüzün üstüne gelince görünüşü, sana karşı tavrı ve ona verdiğin sözler açılır; bilinmeyen "?" kalır. Kartın gizli alanları ekrana gitmez.
+- **Kimin konuştuğu:** "birinin şaşkınlığı" ya da "Sesi titremiyor" geçen metinde söz artık anlatıcıya kalmaz; Osanna, Wenna ve Theano'nun bazı yazılı sözleri kendi adları ve sesleriyle gelir.
+- Haritada üst üste binen adlardan bulunulan yerinki öne geçer.
+- Eksik: yalnız Selma ve Darius'un resmi var, ötekilerde adının baş harfi durur. Şema değişmedi. Doğrulanmadı: çalan gerçek sesle eşleşme, gerçek DM modeli ve gerçek oyuncu; yalnız Chromium'da, sahte DM ile bakıldı.
+
 ## 2026-12-24 · Köşede sisli harita
 
 - **Harita (`journey_map.py`, `room-minimap.js`):** masanın sol üstünde küçük, sisli bir harita durur. Gidilen yerin çevresi açılır; yalnız adı duyulan yer sisin üstünde ad olarak yazar. Sürüklenir, tekerlekle yakınlaşır, M ya da köşedeki düğmeyle büyür. Sol üstteki ok onu ekranın altındaki sekmeye indirir, seçim hatırlanır.

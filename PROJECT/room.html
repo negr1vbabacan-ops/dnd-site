@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="/room-pack.css">
   <link rel="stylesheet" href="/room-sheet.css">
   <link rel="stylesheet" href="/room-minimap.css">
+  <link rel="stylesheet" href="/room-faces.css">
   <script defer src="/room-mic.js"></script>
   <script defer src="/room-voice.js"></script>
   <script defer src="/room-journal.js"></script>
@@ -35,6 +36,7 @@
   <script defer src="/room-sheet.js"></script>
   <script defer src="/room-map.js"></script>
   <script defer src="/room-minimap.js"></script>
+  <script defer src="/room-faces.js"></script>
   <script defer src="/room.js"></script>
 </head>
 <body>
@@ -782,6 +784,9 @@
 
         </div>
       </aside>
+
+      <ol id="faces" class="faces" aria-label="Konuştuğun kişiler" hidden></ol>
+      <div id="face-entrance" class="face-entrance" aria-hidden="true" hidden></div>
 
       <footer class="hud-bottom">
         <section class="dialogue-dock" aria-labelledby="narration-heading">

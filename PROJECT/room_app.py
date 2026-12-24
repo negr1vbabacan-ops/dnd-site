@@ -32,6 +32,7 @@ import interludes
 import journey_map
 import player_data
 import recap
+import speaking_faces
 import srd_reference
 import web_assets
 import worlds
@@ -1126,6 +1127,14 @@ def create_app(
     def minimap_css(request: Request):
         return web_assets.text_response(request, ROOT / "room-minimap.css", "text/css")
 
+    @app.get("/room-faces.js")
+    def faces_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-faces.js", "text/javascript")
+
+    @app.get("/room-faces.css")
+    def faces_css(request: Request):
+        return web_assets.text_response(request, ROOT / "room-faces.css", "text/css")
+
     @app.get("/room-worlds.js")
     def worlds_js(request: Request):
         return web_assets.text_response(request, ROOT / "room-worlds.js", "text/javascript")
@@ -1778,6 +1787,9 @@ def create_app(
                 projection["vision"] = store.vision.screen(scene, player, told)
                 projection["map"] = journey_map.projection(
                     scene, store.chapters.state(scene), [message["text"] for message in view["messages"]]
+                )
+                projection["faces"] = speaking_faces.projection(
+                    store, scene, player, view["messages"], NPC_ART_FILES.__contains__
                 )
                 projection["rules"] = store.rules.projection(scene, player)
                 projection["rules"]["foe_art"] = foe_art(scene, projection["rules"]["foe"])
