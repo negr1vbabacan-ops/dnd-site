@@ -1487,6 +1487,9 @@ function connectWs() {
                    && msg.player === state?.player && busy) {
           byId("turn-status").textContent = "Anlatım sağlayıcısı yoğun, DM turu yeniden deneniyor ("
             + msg.attempt + "/" + msg.attempts + ")…";
+        } else if (msg.type === "dm_queue" && scene && msg.scene_id === scene.id
+                   && msg.player === state?.player && busy) {
+          byId("turn-status").textContent = "DM önce arkadaşının sözünü cevaplıyor. Sözün sırada…";
         } else if (msg.type === "campaign_deleted") {
           // Bu çerçeve silme isteğinin yanıtından önce gelebilir; sayfa değişmeden kod burada da düşer.
           window.vaelForgetTable(state?.local_room?.id);

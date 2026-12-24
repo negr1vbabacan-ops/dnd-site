@@ -261,6 +261,9 @@ def build_turn(
 ) -> TurnContext:
     state = store.view(scene, player)
     history = store.table_messages(scene, player)
+    if current_message_id is not None:
+        # Sırada bekleyen sonraki sözler henüz söylenmemiş sayılır; onların kendi turu gelecek.
+        history = [entry for entry in history if entry["author"] == "dm" or entry["id"] <= current_message_id]
     health = store.combat_status(scene, player)
     adventure, _ = store.adventure.snapshot(scene)
     store.scene_audience(scene, player)  # erişim denetimi

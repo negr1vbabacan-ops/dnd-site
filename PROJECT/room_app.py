@@ -38,6 +38,7 @@ from bargain import true_prices
 from chapter_book import load_chapters
 from chapters import ABSENT
 from combat_intent import attack_kind, combat_order, fight_target, heard_once, wants_blood
+from dm_queue import DMQueue
 from dm_turn import (
     Decision,
     build_turn,
@@ -473,6 +474,7 @@ def create_app(
     proposals: dict[tuple[str, str], Proposal] = {}
     proposal_lock = Lock()
     turn_lock = Lock()
+    dm_queue = DMQueue()  # model çağrısı kilitsizdir; aynı yerdeki sözler burada sıralanır
     #: Sağlayıcı yüzünden bir kez 503 dönen hamleler; aynı hamle ikinci kez bekletilmez.
     stalled_turns: set[int] = set()
     voice_lock = AsyncLock()
@@ -1898,6 +1900,7 @@ def create_app(
         text = command.text.strip()
         if not text:
             raise HTTPException(422, "Masa mesajı boş olamaz.")
+        floor = None
         try:
             scene = scoped_scene(scene_id)
             try:
@@ -1998,6 +2001,14 @@ def create_app(
                     roll_note = combat_note or roll_note
                     answered = answered or handled
             note = None
+            if not answered:
+                floor = dm_queue.take(
+                    speaking_near(scene, player),
+                    entry["id"],
+                    on_wait=lambda: notify_ws({"type": "dm_queue", "scene_id": scene_id, "player": player}),
+                )
+                # Aynı söz yeniden gönderildiyse cevabı biz beklerken yazılmış olabilir.
+                answered = store.has_table_reply(scene, f"internal-turn:{entry['id']}")
             if not answered:
                 if player != "dm" and scene_id == "alley" and not command.local:
                     with turn_lock:  # DM'in araya giren zarı, modelden önce atılır ve saklanır
@@ -2226,6 +2237,13 @@ def create_app(
             raise HTTPException(404, "Sahne bulunamadı.") from None
         except ValueError:
             raise HTTPException(409, "Bu istek başka bir mesaj için kullanıldı.") from None
+        finally:
+            if floor is not None:
+                dm_queue.give_back(floor)
+
+    def speaking_near(scene, player):
+        """Bu oyuncunun sözünü duyanlar: DM'in cevabı da onların yanında yazılır."""
+        return {(scene.scene_id, seat) for seat in {player, *store.vision.company(scene, player)}}
 
     OOC_TO_DM = re.compile(
         r"\b(?:dm|dem|anlatici|master|duyuyor|duydun|anladin|anlamadi\w*|tekrar|kisa|uzun|yanlis|hata\w*|"
@@ -2758,6 +2776,13 @@ def create_app(
         ``price``: [gerçek fiyat, geçebilecek tutarlar]; başka tutar gerçek fiyatla değişir."""
         if store.has_table_reply(scene, "internal-rules:narrate:" + player + ":" + request_key):
             return True
+        floor = dm_queue.take(speaking_near(scene, player))
+        try:
+            return _narrate_result(scene_id, scene, player, request_key, said, check, must, price, resolved)
+        finally:
+            dm_queue.give_back(floor)
+
+    def _narrate_result(scene_id, scene, player, request_key, said, check, must, price, resolved) -> bool:
         try:
             turn = build_turn(
                 store,
