@@ -1,5 +1,11 @@
 # Değişiklik kaydı
 
+## 2026-12-24 · Yeni PC'de çıkan başlatıcı hataları
+
+- `rehearsal_launcher.py --check` artık gerçek oturum kaydına (`PLAYTEST_LOGS/transcript.jsonl`) satır yazmaz.
+- Başlatıcı testi bilgisayardaki gerçek `.env` dosyasını okumaz; dosya varken kalıyordu.
+- Üç `.cmd` dosyası, ortam eksikse depoda olmayan bir belge yerine `Vaelthar-Guncelle-Baslat.cmd` dosyasını gösterir.
+
 ## 2026-12-24 · Canı bağışlanan rakip geri döner
 
 - **Geri dönüş (`JOURNEY.json` `returns`, `chapters.returned`):** açılışta bayıltılıp serbest bırakılan rakip Saltholm'da, sözle vazgeçirilen ya da bayıltılan Varra Thane Hallwyn'de, ilk ipucundan sonra iyileşmiş olarak karşınıza çıkar. Öldürülen, dövüşülmeyen ya da elleri bağlı olan gelmez. Altı açılışın rakibinin kendi sahnesi var.

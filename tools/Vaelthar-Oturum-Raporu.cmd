@@ -2,7 +2,7 @@
 rem Son oyunun raporunu cikarir ve acar. Cift tikla; model cagrisi yok, kota harcamaz.
 cd /d "%~dp0\.."
 if not exist ".venv\Scripts\python.exe" (
-  echo Proje ortami eksik: .venv yok. Once PROJECT\AG005-PROVA.md dosyasina bakin.
+  echo Proje ortami eksik: .venv yok. Once tools\Vaelthar-Guncelle-Baslat.cmd dosyasini calistirin.
   pause
   exit /b 1
 )

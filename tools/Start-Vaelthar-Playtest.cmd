@@ -1,7 +1,7 @@
 @echo off
 cd /d "%~dp0\.."
 if not exist ".venv\Scripts\python.exe" (
-  echo Proje ortami eksik. PROJECT\AG005-PROVA.md dosyasina bakin.
+  echo Proje ortami eksik. tools\Vaelthar-Guncelle-Baslat.cmd dosyasini calistirin.
   if /i not "%~1"=="--check" pause
   exit /b 1
 )
