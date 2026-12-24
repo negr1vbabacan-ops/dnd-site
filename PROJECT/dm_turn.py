@@ -12,7 +12,7 @@ from combat_intent import fight_target
 from d20_odds import AttackOdds
 from interludes import FREE, without_opening
 from memory_store import EntityRef, MemoryRecord, matches, terms
-from npc_profiles import SHIFTS, detect_shift, is_extra, load_profiles, moods, resolve_shift, scene_cast
+from npc_profiles import SHIFTS, detect_shift, is_extra, load_profiles, moods, on_the_road, resolve_shift, scene_cast
 from openings import load_openings, opening_for
 from player_intent import (
     LOCALS,
@@ -346,6 +346,8 @@ def build_turn(
             if entity_id in present
         )
         cast, extras = scene_cast(addressed or people, tuple(focus), promoted)
+        if stage.there:
+            cast = {npc: on_the_road(card) if npc.startswith("companion_") else card for npc, card in cast.items()}
         extra_target = intent.target_id in present and is_extra(intent.target_id, promoted)
         if cast or extras:
             events = store.memory.relationship_context(scene, tuple(cast), player, audience)

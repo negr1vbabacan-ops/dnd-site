@@ -54,6 +54,7 @@ Bu dosya projenin tek yetkili operasyonel durum kaydıdır. Tarihsel ayrıntıla
 - **Uzun hikâye (24.12):** altı açılış Saltholm'da birleşir, Hallwyn Manastırı'na sürer (`JOURNEY.json`, `chapters.py`); sonrası (Aurelion izi) yazılmadı, orada DM serbest anlatır. Yazılı DM ve Chromium ile denendi; gerçek DM modeli ve oyuncuyla doğrulanmadı.
 - **Level ilerlemesi (24.12):** bölüm kapanınca grup yükselir, en çok level 3 (`srd52.at_level`). Subclass ve 2. seviye büyüler level 3'te gelir (`class_powers.py`); Divine Smite, Action Surge, Eldritch Blast yok; karakter başka masaya taşınmaz.
 - **Savaş zorluğu (24.12):** rakip masadaki oyuncu sayısına göre güçlenir; ölçüm `tools/combat_difficulty.py`. Saltholm ve Hallwyn'in silahlı rakibi `JOURNEY.json` `foe` kaydıdır; ikinci bölümlerde yok. Geri çekilme ve opportunity attack var. Gerçek DM modeli ve oyuncuyla doğrulanmadı.
+- **Sağlamlaştırma (24.12):** eski sürümün 128 kaydı yeni sürümde oynandı; Groq'a giden metin dört bölümde en dolu karakterle sınıra sığıyor (`test_journey.py`); hatırlama ve gizlenmede DM'e ikinci soru azaltıldı. Gerçek DM modeliyle doğrulanmadı.
 - **Karakterin izi (24.12):** `room-theme.js`: renk, sembol, kısa ezgi. Ezgi kulakla dinlenmedi.
 - **Sisli harita (24.12):** `journey_map.py` + `room-minimap.js`; yeni bölüm eklenince `BOOK_SPOTS`'a yeri yazılır (testi var). Lobide haritasız başlanabilir. Açık: bulunan ya da verilen harita eşyası.
 - **Başka evden katılma (24.12):** Tailscale açıksa başlatıcı ikinci adresi kendisi açar (`PROJECT/START_ROOM.md`). Gerçek iki evle doğrulanmadı.

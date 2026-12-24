@@ -1,15 +1,20 @@
 """Uzun hikâye: altı açılışın yolu Saltholm'da birleşir, Hallwyn'e sürer (``WORLDS/vaelthar/JOURNEY.json``)."""
 
 import json
+from contextlib import suppress
+from dataclasses import replace
 
 import eval_adapter
 import pytest
 from chapter_book import all_books, book_keys, load_chapters, load_journey, next_book, trace
+from cloud_dm import GROQ_PROMPT_CHARS, _groq_messages
 from dm_turn import build_turn
-from ollama_dm import chapter_note
+from npc_profiles import speaker_note
+from ollama_dm import InvalidDMResponse, chapter_note, make_dm
 from player_intent import LOCALS, narration_oversteps, resolve
 from recap import facts
 from reflex import words
+from test_srd52 import form
 from test_story_after import PLAYED, Table, strings
 from vision import _match
 
@@ -348,3 +353,71 @@ def test_pity_for_the_birds_does_not_open_their_cage():
     stems = next(c for c in load_chapters()["yanan-rihtim"]["choices"] if c["id"] == "sal")["stems"]
     assert not _match(stems, words("Kuşlara acıyorum."))
     assert _match(stems, words("Kafesi açıyorum.")) and _match(stems, words("Kuşları salıyorum."))
+
+
+# ------------------------------------------------------------------ DM'e giden metin
+
+
+def test_the_backup_model_still_fits_when_the_road_is_long_and_the_characters_are_full(tmp_path):
+    """Saltholm'un en dolu anı: iki uzun hikâye, silahlı rakip, geride kalan yol. Groq sınırı aşılırsa yedek susar."""
+    table = Table(tmp_path)
+    long_words = "yorgun bir demirci " * 10
+    keys = ("look", "personality", "ideal", "flaw", "origin", "joy", "unfinished", "together", "hands_off")
+    for seat, name in (("onur", "Asel"), ("guest", "Bora")):
+        table.store.rules.create_character(table.scene, seat, form(name=name))
+        table.store.characters.save_backstory(
+            table.scene,
+            seat,
+            story="Kumaş pazarında uzun uzun oyalandım. " * 150,
+            hook=long_words,
+            traits=dict.fromkeys(keys, long_words),
+        )
+    close_first(tmp_path, table=table)
+    table.go("Saltholm'a doğru yola çıkıyoruz.")
+    solve(table)
+    table.say(CLOSING["yak"])
+    assert table.store.chapters.state(table.scene)["foe"] == "barred"
+
+    seen = []
+
+    def chat(payload):
+        seen.append(payload["messages"])
+        reply = {"narration": "Lamba titriyor.", "intent": "open", "target_id": None, "allow_attack": False}
+        return {"message": {"content": json.dumps(reply)}}
+
+    dm = make_dm("mock", chat)
+    lines = (
+        "Etrafıma bakıyorum, ne görüyorum?",
+        "Varra, bunu neden yapıyorsun?",
+        "Wenna, sana söz veriyorum, bunu düzelteceğim.",
+        "Wenna, burası neresi, yakında hangi şehir var?",
+        "Sessizce kapıya sızıyorum.",
+        "Masaya vurup bağırıyorum: yalan söylüyorsunuz!",
+        "Darius, sen burayı biliyor musun?",
+    )
+    for line in lines:
+        for check in ({}, {"resolved_check": {"label": "Stealth (Dexterity)", "success": False}}):
+            with suppress(InvalidDMResponse):  # sahte cevabın kendisi önemli değil, giden metin ölçülür
+                dm(replace(build_turn(table.store, table.scene, "onur", line), **check))
+    assert len(seen) >= 2 * len(lines)
+    for messages in seen:
+        sent = _groq_messages(messages)
+        assert sum(len(item["content"]) for item in sent) <= GROQ_PROMPT_CHARS
+        rules, context = sent[0]["content"], json.loads(sent[1]["content"])
+        assert "Varra Thane ne istiyor" in rules and BOOK["turn"].split("{adlar}")[0] in rules
+        assert "hands_off" in context["character_memory"]["current_character"]["traits"]
+        assert {"worker_varra", "worker_wenna"} <= {person["id"] for person in context["entities"]}
+
+
+def test_the_companion_leaves_the_first_errand_behind(tmp_path):
+    table = close_first(tmp_path)
+    card = lambda: build_turn(table.store, table.scene, "onur", "Darius, ne düşünüyorsun?").npc_context["profiles"]  # noqa: E731
+    darius = card()["companion_darius"]
+    assert "Yolcuyu çıkar" not in darius["goal"] and "misbelief" not in darius
+    assert "kapağın" not in " ".join(darius["knows"]) and darius["rhythm"] and darius["past"]
+    note = speaker_note("Darius", darius)
+    assert "yanlış:" not in note and "Selma" not in note
+    (tmp_path / "yeni").mkdir()
+    fresh = Table(tmp_path / "yeni")
+    first = build_turn(fresh.store, fresh.scene, "onur", "Darius, ne düşünüyorsun?").npc_context["profiles"]
+    assert "Yolcuyu çıkar" in first["companion_darius"]["goal"]

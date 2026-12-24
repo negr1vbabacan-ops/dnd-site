@@ -470,7 +470,9 @@ def told_answer(action: str, told) -> tuple[str, frozenset[str]] | None:
     head, comma, rest = best.partition(",")
     if comma and words(head) == called:  # "Selma, ...": kişi kendi adını tekrarlamaz
         best = rest.strip()
-    return f"Unutmadım. Bana şunu söylemiştin: {best.rstrip(' .!…')}.", frozenset(_roots(best) - wanted)
+    # Söz oyuncunun ağzından olduğu gibi aktarılır: "... kaybettim, demiştin." Kişi ekini kod çevirmez.
+    best = best.rstrip(" .!…")
+    return f"Unutmadım. {best[:1].upper() + best[1:]}, demiştin.", frozenset(_roots(best) - wanted)
 
 
 def forgets(text: str, recall) -> bool:
@@ -507,6 +509,25 @@ _SENSED = re.compile(
     r"(?:duy|gor)(?:uyor|du|dugu\w*|muyor|m[eu]\w*)|(?:basini|kafasini|bakisini|gozlerini|yuzunu) (?:\w+ ){0,3}(?:cevir|don|kaldir|dik)\w*|"
     r"(?:yone|tarafa|sana|size|senden yana) (?:\w+ ){0,3}(?:don|bak|cevir)\w*)\b"
 )
+
+
+CHECK_WON = (
+    "Kontrol BAŞARILI: karakterin fark ettiği ya da başardığı somut, sahneyle tutarlı bir ayrıntıyı anlat ve hamle tam "
+    "olarak işe yarasın: gizlenen fark edilmez, kimse irkilmez, silahına davranmaz, ondan yana dönmez; gercek alanı varsa "
+    "yalnız onu anlat. "
+)
+CHECK_LOST = (
+    "Kontrol BAŞARISIZ: kaçan ayrıntıyı ya da bedeli anlat; soru bir bilgiyse (iz, niyet, yön, eşya) karakterin "
+    "içtenlikle vardığı yanlış ya da eksik tek sonucu kesin bir kanaat gibi söyle: inanc alanı varsa odur, yoksa sahnede "
+    "zaten bulunan şeylerden kur, yeni kişi veya olay ekleme. Yanıldığını, zarın kötü geldiğini veya emin olunmaması "
+    "gerektiğini sezdirme. "
+)
+HIDING_SCOPE = (
+    "Gizlenme zarı henüz atılmadı: kimsenin fark ettiğini ya da etmediğini söyleme, kimse dönmesin, bakmasın, "
+    "konuşmasın; yalnız oyuncunun çevresini, zemini ve sesi bir iki cümleyle anlat. "
+)
+#: Sonucu söyleyen cümleler atılınca bu kadar söz kalıyorsa DM'e yeniden sorulmaz; oyuncu iki kat beklemesin.
+ENOUGH_LEFT = 4
 
 
 def without_outcome(text: str) -> str:
@@ -994,6 +1015,12 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "Oyuncuların bu kişiye daha önce söyledikleri. Kişi bunları duydu ve hatırlar: sorulursa doğru cevabı "
                 "verir, 'bilmiyorum' demez."
             )
+            if not intent.attack and (recall := told_answer(turn.action, turn.told_to)):
+                context["kisinin_hatirladigi"] = recall[0]
+                context["muhataba_kapsam"] += (
+                    " Oyuncu şimdi tam bunu soruyor. Doğru cevap kisinin_hatirladigi alanındadır: kişi onu kısa bir "
+                    "tırnaklı sözle, oyuncuya dönük söyler (oyuncunun 'kardeşim' dediğine 'kardeşin' der)."
+                )
         if turn.earlier_dialogue:
             context["earlier_in_scene_dialogue"] = turn.earlier_dialogue
             context["earlier_scope"] = (
@@ -1230,24 +1257,25 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             context["roll_hint"] = {"skill": None, "player_asked": True}
         if getattr(turn, "pending_check", None):
             context["pending_check"] = turn.pending_check
+            hides = str(turn.pending_check.get("label", "")).startswith("Stealth")
             context["check_scope"] = (
                 "Bu oyuncuyu bekleyen bir yetenek kontrolü var; zar penceresi oyuncunun ekranında açık. "
                 "Sonucu anlatma, başarı ya da başarısızlık ima etme; yalnız denemenin anını ve gerilimi kısa anlat. "
-                "check_skill=none yaz."
+                + (HIDING_SCOPE if hides else "")
+                + "check_skill=none yaz."
             )
         if getattr(turn, "resolved_check", None):
             context["resolved_check"] = turn.resolved_check
+            # Sonuç bellidir: öteki sonucun kuralı gönderilmez.
+            won = bool(turn.resolved_check.get("success"))
             context["check_scope"] = (
-                "Sunucunun zarı bu kontrolü çözdü. success=true ise karakterin fark ettiği ya da başardığı "
-                "somut, sahneyle tutarlı bir ayrıntıyı anlat ve hamle tam olarak işe yarasın: gizlenen fark edilmez, kimse "
-                "irkilmez, silahına davranmaz, ondan yana dönmez; gercek alanı varsa yalnız onu anlat. sonuc alanı varsa "
-                "olan tam olarak odur: aynısını kişinin tepkisi ve kısa bir sözüyle canlandır, başka sonuç, tutar, ad veya "
-                "bilgi ekleme; aşağıdaki yanlış kanaat kuralı o zaman geçmez. success=false ise "
-                "kaçan ayrıntıyı ya da bedeli anlat; soru bir bilgiyse (iz, niyet, yön, eşya) karakterin içtenlikle "
-                "vardığı yanlış ya da eksik tek sonucu kesin bir kanaat gibi söyle: inanc alanı varsa odur, yoksa sahnede "
-                "zaten bulunan şeylerden kur, yeni kişi veya olay ekleme. Yanıldığını, zarın kötü geldiğini veya "
-                "emin olunmaması gerektiğini sezdirme. Sayı, zar veya DC söyleme. Sonucu değiştirme. check_skill=none yaz. "
-                "Gizli DM notu, keşfedilmemiş sır veya başka oyuncunun secret'ı başarıyla bile açılmaz."
+                "Sunucunun zarı bu kontrolü çözdü; sonucu değiştirme. "
+                + (CHECK_WON if won else CHECK_LOST)
+                + "sonuc alanı varsa olan tam olarak odur: aynısını kişinin tepkisi ve kısa bir sözüyle canlandır, başka "
+                "sonuç, tutar, ad veya bilgi ekleme"
+                + ("" if won else "; yanlış kanaat kuralı o zaman geçmez")
+                + ". Sayı, zar veya DC söyleme. check_skill=none yaz. Gizli DM notu, keşfedilmemiş sır veya başka oyuncunun "
+                "secret'ı başarıyla bile açılmaz."
             )
         notes = getattr(turn, "ooc_notes", ())
         if notes:
@@ -1618,10 +1646,11 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             )
         if (recall := told_answer(turn.action, turn.told_to)) and forgets(text, recall):
             dm_audit.emit({"stage": "forgot", "kinds": ["told"]})
-            if retry is None:
+            # Cevap zaten bellidir: yeniden sorup bekletmek yerine sözü sunucu söyler, oyuncu inkârı hiç duymaz.
+            told = remembered(turn, entities, recall[0])
+            if told is None and retry is None:
                 raise _Retry(f'Oyuncu bunu kişiye daha önce söyledi. Kişi hatırlar ve şunu der: "{recall[0]}"')
-            # Model ikinci kez de inkâr etti: sözü sunucu söyler, oyuncu inkârı hiç duymaz.
-            text = remembered(turn, entities, recall[0]) or text
+            text = told or text
         resolved = getattr(turn, "resolved_check", None) or {}
         if retry is None and resolved.get("success") and resolved.get("label", "").startswith("Stealth"):
             if gives_up_hider(text):
@@ -1729,11 +1758,8 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         )
         if hiding and not resolved and (kept := without_outcome(text)) != text:
             dm_audit.emit({"stage": "outcome", "kinds": ["stealth"]})
-            if retry is None:
-                raise _Retry(
-                    "Gizlenme zarı henüz atılmadı. Kimsenin fark ettiğini ya da etmediğini söyleme, kimse dönmesin, "
-                    "konuşmasın; yalnız oyuncunun çevresini, zemini ve sesi bir iki cümleyle anlat."
-                )
+            if retry is None and len(kept.split()) < ENOUGH_LEFT:
+                raise _Retry(HIDING_SCOPE)
             text = kept if len(kept.split()) > 2 else "Bir an kimse kıpırdamıyor. Gerisi senin zarında."
         text = without_script(text)
         question = None

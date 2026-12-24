@@ -1,5 +1,15 @@
 # Değişiklik kaydı
 
+## 2026-12-24 · Sağlamlaştırma: yedek DM, eski kayıtlar, ölçümün bulguları
+
+- **Yedek DM uzun yolda susuyordu:** Saltholm'da dolu iki karakter ve silahlı rakiple hamlelerin yaklaşık yarısı Groq sınırına (23.400 karakter) sığmıyordu; Gemini yoğunsa oyuncu yazılı yerel anlatıcıya düşerdi. `cloud_dm._groq_messages` artık önce aynı şeyi iki kez söyleyen kayıtları, o turda karşılığı olmayan kuralları ve burada olmayan kişilerin takma adlarını atar. Ölçüm: altı açılış, dört bölüm, 24 durağın hepsi sığıyor.
+- **Zar sonucunun kuralı** yalnız çıkan sonucu anlatır (başarı ya da başarısızlık); her modele giden metin kısaldı.
+- **Yol arkadaşı açılışı geride bırakır:** Darius ve öbürleri sonraki bölümlerde hâlâ açılıştaki kişiyi kurtarmaya çalışan kartla gidiyordu (`npc_profiles.on_the_road`).
+- **DM'e iki kez sormak azaldı (11.15 gerçek ölçümü: hafıza 7,6 sn, gizlenme 6,8 sn):** oyuncunun sorduğu eski sözün cevabı ilk isteğe konur; model yine inkâr ederse yeniden sorulmaz, sözü sunucu söyler. Gizlenmede "kimse fark etmesin" kuralı ilk istektedir; sonucu söyleyen cümle atılınca geriye yeterli söz kalıyorsa yeniden sorulmaz.
+- **Hatırlama cümlesi:** "Bana şunu söylemiştin: kardeşimin adı…" yerine "Kardeşimin adı Ilgın, onu bu yolda kaybettim, demiştin."
+- **Eski kayıtlar:** `35a58af` sürümünde altı açılıştan ve kaleden üretilen 128 kayıt yeni sürümde açıldı ve oynandı; açılışlardaki 120'si Hallwyn'e kadar oynandı. Kaleden sonra bölüm yok.
+- Doğrulanmadı: yeni sürüm gerçek DM modeliyle oynanmadı; süre kazancı ölçülmedi.
+
 ## 2026-12-24 · Sonraki bölümlerde dövüş, class güçleri, karakterin izi
 
 - **Silahlı rakip (`JOURNEY.json` `foe`):** Saltholm'a tahsildar Varra Thane, Hallwyn'e Cassim Rook gelir. Düğüm çözülünce girerler; istemedikleri kararda yolu bir kez uyararak keserler, karar yinelenirse dövüşürler. İki kez sözle vazgeçirilebilirler (bütün ipuçları bulunduysa Advantage ile). Yenerlerse kendi istediklerini alıp giderler, hikâye tıkanmaz. Bayıltılan rakip sorguda bir iz verir. Canları oyuncu sayısı ve level'a göre belirlenir (`rules_room.RIVAL_HP`).

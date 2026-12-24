@@ -14,6 +14,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 
 import cloud_dm
+from chapters import ABSENT
 from cloud_dm import GROQ_PROMPT_CHARS, allowed_model, chain_chat, chain_plan, cloud_chat, link_chat, request_for
 from dm_turn import Decision
 from fastapi.testclient import TestClient
@@ -355,7 +356,10 @@ class ChainTests(unittest.TestCase):
                 self.assertIn(guard, sent[0]["content"])
             full, kept = json.loads(messages[1]["content"]), json.loads(sent[1]["content"])
             self.assertEqual(kept["player_action"], full["player_action"])
-            self.assertEqual(kept["entities"], full["entities"])
+            # Kimse eksilmez; yalnız burada olmayanın takma adları ve yeri düşebilir.
+            for short, whole in zip(kept["entities"], full["entities"], strict=True):
+                self.assertEqual(short, {key: whole[key] for key in short})
+                self.assertTrue(short == whole or whole["state"] == ABSENT and {"id", "name", "state"} <= short.keys())
 
     def test_a_prompt_too_long_for_groq_is_not_sent(self):
         huge = [{"role": "system", "content": "k" * 40_000}, {"role": "user", "content": '{"player_action": "bak"}'}]
