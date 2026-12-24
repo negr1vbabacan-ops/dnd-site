@@ -304,6 +304,12 @@ class Interludes:
         log = [entry for entry in kept.get("log", []) if player in entry["near"]]
         return held if held and held["id"] == message_id else None, tuple(log[-KNOWN_LIMIT:])
 
+    def broken(self, scene, player) -> frozenset:
+        """Zorunlu zarın kestiği sözlerin kimlikleri; o söze başka sahne olayı binmedi."""
+        with self.store._transaction() as db:
+            log = self._load(db, scene).get("log", [])
+        return frozenset(entry["id"] for entry in log if entry["seat"] == player and entry["kind"] != FREE)
+
     def finish(self, scene, player, held, question, narration):
         """Araya giriş masaya söylendi: sonucu hatırlanır."""
         with self.store._transaction(write=True) as db:

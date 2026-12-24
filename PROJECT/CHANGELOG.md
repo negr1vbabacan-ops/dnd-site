@@ -27,6 +27,22 @@
 - **Koltuk devri:** ayrılan oyuncunun söz ve borçları kale dışında da yeni oturana geçmez (`vision.retire`).
 - Doğrulanmadı: gerçek DM modeli, ses, mikrofon, gerçek oyuncu.
 
+## 2026-12-24 · DM'in geçmiş kuralları ve beş kısa soru
+
+- **Beş kısa soru:** hikâye adımı artık terimsiz beş soruyla açılır (nereden geldin, kimi seversin, ne yarım kaldı, neden birlikte, neye dokunulmasın). Dördünden üçüne birer cümle yeter; uzun hikâye isteğe bağlıdır. Cevaplar `traits` içinde tutulur, veritabanı şeması değişmedi.
+- **DM kuralları (DX40, `backstory.py`):** ad ve yer adını aynen kullan, boşluğu doldurma, yalnız acı getirme, geçmişi açıkça söyleme, dokunulmaz konuya girme.
+- **Sıra sunucuda:** oyuncunun 3. sözünde, sonra her 8 sözünde bir geçmişinden bir parça önerilir: önce benzeri, sonra izi, sonra sözü. Savaşta ve zar beklerken gelmez. DM sahneye uymuyorsa atlayabilir.
+- **Sevilen kişi korunur:** DM onu sahne dışında öldü, kaçırıldı ya da ihanet etti diye yazarsa cevap yeniden istenir (`dm_audit` `loved_harm`). Tehdit serbesttir.
+- **Yedek DM:** dolu bir karakter Groq isteminin sınırını aşıyor, yedek çoğu turda devre dışı kalıyordu. İstem artık yalnız o tur bulunan alanların kuralını taşır; Groq'ta önce hikâye kısalır.
+- Doğrulanmadı: gerçek model, gerçek oyuncu, telefon.
+
+## 2026-12-24 · Hikâyedeki sır ve hikâyenin sonu
+
+- **Hikâyedeki sır korunur:** arkadaşın da sahnedeyken DM, hikâye ve kişilik alanındaki gizli cümleleri görmez, bu yüzden ağzından kaçıramaz (`story_excerpt.public_part`). Köşeli parantez içi, "kimse bilmiyor", "gizli", "çaldım" gibi sözler ve secret alanıyla aynı şeyi anlatan cümleler çıkarılır. Oyuncu tek başınayken DM hepsini görür.
+- **Hikâyenin sonu da okunur:** uzun hikâyede ilk 900 karakter yerine başı, sonu ve o an konuşulanla ilgili cümleler gider (`story_excerpt.excerpt`). DM'e giden uzunluk ve veritabanı değişmedi.
+- **Sihirbaz:** hikâye adımında köşeli parantez ipucu var.
+- Sınır: hiçbir işaret taşımayan sırrı ("Ustamın yüzüğü bende.") kural tanıyamaz; oyuncu parantez kullanmalı. Yalnız sahte modelle denendi, gerçek model doğrulanmadı.
+
 ## 2026-12-23 · Geç başlayan DM cevabı
 
 - **Yedeğe de sorulur:** ilk model 3 saniyede söze başlamazsa aynı hamle Groq'a da sorulur; ilk kullanılabilir cevap turun tek cevabı olur (`cloud_dm.chain_chat`, `HEDGE_*`). Geç kalan cevap atılır: masaya, zara ve oyun kaydına ulaşmaz, yeni istek de harcamaz.

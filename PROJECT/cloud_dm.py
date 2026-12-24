@@ -92,6 +92,7 @@ def _stream_retry_delay(meta: dict, attempt: int) -> float | None:
 
 from urllib.request import ProxyHandler, Request, build_opener
 
+from backstory import scope_for
 from dm_style import STYLE_GUIDE
 from free_tier import confirmed
 from ollama_dm import (
@@ -103,6 +104,7 @@ from ollama_dm import (
     ProviderUnavailable,
 )
 from srd_reference import CONDITIONS
+from story_excerpt import excerpt
 
 # Default model for a single-provider run (``--cloud-dm gemini`` etc.).
 PROVIDERS = {
@@ -172,6 +174,43 @@ GROQ_PROMPT_CHARS = (8_000 - GROQ_ANSWER_TOKENS - 200) * 325 // 100
 STYLE_ONLY_FIELDS = ("style_scope", "variety_scope", "craft_scope", "npc_direction")
 
 
+def _shorten_past(context, over, last=False):
+    """Uzun geçmişi olan oyuncu yedek modeli kaybetmesin: önce hikâye kısalır, ``last`` ise tamamen çıkar.
+
+    Hook, secret kuralı, sevilen kişi ve dokunulmaz konu her durumda kalır."""
+    memory = context.get("character_memory") or {}
+    own = memory.get("current_character")
+    if not over() or not own:
+        return
+    traits = {key: text for key, text in (own.get("traits") or {}).items() if key in ("joy", "hands_off")}
+    if not last:
+        traits = {key: text if key in traits else text[:120] for key, text in (own.get("traits") or {}).items()}
+    own = {**own, "traits": traits}
+    own["story"] = "" if last else excerpt(own.get("story") or "", 350)
+    own = {key: value for key, value in own.items() if value != ""}
+    context["character_memory"] = memory = {**memory, "current_character": own}
+    if last:
+        memory.pop("past_touch", None)
+        own["traits"] = {key: text[:120] for key, text in traits.items()}
+        if own.get("hook"):
+            own["hook"] = own["hook"][:120]
+    context["character_memory_scope"] = scope_for(memory)
+
+
+def _drop_idle_goods_rules(context):
+    """Kayıtta tezgâh ya da inanış yoksa onların kuralı da gerekmez; alışveriş yasağı hep kalır."""
+    goods, rules = context.get("esya_kaydi") or {}, context.get("esya_kapsami")
+    if not rules:
+        return
+    owners = {"tezgah ": "tezgah", "Fiyatı ": "tezgah", "inanislar ": "inanislar", "simdi_acilan ": "simdi_acilan"}
+    kept = [
+        line
+        for line in re.split(r"(?<=\.) ", rules)
+        if all(not line.startswith(start) or goods.get(key) for start, key in owners.items())
+    ]
+    context["esya_kapsami"] = " ".join(kept)
+
+
 def _groq_messages(messages):
     """The same turn without its style coaching. Rules, secrets, scene facts and injection guards stay."""
     states = "; ".join(f"{item['name']}: {item['ai']}" for item in CONDITIONS)
@@ -204,6 +243,9 @@ def _groq_messages(messages):
         context["dm_zari_kapsami"] = interludes.SHORT_SCOPE
     if over():
         context.pop("earlier_in_scene_dialogue", None)
+    if over():
+        _drop_idle_goods_rules(context)
+    _shorten_past(context, over)
     screen = context.get("hayal_ekrani") or {}
     if over() and screen.get("fark_edilmeyen"):
         # Kaçan ayrıntının aslı değil, yalnız sezdirilecek izi gider.
@@ -228,6 +270,12 @@ def _groq_messages(messages):
     ):
         if over():
             context.pop(spare, None)
+    if over():
+        _shorten_past(context, over, last=True)
+    if over():
+        # İç sesi görmeyen model onu masaya da söyleyemez.
+        context.pop("ic_ses", None)
+        context.pop("ic_ses_kapsami", None)
     if over():
         raise ModelUnavailable("Prompt exceeds the Groq free limit")
     return built()

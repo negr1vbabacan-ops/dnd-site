@@ -12,7 +12,7 @@ from urllib.error import URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from adventure import CONFIRMABLE, MOVES
-from character_memory import DM_SCOPE as CHARACTER_MEMORY_SCOPE
+from backstory import scope_for
 from roll_intent import DIFFICULTY, rule_question
 from srd52 import SKILLS
 
@@ -1170,7 +1170,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             context["table_safety_scope"] = TABLE_SAFETY_SCOPE
         if getattr(turn, "character_memory", None):
             context["character_memory"] = turn.character_memory
-            context["character_memory_scope"] = CHARACTER_MEMORY_SCOPE
+            context["character_memory_scope"] = scope_for(turn.character_memory)
         if getattr(turn, "resolved_action", None):
             context["resolved_action"] = turn.resolved_action
             context["action_scope"] = (

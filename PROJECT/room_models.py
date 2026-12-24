@@ -42,6 +42,12 @@ class LobbyTraits(BaseModel):
     personality: str | None = Field(default=None, max_length=300)
     ideal: str | None = Field(default=None, max_length=200)
     flaw: str | None = Field(default=None, max_length=200)
+    #: Beş kısa soru (backstory.ANSWERS): nereden geldin, kimi seversin, ne yarım kaldı, neden birlikte, neye dokunulmasın.
+    origin: str | None = Field(default=None, max_length=200)
+    joy: str | None = Field(default=None, max_length=200)
+    unfinished: str | None = Field(default=None, max_length=200)
+    together: str | None = Field(default=None, max_length=200)
+    hands_off: str | None = Field(default=None, max_length=200)
 
 
 class LobbyCharacter(BaseModel):
