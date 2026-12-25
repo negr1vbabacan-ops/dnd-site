@@ -660,6 +660,14 @@ class Vision:
             return joined
         if intent.kind != "npc_speech" and (absent := self._absent(scene, player, phrase)):
             return tell(absent)
+        if (
+            book.get("small")
+            and state.get("off")
+            and at == book["start"]
+            and self.store.chapters.calls_back(scene, spoken, text, intent.kind)
+        ):
+            self._return(scene, player)
+            return False
         missing = self._missing(intent, phrase, entities, here)
         if missing:
             return tell(f"{missing} {self._fresh(scene, player, book['missing'])}")
@@ -678,10 +686,7 @@ class Vision:
                     line = book["elsewhere"][step]  # aşağıdaki adamı görmeyen, onun hâlini okumaz
                 # Nöbetçi yukarıda, kapı açıksa merdiven zar istemez; değilse macera kuralı riski geri koyar.
                 return tell(line, (step, "safe" if step == "extract" else risk, False))
-        whole = self.store.chapters.state(scene)
-        done = whole.get("choice") if whole.get("there") else story.ending
-        onward = self.store.chapters.onward(scene, whole) if done else None
-        if onward and self.store.chapters.sets_out(onward, phrase, spoken):
+        if self.store.chapters.heads_out(scene, phrase, spoken):
             return False  # kale geride kalıyor: yolu sonraki bölüm açar
         if firm and MOVE.search(phrase):
             own = self._own_way(book, place, phrase)
@@ -717,7 +722,8 @@ class Vision:
         if (
             LOOKS_AROUND.search(phrase)
             or any(pattern.search(phrase) for _, pattern in SEARCHES)
-            or (firm and LOOK.search(phrase) and not entity_mentions(spoken, entities))
+            or (firm and (seen := LOOK.search(phrase)) and not entity_mentions(spoken, entities))
+            and not (book.get("small") and phrase[: seen.start()].rstrip().endswith(("a", "e")))
         ):
             return tell(self._look(scene, player, book, at, story))
         return False
@@ -926,6 +932,14 @@ class Vision:
             "SELECT 1 FROM table_messages WHERE scope=? AND author=? AND id>? AND channel='character' LIMIT 1",
             (json.dumps(scene), seat, since),
         ).fetchone()
+
+    def _return(self, scene, player):
+        """Yolun dışındaki oyuncu, bölümün işine dokunan sözüyle yerin içine döner."""
+        with self.store._transaction(write=True) as db:
+            state = self._state(db, scene)
+            own = self._own(state, player)
+            own.update(off=None, off_at=None)
+            self._keep(db, scene, state, player, own)
 
     def _movers(self, db, scene, state, player, party) -> list[str]:
         """Yürüyenler: söyleyen ve "iniyoruz" dediyse yanındaki sessizler."""

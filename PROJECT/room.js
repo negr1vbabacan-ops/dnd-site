@@ -1037,7 +1037,11 @@ function render() {
   byId("dice-ready").hidden = !actionable;
 
 
+  // Bir hamlenin sonucu, oyuncu yeni bir söz söyleyince satırdan çekilir; bekleyen onay kalır.
+  const lastSaid = (scene.messages || []).findLast(item => item.author === state.player)?.id ?? 0;
   const reply = replies.get(scene.id);
+  if (reply) reply.after ??= lastSaid;
+  if (reply && !reply.token && reply.after !== lastSaid) reply.message = "";
   const dmReply = byId("dm-reply");
   const message = reply?.message || "";
   if (dmReply.textContent !== message) dmReply.textContent = message;

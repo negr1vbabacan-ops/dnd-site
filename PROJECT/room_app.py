@@ -40,7 +40,17 @@ import worlds
 from bargain import true_prices
 from chapter_book import all_books
 from chapters import ABSENT
-from combat_intent import STRIKING, attack_kind, combat_order, fight_target, healed, heard_once, power_said, wants_blood
+from combat_intent import (
+    STRIKING,
+    attack_kind,
+    combat_order,
+    fight_target,
+    healed,
+    heard_once,
+    offers_mercy,
+    power_said,
+    wants_blood,
+)
 from dm_queue import DMQueue
 from dm_turn import (
     Decision,
@@ -2452,7 +2462,8 @@ def create_app(
         if rules.said(scene, player, message_id):
             return None, True
         entities = tuple(e for e in store.chapters.entities(scene, player=player) if e.state != ABSENT)
-        if back := store.chapters.stage(scene, player=player).back:
+        stage = store.chapters.stage(scene, player=player)
+        if back := stage.back:
             # Adı söylenmeyen saldırı, masadan yana duran eski rakibe gitmez.
             entities = tuple(e for e in entities if e.id != back["id"] or entity_mentions(text, (e,)))
         heard = (text, *(command.alternatives if command.spoken else ()))
@@ -2461,13 +2472,18 @@ def create_app(
             return None, False
         now = rules.projection(scene, player)
         if not now["combat"]:
-            foe = heard_once([fight_target(option, entities) for option in heard], intents)
+            foe = heard_once([fight_target(option, entities, stage.enemy) for option in heard], intents)
             lethal = wants_blood(text)
             opener = power_said(words(text), can_strike(now)) or attack_kind(text)
             return open_fight(scene, scene_id, player, message_id, opener, foe, now, request, lethal)
         if intents[0] == "correction":
             rules.withdraw_declaration(scene, player)
             return None, False
+        if offers_mercy(text, entities) and now["turn"]:
+            try:
+                return grant_mercy(scene, scene_id, player, message_id, now, background)
+            except ValueError as error:
+                return str(error), False
         known = {*(own["id"] for own in now["powers"]), *now["spells"]}
         order = heard_once([combat_order(option, entities, now["foe"], known) for option in heard], intents)
         if order is None or (order in {"dodge", "retreat", "end"} and now["turn"] != player):
@@ -2527,6 +2543,24 @@ def create_app(
     def power_free(order):
         """Eylemi yemeyen güç: aynı sözde bir de saldırı olabilir."""
         return order != "cure_wounds" and class_powers.POWERS[order]["slot"] != "action"
+
+    def grant_mercy(scene, scene_id, player, message_id, now, background):
+        """Dövüşte bağışlanan rakip durur; henüz gücü yerindeyse söz havada kalır ve cevabı DM verir."""
+        if not store.rules.shaken(scene):
+            return f"{now['foe_name']} henüz dövüşü bırakacak hâlde değil.", False
+        with turn_lock:
+            result = store.rules.spare(scene, player, f"said:{message_id}:spare")
+            store.deeds.mercy(scene, player, now["foe"], message_id, text=None)
+            store.rules.said(scene, player, message_id, mark=True)
+        notify_ws({"type": "refresh", "scene_id": scene_id})
+        background.add_task(index_memory)
+        if not result["told"]:  # bölümün rakibinin çekilişi yazılıdır
+            key, facts, prose = f"said-{message_id}", result["facts"], result["text"]
+            if narrates(scene):
+                narrate_later(background, scene_id, scene, player, key, facts, now["foe"], prose)
+            else:
+                store.post_table_message(scene, "dm", f"internal-rules:{key}", prose, near=player)
+        return None, True
 
     def turn_note(rules):
         turn = rules["turn"]
@@ -2899,6 +2933,17 @@ def create_app(
                 store.captives.tie(scene, npc, True)
                 facts = f"Oyuncu {person['object']} bağladı; düğüm sağlam."
                 prose = f"Düğüm sıkışıyor. {name} artık ellerini kullanamıyor."
+            elif what == "spare":
+                store.deeds.mercy(scene, player, npc, message_id, text=text)
+                down = store.captives.visible(scene, (player,))[npc]["down"]
+                facts = f"Oyuncu yenilmiş {person['object']} öldürmedi, canını bağışladı." + (
+                    f" {name} baygın, bunu duymadı; ama çevredekiler gördü." if down else f" {name} bunu duydu."
+                )
+                prose = (
+                    f"{name} seni duymuyor; göğsü yavaşça inip kalkıyor. Ama o darbenin inmediğini uyanınca bilecek."
+                    if down
+                    else f"{name} uzun uzun yüzüne bakıyor. Söyleyecek söz arıyor, bulamıyor; başını eğmekle yetiniyor."
+                )
             else:
                 store.captives.tie(scene, npc, False)
                 leaves = npc in store.chapters.stage(scene).absent

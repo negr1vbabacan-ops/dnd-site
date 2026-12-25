@@ -16,7 +16,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from npc_profiles import detect_shift
-from player_intent import resolve
+from player_intent import INFO_QUESTION, resolve
 from reflex import words
 from roll_intent import detect, rule_question
 from table_rules import table_rule
@@ -24,7 +24,7 @@ from turn_notes import strolls
 
 NOISE, CLASH, CLAIM, ROAD, FAME, SEQUEL, FREE = "ses", "celiski", "beyan", "yolda", "nam", "devam", "serbest"
 #: Son araya girişten sonra geçmesi gereken oyuncu sözü. Gerilim beklemez, tesadüf seyrektir.
-GAPS = {CLASH: 1, SEQUEL: 1, NOISE: 2, CLAIM: 3, FREE: 3, ROAD: 4, FAME: 4}
+GAPS = {CLASH: 1, SEQUEL: 2, NOISE: 2, CLAIM: 3, FREE: 3, ROAD: 4, FAME: 4}
 #: Masanın ilk sözleri: gerilim hemen, ilk tesadüf bir söz sonra gelebilir.
 FIRST = 3
 #: Rastlantının devamı bu kadar söz içinde gelmezse kapanır.
@@ -159,12 +159,20 @@ def occasion(text, intent, others, *, people, known_name, log, since) -> str | N
     def ready(kind):
         return since >= GAPS[kind]
 
-    last = log[-1] if log else None
-    if last and last["kind"] in {ROAD, FAME} and band(last["roll"]) != 2 and since <= SEQUEL_WITHIN and ready(SEQUEL):
-        return SEQUEL
     phrase = words(text)
-    if "?" in text or intent.kind == "question":
+    if "?" in text or intent.kind == "question" or INFO_QUESTION.search(phrase):
         return None
+    tense = _ARMED.search(phrase) or detect_shift(text, intent) in {"tehdit", "hakaret"}
+    last = log[-1] if log else None
+    if (
+        not tense
+        and last
+        and last["kind"] in {ROAD, FAME}
+        and band(last["roll"]) != 2
+        and since <= SEQUEL_WITHIN
+        and ready(SEQUEL)
+    ):
+        return SEQUEL
     if people and ready(CLASH):
         for line, said in others:
             claimed = said.kind == "npc_speech" or bool(_COVER.search(words(line)))

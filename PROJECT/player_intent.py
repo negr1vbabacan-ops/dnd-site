@@ -215,8 +215,21 @@ class Intent:
     attack: bool = False
 
 
-def entity_mentions(raw: str, entities: tuple[Entity, ...]):
+#: "Canını bağışlıyorum": aksansız yazılınca "çanını" ile aynı görünen "can".
+_LIFE_ACT = r"(?:bagis|al(?:m[ai]|ir|iyo|dim|abil)|kurtar|aci|yak|yan|esirge|kiy|kast|okuma|tehlike|pahasina|borc|cok sev|sag birak)"
+_LIFE = re.compile(
+    rf"\bcan(?=(?:i|in|ini|ina|inizi|iniza|larini)\b(?: \w+){{0,2}} {_LIFE_ACT})|(?<=bagisliyorum )can(?=ini\b)"
+)
+
+
+def heard_words(raw: str) -> str:
+    """``words`` gibi; ama hayat anlamındaki "can" sahnedeki çanla karışmaz."""
     phrase = words(raw)
+    return phrase if "çan" in raw.casefold() else _LIFE.sub("hayat", phrase)
+
+
+def entity_mentions(raw: str, entities: tuple[Entity, ...]):
+    phrase = heard_words(raw)
     hits = []
     for entity in entities:
         positions = []
@@ -224,7 +237,7 @@ def entity_mentions(raw: str, entities: tuple[Entity, ...]):
             alias = words(name)
             # Match complete names and common Turkish case endings.
             match = re.search(
-                rf"\b{re.escape(alias)}(?:ya|ye|yu|yi|a|e|u|i|in|un|nin|nun|dan|den|la|le|yla|yle|sina|sine|sini)?\b",
+                rf"\b{re.escape(alias)}(?:ya|ye|yu|yi|a|e|u|i|in|un|nin|nun|dan|den|la|le|yla|yle|na|ne|nda|nde|sina|sine|sini)?\b",
                 phrase,
             )
             if match:

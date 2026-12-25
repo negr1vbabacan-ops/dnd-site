@@ -1,5 +1,19 @@
 # Değişiklik kaydı
 
+## 2026-12-26 · Baştan sona oynanışta takılan yerler
+
+Tek kişilik oyun, sahte DM ile, karakter ekranından Hallwyn'in sonuna kadar Chromium'da oynandı.
+
+- **Bağışlamak (`rules_room.spare`, `captives`):** "canını bağışlıyorum", "teslim ol", "bırak silahını" dövüşte anlaşılır. Rakibin canı yarının altındaysa dövüş biter; değilse ekran "henüz dövüşü bırakacak hâlde değil" der. Yerdeki rakip de sözle bağışlanır. Bağışlama sözü dönüş zarına +3 verir.
+- **Listede olmayan yol (`chapters._quits`, `_abandon`):** oyuncu bitirmediği yeri bırakıp gidebilir. Oyun bir kez hatırlatır, ikinci sözde yol açılır; son yaptıkları o yerin sonu olarak hatırlanır. Hiçbir şeye bakılmadan geçilen yer level vermez.
+- **Yoldan sapan geri dönebilir (`vision._return`):** "Yolun dışı"na çıkan oyuncu bölümdeki birine soru sorunca ya da kararını söyleyince içeri döner; önceden bölüm orada donuyordu. Yalnız küçük yerlerde.
+- **Yola çıkma ve yer adı:** gündelik ve yanlış duyulan sözler ("Korvata", "salt holma", "hadi gidelim") anlaşılır.
+- **Yanlış anlamalar:** "canım" çan sayılmaz; çan çalmak hırsızlık değildir; soru eşyaya değil seslenilen kişiye gider; ağır tehdit Intimidation atar; adsız saldırı yolu kesen rakibe gider; geride kalan kişiler söze karışmaz.
+- **Kendiliğinden kapanan bölümler (`CHAPTERS.json`, `JOURNEY.json`):** defteri okumak, su vermek ya da sandığı taşımak artık son karar sayılmaz.
+- **DM susunca (`local_fallback`):** kurtarma hamleleri oyuncunun kendi sözüyle ilerler, cümleler tekrar etmez.
+- **Ekran:** eski dövüş ya da zar sonucu, oyuncu yeni söz söyleyince satırdan silinir.
+- Şema değişmedi. Doğrulanmadı: gerçek DM modeli, mikrofon, gerçek oyuncu.
+
 ## 2026-12-26 · Level 1–3 class güçlerinin eksikleri
 
 - **Yeni güçler (`class_powers.py`):** Fighter Second Wind ve Action Surge; Paladin Lay on Hands ve Divine Smite; Ranger Hunter's Mark; Warlock Eldritch Blast ve Agonizing Blast; Rogue Cunning Action (Disengage) ve Fast Hands; Bard'ın College of Lore'dan gelen üç skill'i. Şema değişmedi; süren kayıtlarda da çalışır (Lore skill'leri level 3'e çıkarken yazılır).
