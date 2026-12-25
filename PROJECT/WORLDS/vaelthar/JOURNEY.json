@@ -1057,5 +1057,486 @@
     }
    }
   }
+ },
+ "aurelion": {
+  "title": "Şafakta Olmuş Sayılacak",
+  "place": "Aurelion Defter Kapısı",
+  "region": "Veradan",
+  "summary": "Veradan'ın başkentinde, taht kalesinin eteğindeki kayıt kapısı ve arkasındaki yüksek salon: karanlığa çıkan raflar, gece de bitmeyen kuyruk, tek bir mühür masası. Burada mühürlenmeyen hiçbir şey olmuş sayılmaz.",
+  "to": "aurelion|defter kapisi|baskent",
+  "travel": 8640,
+  "arrival": "Yol altı gün sürüyor. Son gece kar yağıyor ve şehrin ışıklarına varmadan eriyor. Aurelion'da önce kuleler değil kuyruk görünüyor: taht kalesinin eteğinden başlıyor, üç sokak dolanıyor ve Defter Kapısı'nda bitiyor. Bekleyenler durmadan ceplerini yokluyor, kâğıt yerinde mi diye. Sıra size, kimse itiraz etmeden açılıyor. İçeride raflar karanlığa kadar çıkıyor. Uzun masanın başında dirseğine kadar eldivenli, ufak tefek bir gnome var; başını kaldırmadan elini uzatıyor. “Sizinki hazır,” diyor Nerian Dobb. “Şafakta mühürlenecek.” Yanındaki kadın kucağındaki katlı kâğıdı düzeltiyor. “Ben üç gündür sıradayım,” diyor Hestera Lorn, kimseye değil. “Bir de sırasından önce hazır olanlar varmış.”",
+  "problem": "Aurelion'da henüz olmamış şeylerin kâğıtları şafakta mühürlenecek; mühür basılınca hepsi olmuş sayılacak.",
+  "idle": "Kuyruk yarım adım ilerliyor. Masanın yanındaki boş sandalyeye, ayakta üç gün geçirmiş olanlar bile oturmuyor.",
+  "word": {
+   "by": "worker_hestera",
+   "text": "“Kuyrukta haber yürür, insan yürümez,” diyor Hestera Lorn. “Önümdeki, tutulmamış bir sözü yazdırmaya gelmişti. Söz vereni öyle bir anlattı ki kapıdan girince tanıdım.” Kâğıdını biraz daha sıkı tutuyor. “Yazdırmadan döndü. Belki tutarsınız diye.”"
+  },
+  "clues": [
+   {
+    "key": "raf",
+    "stems": "raf(?:lar)?\\w*|deste\\w*|tomar\\w*|rulo\\w*|kagi(?:t|d)\\w*",
+    "skill": null,
+    "hint": "şehir adlarıyla ayrılmış raflar",
+    "text": "Raflar şehir şehir ayrılmış. {iz} Kâğıtların hepsinde üç ayrı el var: adı biri yazmış, borcu biri, günü biri. Hiçbiri ötekinin ne yazdığını görmemiş. En alttaki imza ise her seferinde borçlunun kendi eli."
+   },
+   {
+    "key": "imza",
+    "stems": "defter\\w*|murekke[pb]\\w*|imza\\w*|masa(?:ya|yi|nin|da|daki)?",
+    "skill": "investigation",
+    "hint": "masadaki büyük defterin boş görünen yaprakları",
+    "text": "Büyük defterin yaprakları boş ama altları imzalı; yüzlerce imza, yüzlerce el. Kuyruk çabuk yürüsün diye kapıdan giren herkese önce boş bir yaprak imzalatılıyor. Üstünü sonra başkaları dolduruyor. Kimi imza daha ıslak, kimi yıllar önce kurumuş."
+   },
+   {
+    "key": "nerian",
+    "stems": "nerian\\w*|dobb\\w*|gnome\\w*|muhurcu\\w*|eldiven\\w*",
+    "skill": "persuasion",
+    "hint": "mühürcünün hiç çıkarmadığı eldivenler",
+    "text": "Nerian eldivenlerinden birini çıkarıyor; altındaki parmaklar tertemiz. Mürekkep kâğıtlardan bulaşıyor, çünkü önüne hep ıslakken geliyorlar. “Geceleri biri gelir, o sandalyeye oturur, yalnız günleri söyler,” diyor Nerian. “Yüzüne bakmamam istendi. Bir kez baktım, gülümsedi. O günden beri istenmesine gerek kalmadı.” Sandalyenin oturağı hâlâ ılık."
+   }
+  ],
+  "turn": "Nerian çekmeceden demir bir mühür çıkarıyor; ancak iki eliyle kaldırabiliyor. “Şafakta buna değen her kâğıt olmuş sayılır,” diyor Nerian. “Değmeyen hiç yazılmamış olur.” Hestera ayağa kalkıyor; onun azat kâğıdı da mühür bekliyor. “Bu kırılırsa borcumun bittiğini kim bilecek?” diyor Hestera. Nerian destenin en altından sararmış bir yaprak çekiyor: günü gelmemiş bütün borçları düşüren eski bir hüküm. Yalnız, hepsine birden bir kefil istiyor. Kefil satırında {adlar} yazıyor; mürekkebi yıllar önce kurumuş. “Bunu ben yazmadım,” diyor Nerian. “İmza yeri boş. Oraya sizden başkasının eli yaramaz.”",
+  "choices": [
+   {
+    "id": "kir",
+    "stems": "(?:muhr\\w*|muhur(?!cu|le)\\w*)(?: \\w+){0,4} (?:kir(?!m|il|li)|parcal(?!am|an)|ez(?!m|il|ber)|erit(?!m|il)|yok ed(?!em|il)|(?:atese|yere|duvara|taslara|pencereden|kuyuya|nehre) (?:at|vur|firlat|cal|carp)(?!m|il))\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b|(?:kir(?!m|il|li)|parcal(?!am|an)|ez(?!m|il|ber)|erit(?!m|il)|yok ed(?!em|il)|(?:atese|yere|duvara|taslara|pencereden|kuyuya|nehre) (?:at|vur|firlat|cal|carp)(?!m|il))\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b(?: \\w+){0,2} (?:muhr\\w*|muhur(?!cu|le)\\w*)|(?:bunu|onu|sunu)(?: \\w+){0,1} (?:kir(?!m|il|li)|erit(?!m|il))\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b",
+    "text": "Mühür taşa çarpınca üç parçaya ayrılıyor. Ses salondan kuyruğa, kuyruktan sokağa geçiyor. Şafak geliyor ve hiçbir şey olmuş sayılmıyor: kimsenin borcu tutmuyor, kimsenin nikâhı, evi, azadı da. Kuyruk dağılmıyor bir süre; insanlar nereye gideceğini kâğıttan okumaya alışmış. Hestera kâğıdını katlayıp yine de koynuna koyuyor. “Yedi yıl tuz taşıdım,” diyor. “Bunu artık ben söyleyeceğim, onlar inanacak.” Nerian eldivenlerini masaya bırakıyor. Kırık parçalardan birinin iç yüzüne, dökülürken bir gün kazınmış. Gün, bu gece."
+   },
+   {
+    "id": "kefil",
+    "stems": "kefil(?:leri|i)? ol(?!m|sa|an)\\w*(?:yorum|yoruz|yom|alim|ayim|cagim|cagiz|up|duk|dum|urum|uruz)\\b|kefil(?:im|iz|leriz|iyim|iyiz)\\b(?! (?:yok|degil))|(?<!bos kagidi )(?<!bos yapragi )(?<!bos sayfayi )(?:imzal(?!am|at|an|i\\b)\\w*|imza(?:yi|mi|mizi|lar\\w*)? at(?!m|il|sa)\\w*)(?<=yorum|yoruz)\\b|(?<!bos kagidi )(?<!bos yapragi )(?<!bos sayfayi )(?:imzal(?!am|at|an|i\\b)\\w*|imza(?:yi|mi|mizi|lar\\w*)? at(?!m|il|sa)\\w*)(?<=yom|lim|yim|gim|giz|tim|tik|dim|dik)\\b",
+    "text": "İmza kuruyor, Nerian mührü basıyor. Şafakta raflar tek tek boşalıyor; günü gelmemiş kâğıtlar çöp arabalarına yükleniyor. Hestera'nın azat kâğıdı da mühürleniyor. Kapıdan koşmadan, sırtı dik çıkıyor; sokağın köşesinde dayanamayıp koşuyor. Düşen her borcun altında artık sizin adınız duruyor. “Kimse istemez bunu sizden,” diyor Nerian, sonra dürüst olmaya karar veriyor. “Bir kişi isteyebilir.” Masanın yanındaki sandalye boş. Oturağında bir eldiven teki kalmış, içi hâlâ ılık."
+   }
+  ],
+  "scene": {
+   "id": "tasdik",
+   "art": "aurelion",
+   "air": "dust",
+   "sky": "gece, yüksek pencerelerin ardında kar, içeride lamba ışığı",
+   "focus": 30,
+   "stems": "salon\\w*|arsiv\\w*|iceri\\w*",
+   "arrive": "Raflar bıraktığın gibi. Kuyruktakilerden biri yerini tutmuş, başıyla gösteriyor.",
+   "again": "Yeniden kâğıt kokusu, yeniden kalem cızırtısı. Mum bir parmak kısalmış.",
+   "sight": [
+    "İki yanda raflar, tavanı görünmeyen bir karanlığa çıkıyor. Dipte, iki uzun pencerenin altında bir çalışma masası; başında eldivenli, ufak tefek bir kadın, karşısında katlı kâğıdını bırakmayan bir başkası. Aralarında boş bir sandalye. Önde büyük bir masa var: lamba, tomarlar ve ortadan açılmış kocaman bir defter. Yerde sarı bir çizgi kapıya kadar uzanıyor."
+   ],
+   "hears": [
+    {
+     "text": "dışarıda yarım adım ilerleyen kuyruk",
+     "x": 6,
+     "y": 50
+    },
+    {
+     "text": "kalem cızırtısı",
+     "x": 31,
+     "y": 47
+    },
+    {
+     "text": "rafların arasında dolaşan ağır adımlar",
+     "x": 70,
+     "y": 30
+    }
+   ],
+   "people": [
+    {
+     "id": "worker_nerian",
+     "x": 24,
+     "y": 55,
+     "label": "Dirseğine kadar eldivenli ufak tefek bir gnome"
+    },
+    {
+     "id": "worker_hestera",
+     "x": 17.5,
+     "y": 56,
+     "label": "Katlı bir kâğıdı bırakmayan bir kadın"
+    },
+    {
+     "id": "worker_lucan",
+     "x": 10,
+     "y": 68,
+     "label": "Elinde kandil tutan iri bir bekçi"
+    }
+   ],
+   "fires": [
+    [
+     87,
+     58,
+     5
+    ],
+    [
+     46.7,
+     65,
+     2
+    ],
+    [
+     33.3,
+     49,
+     3
+    ],
+    [
+     26.3,
+     51.5,
+     2
+    ]
+   ],
+   "things": [
+    {
+     "stems": "kuyru\\w*|insanlar\\w*|bekleyen\\w*",
+     "text": "Kuyruktakilerin birbirine adını soran yok, sırasını soran çok. Biri uyuyor, öndeki onu omzundan hafifçe itip yarım adım ilerletiyor."
+    },
+    {
+     "stems": "mum(?:u|a|un|lar\\w*)?",
+     "text": "Mumun yanına çentik atılmış; şafağa iki çentik var. Üçüncü çentik kazınıp silinmiş."
+    },
+    {
+     "stems": "cekmece\\w*|dolap\\w*",
+     "text": "Çekmecelerin hepsi numaralı, biri dışında. Onun yalnız tutamağı parlak."
+    }
+   ],
+   "details": [
+    {
+     "id": "sandalye",
+     "label": "boş sandalye",
+     "x": 22,
+     "y": 61,
+     "stems": "sandalye\\w*|otura[kg]\\w*|kolca\\w*",
+     "tell": "tirna\\w*|sabirsiz\\w*",
+     "know": "Boş sandalyenin kolçağında yan yana beş tırnak izi var, hepsi aynı elin. Biri burada uzun uzun beklemiş; sabırsız biri, ama sesini hiç yükseltmemiş.",
+     "hint": "Boş sandalyenin kolçağı bir yerinden soyulmuş."
+    },
+    {
+     "id": "cizgi",
+     "label": "aşınmış sarı çizgi",
+     "x": 29,
+     "y": 87,
+     "stems": "cizgi\\w*|yer(?:e|de|deki)|zemin\\w*|tas(?:lar\\w*|a|i)?",
+     "tell": "geri don\\w*|asin\\w*",
+     "know": "Yerdeki sarı çizgi tek bir noktada aşınmış. Yıllardır herkes tam orada durup geri dönmeyi düşünmüş; izler hep ileri gidiyor.",
+     "hint": "Yerdeki sarı çizgi bir yerde solgunlaşıyor."
+    },
+    {
+     "id": "pencere",
+     "label": "dıştan sürgülü pencere",
+     "x": 26,
+     "y": 23,
+     "stems": "pencere\\w*|cam(?:a|i|lar\\w*)?",
+     "tell": "surgu\\w*|katip\\w*",
+     "know": "Uzun pencerelerin sürgüsü dış yüzde. Burayı yapanlar kâğıtların çalınmasından değil, kâtiplerin kaçmasından korkmuş.",
+     "hint": "Uzun pencerelerde içeriden tutulacak bir kol görünmüyor."
+    },
+    {
+     "id": "merdiven",
+     "label": "tebeşirle çizilmiş kuş",
+     "x": 52,
+     "y": 62,
+     "stems": "merdiven\\w*|basama[kg]\\w*",
+     "tell": "kus(?:un|u)?\\b|cocu[kg]\\w*",
+     "know": "Merdivenin en alt basamağında tebeşirle çizilmiş bir kuş var; silinmiş, yeniden çizilmiş. Yüksekliği bir çocuğun uzanabileceği kadar.",
+     "hint": "Merdivenin en alt basamağında silinmeye çalışılmış bir leke var."
+    },
+    {
+     "id": "lamba",
+     "label": "buğulu lamba camı",
+     "x": 87,
+     "y": 56,
+     "stems": "lamba\\w*|fener\\w*|isi[kg]\\w*",
+     "tell": "bugu\\w*|nefes\\w*",
+     "know": "Büyük lambanın camında taze bir buğu var, bir nefes boyu. Az önce biri buraya eğilip açık yaprağı okumuş ve hiç acele etmemiş.",
+     "hint": "Büyük lambanın camı bir yanından ötekine göre donuk."
+    }
+   ],
+   "off": {
+    "go": [
+     "Kuyruğun başı arkada kalıyor. Sokakta kar, kiremitlere değince ses çıkarmadan eriyor.",
+     "Taht kalesinin pencereleri tepede yanıyor. Aşağıda, bir evin perdesi aralanıp kapanıyor.",
+     "Dar bir geçit, iki yanında kapalı kâtip dükkânları. Birinin camında ‘yarın geliniz’ yazıyor."
+    ],
+    "stay": [
+     "Bir kâğıt raftan kendi ağırlığıyla kayıyor, yarı yolda duruyor.",
+     "Kuyrukta biri öksürüyor, arkasındaki üç kişi de yerini bırakmadan geri çekiliyor.",
+     "Mumun alevi eğiliyor; bir yerde bir kapı açılıp kapanmış olmalı."
+    ]
+   },
+   "after": {
+    "kir": {
+     "people": [
+      {
+       "id": "worker_nerian",
+       "x": 24,
+       "y": 55
+      },
+      {
+       "id": "worker_hestera",
+       "x": 17.5,
+       "y": 56
+      },
+      {
+       "id": "worker_lucan",
+       "x": 10,
+       "y": 68
+      }
+     ],
+     "again": "Kalem cızırtısı kesilmiş. Kuyruk duruyor ama artık bir yere bakmıyor.",
+     "sight": [
+      "Mührün üç parçası sarı çizginin üstünde yatıyor; kimse üstünden atlamıyor, herkes çevresinden dolanıyor. Raflar dolu ve ilk kez yalnız kâğıt gibi duruyor. Nerian çıplak ellerine bakıyor. Hestera kapıda, sırası gelmiş gibi bekleyen birine sıranın bittiğini anlatıyor."
+     ],
+     "hears": [
+      {
+       "text": "sokakta çoğalan sesler",
+       "x": 6,
+       "y": 50
+      }
+     ]
+    },
+    "kefil": {
+     "people": [
+      {
+       "id": "worker_nerian",
+       "x": 24,
+       "y": 55
+      },
+      {
+       "id": "worker_hestera",
+       "x": 17.5,
+       "y": 56
+      },
+      {
+       "id": "worker_lucan",
+       "x": 10,
+       "y": 68
+      }
+     ],
+     "again": "Raflarda diş gibi boşluklar açılmış. Kuyruk ilk kez hızlı yürüyor.",
+     "sight": [
+      "Kâtipler kucak kucak kâğıt taşıyor; boşalan rafların arkasından duvar görünüyor, üstünde eski bir taç resmi. Sararmış hüküm masanın ortasında, imzanızla birlikte kuruyor. Nerian yanından geçerken her seferinde adımını yavaşlatıyor. Boş sandalyeye hâlâ kimse oturmuyor."
+     ],
+     "hears": [
+      {
+       "text": "uzaklaşan çöp arabaları",
+       "x": 6,
+       "y": 50
+      }
+     ]
+    }
+   }
+  },
+  "people": [
+   {
+    "id": "worker_nerian",
+    "name": "Nerian Dobb",
+    "aliases": [
+     "Nerian",
+     "Dobb",
+     "mühürcü"
+    ],
+    "object": "Nerian Dobb'u",
+    "location": "mühür masasının başı",
+    "state": "eldivenli eliyle kâğıtları düzeltiyor, başını kaldırmıyor",
+    "fight": "Nerian Dobb demir mührü iki eliyle göğsüne çekiyor. Savaş başladı.",
+    "card": {
+     "tier": "tanidik",
+     "gender": "female",
+     "voice_preset": "human",
+     "voice_provider": "gemini",
+     "delivery": {
+      "rate": -1,
+      "pitch": 3,
+      "direction": "dry"
+     },
+     "look": "ufak tefek, kır saçı sıkı topuz, dirseğine kadar mürekkepli eldiven giyen yaşlıca bir gnome",
+     "goal": "Şafağa kadar hiçbir şey sormadan işini bitirmek; bu gece bunu ilk kez beceremiyor.",
+     "past": "Kırk yıl önce sahte kâğıtları tanıdığı için işe alındı. Sahte olmayan ama doğru da olmayan ilk kâğıdı gördüğünde sustu.",
+     "tension": "Mührün titiz ustası olmakla övünür; neyi mühürlediğini bilmenin de işi olduğunu bilir.",
+     "voice": "Kuru, kesin ve alçak; insanlara evrak gibi, evraka insan gibi davranır.",
+     "rhythm": "Kısa hükümler; dürüst olacağı zaman önce bir nefeslik durur.",
+     "habit": "Konuşurken masadaki her şeyi kenarına paralel dizer, karşısındakinin elini de.",
+     "worry": "Bir gece günleri söyleyen sesin, kendi ölüm gününü de söylediğini sandı ve yine mühürledi.",
+     "cover": "Ben mührü basarım. Okumak başka masanın işi.",
+     "tell": "eldivenlerini dirseğine doğru çeker",
+     "knows": [
+      "mühür, hükümler, raflar ve şafaktaki tasdik",
+      "geceleri birinin gelip yalnız günleri söylediği",
+      "o kişinin kim olduğunu bilmez, yüzünü tarif edemez"
+     ],
+     "misbelief": "Bakmadığı şeyin suçunun ona yazılmadığına inanır.",
+     "warm": "Kalemini bırakır, başını kaldırır ve adınızı kâğıda bakmadan söyler.",
+     "cold": "Sıradaki, der; arkanızda kimse yokken bile."
+    }
+   },
+   {
+    "id": "worker_hestera",
+    "name": "Hestera Lorn",
+    "aliases": [
+     "Hestera",
+     "Lorn"
+    ],
+    "object": "Hestera Lorn'u",
+    "location": "mühür masasının önü",
+    "state": "katlı azat kâğıdını kucağında tutuyor",
+    "fight": "Hestera Lorn kâğıdını dişlerinin arasına alıp yumruklarını kaldırıyor. Savaş başladı.",
+    "card": {
+     "tier": "tanidik",
+     "gender": "female",
+     "voice_preset": "human",
+     "voice_provider": "gemini",
+     "delivery": {
+      "rate": 3,
+      "pitch": -1,
+      "direction": "dry"
+     },
+     "look": "kırklarında, elleri tuzdan çatlamış, en iyi elbisesini üç gündür giyen dik duruşlu bir kadın",
+     "goal": "Azat kâğıdını mühürletip kız kardeşinin kapısını özgür biri olarak çalmak.",
+     "past": "Kocasının borcuyla Saltholm'a gitti, yedi yıl tuz taşıdı, borcu son kuruşuna kadar bitirdi.",
+     "tension": "Kâğıda güvenmez ama yedi yılının tek tanığı odur.",
+     "voice": "Dobra ve esprili; öfkesini sıra adabına saklar.",
+     "rhythm": "Hızlı, lafı gediğine koyar, sonra ciddi olanı yavaş söyler.",
+     "habit": "Kuyruktaki herkesin sırasını ezbere bilir; araya gireni adıyla değil sırasıyla azarlar.",
+     "worry": "Kız kardeşine yazdığı mektupların hiçbirine cevap gelmedi; bunu kimseye söylemiyor.",
+     "cover": "Acelem yok. Üç gün daha beklerim.",
+     "tell": "kâğıdı bir kez daha katlar, artık katlanmaz",
+     "knows": [
+      "kuyruk, bekleyenler ve kimin ne için geldiği",
+      "girişte herkese boş bir yaprak imzalatıldığı; kendisi de imzaladı",
+      "kâğıtları kimin doldurduğunu bilmez"
+     ],
+     "misbelief": "Kuyruktan bir kez çıkanın bir daha asla sırasının gelmeyeceğine inanır.",
+     "warm": "Kuru ekmeğini böler ve sırasını bir dakikalığına emanet eder; bundan büyük güveni yoktur.",
+     "cold": "Arkasını döner ve sıranın sonunu gösterir."
+    }
+   },
+   {
+    "id": "worker_lucan",
+    "name": "Lucan Vell",
+    "aliases": [
+     "Lucan",
+     "Vell",
+     "bekçi"
+    ],
+    "object": "Lucan Vell'i",
+    "location": "rafların arası",
+    "state": "kandilini yere bırakmış, geniş kılıcını yanında tutuyor",
+    "fight": "Lucan Vell kandili ayağıyla kenara itip kılıcını iki eline alıyor. Savaş başladı.",
+    "card": {
+     "tier": "tanidik",
+     "gender": "male",
+     "voice_preset": "human",
+     "voice_provider": "gemini",
+     "delivery": {
+      "rate": -3,
+      "pitch": -6,
+      "direction": "calm"
+     },
+     "look": "iri yarı, uykusuz, üniformasının kolunda tebeşir izi olan orta yaşlı bir gece bekçisi",
+     "goal": "Şafakta kızı Tilla'nın kaydının mühürlendiğini görmek.",
+     "past": "Tilla'yı altı yıl önce Defter Kapısı'nın basamağında, bir battaniyenin içinde buldu. Yasa kayıtsız çocuğu barındırmayı yasaklıyordu; o gece merdivenin altındaki kiler bir oda oldu.",
+     "tension": "Yasanın bekçisidir ve altı yıldır her gece yasayı çiğner.",
+     "voice": "Pes ve yumuşak; uyuyan birini uyandırmamak için konuşur gibi.",
+     "rhythm": "Az söyler, cümlenin sonunu yutar; kızından söz ederken uzun konuşur.",
+     "habit": "Her köşeyi dönmeden önce iki kez hafifçe duvara vurur; bir çocuğa ‘benim’ demenin yolu.",
+     "worry": "Tilla geçen gün ona kendi soyadının ne olduğunu sordu.",
+     "cover": "Burada yalnız ben varım.",
+     "tell": "gözü merdivenin altındaki alçak kapıya kayar",
+     "knows": [
+      "salonun kapıları, nöbet saatleri ve merdivenin altındaki oda",
+      "kızının kaydını ona geceleri gelen kişinin verdiği",
+      "o kişinin kim olduğunu bilmez, karşılığında para istemediğini söyler"
+     ],
+     "misbelief": "Adı yazılı olan bir çocuğa kimsenin dokunamayacağına inanır.",
+     "warm": "Kılıcını kınına sokar ve sesini ilk kez yükseltir: “Tilla, gel, misafir var.”",
+     "cold": "Kandili yüzünüze tutar, kendi yüzünü karanlıkta bırakır."
+    }
+   }
+  ],
+  "from": {
+   "*": {
+    "oldu": "Atlının dönerken düşürdüğü makbuzda tek satır var: ‘Ölenin borcu kefiline geçer.’ Altında bir adres: Aurelion, Defter Kapısı. Altı günlük yol.",
+    "olmadi": "Atlının dönerken düşürdüğü makbuzda tek satır var: ‘Yeniden yazılacak.’ Altında bir adres: Aurelion, Defter Kapısı. Altı günlük yol."
+   },
+   "karanlik-gecit": {
+    "iz": "Korvath gözünün en altındaki kâğıtta susan bir çanın bedeli yazılı; kâğıt, çandan eski."
+   },
+   "buz-iskelesi": {
+    "iz": "Hrafnvik gözünde eksilen bir ambarın hesabı duruyor; kuzeyden kimse buraya kadar gelip yazdırmamış."
+   },
+   "kok-kapisi": {
+    "iz": "Lethariel gözünde kararan bir pınarın ilaç parası toplanmış; toplam, hastalar daha hastalanmadan alınmış."
+   },
+   "kirik-mercek": {
+    "iz": "Astravel gözünde çatlayan bir merceğin bedeli var; altındaki gün, merceğin daha sağlam olduğu bir gün."
+   },
+   "yanan-rihtim": {
+    "iz": "Marhaal gözünde yanan bir rıhtımın zararı yazılı; kâğıdın kenarı isli değil, tertemiz."
+   },
+   "kul-firtinasi": {
+    "iz": "Hollowspire gözünde dönmeyen bir yolcunun su borcu var; kâğıt, kervan yola çıkmadan yazılmış."
+   }
+  },
+  "foe": {
+   "id": "worker_lucan",
+   "against": [
+    "kir",
+    "kefil"
+   ],
+   "rules": {
+    "armor_class": 14,
+    "hit": 5,
+    "weapon": [
+     8,
+     3
+    ],
+    "initiative": 1
+   },
+   "enters": "Rafların arasından bir kandil yaklaşıyor. Taşıyan iri bir gece bekçisi, öteki elinde kınından çıkmış geniş bir kılıç var. “Mühre dokunmayın,” diyor Lucan Vell. “Bağırmayacağım. Uyuyan var.” Gözü mühürde değil, destedeki tek bir kâğıtta. Nerian o kâğıdı tanıyor. “Kızının kaydı,” diyor Nerian alçak sesle. “Günü gelmeden yazılmış, ötekiler gibi.” Lucan kandili yere bırakıyor. “Bu şehirde kaydı olmayan çocuk barındırılmaz,” diyor Lucan. “Şafakta kaydı olacak. Kırarsanız olmaz. Düşürürseniz de olmaz.”",
+   "bars": "Lucan kılıcın yassısını mührün üstüne yatırıyor; demir demire değince raflardan toz iniyor. “Altı yaşında,” diyor Lucan. “Altı yıldır ona sessiz gülmeyi öğretiyorum.” Sesi titremiyor, kılıç titriyor. “Bir daha uzanan olursa durmam. Duramam.”",
+   "yields": "Lucan kâğıdı desteden çekip kandile tutuyor. Dudakları satırla birlikte kıpırdıyor, günde duruyor. “Bu, onu bulduğum gün değil,” diyor Lucan. “Bu… yarın.” Kılıcı ağır ağır masaya bırakıyor. “Ne yazdıklarını sormadım. Kaydı olacak dediler, imzaladım.” Merdivenin altındaki alçak kapıya iki kez hafifçe vuruyor. İçeriden uykulu bir çocuk sesi geliyor. “Yok bir şey, kuşum,” diyor Lucan. “Kalk. Bu sefer ön kapıdan çıkıyoruz.”",
+   "refuses": "Lucan başını iki yana sallıyor. “Sizin yazılı bir adınız var,” diyor Lucan. “Onunla konuşmak kolay.”",
+   "wins": "Lucan kılıcını indirip yere çöküyor, titreyen eliyle nabızları yokluyor. “Ölmeyin,” diyor Lucan. “Ne olur ölmeyin, içeride çocuk var.” Desteden tek bir kâğıt çekip koynuna koyuyor; mühre de gerisine de bakmıyor. Merdivenin altındaki alçak kapıdan küçük bir el çıkıp onunkini buluyor. Ön kapı arkalarından bir süre açık kalıyor, içeri kar giriyor.",
+   "wants": "kızı Tilla'nın günü gelmeden yazılmış kaydı şafakta mühürlensin; mühür kırılsa da borçlar düşse de o kayıt gider, ikisine de karşı dövüşür; kâğıttaki güne baktırılırsa vazgeçebilir",
+   "lines": {
+    "stake": "kızının kaydını şafağa kadar korumak; kimseyi öldürmek istemiyor, kaybetmeyi göze alamıyor",
+    "weapon": "geniş kılıcı",
+    "hurt": [
+     "Şşt. Uyandıracaksınız.",
+     "Yürüyebiliyorum. Demek hâlâ buradayım."
+    ],
+    "missed": [
+     "Gidin. Kapı açık, görmedim derim.",
+     "Raflara dikkat edin, orada insanlar var."
+    ],
+    "bloodied": "Durun… durun. O orada tek başına. Ben gitmezsem kapıyı ona kimse açmaz!",
+    "strikes": [
+     "Özür dilerim.",
+     "Altı yıl. Bir gece daha dayanın diyorum, bir gece."
+    ]
+   },
+   "lead": "Lucan'a kızının kaydını veren kişi para istemedi, yalnız bir gün sordu: Tilla'nın en çok güldüğü günü. Lucan söyledi, o da yazdı. Lucan o günü her yıl kutlardı; bu yıl unuttu."
+  },
+  "returns": {
+   "*": {
+    "id": "worker_cassim",
+    "location": "kuyruğun başı, yanınızda",
+    "x": 38,
+    "y": 64,
+    "label": "Bir kulağı eksik, yağmurluğu kurumuş bir adam",
+    "state": "mızrağını duvara dayamış, kuyruktakileri sayıyor",
+    "goal": "Mektubunu kendi eliyle kimin yazdırdığını öğrenmek; cevabı alınca ne yapacağını bilmiyor.",
+    "after": {
+     "yielded": "Kuyruktan bir el kalkıyor, sahibi gülerek öne geçiyor; arkasından üç kişi birden itiraz ediyor. Cassim Rook'un yağmurluğu bu kez kuru. “İki yüz altmış kişi saydım,” diyor Cassim. “Dalgadan zor, kıpırdıyorlar.” Gülmesi yarıda kalıyor. “Yıllar önce ben de bu kapıdan geçtim, bir şey imzaladım. Ne olduğunu hatırlamıyorum. Mektup o eldendi. Benim elimden.”",
+     "spared": "Rafların dibinde oturan biri ağır ağır doğruluyor; alnında düzgün, küçük dikişler var. “Rahibe dikti,” diyor Cassim Rook. “Güldükçe çekiyor, o yüzden az gülüyorum.” Yine de gülüyor. “Yerde yatarken vurmadığınız her nefesi saydım. Epey tuttu. Kimin adına yattığımı da orada merak ettim.” Eksik kulağının olduğu yanı bu kez duvara vermiyor."
+    },
+    "stands": "Cassim mızrağını yere bırakıp boş ellerini gösteriyor. “Ben de bir gece birini bekledim, bekçi,” diyor Cassim. “Kâğıtta her şey yazılıydı, bir tek kimin yazdığı yoktu. Sormadım, çünkü cevabı biliyordum. Sen de biliyorsun.” Lucan'ın kılıcı bir parmak iniyor.",
+    "lean": {
+     "yielded": 4,
+     "spared": -1
+    },
+    "bad": {
+     "label": "Bir kulağı eksik, yağmurluğu yepyeni bir adam",
+     "state": "ön kapının yanında, mızrağı elinde, gözü üzerinizde",
+     "goal": "Yarım kalan işini bu kez bitirip ücretini iki katıyla almak.",
+     "after": "Rafların gölgesinden biri sayı sayarak çıkıyor. “Kırk adım, iki pencere, bir kapı,” diyor Cassim Rook. Yağmurluğu yepyeni, mızrağı da. “Sizden sonra bana burada iş verdiler. Yarım kalan işlerin öteki yarısı, biliyorsunuz.” Gülümsemesi hâlâ sıcak. “Bir kışıma mal oldunuz. Kızgın değilim. Yalnız bu kez köprü yok, kapı var; o da benim arkamda.”",
+     "stands": "Cassim mızrağının sapıyla ön kapının sürgüsünü yerine itiyor. “Sen mühre bak, bekçi,” diyor Cassim. “Konuşmaya başlarlarsa dinleme. Ben dinledim, bir kış aç kaldım.” Lucan ona dönmüyor ama kılıcını iki eline alıyor."
+    }
+   }
+  }
  }
 }

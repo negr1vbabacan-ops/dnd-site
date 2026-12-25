@@ -6,10 +6,10 @@ from dm_turn import build_turn
 from ollama_dm import chapter_note
 from player_intent import DEFAULT_TARGET, narration_oversteps
 from recap import facts
-from test_journey import BOOK, CLOSING, close_first, settle_rival, solve
+from test_journey import AURELION, BOOK, CLOSING, at_aurelion, close_first, settle_rival, solve
 from test_story_after import Table
 
-VARRA = "worker_varra"
+VARRA, CASSIM = "worker_varra", "worker_cassim"
 
 
 def saltholm(path, key="karanlik-gecit", said="Saldırıyorum!", table=None):
@@ -172,6 +172,32 @@ def test_the_past_leans_the_die_but_never_decides_alone(tmp_path, key):
         (tmp_path / str(roll)).mkdir()
         table = grudging(tmp_path / str(roll), key, roll)
         assert ("grudge" in table.store.chapters.state(table.scene)) is bitter, roll
+
+
+@pytest.mark.parametrize("roll", [20, 1])
+def test_cassim_returns_in_aurelion_by_the_same_rule(tmp_path, roll):
+    guest = guest_back("aurelion", "karanlik-gecit", grudge=roll == 1)
+    table = at_aurelion(tmp_path, before=lambda t: setattr(t, "die", roll))
+    assert CASSIM not in people(table)
+    table.say("Raflardaki kâğıtlara bakıyorum.")
+    assert table.heard()[-1] == guest["after"]["yielded"] and CASSIM in people(table)
+    card = build_turn(table.store, table.scene, "onur", "Cassim, neden geldin?").npc_context["profiles"][CASSIM]
+    assert card["goal"] == guest["goal"]
+    table.say("Masadaki defteri inceliyorum.")
+    table.check(20)
+    assert table.heard()[-2:] == [AURELION["foe"]["enters"], guest["stands"]]
+    table.say("Lucan, vazgeç, kâğıttaki güne bak.")
+    check = table.store.rules.pending_check(table.scene)
+    assert (check["advantage"], check["disadvantage"]) == (roll == 20, roll == 1)
+
+
+def test_every_later_return_is_whole_and_speaks_for_nobody_else():
+    for key in ("hallwyn", "aurelion"):
+        guest = guest_back(key, "karanlik-gecit")
+        bad = guest["bad"]
+        assert guest["lean"].keys() == guest["after"].keys() == {"yielded", "spared"}
+        for text in (*guest["after"].values(), *(guest[k] for k in ("stands", "goal", "state")), *bad.values()):
+            assert not any(c.isdigit() for c in text) and not narration_oversteps(text), text
 
 
 def test_varra_keeps_her_word_more_often_when_she_was_talked_down():

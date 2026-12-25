@@ -1,5 +1,15 @@
 # Değişiklik kaydı
 
+## 2026-12-26 · Beşinci bölüm: Aurelion Defter Kapısı
+
+- **Yeni yer (`JOURNEY.json` `aurelion`):** Hallwyn'in iki kararı da Aurelion'a götürür; altı günlük yol, uzun dinlenme. Günü gelmemiş kâğıtlar şafakta mühürlenecek. Üç ipucu, iki kişi (Nerian Dobb, Hestera Lorn), iki karar: mührü kırmak ya da bütün borçlara kefil olmak.
+- **Silahlı rakip:** gece bekçisi Lucan Vell iki karara da karşı çıkar; kâğıttaki güne baktırılırsa vazgeçebilir. Ölçüm (yalnız silahla, iki oyuncu, level 3, 150 dövüş): %94 galibiyet, ortalama 5,1 tur, birinin düştüğü dövüş %28 (Cassim: %100, 4,5 tur, %21).
+- **Geri dönen:** Hallwyn'de vazgeçirilen ya da bayıltılan Cassim Rook, geçmişine ve gizli zara göre iyi (%70 / %45) ya da kötü döner. Hallwyn'de ‘oldu’ yazdıran ve onunla hiç çatışmayan masaya gelmez.
+- **Yedek DM (`cloud_dm._groq_messages`):** dördüncü bölümden sonra dolu karakterle metin Groq sınırını 150 karaktere kadar aşıyordu. Burada olmayanlar tek satıra iner, bölüm hafızasının yer etiketi düşer, en son çare olarak eski yerlerden tek cümle kalır. Altı açılış, iyi ve kötü dönüş: 1.056 istemin hepsi sığıyor.
+- Resim geçicidir: `scene-astravel-arsiv` karesinin aynalanmışı. Şema değişmedi.
+- Level 3'te kalır; altıncı yer yazılmadı, sonrasını DM serbest anlatır.
+- Doğrulanmadı: gerçek DM modeli, ses ve gerçek oyuncu.
+
 ## 2026-12-25 · Bağışlanan rakip kötü de dönebilir
 
 - **Geçmiş ve zar (`JOURNEY.json` `returns` `lean`, `bad`):** masa yeni yere varınca sunucu gizlice bir d20 atar ve rakibin geçmişinin eğilimini ekler. Toplam 11'i bulursa bugünkü gibi iyi, bulmazsa hesap sormaya döner. İyi dönme olasılığı: Kaçak avcı %75, Kaçakçı %65, Hırsız %55, Yağmacı %40, Haydut %35, Korsan %25; Varra sözle vazgeçirildiyse %80, bayıltıldıysa %55.

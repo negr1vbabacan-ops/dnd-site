@@ -581,6 +581,19 @@
   },
   {
    "aliases": [],
+   "canon": "soft",
+   "id": "loc_defter_kapisi",
+   "kind": "place",
+   "name": "Defter Kapısı",
+   "region": "Veradan",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Aurelion'da, taht kalesinin eteğindeki kayıt kapısı ve arkasındaki salon; kâğıtlar burada mühürlenir."
+  },
+  {
+   "aliases": [],
    "canon": "hard",
    "id": "loc_draskeld",
    "kind": "place",
@@ -1197,6 +1210,19 @@
   {
    "aliases": [],
    "canon": "soft",
+   "id": "npc_worker_hestera",
+   "kind": "npc",
+   "name": "Hestera Lorn",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
+   ],
+   "summary": "Aurelion Defter Kapısı insanı."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
    "id": "npc_worker_idris",
    "kind": "npc",
    "name": "Idris",
@@ -1206,6 +1232,19 @@
     "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
    ],
    "summary": "Pınar başı insanı."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_lucan",
+   "kind": "npc",
+   "name": "Lucan Vell",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
+   ],
+   "summary": "Aurelion Defter Kapısı insanı."
   },
   {
    "aliases": [],
@@ -1247,6 +1286,19 @@
     "player_intent.py"
    ],
    "summary": "Sahne kişisi (Karanlık Geçit provası)."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_nerian",
+   "kind": "npc",
+   "name": "Nerian Dobb",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
+   ],
+   "summary": "Aurelion Defter Kapısı insanı."
   },
   {
    "aliases": [],
@@ -1523,12 +1575,12 @@
  "retired_terms": 6,
  "secret_terms": 15,
  "sources": {
-  "CANON.md": "03ebfdf4b9d8",
+  "CANON.md": "2560b4dbbb43",
   "NPC_PROFILES.json": "383037d3a560",
   "PUBLIC_LORE.md": "9b40c9ac078b",
   "v4_world_lore.py": "3583e6fb3309"
  },
  "world": "vaelthar",
- "world_version": "1328KS-ab6a57fafa76",
+ "world_version": "1328KS-fc2df351df52",
  "year": 1328
 }
