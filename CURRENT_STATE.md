@@ -56,13 +56,13 @@ Bu dosya projenin tek yetkili operasyonel durum kaydıdır. Tarihsel ayrıntıla
 - **Savaş zorluğu (24.12):** rakip masadaki oyuncu sayısına göre güçlenir; ölçüm `tools/combat_difficulty.py`. Saltholm ve Hallwyn'in silahlı rakibi `JOURNEY.json` `foe` kaydıdır; ikinci bölümlerde yok. Geri çekilme ve opportunity attack var. Gerçek DM modeli ve oyuncuyla doğrulanmadı.
 - **Bağışlanan rakip (24.12):** açılışın rakibi Saltholm'da, Varra Thane Hallwyn'de geri döner ve sözle ikna denemesine Advantage verir (`chapters.returned`, `JOURNEY.json` `returns`). Sahte DM ile denendi; gerçek DM modeliyle doğrulanmadı.
 - **Kötü dönen rakip (25.12):** varışta gizli d20 + geçmişin eğilimi (`lean`) 11'i bulmazsa bağışlanan rakip masaya karşı döner ve ikna denemesine Disadvantage getirir; bir kez yatıştırılabilir (`chapters._reconcile`). Sahte DM ile denendi.
-- **Karakter ekranı (25.12):** yüzler halka göre süzülür (`portraits.fits`); tek kişilik masada "yanındaki" sorusu yoktur. Ork ve tiefling için tek yüz var, dragonborn, gnome, goliath ve halfling için hiç yok.
+- **Karakter ekranı (25.12):** yüzler halka göre süzülür (`portraits.fits`); tek kişilik masada "yanındaki" sorusu yoktur. Hazır karakter hikâye kutularını doldurmaz, yalnız silik örnek gösterir; hikâyede anılan kişi bond'da ilk karttır. Ork ve tiefling için tek yüz var, dragonborn, gnome, goliath ve halfling için hiç yok.
 - **Başlatıcı (25.12):** oyunu günün adresiyle tarayıcıda kendisi açar; Windows'ta doğrulanmadı.
 - **Sağlamlaştırma (24.12):** eski sürümün 128 kaydı yeni sürümde oynandı; Groq'a giden metin dört bölümde en dolu karakterle sınıra sığıyor (`test_journey.py`); hatırlama ve gizlenmede DM'e ikinci soru azaltıldı. Gerçek DM modeliyle doğrulanmadı.
 - **Karakterin izi (24.12):** `room-theme.js`: renk, sembol, kısa ezgi. Ezgi kulakla dinlenmedi.
 - **Sisli harita (24.12):** `journey_map.py` + `room-minimap.js`; yeni bölüm eklenince `BOOK_SPOTS`'a yeri yazılır (testi var). Lobide haritasız başlanabilir. Açık: bulunan ya da verilen harita eşyası.
 - **Başka evden katılma (24.12):** Tailscale açıksa başlatıcı ikinci adresi kendisi açar (`PROJECT/START_ROOM.md`). Gerçek iki evle doğrulanmadı.
-- **Ortam sesi ve lobi mumu (24.12):** `room-ambience.js` (sesler tarayıcıda üretilir, dosya yok) ve `room-candle.js`. Kulakla dinlenmedi; gerçek mikrofonla birlikte doğrulanmadı.
+- **Ortam sesi ve lobi şamdanı (25.12):** `room-ambience.js` (sesler tarayıcıda üretilir, dosya yok) ve `room-candle.js` (üç kollu; metal resmi `tools/render_candelabrum.py` çıktısı). Tek kişilik lobide boş koltuk ve oda kodu görünmez. Kulakla dinlenmedi; gerçek mikrofonla birlikte doğrulanmadı.
 - **Konuşan yüzler (24.12):** `speaking_faces.py` + `room-faces.js`. Resim `PROJECT/art/npc-<kart kimliği>.jpg` eklenince kendiliğinden gelir; şu an yalnız Selma ve Darius'un var. Çalan gerçek sesle eşleşme doğrulanmadı.
 - **Oyuncu sözünü anlama (23.12):** kalıplar `PROJECT/turkish_speech.py`, ölçüm `tools/understanding_report.py` (yazılı kontrol setinde %41 → %94). Gerçek mikrofon ölçümü `tools/mic_report.py` ile yapılacak; gerçek mikrofon ve gerçek DM modeli doğrulanmadı.
 
