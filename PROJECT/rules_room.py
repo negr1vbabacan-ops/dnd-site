@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import class_powers
 import combat_prose
+import journey_map
 from chapter_book import rivals
 from d20_odds import attack_hits
 from dice import crypto
@@ -414,6 +415,7 @@ class RulesRoom:
                 "INSERT INTO rules_characters VALUES (?,?,?,?)",
                 (scene.world_id, scene.campaign_id, actor, json.dumps(pc)),
             )
+            journey_map.start_with(self.store, db, scene, actor, build)
 
     @staticmethod
     def party_level(db, scene) -> int:

@@ -19,6 +19,17 @@
 - Testler artık bilgisayardaki gerçek yedek klasörüne (`Vaelthar-Backups`) dosya bırakmaz.
 - Doğrulanmadı: gerçek DM modeli, gerçek oyuncu, Windows'ta tarayıcının açılması.
 
+## 2026-12-25 · Harita oyunda bulunan bir eşya
+
+- **Lobi:** "Köşede harita olsun" kutusunun yerini üç seçenek aldı: "Oyunda bulunsun" (varsayılan), "Baştan açık olsun", "Hiç olmasın". Eski masalar nasıl açıldıysa öyle kalır.
+- **Haritaya giden yollar:** açılışta kurtarılan kişi verir (altı açılışın her birine ayrı söz yazıldı), yenilen ilk rakibin üstünden çıkar, Baldomar 1 mark'a satar, aleti Cartographer's ya da Navigator's Tools olan karakter (Sazlık Rehberi, İskele Tayfası) onunla başlar.
+- Haritayı biri taşır, masa birlikte bakar. Verilir, bırakılır; taşıyan ölür ya da ayrılırsa arkadaşında kalır, masada başka kimse yoksa yeniden bulunabilir.
+- Harita bulunana kadar köşede harita da düğmesi de yoktur. Bulununca o ana kadar masada duyulmuş adlar sisin üstünde ad olarak belirir; çevre yine yalnız gidilince açılır.
+- **DM:** haritayı kimin taşıdığını bilir; satıcının tezgâhında harita yalnız aranıyorsa durur.
+- Köşedeki harita açık panelin (Eşyalar, Karakter) üstüne binmiyor.
+- Şema değişmedi. Eşyanın resmi `tools/render_item_art.py road_map`.
+- Doğrulanmadı: gerçek DM modeli, gerçek oyuncu.
+
 ## 2026-12-24 · Yeni PC'de çıkan başlatıcı hataları
 
 - `rehearsal_launcher.py --check` artık gerçek oturum kaydına (`PLAYTEST_LOGS/transcript.jsonl`) satır yazmaz.

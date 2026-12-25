@@ -10,5 +10,6 @@
 .lobby-actions .lobby-choice { display: inline-flex; align-items: center; gap: 10px; margin: 0; font: 400 16px/1.3 var(--font-label); letter-spacing: 0; text-transform: none; color: var(--on-surface); }
 .lobby-actions .lobby-choice[hidden] { display: none; }
 .lobby-choice input[type="range"] { width: 110px; }
+.lobby-choice select { width: auto; min-height: 0; margin: 0; padding-block: 6px; }
 .lobby-choice input, .ambience-level input { width: auto; margin: 0; accent-color: var(--primary); }
 .ambience-level { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

@@ -13,9 +13,11 @@
 .minimap .is-seen circle { fill: #DDD0BD; }
 .minimap .is-here circle { fill: var(--primary); }
 .minimap .minimap-pulse { fill: none; stroke: var(--primary); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: minimap-pulse 2.8s ease-out infinite; }
+.minimap.is-found:not(.is-large) { transform-origin: 0 0; animation: minimap-unfold .9s cubic-bezier(.2, .8, .3, 1); }
+@keyframes minimap-unfold { from { clip-path: inset(0 100% 100% 0); opacity: .3; } 45% { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); opacity: 1; } }
 @keyframes minimap-pulse { from { transform: scale(.5); opacity: .9; } to { transform: scale(1.7); opacity: 0; } }
 .minimap.is-large { z-index: 32; inset: 0; margin: auto; width: min(92vw, 140dvh); height: min(86dvh, 57.5vw); box-shadow: 0 0 0 100vmax rgba(5, 4, 3, .78); }
 .minimap-tab { position: fixed; z-index: 4; left: 50%; bottom: 0; translate: -50% 0; min-height: 0; padding: 5px 18px 6px; border: 1px solid rgba(217, 170, 91, .38); border-bottom: 0; background: #14110F; color: #DDD0BD; font: 600 14px/1.2 var(--font-body); }
-body.in-combat .minimap:not(.is-large), body.is-met .minimap:not(.is-large) { visibility: hidden; }
+body.in-combat .minimap:not(.is-large), body.is-met .minimap:not(.is-large), body:has(#drawer-toggle:checked) .minimap:not(.is-large) { visibility: hidden; }
 @media (max-width: 59.99rem) { .minimap:not(.is-large), .minimap-tab { display: none; } }
-@media (prefers-reduced-motion: reduce) { .minimap .minimap-pulse { animation: none; opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .minimap .minimap-pulse { animation: none; opacity: .5; } .minimap.is-found { animation: none !important; } }

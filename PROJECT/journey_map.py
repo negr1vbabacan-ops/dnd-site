@@ -2,6 +2,9 @@
 
 Ayrı bir kayıt tutulmaz: gidilen yerler bölüm kaydından, duyulan adlar oyuncunun gördüğü mesajlardan okunur.
 Arkadaşının fısıldadığı ya da uzakta duyduğu ad bu yüzden senin haritanda çıkmaz.
+
+Haritanın kendisi bir eşyadır (``WARES.json`` ``road_map``): kurtarılan kişi verir, rakibin üstünden çıkar, satıcıdan
+alınır ya da yol bilen karakter onunla başlar. Grupta biri taşıyorsa masa birlikte bakar (DX52).
 """
 
 import json
@@ -28,6 +31,13 @@ BOOK_SPOTS = {
     "saltholm": "saltholm",
     "hallwyn": "hallwyn-manastiri",
 }
+
+
+#: Masayı açanın seçimi. Bu seçimden önce açılmış masada kayıt yoktur; onların haritası baştan açıktır.
+FOUND, OPEN, OFF = "found", "open", "off"
+#: Haritanın eşya kimliği ve karakteri onunla başlatan background aletleri.
+MAP = "road_map"
+MAP_TOOLS = {"Cartographer's Tools", "Navigator's Tools"}
 
 
 @lru_cache(maxsize=1)
@@ -68,18 +78,35 @@ def visited(scene, state) -> list[str]:
     return list(dict.fromkeys(spots))
 
 
-def choose(store, scene, wanted: bool):
-    """Masayı açanın "köşede harita olsun" seçimi; bölüm kaydında durur."""
+def mode(state) -> str:
+    return state.get("map") or (OFF if state.get("nomap") else OPEN)
+
+
+def findable(scene, state) -> bool:
+    """Harita bu masada bulunacak bir eşya mı?"""
+    return mode(state) == FOUND and opening_id(scene) in OPENING_SPOTS
+
+
+def choose(store, scene, wanted: str):
+    """Masayı açanın harita seçimi; bölüm kaydında durur."""
     with store._transaction(write=True) as db:
-        state = store.chapters._load(db, scene)
-        if bool(state.get("nomap")) == wanted:
-            store.chapters._save(db, scene, {**state, "nomap": not wanted})
+        store.chapters._save(db, scene, {**store.chapters._load(db, scene), "map": wanted})
+        for seat, pc in store.rules._party(db, scene).items():
+            start_with(store, db, scene, seat, pc.get("build"))
 
 
-def projection(scene, state, texts) -> dict | None:
-    """Ekrana giden harita: bulunulan yer ve bilinen yerler. ``seen``: çevresi açık; değilse yalnız adı biliniyor."""
+def start_with(store, db, scene, seat, build):
+    """Yol bilen karakter haritasıyla gelir; masada zaten harita varsa ikincisi çıkmaz."""
+    if (build or {}).get("tool") in MAP_TOOLS:
+        store.goods.find_map(db, scene, seat)
+
+
+def projection(scene, state, texts, carried=False) -> dict | None:
+    """Ekrana giden harita: bulunulan yer ve bilinen yerler. ``seen``: çevresi açık; değilse yalnız adı biliniyor.
+
+    ``carried``: gruptan biri haritayı taşıyor."""
     spots = visited(scene, state)
-    if not spots or state.get("nomap"):
+    if not spots or mode(state) == OFF or (mode(state) == FOUND and not carried):
         return None
     heard = frozenset().union(*map(_heard, texts)) - set(spots)
     known = [(key, True) for key in spots] + [(key, False) for key in sorted(heard)]

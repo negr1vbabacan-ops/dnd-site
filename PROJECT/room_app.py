@@ -22,7 +22,7 @@ from math import ceil
 from pathlib import Path
 from threading import Lock
 from time import monotonic
-from typing import Annotated, NamedTuple
+from typing import Annotated, Literal, NamedTuple
 from urllib.parse import parse_qs, urlencode, urlparse
 
 import class_powers
@@ -1320,7 +1320,7 @@ def create_app(
 
     class LobbyStart(BaseModel):
         model_config = ConfigDict(extra="forbid")
-        map: bool = True
+        map: Literal["found", "open", "off"] = "found"
 
     @app.post("/api/lobby/start")
     def lobby_start(request: Request, body: LobbyStart | None = None):
@@ -1332,7 +1332,7 @@ def create_app(
             raise HTTPException(403, str(error)) from None
         except ValueError as error:
             raise HTTPException(409, str(error)) from None
-        journey_map.choose(store, scoped_scene("alley"), body is None or body.map)
+        journey_map.choose(store, scoped_scene("alley"), (body or LobbyStart()).map)
         notify_ws({"type": "lobby", "scene_id": "alley"})
         return {"phase": "playing"}
 
@@ -1827,9 +1827,12 @@ def create_app(
                         message["own"] = True
                 projection["vision"] = store.vision.screen(scene, player, told)
                 journey = store.chapters.state(scene)
-                projection["map_off"] = bool(journey.get("nomap"))
                 projection["map"] = journey_map.projection(
-                    scene, journey, [message["text"] for message in view["messages"]]
+                    scene, journey, [message["text"] for message in view["messages"]], store.goods.map_carried(scene)
+                )
+                # Haritası olmayan masada düğmesi de yok; yeri haritada olmayan açılışta eskisi gibi kıta açılır.
+                projection["map_off"] = projection["map"] is None and (
+                    journey_map.mode(journey) == journey_map.OFF or journey_map.findable(scene, journey)
                 )
                 projection["faces"] = speaking_faces.projection(
                     store, scene, player, view["messages"], NPC_ART_FILES.__contains__

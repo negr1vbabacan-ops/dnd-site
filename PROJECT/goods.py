@@ -15,6 +15,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import bargain
+import journey_map
 from dice import crypto, seeded
 from npc_profiles import load_profiles
 from openings import opening_id
@@ -194,6 +195,28 @@ class Goods:
         ).fetchone()
         return json.loads(row["data"]) if row else {}
 
+    # --- yol haritası (journey_map) ------------------------------------------------------------
+    def _hidden(self, db, scene):
+        """Bu masada bulunmayacak eşya: harita baştan açıksa ya da istenmediyse tezgâhta da yoktur."""
+        state = self.store.chapters._load(db, scene)
+        return set() if journey_map.findable(scene, state) else {journey_map.MAP}
+
+    def find_map(self, db, scene, player) -> bool:
+        """Harita ilk bulanın olur; başkası taşıyorsa ya da masada aranmıyorsa hiçbir şey olmaz."""
+        if self._hidden(db, scene) or self._stock(db, scene)[journey_map.MAP]["taken"]:
+            return False
+        self._own(db, scene, journey_map.MAP, player)
+        return True
+
+    def map_carrier(self, db, scene) -> str | None:
+        """Haritayı taşıyan koltuk; yere bırakılmış ya da ayrılanla gitmiş harita kimsede değildir."""
+        owner = (self._rows(db, scene).get(journey_map.MAP) or {}).get("owner")
+        return owner if owner in self.store.rules._party(db, scene) else None
+
+    def map_carried(self, scene) -> bool:
+        with self.store._transaction() as db:
+            return self.map_carrier(db, scene) is not None
+
     def _believe(self, db, scene, player, topic, **change):
         data = {**self._belief(db, scene, player, topic), **change}
         latest = db.execute("SELECT MAX(id) FROM table_messages").fetchone()[0] or 0
@@ -295,8 +318,14 @@ class Goods:
         )
 
     def forget(self, db, scene, player, heir=None):
-        """Koltuk boşalınca: eşya karakterle gider (``heir`` onun emekli kimliği), inanış ve kese silinir."""
+        """Koltuk boşalınca: eşya karakterle gider (``heir`` onun emekli kimliği), inanış ve kese silinir.
+        Yol haritası masada kalır: yanındaki alır, kimse yoksa yeniden bulunabilir."""
         key = (*self._key(scene), player)
+        if (self._rows(db, scene).get(journey_map.MAP) or {}).get("owner") == player:
+            other = next(
+                (s for s, pc in self.store.rules._party(db, scene).items() if s != player and not pc["dead"]), None
+            )
+            self._own(db, scene, journey_map.MAP, other, taken=other is not None)
         db.execute("UPDATE goods_wares SET owner=? WHERE world=? AND campaign=? AND owner=?", (heir, *key))
         for table in ("goods_beliefs", "goods_purses", "goods_events", *bargain.TABLES):
             db.execute(f"DELETE FROM {table} WHERE world=? AND campaign=? AND player=?", key)
@@ -335,6 +364,7 @@ class Goods:
         mentioned = [e.id for e in entity_mentions(text, entities)]
         rows = self._rows(db, scene)
         unseen = {key for key, spec in wares().items() if spec.get("foe_of") and not (rows.get(key) or {}).get("taken")}
+        unseen |= self._hidden(db, scene)
         named = find_ware(text, unseen)
         dealing = (
             SELLER in mentioned
@@ -361,7 +391,7 @@ class Goods:
         browsing = person == SELLER and alive and dealing and named is None and BROWSE.search(phrase)
         if browsing and not (ware and PRICE.search(phrase)):
             stock = stock or self._stock(db, scene)
-            ware = self._next_on_show(stock, lines) or ware
+            ware = self._next_on_show(stock, lines, unseen) or ware
         event = {"ware": ware, "person": person, "player": player, "must": []}
         if browsing and ware and stock[ware]["owner"] is None and wares()[ware]["seller"]:
             # Satıcı somut bir mal çıkarır; fiyatı da sözlüdür, böylece "alıyorum" neyin alındığını bilir.
@@ -405,12 +435,18 @@ class Goods:
         self._own(db, scene, ware, player)
         event["note"] = f"{spec['plain']} artık sende."
         event["must"].append([f"Üstünden çıkan: {spec['look']}", rf"(?:{spec['stem']})"])
+        if self.find_map(db, scene, player):
+            chart = wares()[journey_map.MAP]
+            event["note"] += f" {chart['plain']} da."
+            event["must"].append([f"Koynunda bir de harita var: {chart['look']}", rf"(?:{chart['stem']})"])
         return event
 
     @staticmethod
-    def _next_on_show(stock, lines):
+    def _next_on_show(stock, lines, skip=()):
         """Henüz masada anılmamış ilk mal; hepsi anıldıysa ilk satılık mal."""
-        free = [key for key, ware in wares().items() if ware["seller"] and stock[key]["owner"] is None]
+        free = [
+            key for key, ware in wares().items() if ware["seller"] and stock[key]["owner"] is None and key not in skip
+        ]
         told = [m["text"] for m in lines if m["author"] == "dm"]
         shown = {key for text in told for key in free if re.search(rf"\b(?:{wares()[key]['stem']})", words(text))}
         return next((key for key in free if key not in shown), free[0] if free else None)
@@ -668,6 +704,8 @@ class Goods:
 
     def context(self, scene, player, message_id, near=()):
         """DM modeline giden kayıt. Açılmamış hakikat burada da yoktur."""
+        from rules_room import character_name
+
         with self.store._transaction() as db:
             event = (self._event(db, scene, message_id) if message_id else None) or {}
             rows = self._rows(db, scene)
@@ -688,11 +726,16 @@ class Goods:
                 "kese": format_currency(self.purse(db, scene, player)),
                 "inanislar": [b["belief"] for b in beliefs if b.get("belief")],
             }
+            hidden = self._hidden(db, scene)
+            carrier = self.map_carrier(db, scene)
+            if carrier and carrier != player and not hidden:
+                name = character_name(self.store.rules._party(db, scene), carrier)
+                context["yol_haritasi"] = f"{name} taşıyor; grup birlikte bakabilir."
         if SELLER in near and (event.get("person") == SELLER):
             context["tezgah"] = [
                 {"ad": w["name"], "gorunus": w["look"], "iddia": w["claim"], "fiyat": price_words(prices[key])}
                 for key, w in wares().items()
-                if w["seller"] and not (rows.get(key) or {}).get("taken")
+                if w["seller"] and key not in hidden and not (rows.get(key) or {}).get("taken")
             ]
         if event.get("reveal"):
             context["simdi_acilan"] = event["reveal"]

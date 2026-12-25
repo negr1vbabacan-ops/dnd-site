@@ -92,6 +92,31 @@
       "truth": "Kavanozda naneli don yağından başka bir şey yok. Yarayı kapatmıyor."
     }
   },
+  "road_map": {
+    "name": "Yol haritası",
+    "plain": "Yol haritası",
+    "object": "haritayı",
+    "kind": "belge",
+    "stem": "harita\\w*",
+    "seller": "worker_peddler",
+    "price": 10,
+    "look": "Dörde katlanmış, kat yerleri bezle onarılmış bir harita. Kenarlarına küçük küçük sayılar düşülmüş.",
+    "claim": "Çizeni gittiği her yeri kendi ayağıyla ölçmüş; bilmediği yeri de uydurmamış, boş bırakmış.",
+    "true": {
+      "name": "Adımla ölçülmüş yol haritası",
+      "tell": "Kenardaki sayılar yolların yanında ikişer ikişer duruyor, ikincisi hep daha büyük.",
+      "tell_keys": "sayi\\w*|rakam\\w*",
+      "truth": "Sayılar adım hesabı: ilki gidiş, ikincisi dönüş. Haritayı çizen, her yoldan daha yorgun dönmüş."
+    },
+    "given": {
+      "karanlik-gecit": "Yolcu heybesinin kuru kalmış gözünden dörde katlı bir yol haritası çıkarıp avucunuza bastırıyor. “Ben bu yolu bir daha yürümem,” diyor.",
+      "buz-iskelesi": "Haberci çizmesinin koncundan dörde katlı bir yol haritası çekip uzatıyor. “Buzun altına gidecekti,” diyor. “Sizde dursun.”",
+      "kok-kapisi": "Çırak ot torbasını boşaltıyor; dipten dörde katlı bir yol haritası çıkıyor. “Ustam kaybolmayayım diye vermişti,” diyor. “Pek işe yaramadı.”",
+      "kirik-mercek": "Kitabın arasından dörde katlı bir yol haritası kayıyor. Kâtip onu yerden alıp size uzatıyor. “Bu arşivin malı değil,” diyor çabucak. “Benim.”",
+      "yanan-rihtim": "Tercüman öteki eliyle yakasının içinden dörde katlı bir yol haritası çıkarıyor. “Altı dilde yol sorabilirim,” diyor. “Bu bana lazım değil.”",
+      "kul-firtinasi": "Kılavuz boynundaki deri kılıftan dörde katlı bir yol haritası çıkarıp size veriyor. “Burada harita taşıyana gülerler,” diyor. “Buradan çıkınca gülmezler.”"
+    }
+  },
   "gate_lantern": {
     "name": "Girişteki fener",
     "plain": "İsli fener",
