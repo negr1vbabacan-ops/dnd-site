@@ -159,7 +159,7 @@
     {
       "id": "gorsel-bolum-yerleri",
       "kategori": "image",
-      "ad": "Bölümlerin küçük yerleri ve yol dışı kareler (scene-astravel-arsiv, scene-hrafnvik-salon, scene-marhaal-kus-carsisi, scene-dis-*)",
+      "ad": "Bölümlerin küçük yerleri ve yol dışı kareler (scene-astravel-arsiv, scene-aurelion (onun aynalanmışı, geçici), scene-hrafnvik-salon, scene-marhaal-kus-carsisi, scene-dis-*)",
       "kayit_tarihi": "2026-12-23",
       "kaynak_url": "yerel: gorsel-teslim/yeni/ (gen-kutuphane-1, hrafnvik-salon-1, anouvar-gece-pazari-1, korvath-panorama-1, gen-kuyu-basi-1, gen-kervansaray-1, gen-kis-orman-1, skarvheim-gecit-1, magara-agzi-1, gen-sarnic-1, gen-lonca-mahzeni-1, gen-mezarlik-sis-1, gen-han-ic-1, gen-ciftlik-1, gen-samanlik-1, slips-gece-1, hrafnvik-1)",
       "yaratici": "Kullanıcının Accio oturumunda üretildi; kare olduğu gibi kullanıldı",
@@ -167,6 +167,8 @@
       "ticari_kullanim": "belirsiz",
       "atif_gerekli": "belirsiz",
       "dosyalar": [
+        "PROJECT/art/scene-aurelion*.jpg",
+        "PROJECT/art/scene-aurelion*.webp",
         "PROJECT/art/scene-astravel-arsiv*.jpg",
         "PROJECT/art/scene-astravel-arsiv*.webp",
         "PROJECT/art/scene-hrafnvik-salon*.jpg",

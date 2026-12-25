@@ -1,5 +1,15 @@
 # Değişiklik kaydı
 
+## 2026-12-26 · Beşinci bölüm: Aurelion Defter Kapısı
+
+- **Yeni yer (`JOURNEY.json` `aurelion`):** Hallwyn'in iki kararı da Aurelion'a götürür; altı günlük yol, uzun dinlenme. Günü gelmemiş kâğıtlar şafakta mühürlenecek. Üç ipucu, iki kişi (Nerian Dobb, Hestera Lorn), iki karar: mührü kırmak ya da bütün borçlara kefil olmak.
+- **Silahlı rakip:** gece bekçisi Lucan Vell iki karara da karşı çıkar; kâğıttaki güne baktırılırsa vazgeçebilir. Ölçüm (yalnız silahla, iki oyuncu, level 3, 150 dövüş): %94 galibiyet, ortalama 5,1 tur, birinin düştüğü dövüş %28 (Cassim: %100, 4,5 tur, %21).
+- **Geri dönen:** Hallwyn'de vazgeçirilen ya da bayıltılan Cassim Rook, geçmişine ve gizli zara göre iyi (%70 / %45) ya da kötü döner. Hallwyn'de ‘oldu’ yazdıran ve onunla hiç çatışmayan masaya gelmez.
+- **Yedek DM (`cloud_dm._groq_messages`):** dördüncü bölümden sonra dolu karakterle metin Groq sınırını 150 karaktere kadar aşıyordu. Burada olmayanlar tek satıra iner, bölüm hafızasının yer etiketi düşer, en son çare olarak eski yerlerden tek cümle kalır. Altı açılış, iyi ve kötü dönüş: 1.056 istemin hepsi sığıyor.
+- Resim geçicidir: `scene-astravel-arsiv` karesinin aynalanmışı. Şema değişmedi.
+- Level 3'te kalır; altıncı yer yazılmadı, sonrasını DM serbest anlatır.
+- Doğrulanmadı: gerçek DM modeli, ses ve gerçek oyuncu.
+
 ## 2026-12-25 · Karakter ekranı ve lobi
 
 - **Yüzler (`portraits.FACE_SPECIES`):** ork, elf ve tiefling resimlerini yalnız kendi halkı seçebilir; onlar da insan yüzü seçemez. Uymayan resim ekranda görünmez, sunucu da kabul etmez. Resmi olmayan halklar (dragonborn, gnome, goliath, halfling) ile nadir ve uydurma halklar insan yüzlerini kullanır. Kayıtlı karakterlerin yüzü değişmez.
