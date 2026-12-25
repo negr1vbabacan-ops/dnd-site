@@ -67,6 +67,7 @@ with tempfile.TemporaryDirectory() as tmp:
     r.SAVE_DB = Path(tmp) / "save" / "oyun.sqlite"
     r.detect_lan_ip = lambda: "192.168.1.22"
     r.detect_remote_ip = lambda: None
+    r.env_files = lambda: []  # bilgisayardaki gerçek .env okunmaz
     with patch.dict(r.os.environ, {"VAELTHAR_FREE_TIER": ""}), patch.object(r, 'load_gemini_key', return_value='fake-key'), patch('uvicorn.Server.run') as run:
         try:
             r.serve()
@@ -92,6 +93,27 @@ with tempfile.TemporaryDirectory() as tmp:
         self.assertIn(b"public.cer", output)
         self.assertNotIn(b"fake-key", output)
         self.assertNotIn(b"Onur:", output)
+
+
+class CheckTests(unittest.TestCase):
+    def test_the_check_leaves_no_line_in_the_session_transcript(self):
+        import subprocess
+        import sys
+
+        code = """
+import sys
+from unittest.mock import patch
+import tools.rehearsal_launcher as r
+r.detect_lan_ip = lambda: "192.168.1.22"
+r.detect_remote_ip = lambda: None
+r.env_files = lambda: []
+sys.path.insert(0, str(r.PROJECT))
+import room_app
+with patch.object(room_app, "main", lambda: print(*sys.argv, file=sys.__stdout__)):
+    r.serve(check=True)
+"""
+        output = subprocess.check_output([sys.executable, "-B", "-c", code], cwd=Path(__file__).resolve().parents[1])
+        self.assertIn(b"--no-transcript", output)
 
 
 class SavedGameTests(unittest.TestCase):

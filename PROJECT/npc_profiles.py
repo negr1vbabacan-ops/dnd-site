@@ -234,6 +234,12 @@ def scene_cast(people, focus=(), promoted=()):
     return {ids[card]: profile for card, profile in cards.items()}, extras
 
 
+def come_back(card, goal):
+    """Canı bağışlanıp sonraki bölümde yeniden çıkan rakibin kartı: eski işi bitti."""
+    knows = [*card["knows"][:1], "oyuncularla dövüştüğünü ve onların canını bağışladığını"]
+    return {key: value for key, value in card.items() if key != "misbelief"} | {"goal": goal, "knows": knows}
+
+
 def on_the_road(card):
     """Yol arkadaşının açılıştan sonraki kartı: oradaki işi bitti, geldiği yeri ve kişilerini bilmez."""
     left = {key: value for key, value in card.items() if key != "misbelief"}

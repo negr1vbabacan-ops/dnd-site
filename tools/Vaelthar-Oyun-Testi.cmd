@@ -2,7 +2,7 @@
 rem Otomatik uctan uca oyun testi. Cift tikla: hizli mod (sahte DM, kotasiz). "canli" yazarsan gercek DM (kota harcar).
 cd /d "%~dp0\.."
 if not exist ".venv\Scripts\python.exe" (
-  echo Proje ortami eksik: .venv yok. Once PROJECT\AG005-PROVA.md dosyasina bakin.
+  echo Proje ortami eksik: .venv yok. Once tools\Vaelthar-Guncelle-Baslat.cmd dosyasini calistirin.
   pause
   exit /b 1
 )

@@ -672,6 +672,7 @@ def serve(check: bool = False) -> None:
                 "--db",
                 str(save),
                 *(["--cloud-dm", "chain"] if plan else []),
+                *(["--no-transcript"] if check else []),
                 "--lan-ip",
                 host,
                 *(["--remote-ip", remote] if remote else []),

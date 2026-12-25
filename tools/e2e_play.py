@@ -1364,6 +1364,7 @@ def quality_steps(run: Run) -> None:
 
     Metrikler PLAYTEST_LOGS'taki en son gerçek kayıttan okunur; kayıt yoksa "ölçülemedi",
     eşik aşımı "uyarı" olur (eski kayıt döngüyü kırmasın)."""
+    sys.path.insert(0, str(PROJECT))  # tools/ altında aynı adlı komut dosyası var
     import golden_conversations
 
     for conv in golden_conversations.load_conversations():
