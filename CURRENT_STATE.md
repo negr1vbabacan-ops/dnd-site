@@ -55,6 +55,8 @@ Bu dosya projenin tek yetkili operasyonel durum kaydıdır. Tarihsel ayrıntıla
 - **Level ilerlemesi (24.12):** bölüm kapanınca grup yükselir, en çok level 3 (`srd52.at_level`). Subclass ve 2. seviye büyüler level 3'te gelir (`class_powers.py`); Divine Smite, Action Surge, Eldritch Blast yok; karakter başka masaya taşınmaz.
 - **Savaş zorluğu (24.12):** rakip masadaki oyuncu sayısına göre güçlenir; ölçüm `tools/combat_difficulty.py`. Saltholm ve Hallwyn'in silahlı rakibi `JOURNEY.json` `foe` kaydıdır; ikinci bölümlerde yok. Geri çekilme ve opportunity attack var. Gerçek DM modeli ve oyuncuyla doğrulanmadı.
 - **Bağışlanan rakip (24.12):** açılışın rakibi Saltholm'da, Varra Thane Hallwyn'de geri döner ve sözle ikna denemesine Advantage verir (`chapters.returned`, `JOURNEY.json` `returns`). Sahte DM ile denendi; gerçek DM modeliyle doğrulanmadı.
+- **Kötü dönen rakip (25.12):** varışta gizli d20 + geçmişin eğilimi (`lean`) 11'i bulmazsa bağışlanan rakip masaya karşı döner ve ikna denemesine Disadvantage getirir; bir kez yatıştırılabilir (`chapters._reconcile`). Sahte DM ile denendi.
+- **Başlatıcı (25.12):** oyunu günün adresiyle tarayıcıda kendisi açar; Windows'ta doğrulanmadı.
 - **Sağlamlaştırma (24.12):** eski sürümün 128 kaydı yeni sürümde oynandı; Groq'a giden metin dört bölümde en dolu karakterle sınıra sığıyor (`test_journey.py`); hatırlama ve gizlenmede DM'e ikinci soru azaltıldı. Gerçek DM modeliyle doğrulanmadı.
 - **Karakterin izi (24.12):** `room-theme.js`: renk, sembol, kısa ezgi. Ezgi kulakla dinlenmedi.
 - **Sisli harita (24.12):** `journey_map.py` + `room-minimap.js`; yeni bölüm eklenince `BOOK_SPOTS`'a yeri yazılır (testi var). Lobide haritasız başlanabilir. Açık: bulunan ya da verilen harita eşyası.

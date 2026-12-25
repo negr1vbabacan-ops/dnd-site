@@ -463,7 +463,15 @@
     "after": {
      "spared": "Sıradan biri öne çıkıyor; elinde katlana katlana yumuşamış bir fatura var. Geçitteki Haydut bu, kaburgasını tutarak yürüyor. “Denetçiydim, borçlu oldum,” diyor Haydut. “Burada usul böyleymiş.” Faturanın altını gösteriyor, imza yeri hâlâ boş. “Canımı bağışladınız. Bunun bir ücreti var, hesapladım.” Önünüze kuru bir peksimet bırakıyor. “İndirimlisi bu.”"
     },
-    "stands": "Haydut faturasını göğsüne bastırıp Varra'nın karşısına geçiyor. “Usul sorayım,” diyor Haydut. “İmzası olmayan kâğıtla mal alınır mı? Ben denedim, beni yere serdiler. Haklıydılar. Öldürebilirlerdi, onu yapmadılar.” Varra cevap vermiyor ama asasını tutan eli gevşiyor."
+    "stands": "Haydut faturasını göğsüne bastırıp Varra'nın karşısına geçiyor. “Usul sorayım,” diyor Haydut. “İmzası olmayan kâğıtla mal alınır mı? Ben denedim, beni yere serdiler. Haklıydılar. Öldürebilirlerdi, onu yapmadılar.” Varra cevap vermiyor ama asasını tutan eli gevşiyor.",
+    "lean": -3,
+    "bad": {
+     "label": "Elinde taze bir fatura tutan bir adam",
+     "state": "elinde taze yazılmış bir fatura, öteki eli silahına yakın",
+     "goal": "Yediği dayağın bedelini, uydurduğu usulle kuruşu kuruşuna tahsil etmek.",
+     "after": "Sıradan biri öne çıkıyor; elinde yeni bir fatura var, mürekkebi hâlâ parlıyor. Geçitteki Haydut bu. “Usul tamamlandı,” diyor Haydut. Kâğıtta geçitte yediği her darbe tek tek yazılı, yanında birer bedel. “Canımı bağışladınız, doğru. Onu da yazdım, ayrı kalem.” İmza yerini bu kez geniş bırakmış; bir ad sığacak kadar.",
+     "stands": "Haydut faturasını Varra'ya uzatıyor. “Bunlar onlar,” diyor Haydut. “Geçitte nasıl dövüştüklerini madde madde yazdım.” Varra kâğıdı bir bakışta okuyup size dönüyor. Gözlerinde artık merak yok, hesap var."
+    }
    },
    "buz-iskelesi": {
     "id": "opponent_bandit",
@@ -476,7 +484,15 @@
     "after": {
      "spared": "Köprüden inen sepetlerin arasından tanıdık bir ses geliyor. “Demir mi taşıyorum? Hayır, tuz taşıyorum. Kim derdi?” Fiyorttaki Kaçakçı sepetini yere bırakıyor; yüzündeki morluk sararmaya başlamış. “Ben yerdeydim, siz ayaktaydınız,” diyor Kaçakçı. “Peki neden hâlâ nefes alıyorum? Çünkü bitirmediniz. Bunu hesaba nasıl yazacağımı bilm…” Son sözcüğü yutuyor."
     },
-    "stands": "Kaçakçı sepetini Varra ile kapının arasına indiriyor. “Bir kont borcunu öder mi? Öder,” diyor Kaçakçı. “Ama doğmuş borcunu öder. Bunlar yerdeki adama vurmadı, hanımefendi. Siz kâğıttaki adama vuruyorsunuz.” Varra'nın gözü ilk kez mühürden ayrılıyor."
+    "stands": "Kaçakçı sepetini Varra ile kapının arasına indiriyor. “Bir kont borcunu öder mi? Öder,” diyor Kaçakçı. “Ama doğmuş borcunu öder. Bunlar yerdeki adama vurmadı, hanımefendi. Siz kâğıttaki adama vuruyorsunuz.” Varra'nın gözü ilk kez mühürden ayrılıyor.",
+    "lean": 3,
+    "bad": {
+     "label": "Belinde anahtar sallanan, yüzü morarmış bir adam",
+     "state": "belinde kapı anahtarı, silahı kınında, gözü üzerinizde",
+     "goal": "Buzda kalan kızağının bedelini birine ödetmek ve bulduğu işi kaybetmemek.",
+     "after": "Tanıdık bir ses sepetlerin arkasından geliyor. “Kimin kızağı buzda kaldı? Benim. Peki kim ödeyecek?” Fiyorttaki Kaçakçı sepet taşımıyor; belinde kulübenin anahtarı sallanıyor. “Bana burada iş verdiler,” diyor Kaçakçı. “Kapıya bakıyorum. Bir de gelenlere bak…” Son sözcüğü yutuyor. Yüzünde teşekkür yok.",
+     "stands": "Kaçakçı kapının sürgüsünü ayağıyla itiyor. “Çıkmak isteyen olursa mı? Olmaz,” diyor Kaçakçı. “Bunlar önce konuşur, hanımefendi, vakit kazanır. Ben ucuza inandım.” Varra başını ona çevirmeden sallıyor. Asasını artık iki eliyle tutuyor."
+    }
    },
    "kok-kapisi": {
     "id": "opponent_bandit",
@@ -489,7 +505,15 @@
     "after": {
      "spared": "Kimse geldiğini duymuyor. Ormandaki Kaçak avcı tahtanın dibine çömelmiş, tuzdaki ayak izlerinize bakıyor. “Uzun yol,” diyor Kaçak avcı, fısıltıyla. “Biriniz geceleri iyi uyumamış.” Uzun süre susuyor. Omzundaki sargı eski bir gömlekten. “Avcı, yaraladığını bırakmaz. Siz bıraktınız. Anlamadım. Sormaya geldim.”"
     },
-    "stands": "Kaçak avcı Varra'nın beyaz çizmelerine bakıyor. “Bu iz, geri dönmek isteyen birinin izi,” diyor Kaçak avcı. Sessizlik uzuyor. “Bunlar beni düşürdü. Sonra durdular. Durmak zor değilmiş.” Varra ayağını eşikten biraz geri alıyor."
+    "stands": "Kaçak avcı Varra'nın beyaz çizmelerine bakıyor. “Bu iz, geri dönmek isteyen birinin izi,” diyor Kaçak avcı. Sessizlik uzuyor. “Bunlar beni düşürdü. Sonra durdular. Durmak zor değilmiş.” Varra ayağını eşikten biraz geri alıyor.",
+    "lean": 5,
+    "bad": {
+     "label": "Gölgede duran, omzu sarılı bir adam",
+     "state": "köprünün gölgesinde, omzu sarılı, yayı elinde",
+     "goal": "İzini sürdüğü kişilerin bu kez kaçamayacağından emin olmak.",
+     "after": "Kimse geldiğini duymuyor. Tuzda, sizin izlerinizin yanında yürümüş bir çift iz daha var. Ormandaki Kaçak avcı köprünün gölgesinde duruyor, omzu sarılı. “Yol boyunca arkanızdaydım,” diyor Kaçak avcı. Uzun süre susuyor. “Yaraladığını bırakan avcı, onu bir daha görür. Bunu size öğreten olmamış.”",
+     "stands": "Kaçak avcı gölgeden çıkmıyor. “Önce bakarlar, sonra koşarlar,” diyor Kaçak avcı, fısıltıyla. “Yol boyunca izledim.” Varra yana bir adım atıyor; tam da boş duran yere."
+    }
    },
    "kirik-mercek": {
     "id": "opponent_bandit",
@@ -502,7 +526,15 @@
     "after": {
      "spared": "“Satırlar eğri,” diyor biri arkanızda, “ama tebeşir pahalı.” Arşivdeki Hırsız kara tahtayı kitap gibi okuyor; bileği sarılı, gülümsemesi yerinde. “Bu hafta Saltholm sarayının elçisiyim,” diyor Hırsız. “Canımı alabilirdiniz, almadınız; ne savurganlık, ne zarafet.” Parmağı tahtadaki bir adın altında duruyor. Kendi adı."
     },
-    "stands": "Hırsız sandıktaki kâğıdı ışığa kaldırıyor. “Eskiden dizgiciydim, hanımefendi,” diyor Hırsız. “Günü gelmeden basılan kitap toplanır, düzeltilir; satılmaz.” Başıyla sizi gösteriyor. “Bunlar beni düzeltmeyi seçti. Yakmak daha kolaydı.” Varra kâğıda bakıyor, sonra hızla başka yere."
+    "stands": "Hırsız sandıktaki kâğıdı ışığa kaldırıyor. “Eskiden dizgiciydim, hanımefendi,” diyor Hırsız. “Günü gelmeden basılan kitap toplanır, düzeltilir; satılmaz.” Başıyla sizi gösteriyor. “Bunlar beni düzeltmeyi seçti. Yakmak daha kolaydı.” Varra kâğıda bakıyor, sonra hızla başka yere.",
+    "lean": 1,
+    "bad": {
+     "label": "Parmakları tebeşirli bir kadın",
+     "state": "tahtaya yaslanmış, parmakları tebeşirli, gülümsüyor",
+     "goal": "Ad başına ödenen parayı alıp kimseye borçlanmadan buradan çıkmak.",
+     "after": "“Satırlar eğri,” diyor biri arkanızda, “ama fiyatlar doğru.” Arşivdeki Hırsız kara tahtaya yaslanmış; parmak uçlarında taze tebeşir var. “Canımı bağışladınız, ne zarafet,” diyor Hırsız. “Zarafet karın doyurmuyor, güzel insanlar. Burada ad başına para veriyorlar.” Elini arkasına saklıyor ama geç kalıyor.",
+     "stands": "Hırsız tebeşirini kâğıtlara doğru uzatıyor. “Adlarının doğru yazılışı bende, hanımefendi,” diyor Hırsız. “Dizgiciydim, harf kaçırmam. Çok hoş insanlardır, yalnız sandığa dokunmadan duramazlar.” Size küçük bir reverans yapıyor. Varra sandığın önünü kapatıyor."
+    }
    },
    "yanan-rihtim": {
     "id": "opponent_bandit",
@@ -515,7 +547,15 @@
     "after": {
      "spared": "Vinç gıcırtısının altından kadife gibi bir ses yükseliyor. “Bir teklifim var. Evet, bir teklifim.” Rıhtımdaki Korsan bir tuz çuvalına tahta oturur gibi oturmuş; ceketi yanık, kolu askıda. “Kayığım battı, amiralliğim sürüyor,” diyor Korsan. “Canım elinizdeydi, geri verdiniz. Karşılığında tuhaf bir şey isteyin. Altın demeyin, sıkılırım.”"
     },
-    "stands": "Korsan ağır ağır kalkıp Varra'nın önünde eğiliyor. “Liman ücreti gemi yanaşınca ödenir,” diyor Korsan. “Yanaşınca, hanımefendi. Daha denize inmemiş gemiden ücret alana korsan denir. Bunu size bir korsan söylüyor.” Varra'nın yüzünde kısacık bir şey kıpırdıyor."
+    "stands": "Korsan ağır ağır kalkıp Varra'nın önünde eğiliyor. “Liman ücreti gemi yanaşınca ödenir,” diyor Korsan. “Yanaşınca, hanımefendi. Daha denize inmemiş gemiden ücret alana korsan denir. Bunu size bir korsan söylüyor.” Varra'nın yüzünde kısacık bir şey kıpırdıyor.",
+    "lean": -5,
+    "bad": {
+     "label": "Çuvala taht gibi oturmuş yanık ceketli bir adam",
+     "state": "tuz çuvalının üstünde oturuyor, silahı dizlerinde",
+     "goal": "Kaybettiği kayığın ve sandığın karşılığını, nezaketini hiç bozmadan geri almak.",
+     "after": "Vinç gıcırtısının altından kadife gibi bir ses yükseliyor. “Bir teklifim vardı. Evet, vardı.” Rıhtımdaki Korsan bir tuz çuvalına tahta oturur gibi oturmuş, silahı dizlerinin üstünde. “Kayığım gitti, sandığım gitti, canım geri geldi,” diyor Korsan. “Eksik iade, eksik. İşe en tuhafından başlayalım: bir özür. Gerisini sonra sayarım.”",
+     "stands": "Korsan ağır ağır kalkıp Varra'nın yanına geçiyor. “Hanımefendi, ortak bir alacağımız var, ortak,” diyor Korsan. “Siz kâğıdı alın, ben kalanı. Söz vermelerine aldanmayın, nezaketleri pahalıya geliyor.” Varra gülümsemiyor ama itiraz da etmiyor."
+    }
    },
    "kul-firtinasi": {
     "id": "opponent_bandit",
@@ -528,7 +568,15 @@
     "after": {
      "spared": "“Üç adım geride durun! İki. Boş verin, gelin.” Kül ovasındaki Yağmacı kazmasına yaslanmış; yüzünü bu kez bir bezle sarmış. “Ovadan ayrılacaktım,” diyor Yağmacı. “Ayrıldım da. Sonra tahtada adım… neyse. Yerdeydim, bir daha vurabilirdiniz. Yani… vurmadınız. General böyle şeyi unutmaz.”"
     },
-    "stands": "Yağmacı kazmasını bırakıp Varra'ya dönüyor. “Beş adım ger… hayır. Bak, bana da topla dediler, topladım,” diyor Yağmacı. “Ordum iki kişiydi, ikisi de kaçtı. Bunlar düşene vurmadı. Yanlarında durmak… daha az yoruyor.” Varra asasının ucuna bakıyor."
+    "stands": "Yağmacı kazmasını bırakıp Varra'ya dönüyor. “Beş adım ger… hayır. Bak, bana da topla dediler, topladım,” diyor Yağmacı. “Ordum iki kişiydi, ikisi de kaçtı. Bunlar düşene vurmadı. Yanlarında durmak… daha az yoruyor.” Varra asasının ucuna bakıyor.",
+    "lean": -2,
+    "bad": {
+     "label": "Yüzüne bez bağlamış, kazmasını kaldıran bir adam",
+     "state": "köprünün başında, yüzünde bez, kazmasını iki eliyle tutuyor",
+     "goal": "Kendi adını kâğıttan sildirmek; bunun için başka birini göstermeye razı.",
+     "after": "“Olduğunuz yerde kalın! Üç adım… hayır, kıpırdamayın.” Kül ovasındaki Yağmacı köprünün başında; yüzünde bez, elinde kazma var. “Beni arıyorlar,” diyor Yağmacı. “Yerime birini gösterirsem… yani. Siz beni bırakmıştınız, biliyorum. Kızmayın. Siz sadece… yakındınız.”",
+     "stands": "Yağmacı kazmasıyla sizi gösteriyor. “Bunlar! Söyledim ya, gelecekler dedim,” diyor Yağmacı. “Karşılığında adım silinecek. Öyle… öyle dediniz.” Varra ona bakmıyor bile. “Öyle dedim,” diyor Varra. Asasının ucu size dönüyor."
+    }
    }
   }
  },
@@ -995,7 +1043,18 @@
      "yielded": "Revaktaki fenerlerden biri yaklaşıyor; taşıyanın çizmeleri tuzdan beyaz. Varra Thane'in göğsünde mührün yeri solgun bir leke gibi duruyor. “Aurelion'a varmadım,” diyor Varra. “Yolun yarısında durdum. Adımın yazılacağı yere değil, bağışın yazıldığı yere geldim.” Size doğru tek bir adım atıyor ve duruyor. “Sizi burada görünce şaşırmadım. Buna şaşırdım.”",
      "spared": "Revakın ucundaki yatakta biri battaniyeyi kenara itiyor. Varra Thane bu; alnı sarılı, göğsünde mühür yok. “Beni tuz arabasıyla getirdiler,” diyor Varra. “Burada kimseye borcunu sormuyorlar. Tuhaf bir yer.” Uzun süre size bakıyor. “İşimi bitirebilirdiniz. On yedi yıldır kapı çalarım, birinin bana kapıyı açık bıraktığını ilk kez görüyorum.”"
     },
-    "stands": "Varra, Cassim ile kürsünün arasına tek bir adım atıp duruyor. “Ücretini önceden mi yazdılar?” diyor Varra. Cassim cevap vermiyor. “Bana da yazmışlardı. Gününe bakma dediler, bakmadım. On yedi yıl.” Cassim'in eli yağmurluğunun iç cebinde, bir kâğıdın üstünde kalıyor."
+    "stands": "Varra, Cassim ile kürsünün arasına tek bir adım atıp duruyor. “Ücretini önceden mi yazdılar?” diyor Varra. Cassim cevap vermiyor. “Bana da yazmışlardı. Gününe bakma dediler, bakmadım. On yedi yıl.” Cassim'in eli yağmurluğunun iç cebinde, bir kâğıdın üstünde kalıyor.",
+    "lean": {
+     "yielded": 6,
+     "spared": 1
+    },
+    "bad": {
+     "label": "Göğsünde çatlak mühür taşıyan bir kadın",
+     "state": "fenerini yere koymuş, göğsünde çatlak bir mühür, asası elinde",
+     "goal": "Bu gece dolacak kâğıtta kendi adının yerine başka bir ad yazdırmak.",
+     "after": "Revaktaki fenerlerden biri yaklaşıyor; taşıyanın çizmeleri tuzdan beyaz. Varra Thane'in göğsündeki mühür yeniden yerinde, kenarı çatlak. “Yolda bir atlı beni buldu,” diyor Varra. “Elinde bir kâğıt vardı, üstünde adım. Günü bu gece.” Size doğru tek bir adım atıp duruyor. “Silmenin yolunu da söyledi. Yerine başka ad gerekiyormuş. Sizinkini biliyordum.”",
+     "stands": "Varra, Cassim'in yanına tek bir adım atıp duruyor. “Önce konuşurlar,” diyor Varra. “Güzel konuşurlar, sonra günü gösterirler. Dinleme.” Cassim omuz silkiyor ama mızrağını daha sıkı tutuyor. “Üşüyen adam zaten iyi dinlemez,” diyor Cassim."
+    }
    }
   }
  }

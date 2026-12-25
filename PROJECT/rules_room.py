@@ -1599,7 +1599,7 @@ class RulesRoom:
             "label": name,
         }
         if frame:
-            data |= {key: frame[key] for key in ("topic", "dc", "advantage") if key in frame}
+            data |= {key: frame[key] for key in ("topic", "dc", "advantage", "disadvantage") if key in frame}
         return self.offer(scene, request_key, data)
 
     def cancel_check(self, scene, player):

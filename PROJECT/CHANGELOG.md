@@ -1,5 +1,14 @@
 # Değişiklik kaydı
 
+## 2026-12-25 · Bağışlanan rakip kötü de dönebilir
+
+- **Geçmiş ve zar (`JOURNEY.json` `returns` `lean`, `bad`):** masa yeni yere varınca sunucu gizlice bir d20 atar ve rakibin geçmişinin eğilimini ekler. Toplam 11'i bulursa bugünkü gibi iyi, bulmazsa hesap sormaya döner. İyi dönme olasılığı: Kaçak avcı %75, Kaçakçı %65, Hırsız %55, Yağmacı %40, Haydut %35, Korsan %25; Varra sözle vazgeçirildiyse %80, bayıltıldıysa %55.
+- **Kötü dönenin karşılığı:** kendi sahnesiyle gelir, oranın silahlı rakibinden yana konuşur; o rakibi sözle vazgeçirme denemesi Disadvantage alır (bütün ipuçları bulunduysa ikisi birbirini götürür). Kendiliğinden saldırmaz.
+- **Karşı hamle:** adı söylenip canının bağışlandığı hatırlatılırsa bir kez Persuasion (tehditte Intimidation) atılır; tutarsa masaya karşı konuşmaktan vazgeçer. Yenilirse de Disadvantage kalkar. Oyun bunu oyuncuya söylemez.
+- Şema değişmedi. Bu sürümden önce Saltholm'a ya da Hallwyn'e varmış kayıtta rakip iyi döner.
+- **Başlatıcı:** sunucu hazır olunca oyunu günün doğru adresiyle tarayıcıda açar (adres günden güne değişiyordu, eski sekme açılmıyordu). `--check` ve kod değişince yeniden başlama tarayıcı açmaz.
+- Doğrulanmadı: gerçek DM modeli, gerçek oyuncu, Windows'ta tarayıcının açılması.
+
 ## 2026-12-24 · Yeni PC'de çıkan başlatıcı hataları
 
 - `rehearsal_launcher.py --check` artık gerçek oturum kaydına (`PLAYTEST_LOGS/transcript.jsonl`) satır yazmaz.

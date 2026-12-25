@@ -45,10 +45,15 @@ def trace(key: str, opening: str) -> dict:
     return ways.get("*", {}) | ways[opening]
 
 
-def guest_back(key: str, opening: str) -> dict | None:
-    """``key`` yerinde yeniden karşılaşılabilecek eski rakip (``returns``): canı bağışlandıysa gelir."""
+def guest_back(key: str, opening: str, grudge: bool = False) -> dict | None:
+    """``key`` yerinde yeniden karşılaşılabilecek eski rakip (``returns``): canı bağışlandıysa gelir.
+
+    ``lean``: geçmişinin zara kattığı (artı iyiye, eksi kötüye). ``grudge``: zar kötü geldiyse ``bad`` kaydı geçer."""
     ways = load_journey().get(key, {}).get("returns", {})
-    return ways.get("*") or ways.get(opening)
+    guest = ways.get("*") or ways.get(opening)
+    if not guest or not grudge:
+        return guest
+    return guest | guest["bad"] | {"after": dict.fromkeys(guest["after"], guest["bad"]["after"])}
 
 
 def book_keys(opening: str) -> tuple[str, ...]:
