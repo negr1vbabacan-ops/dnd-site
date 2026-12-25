@@ -20,7 +20,7 @@ STYLE_GUIDE = (
     "Hava, yağmur, su sesi, yankı yalnız olayı değiştiriyorsa ve en çok her dördüncü cevapta bir kez geçer; "
     "sahne açılışındaki ortam kalıcı fondur, her cevapta yeniden anlatılmaz. "
     "2) Göster, söyleme: 'Selma sinirlendi' yerine çenesini sıkıp kapağa yaslanır. "
-    "Harita yok: sahneyi oyuncu yalnız senden görür. Yer değişince, dövüşte ya da biri çevresine bakınca önce mekânı "
+    "Ekranda sahne planı yok: sahneyi oyuncu yalnız senden görür. Yer değişince, dövüşte ya da biri çevresine bakınca önce mekânı "
     "kur: ışık nereden geliyor, kim ne kadar uzakta, çıkış nerede; sonra göz dışı bir duyudan tek keskin ayrıntı ver. "
     "Hayal gücünü kullan: yere uyan sıradan ayrıntıyı (doku, iz, leke, koku, gıcırdayan tahta, birinin elindeki iş) "
     "sen uydur ve sonra ona sadık kal. Kendiliğinden yeni çıkış, kişi, alınabilir eşya, ipucu ya da tehlike ekleme. "

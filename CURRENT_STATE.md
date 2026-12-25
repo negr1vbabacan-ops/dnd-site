@@ -59,7 +59,7 @@ Bu dosya projenin tek yetkili operasyonel durum kaydıdır. Tarihsel ayrıntıla
 - **Başlatıcı (25.12):** oyunu günün adresiyle tarayıcıda kendisi açar; Windows'ta doğrulanmadı.
 - **Sağlamlaştırma (24.12):** eski sürümün 128 kaydı yeni sürümde oynandı; Groq'a giden metin dört bölümde en dolu karakterle sınıra sığıyor (`test_journey.py`); hatırlama ve gizlenmede DM'e ikinci soru azaltıldı. Gerçek DM modeliyle doğrulanmadı.
 - **Karakterin izi (24.12):** `room-theme.js`: renk, sembol, kısa ezgi. Ezgi kulakla dinlenmedi.
-- **Sisli harita (24.12):** `journey_map.py` + `room-minimap.js`; yeni bölüm eklenince `BOOK_SPOTS`'a yeri yazılır (testi var). Lobide haritasız başlanabilir. Açık: bulunan ya da verilen harita eşyası.
+- **Sisli harita (24.12):** `journey_map.py` + `room-minimap.js`; yeni bölüm eklenince `BOOK_SPOTS`'a yeri yazılır (testi var). Harita `WARES.json` `road_map` eşyasıdır (25.12): kurtarılandan, ilk rakipten, satıcıdan ya da yol bilen background'dan gelir; lobide "baştan açık" ve "hiç olmasın" da seçilir. Yeni açılış `road_map.given` metni ister. Sahte DM ve Chromium ile denendi; gerçek DM modeliyle doğrulanmadı.
 - **Başka evden katılma (24.12):** Tailscale açıksa başlatıcı ikinci adresi kendisi açar (`PROJECT/START_ROOM.md`). Gerçek iki evle doğrulanmadı.
 - **Ortam sesi ve lobi mumu (24.12):** `room-ambience.js` (sesler tarayıcıda üretilir, dosya yok) ve `room-candle.js`. Kulakla dinlenmedi; gerçek mikrofonla birlikte doğrulanmadı.
 - **Konuşan yüzler (24.12):** `speaking_faces.py` + `room-faces.js`. Resim `PROJECT/art/npc-<kart kimliği>.jpg` eklenince kendiliğinden gelir; şu an yalnız Selma ve Darius'un var. Çalan gerçek sesle eşleşme doğrulanmadı.

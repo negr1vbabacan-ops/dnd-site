@@ -96,7 +96,7 @@
       const ready = !current?.mine?.ready;
       send("/api/lobby/ready", {ready}, ready ? "Hazır olarak işaretlendin." : "Hazır işaretin kaldırıldı.");
     });
-    byId("lobby-start").addEventListener("click", () => send("/api/lobby/start", {map: byId("lobby-map").querySelector("input").checked}, "Masa açıldı."));
+    byId("lobby-start").addEventListener("click", () => send("/api/lobby/start", {map: byId("lobby-map").querySelector("select").value}, "Masa açıldı."));
     byId("lobby-private").addEventListener("submit", event => {
       event.preventDefault();
       const form = event.target;
