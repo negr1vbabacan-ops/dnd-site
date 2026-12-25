@@ -321,6 +321,16 @@ def listed(client, codes=()):
     return response.json()["worlds"]
 
 
+def test_a_table_is_solo_until_a_friend_sits_down(table):
+    _, app = table
+    host, friend = browser(app), browser(app)
+    assert start(browser(app), 2)["solo"] is False
+    room = start(host, 1)
+    assert room["solo"] is True
+    friend.post("/?menu=join", data={"code": room["local_room"]["room_code"]})
+    assert host.get("/api/state").json()["solo"] is False
+
+
 def test_every_table_is_listed_with_its_size_and_land(table):
     _, app = table
     host = browser(app)

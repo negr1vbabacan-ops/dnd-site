@@ -13,7 +13,7 @@ from dice import crypto
 from npc_profiles import NPC_STATES
 from openings import opening_for
 from player_intent import DEFAULT_TARGET, GUEST_OBJECTS, PEDDLER, possible_guests
-from portraits import PORTRAITS, art_file
+from portraits import FACE_SPECIES, PORTRAITS, art_file, fits
 
 from seats import LABELS as SEAT_LABELS
 from seats import SEAT_ORDER
@@ -394,6 +394,8 @@ class RulesRoom:
             portrait = form.get("portrait") or ""
             if portrait and portrait not in PORTRAITS:
                 raise CharacterError("Listedeki yüzlerden birini seç.")
+            if portrait and not fits(portrait, build["species"], form.get("species_custom") or ""):
+                raise CharacterError("Bu yüz halkına uymuyor; listedekilerden birini seç.")
             if portrait:
                 build["portrait"] = portrait
             self.store._load_scene(db, self._scope(scene), actor)
@@ -1825,6 +1827,7 @@ class RulesRoom:
                 "creator": {
                     **creator_options(),
                     "portraits": PORTRAITS,
+                    "portrait_species": FACE_SPECIES,
                     "peoples_lore": peoples_lore(),
                     "rolled": json.loads(rolled[0]) if rolled else None,
                 }

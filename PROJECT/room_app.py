@@ -1880,6 +1880,8 @@ def create_app(
             seat["portrait"] = faces.get(seat["id"])
         if room:
             result["local_room"] = room
+            # Tek kişilik masada da boş bir ikinci koltuk durur; arkadaş oturunca masa artık tek kişilik değildir.
+            result["solo"] = seat_registry is not None and len(taken) < 2 and seat_registry.world(room["id"])[1] == 1
             # Hayal gücü ekranında hazır hamle listesi görev listesine dönerdi: oyuncu kendi sözüyle oynar.
             alley = scoped_scene("alley")
             result["local_moves"] = [] if vision_of(alley) else list(local_moves(alley))

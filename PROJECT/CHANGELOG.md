@@ -1,5 +1,10 @@
 # Değişiklik kaydı
 
+## 2026-12-25 · Karakter ekranı: halka uygun yüz, tek kişilik hikâye
+
+- **Yüzler (`portraits.FACE_SPECIES`):** ork, elf ve tiefling resimlerini yalnız kendi halkı seçebilir; onlar da insan yüzü seçemez. Uymayan resim ekranda görünmez, sunucu da kabul etmez. Resmi olmayan halklar (dragonborn, gnome, goliath, halfling) ile nadir ve uydurma halklar insan yüzlerini kullanır. Kayıtlı karakterlerin yüzü değişmez.
+- **Tek kişilik oyun:** "Neden tek başına değil de yanındakiyle yola çıktın?" sorusu çıkmaz ve cevabı DM'e gitmez (`solo`). Masaya ikinci oyuncu oturursa soru geri gelir.
+
 ## 2026-12-25 · Bağışlanan rakip kötü de dönebilir
 
 - **Geçmiş ve zar (`JOURNEY.json` `returns` `lean`, `bad`):** masa yeni yere varınca sunucu gizlice bir d20 atar ve rakibin geçmişinin eğilimini ekler. Toplam 11'i bulursa bugünkü gibi iyi, bulmazsa hesap sormaya döner. İyi dönme olasılığı: Kaçak avcı %75, Kaçakçı %65, Hırsız %55, Yağmacı %40, Haydut %35, Korsan %25; Varra sözle vazgeçirildiyse %80, bayıltıldıysa %55.

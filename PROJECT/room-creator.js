@@ -396,6 +396,7 @@
         saveDraft();
       })));
       byId("people-custom").hidden = peopleMode === "srd";
+      drawFaces();
       byId("people-presets").hidden = peopleMode !== "nadir";
       const lore = peopleMode === "nadir" ? opts()?.peoples_lore?.[sheetForm.elements.species_custom.value.trim()] : null;
       const rumor = byId("people-rumor");
@@ -567,7 +568,8 @@
       return {
         hook: one(f.hook.value), secret: one(f.secret.value), npc_bond: npcBond,
         story: f.story.value.trim(),
-        traits: Object.fromEntries(TRAITS.map(key => [key, one(f[key].value)])),
+        // Tek kişilik masada "yanındaki" yoktur; taslakta kalmış eski cevap da gitmez.
+        traits: Object.fromEntries(TRAITS.map(key => [key, key === "together" && solo() ? null : one(f[key].value)])),
       };
     }
 
@@ -582,7 +584,9 @@
       if (storyTold()) clearError(root.querySelector("[data-field=answers]"));
     });
     /* "Dokunulmasın" cevabı isteğe bağlıdır; hikâyeyi anlatan dört sorudan üçü yeter. */
-    const answered = () => ANSWERS.filter(key => key !== "hands_off" && storyForm.elements[key].value.trim()).length;
+    const solo = () => Boolean(state?.solo);
+    const answered = () => ANSWERS.filter(key => key !== "hands_off" && !(key === "together" && solo())
+      && storyForm.elements[key].value.trim()).length;
     const storyTold = () => storyForm.elements.story_later.checked || answered() >= ANSWERS_MIN
       || storyForm.elements.story.value.trim().length >= STORY_MIN;
 
@@ -657,7 +661,7 @@
       }
       if (step === "hikaye") {
         need(storyTold(), root.querySelector("[data-field=answers]"),
-          "İlk dört sorudan üçüne birer cümle yaz, uzun hikâyeni yaz ya da \"Hikâyemi sonra yazacağım\"ı işaretle.");
+          (solo() ? "İlk üç soruya" : "İlk dört sorudan üçüne") + " birer cümle yaz, uzun hikâyeni yaz ya da \"Hikâyemi sonra yazacağım\"ı işaretle.");
       }
       if (step === "bag") {
         need(Boolean(s.hook.value.trim()), fieldOf(s.hook), "Önce hook'unu yaz: seni buraya getiren tek bir somut neden.");
@@ -858,9 +862,13 @@
       const field = sheetForm.elements.portrait;
       const faces = opts()?.portraits;
       if (!box || !field || !faces) return;
-      const fits = SPECIES_FACE[sheetForm.elements.species.value] || CLASS_FACE[sheetForm.elements.archetype.value] || "pc-kisa-sac";
-      // Oyuncunun kendi seçimi kalır; öneri halk ve class değiştikçe yenilenir.
-      if (!field.value || field.value === suggestedFace) field.value = fits;
+      // Nadir ve uydurma halk, kural temeli ne olursa olsun insan yüzü alır (portraits.fits).
+      const species = sheetForm.elements.species_custom?.value.trim() ? "human" : sheetForm.elements.species.value;
+      const allowed = key => !species || (opts()?.portrait_species?.[key]?.includes(species) ?? true);
+      const fits = [SPECIES_FACE[species], CLASS_FACE[sheetForm.elements.archetype.value], ...Object.keys(faces)]
+        .find(key => key && allowed(key)) || "pc-kisa-sac";
+      // Oyuncunun halkına uyan kendi seçimi kalır; öneri halk ve class değiştikçe yenilenir.
+      if (!field.value || !allowed(field.value) || field.value === suggestedFace) field.value = fits;
       suggestedFace = fits;
       if (!box.children.length) {
         box.replaceChildren(...Object.entries(faces).map(([key, label]) => {
@@ -878,7 +886,10 @@
           return button;
         }));
       }
-      for (const button of box.children) button.setAttribute("aria-checked", String(button.dataset.face === field.value));
+      for (const button of box.children) {
+        button.hidden = !allowed(button.dataset.face);
+        button.setAttribute("aria-checked", String(button.dataset.face === field.value));
+      }
       const chosen = byId("portrait-chosen");
       const source = "/art/" + field.value + ".jpg";
       for (const image of [chosen, byId("creator-face")]) if (image && image.getAttribute("src") !== source) image.src = source;
@@ -1015,6 +1026,8 @@
     function render(next) {
       state = next;
       lobby = next?.lobby || null;
+      const together = storyForm.elements.together?.closest("li");
+      if (together) together.hidden = solo();
       if (!next || next.player === "dm") {
         if (!root.hidden) close();
         return;
