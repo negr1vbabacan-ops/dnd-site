@@ -930,6 +930,16 @@ CLASS_FLAGS = {
 }
 
 
+#: College of Lore'un verdiği skill sayısı.
+LORE_SKILLS = 3
+
+
+def lore_skills(sheet):
+    """Bonus Proficiencies: bilinmeyenlerden karakterin en yatkın olduğu üçü (seçim ekranı yok)."""
+    unknown = [key for key in SKILLS if key not in sheet["skills"]]
+    return sorted(unknown, key=lambda key: -sheet["stats"][ABILITIES.index(SKILLS[key][1])])[:LORE_SKILLS]
+
+
 def at_level(sheet, level):
     """``sheet``'in ``level``'a çıkmış hâli (SRD 5.2.1, can için sabit değer). Geriye inilmez."""
     level = min(level, LEVEL_CAP)
@@ -949,6 +959,9 @@ def at_level(sheet, level):
             elif flag == "scales":  # Draconic Resilience
                 sheet["hp"] += 3
                 sheet["ac"] = max(sheet["ac"], 10 + sheet["stats"][1] + sheet["stats"][5])
+        if klass == "bard" and reached == 3 and "skills" in sheet:
+            sheet["lore"] = lore_skills(sheet)
+            sheet["skills"] = [*sheet["skills"], *sheet["lore"]]
     if "proficiency" in sheet:
         sheet["proficiency"] = proficiency_bonus(level)
     return sheet

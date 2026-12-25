@@ -1,14 +1,17 @@
 """Class ve subclass güçleri: hak sayısı, zar ve hasar (SRD 5.2.1). Zarlar sabit, DM modeli yok."""
 
+import json
+
 import class_powers
 import pytest
-from combat_intent import combat_order, power_said
+from combat_intent import combat_order, healed, power_said
 from player_intent import scene_entities
 from reflex import words
 from rules_room import RulesRoom
-from srd52 import CLASSES
+from srd52 import CLASSES, SKILLS
 from test_levels import KIT
 from test_srd52 import form
+from tests.test_combat_intent import BASE, TableCase
 
 from game_store import GameStore, Scene
 
@@ -62,6 +65,12 @@ class Duel:
         before = self.foe()
         self.rules.act(SCENE, "onur", f"k{self.count}", action, **more)
         return before - self.foe()
+
+    def wound(self, hp):
+        with self.store._transaction(write=True) as db:
+            party = self.rules._party(db, SCENE)
+            party["onur"]["hp"] -= hp
+            self.rules._save(db, SCENE, self.rules._load(db, SCENE), party)
 
     def next(self):
         """Sırayı bitirir; rakip ıskalar."""
@@ -217,3 +226,274 @@ def test_powers_are_called_by_name_or_in_turkish(said, power):
     assert power_said(words(said)) == power
     if power:
         assert combat_order(said, scene_entities("alley", False), "opponent_bandit") == power
+
+
+def test_divine_smite_is_spent_only_by_a_blow_that_lands(tmp_path):
+    duel = Duel(tmp_path, "paladin", level=2)
+    plain = duel.do("attack")
+    duel.next()
+    slots, duel.dice["d20"] = duel.pc["slots"], 2
+    assert duel.do("divine_smite") == 0 and class_powers.left(duel.pc, duel.sheet, "smite") == 1 + slots
+    duel.next()
+    duel.dice["d20"] = 15
+    assert duel.do("divine_smite") == plain + 6  # 2d8, her zar 3
+    assert duel.pc["slots"] == slots  # ilki ücretsiz
+    with pytest.raises(ValueError):
+        duel.do("potion")  # bonus action da gitti
+    duel.next()
+    duel.do("divine_smite")
+    assert duel.pc["slots"] == slots - 1
+    duel.next()
+    duel.dice["d20"] = 20
+    weapon = duel.sheet["weapon_dice"] * 3
+    assert duel.do("divine_smite") == plain + weapon + 12  # kritik bütün zarları ikiler
+
+
+def test_divine_smite_needs_level_two_and_a_free_bonus_action(tmp_path):
+    (tmp_path / "a").mkdir(), (tmp_path / "b").mkdir()
+    with pytest.raises(ValueError):
+        Duel(tmp_path / "a", "paladin", level=1).do("divine_smite")
+    duel = Duel(tmp_path / "b", "paladin", level=2)
+    duel.wound(5)
+    duel.rules.declare(SCENE, "onur", "divine_smite")
+    duel.do("lay_on_hands")
+    before = class_powers.left(duel.pc, duel.sheet, "smite")
+    assert duel.rules.strike(SCENE, "onur", "s")["success"]  # söz boşa gitmez: düz darbe olur
+    assert class_powers.left(duel.pc, duel.sheet, "smite") == before
+
+
+def test_action_surge_gives_one_more_action(tmp_path):
+    duel = Duel(tmp_path, "fighter", level=2)
+    plain = duel.do("attack")
+    with pytest.raises(ValueError):
+        duel.do("attack")
+    duel.do("action_surge")
+    assert duel.do("attack") == plain
+    with pytest.raises(ValueError):
+        duel.do("attack")
+    with pytest.raises(ValueError):
+        duel.do("action_surge")
+
+
+def test_action_surge_before_the_blow_does_not_carry_over(tmp_path):
+    duel = Duel(tmp_path, "fighter", level=2)
+    duel.do("action_surge")
+    duel.do("attack")
+    duel.do("attack")
+    duel.next()
+    duel.do("attack")
+    with pytest.raises(ValueError):
+        duel.do("attack")
+
+
+def test_a_spoken_action_surge_swings_twice(tmp_path):
+    duel = Duel(tmp_path, "fighter", level=2)
+    plain = duel.do("attack")
+    duel.next()
+    before = duel.foe()
+    duel.rules.declare(SCENE, "onur", "action_surge")
+    assert duel.rules.strike(SCENE, "onur", "s")["roll"]["die"] == 15
+    assert before - duel.foe() == 2 * plain
+    assert duel.rules.strike(SCENE, "onur", "s")["roll"]["die"] == 15  # yinelenen istek yeniden vurmaz
+    assert before - duel.foe() == 2 * plain
+
+
+def test_second_wind_heals_and_is_not_wasted(tmp_path):
+    duel = Duel(tmp_path, "fighter", level=1)
+    with pytest.raises(ValueError):
+        duel.do("second_wind")
+    assert class_powers.left(duel.pc, duel.sheet, "wind") == 2
+    duel.wound(9)
+    before = duel.pc["hp"]
+    duel.do("second_wind")
+    assert duel.pc["hp"] == before + 3 + 1 and class_powers.left(duel.pc, duel.sheet, "wind") == 1
+
+
+def test_lay_on_hands_takes_only_what_the_wound_needs(tmp_path):
+    duel = Duel(tmp_path, "paladin")
+    duel.wound(4)
+    duel.do("lay_on_hands")
+    assert duel.pc["hp"] == duel.pc["max_hp"] and class_powers.left(duel.pc, duel.sheet, "lay") == 11
+    duel.next()
+    duel.wound(20)
+    before = duel.pc["hp"]
+    duel.do("lay_on_hands")
+    assert duel.pc["hp"] == before + 11
+    duel.next()
+    with pytest.raises(ValueError):
+        duel.do("lay_on_hands")
+
+
+def test_hunters_mark_adds_a_die_until_a_wound_breaks_it(tmp_path):
+    duel = Duel(tmp_path, "ranger", level=1)
+    plain = duel.do("attack")
+    duel.next()
+    duel.do("hunters_mark")
+    assert duel.do("attack") == plain + 3
+    duel.dice["d20"] = 20  # rakip isabet eder, CON save de tutar
+    duel.do("end")
+    assert duel.fight["marking"] == ["onur"]
+    dice = iter([19, 1])  # isabet, tutmayan save
+    duel.rules.d20 = lambda: next(dice)
+    duel.do("end")
+    assert duel.fight["marking"] == []
+
+
+def test_eldritch_blast_grows_with_agonizing_blast(tmp_path):
+    (tmp_path / "a").mkdir(), (tmp_path / "b").mkdir()
+    first, second = Duel(tmp_path / "a", "warlock", level=1), Duel(tmp_path / "b", "warlock", level=2)
+    slots = first.pc["slots"]
+    assert first.do("eldritch_blast") == 3 and first.pc["slots"] == slots
+    assert second.do("eldritch_blast") == 3 + second.sheet["stats"][5]
+    assert "eldritch_blast" in first.rules.projection(SCENE, "onur")["spells"]
+    (tmp_path / "c").mkdir()
+    with pytest.raises(ValueError):
+        Duel(tmp_path / "c", "wizard").do("eldritch_blast")
+
+
+def test_lore_bard_learns_three_new_skills(tmp_path):
+    duel = Duel(tmp_path, "bard")
+    skills = duel.sheet["skills"]
+    assert len(duel.sheet["lore"]) == 3 and len(skills) == len(set(skills))
+    text = dict(class_powers.features(duel.sheet))["Bonus Proficiencies"]
+    assert all(SKILLS[key][0] in text for key in duel.sheet["lore"])
+
+
+def sleight(duel):
+    duel.count += 1
+    duel.rules.offer_auto(SCENE, "onur", "sleight_of_hand", f"z{duel.count}", dc=12, origin="player")
+    return duel.rules.resolve_check(SCENE, "onur", f"c{duel.count}")
+
+
+def test_fast_hands_leaves_the_action_for_a_blow(tmp_path):
+    (tmp_path / "a").mkdir(), (tmp_path / "b").mkdir()
+    thief, novice = Duel(tmp_path / "a", "rogue"), Duel(tmp_path / "b", "rogue", level=2)
+    sleight(thief)
+    assert thief.do("attack") > 0
+    sleight(novice)
+    with pytest.raises(ValueError):
+        novice.do("attack")
+
+
+def test_cunning_action_strikes_and_slips_away_unhurt(tmp_path):
+    (tmp_path / "a").mkdir(), (tmp_path / "b").mkdir()
+    for path, archetype, safe in ((tmp_path / "a", "rogue", True), (tmp_path / "b", "ranger", False)):
+        duel = Duel(path, archetype, level=2)
+        duel.do("attack")
+        before, duel.dice["d20"] = duel.pc["hp"], 19
+        duel.do("retreat")
+        assert (duel.pc["hp"] == before) is safe
+
+
+KNOWN = {"divine_smite", "action_surge", "second_wind", "lay_on_hands", "hunters_mark", "eldritch_blast", "cure_wounds"}
+
+
+@pytest.mark.parametrize(
+    ("said", "known", "order"),
+    [
+        ("Divine Smite!", KNOWN, "divine_smite"),
+        ("Hayduda Divine Smite!", KNOWN, "divine_smite"),
+        ("Tamam, Divine Smite yapıyorum.", KNOWN, "divine_smite"),
+        ("Divine Smite?", KNOWN, None),
+        ("Hayduda Divine Smite ile vuruyorum.", KNOWN, "divine_smite"),
+        ("Kutsal darbe indiriyorum!", KNOWN, "divine_smite"),
+        ("Action Surge kullanıyorum.", KNOWN, "action_surge"),
+        ("İki kez vuruyorum!", KNOWN, "action_surge"),
+        ("İki kez vuruyorum!", {"rage"}, "attack"),  # bilmeyen için düz darbe
+        ("Eldritch Blast atıyorum.", KNOWN, "eldritch_blast"),
+        ("Second Wind!", KNOWN, "second_wind"),
+        ("Nefesimi topluyorum.", KNOWN, "second_wind"),
+        ("Ellerimi yarasına koyuyorum.", KNOWN, "lay_on_hands"),
+        ("Kaya'yı iyileştiriyorum.", KNOWN, "lay_on_hands"),
+        ("Kaya'yı iyileştiriyorum.", {"cure_wounds"}, "cure_wounds"),
+        ("Kaya'yı iyileştiriyorum.", set(), None),
+        ("Hunter's Mark koyuyorum.", KNOWN, "hunters_mark"),
+        ("Haydudu işaretliyorum.", KNOWN, "hunters_mark"),
+        ("Kapıyı işaretliyorum.", KNOWN, None),
+        ("Selma'ya Eldritch Blast atıyorum.", KNOWN, None),
+        ("Divine Smite nasıl çalışıyor?", KNOWN, None),
+        ("Action Surge kullanmıyorum.", KNOWN, None),
+        ("Birazdan Divine Smite yapacağım.", KNOWN, None),
+        ("Alev oku atıyorum.", {"fire_bolt"}, "fire_bolt"),
+    ],
+)
+def test_new_powers_are_spoken(said, known, order):
+    assert combat_order(said, scene_entities("alley", False), "opponent_bandit", known) == order
+
+
+@pytest.mark.parametrize(
+    ("said", "others", "answer"),
+    [
+        ("Kaya'yı iyileştiriyorum.", {"guest": "Kaya Demir"}, ("guest", True)),
+        ("Arkadaşıma ellerimi koyuyorum.", {"guest": "Kaya Demir"}, ("guest", True)),
+        ("Arkadaşımı iyileştiriyorum.", {"guest": "Kaya", "p3": "Derin"}, (None, False)),
+        ("Kaya, kendimi iyileştiriyorum.", {"guest": "Kaya"}, (None, True)),
+        ("Lay on Hands!", {"guest": "Kaya"}, (None, True)),
+        ("Ellerimi koyuyorum.", {"guest": "El"}, (None, True)),
+    ],
+)
+def test_who_is_healed(said, others, answer):
+    assert healed(said, others) == answer
+
+
+class SpokenAtTheTableTests(TableCase):
+    """Sözden zara: gerçek sunucu, sabit zar, DM modeli yok."""
+
+    def become(self, archetype, level, seat="onur"):
+        room = self.room.state["local_room"]["id"]
+        with self.store._transaction() as db:
+            rows = [json.loads(row["scope"]) for row in db.execute("SELECT scope FROM scenes")]
+        scene = next(Scene(*row) for row in rows if row[3] == "alley" and room in row[1])
+        count, options = CLASSES[archetype]["skills"]
+        free = [skill for skill in options if skill not in ("athletics", "intimidation")][:count]
+        picks = {f"class_skill_{index}": skill for index, skill in enumerate(free, 1)}
+        sheet = form(archetype=archetype, equipment=KIT[archetype], name=f"{archetype} kisi") | picks
+        self.store.rules.create_character(scene, seat, sheet)
+        with self.store._transaction(write=True) as db:
+            self.store.rules.advance_party(db, scene, level)
+        self.scene = scene
+
+    def pc(self, seat="onur"):
+        with self.store._transaction() as db:
+            return self.store.rules._party(db, self.scene)[seat]
+
+    def hurt(self, seat, hp):
+        with self.store._transaction(write=True) as db:
+            party = self.store.rules._party(db, self.scene)
+            party[seat]["hp"] -= hp
+            self.store.rules._save(db, self.scene, self.store.rules._load(db, self.scene), party)
+
+    def test_a_smite_that_opens_the_fight_is_kept(self):
+        self.become("paladin", 2)
+        self.say("Hayduda Divine Smite ile saldırıyorum!", key="a")
+        self.assertEqual(self.fight()[1]["declared"], {"onur": "divine_smite"})
+
+    def test_the_dice_screen_names_the_power_and_opens_again_when_it_is_said_again(self):
+        self.become("paladin", 2)
+        self.say("Hayduda saldırıyorum!", key="a")
+        first = self.alley()["rules"]
+        self.say("Divine Smite!", key="b")
+        second = self.alley()["rules"]
+        self.assertEqual((first["strike_with"], second["strike_with"]), (None, "Divine Smite"))
+        self.assertTrue(first["strike"] and second["strike"] and first["strike_calls"] != second["strike_calls"])
+
+    def test_a_power_and_a_blow_in_one_breath(self):
+        self.become("ranger", 1)
+        self.say("Hayduda saldırıyorum!", key="a")
+        reply = self.say("Haydudu işaretleyip ok atıyorum.", key="b")
+        self.assertEqual(reply["roll_note"], "Zarını at.")
+        fight = self.fight()[1]
+        self.assertEqual((fight["marking"], fight["declared"]), (["onur"], {"onur": "attack"}))
+
+    def test_healing_words_reach_the_friend_who_is_named(self):
+        self.room.seat()
+        self.become("paladin", 1)
+        self.become("fighter", 1, seat="guest")
+        self.say("Hayduda saldırıyorum!", key="a")
+        self.hurt("guest", 4)
+        early = self.say("Arkadaşıma ellerimi koyuyorum.", key="b")
+        self.assertIn("kendi sıranda", early["roll_note"])
+        self.room.post("guest", BASE + "/rules/action", {"request_key": "e", "action": "end"}).raise_for_status()
+        self.say("Arkadaşıma ellerimi koyuyorum.", key="c")
+        guest = self.pc("guest")
+        self.assertEqual((guest["hp"], self.pc()["spent"]), (guest["max_hp"], {"lay": 4}))
