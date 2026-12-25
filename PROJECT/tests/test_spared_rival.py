@@ -89,8 +89,8 @@ def test_the_returned_foe_helps_the_plea_and_is_not_hit_by_mistake(tmp_path):
     table.say("Varra, vazgeç, buna gerek yok.")
     assert table.store.rules.pending_check(table.scene)["advantage"]
     table.check(1)
-    table.say("Saldırıyorum!")
-    assert not table.view()["rules"]["combat"]  # kime olduğu söylenmedi
+    turn = build_turn(table.store, table.scene, "onur", "Saldırıyorum!")
+    assert turn.intent.target_id == VARRA  # adı söylenmeyen saldırı masadan yana durana değil, yolu kesene gider
     table.say("Hayduda saldırıyorum!")
     rules = table.view()["rules"]
     assert rules["combat"] and rules["foe"] == DEFAULT_TARGET

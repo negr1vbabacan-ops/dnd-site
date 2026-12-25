@@ -1,0 +1,310 @@
+"""Oyuncunun kendi yolu: bağışlamak, işi yarım bırakmak, yer adını yanlış söylemek ve kendi sözüyle hamle yapmak."""
+
+import json
+
+import chapters
+import pytest
+from chapter_book import all_books, load_chapters, rivals
+from combat_intent import fight_target, offers_mercy
+from deeds import KINDNESS, read
+from dm_turn import build_turn
+from local_fallback import fallback_decision
+from openings import load_openings
+from player_intent import DEFAULT_TARGET, entity_mentions, resolve, scene_entities
+from reflex import words
+from test_journey import close_first, solve
+from test_spared_rival import VARRA, saltholm
+from test_story_after import Table
+
+GATE = scene_entities("alley", False)
+KORVATH = load_chapters()["karanlik-gecit"]
+
+
+# ------------------------------------------------------------------ bağışlama
+@pytest.mark.parametrize(
+    ("text", "bell"),
+    [
+        ("Canını bağışlıyorum.", False),
+        ("Canini bagisliyorum, git.", False),
+        ("Canını alabilirdim ama almadım.", False),
+        ("Çanını çalıyorum.", True),
+        ("Uyarı çanına bakıyorum.", True),
+        ("canı çalıyorum", True),
+    ],
+)
+def test_a_life_is_not_a_bell(text, bell):
+    assert ("warning_bell" in {entity.id for entity in entity_mentions(text, GATE)}) is bell
+
+
+@pytest.mark.parametrize(
+    ("text", "mercy"),
+    [
+        ("Dur, canını bağışlıyorum, git buradan.", True),
+        ("Teslim ol!", True),
+        ("Vazgeç artık, ölmeye değmez.", True),
+        ("Kılıcımı indiriyorum, bu kadar yeter.", True),
+        ("Seni öldürmeyeceğim.", True),
+        ("Savaşmak istemiyorum.", True),
+        ("Canını bağışlamıyorum!", False),
+        ("Teslim olmuyorum!", False),
+        ("Hayduda saldırıyorum!", False),
+        ("Kapıya bakıyorum.", False),
+        ("Boğazını kesiyorum.", False),
+    ],
+)
+def test_words_of_mercy_are_understood(text, mercy):
+    assert offers_mercy(text, GATE) is mercy
+
+
+def wounded(table, said="Varra'ya saldırıyorum!"):
+    """Rakibin canı yarıya inene kadar dövüşür."""
+    for _ in range(12):
+        rules = table.view()["rules"]
+        if rules["combat"] and table.store.rules.shaken(table.scene):
+            return
+        table.die, table.next = 2, [20]
+        table.say(said, rules["turn"] if rules["combat"] else "onur")
+        rules = table.view()["rules"]
+        if table.store.rules.shaken(table.scene):
+            return
+        table.next = [20]
+        table.post("/rules/strike", {}, rules["turn"])
+    raise AssertionError("rakip yaralanmadı")
+
+
+def test_mercy_waits_until_the_rival_is_shaken_then_ends_the_fight(tmp_path):
+    table = saltholm(tmp_path, said=None)
+    solve(table)
+    table.die = 2
+    table.say("Varra'ya saldırıyorum!")
+    assert "henüz" in table.say("Teslim ol Varra!")["roll_note"]
+    assert table.view()["rules"]["combat"]
+    wounded(table)
+    table.say("Dur, canını bağışlıyorum, git buradan.")
+    assert not table.view()["rules"]["combat"]
+    assert table.heard()[-1] == rivals()[VARRA]["yields"]
+    state = table.store.chapters.state(table.scene)
+    assert state["foe"] == "yielded" and VARRA not in table.held()
+    assert [deed["kind"] for deed in state["deeds"] if deed["npc"] == VARRA][-1] == KINDNESS
+
+
+def test_a_downed_foe_can_be_spared_aloud_once_and_it_is_remembered(tmp_path):
+    table = Table(tmp_path)
+    table.fight()
+    table.say("Öldürmüyorum onu, canını bağışlıyorum.")
+    assert "duymuyor" in table.heard()[-1] and "çan" not in table.heard()[-1].lower()
+    with table.store._transaction() as db:
+        assert table.store.deeds.spared(db, table.scene) == {DEFAULT_TARGET}
+    count = len(table.store.chapters.state(table.scene)["deeds"])
+    table.say("Canını bağışlıyorum.")
+    assert len(table.store.chapters.state(table.scene)["deeds"]) == count
+
+
+def test_spoken_mercy_warms_the_return(tmp_path):
+    lean = -3  # Haydudun geçmişi
+    die = chapters.WARM - lean - 1  # sözsüz bağışlama buna yetmez
+    for said, grudge in (("Canını bağışlıyorum.", False), (None, True)):
+        (tmp_path / str(grudge)).mkdir()
+        table = Table(tmp_path / str(grudge))
+        table.fight()
+        if said:
+            table.say(said)
+        close_first(tmp_path, table=table)
+        table.die = die
+        table.go("Saltholm'a doğru yola çıkıyoruz.")
+        assert ("grudge" in table.store.chapters.state(table.scene)) is grudge
+
+
+# ------------------------------------------------------------------ listede olmayan yol
+def korvath(path):
+    table = Table(path)
+    table.finish_opening()
+    table.go("Yola çıkıyoruz.")
+    return table
+
+
+def test_an_unfinished_place_can_be_left_after_one_reminder(tmp_path):
+    table = korvath(tmp_path)
+    table.say("Yazıcının defterini okuyorum.")
+    table.say("Çanın tokmağına bakıyorum.")
+    table.check(20)
+    assert table.store.chapters.state(table.scene)["turned"]
+    table.say("Defteri yakıyorum.")
+    table.say("Bana ne, ben gidiyorum.")
+    assert KORVATH["problem"] in table.heard()[-1] and "yol açık" in table.heard()[-1]
+    assert "book" not in table.store.chapters.state(table.scene)
+    table.say("Hanno'ya kızını soruyorum.")  # vazgeçti; yeni gidiş yeniden sorulur
+    table.say("Buradan gidiyorum.")
+    assert "yol açık" in table.heard()[-1]
+    table.go("Evet, gidiyorum.")
+    state = table.store.chapters.state(table.scene)
+    assert state["book"] == "saltholm" and all_books()["saltholm"]["arrival"] in table.heard()[-1]
+    assert "Defteri yakıyorum" in state["past"][0]["ending"] and "leaving" not in state
+    assert table.store.chapters.level(state) == chapters.LEVEL + 1
+    note = build_turn(table.store, table.scene, "onur", "Etrafıma bakıyorum.").stage.chapter["past"]
+    assert "Defteri yakıyorum" in note[0]["ending"]
+
+
+def test_a_place_left_without_a_look_gives_no_level(tmp_path):
+    table = korvath(tmp_path)
+    table.say("Buradan gidiyorum.")
+    table.go("Evet, gidiyorum.")
+    state = table.store.chapters.state(table.scene)
+    assert state["past"][0]["skipped"] and table.store.chapters.level(state) == chapters.LEVEL
+
+
+@pytest.mark.parametrize("text", ["Çancının yanına gidiyorum.", "Gitmiyorum, kalıyorum.", "Buradan gidelim mi?"])
+def test_walking_about_is_not_leaving(tmp_path, text):
+    table = korvath(tmp_path)
+    table.say(text)
+    assert "leaving" not in table.store.chapters.state(table.scene)
+
+
+@pytest.mark.parametrize(
+    ("text", "goes"),
+    [
+        ("Korvata gidelim", True),
+        ("Korvat'a gitmek istiyorum", True),
+        ("gidelim", True),
+        ("Tamam, hadi gidelim", True),
+        ("Oraya gidiyoruz", True),
+        ("O kapıya gidip bakalım", True),
+        ("Yolcuyu da alıp şehre götürelim", True),
+        ("Buradan ayrılıp yoluma devam ediyorum", True),
+        ("Korvath'a gidelim mi?", False),
+        ("Haydudun yanına gidiyorum", False),
+        ("Köye dönüyorum", False),
+        ("Yarın Korvath'a gideceğim", False),
+    ],
+)
+def test_setting_out_in_everyday_words(text, goes):
+    assert chapters.Chapters.sets_out(KORVATH, words(text), text) is goes
+
+
+@pytest.mark.parametrize("text", ["Salthol'a gidiyorum", "salt holma gidelim", "Saltoma gidiyoruz"])
+def test_misheard_place_names_still_lead_there(text):
+    assert chapters.Chapters.sets_out(all_books()["saltholm"], words(text), text)
+
+
+@pytest.mark.parametrize("key", all_books())
+def test_no_place_name_is_mistaken_for_another(key):
+    books = all_books()
+    said = words(books[key]["place"]).split()[0] + "a gidelim"
+    others = [other for other in books if other != key and chapters.names_place(said, books[other])]
+    assert not others
+
+
+@pytest.mark.parametrize(
+    ("key", "text"),
+    [
+        ("kirik-mercek", "Mektubu okuyorum."),
+        ("kirik-mercek", "Eksik cildi okuyorum."),
+        ("kul-firtinasi", "Adama su veriyorum."),
+        ("yanan-rihtim", "Sandığı Nilab'a götürüyorum."),
+    ],
+)
+def test_a_small_kindness_or_a_look_does_not_close_the_chapter(key, text):
+    import re
+
+    assert not any(re.search(rf"\b(?:{choice['stems']})", words(text)) for choice in load_chapters()[key]["choices"])
+
+
+# ------------------------------------------------------------------ kime söylendi, kime vuruldu
+def test_a_question_goes_to_the_person_not_the_thing(tmp_path):
+    table = korvath(tmp_path)
+    table.say("Çancıyla konuşuyorum, çan neden iki kere çalıyor?")
+    assert table.store.rules.pending_check(table.scene)["topic"] == "clue:canci"
+
+
+def test_a_grim_threat_is_intimidation_and_an_argument_is_persuasion(tmp_path):
+    for text, skill in (
+        ("Varra, geri çekil yoksa seni keserim.", "intimidation"),
+        ("Varra'ya bizi bırakmasını, ölmeye değmeyeceğini söylüyorum.", "persuasion"),
+    ):
+        (tmp_path / skill).mkdir()
+        table = saltholm(tmp_path / skill, said=None)
+        solve(table)
+        table.say(text)
+        assert table.store.rules.pending_check(table.scene)["skill"] == skill
+
+
+def test_a_nameless_attack_goes_to_whoever_bars_the_way(tmp_path):
+    table = saltholm(tmp_path, said=None)
+    turn = build_turn(table.store, table.scene, "onur", "Saldırıyorum!")
+    assert turn.intent.target_id != DEFAULT_TARGET  # haydut geçitte kaldı
+    solve(table)
+    people = table.store.chapters.entities(table.scene)
+    assert fight_target("Kadına saldırıyorum!", people, VARRA) == VARRA
+    assert fight_target("Saldırıyorum!", people, None) is None
+    table.say("Kılıcımla saldırıyorum!")
+    assert table.view()["rules"]["foe"] == VARRA
+
+
+def test_people_left_behind_do_not_answer_to_common_nouns(tmp_path):
+    table = saltholm(tmp_path, said=None)
+    assert resolve("Bir işçiye soruyorum.", table.store.chapters.entities(table.scene)).target_id is None
+
+
+def test_ringing_a_bell_is_not_theft():
+    ring, steal = "Keçeyi söküp çanı çalıyorum.", "Hanno'nun çantasını çalıyorum."
+    assert read(ring, resolve(ring, GATE)) is None and read(steal, resolve(steal, GATE)) == "zarar"
+
+
+def test_a_vow_shouted_inside_is_kept_for_the_trapped_one(tmp_path):
+    table = Table(tmp_path)
+    table.say("Selma, içerideki kim?")
+    table.say("İçerideki adama sesleniyorum: seni kurtaracağım, söz veriyorum!")
+    assert table.store.chapters.state(table.scene)["deeds"][-1]["npc"] == "mahsur"
+
+
+# ------------------------------------------------------------------ DM susunca
+@pytest.mark.parametrize("key", [key for key in load_openings() if key != "varnesk"])  # kale kendi hamlelerini okur
+def test_the_rescue_goes_on_in_the_players_own_words_when_the_dm_is_silent(tmp_path, key):
+    table = Table(tmp_path, key)
+    moves = load_openings()[key]["moves"]
+    for line, (step, _risk, narration) in moves.items():
+        said = "Hemen " + line.lower()
+        decision = fallback_decision(build_turn(table.store, table.scene, "onur", said))
+        if step in {"withdraw", "extract"}:
+            continue
+        assert decision.fallback and decision.narration == narration and decision.adventure_move[0] == step
+
+
+def test_the_silent_dm_points_at_something_new_in_a_chapter(tmp_path):
+    table = korvath(tmp_path)
+    lines = set()
+    for number in range(3):
+        turn = build_turn(table.store, table.scene, "onur", "Bekliyorum.")
+        line = fallback_decision(turn).narration
+        lines.add(line)
+        table.store.post_table_message(table.scene, "dm", f"t{number}", line)
+    assert len(lines) == 3 and json.dumps(sorted(lines), ensure_ascii=False).count("Gözün") == 2
+
+
+# ------------------------------------------------------------------ yolun dışından dönüş
+def test_a_decision_spoken_off_the_road_brings_the_player_back(tmp_path):
+    table = saltholm(tmp_path, said=None)
+    with table.store._transaction(write=True) as db:
+        state = table.store.chapters._load(db, table.scene)
+        state.update(turned=True, clues=["tahta", "terazi", "wenna"], foe="won")
+        table.store.chapters._save(db, table.scene, state)
+    table.say("Ormana doğru yürüyorum.")
+    assert strayed(table)
+    table.say("Ağaçların arasında oturuyorum.")
+    assert strayed(table)  # bölüme değmeyen söz oyuncuyu geri çekmez
+    table.say("Kâğıtları yakıyorum.")
+    assert not strayed(table)
+    assert table.store.chapters.state(table.scene).get("choice")
+
+
+def test_asking_a_local_from_outside_brings_the_player_back(tmp_path):
+    table = saltholm(tmp_path, said=None)
+    table.say("Ormana doğru yürüyorum.")
+    assert strayed(table)
+    table.say("Wenna, neden kimsenin borcu azalmıyor?")
+    assert not strayed(table)
+
+
+def strayed(table):
+    with table.store._transaction() as db:
+        return table.store.vision.strayed(db, table.scene, "onur")

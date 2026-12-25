@@ -12,6 +12,7 @@ esir masayla gelir.
 import json
 import re
 from dataclasses import dataclass, replace
+from difflib import SequenceMatcher
 
 from chapter_book import all_books, guest_back, next_book, trace
 from combat_intent import NOT_NOW, QUOTED
@@ -24,6 +25,7 @@ from player_intent import (
     VISITORS,
     Entity,
     entity_mentions,
+    heard_words,
     local_stats,
     resolve,
     scene_entities,
@@ -50,19 +52,45 @@ ENOUGH = 2
 CLUE_DC = 12
 #: Silahlı rakibi sözle vazgeçirmek: iki kez denenir.
 PLEA_DC, PLEAS = 13, 2
+#: Yer adını tanımak için harf benzerliği.
+SOUNDS_LIKE = 0.8
 #: Bağışlanan rakip nasıl döner: d20 + geçmişinin eğilimi (``lean``) bunu bulursa iyi, bulmazsa hesap sormaya.
 WARM = 11
+#: Canını açıkça bağışladığını söylemiş olmak dönüş zarına bunu katar.
+SPOKEN_MERCY = 3
 
-GO = re.compile(
-    r"\b(?:gid(?:iyoruz|iyorum|iyom|iyoz|elim|eyim)|yuru(?:yoruz|yorum|yom|yelim)|"
+_GO = (
+    r"(?:gid(?:iyoruz|iyorum|iyom|iyoz|elim|eyim|ecegim|ecegiz|icem|icez)|"
+    r"git(?:mek|meye) (?:istiyo\w*|hazir\w*|karar\w*)|gidip \w+(?:iyoruz|iyorum|alim|elim)|"
+    r"gotur(?:uyoruz|uyorum|elim|eyim)|(?:ayril|cik)(?:iyoruz|iyorum|alim|ayim)|in(?:iyoruz|iyorum|elim|eyim)|"
+    r"(?:iz|izi|izini|izleri|tuyun) (?:takip ed\w+|sur(?:uyoruz|uyorum|elim|eyim)|pesin\w+ (?:dus|gid|tak)\w+)|yuru(?:yoruz|yorum|yom|yelim)|"
     r"yola (?:cik|koyul)(?:iyoruz|iyorum|uyoruz|uyorum|iyom|alim|ayim)|ilerl(?:iyoruz|iyorum|iyom|eyelim)|"
-    r"yolumuza (?:devam ed(?:iyoruz|elim)|bak(?:iyoruz|alim))|yol(?:a|umuza)? devam (?:ediyoruz|ediyorum|edelim)|"
-    r"(?:donuyoruz|donuyorum|donelim|geciyoruz|geciyorum|gecelim|variyoruz|variyorum|giriyoruz|giriyorum))\b"
+    r"yolu?mu?z?a (?:devam ed(?:iyoruz|iyorum|elim|eyim)|bak(?:iyoruz|iyorum|alim|ayim))|yol(?:a|umuza)? devam (?:ediyoruz|ediyorum|edelim)|"
+    r"(?:donuyoruz|donuyorum|donelim|geciyoruz|geciyorum|gecelim|variyoruz|variyorum|giriyoruz|giriyorum))"
 )
+GO = re.compile(rf"\b{_GO}\b")
+#: Gidilecek yer az önce anıldıysa yalnız bu da yeter: "Tamam, gidelim", "Oraya gidiyoruz".
+JUST_GO = re.compile(
+    r"^(?:(?:tamam|peki|hadi|haydi|evet|o zaman|oyleyse|artik|simdi|biz|ben|hep|birlikte|beraber|hemen|oraya|o yere|"
+    r"bu yoldan|(?:yolcu|esir|onu|herkes)\w*|de|da|alip|yanimiza|gun dogunca|sabah\w*) )*"
+    r"(?:gid(?:iyoruz|iyorum|elim|eyim|ecegiz|ecegim)|yuru(?:yoruz|yorum|yelim))$"
+)
+#: Yarım kalan işi bırakıp gitmek; "çancının yanına gidiyorum" bu değildir.
+QUIT = re.compile(
+    r"\b(?:yola (?:cik|koyul)\w*|yolu?mu?z?a (?:devam|bak)\w*|yola devam\w*|"
+    r"(?:buradan|burdan|bu (?:kent|sehir|kasaba|kapi|yer|koy|manastir|ocak|ocag)\w*) (?:cikip )?(?:gid|ayril|uzaklas|cekip)\w*|"
+    r"(?:burayi|kenti|sehri|kasabayi) (?:terk|birak)\w*(?: gid\w*)?|"
+    r"(?:bana ne|beni ilgilendirmi\w*|umurumda degil|isim (?:yok|bitti|degil)|karismi\w*|karismak istemi\w*)(?: \w+){0,4} gid\w*|"
+    r"^(?:(?:hadi|haydi|artik|tamam|evet|ben|biz|de) )*gid(?:iyoruz|iyorum|elim))\b"
+)
+STAYING = re.compile(r"\b(?:git|cik|ayril|(?:terk e[dt])|birak)m[iu]yo\w*|\bkaliyo\w*")
+YES = re.compile(r"^(?:evet|eminim|eminiz|tamam|olsun|farkindayim|biliyorum|kararliyim)\b")
+#: Karar verilmeden bırakılan yerin kaydında kalan oyuncu sözü sayısı.
+LAST_WORDS = 2
 #: Yer adı geçmese de yola çıkmak demektir.
 ONWARD = re.compile(
-    r"\b(?:yola (?:cik|koyul)\w*|yolumuza (?:devam|bak)\w*|yola devam\w*|(?:hadi|haydi|artik) gid\w*|"
-    r"buradan gid\w*)\b"
+    r"\b(?:yola (?:cik|koyul)\w*|yolu?mu?z?a (?:devam|bak)\w*|yola devam\w*|(?:hadi|haydi|artik) gid\w*|"
+    r"bur(?:a)?dan (?:gid|ayril)\w*|(?:iz|izi|izini|izleri|tuyun) (?:takip ed|sur|pesin)\w*)\b"
 )
 #: Kişiden bir şey öğrenmeye çalışan söz. Selam ve hâl hatır ipucu sayılmaz.
 PROBE = re.compile(
@@ -73,13 +101,16 @@ SMALL_TALK = re.compile(
     r"^(?:\w+ )?(?:selam\w*|merhaba\w*|nasilsin\w*|iyi (?:gunler|geceler|aksamlar)|adin ne\w*|kimsin\w*)"
 )
 THREAT = re.compile(
-    r"\b(?:yoksa|tehdit\w*|korkut\w*|kirarim|keserim|oldururum|bagir(?:iyorum|arak)|kilic\w*|son kez)\b"
+    r"\b(?:yoksa|tehdit\w*|korkut\w*|kirarim|keserim|oldururum|gebertirim|bagir(?:iyorum|arak)|kilic\w*|son kez)\b"
 )
+#: Yanında yumuşak bir söz geçse de tehdittir: "Geri çekil yoksa seni keserim".
+GRIM = re.compile(r"\b(?:tehdit ed\w*|korkut\w*|(?:kirar|keser|oldurur|gebertir|yakar|bicer|deser)(?:im|iz))\b")
 #: Silahlı rakibi vazgeçirmeye çalışan söz.
 PLEA = re.compile(
-    r"\b(?:vazgec\w*|birak(?:in|sana|san|sin|in lutfen)?|cekil\w*|yol ver\w*|izin ver\w*|indir\w*|dovusme\w*|gerek yok|"
+    r"\b(?:vazgec\w*|birak(?:in|sana|san|sin|ma\w*|abilir\w*)?|cekil\w*|yol ver\w*|izin ver\w*|indir\w*|dovusme\w*|gerek yok|"
     r"dusun\w*|ikna\w*|inan\w*|anlas(?:alim|abiliriz|ma)\w*|yalvar\w*|bir daha bak\w*|gunu(?:ne|nu)?\w*|tarih\w*|"
-    r"zorunda degil\w*|git(?:ebilirsin|sene|men)\w*|bos don\w*|soz veri\w*|dinle\w*|adil\w*|haksiz\w*|suc\w*)\b"
+    r"zorunda degil\w*|git(?:ebilirsin|sene|men)\w*|bos don\w*|soz veri\w*|dinle\w*|adil\w*|haksiz\w*|suc\w*|deg(?:er mi|mez|meye\w*)|"
+    r"teklif (?:ed|et)\w*|mektu[bp]\w*|merhamet\w*|vicdan\w*)\b"
 )
 #: Hesap sormaya dönen eski rakibin vicdanına seslenen söz.
 REMIND = re.compile(
@@ -118,6 +149,8 @@ class Stage:
     book: str | None = None
     #: Canı bağışlandığı için burada yeniden karşılaşılan eski rakip (chapter_book.guest_back).
     back: dict | None = None
+    #: Adı söylenmeyen saldırının gideceği kişi: açılışın ya da yerin silahlı rakibi. Yoksa None.
+    enemy: str | None = DEFAULT_TARGET
 
     def place(self, entities):
         """Kişilerin yerini ve hâlini bugünkü duruma getirir; geride kalan eşya sahneden çıkar."""
@@ -127,7 +160,7 @@ class Stage:
             if self.there and not entity.id.startswith(("guard_", "companion_", "opponent_", "worker_", "rescuer_")):
                 continue
             if entity.id in self.absent:
-                entity = replace(entity, location="burada değil", state=ABSENT)
+                entity = replace(entity, location="burada değil", state=ABSENT, aliases=())
             elif self.back and entity.id == self.back["id"]:
                 entity = replace(entity, location=self.back["location"], state=self.back["state"])
             elif entity.id in held:
@@ -147,6 +180,26 @@ class Stage:
                 entity = replace(entity, location="yanınızda", state="sizinle geldi, çevreyi süzüyor")
             placed.append(entity)
         return tuple(placed)
+
+
+def _sound(word) -> str:
+    """Yer adının kulağa gelen hâli: Korvath = korvat, Hallwyn = halvin."""
+    return re.sub(r"(.)\1", r"\1", word.replace("th", "t").replace("w", "v").replace("y", "i"))
+
+
+def names_place(phrase, book) -> bool:
+    """Yanlış yazılmış ya da yanlış duyulmuş yer adı da o yerdir: "Korvata", "salt holma"."""
+    known = [words(book["place"]).split()[0], *(stem for stem in book["to"].split("|") if stem.isalpha())]
+    tokens = [_sound(token) for token in phrase.split()]
+    heard = [*tokens, *(a + b for a, b in zip(tokens, tokens[1:]))]
+    return any(
+        SequenceMatcher(None, name, token[:size]).ratio() >= SOUNDS_LIKE
+        for name in map(_sound, known)
+        if len(name) >= 6
+        for token in heard
+        if len(token) >= len(name) - 1
+        for size in (len(name) - 1, len(name), len(name) + 1)
+    )
 
 
 class Chapters:
@@ -218,8 +271,8 @@ class Chapters:
 
     @staticmethod
     def level(state) -> int:
-        """Kapanan her bölüm bir level'dır (milestone); açılış sayılmaz."""
-        return LEVEL + len(state.get("past", ())) + bool(state.get("choice"))
+        """Kapanan her bölüm bir level'dır (milestone); açılış ve düğümü hiç görülmeden bırakılan yer sayılmaz."""
+        return LEVEL + sum(not left.get("skipped") for left in state.get("past", ())) + bool(state.get("choice"))
 
     # --- sahnede kim var ----------------------------------------------------------------------
     def absent(self, db, scene, player=None) -> frozenset:
@@ -278,10 +331,12 @@ class Chapters:
         self.store.heal_foe(db, scene, guest["id"])
         self._tell(db, scene, state, "back", guest["after"][state["back"]])
 
-    def _grudge(self, scene, key, end) -> bool:
+    def _grudge(self, db, scene, key, end) -> bool:
         """Bağışlanan rakip kötü mü döner? Geçmişi zarı iter, son sözü zar söyler; oyuncuya gösterilmez."""
-        lean = guest_back(key, opening_id(scene))["lean"]
-        return self.store._roll_d20() + (lean[end] if isinstance(lean, dict) else lean) < WARM
+        guest = guest_back(key, opening_id(scene))
+        lean = guest["lean"]
+        with_words = SPOKEN_MERCY if guest["id"] in self.store.deeds.spared(db, scene) else 0
+        return self.store._roll_d20() + (lean[end] if isinstance(lean, dict) else lean) + with_words < WARM
 
     def _beaten(self, db, scene, foe) -> bool:
         """Silahlı rakip bir daha yol kesemez: öldü, baygın ya da esir."""
@@ -309,6 +364,8 @@ class Chapters:
             absent = self.absent(db, scene, player)
             rival = self._rival(db, scene, state) if state.get("there") else None
             back = self.returned(db, scene, state) if state.get("there") else None
+            foe = self.book(scene, state).get("foe") if state.get("there") else None
+            armed = foe["id"] if foe and self._rival_here(db, scene, state, foe["id"]) else None
         there = bool(state.get("there"))
         guests = ((visitor,) if visitor else ()) + (LOCALS.get(self.key(scene, state), ()) if there else ())
         guests += tuple(p for people in LOCALS.values() for p in people if there and self._met(scene, state, p.id))
@@ -324,6 +381,7 @@ class Chapters:
             chapter=self._public(scene, state, rival, back) if there else None,
             book=self.key(scene, state) if there else None,
             back=back,
+            enemy=armed or (None if there and (back or DEFAULT_TARGET in absent) else DEFAULT_TARGET),
         )
 
     def entities(self, scene, audience=None, player=None):
@@ -398,7 +456,7 @@ class Chapters:
         kind = resolve(spoken, self.entities(scene, player=player)).kind
         if kind in {"out_of_character", "hypothetical", "uncertain", "correction"}:
             return None
-        phrase = words(spoken)
+        phrase = heard_words(spoken)
         with self.store._transaction(write=True) as db:
             state = self._load(db, scene)
             done = state.setdefault("said", {}).get(str(message_id))
@@ -411,7 +469,12 @@ class Chapters:
             elif state.get("choice"):
                 return None
             else:
-                result = self._investigate(db, scene, player, phrase, text, kind, state)
+                asked = state.pop("leaving", None)
+                result = self._abandon(db, scene, player, message_id, phrase, spoken, state, asked)
+                if result is None:
+                    result = self._investigate(db, scene, player, phrase, text, kind, state)
+                    if asked and result is None:
+                        self._save(db, scene, state)
             if result is not None:
                 state["said"][str(message_id)] = result
                 self._save(db, scene, state)
@@ -420,12 +483,73 @@ class Chapters:
     @staticmethod
     def sets_out(book, phrase, spoken) -> bool:
         """Söz, sonraki yere yola çıkmak mı demek?"""
-        if not GO.search(phrase) or "?" in spoken or NOT_NOW.search(phrase):
+        wish = re.sub(r"\b(gitmek) istiyo\w*", r"\1", phrase)  # "gitmek istiyorum" bir plan değil, yola çıkıştır
+        if not GO.search(phrase) or "?" in spoken or NOT_NOW.search(wish):
             return False
-        return bool(ONWARD.search(phrase) or re.search(rf"\b(?:{book['to']})\w*", phrase))
+        named = re.search(rf"\b(?:{book['to']})\w*", phrase) or names_place(phrase, book)
+        return bool(ONWARD.search(phrase) or JUST_GO.search(phrase) or QUIT.search(phrase) or named)
 
-    def _travel(self, db, scene, player, message_id, phrase, spoken, state, book):
-        if not self.sets_out(book, phrase, spoken):
+    def heads_out(self, scene, phrase, spoken) -> bool:
+        """Söz bir sonraki yere mi götürüyor? Hayal gücü ekranı o sözü yola bırakır."""
+        story, _ = self.store.adventure.snapshot(scene)
+        if story is None or not story.ending:
+            return False
+        state = self.state(scene)
+        if onward := self.onward(scene, state):
+            return self.sets_out(onward, phrase, spoken)
+        return self._quits(scene, state, phrase, spoken)
+
+    def _quits(self, scene, state, phrase, spoken) -> dict | None:
+        """Karar verilmemiş yeri bırakıp gitme sözü: gidilecek yer. Ötesi yazılmadıysa None."""
+        if not state.get("there") or state.get("choice"):
+            return None
+        key = next_book(opening_id(scene), state.get("book"))
+        if key is None or "?" in spoken or NOT_NOW.search(phrase) or STAYING.search(phrase):
+            return None
+        book = all_books()[key]
+        named = names_place(phrase, book) and GO.search(phrase)
+        return book if named or QUIT.search(phrase) else None
+
+    def _abandon(self, db, scene, player, message_id, phrase, spoken, state, asked):
+        """Oyuncu işi yarım bırakıp gidebilir: bir kez hatırlatılır, yinelerse yol açılır."""
+        going = self._quits(scene, state, phrase, spoken)
+        if not going and not (asked and YES.search(phrase)):
+            return None
+        if not asked and not state.get("ready"):
+            state["leaving"] = True
+            here = self.book(scene, state)
+            text = (
+                f"Adımların {here['place']} ile yolun arasında yavaşlıyor. {here['problem']} "
+                "Şimdi gidersen burası sensiz sürecek. Yine de gidiyorsan söyle, yol açık."
+            )
+            self._say(db, scene, f"leaving:{message_id}", text)
+            return {"told": True}
+        key = next_book(opening_id(scene), state.get("book"))
+        return self._travel(db, scene, player, message_id, phrase, spoken, state, all_books()[key], sure=True)
+
+    def _own_way(self, db, scene) -> str:
+        """Karar verilmeden bırakılan yerin sonu: masanın orada söylediği son kesin sözler."""
+        from deeds import quote
+
+        rows = db.execute(
+            "SELECT text FROM table_messages WHERE scope=? AND author!='dm' AND channel='character' "
+            "ORDER BY id DESC LIMIT 12",
+            (json.dumps(scene),),
+        ).fetchall()
+        people = scene_entities(scene, False, visitors=tuple(p for local in LOCALS.values() for p in local))
+        did = [
+            said
+            for row in rows
+            if resolve(row["text"], people).kind == "action"
+            and not GO.search(words(row["text"]))
+            and not LOOKING.search(words(row["text"]))
+            and (said := quote(row["text"]))
+        ][:LAST_WORDS]
+        left = "Grup burada işi bağlamadan, kendi bildiğini yapıp yola çıktı."
+        return f"{left} Son yaptıkları: " + ", ".join(f"“{said}”" for said in reversed(did)) + "." if did else left
+
+    def _travel(self, db, scene, player, message_id, phrase, spoken, state, book, *, sure=False):
+        if not sure and not self.sets_out(book, phrase, spoken):
             return None
         audience = json.loads(
             db.execute("SELECT visible_to FROM scenes WHERE scope=?", (json.dumps(scene),)).fetchone()["visible_to"]
@@ -448,21 +572,22 @@ class Chapters:
 
     def _leave(self, db, scene, state):
         """Kapanan bölüm geride kalır: ne olduğu saklanır, yenisi temiz başlar."""
-        choice = next(c for c in self.book(scene, state)["choices"] if c["id"] == state["choice"])
+        choice = next((c for c in self.book(scene, state)["choices"] if c["id"] == state.get("choice")), None)
         public = self._public(scene, state)
         state["past"] = [
             *state.get("past", []),
             {
                 "place": public["place"],
                 "problem": public["problem"],
-                "ending": choice["text"],
+                "ending": choice["text"] if choice else self._own_way(db, scene),
+                **({} if choice or state.get("turned") else {"skipped": True}),
                 **({"met": public["met"]} if public["met"] else {}),
             },
         ]
         state["book"] = next_book(opening_id(scene), state.get("book"))
         self.store.rules.advance_party(db, scene, self.level({"past": state["past"]}))  # eski kayıtlar için
         state["names"] = self.store.rules.travellers(db, scene)
-        for old in ("choice", "turned", "tries", "foe", "foe_tries", "back", "met", "grudge"):
+        for old in ("choice", "turned", "tries", "foe", "foe_tries", "back", "met", "grudge", "leaving"):
             state.pop(old, None)
         state["clues"] = []
 
@@ -473,7 +598,7 @@ class Chapters:
             self._leave(db, scene, state)
             if back:
                 state["back"] = back
-                if self._grudge(scene, self.key(scene, state), back):
+                if self._grudge(db, scene, self.key(scene, state), back):
                     state["grudge"] = "open"
         book = self.book(scene, state)
         captive = self.store.captives.rows(db, scene).get(DEFAULT_TARGET)
@@ -509,23 +634,38 @@ class Chapters:
         """Söz bir ipucuna ya da karara mı değiyor? Hayal gücü ekranı o sözü bölüme bırakır."""
         with self.store._transaction() as db:
             state = self._load(db, scene)
-            return not state.get("choice") and bool(self._reads(db, scene, words(spoken), text, kind, state))
+            return not state.get("choice") and bool(self._reads(db, scene, heard_words(spoken), text, kind, state))
 
-    def _reads(self, db, scene, phrase, text, kind, state):
-        """Sözün karşılığı: ("choice", karar), ("clue", ipucu) ya da None."""
+    def calls_back(self, scene, spoken, text, kind) -> bool:
+        """Söz bölümün kararı ya da buradaki birinin bildiği mi? Yoldan sapan oyuncu bunun için geri döner."""
+        with self.store._transaction() as db:
+            state = self._load(db, scene)
+            if state.get("choice"):
+                return False
+            what, found = self._reads(db, scene, heard_words(spoken), text, kind, state, away=True) or (None, None)
+            people = LOCALS[self.key(scene, state)]
+            return what == "choice" or what == "clue" and any(self._names(found, person) for person in people)
+
+    def _reads(self, db, scene, phrase, text, kind, state, away=False):
+        """Sözün karşılığı: ("choice", karar), ("clue", ipucu) ya da None. ``away``: sorulan kişi uzakta olabilir."""
         book = self.book(scene, state)
         firm = kind != "question" and "?" not in text and not NOT_NOW.search(ORDERED.sub("", phrase))
         if state.get("turned") and firm and kind != "planning" and not REFUSAL.search(phrase):
-            choice = next((c for c in book["choices"] if re.search(rf"\b(?:{c['stems']})", words(text))), None)
+            choice = next((c for c in book["choices"] if re.search(rf"\b(?:{c['stems']})", heard_words(text))), None)
             if choice:
                 return "choice", choice
         locals_ = {person.id: person for person in LOCALS[self.key(scene, state)]}
-        gone = {npc for npc in locals_ if self.store._gone(db, scene, npc)}
-        for clue in book["clues"]:
+        out = self.store._visible_deaths(db, scene, None) if away else self.store._out(db, scene)
+        gone = out & set(locals_)
+        # "Çancı, çan neden çalmıyor?": soru eşyaya değil, seslenilen kişiyedir.
+        told = resolve(text, tuple(locals_.values()))
+        to = told.target_id if told.kind in {"npc_speech", "question"} else None
+        clues = sorted(book["clues"], key=lambda clue: not (to and self._names(clue, locals_[to])))
+        for clue in clues:
             if clue["key"] in state["clues"] or not re.search(rf"\b(?:{clue['stems']})\b", phrase):
                 continue
             person = next((p for p in locals_.values() if self._names(clue, p)), None)
-            asking = "?" in text or PROBE.search(phrase)
+            asking = "?" in text or PROBE.search(phrase) or THREAT.search(phrase)
             if person and (person.id in gone or SMALL_TALK.search(phrase) or not asking):
                 continue
             if person is None and not LOOKING.search(phrase) and "?" not in text:
@@ -624,7 +764,8 @@ class Chapters:
             or any(re.search(rf"\b{words(name)}", phrase) for p in others for name in (p.name, *p.aliases))
         ):
             return None
-        skill = "intimidation" if THREAT.search(phrase) and not PLEA.search(phrase) else "persuasion"
+        harsh = GRIM.search(phrase) or THREAT.search(phrase) and not PLEA.search(phrase)
+        skill = "intimidation" if harsh else "persuasion"
         known = len(state["clues"]) == len(self.book(scene, state)["clues"])
         # Bağışlanan rakip ayaktaysa sözü tartılır: iyi döndüyse masadan yana, kötü döndüyse masaya karşı.
         grudge = state.get("grudge") if self.returned(db, scene, state) else "settled"
@@ -635,6 +776,17 @@ class Chapters:
             "disadvantage": grudge in {"open", "hard"},
         }
         return {"check": [skill, frame]}
+
+    def stands_down(self, db, scene, npc) -> bool:
+        """Dövüşte canı bağışlanan silahlı rakip istediğinden vazgeçer ve gider. Başka biriyse False."""
+        state = self._load(db, scene)
+        foe = self._rival(db, scene, state) if state.get("there") else None
+        if not foe or foe["id"] != npc:
+            return False
+        state["foe"] = "yielded"
+        self._tell(db, scene, state, "foe:yields", foe["yields"])
+        self._save(db, scene, state)
+        return True
 
     def answer(self, scene, topic, success) -> dict:
         """Rakibi vazgeçirme kontrolünün sonucu."""

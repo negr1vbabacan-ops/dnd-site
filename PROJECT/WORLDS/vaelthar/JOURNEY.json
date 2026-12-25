@@ -45,7 +45,7 @@
    },
    {
     "id": "gotur",
-    "stems": "(?!.*\\b(?:bak|oku|incel|goz at))(?:(?:kagi(?:t|d)(?!im)\\w*|belge\\w*|sandi[gk]\\w*|borc\\w*|hepsini|bunlari|sunlari|onlari)(?: \\w+){0,4} (?:al(?!m)|gotur(?!m)|sakl(?!am)|tasi(?!m)|yukl(?!em)|(?:cantama|yanima|yanimiza|sirtima|arabaya|heybeye) (?:koy|at)(?!m)|el koy(?!m))\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b|(?:al(?!m)|gotur(?!m)|sakl(?!am)|tasi(?!m)|yukl(?!em)|(?:cantama|yanima|yanimiza|sirtima|arabaya|heybeye) (?:koy|at)(?!m)|el koy(?!m))\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b(?: \\w+){0,2} (?:kagi(?:t|d)(?!im)\\w*|belge\\w*|sandi[gk]\\w*|borc\\w*|hepsini|bunlari|sunlari|onlari))",
+    "stems": "(?!.*\\b(?:bak|oku|incel|goz at))(?:(?:kagi(?:t|d)(?!im)\\w*|belge\\w*|sandi[gk]\\w*|borc\\w*|hepsini|bunlari|sunlari|onlari)(?: \\w+){0,4} (?:al(?!m)|kap(?=iyo|ip)|gotur(?!m)|sakl(?!am)|tasi(?!m)|yukl(?!em)|(?:cantama|yanima|yanimiza|sirtima|arabaya|heybeye) (?:koy|at)(?!m)|el koy(?!m))\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b|(?:al(?!m)|gotur(?!m)|sakl(?!am)|tasi(?!m)|yukl(?!em)|(?:cantama|yanima|yanimiza|sirtima|arabaya|heybeye) (?:koy|at)(?!m)|el koy(?!m))\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b(?: \\w+){0,2} (?:kagi(?:t|d)(?!im)\\w*|belge\\w*|sandi[gk]\\w*|borc\\w*|hepsini|bunlari|sunlari|onlari))",
     "text": "Sandık arabaya yükleniyor. Köprülerde kimse konuşmuyor; sepetler inip kalkmayı sürdürüyor. Wenna kurşunun son parçasını söküp avucunuza bırakıyor. “Geri gelirseniz,” diyor, “kapıya çakarım.” Kâğıtların hepsinde aynı mühür var: Aurelion'un tacı. Kelm sizin kâğıdınızı ayrıca uzatıyor, köşesinden tutarak. “Bunu ben koymadım,” diyor. “Dün sandıkta yoktu.” Yarına birkaç saat var."
    }
   ],
@@ -621,12 +621,12 @@
   "choices": [
    {
     "id": "oldu",
-    "stems": "(?:oldu(?:k|gumuz\\w*)?|olmus\\w*|olu)(?: (?!degil\\b|olmadi|olmedi)\\w+){0,3} (?:yaz(?!ma|i\\b|ilan)|de(?:yin|yiver|sin)?\\b|di(?:yelim|yorum|yoruz)|goster(?!me)|bilsin|sansin)\\w*|(?<!.)(?:oldu|olduk)$|yaz\\w* oldu\\b",
+    "stems": "(?:oldu(?:k|gumuz\\w*)?|olmus\\w*|olu)(?: (?!degil\\b|olmadi|olmedi)\\w+){0,3} (?:yaz(?!ma|i\\b|ilan)|de(?:yin|yiver|sin)?\\b|di(?:yelim|yorum|yoruz)|goster(?!me)|bilsin|sansin)\\w*|(?<!.)(?:oldu|olduk)$|yaz\\w* oldu\\b|(?:oldu|oldugumuzu) yazmasini (?:soylu|isti|rica|emred)\\w*",
     "text": "‘Oldu.’ Osanna mürekkebin üstüne kum döküyor ve çan bir kez vuruyor. Bahçedeki hastalar kimin için olduğunu bilmeden başlarını eğiyor. Çukurlar boş kapatılıyor. Sabah atlı satırı okuyor, soru sormadan dönüyor; Perrin pimi denize atıyor. Artık kâğıt üstünde kimseye borcunuz yok, kimsenin de size. Aynı atlı, aynı haberi sizi tanıyanlara da götürüyor."
    },
    {
     "id": "olmadi",
-    "stems": "(?:olmadi\\w*|olmedi\\w*)(?: \\w+){0,3} (?:yaz(?!ma|i\\b|ilan)|de(?:yin|yiver|sin)?\\b|di(?:yelim|yorum|yoruz)|goster(?!me)|bilsin|sansin)\\w*|(?<!.)(?:olmadi|olmedik)$|yaz\\w* olm[ae]di|yasa(?:digimiz|yoruz)\\w*(?: \\w+){0,3} (?:yaz(?!ma)|soyl|duyur|bil)\\w*|(?:adimi\\w*|adlarimi\\w*|satiri\\w*)(?: \\w+){0,3} (?:sil(?!me)|ciz(?!me)|karala(?!ma))\\w*",
+    "stems": "(?:olmadi\\w*|olmedi\\w*)(?: \\w+){0,3} (?:yaz(?!ma|i\\b|ilan)|de(?:yin|yiver|sin)?\\b|di(?:yelim|yorum|yoruz)|goster(?!me)|bilsin|sansin)\\w*|(?<!.)(?:olmadi|olmedik)$|yaz\\w* olm[ae]di|olmadi(?:gimizi)? yazmasini (?:soylu|isti|rica|emred)\\w*|yasa(?:digimiz|yoruz)\\w*(?: \\w+){0,3} (?:yaz(?!ma)|soyl|duyur|bil)\\w*|(?:adimi\\w*|adlarimi\\w*|satiri\\w*)(?: \\w+){0,3} (?:sil(?!me)|ciz(?!me)|karala(?!ma))\\w*",
     "text": "‘Olmadı.’ Osanna sözcüğün altını çiziyor; defterde altı çizili tek satır bu. Sonra kapağı kapatıp üstüne oturuyor. Perrin pimi yarım çukurun içine bırakıyor ve bildiğini, ilk kez bağış istemeden anlatıyor. Osanna dinliyor, yazmıyor. Sabah atlı eli boş dönüyor. Satırı yazdıran her kimse artık tutmadığını biliyor. Adlarınızı da biliyor."
    }
   ],

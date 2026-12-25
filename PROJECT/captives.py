@@ -57,6 +57,11 @@ THREAT = re.compile(
     r"\b(?:yoksa|tehdit\w*|korkut\w*|goster(?:irim|ecegim)|kirarim|keserim|oldururum|gebertirim|bicag\w*|kilic\w*|"
     r"son kez|bagir(?:iyorum|arak)|sallay\w*|sars\w*)\b"
 )
+#: Yenilmiş kişiye verilen aman; dövüş bitmiştir, zar istemez.
+SPARED = re.compile(
+    r"\b(?:(?:can|hayat)(?:ini|inizi) (?:\w+ )?bagisl(?:iyo|ar|aya|ad)\w*|oldurm(?:eyecegi[mz]|uyoru[mz]|uyom|ek istemiyo\w*)|"
+    r"(?:birakiyo(?:rum|ruz|m)|birakalim|birak) (?:\w+ )?(?:gitsin|yasasin)|yasasin|yasamasina izin veriyo\w*)\b"
+)
 #: Karşılık vadeden söz advantage getirir: kişi kendini kurtaracak bir yol görür.
 MERCY = re.compile(
     r"\b(?:serbest|birak(?:irim|acagim|iriz)|coz(?:erim|ecegim)|soz veriyorum|zarar vermey\w*|yaralarini\w*|"
@@ -75,8 +80,10 @@ class Captives:
     def rows(self, db, scene) -> dict[str, dict]:
         """Bayıltılmış kişiler. ``down``: hâlâ bilinçsiz."""
         minute = self.store.world.minute(scene, db)
+        spared = self.store.deeds.spared(db, scene)
         return {
             row["npc"]: {
+                "spared": row["npc"] in spared,
                 "bound": bool(row["bound"]),
                 "talked": bool(row["talked"]),
                 "tries": row["tries"],
@@ -135,7 +142,7 @@ class Captives:
         return next(iter(held)) if len(held) == 1 else None
 
     def order(self, text, entities, held, recent=None) -> tuple[str, str] | None:
-        """(ne, kime): kill, wake, bind, free, press. Sürmekte olan savaşta çağrılmaz."""
+        """(ne, kime): kill, wake, bind, free, spare, press. Sürmekte olan savaşta çağrılmaz."""
         npc = self.meant(text, entities, held, recent)
         if npc is None:
             return None
@@ -153,6 +160,9 @@ class Captives:
             return "bind", npc
         if firm and state["bound"] and FREE.search(phrase):
             return "free", npc
+        aimed = named or recent == npc or POINTED.search(phrase) or TO_CAPTIVE.search(phrase)
+        if "?" not in spoken and aimed and not state["spared"] and SPARED.search(phrase):
+            return "free" if state["bound"] and re.search(r"\bgitsin\b", phrase) else "spare", npc
         if state["down"] or state["talked"] or SMALL_TALK.search(phrase) or not PRESS.search(words(text)):
             return None
         if named and kind != "action" or recent == npc or TO_CAPTIVE.search(phrase):

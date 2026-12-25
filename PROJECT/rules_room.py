@@ -1071,6 +1071,44 @@ class RulesRoom:
             messages.tell("Karşılaşma bitti.")
         self._save(db, scene, fight, party, messages)
 
+    def shaken(self, scene) -> bool:
+        """Rakip canının yarısını yitirdi mi, ya da baştan dövüşmek istemiyor muydu? O zaman uzatılan aman işe yarar."""
+        with self.store._transaction() as db:
+            fight = self._load(db, scene)
+            if not fight or fight["ended"]:
+                return False
+            hits = self._wounds(db, scene, foe_id(fight))
+            now = self._enemy(db, scene, foe_id(fight))["hp"]
+            return "temper" in foe_stats(scene, foe_id(fight)) or bool(hits) and now * 2 <= hits[0]["hp"]
+
+    def spare(self, scene, player, key) -> dict:
+        """Oyuncu dövüşü rakibini öldürmeden bitirdi. Bölümün rakibi çekilir gider; ötekiler silahını bırakır."""
+        with self.store._transaction(write=True) as db:
+
+            def once():
+                fight = self._load(db, scene)
+                party = self._party(db, scene)
+                if not fight or fight["ended"] or player not in fight["order"] or not party[player]["hp"]:
+                    raise ValueError("Bu savaşta sözün geçmiyor.")
+                foe, messages = foe_id(fight), Report()
+                self._spend_checks(db, scene, fight["position"])
+                fight.update(ended=True, spared=True)
+                self._save(db, scene, fight, party, messages)
+                name, told = foe_stats(scene, foe)["name"], False
+                if "temper" not in foe_stats(scene, foe):
+                    told = self.store.chapters.stands_down(db, scene, foe)
+                    if not told:
+                        self.store.captives.knock_out(db, scene, foe)
+                        self.store.captives.recovered(db, scene, foe)
+                messages.tell(
+                    f"{name} silahını bıraktı; oyuncu canını bağışladı. Karşılaşma bitti.",
+                    f"{name} nefes nefese duruyor. Silahı parmaklarının arasından kayıp yere düşüyor; "
+                    "ellerini iki yana açıyor ve ilk kez gözlerinizin içine bakıyor.",
+                )
+                return {**messages.result(), "told": told}
+
+            return self._record(db, scene, player, key, {"spare": True}, once, quiet=True)
+
     def declare(self, scene, player, attack, *, lethal=False):
         """The player said the attack aloud: hold it until their turn, where ``strike`` rolls it."""
         with self.store._transaction(write=True) as db:

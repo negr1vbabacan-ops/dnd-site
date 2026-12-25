@@ -85,13 +85,16 @@ def _attacks_person(phrase: str, entity: Entity) -> bool:
     )
 
 
-def fight_target(raw: str, entities: tuple[Entity, ...]) -> str | None:
-    """Bu söz savaşı şimdi başlatıyorsa kime karşı? Başlatmıyorsa None."""
+def fight_target(raw: str, entities: tuple[Entity, ...], enemy: str = DEFAULT_TARGET) -> str | None:
+    """Bu söz savaşı şimdi başlatıyorsa kime karşı? Başlatmıyorsa None. ``enemy``: ad geçmezse kastedilen."""
     spoken = QUOTED.sub(" ", raw)
     phrase = words(re.sub(r"(?<=\w)['’](?=\w)", "", spoken))  # Haydut'a -> hayduta
     if resolve(spoken, entities).kind != "action" or NOT_NOW.search(phrase):
         return None
-    if _attacks_foe(phrase, entities):
+    if _attacks_foe(phrase, entities, enemy):
+        return enemy
+    other = next((entity for entity in entities if entity.id == DEFAULT_TARGET != enemy), None)
+    if other and _positions(phrase, other) and _attacks_foe(phrase, entities):
         return DEFAULT_TARGET
     people = [entity for entity in entities if entity.id in NPC_TARGETS and _attacks_person(phrase, entity)]
     if len(people) != 1:
@@ -138,6 +141,26 @@ PASS = re.compile(
     r"\b(?:sirami (?:bitiriyo|geciyo|saliyo|veriyo)(?:rum|m)|pas geciyo(?:rum|m)|"
     r"(?:silahimi|kilicimi) (?:indiriyo|birakiyo)(?:rum|m)|(?:saldirmayi|dovusmeyi|savasmayi) (?:birakiyo|kesiyo)(?:rum|m))\b"
 )
+
+
+#: Dövüşün ortasında can bağışlamak ya da teslim olmasını istemek.
+MERCY = re.compile(
+    r"\b(?:can(?:ini|inizi) (?:\w+ )?bagisl(?:iyo|ar|aya|ad)\w*|bagisliyo(?:rum|m) (?:seni|canini)|"
+    r"(?:seni|onu) (?:\w+ )?(?:bagisliyo|birakiyo|oldurmeyece|oldurmuyo|oldurmem)\w*|"
+    r"teslim ol(?:un|ur mu\w*|sana|abilirsin)?|vazgec(?:in|sene|ebilirsin)?|oldurm(?:eyecegim|ek istemiyo\w*)|"
+    r"(?:silah|asa|kilic|kilig|bicag|balta|hancer|yay|kazma)\w*(?:ni|ini|ini yere) (?:yere )?(?:birak|indir|at)(?:sana|in)?|"
+    r"(?:savas|dovus|vurus|kavga)\w* (?:etmek )?istemiyo\w*|(?:saldirmayi|dovusmeyi|savasmayi|vurmayi) (?:birakiyo|kesiyo)\w*|"
+    r"(?:silahimi|kilicimi|baltami|hancerimi|yayimi) (?:yere )?(?:indiriyo|birakiyo|kinina)\w*|"
+    r"(?:birakmasini|teslim olmasini|gitmesini|vazgecmesini|durmasini) (?:soylu|isti|emred)\w*|git(?:sene|ebilirsin| buradan| hadi)|birak(?:in|iyorum)? gitsin|cek(?:il)? git|bitirelim bunu|yeter (?:artik|bu kadar))\b"
+)
+
+
+def offers_mercy(raw: str, entities: tuple[Entity, ...]) -> bool:
+    """Oyuncu dövüşü şimdi, rakibi öldürmeden bitirmek mi istiyor?"""
+    spoken = QUOTED.sub(" ", raw)
+    if resolve(spoken, entities).kind in {"out_of_character", "hypothetical", "planning"}:
+        return False
+    return bool(MERCY.search(words(raw))) and not wants_blood(raw)
 
 
 def wants_blood(raw: str) -> bool:
@@ -187,9 +210,9 @@ def heard_once(orders: list[str | None], kinds: list[str]) -> str | None:
     return first
 
 
-def _attacks_foe(phrase: str, entities: tuple[Entity, ...]) -> bool:
-    """Sahnede ayakta duran hayduda, şimdi?"""
-    foe = next((entity for entity in entities if entity.id == DEFAULT_TARGET), None)
+def _attacks_foe(phrase: str, entities: tuple[Entity, ...], enemy: str = DEFAULT_TARGET) -> bool:
+    """Sahnede ayakta duran rakibe, şimdi?"""
+    foe = next((entity for entity in entities if entity.id == enemy), None)
     if foe is None:
         return False
     charge = CHARGE.search(phrase)
@@ -207,9 +230,9 @@ def _attacks_foe(phrase: str, entities: tuple[Entity, ...]) -> bool:
     # "Selma'yı korumak için hayduda saldırıyorum": hedef, fiile en yakın kişidir.
     before = sorted(item for item in people if item[0] < verb.start())
     position, target = before[-1] if before else min(people)
-    if target != DEFAULT_TARGET:
+    if target != enemy:
         return False
-    others = [item[0] for item in before if item[1] != DEFAULT_TARGET]
+    others = [item[0] for item in before if item[1] != enemy]
     if others and JOINED.search(phrase[max(others) : position]):
         return False  # "Selma'ya ve hayduda": kimin hedef olduğu belli değil
     last = phrase[: verb.start()].split()[-1:]
