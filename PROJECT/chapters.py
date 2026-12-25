@@ -23,6 +23,7 @@ from player_intent import (
     PEDDLER,
     VISITORS,
     Entity,
+    entity_mentions,
     local_stats,
     resolve,
     scene_entities,
@@ -49,6 +50,8 @@ ENOUGH = 2
 CLUE_DC = 12
 #: Silahlı rakibi sözle vazgeçirmek: iki kez denenir.
 PLEA_DC, PLEAS = 13, 2
+#: Bağışlanan rakip nasıl döner: d20 + geçmişinin eğilimi (``lean``) bunu bulursa iyi, bulmazsa hesap sormaya.
+WARM = 11
 
 GO = re.compile(
     r"\b(?:gid(?:iyoruz|iyorum|iyom|iyoz|elim|eyim)|yuru(?:yoruz|yorum|yom|yelim)|"
@@ -78,6 +81,17 @@ PLEA = re.compile(
     r"dusun\w*|ikna\w*|inan\w*|anlas(?:alim|abiliriz|ma)\w*|yalvar\w*|bir daha bak\w*|gunu(?:ne|nu)?\w*|tarih\w*|"
     r"zorunda degil\w*|git(?:ebilirsin|sene|men)\w*|bos don\w*|soz veri\w*|dinle\w*|adil\w*|haksiz\w*|suc\w*)\b"
 )
+#: Hesap sormaya dönen eski rakibin vicdanına seslenen söz.
+REMIND = re.compile(
+    r"\b(?:bagisla\w*|canini\w*|oldur(?:me|ebil)\w*|hatirla\w*|borclu\w*|yapma\w*|karisma\w*|ozur\w*)\b"
+)
+#: Geri dönenin masaya tavrı (DM notu), ``grudge`` hâline göre.
+MANNER = {
+    None: "Dostça ama temkinlidir",
+    "open": "Bağışlanması onu yumuşatmadı: soğuk ve hesapçıdır, oyuncuları başkalarına kötüler",
+    "hard": "Yatıştırılmayı reddetti: soğuk ve hesapçıdır, oyuncuları başkalarına kötüler",
+    "settled": "Sözleri ona dokundu: oyunculara karşı konuşmaz, yanlarında da durmaz",
+}
 LOOKING = re.compile(
     r"\b(?:bak\w*|incel\w*|arastir\w*|ar(?:ayor|asti|iyor)\w*|oku\w*|kontrol\w*|yokl\w*|goz (?:at|gezdir)\w*|ac(?:iyor|ip)\w*|"
     r"dokun\w*|takip\w*|izli\w*|tak(?:ip|il)\w*|sor(?:uyor)\w*|al(?:iyor|ip)\w*|kokla\w*|say(?:iyor)\w*|ne yaz\w*)\b|\?"
@@ -225,15 +239,19 @@ class Chapters:
         return elsewhere | away
 
     # --- bağışlanan rakip -----------------------------------------------------------------------
+    def _guest(self, scene, state) -> dict | None:
+        """Bulunulan yerin eski rakibi, bu masaya döndüğü hâliyle."""
+        return guest_back(self.key(scene, state), opening_id(scene), bool(state.get("grudge")))
+
     def _met(self, scene, state, npc) -> bool:
         """Bu eski rakip burada masanın karşısına çıktı mı (sonradan yenilmiş olsa da)?"""
-        guest = guest_back(self.key(scene, state), opening_id(scene)) if state.get("met") else None
+        guest = self._guest(scene, state) if state.get("met") else None
         return bool(guest and guest["id"] == npc)
 
     def returned(self, db, scene, state=None) -> dict | None:
         """Yeniden karşılaşılan ve hâlâ ayakta, serbest duran eski rakip."""
         state = self._load(db, scene) if state is None else state
-        guest = guest_back(self.key(scene, state), opening_id(scene)) if state.get("met") else None
+        guest = self._guest(scene, state) if state.get("met") else None
         if not guest or guest["id"] in self.store._visible_deaths(db, scene):
             return None
         held = self.store.captives.rows(db, scene).get(guest["id"])
@@ -252,13 +270,18 @@ class Chapters:
 
     def _comes_back(self, db, scene, state):
         """İlk ipucundan sonra canı bağışlanan rakip ortaya çıkar; yarası iyileşmiştir."""
-        guest = guest_back(self.key(scene, state), opening_id(scene))
+        guest = self._guest(scene, state)
         if not state.get("back") or state.get("met") or guest["id"] in self.store._visible_deaths(db, scene):
             return
         state["met"] = True
         self.store.captives.recovered(db, scene, guest["id"])
         self.store.heal_foe(db, scene, guest["id"])
         self._tell(db, scene, state, "back", guest["after"][state["back"]])
+
+    def _grudge(self, scene, key, end) -> bool:
+        """Bağışlanan rakip kötü mü döner? Geçmişi zarı iter, son sözü zar söyler; oyuncuya gösterilmez."""
+        lean = guest_back(key, opening_id(scene))["lean"]
+        return self.store._roll_d20() + (lean[end] if isinstance(lean, dict) else lean) < WARM
 
     def _beaten(self, db, scene, foe) -> bool:
         """Silahlı rakip bir daha yol kesemez: öldü, baygın ya da esir."""
@@ -328,7 +351,7 @@ class Chapters:
             if foe
             else None,
             "back": f"{self._name(scene, back['id'])}: {back['goal']} Oyuncuları tanır, canını onlar bağışladı. "
-            "Dostça ama temkinlidir; kendiliğinden dövüşmez, ne yapılması gerektiğini söylemez."
+            f"{MANNER[state.get('grudge')]}; kendiliğinden dövüşmez, ne yapılması gerektiğini söylemez."
             if back
             else None,
             "met": self._back_text(scene, state) if state.get("met") else None,
@@ -341,7 +364,7 @@ class Chapters:
         return next(p.name for people in LOCALS.values() for p in people if p.id == npc)
 
     def _back_text(self, scene, state) -> str:
-        return guest_back(self.key(scene, state), opening_id(scene))["after"][state["back"]]
+        return self._guest(scene, state)["after"][state["back"]]
 
     def status(self, scene) -> dict | None:
         """Ekranın üst satırı: yalnız masanın zaten bildiği."""
@@ -439,7 +462,7 @@ class Chapters:
         state["book"] = next_book(opening_id(scene), state.get("book"))
         self.store.rules.advance_party(db, scene, self.level({"past": state["past"]}))  # eski kayıtlar için
         state["names"] = self.store.rules.travellers(db, scene)
-        for old in ("choice", "turned", "tries", "foe", "foe_tries", "back", "met"):
+        for old in ("choice", "turned", "tries", "foe", "foe_tries", "back", "met", "grudge"):
             state.pop(old, None)
         state["clues"] = []
 
@@ -450,6 +473,8 @@ class Chapters:
             self._leave(db, scene, state)
             if back:
                 state["back"] = back
+                if self._grudge(scene, self.key(scene, state), back):
+                    state["grudge"] = "open"
         book = self.book(scene, state)
         captive = self.store.captives.rows(db, scene).get(DEFAULT_TARGET)
         state.pop("vision", None)  # açılışın köşeleri geride kaldı
@@ -551,8 +576,40 @@ class Chapters:
         state["foe"] = "won"
         self._tell(db, scene, state, "foe:wins", foe["wins"])
 
+    def _reconcile(self, db, scene, player, phrase, text, state):
+        """Hesap sormaya dönen eski rakibi yatıştırmak: bir kez denenir."""
+        back = self.returned(db, scene, state)
+        if not back or state.get("grudge") != "open" or self.store.vision.strayed(db, scene, player):
+            return None
+        people = scene_entities(scene, False, visitors=tuple(p for people in LOCALS.values() for p in people))
+        named = {entity.id for entity in entity_mentions(text, people)} & {back["id"], *self._foes(scene, state)}
+        if named != {back["id"]} or not (REMIND.search(phrase) or PLEA.search(phrase) or THREAT.search(phrase)):
+            return None
+        gentle = REMIND.search(phrase) or PLEA.search(phrase)
+        frame = {"topic": "back:" + back["id"], "dc": PLEA_DC, "advantage": False}
+        return {"check": ["persuasion" if gentle else "intimidation", frame]}
+
+    def _foes(self, scene, state) -> set:
+        return {foe["id"]} if (foe := self.book(scene, state).get("foe")) else set()
+
+    def reconciled(self, scene, topic, success) -> dict:
+        """Yatıştırma kontrolünün sonucu: tutarsa masaya karşı konuşmaz, yanına da geçmez."""
+        with self.store._transaction(write=True) as db:
+            state = self._load(db, scene)
+            back = self.returned(db, scene, state)
+            if not back or back["id"] != topic.partition(":")[2] or state.get("grudge") != "open":
+                return {}
+            state["grudge"] = "settled" if success else "hard"
+            self._save(db, scene, state)
+        name = self._name(scene, back["id"])
+        if success:
+            return {"sonuc": f"{name} gözlerini kaçırıyor. Artık size karşı konuşmayacak, yanınızda da durmayacak."}
+        return {"sonuc": f"{name} başını iki yana sallıyor. Kararını yolda vermiş."}
+
     def _plead(self, db, scene, player, phrase, text, state):
         """Rakibi vazgeçirmeye çalışan söz: masanın öğrendiği her şey işe yarar, iki ret son sözdür."""
+        if calmed := self._reconcile(db, scene, player, phrase, text, state):
+            return calmed
         foe = self._rival(db, scene, state)
         tries = state.get("foe_tries", 0)
         if not foe or tries >= PLEAS or self.store.vision.strayed(db, scene, player):
@@ -569,8 +626,15 @@ class Chapters:
             return None
         skill = "intimidation" if THREAT.search(phrase) and not PLEA.search(phrase) else "persuasion"
         known = len(state["clues"]) == len(self.book(scene, state)["clues"])
-        backed = self.returned(db, scene, state) is not None  # bağışlanan rakip masadan yana konuştu
-        return {"check": [skill, {"topic": "foe:" + foe["id"], "dc": PLEA_DC, "advantage": known or backed}]}
+        # Bağışlanan rakip ayaktaysa sözü tartılır: iyi döndüyse masadan yana, kötü döndüyse masaya karşı.
+        grudge = state.get("grudge") if self.returned(db, scene, state) else "settled"
+        frame = {
+            "topic": "foe:" + foe["id"],
+            "dc": PLEA_DC,
+            "advantage": known or not grudge,
+            "disadvantage": grudge in {"open", "hard"},
+        }
+        return {"check": [skill, frame]}
 
     def answer(self, scene, topic, success) -> dict:
         """Rakibi vazgeçirme kontrolünün sonucu."""
@@ -636,7 +700,8 @@ class Chapters:
             self._tell(db, scene, state, "turn", text)
             if foe := self.book(scene, state).get("foe"):
                 self._tell(db, scene, state, "foe:enters", foe["enters"])
-                if back := self.returned(db, scene, state):
+                back = self.returned(db, scene, state)
+                if back and state.get("grudge") != "settled":
                     self._tell(db, scene, state, "back:stands", back["stands"])
         self._save(db, scene, state)
 

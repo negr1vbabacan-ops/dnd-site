@@ -10,6 +10,7 @@ import sys
 import tempfile
 import threading
 import time
+import webbrowser
 from datetime import UTC, datetime, timedelta
 from ipaddress import ip_address, ip_network
 from pathlib import Path
@@ -450,7 +451,17 @@ def check_voice_transport(origin, trust):
                 assert guest.get("/api/state").raise_for_status().json()["scenes"][0]["voice_floor"] == floor
 
 
-def serve(check: bool = False) -> None:
+def open_when_ready(server, address: str) -> None:
+    """Sunucu dinlemeye baslayinca oyunu varsayilan tarayicida acar: LAN adresi gunden gune degisebilir."""
+    while not server.started:
+        if server.should_exit:
+            return
+        time.sleep(0.1)
+    with contextlib.suppress(webbrowser.Error, OSError):
+        webbrowser.open(address)
+
+
+def serve(check: bool = False, browse: bool = False) -> None:
     import uvicorn
     from fastapi import Request
     from starlette.responses import PlainTextResponse, Response
@@ -652,11 +663,14 @@ def serve(check: bool = False) -> None:
 
                 print(
                     f"PC ve 2. cihaz: {origin}/\n"
+                    "(Bu adres gunden gune degisebilir; eski sekme ya da yer imi calismayabilir.)\n"
                     + (f"Uzaktaki arkadas (Tailscale): https://{remote}:{PORT}/\n" if remote else "")
                     + f"CA: {PUBLIC_CA}\nOyun kaydi: {save}\nLog: {log_path}\nDurdurmak icin Ctrl+C basin.",
                     file=console,
                     flush=True,
                 )
+                if browse:
+                    threading.Thread(target=open_when_ready, args=(server, origin + "/"), daemon=True).start()
                 try:
                     server.run()
                 finally:
@@ -688,4 +702,5 @@ def serve(check: bool = False) -> None:
 
 
 if __name__ == "__main__":
-    serve(check=sys.argv[1:] == ["--check"])
+    only_check = sys.argv[1:] == ["--check"]
+    serve(check=only_check, browse=not only_check and not os.environ.get("VAELTHAR_NO_BROWSER"))

@@ -2791,6 +2791,8 @@ def create_app(
             return store.chapters.settle(scene, topic, success)
         if topic.startswith("foe:"):
             return store.chapters.answer(scene, topic, success)
+        if topic.startswith("back:"):
+            return store.chapters.reconciled(scene, topic, success)
         if topic.startswith(("wake:", "captive:")):
             name = foe_stats(scene, topic.partition(":")[2])["name"]
             return store.captives.settle(scene, topic, success, name)

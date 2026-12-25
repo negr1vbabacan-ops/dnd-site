@@ -388,9 +388,11 @@ def server_command(python, check, port):
     return command
 
 
-def serve_once(python, check, port, dev):
-    """Sunucuyu calistirir. Donus: (cikis_kodu, yeniden_yuklendi_mi)."""
+def serve_once(python, check, port, dev, browse=True):
+    """Sunucuyu calistirir. Donus: (cikis_kodu, yeniden_yuklendi_mi). ``browse``: tarayici acilsin mi."""
     env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
+    if not browse:
+        env["VAELTHAR_NO_BROWSER"] = "1"  # acik sekme sunucuya kendisi baglanir
     proc = subprocess.Popen(server_command(python, check, port), cwd=ROOT, env=env)
     try:
         if not dev:
@@ -486,6 +488,7 @@ def main(argv=None):
             else "\n[dry-run] sorun var (yukari bak)."
         )
         return 0 if ready else 1
+    browse = True
     while True:
         if ready:
             step(
@@ -495,7 +498,8 @@ def main(argv=None):
             )
             say("  Durdurmak icin Ctrl+C. Adres/CA/Log satirlari asagida.\n")
             while True:
-                code, reloaded = serve_once(venv_python(), args.check, args.port, args.dev)
+                code, reloaded = serve_once(venv_python(), args.check, args.port, args.dev, browse)
+                browse = False
                 if not reloaded:
                     break
                 free_port(args.port)

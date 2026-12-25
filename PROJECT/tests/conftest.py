@@ -46,7 +46,7 @@ _KEEP = {"VAELTHAR_BLOCK_NETWORK"}
 
 
 @pytest.fixture(autouse=True)
-def _clean_provider_environment(monkeypatch):
+def _clean_provider_environment(monkeypatch, tmp_path_factory):
     for name in list(os.environ):
         if name not in _KEEP and (
             name.endswith("_API_KEY") or name.startswith("VAELTHAR_") or name.startswith("FISH_AUDIO_")
@@ -55,3 +55,5 @@ def _clean_provider_environment(monkeypatch):
     # Yeni masa her seferinde başka bir köşede açılır; testler Karanlık Geçit'in metnine bakar.
     # Açılış seçimini sınayan test bu değişkeni siler.
     monkeypatch.setenv("VAELTHAR_OPENING", "karanlik-gecit")
+    # Silme ve temizleme öncesi alınan otomatik yedek kişinin gerçek ~/Vaelthar-Backups klasörüne düşmesin.
+    monkeypatch.setenv("VAELTHAR_BACKUP_DIR", str(tmp_path_factory.getbasetemp() / "yedekler"))

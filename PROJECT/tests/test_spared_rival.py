@@ -123,6 +123,7 @@ def test_varra_returns_healed_after_she_was_knocked_out(tmp_path):
         table.say(CLOSING["yak"])
         table.say(CLOSING["yak"])
         beat(table, "Varra")
+        table.die = 20  # geri dönüş zarı iyi gelsin
 
     table = hallwyn(tmp_path, knock)
     table.say("Deftere bakıyorum.")
@@ -130,3 +131,104 @@ def test_varra_returns_healed_after_she_was_knocked_out(tmp_path):
     assert VARRA in people(table) and table.store.combat_status(table.scene, "onur")[VARRA] > 1
     table.say("Varra'ya saldırıyorum!")
     assert table.view()["rules"]["foe"] == VARRA and table.view()["rules"]["combat"]
+
+
+# --- bağışlanıp yine de kötü dönen --------------------------------------------------------------
+def grudging(path, key="karanlik-gecit", roll=1):
+    """Açılışın rakibini bağışlar; Saltholm'a varırken onun zarı ``roll`` gelir."""
+    table = Table(path, key)
+    table.fight()
+    close_first(path, key, table=table)
+    table.die = roll
+    table.go("Saltholm'a doğru yola çıkıyoruz.")
+    return table
+
+
+@pytest.mark.parametrize("key", load_chapters())
+def test_a_spared_foe_may_come_back_bitter_on_every_road(tmp_path, key):
+    kind, bitter = guest_back("saltholm", key), guest_back("saltholm", key, grudge=True)
+    table = grudging(tmp_path, key)
+    solve(table)
+    heard = table.heard()
+    assert bitter["after"]["spared"] in heard and kind["after"]["spared"] not in heard
+    assert heard[-2:] == [BOOK["foe"]["enters"], bitter["stands"]]
+    turn = build_turn(table.store, table.scene, "onur", "Etrafıma bakıyorum.")
+    here = next(e for e in turn.entities() if e.id == DEFAULT_TARGET)
+    assert here.state == bitter["state"] and here.location == kind["location"]
+    note = chapter_note(key, turn.stage.chapter)
+    assert bitter["goal"] in note and "soğuk ve hesapçıdır" in note and "Dostça" not in note
+    for text in (bitter["after"]["spared"], bitter["stands"], bitter["goal"], bitter["state"], bitter["label"]):
+        assert not any(c.isdigit() for c in text) and not narration_oversteps(text), text
+    assert f"diyor {here.name}" in bitter["after"]["spared"] and f"diyor {here.name}" in bitter["stands"]
+    table.say("Varra, vazgeç, buna gerek yok.")
+    check = table.store.rules.pending_check(table.scene)
+    assert check["disadvantage"] and not check["advantage"]
+
+
+@pytest.mark.parametrize("key", load_chapters())
+def test_the_past_leans_the_die_but_never_decides_alone(tmp_path, key):
+    lean = guest_back("saltholm", key)["lean"]
+    for roll, bitter in ((1, True), (10 - lean, True), (11 - lean, False), (20, False)):
+        (tmp_path / str(roll)).mkdir()
+        table = grudging(tmp_path / str(roll), key, roll)
+        assert ("grudge" in table.store.chapters.state(table.scene)) is bitter, roll
+
+
+def test_varra_keeps_her_word_more_often_when_she_was_talked_down():
+    guest = guest_back("hallwyn", "karanlik-gecit")
+    assert guest["lean"].keys() == guest["after"].keys() and guest["lean"]["yielded"] > guest["lean"]["spared"]
+    assert not any(narration_oversteps(guest["bad"][part]) for part in ("after", "stands", "goal", "state"))
+
+
+def test_varra_may_come_back_bitter_in_hallwyn(tmp_path):
+    bitter = guest_back("hallwyn", "karanlik-gecit", grudge=True)
+
+    def end(table):
+        settle_rival(table, CLOSING["yak"])
+        table.die = 1
+
+    table = hallwyn(tmp_path, end)
+    table.say("Deftere bakıyorum.")
+    assert table.heard()[-1] == bitter["after"]["yielded"]
+    card = build_turn(table.store, table.scene, "onur", "Varra, neden geldin?").npc_context["profiles"][VARRA]
+    assert card["goal"] == bitter["goal"]
+    table.say("Mezarlara bakıyorum.")
+    table.check(20)
+    assert table.heard()[-1] == bitter["stands"]
+    assert bitter["after"]["yielded"] in facts(table.store, table.scene, "onur")
+
+
+@pytest.mark.parametrize(("die", "mood"), [(20, "settled"), (1, "hard")])
+def test_the_bitter_one_can_be_appeased_once(tmp_path, die, mood):
+    table = grudging(tmp_path)
+    table.say("Kara tahtaya bakıyorum.")
+    table.say("Haydut, canını bağışladık, hatırla.")
+    assert table.store.rules.pending_check(table.scene)["topic"] == "back:" + DEFAULT_TARGET
+    table.check(die)
+    assert table.store.chapters.state(table.scene)["grudge"] == mood
+    table.say("Haydut, canını bağışladık, hatırla.")
+    assert not (table.store.rules.pending_check(table.scene) or {}).get("topic")
+    table.say("Terazinin kefesini inceliyorum.")
+    table.check(20)
+    stands = guest_back("saltholm", "karanlik-gecit", grudge=True)["stands"]
+    assert (table.heard()[-1] == stands) is (mood == "hard")
+    table.say("Varra, vazgeç, buna gerek yok.")
+    check = table.store.rules.pending_check(table.scene)
+    assert check["topic"] == "foe:" + VARRA and check["disadvantage"] is (mood == "hard") and not check["advantage"]
+
+
+def test_beating_the_bitter_one_ends_the_disadvantage(tmp_path):
+    table = grudging(tmp_path)
+    solve(table)
+    table.say("Hayduda saldırıyorum!")
+    beat(table, "Haydut", "Hayduda saldırıyorum!")
+    table.say("Varra, vazgeç, buna gerek yok.")
+    check = table.store.rules.pending_check(table.scene)
+    assert not check["disadvantage"] and not check["advantage"]
+
+
+def test_the_table_never_sees_the_hidden_roll(tmp_path):
+    table = grudging(tmp_path)
+    table.say("Kara tahtaya bakıyorum.")
+    view = str(table.view())
+    assert "grudge" not in view and "lean" not in view and "hesapçı" not in view

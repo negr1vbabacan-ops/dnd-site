@@ -7,7 +7,14 @@ from tempfile import TemporaryDirectory
 from cryptography import x509
 from cryptography.hazmat.primitives.serialization import Encoding
 
-from tools.rehearsal_launcher import detect_remote_ip, ensure_tls, read_session, session_log, watched_scene
+from tools.rehearsal_launcher import (
+    detect_remote_ip,
+    ensure_tls,
+    open_when_ready,
+    read_session,
+    session_log,
+    watched_scene,
+)
 
 
 class RehearsalTests(unittest.TestCase):
@@ -93,6 +100,18 @@ with tempfile.TemporaryDirectory() as tmp:
         self.assertIn(b"public.cer", output)
         self.assertNotIn(b"fake-key", output)
         self.assertNotIn(b"Onur:", output)
+
+
+class BrowserTests(unittest.TestCase):
+    def test_the_game_opens_at_todays_address_once_the_server_listens(self):
+        with unittest.mock.patch("webbrowser.open") as opened:
+            open_when_ready(unittest.mock.Mock(started=True), "https://10.0.0.7:8765/")
+        opened.assert_called_once_with("https://10.0.0.7:8765/")
+
+    def test_a_server_that_never_starts_opens_nothing(self):
+        with unittest.mock.patch("webbrowser.open") as opened:
+            open_when_ready(unittest.mock.Mock(started=False, should_exit=True), "https://10.0.0.7:8765/")
+        opened.assert_not_called()
 
 
 class CheckTests(unittest.TestCase):
