@@ -44,6 +44,12 @@
   const ANSWERS = ["origin", "joy", "unfinished", "together", "hands_off"];
   const TRAITS = ["look", "personality", "ideal", "flaw", ...ANSWERS];
   const ANSWERS_MIN = 3;
+
+  /* "Kardeşim Lenos. Onu benden iyi bilen yok." → "Kardeşim Lenos": bond adımında kendiliğinden çıkar. */
+  function belovedOf(answer) {
+    const who = String(answer || "").trim().split(/[.,;:!?\n(–—]/)[0].trim();
+    return who.length <= 40 && who.split(/\s+/).length <= 4 && /^\p{L}/u.test(who) ? who : "";
+  }
   const NAMES = ["Ysra", "Kaelen", "Mirela", "Doran", "Thessaly", "Varo", "Iselde", "Bram", "Corvin", "Ashka",
     "Lirien", "Odric", "Seren", "Tamsin", "Halvar", "Neve", "Rusk", "Elowen", "Garrick", "Vesna"];
   const SURNAMES = ["Tuzbilen", "Külgöz", "Sisdeler", "Çanoğlu", "Demirdil", "Karasu", "Ölmezer", "Bedelsiz",
@@ -467,9 +473,12 @@
         sheetForm.elements.species_custom.value = "";
         sheetForm.elements.species_note.value = "";
         applyValues(pregen.values);
-        const s = storyForm.elements;
+        // Hazır karakter yalnız kâğıdı doldurur; hikâyesi kutularda silik örnek olarak durur, oyuncunun sözü yerine geçmez.
         for (const [key, value] of Object.entries(pregen.story || {})) {
-          if (s[key] && !s[key].value.trim()) s[key].value = value;
+          const box = storyForm.elements[key];
+          if (!box) continue;
+          box.placeholder = "ör. " + value;
+          if (box.value.trim() === value) box.value = "";
         }
       } finally {
         restoring = false;
@@ -504,11 +513,19 @@
     }
 
     function drawBond() {
-      const modes = [["none", "Bond yok", "Yalnız başlıyorsun. Bond'lar oyun içinde de kurulur."],
-        ["target", "Masadaki biri ya da güvenli NPC", "Bir yol arkadaşın ya da başlangıca uygun kamusal bir NPC ile bond ve quest."],
+      const loved = belovedOf(storyForm.elements.joy.value);
+      const name = storyForm.elements.bond_name;
+      const near = Boolean(loved) && bondMode === "custom" && name.value.trim() === loved;
+      const modes = [...(loved ? [["loved", loved, "Hikâyende adını verdiğin kişi. Bond'unu onunla kur."]] : []),
+        ["none", "Bond yok", "Yalnız başlıyorsun. Bond'lar oyun içinde de kurulur."],
+        solo() ? ["target", "Güvenli başlangıç NPC'si", "Başlangıca uygun kamusal bir NPC ile bond ve quest."]
+          : ["target", "Masadaki biri ya da güvenli NPC", "Bir yol arkadaşın ya da başlangıca uygun kamusal bir NPC ile bond ve quest."],
         ["custom", "Kendi yazdığım biri", "Listede olmayan biri: aileden biri, eski bir usta, bir düşman."]];
-      byId("bond-mode").replaceChildren(...modes.map(([id, title, desc]) => card({title, desc}, bondMode === id, () => {
-        bondMode = id;
+      const chosen = id => near ? id === "loved" : bondMode === id;
+      byId("bond-mode").replaceChildren(...modes.map(([id, title, desc]) => card({title, desc}, chosen(id), () => {
+        if (id === "loved") name.value = loved;
+        else if (id === "custom" && near) name.value = "";
+        bondMode = id === "loved" ? "custom" : id;
         clearError(byId("bond-mode").closest(".field"));
         drawBond();
         saveDraft();
@@ -951,7 +968,11 @@
           fire(sheetForm.elements.species_skill);
           sheetForm.elements.str.dispatchEvent(new Event("input", {bubbles: true}));
         }
-        for (const [name, value] of Object.entries(draft.values)) if (storyForm.elements[name]) setValue(storyForm, name, value);
+        // Eski taslakta hazır karakterin sözü oyuncununki gibi duruyor olabilir; kutu boş gelir.
+        const borrowed = new Set((DATA.PREGENS || []).flatMap(pregen => Object.values(pregen.story || {})));
+        for (const [name, value] of Object.entries(draft.values)) {
+          if (storyForm.elements[name]) setValue(storyForm, name, borrowed.has(value) ? "" : value);
+        }
         peopleMode = draft.peopleMode || peopleMode;
         scoresTouched = Boolean(draft.scoresTouched);
         bondMode = draft.bondMode || "";
@@ -1063,5 +1084,5 @@
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
     else start();
   }
-  if (typeof module !== "undefined") module.exports = {createCreator, miAbilityTag};
+  if (typeof module !== "undefined") module.exports = {createCreator, miAbilityTag, belovedOf};
 })();

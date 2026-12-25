@@ -301,12 +301,16 @@
       drawOptions(zero);
 
       const code = state.local_room?.room_code;
-      byId("lobby-code-row").hidden = !code;
+      // Tek kişilik masada arkadaş yeri ve oda kodu görünmez; kod ayarlardaki "kodlar" bölümünde durur.
+      const solo = Boolean(state.solo);
+      byId("lobby-title").textContent = solo ? "Yola hazırlan" : "Masa toplanıyor";
+      byId("lobby-code-row").hidden = !code || solo;
       byId("lobby-code").value = code || "";
 
       const list = byId("lobby-seats");
-      if (list.dataset) list.dataset.count = String(lobby.seats.length);
-      list.replaceChildren(...lobby.seats.map(seat => {
+      const shown = solo ? lobby.seats.filter(seat => seat.taken) : lobby.seats;
+      if (list.dataset) list.dataset.count = String(shown.length);
+      list.replaceChildren(...shown.map(seat => {
         const item = doc.createElement("li");
         const kind = seatStatus(seat);
         item.className = "lobby-seat " + kind + (seat.you ? " you" : "");
@@ -338,7 +342,8 @@
         item.replaceChildren(portrait, who, name, state);
         return item;
       }));
-      byId("lobby-count").textContent = lobby.free
+      byId("lobby-count").textContent = solo ? "Tek kişilik oyun. Karakterin hazır olunca masayı aç."
+        : lobby.free
         ? lobby.free + " koltuk boş. En çok " + lobby.max + " oyuncu."
         : "Masa dolu (" + lobby.max + "/" + lobby.max + ").";
 

@@ -30,6 +30,12 @@ test("her yerin karışımı ölçülü", () => {
   for (const mix of Object.values(PLACES)) for (const weight of Object.values(mix)) assert.ok(weight > 0 && weight <= 1);
 });
 
+test("mumlar bronz mumlukların üstünde, resmin içinde yanar", () => {
+  const { CANDLES, FULL } = window.roomCandleMath;
+  assert.equal(CANDLES.length, 3);
+  for (const [x, foot, size] of CANDLES) assert.ok(x > 10 && x < 280 && foot - FULL * size - 50 > 0);
+});
+
 test("mum ağır ağır erir, dibe varmaz; alev taşmaz", () => {
   const { height, breath, FULL, STUB, BURN_MS } = window.roomCandleMath;
   assert.equal(height(0), FULL);

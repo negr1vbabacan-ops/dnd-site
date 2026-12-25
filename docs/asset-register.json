@@ -181,6 +181,23 @@
       "durum": "sorunlu"
     },
     {
+      "id": "gorsel-samdan",
+      "kategori": "image",
+      "ad": "Lobideki üç kollu şamdan",
+      "kayit_tarihi": "2026-12-25",
+      "kaynak_url": "tools/render_candelabrum.py",
+      "yaratici": "Vaelthar projesi (kendi 3B modelleri, betikle üretildi)",
+      "lisans": "Vaelthar projesi",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "hayir",
+      "dosyalar": [
+        "PROJECT/art/candelabrum.webp"
+      ],
+      "kullanim": "Lobi ve karakter ekranının köşesindeki şamdan; mum ve alev kodla çizilir",
+      "not": "Kendi modelimiz; kullanıcının gönderdiği fotoğraf yalnız biçim fikri verdi, içinden parça alınmadı.",
+      "durum": "tamam"
+    },
+    {
       "id": "gorsel-esya",
       "kategori": "image",
       "ad": "Envanter eşya resimleri (item-*)",

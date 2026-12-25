@@ -223,6 +223,9 @@ PORTRAIT_FILES = tuple(name for name in map(art_file, PORTRAITS) if name not in 
 ITEM_ART_FILES = tuple(sorted(path.name for path in (ROOT / "art").glob("item-*.jpg")))
 FOE_ART_FILES = tuple(sorted(path.name for path in (ROOT / "art").glob("foe-*.jpg")))
 
+#: Saydam zeminli olduğu için yalnız WebP (tools/render_candelabrum.py).
+LOBBY_ART_FILES = ("candelabrum.webp",)
+
 
 def foe_art(scene, foe) -> dict | None:
     """Rakibin sahnesi ve yüzü; resmi olmayan rakip yalnız adıyla görünür."""
@@ -1097,7 +1100,15 @@ def create_app(
 
     @app.get("/art/{name}")
     def artwork(name: str, request: Request):
-        served = ART_FILES + SCENE_ART_FILES + NPC_ART_FILES + PORTRAIT_FILES + ITEM_ART_FILES + FOE_ART_FILES
+        served = (
+            ART_FILES
+            + SCENE_ART_FILES
+            + NPC_ART_FILES
+            + PORTRAIT_FILES
+            + ITEM_ART_FILES
+            + FOE_ART_FILES
+            + LOBBY_ART_FILES
+        )
         if name not in served or not (ROOT / "art" / name).is_file():
             raise HTTPException(404, "Görsel bulunamadı.")
         return web_assets.art_response(request, ROOT / "art" / name)

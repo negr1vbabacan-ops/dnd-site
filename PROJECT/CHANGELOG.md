@@ -1,9 +1,13 @@
 # Değişiklik kaydı
 
-## 2026-12-25 · Karakter ekranı: halka uygun yüz, tek kişilik hikâye
+## 2026-12-25 · Karakter ekranı ve lobi
 
 - **Yüzler (`portraits.FACE_SPECIES`):** ork, elf ve tiefling resimlerini yalnız kendi halkı seçebilir; onlar da insan yüzü seçemez. Uymayan resim ekranda görünmez, sunucu da kabul etmez. Resmi olmayan halklar (dragonborn, gnome, goliath, halfling) ile nadir ve uydurma halklar insan yüzlerini kullanır. Kayıtlı karakterlerin yüzü değişmez.
 - **Tek kişilik oyun:** "Neden tek başına değil de yanındakiyle yola çıktın?" sorusu çıkmaz ve cevabı DM'e gitmez (`solo`). Masaya ikinci oyuncu oturursa soru geri gelir.
+- **Boş kutular:** hazır karakter yalnız kâğıdı doldurur; görünüş, kişilik, ideal, kusur ve hook boş gelir, örneği silik yazıyla görünür. Eski taslaktaki hazır karakter sözleri de temizlenir. Secret, bond ve quest kutularına örnek eklendi.
+- **Hikâyedeki kişi:** "Kimi görünce yüzün güler?" sorusunda yazılan kişi (ör. "Kardeşim Lenos") bond adımında ilk seçenek olarak çıkar.
+- **Tek kişilik lobi:** boş arkadaş koltuğu ve oda kodu görünmez; kod ayarlardaki "Oda kodları" bölümünde durur.
+- **Şamdan:** lobideki tek mumun yerine üç kollu bronz şamdan (`tools/render_candelabrum.py`); mumlar ağır ağır erir, alevler bronzda oynar.
 
 ## 2026-12-25 · Bağışlanan rakip kötü de dönebilir
 

@@ -264,3 +264,21 @@ test("sihirbaz arayüzünde halk için 'species' kelimesi kalmaz, Magic Initiate
   const room = fs.readFileSync(path.join(__dirname, "../room.js"), "utf8");
   assert.doesNotMatch(room, /"Spellcasting ability"/);
 });
+
+test("tek kişilik lobide arkadaş koltuğu ve oda kodu görünmez", () => {
+  const doc = fakeDocument();
+  const lobby = createLobby(async () => {}, null, doc);
+  const local_room = {id:"room-1", seat:"onur", room_code:"ABC-DEF"};
+  lobby.render(lobbyState({player:"onur", local_room, solo:true}));
+  const taken = lobbyState({player:"onur"}).lobby.seats.filter(seat => seat.taken).length;
+  assert.equal(doc.nodes.get("lobby-seats").children.length, taken);
+  assert.equal(doc.nodes.get("lobby-code-row").hidden, true);
+  assert.equal(doc.nodes.get("lobby-title").textContent, "Yola hazırlan");
+});
+
+test("hikâyede adı geçen kişi bond adımına taşınır", () => {
+  const {belovedOf} = require("../room-creator.js");
+  assert.equal(belovedOf("Kardeşim Lenos. Onu benden iyi bilen birisi olamaz"), "Kardeşim Lenos");
+  assert.equal(belovedOf("Kız kardeşim Mira, benden iyi kürek çeker"), "Kız kardeşim Mira");
+  for (const text of ["", null, "Kimseyi görünce yüzüm gülmez artık benim"]) assert.equal(belovedOf(text), "");
+});
