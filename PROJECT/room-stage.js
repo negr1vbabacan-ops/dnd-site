@@ -120,7 +120,7 @@
       cure_wounds: { text: rules.slots + " spell slot" },
       breath_weapon: { text: (sheet?.breath || 0) + " kullanım" },
       ...Object.fromEntries((rules.powers || []).filter(power => power.left !== null)
-        .map(power => [power.id, { text: power.left + " kullanım" }])),
+        .map(power => [power.id, { text: power.left + (power.id === "lay_on_hands" ? " can" : " kullanım") }])),
     };
   }
 
@@ -138,6 +138,12 @@
     scorching_ray: "M3 6l18 3M3 12h18M3 18l18-3",
     shatter: "M12 3l3 6 6 1-4 4 1 7-6-4-6 4 1-7-4-4 6-1zM12 8v5l3 3",
     cure_wounds_2: "M12 20C5 15 3 11 5 7.5c1.6-2.6 5-2.300 7 .5 2-2.8 5.4-3.1 7-.5 2 3.5 0 7.5-7 12.5M12 9.5v5M9.5 12h5",
+    eldritch_blast: "M2 12h13M15 12l-4-3M15 12l-4 3M18 7l3-2M18 17l3 2M19 12h3M2 9h5M2 15h5",
+    divine_smite: "M12 2v13M8 11h8M12 15v5M10 20h4M4 4l3 3M20 4l-3 3M3 10h3M21 10h-3",
+    action_surge: "M4 5l7 7-7 7M12 5l7 7-7 7",
+    second_wind: "M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7",
+    lay_on_hands: "M7 13V7a1.500 1.500 0 0 1 3 0V5a1.500 1.500 0 0 1 3 0v2a1.500 1.500 0 0 1 3 1v6a5 5 0 0 1-5 5 5 5 0 0 1-5-4l-1-3M19 3v4M17 5h4",
+    hunters_mark: "M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14M12 2v6M12 16v6M2 12h6M16 12h6",
     disengage: "M20 12H7M11 7l-5 5 5 5M20 5v14",
     retreat: "M21 7H9a5 5 0 0 0 0 10h4M13 3L9 7l4 4",
     stand: "M12 20V5M6 11l6-6 6 6",
@@ -209,7 +215,7 @@
       stand: rules.prone && !down, death_save: down, potion: rules.potions > 0, cure_wounds: rules.slots > 0, end: true,
     };
     const usable = [...action.options].filter(item => !item.disabled && (possible[item.value] ?? !down));
-    const asks = value => value === "move" || (["potion", "cure_wounds", "cure_wounds_2"].includes(value) && seats.length > 0);
+    const asks = value => value === "move" || (["potion", "cure_wounds", "cure_wounds_2", "lay_on_hands"].includes(value) && seats.length > 0);
     const list = byId("turn-actions");
     const details = moveDetails(rules);
     const signature = usable.map(item => item.value + (details[item.value]?.text || "")).join() + "/" + rules.round + "/" + seats.length;

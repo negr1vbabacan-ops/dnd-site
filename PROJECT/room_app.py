@@ -40,7 +40,7 @@ import worlds
 from bargain import true_prices
 from chapter_book import all_books
 from chapters import ABSENT
-from combat_intent import attack_kind, combat_order, fight_target, heard_once, wants_blood
+from combat_intent import STRIKING, attack_kind, combat_order, fight_target, healed, heard_once, power_said, wants_blood
 from dm_queue import DMQueue
 from dm_turn import (
     Decision,
@@ -2463,26 +2463,47 @@ def create_app(
         if not now["combat"]:
             foe = heard_once([fight_target(option, entities) for option in heard], intents)
             lethal = wants_blood(text)
-            return open_fight(scene, scene_id, player, message_id, attack_kind(text), foe, now, request, lethal)
+            opener = power_said(words(text), can_strike(now)) or attack_kind(text)
+            return open_fight(scene, scene_id, player, message_id, opener, foe, now, request, lethal)
         if intents[0] == "correction":
             rules.withdraw_declaration(scene, player)
             return None, False
-        order = heard_once([combat_order(option, entities, now["foe"]) for option in heard], intents)
+        known = {*(own["id"] for own in now["powers"]), *now["spells"]}
+        order = heard_once([combat_order(option, entities, now["foe"], known) for option in heard], intents)
         if order is None or (order in {"dodge", "retreat", "end"} and now["turn"] != player):
             return None, False
-        power = order in class_powers.POWERS
-        waits = now["turn"] != player and order not in DECLARED
-        if power and (waits or order not in {own["id"] for own in now["powers"]}):
-            return None, False
+        power = order in class_powers.POWERS or order == "cure_wounds"
+        if power and now["turn"] != player and order not in DECLARED:
+            return f"Bunu kendi sıranda yapabilirsin. {turn_note(now)}", True
+        # "Öfkelenip saldırıyorum": güç hemen işler, saldırının zarı ardından önüne gelir.
+        follow = power and order not in DECLARED and not now["acted"] and power_free(order)
+        follow = follow and heard_once(
+            [combat_order(option, entities, now["foe"], known & STRIKING) for option in heard], intents
+        )
+        target = None
+        if order in ("cure_wounds", "lay_on_hands"):
+            others = {one["id"]: one["name"] for one in now["party"] if one["id"] in {*now["order"]} - {player}}
+            target, clear = healed(text, others)
+            if not clear:
+                names = ", ".join(others.values())
+                return (
+                    f"Kimi iyileştiriyorsun? Yanındakiler: {names}." if names else "Yanında dövüşen başka kimse yok.",
+                    True,
+                )
         try:
             with turn_lock:
                 if order in DECLARED:
                     rules.declare(scene, player, order, lethal=wants_blood(text))
                     result = None
                 else:
-                    quiet = narrates(scene)
+                    quiet = narrates(scene) and follow not in DECLARED
                     if power:
-                        result = rules.act(scene, player, f"said:{message_id}:{order}", order, quiet=quiet)
+                        result = rules.act(
+                            scene, player, f"said:{message_id}:{order}", order, target=target, quiet=quiet
+                        )
+                        if follow in DECLARED:
+                            rules.declare(scene, player, follow, lethal=wants_blood(text))
+                            result = None
                     elif order == "dodge":
                         rules.act(scene, player, f"said:{message_id}:dodge", "dodge", quiet=quiet)
                     if not power:
@@ -2497,6 +2518,15 @@ def create_app(
             narrate_later(background, scene_id, scene, player, key, result["facts"], now["foe"], result["text"])
             return None, True
         return ("Zarını at." if now["turn"] == player else f"Saldırın sıranı bekliyor. {turn_note(now)}"), True
+
+    def can_strike(rules):
+        """Hakkı kalmış, rakibe yönelen güçler ve saldırı büyüleri."""
+        ready = {own["id"] for own in rules["powers"] if own["left"] != 0}
+        return {*ready, *rules["spells"]} & STRIKING
+
+    def power_free(order):
+        """Eylemi yemeyen güç: aynı sözde bir de saldırı olabilir."""
+        return order != "cure_wounds" and class_powers.POWERS[order]["slot"] != "action"
 
     def turn_note(rules):
         turn = rules["turn"]
@@ -2519,7 +2549,7 @@ def create_app(
             and not (stage.back and stage.back["id"] == foe)
         ):
             return None, False  # haydutla savaş bu sahnede bitti
-        if attack and attack not in now["spells"]:
+        if attack and attack not in {*now["spells"], *can_strike(now)}:
             attack = "attack"
         try:
             with turn_lock:

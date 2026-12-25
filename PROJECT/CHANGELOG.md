@@ -1,5 +1,16 @@
 # Değişiklik kaydı
 
+## 2026-12-26 · Level 1–3 class güçlerinin eksikleri
+
+- **Yeni güçler (`class_powers.py`):** Fighter Second Wind ve Action Surge; Paladin Lay on Hands ve Divine Smite; Ranger Hunter's Mark; Warlock Eldritch Blast ve Agonizing Blast; Rogue Cunning Action (Disengage) ve Fast Hands; Bard'ın College of Lore'dan gelen üç skill'i. Şema değişmedi; süren kayıtlarda da çalışır (Lore skill'leri level 3'e çıkarken yazılır).
+- **Divine Smite** yalnız isabet edince harcanır, ilki ücretsizdir. **Hunter's Mark** Concentration ister: yara alan ranger CON save'i tutturamazsa söner.
+- **Sözle:** gücün yalnız adı da yeter ("Divine Smite!"), Türkçesi de olur ("Kutsal darbe indiriyorum", "Nefesimi topluyorum", "Haydudu işaretliyorum"). "Öfkelenip saldırıyorum" ikisini birden yapar. "Arkadaşıma ellerimi koyuyorum" ve "Kaya'yı iyileştiriyorum" doğru kişiye gider; Cure Wounds da artık sözle kullanılır.
+- **Sıra dışında söylenen güç** artık DM'e gitmez, "kendi sıranda yapabilirsin" yazar. Önceden DM olmamış bir gücü olmuş gibi anlatabilirdi.
+- **Düzeltilen eski hatalar:** "Rage kullanmıyorum" Rage'i açıyordu; "Alev oku atıyorum" büyü yerine silahla vuruyordu; başkasına söylenen büyü rakibe gidiyordu; zar ekranı kapatılıp saldırı yeniden söylenince ekran açılmıyordu. Zar ekranında artık gücün adı yazar.
+- **Denge (`tools/combat_difficulty.py --powers`, 300 dövüş):** iki kişi, level 3, bütün güçler harcanarak: Varra 3,0 tur, Cassim 3,3 tur, düşen yok. Güçsüz sıradan grupta 3,9 ve 4,5 tur, düşen %5 ve %22. Rakip canları değiştirilmedi.
+- Yok: Bardic Inspiration (arkadaşa), Wild Shape, Metamagic, Cleric Channel Divinity, Deflect Attacks, Weapon Mastery, Expertise, Fighting Style.
+- Doğrulanmadı: gerçek DM modeli, gerçek mikrofon, gerçek oyuncu.
+
 ## 2026-12-26 · Beşinci bölüm: Aurelion Defter Kapısı
 
 - **Yeni yer (`JOURNEY.json` `aurelion`):** Hallwyn'in iki kararı da Aurelion'a götürür; altı günlük yol, uzun dinlenme. Günü gelmemiş kâğıtlar şafakta mühürlenecek. Üç ipucu, iki kişi (Nerian Dobb, Hestera Lorn), iki karar: mührü kırmak ya da bütün borçlara kefil olmak.
