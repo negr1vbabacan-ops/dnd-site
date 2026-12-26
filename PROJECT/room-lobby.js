@@ -54,6 +54,13 @@
     return items;
   }
 
+  /* Giriş ekranındaki tek satır: masada kimler var. Tek kişilikte yazı yoktur, mum yeter. */
+  function gateLine(seats, solo) {
+    if (solo) return "";
+    const names = seats.filter(seat => seat.taken).map(seat => (seat.name || seat.label) + (seat.you ? " (sen)" : ""));
+    return "Masada " + names.length + " kişi: " + names.join(", ");
+  }
+
   function createLobby(request, onChange, doc = document, {onLeft} = {}) {
     const byId = id => doc.getElementById(id);
     let current = null;
@@ -66,6 +73,26 @@
         window.dispatchEvent(new CustomEvent("creator-open", {detail: {step}}));
       }
     };
+
+    /* Giriş ekranı: önce masa ve mumlar, sonra hikâye ve karakter. Geçildiği bu sekmede hatırlanır,
+       sayfa yenilenince oyuncu hikâye ekranında kalır (LB44). */
+    let entered = null;
+    let room = "";
+    const gateKey = () => "vaelthar:gate:" + room;
+    function drawGate(open) {
+      const gate = open && !entered;
+      byId("lobby-panel").classList?.toggle("at-gate", gate);
+      doc.body?.classList?.toggle("at-gate", gate);
+    }
+    function enter(value) {
+      entered = value;
+      try { sessionStorage.setItem(gateKey(), value ? "1" : ""); } catch { /* Private mode. */ }
+      drawGate(true);
+      byId("table").scrollTop = 0;
+      byId(value ? "open-creator" : "lobby-gate-go").focus?.({preventScroll: true});
+    }
+    byId("lobby-gate-go").addEventListener("click", () => enter(true));
+    byId("lobby-gate-back").addEventListener("click", () => enter(false));
 
     async function send(path, body, okText) {
       // One request per action at a time; other lobby buttons stay usable.
@@ -271,7 +298,16 @@
       // During play the clock lives in the Karakter panel: it may tick at session end.
       drawClock(byId("play-clock"), state?.player !== "dm" ? lobby?.mine?.character?.clock : null);
       drawDowntime(lobby, state?.player);
+      const roomId = state?.local_room?.id || "fixed";
+      if (room !== roomId) {
+        room = roomId;
+        entered = false;
+        try { entered = sessionStorage.getItem(gateKey()) === "1"; } catch { /* Private mode. */ }
+      }
+      drawGate(open);
       if (!open) return false;
+      // Masadaki her kişi için bir mum yanar (room-candle.js).
+      if (doc.body?.dataset) doc.body.dataset.lit = String(lobby.seats.filter(seat => seat.taken).length);
 
       const you = lobby.seats.find(seat => seat.you);
       const creator = state.scenes?.find(scene => scene.id === "alley")?.rules?.creator;
@@ -304,6 +340,8 @@
       // Tek kişilik masada arkadaş yeri ve oda kodu görünmez; kod ayarlardaki "kodlar" bölümünde durur.
       const solo = Boolean(state.solo);
       byId("lobby-title").textContent = solo ? "Yola hazırlan" : "Masa toplanıyor";
+      const who = gateLine(lobby.seats, solo);
+      if (byId("lobby-gate-who").textContent !== who) byId("lobby-gate-who").textContent = who;
       byId("lobby-code-row").hidden = !code || solo;
       byId("lobby-code").value = code || "";
 
@@ -385,5 +423,5 @@
   }
 
   if (typeof window !== "undefined") window.createLobby = createLobby;
-  if (typeof module !== "undefined") module.exports = {createLobby, seatStatus, homework, todo, leaveWarning};
+  if (typeof module !== "undefined") module.exports = {createLobby, gateLine, seatStatus, homework, todo, leaveWarning};
 })();

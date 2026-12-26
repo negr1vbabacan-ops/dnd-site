@@ -209,6 +209,7 @@ SCENE_ART_FILES = (
     "world-map.jpg",
     *(f"world-map-{land}.jpg" for land in ("veradan", "skarvheim", "caerwen", "asterion", "mirzahar", "drael")),
     "scene-alley.jpg",
+    "scene-giris.jpg",
     "scene-secret.jpg",
     "scene-korvath.jpg",
     "scene-saltholm.jpg",
@@ -235,7 +236,7 @@ ITEM_ART_FILES = tuple(sorted(path.name for path in (ROOT / "art").glob("item-*.
 FOE_ART_FILES = tuple(sorted(path.name for path in (ROOT / "art").glob("foe-*.jpg")))
 
 #: Saydam zeminli olduğu için yalnız WebP (tools/render_candelabrum.py).
-LOBBY_ART_FILES = ("candelabrum.webp",)
+LOBBY_ART_FILES = ("candelabrum.webp",)  # giriş ekranının odası SCENE_ART_FILES içinde
 
 
 def foe_art(scene, foe) -> dict | None:
