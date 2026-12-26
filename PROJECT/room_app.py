@@ -30,6 +30,7 @@ import combat_prose
 import downtime as downtime_rules
 import elsewhere
 import interludes
+import joint_turn
 import journey_map
 import player_data
 import recap
@@ -52,7 +53,7 @@ from combat_intent import (
     power_said,
     wants_blood,
 )
-from dm_queue import DMQueue
+from dm_queue import DMQueue, Line
 from dm_turn import (
     Decision,
     build_turn,
@@ -2033,7 +2034,12 @@ def create_app(
         text = command.text.strip()
         if not text:
             raise HTTPException(422, "Masa mesajı boş olamaz.")
-        floor = None
+        if joint_turn.stops_dm(text) and scene_id in SCENES:
+            dm_queue.heard(player)
+            visible_scene(scene_id, player)
+            hush(scene_id, player)
+            return {"kind": "stopped", "message": "DM sustu."}
+        floor, covered = None, False
         try:
             scene = scoped_scene(scene_id)
             try:
@@ -2103,12 +2109,9 @@ def create_app(
                     revoke_attack=decide is not None and player != "dm" and not OOC.search(text),
                 )
                 answered = (
-                    decide is None
-                    or player == "dm"
-                    or bool(OOC.search(text))
-                    or store.has_table_reply(scene, f"internal-turn:{entry['id']}")
+                    decide is None or player == "dm" or bool(OOC.search(text)) or store.answered(scene, entry["id"])
                 )
-            roll_note = None
+            roll_note, ruling = None, False
             if player != "dm" and scene_id == "alley":
                 recap.touch(store, scene)
                 # Kural katmanı: oyuncu zarı açıkça istediyse kontrol DM'i beklemeden açılır,
@@ -2119,6 +2122,7 @@ def create_app(
                         store.deeds.turn(scene, player, entry["id"], text)
                     goods = store.goods.turn(scene, player, entry["id"], text)
                 roll_note = player_roll(scene, player, entry["id"], text, command) or goods.note
+                ruling = bool(roll_note or goods.check)
                 wanted = detect_roll(text)
                 if goods.check and not (wanted and wanted.explicit):
                     roll_note = (
@@ -2141,9 +2145,11 @@ def create_app(
                     speaking_near(scene, player),
                     entry["id"],
                     on_wait=lambda: notify_ws({"type": "dm_queue", "scene_id": scene_id, "player": player}),
+                    on_hold=lambda: notify_ws({"type": "dm_listens", "scene_id": scene_id, "player": player}),
+                    **said_together(scene, player, entry, command, ruling or bool(roll_note)),
                 )
                 # Aynı söz yeniden gönderildiyse cevabı biz beklerken yazılmış olabilir.
-                answered = store.has_table_reply(scene, f"internal-turn:{entry['id']}")
+                answered = store.answered(scene, entry["id"])
             if not answered:
                 if player != "dm" and scene_id == "alley" and not command.local:
                     with turn_lock:  # DM'in araya giren zarı, modelden önce atılır ve saklanır
@@ -2159,6 +2165,7 @@ def create_app(
                         current_message_id=entry["id"],
                         v4_public_context=v4_public_context(store, scene),
                         table_safety=lobby.safety(),
+                        together=floor.joined,
                     )
                     intent = turn.intent
                     alternates = (resolve(option, turn.entities()) for option in command.alternatives)
@@ -2306,6 +2313,8 @@ def create_app(
                     ]
                     if previous and previous[-1] == decision.narration:
                         note = "DM önceki cümlesini aynen tekrarladı; model yanıtı gelmedi."
+                # Hazır ya da yerel cevap öbür sözleri görmeden yazılır; onlar kendi turunu alır.
+                covered = decision.covers and not campaign.reserved(turn)
                 with turn_lock:
                     # record_dm_decision re-checks internal-turn:<id> itself, so a
                     # duplicate retry cannot double-apply an approval.
@@ -2317,6 +2326,7 @@ def create_app(
                         decision.target_id if permitted else None,
                         move,
                         adjudicate=lambda db, line: campaign.adjudicate(db, turn, line),
+                        joined=[line.id for line in floor.joined] if covered else (),
                     )
                 if result:
                     schedule_prewarm(scene_id, result)
@@ -2382,8 +2392,46 @@ def create_app(
         except ValueError:
             raise HTTPException(409, "Bu istek başka bir mesaj için kullanıldı.") from None
         finally:
-            if floor is not None:
-                dm_queue.give_back(floor)
+            if floor is None:
+                dm_queue.heard(player)
+            else:
+                dm_queue.give_back(floor, answered=covered)
+
+    def said_together(scene, player, entry, command, ruling) -> dict:
+        """Söz toplamaya katılacaksa ``DMQueue.take`` için kaydı. Savaşta ve hazır hamlede herkes sırasını oynar."""
+        if player == "dm" or scene.scene_id != "alley" or command.local or store.rules.fight_running(scene, player):
+            return {}
+        near = store.vision.company(scene, player)
+        intent = resolve(entry["text"], scene_entities(scene, False))
+        ruling = ruling or bool(store.rules.pending_check(scene, player))
+        alone = ruling or joint_turn.needs_own_turn(entry["text"], intent)
+        return {
+            "line": Line(entry["id"], player, entry["text"], alone),
+            "live": set(near) & set(ws_clients.values()),
+        }
+
+    def hush(scene_id, player):
+        """ "DM dur": yanındakilerin de duyduğu anlatım kesilir; model çağrılmaz."""
+        messages = store.table_messages(scoped_scene(scene_id), player)
+        beside = {player, *store.vision.company(scoped_scene(scene_id), player)}
+        latest = messages[-1]["id"] if messages else 0
+
+        def cut():
+            cancel_prewarm(scene_id)
+            raise_floor(scene_id, player, latest, beside)
+
+        if ws_loop is None or ws_loop.is_closed():
+            cut()
+        else:
+            ws_loop.call_soon_threadsafe(cut)
+
+    def raise_floor(scene_id, player, after, beside):
+        floor = {"token": secrets.token_urlsafe(9), "after": after, "seat": player, "label": PLAYERS[player]}
+        for seat in beside:
+            voice_floor[scene_id, seat] = floor
+            if signal := voice_waiters.pop((scene_id, seat), None):
+                signal.set()
+        notify_ws({"type": "voice_floor", "scene_id": scene_id, "floor": floor, "seats": beside})
 
     def speaking_near(scene, player):
         """Bu oyuncunun sözünü duyanlar: DM'in cevabı da onların yanında yazılır."""
@@ -3213,17 +3261,7 @@ def create_app(
         # there. The holder is recorded so the HUD can name them; players in another
         # part of the castle neither hear nor lose their own narration.
         beside = {player, *store.vision.company(scoped_scene(scene_id), player)}
-        floor = {
-            "token": secrets.token_urlsafe(9),
-            "after": after,
-            "seat": player,
-            "label": PLAYERS[player],
-        }
-        for seat in beside:
-            voice_floor[scene_id, seat] = floor
-            if signal := voice_waiters.pop((scene_id, seat), None):
-                signal.set()
-        notify_ws({"type": "voice_floor", "scene_id": scene_id, "floor": floor, "seats": beside})
+        raise_floor(scene_id, player, after, beside)
         return {"ok": True}
 
     async def close_quietly(client: WebSocket, code: int):
@@ -3290,10 +3328,13 @@ def create_app(
                     continue
                 if isinstance(data, dict) and data.get("type") == "narration":
                     ws_narration_demand[websocket] = bool(data.get("enabled"))
+                elif isinstance(data, dict) and data.get("type") == "speaking":
+                    dm_queue.speaking(player, data.get("on") is True)
         except (WebSocketDisconnect, RuntimeError):
             pass
         finally:
             forget_socket(websocket)
+            dm_queue.heard(player)  # bağlantısı kopanın sözü beklenmez
             # A closed socket is not a sign-out: the seat keeps its "present" flag
             # (that is what makes a reconnect land in the same chair), but every
             # HUD hears that the live connection count changed.

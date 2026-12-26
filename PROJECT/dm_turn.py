@@ -134,6 +134,8 @@ class TurnContext:
     deeds: dict | None = None
     #: DM'in bu hamlede araya girip attığı zar (interludes.Interludes); sonucu sunucu belirledi.
     interlude: dict | None = None
+    #: Bu oyuncuyla aynı anda konuşanlar: (koltuk, karakter adı, söz). Tek cevap hepsini karşılar.
+    together: tuple[tuple[str, str, str], ...] = ()
     #: Daha önce araya giren zarların bu oyuncunun yanında yaşanan sonuçları.
     interludes: tuple[dict, ...] = ()
 
@@ -255,12 +257,17 @@ def build_turn(
     current_message_id=None,
     v4_public_context=None,
     table_safety=None,
+    together=(),
 ) -> TurnContext:
+    """``together``: aynı cevapta karşılanacak öbür oyuncu sözleri (dm_queue.Line)."""
     state = store.view(scene, player)
     history = store.table_messages(scene, player)
     if current_message_id is not None:
         # Sırada bekleyen sonraki sözler henüz söylenmemiş sayılır; onların kendi turu gelecek.
         history = [entry for entry in history if entry["author"] == "dm" or entry["id"] <= current_message_id]
+    if together:  # henüz cevaplanmadılar: geçmişte değil, kendi kayıtlarında dururlar
+        joined = {line.id for line in together}
+        history = [entry for entry in history if entry["id"] not in joined]
     health = store.combat_status(scene, player)
     adventure, _ = store.adventure.snapshot(scene)
     store.scene_audience(scene, player)  # erişim denetimi
@@ -426,6 +433,8 @@ def build_turn(
     if calm:
         # Araya giren zarın kestiği dokunuş kaybolmaz, bir sonraki söze kalır.
         touch_count, broken = len(own_entries) + 1, store.interludes.broken(scene, player)
+        # Başkasının turunda cevaplanan söze de geçmiş dokunmadı.
+        broken |= store.answered_together(scene)
         while not due(touch_count) and touch_count > 1 and own_entries[touch_count - 2]["id"] in broken:
             touch_count -= 1
     character_memory = (
@@ -467,7 +476,11 @@ def build_turn(
         heard=tuple(text for author, text in dialogue if author == "dm")[-40:],
         own_words=own_words,
         old_line=old_line,
-        names_said=names_said(dialogue),
+        names_said=names_said((*dialogue, *((line.seat, line.text) for line in together))),
+        together=tuple(
+            (line.seat, (store.rules.projection(scene, line.seat).get("sheet") or {}).get("name") or "", line.text)
+            for line in together
+        ),
         told_to=told_to(dialogue, addressed[0].id if addressed else None, entities, query),
         happened=tuple(facts(store, scene, player)[1:]) if adventure is not None else (),
         fallen_npcs=fallen,
@@ -520,6 +533,8 @@ class Decision:
     npc_shift: str | None = None
     #: Model araya giren zarı anlattıysa sorusu ("" : soru yazmadı). None: cevap modelden gelmedi.
     interlude: str | None = None
+    #: Cevap ``TurnContext.together`` sözlerini görerek yazıldı; değilse o sözler kendi turunu alır.
+    covers: bool = False
     # True when the line did not come from the DM model but from a canned local
     # fallback. The table has to say that instead of presenting it as a reply.
     fallback: bool = False

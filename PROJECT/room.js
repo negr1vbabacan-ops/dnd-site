@@ -1597,6 +1597,16 @@ function syncNarrationDemand() {
   }
 }
 
+/* Sunucu, masada biri konuşurken DM'e söz vermez: konuşma başlayınca, uzadıkça ve bitince haber verilir. */
+let speakingSent = 0;
+window.setInterval?.(() => {
+  const on = Boolean(window.roomMic?.speaking);
+  if (!wsReady || ws?.readyState !== 1) { speakingSent = 0; return; }
+  if (on ? Date.now() - speakingSent < 2000 : !speakingSent) return;
+  speakingSent = on ? Date.now() : 0;
+  try { ws.send(JSON.stringify({ type: "speaking", on })); } catch { /* Bağlantı kapanıyor. */ }
+}, 200);
+
 /* Aynı sekme (yenilense de) kopan bağlantısının yerini hemen alır; başka sekme alamaz. */
 let tabId = "";
 try {
@@ -1650,6 +1660,9 @@ function connectWs() {
         } else if (msg.type === "dm_queue" && scene && msg.scene_id === scene.id
                    && msg.player === state?.player && awaitingDm === "turn") {
           byId("turn-status").textContent = "DM önce arkadaşının sözünü cevaplıyor. Sözün sırada…";
+        } else if (msg.type === "dm_listens" && scene && msg.scene_id === scene.id
+                   && msg.player === state?.player && awaitingDm === "turn") {
+          byId("turn-status").textContent = "DM masayı dinliyor, hepinize birlikte cevap verecek…";
         } else if (msg.type === "campaign_deleted") {
           // Bu çerçeve silme isteğinin yanıtından önce gelebilir; sayfa değişmeden kod burada da düşer.
           window.vaelForgetTable(state?.local_room?.id);

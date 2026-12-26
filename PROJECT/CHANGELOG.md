@@ -1,5 +1,16 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · Masa birlikte konuşur, DM hepsine tek cevap verir
+
+- **Neden:** kullanıcı ilk gerçek oyundan sonra yazdı: 2-4 kişi mikrofonunu kapatıp DM'in cümlesini bekleyemez. Aynı anda konuşan her kişi ayrı cevap alıyor, sonuncu öncekilerin cevabını bekliyordu.
+- **Söz toplama (`dm_queue.py`):** yan yana duranların sözleri ortalık durulunca tek turda, kimin ne dediği adıyla DM'e gider (`TurnContext.together`, `birlikte_soylenenler`). Masa hiç susmasa da DM en geç 8 sn sonra söze girer.
+- **Kendi turunu alan söz (`joint_turn.needs_own_turn`):** zar, saldırı, dinlenme, NPC'de iz bırakan söz ve sıradan yürüyüş olmayan hamle başkasının cevabına eklenmez. Savaşta ve ayrı yerdeki oyuncularda kurallar aynıdır (K2, dağılmış masa). DM hazır ya da yerel bir cevap verirse öbür sözler kaybolmaz, kendi turunu alır.
+- **Konuşma işareti (`room.js`, ws `speaking`):** DM yalnız bağlı bir arkadaş konuşurken bekler. 0,5 sn'den kısa ses söz sayılmaz.
+- **"DM dur":** anlatım yanındakiler için de kesilir, model çağrılmaz, söz masaya yazılmaz.
+- **Kayıt:** ortak cevabın anahtarı `internal-turn:12+13` biçimindedir. Şema değişmedi, ek model çağrısı yok.
+- **Ölçüm (simüle, `tools/joint_talk.py`, 1-4 oyuncu):** aynı anda söylenen 2, 3 ve 4 söz tek cevap aldı. Eklenen bekleme tek kişide yok, çok kişilik masada yazılı sözde yaklaşık 0,5 sn, mikrofonda 0,1 sn'den az.
+- Yedek DM (Groq) sınırı üç arkadaşın uzun sözüyle de aşılmadı (`test_journey.py`). Doğrulanmadı: gerçek model, gerçek mikrofon, gerçek oyuncular.
+
 ## 2026-12-27 · Karakter ekranında kaybolan tıklama ve serbest adımlar
 
 - **+2 STR / +1 CON seçilemiyordu (`room-creator.js` `fillGrid`):** puan kutusuna sayı yazıldıktan sonraki ilk tıklama kayboluyordu, çünkü kartlar basma ile bırakma arasında yeniden kuruluyordu. Kartlar artık yalnız içerikleri değişince kurulur. +2, +1'in yeteneğine taşınınca ikisi yer değiştirir.
