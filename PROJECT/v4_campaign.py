@@ -23,6 +23,7 @@ from v4_turn import (
     public_line,
     rental,
     resting,
+    still_gone,
 )
 from v4_world_lore import PUBLIC_LOCATIONS, format_vaelthar_date, format_vaelthar_era
 
@@ -357,7 +358,7 @@ class Campaign:
     def can_speak(self, scene, key):
         with self.store._transaction() as db:
             closed = self.load(db)["closed"].get(scene.session_id, {}).get(scene.scene_id, [])
-            return key not in closed
+            return key not in left_scene(db, scene, closed)
 
     def manual(self, db, scene, line):
         data = self.load(db)
@@ -383,6 +384,7 @@ class Campaign:
         }
         names.update(self.canon.names)
         closed = data["closed"].setdefault(turn.scene.session_id, {}).setdefault(turn.scene.scene_id, [])
+        closed[:] = left_scene(db, turn.scene, closed)
         asked = mentions(turn.action, names)
         if turn.intent.target_id in names:
             asked.add(turn.intent.target_id)
@@ -452,6 +454,15 @@ class Campaign:
         return line
 
 
+def left_scene(db, scene, closed) -> list[str]:
+    """Kapalı kişiler; eski bir hatanın yanlışlıkla kapattıkları çıkarılmış hâliyle (``still_gone``)."""
+    if not closed or not isinstance(scene, tuple):
+        return list(closed)
+    names = {e.id: e.name for e in scene_entities(scene, False, visitors=possible_guests(scene))}
+    rows = db.execute("SELECT text FROM table_messages WHERE scope=? AND author='dm' ORDER BY id", (json.dumps(scene),))
+    return still_gone(closed, [row["text"] for row in rows], names)
+
+
 def public_context(store, scene):
     """Read-only player-safe V4 context (site, known rumors, revealed clues). Never exposes DM notes or secrets."""
     key = json.dumps(scene[:2])
@@ -463,6 +474,9 @@ def public_context(store, scene):
         if not row:
             return None
         data = json.loads(row[0])
+        sess_id = scene.session_id if hasattr(scene, "session_id") else (scene[2] if len(scene) > 2 else "")
+        sc_id = scene.scene_id if hasattr(scene, "scene_id") else (scene[3] if len(scene) > 3 else "alley")
+        closed_npcs = left_scene(db, scene, data.get("closed", {}).get(sess_id, {}).get(sc_id, []))
     canon = load_canon()
     revealed = [
         {"kind": c["kind"], "text": c["text"]}
@@ -471,10 +485,6 @@ def public_context(store, scene):
     ]
     rumors = [canon.rumors[k] for k in data.get("known", []) if k in canon.rumors]
     site_key = data.get("site", "road")
-    sess_id = scene.session_id if hasattr(scene, "session_id") else (scene[2] if len(scene) > 2 else "")
-    sc_id = scene.scene_id if hasattr(scene, "scene_id") else (scene[3] if len(scene) > 3 else "alley")
-    closed_map = data.get("closed", {}).get(sess_id, {})
-    closed_npcs = list(closed_map.get(sc_id, []))
     return {
         "site": REST.get(site_key, site_key),
         "calendar_date": format_vaelthar_date(data.get("day", 0)),

@@ -4,6 +4,8 @@ import re
 from dataclasses import dataclass, replace
 from time import perf_counter
 
+import addressing
+import own_past
 from adventure import StoryState
 from backstory import due
 from chapter_book import all_books
@@ -44,6 +46,7 @@ from roll_intent import RollRequest, rule_question
 from roll_intent import detect as detect_roll
 from rules_room import ABILITIES
 from table_rules import table_rule
+from turkish_speech import MINE
 from v4_campaign import public_context as v4_public_snapshot
 from v4_turn import FORBIDDEN, PARTIAL, committed
 from vision import reply
@@ -136,6 +139,15 @@ class TurnContext:
     interlude: dict | None = None
     #: Daha önce araya giren zarların bu oyuncunun yanında yaşanan sonuçları.
     interludes: tuple[dict, ...] = ()
+
+    #: Oyuncunun kendisine okunabilecek geçmiş kaydı (own_past.record); secret ve gizli cümle içermez.
+    own_record: dict | None = None
+    #: Oyuncuların sahnede duyulan sözleri: kişi ancak bunlardan bir yakını ya da adı bilebilir.
+    said_aloud: str = ""
+    #: Bu söz sahneye değil masadaki DM'e: kendi geçmişini soruyor ya da "DM," diye sesleniyor.
+    to_table: bool = False
+    #: Oyuncunun önceki kendi sözleri, eskiden yeniye (en çok altı).
+    own_lately: tuple[str, ...] = ()
 
     def entities(self, *, similar_name_fixture=False):
         entities = scene_entities(
@@ -449,8 +461,18 @@ def build_turn(
             told = [(at, text) for at, (author, text) in enumerate(lines) if author == "dm"]
             if old_line := returning(lines[:-RECENT_WINDOW], told, said):
                 interlude = None
+    own_record = own_past.record((store.characters.projection(scene, player) or {}).get("own"), sheet)
+    before = tuple(entry["text"] for entry in own_entries[-6:])
+    # Hamle bildiren söz "DM," diye başlasa da oyundur; soru ve itiraz masadadır.
+    to_table = own_past.asks(action, own_record, following=bool(before) and own_past.asks(before[-1], own_record))
+    to_table = to_table and intent.target_id not in {entity.id for entity in addressed}
+    to_table = to_table or addressing.to_dm(action) and (intent.kind == "question" or not MINE.search(words(action)))
     return TurnContext(
-        interlude=interlude,
+        own_record=own_record,
+        said_aloud=own_past.spoken_aloud([*dialogue, (player, action)]),
+        to_table=bool(to_table) and not intent.attack,
+        own_lately=before,
+        interlude=None if to_table else interlude,
         interludes=interludes,
         question="Bu duruma göre şu an ne yapılmalı?",
         context_target=context_target,
@@ -467,7 +489,7 @@ def build_turn(
         heard=tuple(text for author, text in dialogue if author == "dm")[-40:],
         own_words=own_words,
         old_line=old_line,
-        names_said=names_said(dialogue),
+        names_said=names_said(dialogue) | (own_past.names_in(own_record) if to_table else frozenset()),
         told_to=told_to(dialogue, addressed[0].id if addressed else None, entities, query),
         happened=tuple(facts(store, scene, player)[1:]) if adventure is not None else (),
         fallen_npcs=fallen,

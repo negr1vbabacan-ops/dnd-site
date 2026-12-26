@@ -254,9 +254,30 @@ def _addressed(raw: str, person: Entity) -> bool:
     return any(calls(phrase, name) or speaks_to(phrase, name) for name in names)
 
 
+_PEOPLE = ("guard_", "companion_", "opponent_", "rescuer_", "worker_")
+#: Bir işi değil sözü bildiren, kişiye verilen laf: "söz veriyorum, Orlim."
+_VOW = re.compile(
+    r"\b(?:soz (?:veriyorum|verdim|olsun)|yemin (?:ederim|ediyorum)|\w+yecegim|\w+yacagim|inan bana|guven bana)\b"
+)
+
+
+def called(raw: str, entities) -> Entity | None:
+    """Virgülle, adıyla seslenilen kişi: "Söz veriyorum, Orlim." Başta, sonda ya da cümle arasında olabilir."""
+    for sentence in re.split(r"(?<=[.!?…])\s+", raw):
+        parts = [words(part) for part in sentence.split(",")]
+        for part in (parts[0], parts[-1]) if len(parts) > 1 else ():
+            for entity in entities:
+                if entity.id.startswith(_PEOPLE) and part in {words(name) for name in (entity.name, *entity.aliases)}:
+                    return entity
+    return None
+
+
 def resolve(raw: str, entities: tuple[Entity, ...]) -> Intent:
     phrase = words(raw)
     mentions = entity_mentions(raw, entities)
+    if person := called(raw, entities):
+        # Adı virgülle söylenen kişi muhataptır; önce anılan başka ad onun yerini almaz.
+        mentions = [person, *(entity for entity in mentions if entity.id != person.id)]
     first = mentions[0].id if mentions else None
     first_word = words(mentions[0].name) if mentions else ""
     candidates = [item for item in mentions if item.id in NPC_TARGETS or item.id in {DEFAULT_TARGET, "rescuer_selin"}]
@@ -283,6 +304,7 @@ def resolve(raw: str, entities: tuple[Entity, ...]) -> Intent:
             mentions[0].id.startswith(("guard_", "companion_", "opponent_", "rescuer_", "worker_"))
             and (
                 NPC_SPEECH.search(phrase)
+                or (person and _VOW.search(phrase))
                 or _addressed(raw, mentions[0])
                 or (
                     first_word

@@ -76,6 +76,12 @@ CUE = re.compile(
     r"at(?:ayim|alim|iyorum|iyoruz|mak|mam|abilir\w*|sam|sak|acagim|ar|tim)\b|"
     r"den(?:emek|eyeyim|eyelim|iyorum|iyoruz|esem|emem)\b|tekrar (?:at|dene)\w*)"
 )
+#: Zarın kendisi anıldı; "atıyorum" ve "deniyorum" sıradan hamlede de geçer.
+DICE = re.compile(r"\b(?:zar\w*|kontrol\w*|check\w*|roll\w*|test\w*)\b")
+#: "Insightslarını": beceri adı ek almış ama aynen duruyor.
+_GLUED_NAME = re.compile(r"\b(?:insight|insayt|perception|persepsiyon|stealth|persuasion|deception|investigation)")
+#: Bundan sonrası bir kişiye söylenen sözdür: "diyorum ki, bir komutan arıyorum" aramak değildir.
+QUOTING = re.compile(r"\b(?:diyorum|soyluyorum|sesleniyorum|dedim|soruyorum) ki\b.*$")
 REFUSE = re.compile(
     r"\b(?:istemiyorum|atmiyorum|atmayacagim|atma|atmayalim|gerek yok|"
     r"vazgectim|iptal|atsaydim|atmasaydim|atmadim)\b"
@@ -337,7 +343,10 @@ def detect(text: str) -> RollRequest | None:
     ability = None if skill else _first(phrase, ABILITY_NAMES)
     cue = bool(CUE.search(phrase))
     single = len(phrase.split()) == 1
-    if not skill and not ability and (cue or single):
+    # "Pelerinimi atıyorum ve diyorum ki": "atıyorum" tek başına zar sözü değildir. Bulanık arama yalnız zar
+    # açıkça anıldığında ya da söz birkaç sözcükten ibaretken yapılır.
+    near = cue and (DICE.search(phrase) or len(phrase.split()) <= 3 or _GLUED_NAME.search(phrase))
+    if not skill and not ability and (near or single):
         # STT bozuk yazdıysa ("insajt zaratmak"): bulanık eşleşme; tek başına sözde daha katı.
         skill = _fuzzy_first(phrase, FUZZY_ALIASES, strict=not cue)
         ability = None if skill or not cue else _fuzzy_first(phrase, FUZZY_ABILITIES, strict=False)
@@ -352,8 +361,9 @@ def detect(text: str) -> RollRequest | None:
     if re.search(r"\bzar(?:i|imi)? at\w*|\bzar istiyorum\b|\broll\b", phrase):
         # Hangi zar olduğu söylenmedi: DM seçer.
         return RollRequest(True)
+    done = QUOTING.sub("", phrase)
     for key, pattern in HINTS:
-        if re.search(pattern, phrase):
+        if re.search(pattern, done):
             return RollRequest(False, skill=key)
     return None
 

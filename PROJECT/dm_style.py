@@ -101,6 +101,81 @@ def trim_worn_ambience(text: str, dialogue) -> str:
     return rest + (sep + tail if sep else "")
 
 
+#: Son bu kadar DM satırının üçünde geçen nesne tükenmiştir.
+WORN_WINDOW, WORN_AT = 5, 3
+
+
+def worn_things(dialogue, action: str = "", names=()) -> list[str]:
+    """Arka arkaya dönüp duran nesneler ("balta", "yanık", "kabza"): oyuncu şimdi onları anmadıysa dinlensinler."""
+    from memory_store import akin
+    from old_words import topic
+
+    lines = [line for author, line in dialogue if author == "dm"][-WORN_WINDOW:]
+    if len(lines) < WORN_AT:
+        return []
+    known = {part for name in names for part in words(name).split()}
+    asked = topic(action) | {
+        "dogru",
+        "adim",
+        "adini",
+        "sesi",
+        "sesini",
+        "arasina",
+        "arasinda",
+        "uzerine",
+        "uzerinde",
+        "icine",
+    }
+    groups: list[list] = []  # [kısa yazım, geçtiği satırlar]
+    for at, line in enumerate(lines):
+        for raw in re.findall(r"[^\W\d_]{4,}", line):
+            plain = words(raw)
+            if plain not in topic(raw) or _VERBISH.search(plain) or any(plain.startswith(name[:5]) for name in known):
+                continue
+            group = next(
+                (group for group in groups if words(group[0])[:5] == plain[:5] or akin(words(group[0]), plain)), None
+            )
+            if group is None:
+                groups.append([raw.lower(), {at}])
+            else:
+                group[1].add(at)
+                group[0] = min(group[0], raw.lower(), key=len)
+    worn = [group for group in groups if len(group[1]) >= WORN_AT]
+    worn = [group for group in worn if not any(akin(words(group[0]), word) for word in asked)]
+    return [name for name, _ in sorted(worn, key=lambda group: -len(group[1]))[:5]]
+
+
+#: Çekimli fiil ve ulaç nesne değildir.
+_VERBISH = re.compile(
+    r"(?:yor\w*|ken|erek|arak|(?<=\w{3})[iu]p|dig\w*|dug\w*|mis|mus|acak\w*|ecek\w*|madan|meden|mak|mek)$"
+)
+
+
+def rest_worn(text: str, worn, keep=lambda text: True) -> str:
+    """Tükenmiş nesneyle açılan yan cümleyi ya da yalnız onu anlatan cümleyi atar; söz ve anlam kalmıyorsa dokunmaz.
+
+    ``keep(kalan)``: kalan metin hâlâ aynı kişileri taşıyor mu? Model çağrısı yoktur."""
+    if not worn:
+        return text
+    stems = [words(thing)[:5] for thing in worn]
+
+    def tired(part):
+        return any(re.search(rf"\b{re.escape(stem)}", words(part)) for stem in stems)
+
+    parts = re.split(r"(?<=[.!?…])\s+(?![^“”]*”)", text)
+    match = _CLAUSE.match(parts[0])
+    if match and tired(match["clause"]) and len(match["rest"].split()) >= 3:
+        shorter = [match["rest"][0].replace("i", "İ").upper() + match["rest"][1:], *parts[1:]]
+        if keep(" ".join(shorter)):
+            parts = shorter
+    for part in list(parts):
+        rest = [other for other in parts if other is not part]
+        left = " ".join(rest)
+        if not re.search(r'["“”]', part) and tired(part) and len(left.split()) >= 6 and keep(left):
+            parts = rest
+    return " ".join(parts)
+
+
 #: Sohbet ya da kişiye yönelik saldırıda çeviklik (dex) zarı anlamsızdır.
 _PHYSICAL_AT_PERSON = re.compile(r"\b(?:samar|tokat|yumruk|vur\w*|sille|tekme|it\w*|yakas\w*)\b")
 _NIMBLE = re.compile(r"\b(?:denge|kac\w*|sizil\w*|surun\w*|atla\w*|tirman\w*|sicra\w*|yuvarlan\w*|egil\w*|kilit|cep)\b")

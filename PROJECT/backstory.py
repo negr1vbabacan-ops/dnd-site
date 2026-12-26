@@ -23,7 +23,7 @@ _ALWAYS = (
 )
 _PAST = (
     "story oyuncunun geçmişinden parçalardır, traits kişiliğidir; masa bunları bilmez: yalnız dolaylı bir iz olarak "
-    "sahneye taşı, açıkça söyleme, geri okuma, 'bu sana geçmişini hatırlatıyor' deme. Kişi ve yer adlarını aynen "
+    "sahneye taşı, açıkça söyleme, geri okuma, hiçbir kişiye söyletme, 'bu sana geçmişini hatırlatıyor' deme. Kişi ve yer adlarını aynen "
     "kullan, boşluğu sen doldurma: bir NPC merak edip sorabilir, cevabı oyuncu verir. Geçmiş yalnız acı getirmesin; "
     "eski bir dost, tanıdık bir koku, işe yarayan bir beceri de olsun. "
 )

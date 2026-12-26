@@ -235,3 +235,7 @@ Kullanıcı onayı 19.12.2026. Kaynak: eski `Beyin\Vaelthar-Kararlari.md` (434 b
 ## 2026-12-26 · Eski sözler (K96)
 
 - **K96 · Hangi eski sözün DM'e gideceğini kod seçer, model değil.** Kullanıcı şikâyeti (22.12, 26.12): DM hatırlamıyor, genel konuşuyor. Ayrı bir özet çağrısı kota ve bekleme isterdi, özetin yanlışı da kanon gibi yerleşirdi; oyuncunun kendi cümlesi olduğu gibi saklanır. Kendiliğinden geri dönüş sekiz sözde birdir: her cevapta anılan söz hafıza değil papağanlık gibi durur. Sıklık ilk gerçek oyunla ayarlanır.
+
+## 2026-12-27 · İlk gerçek oyun (K98)
+
+- **K98 · Sözün kime söylendiğini kod ayırır; kuşkuda söz oyunundur.** Kullanıcı (27.12): "dm anlamıyor onunla konuştuğumda", "dış masada konuşurken nasıl konuşacağız". Modele bırakılınca DM'e sorulan soruyu sahnedeki kişi cevapladı. DM'e giden soru sahnesiz, küçük bir istemle sorulur: kişisi olmayan istemde kişi konuşamaz. Yürüyüşte zar kod tarafından kapalıdır; "Dur" demek modelin yargısıdır, çünkü yolun açık olup olmadığını kod bilmez.

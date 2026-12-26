@@ -85,7 +85,7 @@ _PATH = re.compile(
 )
 _STROLL = re.compile(
     r"^(?:in|cik|yuru|git|gid|gel|ilerl|gec|gir|don|yaklas|dolan|dolas|bak|dur|bekl|otur|kalk|sus|"
-    r"yak(?!al)|sondur|dinl|dinil|kokl|izl|gor|duy|sor|soyl|konus|dusun)"
+    r"yak(?!al)|uzaklas|sondur|dinl|dinil|kokl|izl|gor|duy|sor|soyl|konus|dusun)"
 )
 
 
@@ -96,6 +96,24 @@ def strolls(action: str) -> bool:
     # "geçidi açıp içeri giriyorum": asıl iş -ip ekli fiildedir.
     moves += re.findall(r"\b\w{2,}(?:ip|up)\b", phrase) if moves else []
     return bool(moves) and all(_STROLL.match(word) for word in moves) and not _RESCUE.search(phrase)
+
+
+_WALK = re.compile(
+    r"^(?:in(?!ce|le|an|at)|cik(?!ar)|yuru(?!t)|git|gid|gel(?!is)|ilerl|gec(?!ir)|gir(?!is)|don(?!d[uo]r)|yaklas|uzaklas|dolan|dolas|var(?!s)|ayril|kalk(?!is)|otur(?!t)|dur(?!d)|bekl)"
+)
+#: Yolun kendisi tehlikeliyse ya da gizli gidiliyorsa yürümek de sonucu belirsiz bir iştir.
+_RISKY_WAY = re.compile(
+    r"\b(?:sessiz|gizli|sez(?:dir|il)|sinsi|golge|kos|firla|dal(?:iy|d)|atla|sicra|tirman|surun|yuz(?:u|er)|zorla|kaciyor|kacarak|"
+    r"alev|ates|dumanin ic|ip(?:in|ten|e)? uzerin|halat|kalas|ucurum|akinti|suya|buz(?:un|a) (?:ust|bas)|kimse gormeden|farkettirmeden)\w*"
+)
+
+
+def just_walks(action: str) -> bool:
+    """Söz yalnız bir yerden bir yere gitmek mi: iniyorum, yürüyorum, yaklaşıyorum? O zaman hiçbir zar açılmaz."""
+    phrase = words(action)
+    moves = [match.group() for match in MINE.finditer(phrase)]
+    moves += re.findall(r"\b\w{2,}(?:ip|up)\b", phrase) if moves else []
+    return bool(moves) and all(_WALK.match(word) for word in moves) and not _RISKY_WAY.search(phrase)
 
 
 #: Kurtarmayı ilerleten bedensel beceriler; başka zarlar (insight, persuasion...) kendi yolunda kalır.

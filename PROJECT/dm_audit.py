@@ -19,6 +19,7 @@ from dataclasses import dataclass
 import backstory
 import eval_adapter
 import goods
+import own_past
 import whispers
 from npc_profiles import card_leaks
 from openings import load_openings, opening_for, person_name
@@ -114,7 +115,7 @@ _COMMON_LOAN = {
 
 @dataclass(frozen=True)
 class Issue:
-    kind: str  # mechanic_number | event_claim | unknown_name | secret_leak | card_leak | ware_leak | whisper_leak | loved_harm
+    kind: str  # mechanic_number | event_claim | unknown_name | secret_leak | card_leak | ware_leak | whisper_leak | loved_harm | past_leak
     detail: str  # günlüğe yalnız tür yazılır; ayrıntı yeniden deneme notunda kullanılır
 
     def __str__(self):
@@ -299,6 +300,27 @@ def secret_leaks(text: str, pack: dict | None = None) -> list[Issue]:
     return issues
 
 
+def past_leaks(quote: str, turn) -> bool:
+    """Kişi, kendisine hiç söylenmemiş bir yakını ya da oyuncunun geçmişindeki bir adı ağzına alıyor mu?"""
+    mine = getattr(turn, "own_record", None)
+    if not mine or getattr(turn, "to_table", False):
+        return False
+    speaker = turn.intent.target_id or getattr(turn, "context_target", None)
+    if mine["bond_npc"] and mine["bond_npc"] == speaker:
+        return False  # aralarında geçmiş var: bu kişi oyuncuyu gerçekten tanıyor
+    heard = " ".join([turn.said_aloud, *turn.heard])
+    if (getattr(turn, "character_memory", None) or {}).get("past_touch"):
+        mine = {**mine, "lines": tuple(line.lower() for line in mine["lines"]), "bond": ""}  # adı DM bilerek duyuruyor
+    try:
+        public = {
+            part for entity in turn.entities() for name in (entity.name, *entity.aliases) for part in name.split()
+        }
+    except Exception:  # noqa: BLE001 - sahnesiz bağlam denetimi düşürmesin
+        public = set()
+    _, index = pack_and_index()
+    return own_past.leaks(quote, mine, heard, public | (index.public if index else set()))
+
+
 # --- ana giriş ----------------------------------------------------------------------------
 
 _PACK = {"loaded": False, "pack": None, "index": None}
@@ -336,6 +358,8 @@ def audit(text: str, turn, *, pack: dict | None = None, index: NameIndex | None 
         lines = [turn.action, *turn.heard, *(line for _, line in turn.recent_dialogue), own.get("story") or ""]
         if backstory.harms(text, own, "\n".join([*lines, own.get("hook") or "", *(own.get("traits") or {}).values()])):
             issues.append(Issue("loved_harm", "sevilen kişi"))
+    if any(past_leaks(quote, turn) for quote in own_past.quotes(text)):
+        issues.append(Issue("past_leak", "duyulmamış geçmiş"))
     issues += mechanic_numbers(text, allowed_numbers(turn))
     issues += event_claims(text, turn)
     if index is not None:
@@ -362,6 +386,11 @@ def retry_note(issues) -> str:
     if "loved_harm" in kinds:
         parts.append(
             "Oyuncunun sevdiği kişiye sahne dışında olmuş bir kötülük yazma; en çok yaklaşan tehlikeyi sezdir."
+        )
+    if "past_leak" in kinds:
+        parts.append(
+            "Kişi oyuncunun geçmişini, yakınını ve kimi aradığını bilmiyor: oyuncu ona söylemedi. Bunu hiç anmadan, kendi "
+            "derdiyle konuşsun."
         )
     if "card_leak" in kinds:
         parts.append("NPC notunu aynen okuma; kişiyi kendi kısa sözüyle konuştur.")
