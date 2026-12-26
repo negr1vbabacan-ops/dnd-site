@@ -4,10 +4,13 @@ Ayrı kayıt tutulmaz. Kimin konuştuğu oyuncunun gördüğü DM satırlarında
 kaydından okunur. Kartın gizli alanları (dert, yalan, geçmiş) buradan hiç geçmez; bilinmeyen tavır ``None`` gider.
 """
 
+import re
 from functools import lru_cache
 
 from chapters import ABSENT
 from npc_profiles import NPC_STATES, load_profiles
+from player_intent import DEFAULT_TARGET, resolve
+from reflex import words
 from voice_output import NARRATOR, split_voice_chunks, voice_segments
 
 #: Sahnede aynı anda en çok bu kadar yüz durur; en son konuşanlar kalır.
@@ -21,6 +24,12 @@ DEEDS = {
     "ozur": "Özür diledin",
 }
 STATES = {"soz": {"tutuldu": "Sözünü tuttun", "tutulmadi": "Sözünü tutmadın"}, "borc": {"tutuldu": "Borcun kapandı"}}
+#: Kişi oyuncuyla arasındaki son izden ve kendi son sözünden bu kadar DM satırı sonra konuşursa onu hatırladığı görünür.
+APART = 6
+#: Karşılığı olan izler: ekran o an hafifçe kararır. Neyin önemli olduğu yazılmaz (D03).
+WEIGHTY = {"soz", "borc", "zarar"}
+#: Birine fısıldanan söz. "Gizlice yürüyorum" fısıltı değildir.
+WHISPERED = re.compile(r"\b(?:fisild\w*|kulagina|kulaklarina|alcak sesle|kimse duymadan)\b")
 
 
 @lru_cache(maxsize=2048)
@@ -48,33 +57,61 @@ def _lines(text, scene) -> tuple[dict, ...]:
     )
 
 
-def _deeds(store, scene, player, npc) -> list[dict]:
-    known = store.deeds.context(scene, player, {npc})
-    return [
-        {
-            "what": STATES.get(deed["kind"], {}).get(deed["state"], DEEDS[deed["kind"]]),
-            "said": deed["said"],
-        }
-        for deed in (known["records"] if known else [])
-        if deed["player"] == player
-    ][-3:]
+def _told(deed) -> dict:
+    return {"what": STATES.get(deed["kind"], {}).get(deed["state"], DEEDS[deed["kind"]]), "said": deed["said"]}
+
+
+def _recalled(deeds, told, spoke) -> dict | None:
+    """Uzun aradan sonra yeniden konuşan kişinin aklındaki iz: önce kapanmamış olan, sonra en yenisi.
+
+    ``spoke``: kişinin konuştuğu DM satırları; sonuncusu şu anki anlatımdır."""
+    if not deeds or not spoke or spoke[-1] != told[-1]["id"]:
+        return None
+    since = max(max(deed["at"] for deed in deeds), spoke[-2] if len(spoke) > 1 else 0)
+    if sum(message["id"] > since for message in told) <= APART:
+        return None
+    return _told(max(deeds, key=lambda deed: (deed["state"] == "acik", deed["at"])))
+
+
+def _weight(traces) -> int:
+    """Son ağır sözün satırı. Dövüşteki darbe sayılmaz; canını bağışlamak sayılır."""
+    return max(
+        (
+            deed["at"]
+            for deed in traces
+            if deed["key"].startswith("mercy:") or (deed["kind"] in WEIGHTY and not deed["key"].startswith("hit:"))
+        ),
+        default=0,
+    )
+
+
+def _hushed(player, messages, here) -> str | None:
+    """Oyuncunun son sözü bir kişiye fısıldandıysa o kişi. Masada başka söz söylenince fısıltı biter."""
+    last = next((message for message in reversed(messages) if message["author"] != "dm"), None)
+    if last is None or last["author"] != player or not WHISPERED.search(words(last["text"])):
+        return None
+    target = resolve(last["text"], tuple(here.values())).target_id
+    return next((actor for actor, entity in here.items() if entity.id == target), None)
 
 
 def projection(store, scene, player, messages, has_art) -> dict:
     """``people``: yüzler, konuşma sırasıyla. ``lines``: son anlatımın sözleri. ``parts``: o anlatımın ses parçaları,
-    kim ne kadar konuşuyor."""
+    kim ne kadar konuşuyor. ``whisper``: oyuncunun fısıldadığı kişi. ``weight``: son ağır sözün satırı."""
     told = [message for message in messages if message["author"] == "dm"]
-    first, last = {}, {}
+    first, spoke = {}, {}
     for message in told:
         for actor in _speakers(message["text"], scene):
             first.setdefault(actor, message["id"])
-            last[actor] = message["id"]
+            spoke.setdefault(actor, []).append(message["id"])
+    traces = store.deeds.traces(scene, player)
     if not first:
-        return {"people": [], "lines": [], "parts": []}
+        return {"people": [], "lines": [], "parts": [], "whisper": None, "weight": _weight(traces)}
     seen = store.vision.present(scene, player)
     # DM ekranının koltuğu yoktur; savaş durumu oyuncuya sorulur.
     fight = {} if player == "dm" else store.combat_status(scene, player)
-    down = {npc for npc, hp in fight.items() if hp == 0}
+    held = {} if player == "dm" else store.captives.visible(scene, (player,))
+    # Yenilip ayılan kişinin canı sıfırdır ama gözü açıktır.
+    down = {npc for npc, hp in fight.items() if hp == 0 and (npc not in held or held[npc]["down"])}
     here = {
         entity.card or entity.id: entity
         for entity in store.chapters.entities(scene, player=player)
@@ -82,22 +119,33 @@ def projection(store, scene, player, messages, has_art) -> dict:
     }
     moods = store.memory.relationship_states(scene, player, (player,))
     cards = load_profiles()
-    around = sorted((actor for actor in first if actor in here), key=last.get)[-LIMIT:]
+    around = sorted((actor for actor in first if actor in here), key=lambda actor: spoke[actor][-1])[-LIMIT:]
     people = []
     for actor in sorted(around, key=first.get):
         entity, card = here[actor], cards[actor]
+        own = [deed for deed in traces if deed["own"] and deed["npc"] == entity.id]
+        commoner = card.get("tier") == "figuran" or entity.id == DEFAULT_TARGET
         people.append(
             {
                 "id": actor,
                 "name": entity.name,
                 "art": f"npc-{actor}.jpg" if has_art(f"npc-{actor}.jpg") else None,
                 "look": card.get("look"),
-                #: Adı evrende bilinen güçlü kişi görkemli girer, figüran girişsiz konuşmaya katılır.
-                "entrance": {"onemli": "grand", "figuran": None}.get(card.get("tier"), "plain"),
+                #: Evrende gücü bilinen kişi görkemli girer; figüran ve adsız haydut girişsiz konuşmaya katılır.
+                "entrance": None if commoner else "grand" if card.get("tier") == "onemli" else "plain",
                 "mood": NPC_STATES.get(moods.get(entity.id) or moods.get(actor)),
-                "deeds": _deeds(store, scene, player, entity.id),
+                "deeds": [_told(deed) for deed in own[-3:]],
+                "recalls": _recalled(own, told, spoke[actor]),
                 "down": entity.id in down,
+                #: Baygın yüz solar, ölen kişinin yüzü siyaha döner.
+                "dead": entity.id in down and entity.id not in held,
             }
         )
     latest = told[-1]["text"]
-    return {"people": people, "lines": _lines(latest, scene), "parts": _parts(latest, scene)}
+    return {
+        "people": people,
+        "lines": _lines(latest, scene),
+        "parts": _parts(latest, scene),
+        "whisper": _hushed(player, messages, {actor: here[actor] for actor in around}),
+        "weight": _weight(traces),
+    }

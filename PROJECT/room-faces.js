@@ -2,6 +2,8 @@
    Sözün kendisi sağ sütundadır; burada kimin konuştuğu, tavrı ve ona verdiğin sözler görünür.
    Ses çalarken yüz sesi izler, ses yoksa yazının belirişini. Kişi bilgisi sunucudan gelir (speaking_faces.py). */
 (function () {
+  const WEIGHT_REST = 45000;
+
   /* Ses parçasının neresindeysek o an konuşan: parça, konuşanların söz uzunluğuna göre bölünür. */
   function speakerAt(part, progress) {
     const total = (part || []).reduce((sum, [, length]) => sum + length, 0);
@@ -18,16 +20,24 @@
     return people.filter(person => person.entrance && !person.down && !met?.has(person.id) && (met || opening));
   }
 
-  window.roomFacesMath = { speakerAt, newcomers };
+  /* Ekran ne zaman kararır: yalnız bu ekran açıkken söylenen yeni ağır sözde, art arda değil. */
+  function weighs(before, weight, since) {
+    return before !== null && weight > before && since >= WEIGHT_REST;
+  }
+
+  window.roomFacesMath = { speakerAt, newcomers, weighs };
   if (typeof document === "undefined") return;
 
   const TURN = 1500;
   const HOLD = { plain: 3600, grand: 6200 };
+  const RECALL = 8000, DIM = 5200;
   const row = document.getElementById("faces");
   const stage = document.getElementById("face-entrance");
   const voice = document.getElementById("narration-player");
   const wide = window.matchMedia("(min-width: 60rem)");
   let signature = "", told = 0, met = null, scope = "", parts = [], timers = [], queue = [], showing = 0;
+  let whispered = null, weight = null, dimmed = -Infinity, dimming = 0;
+  const buried = new Set();   // öldüğü bilinenler: yüz yalnız ilk seferinde, göz önünde kararır
 
   // Açılamayan ses öğesi "duraklatılmamış" kalır; gerçekten çalıp çalmadığını hazır veri söyler.
   const sounding = () => !voice.paused && !voice.ended && voice.readyState >= 2;
@@ -51,8 +61,14 @@
     return frame;
   }
 
+  const worded = deed => deed.what + (deed.said ? ": “" + deed.said + "”" : "");
+
   function face(person) {
-    const item = element("li", "face" + (person.down ? " is-down" : ""));
+    const item = element("li", "face" + (person.dead ? " is-dead" : person.down ? " is-down" : "") + (person.entrance === "grand" ? " is-grand" : ""));
+    if (person.dead && !buried.has(person.id)) {
+      buried.add(person.id);
+      item.classList.toggle("is-dying", met !== null);   // sayfa yenilenince yeniden ölmez
+    }
     item.dataset.id = person.id;
     if (person.mood) item.dataset.mood = person.mood;
     const button = element("button", "face-button");
@@ -64,12 +80,18 @@
     card.append(element("strong", "", person.name));
     if (person.look) card.append(element("p", "face-look", person.look));
     const facts = element("dl");
-    facts.append(element("dt", "", "Sana karşı"), element("dd", "", person.down ? "yerde" : person.mood || "?"));
+    facts.append(element("dt", "", person.down ? "Hâli" : "Sana karşı"), element("dd", "", person.dead ? "öldü" : person.down ? "baygın" : person.mood || "?"));
     facts.append(element("dt", "", "Aranızda"));
     if (!person.deeds.length) facts.append(element("dd", "", "?"));
-    for (const deed of person.deeds) facts.append(element("dd", "", deed.what + (deed.said ? ": “" + deed.said + "”" : "")));
+    for (const deed of person.deeds) facts.append(element("dd", "", worded(deed)));
     card.append(facts);
     item.append(button, card);
+    if (person.recalls) {
+      const memory = element("p", "face-recall");
+      memory.setAttribute("aria-hidden", "true");   // aynı söz kartta da yazar
+      memory.append(element("b", "", "Unutmamış"), worded(person.recalls));
+      item.append(memory);
+    }
     return item;
   }
 
@@ -81,6 +103,35 @@
       else if (!speaking || !mood) delete item.dataset.feels;
       item.classList.toggle("is-speaking", speaking);
     }
+    hush(mood === "whispering" ? id : whispered);
+  }
+
+  /* Fısıltı: iki kişi baş başa kalır, sahne ve öbür yüzler geri çekilir. */
+  function hush(id) {
+    const near = id && row.querySelector('[data-id="' + id + '"]');
+    row.classList.toggle("is-hushed", Boolean(near));
+    document.body.classList.toggle("is-whispering", Boolean(near));
+    for (const item of row.children) item.classList.toggle("is-near", item === near);
+  }
+
+  /* Uzun aradan sonra konuşan kişi aranızdaki izi bir kez hatırlatır. */
+  function remember(id) {
+    const item = row.querySelector('[data-id="' + id + '"]');
+    if (!item?.querySelector(".face-recall") || item.classList.contains("is-recalling")) return;
+    item.classList.add("is-recalling");
+    setTimeout(() => item.classList.remove("is-recalling"), RECALL);
+  }
+
+  /* Küçük karar anı: sahne hafifçe kararıp açılır. Neyin önemli olduğu yazılmaz. */
+  function weigh(next) {
+    const now = performance.now();
+    if (weighs(weight, next, now - dimmed) && !document.body.classList.contains("in-combat")) {
+      dimmed = now;
+      document.body.classList.add("is-weighty");
+      clearTimeout(dimming);
+      dimming = setTimeout(() => document.body.classList.remove("is-weighty"), DIM);
+    }
+    weight = next;
   }
 
   function enter() {
@@ -129,6 +180,7 @@
       timers.push(setTimeout(() => {
         const person = coming.find(other => other.id === line.id);
         if (person) { coming.splice(coming.indexOf(person), 1); queue.push(person); enter(); }
+        if (fresh) remember(line.id);
         if (!sounding()) light(line.id, fresh ? line.mood : "");
       }, wait));
     }
@@ -136,8 +188,10 @@
 
   function render(scene) {
     const faces = scene?.faces;
-    if (!faces || !wide.matches) { row.hidden = stage.hidden = true; clear(); light(null); return; }
-    if (scope !== scene.id) { scope = scene.id; met = null; queue = []; }
+    if (!faces || !wide.matches) { row.hidden = stage.hidden = true; clear(); whispered = null; light(null); return; }
+    if (scope !== scene.id) { scope = scene.id; met = weight = null; queue = []; buried.clear(); }
+    weigh(faces.weight);
+    whispered = faces.whisper;
     parts = faces.parts;
     row.hidden = !faces.people.length;
     const next = JSON.stringify(faces.people);
@@ -147,6 +201,7 @@
       row.replaceChildren(...faces.people.map(face));
       if (held) row.querySelector('[data-id="' + held + '"] button')?.focus();
     }
+    hush(whispered);
     const last = scene.messages?.findLast(message => message.author === "dm")?.id ?? 0;
     if (last === told && met) {
       if (scene.messages.at(-1)?.author !== "dm" && !sounding()) light(null);

@@ -1,5 +1,15 @@
 # Değişiklik kaydı
 
+## 2026-12-26 · Yüzler hatırlar, fısıltı ve küçük karar anları
+
+- **Hatırlayan yüz (`speaking_faces._recalled`):** altı DM satırından uzun ara verip yeniden konuşan kişi, aranızdaki en ağır izi yüzünün üstünde bir kez hatırlatır ("Unutmamış · Söz verdin: …"). Önce kapanmamış söz ya da zarar gelir. Yalnız oyuncunun kendi izi görünür.
+- **Fısıltı:** "Selma'nın kulağına fısıldıyorum" diyenin ekranında o yüz yaklaşır, sahne ve öbür yüzler karanlığa çekilir; NPC fısıldayınca da aynısı olur. Başka söz söylenince biter. Arkadaşın ekranı değişmez.
+- **Küçük karar anı:** söz, borç, zarar ya da canını bağışlama sahneyi beş saniye hafifçe karartır. Neyin önemli olduğu yazılmaz (D03); açık sözde orada duran herkes, fısıltıda yalnız söyleyen görür. En sık 45 saniyede bir, dövüşte hiç.
+- **Ölen kişinin yüzü** siyaha döner, baygın olan yalnız solar; kartta "öldü" ya da "baygın" yazar. Yenilip ayılan kişi artık "yerde" görünmez.
+- **Girişler:** adsız haydut da figüran gibi girişsiz katılır. Güçlü kişinin yüzü sırada da büyük durur; girişinin kararması çıkışta küçülüp kenarını göstermiyor, adı yüzlerin üstüne binmiyor.
+- **Level haberi:** sahnenin üstünde durur, 14 saniye sonra kendisi gider; sekme gizliyken, zar açıkken ya da imleç üstündeyken süre işlemez. "Karakterine bak" kâğıdı açar, ayrıntı oradadır.
+- DM'e giden metin ve şema değişmedi. Chromium'da, yerel DM ile denendi; gerçek DM modeli, ses ve gerçek oyuncu doğrulanmadı. Yalnız geniş ekran (60rem ve üstü).
+
 ## 2026-12-26 · Beş iş tek sürümde
 
 - Karakter ekranı ve lobi, bulunan harita, Aurelion, class güçleri ve oynanış düzeltmeleri birleştirildi; birlikte işledikleri `tests/test_whole_road.py` ile sınanır (Action Surge ve Divine Smite sonrası Lucan'ı sözle bağışlamak, Hallwyn'i karar vermeden bırakmak).

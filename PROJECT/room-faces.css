@@ -15,11 +15,35 @@
   /* Tavır çerçevede okunur: ısınan sıcak, uzak duran soğuk. */
   .face:is([data-mood="ısınmış"], [data-mood="yumuşamış"]) .face-frame { outline-color: #D98B4A; }
   .face:is([data-mood="huzursuz"], [data-mood="mesafeli"]) .face-frame { outline-color: #6F8CA3; }
-  .face.is-down .face-frame { filter: grayscale(1) brightness(.28); }
+  .face.is-down .face-frame { filter: grayscale(1) brightness(.5); }
+  /* Ölen kişinin yüzü siyaha döner; ölümü ekranda gören, kararışını da görür. */
+  .face.is-dead .face-frame { border-color: #3A332C; outline-color: transparent; background: #050404; color: #241F1B; }
+  .face.is-dead .face-frame img { filter: grayscale(1) brightness(.07); }
+  .face.is-dead .face-name { color: #8E857A; }
+  .face.is-dying .face-frame img { animation: face-die 4200ms 500ms ease-in both; }
+  .face.is-dying .face-frame.is-unpainted { animation: letter-die 4200ms 500ms ease-in both; }
+  /* Güçlü kişi sırada da ağırlığını korur. */
+  .face.is-grand .face-button { width: 92px; }
+  .face.is-grand .face-frame { width: 84px; height: 104px; }
   /* Duygu bir kez geçer: öfkede titrer, korkuda geri çekilir, fısıltıda karanlığa iner. */
   .face[data-feels="urgent"] .face-frame { animation: face-shake 420ms linear 2; }
   .face[data-feels="anxious"] .face-frame { animation: face-shrink 1400ms ease-out both; }
   .face[data-feels="whispering"] .face-frame { filter: brightness(.6) saturate(.6); }
+
+  /* Fısıltı: konuştuğun yüz yaklaşır, gerisi karanlıkta kalır. */
+  .faces.is-hushed .face:not(.is-near):not(:hover):not(:focus-within) { opacity: .16; }
+  .faces .face.is-near { transform: translate(-10px, -10px) scale(1.34); margin-inline: 16px 14px; opacity: 1; }
+  .face.is-near .face-frame { border-color: #9FB7C6; box-shadow: 0 0 34px -4px rgba(150, 182, 204, .5); }
+  .face.is-near .face-name { font-style: italic; color: #D7E2E9; }
+  body::after { content: ""; position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 1400ms ease-in-out;
+    background: radial-gradient(ellipse at 44% 66%, rgba(5, 4, 4, .3), rgba(5, 4, 4, .84) 62%); }
+  body.is-weighty::after { opacity: .8; }
+  body.is-whispering::after { opacity: 1; }
+
+  .face-recall { position: absolute; right: 0; bottom: calc(100% + 14px); width: max-content; max-width: 270px; margin: 0; padding: 10px 14px; border-left: 2px solid var(--primary); background: rgba(12, 10, 9, .9); color: #EADFCB; font: italic 500 17px/1.3 var(--font-display); opacity: 0; visibility: hidden; transition: opacity 500ms, visibility 500ms; pointer-events: none; overflow-wrap: anywhere; }
+  .face-recall b { display: block; margin-bottom: 2px; color: var(--primary); font: 600 13px/1.3 var(--font-label); }
+  .face.is-recalling { z-index: 1; }
+  .face.is-recalling:not(:hover):not(:focus-within) .face-recall { opacity: 1; visibility: visible; }
 
   .face-card { position: absolute; right: 0; bottom: calc(100% + 12px); width: 290px; padding: 14px 16px; border: 1px solid var(--line-strong); background: #14110F; color: #DDD0BD; font: 400 14px/1.45 var(--font-label); opacity: 0; visibility: hidden; transform: translateY(6px); transition: opacity 160ms, transform 160ms, visibility 160ms; }
   .face:is(:hover, :focus-within) { z-index: 1; }
@@ -40,12 +64,13 @@
   .entrance-words p { margin: 8px 0 0; font: italic 500 19px/1.3 var(--font-display); color: #E5D7C2; }
   .entrance-words p::first-letter { text-transform: uppercase; }
   .entrance-frame { flex: none; overflow: hidden; width: 158px; height: 194px; border: 1px solid var(--primary-container); box-shadow: 0 18px 50px #000; }
-  .face-entrance.is-grand { bottom: 0; left: 0; right: var(--story); top: 0; width: auto; padding: 0 40px 170px; animation-duration: 6200ms; }
+  .face-entrance.is-grand { bottom: 0; left: 0; right: var(--story); top: 0; width: auto; padding: 0 40px 170px; animation: grand 6200ms cubic-bezier(.2, .7, .2, 1) both; }
+  .face-entrance.is-grand > * { animation: grand-in 1500ms 250ms cubic-bezier(.2, .7, .2, 1) both; }
   .face-entrance.is-grand::before { inset: 0 -110px 0 0; background: linear-gradient(0deg, rgba(5, 4, 3, .95), rgba(5, 4, 3, .55) 60%, rgba(5, 4, 3, .8)); -webkit-mask-image: linear-gradient(90deg, #000 72%, transparent); mask-image: linear-gradient(90deg, #000 72%, transparent); }
   .is-grand .entrance-frame { width: min(300px, 34vh); height: min(380px, 43vh); }
   .is-grand .entrance-words { max-width: 460px; }
   .is-grand .entrance-words strong { font-size: clamp(52px, 10dvh, 104px); }
-  body.is-grand-entrance :is(#scene, .vision-marks, .minimap:not(.is-large)) { opacity: 0; }
+  body.is-grand-entrance :is(#scene, .vision-marks, .faces, .minimap:not(.is-large)) { opacity: 0; }
   body:is(.in-combat, .is-met, .in-lobby) :is(.faces, .face-entrance) { display: none; }
   #table:has(#drawer-toggle:checked) ~ :is(.faces, .face-entrance), #table:has(#drawer-toggle:checked) :is(.faces, .face-entrance) { opacity: 0; pointer-events: none; }
 
@@ -53,10 +78,14 @@
   .party-member.last-speaker { transform: translateY(-6px); }
   .party-member.last-speaker .avatar { box-shadow: 0 0 26px -2px rgba(232, 164, 88, .6); }
 }
+@keyframes face-die { from { filter: none; } to { filter: grayscale(1) brightness(.07); } }
+@keyframes letter-die { from { color: #C9A46A; } to { color: #241F1B; } }
 @keyframes entrance { 0% { opacity: 0; transform: translateX(46px); } 16%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(40px) scale(.72); } }
+@keyframes grand { 0%, 100% { opacity: 0; } 14%, 80% { opacity: 1; } }
+@keyframes grand-in { from { opacity: 0; transform: translateX(46px); } to { opacity: 1; transform: none; } }
 @keyframes face-shake { 0%, 100% { transform: none; } 20% { transform: translateX(-3px) rotate(-.8deg); } 45% { transform: translateX(3px) rotate(.8deg); } 70% { transform: translateX(-2px); } }
 @keyframes face-shrink { 0% { transform: none; } 25%, 70% { transform: translateX(7px) scale(.93); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .face, .face-card { transition: none; }
-  .face .face-frame, .face-entrance:not([hidden]) { animation: none; }
+  .face .face-frame, .face .face-frame img, .face-entrance:not([hidden]), .face-entrance > * { animation: none; }
 }

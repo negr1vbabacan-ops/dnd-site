@@ -367,7 +367,10 @@ function renderFallen(mine) {
   byId("fallen-text").textContent = "Yaptıkları hatırlanacak. Hikâye sürüyor; ona yeni bir karakterle katılabilirsin.";
 }
 
-/* Level atlayan oyuncu ne kazandığını bir kez görür; "Tamam" deyince ya da sonraki level'da yenilenir. */
+/* Level atlayan oyuncu ne kazandığını bir kez, sahnenin üstünde görür; haber oyunu kesmez, okununca kendisi gider.
+   Süre yalnız sekme görünürken ve imleç üstünde değilken işler. Ayrıntısı karakter kâğıdında durur. */
+const RISEN_SECONDS = 14;
+let risenClock = 0;
 function renderRisen(sheet) {
   if (!state.local_room) return;
   const key = "vaelthar:level:" + state.local_room.id + "/" + state.player;
@@ -377,11 +380,24 @@ function renderRisen(sheet) {
   try { seen = JSON.parse(localStorage.getItem(key)); } catch { /* Private mode. */ }
   const news = window.roomSheet?.risen(seen, sheet);
   if (news && byId("risen").hidden) window.roomTheme?.sound(state.player);
-  byId("risen").hidden = !news;
-  if (!news) return keep();
+  if (!news) { closeRisen(); return keep(); }
   byId("risen-title").textContent = news.title;
   byId("risen-text").textContent = news.text;
-  byId("risen-close").onclick = () => { keep(); byId("risen").hidden = true; };
+  const done = () => { keep(); closeRisen(); };
+  byId("risen-close").onclick = done;
+  byId("risen-sheet").onclick = () => { done(); document.querySelector("#cap-nav [data-panel=party-panel]").click(); };
+  if (!byId("risen").hidden) return;
+  byId("risen").hidden = false;
+  let left = RISEN_SECONDS;
+  risenClock = setInterval(() => {
+    const waits = document.hidden || roomDice?.isOpen() || byId("risen").matches(":hover, :focus-within");
+    if (!waits && --left <= 0) done();
+  }, 1000);
+}
+
+function closeRisen() {
+  clearInterval(risenClock);
+  byId("risen").hidden = true;
 }
 
 byId("next-character").addEventListener("click", async () => {
