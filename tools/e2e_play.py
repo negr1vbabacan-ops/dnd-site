@@ -22,6 +22,7 @@ listesindedir. Çıkış kodu: kaldı varsa 1, yoksa 0 (uyarı ve ölçülemedi 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import html
 import io
 import json
@@ -38,6 +39,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "PROJECT"
@@ -370,8 +372,56 @@ def isolate_providers(keep_env: bool = False):
     fish_voice.FishVoice.synthesize = no_provider
 
 
+class Wire:
+    """Tarayıcı ile sunucu arasındaki kablo. ``cut``: tarayıcı koptuğunu anlar, sunucu eski bağlantıyı açık sanır."""
+
+    def __init__(self, port: int):
+        self.port, self.open, self.dead = port, [], []
+        self.door = socket.create_server(("127.0.0.1", 0))
+        self.base = f"http://127.0.0.1:{self.door.getsockname()[1]}"
+        threading.Thread(target=self._accept, daemon=True).start()
+
+    def _accept(self):
+        while True:
+            try:
+                near, _ = self.door.accept()
+                far = socket.create_connection(("127.0.0.1", self.port))
+            except OSError:
+                return
+            pair = {"near": near, "far": far, "cut": False}
+            self.open.append(pair)
+            for source, target in ((near, far), (far, near)):
+                threading.Thread(target=self._carry, args=(pair, source, target), daemon=True).start()
+
+    @staticmethod
+    def _carry(pair, source, target):
+        try:
+            while data := source.recv(65536):
+                if pair["cut"]:
+                    return
+                target.sendall(data)
+        except OSError:
+            pass
+        if not pair["cut"]:
+            for end in (source, target):
+                with contextlib.suppress(OSError):
+                    end.shutdown(socket.SHUT_RDWR)
+
+    def cut(self):
+        self.dead, self.open = self.dead + self.open, []
+        for pair in self.dead:
+            pair["cut"] = True
+            with contextlib.suppress(OSError):
+                pair["near"].shutdown(socket.SHUT_RDWR)
+
+    def close(self):
+        for end in (self.door, *(pair[side] for pair in self.dead + self.open for side in ("near", "far"))):
+            with contextlib.suppress(OSError):
+                end.close()
+
+
 class Server:
-    def __init__(self, decide, stt: FakeStt | None, fake_voice: bool, keep_env: bool = False):
+    def __init__(self, decide, stt: FakeStt | None, fake_voice: bool, keep_env: bool = False, dice=None):
         import room_app
 
         if fake_voice:
@@ -395,9 +445,9 @@ class Server:
             room_app.stt_available = lambda: True
             room_app.transcribe_clip = stt.transcribe
         self.port = free_port()
-        app = room_app.create_app(
-            GameStore(Path(self.dir.name) / "e2e.sqlite"), {"onur": "lead", "guest": "peer"}, decide=decide
-        )
+        rolls = {"roll_d20": dice, "roll_die": lambda sides: sides} if dice else {}
+        self.store = GameStore(Path(self.dir.name) / "e2e.sqlite", **rolls)
+        app = room_app.create_app(self.store, {"onur": "lead", "guest": "peer"}, decide=decide)
         self.server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="error"))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
         self.thread.start()
@@ -442,7 +492,7 @@ class Table:
                 lambda r: (
                     run.console.append(f"HTTP {r.status} {r.url.replace(base, '')}")
                     if r.status >= 400
-                    and not (r.status == 401 and r.url.replace(base, "") in BENIGN_401)
+                    and not (r.status == 401 and urlparse(r.url).path in BENIGN_401)
                     # Açık mikrofonda sözsüz ses: /api/stt "konuşma yok" der (422), hata değildir.
                     and not (r.status == 422 and r.url.endswith("/api/stt"))
                     else None
@@ -453,14 +503,14 @@ class Table:
         self.h = self.pages[0]
         self.g = self.pages[1] if players > 1 else None
 
-    def open(self):
+    def open(self, guest_base=None):
         h, g = self.h, self.g
         h.goto(self.base)
         h.click("text=Yeni macera başlat")
         h.wait_for_selector("#lobby-code")
         code = h.input_value("#lobby-code")
         if g is not None:
-            g.goto(self.base)
+            g.goto(guest_base or self.base)
             g.fill("#code", code)
             g.click("#join-button")
             g.wait_for_selector("#lobby-ready")
@@ -691,6 +741,155 @@ def sc_stall(ctx):
     finally:
         room_app.STALL_NOTICE, room_app.SKIP_GRACE = grace
         table.close()
+
+
+def lines_of(page) -> list[str]:
+    return page.evaluate("[...document.querySelectorAll('#table-messages li')].map(line => line.textContent)")
+
+
+#: Ölen karakterin yerine geçen kâğıt (SRD fighter).
+NEXT_SHEET = {
+    **{"name": "Toprak", "species": "dwarf", "archetype": "fighter", "background": "soldier", "equipment": "heavy"},
+    **{"method": "point_buy", "bonus_mode": "2-1", "boost": "str", "minor": "con"},
+    **{"str": "15", "dex": "14", "con": "13", "int": "10", "wis": "12", "cha": "8"},
+    **{"class_skill_1": "perception", "class_skill_2": "survival"},
+}
+
+
+def sc_friend(ctx):
+    """İki gerçek tarayıcı: aynı anda söz, yenileme, kablo kopması, ölüm ve ölen arkadaşla süren hikâye."""
+    from dm_turn import Decision, local_adventure_dm, local_moves
+
+    from game_store import Scene
+
+    run, browser = ctx["run"], ctx["browser"]
+    slow = {"seconds": 0.0}
+
+    def decide(turn):
+        if turn.adventure and not turn.adventure.ending and not slow["seconds"]:
+            return local_adventure_dm(turn)
+        time.sleep(slow["seconds"])
+        return Decision(f"{turn.action} Taşların arasından su sızıyor.")
+
+    backups = os.environ["VAELTHAR_BACKUP_DIR"]
+    server = Server(decide, None, fake_voice=True, dice=lambda: 20)
+    wire = Wire(server.port)
+    table = Table(browser, server.base, run)
+    h, g = table.h, table.g
+    answered = (
+        "() => [...document.querySelectorAll('#table-messages li.is-dm')].some(line => line.textContent.includes(%r))"
+    )
+    idle = "() => !document.body.classList.contains('dm-thinking') && !document.getElementById('speak').disabled"
+    room = "fetch('/api/state').then(r => r.json()).then(s => s.local_room.id)"
+    alley = "fetch('/api/state').then(r => r.json()).then(s => s.scenes.find(x => x.id === 'alley'))"
+    post = (
+        "([path, body, seat]) => fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json',"
+        " 'X-Vaelthar-Seat': seat}, body: JSON.stringify(body)}).then(r => r.status)"
+    )
+    count = iter(range(1, 999))
+
+    def roll(path, **body):
+        """Zar penceresini beklemeden atar; pencerenin kendisi "dice" senaryosunda denenir."""
+        key = {"request_key": f"friend-{next(count)}"}
+        assert h.evaluate(post, ["/api/scenes/alley" + path, key | body, f"{h.evaluate(room)}/onur"]) == 200
+
+    def tell(page, text):
+        page.evaluate("() => { const x = document.getElementById('dice-close'); if (x?.offsetParent) x.click(); }")
+        page.wait_for_function(idle, timeout=10000)
+        say(page, text)
+        page.wait_for_function(
+            "([text]) => [...document.querySelectorAll('#table-messages li')].some(x => x.textContent.includes(text))",
+            arg=[text],
+            timeout=10000,
+        )
+        page.wait_for_function(idle, timeout=15000)
+
+    try:
+        table.open(wire.base)
+        slow["seconds"] = 3
+        with run.step("friend", "Sözü sırada bekleyen, arkadaşının cevabını görür", "Gecikme", page=g) as s:
+            say(h, "Duvardaki yazıya bakıyorum.")
+            h.wait_for_function("() => document.body.classList.contains('dm-thinking')", timeout=5000)
+            h.wait_for_timeout(300)
+            say(g, "Tavandaki çatlağa bakıyorum.")
+            g.wait_for_function(answered % "Duvardaki yazıya", timeout=10000)
+            s.check(not g.evaluate(answered % "Tavandaki çatlağa"), "iki cevap birlikte geldi")
+            s.check(g.evaluate("document.body.classList.contains('dm-thinking')"), "arkadaş artık beklemiyor")
+            g.wait_for_function(answered % "Tavandaki çatlağa", timeout=10000)
+        with run.step("friend", "Cevap beklerken yenilenen sayfa sözü kaybetmez", "Dayanıklılık", page=h) as s:
+            h.wait_for_function(idle, timeout=10000)
+            said = "Kapının altından bakıyorum."
+            say(h, said)
+            h.wait_for_function("() => document.body.classList.contains('dm-thinking')", timeout=5000)
+            h.wait_for_timeout(500)
+            h.reload()
+            h.wait_for_function("() => document.body.classList.contains('dm-thinking')", timeout=5000)
+            h.wait_for_function(answered % said, timeout=10000)
+            h.wait_for_function(idle, timeout=10000)
+            s.check(sum(said in line for line in lines_of(h)) == 2, "söz ya da cevabı iki kez yazıldı")
+        slow["seconds"] = 0
+        with run.step("friend", "Kablosu kopan oyuncu kendi koltuğuna hemen döner", "Dayanıklılık", page=g) as s:
+            g.wait_for_function("() => wsReady", timeout=5000)
+            wire.cut()
+            g.wait_for_function("() => !wsReady", timeout=5000)
+            g.wait_for_function("() => wsReady", timeout=8000)
+            s.check(not g.is_visible("#seat-conflict"), "kendi koltuğu dolu göründü")
+            tell(g, "Arkadaşıma el sallıyorum.")
+        scene = Scene("vaelthar", "masa-" + h.evaluate(room), "karanlik-gecit", "alley")
+        with run.step("friend", "İki oyuncu birlikte ikinci bölüme geçer", "Kural tutarlılığı", page=g) as s:
+            for text, (step, *_rest) in local_moves(scene).items():
+                if step == "withdraw":
+                    continue
+                tell(h, text)
+                if action := h.evaluate(alley)["adventure"].get("check_action"):
+                    roll("/adventure-check", action_id=action)
+            tell(h, "Korvath kapısına gidiyoruz.")
+            s.check(h.evaluate(alley)["title"] != "Susan Çan", "arkadaşın sözü beklenmedi")
+            tell(g, "Korvath kapısına gidiyoruz.")
+            for page in (h, g):
+                page.wait_for_function("() => document.getElementById('scene-title').textContent === 'Susan Çan'")
+        with run.step("friend", "Bölüm kapanınca iki ekranda da level kartı çıkar", "Kural tutarlılığı", page=g) as s:
+            tell(h, "Yazıcının defterine bakıyorum.")
+            tell(h, "Çanın tokmağını inceliyorum.")
+            if h.evaluate(alley)["rules"]["check"]:
+                roll("/rules/check")
+            tell(h, "Keçeyi söküp çanı çalıyorum.")
+            for page in (h, g):
+                page.wait_for_selector("#risen", state="visible", timeout=8000)
+                s.check("Level 2" in page.inner_text("#risen-title"), "level 2 yazmıyor")
+        with run.step("friend", "Biri ölünce öteki yola devam eder", "Dayanıklılık", page=g) as s:
+            with server.store._transaction(write=True) as db:
+                dead = server.store.rules._party(db, scene)["guest"] | {"hp": 0, "dead": True}
+                db.execute("UPDATE rules_characters SET data=? WHERE player='guest'", (json.dumps(dead),))
+            g.reload()
+            g.wait_for_selector("#fallen", state="visible", timeout=8000)
+            tell(h, "Saltholm'a doğru yola çıkıyoruz.")
+            s.check(h.evaluate(alley)["title"] == "Erken Gelen Kâğıt", "ölen arkadaş yolu tuttu")
+        with run.step("friend", "Sihirbazdayken bölüm kapansa da yeni karakter kaydolur", "Dayanıklılık", page=g) as s:
+            g.click("#next-character")
+            g.wait_for_selector("#creator", state="visible", timeout=8000)
+            tell(h, "Kara tahtaya bakıyorum.")
+            tell(h, "Terazinin kefesini inceliyorum.")
+            roll("/rules/check")
+            tell(h, "Kâğıtları mangalda yakıyorum.")
+            tell(h, "Vazgeç, bunun için ölmeye gerek yok.")
+            roll("/rules/check")
+            tell(h, "Kâğıtları mangalda yakıyorum.")
+            g.wait_for_timeout(1000)
+            s.check(g.is_visible("#creator"), "arkadaş oynarken sihirbaz kapandı")
+            saved = g.evaluate(
+                """form => fetch('/', {method: 'POST', body: new URLSearchParams(form)}).then(r => r.url)""", NEXT_SHEET
+            )
+            s.check("character=saved" in saved, f"karakter kaydedilmedi: {saved}")
+            g.goto(wire.base + "/?play=1")
+            g.wait_for_selector("#utterance-text", state="attached", timeout=8000)
+            sheet = g.evaluate(alley)["rules"]["sheet"]
+            s.check((sheet["name"], sheet["level"]) == ("Toprak", 3), f"yeni karakter grubun level'ında değil: {sheet}")
+    finally:
+        table.close()
+        wire.close()
+        server.close()
+        os.environ["VAELTHAR_BACKUP_DIR"] = backups
 
 
 def sc_typed(ctx):
@@ -1289,6 +1488,7 @@ FAST = [
     sc_solo,
     sc_return,
     sc_stall,
+    sc_friend,
     sc_assets,
     sc_typed,
     sc_dice,

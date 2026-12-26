@@ -321,6 +321,16 @@ class Deeds:
         return deed
 
     # --- DM ---------------------------------------------------------------------------------
+    def traces(self, scene, player) -> list[dict]:
+        """Ekran için: oyuncunun bıraktığı ya da bırakıldığını gördüğü izler. Fısıldananı yalnız söyleyen bilir."""
+        with self.store._transaction() as db:
+            deeds = self._load(db, scene)
+        return [
+            {**{key: d[key] for key in ("key", "at", "npc", "kind", "said", "state")}, "own": d["seat"] == player}
+            for d in deeds
+            if d["seat"] == player or (player in d["near"] and not d.get("hushed"))
+        ]
+
     def context(self, scene, player, people, message_id=None) -> dict | None:
         """Oyuncunun yanındaki kişilerle arasındaki izler: kendi yaptıkları ve tanık oldukları."""
         with self.store._transaction() as db:

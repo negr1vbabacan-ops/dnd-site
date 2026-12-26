@@ -70,7 +70,7 @@ test("level atlayan oyuncu yalnız yeni kazandığını okur; ilk bakışta ve y
   const now = { name: "Asel", level: 2, max_hp: 20, slots_max: 3, gains: [["Danger Sense", "Dexterity save zarlarını Advantage ile atarsın."]] };
   const seen = { name: "Asel", level: 1, max_hp: 13, slots_max: 2, gains: [] };
   assert.deepEqual(plain(roomSheet.risen(seen, now)), {
-    title: "Level 2", text: "Can 13 → 20 · Spell slot 2 → 3 · Danger Sense: Dexterity save zarlarını Advantage ile atarsın",
+    title: "Level 2", text: "Can 13 → 20 · Spell slot 2 → 3 · Danger Sense",
   });
   assert.equal(roomSheet.risen(null, now), null);
   assert.equal(roomSheet.risen(now, now), null);

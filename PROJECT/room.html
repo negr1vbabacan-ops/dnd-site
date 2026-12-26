@@ -825,19 +825,20 @@
           <label hidden>Eylem <select name="action">
               <option value="attack">Silahla saldır</option><option value="fire_bolt">Alev Oku</option><option value="eldritch_blast" lang="en">Eldritch Blast</option><option value="divine_smite" lang="en">Divine Smite</option><option value="action_surge" lang="en">Action Surge</option>
               <option value="cure_wounds">Yaraları İyileştir</option><option value="potion">İyileştirme iksiri</option>
-              <option value="breath_weapon" lang="en">Breath Weapon</option><option value="shove">Yere it</option><option value="dodge">Savunmaya geç</option><option value="rage" lang="en">Rage</option><option value="reckless" lang="en">Reckless Attack</option><option value="martial_arts" lang="en">Martial Arts</option><option value="flurry" lang="en">Flurry of Blows</option><option value="sacred_weapon" lang="en">Sacred Weapon</option><option value="scorching_ray" lang="en">Scorching Ray</option><option value="shatter" lang="en">Shatter</option><option value="cure_wounds_2">Cure Wounds (2. seviye)</option><option value="second_wind" lang="en">Second Wind</option><option value="lay_on_hands" lang="en">Lay on Hands</option><option value="hunters_mark" lang="en">Hunter's Mark</option>
+              <option value="breath_weapon" lang="en">Breath Weapon</option><option value="shove">Yere it</option><option value="dodge">Savunmaya geç</option><option value="rage" lang="en">Rage</option><option value="reckless" lang="en">Reckless Attack</option><option value="martial_arts" lang="en">Martial Arts</option><option value="flurry" lang="en">Flurry of Blows</option><option value="sacred_weapon" lang="en">Sacred Weapon</option><option value="scorching_ray" lang="en">Scorching Ray</option><option value="shatter" lang="en">Shatter</option><option value="cure_wounds_2">Cure Wounds (2. seviye)</option><option value="second_wind" lang="en">Second Wind</option><option value="lay_on_hands" lang="en">Lay on Hands</option><option value="hunters_mark" lang="en">Hunter's Mark</option><option value="bardic_inspiration" lang="en">Bardic Inspiration</option><option value="divine_spark" lang="en">Divine Spark</option><option value="preserve_life" lang="en">Preserve Life</option><option value="wild_shape" lang="en">Wild Shape</option><option value="innate_sorcery" lang="en">Innate Sorcery</option><option value="quickened_spell" lang="en">Quickened Spell</option><option value="steady_aim" lang="en">Steady Aim</option><option value="magic_missile" lang="en">Magic Missile</option><option value="guiding_bolt" lang="en">Guiding Bolt</option><option value="thunderwave" lang="en">Thunderwave</option><option value="help">Rakibi oyala</option>
               <option value="disengage" lang="en">Disengage</option><option value="retreat">Geri çekil</option>
               <option value="stand">Ayağa kalk</option><option value="move">Konum değiştir</option>
               <option value="death_save">Ölüm zarı</option><option value="end">Sırayı bitir</option>
             </select></label>
-          <label data-rules-target hidden>İyileştirme hedefi <select name="target"><option value="">Kendim</option><option value="onur">Öncü</option><option value="guest">Yol arkadaşı</option><option value="p3">3. koltuk</option><option value="p4">4. koltuk</option></select></label>
+          <label data-rules-target hidden>Kime <select name="target"><option value="">Kendim</option><option value="onur">Öncü</option><option value="guest">Yol arkadaşı</option><option value="p3">3. koltuk</option><option value="p4">4. koltuk</option></select></label>
           <label data-rules-feet hidden>Adım (fit) <input name="feet" type="number" min="-30" max="30" value="5"></label>
           <button type="submit">Hamleyi uygula</button>
         </form>
 
         <div id="risen" class="fallen risen" role="status" hidden>
           <p><strong id="risen-title"></strong> <span id="risen-text"></span></p>
-          <button id="risen-close" type="button">Tamam</button>
+          <button id="risen-sheet" type="button">Karakterine bak</button>
+          <button id="risen-close" type="button" aria-label="Kapat">✕</button>
         </div>
         <div id="fallen" class="fallen" role="status" hidden>
           <p><strong id="fallen-name"></strong> <span id="fallen-text"></span></p>

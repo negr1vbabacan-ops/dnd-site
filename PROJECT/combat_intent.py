@@ -9,7 +9,7 @@ import re
 
 from player_intent import DEFAULT_TARGET, NPC_TARGETS, Entity, resolve
 from reflex import words
-from turkish_speech import other_object
+from turkish_speech import MINE, other_object
 
 # Tek başına yeterli beyanlar: hedef söylenmese de sahnedeki düşmana yönelir.
 CHARGE = re.compile(
@@ -20,7 +20,7 @@ _NOW = r"(?:[iu]yo(?:rum|ruz|m|z|rm)|[aeiu]?[dt][iu]m|[iu]cam)"
 _SWING = rf"(?:sall|savur|sapl|indir|gecir|firlat|at){_NOW}"
 # Bu fiiller ancak haydut da anılırsa saldırıdır ("kapıya vuruyorum" değildir).
 AIMED = re.compile(
-    rf"\b(?:(?:vur|oldur|yumrukl|tekmel|tokatl|bicakl|ates ed|(?:uzerine|ustune) at(?:il|l)|yere (?:dusur|devir|ser|yik)|"
+    rf"\b(?:(?:vur|oldur|yumrukl|tekmel|tokatl|bicakl|isir|pencel|ates ed|(?:uzerine|ustune) at(?:il|l)|yere (?:dusur|devir|ser|yik)|"
     rf"bir? tane (?:\w+ )?(?:cak|patlat|gecir|yapistir)){_NOW}|"
     r"(?:ok|kilic|hancer|bicag|bicak|balta|mizrag|mizrak|gurz|topuz|yumru|tekme|tokat|samar|fire bolt|eldritch(?: blast)?|smite|kutsal darbe)\w*"
     rf"(?: \w+)? (?:{_SWING})|(?:kilic|hancer|bicag|bicak|balta|mizrag|mizrak|gurz|topuz)\w* (?:\w+ ){{1,2}}"
@@ -107,14 +107,26 @@ def fight_target(raw: str, entities: tuple[Entity, ...], enemy: str = DEFAULT_TA
 
 
 #: Savaş sürerken hedef zaten bellidir; "vuruyorum" tek başına yeter.
-SWING = re.compile(rf"\b(?:vur|ates ed){_NOW}\b")
+SWING = re.compile(rf"\b(?:vur|ates ed|isir|pencel){_NOW}\b")
 SPELL = re.compile(r"\b(?:fire bolt|ates oku|alev oku|ates topu)\w*")
 GUARD = re.compile(
     r"\b(?:savunuyo(?:rum|m)|(?:savunmaya|gard|siper) (?:geciyo|aliyo)(?:rum|m)|savunmada (?:kaliyo|bekliyo)(?:rum|m)|"
     r"kendimi (?:savunuyo|koruyo)(?:rum|m))\b"
 )
 #: Rakibe yönelen güçler; ötekiler oyuncunun kendisine ya da silahınadır.
-STRIKING = {"reckless", "scorching_ray", "shatter", "divine_smite", "action_surge", "eldritch_blast"}
+STRIKING = {
+    "divine_spark",
+    "magic_missile",
+    "guiding_bolt",
+    "thunderwave",
+    "quickened_spell",
+    "reckless",
+    "scorching_ray",
+    "shatter",
+    "divine_smite",
+    "action_surge",
+    "eldritch_blast",
+}
 #: Class gücünün adı söylenir ya da Türkçesiyle anlatılır. Hakkı ve class'ı motor denetler.
 POWER_SAID = {
     "rage": re.compile(
@@ -141,14 +153,30 @@ POWER_SAID = {
     "hunters_mark": re.compile(
         rf"\bhunter ?s? mark\w*|\bavci isaret\w*|\b(?!kapi|duvar|yol|yer|harita|agac|tas)\w+[iu] (?:\w+ )?isaretl(?:eyip|{_NOW})\b"
     ),
+    "bardic_inspiration": re.compile(rf"\bbardi[ck] insp\w*|\bilham ver{_NOW}\b|\byureklendir{_NOW}\b"),
+    "divine_spark": re.compile(r"\bdivine spark\w*|\bkutsal kivilcim\w*"),
+    "preserve_life": re.compile(r"\bpreserve life\w*"),
+    "wild_shape": re.compile(
+        rf"\bwild shape\w*|\b(?:kurda|kurt sekline|hayvana) (?:\w+ )?don(?:us)?{_NOW}\b|\bkurt ol{_NOW}\b|"
+        rf"\b(?:kendi|insan|eski) \w+ (?:geri )?don(?:us)?{_NOW}\b"
+    ),
+    "innate_sorcery": re.compile(
+        rf"\binnate sorcer\w*|\bicimdeki (?:buyu|guc)\w* (?:\w+ )?(?:uyandir|birak|sal){_NOW}\b"
+    ),
+    "quickened_spell": re.compile(r"\bquicken\w*"),
+    "magic_missile": re.compile(r"\bmagic missile\w*|\b(?:buyulu|sihirli) (?:ok|mermi|fuze)\w*"),
+    "guiding_bolt": re.compile(r"\bguiding bolt\w*"),
+    "thunderwave": re.compile(r"\bthunder ?wave\w*|\bgok gurultusu dalga\w*"),
+    "steady_aim": re.compile(rf"\bsteady aim\w*|\bnisan al{_NOW}\b"),
 }
 #: Tek başına söylenen güç adı: "Second Wind!"
 CALLED = re.compile(
     r"rage|reckless attack|martial arts|flurry of blows|sacred weapon|scorching ray|shatter|divine smite|action surge|"
-    r"second wind|lay on hands|hunter ?s? mark|eldritch blast"
+    r"second wind|lay on hands|hunter ?s? mark|eldritch blast|bardic inspiration|divine spark|preserve life|wild shape|"
+    r"innate sorcery|quickened spell|steady aim|magic missile|guiding bolt|thunder ?wave"
 )
 #: "Rage kullanmıyorum"
-REFUSED = re.compile(r"\b(?!tamam\b)\w{2,}m(?:[iu]yo(?:rum|ruz|m|z)|[ae]yaca\w+|[ae]m|[ae]d[iu][mk])\b")
+REFUSED = re.compile(r"\b(?!tamam\b)\w{2,}m(?:[iu]yo(?:rum|ruz|m|z)|[ae]y[ae]c[ae]\w+|[ae]m|[ae]d[iu][mk])\b")
 #: "İyileştiriyorum": hangisini biliyorsa, önce bonus action olan.
 HEAL = re.compile(rf"\b(?:cure wounds\w*|(?:iyilestir|sifa (?:\w+ )?ver|yara\w* (?:\w+ )?(?:sar|kapat)){_NOW}\b)")
 HEALS = ("lay_on_hands", "cure_wounds")
@@ -178,6 +206,43 @@ def healed(raw: str, others: dict[str, str]) -> tuple[str | None, bool]:
     if not named and FRIEND.search(phrase):
         named = list(others)
     return (named[0] if len(named) == 1 else None), len(named) < 2 and bool(named or not FRIEND.search(phrase))
+
+
+#: Herkesin yapabildiği, sözle söylenen hamleler.
+PLAIN_MOVES = {
+    "potion": re.compile(rf"\biksir\w* (?:\w+ ){{0,2}}(?:ic|icir|ver|kullan|dik){_NOW}\b"),
+    "breath_weapon": re.compile(
+        rf"\bbreath weapon\w*|\b(?:ates|alev|asit|buz|zehir|yildirim|simsek|nefes)\w* (?:\w+ )?(?:puskur|uflu|ufl|kus)t?{_NOW}\b"
+    ),
+    "shove": re.compile(rf"\b(?:onu|yere) (?:\w+ )?it{_NOW}\b"),
+    "help": re.compile(
+        rf"\b(?:dikkatini (?:\w+ )?(?:dagit|cek)|(?:onu|rakibi) (?:\w+ )?oyal|(?:ustume|uzerime|kendime) (?:\w+ )?cek|"
+        rf"(?:arkadas|yoldas|dost)\w* (?:\w+ )?yardim ed){_NOW}\b"
+    ),
+}
+_WEAPON = r"(?:kilic|kilig|hancer|bicag|bicak|balta|mizrag|mizrak|gurz|topuz|yay|asa|silah|kalkan)\w*"
+#: Sırayı harcamayan fiiller: konuşmak, bakmak, düşünmek, yer değiştirmek, silah çekmek, hâlini anlatmak (SRD 5.2.1:
+#: söz, hareket ve bir eşyaya dokunmak eylem yemez). Kuşkulu söz bedava sayılır: yanlış duyuş sıra yakmasın.
+FREE_ACT = re.compile(
+    r"(?:^| )(?:bak|gor|dinle?|duy|kokla?|dusun|hatirla?|anla?|bil|san|ist|iste|izle?|incele?|suz|fark ed|hissed|merak ed|goz at|"
+    r"konus|soyle?|sor|d|de|bagir|haykir|fisilda?|seslen|cagir|yalvar|mirildan|kufr ?ed|kufret|"
+    r"(?:alay|tehdit|ikna|rica|itiraz|kabul|devam|dua|yemin|teklif|tesekkur|takip) e[dt]|ozur dile?|selam ver|cevap ver|"
+    r"yaklas|yuru|kos|ilerle?|gid|git|gel|gec|don|yanas|sokul|cekil|egil|dikil|kalk|dogrul|dur|bekle?|hazirlan|adim at|"
+    r"gul|gulumse|gulums|sirit|agla?|kork|titre?|terle?|yutkun|yorul|sevin|uzul|kiz|sinirlen|ofkelen|nefes al|kan|ol|"
+    r"(?:basimi|kafami) salla?|omuz silk|goz kirp|al|birak|(?:tamam|onu|bunu|oyle|boyle) yap|"
+    rf"{_WEAPON} (?:\w+ )?(?:cek|tut|kaldir|kavra?|sik|dogrult|hazirla?))"
+    r"(?:[iu]?yo\w*|[dt][iu][mk]|y?[iu]c[ae]\w*|y?[ae]c[ae]\w*|y?[ae]y[iu]m|y?[ae]l[iu]m)$"
+)
+
+
+def busy_move(raw: str, entities: tuple[Entity, ...]) -> bool:
+    """Oyuncu dövüşün ortasında, saldırı ya da güç olmayan ama sırasını dolduran bir iş mi yapıyor?"""
+    spoken = QUOTED.sub(" ", raw)
+    phrase = words(re.sub(r"(?<=\w)['’](?=\w)", "", spoken))
+    if "?" in raw or resolve(spoken, entities).kind != "action" or NOT_NOW.search(phrase) or REFUSED.search(phrase):
+        return False
+    done = [" ".join(phrase[: verb.end()].split()[-3:]) for verb in MINE.finditer(phrase)]
+    return any(not FREE_ACT.search(act) for act in done)
 
 
 #: Dövüşten çıkmak. Bir adım geri atmak ya da yana kaçılmak çekilmek değildir.
@@ -251,6 +316,11 @@ def combat_order(raw: str, entities: tuple[Entity, ...], foe: str, known=None) -
             return None
         # "Selma'ya Eldritch Blast": rakipten başkasına yönelen saldırı bu dövüşün hamlesi değildir.
         return None if power in STRIKING and named and foe not in named else power
+    for move, said in PLAIN_MOVES.items():
+        if known and move in known and said.search(phrase) and (not named or foe in named or move == "potion"):
+            return None if REFUSED.search(phrase) else move
+    if known and "shove" in known and foe in named and re.search(rf"\bit{_NOW}\b", phrase):
+        return "shove"
     if GUARD.search(phrase) and not named:
         return "dodge"
     if named:

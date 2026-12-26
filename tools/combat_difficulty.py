@@ -46,7 +46,7 @@ STRIKERS = (
     {"archetype": "ranger", "equipment": "ranger_studded", "str": 12, "dex": 15, "con": 13, "int": 8, "wis": 14,
      "cha": 10, "boost": "dex", "minor": "con", "class_skill_1": "insight", "class_skill_2": "perception",
      "class_skill_3": "survival"},
-    {"archetype": "warlock", "equipment": "warlock_leather", "background": "muhur_sahtecisi", "str": 8, "dex": 14,
+    {"archetype": "warlock", "equipment": "warlock_leather", "species_feat": "savage_attacker", "background": "muhur_sahtecisi", "str": 8, "dex": 14,
      "con": 13, "int": 10, "wis": 12, "cha": 15, "boost": "cha", "minor": "dex", "class_skill_1": "arcana",
      "class_skill_2": "investigation"},
 )  # fmt: skip
@@ -126,7 +126,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--n", type=int, default=300)
     parser.add_argument("--players", type=int, nargs="*", default=(1, 2, 3, 4))
-    parser.add_argument("--levels", type=int, nargs="*", default=(1, 2, 3))
+    parser.add_argument("--levels", type=int, nargs="*", default=(1, 2, 3, 4))
     parser.add_argument("--rival", choices=sorted(rivals()), help="sonraki bölümlerin silahlı rakibi")
     parser.add_argument("--powers", action="store_true", help="vurucu grup, class güçleri harcanarak")
     args = parser.parse_args(argv)

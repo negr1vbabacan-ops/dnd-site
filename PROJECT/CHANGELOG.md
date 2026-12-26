@@ -1,5 +1,55 @@
 # Değişiklik kaydı
 
+## 2026-12-26 · İkinci paket: dört iş tek sürümde
+
+- Konuşan yüzler, iki kişilik oyun, Kalloros ve level 4, savaş ve class güçleri birleştirildi. İki oyunculu yol (biri ölür, öteki bölümü kapatıp level 4 olur, yeni karakter level 4'te katılır, birlikte Kalloros'a giderler) `tests/test_whole_road.py` ile sınanır.
+- **Yedek DM (`cloud_dm._drop_blanks`, `SHORT_MEMORY`):** Aurelion'daki dövüşte metin Groq sınırını aşıyor, yedek DM susuyordu. Boş kayıtlar ve hafıza kuralının uzun hâli en dolu anda gönderilmez. Sınır testi artık dövüşü de ölçer.
+- **Ione Thall (200 dövüş, iki oyuncu, level 4):** yalnız silahla %97 galibiyet ve 5,6 tur, class güçleriyle %100 ve 4,7 tur. Tek oyuncu: %89 ve 6,6 tur; güçlerle %100 ve 5,7 tur.
+
+## 2026-12-26 · Dövüşte her hamle sıra harcar, eksik class güçleri
+
+- **Listede olmayan hamle (`combat_intent.busy_move`, `rules_room.occupy`, `room_app.spend_turn`):** dövüşte "kapıyı kilitliyorum" gibi bir iş artık sırayı harcar ve rakip karşılık verir. Önce DM anlatır, sonra sıra geçer; DM cevap veremezse (yerel yedek) sıra harcanmaz. Kısa söz ve bakış ücretsizdir. Zar isteyen işin başarısı sonraki saldırıya Advantage verir; tutan Medicine yerdeki arkadaşı dengeler. Sıra dışında söylenen iş uygulanmaz.
+- **Yeni hamleler ve güçler:** Help ("Rakibi oyala"), arkadaşa Bardic Inspiration, Wild Shape (kurt), Innate Sorcery ve Quickened Spell, Channel Divinity (Divine Spark, Preserve Life), Deflect Attacks, Steady Aim, Magic Missile, Guiding Bolt, Thunderwave. Hepsi sözle de, düğmeyle de olur.
+- **Kendiliğinden işleyenler:** Weapon Mastery (Graze, Vex, Sap), Defense (+1 AC), Expertise ve Scholar, level 4 Ability Score Improvement satırı. Seçim ekranı yok. Cutting Words bard'ın son ilham hakkını kendiliğinden harcamaz.
+- **Rakip canı (`RIVAL_HP`, `GENTLE_HP`):** level başına savaşçı sınıflar için 11, bard, cleric, druid ve wizard için 7 (önceden herkes için 9). Bölüm rakibi ilk ağır darbede yarı canın altına inerse bir kez toparlanıp o darbeyi yarı canda durdurur.
+- **Geri çekilme (`foe_rests`):** grup dinlenirse rakip de dinlenir. Eskiden kaç, dinlen, dön yolu rakibi yaralı bırakıyordu.
+- **Ölçüm (simüle, iki oyuncu, level 3, bütün güçler):** Lucan 3,4 turdan 4,0 tura çıktı, galibiyet %100 kaldı. Yalnız silahla galibiyet %95'ten %99'a, 5,0 turdan 4,8 tura.
+- **DM metni (`ollama_dm.combat_scope`):** DM yaratıcı hamlenin sırayı harcadığını bilir ve rakibin karşılığını kendisi anlatmaz.
+- Yok: Turn Undead, öteki Metamagic seçenekleri, Divine Spark'ın şifa kullanımı, Cleave, Patient Defense ve Step of the Wind, Tactical Mind, aynı anda iki yerde iki dövüş (şema ister).
+- Şema değişmedi. Doğrulanmadı: gerçek DM modeli, gerçek mikrofon, gerçek oyuncu.
+
+## 2026-12-26 · Altıncı bölüm: Kalloros kayıt kulesi, level 4
+
+- **Yeni yer (`JOURNEY.json` `kalloros`):** Aurelion'un iki kararı da Kalloros'a götürür; sekiz günlük yol, uzun dinlenme. İnsanların en mutlu günleri camlarda duruyor. Üç ipucu, iki kişi (Danae Arkas, Dünkü), iki karar: günleri sahiplerine yollamak ya da Dünkü'ye bırakmak.
+- **Silahlı rakip:** bekçi Ione Thall yalnız günlerin geri dönmesine karşı çıkar; kendi camını dinlemeye razı edilirse vazgeçebilir. Birleşmeden önceki ölçüm, güncel sayılar yukarıda (iki oyuncu, level 4, 150 dövüş): yalnız silahla %97 galibiyet, 5,2 tur, birinin düştüğü dövüş %23; class güçleriyle %100, 3,9 tur, %1. Tek oyuncu (100 dövüş, silahla): %92, 6,2 tur.
+- **Geri dönen:** Aurelion'da vazgeçirilen ya da bayıltılan Lucan Vell, geçmişine ve gizli zara göre iyi (%75 / %60) ya da kötü döner. Dövüşü kazanıp giden Lucan gelmez.
+- **Level sınırı 4 (`srd52.LEVEL_CAP`, `chapters.MILESTONES`):** ilk iki bölüm birer level verir, sonra iki bölümde bir: level 4 Aurelion kapanınca gelir. Hallwyn'den sonra level hâlâ 3'tür.
+- **Ability Score Improvement (`srd52._improve`):** seçim ekranı yok. En çok kullanılan ability +2 alır; skoru tekse +1 ona, +1 başka bir tek skora gider. Armor Class, saldırı ve can yeniden hesaplanır.
+- **Yedek DM:** altı açılış, iki karar, iyi ve kötü dönüş; 672 istemin hepsi Groq sınırına sığıyor (en uzunu 23.398 / 23.400).
+- Resim geçicidir: `scene-astravel` karesinin aynalanmışı. Şema değişmedi. Yedinci yer yazılmadı.
+- Hepsi simüle: yazılı metinler ve sahte DM ile denendi; gerçek DM modeli, ses ve gerçek oyuncuyla doğrulanmadı.
+
+## 2026-12-26 · İki kişilik oyunu durduran altı hata
+
+- **Kopan oyuncu kilitlenmez:** kablo ya da uyku sonrası sunucu eski bağlantıyı 40 saniyeye kadar açık sanıyor, oyuncuya "koltuk başka yerde açık" deyip ekranı elle yenilenene kadar kapatıyordu. Aynı tarayıcı sekmesi artık yerini hemen alır (`/api/ws?tab=`); başka sekme alamaz, ama koltuk boşalınca kendiliğinden devam eder.
+- **Ölen ya da kopan arkadaş yolu tutmaz:** ölü oyuncu konuşamadığı hâlde yola çıkmak için sözü bekleniyordu. Ölen, yeni karakterini yaratan ve 60 saniyedir bağlı olmayan beklenmez (`adventure._seated`, `RulesRoom.unready`).
+- **Sihirbazdaki oyuncu karakterini kaydedebilir:** o sırada arkadaşı bölümü kapatırsa, dinlenirse ya da savaş açarsa koltuğa hazır karakter yazılıyor, oyuncunun formu "kayıtlı karakterin var" diye reddediliyordu. Yeni karakterini yaratan artık savaşa da çekilmez.
+- **Yenilenen sayfa sözü kaybetmez:** DM cevabı beklenirken yenilenen sekme son sözü aynı anahtarla sürdürür (iki dakikaya kadar); sunucu sözü iki kez işlemez.
+- **Beklerken ekran donmaz:** sözü sırada olan oyuncu arkadaşının sözünü ve DM'in ona cevabını hemen görür, kendi cevabını beklemez.
+- **Atılmamış zar:** kopan, düşen ya da ölen oyuncunun açık zarı savaşın başlamasını engellemez; bağlı arkadaşınki engellerse adı söylenir. Cevabı yolda kaybolan zarın sonucu sonraki zarda görünmez.
+- Şema değişmedi. Testler: `test_two_players.py`, `room-session.test.cjs`, `tools/e2e_play.py --only friend` (iki tarayıcı, sahte DM).
+- Doğrulanmadı: gerçek DM modeli, iki ayrı bilgisayar, Tailscale üzerinden kopma.
+
+## 2026-12-26 · Yüzler hatırlar, fısıltı ve küçük karar anları
+
+- **Hatırlayan yüz (`speaking_faces._recalled`):** altı DM satırından uzun ara verip yeniden konuşan kişi, aranızdaki en ağır izi yüzünün üstünde bir kez hatırlatır ("Unutmamış · Söz verdin: …"). Önce kapanmamış söz ya da zarar gelir. Yalnız oyuncunun kendi izi görünür.
+- **Fısıltı:** "Selma'nın kulağına fısıldıyorum" diyenin ekranında o yüz yaklaşır, sahne ve öbür yüzler karanlığa çekilir; NPC fısıldayınca da aynısı olur. Başka söz söylenince biter. Arkadaşın ekranı değişmez.
+- **Küçük karar anı:** söz, borç, zarar ya da canını bağışlama sahneyi beş saniye hafifçe karartır. Neyin önemli olduğu yazılmaz (D03); açık sözde orada duran herkes, fısıltıda yalnız söyleyen görür. En sık 45 saniyede bir, dövüşte hiç.
+- **Ölen kişinin yüzü** siyaha döner, baygın olan yalnız solar; kartta "öldü" ya da "baygın" yazar. Yenilip ayılan kişi artık "yerde" görünmez.
+- **Girişler:** adsız haydut da figüran gibi girişsiz katılır. Güçlü kişinin yüzü sırada da büyük durur; girişinin kararması çıkışta küçülüp kenarını göstermiyor, adı yüzlerin üstüne binmiyor.
+- **Level haberi:** sahnenin üstünde durur, 14 saniye sonra kendisi gider; sekme gizliyken, zar açıkken ya da imleç üstündeyken süre işlemez. "Karakterine bak" kâğıdı açar, ayrıntı oradadır.
+- DM'e giden metin ve şema değişmedi. Chromium'da, yerel DM ile denendi; gerçek DM modeli, ses ve gerçek oyuncu doğrulanmadı. Yalnız geniş ekran (60rem ve üstü).
+
 ## 2026-12-26 · Beş iş tek sürümde
 
 - Karakter ekranı ve lobi, bulunan harita, Aurelion, class güçleri ve oynanış düzeltmeleri birleştirildi; birlikte işledikleri `tests/test_whole_road.py` ile sınanır (Action Surge ve Divine Smite sonrası Lucan'ı sözle bağışlamak, Hallwyn'i karar vermeden bırakmak).
@@ -28,7 +78,7 @@ Tek kişilik oyun, sahte DM ile, karakter ekranından Hallwyn'in sonuna kadar Ch
 - **Sıra dışında söylenen güç** artık DM'e gitmez, "kendi sıranda yapabilirsin" yazar. Önceden DM olmamış bir gücü olmuş gibi anlatabilirdi.
 - **Düzeltilen eski hatalar:** "Rage kullanmıyorum" Rage'i açıyordu; "Alev oku atıyorum" büyü yerine silahla vuruyordu; başkasına söylenen büyü rakibe gidiyordu; zar ekranı kapatılıp saldırı yeniden söylenince ekran açılmıyordu. Zar ekranında artık gücün adı yazar.
 - **Denge (`tools/combat_difficulty.py --powers`, 300 dövüş):** iki kişi, level 3, bütün güçler harcanarak: Varra 3,0 tur, Cassim 3,3 tur, düşen yok. Güçsüz sıradan grupta 3,9 ve 4,5 tur, düşen %5 ve %22. Rakip canları değiştirilmedi.
-- Yok: Bardic Inspiration (arkadaşa), Wild Shape, Metamagic, Cleric Channel Divinity, Deflect Attacks, Weapon Mastery, Expertise, Fighting Style.
+- Burada eksik kalan güçler aynı gün eklendi (en üstteki kayıt).
 - Doğrulanmadı: gerçek DM modeli, gerçek mikrofon, gerçek oyuncu.
 
 ## 2026-12-26 · Beşinci bölüm: Aurelion Defter Kapısı

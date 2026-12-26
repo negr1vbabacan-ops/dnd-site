@@ -433,6 +433,7 @@ class Campaign:
                 return message
             pc = self.store.rules._party(db, self.scene)[player]
             message = resting(pc, data["site"], pc.get("build", SHEETS[player]))
+            self.store.rules.foe_rests(db, self.scene)
             _log_eco("rest", message)
             self.save(db, data)
             db.execute(

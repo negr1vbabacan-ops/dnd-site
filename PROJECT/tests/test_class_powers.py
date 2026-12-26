@@ -370,9 +370,10 @@ def test_fast_hands_leaves_the_action_for_a_blow(tmp_path):
     thief, novice = Duel(tmp_path / "a", "rogue"), Duel(tmp_path / "b", "rogue", level=2)
     sleight(thief)
     assert thief.do("attack") > 0
-    sleight(novice)
-    with pytest.raises(ValueError):
-        novice.do("attack")
+    novice.dice["d20"] = 12
+    before = novice.fight["round"]
+    reply = sleight(novice)["text"]
+    assert novice.fight["round"] == before + 1 and "kontrolü" in reply  # eylem gitti: rakip oynadı, sıra döndü
 
 
 def test_cunning_action_strikes_and_slips_away_unhurt(tmp_path):
@@ -497,3 +498,157 @@ class SpokenAtTheTableTests(TableCase):
         self.say("Arkadaşıma ellerimi koyuyorum.", key="c")
         guest = self.pc("guest")
         self.assertEqual((guest["hp"], self.pc()["spent"]), (guest["max_hp"], {"lay": 4}))
+
+
+def test_expertise_doubles_the_bonus_of_what_the_class_does_best():
+    sheet = {
+        "archetype": "rogue",
+        "level": 1,
+        "stats": (0, 3, 0, 0, 0, 0),
+        "skills": ["insight", "stealth", "acrobatics"],
+    }
+    assert class_powers.expertise(sheet) == ["stealth", "acrobatics"]
+    offer = {"ability": "dex", "skill": "stealth", "proficient": False}
+    assert RulesRoom._check_parts(sheet, offer) == (3, 4)
+    assert class_powers.expertise(sheet | {"archetype": "wizard", "level": 2}) == []  # bilgi skill'i yok
+
+
+def test_defense_style_raises_the_armor():
+    sheet = {"archetype": "paladin", "ac": 18}
+    assert [class_powers.armor(sheet | {"level": level}) for level in (1, 2)] == [18, 19]
+    assert class_powers.armor(sheet | {"archetype": "wizard", "level": 3}) == 18
+
+
+def test_level_four_pools_and_the_raised_ability():
+    assert class_powers.pools({"archetype": "fighter", "level": 4})["wind"] == 3
+    assert class_powers.pools({"archetype": "wizard", "level": 4})["slots2"] == 3
+    rows = dict(class_powers.features({"archetype": "wizard", "level": 4, "asi": ["dex", "con"]}))
+    assert rows["Ability Score Improvement"] == "Yükselen: DEX +1, CON +1."
+
+
+def test_graze_hurts_on_a_miss_and_vex_opens_the_next_blow(tmp_path):
+    (tmp_path / "a").mkdir(), (tmp_path / "b").mkdir()
+    fighter = Duel(tmp_path / "a", "fighter", level=1, d20=2)
+    assert fighter.do("attack") == (fighter.sheet["stats"][0] if fighter.sheet["gear"] == "heavy" else 0)
+    ranger = Duel(tmp_path / "b", "ranger", level=1)
+    ranger.do("attack")
+    assert "onur" in ranger.fight["edge"]
+    ranger.next()
+    dice = iter([2, 18])  # Advantage: yüksek olan sayılır
+    ranger.rules.d20 = lambda: next(dice)
+    assert ranger.do("attack") > 0
+
+
+def test_sap_spoils_the_next_blow_of_the_foe(tmp_path):
+    duel = Duel(tmp_path, "paladin", level=1)
+    duel.do("attack")
+    before, dice = duel.pc["hp"], iter([20, 2])
+    duel.rules.d20 = lambda: next(dice)
+    duel.do("end")
+    assert duel.pc["hp"] == before and not duel.fight.get("sapped")
+
+
+def test_monk_turns_one_blow_aside(tmp_path):
+    duel = Duel(tmp_path, "monk", die=3)
+    before, duel.dice["d20"] = duel.pc["hp"], 19
+    duel.do("end")  # 3 + 1 hasar, 3 + Dexterity + 3 saptırma
+    assert duel.pc["hp"] == before and duel.fight["deflected"] == {"onur": 1}
+
+
+def test_wolf_bites_knocks_down_and_cannot_cast(tmp_path):
+    duel = Duel(tmp_path, "druid", level=2)
+    duel.do("wild_shape")
+    assert duel.do("attack") == 3 + 2 and duel.fight["enemy_prone"]
+    with pytest.raises(ValueError):
+        duel.do("cure_wounds")
+    before, duel.dice["d20"] = duel.pc["hp"], 19
+    duel.do("end")
+    assert before - duel.pc["hp"] == 4 - 2  # geçici can level kadar
+    duel.do("wild_shape")  # geri dönmek hak yemez
+    assert not duel.fight["wild"] and class_powers.left(duel.pc, duel.sheet, "wild") == 1
+
+
+def test_innate_sorcery_and_quickened_spell(tmp_path):
+    duel = Duel(tmp_path, "sorcerer", level=2)
+    duel.do("innate_sorcery")
+    assert duel.fight["innate"] == ["onur"]
+    duel.do("fire_bolt")
+    duel.next()
+    assert duel.do("quickened_spell") == 3 and duel.do("fire_bolt") == 3
+    duel.next()
+    with pytest.raises(ValueError):
+        duel.do("quickened_spell")
+
+
+def test_divine_spark_and_preserve_life(tmp_path):
+    duel = Duel(tmp_path, "cleric", d20=2)
+    assert duel.do("divine_spark") == 3 + duel.sheet["stats"][4]
+    duel.next()
+    with pytest.raises(ValueError):
+        duel.do("preserve_life")  # kimse ağır yaralı değil
+    top = duel.pc["max_hp"]
+    duel.wound(top - 1)
+    duel.do("preserve_life")
+    assert duel.pc["hp"] == min(top // 2, 16) and class_powers.left(duel.pc, duel.sheet, "channel") == 0
+
+
+def test_steady_aim_needs_still_feet(tmp_path):
+    duel = Duel(tmp_path, "rogue")
+    plain = duel.do("attack")
+    duel.next()
+    duel.do("steady_aim")
+    assert duel.do("attack") >= plain and duel.fight["distance"] == 0
+    duel.next()
+    duel.do("move", feet=1)
+    with pytest.raises(ValueError):
+        duel.do("steady_aim")
+
+
+def test_inspiration_saves_a_near_miss_once(tmp_path):
+    duel = Duel(tmp_path, "fighter", level=1, d20=2, die=6)
+    with duel.store._transaction(write=True) as db:
+        fight, party = duel.rules._load(db, SCENE), duel.rules._party(db, SCENE)
+        duel.rules._save(db, SCENE, fight | {"inspired": ["onur"]}, party)
+    mod = duel.sheet["stats"][0] + 2
+    duel.dice["d20"] = 12 - mod - 3  # üç eksik
+    duel.do("attack")
+    assert duel.fight["inspired"] == []
+
+
+@pytest.mark.parametrize(
+    ("said", "order"),
+    [
+        ("Kaya'ya ilham veriyorum.", "bardic_inspiration"),
+        ("Bardic Inspiration!", "bardic_inspiration"),
+        ("Kurda dönüşüyorum.", "wild_shape"),
+        ("Divine Spark!", "divine_spark"),
+        ("Nişan alıyorum.", "steady_aim"),
+        ("İksir içiyorum.", "potion"),
+        ("Haydudu itiyorum.", "shove"),
+        ("Kapıyı itiyorum.", None),
+        ("Haydudun dikkatini dağıtıyorum.", "help"),
+        ("Haydudu ısırıyorum.", "attack"),
+    ],
+)
+def test_the_rest_of_the_powers_are_spoken_too(said, order):
+    known = {"bardic_inspiration", "wild_shape", "divine_spark", "steady_aim", "potion", "shove", "help"}
+    assert combat_order(said, scene_entities("alley", False), "opponent_bandit", known) == order
+
+
+def test_first_level_slots_have_a_spell_to_go_to(tmp_path):
+    for index, (archetype, spell, damage) in enumerate(
+        (("wizard", "magic_missile", 12), ("cleric", "guiding_bolt", 12), ("druid", "thunderwave", 6))
+    ):
+        (tmp_path / str(index)).mkdir()
+        duel = Duel(tmp_path / str(index), archetype, level=1, d20=19 if archetype == "cleric" else 2)
+        slots = duel.pc["slots"]
+        assert duel.do(spell) == damage and duel.pc["slots"] == slots - 1
+        assert ("any" in duel.fight.get("edge", {})) is (spell == "guiding_bolt")
+
+
+def test_spellcasters_meet_a_rival_with_less_health():
+    from tools import combat_difficulty
+
+    assert class_powers.GENTLE < set(CLASSES)
+    result = combat_difficulty.measure(1, 3, 10, rival="worker_cassim")
+    assert result["galibiyet"] >= 0.6

@@ -43,6 +43,7 @@ from chapters import ABSENT
 from combat_intent import (
     STRIKING,
     attack_kind,
+    busy_move,
     combat_order,
     fight_target,
     healed,
@@ -256,7 +257,7 @@ FIXED_ROOM_KEY = "fixed"
 #: A dropped player's turn: the table is told after a short blip has passed, and the
 #: host may skip it only after a silence no reconnect or throttled tab explains.
 STALL_NOTICE = 5
-SKIP_GRACE = 60
+SKIP_GRACE = seat_model.GONE_AFTER
 #: Seat id -> label. The extra seats exist so a message author can always be named;
 #: which seats a *room* has is decided per app in :func:`create_app` (``roster``).
 PLAYERS = dict(seat_model.LABELS)
@@ -486,6 +487,11 @@ def create_app(
             return SKIP_GRACE
         return seat_model.away_seconds(data_room(request), seat_model.HOST) or 0
 
+    def gone_seats(request):
+        """Seats whose player has been silent long enough that the table goes on without them."""
+        room = data_room(request)
+        return {seat for seat in roster if (seat_model.away_seconds(room, seat) or 0) >= SKIP_GRACE}
+
     def held_seats(request):
         """Seats somebody holds. A dropped connection keeps its chair (LB06)."""
         room = getattr(request.state, "local_room", None)
@@ -512,6 +518,7 @@ def create_app(
     voice_waiters = {}
     ws_clients: dict[WebSocket, str] = {}
     ws_narration_demand: dict[WebSocket, bool] = {}
+    ws_tabs: dict[WebSocket, str] = {}  # aynı sekme geri dönünce ölü bağlantısının yerini alır
     ws_loop = None
     bg_tasks: set[Task] = set()
     prewarm_tasks: dict[str, Task] = {}
@@ -570,8 +577,7 @@ def create_app(
                     await client.close()
                 except Exception:
                     pass
-            ws_clients.clear()
-            ws_narration_demand.clear()
+                forget_socket(client)
             await pending
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -692,6 +698,14 @@ def create_app(
             ws_narration_demand.get(ws) and (seat == "dm" or seat in audience) for ws, seat in ws_clients.items()
         )
 
+    def forget_socket(client: WebSocket):
+        """Frees the chair this socket held, once: it may be replaced, cut off or closed."""
+        seat = ws_clients.pop(client, None)
+        ws_narration_demand.pop(client, None)
+        ws_tabs.pop(client, None)
+        if seat is not None:
+            seat_model.release(room_key or FIXED_ROOM_KEY, seat)
+
     async def broadcast_ws(payload: dict):
         scene_id = payload.get("scene_id")
         # An unknown scene id fans out to the whole table; a known one only to the
@@ -720,8 +734,7 @@ def create_app(
         results = await gather(*(send_one(c) for c in targets), return_exceptions=True)
         for item in results:
             if isinstance(item, WebSocket):
-                ws_clients.pop(item, None)
-                ws_narration_demand.pop(item, None)
+                forget_socket(item)
 
     def notify_ws(payload: dict):
         recorder.capture()  # masada bir şey değişti; yeni sözler ve zarlar kayda geçer
@@ -2341,6 +2354,9 @@ def create_app(
                             )
                             or roll_note
                         )
+                    if turn.combat and player != "dm" and not permitted and not getattr(decision, "fallback", False):
+                        heard = (text, *(command.alternatives if command.spoken else ()))
+                        roll_note = spend_turn(scene, player, entry["id"], heard) or roll_note
                 settle_session_clocks(request, player)
                 if decision.adventure_move and scene_id == "alley":
                     ended, _ = store.adventure.snapshot(scene)
@@ -2484,11 +2500,20 @@ def create_app(
                 return grant_mercy(scene, scene_id, player, message_id, now, background)
             except ValueError as error:
                 return str(error), False
-        known = {*(own["id"] for own in now["powers"]), *now["spells"]}
+        known = {*(own["id"] for own in now["powers"]), *now["spells"], "potion", "shove"}
+        if (now["sheet"] or {}).get("breath"):
+            known.add("breath_weapon")
+        if any(one["hp"] for one in now["party"] if one["id"] in {*now["order"]} - {player}):
+            known.add("help")
         order = heard_once([combat_order(option, entities, now["foe"], known) for option in heard], intents)
+        if order is None and in_the_way(now, player, heard, entities):
+            if now["turn"] != player:
+                return f"Bunu kendi sıranda yapabilirsin. {turn_note(now)}", True
+            if now["acted"]:
+                return "Bu sıradaki eylemini kullandın. Sıranı bitirince savaş ilerler.", True
         if order is None or (order in {"dodge", "retreat", "end"} and now["turn"] != player):
             return None, False
-        power = order in class_powers.POWERS or order == "cure_wounds"
+        power = order in class_powers.POWERS or order in SPOKEN_MOVES
         if power and now["turn"] != player and order not in DECLARED:
             return f"Bunu kendi sıranda yapabilirsin. {turn_note(now)}", True
         # "Öfkelenip saldırıyorum": güç hemen işler, saldırının zarı ardından önüne gelir.
@@ -2497,13 +2522,16 @@ def create_app(
             [combat_order(option, entities, now["foe"], known & STRIKING) for option in heard], intents
         )
         target = None
-        if order in ("cure_wounds", "lay_on_hands"):
+        if order in ("cure_wounds", "cure_wounds_2", "lay_on_hands", "potion", "bardic_inspiration", "help"):
             others = {one["id"]: one["name"] for one in now["party"] if one["id"] in {*now["order"]} - {player}}
             target, clear = healed(text, others)
+            if order in ("bardic_inspiration", "help") and target is None:  # kendine verilmez
+                clear = len(others) == 1
+                target = next(iter(others)) if clear else None
             if not clear:
                 names = ", ".join(others.values())
                 return (
-                    f"Kimi iyileştiriyorsun? Yanındakiler: {names}." if names else "Yanında dövüşen başka kimse yok.",
+                    f"Bunu kime yapıyorsun? Yanındakiler: {names}." if names else "Yanında dövüşen başka kimse yok.",
                     True,
                 )
         try:
@@ -2517,9 +2545,13 @@ def create_app(
                         result = rules.act(
                             scene, player, f"said:{message_id}:{order}", order, target=target, quiet=quiet
                         )
-                        if follow in DECLARED:
+                        if follow in DECLARED and rules.fight_running(scene, player):
                             rules.declare(scene, player, follow, lethal=wants_blood(text))
                             result = None
+                        elif follow not in DECLARED and not power_free(
+                            order
+                        ):  # eylem bitti: sıra geçer, rakip karşılık verir
+                            result = passed_on(rules, scene, player, message_id, result, quiet)
                     elif order == "dodge":
                         rules.act(scene, player, f"said:{message_id}:dodge", "dodge", quiet=quiet)
                     if not power:
@@ -2535,6 +2567,9 @@ def create_app(
             return None, True
         return ("Zarını at." if now["turn"] == player else f"Saldırın sıranı bekliyor. {turn_note(now)}"), True
 
+    #: Class gücü olmayan, sözle yapılan hamleler.
+    SPOKEN_MOVES = {"cure_wounds", "potion", "shove", "breath_weapon", "help"}
+
     def can_strike(rules):
         """Hakkı kalmış, rakibe yönelen güçler ve saldırı büyüleri."""
         ready = {own["id"] for own in rules["powers"] if own["left"] != 0}
@@ -2542,7 +2577,42 @@ def create_app(
 
     def power_free(order):
         """Eylemi yemeyen güç: aynı sözde bir de saldırı olabilir."""
-        return order != "cure_wounds" and class_powers.POWERS[order]["slot"] != "action"
+        return order == "potion" or order not in SPOKEN_MOVES and class_powers.POWERS[order]["slot"] != "action"
+
+    def passed_on(rules, scene, player, message_id, result, quiet):
+        now = rules.projection(scene, player)
+        if now["turn"] != player or not now["acted"]:
+            return result
+        then = rules.act(scene, player, f"said:{message_id}:end", "end", quiet=quiet)
+        return {key: f"{result[key]} {then[key]}" for key in ("text", "facts")}
+
+    def in_the_way(now, player, heard, entities):
+        """Sıradaki oyuncunun dövüş dışı bir işi mi? Çekilen, düşen ya da zar isteyen oyuncunun sözü sayılmaz."""
+        return bool(
+            player in now["order"]
+            and player not in now["withdrawn"]
+            and now["own_hp"]
+            and not any((wanted := detect_roll(option)) and wanted.explicit for option in heard)
+            and all(busy_move(option, entities) for option in heard)
+        )
+
+    def spend_turn(scene, player, message_id, heard):
+        """DM'in zar istemeden anlattığı hamle de sırayı doldurur; rakibin karşılığı ardından yazılır."""
+        rules, now = store.rules, store.rules.projection(scene, player)
+        entities = store.chapters.entities(scene, player=player)
+        if now["turn"] != player or now["acted"] or not in_the_way(now, player, heard, entities):
+            return None
+        if rules.pending_check(scene, player) or store.adventure.snapshot(scene, player)[1]:
+            return None
+        with turn_lock:
+            try:
+                reply = rules.occupy(scene, player, f"said:{message_id}:busy")["text"]
+            except ValueError:
+                return None
+            if reply:
+                store.post_table_message(scene, "dm", f"internal-rules:reply:{message_id}", reply, near=player)
+        after = rules.projection(scene, player)
+        return f"Hamlen sıranı aldı. {turn_note(after)}" if after["combat"] else None
 
     def grant_mercy(scene, scene_id, player, message_id, now, background):
         """Dövüşte bağışlanan rakip durur; henüz gücü yerindeyse söz havada kalır ve cevabı DM verir."""
@@ -2596,6 +2666,8 @@ def create_app(
                     declared={player: attack} if attack else {},
                     opening=fight_opening(scene, foe),
                     lethal=(player,) if lethal else (),
+                    gone=gone_seats(request),
+                    starter=player,
                 )
                 store.rules.said(scene, player, message_id, mark=True)
         except ValueError as error:
@@ -2657,7 +2729,13 @@ def create_app(
         scene, _ = mechanics_scene(scene_id, request, dm_only=True)
         with turn_lock:
             try:
-                result = store.rules.start(scene, command.request_key, command.distance, seated=held_seats(request))
+                result = store.rules.start(
+                    scene,
+                    command.request_key,
+                    command.distance,
+                    seated=held_seats(request),
+                    gone=gone_seats(request),
+                )
             except ValueError as error:
                 raise HTTPException(409, str(error)) from None
         notify_ws({"type": "refresh", "scene_id": scene_id})
@@ -2776,12 +2854,21 @@ def create_app(
             learned = {}
             if pending and pending.get("auto") and pending["player"] == player:
                 learned = settle_check(scene, player, pending, result)
+        reply = result.pop("reply", None)  # sırası biten oyuncuya rakibin karşılığı
         notify_ws({"type": "refresh", "scene_id": scene_id})
         # İpucunun yazılı metni masaya işlendiyse DM ayrıca anlatmaz.
         if narrated and not learned.get("told"):
             # Zar sonucu hemen döner; DM'in sonucu anlatan cümlesi arkadan gelir (tek ek çağrı).
             background.add_task(narrate_roll, scene_id, scene, player, pending, result, command.request_key, learned)
+        if reply:
+            background.add_task(foe_reply, scene_id, scene, player, command.request_key, reply)
         return result
+
+    def foe_reply(scene_id, scene, player, request_key, reply):
+        with turn_lock:
+            key = f"internal-rules:reply:{player}:{request_key}"
+            store.post_table_message(scene, "dm", key, reply, near=player)
+        notify_ws({"type": "refresh", "scene_id": scene_id})
 
     @app.post("/api/scenes/{scene_id}/rules/check/cancel")
     def cancel_check(scene_id: str, request: Request):
@@ -3133,6 +3220,12 @@ def create_app(
         notify_ws({"type": "voice_floor", "scene_id": scene_id, "floor": floor, "seats": beside})
         return {"ok": True}
 
+    async def close_quietly(client: WebSocket, code: int):
+        try:
+            await wait_for(client.close(code=code), 1.5)
+        except Exception:  # karşı uç çoktan gitmiş olabilir
+            pass
+
     @app.websocket("/api/ws")
     async def room_ws(websocket: WebSocket):
         nonlocal ws_loop
@@ -3156,15 +3249,26 @@ def create_app(
         # is refused (4409) instead of quietly sharing the seat: it would receive that
         # seat's frames and could speak for it. A phone that dropped has no socket any
         # more, so its owner reconnects normally.
-        room = getattr(websocket.state, "local_room", None)
-        room_key = (room or {}).get("id") or FIXED_ROOM_KEY
-        if seat_model.occupied(room_key, player):
+        # A pulled cable or a sleeping laptop leaves its old socket open here until the
+        # keepalive notices (~40 s): the same browser tab takes its own chair back at once.
+        tab = websocket.query_params.get("tab", "")[:64]
+        for old in [client for client, seat in ws_clients.items() if seat == player and tab]:
+            if ws_tabs.get(old) == tab:
+                forget_socket(old)
+                track_task(close_quietly(old, 4409))
+        if seat_model.occupied(room_key or FIXED_ROOM_KEY, player):
             await websocket.close(code=4409)
             return
-        await websocket.accept()
+        # Taken before the first await, so two sockets cannot both find the chair empty.
+        seat_model.occupy(room_key or FIXED_ROOM_KEY, player)
+        try:
+            await websocket.accept()
+        except BaseException:
+            seat_model.release(room_key or FIXED_ROOM_KEY, player)
+            raise
         ws_clients[websocket] = player
         ws_narration_demand[websocket] = False
-        seat_model.occupy(room_key, player)
+        ws_tabs[websocket] = tab
         joined.add(player)
         try:
             while True:
@@ -3183,9 +3287,7 @@ def create_app(
         except (WebSocketDisconnect, RuntimeError):
             pass
         finally:
-            ws_clients.pop(websocket, None)
-            ws_narration_demand.pop(websocket, None)
-            seat_model.release(room_key, player)
+            forget_socket(websocket)
             # A closed socket is not a sign-out: the seat keeps its "present" flag
             # (that is what makes a reconnect land in the same chair), but every
             # HUD hears that the live connection count changed.

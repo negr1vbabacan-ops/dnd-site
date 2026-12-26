@@ -62,7 +62,7 @@
         sheet.max_hp > seen.max_hp && "Can " + seen.max_hp + " → " + sheet.max_hp,
         sheet.slots_max > seen.slots_max && "Spell slot " + seen.slots_max + " → " + sheet.slots_max,
         sheet.subclass && sheet.subclass !== seen.subclass && "Subclass: " + sheet.subclass,
-        ...(sheet.gains || []).filter(([name]) => !known.has(name)).map(([name, what]) => name + ": " + what.replace(/\.$/, "")),
+        ...(sheet.gains || []).filter(([name]) => !known.has(name)).map(([name]) => name),
       ].filter(Boolean).join(" · "),
     };
   }

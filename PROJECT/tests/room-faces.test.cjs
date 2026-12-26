@@ -6,7 +6,7 @@ const { runInNewContext } = require("node:vm");
 
 const window = {};
 runInNewContext(readFileSync(join(__dirname, "..", "room-faces.js"), "utf8"), { window });
-const { speakerAt, newcomers } = window.roomFacesMath;
+const { speakerAt, newcomers, weighs } = window.roomFacesMath;
 
 test("yüz sesi izler: parçanın neresindeyse o konuşan", () => {
   const part = [[null, 20, ""], ["selma", 60, "urgent"], ["darius", 20, ""]];
@@ -23,4 +23,11 @@ test("ilk karşılaşma bir kez olur: sayfa yenilenince ve figüranda giriş yok
   assert.equal(ids(null, true), "a");
   assert.equal(ids(new Set(), false), "a");
   assert.equal(ids(new Set(["a"]), false), "");
+});
+
+test("sahne yalnız yeni ağır sözde kararır: açılışta, eski sözde ve art arda kararmaz", () => {
+  assert.equal(weighs(null, 12, Infinity), false);
+  assert.equal(weighs(12, 12, Infinity), false);
+  assert.equal(weighs(12, 15, Infinity), true);
+  assert.equal(weighs(12, 15, 5000), false);
 });
