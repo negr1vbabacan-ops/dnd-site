@@ -48,7 +48,7 @@ function openSeat(priorFloor) {
       timers.set(id,fn);
       return id;
     },
-    clearTimeout(id) { timers.delete(id); },
+    clearTimeout(id) { if (!timers.delete(id)) clearTimeout(id); },
     URL: {
       createObjectURL() { return "blob:cached-" + (++blobCount); },
       revokeObjectURL(url) { revoked.push(url); },
