@@ -497,6 +497,14 @@ body:has(#lobby-panel:not([hidden])) .scene-canvas::after {
 .fallen[hidden] { display: none; }
 .risen { border-color: var(--primary); }
 .risen strong { color: var(--primary); }
+/* Haber sahnenin üstünde durur; yazı kutusunu, hamleleri ve sözü örtmez. */
+@media (min-width: 60rem) {
+  .risen:not([hidden]) { position: fixed; z-index: 6; top: 84px; right: calc(var(--story) + 26px); width: min(420px, calc(100vw - var(--story) - 346px)); margin: 0; background: rgba(13, 11, 10, .94); animation: fade-in 700ms ease-out both; }
+  .risen strong { display: block; font: 600 28px/1.1 var(--font-display); }
+  .risen p { flex: 1 1 100%; font-size: 16px; }
+  .risen button { min-height: 0; padding: 6px 12px; }
+  .risen #risen-close { margin-left: auto; }
+}
 .fallen p { flex: 1 1 260px; margin: 0; font: 400 17px/1.5 var(--font-body); color: var(--on-surface); }
 
 /* Dağılmış masa: başka yerdeki arkadaşın portresi geri çekilir, yalnız senin gördüğün söz işaretlenir. */
