@@ -1,5 +1,14 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · DM'in sesli açılış konuşması ve milliyet
+
+- **Açılış konuşması (`intro.py`, `room-intro.js/css`):** masa açılınca DM, ilk sahneden önce karakterleri sesli tanıtır: nereden geldikleri, üstü kapalı amaçları, bu akşamki iş. Paragraflar sesle aydınlanır, anlatılanın yüzü öne çıkar. Bitince ilk sahne kendiliğinden başlar; "Geç" ile atlanır, tarayıcı başına bir kez gösterilir.
+- **Kim yazar:** "Hazırım" denince DM modeli karakter paragraflarını yazmaya başlar. Geç kalırsa (4 sn), susarsa ya da denetime takılırsa kuralla yazılan konuşma söylenir. Yazılmış hikâye yoksa modele sorulmaz, geçmiş uydurulmaz.
+- **Sır:** modele yalnız `story_excerpt.public_part` süzgecinden geçen metin gider; dönen paragraf secret, köşeli parantez, özel ad ve birebir alıntı için denetlenir. Konuşma DM'in tur istemine girmez.
+- **Milliyet (`homelands.py`):** karakter ekranında altı toprak ya da "Yersiz yurtsuz". DM'e ve konuşmaya gider, kuralları değiştirmez. Eski kâğıtlar milliyetsiz çalışır.
+- **Ses (`voice_output.split_voice_chunks`):** uzun metnin kalanı artık tek büyük isteğe yığılmaz.
+- Şema değişmedi. Masa başına en çok birkaç kısa model çağrısı (hazır karakterler değişirse yeniden). Doğrulanmadı: gerçek DM modeli, gerçek ses, gerçek oyuncu.
+
 ## 2026-12-26 · DM eski sözleri unutmaz, sıra dışı hamleyi geçiştirmez
 
 - **Hatırlanan ad artık silinmiyor (`dm_audit.unknown_names`, `old_words.names_said`):** oyuncunun yirmi satırdan önce koyduğu adı DM doğru hatırlayınca denetim onu "uydurma ad" sayıyor, cevabı atıp genel bir cümle yazıyordu.

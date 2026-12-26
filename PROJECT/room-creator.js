@@ -151,6 +151,10 @@
         return count === 1 ? {title: "Class'ının paketi", tag: "Tek seçenek · kendiliğinden seçili", desc: label}
           : {title: names[value] || "Başlangıç paketi", desc: label};
       }
+      if (kind === "homeland") {
+        const [, land, desc] = o?.homelands?.[value] || [];
+        return {title: label, tag: land || "Memleketi yok", desc: desc || ""};
+      }
       if (kind === "rarity") return {title: label, desc: o?.species_rarity?.[value] || ""};
       if (kind === "skill") {
         const [ability, desc] = DATA.SKILLS?.[label] || ["", ""];
@@ -639,6 +643,7 @@
           need(f.species_custom.value.trim().length > 0, fieldOf(f.species_custom),
             peopleMode === "nadir" ? "Listeden bir halk seç ya da adını yaz." : "Halkının adını yaz.");
         }
+        need(Boolean(f.homeland.value), fieldOf(f.homeland), "Milliyetini seç (\"Yersiz yurtsuz\" da geçerli).");
         need(Boolean(f.species.value), fieldOf(f.species), "Bir halk seç.");
         if (!byId("lineage-field").hidden) need(Boolean(f.lineage.value), byId("lineage-field"), "Bir lineage seç.");
       }
@@ -807,6 +812,7 @@
         rows.push(["Ad", f.name.value.trim() || "—"],
           ["Halk", (peopleMode !== "srd" && f.species_custom.value.trim() ? f.species_custom.value.trim() + " (temel: " + label(f.species) + ")" : label(f.species))
             + (f.lineage.value ? " · " + label(f.lineage) : "")],
+          ["Milliyet", f.homeland.value ? label(f.homeland) : "—"],
           ["Class", label(f.archetype)], ["Background", label(f.background)],
           ["Ability score'lar", ABILITY_KEYS.map(key => ABILITY[key] + " " + scores[key]).join(" · ")],
           ["Skill'ler", [...sheetForm.querySelectorAll("select[data-cards=skill]")].map(label).filter(text => text !== "Seç…").join(", ") || "—"]);
@@ -826,6 +832,7 @@
     function drawSavedSheet() {
       const sheet = state?.scenes?.find(scene => scene.id === "alley")?.rules?.sheet;
       drawRows(byId("creator-sheet-stats"), sheet?.name ? [["Ad", sheet.name], ["Halk", sheet.species + (sheet.lineage ? " · " + sheet.lineage : "")],
+        ...(sheet.homeland ? [["Milliyet", sheet.homeland]] : []),
         ["Class", sheet.archetype], ["Background", sheet.background], ["Skill'ler", (sheet.skills || []).join(", ")]]
         : [["Kâğıt", "Bu koltuk hazır karakterle oynar."]]);
     }

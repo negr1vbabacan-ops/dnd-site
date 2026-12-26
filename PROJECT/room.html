@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="/room-minimap.css">
   <link rel="stylesheet" href="/room-faces.css">
   <link rel="stylesheet" href="/room-candle.css">
+  <link rel="stylesheet" href="/room-intro.css">
   <link rel="stylesheet" href="/room-theme.css">
   <script defer src="/room-mic.js"></script>
   <script defer src="/room-voice.js"></script>
@@ -40,6 +41,7 @@
   <script defer src="/room-minimap.js"></script>
   <script defer src="/room-faces.js"></script>
   <script defer src="/room-candle.js"></script>
+  <script defer src="/room-intro.js"></script>
   <script defer src="/room-ambience.js"></script>
   <script defer src="/room-theme.js"></script>
   <script defer src="/room.js"></script>
@@ -212,6 +214,19 @@
       </ul>
     </section>
 
+    <section id="intro" class="intro" role="dialog" aria-modal="true" aria-labelledby="intro-title" hidden>
+      <div class="intro-art" aria-hidden="true"></div>
+      <div class="intro-body">
+        <h2 id="intro-title" class="eyebrow">DM anlatıyor</h2>
+        <ul id="intro-faces" class="intro-faces" aria-hidden="true"></ul>
+        <div id="intro-text" class="intro-text"></div>
+        <p id="intro-status" class="intro-status" role="status"></p>
+        <div class="intro-actions">
+          <button type="button" id="intro-listen" hidden>DM'i dinle</button>
+          <button type="button" id="intro-go" class="button-primary">Hikâyeye başla</button>
+        </div>
+      </div>
+    </section>
     <section id="table" hidden>
       <input type="checkbox" id="drawer-toggle" class="drawer-switch" aria-label="Panelleri aç veya kapat">
 
@@ -301,6 +316,13 @@
                   <input id="creator-name" name="name" maxlength="36" autocomplete="off" placeholder="ör. Ysra Tuzbilen">
                   <button type="button" id="creator-random-name">Rastgele ad</button>
                 </div>
+              </div>
+              <div class="field" data-field="homeland">
+                <span class="field-label">Milliyetin</span>
+                <p class="field-hint">Doğduğun ya da kendini ait saydığın toprak. Masadaki herkes bilir; DM seni açılışta bununla tanıtır. Kurallarını değiştirmez.</p>
+                <select name="homeland" data-cards="homeland">
+                  <option value="">Seç…</option><option value="veradan">Veradanlı</option><option value="skarvheim">Skarvheimlı</option><option value="caerwen">Caerwenli</option><option value="asterion">Asterionlu</option><option value="mirzahar">Mirzaharlı</option><option value="drael">Draelli</option><option value="yersiz">Yersiz yurtsuz</option>
+                </select>
               </div>
               <div class="field" data-field="people">
                 <span class="field-label">Halk kaynağı</span>

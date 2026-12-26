@@ -11,6 +11,8 @@ Yalnız veri ve saf doğrulama vardır: zar atmaz, veritabanına dokunmaz. Sava�
 motoru (``rules_room``) buradaki sonuçları kullanır.
 """
 
+from homelands import HOMELANDS, public_homelands
+
 ATTRIBUTION = (
     "This work includes material from the System Reference Document 5.2.1 (\u201cSRD 5.2.1\u201d) "
     "by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is "
@@ -807,6 +809,10 @@ def build_character(form, rolled=None):
     if species_label and not species_rarity:
         species_rarity = "nadir"
 
+    homeland = form.get("homeland") or ""
+    if homeland and homeland not in HOMELANDS:
+        raise CharacterError("Memleketini listeden seç.")
+
     lineage = None
     if "lineage" in species:
         lineage = _pick(form, "lineage", species["lineage"], f"{species['name']} için lineage")
@@ -882,6 +888,7 @@ def build_character(form, rolled=None):
             if species_label
             else {}
         ),
+        **({"homeland": homeland} if homeland else {}),
         "archetype": archetype,
         "background": background_key,
         "gear": gear,
@@ -1079,4 +1086,5 @@ def creator_options():
         "skilled_picks": SKILLED_PICKS,
         "attribution": ATTRIBUTION,
         "species_rarity": SPECIES_RARITY,
+        "homelands": public_homelands(),
     }

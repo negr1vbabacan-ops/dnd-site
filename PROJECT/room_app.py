@@ -30,6 +30,7 @@ import combat_prose
 import downtime as downtime_rules
 import elsewhere
 import interludes
+import intro
 import journey_map
 import player_data
 import recap
@@ -397,7 +398,9 @@ def create_app(
     seat_registry: LocalRooms | None = None,
     survey_log: SurveyLog | None = None,
     transcript: TranscriptLog | None = None,
+    tell=None,
 ) -> FastAPI:
+    #: ``tell``: DM'in açılış konuşmasını yazan model (``intro.Writer``); yoksa konuşma kuralla yazılır.
     #: Zar sonrası DM anlatısı zar başına bir ek model çağrısıdır; kota darsa 0 ile kapatılır.
     narrate_rolls = os.environ.get("VAELTHAR_ROLL_NARRATION", "1") != "0"
 
@@ -603,6 +606,7 @@ def create_app(
                 seat_registry=rooms,
                 survey_log=survey_log,
                 transcript=transcript,
+                tell=tell,
             )
 
         app.add_middleware(RoomDispatch, rooms=rooms, factory=local_table)
@@ -1174,6 +1178,14 @@ def create_app(
     def faces_css(request: Request):
         return web_assets.text_response(request, ROOT / "room-faces.css", "text/css")
 
+    @app.get("/room-intro.js")
+    def intro_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-intro.js", "text/javascript")
+
+    @app.get("/room-intro.css")
+    def intro_css(request: Request):
+        return web_assets.text_response(request, ROOT / "room-intro.css", "text/css")
+
     @app.get("/room-candle.js")
     def candle_js(request: Request):
         return web_assets.text_response(request, ROOT / "room-candle.js", "text/javascript")
@@ -1278,6 +1290,9 @@ def create_app(
     def lobby_ready(command: LobbyReady, request: Request):
         actor = lobby_actor(request)
         lobby.set_ready(actor, command.ready)
+        presence = joined | set(ws_clients.values())
+        if command.ready and lobby.phase() == "lobby" and not lobby.blocker(presence):
+            intro_writer.prepare(intro_cast(presence))  # herkes hazır: konuşma arkada yazılmaya başlar
         # The frame says only that the lobby changed; each seat re-reads its own view.
         notify_ws({"type": "lobby", "scene_id": "alley"})
         return {"ready": command.ready}
@@ -1341,6 +1356,13 @@ def create_app(
         notify_ws({"type": "lobby", "scene_id": "alley"})
         return {"saved": True}
 
+    intro_writer = intro.Writer(tell)
+
+    def intro_cast(presence) -> list[dict]:
+        """DM'in açılışta tanıtacağı karakterler; hazır karakterle oturan koltuk burada yoktur."""
+        present = [seat for seat in roster if seat in presence]
+        return intro.people(store.rules, store.characters, scoped_scene("alley"), present)
+
     class LobbyStart(BaseModel):
         model_config = ConfigDict(extra="forbid")
         map: Literal["found", "open", "off"] = "found"
@@ -1349,6 +1371,12 @@ def create_app(
     def lobby_start(request: Request, body: LobbyStart | None = None):
         actor = lobby_actor(request)
         presence = joined | set(ws_clients.values())
+        scene = scoped_scene("alley")
+        # Konuşma masa açılmadan yazılır: ekranlar açıldığı anda DM'in sözü hazırdır.
+        if actor == seat_model.HOST and lobby.phase() == "lobby" and not lobby.blocker(presence):
+            if store.adventure.snapshot(scene)[0] is not None:
+                seated = sum(seat in presence for seat in roster)
+                intro.save(store, scene, intro_writer.text(opening_for(scene), intro_cast(presence), seated=seated))
         try:
             lobby.start(actor, presence)
         except PermissionError as error:
@@ -1786,7 +1814,12 @@ def create_app(
                 # Two streams, two surfaces: the story box only ever sees in-fiction
                 # messages, and off-table lines go to their own panel.
                 view["messages"] = [message for message in stored if message.get("channel") != "table"]
-                view["ooc"] = [message for message in stored if message.get("channel") == "table"]
+                spoken_intro = intro.told(store, scene) if scene_id == "alley" else None
+                view["ooc"] = [
+                    message
+                    for message in stored
+                    if message.get("channel") == "table" and message["id"] != (spoken_intro or {}).get("id")
+                ]
             except PermissionError:
                 continue
             projection = {
@@ -1861,6 +1894,8 @@ def create_app(
                     store, scene, player, view["messages"], NPC_ART_FILES.__contains__
                 )
                 projection["rules"] = store.rules.projection(scene, player)
+                if spoken_intro:
+                    projection["intro"] = intro.projection(spoken_intro, projection["rules"]["party"])
                 projection["rules"]["foe_art"] = foe_art(scene, projection["rules"]["foe"])
                 if player != "dm":
                     projection["goods"] = store.goods.projection(scene, player)
@@ -3171,7 +3206,12 @@ def create_app(
             raise HTTPException(404, "Ses bulunamadı.") from None
         segments = None
         if part is not None:
-            chunks = split_voice_chunks(text, scoped_scene(scene_id), directed=True)
+            opening_speech = await run_in_threadpool(intro.told, store, scoped_scene(scene_id))
+            chunks = (
+                intro.chunks(text)
+                if opening_speech and opening_speech["id"] == message_id
+                else split_voice_chunks(text, scoped_scene(scene_id), directed=True)
+            )
             if part < 0 or part >= len(chunks):
                 raise HTTPException(404, "Ses parçası bulunamadı.")
             text, segments = chunks[part]
@@ -3489,7 +3529,7 @@ def main():
         if not 16 <= len(code) <= 128 or code in codes.values():
             parser.error("Geçersiz DM daveti.")
         codes["dm"] = code
-    decide = local_dm
+    decide, tell = local_dm, None
     configured = "local"
     if not (args.cloud_dm or args.local_model or args.ollama_model):
         # A plain `python room_app.py` used to ignore the keys in PROJECT/.env and seat
@@ -3514,7 +3554,7 @@ def main():
             model, chat = cloud_chat(args.cloud_dm, metrics=METRICS_SINK, gemini_model=args.gemini_model)
         except ModelUnavailable as error:
             parser.error(str(error))
-        decide = make_dm(model, chat)
+        decide, tell = make_dm(model, chat), chat
         configured = f"cloud:{args.cloud_dm}"
     elif args.local_model:
         from local_model import transformers_chat
@@ -3541,6 +3581,7 @@ def main():
         remote_ip=remote_ip,
         survey_log=SurveyLog(args.survey_log),
         transcript=None if args.no_transcript else TranscriptLog(args.transcript),
+        tell=tell,
     )
     host, scheme = (lan_ip, "https") if lan_ip else ("127.0.0.1", "http")
     print(f"Vaelthar {scheme}://{host}:{args.port}", flush=True)

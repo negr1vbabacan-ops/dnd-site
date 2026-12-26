@@ -1,0 +1,23 @@
+/* DM'in açılış konuşması (room-intro.js): ilk sahnenin resmi karanlıkta, söz ortada. */
+.intro { position: fixed; inset: 0; z-index: 55; display: grid; place-items: center; overflow: auto; padding: clamp(24px, 6vh, 72px) 24px; background: var(--bg); animation: intro-in 900ms ease-out both; }
+.intro-art { position: fixed; inset: 0; background: radial-gradient(ellipse at 50% 42%, rgba(13, 11, 10, .72), rgba(13, 11, 10, .95) 74%), var(--scene-art, none) center / cover; animation: intro-drift 60s linear both; }
+.intro-body { position: relative; width: min(46rem, 100%); display: grid; justify-items: center; gap: 22px; text-align: center; }
+.intro-body .eyebrow { margin: 0; }
+.intro-faces { display: flex; justify-content: center; gap: clamp(18px, 4vw, 44px); margin: 0; padding: 0; list-style: none; }
+.intro-faces li { display: grid; justify-items: center; gap: 10px; max-width: 11rem; font: 600 16px/1.25 var(--font-body); color: var(--on-surface-variant); opacity: .45; transition: opacity 900ms ease-out, color 900ms ease-out; }
+.intro-faces li:empty { display: none; }
+.intro-faces .avatar { width: clamp(84px, 13vh, 132px); height: auto; aspect-ratio: 4 / 5; border: 1px solid var(--line-strong); border-radius: 0; background: #1A191E url('/art/img-11.jpg') center 12% / cover; filter: saturate(.55) brightness(.75); transition: filter 900ms ease-out, border-color 900ms ease-out; }
+.intro-faces .is-now { opacity: 1; color: var(--on-surface); }
+.intro-faces .is-now .avatar { border-color: var(--primary); filter: none; }
+.intro-text { display: grid; gap: 14px; font: 500 clamp(20px, 2.7vh, 25px)/1.42 var(--font-display); color: var(--on-surface); text-wrap: pretty; }
+.intro-text p { margin: 0; opacity: 0; transition: opacity 1200ms ease-out; }
+.intro-text .is-told { opacity: .62; }
+.intro-text .is-now, .intro-text:not(:has(.is-now)) .is-told { opacity: 1; }
+.intro-status { min-height: 20px; margin: 0; font-size: 16px; color: var(--on-surface-variant); }
+.intro-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+@keyframes intro-in { from { opacity: 0; } }
+@keyframes intro-drift { from { transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) {
+  .intro, .intro-art { animation: none; }
+  .intro-text p, .intro-faces li, .intro-faces .avatar { transition: none; }
+}

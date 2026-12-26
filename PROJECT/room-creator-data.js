@@ -211,6 +211,7 @@
     "desc": "Ağır zırhlı ön saf. Sağlam, basit, ilk oyuna en rahat seçim.",
     "values": {
      "name": "Brena Taşkalkan",
+     "homeland": "skarvheim",
      "species": "dwarf",
      "archetype": "fighter",
      "background": "soldier",
@@ -243,6 +244,7 @@
     "desc": "Kilit, cep ve gölge ustası. Sneak Attack ile tek vuruşta büyük hasar.",
     "values": {
      "name": "Mirel Gölgeadım",
+     "homeland": "mirzahar",
      "species": "halfling",
      "archetype": "rogue",
      "background": "criminal",
@@ -277,6 +279,7 @@
     "desc": "Rage ile savaşan iri liman işçisi. Darbe alır, darbe verir.",
     "values": {
      "name": "Grusk Demirdiş",
+     "homeland": "drael",
      "species": "orc",
      "archetype": "barbarian",
      "background": "iskele_tayfasi",
@@ -309,6 +312,7 @@
     "desc": "Bir güçle pazarlık etmiş sahteci. Eldritch Blast ve keskin dil.",
     "values": {
      "name": "Sefa Külyürek",
+     "homeland": "veradan",
      "species": "tiefling",
      "lineage": "infernal",
      "size": "Medium",
@@ -343,6 +347,7 @@
     "desc": "Uzaktan vuran iz sürücü. Sessiz, sabırlı, yolu bilen.",
     "values": {
      "name": "Ilwen Sazgözü",
+     "homeland": "caerwen",
      "species": "elf",
      "lineage": "wood",
      "archetype": "ranger",

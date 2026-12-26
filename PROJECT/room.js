@@ -797,6 +797,13 @@ const journal = window.createJournal?.(request, () => seatOf(state));
 const lobby = window.createLobby?.(request, () => refresh());
 const dmBoard = window.createDmBoard?.(request, null);
 const dmReference = window.createDmReference?.(request);
+/* DM konuşmasını bitirdi: ilk sahne ekrana gelir ve okunur. */
+function startStory() {
+  byId("scene-narration").dataset.raw = "";
+  render();
+  roomVoice.replay();
+}
+
 let seatConflict = null;
 function render() {
   if (seatConflict) return;
@@ -874,6 +881,8 @@ function render() {
     reveal(byId("scene"));
   }
   byId("scene").dataset.scene = scene.id;
+  // Açılış konuşması sürerken ilk sahne arkada bekler: metni ve sesi konuşma bitince baştan gelir.
+  const intro = Boolean(window.roomIntro?.render(state, scene, scenePath(scene), startStory));
   byId("scene").dataset.art = scene.id === "alley" ? scene.art || state.opening?.art || "alley" : "";
   byId("scene-land").hidden = scene.id !== "alley" || !state.opening;
   byId("scene-land").textContent = state.opening ? (scene.place || state.opening.place) + " · " + (scene.land || state.opening.land) : "";
@@ -891,7 +900,7 @@ function render() {
   }
   byId("scene-narration").classList.toggle("is-own", Boolean(latestNarration?.own));
   window.roomStage?.render(scene, state.player);
-  window.roomFaces?.render(scene);
+  if (!intro) window.roomFaces?.render(scene);
   for (const button of document.querySelectorAll("#table [data-open-map]")) button.hidden = Boolean(scene.map_off);
   window.roomAmbience?.render(scene, byId("scene").dataset.art, !byId("lobby-panel").hidden);
   visionScreen()?.render(scene, state.player);
@@ -985,7 +994,8 @@ function render() {
   const freshLine = log.dataset.last !== lastLine;
   log.dataset.last = lastLine;
   const readPosition = log.scrollTop;
-  log.replaceChildren(...(scene.messages || []).map(message => {
+  const spoken = scene.intro ? [{author: "dm", speaker: "DM", text: scene.intro.paragraphs.join(" ")}] : [];
+  log.replaceChildren(...[...spoken, ...(scene.messages || [])].map(message => {
     const item = document.createElement("li");
     if (message.author === "dm") item.className = "is-dm";
     const who = document.createElement("strong");
@@ -999,7 +1009,7 @@ function render() {
   // Repeated renders used to re-enter readMessages and nudge the message cursor;
   // only a real message or floor change should reach the voice layer.
   const voiceSignature = [seatOf(state), scene.id, scene.messages?.at(-1)?.id ?? 0, scene.voice_floor?.token ?? ""].join("/");
-  if (voiceSignature !== voiceRead) {
+  if (!intro && voiceSignature !== voiceRead) {
     voiceRead = voiceSignature;
     roomVoice.readMessages(scenePath(scene), scene.messages || [], scene.voice_floor, scene.narration_parts || 1);
   }

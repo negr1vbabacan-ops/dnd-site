@@ -503,7 +503,8 @@ class Table:
         self.h = self.pages[0]
         self.g = self.pages[1] if players > 1 else None
 
-    def open(self, guest_base=None):
+    def open(self, guest_base=None, start_story=True, prepare=None):
+        """``start_story``: DM'in açılış konuşmasını geç. ``prepare``: hazır demeden önce her sayfada çalışır."""
         h, g = self.h, self.g
         h.goto(self.base)
         h.click("text=Yeni macera başlat")
@@ -514,12 +515,19 @@ class Table:
             g.fill("#code", code)
             g.click("#join-button")
             g.wait_for_selector("#lobby-ready")
+        if prepare:
+            for page in self.pages:
+                prepare(page)
+        if g is not None:
             g.click("#lobby-ready")
         h.click("#lobby-ready")
         h.wait_for_selector("#lobby-start:not([disabled])")
         h.click("#lobby-start")
         for page in self.pages:
             page.wait_for_selector("#utterance-text", state="attached")
+            page.wait_for_selector("#intro:not([hidden])")
+            if start_story:
+                page.click("#intro-go")
         return code
 
     def close(self):
@@ -611,6 +619,54 @@ def sc_solo(ctx):
             "() => document.getElementById('ooc-lines').textContent.toLowerCase().includes('pizza')", timeout=8000
         )
         s.check(narration(h) == before, "masa dışı mesaj hikâye anlatısını değiştirdi")
+    table.close()
+
+
+INTRO_SHEET = {
+    **{"species": "dwarf", "archetype": "fighter", "background": "soldier", "equipment": "heavy"},
+    **{"method": "point_buy", "bonus_mode": "2-1", "boost": "str", "minor": "con", "str": "15", "dex": "14"},
+    **{"con": "13", "int": "10", "wis": "12", "cha": "8", "class_skill_1": "perception", "class_skill_2": "survival"},
+}
+
+
+def sc_intro(ctx):
+    """DM'in açılış konuşması: karakterleri tanıtır, sır söylemez, sonra ilk sahne sesli gelir; bir kez görünür."""
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    table = Table(browser, server.base, run)
+    h, g = table.h, table.g
+    people = {
+        h: ("Ysra", "skarvheim", "Eski hayatımdan kaçıp yeni bir sayfa açmak istiyorum.", "Lenos'u ben ittim."),
+        g: ("Doran", "mirzahar", "Daha çok güç istiyorum.", ""),
+    }
+
+    def prepare(page):
+        name, homeland, hook, secret = people[page]
+        page.evaluate(
+            """async ([sheet, pack]) => {
+                await fetch("/", {method: "POST", body: new URLSearchParams(sheet)});
+                const room = (await (await fetch("/api/state")).json()).local_room;
+                await fetch("/api/lobby/character", {method: "POST", body: JSON.stringify(pack),
+                  headers: {"content-type": "application/json", "x-vaelthar-seat": room.id + "/" + room.seat}});
+            }""",
+            [{**INTRO_SHEET, "name": name, "homeland": homeland}, {"hook": hook, "secret": secret}],
+        )
+
+    with run.step("intro", "Masa açılınca DM karakterleri sesli tanıtır", "Hikâye anlatımı", page=h) as s:
+        table.open(start_story=False, prepare=prepare)
+        text = h.text_content("#intro-text")
+        s.check(all(word in text for word in ("Ysra", "Doran", "güç arayışı", "yeni bir sayfa")), "konuşma eksik")
+        s.check("Lenos" not in text + g.text_content("#intro-text"), "sır konuşmaya sızdı")
+        wait_audio_playing(h)
+        s.check("/narration/" in audio_state(h)["src"], "konuşma seslendirilmedi")
+    with run.step("intro", "Konuşma bitince ilk sahne kendiliğinden sesli başlar", "Hikâye anlatımı", page=h) as s:
+        h.wait_for_selector("#intro", state="hidden", timeout=40000)
+        wait_audio_playing(h)
+        s.check(h.is_visible("#scene-narration"), "ilk sahne görünmedi")
+    with run.step("intro", "Konuşma yenilemede geri gelmez, arkadaşta sürer", "Hikâye anlatımı", page=h) as s:
+        h.reload()
+        h.wait_for_selector("#utterance-text", state="attached")
+        h.wait_for_timeout(800)
+        s.check(h.is_hidden("#intro"), "konuşma yenilemede yeniden açıldı")
     table.close()
 
 
@@ -1486,6 +1542,7 @@ def sc_data(ctx):
 FAST = [
     sc_lobby,
     sc_solo,
+    sc_intro,
     sc_return,
     sc_stall,
     sc_friend,

@@ -33,6 +33,7 @@ import db_backup
 from bargain import TABLES as BARGAIN_TABLES
 from captives import TABLES as CAPTIVE_TABLES
 from goods import TABLES as GOODS_TABLES
+from intro import KEY as INTRO_KEY
 from npc_profiles import SAID
 
 FORMAT = 1
@@ -355,6 +356,8 @@ def delete_seat(
             db.execute("DELETE FROM attack_permissions WHERE scope=? AND player=?", (scope, seat))
             db.execute("DELETE FROM adventure_rolls WHERE scope=? AND player=?", (scope, seat))
             db.execute("UPDATE table_messages SET text=? WHERE scope=? AND author=?", (REMOVED_TEXT, scope, seat))
+            # DM'in açılış konuşması oyuncunun hikâyesinden yazıldı.
+            db.execute("DELETE FROM table_messages WHERE scope=? AND request_key=?", (scope, INTRO_KEY))
     store.rules.forget_character(scene, seat)
     alias = lobby.forget(seat)  # hook/secret/bond/lines/veils silinir; kararlar ve hafıza takma ada taşınır
     if alias is not None:

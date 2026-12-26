@@ -11,6 +11,7 @@ import journey_map
 from chapter_book import rivals
 from d20_odds import attack_hits
 from dice import crypto
+from homelands import HOMELANDS
 from npc_profiles import NPC_STATES
 from openings import opening_for
 from player_intent import DEFAULT_TARGET, GUEST_OBJECTS, PEDDLER, possible_guests
@@ -402,6 +403,12 @@ class RulesRoom:
     def adventure_modifier(self, db, scene, actor, ability):
         build = self._party(db, scene)[actor].get("build")
         return build["stats"][ABILITIES.index(ability)] if build else 2
+
+    def sheets(self, scene) -> dict[str, dict]:
+        """Koltuk -> oyuncunun kendi kurduğu karakter kâğıdı; hazır karakterle oturan koltuk yoktur."""
+        with self.store._transaction() as db:
+            party = self._party(db, scene)
+        return {seat: pc["build"] for seat, pc in party.items() if "name" in pc.get("build", {})}
 
     def _open_sheet(self, db, scene, actor) -> bool:
         """Bu koltuk kendi karakterini kaydedebilir mi? Kapanan bölüm, dinlenme ya da savaş hazır karaktere
@@ -2233,6 +2240,11 @@ class RulesRoom:
                             "species_reaction": SPECIES_RARITY.get(sheet["species_rarity"], ""),
                         }
                         if sheet.get("species_rarity")
+                        else {}
+                    ),
+                    **(
+                        {"homeland": HOMELANDS[sheet["homeland"]]["people"]}
+                        if sheet.get("homeland") in HOMELANDS
                         else {}
                     ),
                     "archetype": _label(CLASSES, sheet["archetype"]),

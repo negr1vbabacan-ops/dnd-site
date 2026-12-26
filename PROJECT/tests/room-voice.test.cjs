@@ -665,3 +665,16 @@ test("parça yüklenirken duraklatmak (play AbortError) sesi öldürmez; sürdü
   assert.equal(played, true, "sürdürünce yüklenen parça çalar");
   assert.equal(seat.voice.paused, false);
 });
+
+test("a told text reports whether it was heard to the end", async () => {
+  const seat = openSeat({ token: "t", after: 0 });
+  const heard = seat.voice.tell({ id: 9, url: path + "/narration/9.wav", parts: 1 });
+  assert.equal(seat.voice.playing, true);
+  await seat.finishClip();
+  assert.equal(await heard, true);
+  const cut = seat.voice.tell({ id: 9, url: path + "/narration/9.wav", parts: 1 });
+  seat.voice.interrupt();
+  assert.equal(await cut, false);
+  seat.elements.get("narration-enabled").checked = false;
+  assert.equal(await seat.voice.tell({ id: 9, url: "x", parts: 1 }), false);
+});
