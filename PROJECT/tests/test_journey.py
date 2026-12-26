@@ -580,7 +580,7 @@ def test_the_backup_model_still_fits_when_the_road_is_long_and_the_characters_ar
         table.go("Saltholm'a doğru yola çıkıyoruz.")
         solve(table)
         table.say(CLOSING["yak"])
-        foe, worker, turn = ("worker_varra", "Varra"), ("worker_wenna", "Wenna"), BOOK["turn"]
+        foe, worker, turn, reach = ("worker_varra", "Varra"), ("worker_wenna", "Wenna"), BOOK["turn"], CLOSING["yak"]
     elif book == "kalloros":
         # En uzun hâl: Lucan kötü döner, üç ipucu da bulunmuştur.
         bitter = lambda t: setattr(t, "die", 1)  # noqa: E731
@@ -589,7 +589,7 @@ def test_the_backup_model_still_fits_when_the_road_is_long_and_the_characters_ar
         table.say("Gözlem defterini inceliyorum.")
         table.check(20)
         table.say(GIVEN["geri"])
-        foe, worker, turn = ("worker_ione", "Ione"), ("worker_danae", "Danae"), KALLOROS["turn"]
+        foe, worker, turn, reach = ("worker_ione", "Ione"), ("worker_danae", "Danae"), KALLOROS["turn"], GIVEN["geri"]
     else:
         # En uzun hâl: Cassim kötü döner, üç ipucu da bulunmuştur.
         bitter = lambda t: setattr(t, "die", 1)  # noqa: E731
@@ -598,7 +598,12 @@ def test_the_backup_model_still_fits_when_the_road_is_long_and_the_characters_ar
         table.say("Masadaki defteri inceliyorum.")
         table.check(20)
         table.say(SEALED["kir"])
-        foe, worker, turn = ("worker_lucan", "Lucan"), ("worker_hestera", "Hestera"), AURELION["turn"]
+        foe, worker, turn, reach = (
+            ("worker_lucan", "Lucan"),
+            ("worker_hestera", "Hestera"),
+            AURELION["turn"],
+            SEALED["kir"],
+        )
     assert table.store.chapters.state(table.scene)["foe"] == "barred"
 
     seen = []
@@ -618,11 +623,15 @@ def test_the_backup_model_still_fits_when_the_road_is_long_and_the_characters_ar
         "Masaya vurup bağırıyorum: yalan söylüyorsunuz!",
         "Darius, sen burayı biliyor musun?",
     )
-    for line in lines:
-        for check in ({}, {"resolved_check": {"label": "Stealth (Dexterity)", "success": False}}):
-            with suppress(InvalidDMResponse):  # sahte cevabın kendisi önemli değil, giden metin ölçülür
-                dm(replace(build_turn(table.store, table.scene, "onur", line), **check))
-    assert len(seen) >= 2 * len(lines)
+    for fight in (False, True):
+        if fight:
+            table.say(reach)
+            assert table.view()["rules"]["combat"]
+        for line in lines:
+            for check in ({}, {"resolved_check": {"label": "Stealth (Dexterity)", "success": False}}):
+                with suppress(InvalidDMResponse):  # sahte cevabın kendisi önemli değil, giden metin ölçülür
+                    dm(replace(build_turn(table.store, table.scene, "onur", line), **check))
+    assert len(seen) >= 4 * len(lines)
     for messages in seen:
         sent = _groq_messages(messages)
         assert sum(len(item["content"]) for item in sent) <= GROQ_PROMPT_CHARS

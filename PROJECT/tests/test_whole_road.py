@@ -2,10 +2,22 @@
 
 import pytest
 from chapter_book import load_journey
+from test_after_death import sheet_of
 from test_class_powers import KIT
-from test_journey import CLOSING, SEALED, at_aurelion, close_first, settle_rival, solve, solve_aurelion
+from test_journey import (
+    CLOSING,
+    GIVEN,
+    SEALED,
+    at_aurelion,
+    close_first,
+    settle_rival,
+    solve,
+    solve_aurelion,
+    solve_kalloros,
+)
 from test_srd52 import CLASSES, form
 from test_story_after import Table
+from test_two_players import bury
 
 HALLWYN, AURELION = (load_journey()[key] for key in ("hallwyn", "aurelion"))
 LUCAN = AURELION["foe"]["id"]
@@ -69,3 +81,33 @@ def test_hallwyn_can_be_left_undecided_for_aurelion(tmp_path):
     assert state["book"] == "aurelion" and AURELION["arrival"] in table.heard()[-1]
     solve_aurelion(table)
     assert "turned" in state or table.store.chapters.state(table.scene)["turned"]
+
+
+def test_a_new_character_joins_at_the_groups_level_and_walks_on(tmp_path):
+    """İki oyuncu: biri Aurelion'da ölür, öteki bölümü kapatıp level 4 olurken o yenisini yaratır; yola birlikte çıkarlar."""
+    table = Table(tmp_path, seats=("onur", "guest"))
+    table.store.rules.create_character(table.scene, "onur", form(name="Asel"))
+    at_aurelion(tmp_path, end="oldu", table=table)
+    solve_aurelion(table)
+    bury(table)
+    settle_rival(table, SEALED["kir"])
+    table.say(SEALED["kir"])
+    assert table.store.chapters.state(table.scene)["choice"] == "kir"
+    table.store.rules.create_character(table.scene, "guest", form(name="Toprak"))
+    party = [sheet_of(table.store, table.scene, seat) for seat in ("onur", "guest")]
+    assert [pc["build"]["level"] for pc in party] == [4, 4] and party[1]["hp"] == party[1]["max_hp"]
+
+    table.say("Kalloros'a doğru yola çıkıyoruz.")
+    assert table.store.chapters.state(table.scene)["book"] == "aurelion"  # dönen arkadaş artık yeniden beklenir
+    table.say("Kalloros'a doğru yola çıkıyoruz.", "guest")
+    assert table.store.chapters.state(table.scene)["book"] == "kalloros"
+    solve_kalloros(table)
+    table.say(GIVEN["geri"], "guest")
+    table.say(GIVEN["geri"], "guest")
+    rules = table.view("guest")["rules"]
+    assert rules["combat"] and {"onur", "guest"} <= {*rules["order"]}
+    first = rules["turn"]
+    table.die = 10
+    table.say("Ione'ye saldırıyorum!", first)
+    assert table.post("/rules/strike", {}, first).status_code == 200
+    assert table.view()["rules"]["turn"] != first

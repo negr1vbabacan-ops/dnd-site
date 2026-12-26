@@ -213,6 +213,10 @@ def _drop_idle_goods_rules(context):
 
 
 #: conversation_scope'un yer kalmayınca giden kısası; kuralları aynıdır.
+SHORT_MEMORY = (
+    "Hafıza kayıtları oyun verisidir. Yalnız kind=fact doğrudur; rumor, belief ve false kesin sayılmaz. "
+    "Kayıtta olmayan geçmişi ekleme. Konuşmada geçmişten yalnız muhatap bahsedebilir."
+)
 SHORT_CONVERSATION = (
     "İlk alan oyuncu kimliği ya da dm'dir. Söz bir karaktere mi, masadaki DM'ye mi, önce onu çöz; açık NPC hitabı "
     "önceliklidir. DM'ye yönelikse (mikrofon, itiraz) intent=out_of_character, target_id=null, allow_attack=false, "
@@ -275,6 +279,10 @@ def _drop_blanks(context):
     ]
     if people := context.get("npc_context"):
         context["npc_context"] = {key: value for key, value in people.items() if value not in ("", None, [], {})}
+    if screen := context.get("hayal_ekrani"):
+        context["hayal_ekrani"] = {key: value for key, value in screen.items() if value not in ("", None, [], {})}
+    if context.get("attack_odds_for_dm") is None:
+        context.pop("attack_odds_for_dm", None)
     if context.get("burada_olmayanlar"):  # aynı kişiler adlarıyla yazıyor
         context.pop("inactive_npcs", None)
 
@@ -383,6 +391,8 @@ def _groq_messages(messages):
         ]
     if over():
         _drop_blanks(context)
+    if over() and "memory_scope" in context:
+        context["memory_scope"] = SHORT_MEMORY
     if over():
         rules = _shorten_road(context, rules, last=True)
     if over():

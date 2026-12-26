@@ -1,5 +1,11 @@
 # Değişiklik kaydı
 
+## 2026-12-26 · İkinci paket: dört iş tek sürümde
+
+- Konuşan yüzler, iki kişilik oyun, Kalloros ve level 4, savaş ve class güçleri birleştirildi. İki oyunculu yol (biri ölür, öteki bölümü kapatıp level 4 olur, yeni karakter level 4'te katılır, birlikte Kalloros'a giderler) `tests/test_whole_road.py` ile sınanır.
+- **Yedek DM (`cloud_dm._drop_blanks`, `SHORT_MEMORY`):** Aurelion'daki dövüşte metin Groq sınırını aşıyor, yedek DM susuyordu. Boş kayıtlar ve hafıza kuralının uzun hâli en dolu anda gönderilmez. Sınır testi artık dövüşü de ölçer.
+- **Ione Thall (200 dövüş, iki oyuncu, level 4):** yalnız silahla %97 galibiyet ve 5,6 tur, class güçleriyle %100 ve 4,7 tur. Tek oyuncu: %89 ve 6,6 tur; güçlerle %100 ve 5,7 tur.
+
 ## 2026-12-26 · Dövüşte her hamle sıra harcar, eksik class güçleri
 
 - **Listede olmayan hamle (`combat_intent.busy_move`, `rules_room.occupy`, `room_app.spend_turn`):** dövüşte "kapıyı kilitliyorum" gibi bir iş artık sırayı harcar ve rakip karşılık verir. Önce DM anlatır, sonra sıra geçer; DM cevap veremezse (yerel yedek) sıra harcanmaz. Kısa söz ve bakış ücretsizdir. Zar isteyen işin başarısı sonraki saldırıya Advantage verir; tutan Medicine yerdeki arkadaşı dengeler. Sıra dışında söylenen iş uygulanmaz.
@@ -15,7 +21,7 @@
 ## 2026-12-26 · Altıncı bölüm: Kalloros kayıt kulesi, level 4
 
 - **Yeni yer (`JOURNEY.json` `kalloros`):** Aurelion'un iki kararı da Kalloros'a götürür; sekiz günlük yol, uzun dinlenme. İnsanların en mutlu günleri camlarda duruyor. Üç ipucu, iki kişi (Danae Arkas, Dünkü), iki karar: günleri sahiplerine yollamak ya da Dünkü'ye bırakmak.
-- **Silahlı rakip:** bekçi Ione Thall yalnız günlerin geri dönmesine karşı çıkar; kendi camını dinlemeye razı edilirse vazgeçebilir. Ölçüm (iki oyuncu, level 4, 150 dövüş): yalnız silahla %97 galibiyet, 5,2 tur, birinin düştüğü dövüş %23; class güçleriyle %100, 3,9 tur, %1. Tek oyuncu (100 dövüş, silahla): %92, 6,2 tur.
+- **Silahlı rakip:** bekçi Ione Thall yalnız günlerin geri dönmesine karşı çıkar; kendi camını dinlemeye razı edilirse vazgeçebilir. Birleşmeden önceki ölçüm, güncel sayılar yukarıda (iki oyuncu, level 4, 150 dövüş): yalnız silahla %97 galibiyet, 5,2 tur, birinin düştüğü dövüş %23; class güçleriyle %100, 3,9 tur, %1. Tek oyuncu (100 dövüş, silahla): %92, 6,2 tur.
 - **Geri dönen:** Aurelion'da vazgeçirilen ya da bayıltılan Lucan Vell, geçmişine ve gizli zara göre iyi (%75 / %60) ya da kötü döner. Dövüşü kazanıp giden Lucan gelmez.
 - **Level sınırı 4 (`srd52.LEVEL_CAP`, `chapters.MILESTONES`):** ilk iki bölüm birer level verir, sonra iki bölümde bir: level 4 Aurelion kapanınca gelir. Hallwyn'den sonra level hâlâ 3'tür.
 - **Ability Score Improvement (`srd52._improve`):** seçim ekranı yok. En çok kullanılan ability +2 alır; skoru tekse +1 ona, +1 başka bir tek skora gider. Armor Class, saldırı ve can yeniden hesaplanır.
