@@ -1,5 +1,17 @@
 # Değişiklik kaydı
 
+## 2026-12-26 · Dövüşte her hamle sıra harcar, eksik class güçleri
+
+- **Listede olmayan hamle (`combat_intent.busy_move`, `rules_room.occupy`, `room_app.spend_turn`):** dövüşte "kapıyı kilitliyorum" gibi bir iş artık sırayı harcar ve rakip karşılık verir. Önce DM anlatır, sonra sıra geçer; DM cevap veremezse (yerel yedek) sıra harcanmaz. Kısa söz ve bakış ücretsizdir. Zar isteyen işin başarısı sonraki saldırıya Advantage verir; tutan Medicine yerdeki arkadaşı dengeler. Sıra dışında söylenen iş uygulanmaz.
+- **Yeni hamleler ve güçler:** Help ("Rakibi oyala"), arkadaşa Bardic Inspiration, Wild Shape (kurt), Innate Sorcery ve Quickened Spell, Channel Divinity (Divine Spark, Preserve Life), Deflect Attacks, Steady Aim, Magic Missile, Guiding Bolt, Thunderwave. Hepsi sözle de, düğmeyle de olur.
+- **Kendiliğinden işleyenler:** Weapon Mastery (Graze, Vex, Sap), Defense (+1 AC), Expertise ve Scholar, level 4 Ability Score Improvement satırı. Seçim ekranı yok. Cutting Words bard'ın son ilham hakkını kendiliğinden harcamaz.
+- **Rakip canı (`RIVAL_HP`, `GENTLE_HP`):** level başına savaşçı sınıflar için 11, bard, cleric, druid ve wizard için 7 (önceden herkes için 9). Bölüm rakibi ilk ağır darbede yarı canın altına inerse bir kez toparlanıp o darbeyi yarı canda durdurur.
+- **Geri çekilme (`foe_rests`):** grup dinlenirse rakip de dinlenir. Eskiden kaç, dinlen, dön yolu rakibi yaralı bırakıyordu.
+- **Ölçüm (simüle, iki oyuncu, level 3, bütün güçler):** Lucan 3,4 turdan 4,0 tura çıktı, galibiyet %100 kaldı. Yalnız silahla galibiyet %95'ten %99'a, 5,0 turdan 4,8 tura.
+- **DM metni (`ollama_dm.combat_scope`):** DM yaratıcı hamlenin sırayı harcadığını bilir ve rakibin karşılığını kendisi anlatmaz.
+- Yok: Turn Undead, öteki Metamagic seçenekleri, Divine Spark'ın şifa kullanımı, Cleave, Patient Defense ve Step of the Wind, Tactical Mind, aynı anda iki yerde iki dövüş (şema ister).
+- Şema değişmedi. Doğrulanmadı: gerçek DM modeli, gerçek mikrofon, gerçek oyuncu.
+
 ## 2026-12-26 · Beş iş tek sürümde
 
 - Karakter ekranı ve lobi, bulunan harita, Aurelion, class güçleri ve oynanış düzeltmeleri birleştirildi; birlikte işledikleri `tests/test_whole_road.py` ile sınanır (Action Surge ve Divine Smite sonrası Lucan'ı sözle bağışlamak, Hallwyn'i karar vermeden bırakmak).
@@ -28,7 +40,7 @@ Tek kişilik oyun, sahte DM ile, karakter ekranından Hallwyn'in sonuna kadar Ch
 - **Sıra dışında söylenen güç** artık DM'e gitmez, "kendi sıranda yapabilirsin" yazar. Önceden DM olmamış bir gücü olmuş gibi anlatabilirdi.
 - **Düzeltilen eski hatalar:** "Rage kullanmıyorum" Rage'i açıyordu; "Alev oku atıyorum" büyü yerine silahla vuruyordu; başkasına söylenen büyü rakibe gidiyordu; zar ekranı kapatılıp saldırı yeniden söylenince ekran açılmıyordu. Zar ekranında artık gücün adı yazar.
 - **Denge (`tools/combat_difficulty.py --powers`, 300 dövüş):** iki kişi, level 3, bütün güçler harcanarak: Varra 3,0 tur, Cassim 3,3 tur, düşen yok. Güçsüz sıradan grupta 3,9 ve 4,5 tur, düşen %5 ve %22. Rakip canları değiştirilmedi.
-- Yok: Bardic Inspiration (arkadaşa), Wild Shape, Metamagic, Cleric Channel Divinity, Deflect Attacks, Weapon Mastery, Expertise, Fighting Style.
+- Burada eksik kalan güçler aynı gün eklendi (en üstteki kayıt).
 - Doğrulanmadı: gerçek DM modeli, gerçek mikrofon, gerçek oyuncu.
 
 ## 2026-12-26 · Beşinci bölüm: Aurelion Defter Kapısı

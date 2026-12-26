@@ -115,6 +115,8 @@ def character_name(party, actor):
 
 
 ENEMY = {"initiative": 1, "hit": 3, "weapon": (6, 1), "save": 1, "edition": 2014}
+#: Level 4'e kadar Bardic Inspiration ve Cutting Words zarı.
+INSPIRED = 6
 #: Who can stand on the other side of a fight (KR16). Only the bandit wants one. ``holds``:
 #: fights back against whoever attacked, never kills, stops when the attacks stop.
 #: ``flees``: runs instead of fighting. HP and AC live in ``player_intent.ROLE_STATS``.
@@ -137,16 +139,24 @@ REACH = {
     "breath_weapon": BREATH_REACH,
     "scorching_ray": 120,
     "shatter": 60,
+    "divine_spark": 30,
+    "quickened_spell": 120,
+    "magic_missile": 120,
+    "guiding_bolt": 120,
 }
 #: Slot harcamayan saldırı büyüleri.
 CANTRIPS = {"fire_bolt": "Fire Bolt", "eldritch_blast": "Eldritch Blast"}
-STRIKES = {"attack", "shove", "breath_weapon", *CANTRIPS, *class_powers.AIMED, *class_powers.FISTS}
+STRIKES = {"attack", "shove", "breath_weapon", "quickened_spell", *CANTRIPS, *class_powers.AIMED, *class_powers.FISTS}
 #: Söylenince sırası gelene dek bekletilen, zarla çözülen saldırılar. Action Surge söylenince iki kez vurulur.
 DECLARED = {"attack", "action_surge", *CANTRIPS, *class_powers.AIMED}
-SPELL_ATTACKS = {"scorching_ray", *CANTRIPS}
+SPELL_ATTACKS = {"scorching_ray", "quickened_spell", "guiding_bolt", *CANTRIPS}
 MELEE_WEAPON = {"attack", "reckless", "divine_smite"}
 #: İyileştirme büyüsü → slot seviyesi.
 CURES = {"cure_wounds": 1, "cure_wounds_2": 2}
+#: Wild Shape'teyken yapılamayanlar (SRD 5.2.1: hayvan hâlinde büyü yok).
+CASTS = {*SPELL_ATTACKS, *CURES, "shatter", "thunderwave", "magic_missile"}
+#: Preserve Life level başına bu kadar can dağıtır.
+PRESERVED = 5
 
 
 def foe_stats(scene, foe):
@@ -174,8 +184,9 @@ def foe_stats(scene, foe):
 #: Silahlı rakibin canı, karşısındaki oyuncu sayısına göre. Bir kişiye SRD Bandit'i (11); kalabalık onu bir turda
 #: bitirmesin diye her oyuncu canını artırır. Ölçüm: tools/combat_difficulty.py.
 FOE_HP = {1: 11, 2: 24, 3: 36, 4: 48}
-#: Sonraki bölümlerin silahlı rakibi: oyuncu sayısına göre, grubun level'ı başına.
-RIVAL_HP = {1: 9, 2: 18, 3: 27, 4: 36}
+#: Sonraki bölümlerin silahlı rakibinin canı: karşısındaki her oyuncu için, grubun level'ı başına. Büyüyle dövüşen
+#: class'lar daha az vurduğundan daha az can getirir; yoksa iki büyücünün dövüşü iki savaşçınınkinin iki katı sürerdi.
+RIVAL_HP, GENTLE_HP = 11, 7
 
 
 def foe_strikes(fighters: int) -> int:
@@ -514,9 +525,25 @@ class RulesRoom:
                         ON CONFLICT(world,campaign,player) DO UPDATE SET data=excluded.data""",
                         (scene.world_id, scene.campaign_id, actor, json.dumps(pc)),
                     )
+                self.foe_rests(db, scene)
                 return {"text": "Grup uzun dinlenmeyi tamamladı."}
 
             return self._record(db, scene, "dm", key, {"long_rest": True}, once)
+
+    def foe_rests(self, db, scene):
+        """Geri çekilen grup dinlenirse yarım kalan dövüşün rakibi de dinlenir; yoksa her zor dövüş bedavaya gelir."""
+        fight = self._load(db, scene)
+        if not fight or not fight.get("retreated"):
+            return
+        foe = foe_id(fight)
+        if not self._enemy(db, scene, foe)["hp"] or foe in self.store.captives.rows(db, scene):
+            return
+        if foe == DEFAULT_TARGET:
+            db.execute("UPDATE scenes SET hp=checkpoint_hp WHERE scope=?", (self._scope(scene),))
+        else:
+            db.execute(
+                "UPDATE combat_targets SET hp=checkpoint_hp WHERE scope=? AND target_id=?", (self._scope(scene), foe)
+            )
 
     def rest_alone(self, scene, actor):
         """Oturum arasında tek oyuncunun Long Rest'i. Kâğıdı olmayan koltuğa satır yazılmaz
@@ -534,6 +561,7 @@ class RulesRoom:
                 "UPDATE rules_characters SET data=? WHERE world=? AND campaign=? AND player=?",
                 (json.dumps(pc), scene.world_id, scene.campaign_id, actor),
             )
+            self.foe_rests(db, scene)
 
     def rest_on_the_road(self, db, scene):
         """Günler süren yolda herkes uyur: kayıtlı ve sağ karakterler Long Rest almış sayılır."""
@@ -727,7 +755,9 @@ class RulesRoom:
             return
         count = min(sum(not pc["dead"] for pc in party.values()), max(FOE_HP))
         if foe != DEFAULT_TARGET:
-            hp = RIVAL_HP[count] * self.party_level(db, scene)
+            standing = [pc.get("build", {}) for pc in party.values() if not pc["dead"]]
+            each = [GENTLE_HP if one.get("archetype") in class_powers.GENTLE else RIVAL_HP for one in standing]
+            hp = sum(each) * self.party_level(db, scene)
             db.execute(
                 "UPDATE combat_targets SET hp=?, checkpoint_hp=? WHERE scope=? AND target_id=?",
                 (hp, hp, self._scope(scene), foe),
@@ -885,6 +915,9 @@ class RulesRoom:
             distance=speed(party[actor].get("build", {})) if actor in party else 30,
         )
         fight.pop("surge", None)
+        # Süresi geçen Advantage söner; düşen druid kendi hâline döner.
+        fight["edge"] = {seat: until for seat, until in fight.get("edge", {}).items() if until >= fight["round"]}
+        fight["wild"] = {seat: left for seat, left in fight.get("wild", {}).items() if party[seat]["hp"]}
         if actor == "enemy":
             fight["reacted"] = False
         fight["exposed"] = [seat for seat in fight.get("exposed", ()) if seat != actor]
@@ -972,8 +1005,10 @@ class RulesRoom:
     def _foe_swing(self, scene, fight, party, target, foe, messages):
         """One blow at somebody already within reach."""
         pc, name = party[target], character_name(party, target)
-        roll = mode_roll(self.d20, pc["prone"] or target in fight.get("exposed", ()), pc["dodge"])
-        armor = pc.get("build", SHEETS[target])["ac"]
+        sapped = fight.pop("sapped", False)
+        roll = mode_roll(self.d20, pc["prone"] or target in fight.get("exposed", ()), pc["dodge"] or sapped)
+        sheet = pc.get("build", SHEETS[target])
+        armor = class_powers.WOLF["ac"] if target in fight.get("wild", ()) else class_powers.armor(sheet)
         hit = attack_hits(roll, armor, foe["hit"])
         if hit and roll != 20:
             hit = not self._cutting_words(fight, party, foe, roll + foe["hit"] - armor, messages)
@@ -987,6 +1022,10 @@ class RulesRoom:
         damage = self.die(sides) + (self.die(sides) if roll == 20 else 0) + bonus
         if target in fight.get("raging", ()):
             damage //= 2  # Rage: silah hasarına Resistance
+        damage = self._deflected(fight, target, sheet, name, damage, messages)
+        if not damage:
+            return
+        damage = self._hide(fight, target, name, damage, messages)
         spares = "temper" in foe
         # Knocking a creature out (SRD 5.2.1): the blow stops at 0 HP and the target is stable.
         endured = hurt(pc, min(damage, pc["hp"]) if spares else damage, roll == 20)
@@ -998,6 +1037,28 @@ class RulesRoom:
             messages.tell(f"{name} " + ("öldü." if pc["dead"] else "bilincini kaybetti."))
             if spares:
                 messages.tell(f"{foe['name']} son darbeyi indirmedi.")
+
+    def _deflected(self, fight, player, sheet, name, damage, messages) -> int:
+        """Deflect Attacks (SRD 5.2.1): monk turda bir kez, tepkisiyle darbeyi saptırır."""
+        if not class_powers.is_at(sheet, "monk", 3) or fight.get("deflected", {}).get(player) == fight["round"]:
+            return damage
+        fight["deflected"] = {**fight.get("deflected", {}), player: fight["round"]}
+        damage = max(0, damage - self.die(10) - sheet["stats"][1] - sheet["level"])
+        messages.tell(
+            f"{name} Deflect Attacks ile darbeyi {'hafifletti' if damage else 'tamamen saptırdı'}.",
+            combat_prose.deflected(name, whole=not damage),
+        )
+        return damage
+
+    @staticmethod
+    def _hide(fight, player, name, damage, messages) -> int:
+        """Wild Shape: önce hayvanın geçici canı gider; kalan hasar oyuncuya geçer."""
+        wild = fight.get("wild", {})
+        if player not in wild:
+            return damage
+        left = max(0, damage - wild[player])
+        fight["wild"] = {**wild, player: max(0, wild[player] - damage)}
+        return left
 
     def _hold_mark(self, fight, player, pc, damage, messages):
         """Concentration (SRD 5.2.1): yara alan ranger CON save'i tutturamazsa Hunter's Mark söner."""
@@ -1035,12 +1096,14 @@ class RulesRoom:
                 or not pc["hp"]
                 or seat in fight.get("withdrawn", ())
                 or fight.get("quipped", {}).get(seat) == fight["round"]
-                or not class_powers.left(pc, sheet, "inspiration")
+                or not class_powers.is_at(sheet, "bard", class_powers.SUBCLASS_LEVEL)
+                # Son hak kendiliğinden gitmez: onu arkadaşına vermek oyuncunun kararıdır.
+                or class_powers.left(pc, sheet, "inspiration") <= (class_powers.pools(sheet)["inspiration"] > 1)
             ):
                 continue
             class_powers.spend(pc, sheet, "inspiration")
             fight["quipped"] = {**fight.get("quipped", {}), seat: fight["round"]}
-            turned = self.die(6) > margin
+            turned = self.die(INSPIRED) > margin
             name = character_name(party, seat)
             messages.tell(
                 f"{name} Cutting Words kullandı" + ("; darbe şaştı." if turned else " ama darbe yine geldi."),
@@ -1049,6 +1112,25 @@ class RulesRoom:
             if turned:
                 return True
         return False
+
+    @staticmethod
+    def _edge(fight, seat, rounds=1):
+        """``seat``'in rakibe sonraki vuruşu Advantage alır; ``rounds`` tur içinde kullanılmazsa söner."""
+        fight["edge"] = {**fight.get("edge", {}), seat: fight["round"] + rounds}
+
+    @staticmethod
+    def _spend_edge(fight, player) -> bool:
+        """Bekleyen Advantage varsa bu vuruşa harcanır: önce oyuncunun kendisininki, sonra herkese açık olan."""
+        edge = dict(fight.get("edge", {}))
+        fight["edge"] = edge
+        return any(edge.pop(seat, 0) >= fight["round"] for seat in (player, "any") if seat in edge)
+
+    def _lifted(self, fight, player, short) -> bool:
+        """Bardic Inspiration: kaçan zara 1d6 eklenir; yetmeyecekse harcanmaz."""
+        if player not in fight.get("inspired", ()) or not 0 < short <= INSPIRED:
+            return False
+        fight["inspired"] = [seat for seat in fight["inspired"] if seat != player]
+        return self.die(INSPIRED) >= short
 
     @staticmethod
     def _beat(fight):
@@ -1161,6 +1243,8 @@ class RulesRoom:
                 raise ValueError("Bu sıradaki eylemini kullandın. Sıranı bitirince savaş ilerler.")
             if self._current(fight) == player and fight["bonus"] and attack == "divine_smite":
                 raise ValueError("Divine Smite bonus action ister; bu sıradakini kullandın.")
+            if player in fight.get("wild", ()) and attack in CASTS:
+                raise ValueError("Wild Shape'teyken büyü yapamazsın; önce kendi hâline dön.")
             self._able(party[player], player, attack)
             fight.setdefault("declared", {})[player] = attack
             calls = fight.setdefault("calls", {})
@@ -1383,6 +1467,9 @@ class RulesRoom:
             fight["withdrawn"] = [*fight.get("withdrawn", ()), player]
             return messages.tell(f"{name} geri çekildi.", combat_prose.fell_back(name, fight["round"]))
         self._able(pc, player, action)
+        wild = player in fight.get("wild", ())
+        if wild and action in CASTS | {"flurry", "martial_arts"}:
+            raise ValueError("Wild Shape'teyken büyü yapamazsın; önce kendi hâline dön.")
         if action == "sacred_weapon":  # Attack action'ın parçasıdır; ayrı bir hak yemez
             if player in fight.get("sacred", ()):
                 raise ValueError("Silahın zaten parlıyor.")
@@ -1438,7 +1525,7 @@ class RulesRoom:
                     enemy,
                     None,
                     damage > 0,
-                    damage,
+                    self._braced(fight, enemy, damage),
                 )
                 element = DAMAGE_LABELS[sheet["breath"]]
                 text = (
@@ -1448,12 +1535,15 @@ class RulesRoom:
                     if saved
                     else f"{element.capitalize()} nefesi {foe['object']} tam içine aldı."
                 )
-            elif action == "shatter":
-                class_powers.spend(pc, sheet, "slots2")
+            elif action in class_powers.BLASTS:
+                pool, count, sides, resists = class_powers.BLASTS[action]
+                class_powers.spend(pc, sheet, pool)
                 dc = 8 + sheet["proficiency"] + self._casting_mod(pc, action)
-                saved = check_success(self.d20(), foe["save"], dc)
-                rolled = sum(self.die(8) for _ in range(3))
-                damage = rolled // 2 if saved else rolled
+                saved = resists and check_success(self.d20(), foe["save"], dc)
+                rolled = sum(self.die(sides) for _ in range(count)) + (0 if resists else count)
+                if action == "divine_spark":
+                    rolled += max(0, self._casting_mod(pc, action))
+                label = class_powers.POWERS[action]["label"]
                 event = self.store._commit_npc_strike(
                     db,
                     scene,
@@ -1464,16 +1554,18 @@ class RulesRoom:
                     enemy,
                     None,
                     True,
-                    damage,
+                    self._braced(fight, enemy, rolled // 2 if saved else rolled),
                 )
                 text = (
                     self._fall(foe, event)
                     if event["hp"] == 0
-                    else f"Shatter {foe['object']} sarstı."
+                    else f"{label} {foe['object']} sarstı."
                     if saved
-                    else f"Shatter {foe['object']} tam ortasında yakaladı."
+                    else f"{label} {foe['object']} tam ortasında yakaladı."
                 )
-                prose = combat_prose.burst(foe, fallen=event["hp"] == 0)
+                fell = event["hp"] == 0
+                tell = {"divine_spark": combat_prose.spark, "magic_missile": combat_prose.missiles}
+                prose = tell.get(action, combat_prose.burst)(foe, fallen=fell)
             elif action == "shove":
                 dc = 8 + 2 + sheet["stats"][0]
                 fell = not check_success(self.d20(), foe["save"], dc)
@@ -1483,7 +1575,9 @@ class RulesRoom:
                 spell = action in SPELL_ATTACKS
                 if "pool" in class_powers.POWERS.get(action, ()) and action != "divine_smite":
                     class_powers.spend(pc, sheet, class_powers.POWERS[action]["pool"])
-                advantage = fight["enemy_prone"] and gap <= 5 or action == "reckless"
+                gift = class_powers.mastery(sheet) if action in MELEE_WEAPON and not wild else None
+                advantage = fight["enemy_prone"] and gap <= 5 or action == "reckless" or self._spend_edge(fight, player)
+                advantage |= spell and player in fight.get("innate", ())
                 disadvantage = pc["prone"] or fight["enemy_prone"] and gap > 5 or spell and gap <= 5
                 if action == "reckless":
                     fight["exposed"] = [*fight.get("exposed", ()), player]
@@ -1495,6 +1589,13 @@ class RulesRoom:
                     if action in class_powers.FISTS
                     else sheet.get("attack", sheet["stats"][0])
                 ) + sheet.get("proficiency", 2)
+                if wild:
+                    mod = class_powers.WOLF["hit"]
+                    advantage |= any(
+                        abs(positions[seat] - positions["enemy"]) <= 5
+                        for seat in positions
+                        if seat in party and seat not in {player, *fight.get("withdrawn", ())} and party[seat]["hp"]
+                    )  # Pack Tactics
                 if not spell and player in fight.get("sacred", ()):
                     mod += max(1, sheet["stats"][5])
                 allies = [
@@ -1506,6 +1607,13 @@ class RulesRoom:
                 for _ in range(class_powers.SWINGS.get(action, 1)):
                     die = mode_roll(lambda: lucky(sheet, self.d20(), self.d20), advantage, disadvantage)
                     lands = attack_hits(die, enemy["armor_class"], mod)
+                    if not lands and die != 1 and self._lifted(fight, player, enemy["armor_class"] - die - mod):
+                        lands = True
+                        messages.tell(
+                            f"Bardic Inspiration {character_name(party, player)} karakterinin ıskalayacak darbesini "
+                            "isabete çevirdi.",
+                            combat_prose.lifted(character_name(party, player)),
+                        )
                     sharp = die == 20 or lands and die == 19 and action in MELEE_WEAPON and bool(sheet.get("crit"))
                     damage += self._damage(
                         fight, pc, player, action, enemy, allies, lands, sharp, not hit, advantage, disadvantage
@@ -1520,6 +1628,15 @@ class RulesRoom:
                 if hit and action == "flurry" and class_powers.is_at(sheet, "monk", 3):
                     dc = 8 + sheet["proficiency"] + sheet["stats"][4]
                     fight["enemy_prone"] |= not check_success(self.d20(), foe["save"], dc)
+                if hit and wild:
+                    fight["enemy_prone"] = True
+                if hit and action == "guiding_bolt":
+                    self._edge(fight, "any")
+                if hit and gift == "vex":
+                    self._edge(fight, player)
+                if hit and gift == "sap":
+                    fight["sapped"] = True
+                damage = self._braced(fight, enemy, damage)
                 event = self.store._commit_npc_strike(
                     db,
                     scene,
@@ -1556,11 +1673,17 @@ class RulesRoom:
                         spell=action if spell else None,
                     )
                 )
+                if wild and hit and event["hp"] and event["reaction"] != "fallen":
+                    text += f" Kurt {foe['object']} yere serdi."
                 if smites:
                     text = "Divine Smite patladı. " + text
                     prose = f"{combat_prose.SMITE} {prose}"
                 if damage and not hit and event["hp"]:
-                    text = "Hamle ıskaladı ama büyünün kıyısı yine de yaktı."
+                    if gift == "graze":
+                        text = "Hamle ıskaladı ama ağır silahın ucu yine de sıyırdı."
+                        prose = f"{prose} {combat_prose.GRAZED}"
+                    else:
+                        text = "Hamle ıskaladı ama büyünün kıyısı yine de yaktı."
         elif action == "disengage":
             fight["disengaged"] = player
             text = f"{character_name(party, player)} gardını bozmadan uzaklaşmaya hazırlanıyor."
@@ -1574,6 +1697,75 @@ class RulesRoom:
             fight["raging"] = [*fight.get("raging", ()), player]
             text = f"{character_name(party, player)} Rage kullandı."
             prose = f"{character_name(party, player)} dişlerini sıkıyor; gözlerinden başka hiçbir şey sakin değil."
+        elif action == "innate_sorcery":
+            if player in fight.get("innate", ()):
+                raise ValueError("Büyün zaten taşıyor.")
+            class_powers.spend(pc, sheet, "innate")
+            fight["innate"] = [*fight.get("innate", ()), player]
+            text = f"{character_name(party, player)} Innate Sorcery kullandı."
+            prose = f"{character_name(party, player)} ellerini açıyor; damarlarının altında soluk bir ışık geziniyor."
+        elif action == "steady_aim":
+            if fight["distance"] < speed(sheet):
+                raise ValueError("Steady Aim için bu sırada hiç hareket etmemiş olmalısın.")
+            fight["distance"] = 0
+            self._edge(fight, player, 0)
+            text = f"{character_name(party, player)} nişan aldı."
+            prose = f"{character_name(party, player)} kıpırdamıyor; yalnız gözleri rakibinin adımlarını sayıyor."
+        elif action == "wild_shape":
+            name = character_name(party, player)
+            if wild:
+                fight["wild"] = {seat: left for seat, left in fight["wild"].items() if seat != player}
+                text, prose = f"{name} kendi hâline döndü.", f"{name} doğruluyor; kürkün yerini yine kendi yüzü alıyor."
+            else:
+                class_powers.spend(pc, sheet, "wild")
+                fight["wild"] = {**fight.get("wild", {}), player: sheet["level"]}
+                text = f"{name} Wild Shape ile kurda dönüştü."
+                prose = (
+                    f"{name} öne eğiliyor, elleri yere değdiğinde artık pençe. Yerinde iri, sessiz bir kurt duruyor."
+                )
+        elif action == "bardic_inspiration":
+            allies = [seat for seat in positions if seat in party and seat != player and party[seat]["hp"]]
+            if target is None and len(allies) == 1:
+                target = allies[0]
+            if target is None or target == player or target not in positions or not party[target]["hp"]:
+                raise ValueError("Bardic Inspiration ayakta duran bir arkadaşına verilir.")
+            if target in fight.get("inspired", ()):
+                raise ValueError("Arkadaşın zaten ilham aldı.")
+            class_powers.spend(pc, sheet, "inspiration")
+            fight["inspired"] = [*fight.get("inspired", ()), target]
+            names = character_name(party, player), character_name(party, target)
+            text = f"{names[0]} Bardic Inspiration ile {names[1]} karakterini yüreklendirdi."
+            prose = f"{names[0]} iki satırlık bir ezgi tutturuyor. {names[1]} omuzlarını dikleştiriyor."
+        elif action == "preserve_life":
+            hurting = [
+                seat
+                for seat in positions
+                if seat in party
+                and not party[seat]["dead"]
+                and party[seat]["hp"] < party[seat]["max_hp"] // 2
+                and abs(positions[seat] - positions[player]) <= 30
+            ]
+            if not hurting:
+                raise ValueError("Yanında ağır yaralı kimse yok.")
+            class_powers.spend(pc, sheet, "channel")
+            pool = PRESERVED * sheet["level"]
+            for seat in sorted(hurting, key=lambda seat: party[seat]["hp"]):
+                given = min(pool, party[seat]["max_hp"] // 2 - party[seat]["hp"])
+                pool -= given
+                if given:
+                    heal(party[seat], given)
+            text = " ve ".join(character_name(party, seat) for seat in hurting) + " Preserve Life ile toparlandı."
+            prose = f"{character_name(party, player)} sembolünü kaldırıyor; ılık bir ışık yaraların üstünden geçiyor."
+        elif action == "help":
+            others = [seat for seat in positions if seat in party and seat != player and party[seat]["hp"]]
+            if not others:
+                raise ValueError("Yanında yardım edecek kimse yok.")
+            if abs(positions[player] - positions["enemy"]) > speed(sheet):
+                raise ValueError("Rakibi oyalamak için çok uzaktasın.")
+            for seat in others[:1] if target is None else [target]:
+                self._edge(fight, seat)
+            text = f"{character_name(party, player)} rakibi oyalıyor; arkadaşına açık bıraktı."
+            prose = combat_prose.helped(foe_stats(scene, foe_id(fight)), character_name(party, player))
         elif action == "hunters_mark":
             if player in fight.get("marking", ()):
                 raise ValueError("Rakip zaten işaretli.")
@@ -1629,23 +1821,48 @@ class RulesRoom:
             raise ValueError("Geçersiz savaş eylemi.")
         self._use(fight, action_slot)
         messages.tell(text, prose)
+        if fight.get("braced") == "now":
+            fight["braced"] = "done"
+            foe = foe_stats(scene, foe_id(fight))
+            messages.tell(
+                f"{foe['name']} sendeledi ama düşmedi; dişini sıkıp yeniden gardını aldı.",
+                combat_prose.braces(foe, fight["round"]),
+            )
+
+    @staticmethod
+    def _braced(fight, enemy, damage) -> int:
+        """Bölümün silahlı rakibi tek darbede bitmez: canı yarıya inen darbe onu orada durdurur, dövüşte bir kez.
+
+        Bütün güçlerini bir anda harcayan grup son dövüşü iki turda bitirmesin; silahla vuranınkini uzatmasın."""
+        half = enemy["checkpoint_hp"] // 2
+        if foe_id(fight) not in rivals() or fight.get("braced") or not enemy["hp"] > half > enemy["hp"] - damage:
+            return damage
+        fight["braced"] = "now"
+        return enemy["hp"] - half
 
     def _damage(self, fight, pc, player, action, enemy, allies, lands, sharp, first, advantage, disadvantage) -> int:
         """Tek vuruşun hasarı. ``first``: bu hamlede isabet eden ilk vuruş; turda bir kez gelen ekler ona biner."""
         sheet = pc.get("build", SHEETS[player])
         weapon = action in MELEE_WEAPON
-        if action == "fire_bolt":
+        wild = player in fight.get("wild", ())
+        if action in {"fire_bolt", "quickened_spell"}:
             count, sides, fixed = 1, 10, 0
         elif action == "eldritch_blast":  # Agonizing Blast
             count, sides, fixed = 1, 10, sheet["stats"][5] if class_powers.is_at(sheet, "warlock", 2) else 0
+        elif action == "guiding_bolt":
+            count, sides, fixed = 4, 6, 0
         elif action == "scorching_ray":
             count, sides, fixed = 2, 6, 0
+        elif weapon and wild:
+            (sides, fixed), count = class_powers.WOLF["bite"], 1
         elif weapon:
             (sides, fixed), count = sheet["weapon"], sheet.get("weapon_dice", 1)
         else:
             count, sides, fixed = 1, 6, max(sheet["stats"][0], sheet["stats"][1])
         times = 2 if sharp else 1
         if not lands:
+            if weapon and not wild and class_powers.mastery(sheet) == "graze":
+                return max(0, sheet["stats"][0])
             # Potent Cantrip (Evoker): ıskalayan cantrip hasarının yarısını verir.
             potent = action == "fire_bolt" and class_powers.is_at(sheet, "wizard", 3)
             return self.die(sides) // 2 if potent else 0
@@ -1777,7 +1994,7 @@ class RulesRoom:
         if not proficient:
             # Jack of All Trades (SRD 5.2.1): bilinmeyen skill'e bonusun yarısı; save'e eklenmez.
             return base, bonus // 2 if skill and sheet.get("jack") and not check.get("save") else 0
-        return base, bonus
+        return base, bonus * 2 if skill in class_powers.expertise(sheet) else bonus
 
     @staticmethod
     def _strike_label(fight, player):
@@ -1819,9 +2036,12 @@ class RulesRoom:
                         or fight[slot := self._check_slot(fight, build, check)]
                     ):
                         raise ValueError("Kontrol artık bu sıraya ait değil.")
-                    self._use(fight, slot)
-                    self._save(db, scene, fight, self._party(db, scene))
-                pc = self._party(db, scene)[player]
+                    if not check.get("save"):  # save tepkidir, eylem yemez
+                        self._use(fight, slot)
+                else:
+                    fight = None
+                party = self._party(db, scene)
+                pc = party[player]
                 if not pc["hp"]:
                     raise ValueError("Bilinçsiz karakter kontrol yapamaz.")
                 sheet = pc.get("build", SHEETS[player])
@@ -1831,6 +2051,15 @@ class RulesRoom:
                     check = {**check, "advantage": True}
                 die = mode_roll(lambda: lucky(sheet, self.d20(), self.d20), check["advantage"], check["disadvantage"])
                 success = check_success(die, modifier, check["dc"])
+                after = Report()
+                if fight:
+                    if not success and self._lifted(fight, player, check["dc"] - die - modifier):
+                        success = True
+                        name = character_name(party, player)
+                        after.tell(f"Bardic Inspiration {name} için zarı kurtardı.", combat_prose.lifted(name))
+                    if success and not check.get("save"):
+                        self._pays_off(scene, fight, party, player, check, after)
+                    self._settle(db, scene, fight, party, after, turn_over=fight["action"] and not check.get("save"))
                 # mode_roll rolls a single die when both flags agree, so report "normal".
                 mode = (
                     "advantage"
@@ -1855,11 +2084,48 @@ class RulesRoom:
                 # The breakdown travels with the answer so the table can show where the
                 # modifier came from. No check has an equipment component today: armour
                 # and weapon dice come from EQUIPMENT, they never touch ability modifiers.
-                return bounded_check(
+                result = bounded_check(
                     check, die, success, modifier=modifier, mode=mode, parts=(("Temel", base), ("Ustalık", proficiency))
                 )
+                if after:  # sıra geçti: rakibin karşılığı. Sessiz kontrolde DM'in sözünden sonra ayrıca yazılır.
+                    result["reply" if quiet else "text"] = " ".join(after if quiet else (result["text"], *after))
+                return result
 
             return self._record(db, scene, player, key, {"check": True}, once, quiet=quiet)
+
+    def _pays_off(self, scene, fight, party, player, check, messages):
+        """Dövüşte tutan zarın karşılığı: Medicine düşen arkadaşı dengeler, ötekiler sonraki vuruşa açık yaratır.
+
+        Yoksa yaratıcı hamle, sırayı harcadığı için düz vurmaktan hep kötü olurdu."""
+        fallen = [
+            seat
+            for seat in fight["position"]
+            if seat in party and seat != player and not party[seat]["hp"] and not party[seat]["dead"]
+        ]
+        if check.get("skill") == "medicine" and fallen:
+            seat = next((seat for seat in fallen if not party[seat]["stable"]), fallen[0])
+            party[seat].update(stable=True, successes=0, failures=0)
+            name = character_name(party, seat)
+            messages.tell(f"{name} dengelendi.", f"{name} hâlâ baygın ama nefesi düzene giriyor.")
+        elif not check.get("topic"):
+            self._edge(fight, "any")
+            foe = foe_stats(scene, foe_id(fight))
+            messages.tell(f"{foe['name']} bir an açık verdi; sıradaki vuruş Advantage alır.", combat_prose.opening(foe))
+
+    def occupy(self, scene, player, key) -> dict:
+        """Zarsız, dövüş dışı hamle de eylemdir: sıra geçer, rakip karşılık verir. Metni çağıran yazar."""
+        with self.store._transaction(write=True) as db:
+
+            def once():
+                fight = self._load(db, scene)
+                if not fight or fight["ended"] or self._current(fight) != player or fight["action"]:
+                    raise ValueError("Bu hamle için etkin savaş sıran yok.")
+                party, messages = self._party(db, scene), Report()
+                self._use(fight, "action")
+                self._settle(db, scene, fight, party, messages, turn_over=fight["action"])
+                return messages.result()
+
+            return self._record(db, scene, player, key, {"occupy": True}, once, quiet=True)
 
     def projection(self, scene, player):
         with self.store._transaction() as db:
@@ -1920,7 +2186,8 @@ class RulesRoom:
                             "proficiency": sheet["proficiency"],
                             "skills": [SKILLS[key][0] for key in sheet["skills"]],
                             "skill_bonuses": {
-                                SKILLS[key][0]: sheet["stats"][ABILITIES.index(SKILLS[key][1])] + sheet["proficiency"]
+                                SKILLS[key][0]: sheet["stats"][ABILITIES.index(SKILLS[key][1])]
+                                + sheet["proficiency"] * (2 if key in class_powers.expertise(sheet) else 1)
                                 for key in sheet["skills"]
                             },
                             "saves": list(sheet["saves"]),
@@ -1982,7 +2249,7 @@ class RulesRoom:
                 "sheet": {
                     "hp": own["hp"],
                     "max_hp": own["max_hp"],
-                    "armor": sheet["ac"],
+                    "armor": class_powers.armor(sheet),
                     "modifiers": sheet["stats"],
                     "weapon": sheet["weapon"],
                     "slots": own["slots"],

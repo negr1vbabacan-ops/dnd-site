@@ -43,6 +43,7 @@ from chapters import ABSENT
 from combat_intent import (
     STRIKING,
     attack_kind,
+    busy_move,
     combat_order,
     fight_target,
     healed,
@@ -2341,6 +2342,9 @@ def create_app(
                             )
                             or roll_note
                         )
+                    if turn.combat and player != "dm" and not permitted and not getattr(decision, "fallback", False):
+                        heard = (text, *(command.alternatives if command.spoken else ()))
+                        roll_note = spend_turn(scene, player, entry["id"], heard) or roll_note
                 settle_session_clocks(request, player)
                 if decision.adventure_move and scene_id == "alley":
                     ended, _ = store.adventure.snapshot(scene)
@@ -2484,11 +2488,20 @@ def create_app(
                 return grant_mercy(scene, scene_id, player, message_id, now, background)
             except ValueError as error:
                 return str(error), False
-        known = {*(own["id"] for own in now["powers"]), *now["spells"]}
+        known = {*(own["id"] for own in now["powers"]), *now["spells"], "potion", "shove"}
+        if (now["sheet"] or {}).get("breath"):
+            known.add("breath_weapon")
+        if any(one["hp"] for one in now["party"] if one["id"] in {*now["order"]} - {player}):
+            known.add("help")
         order = heard_once([combat_order(option, entities, now["foe"], known) for option in heard], intents)
+        if order is None and in_the_way(now, player, heard, entities):
+            if now["turn"] != player:
+                return f"Bunu kendi sıranda yapabilirsin. {turn_note(now)}", True
+            if now["acted"]:
+                return "Bu sıradaki eylemini kullandın. Sıranı bitirince savaş ilerler.", True
         if order is None or (order in {"dodge", "retreat", "end"} and now["turn"] != player):
             return None, False
-        power = order in class_powers.POWERS or order == "cure_wounds"
+        power = order in class_powers.POWERS or order in SPOKEN_MOVES
         if power and now["turn"] != player and order not in DECLARED:
             return f"Bunu kendi sıranda yapabilirsin. {turn_note(now)}", True
         # "Öfkelenip saldırıyorum": güç hemen işler, saldırının zarı ardından önüne gelir.
@@ -2497,13 +2510,16 @@ def create_app(
             [combat_order(option, entities, now["foe"], known & STRIKING) for option in heard], intents
         )
         target = None
-        if order in ("cure_wounds", "lay_on_hands"):
+        if order in ("cure_wounds", "cure_wounds_2", "lay_on_hands", "potion", "bardic_inspiration", "help"):
             others = {one["id"]: one["name"] for one in now["party"] if one["id"] in {*now["order"]} - {player}}
             target, clear = healed(text, others)
+            if order in ("bardic_inspiration", "help") and target is None:  # kendine verilmez
+                clear = len(others) == 1
+                target = next(iter(others)) if clear else None
             if not clear:
                 names = ", ".join(others.values())
                 return (
-                    f"Kimi iyileştiriyorsun? Yanındakiler: {names}." if names else "Yanında dövüşen başka kimse yok.",
+                    f"Bunu kime yapıyorsun? Yanındakiler: {names}." if names else "Yanında dövüşen başka kimse yok.",
                     True,
                 )
         try:
@@ -2517,9 +2533,13 @@ def create_app(
                         result = rules.act(
                             scene, player, f"said:{message_id}:{order}", order, target=target, quiet=quiet
                         )
-                        if follow in DECLARED:
+                        if follow in DECLARED and rules.fight_running(scene, player):
                             rules.declare(scene, player, follow, lethal=wants_blood(text))
                             result = None
+                        elif follow not in DECLARED and not power_free(
+                            order
+                        ):  # eylem bitti: sıra geçer, rakip karşılık verir
+                            result = passed_on(rules, scene, player, message_id, result, quiet)
                     elif order == "dodge":
                         rules.act(scene, player, f"said:{message_id}:dodge", "dodge", quiet=quiet)
                     if not power:
@@ -2535,6 +2555,9 @@ def create_app(
             return None, True
         return ("Zarını at." if now["turn"] == player else f"Saldırın sıranı bekliyor. {turn_note(now)}"), True
 
+    #: Class gücü olmayan, sözle yapılan hamleler.
+    SPOKEN_MOVES = {"cure_wounds", "potion", "shove", "breath_weapon", "help"}
+
     def can_strike(rules):
         """Hakkı kalmış, rakibe yönelen güçler ve saldırı büyüleri."""
         ready = {own["id"] for own in rules["powers"] if own["left"] != 0}
@@ -2542,7 +2565,42 @@ def create_app(
 
     def power_free(order):
         """Eylemi yemeyen güç: aynı sözde bir de saldırı olabilir."""
-        return order != "cure_wounds" and class_powers.POWERS[order]["slot"] != "action"
+        return order == "potion" or order not in SPOKEN_MOVES and class_powers.POWERS[order]["slot"] != "action"
+
+    def passed_on(rules, scene, player, message_id, result, quiet):
+        now = rules.projection(scene, player)
+        if now["turn"] != player or not now["acted"]:
+            return result
+        then = rules.act(scene, player, f"said:{message_id}:end", "end", quiet=quiet)
+        return {key: f"{result[key]} {then[key]}" for key in ("text", "facts")}
+
+    def in_the_way(now, player, heard, entities):
+        """Sıradaki oyuncunun dövüş dışı bir işi mi? Çekilen, düşen ya da zar isteyen oyuncunun sözü sayılmaz."""
+        return bool(
+            player in now["order"]
+            and player not in now["withdrawn"]
+            and now["own_hp"]
+            and not any((wanted := detect_roll(option)) and wanted.explicit for option in heard)
+            and all(busy_move(option, entities) for option in heard)
+        )
+
+    def spend_turn(scene, player, message_id, heard):
+        """DM'in zar istemeden anlattığı hamle de sırayı doldurur; rakibin karşılığı ardından yazılır."""
+        rules, now = store.rules, store.rules.projection(scene, player)
+        entities = store.chapters.entities(scene, player=player)
+        if now["turn"] != player or now["acted"] or not in_the_way(now, player, heard, entities):
+            return None
+        if rules.pending_check(scene, player) or store.adventure.snapshot(scene, player)[1]:
+            return None
+        with turn_lock:
+            try:
+                reply = rules.occupy(scene, player, f"said:{message_id}:busy")["text"]
+            except ValueError:
+                return None
+            if reply:
+                store.post_table_message(scene, "dm", f"internal-rules:reply:{message_id}", reply, near=player)
+        after = rules.projection(scene, player)
+        return f"Hamlen sıranı aldı. {turn_note(after)}" if after["combat"] else None
 
     def grant_mercy(scene, scene_id, player, message_id, now, background):
         """Dövüşte bağışlanan rakip durur; henüz gücü yerindeyse söz havada kalır ve cevabı DM verir."""
@@ -2776,12 +2834,21 @@ def create_app(
             learned = {}
             if pending and pending.get("auto") and pending["player"] == player:
                 learned = settle_check(scene, player, pending, result)
+        reply = result.pop("reply", None)  # sırası biten oyuncuya rakibin karşılığı
         notify_ws({"type": "refresh", "scene_id": scene_id})
         # İpucunun yazılı metni masaya işlendiyse DM ayrıca anlatmaz.
         if narrated and not learned.get("told"):
             # Zar sonucu hemen döner; DM'in sonucu anlatan cümlesi arkadan gelir (tek ek çağrı).
             background.add_task(narrate_roll, scene_id, scene, player, pending, result, command.request_key, learned)
+        if reply:
+            background.add_task(foe_reply, scene_id, scene, player, command.request_key, reply)
         return result
+
+    def foe_reply(scene_id, scene, player, request_key, reply):
+        with turn_lock:
+            key = f"internal-rules:reply:{player}:{request_key}"
+            store.post_table_message(scene, "dm", key, reply, near=player)
+        notify_ws({"type": "refresh", "scene_id": scene_id})
 
     @app.post("/api/scenes/{scene_id}/rules/check/cancel")
     def cancel_check(scene_id: str, request: Request):
