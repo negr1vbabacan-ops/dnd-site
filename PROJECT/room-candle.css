@@ -1,4 +1,4 @@
-/* Lobideki üç kollu şamdan (room-candle.js): resmin üstünde, panellerin arkasında. */
+/* Lobideki dört kollu şamdan (room-candle.js): resmin üstünde, panellerin arkasında. */
 .candle, .candle-glow { display: none; }
 @media (min-width: 60rem) {
   /* Panelin yanındaki boşluğa sığar: dar ekranda küçülür, geniş ekranda ortasında durur. */
@@ -13,3 +13,28 @@
 .lobby-choice select { width: auto; min-height: 0; margin: 0; padding-block: 6px; }
 .lobby-choice input, .ambience-level input { width: auto; margin: 0; accent-color: var(--primary); }
 .ambience-level { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+/* Giriş ekranı: ortada yalnız masa ve şamdan; yazı ve düğme kenarlarda kalır, hikâye sonraki ekrandadır.
+   Oda resmi (art/scene-giris.jpg) ekranı kaplar; şamdan aynı ölçüyle büyüdüğü için hep masanın üstünde durur. */
+.lobby:not(.at-gate) .lobby-gate, .lobby.at-gate > :not(#lobby-title, #lobby-first-line, #lobby-code-row, #lobby-gate, #lobby-feedback) { display: none; }
+#lobby-gate-back { background: transparent; border-color: transparent; color: var(--on-surface-variant); margin-left: auto; }
+#lobby-gate-back + #lobby-leave { margin-left: 0; }
+body.in-lobby.at-gate { --room: max(100vw, calc(100dvh * 16 / 9)); --candle-wide: calc(var(--room) * .198); --candle-foot: calc(50dvh - var(--room) * .1); }
+body.at-gate:has(#lobby-panel:not([hidden])) .scene-canvas::after { opacity: 1; animation: none; background: url('/art/scene-giris.jpg') center / var(--room) auto no-repeat; filter: brightness(.62); transition: filter 1.4s ease; }
+body.at-gate[data-lit="2"]:has(#lobby-panel:not([hidden])) .scene-canvas::after { filter: brightness(.78); }
+body.at-gate[data-lit="3"]:has(#lobby-panel:not([hidden])) .scene-canvas::after { filter: brightness(.9); }
+body.at-gate[data-lit="4"]:has(#lobby-panel:not([hidden])) .scene-canvas::after { filter: brightness(1); }
+body.at-gate :is(.atmosphere, .embers) { display: none; }   /* burası oda: yağmur içeri yağmaz */
+body.in-lobby.at-gate .candle { position: fixed; z-index: 2; display: block; left: calc(50% - var(--candle-wide) / 2); right: auto; bottom: calc(var(--candle-foot) - var(--candle-wide) * .05); width: var(--candle-wide); height: auto; aspect-ratio: 290 / 510; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(6, 4, 3, .85), rgba(6, 4, 3, .5) 55%, transparent) 50% 96% / 84% 13% no-repeat; }
+body.in-lobby.at-gate .candle-glow { position: fixed; z-index: 2; display: block; --size: calc(var(--room) * .62); left: calc(50% - var(--size) / 2); right: auto; bottom: calc(var(--candle-foot) + var(--candle-wide) * 1.25 - var(--size) / 2); width: var(--size); height: var(--size); pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255, 170, 84, .34), rgba(226, 120, 48, .15) 38%, rgba(200, 96, 36, .05) 66%, transparent); mix-blend-mode: screen; }
+body.in-lobby.at-gate #table { padding: clamp(20px, 3vw, 48px) clamp(20px, 4vw, 72px); }
+.lobby.at-gate { display: grid; grid-template: auto auto 1fr auto auto / minmax(0, 1fr) auto; gap: 10px 24px; max-width: none; min-height: calc(100dvh - 2 * clamp(20px, 3vw, 48px)); }
+.lobby.at-gate > #lobby-title { grid-area: 1 / 1; }
+.lobby.at-gate > #lobby-first-line { grid-area: 2 / 1; max-width: 22rem; }
+.lobby.at-gate > #lobby-code-row { grid-area: 1 / 2; align-self: start; }
+.lobby.at-gate > #lobby-gate { grid-area: 4 / 1 / 5 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; }
+.lobby.at-gate > #lobby-feedback { grid-area: 5 / 1 / 6 / -1; margin: 0; }
+#lobby-gate-who { margin: 0; font: 500 20px/1.35 var(--font-display); color: #E6DAC8; text-shadow: 0 1px 14px #000, 0 0 3px #000; }
+#lobby-gate-go { min-height: 3.2rem; padding-inline: 34px; font-size: 17px; margin-left: auto; }

@@ -1,5 +1,13 @@
 # Değişiklik kaydı
 
+## 2026-12-26 · Giriş ekranı ve dört kollu şamdan
+
+- **Lobi iki ekran oldu (`room-lobby.js` `drawGate`):** önce giriş: gotik odada bir masa, üstünde şamdan; ortada başka hiçbir şey yok. "Hikâyeye geç" ile açılış hikâyesi ve karakter hazırlığı gelir, "Girişe dön" geri götürür. Sayfa yenilenince oyuncu bulunduğu ekranda kalır.
+- **Kişi başına bir mum (`body[data-lit]`, `room-candle.js`):** şamdan dört kollu. Masada oturan her kişi için bir mum yanar, kalanlar sönük durur; biri masadan ayrılınca mumu söner. Yanan mum arttıkça oda aydınlanır. Bağlantısı kopan oyuncunun mumu yanık kalır, çünkü koltuğu onu bekler.
+- **Tek kişilikte** isim satırı, oda kodu ve arkadaş koltuğu görünmez.
+- **Resimler:** `candelabrum.webp` yeniden çizildi (`tools/render_candelabrum.py`). `scene-giris.jpg` geçicidir: `scene-secret` karesinin kırpılmışı, üstündeki mum silindi.
+- Şema ve sunucu kuralı değişmedi. Doğrulanmadı: kullanıcının kendi bilgisayarı, iki ayrı bilgisayar.
+
 ## 2026-12-26 · DM eski sözleri unutmaz, sıra dışı hamleyi geçiştirmez
 
 - **Hatırlanan ad artık silinmiyor (`dm_audit.unknown_names`, `old_words.names_said`):** oyuncunun yirmi satırdan önce koyduğu adı DM doğru hatırlayınca denetim onu "uydurma ad" sayıyor, cevabı atıp genel bir cümle yazıyordu.

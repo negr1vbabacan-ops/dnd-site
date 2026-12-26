@@ -223,6 +223,10 @@
           <input id="lobby-code" readonly>
           <button type="button" id="lobby-code-copy">Kopyala</button>
         </div>
+        <section id="lobby-gate" class="lobby-gate" aria-label="Giriş">
+          <p id="lobby-gate-who" role="status"></p>
+          <button type="button" id="lobby-gate-go" class="button-primary">Hikâyeye geç</button>
+        </section>
         <section id="lobby-opening" class="lobby-opening" aria-labelledby="lobby-opening-title" hidden>
           <p id="lobby-opening-land" class="eyebrow"></p>
           <h3 id="lobby-opening-title"></h3>
@@ -245,6 +249,7 @@
           <label id="lobby-map" class="lobby-choice" hidden>Harita <select><option value="found">Oyunda bulunsun</option><option value="open">Baştan açık olsun</option><option value="off">Hiç olmasın</option></select></label>
           <button type="button" id="lobby-data" data-open-data>Verilerim</button>
           <label class="lobby-choice lobby-sound">Ateş sesi <input type="range" data-ambience min="0" max="100" step="5"></label>
+          <button type="button" id="lobby-gate-back">Girişe dön</button>
           <button type="button" id="lobby-leave">Masadan ayrıl</button>
         </div>
         <div id="lobby-leave-confirm" class="lobby-leave-confirm" role="group" aria-labelledby="lobby-leave-text" hidden>

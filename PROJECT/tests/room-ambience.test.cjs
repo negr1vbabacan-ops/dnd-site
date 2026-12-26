@@ -32,8 +32,13 @@ test("her yerin karışımı ölçülü", () => {
 
 test("mumlar bronz mumlukların üstünde, resmin içinde yanar", () => {
   const { CANDLES, FULL } = window.roomCandleMath;
-  assert.equal(CANDLES.length, 3);
+  assert.equal(CANDLES.length, 4);
   for (const [x, foot, size] of CANDLES) assert.ok(x > 10 && x < 280 && foot - FULL * size - 50 > 0);
+});
+
+test("masadaki kişi sayısı kadar mum yanar", () => {
+  const { burning } = window.roomCandleMath;
+  assert.deepEqual([undefined, "0", "1", "2", "3", "4", "9"].map(burning), [0, 0, 1, 2, 3, 4, 4]);
 });
 
 test("mum ağır ağır erir, dibe varmaz; alev taşmaz", () => {

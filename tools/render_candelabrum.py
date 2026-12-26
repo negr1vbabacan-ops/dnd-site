@@ -1,4 +1,4 @@
-"""Lobideki üç kollu gotik şamdanı çizer: PROJECT/art/candelabrum.webp (kendi modelimiz, dış görsel yok).
+"""Lobideki dört kollu gotik şamdanı çizer: PROJECT/art/candelabrum.webp (kendi modelimiz, dış görsel yok).
 
     pip install numba pillow
     python tools/render_candelabrum.py        # yaklaşık bir dakika
@@ -59,6 +59,15 @@ arms = [
     ),
     chain(spiral(0.60, 2.52, 0.30, 0.06, 1.75, 1.75 - 7.2, 0.055, 0.040)),  # kolun içine kıvrılan volüt
     chain(spiral(1.18, 2.68, 0.22, 0.05, -1.6, -1.6 - 6.4, 0.046, 0.034)),
+    chain(  # iç kol: tepedeki sivri uçtan iki yana
+        [
+            (0.05, 3.32, 0, 0.07),
+            (0.24, 3.18, 0, 0.078),
+            (0.46, 3.17, 0, 0.07),
+            (0.61, 3.30, 0, 0.066),
+            (0.64, 3.52, 0, 0.06),
+        ]
+    ),
     chain([(0.12, 2.20, 0, 0.06), (0.40, 2.12, 0, 0.055), (0.62, 2.28, 0, 0.045), (0.86, 2.52, 0, 0.035)]),
 ]
 
@@ -83,6 +92,7 @@ arms += [
     thorn(1.30, 2.50, -0.7, 1.0),
     thorn(1.44, 2.70, 0.1, 0.8),
     thorn(0.46, 2.10, -1.6, 1.0),
+    thorn(0.52, 3.12, -0.9, 0.9),
 ]
 feet = [
     chain(
@@ -142,6 +152,13 @@ STEM = np.array(
         (3.16, 0.085),
         (3.22, 0.13),
         (3.30, 0.15),
+        (3.38, 0.10),
+        (3.50, 0.075),
+        (3.62, 0.15),
+        (3.70, 0.17),
+        (3.78, 0.13),
+        (3.96, 0.065),
+        (4.22, 0.0),
     ]
 )
 # Mumluk: tabaktan yukarı; 0 = tabağın altı.
@@ -164,7 +181,7 @@ CUP = np.array(
         (0.46, 0.20),
     ]
 )
-CUPS = np.array([(0.0, 3.34), (1.40, 2.94)])
+CUPS = np.array([(0.64, 3.62), (1.40, 2.94)])
 
 
 @njit(cache=False)
@@ -226,7 +243,7 @@ def scene(x, y, z, ARMS, FEET, STEM, CUP, CUPS):
             a = th - round(th * n / (2 * pi)) * 2 * pi / n
             d = smin(d, sqrt((rho * cos(a) - br) ** 2 + (rho * sin(a)) ** 2 + (y - by) ** 2) - s, 0.015)
     ax = abs(x)
-    if y > 1.9 and y < 3.4:
+    if y > 1.9 and y < 3.7:
         # Kol ezik boru: öne doğru yassı, sırtında damar.
         e = tubes(ax, y, z * 1.25, ARMS, 0.05)
         d = smin(d, e * 0.85, 0.05)
@@ -344,10 +361,19 @@ def render(W, H, x0, x1, y0, y1, tilt, ARMS, FEET, STEM, CUP, CUPS, LIGHTS):
 
 
 S = float(sys.argv[1]) if len(sys.argv) > 1 else 1
-X, Y0, Y1, PPU = 1.75, -0.35, 4.0, 200  # 1 birim = 200 piksel (2x ekran)
+X, Y0, Y1, PPU = 1.75, -0.35, 4.3, 200  # 1 birim = 200 piksel (2x ekran)
 W, H = round(2 * X * PPU * S), round((Y1 - Y0) * PPU * S)
 tilt = 0.16
-L = np.array([(0, 4.75, 0.25, 9.0), (1.40, 4.2, 0.25, 7.0), (-1.40, 4.2, 0.25, 7.0), (-2.6, 2.6, 3.2, 3.6)], float)
+L = np.array(
+    [
+        (0.64, 4.9, 0.25, 6.0),
+        (-0.64, 4.9, 0.25, 6.0),
+        (1.40, 4.2, 0.25, 6.0),
+        (-1.40, 4.2, 0.25, 6.0),
+        (-2.6, 2.6, 3.2, 3.6),
+    ],
+    float,
+)
 img = render(W * 2, H * 2, -X, X, Y0, Y1, tilt, ARMS, FEET, STEM, CUP, CUPS, L)
 img = img.reshape(H, 2, W, 2, 4).mean((1, 3))
 a = img[..., 3:]

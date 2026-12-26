@@ -1,7 +1,7 @@
 /* Lobby panel: draws only what the server's lobby projection gives this seat. */
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
-const {createLobby, seatStatus, homework, todo, leaveWarning} = require("../room-lobby.js");
+const {createLobby, gateLine, seatStatus, homework, todo, leaveWarning} = require("../room-lobby.js");
 
 function element() {
   return {
@@ -281,4 +281,33 @@ test("hikâyede adı geçen kişi bond adımına taşınır", () => {
   assert.equal(belovedOf("Kardeşim Lenos. Onu benden iyi bilen birisi olamaz"), "Kardeşim Lenos");
   assert.equal(belovedOf("Kız kardeşim Mira, benden iyi kürek çeker"), "Kız kardeşim Mira");
   for (const text of ["", null, "Kimseyi görünce yüzüm gülmez artık benim"]) assert.equal(belovedOf(text), "");
+});
+
+test("giriş ekranı önce gelir, kişi sayısı kadar mum yakar ve hikâyeye bir düğmeyle geçilir", () => {
+  const doc = fakeDocument();
+  const classes = {};
+  doc.body = {dataset:{}, classList:{toggle(name, on) { classes[name] = on; }}};
+  const lobby = createLobby(async () => ({}), null, doc);
+  const state = lobbyState();
+  lobby.render(state);
+  assert.equal(classes["at-gate"], true);
+  assert.equal(doc.body.dataset.lit, "3");
+  assert.equal(doc.nodes.get("lobby-gate-who").textContent, "Masada 3 kişi: Öncü, Yol arkadaşı (sen), Maceracı 3");
+  doc.nodes.get("lobby-gate-go").handlers.click();
+  assert.equal(classes["at-gate"], false);
+  // Arkadaş ayrılınca mumu söner; ekran girişe geri atmaz.
+  state.lobby.seats[2].taken = false;
+  lobby.render(state);
+  assert.equal(doc.body.dataset.lit, "2");
+  assert.equal(classes["at-gate"], false);
+  doc.nodes.get("lobby-gate-back").handlers.click();
+  assert.equal(classes["at-gate"], true);
+  // Masa açılınca giriş ekranı kalmaz.
+  state.lobby.phase = "playing";
+  lobby.render(state);
+  assert.equal(classes["at-gate"], false);
+});
+
+test("tek kişilik girişte isim satırı yoktur", () => {
+  assert.equal(gateLine([{taken:true, label:"Öncü", you:true}, {taken:false, label:"Boş"}], true), "");
 });
