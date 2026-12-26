@@ -282,8 +282,13 @@ function updateCharacterChoices() {
   const spread = fields.bonus_mode.value === "1-1-1";
   byId("bonus-pair").hidden = spread;
   selectOptions(fields.boost, Object.fromEntries(choices.map(key => [key, abilityLabels[key]])));
+  // +2, +1'in yeteneğine geçerse ikisi yer değiştirir; oyuncunun seçimi kendiliğinden başka yeteneğe kaymaz.
+  const before = fields.boost.dataset.before;
+  const swapped = fields.minor.value === fields.boost.value && choices.includes(before) ? before : "";
+  fields.boost.dataset.before = fields.boost.value;
   selectOptions(fields.minor, Object.fromEntries(choices.filter(key => key !== fields.boost.value)
     .map(key => [key, abilityLabels[key]])));
+  if (swapped && swapped !== fields.boost.value) fields.minor.value = swapped;
   updateSkillChoices();
 }
 

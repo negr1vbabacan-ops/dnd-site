@@ -614,6 +614,75 @@ def sc_solo(ctx):
     table.close()
 
 
+def sc_creator(ctx):
+    """Karakter ekranı gerçek fareyle: her background ikilisi, serbest adımlar, eksik adıma dönüş, sayfa yenileme."""
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    table = Table(browser, server.base, run, players=1)
+    h = table.h
+    pair = "() => ['boost', 'minor'].map(n => document.querySelector(`#character-create [name=${n}]`).value)"
+    options = (
+        "n => [...document.querySelector(`#character-create [name=${n}]`).options].map(o => o.value).filter(Boolean)"
+    )
+    step_now = "() => document.querySelector('.creator-step:not([hidden])').dataset.step"
+    sheet = (
+        "() => [...document.querySelectorAll('#character-create [name]')].map(n => n.name + '=' + n.value).join('|')"
+    )
+
+    def show(step):
+        h.evaluate("s => window.dispatchEvent(new CustomEvent('creator-open', {detail: {step: s}}))", step)
+
+    def press(name, value):
+        """Basıp bırakır: kart basma ile bırakma arasında yeniden kurulursa tıklama kaybolur."""
+        index = h.evaluate(options, name).index(value)
+        h.locator(f"#character-create [name={name}] + .choice-grid button").nth(index).click(delay=40)
+
+    h.goto(server.base)
+    h.click("text=Yeni macera başlat")
+    h.wait_for_selector("#lobby-code", state="attached")
+    h.wait_for_function("() => typeof creatorOptions === 'function' && creatorOptions()", timeout=10000)
+    with run.step("creator", "Her background'da her +2 / +1 ikilisi seçilir", "Kural tutarlılığı", page=h) as s:
+        wrong = []
+        for background in h.evaluate(options, "background"):
+            show("sinif")
+            press("background", background)
+            show("puan")
+            keys = h.evaluate(options, "boost")
+            for two, one in [(two, one) for two in keys for one in keys if two != one]:
+                press("boost", two)
+                press("minor", one)
+                if h.evaluate(pair) != [two, one]:
+                    wrong.append((background, two, one))
+        s.check(not wrong, f"seçilemeyen ikililer: {wrong[:4]}")
+    with run.step(
+        "creator", "Puan elle yazıldıktan sonraki ilk tık tutar; +2 taşınınca +1 kaybolmaz", "Kural tutarlılığı", page=h
+    ) as s:
+        two, one = h.evaluate(pair)
+        other = next(key for key in h.evaluate(options, "minor") if key != one)
+        h.fill("#character-create [name=con]", "14")
+        press("minor", other)
+        s.check(h.evaluate(pair) == [two, other], f"yazdıktan sonra {h.evaluate(pair)}")
+        press("boost", other)
+        s.check(h.evaluate(pair) == [other, two], f"yer değişmedi: {h.evaluate(pair)}")
+    with run.step(
+        "creator",
+        "Eksik adımlar gezilir, yenileme seçimleri silmez, kaydet eksiğe götürür",
+        "Kural tutarlılığı",
+        page=h,
+    ) as s:
+        h.locator("#creator-nav button").last.click()
+        s.check(h.evaluate(step_now) == "ozet", "özete geçilemedi")
+        s.check(h.locator("#creator-nav button.missing").count() >= 3, "eksik adımlar işaretlenmedi")
+        h.wait_for_timeout(600)  # taslak 400 ms sonra yazılır
+        before = h.evaluate(sheet)
+        h.reload()
+        h.wait_for_function("() => typeof creatorOptions === 'function' && creatorOptions()", timeout=10000)
+        s.check(h.evaluate(sheet) == before, "yenileyince kâğıttaki seçimler değişti")
+        show("ozet")
+        h.click("#save-character")
+        s.check(h.evaluate(step_now) == "kimlik" and h.is_visible("#creator-alert"), "eksik ilk adıma götürmedi")
+    table.close()
+
+
 def sc_return(ctx):
     """Yenileme, zarda çift tıklama ve öncünün masadan çıkıp kendi koltuğuna dönmesi."""
     run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
@@ -1486,6 +1555,7 @@ def sc_data(ctx):
 FAST = [
     sc_lobby,
     sc_solo,
+    sc_creator,
     sc_return,
     sc_stall,
     sc_friend,
