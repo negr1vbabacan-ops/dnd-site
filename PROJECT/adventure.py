@@ -10,8 +10,10 @@ from chapter_book import with_hook
 from goods import wares
 from memory_store import EntityRef
 from openings import opening_for, opening_id, opening_text
-from rules_room import check_success
+from rules_room import RulesRoom, check_success
 from vision import check_ability
+
+import seats
 
 MOVES = ("signal", "open_route", "secure", "extract", "withdraw", "wait")
 CHECK_ABILITIES = {"signal": "wis", "open_route": "str", "secure": "dex", "extract": "str"}
@@ -145,7 +147,12 @@ class Adventure:
                     "SELECT seat FROM local_room_members WHERE 'masa-' || room_id = ?", (scene.campaign_id,)
                 )
             }
-        return set(audience) & members or set(audience)
+        # The dead cannot speak and a player who dropped cannot answer: neither holds the others back.
+        silent = RulesRoom.unready(db, scene)
+        room = scene.campaign_id.removeprefix("masa-")
+        silent |= {seat for seat in members if (seats.away_seconds(room, seat) or 0) >= seats.GONE_AFTER}
+        seated = set(audience) & members or set(audience)
+        return seated - silent or seated
 
     def snapshot(self, scene, player=None):
         """(macera, bekleyen riskli hamle). ``player`` verilirse yalnız onun hamlesi."""

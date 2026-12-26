@@ -1,5 +1,16 @@
 # Değişiklik kaydı
 
+## 2026-12-26 · İki kişilik oyunu durduran altı hata
+
+- **Kopan oyuncu kilitlenmez:** kablo ya da uyku sonrası sunucu eski bağlantıyı 40 saniyeye kadar açık sanıyor, oyuncuya "koltuk başka yerde açık" deyip ekranı elle yenilenene kadar kapatıyordu. Aynı tarayıcı sekmesi artık yerini hemen alır (`/api/ws?tab=`); başka sekme alamaz, ama koltuk boşalınca kendiliğinden devam eder.
+- **Ölen ya da kopan arkadaş yolu tutmaz:** ölü oyuncu konuşamadığı hâlde yola çıkmak için sözü bekleniyordu. Ölen, yeni karakterini yaratan ve 60 saniyedir bağlı olmayan beklenmez (`adventure._seated`, `RulesRoom.unready`).
+- **Sihirbazdaki oyuncu karakterini kaydedebilir:** o sırada arkadaşı bölümü kapatırsa, dinlenirse ya da savaş açarsa koltuğa hazır karakter yazılıyor, oyuncunun formu "kayıtlı karakterin var" diye reddediliyordu. Yeni karakterini yaratan artık savaşa da çekilmez.
+- **Yenilenen sayfa sözü kaybetmez:** DM cevabı beklenirken yenilenen sekme son sözü aynı anahtarla sürdürür (iki dakikaya kadar); sunucu sözü iki kez işlemez.
+- **Beklerken ekran donmaz:** sözü sırada olan oyuncu arkadaşının sözünü ve DM'in ona cevabını hemen görür, kendi cevabını beklemez.
+- **Atılmamış zar:** kopan, düşen ya da ölen oyuncunun açık zarı savaşın başlamasını engellemez; bağlı arkadaşınki engellerse adı söylenir. Cevabı yolda kaybolan zarın sonucu sonraki zarda görünmez.
+- Şema değişmedi. Testler: `test_two_players.py`, `room-session.test.cjs`, `tools/e2e_play.py --only friend` (iki tarayıcı, sahte DM).
+- Doğrulanmadı: gerçek DM modeli, iki ayrı bilgisayar, Tailscale üzerinden kopma.
+
 ## 2026-12-26 · Beş iş tek sürümde
 
 - Karakter ekranı ve lobi, bulunan harita, Aurelion, class güçleri ve oynanış düzeltmeleri birleştirildi; birlikte işledikleri `tests/test_whole_road.py` ile sınanır (Action Surge ve Divine Smite sonrası Lucan'ı sözle bağışlamak, Hallwyn'i karar vermeden bırakmak).
