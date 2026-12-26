@@ -239,3 +239,6 @@ Kullanıcı onayı 19.12.2026. Kaynak: eski `Beyin\Vaelthar-Kararlari.md` (434 b
 ## 2026-12-27 · Birlikte konuşan masa (K97)
 
 - **K97 · DM ortalık durulunca hepsine tek cevap verir; yalnız hüküm isteyen söz ayrı tur alır.** Herkese ayrı cevap hem kotayı hem bekleyişi katlar. Bütün sözleri tek cevaba yığmak ise ikinci oyuncunun zarını yutar, çünkü bir DM cevabı tek zar açabilir. Bekleme yalnız masada bağlı başka biri varsa vardır ve konuşanın mikrofonuna bakar; sabit bir pencere tek kişiyi de yavaşlatırdı.
+## 2026-12-27 · Konuşurken DM (K98)
+
+- **K98 · Oyuncu konuşunca DM susmaz, yalnız kısılır.** Kullanıcı kararı (27.12, ilk gerçek oyun): 2-4 kişi mikrofonunu kapatıp DM'in cümlesini bekleyemez. Önceki "konuşma sesi anında keser" kuralının yerini alır. Susturan: düğmeler ve "DM dur". Söz, ses yüksekliğiyle değil insan sesi perdesiyle tanınır; bedeli, tam fısıltının (perdesiz) algılanmamasıdır.

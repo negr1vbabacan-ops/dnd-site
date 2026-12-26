@@ -20,6 +20,19 @@
 - **Ölçüm (simüle, `tools/joint_talk.py`, 1-4 oyuncu):** aynı anda söylenen 2, 3 ve 4 söz tek cevap aldı. Eklenen bekleme tek kişide yok, çok kişilik masada yazılı sözde yaklaşık 0,5 sn, mikrofonda 0,1 sn'den az.
 - Yedek DM (Groq) sınırı üç arkadaşın uzun sözüyle de aşılmadı (`test_journey.py`). Doğrulanmadı: gerçek model, gerçek mikrofon, gerçek oyuncular.
 
+## 2026-12-27 · Mikrofon nefesi söz saymaz, konuşunca DM susmaz
+
+İlk gerçek oyunda mikrofon 94 kez söz aldı, yalnız 25'i cümle oldu; 27 DM satırından 17'si yarıda kaldı ya da hiç duyulmadı.
+
+- **Neden:** sabit ses eşiği (RMS 0,008) ve 20 ms yetiyordu; söz alınınca DM sesi doğrulama beklemeden durduruluyordu.
+- **Nefes süzgeci (`room-mic.js` `voicing`):** söz sayılması için son 300 ms'nin 120 ms'sinde insan sesi perdesi gerekir. Eşik odanın gürültüsüne uyar, "Mikrofon hassasiyeti" ayarı vardır. Konuşmasız kayıt 10 saniyede bir yenilenir.
+- **DM kısılır, susmaz (`room-voice.js`):** konuşurken ses %25'e iner, bitince döner. Susturan düğmeler ve "DM dur" sözüdür (`voice-floor` artık yalnız bunun için). Yeni cevap çalan cümlenin sonunu bekler ya da ses kısılarak geçer. Hoparlörden dönen DM sesi metinden tanınıp atılır.
+- **Canlı yazı (`captions`):** Groq tanıması cümleyi bitince yazdığı için altyazı boştu. Tarayıcının tanıması yalnız altyazı için yanında dinler; Türkçe paketi inmişse bilgisayarda, inmemişse tarayıcının çevrimiçi servisinde çalışır.
+- **Arka sekme:** ortam sesi, DM'in sesi ve yeni gelen cevap sekme ya da pencere değişince de sürer. Özel sahne arkada çalmaz.
+- **"Hı hı" (`dm_nods.py`):** uzun sözün duraksamasında, dakikada en çok bir. Üç ses birer kez üretilip bilgisayarda saklanır.
+- **Whisper ipucu (`server_stt`):** ipucundan "… konuşuyor" cümlesi çıktı; "Terimler ve Nesvar konuşuyor" gibi geri okumalar cümle cümle ayıklanır.
+- Şema değişmedi. Doğrulanmadı: gerçek mikrofon ve hoparlör, gerçek altyazı, gerçek "hı hı" sesi, yeni ipucunun tanıma başarısına etkisi.
+
 ## 2026-12-27 · Karakter ekranında kaybolan tıklama ve serbest adımlar
 
 - **+2 STR / +1 CON seçilemiyordu (`room-creator.js` `fillGrid`):** puan kutusuna sayı yazıldıktan sonraki ilk tıklama kayboluyordu, çünkü kartlar basma ile bırakma arasında yeniden kuruluyordu. Kartlar artık yalnız içerikleri değişince kurulur. +2, +1'in yeteneğine taşınınca ikisi yer değiştirir.

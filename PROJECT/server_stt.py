@@ -76,7 +76,9 @@ DEFAULT_TERMS = (
     "DM",
     "Vaelthar",
 )
-PROMPT_BASE = "Vaelthar masasında Dungeons & Dragons oturumu. {} ve {} konuşuyor. "
+# Tam cümle yazılmaz: 27 Aralık 2026'daki ilk gerçek oyunda Whisper "… ve Nesvar konuşuyor. Terimler: …"
+# ipucunu oyuncunun sözüymüş gibi geri okudu.
+PROMPT_BASE = "Vaelthar, Dungeons & Dragons, {}, {}, "
 DEFAULT_SPEAKERS = ("Darius", "Selma")
 MAX_PROMPT_CHARS = 420
 
@@ -257,7 +259,7 @@ def build_prompt(extra_terms=(), speakers=DEFAULT_SPEAKERS) -> str:
         if term and term.casefold() not in seen:
             seen.add(term.casefold())
             terms.append(term)
-    text = PROMPT_BASE.format(*speakers) + "Terimler: "
+    text = PROMPT_BASE.format(*speakers)
     for term in terms:
         piece = term + ", "
         if len(text) + len(piece) > MAX_PROMPT_CHARS:
@@ -278,10 +280,28 @@ def is_silence_artifact(text: str) -> bool:
     return len(key.split()) <= ARTIFACT_MAX_WORDS and any(pattern.search(key) for pattern in ARTIFACT_PATTERNS)
 
 
+#: Eski ipucunun geri okunan kalıbı; model aynı cümleyi alışkanlıkla da uydurabiliyor.
+PROMPT_TALK = re.compile(r"^(?:terimler\b.*|(?:\w+ ){1,2}ve \w+ konusuyor)$")
+SENTENCE = re.compile(r"[^.!?…]+[.!?…]*")
+
+
 def echoes_prompt(text: str, prompt: str) -> bool:
-    """Whisper sometimes reads its own prompt back when the clip is empty."""
+    """Whisper sometimes reads its own prompt back, whole or shuffled ("Terimler ve Nesvar konuşuyor")."""
     key, source = fold(text), fold(prompt)
-    return len(key.split()) >= 3 and key in source
+    said = key.split()
+    if PROMPT_TALK.match(key):
+        return True
+    # A list of three or more hint words with nothing else in it is the hint, not a sentence.
+    return len(said) >= 3 and (key in source or set(said) <= set(source.split()))
+
+
+def without_echo(text: str, prompt: str) -> str:
+    """The piece with the sentences that only repeat the prompt taken out."""
+    parts = SENTENCE.findall(text)
+    kept = [part for part in parts if not echoes_prompt(part, prompt)]
+    if len(kept) == len(parts):
+        return text
+    return clean(" ".join(clean(part) for part in kept))
 
 
 def segment_is_garbage(segment: dict) -> bool:
@@ -319,12 +339,13 @@ def trusted_text(text: str, segments, prompt: str = "") -> str:
             piece = clean(segment.get("text", ""))
             if not piece or segment_is_garbage(segment) or is_silence_artifact(piece):
                 continue
-            if prompt and echoes_prompt(piece, prompt):
-                continue
-            pieces.append(piece)
+            piece = without_echo(piece, prompt) if prompt else piece
+            if piece:
+                pieces.append(piece)
     else:
         piece = clean(text)
-        if piece and not is_silence_artifact(piece) and not (prompt and echoes_prompt(piece, prompt)):
+        if piece and not is_silence_artifact(piece):
+            piece = without_echo(piece, prompt) if prompt else piece
             pieces.append(piece)
     return clean(" ".join(pieces))
 
