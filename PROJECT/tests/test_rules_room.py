@@ -61,7 +61,7 @@ class RulesRoomTests(unittest.TestCase):
             )
             self.assertNotEqual(declined.headers.get("location"), "/?character=saved")
         sheet = GameStore(self.path).rules.projection(self.scene, "onur")["sheet"]
-        self.assertEqual((sheet["name"], sheet["armor"], sheet["scores"][1]), ("Ada", 14, 15))
+        self.assertEqual((sheet["name"], sheet["armor"], sheet["scores"][1]), ("Ada", 15, 15))  # 14 + Defense
         self.assertEqual(store.rules.projection(self.scene, "guest")["sheet"]["hp"], 10)
         store.rules.start(self.scene, "start", 5)
         store.rules.act(self.scene, "onur", "strike", "attack")
@@ -357,8 +357,8 @@ class RulesRoomTests(unittest.TestCase):
             dm.post(base + "/offer", json=offer).raise_for_status()
             roll = player.post(base + "/check", json={"request_key": "check"}).json()["roll"]
             parts = {part["label"]: part["value"] for part in roll["parts"]}
-            # Criminal gives Stealth: PB 2 although the offer said "not proficient".
-            self.assertEqual((roll["die"], parts["Temel"], parts["Ustalık"]), (9, 3, 2))
+            # Criminal gives Stealth, Rogue Expertise doubles its PB although the offer said "not proficient".
+            self.assertEqual((roll["die"], parts["Temel"], parts["Ustalık"]), (9, 3, 4))
             dm.post(
                 base + "/offer",
                 json={**offer, "request_key": "offer-2", "skill": "athletics", "ability": "str", "proficient": True},

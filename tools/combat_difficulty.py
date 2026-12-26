@@ -46,7 +46,7 @@ STRIKERS = (
     {"archetype": "ranger", "equipment": "ranger_studded", "str": 12, "dex": 15, "con": 13, "int": 8, "wis": 14,
      "cha": 10, "boost": "dex", "minor": "con", "class_skill_1": "insight", "class_skill_2": "perception",
      "class_skill_3": "survival"},
-    {"archetype": "warlock", "equipment": "warlock_leather", "background": "muhur_sahtecisi", "str": 8, "dex": 14,
+    {"archetype": "warlock", "equipment": "warlock_leather", "species_feat": "savage_attacker", "background": "muhur_sahtecisi", "str": 8, "dex": 14,
      "con": 13, "int": 10, "wis": 12, "cha": 15, "boost": "cha", "minor": "dex", "class_skill_1": "arcana",
      "class_skill_2": "investigation"},
 )  # fmt: skip

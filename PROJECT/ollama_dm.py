@@ -1245,7 +1245,8 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         elif turn.combat:
             context["combat_scope"] = (
                 "Etkin inisiyatif var. Serbest metin eylemi tarif eder; savaş paneli veya yetkili kontrol sonucu "
-                "mekaniği kesinleştirir. Yaratıcı hamlede yarar ve bedeli söyle, sonucu ilan etme."
+                "mekaniği kesinleştirir. Yaratıcı hamle sırayı harcar: tutup tutmayacağı belirsizse check_skill seç, sonucu ilan etme. "
+                "Rakibin karşılığını sunucu yazar, sen anlatma."
             )
             foe = next((e.name for e in entities if e.id == getattr(turn, "foe", None)), None)
             if foe and turn.foe != ENEMY_ID and turn.foe not in rivals():

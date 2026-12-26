@@ -45,7 +45,16 @@ BLAST_MISS = (
     "Mor ışın {o} kıl payı ıskalıyor; arkasındaki taş sessizce çatlıyor.",
     "{f} kendini yana atıyor; ışın geçtiği yerde havayı soğutuyor.",
 )
+LIGHT_HIT = (
+    "Beyaz bir ışık {o} göğsünden vuruyor; üstünde kalan parıltı onu karanlıkta ele veriyor.",
+    "Işık {o} yakalayıp sarıyor; {f} gözlerini kısıp geriliyor.",
+)
+LIGHT_MISS = (
+    "Beyaz ışık {o} kıl payı ıskalayıp duvarda sönüyor.",
+    "{f} başını eğiyor; ışık üstünden akıp gidiyor.",
+)
 SMITE = "Silahın üstünde beyaz bir ışık patlıyor."
+GRAZED = "Yine de çeliğin ağırlığı omzunu sıyırıp geçiyor."
 BLOODIED = "{f} artık ayakta zor duruyor."
 DOWN = (
     "{f} dizlerinin üstüne çöküyor, sonra yüzüstü kapanıyor. Sırtı inip kalkıyor: baygın, ama yaşıyor.",
@@ -92,6 +101,43 @@ def burst(foe, *, fallen) -> str:
     return _upper(f"Hava tek bir çınlamayla yırtılıyor; taşlardan toz kalkıyor. {foe['name']} {end}.")
 
 
+def spark(foe, *, fallen) -> str:
+    end = "yere yığılıyor" if fallen else "gözlerini kolunun arkasına saklıyor"
+    return _upper(f"Uzanan elden beyaz bir ışık kopuyor. {foe['name']} {end}.")
+
+
+def missiles(foe, *, fallen) -> str:
+    end = "yere yığılıyor" if fallen else "kaçıyor, oklar yine de peşinden dönüyor"
+    return _upper(f"Üç ışık oku havada kavis çiziyor. {foe['name']} {end}.")
+
+
+def deflected(name, *, whole) -> str:
+    end = "darbe boşluğa savruluyor" if whole else "darbenin hızı kesiliyor, yine de sıyırıyor"
+    return _upper(f"{name} açık avucuyla araya giriyor; {end}.")
+
+
+def lifted(name) -> str:
+    return _upper(f"Ezgi hâlâ kulağında; {name} son anda açıyı düzeltiyor.")
+
+
+def helped(foe, name) -> str:
+    return _upper(f"{name} {foe['object']} oyalıyor; {foe['name']} bir an için yalnız ona bakıyor.")
+
+
+def opening(foe) -> str:
+    return _upper(f"{foe['name']} bir an dengesini yitiriyor; savunmasında açık bir yer var.")
+
+
+BRACES = (
+    "{f} sendeliyor, dizi yere değiyor; sonra dişini sıkıp doğruluyor. Bu kez geri adım atmayacak.",
+    "Herkes {o} bitti sanıyor. {f} ağzındaki kanı siliyor ve silahını yeniden kaldırıyor.",
+)
+
+
+def braces(foe, turn) -> str:
+    return _upper(_pick(BRACES, turn).format(f=foe["name"], o=foe["object"]))
+
+
 def turned_back(foe, name) -> str:
     return _upper(f"{name} sırtını dönüyor; {foe['name']} o anı bekliyormuş.")
 
@@ -128,9 +174,27 @@ def _own(scene, foe_id, key, turn):
 def player_blow(scene, foe_id, foe, turn, *, hit, critical, hp, was, top, spell=None) -> str:
     """Oyuncunun vuruşu. ``spell``: büyüyse adı. ``hp``/``was``: rakibin sonraki ve önceki canı, ``top``: tam canı."""
     if hit and hp > 0:
-        options = CRIT if critical else BLAST_HIT if spell == "eldritch_blast" else FIRE_HIT if spell else HIT
+        options = (
+            CRIT
+            if critical
+            else BLAST_HIT
+            if spell == "eldritch_blast"
+            else LIGHT_HIT
+            if spell == "guiding_bolt"
+            else FIRE_HIT
+            if spell
+            else HIT
+        )
     else:
-        options = BLAST_MISS if spell == "eldritch_blast" else FIRE_MISS if spell else MISS
+        options = (
+            BLAST_MISS
+            if spell == "eldritch_blast"
+            else LIGHT_MISS
+            if spell == "guiding_bolt"
+            else FIRE_MISS
+            if spell
+            else MISS
+        )
     text = _pick(options, turn).format(f=foe["name"], o=foe["object"])
     if hit and 2 * hp <= top < 2 * was:
         lines = lines_for(scene, foe_id)

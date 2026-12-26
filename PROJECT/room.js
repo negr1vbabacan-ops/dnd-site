@@ -939,7 +939,9 @@ function render() {
   // Class güçleri: yalnız karakterin bildiği ve hakkı kalanlar görünür.
   const powers = new Map((rules?.powers || []).map(power => [power.id, power]));
   for (const id of ["rage", "reckless", "martial_arts", "flurry", "sacred_weapon", "scorching_ray", "shatter", "cure_wounds_2",
-    "divine_smite", "action_surge", "second_wind", "lay_on_hands", "hunters_mark"]) {
+    "divine_smite", "action_surge", "second_wind", "lay_on_hands", "hunters_mark",
+    "bardic_inspiration", "divine_spark", "preserve_life", "wild_shape", "innate_sorcery", "quickened_spell", "steady_aim",
+    "magic_missile", "guiding_bolt", "thunderwave"]) {
     const power = powers.get(id);
     action.querySelector('option[value="' + id + '"]').disabled = !power || power.left === 0;
   }
@@ -1272,11 +1274,15 @@ byId("rules-offer").addEventListener("submit", event => {
     stakes: fields.get("stakes"), success: fields.get("success"), failure: fields.get("failure"),
   });
 });
+/* Kime yapıldığı sorulan hamleler. */
+const AIDED = ["potion", "cure_wounds", "cure_wounds_2", "lay_on_hands", "bardic_inspiration", "help"];
 byId("rules-action").addEventListener("change", event => {
   const form = event.currentTarget;
   const action = form.elements.namedItem("action").value;
   form.querySelector("[data-rules-feet]").hidden = action !== "move";
-  form.querySelector("[data-rules-target]").hidden = !["potion", "cure_wounds", "cure_wounds_2", "lay_on_hands"].includes(action);
+  form.querySelector("[data-rules-target]").hidden = !AIDED.includes(action);
+  // İlham ve oyalama insanın kendisine yapılamaz.
+  form.elements.namedItem("target").options[0].textContent = ["bardic_inspiration", "help"].includes(action) ? "Yanımdaki" : "Kendim";
 });
 byId("rules-action").addEventListener("submit", event => {
   event.preventDefault();
@@ -1285,11 +1291,11 @@ byId("rules-action").addEventListener("submit", event => {
   const send = () => rulesSend("action", {
     action,
     feet: action === "move" ? Number(fields.get("feet")) : null,
-    target: ["potion", "cure_wounds", "cure_wounds_2", "lay_on_hands"].includes(action) ? fields.get("target") || null : null,
+    target: AIDED.includes(action) ? fields.get("target") || null : null,
   });
   // Düğmeyle yapılan saldırı da sözle yapılan gibi zar ekranında atılır.
   const chosen = action === "attack" ? "Saldırı zarı" : event.currentTarget.elements.namedItem("action").selectedOptions[0].textContent;
-  if (["attack", "fire_bolt", "eldritch_blast", "reckless", "divine_smite", "scorching_ray"].includes(action)) { if (!busy) rollDie("strike", "Saldırın hazır. Zarı fırlat.", send, chosen); }
+  if (["attack", "fire_bolt", "eldritch_blast", "reckless", "divine_smite", "scorching_ray", "quickened_spell", "guiding_bolt"].includes(action)) { if (!busy) rollDie("strike", "Saldırın hazır. Zarı fırlat.", send, chosen); }
   else send();
 });
 

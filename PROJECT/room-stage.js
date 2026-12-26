@@ -144,6 +144,17 @@
     second_wind: "M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7",
     lay_on_hands: "M7 13V7a1.500 1.500 0 0 1 3 0V5a1.500 1.500 0 0 1 3 0v2a1.500 1.500 0 0 1 3 1v6a5 5 0 0 1-5 5 5 5 0 0 1-5-4l-1-3M19 3v4M17 5h4",
     hunters_mark: "M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14M12 2v6M12 16v6M2 12h6M16 12h6",
+    bardic_inspiration: "M9 18V6l10-2v12M9 18a3 2.500 0 1 1-6 0 3 2.500 0 0 1 6 0M19 16a3 2.500 0 1 1-6 0 3 2.500 0 0 1 6 0",
+    divine_spark: "M12 2v5M12 17v5M2 12h5M17 12h5M12 9l1 2 2 1-2 1-1 2-1-2-2-1 2-1z",
+    preserve_life: "M12 20C5 15 3 11 5 7.500c1.600-2.600 5-2.300 7 .5 2-2.800 5.400-3.100 7-.5 2 3.500 0 7.500-7 12.500M12 2v2M4 3l1 2M20 3l-1 2",
+    wild_shape: "M4 4l3 5M20 4l-3 5M7 9c-2 5 1 11 5 11s7-6 5-11c-3-2-7-2-10 0M10 13h.01M14 13h.01M11 17h2",
+    innate_sorcery: "M12 21c-5 0-7-4-5-8 1 2 2 2 2 2-1-5 2-8 5-12 0 4 5 6 5 11a7 7 0 0 1-7 7",
+    quickened_spell: "M3 7h6M2 12h5M3 17h6M14 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 3-5 5-11",
+    steady_aim: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2M12 1v5M12 18v5M1 12h5M18 12h5",
+    magic_missile: "M3 6h12l-3-2M15 6l-3 2M5 12h14l-3-2M19 12l-3 2M3 18h12l-3-2M15 18l-3 2",
+    guiding_bolt: "M3 21L14 10M17 3l1 3 3 1-3 1-1 3-1-3-3-1 3-1z",
+    thunderwave: "M4 8c3 2 3 6 0 8M9 5c5 4 5 10 0 14M14 3c7 5 7 13 0 18",
+    help: "M4 12h5M15 12h5M9 8l-5 4 5 4M15 8l5 4-5 4",
     disengage: "M20 12H7M11 7l-5 5 5 5M20 5v14",
     retreat: "M21 7H9a5 5 0 0 0 0 10h4M13 3L9 7l4 4",
     stand: "M12 20V5M6 11l6-6 6 6",
@@ -213,9 +224,10 @@
     const down = rules.own_hp === 0;
     const possible = {
       stand: rules.prone && !down, death_save: down, potion: rules.potions > 0, cure_wounds: rules.slots > 0, end: true,
+      help: !down && seats.some(member => member.hp > 0),
     };
     const usable = [...action.options].filter(item => !item.disabled && (possible[item.value] ?? !down));
-    const asks = value => value === "move" || (["potion", "cure_wounds", "cure_wounds_2", "lay_on_hands"].includes(value) && seats.length > 0);
+    const asks = value => value === "move" || (["potion", "cure_wounds", "cure_wounds_2", "lay_on_hands", "bardic_inspiration", "help"].includes(value) && seats.length > 0);
     const list = byId("turn-actions");
     const details = moveDetails(rules);
     const signature = usable.map(item => item.value + (details[item.value]?.text || "")).join() + "/" + rules.round + "/" + seats.length;
