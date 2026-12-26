@@ -326,14 +326,15 @@ def audit(text: str, turn, *, pack: dict | None = None, index: NameIndex | None 
     issues += [Issue("card_leak", key) for key in card_leaks(text, cards)]
     if goods.giveaway(text, getattr(turn, "goods", None)):
         issues.append(Issue("ware_leak", "sahte"))
+    aside = [line for *_, line in getattr(turn, "together", ())]
     if inner := getattr(turn, "inner_voice", None):
         # Masanın bildiği sözler sır değildir: açılış metni, DM'in eski satırları ve oyuncuların söyledikleri.
         opening = [value for value in opening_for(turn.scene).values() if isinstance(value, str)]
-        spoken = " ".join([turn.action, *opening, *turn.heard, *(line for _, line in turn.recent_dialogue)])
+        spoken = " ".join([turn.action, *aside, *opening, *turn.heard, *(line for _, line in turn.recent_dialogue)])
         if whispers.repeats(text, inner, spoken):
             issues.append(Issue("whisper_leak", "iç ses"))
     if own := (getattr(turn, "character_memory", None) or {}).get("current_character"):
-        lines = [turn.action, *turn.heard, *(line for _, line in turn.recent_dialogue), own.get("story") or ""]
+        lines = [turn.action, *aside, *turn.heard, *(line for _, line in turn.recent_dialogue), own.get("story") or ""]
         if backstory.harms(text, own, "\n".join([*lines, own.get("hook") or "", *(own.get("traits") or {}).values()])):
             issues.append(Issue("loved_harm", "sevilen kişi"))
     issues += mechanic_numbers(text, allowed_numbers(turn))

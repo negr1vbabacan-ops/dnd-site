@@ -235,3 +235,7 @@ Kullanıcı onayı 19.12.2026. Kaynak: eski `Beyin\Vaelthar-Kararlari.md` (434 b
 ## 2026-12-26 · Eski sözler (K96)
 
 - **K96 · Hangi eski sözün DM'e gideceğini kod seçer, model değil.** Kullanıcı şikâyeti (22.12, 26.12): DM hatırlamıyor, genel konuşuyor. Ayrı bir özet çağrısı kota ve bekleme isterdi, özetin yanlışı da kanon gibi yerleşirdi; oyuncunun kendi cümlesi olduğu gibi saklanır. Kendiliğinden geri dönüş sekiz sözde birdir: her cevapta anılan söz hafıza değil papağanlık gibi durur. Sıklık ilk gerçek oyunla ayarlanır.
+
+## 2026-12-27 · Birlikte konuşan masa (K97)
+
+- **K97 · DM ortalık durulunca hepsine tek cevap verir; yalnız hüküm isteyen söz ayrı tur alır.** Herkese ayrı cevap hem kotayı hem bekleyişi katlar. Bütün sözleri tek cevaba yığmak ise ikinci oyuncunun zarını yutar, çünkü bir DM cevabı tek zar açabilir. Bekleme yalnız masada bağlı başka biri varsa vardır ve konuşanın mikrofonuna bakar; sabit bir pencere tek kişiyi de yavaşlatırdı.

@@ -50,6 +50,7 @@ INPUT_SCOPE = (
 import dm_audit
 import dm_style
 import interludes
+import joint_turn
 import whispers
 from chapters import Stage
 from dm_turn import Decision, TurnContext, local_dm, unknown_memory
@@ -873,6 +874,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             "direct_attack_available": direct_attack,
             "attack_odds_for_dm": str(turn.attack_odds.hit) if direct_attack else None,
         }
+        context |= joint_turn.notes(turn.together)
         if private:
             context["scene_scope"] = (
                 "Özel sahne: yalnız oyuncu var; NPC, tanık ve geçit yok. Anlatıcı DM'in kendi sesidir. "
@@ -1881,6 +1883,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             adventure_move=move,
             check=check,
             npc_shift=output.get("npc_shift") if output.get("npc_shift") in SHIFTS else None,
+            covers=bool(turn.together),
         )
 
     return decide

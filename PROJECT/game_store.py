@@ -724,18 +724,23 @@ class GameStore:
         *,
         adjudicate=None,
         private=False,
+        joined=(),
     ):
-        """``private``: only the acting player hears the answer (what they alone saw or listened to)."""
+        """``private``: only the acting player hears the answer (what they alone saw or listened to).
+        ``joined``: ids of the other players' lines this one answer also covers."""
         scope = json.dumps(scene)
         with self._transaction(write=True) as db:
             row = self._load_scene(db, scope, player)
             self._stamp_versions(db, scene)
+            if self.turn_reply(db, scene, action_id):
+                return
+            key = "internal-turn:" + "+".join(map(str, (action_id, *joined)))
             entry = db.execute(
                 """
                 INSERT INTO table_messages(scope, author, request_key, text) VALUES (?, 'dm', ?, ?)
                 ON CONFLICT(scope, author, request_key) DO NOTHING
             """,
-                (scope, f"internal-turn:{action_id}", text),
+                (scope, key, text),
             )
             if entry.rowcount != 1:
                 return
@@ -773,6 +778,28 @@ class GameStore:
 
             self.adventure.propose(db, scene, player, action_id, adventure_move)
             return text
+
+    @staticmethod
+    def turn_reply(db, scene: Scene, message_id):
+        """The DM line that answered this message, alone or together with others ("internal-turn:12+13")."""
+        return db.execute(
+            """SELECT id, text FROM table_messages WHERE scope = ? AND author = 'dm' AND request_key LIKE 'internal-turn:%'
+            AND instr('+' || substr(request_key, 15) || '+', '+' || ? || '+')""",
+            (json.dumps(scene), str(message_id)),
+        ).fetchone()
+
+    def answered(self, scene: Scene, message_id: int) -> bool:
+        with self._transaction() as db:
+            return self.turn_reply(db, scene, message_id) is not None
+
+    def answered_together(self, scene: Scene) -> frozenset[int]:
+        """Lines that were answered inside somebody else's turn."""
+        with self._transaction() as db:
+            keys = db.execute(
+                "SELECT request_key FROM table_messages WHERE scope = ? AND author = 'dm' AND request_key LIKE 'internal-turn:%+%'",
+                (json.dumps(scene),),
+            ).fetchall()
+        return frozenset(int(part) for row in keys for part in row[0].partition(":")[2].split("+")[1:])
 
     def has_table_reply(self, scene: Scene, key: str) -> bool:
         with self._transaction() as db:

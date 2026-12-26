@@ -32,7 +32,7 @@ BANDIT = OPENINGS["karanlik-gecit"]["enemy"]["name"]
 class Table:
     """İki koltuklu masa; ``dm``: her çağrıda anlatı dönen sahte DM (yoksa yerel DM)."""
 
-    def __init__(self, path, key="karanlik-gecit", seats=("onur",), dm=None):
+    def __init__(self, path, key="karanlik-gecit", seats=("onur",), dm=None, covers=False):
         self.die, self.next, self.turns, self.count = 20, [], [], 0
         self.store = GameStore(
             path / "game.sqlite",
@@ -46,7 +46,7 @@ class Table:
             self.turns.append(turn)
             if self.dm is None:
                 return local_adventure_dm(turn)
-            return Decision(self.dm(turn) if callable(self.dm) else self.dm)
+            return Decision(self.dm(turn) if callable(self.dm) else self.dm, covers=covers and bool(turn.together))
 
         app = create_app(
             self.store,
