@@ -487,6 +487,11 @@ class Table:
             ctx = browser.new_context(
                 viewport={"width": viewport[0], "height": viewport[1]}, locale="tr-TR", permissions=["microphone"]
             )
+            # Playwright'in headless kabuğunda konuşma servisi yoktur; dil paketi sorulunca sayfa çöker.
+            # Gerçek Chrome cevap verir. Burada paket yok denir, oyunun geri kalanı aynen koşar.
+            ctx.add_init_script(
+                "if (window.webkitSpeechRecognition) webkitSpeechRecognition.available = async () => 'unavailable';"
+            )
             page = ctx.new_page()
             # "Failed to load resource" satırları URL taşımaz; URL'li karşılığı aşağıdaki response dinleyicisinde.
             page.on(
