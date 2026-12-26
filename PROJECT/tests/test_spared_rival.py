@@ -6,10 +6,10 @@ from dm_turn import build_turn
 from ollama_dm import chapter_note
 from player_intent import DEFAULT_TARGET, narration_oversteps
 from recap import facts
-from test_journey import AURELION, BOOK, CLOSING, at_aurelion, close_first, settle_rival, solve
+from test_journey import AURELION, BOOK, CLOSING, KALLOROS, at_aurelion, at_kalloros, close_first, settle_rival, solve
 from test_story_after import Table
 
-VARRA, CASSIM = "worker_varra", "worker_cassim"
+VARRA, CASSIM, LUCAN = "worker_varra", "worker_cassim", "worker_lucan"
 
 
 def saltholm(path, key="karanlik-gecit", said="Saldırıyorum!", table=None):
@@ -191,8 +191,23 @@ def test_cassim_returns_in_aurelion_by_the_same_rule(tmp_path, roll):
     assert (check["advantage"], check["disadvantage"]) == (roll == 20, roll == 1)
 
 
+@pytest.mark.parametrize("roll", [20, 1])
+def test_lucan_climbs_the_tower_by_the_same_rule(tmp_path, roll):
+    guest = guest_back("kalloros", "karanlik-gecit", grudge=roll == 1)
+    table = at_kalloros(tmp_path, before=lambda t: setattr(t, "die", roll))
+    assert LUCAN not in people(table)
+    table.say("Masadaki camlara bakıyorum.")
+    assert table.heard()[-1] == guest["after"]["yielded"] and LUCAN in people(table)
+    table.say("Gözlem defterini inceliyorum.")
+    table.check(20)
+    assert table.heard()[-2:] == [KALLOROS["foe"]["enters"], guest["stands"]]
+    table.say("Ione, vazgeç, camını dinle.")
+    check = table.store.rules.pending_check(table.scene)
+    assert (check["advantage"], check["disadvantage"]) == (roll == 20, roll == 1)
+
+
 def test_every_later_return_is_whole_and_speaks_for_nobody_else():
-    for key in ("hallwyn", "aurelion"):
+    for key in ("hallwyn", "aurelion", "kalloros"):
         guest = guest_back(key, "karanlik-gecit")
         bad = guest["bad"]
         assert guest["lean"].keys() == guest["after"].keys() == {"yielded", "spared"}

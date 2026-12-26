@@ -755,6 +755,20 @@ def _magic_initiate(form, feat):
     return spell_list, {"cantrips": cantrips, "spell": spell, "ability": ability}
 
 
+def _armed(archetype, kit, scores):
+    """Bu skorlarla Armor Class ve silahın ability modifier'ı: (ac, attack)."""
+    stats = [modifier(score) for score in scores]
+    dex = stats[1]
+    if kit["armor"] is None:
+        unarmored = CLASSES[archetype].get("unarmored")
+        ac = 10 + dex + (stats[ABILITIES.index(unarmored)] if unarmored and not kit["shield"] else 0)
+    else:
+        base_ac, dex_mode = kit["armor"]
+        ac = base_ac + {"full": dex, "max2": min(dex, 2), "none": 0}[dex_mode]
+    ac += 2 if kit["shield"] else 0
+    return ac, max(stats[0], dex) if kit["finesse"] else stats[0]
+
+
 def build_character(form, rolled=None):
     """Validate a level-1 SRD 5.2.1 character and return the engine's sheet.
 
@@ -841,18 +855,10 @@ def build_character(form, rolled=None):
         take(form.get(f"feat_skill_{slot}") or "", "Skilled")
 
     # Armour Class and weapon.
-    dex = stats[1]
-    if kit["armor"] is None:
-        unarmored = klass.get("unarmored")
-        ac = 10 + dex + (stats[ABILITIES.index(unarmored)] if unarmored and not kit["shield"] else 0)
-    else:
-        base_ac, dex_mode = kit["armor"]
-        ac = base_ac + {"full": dex, "max2": min(dex, 2), "none": 0}[dex_mode]
-    ac += 2 if kit["shield"] else 0
+    ac, attack = _armed(archetype, kit, scores)
     speed = LINEAGE_SPEED.get((species_key, lineage), species["speed"])
     if scores[0] < kit.get("strength", 0):
         speed -= 10  # SRD: heavy armour without the Strength score slows you.
-    attack = max(stats[0], stats[1]) if kit["finesse"] else stats[0]
     count_dice, sides = kit["weapon"]
 
     hp = klass["die"] + stats[2] + (LEVEL if species_key == "dwarf" else 0)
@@ -913,12 +919,12 @@ def build_character(form, rolled=None):
 
 
 #: Level ilerlemesinin bugün vardığı yer: yazılmış hikâye burada biter.
-LEVEL_CAP = 3
-#: SRD 5.2.1 class tabloları, 1–3. seviye slot sayısı. Tam büyücülerin 2. seviye slot'ları ``class_powers.pools``'dadır.
+LEVEL_CAP = 4
+#: SRD 5.2.1 class tabloları, level 1–4 için slot sayısı. Tam büyücülerin 2. seviye slot'ları ``class_powers.pools``'dadır.
 SLOTS_BY_LEVEL = {
-    **dict.fromkeys(("bard", "cleric", "druid", "sorcerer", "wizard"), (2, 3, 4)),
-    **dict.fromkeys(("paladin", "ranger"), (2, 2, 3)),
-    "warlock": (1, 2, 2),
+    **dict.fromkeys(("bard", "cleric", "druid", "sorcerer", "wizard"), (2, 3, 4, 4)),
+    **dict.fromkeys(("paladin", "ranger"), (2, 2, 3, 3)),
+    "warlock": (1, 2, 2, 2),
 }
 #: Level ile kâğıda yazılan class özellikleri. Adları ve savaş güçleri ``class_powers.py``'dedir.
 CLASS_FLAGS = {
@@ -938,6 +944,41 @@ def lore_skills(sheet):
     """Bonus Proficiencies: bilinmeyenlerden karakterin en yatkın olduğu üçü (seçim ekranı yok)."""
     unknown = [key for key in SKILLS if key not in sheet["skills"]]
     return sorted(unknown, key=lambda key: -sheet["stats"][ABILITIES.index(SKILLS[key][1])])[:LORE_SKILLS]
+
+
+#: Ability Score Improvement'ın geldiği level.
+ASI_LEVEL = 4
+
+
+def _improve(sheet):
+    """Ability Score Improvement. Seçim ekranı yok: +2, karakterin en çok kullandığı ability'ye gider.
+
+    O skor tekse +1 yeter; kalan +1 başka bir tek skoru (önce Constitution) çift yapar. 20'yi geçen olmaz."""
+    kit = EQUIPMENT.get(sheet.get("gear"))
+    if kit is None or "scores" not in sheet:
+        return  # skorları saklanmamış eski kayıt yalnız can kazanır
+    klass, old = sheet["archetype"], dict(zip(ABILITIES, sheet["scores"]))
+    primary = CLASSES[klass]["primary"]
+    if klass in SLOTS_BY_LEVEL and klass not in ("paladin", "ranger"):
+        main = primary[0]
+    else:
+        main = "dex" if kit["finesse"] and old["dex"] > old["str"] else "str"
+    order = [key for key in dict.fromkeys((main, "con", *primary, *ABILITIES)) if old[key] < SCORE_CAP]
+    first = order[0]
+    second = next((key for key in order[1:] if old[key] % 2), first) if old[first] % 2 else first
+    new = dict(old)
+    for key in (first, second):
+        new[key] = min(SCORE_CAP, new[key] + 1)
+    scores = tuple(new.values())
+    con = sheet["stats"][2]
+    before, after = _armed(klass, kit, sheet["scores"])[0], _armed(klass, kit, scores)
+    sheet.update(asi=[first, second], scores=scores, stats=tuple(modifier(score) for score in scores), attack=after[1])
+    sheet["ac"] += after[0] - before
+    if sheet.get("scales"):
+        sheet["ac"] = max(sheet["ac"], 10 + sheet["stats"][1] + sheet["stats"][5])
+    sheet["hp"] += sheet["level"] * (sheet["stats"][2] - con)  # Constitution geçmiş level'lara da yansır
+    if old["str"] < kit.get("strength", 0) <= new["str"]:
+        sheet["speed"] = sheet.get("speed", 30) + 10
 
 
 def at_level(sheet, level):
@@ -962,6 +1003,8 @@ def at_level(sheet, level):
         if klass == "bard" and reached == 3 and "skills" in sheet:
             sheet["lore"] = lore_skills(sheet)
             sheet["skills"] = [*sheet["skills"], *sheet["lore"]]
+        if reached == ASI_LEVEL:
+            _improve(sheet)
     if "proficiency" in sheet:
         sheet["proficiency"] = proficiency_bonus(level)
     return sheet
