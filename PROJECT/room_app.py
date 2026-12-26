@@ -25,6 +25,7 @@ from time import monotonic
 from typing import Annotated, Literal, NamedTuple
 from urllib.parse import parse_qs, urlencode, urlparse
 
+import addressing
 import class_powers
 import combat_prose
 import downtime as downtime_rules
@@ -33,11 +34,13 @@ import interludes
 import intro
 import joint_turn
 import journey_map
+import own_past
 import player_data
 import recap
 import speaking_faces
 import srd_reference
 import web_assets
+import whispers
 import worlds
 from bargain import true_prices
 from chapter_book import all_books
@@ -149,6 +152,7 @@ from session_transcript import Recorder, TranscriptLog
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import HTTPConnection
+from turkish_speech import MINE
 from turn_notes import BODY, stranded_for
 from v4_campaign import Campaign
 from v4_campaign import public_context as v4_public_context
@@ -2122,7 +2126,23 @@ def create_app(
                 # Microphone noise, not a table message: nothing is stored and the
                 # client says why instead of pretending the DM dropped it.
                 return {"kind": "ignored", "message": "Konuşma algılanmadı; bu söz masaya gönderilmedi."}
-            if command.channel == "table":
+            chatting, to_dm = False, False
+            if player != "dm" and scene_id == "alley" and command.channel != "table" and not OOC.search(text):
+                # Ekranda duyulan söz aynen kalır; DM ve kurallar toparlanmış hâline bakar.
+                around = store.chapters.entities(scene, player=player)
+                heard = addressing.cleaned(text, around) or text if command.spoken else text
+                if command.spoken:
+                    if addressing.filler(text) or asked_again(scene, player) and addressing.garbled(text, around):
+                        # Oyuncu daha düşünüyor ya da DM az önce sordu: sıra harcanmaz.
+                        return {"kind": "ignored", "message": "Dinliyorum, devam et."}
+                    room = getattr(request.state, "local_room", None)
+                    seats = seat_registry.members(room["id"]) if room and seat_registry is not None else set()
+                    chatting = addressing.whom(text, seats=seats - {player}, entities=around) == addressing.TABLE
+                mine = own_past.record((store.characters.projection(scene, player) or {}).get("own"))
+                to_dm = own_past.asks(heard, mine) or addressing.to_dm(heard) and not MINE.search(words(heard))
+            else:
+                heard = text
+            if command.channel == "table" or chatting:
                 # Off-table lines (spoken or typed) are their own channel: stored with
                 # channel="table", never fed to the DM as an in-fiction instruction and
                 # never written into the story narration box. The old code only caught
@@ -2135,7 +2155,7 @@ def create_app(
                         scene, player, command.request_key, said, revoke_attack=False, channel="table"
                     )
                 payload = {**describe_message(entry), "outside": True}
-                if player != "dm" and scene_id == "alley":
+                if player != "dm" and scene_id == "alley" and not chatting:
                     # Masa dışına yazılan "Insight zarı atmak istiyorum" da zar açar.
                     roll_note = player_roll(scene, player, entry["id"], said, command)
                     if roll_note:
@@ -2170,24 +2190,24 @@ def create_app(
                 # pencere hemen belirir. Sonucu yine yalnız motor belirler (resolve_check).
                 # Eşya kaydı zardan önce: kontrolün hangi mala ya da kişiye bakacağını o belirler.
                 with turn_lock:
-                    if not OOC.search(text):
-                        store.deeds.turn(scene, player, entry["id"], text)
-                    goods = store.goods.turn(scene, player, entry["id"], text)
-                roll_note = player_roll(scene, player, entry["id"], text, command) or goods.note
+                    if not OOC.search(text) and not to_dm:
+                        store.deeds.turn(scene, player, entry["id"], heard)
+                    goods = store.goods.turn(scene, player, entry["id"], heard)
+                roll_note = player_roll(scene, player, entry["id"], heard, command) or goods.note
                 ruling = bool(roll_note or goods.check)
-                wanted = detect_roll(text)
-                if goods.check and not (wanted and wanted.explicit):
+                wanted = detect_roll(heard)
+                if goods.check and not to_dm and not (wanted and wanted.explicit):
                     roll_note = (
                         auto_offer(scene, player, goods.check, entry["id"], dc=PLAYER_DC, origin="player") or roll_note
                     )
-                if not OOC.search(text) and not answered:
-                    story_note, handled = story_flow(scene, scene_id, player, entry["id"], text, request, background)
+                if not OOC.search(text) and not to_dm and not answered:
+                    story_note, handled = story_flow(scene, scene_id, player, entry["id"], heard, request, background)
                     roll_note = story_note or roll_note
                     answered = answered or handled
                 # Savaş hamlesi de DM'i beklemez: inisiyatif ve zar hemen gelir, DM sonucu sonra anlatır.
-                if not OOC.search(text) and not answered:
+                if not OOC.search(text) and not to_dm and not answered:
                     combat_note, handled = combat_flow(
-                        scene, scene_id, player, entry["id"], text, command, request, background
+                        scene, scene_id, player, entry["id"], heard, command, request, background
                     )
                     roll_note = combat_note or roll_note
                     answered = answered or handled
@@ -2198,20 +2218,20 @@ def create_app(
                     entry["id"],
                     on_wait=lambda: notify_ws({"type": "dm_queue", "scene_id": scene_id, "player": player}),
                     on_hold=lambda: notify_ws({"type": "dm_listens", "scene_id": scene_id, "player": player}),
-                    **said_together(scene, player, entry, command, ruling or bool(roll_note)),
+                    **said_together(scene, player, entry["id"], heard, command, ruling or to_dm or bool(roll_note)),
                 )
                 # Aynı söz yeniden gönderildiyse cevabı biz beklerken yazılmış olabilir.
                 answered = store.answered(scene, entry["id"])
             if not answered:
-                if player != "dm" and scene_id == "alley" and not command.local:
+                if player != "dm" and scene_id == "alley" and not command.local and not to_dm:
                     with turn_lock:  # DM'in araya giren zarı, modelden önce atılır ve saklanır
-                        store.interludes.prepare(scene, player, entry["id"], text)
+                        store.interludes.prepare(scene, player, entry["id"], heard)
                 try:
                     turn = build_turn(
                         store,
                         scene,
                         player,
-                        text,
+                        heard,
                         spoken=command.spoken,
                         alternatives=tuple(command.alternatives),
                         current_message_id=entry["id"],
@@ -2449,16 +2469,16 @@ def create_app(
             else:
                 dm_queue.give_back(floor, answered=covered)
 
-    def said_together(scene, player, entry, command, ruling) -> dict:
+    def said_together(scene, player, message_id, heard, command, ruling) -> dict:
         """Söz toplamaya katılacaksa ``DMQueue.take`` için kaydı. Savaşta ve hazır hamlede herkes sırasını oynar."""
         if player == "dm" or scene.scene_id != "alley" or command.local or store.rules.fight_running(scene, player):
             return {}
         near = store.vision.company(scene, player)
-        intent = resolve(entry["text"], scene_entities(scene, False))
+        intent = resolve(heard, scene_entities(scene, False))
         ruling = ruling or bool(store.rules.pending_check(scene, player))
-        alone = ruling or joint_turn.needs_own_turn(entry["text"], intent)
+        alone = ruling or joint_turn.needs_own_turn(heard, intent)
         return {
-            "line": Line(entry["id"], player, entry["text"], alone),
+            "line": Line(message_id, player, heard, alone),
             "live": set(near) & set(ws_clients.values()),
         }
 
@@ -2484,6 +2504,11 @@ def create_app(
             if signal := voice_waiters.pop((scene_id, seat), None):
                 signal.set()
         notify_ws({"type": "voice_floor", "scene_id": scene_id, "floor": floor, "seats": beside})
+
+    def asked_again(scene, player):
+        """DM'in son sözü "bir daha söyler misin" miydi? Öyleyse ikinci bozuk ses yeniden sorulmaz."""
+        said = [line["text"] for line in store.table_messages(scene, player) if line["author"] == "dm"]
+        return bool(said) and addressing.is_ask_again(said[-1])
 
     def speaking_near(scene, player):
         """Bu oyuncunun sözünü duyanlar: DM'in cevabı da onların yanında yazılır."""
@@ -3069,7 +3094,13 @@ def create_app(
         if topic.startswith(("wake:", "captive:")):
             name = foe_stats(scene, topic.partition(":")[2])["name"]
             return store.captives.settle(scene, topic, success, name)
-        return store.goods.settle(scene, player, check, success, (result.get("roll") or {}).get("die"))
+        found = store.goods.settle(scene, player, check, success, (result.get("roll") or {}).get("die"))
+        skill = check.get("skill")
+        if success and not topic and not found and skill in whispers.LABELS:
+            # İç ses kendiliğinden en çok bir kez gelir; ötekileri oyuncu sorup zarı tutunca öğrenir.
+            if noticed := whispers.unheard(store, scene, player, store.table_messages(scene, player), skill):
+                return {"gercek": noticed}
+        return found
 
     def story_flow(scene, scene_id, player, message_id, text, request, background):
         """Esirler ve açılıştan sonraki bölüm: (ekran notu, DM'in yerine cevap verildi mi)."""
@@ -3201,7 +3232,7 @@ def create_app(
                 table_safety=lobby.safety(),
             )
             turn = replace(turn, pending_check=None, roll_request=None, **resolved)
-            if "gercek" in resolved.get("resolved_check", {}) and turn.goods:
+            if "gercek" in resolved.get("resolved_check", {}) and turn.goods and (check or {}).get("topic"):
                 turn = replace(turn, goods={**turn.goods, "acildi": True})
             decision = validate_turn(turn, decide(turn))
         except (ModelUnavailable, ValueError, KeyError) as error:

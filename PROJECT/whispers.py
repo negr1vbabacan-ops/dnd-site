@@ -21,6 +21,8 @@ SCOPE = (
     "ic_ses yalnız bu oyuncunun fark ettiği ayrıntılardır; öbür oyuncular bilmez ve anlatım bütün masaya gider. "
     "Bunlarla çelişen bir şey anlatma. Oyuncu kendisi söylemedikçe tekrarlama, ima etme, bir kişiye söyletme."
 )
+#: Sahne başına en çok bu kadar iç ses gelir (kullanıcı, 27 Aralık 2026); kalanını oyuncu sorup zarla öğrenir.
+PER_SCENE = 1
 LABELS = {"perception": "Perception", "insight": "Insight"}
 
 
@@ -55,7 +57,21 @@ def heard(opening: str, messages: list[dict], speakers, passive) -> list[dict]:
             found.append(
                 {"id": whisper["id"], "after": line["id"], "skill": LABELS[whisper["skill"]], "text": whisper["text"]}
             )
-    return sorted(found, key=lambda item: item["after"])
+    return sorted(found, key=lambda item: item["after"])[:PER_SCENE]
+
+
+def unheard(store, scene, player: str, messages: list[dict], skill: str) -> str | None:
+    """Zarı tutan oyuncunun fark edeceği, henüz duymadığı ilk ayrıntı; bu beceride kalmadıysa None."""
+    told = {item["id"] for item in heard_by(store, scene, player, messages)}
+    said = " ".join(message["text"] for message in messages if message["author"] == "dm")
+    lines = sum(message["author"] == "dm" for message in messages)
+    for whisper in load_whispers().get(opening_id(scene), ()):
+        if whisper["skill"] != skill or whisper["id"] in told or whisper["after"] > lines:
+            continue
+        if whisper.get("about") and not re.search(whisper["about"], said) or repeats(said, [whisper["text"]]):
+            continue
+        return whisper["text"]
+    return None
 
 
 def heard_by(store, scene, player: str, messages: list[dict]) -> list[dict]:

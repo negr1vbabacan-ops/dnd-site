@@ -684,6 +684,29 @@ def sc_intro(ctx):
         h.wait_for_timeout(800)
         s.check(h.is_hidden("#intro"), "konuşma yenilemede yeniden açıldı")
     table.close()
+    table = Table(browser, server.base, run)
+    h, g = table.h, table.g
+    with run.step(
+        "intro", "Açılışta konuşunca DM kısılır; \"DM dur\" ikinizde de susturur", "Zar/Ses akışı", page=h
+    ) as s:
+        ctx["stt"].clips.clear()
+        ctx["stt"].push("DM dur.")
+        table.open(start_story=False)
+        for page in (h, g):
+            wait_audio_playing(page)
+        h.evaluate("""() => { document.getElementById('mic-mode').value = 'live'; window.__low = null;
+            setInterval(() => { const p = document.getElementById('narration-player');
+              if (roomMic.speaking && roomVoice.playing) __low = {volume: Math.min(__low?.volume ?? 1, p.volume),
+                paused: (__low?.paused ?? false) || p.paused}; }, 40);
+            document.getElementById('mic-start').click(); }""")
+        for page in (h, g):
+            page.wait_for_selector("#intro-go:text-is('Hikâyeye başla')", timeout=30000)
+        low = h.evaluate("__low")
+        s.metrics["en düşük ses"] = json.dumps(low)
+        s.check(low and low["volume"] <= 0.3, "konuşunca açılış kısılmadı")
+        s.check(h.is_visible("#intro") and g.is_visible("#intro"), "susturunca açılış metni kapandı")
+        s.check(not g.evaluate("roomVoice.playing"), "arkadaşta DM susmadı")
+    table.close()
 
 
 def sc_creator(ctx):

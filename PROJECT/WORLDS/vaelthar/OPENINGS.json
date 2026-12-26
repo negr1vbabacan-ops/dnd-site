@@ -11,6 +11,11 @@
     ],
     "scene": "Geçidin demir kapağına yağmur vuruyor. İçeriden bir yolcunun sesi geliyor: “Yukarı çıkabildim ama su yükseliyor!” Muhafız Selma kapağı tutuyor. “Bu açık kalırsa dere, aşağıdaki evlere dolacak.” Darius sesi dinlemek için bir adım öne çıkıyor. Yüksek yoldaki işçiyle satıcı sizi henüz fark etmedi. Kapının yanında bir çan ve bir fener var.",
     "status": "Yolcu içeride. Su yükseliyor.",
+    "progress": {
+      "open_route": "Yolcuya giden çıkıntı açık. O hâlâ içeride.",
+      "secure": "Geçitte tutunacak dayanak hazır. Yolcu içeride.",
+      "both": "Çıkıntı açık, dayanak hazır. Yolcu içeride bekliyor."
+    },
     "hint": "Mağaranın solundan titrek bir ışık sızıyor. İçeriden sürüklenen bir zincirin sesi geliyor.",
     "blocked": "Su yolcuyla aranızdaki yolu kapatıyor. Henüz güvenli bir geçiş yok.",
     "question": "Çan ve fener geçidin girişinde. İçeride bir yolcu yardım bekliyor.",
@@ -236,6 +241,11 @@
     ],
     "scene": "İskelenin ucundan sonrası kara su ve kırık beyaz levhalar. Otuz adım ötede, dönen bir buz parçasının üstünde bir haberci diz çökmüş: “Buz ayağımın altında bölünüyor!” Limanın Zincir Hanımı Ingrun, zincirin çarkına asılmış. “Zincir kalkmazsa buz bütün tekneleri ezer. Kalkarsa o dışarıda kalır.” Fiyordun en eski kayıkçısı, Kırk Kış Halvard, ödünç bir kancayı elinde tartıyor. Kayalık yoldaki ağ onarıcısıyla gezgin satıcı aşağıda olanı henüz görmedi. Çarkın yanında bir boru ve bir fener asılı.",
     "status": "Haberci buzun üstünde. Buz limana iniyor.",
+    "progress": {
+      "open_route": "Haberciye uzanan geçiş kuruldu. O hâlâ buzun üstünde.",
+      "secure": "Dayanak direğe bağlı. Haberci buzun üstünde.",
+      "both": "Geçiş kuruldu, dayanak sağlam. Haberci buzun üstünde bekliyor."
+    },
     "hint": "Kırık iskelenin altından tahta gıcırtısı geliyor. Bir kızağın demiri buza sürtünüyor.",
     "blocked": "Habercinin levhası ile iskele arasında açık su var. Henüz güvenli bir geçiş yok.",
     "question": "Boru ve fener çarkın yanında. Haberci dönen buzun üstünde yardım bekliyor.",
@@ -597,6 +607,11 @@
     ],
     "scene": "Kök kapısı ağır ağır daralıyor. İçeriden bir otacı çırağının sesi geliyor: “Kolumu sıyırdım ama kökler önümü kapatıyor!” Yol bekçisi Yeminli Rhoswen örgü ipin ucunu avucuna dolamış. “Kapıyı bağlamazsam kara özsu pınara iner. Evler o pınardan içiyor.” Oduncu Tekbalta Cadoch kulağını köke dayıyor. Yamaçtaki keresteciyle gezgin satıcı aşağıda olanı henüz fark etmedi. Kapının yanında bir çıngırak ipi ve bir fener dalı var.",
     "status": "Çırak içeride. Kökler daralıyor.",
+    "progress": {
+      "open_route": "Yan oyuktan geçiş açıldı. Çırak hâlâ içeride.",
+      "secure": "Dayanak kökleri tutuyor. Çırak içeride.",
+      "both": "Geçiş açık, dayanak tutuyor. Çırak içeride bekliyor."
+    },
     "hint": "Kapının solundaki oyuktan soluk bir ışık sızıyor. İçeride kuru dallar kırılıyor.",
     "blocked": "Kökler çırakla aranızdaki yolu kapatıyor. Henüz güvenli bir geçiş yok.",
     "question": "Çıngırak ipi ve fener dalı kapının yanında. İçeride bir çırak yardım bekliyor.",
@@ -958,6 +973,11 @@
     ],
     "scene": "Büyük mercek ortadan çatlamış, altın rengi bir ışık taş zemini yakarak geziniyor. İç kapının ardından bir kâtibin sesi geliyor: “Kapı kızdı, dokunamıyorum!” Kubbe Çavuşu Kallis kepenk kolunu iki eliyle tutuyor. “Işık raflara değerse aşağıdaki bütün arşiv yanar.” Merceği döken Üstat Melara çatlağın kollarını sayıyor. Alt terastaki taşıyıcıyla gezgin satıcı yukarıda olanı henüz anlamadı. Kolun yanında bir gong ve bir fener var.",
     "status": "Kâtip içeride. Işık raflara yaklaşıyor.",
+    "progress": {
+      "open_route": "İç odaya geçiş açıldı. Kâtip hâlâ içeride.",
+      "secure": "Siper ışığı kesiyor. Kâtip içeride.",
+      "both": "Geçiş açık, siper ışığı kesiyor. Kâtip içeride bekliyor."
+    },
     "hint": "İç kapının altından ince bir duman sızıyor. Dolapların arasında biri aceleyle kâğıt topluyor.",
     "blocked": "Gezinen ışık kâtiple aranızdaki zemini yakıyor. Henüz güvenli bir geçiş yok.",
     "question": "Gong ve fener kepenk kolunun yanında. İç kapının ardında bir kâtip yardım bekliyor.",
@@ -1320,6 +1340,12 @@
     ],
     "scene": "Rıhtıma bağlı bir yük gemisinin direği yanıyor. Ambar ızgarasının altından bir tercümanın sesi geliyor: “Merdiven çöktü, duman iniyor!” Rıhtım Ağası Nesvar baltasını bağlama halatının üstünde tutuyor. “Halatı kesmezsem ateş ambarlara atlar, bütün mahalle gider.” Kaptan Orlim ıslak bir yelkeni omzuna çekmiş. Yukarı setteki vinççiyle gezgin satıcı aşağıda ne olduğunu henüz görmedi. Babanın yanında bir çan ve bir fener var.",
     "status": "Tercüman ambarda. Ateş rıhtıma yaklaşıyor.",
+    "progress": {
+      "open_route": "Ambara geçiş açıldı. Tercüman hâlâ aşağıda.",
+      "secure": "Güvertedeki alev bastırıldı. Tercüman hâlâ ambarda.",
+      "both": "Ambar açık, güvertedeki alev bastırıldı. Tercüman aşağıda bekliyor."
+    },
+    "tames": "\\b(?:pel+eri|bez|yelken|battaniye|ortu|kova|su|suyu|kum)\\w*\\b.*\\b(?:alev|ates|yangin)\\w*.*\\b(?:at|ort|bas|bastir|sondur|dok|ser|kapat)\\w*yor\\w*",
     "hint": "Geminin kıç tarafından bir sandığın sürüklenme sesi geliyor. Dumanın içinde bir fener bir an görünüp kayboluyor.",
     "blocked": "Alev tercümanla aranızdaki güverteyi tutuyor. Henüz güvenli bir geçiş yok.",
     "question": "Çan ve fener bağlama babasının yanında. Ambarda bir tercüman yardım bekliyor.",
@@ -1334,7 +1360,7 @@
     "results": {
       "signal": "Yukarı setteki vinççi işareti anlıyor. Ambarlardakilere haber salıp vincin kolunu gemiye çeviriyor.",
       "open_route": "Ambara, dumanın inmediği taraftan bir geçiş açılıyor. Tercümanın sesi artık daha net.",
-      "secure": "Güvertenin yanmayan kısmında yük taşıyacak sağlam bir dayanak hazırlanıyor.",
+      "secure": "Islak kumaş güvertedeki alevi boğuyor. Ambarın ağzına kadar basılacak sağlam bir yer kalıyor.",
       "extract": "Tercüman rıhtımın taşlarına ulaşıyor. Ancak o zaman Nesvar halatı kesiyor. Gemi ambarlara ateş taşımadan açılıyor.",
       "withdraw": "Grup yukarı sete çekiliyor. Nesvar, ambarları korumak için halatı kesiyor. Tercüman, açılan geminin ambarında kalıyor.",
       "wait": "Rüzgâr dönmüyor. Kıvılcımlar rıhtımın üstünden geçmeye devam ediyor."
@@ -1542,7 +1568,7 @@
         "past": "On yıl önceki yangında halatı kesmek için emir bekledi, mahallesi yandı. Artık emir beklemiyor.",
         "tension": "Kararını verdiğini söyler ama balta elinde titriyor.",
         "voice": "Yorgun, düz, dürüst. Umut vermez, yalan da söylemez.",
-        "rhythm": "Sayarak konuşur: bir olan, bir olacak, bir de istediği.",
+        "rhythm": "Üç kısa cümle kurar: gördüğü, olacağı, istediği. Kalıbı değişir, sayıları söylemez.",
         "habit": "Söze başlamadan önce rüzgârın yönünü söyler.",
         "worry": "Gemiyi rıhtıma o yanaştırdı; yük listesinde bir sandık eksikti ve göz yumdu.",
         "knows": [
@@ -1682,6 +1708,11 @@
     ],
     "scene": "Kulenin eteğindeki eski taş sığınağın kapısı yarı açık. İçeride kervandan yedi kişi, bir de bebek var. Dışarıda, çökmüş merdivenin öte yanından bir kılavuzun sesi geliyor: “Ayağım taşın altında!” Kervanların Kapı Anası dediği Ysald omzunu taşa dayamış. “Kül içeri dolarsa kimse sabaha çıkmaz.” İz sürücü Külokur Morrick bir bezi suya batırıp yüzüne sarıyor. Alt yoldaki hurda toplayıcıyla gezgin satıcı fırtınayı henüz görmedi. Kapının yanında asılı bir demir levha ve bir fener var.",
     "status": "Kılavuz dışarıda. Kül duvarı yaklaşıyor.",
+    "progress": {
+      "open_route": "Merdivenin kenarı açıldı. Kılavuz hâlâ dışarıda.",
+      "secure": "İp hattı gerildi. Kılavuz hâlâ dışarıda.",
+      "both": "Merdivenin kenarı açık, ip hattı gergin. Kılavuz dışarıda bekliyor."
+    },
     "hint": "Çökmüş merdivenin altından metal sesi geliyor. Kulenin tek penceresi bir an aydınlanıp kararıyor.",
     "blocked": "Çökmüş merdiven kılavuzla aranızdaki yolu kapatıyor. Henüz güvenli bir geçiş yok.",
     "question": "Demir levha ve fener kapının yanında. Merdivenin öte yanında bir kılavuz yardım bekliyor.",
@@ -2046,6 +2077,11 @@
     ],
     "scene": "Kapı arkanızdan iniyor, demir taşa oturuyor. İç avluda yağmur ince ince yağıyor. Duvar diplerinde yamalı çadırlar, çadırların arasında ellerini ateşe uzatmış insanlar var. Avlunun ortasında bir adam, fener ışığında kalas çakıyor; kurduğu şeyin direği dikilmiş, üst kirişinden bir ip sarkıyor. Kapının yanında, belinde bir halka dolusu anahtarla duran kadın, gelenleri parmağıyla sayıyor: “Altmış, altmış bir... Siz sığınmacı değilsiniz. Baştan sayacağım.” Gezgin satıcı arabasını çadırların yanına çekmiş, ıslanan mallarının üstünü örtüyor. Yukarıda, surun üstünde, kırmızı pelerinli biri aşağıya bakmadan duruyor.",
     "status": "Yağmur, çekiç sesi, ince bir ateş kokusu.",
+    "progress": {
+      "open_route": "Hücrenin kapısı bir parmak aralık. Wendel hâlâ içeride.",
+      "secure": "Servis kapısı takozlu, rüzgârda kapanmıyor.",
+      "both": "Hücrenin kapısı aralık, servis kapısı takozlu. Wendel hâlâ içeride."
+    },
     "hint": "Çekiç bir an susuyor. O arada çadırlardan birinde bir çocuğun sayı saydığı duyuluyor.",
     "blocked": "Hücrenin kapısı kilitli. Parmaklığın öbür yanına geçen bir yol yok.",
     "question": "Yağmur taşın üstünde ince bir su tutmuş. Çekiç vuruyor, duruyor, yeniden vuruyor.",

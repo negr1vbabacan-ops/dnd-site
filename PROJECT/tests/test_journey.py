@@ -642,14 +642,17 @@ def test_the_backup_model_still_fits_when_the_road_is_long_and_the_characters_ar
         "Sessizce kapıya sızıyorum.",
         "Masaya vurup bağırıyorum: yalan söylüyorsunuz!",
         "Darius, sen burayı biliyor musun?",
+        "Kulenin arasından geçip limana gidiyorum.",
+        "Son gemimde kimse yoktu.",
     )
+    mine = {"name": "Onur", "bond": "", "bond_npc": "", "lines": ("Gemim yandı, on iki adamım öldü. " * 6,) * 6}
     for fight in (False, True):
         if fight:
             table.say(reach)
             assert table.view()["rules"]["combat"]
         for line in lines:
             for check in (
-                {"old_line": ("onur", OLD_WORDS[0])},
+                {"old_line": ("onur", OLD_WORDS[0]), "own_record": mine, "context_target": worker[0]},
                 {"resolved_check": {"label": "Stealth (Dexterity)", "success": False}},
                 {"together": tuple((seat, name, "Bence burada beklemeyelim. " * 6) for seat, name in FRIENDS)},
             ):
@@ -657,6 +660,8 @@ def test_the_backup_model_still_fits_when_the_road_is_long_and_the_characters_ar
                     dm(replace(build_turn(table.store, table.scene, "onur", line), **check))
     assert len(seen) >= 4 * len(lines)
     assert sum("birlikte_soylenenler" in messages[1]["content"] for messages in seen) >= len(lines)
+    asked = " ".join(messages[1]["content"] for messages in seen)
+    assert "karakterin_kaydi" in asked and "yer_degisimi" in asked
     for messages in seen:
         sent = _groq_messages(messages)
         assert sum(len(item["content"]) for item in sent) <= GROQ_PROMPT_CHARS

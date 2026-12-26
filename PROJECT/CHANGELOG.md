@@ -33,6 +33,22 @@
 - **Whisper ipucu (`server_stt`):** ipucundan "… konuşuyor" cümlesi çıktı; "Terimler ve Nesvar konuşuyor" gibi geri okumalar cümle cümle ayıklanır.
 - Şema değişmedi. Doğrulanmadı: gerçek mikrofon ve hoparlör, gerçek altyazı, gerçek "hı hı" sesi, yeni ipucunun tanıma başarısına etkisi.
 
+## 2026-12-27 · İlk gerçek oyundan sonra: DM kiminle konuştuğunu bilir
+
+- **Söz kime (`addressing.py`):** "DM, ..." diye başlayan söz ve oyuncunun kendi geçmişine dair sorusu masadaki DM'e gider; DM kendi ağzıyla kısa cevap verir, sahnedeki kişiler karışmaz. Oyuncular arası sohbet (mikrofonla) masa dışı kanala yazılır. "Eee..." sıra harcamaz. Tanınmayan sözde DM duyduğunu söyleyip bir kez sorar.
+- **Kendi geçmişi (`own_past.py`):** kardeşinin adı gibi kesin cevap kayıttan gelir, model çağrılmaz. Secret ve köşeli parantezli cümle bu yola hiç girmez.
+- **Kişiler geçmişi bilmez (`dm_audit.past_leaks`):** oyuncunun söylemediği yakını ya da adı anan cevap bir kez yeniden yazdırılır, yine olursa yalnız o cümle atılır.
+- **Geçmiş hakkında yalan:** söz kayda uymuyorsa DM'den Deception istemesi beklenir; doğruyu kimse söylemez.
+- **Yürüyüşte zar yok (`turn_notes.just_walks`):** ne DM'in araya giren zarı ne beceri zarı. Koşmak, sızmak, alevden geçmek hariç. Araya giren zar aralığı 5-6 söze çıktı.
+- **"Atıyorum ve diyorum ki" Insight açmıyor (`roll_intent.detect`)**; "tekne deniyorum" "tekneden iniyorum" olarak anlaşılır.
+- **"Dur":** DM yalnız yer değiştiren oyuncuya, yol kapalıysa ya da yer sahnede yoksa nerede olduğunu söyleyip bir kez sorabilir. Yasaklamaz.
+- **Haksız kapanan kişi (`v4_turn.departures`):** "Orlim'den uzaklaşırken" cümlesi Orlim'i sahneden çıkarmıyor; eski kayıttaki yanlış kapanış da düzelir.
+- **Muhatap:** "Söz veriyorum, Selma." sözü, önce başkası anılsa da Selma'ya gider.
+- **İç ses:** sahne başına en çok bir; ötekiler oyuncu Insight ya da Perception isteyip zarı tutunca gelir.
+- **Tekrar (`dm_style.worn_things`):** son beş cevabın üçünde geçen nesne dinlendirilir. Nesvar'ın sayma kalıbı yumuşatıldı.
+- **Hedef satırı (`progress`):** yol açılınca ya da tehlike bastırılınca değişir. Islak kumaşı aleve atmak rıhtımda ateşi gerçekten bastırır.
+- Yedek DM sınırı (23.400) değişmedi, şema değişmedi. Yalnız sahte modelle denendi: gerçek DM'in "dur" demesi, yalanı tanıması ve daha az tekrar etmesi doğrulanmadı.
+
 ## 2026-12-27 · Karakter ekranında kaybolan tıklama ve serbest adımlar
 
 - **+2 STR / +1 CON seçilemiyordu (`room-creator.js` `fillGrid`):** puan kutusuna sayı yazıldıktan sonraki ilk tıklama kayboluyordu, çünkü kartlar basma ile bırakma arasında yeniden kuruluyordu. Kartlar artık yalnız içerikleri değişince kurulur. +2, +1'in yeteneğine taşınınca ikisi yer değiştirir.

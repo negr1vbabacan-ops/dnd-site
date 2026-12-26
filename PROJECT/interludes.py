@@ -20,11 +20,12 @@ from player_intent import INFO_QUESTION, resolve
 from reflex import words
 from roll_intent import detect, rule_question
 from table_rules import table_rule
-from turn_notes import strolls
+from turn_notes import just_walks, strolls
 
 NOISE, CLASH, CLAIM, ROAD, FAME, SEQUEL, FREE = "ses", "celiski", "beyan", "yolda", "nam", "devam", "serbest"
-#: Son araya girişten sonra geçmesi gereken oyuncu sözü. Gerilim beklemez, tesadüf seyrektir.
-GAPS = {CLASH: 1, SEQUEL: 2, NOISE: 2, CLAIM: 3, FREE: 3, ROAD: 4, FAME: 4}
+#: Son araya girişten sonra geçmesi gereken oyuncu sözü. Gerilim beklemez, tesadüf seyrektir. İlk gerçek oyundan sonra
+#: serbest ve yol zarı seyrekleşti: tek kişi arka arkaya konuşurken üç söz çok çabuk doluyordu.
+GAPS = {CLASH: 1, SEQUEL: 2, NOISE: 2, CLAIM: 3, FREE: 5, ROAD: 6, FAME: 6}
 #: Masanın ilk sözleri: gerilim hemen, ilk tesadüf bir söz sonra gelebilir.
 FIRST = 3
 #: Rastlantının devamı bu kadar söz içinde gelmezse kapanır.
@@ -184,6 +185,8 @@ def occasion(text, intent, others, *, people, known_name, log, since) -> str | N
         return CLAIM
     if wanted or _BODY_WORK.search(phrase):
         return None  # oyuncunun kendi zarı gelecek
+    if just_walks(text):
+        return None  # sıradan yürüyüş olay değildir; koşmak, dalmak ya da acele etmek olabilir
     if (
         ready(ROAD)
         and strolls(text)
