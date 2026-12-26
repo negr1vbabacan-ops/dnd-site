@@ -232,3 +232,6 @@ Kullanıcı onayı 19.12.2026. Kaynak: eski `Beyin\Vaelthar-Kararlari.md` (434 b
 - **Genişletme (iptal değil):** K61–K62 görsel için koyduğu "yetkili açığa çıkıştan önce görünmez" sınırı ses kanalına taşınır. ARCHITECTURE "Tur akışı" 4. adımındaki "kesinleşmiş sonuç ancak kalıcı yazımdan sonra ses/metin olarak bildirilir" mekanik sonuç için zaten bunu söyler; K90 doğrulanmamış kanonu da kapsar.
 - **Durum:** kayıt kararı, uygulama değil. Ses hattı kodu bu görevde değiştirilmedi.
 
+## 2026-12-26 · Eski sözler (K96)
+
+- **K96 · Hangi eski sözün DM'e gideceğini kod seçer, model değil.** Kullanıcı şikâyeti (22.12, 26.12): DM hatırlamıyor, genel konuşuyor. Ayrı bir özet çağrısı kota ve bekleme isterdi, özetin yanlışı da kanon gibi yerleşirdi; oyuncunun kendi cümlesi olduğu gibi saklanır. Kendiliğinden geri dönüş sekiz sözde birdir: her cevapta anılan söz hafıza değil papağanlık gibi durur. Sıklık ilk gerçek oyunla ayarlanır.

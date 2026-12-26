@@ -23,6 +23,7 @@ from npc_profiles import (
     resolve_shift,
     scene_cast,
 )
+from old_words import EARLIER_CHARS, earlier, names_said, returning, returns_now
 from openings import load_openings, opening_for
 from player_intent import (
     LOCALS,
@@ -99,6 +100,12 @@ class TurnContext:
     ooc_reply: bool = False
     #: Son pencerenin dışında kalan, ilgili veya söz/karar içeren eski sahne satırları.
     earlier_dialogue: tuple[tuple[str, str], ...] = ()
+    #: Oyuncunun bu sahnede söyledikleri; yanındaki herkes duymuştur. DM'e sorduğu eski sözünün cevabı buradan çıkar.
+    own_words: tuple[str, ...] = ()
+    #: Kendiliğinden geri dönecek eski söz: (oyuncu, söz); sırası değilse None (old_words.returning).
+    old_line: tuple[str, str] | None = None
+    #: Sahnede şimdiye dek anılan adlar: daha önce konan ad uydurma sayılmaz.
+    names_said: frozenset[str] = frozenset()
     #: Masanın hep birlikte yaşadığı, sunucunun kesinleştirdiği olaylar (recap.facts); hep DM'in önünde durur.
     happened: tuple[str, ...] = ()
     #: Oyuncuların muhataba daha önce söyledikleri: o kişi bunları bilir.
@@ -173,28 +180,8 @@ class TurnContext:
         return not known and self.asks_for_recall(intent)
 
 
-COMMITMENT = re.compile(
-    r"\b(?:soz\w*|vaat\w*|yemin\w*|anlas\w*|karar\w*|sakla\w*|biraktim|"
-    r"birakiyorum|verecegim|getirecegim|gostermeyecegim|ogrendi\w*|bil)\b"
-)
 RECENT_WINDOW = 20
 SAID_BEFORE = 3
-EARLIER_LIMIT = 10
-EARLIER_CHARS = 220
-
-
-def earlier_dialogue(older, query):
-    """Scene lines that fell out of the recent window: relevant ones first, then
-    the newest commitments. Input comes only from the viewer-checked scene log."""
-    wanted = terms(query)
-    scored = []
-    for index, (author, text) in enumerate(older):
-        relevance = matches(wanted, terms(text)) if wanted else 0
-        commitment = bool(COMMITMENT.search(words(text))) and author != "dm"
-        if relevance or commitment:
-            scored.append((relevance * 2 + commitment, index, author, text))
-    chosen = sorted(scored, key=lambda item: (-item[0], -item[1]))[:EARLIER_LIMIT]
-    return tuple((author, text[:EARLIER_CHARS]) for _, _, author, text in sorted(chosen, key=lambda item: item[1]))
 
 
 def said_before(older, npcs, scene):
@@ -333,12 +320,16 @@ def build_turn(
         exclude_relationships=True,
     )
     memory_lookup_ms = (perf_counter() - started) * 1000
-    dialogue = tuple(
-        (entry["author"], without_opening(entry["text"]) if entry["author"] == "dm" else entry["text"])
+    shared = [
+        entry
         for entry in history
         if entry["id"] != current_message_id
         and entry.get("channel", "character") != "table"
         and resolve(entry["text"], ()).kind != "out_of_character"
+    ]
+    dialogue = tuple(
+        (entry["author"], without_opening(entry["text"]) if entry["author"] == "dm" else entry["text"])
+        for entry in shared
     )
     npc_context = None
     npc_shift = None
@@ -442,6 +433,22 @@ def build_turn(
     )
     if character_memory and character_memory.get("past_touch"):
         interlude = None  # isteğe bağlı zar, sırası gelen geçmişe yer açar
+    own_words, old_line = (), None
+    renewed = bool((player_character or {}).get("predecessor"))  # eski sözler ölen karakterindi
+    if adventure is not None and not renewed:
+        said = len(own_entries) + 1
+        due_now = calm and returns_now(said) and not (character_memory or {}).get("past_touch")
+        if due_now or intent.kind in {"question", "open"}:
+            # Yanındaki arkadaşın duymadığı söz ortaya söylenmez.
+            for other in set(audience) - {player}:
+                heard_ids = {entry["id"] for entry in store.table_messages(scene, other)}
+                shared = [entry for entry in shared if entry["id"] in heard_ids]
+            own_words = tuple(entry["text"] for entry in shared if entry["author"] == player)
+        if due_now:
+            lines = [(entry["author"], entry["text"]) for entry in shared]
+            told = [(at, text) for at, (author, text) in enumerate(lines) if author == "dm"]
+            if old_line := returning(lines[:-RECENT_WINDOW], told, said):
+                interlude = None
     return TurnContext(
         interlude=interlude,
         interludes=interludes,
@@ -456,8 +463,11 @@ def build_turn(
         # Without this the DM read a spoken "masa dışı" line as table talk and answered
         # it in character ("Selma masa dışı sözlerine kaşlarını çatıp...").
         recent_dialogue=dialogue[-RECENT_WINDOW:],
-        earlier_dialogue=earlier_dialogue(dialogue[:-RECENT_WINDOW], query),
+        earlier_dialogue=earlier(dialogue[:-RECENT_WINDOW], query),
         heard=tuple(text for author, text in dialogue if author == "dm")[-40:],
+        own_words=own_words,
+        old_line=old_line,
+        names_said=names_said(dialogue),
         told_to=told_to(dialogue, addressed[0].id if addressed else None, entities, query),
         happened=tuple(facts(store, scene, player)[1:]) if adventure is not None else (),
         fallen_npcs=fallen,
@@ -530,7 +540,8 @@ def validate_turn(turn, decision):
     if turn.intent.kind == "open" and move and move[2] and move[0] != "withdraw" and not decision.allow_attack:
         return decision
     if not committed(turn) and (move or decision.allow_attack):
-        return Decision("Bu bir plan mı, yoksa şimdi harekete geçiyor musun?")
+        # Model planı olmuş gibi anlattı: anlatısı yayınlanmaz, oyuncuya "bu bir plan mı?" diye de sorulmaz.
+        return Decision("Bu şimdilik söz olarak duruyor; çevrende hiçbir şey yerinden oynamadı.")
     return decision
 
 

@@ -156,10 +156,10 @@ def test_bilgi_sorusu_yer_ve_karakter_bilgisiyle_modele_gider(line, spoken):
 @pytest.mark.parametrize("spoken", [True, False])
 def test_bilgi_sorusu_hicbir_kosulda_ne_kastettigini_sormaz(line, spoken):
     decision, _ = play(line, {"narration": ""}, {"narration": ""}, spoken=spoken)
-    assert decision.narration not in ollama_dm.CLARIFICATIONS
+    assert not ollama_dm.is_clarification(decision.narration)
     said = (("onur", line), ("dm", decision.narration))
     again, _ = play(line, {"narration": ""}, {"narration": ""}, spoken=spoken, recent_dialogue=said)
-    assert again.narration not in ollama_dm.CLARIFICATIONS and again.narration != decision.narration
+    assert not ollama_dm.is_clarification(again.narration) and again.narration != decision.narration
 
 
 def test_yanlis_duyulan_ad_ipucu_olur_ama_hedef_degistirmez():
@@ -184,12 +184,12 @@ def test_model_ne_kastettigini_sorarsa_bir_kez_daha_sorulur():
 @pytest.mark.parametrize("line", ["Şey...", "ee", "hmm yani", "asdfgh"])
 def test_yalniz_anlamsiz_sozde_aciklama_istenir(line):
     decision, _ = play(line, {"narration": ""}, {"narration": ""})
-    assert decision.narration in ollama_dm.CLARIFICATIONS
+    assert ollama_dm.is_clarification(decision.narration)
 
 
 def test_eylem_de_iki_bozuk_yanittan_sonra_sahnede_kalir():
     decision, _ = play("Masanın üstüne çıkıp şarkı söylüyorum", {"narration": ""}, {"narration": ""}, intent="action")
-    assert decision.narration not in ollama_dm.CLARIFICATIONS and "Selma" in decision.narration
+    assert not ollama_dm.is_clarification(decision.narration) and "Selma" in decision.narration
 
 
 @pytest.mark.parametrize("line", ["Selma'ya saldırıyorum", "Ne olursa olsun hayduda saldırıyorum"])

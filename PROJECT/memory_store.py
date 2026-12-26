@@ -84,11 +84,22 @@ def terms(text):
     return {token for token in words(text).split() if len(token) >= 3 and token not in STOP}
 
 
+def akin(a, b):
+    """Aynı kökün iki çekimi mi? "kılıcıma" ile "kılıcımın", "cebime" ile "cebimde" aynı şeyden söz eder."""
+    if a == b:
+        return True
+    short = min(len(a), len(b))
+    if short < 4:
+        return False
+    if a.startswith(b) or b.startswith(a):
+        return True
+    shared = next((i for i in range(short) if a[i] != b[i]), short)
+    return shared >= 4 and 3 * shared >= 2 * short and max(len(a), len(b)) - shared <= 4
+
+
 def matches(query, index):
     # Short Turkish inflections can share a root without a language-specific dependency.
-    return sum(
-        any(a == b or (min(len(a), len(b)) >= 4 and (a.startswith(b) or b.startswith(a))) for b in index) for a in query
-    )
+    return sum(any(akin(a, b) for b in index) for a in query)
 
 
 def estimated_tokens(records):

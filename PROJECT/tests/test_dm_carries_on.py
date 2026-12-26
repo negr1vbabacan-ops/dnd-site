@@ -31,7 +31,7 @@ def test_anlasilir_sozde_masa_hic_aciklama_istemez(line, scene_id):
     scene = Scene("vaelthar", "camp", "session", scene_id)
     for _ in range(6):  # model hiç toparlanmasa bile
         told = play(line, EMPTY, EMPTY, scene=scene, recent_dialogue=said)[0].narration
-        assert told not in ollama_dm.CLARIFICATIONS and "?" not in told
+        assert not ollama_dm.is_clarification(told) and "?" not in told
         assert told != (said[-1][1] if said else None)
         said += (("onur", line), ("dm", told))
 
@@ -52,7 +52,7 @@ def test_bos_soz_hala_sorulur():
     entities = scene_entities("alley", False)
     for line in ("Şey...", "hmm", "Yok yok, şunu demek istedim..."):
         assert meaningless(line, resolve(line, entities))
-        assert play(line, EMPTY, EMPTY)[0].narration in ollama_dm.CLARIFICATIONS
+        assert ollama_dm.is_clarification(play(line, EMPTY, EMPTY)[0].narration)
 
 
 def test_duyu_anlatimi_serbest_duygu_atfetmek_yasak():

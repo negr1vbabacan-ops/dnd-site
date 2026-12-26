@@ -96,6 +96,7 @@ from backstory import scope_for
 from chapters import ABSENT
 from dm_style import STYLE_GUIDE
 from free_tier import confirmed
+from old_words import earlier
 from ollama_dm import (
     DM_SCHEMA,
     PROVIDER_RETRY_LISTENER,
@@ -160,10 +161,10 @@ def allowed_model(provider: str, model: str) -> bool:
     return False
 
 
-def _openai_messages(messages):
+def _openai_messages(messages, instruction=JSON_INSTRUCTION):
     system, *rest = messages
     return [
-        {"role": "system", "content": system["content"] + JSON_INSTRUCTION},
+        {"role": "system", "content": system["content"] + instruction},
         *({"role": item.get("role", "user"), "content": item["content"]} for item in rest),
     ]
 
@@ -172,6 +173,31 @@ def _openai_messages(messages):
 # DM prompt is about 8K by itself. The trimmed Turkish prompt runs near 3.3 characters a token (o200k, 22.12).
 GROQ_ANSWER_TOKENS = 600
 GROQ_PROMPT_CHARS = (8_000 - GROQ_ANSWER_TOKENS - 200) * 325 // 100
+#: Şemanın yedek modele giden kısası: aynı alanlar, aynı değerler, üçte bir yer.
+_FIELDS = DM_SCHEMA["properties"]
+SHORT_JSON_INSTRUCTION = (
+    "\nYanıtı yalnız tek bir JSON nesnesi olarak ver; açıklama veya kod bloğu ekleme. Alanlar: "
+    + (
+        "; ".join(
+            name
+            + ("*" if name in DM_SCHEMA["required"] else "")
+            + "="
+            + ("|".join(field["enum"]) if "enum" in field else "true|false" if field["type"] == "boolean" else "metin")
+            + (" ya da null" if "null" in field["type"] else "")
+            for name, field in _FIELDS.items()
+        )
+        + ". * zorunlu."
+    )
+)
+#: Üslup kılavuzu yedeğe sığmaz; kuru anlatmaması için özü gider.
+SHORT_CRAFT = (
+    "Önce oyuncunun sözünün ya da hamlesinin değdiği şeyde görünen karşılığı, sonra bir ses, koku ya da doku ver. Genel "
+    "sıfat yerine nesne ve fiil kullan. Yere uyan küçük ayrıntıyı uydur, sonra ona sadık kal. Kişi kendi derdi ve "
+    "ritmiyle, kısa konuşur. Hava betimiyle açma, soruyla bitirme."
+)
+#: Yakın pencereden düşmüş sözlerden yedeğe gidenler: en çok bu kadar satır, satır başına bu kadar karakter.
+OLD_LINES, OLD_CHARS = 5, 120
+SHORT_EARLIER = "Sahnede daha önce söylenenler; söz, ad, işaret ve seçim geçerlidir. Değiyorsa kullan, çelişme."
 STYLE_ONLY_FIELDS = ("style_scope", "variety_scope", "craft_scope", "npc_direction")
 
 
@@ -302,7 +328,9 @@ def _groq_messages(messages):
 
     def built():
         text = json.dumps(context, ensure_ascii=False, separators=(",", ":"))
-        return _openai_messages([{**messages[0], "content": rules}, {**messages[1], "content": text}])
+        return _openai_messages(
+            [{**messages[0], "content": rules}, {**messages[1], "content": text}], SHORT_JSON_INSTRUCTION
+        )
 
     def over():
         return sum(len(item["content"]) for item in built()) > GROQ_PROMPT_CHARS
@@ -319,16 +347,24 @@ def _groq_messages(messages):
     if over() and (roll := context.get("dm_zari")):
         context["dm_zari"] = {key: roll[key] for key in ("sonuc", "ciddiyet")}
         context["dm_zari_kapsami"] = interludes.SHORT_SCOPE
-    if over():
-        context.pop("earlier_in_scene_dialogue", None)
-        context.pop("earlier_scope", None)
+    if not context.get("ozetlenecek_son_dm_sozleri"):
+        context["anlati"] = SHORT_CRAFT
+
+    def keep_old_lines(count):
+        if over() and (lines := context.get("earlier_in_scene_dialogue")):
+            kept = earlier(lines, str(context.get("player_action")), limit=count, chars=OLD_CHARS)
+            context["earlier_in_scene_dialogue"], context["earlier_scope"] = kept, SHORT_EARLIER
+
+    keep_old_lines(OLD_LINES)
+    if over() and "conversation_scope" in context:
+        context["conversation_scope"] = SHORT_CONVERSATION
     if over():
         _drop_idle_goods_rules(context)
     _shorten_past(context, over)
     screen = context.get("hayal_ekrani") or {}
     if over() and screen.get("fark_edilmeyen"):
         # Kaçan ayrıntının aslı değil, yalnız sezdirilecek izi gider.
-        left = [item["dolayli_iz"] for item in screen["fark_edilmeyen"]]
+        left = [item["dolayli_iz"] for item in screen["fark_edilmeyen"]][:2]
         context["hayal_ekrani"] = {**screen, "fark_edilmeyen": left}
     elif over() and context.get("hayal_ekrani_kapsami"):  # kaçan ayrıntı yoksa onu saklama kuralı da gerekmez
         context["hayal_ekrani_kapsami"] = context["hayal_ekrani_kapsami"].partition(" fark_edilmeyen kaydının")[0]
@@ -338,7 +374,6 @@ def _groq_messages(messages):
         context["olan_biten"] = context["olan_biten"][-3:]
     if over():
         context.pop("speaker_note", None)  # its facts are also in npc_context.profiles
-    drop_old_lines(2)
     if "?" not in str(context.get("player_action")):
         # Yer ya da dünya sorulmadı; nerede olunduğu ekran kaydında zaten yazıyor.
         place = ("yer_kapsami", "bulunulan_yer", "yakin_yerler")
@@ -362,12 +397,11 @@ def _groq_messages(messages):
         rules = _shorten_road(context, rules)
     if over():
         _shorten_past(context, over, last=True)
+    drop_old_lines(2)
     if over():
         # İç sesi görmeyen model onu masaya da söyleyemez.
         context.pop("ic_ses", None)
         context.pop("ic_ses_kapsami", None)
-    if over() and "conversation_scope" in context:
-        context["conversation_scope"] = SHORT_CONVERSATION
     if over() and context.get("hayal_ekrani"):  # bulunulan yer ekran kaydında ve bölüm notunda da yazar
         context.pop("yer_kapsami", None)
         context.pop("bulunulan_yer", None)
@@ -395,6 +429,14 @@ def _groq_messages(messages):
         context["memory_scope"] = SHORT_MEMORY
     if over():
         rules = _shorten_road(context, rules, last=True)
+    keep_old_lines(3)
+    for spare in ("conversation_scope", "geri_donen_soz_kapsami", "geri_donen_soz", "anlati", "hamle_kapsami"):
+        if over():  # konuşma düzlemi kuralları sistem metninin başında da yazar
+            context.pop(spare, None)
+    keep_old_lines(1)
+    if over():
+        context.pop("earlier_in_scene_dialogue", None)
+        context.pop("earlier_scope", None)
     if over():
         raise ModelUnavailable("Prompt exceeds the Groq free limit")
     return built()
