@@ -1,5 +1,11 @@
 # Değişiklik kaydı
 
+## 2026-12-26 · Beş iş tek sürümde
+
+- Karakter ekranı ve lobi, bulunan harita, Aurelion, class güçleri ve oynanış düzeltmeleri birleştirildi; birlikte işledikleri `tests/test_whole_road.py` ile sınanır (Action Surge ve Divine Smite sonrası Lucan'ı sözle bağışlamak, Hallwyn'i karar vermeden bırakmak).
+- **Yedek DM (`cloud_dm._drop_blanks`):** birleşince en dolu anda metin Groq sınırını 35 karakter aşıyordu; boş kayıtlar artık gönderilmez.
+- **Lucan Vell (300 dövüş, iki oyuncu, level 3):** yalnız silahla %96 galibiyet ve 5,0 tur; class güçleriyle %100 ve 3,3 tur.
+
 ## 2026-12-26 · Baştan sona oynanışta takılan yerler
 
 Tek kişilik oyun, sahte DM ile, karakter ekranından Hallwyn'in sonuna kadar Chromium'da oynandı.

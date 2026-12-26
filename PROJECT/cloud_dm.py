@@ -267,6 +267,18 @@ def _shorten_road(context, rules, last=False):
     return head + mark + "\n".join(short) + gap + tail
 
 
+def _drop_blanks(context):
+    """Boş kayıtlar yer tutar ama modele bir şey söylemez."""
+    context["entities"] = [
+        {key: value for key, value in item.items() if value not in ("", None, [], {})}
+        for item in context.get("entities") or ()
+    ]
+    if people := context.get("npc_context"):
+        context["npc_context"] = {key: value for key, value in people.items() if value not in ("", None, [], {})}
+    if context.get("burada_olmayanlar"):  # aynı kişiler adlarıyla yazıyor
+        context.pop("inactive_npcs", None)
+
+
 def _groq_messages(messages):
     """The same turn without its style coaching. Rules, secrets, scene facts and injection guards stay."""
     states = "; ".join(f"{item['name']}: {item['ai']}" for item in CONDITIONS)
@@ -369,6 +381,8 @@ def _groq_messages(messages):
             else record
             for record in records
         ]
+    if over():
+        _drop_blanks(context)
     if over():
         rules = _shorten_road(context, rules, last=True)
     if over():
