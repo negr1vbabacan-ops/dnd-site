@@ -30,6 +30,15 @@ test("her yerin karışımı ölçülü", () => {
   for (const mix of Object.values(PLACES)) for (const weight of Object.values(mix)) assert.ok(weight > 0 && weight <= 1);
 });
 
+test("DM düşünürken ortam sesi mikrofon açık kalsa da kesilmez", () => {
+  const { levelOf, DUCK } = window.roomAmbienceMath;
+  assert.equal(levelOf({ floor: true }), DUCK.floor);
+  assert.equal(levelOf({ floor: true, thinking: true }), DUCK.thinking);
+  assert.equal(levelOf({ voice: true, thinking: true }), DUCK.voice);
+  assert.equal(levelOf({}), 1);
+  assert.ok(DUCK.thinking >= .5);
+});
+
 test("mumlar bronz mumlukların üstünde, resmin içinde yanar", () => {
   const { CANDLES, FULL } = window.roomCandleMath;
   assert.equal(CANDLES.length, 3);

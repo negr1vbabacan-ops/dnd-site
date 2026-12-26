@@ -39,7 +39,10 @@ async function request(path, body) {
     const response = await fetch(path, options);
     if (readsState && response.status === 304 && state) return state;
     if (readsState) stateTag = null;
-    const data = await response.json();
+    const data = await response.json().catch(error => {
+      if (response.ok) throw error;
+      return { detail: "Sunucuda bir hata oldu; bağlantınla ilgili değil. Sözün kayıtlı, yeniden gönderebilirsin." };
+    });
     if (!response.ok) {
       const retryAfter = Number(response.headers?.get?.("Retry-After"));
       throw Object.assign(new Error(data.detail || "İşlem tamamlanamadı."), {
@@ -1481,6 +1484,7 @@ async function sendTableTurn(text, speech = {}, input = byId("table-input"), pre
   if (!prefix) keepTurn(scene, { key, text, speech });
   feedback.textContent = "DM yanıtı bekleniyor…";
   document.body?.classList?.add("dm-thinking");
+  window.roomAmbience?.thinking(true);
   render();
   try {
     const result = await request(scenePath(scene) + "/table", { text: prefix + text, request_key: key, ...speech });
@@ -1525,6 +1529,7 @@ async function sendTableTurn(text, speech = {}, input = byId("table-input"), pre
     busy = false;
     awaitingDm = null;
     document.body?.classList?.remove("dm-thinking");
+    window.roomAmbience?.thinking(false);
     try { await refresh(); } catch { render(); }
     if (!failedTableMessage) flushSpoken();  // başarısız hamle önce yeniden denenir
   }

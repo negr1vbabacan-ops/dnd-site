@@ -6,7 +6,6 @@
   const alwaysOnToggle = find("mic-always-on");
   const stopButton = find("mic-stop");
   const cancelButton = find("mic-cancel");
-  const installButton = find("mic-install");
   const status = find("mic-status");
   const preview = find("mic-preview");
   const editor = find("utterance-text");
@@ -15,8 +14,7 @@
   let context = null;
   let seat = null;
   let available = false;
-  let installing = false;
-  let canInstall = false;
+  let packAsked = false;  // Türkçe tanıma paketi sayfa başına bir kez, kendiliğinden istenir
   let capture = null;
   let staged = null;
   let muted = false;
@@ -32,7 +30,7 @@
   let resumeTimer = null;
   let deliveries = Promise.resolve();
   const hiddenPrivately = () => document.hidden && context?.split("/").at(-1) !== "alley";
-  const wantsOpen = () => isHandsFree() && keepListening && !muted && available && !installing
+  const wantsOpen = () => isHandsFree() && keepListening && !muted && available
     && LIVE_MODES.includes(mode.value) && !hiddenPrivately();
 
   function release() {
@@ -105,12 +103,12 @@
 
   function render() {
     const handsFree = isHandsFree();
-    mode.disabled = !available || Boolean(capture) || installing;
-    startButton.disabled = !available || Boolean(capture) || installing;
+    mode.disabled = !available || Boolean(capture);
+    startButton.disabled = !available || Boolean(capture);
     startButton.hidden = handsFree && keepListening;
     if (muteButton) {
       muteButton.hidden = !(handsFree && keepListening);
-      muteButton.disabled = !available || installing;
+      muteButton.disabled = !available;
       // Tek mikrofon ikonu: açıkken "kapat", kapatılınca (sessiz) üstü çizili "aç".
       const label = muted ? "Mikrofonu aç" : "Mikrofonu kapat";
       muteButton.setAttribute?.("aria-label", label);
@@ -124,8 +122,6 @@
     const midSentence = !(handsFree && keepListening) || Boolean(capture?.heard || capture?.floorTaken);
     stopButton.hidden = capture?.phase !== "listening" || !midSentence;
     cancelButton.hidden = !capture || !midSentence;
-    installButton.hidden = mode.value === "sample" || !canInstall;
-    installButton.disabled = !available || Boolean(capture) || installing;
   }
 
   function changed() {
@@ -282,6 +278,16 @@
     return peak < 0.002 ? " Mikrofon sessiz kaldı (tepe RMS " + peak.toFixed(4) + ")." : "";
   }
 
+  // Paket arkada iner; konuşma o sırada tarayıcı tanımasıyla sürer, inince sonraki cümlede devreye girer.
+  function fetchPack(Speech) {
+    if (typeof Speech.install !== "function") return false;
+    if (!packAsked) {
+      packAsked = true;
+      Promise.resolve().then(() => Speech.install(language)).catch(() => { /* Tarayıcı tanıması sürer. */ });
+    }
+    return true;
+  }
+
   // Keep the existing browser fallback for live/draft. Device-only never leaves the browser.
   async function attachRecognizer(Speech, current) {
     let note = "";
@@ -295,17 +301,16 @@
       try { result = await Speech.available(language); }
       catch { result = null; }
       if (capture !== current) return false;
-      canInstall = result === "downloadable" && typeof Speech.install === "function";
+      const coming = result === "downloading" || result === "downloadable" && fetchPack(Speech);
       local = result === "available";
       if (!local) {
-        note = result === "downloading"
+        note = coming
           ? "Türkçe paketi indiriliyor; şimdilik tarayıcı tanıması kullanılıyor."
           : "Cihaz içi tanıma yok; tarayıcı tanıması kullanılıyor.";
       }
     }
     if (!local && current.deviceOnly) {
-      end(current, canInstall ? "Türkçe paketi kur veya yazarak katıl."
-        : "Yerel Türkçe tanıma kullanılamıyor. Yazarak katıl seçeneğini kullan.", null, false, { fatal: true });
+      end(current, "Yerel Türkçe tanıma henüz hazır değil. Yazarak katıl seçeneğini kullan.", null, false, { fatal: true });
       return false;
     }
     let recognizer;
@@ -686,7 +691,6 @@
     const deviceOnly = mode.value === "device";
     const current = { mode: deviceOnly ? "live" : mode.value, deviceOnly, seat, phase: "starting", started: false };
     capture = current;
-    canInstall = false;
     status.textContent = "Mikrofon hazırlanıyor…";
     current.startTimer = setTimeout(() => {
       end(current, "Mikrofon hazırlığı zaman aşımına uğradı. İzni kontrol et veya yazıyla devam et.", null, true);
@@ -759,22 +763,6 @@
     if (!isHandsFree()) { keepListening = false; muted = false; }
     else if (capture && LIVE_MODES.includes(mode.value)) keepListening = true;
     changed();
-  });
-  installButton.addEventListener("click", async () => {
-    const requestedContext = context;
-    installing = true;
-    status.textContent = "Tarayıcıdan Türkçe dil paketi isteniyor…";
-    render();
-    let installed = false;
-    try { installed = await speechAPI().install(language); }
-    catch { /* Keep the written and sample input available. */ }
-    installing = false;
-    if (context === requestedContext) {
-      canInstall = !installed;
-      status.textContent = installed ? "Türkçe dil paketi hazır. Mikrofonu açabilirsin."
-        : "Türkçe dil paketi kurulamadı. Yazı veya mikrofon denemesi kullanılabilir.";
-    }
-    render();
   });
   const stopOpenCapture = () => { if (capture) end(capture, "Mikrofon kapatıldı.", null, true); };
   // Keep the shared table listening across tabs, but never continue private capture.
@@ -884,7 +872,6 @@
         if (context !== null) editor.value = "";
         staged = null;
         context = nextContext;
-        canInstall = false;
       }
       if (!context) keepListening = false;  // masadan ayrılmak mikrofonu kapatır
       available = Boolean(context && connected);

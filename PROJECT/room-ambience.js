@@ -23,7 +23,14 @@
     [/magara|dehliz|mahzen/, "cavern"], [/dis-han/, "hearth"], [/lethariel/, "forest"], [/hollowspire/, "ash"],
     [/alley$|korvath/, "rain"], [/dis-/, "open"],
   ];
-  const DUCK = { floor: .06, voice: .4, free: 1 };
+  const DUCK = { floor: .06, voice: .4, thinking: .6, free: 1 };
+
+  /* Ortam sesinin seviyesi. DM düşünürken mikrofon odadaki sesi söz sanabilir; bekleyiş yine de sessiz kalmaz. */
+  function levelOf({ floor, voice, thinking }) {
+    if (voice) return DUCK.voice;
+    if (thinking) return DUCK.thinking;
+    return floor ? DUCK.floor : DUCK.free;
+  }
 
   /* Sahnenin ses yeri. Yolun dışındaysan içerinin havası değil, gittiğin yerin sesi gelir. */
   function placeOf(scene, art, lobby) {
@@ -36,7 +43,7 @@
     return ART.find(([pattern]) => pattern.test(name))?.[1] || "still";
   }
 
-  window.roomAmbienceMath = { placeOf, PLACES, DUCK };
+  window.roomAmbienceMath = { placeOf, PLACES, DUCK, levelOf };
   if (typeof document === "undefined") return;
 
   const Sound = window.AudioContext;
@@ -169,9 +176,11 @@
       layers[name]?.gain.setTargetAtTime(weight(name), now, seconds / 3);
     }
   }
+  let thinking = false;
   function duck() {
     if (!audio) return;
-    const level = window.roomMic?.holdsFloor ? DUCK.floor : window.roomVoice?.playing ? DUCK.voice : DUCK.free;
+    const floor = window.roomMic?.holdsFloor, voice = !floor && window.roomVoice?.playing;
+    const level = levelOf({ floor, voice, thinking });
     room.gain.setTargetAtTime(level, audio.currentTime, level < 1 ? .06 : .6);
   }
   function loudness() {
@@ -216,6 +225,10 @@
   loudness();
 
   window.roomAmbience = {
+    thinking(on) {
+      thinking = on;
+      duck();
+    },
     render(scene, art, lobby) {
       const next = placeOf(scene, art, lobby);
       if (next === place) return;

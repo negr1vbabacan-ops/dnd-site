@@ -457,15 +457,18 @@ test("hung local availability check releases controls and ignores late success",
   assert.equal(seat.speech,undefined);
 });
 
-test("downloadable Turkish pack has an explicit install or typing recovery", async () => {
+test("the Turkish pack downloads by itself, once, while browser recognition goes on", async () => {
   const seat = micSeat();
+  let asked = 0;
   seat.win.SpeechRecognition.available = async () => "downloadable";
-  seat.elements.get("mic-mode").value = "device";
-  seat.win.SpeechRecognition.install = async () => false;
+  seat.win.SpeechRecognition.install = async () => { asked++; throw new Error("no network"); };
   await seat.mic();
-  assert.equal(seat.elements.get("mic-install").hidden, false);
-  assert.match(seat.elements.get("mic-status").textContent,/kur.*yaz/i);
-  assert.equal(seat.events["room-mic-floor"],undefined);
+  assert.equal(asked, 1);
+  assert.equal(seat.speech.processLocally, false);
+  assert.match(seat.elements.get("mic-status").textContent, /paketi indiriliyor/);
+  seat.elements.get("mic-cancel")._l.click();
+  await seat.mic();
+  assert.equal(asked, 1);
 });
 
 test("a blocked prefetch releases the player and cannot resume after recovery", async () => {

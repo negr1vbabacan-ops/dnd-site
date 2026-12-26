@@ -11,7 +11,10 @@
 
 - **Neden:** Gemini ve Groq birlikte açıkken DM'in cevabı geliyor, ölçüm kaydı yazılırken sunucu çöküyordu (`dm_turn_log._Sink` içinde `extend` yoktu; 23.12'deki yedekli zincirle başladı). Kota ve internetle ilgisi yoktu.
 - **Düzeltme:** kayıt nesnesi listeyi de alır. Testler zinciri düz listeyle denediği için hatayı görmemişti; yeni test oyundaki gerçek kayıt nesnesini kullanır.
-- Doğrulanmadı: gerçek modelle canlı oyun.
+- **Koruma (`room_app.py`, `room.js`):** DM kodunda beklenmedik bir hata çıkarsa hamle bir kez daha denenir, yine olmazsa yerel anlatıcı sürdürür. Ekran sunucu hatasına "bağlantını kontrol et" demez.
+- **Ortam sesi (`room-ambience.js`):** DM düşünürken açık mikrofon odadaki sesi söz sanıp ortamı %6'ya indiriyordu; artık bu sırada %60'ta kalır.
+- **"Türkçe paketi kur" düğmesi kalktı (`room-mic.js`):** tarayıcı tanıması kullanılıyorsa paket mikrofon ilk açıldığında kendiliğinden istenir; inene kadar tarayıcı tanıması sürer.
+- Doğrulanmadı: gerçek modelle canlı oyun, gerçek mikrofon ve hoparlör, paketin gerçekten inmesi.
 
 ## 2026-12-26 · DM eski sözleri unutmaz, sıra dışı hamleyi geçiştirmez
 
