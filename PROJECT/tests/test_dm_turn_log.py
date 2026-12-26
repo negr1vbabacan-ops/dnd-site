@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from urllib.error import HTTPError
 
+import cloud_dm
 import dm_turn_log
 from dm_turn import Decision
 from fastapi.testclient import TestClient
@@ -121,6 +122,22 @@ class TurnLogTests(unittest.TestCase):
         self.assertEqual(row["tokens"], {"input": 50, "output": 5, "total": 55})
         self.assertEqual(row["attempts"], 2)
         self.assertEqual(row["provider_failures"][0]["http_status"], 503)
+
+    def test_a_raced_chain_answer_reaches_the_table_through_the_sink(self):
+        """26.12: yedekli zincirin cevabı kayda yazılırken çöküyordu; oyuncu hiç cevap alamadı."""
+
+        def link(provider, model, _metrics=None):
+            def chat(_payload, _started=None, _timeout=0, _tries=1, leg=None):
+                leg.metrics.append({"total_seconds": 1.2, "provider": provider, "model": model})
+                return {"message": {"content": '{"narration": "Lamba yanıyor."}'}}
+
+            return model, chat
+
+        with patch("cloud_dm.link_chat", link):
+            _, chat = cloud_dm.chain_chat(metrics=dm_turn_log.METRICS_SINK, plan=[("gemini", "a"), ("groq", "b")])
+        answer = dm_turn_log.record_turns(lambda _turn: chat({}), self.log, configured="cloud:chain")(FakeTurn())
+        self.assertIn("Lamba", answer["message"]["content"])
+        self.assertEqual([(r["outcome"], r["provider"], r["model"]) for r in self.rows()], [("ok", "gemini", "a")])
 
     def test_fallback_and_errors_are_recorded_and_errors_still_raise(self):
         recorded = dm_turn_log.record_turns(

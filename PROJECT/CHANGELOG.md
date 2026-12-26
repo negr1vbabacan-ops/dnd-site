@@ -9,6 +9,23 @@
 - **Ses (`voice_output.split_voice_chunks`):** uzun metnin kalanı artık tek büyük isteğe yığılmaz.
 - Şema değişmedi. Masa başına en çok birkaç kısa model çağrısı (hazır karakterler değişirse yeniden). Doğrulanmadı: gerçek DM modeli, gerçek ses, gerçek oyuncu.
 
+## 2026-12-27 · Karakter ekranında kaybolan tıklama ve serbest adımlar
+
+- **+2 STR / +1 CON seçilemiyordu (`room-creator.js` `fillGrid`):** puan kutusuna sayı yazıldıktan sonraki ilk tıklama kayboluyordu, çünkü kartlar basma ile bırakma arasında yeniden kuruluyordu. Kartlar artık yalnız içerikleri değişince kurulur. +2, +1'in yeteneğine taşınınca ikisi yer değiştirir.
+- **Yenilenen sayfa kâğıdı silmiyor (`fill`):** taslağın class, puan ve skill yarısı seçenekler gelmeden doldurulduğu için kayboluyordu.
+- **Serbest adımlar:** eksik adım varken her adıma geçilir, yazılanlar kalır. Gezilen eksik adım sekmesinde nokta taşır; "Karakteri kaydet" ilk eksik adıma götürür ve eksiği yazar.
+- **Tek kişilik oyun:** oyun ekranının sol altındaki boş "Yol arkadaşı" yeri görünmez; ikinci oyuncu oturursa geri gelir.
+- Test: `tools/e2e_play.py --only creator` (bütün background'lar, bütün ikililer, gerçek fare).
+
+## 2026-12-26 · DM hiç cevap vermiyordu
+
+- **Neden:** Gemini ve Groq birlikte açıkken DM'in cevabı geliyor, ölçüm kaydı yazılırken sunucu çöküyordu (`dm_turn_log._Sink` içinde `extend` yoktu; 23.12'deki yedekli zincirle başladı). Kota ve internetle ilgisi yoktu.
+- **Düzeltme:** kayıt nesnesi listeyi de alır. Testler zinciri düz listeyle denediği için hatayı görmemişti; yeni test oyundaki gerçek kayıt nesnesini kullanır.
+- **Koruma (`room_app.py`, `room.js`):** DM kodunda beklenmedik bir hata çıkarsa hamle bir kez daha denenir, yine olmazsa yerel anlatıcı sürdürür. Ekran sunucu hatasına "bağlantını kontrol et" demez.
+- **Ortam sesi (`room-ambience.js`):** DM düşünürken açık mikrofon odadaki sesi söz sanıp ortamı %6'ya indiriyordu; artık bu sırada %60'ta kalır.
+- **"Türkçe paketi kur" düğmesi kalktı (`room-mic.js`):** tarayıcı tanıması kullanılıyorsa paket mikrofon ilk açıldığında kendiliğinden istenir; inene kadar tarayıcı tanıması sürer.
+- Doğrulanmadı: gerçek modelle canlı oyun, gerçek mikrofon ve hoparlör, paketin gerçekten inmesi.
+
 ## 2026-12-26 · DM eski sözleri unutmaz, sıra dışı hamleyi geçiştirmez
 
 - **Hatırlanan ad artık silinmiyor (`dm_audit.unknown_names`, `old_words.names_said`):** oyuncunun yirmi satırdan önce koyduğu adı DM doğru hatırlayınca denetim onu "uydurma ad" sayıyor, cevabı atıp genel bir cümle yazıyordu.

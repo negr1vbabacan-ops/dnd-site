@@ -64,6 +64,14 @@ class LocalFallbackTests(unittest.TestCase):
         with patch("local_fallback.MAX_FIRST_WAIT_SECONDS", 0.0):
             self.assertEqual(self.say("Etrafa bakıyorum.", "s1").status_code, 200)
 
+    def test_a_bug_in_the_dm_code_does_not_stop_the_table(self):
+        self.error = AttributeError("'_Sink' object has no attribute 'extend'")
+        first = self.say("Etrafıma bakıyorum.", "c1")
+        self.assertEqual(first.status_code, 503)
+        self.assertNotIn("_Sink", first.text)
+        self.assertEqual(self.say("Etrafıma bakıyorum.", "c1").status_code, 200)
+        self.assertEqual([m["author"] for m in self.messages()], ["onur", "dm"])
+
     def test_an_attack_still_goes_through_the_server_rules(self):
         self.say("Selma'ya saldırıyorum.", "a1").raise_for_status()
         scene = self.client.get("/api/state").json()["scenes"][0]

@@ -64,6 +64,7 @@
     let state = null;
     let lobby = null;
     let current = "kimlik";
+    const visited = new Set();
     let peopleMode = "srd";
     let scoresTouched = false;
     let autoScoring = false;
@@ -198,6 +199,23 @@
       return button;
     }
 
+    /* Kartlar yalnız içerik değişince yeniden kurulur. Sayı kutusundan çıkan "change" kartları
+       tıklamanın ortasında değiştirirse tarayıcı o tıklamayı yutar. */
+    function fillGrid(grid, items, role) {
+      const signature = JSON.stringify(items.map(({value, info}) => [value, info]));
+      if (grid.dataset.signature !== signature) {
+        grid.dataset.signature = signature;
+        grid.replaceChildren(...items.map(({info}, index) => card(info, false, () => grid.picks[index](), {role})));
+      }
+      grid.picks = items.map(item => item.pick);
+      items.forEach(({on, disabled}, index) => {
+        const button = grid.children[index];
+        button.classList.toggle("selected", on);
+        button.setAttribute("aria-checked", String(on));
+        button.disabled = Boolean(disabled);
+      });
+    }
+
     function fire(select) {
       select.dispatchEvent(new Event("change", {bubbles: true}));
     }
@@ -214,13 +232,18 @@
       select.tabIndex = -1;
       const kind = select.dataset.cards;
       grid.classList.toggle("choice-grid-tight", ["method", "bonus_mode", "size", "ability", "equipment", "rarity"].includes(kind));
-      grid.replaceChildren(...[...select.options].filter(option => option.value).map(option =>
-        card(describe(kind, option.value, option.text, select), select.value === option.value, () => {
-          select.value = option.value;
+      fillGrid(grid, [...select.options].filter(option => option.value).map(({value, text}) => ({
+        value,
+        info: describe(kind, value, text, select),
+        on: select.value === value,
+        disabled: kind === "skill" && select.value !== value && skillTaken(select).has(value),
+        pick() {
+          select.value = value;
           fire(select);
           clearError(select.closest(".field"));
           sync();
-        }, {disabled: kind === "skill" && select.value !== option.value && skillTaken(select).has(option.value)})));
+        },
+      })));
     }
 
     /* Skills already held by the background, class picks, Skilled or the species pick:
@@ -242,7 +265,7 @@
         box.append(grid);
       }
       const count = selects.length;
-      if (!count) { grid.replaceChildren(); return; }
+      if (!count) { fillGrid(grid, []); return; }
       const chosen = selects.map(select => select.value).filter(Boolean);
       const taken = new Set([...sheetForm.querySelectorAll("select[data-cards=skill]")]
         .filter(select => !selects.includes(select) && select.value).map(select => select.value));
@@ -250,10 +273,10 @@
       const counter = box.querySelector(".pool-count") || el("p", "pool-count");
       counter.textContent = chosen.length + " / " + count + " seçildi";
       if (!counter.parentNode) box.prepend(counter);
-      grid.replaceChildren(...[...selects[0].options].filter(option => option.value).map(option => {
+      fillGrid(grid, [...selects[0].options].filter(option => option.value).map(option => {
         const on = chosen.includes(option.value);
         const blocked = !on && (taken.has(option.value) || fixed.has(option.value));
-        return card(describe("skill", option.value, option.text), on, () => {
+        const pick = () => {
           const values = selects.map(select => select.value).filter(Boolean);
           const index = values.indexOf(option.value);
           if (index >= 0) values.splice(index, 1);
@@ -263,8 +286,9 @@
           fire(selects[0]);
           clearError(box.closest(".field"));
           sync();
-        }, {disabled: blocked, role: "checkbox"});
-      }));
+        };
+        return {value: option.value, info: describe("skill", option.value, option.text), on, disabled: blocked, pick};
+      }), "checkbox");
     }
 
     let observer = null;
@@ -743,6 +767,8 @@
     function go(step) {
       const steps = visibleSteps();
       if (!steps.includes(step)) step = steps[0];
+      visited.add(current);
+      if (step === "ozet") steps.forEach(one => visited.add(one));  // son adımda bütün eksikler işaretlenir
       current = step;
       for (const pane of root.querySelectorAll(".creator-step")) pane.hidden = pane.dataset.step !== step;
       byId("creator-alert").hidden = true;
@@ -767,16 +793,13 @@
         const item = el("li", step === current ? "current" : "");
         const button = el("button", "", (index + 1) + " · " + (pane?.dataset.title || step));
         button.type = "button";
+        if (step !== current && visited.has(step) && problems(step).length) {
+          button.classList.add("missing");
+          button.title = "Bu adımda eksik var";
+        }
         if (step === current) button.setAttribute("aria-current", "step");
-        button.addEventListener("click", () => {
-          // Forward jumps check every step on the way, so nothing is skipped empty.
-          const target = steps.indexOf(step);
-          for (let i = steps.indexOf(current); i < target; i += 1) {
-            const list = problems(steps[i]);
-            if (list.length) { go(steps[i]); showProblems(list); return; }
-          }
-          go(step);
-        });
+        // Adımlar serbestçe gezilir; eksikler kaydederken sorulur (save).
+        button.addEventListener("click", () => { saveDraft(); go(step); });
         item.append(button);
         return item;
       }));
@@ -790,7 +813,6 @@
     }
 
     byId("creator-next").addEventListener("click", () => {
-      if (!showProblems(problems(current))) return;
       saveDraft();
       const steps = visibleSteps();
       go(steps[Math.min(steps.length - 1, steps.indexOf(current) + 1)]);
@@ -1033,7 +1055,10 @@
       saveDraft();
     }
     win.addEventListener?.("creator-open", event => open(event.detail?.step));
-    win.addEventListener?.("creator-options", () => { if (!root.hidden) sync(); });
+    win.addEventListener?.("creator-options", () => {
+      fill();
+      if (!root.hidden) sync();
+    });
     win.addEventListener?.("creator-result", event => {
       const {saved, reason} = event.detail || {};
       if (saved) {
@@ -1051,6 +1076,19 @@
     });
     byId("party-open-creator")?.addEventListener("click", () => open());
 
+    /* Koltuğun kayıtlı hikâyesi ve taslağı bir kez dolar. Kâğıdın seçenekleri (class, puan) ilk çizimden
+       sonra gelir; onlar gelmeden dolarsa taslağın kâğıt yarısı kaybolur. */
+    function fill() {
+      if (!lobby?.mine || !draftKey || filledFor === draftKey) return;
+      const waiting = state.scenes?.some(scene => scene.id === "alley" && scene.rules?.creator);
+      if (waiting && !opts()) return;
+      filledFor = draftKey;
+      fillFromServer(lobby.mine.character);
+      restoreDraft();
+      const custom = sheetForm.elements.species_custom.value.trim();
+      if (custom) peopleMode = (DATA.PEOPLES || []).some(people => people.name === custom) ? "nadir" : "custom";
+    }
+
     function render(next) {
       state = next;
       lobby = next?.lobby || null;
@@ -1065,13 +1103,7 @@
         draftKey = "vaelthar:creator:" + seat;
         filledFor = null;
       }
-      if (filledFor !== seat && lobby?.mine) {
-        filledFor = seat;
-        fillFromServer(lobby.mine.character);
-        restoreDraft();
-        const custom = sheetForm.elements.species_custom.value.trim();
-        if (custom) peopleMode = (DATA.PEOPLES || []).some(people => people.name === custom) ? "nadir" : "custom";
-      }
+      fill();
       if (!root.hidden) {
         drawBond();
         if (current === "kagit") drawSavedSheet();

@@ -2248,6 +2248,12 @@ def create_app(
                         asked = monotonic()
                         try:
                             decision = (local_adventure_dm if command.local else decide)(turn)
+                        except ModelUnavailable:
+                            raise
+                        except Exception as error:
+                            # Koddaki beklenmedik hata masayı durdurmaz: sağlayıcı susmuş gibi sürer, izi kayda düşer.
+                            LOG.exception("dm_turn_crashed: scene=%s message=%s", scene_id, entry["id"])
+                            raise ModelUnavailable("DM turn crashed") from error
                         finally:
                             PROVIDER_USED_LISTENER.reset(used)
                             PROVIDER_RETRY_LISTENER.reset(listening)

@@ -74,6 +74,10 @@ class _Sink:
         if record is not None and isinstance(item, dict):
             record.metric(item)
 
+    def extend(self, items) -> None:
+        for item in items:
+            self.append(item)
+
     def __len__(self) -> int:  # dm_eval_smoke gibi araçlar ``len(metrics)`` okur.
         record = _CURRENT.get()
         return len(record.metrics) if record is not None else 0
