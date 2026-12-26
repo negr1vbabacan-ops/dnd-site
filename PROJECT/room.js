@@ -1078,6 +1078,10 @@ async function refresh(quiet = false) {
     if (quiet && result === before) return true;
     state = result;
     connected = true;
+    // Atılmış ama cevabı yolda kaybolmuş zarın anahtarı sonraki zara kalmaz.
+    for (const scene of state.scenes || []) {
+      if (scene.rules && !scene.rules.check) try { sessionStorage.removeItem(rulesKey(scene, "check", {})); } catch { /* Private mode. */ }
+    }
   } catch (error) {
     if (current !== revision) return false;
     connected = false;
@@ -1214,10 +1218,15 @@ byId("adventure-check").addEventListener("click", () => {
   if (!byId("adventure-check").disabled && !busy) rollDie("adventure");
 });
 
+/* Cevabı kaybolan hamlenin anahtarı yalnız aynı sırada yeniden kullanılır; yoksa sonraki zar eskisinin
+   sonucunu gösterirdi. */
+function rulesKey(scene, path, body) {
+  return "rules-" + JSON.stringify([state.player, scene.id, path, body, scene.rules?.round, scene.rules?.turn]);
+}
 async function rulesSend(path, body = {}) {
   const scene = currentScene();
   if (!scene || busy) return;
-  const signature = "rules-" + JSON.stringify([state.player, scene.id, path, body]);
+  const signature = rulesKey(scene, path, body);
   const key = sessionStorage.getItem(signature) || crypto.randomUUID();
   return captured(async () => {
     sessionStorage.setItem(signature, key);
@@ -1355,6 +1364,33 @@ byId("cancel-attack").addEventListener("click", () => talk(scene =>
 
 byId("load-dialogue").addEventListener("click", () => talk(scene => request(scenePath(scene) + "/dialogue")));
 let failedTableMessage = null;
+/* DM'e gönderilen son söz, cevabı gelene kadar sekmede durur: sayfa yenilenirse ya da bağlantı koparsa
+   aynı anahtarla yeniden gönderilir. Sunucu aynı sözü iki kez işlemez. */
+const RESUME_MS = 120000;
+let awaitingDm = null;  // "turn": söz gönderildi, "resume": yenilemeden önceki söz yeniden soruluyor
+let resumeChecked = false;
+const turnKey = scene => pendingKey(scene).replace("pending", "turn");
+function keepTurn(scene, turn) {
+  try {
+    if (turn) sessionStorage.setItem(turnKey(scene), JSON.stringify({ ...turn, at: Date.now() }));
+    else sessionStorage.removeItem(turnKey(scene));
+  } catch { /* Private mode. */ }
+}
+function resumeTurn() {
+  if (resumeChecked || busy || !connected || !openGame || !state?.ai_dm) return;
+  const scene = currentScene();
+  if (!scene) return;
+  resumeChecked = true;
+  let kept = null;
+  try { kept = JSON.parse(sessionStorage.getItem(turnKey(scene))); } catch { /* Private mode. */ }
+  if (!kept) return;
+  if (!(Date.now() - kept.at < RESUME_MS)) return keepTurn(scene, null);
+  const editor = byId("utterance-text");
+  if (!editor.value) editor.value = kept.text;  // gönderilemezse metin elde kalsın
+  failedTableMessage = { signature: turnSignature(scene, kept.text, kept.speech), key: kept.key };
+  sendTableTurn(kept.text, kept.speech, editor, "", false, "resume");
+}
+const turnSignature = (scene, text, speech) => JSON.stringify([state.player, scene.id, text, speech]);
 /* Masa dışı seçiliyken yazı kutusu bunu söyler: hamle sanılan söz sessizce OOC'ye gitmesin. */
 function showChannel() {
   const outside = byId("channel").value === "table";
@@ -1401,23 +1437,26 @@ function scheduleProviderRetry(seconds, signature, sceneKey, run) {
   }, Math.min(seconds, 30) * 1000);
 }
 
-async function sendTableTurn(text, speech = {}, input = byId("table-input"), prefix = "", autoRetry = false) {
+async function sendTableTurn(text, speech = {}, input = byId("table-input"), prefix = "", autoRetry = false, waiting = "turn") {
   const scene = currentScene();
   if (!scene || !text || busy || !connected) return;
   clearTimeout(providerRetryTimer);
   providerRetryTimer = null;
-  const signature = JSON.stringify([state.player, scene.id, prefix + text, speech]);
+  const signature = turnSignature(scene, prefix + text, speech);
   const key = failedTableMessage?.signature === signature ? failedTableMessage.key : crypto.randomUUID();
   const feedback = byId("turn-status");
   roomVoice.interrupt();
   busy = true;
   ++revision;
+  awaitingDm = waiting;
+  if (!prefix) keepTurn(scene, { key, text, speech });
   feedback.textContent = "DM yanıtı bekleniyor…";
   document.body?.classList?.add("dm-thinking");
   render();
   try {
     const result = await request(scenePath(scene) + "/table", { text: prefix + text, request_key: key, ...speech });
     failedTableMessage = null;
+    keepTurn(scene, null);
     if (input.value.trim() === text) input.value = "";
     if (input.id === "utterance-text") roomMic.clearDraft();
     if (result.dm_note) {
@@ -1443,6 +1482,7 @@ async function sendTableTurn(text, speech = {}, input = byId("table-input"), pre
     status.textContent = "";
   } catch (error) {
     failedTableMessage = { signature, key };
+    if (error.status && error.status < 500) keepTurn(scene, null);
     feedback.textContent = error.status ? error.message : "DM'den zamanında cevap gelmedi. Bağlantını kontrol et ve aynı metni yeniden gönder.";
     // The status line sits under the dock; say it on the stage too, where the eye is.
     stageNote(feedback.textContent);
@@ -1454,6 +1494,7 @@ async function sendTableTurn(text, speech = {}, input = byId("table-input"), pre
     }
   } finally {
     busy = false;
+    awaitingDm = null;
     document.body?.classList?.remove("dm-thinking");
     try { await refresh(); } catch { render(); }
     if (!failedTableMessage) flushSpoken();  // başarısız hamle önce yeniden denenir
@@ -1522,11 +1563,33 @@ function syncNarrationDemand() {
   }
 }
 
+/* Aynı sekme (yenilense de) kopan bağlantısının yerini hemen alır; başka sekme alamaz. */
+let tabId = "";
+try {
+  tabId = sessionStorage.getItem("vaelthar:tab") || crypto.randomUUID();
+  sessionStorage.setItem("vaelthar:tab", tabId);
+} catch { /* Private mode. */ }
+
+/* Koltuk başka yerde açıkken bekler; orası kapanınca sayfa yenilenmeden masaya döner. */
+function watchSeat(seat) {
+  setTimeout(async () => {
+    if (seatConflict !== seat) return;
+    let free = false;
+    try { free = (await request("/api/seat-live")).occupied === false; } catch { /* Bağlantı yok; sonra yine bakılır. */ }
+    if (seatConflict !== seat) return;
+    if (!free) return watchSeat(seat);
+    seatConflict = null;
+    byId("seat-conflict").hidden = true;
+    await refresh();
+    connectWs();
+  }, 5000);
+}
+
 function connectWs() {
   if (typeof WebSocket !== "function" || ws || wsTimer || !state || seatConflict === seatOf(state)) return;
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   try {
-    const socket = new WebSocket(proto + "//" + location.host + "/api/ws");
+    const socket = new WebSocket(proto + "//" + location.host + "/api/ws" + (tabId ? "?tab=" + tabId : ""));
     const openingSeat = seatOf(state);
     let opened = false;
     ws = socket;
@@ -1551,13 +1614,14 @@ function connectWs() {
           byId("turn-status").textContent = "Anlatım sağlayıcısı yoğun, DM turu yeniden deneniyor ("
             + msg.attempt + "/" + msg.attempts + ")…";
         } else if (msg.type === "dm_queue" && scene && msg.scene_id === scene.id
-                   && msg.player === state?.player && busy) {
+                   && msg.player === state?.player && awaitingDm === "turn") {
           byId("turn-status").textContent = "DM önce arkadaşının sözünü cevaplıyor. Sözün sırada…";
         } else if (msg.type === "campaign_deleted") {
           // Bu çerçeve silme isteğinin yanıtından önce gelebilir; sayfa değişmeden kod burada da düşer.
           window.vaelForgetTable(state?.local_room?.id);
           location.href = "/";
-        } else if ((msg.type === "refresh" || msg.type === "lobby" || msg.type === "seats") && !busy) {
+        } else if ((msg.type === "refresh" || msg.type === "lobby" || msg.type === "seats") && (!busy || awaitingDm)) {
+          // DM'i beklerken arkadaşının sözü ve cevabı ekrana gelmeye devam eder.
           refresh();
         }
       } catch { /* Ignore malformed push frames. */ }
@@ -1579,7 +1643,8 @@ function connectWs() {
       if (conflict) {
         seatConflict = seatOf(state);
         const alert = byId("seat-conflict");
-        alert.textContent = "Bu koltuk başka sekmede veya cihazda açık (4409). Önce orayı kapat, ardından bu sayfayı yenile.";
+        alert.textContent = "Bu koltuk başka sekmede veya cihazda açık (4409). Orayı kapatınca burası kendiliğinden devam eder.";
+        watchSeat(seatConflict);
         alert.hidden = false;
         roomMic.setRoom(null, false);
         roomVoice.setRoom(null, false);
@@ -1617,11 +1682,12 @@ async function loadVoiceStatus() {
   } catch { /* Bilgi satırı; masayı etkilemez. */ }
 }
 
-refresh().then(() => { loadVoiceStatus(); connectWs(); });
+refresh().then(() => { loadVoiceStatus(); connectWs(); resumeTurn(); });
 async function pollRoom() {
-  if (state && !busy && !seatConflict) {
+  if (state && (!busy || awaitingDm) && !seatConflict) {
     if (!wsReady && !wsTimer) connectWs();
     await refresh(true);
+    resumeTurn();
   }
   const delay = wsReady ? 3000 : (roomVoice.playing ? 180 : roomVoice.enabled ? 350 : 800);
   setTimeout(pollRoom, delay);

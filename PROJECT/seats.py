@@ -31,6 +31,9 @@ MIN_SEATS = 2
 #: other seats stay free and can still be taken while the table plays (drop-in).
 MIN_PLAYERS_TO_START = 1
 
+#: Seconds of silence after which the table goes on without waiting for a seat's player.
+GONE_AFTER = 60
+
 #: Two seats are what every existing room was built with; a room that has no
 #: seat rows of its own (created before seats were explicit) still gets this.
 LEGACY_SEATS = ("onur", "guest")
