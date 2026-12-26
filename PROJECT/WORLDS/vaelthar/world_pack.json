@@ -695,6 +695,19 @@
   {
    "aliases": [],
    "canon": "soft",
+   "id": "loc_kalloros",
+   "kind": "place",
+   "name": "Kalloros",
+   "region": "Asterion",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Asterion'un rasathane şehri; beyaz kulelerinde gökyüzü her gece deftere yazılır."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
    "id": "loc_karanlik_gecit",
    "kind": "place",
    "name": "Karanlık Geçit",
@@ -1145,6 +1158,19 @@
   {
    "aliases": [],
    "canon": "soft",
+   "id": "npc_worker_danae",
+   "kind": "npc",
+   "name": "Danae Arkas",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
+   ],
+   "summary": "Kalloros kayıt kulesi insanı."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
    "id": "npc_worker_dorn",
    "kind": "npc",
    "name": "Dorn",
@@ -1154,6 +1180,19 @@
     "player_intent.py"
    ],
    "summary": "Karanlık Geçit'e yolu düşen kişi."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_dunku",
+   "kind": "npc",
+   "name": "Dünkü",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
+   ],
+   "summary": "Kalloros kayıt kulesi insanı."
   },
   {
    "aliases": [],
@@ -1232,6 +1271,19 @@
     "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
    ],
    "summary": "Pınar başı insanı."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_ione",
+   "kind": "npc",
+   "name": "Ione Thall",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
+   ],
+   "summary": "Kalloros kayıt kulesi insanı."
   },
   {
    "aliases": [],
@@ -1575,12 +1627,12 @@
  "retired_terms": 6,
  "secret_terms": 15,
  "sources": {
-  "CANON.md": "2560b4dbbb43",
+  "CANON.md": "f347aa576eea",
   "NPC_PROFILES.json": "383037d3a560",
   "PUBLIC_LORE.md": "9b40c9ac078b",
   "v4_world_lore.py": "3583e6fb3309"
  },
  "world": "vaelthar",
- "world_version": "1328KS-fc2df351df52",
+ "world_version": "1328KS-213654a153fb",
  "year": 1328
 }

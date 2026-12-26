@@ -1538,5 +1538,478 @@
     }
    }
   }
+ },
+ "kalloros": {
+  "title": "Kimsenin Hatırlamadığı Gün",
+  "place": "Kalloros kayıt kulesi",
+  "region": "Asterion",
+  "summary": "Rasathane şehri Kalloros'un en yüksek kulesi: rüzgâra açık bir teras, pirinç bir teleskop ve taş masada, sandıklar dolusu mumla mühürlü cam. Şehir göğü her gece deftere yazar; camlarda duran ise gök değildir.",
+  "to": "kalloros|rasathane|kayit kulesi",
+  "travel": 11520,
+  "arrival": "Yol sekiz gün sürüyor. Threnn'in kapısında silahlara ip bağlanıyor, öbür kapısında çözülüyor; sonra nehir, sonra beyaz kuleler. Kalloros göğü her gece deftere yazar ve bu gece gök apaçık. Yine de bütün kuleler karanlık, biri dışında. Merdiveni rüzgâra açık bir terasa çıkıyor: pirinç bir teleskop, taş bir masa, sandıklar dolusu mühürlü cam. Gözlemci Danae Arkas göğe değil merdivene bakıyor. “Erken geldiniz,” diyor Danae. “Hayır. Ben geç kaldım.” Korkuluğun yanında tek eldivenli bir genç var; Danae ona Dünkü diyor. Yüzü eski bir dostunu görmüş gibi aydınlanıyor. “Sizi bekliyordum,” diyor Dünkü. “Sizinkini hiç görmedim de.”",
+  "problem": "Kalloros'ta insanların en mutlu günleri camların içinde duruyor; şafakta biri bu günlerden yenilerini almaya gelecek.",
+  "idle": "Rüzgâr camların üstünden geçiyor, her biri ayrı bir ses veriyor. Tek eldivenli genç seslerden birine gülüyor, sonra neye güldüğünü arıyor.",
+  "word": {
+   "by": "worker_danae",
+   "text": "“Dün yeni bir cam geldi,” diyor Danae Arkas. “İçinde biri, kendisine verilen bir sözü dinliyor. Mutlu.” Camı yüzüstü çeviriyor. “Söz tutulmamış. Günü bu yüzden satmış.”"
+  },
+  "clues": [
+   {
+    "key": "cam",
+    "stems": "cam(?:lar)?\\w*|sandi[gk]\\w*|etiket\\w*|muhur(?:ler)?\\w*|muhru\\w*|masa(?:ya|yi|nin|da|daki)?",
+    "skill": null,
+    "hint": "taş masadaki mühürlü camlar",
+    "text": "Her camda bir gün var; aya tutulunca sesi geliyor. {iz} Etiketlerde birer ad, altında ödenmiş bir ilaç, silinmiş bir borç, açılmış bir kapı. Karşılığında herkes aynı şeyi bırakmış: en çok güldüğü günü. Bırakan, bıraktığını da unutmuş."
+   },
+   {
+    "key": "gozlem",
+    "stems": "defter\\w*|gozlem\\w*|teleskop\\w*|atlas\\w*|harita\\w*|kenar\\w*|yazi\\w*",
+    "skill": "investigation",
+    "hint": "gözlem defterinin kenarına yazılmış adlar",
+    "text": "Gözlem defterinde her gecenin yanında göğün hâli yazmalı. Burada adlar yazıyor; her ad, kendi en mutlu gününün yıldönümünde. Kâğıtlardaki günlerin hepsi bu kenardan seçilmiş. En altta başka bir elin temiz yazısı var: “O gün kimse kapısını kilitlemez.”"
+   },
+   {
+    "key": "dunku",
+    "stems": "dunku\\w*|genc(?!e\\b)\\w*|eldiven\\w*",
+    "skill": "persuasion",
+    "hint": "tek eldivenli gencin çıplak eli",
+    "text": "Dünkü çıplak elini açıyor; avucu çizgisiz, dümdüz. “Her gece birini aya tutarım,” diyor Dünkü. “Şafağa kadar onun günü benim olur, sonra cama döner. Kendi günlerim bitince adımı da verdim. Burada bana Dünkü derler.” Günleri soran kişiyi anlatmaya çalışıyor, eli havada kalıyor. “Yüzünü bilirdim,” diyor Dünkü. “O günü de istedi.”"
+   }
+  ],
+  "turn": "Danae sandığın dibinden tozlu bir cam çıkarıyor. Mumu hiç yakılmamış, içi boş. Etiketinde {adlar} yazıyor. “Yerinizi yıllar önce ayırttılar,” diyor Danae. “En mutlu gününüz daha gelmemiş. Onu bekliyorlar.” Sesini alçaltıyor. “Ay batmadan bitirin şunu. Mühür bir kez çözülür. Camlar aya kaldırılırsa günler sahiplerine döner. Dünkü'ye bırakılırsa onda kalır, kimse bir daha satın alamaz.” Dünkü camlara bakıyor, sonra çıplak eline. “Dönerlerse bende hiçbir şey kalmaz,” diyor Dünkü, saati söyler gibi.",
+  "choices": [
+   {
+    "id": "geri",
+    "stems": "(?:gunler\\w*|gunu(?:nu|n)|camlar\\w*|hepsini|herkesinkini|bunlari|sunlari|onlari)(?: \\w+){0,4} (?:geri (?:ver|yoll[au]|gonder|gotur)(?!m|il)|(?:sahip|insan)ler\\w* (?:geri )?(?:ver|yoll[au]|gonder|dagit|ulastir)(?!m|il)|serbest birak(?!m|il)|sal(?!m|in|la|dir)|kir(?!m|il|li)|parcal(?!am|an)|(?:aya|ay isigina|isiga) (?:tut|kaldir|cevir|cikar)(?!m|ul|il))\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b|(?:geri (?:ver|yoll[au]|gonder|gotur)(?!m|il)|(?:sahip|insan)ler\\w* (?:geri )?(?:ver|yoll[au]|gonder|dagit|ulastir)(?!m|il)|serbest birak(?!m|il)|sal(?!m|in|la|dir)|kir(?!m|il|li)|parcal(?!am|an)|(?:aya|ay isigina|isiga) (?:tut|kaldir|cevir|cikar)(?!m|ul|il))\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b(?: \\w+){0,2} (?:gunler\\w*|gunu(?:nu|n)|camlar\\w*|hepsini|herkesinkini|bunlari|sunlari|onlari)|(?<!.)geri (?:veriyoruz|veriyorum|verelim|verecegiz)$",
+    "text": "Camlar aya kaldırılıyor. Birinden bir çan sesi çıkıyor, birinden bir kahkaha, sonra hepsi birden; teras bir an düğün evi gibi. Çok uzaklarda insanlar uykularında gülüyor. Bazıları uyanıp ağlıyor, çünkü kiminle güldüklerini de hatırladılar. Dünkü çevresine bakıyor. “Güzel yer,” diyor. “Burada mı oturuyorum?” Danae onun çıplak elini tutuyor, bırakmıyor. Şafakta kimse gelmiyor. Eşikte yalnız sizin boş camınız duruyor; oysa masada bırakılmıştı. Etiketin arkasına bir satır eklenmiş: ‘Acelemiz yok.’"
+   },
+   {
+    "id": "birak",
+    "stems": "(?:dunku(?: ye)?|dunkuye|gence|ona|sana)(?: \\w+){0,3} (?:gunler\\w*|gunu(?:nu|n)|camlar\\w*|hepsini|herkesinkini|bunlari|sunlari|onlari)(?: \\w+){0,2} (?:ver|birak|teslim ed)(?!m|il)\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b|(?:gunler\\w*|gunu(?:nu|n)|camlar\\w*|hepsini|herkesinkini|bunlari|sunlari|onlari)(?: \\w+){0,3} (?:dunku(?: ye)?|dunkuye|gence|ona|sana)(?: \\w+){0,2} (?:ver|birak|teslim ed)(?!m|il)\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b|(?:dunku(?: ye)?|dunkuye|gence|ona|sana) (?:ver|birak|teslim ed)(?!m|il)\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b (?:gunler\\w*|gunu(?:nu|n)|camlar\\w*|hepsini|herkesinkini|bunlari|sunlari|onlari)|(?:dunku ye|dunkuye|gencin kucagina) birak(?!m|il)\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b|(?:dunku de|dunkude|onda|sende|gencte) kalsin(?:lar)?\\b",
+    "text": "Camlar Dünkü'nün kucağına diziliyor. Mühürler çözüldükçe yüzünden yüzler geçiyor: bir gelin, bir denizci, su uzatan biri. Ay batınca titremesi duruyor. “Ben bunların hiçbiri değilim,” diyor Dünkü, ilk kez kendi sesiyle. “Ama hepsine iyi bakarım.” Yüzlerce insan, neyin eksik olduğunu hiç bilmeden uyanacak. Şafakta kapıya bir kese bırakılıyor. Dünkü onu açmadan kuleden aşağı atıyor; uzun uzun düşüyor. Sizin camınız masada, hâlâ boş. Etiketin arkasına bir satır eklenmiş: ‘Bir gün siz de gülersiniz.’"
+   }
+  ],
+  "scene": {
+   "id": "kule-teras",
+   "art": "kalloros",
+   "air": "dust",
+   "sky": "açık gece; beyaz ay alçalıyor, altın ayın kırıkları tepede",
+   "focus": 52,
+   "stems": "teras\\w*|kule(?:ye|nin tepesi\\w*)|yukari\\w*",
+   "arrive": "Merdivenin sonunda yine o rüzgâr. Camlar, biri gelmiş gibi hafifçe çınlıyor.",
+   "again": "Yeniden rüzgâr, yeniden o ince çınlama. Ay bir karış daha alçalmış.",
+   "sight": [
+    "Teras bulutların üstünde kalıyor. Sağda koca bir pirinç teleskop, önünde iç içe halkalardan bir gök küresi, en yakında taş bir masa ve camlarla dolu sandıklar. Korkuluğun önünde iki kişi yan yana: biri defterini göğsüne bastıran bir kadın, öbürü bir eli eldivenli bir genç. Solda, kulenin içine inen dar bir merdiven ve bir fener var."
+   ],
+   "hears": [
+    {
+     "text": "rüzgârda çınlayan camlar",
+     "x": 76,
+     "y": 78
+    },
+    {
+     "text": "usulca gülen biri",
+     "x": 47,
+     "y": 40
+    },
+    {
+     "text": "merdivende bekleyen bir nefes",
+     "x": 38,
+     "y": 90
+    }
+   ],
+   "people": [
+    {
+     "id": "worker_danae",
+     "x": 41,
+     "y": 50,
+     "label": "Defterini göğsüne bastıran bir kadın"
+    },
+    {
+     "id": "worker_dunku",
+     "x": 46,
+     "y": 51,
+     "label": "Tek eldivenli, gülümseyen bir genç"
+    },
+    {
+     "id": "worker_ione",
+     "x": 43,
+     "y": 88,
+     "label": "Elinde koca bir pergel tutan bir kadın"
+    }
+   ],
+   "fires": [
+    [
+     43.6,
+     78,
+     3
+    ],
+    [
+     13.8,
+     88,
+     3
+    ],
+    [
+     29.5,
+     84,
+     3
+    ]
+   ],
+   "things": [
+    {
+     "stems": "ay(?:a|i|in)?|gok\\w*|yildiz\\w*",
+     "text": "Beyaz ay dağların ucuna yaklaşıyor. Altın ayın kırıkları tepede asılı; buradan bakınca aralarındaki boşluk da görülüyor."
+    },
+    {
+     "stems": "fener\\w*|lamba\\w*",
+     "text": "Fenerin camı iki kat. İkisinin arasına bir kelebek girmiş, ışığın çevresinde sakin sakin dolaşıyor."
+    },
+    {
+     "stems": "sehir\\w*|sehr\\w*|kuleler\\w*|bulut\\w*",
+     "text": "Aşağıda öteki kuleler bulutların arasından çıkıyor. Hiçbirinde ışık yok; pencerelerden birinde bir perde kapanıyor."
+    }
+   ],
+   "details": [
+    {
+     "id": "teleskop",
+     "label": "aşağı bakan teleskop",
+     "x": 80,
+     "y": 32,
+     "stems": "teleskop\\w*|durbun\\w*|mercek\\w*|merceg\\w*",
+     "tell": "vadi\\w*|yolcu\\w*",
+     "know": "Teleskobun kolu tek bir açıda aşınmış; o açı göğü değil vadideki yolu gösteriyor. Aylardır buradan yıldızlara değil, yolculara bakılmış.",
+     "hint": "Teleskobun kolu bir yerinden parlak, ötekilerden kararmış."
+    },
+    {
+     "id": "kure",
+     "label": "kırılmamış altın ay",
+     "x": 63,
+     "y": 48,
+     "stems": "kure\\w*|halka(?:lar)?\\w*",
+     "tell": "kirilma\\w*|altin top\\w*",
+     "know": "Gök küresinde Veyra bütün duruyor: küçük bir altın top, hiç kırılmamış. Küre, Kırılma'dan önce yapılmış ya da yapan kişi kırıldığını kabul etmemiş.",
+     "hint": "Gök küresinin halkalarından biri ötekilerden çok parlatılmış."
+    },
+    {
+     "id": "bosluk",
+     "label": "sandıktaki boş yer",
+     "x": 88,
+     "y": 84,
+     "stems": "sandi[gk]\\w*|bosluk\\w*",
+     "tell": "temiz bez\\w*|bir camlik\\w*",
+     "know": "Sandıklardan birinin ortasında bir camlık yer açılmış, altına temiz bez serilmiş. Orası kırılanın yeri değil; gelecek olanın.",
+     "hint": "Sandıklardan birinde camlar birbirine yaslanmış duruyor, sanki yer açmışlar."
+    },
+    {
+     "id": "basamak",
+     "label": "iki türlü aşınmış basamak",
+     "x": 37,
+     "y": 96,
+     "stems": "merdiven\\w*|basama[kg]\\w*",
+     "tell": "inenler\\w*|cikanlar\\w*",
+     "know": "Basamakların bir yanı derin aşınmış, öbür yanı neredeyse yeni. Çıkanlar ağır ağır, taşa basa basa çıkmış; inenler sanki yükünü bırakmış da inmiş.",
+     "hint": "Basamakların iki yanı aynı aşınmamış."
+    },
+    {
+     "id": "korkuluk",
+     "label": "taşa kazınmış adlar",
+     "x": 52,
+     "y": 46,
+     "stems": "korkulu[kg]\\w*|duvar\\w*|tas(?:a|lar\\w*|i)?",
+     "tell": "kazin\\w*|soru isaret\\w*",
+     "know": "Korkuluğun iç yüzüne aynı el başka başka adlar kazımış, sanki üstüne olanı arıyormuş. Sonuncusunun yanında bir soru işareti var.",
+     "hint": "Korkuluğun iç yüzü bir yerde pürüzlü."
+    }
+   ],
+   "off": {
+    "go": [
+     "Kule arkada kalıyor. Beyaz sokaklarda kimse yok; kapıların önüne konmuş boş mürekkep şişeleri rüzgârda dönüyor.",
+     "Aşağı sokakta bütün pencereler kapalı. Bir evin eşiğinde biri göğe bakıyor, görülünce içeri giriyor.",
+     "Dar bir köprü iki kuleyi birbirine bağlıyor. Altında bulutlar yavaşça yer değiştiriyor."
+    ],
+    "stay": [
+     "Camlardan biri kendi kendine çınlıyor, yanındaki ona karşılık veriyor.",
+     "Rüzgâr atlasın köşesini kaldırıyor; altındaki taş, atlasın ucundan geri itiyor.",
+     "Ay ışığı masanın üstünde bir parmak ilerliyor."
+    ]
+   },
+   "after": {
+    "geri": {
+     "people": [
+      {
+       "id": "worker_danae",
+       "x": 41,
+       "y": 50
+      },
+      {
+       "id": "worker_dunku",
+       "x": 46,
+       "y": 51
+      },
+      {
+       "id": "worker_ione",
+       "x": 43,
+       "y": 88
+      }
+     ],
+     "again": "Camlar sessiz. Rüzgâr geçiyor, hiçbiri çınlamıyor.",
+     "sight": [
+      "Boş camlar ay ışığında sıradan cam gibi duruyor. Danae gözlem defterinin kenarındaki adları tek tek çiziyor ve yanlarına ilk kez göğün hâlini yazıyor. Dünkü korkuluktaki adlara parmağını sürüyor; hepsini ilk kez görmüş gibi seviniyor. Aşağıda, karanlık kulelerden birinde bir pencere aydınlanıyor."
+     ],
+     "hears": [
+      {
+       "text": "uzakta bir kapının arkasında gülen biri",
+       "x": 20,
+       "y": 60
+      }
+     ]
+    },
+    "birak": {
+     "people": [
+      {
+       "id": "worker_danae",
+       "x": 41,
+       "y": 50
+      },
+      {
+       "id": "worker_dunku",
+       "x": 46,
+       "y": 51
+      },
+      {
+       "id": "worker_ione",
+       "x": 43,
+       "y": 88
+      }
+     ],
+     "again": "Sandıklar boş. Dünkü mırıldanıyor, her seferinde başka bir şarkı.",
+     "sight": [
+      "Boş sandıklar üst üste konmuş. Dünkü korkuluğa oturmuş, adları kazıdığı taşa bakıyor; soru işaretinin yanına bir şey yazmaya hazırlanıyor. Danae defteri açık tutuyor ama kalemi ona uzatmış. Kapının eşiğinde bir kesenin tozda bıraktığı yuvarlak iz duruyor."
+     ],
+     "hears": [
+      {
+       "text": "kendi kendine mırıldanan biri",
+       "x": 47,
+       "y": 40
+      }
+     ]
+    }
+   }
+  },
+  "people": [
+   {
+    "id": "worker_danae",
+    "name": "Danae Arkas",
+    "aliases": [
+     "Danae",
+     "Arkas",
+     "gözlemci"
+    ],
+    "object": "Danae Arkas'ı",
+    "location": "terasın korkuluğu",
+    "state": "gözlem defterini göğsüne bastırmış, merdivene bakıyor",
+    "fight": "Danae Arkas defteri kalkan gibi kaldırıp Dünkü'nün önüne geçiyor. Savaş başladı.",
+    "card": {
+     "tier": "tanidik",
+     "gender": "female",
+     "voice_preset": "human",
+     "voice_provider": "gemini",
+     "delivery": {
+      "rate": -2,
+      "pitch": -2,
+      "direction": "warm"
+     },
+     "look": "ellilerinde, saçı rüzgârdan dağılmış, parmak uçları gece soğuğundan çatlak bir gözlemci",
+     "goal": "Şafaktan önce bu işi bitirmek ve Dünkü'yü sağ salim yanında tutmak; ikisinin birlikte olmayabileceğini biliyor.",
+     "past": "Kuleye yirmi yaşında yıldız saymaya geldi. Bir gece kapıya adını bilmeyen bir çocuk bırakıldı; onu Danae büyüttü.",
+     "tension": "Göğü yanlış yazan gözlemciyi kovar; kendi defterinin kenarını yıllardır bir başkasına bıraktı.",
+     "voice": "Alçak ve sıcak; önce yanlış cümleyi kurar, sonra düzeltir.",
+     "rhythm": "Kısa söyler, kendini düzeltir, sonra asıl söyleyeceğini söyler.",
+     "habit": "Konuşurken Dünkü'nün eldivenini, yakasını, saçını düzeltir.",
+     "worry": "Dünkü bir sabah ona ‘anne’ dedi; o günün kimin günü olduğunu sormaya cesaret edemedi.",
+     "cover": "Ben yalnız göğü yazarım.",
+     "tell": "defterin kenarını başparmağıyla kapatır",
+     "knows": [
+      "kule, camlar, mühürler ve günlerin nasıl geri döneceği",
+      "şafakta bir kese bırakılıp yeni günler istendiği",
+      "isteyenin kim olduğunu bilmez; kese bırakılırken kapıyı hiç açmadı"
+     ],
+     "misbelief": "Kapıyı açıp bakmadığı sürece suçun yarısının kapının dışında kaldığına inanır.",
+     "warm": "Defteri açar ve kenarındaki adları kendi eliyle gösterir.",
+     "cold": "Göğe döner ve bulut yokken bulutlardan söz eder."
+    }
+   },
+   {
+    "id": "worker_dunku",
+    "name": "Dünkü",
+    "aliases": [
+     "genç"
+    ],
+    "object": "Dünkü'yü",
+    "location": "terasın korkuluğu",
+    "state": "çıplak eliyle bir camı okşuyor, gülümsüyor",
+    "fight": "Dünkü bir camı göğsüne bastırıp yere çömeliyor. Savaş başladı.",
+    "card": {
+     "tier": "onemli",
+     "gender": "male",
+     "voice_preset": "human",
+     "voice_provider": "gemini",
+     "delivery": {
+      "rate": 2,
+      "pitch": 5,
+      "direction": "bright"
+     },
+     "look": "yirmilerinde, ince, bir eli eldivenli bir genç; gülümsemesi herkese birini hatırlatır",
+     "goal": "Bir geceden uzun süren tek bir gün; kimin olduğu önemli değil, bitmesin yeter.",
+     "past": "Kendi günlerini birer birer verdi, sonunda adını da. Kaça sattığını hatırlamıyor.",
+     "tension": "Kimseye kötülük etmek istemez; söylediği günlerde ne olduğunu ilk kez masadan duyuyor.",
+     "voice": "Hafif ve meraklı; her şeyi ilk kez duyuyormuş gibi sevinir.",
+     "rhythm": "Cümleye neşeyle girer, ortasında neyi anlattığını yitirir, özür dilemeden susar.",
+     "habit": "Başkasının gününden bir ayrıntıyı kendi anısı gibi anlatır, sonra durup ‘bu benim değildi’ der.",
+     "worry": "Şafak; her sabah birini kaybediyor ve kim olduğunu bilmiyor.",
+     "cover": "Ben yalnız günleri söylerim.",
+     "tell": "çıplak elini eldivenli elinin altına saklar",
+     "knows": [
+      "camlardaki günler, kokuları ve sesleri",
+      "günleri birine söylediği, o kişinin yüzünü bir gün karşılığı unuttuğu",
+      "söylediği günlerin kâğıtlara yazıldığını bilmiyordu"
+     ],
+     "misbelief": "Unutulan bir şeyin kimsenin canını yakmadığına inanır.",
+     "warm": "Oyuncunun kendi mutlu gününü sorar ve cevabı camsız, yalnız dinler.",
+     "cold": "Gülümser ve onları ilk kez görüyormuş gibi yeniden selamlar."
+    }
+   },
+   {
+    "id": "worker_ione",
+    "name": "Ione Thall",
+    "aliases": [
+     "Ione",
+     "Thall"
+    ],
+    "object": "Ione Thall'ı",
+    "location": "merdivenin başı",
+    "state": "iki ucu bilenmiş pirinç pergele yaslanmış, camlardan gözünü ayırmıyor",
+    "fight": "Ione Thall pergelin kollarını açıp iki ucunu da öne çeviriyor. Savaş başladı.",
+    "card": {
+     "tier": "tanidik",
+     "gender": "female",
+     "voice_preset": "human",
+     "voice_provider": "gemini",
+     "delivery": {
+      "rate": -2,
+      "pitch": -4,
+      "direction": "firm"
+     },
+     "look": "kırklarında, omuzları güçlü, saçı kısacık kesilmiş, gözlerinin altı mor bir kadın",
+     "goal": "Kendi unuttuğu günün camda kalması; ne olduğunu bilmeden, geri dönmesinden korkuyor.",
+     "past": "Gününü bırakmak için dokuz gün yürüdü, bıraktı, eve dönmek için bir neden bulamadı. Terasın bekçisi oldu.",
+     "tension": "Cesurdur, hiçbir şeyden kaçmaz; kaçtığı tek şeyin adını bilmez.",
+     "voice": "Düz ve sert; acı bir şey söylerken sesi değişmez, yalnız yavaşlar.",
+     "rhythm": "Kısa cümleler; ardından uzun bir sessizlik.",
+     "habit": "Sofraya hep iki tabak koyar, ikincisini kaldırır.",
+     "worry": "Bazen küçük ayak sesleri duyuyor ve yanına çömelecekmiş gibi dizlerini büküyor.",
+     "cover": "Bana verilen iş bu. Kapıyı tutarım.",
+     "tell": "boş eliyle, olmayan küçük bir eli tutar gibi yapar",
+     "knows": [
+      "terasın kapısı, merdiveni ve gece kimlerin gelip gittiği",
+      "günü geri istemediği; içinde ne olduğunu bilmediği",
+      "gününü alan kişinin eldivenli olduğu, yüzünü hatırlamadığı"
+     ],
+     "misbelief": "Unutunca acının da bittiğine inanır.",
+     "warm": "İkinci tabağı kaldırmadan masada bırakır ve oturmanızı söyler.",
+     "cold": "Merdiveni gösterir, kendisi bir basamak yukarıda durur."
+    }
+   }
+  ],
+  "from": {
+   "*": {
+    "kir": "Kazının yanında küçük bir teleskop çizili. Nerian işareti tanıyor: Kalloros, kayıt kulesi. Sekiz günlük yol.",
+    "kefil": "Eldivenin içinden ince cam tozu dökülüyor. Nerian bu tozu yalnız bir yerden gelen evrakta görmüş: Kalloros, kayıt kulesi. Sekiz günlük yol."
+   },
+   "karanlik-gecit": {
+    "iz": "Korvath'tan gelen camda bir çan çalıyor ve çancı kendi çanına gülüyor."
+   },
+   "buz-iskelesi": {
+    "iz": "Hrafnvik'ten gelen camda dolu bir ambarın önünde dans ediliyor."
+   },
+   "kok-kapisi": {
+    "iz": "Lethariel'den gelen camda bir çocuk pınardan avucuyla su içiyor, sonra herkesi ıslatıyor."
+   },
+   "kirik-mercek": {
+    "iz": "Astravel'den gelen camda biri döktüğü ilk merceği göğe tutuyor; sevinçten elleri titriyor."
+   },
+   "yanan-rihtim": {
+    "iz": "Marhaal'den gelen camda bir gemi rıhtıma yanaşıyor, güverteden biri bir ad haykırıyor."
+   },
+   "kul-firtinasi": {
+    "iz": "Hollowspire'dan gelen camda fırtına dinmiş, bir kervan son suyunu gülerek paylaşıyor."
+   }
+  },
+  "foe": {
+   "id": "worker_ione",
+   "against": [
+    "geri"
+   ],
+   "rules": {
+    "armor_class": 14,
+    "hit": 6,
+    "weapon": [
+     10,
+     4
+    ],
+    "initiative": 2
+   },
+   "enters": "Merdivenin son basamağında biri oturuyormuş; ay yer değiştirince görülüyor. Kadın kalkıyor. Elinde adam boyu pirinç bir pergel var, iki ucu da bilenmiş. “Mühürlere elinizi sürmeyin,” diyor bekçi Ione Thall. Danae başını eğiyor; camlardan birinde Ione'nin adı yazıyor. “İçinde ne olduğunu bilmiyorum,” diyor Ione. “Yalnız, onu bırakmak için dokuz gün yürüdüğümü biliyorum. İnsan güzel bir şeyden dokuz gün kaçmaz.”",
+   "bars": "Ione pergeli camların önüne, iki taşın arasına saplıyor. “Her akşam sofraya iki tabak koyuyorum,” diyor Ione. “İkincisini kaldırırken elim titriyor. Nedeni o camda. Orada kalsın.” Pergeli taştan çekiyor; pirinç uzun uzun çınlıyor. “Bir daha uzanan önce benden geçer.”",
+   "yields": "Ione kendi camını iki avucuna alıyor. Aya kaldırmıyor, kulağına tutuyor. İçeride küçük ayaklar koşuyor, sonra biri ona sesleniyor; adıyla değil. Ione'nin dudakları sözcüğü sessizce tekrarlıyor. “İkinci tabak,” diyor Ione. Pergel elinden kayıyor. “Kaçtığım o gün değilmiş. Ertesi günmüş.” Camı ötekilerin yanına kendi eliyle bırakıyor ve merdivene yöneliyor. “Dönsün,” diyor Ione. “Evde olayım.”",
+   "refuses": "Ione başını iki yana sallıyor. “Siz neye ağladığınızı biliyorsunuz,” diyor Ione. “Ben bilmiyorum. Yine de ağlıyorum.”",
+   "wins": "Ione pergelini indiriyor ve herkesin nefes aldığını tek tek yokluyor. “Özür dilemeyeceğim,” diyor Ione. “Neyi koruduğumu bile bilmiyorum.” Raftan yalnız kendi camını alıyor, pelerinine sarıp merdivene yöneliyor. Basamaklarda bir kez duruyor; camın içinde biri gülmüş. Sonra daha hızlı iniyor. Geride kalan camlara dokunmamış.",
+   "wants": "unuttuğu gün camda kalsın; camlar aya kaldırılırsa dövüşür, Dünkü'ye bırakılırsa karışmaz; kendi camını dinlemeye razı edilirse vazgeçebilir",
+   "lines": {
+    "stake": "unuttuğu günün geri dönmesini engellemek; öldürmek istemiyor, neyden korktuğunu bilmiyor",
+    "weapon": "pirinç pergeli",
+    "hurt": [
+     "Bu acının sebebini biliyorum. Ne rahat.",
+     "Daha kötüsü var. O camın içinde."
+    ],
+    "missed": [
+     "Camlara dikkat edin, onlar insan.",
+     "Merdiven orada. Kimse ayıplamaz."
+    ],
+    "bloodied": "Yapmayın… Hatırlarsam duramam. Anlıyor musunuz? Bir daha duramam!",
+    "strikes": [
+     "Geri gelmeyecek!",
+     "Bunu size de öneririm. Unutmak hafiftir."
+    ]
+   },
+   "lead": "Ione gününü evinde verdi, kulede değil. Alan kişi yolu sormamıştı; eldivenliydi, para bırakmadı ve ikinci tabağı masadan kendi eliyle, dikkatle kaldırdı."
+  },
+  "returns": {
+   "*": {
+    "id": "worker_lucan",
+    "location": "merdivenin başı, yanınızda",
+    "x": 33,
+    "y": 80,
+    "label": "Kolunda tebeşir izi olan iri bir adam",
+    "state": "kandilini söndürmüş, camlardaki adları okuyor",
+    "goal": "Tilla'nın en çok güldüğü günü geri almak; çocuk sordu, hatırlamadığını söyleyemedi.",
+    "after": {
+     "yielded": "Merdivende ağır adımlar, hemen ardında hızlı küçük adımlar. “Burada gürültü serbest,” diyor Lucan Vell arkasına doğru; bir çocuk kahkahası kuleden aşağı yuvarlanıyor. Lucan'ın yüzü bir an gevşiyor. “Tilla en çok güldüğü günü sordu,” diyor Lucan alçak sesle. “Hatırlıyorum dedim. Ona ilk kez yalan söyledim.”",
+     "spared": "Merdivenin başında iri bir adam duvara tutunuyor; bir kolu askıda. “Yerde yatarken Tilla'nın sesini duydum,” diyor Lucan Vell. “Bağırıyordu. Altı yıldır ilk kez.” Askıdaki eline bakıyor. “Vurmayı bıraktığınız için duydum. Şimdi onun bir gününü arıyorum. Bende yok, buradaymış.”"
+    },
+    "stands": "Lucan kandilini Ione'nin ayağının dibine bırakıyor. “Ben de birini sakladım,” diyor Lucan. “Canı yanmasın diye. Altı yıl kimse güldüğünü duymadı.” Ione'nin elindeki pergel bir karış iniyor. “Korumak bu değilmiş,” diyor Lucan.",
+    "lean": {
+     "yielded": 5,
+     "spared": 2
+    },
+    "bad": {
+     "label": "Üniforması yepyeni, uykusuz, iri bir adam",
+     "state": "merdivenin ağzını kapatmış, eli kılıcında",
+     "goal": "Tilla'nın yeni kaydını korumak; karşılığında camların yerinde kalmasını sağlamaya söz verdi.",
+     "after": "Merdivenin ağzını iri bir gövde kapatıyor. Lucan Vell'in üniforması yepyeni, gözleri eskisi gibi uykusuz. “Tilla'ya yeni bir kayıt verdiler,” diyor Lucan. “Karşılığında burada duracağım.” Kolundaki tebeşir izini avucuyla kapatıyor. “İyi insanlarsınız belki. Ama siz gidince kapıyı yine bana çaldılar.”",
+     "stands": "Lucan kılıcını çekip Ione'nin yanına geçiyor. “Onları dinleme,” diyor Lucan. “Bazı şeyler yerinde durunca kimse incinmiyor.” Bunu, kendisi de inanmak ister gibi söylüyor."
+    }
+   }
+  }
  }
 }

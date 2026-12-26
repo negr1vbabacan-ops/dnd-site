@@ -31,6 +31,7 @@ BOOK_SPOTS = {
     "saltholm": "saltholm",
     "hallwyn": "hallwyn-manastiri",
     "aurelion": "aurelion",
+    "kalloros": "kalloros",
 }
 
 

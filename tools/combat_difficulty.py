@@ -126,7 +126,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--n", type=int, default=300)
     parser.add_argument("--players", type=int, nargs="*", default=(1, 2, 3, 4))
-    parser.add_argument("--levels", type=int, nargs="*", default=(1, 2, 3))
+    parser.add_argument("--levels", type=int, nargs="*", default=(1, 2, 3, 4))
     parser.add_argument("--rival", choices=sorted(rivals()), help="sonraki bölümlerin silahlı rakibi")
     parser.add_argument("--powers", action="store_true", help="vurucu grup, class güçleri harcanarak")
     args = parser.parse_args(argv)
