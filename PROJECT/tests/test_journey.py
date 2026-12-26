@@ -573,7 +573,7 @@ def test_the_backup_model_still_fits_when_the_road_is_long_and_the_characters_ar
     long_words = "yorgun bir demirci " * 10
     keys = ("look", "personality", "ideal", "flaw", "origin", "joy", "unfinished", "together", "hands_off")
     for seat, name in (("onur", "Asel"), ("guest", "Bora")):
-        table.store.rules.create_character(table.scene, seat, form(name=name))
+        table.store.rules.create_character(table.scene, seat, form(name=name, homeland="mirzahar"))
         table.store.characters.save_backstory(
             table.scene,
             seat,

@@ -32,6 +32,7 @@
   let wsActive = false;
   const prefetched = new Map();
   let prefetchController = null;
+  let settle = null;         // tell() bekleyenine haber: true = sonuna kadar söylendi
   const SILENT_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
 
   function clearPrefetched() {
@@ -129,7 +130,7 @@
   // engeller; sürekli dinlemede konuşma duyulana kadar DM çalabilir.
   const holdsFloor = () => Boolean(roomMic.holdsFloor ?? roomMic.listening);
 
-  function stop(message = "") {
+  function stop(message = "", finished = false) {
     generation += 1;
     clearTimeout(partTimer);
     floorRequest?.abort();
@@ -148,6 +149,8 @@
       }
       audio = null;
     }
+    const told = settle;
+    settle = null;
     if (narrating) narrationStatus.textContent = message;
     narrationStop.hidden = true;
     narrating = null;
@@ -156,6 +159,7 @@
     syncToggle();
     status.textContent = message;
     render();
+    told?.(finished);
   }
 
   // Tek düğme: çalarken duraklatır, duraklatılmışken kaldığı yerden sürdürür (parça konumu korunur).
@@ -258,7 +262,7 @@
       if (partIndex + 1 < parts) {
         playPart(message, partIndex + 1, run);
       } else {
-        stop();
+        stop("", true);
       }
     };
     const unavailable = error => {
@@ -452,6 +456,14 @@
       if (spoken.id <= interruptedThrough) return;
       playNarration({ id: spoken.id, url: path + "/narration/" + spoken.id + ".wav", parts: narrationParts });
     },
+    // Sıradan akışın dışında tek bir metni okur (açılış konuşması); söz bitince ya da kesilince haber verir.
+    tell(message) {
+      if (!narrationEnabled.checked) return Promise.resolve(false);
+      playNarration(message);
+      if (narrating !== message.id) return Promise.resolve(false);
+      return new Promise(resolve => { settle = resolve; });
+    },
+    replay() { if (narrationEnabled.checked) playNarration(latestNarration); },
     interrupt() { if (audio) stop("Ses kesildi."); },
     // Söz kesme ön tepkisi: konuşma ilk algılandığında ses kısılır, onaylanmazsa geri açılır.
     duck(on) { if (audio) { try { audio.volume = on ? 0.15 : 1; } catch { /* Salt okunur. */ } } },

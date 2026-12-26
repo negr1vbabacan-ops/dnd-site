@@ -396,6 +396,7 @@ def build_turn(
             "proficiency",
             "speed",
             "lineage",
+            "homeland",
             "species_note",
             "species_reaction",
             "species_lore",

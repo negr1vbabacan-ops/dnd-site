@@ -1,5 +1,14 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · DM'in sesli açılış konuşması ve milliyet
+
+- **Açılış konuşması (`intro.py`, `room-intro.js/css`):** masa açılınca DM, ilk sahneden önce karakterleri sesli tanıtır: nereden geldikleri, üstü kapalı amaçları, bu akşamki iş. Paragraflar sesle aydınlanır, anlatılanın yüzü öne çıkar. Bitince ilk sahne kendiliğinden başlar; "Geç" ile atlanır, tarayıcı başına bir kez gösterilir.
+- **Kim yazar:** "Hazırım" denince DM modeli karakter paragraflarını yazmaya başlar. Geç kalırsa (4 sn), susarsa ya da denetime takılırsa kuralla yazılan konuşma söylenir. Yazılmış hikâye yoksa modele sorulmaz, geçmiş uydurulmaz.
+- **Sır:** modele yalnız `story_excerpt.public_part` süzgecinden geçen metin gider; dönen paragraf secret, köşeli parantez, özel ad ve birebir alıntı için denetlenir. Konuşma DM'in tur istemine girmez.
+- **Milliyet (`homelands.py`):** karakter ekranında altı toprak ya da "Yersiz yurtsuz". DM'e ve konuşmaya gider, kuralları değiştirmez. Eski kâğıtlar milliyetsiz çalışır.
+- **Ses (`voice_output.split_voice_chunks`):** uzun metnin kalanı artık tek büyük isteğe yığılmaz.
+- Şema değişmedi. Masa başına en çok birkaç kısa model çağrısı (hazır karakterler değişirse yeniden). Doğrulanmadı: gerçek DM modeli, gerçek ses, gerçek oyuncu.
+
 ## 2026-12-27 · Karakter ekranında kaybolan tıklama ve serbest adımlar
 
 - **+2 STR / +1 CON seçilemiyordu (`room-creator.js` `fillGrid`):** puan kutusuna sayı yazıldıktan sonraki ilk tıklama kayboluyordu, çünkü kartlar basma ile bırakma arasında yeniden kuruluyordu. Kartlar artık yalnız içerikleri değişince kurulur. +2, +1'in yeteneğine taşınınca ikisi yer değiştirir.

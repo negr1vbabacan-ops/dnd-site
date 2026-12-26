@@ -221,6 +221,7 @@
     },
     "retreat": "yüksek yola",
     "summary": "Korvath'a yarım günlük yolda, dere kıyısındaki bir değirmenin altından geçen eski bakım geçidi.",
+    "errand": "Kente varmadan önce, yükselen suyun içinden birinin sesi duyulacak. Kapağı tutan el de haklı olacak, aşağıdaki ses de.",
     "destination": "Korvath'a"
   },
   "buz-iskelesi": {
@@ -581,6 +582,7 @@
     },
     "retreat": "kayalık yola",
     "summary": "Skarvheim kıyısında Hrafnvik'in balıkçı limanı; fiyort erken çözülüyor. Uzun salon, sahilin biraz yukarısında.",
+    "errand": "Buz limana iniyor ve herkes iki şeyden birini seçmekten söz edecek: tekneler ya da dışarıda kalan biri. Başka bir yol varsa, onu bulacak kimse henüz iskelede değil.",
     "destination": "Hrafnvik'e"
   },
   "kok-kapisi": {
@@ -941,6 +943,7 @@
     },
     "retreat": "yamaca",
     "summary": "Lethariel'e giden eski orman yolunda, dev bir ağacın köklerinden oyulmuş kapı. Yakında bir pınar ve pınar başı evleri var; ağaç kent ileride.",
+    "errand": "Bir kapı kendi kendine kapanıyor; arkasında biri, önünde evlerin içtiği su var. İkisini de isteyen, köklerden hızlı düşünmeli.",
     "destination": "Lethariel yoluna"
   },
   "kirik-mercek": {
@@ -1302,6 +1305,7 @@
     },
     "retreat": "alt terasa",
     "summary": "Astravel'in yukarısındaki gözlemevinin kubbe odası; alt terasta arşiv, aşağıda kent var.",
+    "errand": "Bir ışık yanlış yere bakıyor; yolunda bir arşiv, arkasında kilitli bir kapı ve bir ses var. Hız da gerekecek, dikkat de.",
     "destination": "Astravel'e"
   },
   "yanan-rihtim": {
@@ -1663,6 +1667,7 @@
     },
     "retreat": "yukarı sete",
     "summary": "Mirzahar'ın ticaret kenti Marhaal'ın rıhtımı; hemen arkasında baharat ambarları ve mahalle var.",
+    "errand": "Limanda bir gemi yanıyor. Ateşi kesmenin yolunu herkes bilecek; ambarda kalanı çıkarmanın yolunu ise kimse söylemeyecek.",
     "destination": "Marhaal'a"
   },
   "kul-firtinasi": {
@@ -2025,6 +2030,7 @@
     },
     "retreat": "alt yola",
     "summary": "Drael'in kül ovasında, kapısı olmayan kara kule Hollowspire'ın eteğindeki eski taş kervan sığınağı.",
+    "errand": "Ufuktan kül geliyor ve kapanmak üzere olan bir kapının dışında hâlâ biri var. İçeridekileri de dışarıdakini de korumanın bir yolu bulunmalı.",
     "destination": "Hollowspire'ın eteğine"
   },
   "varnesk": {
@@ -2392,6 +2398,7 @@
     },
     "retreat": "avluya",
     "summary": "Veradan'da, Frelle Vadisi'nin yolunu tutan eski bir sınır kalesi. Bu kış altmış sığınmacıya kapısını açtı.",
+    "errand": "Bir şövalye iyilik etti, bedeli başkasının kapısını çaldı. Şafaktan önce birinin çıkıp söz alması gerekecek.",
     "destination": "Varnesk'e"
   }
 }
