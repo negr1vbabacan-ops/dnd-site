@@ -284,7 +284,7 @@ test("DM dur deyince DM susar, söz masaya hamle olarak gitmez", async () => {
   const spare = harness();
   spare.stop();
   const { hushes } = spare.window.roomMicMath;
-  for (const said of ["DM dur.", "D.M., sus!", "Dur DM", "Di em dur lütfen", "Tamam DM yeter"]) assert.equal(hushes(said), true, said);
+  for (const said of ["DM dur.", "D.M., sus!", "Dur DM", "Di em dur lütfen", "Tamam DM yeter", "DM kes", "DM sussana"]) assert.equal(hushes(said), true, said);
   for (const said of ["Dur!", "DM durumu anlat", "DM, durduğum yerden ne görüyorum?", "Nesvar dur", "DM"]) assert.equal(hushes(said), false, said);
   const room = await openMic({ text: "DM, dur." });
   try {

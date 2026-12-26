@@ -3302,6 +3302,7 @@ def create_app(
         if ws_loop is None:
             ws_loop = get_running_loop()
         player = player_for(request)
+        dm_queue.heard(player)  # mikrofona söylenen "DM dur" masaya söz olarak gelmez, beklenmez
         try:
             messages = await run_in_threadpool(store.table_messages, scoped_scene(scene_id), player)
         except PermissionError:

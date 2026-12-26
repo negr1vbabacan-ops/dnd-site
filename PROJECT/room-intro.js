@@ -41,7 +41,8 @@
       byId("intro-listen").hidden = true;
       byId("intro-go").textContent = "Geç";
       clearInterval(timer);
-      const telling = win.roomVoice.tell({id: mine.intro.id, url: mine.path + "/narration/" + mine.intro.id + ".wav", parts: mine.intro.parts});
+      const telling = win.roomVoice.tell({id: mine.intro.id, url: mine.path + "/narration/" + mine.intro.id + ".wav", parts: mine.intro.parts,
+        text: mine.intro.paragraphs.join(" ")});
       if (win.roomVoice.playing) { follow(); timer = setInterval(follow, 200); }
       const finished = await telling;
       if (open !== mine) return;

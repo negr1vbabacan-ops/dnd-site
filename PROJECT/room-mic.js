@@ -26,10 +26,10 @@
     return best;
   }
 
-  /* "DM dur": masaya giden bir hamle değil, sesi susturan söz. */
+  /* "DM dur": masaya giden bir hamle değil, sesi susturan söz. Yazılı eşi: joint_turn.py `_STOP`. */
   const plain = text => String(text || "").toLocaleLowerCase("tr").replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
-  const DM_NAME = "(?:d ?m|di ?em|dem|diem)";
-  const DM_HUSH = "(?:dur|sus|yeter|bekle|sessiz ol)";
+  const DM_NAME = "(?:d ?m|dem|di ?em|deem)";
+  const DM_HUSH = "(?:dur|sus|yeter|kes|bekle|sessiz ol|dursana|sussana)";
   const HUSH = new RegExp("^(?:(?:hey|tamam) )?(?:" + DM_NAME + " (?:bir |lütfen |artık )?" + DM_HUSH + "|" + DM_HUSH + " " + DM_NAME
     + ")(?: (?:lütfen|artık|tamam|bir dakika|bir saniye|dur|sus))*$");
   const hushes = text => HUSH.test(plain(text));

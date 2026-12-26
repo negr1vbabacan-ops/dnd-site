@@ -1585,7 +1585,8 @@ window.addEventListener("room-mic-final", event => {
 window.addEventListener("room-mic-floor", () => {
   const scene = currentScene();
   if (!scene || !connected) return;
-  const through = scene.messages?.at(-1)?.id ?? 0;
+  // Açılış konuşması mesaj listesinde değildir; o sürerken söylenen "DM dur" onu da keser.
+  const through = Math.max(scene.messages?.at(-1)?.id ?? 0, scene.intro?.id ?? 0);
   const scope = pendingKey(scene);
   request(scenePath(scene) + "/voice-floor?through=" + through, {}).catch(() => {
     if (currentScene() && pendingKey(currentScene()) === scope) {

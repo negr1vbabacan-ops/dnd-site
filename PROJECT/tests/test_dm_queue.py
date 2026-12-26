@@ -290,7 +290,15 @@ def test_only_words_that_need_no_ruling_ride_along(text, own):
 
 @pytest.mark.parametrize(
     ("text", "stops"),
-    [("DM dur", True), ("DM, sus artık!", True), ("Dur DM.", True), ("Dur!", False), ("DM, dur, kapı nerede?", False)],
+    [
+        ("DM dur", True),
+        ("DM, sus artık!", True),
+        ("Dur DM.", True),
+        ("D.M., bekle", True),
+        ("DM kes", True),
+        ("Dur!", False),
+        ("DM, dur, kapı nerede?", False),
+    ],
 )
 def test_only_a_plain_stop_silences_the_dm(tmp_path, text, stops):
     table = Table(tmp_path, seats=("onur", "guest"), dm="Yağmur sürüyor.")

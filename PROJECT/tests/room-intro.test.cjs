@@ -60,6 +60,7 @@ test("the speech is heard, the story starts when the player says so, and it does
   assert.equal(intro.render(state, scene, path, () => { started += 1; }), true);
   assert.equal(calls.told[0].url, path + "/narration/7.wav");
   assert.equal(calls.told[0].parts, 3);
+  assert.ok(calls.told[0].text, "hoparlörden dönen açılış sesi söz sayılmasın diye metin de gider");
   assert.equal(byId("intro").hidden, false);
   assert.equal(byId("table").inert, true);
   assert.equal(byId("intro-faces").children[0].classList.contains("is-now"), true);

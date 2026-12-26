@@ -9,8 +9,8 @@ from turkish_speech import MINE
 from turn_notes import strolls
 from v4_turn import match_order
 
-#: Yalnız DM'i susturan söz; "DM, dur bir dakika, kapı nerede?" gibi devamı olan söz sayılmaz.
-_CALL, _HUSH = r"(?:dm|dem|di em|diem|deem)", r"(?:dur|sus|yeter|kes|dursana|sussana)"
+#: Yalnız DM'i susturan söz (mikrofondaki eşi: room-mic.js `HUSH`); "DM, dur bir dakika, kapı nerede?" gibi devamı olan söz sayılmaz.
+_CALL, _HUSH = r"(?:d ?m|dem|di ?em|deem)", r"(?:dur|sus|yeter|kes|bekle|sessiz ol|dursana|sussana)"
 _STOP = re.compile(
     rf"(?:(?:hey|tamam|ya|bi|bir) )*(?:{_CALL} {_HUSH}|{_HUSH} {_CALL})(?: (?:artik|lutfen|bi|bir|dakika|saniye|{_HUSH}))*"
 )
