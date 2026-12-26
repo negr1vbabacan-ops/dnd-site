@@ -1,10 +1,12 @@
 """Üçüncü paket: ayrı yazılan işlerin birbirine değdiği yerler (simüle, sahte DM)."""
 
+import json
 from threading import Thread
 from time import monotonic
 
 import intro
 from test_story_after import BASE, Table
+from v4_campaign import Campaign
 
 THROWN = "Sonrasında, pelerinimi ıslatıp alevin üzerine atıyorum ve diyorum ki,"
 
@@ -70,3 +72,23 @@ def test_the_old_table_forgets_the_insight_roll_nobody_asked_for(tmp_path):
     assert not table.view()["rules"]["check"]
     table.say("Insight zarı atmak istiyorum.")
     assert table.store.rules.pending_check(table.scene, "onur")["label"].startswith("Insight")
+
+
+def test_the_old_table_gives_orlim_his_voice_back(tmp_path):
+    """27 Aralık'taki oyunda "Orlim'den uzaklaşırken" cümlesi Orlim'i kapatmıştı; güncellenen oyunda yine konuşur."""
+    reply = 'Orlim yelkeni omzuna atıyor. "Söyle, dinliyorum."'
+    table = Table(tmp_path, "yanan-rihtim", dm=reply)
+    table.say("Etrafıma bakıyorum.")
+    campaign = Campaign(table.store, table.scene, ("onur",))
+    wrong = "Orlim'den uzaklaşırken botun halkasına uzanıyorsun."
+    with table.store._transaction(write=True) as db:
+        db.execute(
+            "INSERT INTO table_messages(scope, author, request_key, text) VALUES (?, 'dm', 'internal-turn:eski', ?)",
+            (json.dumps(table.scene), wrong),
+        )
+        data = campaign.load(db)
+        data["closed"].setdefault("yanan-rihtim", {})["alley"] = ["companion_orlim"]
+        campaign.save(db, data)
+    assert campaign.can_speak(table.scene, "companion_orlim")
+    table.say("Orlim, bana yardım eder misin?")
+    assert table.heard()[-1] == reply

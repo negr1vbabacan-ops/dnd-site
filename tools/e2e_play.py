@@ -690,13 +690,14 @@ def sc_intro(ctx):
         s.check(h.is_hidden("#intro"), "konuşma yenilemede yeniden açıldı")
     table.close()
     table = Table(browser, server.base, run)
+    people = {table.h: people[h], table.g: people[g]}  # iki paragraf: söz bitmeden konuşma bitmesin
     h, g = table.h, table.g
     with run.step(
         "intro", "Açılışta konuşunca DM kısılır; \"DM dur\" ikinizde de susturur", "Zar/Ses akışı", page=h
     ) as s:
         ctx["stt"].clips.clear()
         ctx["stt"].push("DM dur.")
-        table.open(start_story=False)
+        table.open(start_story=False, prepare=prepare)
         for page in (h, g):
             wait_audio_playing(page)
         h.evaluate("""() => { document.getElementById('mic-mode').value = 'live'; window.__low = null;

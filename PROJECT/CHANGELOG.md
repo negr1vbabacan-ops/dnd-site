@@ -1,5 +1,14 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · Üçüncü paket: beş iş tek sürümde
+
+- PR 144 (mumlu giriş), 146 (sesli açılış, milliyet), 147 (birlikte konuşma), 148 (mikrofon ve DM sesi) ve 149 (DM'in anlaması) birleştirildi. Birbirine değdikleri yerler `tests/test_third_package.py` ile sınanır.
+- **Açılış konuşması:** konuşunca kısılır; "DM dur" iki oyuncuda da susturur ve metin ekranda kalır. Hoparlörden dönen açılış sesi oyuncunun sözü sayılmaz.
+- **"DM dur"** yazıyla ve sesle aynı sözleri tanır (`room-mic.js` `HUSH`, `joint_turn.py` `_STOP`).
+- **DM'e sorulan söz** arkadaşının cevabına eklenmez, kendi turunu alır (`joint_turn`, `addressing`). DM'e birlikte giden sözler de toparlanmış hâliyledir.
+- **Eski masa:** "pelerinimi atıyorum ve diyorum ki" sözünden yanlış açılmış, bekleyen Insight zarı görünmez (`rules_room._misheard`); yanlış kapanan Orlim yeniden konuşur.
+- Yedek DM sınırı, hepsinin aynı anda bulunduğu istemde de aşılmadı (`test_journey.py`). Şema değişmedi. Doğrulanmadı: gerçek model, gerçek mikrofon ve hoparlör, iki ayrı bilgisayar.
+
 ## 2026-12-27 · DM'in sesli açılış konuşması ve milliyet
 
 - **Açılış konuşması (`intro.py`, `room-intro.js/css`):** masa açılınca DM, ilk sahneden önce karakterleri sesli tanıtır: nereden geldikleri, üstü kapalı amaçları, bu akşamki iş. Paragraflar sesle aydınlanır, anlatılanın yüzü öne çıkar. Bitince ilk sahne kendiliğinden başlar; "Geç" ile atlanır, tarayıcı başına bir kez gösterilir.

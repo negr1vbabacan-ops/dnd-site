@@ -655,6 +655,12 @@ def test_the_backup_model_still_fits_when_the_road_is_long_and_the_characters_ar
                 {"old_line": ("onur", OLD_WORDS[0]), "own_record": mine, "context_target": worker[0]},
                 {"resolved_check": {"label": "Stealth (Dexterity)", "success": False}},
                 {"together": tuple((seat, name, "Bence burada beklemeyelim. " * 6) for seat, name in FRIENDS)},
+                {  # hepsi aynı anda: masa birlikte konuşurken geçmişle ilgili söz
+                    "together": tuple((seat, name, "Bence burada beklemeyelim. " * 6) for seat, name in FRIENDS),
+                    "old_line": ("onur", OLD_WORDS[0]),
+                    "own_record": mine,
+                    "context_target": worker[0],
+                },
             ):
                 with suppress(InvalidDMResponse):  # sahte cevabın kendisi önemli değil, giden metin ölçülür
                     dm(replace(build_turn(table.store, table.scene, "onur", line), **check))
