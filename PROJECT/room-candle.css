@@ -1,12 +1,15 @@
-/* Lobideki mum (room-candle.js): resmin üstünde, panellerin arkasında. */
+/* Lobideki üç kollu şamdan (room-candle.js): resmin üstünde, panellerin arkasında. */
 .candle, .candle-glow { display: none; }
 @media (min-width: 60rem) {
-  body.in-lobby .candle { position: fixed; z-index: 2; display: block; right: max(-18px, calc((100vw - 78rem) / 4 - 75px)); bottom: -14px; width: 150px; height: 420px; pointer-events: none; }
-  body.in-lobby .candle-glow { position: fixed; z-index: 2; display: block; right: calc(max(-18px, (100vw - 78rem) / 4 - 75px) - 445px); bottom: -180px; width: 1040px; height: 1040px; pointer-events: none;
+  /* Panelin yanındaki boşluğa sığar: dar ekranda küçülür, geniş ekranda ortasında durur. */
+  body.in-lobby { --gutter: calc((100vw - 78rem) / 2); --candle-wide: clamp(200px, calc(var(--gutter) + 8px), 330px); --candle-right: max(-80px, calc((var(--gutter) - var(--candle-wide)) / 2)); }
+  body.in-lobby .candle { position: fixed; z-index: 2; display: block; right: var(--candle-right); bottom: -6px; width: var(--candle-wide); height: auto; aspect-ratio: 290 / 510; pointer-events: none; }
+  body.in-lobby .candle-glow { position: fixed; z-index: 2; display: block; right: calc(var(--candle-right) + var(--candle-wide) / 2 - 520px); bottom: calc(var(--candle-wide) * 1.52 - 520px); width: 1040px; height: 1040px; pointer-events: none;
     background: radial-gradient(closest-side, rgba(255, 170, 84, .34), rgba(226, 120, 48, .15) 38%, rgba(200, 96, 36, .05) 66%, transparent); mix-blend-mode: screen; }
 }
 .lobby-actions .lobby-choice { display: inline-flex; align-items: center; gap: 10px; margin: 0; font: 400 16px/1.3 var(--font-label); letter-spacing: 0; text-transform: none; color: var(--on-surface); }
 .lobby-actions .lobby-choice[hidden] { display: none; }
 .lobby-choice input[type="range"] { width: 110px; }
+.lobby-choice select { width: auto; min-height: 0; margin: 0; padding-block: 6px; }
 .lobby-choice input, .ambience-level input { width: auto; margin: 0; accent-color: var(--primary); }
 .ambience-level { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

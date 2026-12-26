@@ -19,6 +19,24 @@ PORTRAITS = {
     "img-04": "Kukuletalı yaşlı avcı",
 }
 
+#: Yüzü hangi halk seçebilir. Listede olmayan yüz insandır: ork, elf ve tiefling resmi kendi halkınındır.
+#: Resmi olmayan halklar (dragonborn, gnome, goliath, halfling) insan yüzlerini ödünç alır.
+HUMAN_LOOK = ("human", "dragonborn", "gnome", "goliath", "halfling")
+FACE_SPECIES = {key: HUMAN_LOOK for key in PORTRAITS} | {
+    "pc-ork": ("orc",),
+    "img-11": ("elf",),
+    "img-09": ("elf",),
+    "img-06": ("tiefling",),
+    "pc-ocakci": ("dwarf", "human"),
+    "pc-kurklu": (*HUMAN_LOOK, "dwarf"),
+    "img-04": (*HUMAN_LOOK, "dwarf"),
+}
+
+
+def fits(key, species, custom="") -> bool:
+    """Bu halk bu yüzü seçebilir mi? Nadir ya da uydurma halk, kural temeli ne olursa olsun insan yüzü alır."""
+    return ("human" if custom.strip() else species) in FACE_SPECIES.get(key, ())
+
 
 def art_file(key) -> str | None:
     return f"{key}.jpg" if key in PORTRAITS else None

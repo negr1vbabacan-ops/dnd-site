@@ -288,7 +288,7 @@ def build_turn(
     ]
     own_lines = [entry["text"] for entry in own_entries]
     # Hedefsiz "Saldırıyorum!" sahnedeki düşmanadır; az önce konuşulan yoldaşa değil.
-    context_target = fight_target(action, entities) or recent_target(own_lines[-4:], entities)
+    context_target = fight_target(action, entities, stage.enemy) or recent_target(own_lines[-4:], entities)
     intent = with_context_target(resolve(action, entities), context_target)
     odds = (
         store.dm_attack_odds(scene, intent.target_id, player=player)

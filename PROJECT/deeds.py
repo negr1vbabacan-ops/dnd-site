@@ -11,7 +11,8 @@ import json
 import re
 
 from npc_profiles import detect_shift
-from player_intent import recent_target, resolve
+from openings import opening_for
+from player_intent import DEFAULT_TARGET, NPC_TARGETS, recent_target, resolve
 from reflex import words
 from turn_notes import stranded_for
 from vision import NOT_ACTING, vision_of
@@ -47,6 +48,10 @@ NOT_A_VOW = re.compile(
     r"gelmeyece\w*|donmeyece\w*|cikarmayaca\w*|kurtarmayaca\w*|\w*saydi\w*|vazgec\w*)\b"
 )
 THEFT = re.compile(r"\b(?:cal(?:iyorum|dim|iyoruz|dik)|asir(?:iyorum|dim)|cebin\w* al(?:iyorum|dim))\b")
+#: Çan, boru, kapı çalmak hırsızlık değildir.
+RINGING = re.compile(
+    r"\b(?:(?:can|gong|zil|kapi|ip|muzik|sarki|flut|islik)(?:i|yi|u|ini|sini|larini)?|(?:boru|lavta|levha|cingira[kg]|tokma[kg])\w*)\b"
+)
 SHIFT_KINDS = {"borc": DEBT, "iyilik": KINDNESS, "tehdit": HARM, "hakaret": HARM, "ozur": AMENDS}
 
 
@@ -57,7 +62,7 @@ def read(text, intent) -> str | None:
         return PROMISE
     if "?" in text or intent.kind in NOT_ACTING:
         return None
-    if THEFT.search(phrase):
+    if THEFT.search(phrase) and not RINGING.search(phrase):
         return HARM
     return SHIFT_KINDS.get(detect_shift(text, intent))
 
@@ -137,7 +142,10 @@ class Deeds:
                 npc = present[0] if len(present) == 1 else None
         if kind == PROMISE and present is None and self._to_trapped(scene, text, npc):
             npc = TRAPPED
-        if npc is None:
+        if npc is None or npc in {item["id"] for item in opening_for(scene)["entities"]} - {
+            *NPC_TARGETS,
+            DEFAULT_TARGET,
+        }:
             return None
         with self.store._transaction(write=True) as db:
             hushed = bool(HUSHED.search(words(text)))
@@ -151,7 +159,10 @@ class Deeds:
         if story is None or story.ending or not RESCUE_VOW.search(phrase):
             return False
         person = stranded_for(scene)
-        return npc is None or bool(re.search(rf"\b(?:{person['stems']}|{words(person['name'])})", phrase))
+        inside = re.search(r"\b(?:icerideki|icerdeki|iceride|mahsur|asagidaki|ordaki|oradaki)\w*", phrase)
+        return (
+            npc is None or bool(inside) or bool(re.search(rf"\b(?:{person['stems']}|{words(person['name'])})", phrase))
+        )
 
     def harmed(self, db, scene, player, npc, event_id):
         """Vurulan kişi vuranı hatırlar; aynı dövüşün her darbesi ayrı kayıt değildir."""
@@ -161,6 +172,19 @@ class Deeds:
                 if latest - deed["at"] < SAME_FIGHT:
                     return
         self._add(db, scene, player, npc, HARM, f"hit:{event_id}")
+
+    def mercy(self, scene, player, npc, message_id, *, text=None):
+        """Yenilen kişinin canı bağışlandı: hem o hem görenler unutmaz."""
+        with self.store._transaction(write=True) as db:
+            for deed in (deeds := self._load(db, scene)):
+                if (deed["seat"], deed["npc"], deed["kind"]) == (player, npc, HARM):
+                    deed["state"] = KEPT
+            self._save(db, scene, deeds)
+            self._add(db, scene, player, npc, KINDNESS, f"mercy:{npc}:{message_id}", quote(text) if text else None)
+
+    def spared(self, db, scene) -> set[str]:
+        """Canı sözle bağışlanan kişiler."""
+        return {deed["npc"] for deed in self._load(db, scene) if deed["key"].startswith("mercy:")}
 
     @staticmethod
     def retire(whole, seat, alias, *, erase):

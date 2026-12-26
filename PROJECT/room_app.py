@@ -22,7 +22,7 @@ from math import ceil
 from pathlib import Path
 from threading import Lock
 from time import monotonic
-from typing import Annotated, NamedTuple
+from typing import Annotated, Literal, NamedTuple
 from urllib.parse import parse_qs, urlencode, urlparse
 
 import class_powers
@@ -40,7 +40,17 @@ import worlds
 from bargain import true_prices
 from chapter_book import all_books
 from chapters import ABSENT
-from combat_intent import attack_kind, combat_order, fight_target, heard_once, wants_blood
+from combat_intent import (
+    STRIKING,
+    attack_kind,
+    combat_order,
+    fight_target,
+    healed,
+    heard_once,
+    offers_mercy,
+    power_said,
+    wants_blood,
+)
 from dm_queue import DMQueue
 from dm_turn import (
     Decision,
@@ -222,6 +232,9 @@ PORTRAIT_FILES = tuple(name for name in map(art_file, PORTRAITS) if name not in 
 #: Envanter resimleri (tools/render_item_art.py) ve savaşta sahnenin yerini alan rakip sahneleri.
 ITEM_ART_FILES = tuple(sorted(path.name for path in (ROOT / "art").glob("item-*.jpg")))
 FOE_ART_FILES = tuple(sorted(path.name for path in (ROOT / "art").glob("foe-*.jpg")))
+
+#: Saydam zeminli olduğu için yalnız WebP (tools/render_candelabrum.py).
+LOBBY_ART_FILES = ("candelabrum.webp",)
 
 
 def foe_art(scene, foe) -> dict | None:
@@ -1097,7 +1110,15 @@ def create_app(
 
     @app.get("/art/{name}")
     def artwork(name: str, request: Request):
-        served = ART_FILES + SCENE_ART_FILES + NPC_ART_FILES + PORTRAIT_FILES + ITEM_ART_FILES + FOE_ART_FILES
+        served = (
+            ART_FILES
+            + SCENE_ART_FILES
+            + NPC_ART_FILES
+            + PORTRAIT_FILES
+            + ITEM_ART_FILES
+            + FOE_ART_FILES
+            + LOBBY_ART_FILES
+        )
         if name not in served or not (ROOT / "art" / name).is_file():
             raise HTTPException(404, "Görsel bulunamadı.")
         return web_assets.art_response(request, ROOT / "art" / name)
@@ -1309,7 +1330,7 @@ def create_app(
 
     class LobbyStart(BaseModel):
         model_config = ConfigDict(extra="forbid")
-        map: bool = True
+        map: Literal["found", "open", "off"] = "found"
 
     @app.post("/api/lobby/start")
     def lobby_start(request: Request, body: LobbyStart | None = None):
@@ -1321,7 +1342,7 @@ def create_app(
             raise HTTPException(403, str(error)) from None
         except ValueError as error:
             raise HTTPException(409, str(error)) from None
-        journey_map.choose(store, scoped_scene("alley"), body is None or body.map)
+        journey_map.choose(store, scoped_scene("alley"), (body or LobbyStart()).map)
         notify_ws({"type": "lobby", "scene_id": "alley"})
         return {"phase": "playing"}
 
@@ -1816,9 +1837,12 @@ def create_app(
                         message["own"] = True
                 projection["vision"] = store.vision.screen(scene, player, told)
                 journey = store.chapters.state(scene)
-                projection["map_off"] = bool(journey.get("nomap"))
                 projection["map"] = journey_map.projection(
-                    scene, journey, [message["text"] for message in view["messages"]]
+                    scene, journey, [message["text"] for message in view["messages"]], store.goods.map_carried(scene)
+                )
+                # Haritası olmayan masada düğmesi de yok; yeri haritada olmayan açılışta eskisi gibi kıta açılır.
+                projection["map_off"] = projection["map"] is None and (
+                    journey_map.mode(journey) == journey_map.OFF or journey_map.findable(scene, journey)
                 )
                 projection["faces"] = speaking_faces.projection(
                     store, scene, player, view["messages"], NPC_ART_FILES.__contains__
@@ -1880,6 +1904,8 @@ def create_app(
             seat["portrait"] = faces.get(seat["id"])
         if room:
             result["local_room"] = room
+            # Tek kişilik masada da boş bir ikinci koltuk durur; arkadaş oturunca masa artık tek kişilik değildir.
+            result["solo"] = seat_registry is not None and len(taken) < 2 and seat_registry.world(room["id"])[1] == 1
             # Hayal gücü ekranında hazır hamle listesi görev listesine dönerdi: oyuncu kendi sözüyle oynar.
             alley = scoped_scene("alley")
             result["local_moves"] = [] if vision_of(alley) else list(local_moves(alley))
@@ -2436,7 +2462,8 @@ def create_app(
         if rules.said(scene, player, message_id):
             return None, True
         entities = tuple(e for e in store.chapters.entities(scene, player=player) if e.state != ABSENT)
-        if back := store.chapters.stage(scene, player=player).back:
+        stage = store.chapters.stage(scene, player=player)
+        if back := stage.back:
             # Adı söylenmeyen saldırı, masadan yana duran eski rakibe gitmez.
             entities = tuple(e for e in entities if e.id != back["id"] or entity_mentions(text, (e,)))
         heard = (text, *(command.alternatives if command.spoken else ()))
@@ -2445,28 +2472,54 @@ def create_app(
             return None, False
         now = rules.projection(scene, player)
         if not now["combat"]:
-            foe = heard_once([fight_target(option, entities) for option in heard], intents)
+            foe = heard_once([fight_target(option, entities, stage.enemy) for option in heard], intents)
             lethal = wants_blood(text)
-            return open_fight(scene, scene_id, player, message_id, attack_kind(text), foe, now, request, lethal)
+            opener = power_said(words(text), can_strike(now)) or attack_kind(text)
+            return open_fight(scene, scene_id, player, message_id, opener, foe, now, request, lethal)
         if intents[0] == "correction":
             rules.withdraw_declaration(scene, player)
             return None, False
-        order = heard_once([combat_order(option, entities, now["foe"]) for option in heard], intents)
+        if offers_mercy(text, entities) and now["turn"]:
+            try:
+                return grant_mercy(scene, scene_id, player, message_id, now, background)
+            except ValueError as error:
+                return str(error), False
+        known = {*(own["id"] for own in now["powers"]), *now["spells"]}
+        order = heard_once([combat_order(option, entities, now["foe"], known) for option in heard], intents)
         if order is None or (order in {"dodge", "retreat", "end"} and now["turn"] != player):
             return None, False
-        power = order in class_powers.POWERS
-        waits = now["turn"] != player and order not in DECLARED
-        if power and (waits or order not in {own["id"] for own in now["powers"]}):
-            return None, False
+        power = order in class_powers.POWERS or order == "cure_wounds"
+        if power and now["turn"] != player and order not in DECLARED:
+            return f"Bunu kendi sıranda yapabilirsin. {turn_note(now)}", True
+        # "Öfkelenip saldırıyorum": güç hemen işler, saldırının zarı ardından önüne gelir.
+        follow = power and order not in DECLARED and not now["acted"] and power_free(order)
+        follow = follow and heard_once(
+            [combat_order(option, entities, now["foe"], known & STRIKING) for option in heard], intents
+        )
+        target = None
+        if order in ("cure_wounds", "lay_on_hands"):
+            others = {one["id"]: one["name"] for one in now["party"] if one["id"] in {*now["order"]} - {player}}
+            target, clear = healed(text, others)
+            if not clear:
+                names = ", ".join(others.values())
+                return (
+                    f"Kimi iyileştiriyorsun? Yanındakiler: {names}." if names else "Yanında dövüşen başka kimse yok.",
+                    True,
+                )
         try:
             with turn_lock:
                 if order in DECLARED:
                     rules.declare(scene, player, order, lethal=wants_blood(text))
                     result = None
                 else:
-                    quiet = narrates(scene)
+                    quiet = narrates(scene) and follow not in DECLARED
                     if power:
-                        result = rules.act(scene, player, f"said:{message_id}:{order}", order, quiet=quiet)
+                        result = rules.act(
+                            scene, player, f"said:{message_id}:{order}", order, target=target, quiet=quiet
+                        )
+                        if follow in DECLARED:
+                            rules.declare(scene, player, follow, lethal=wants_blood(text))
+                            result = None
                     elif order == "dodge":
                         rules.act(scene, player, f"said:{message_id}:dodge", "dodge", quiet=quiet)
                     if not power:
@@ -2481,6 +2534,33 @@ def create_app(
             narrate_later(background, scene_id, scene, player, key, result["facts"], now["foe"], result["text"])
             return None, True
         return ("Zarını at." if now["turn"] == player else f"Saldırın sıranı bekliyor. {turn_note(now)}"), True
+
+    def can_strike(rules):
+        """Hakkı kalmış, rakibe yönelen güçler ve saldırı büyüleri."""
+        ready = {own["id"] for own in rules["powers"] if own["left"] != 0}
+        return {*ready, *rules["spells"]} & STRIKING
+
+    def power_free(order):
+        """Eylemi yemeyen güç: aynı sözde bir de saldırı olabilir."""
+        return order != "cure_wounds" and class_powers.POWERS[order]["slot"] != "action"
+
+    def grant_mercy(scene, scene_id, player, message_id, now, background):
+        """Dövüşte bağışlanan rakip durur; henüz gücü yerindeyse söz havada kalır ve cevabı DM verir."""
+        if not store.rules.shaken(scene):
+            return f"{now['foe_name']} henüz dövüşü bırakacak hâlde değil.", False
+        with turn_lock:
+            result = store.rules.spare(scene, player, f"said:{message_id}:spare")
+            store.deeds.mercy(scene, player, now["foe"], message_id, text=None)
+            store.rules.said(scene, player, message_id, mark=True)
+        notify_ws({"type": "refresh", "scene_id": scene_id})
+        background.add_task(index_memory)
+        if not result["told"]:  # bölümün rakibinin çekilişi yazılıdır
+            key, facts, prose = f"said-{message_id}", result["facts"], result["text"]
+            if narrates(scene):
+                narrate_later(background, scene_id, scene, player, key, facts, now["foe"], prose)
+            else:
+                store.post_table_message(scene, "dm", f"internal-rules:{key}", prose, near=player)
+        return None, True
 
     def turn_note(rules):
         turn = rules["turn"]
@@ -2503,7 +2583,7 @@ def create_app(
             and not (stage.back and stage.back["id"] == foe)
         ):
             return None, False  # haydutla savaş bu sahnede bitti
-        if attack and attack not in now["spells"]:
+        if attack and attack not in {*now["spells"], *can_strike(now)}:
             attack = "attack"
         try:
             with turn_lock:
@@ -2853,6 +2933,17 @@ def create_app(
                 store.captives.tie(scene, npc, True)
                 facts = f"Oyuncu {person['object']} bağladı; düğüm sağlam."
                 prose = f"Düğüm sıkışıyor. {name} artık ellerini kullanamıyor."
+            elif what == "spare":
+                store.deeds.mercy(scene, player, npc, message_id, text=text)
+                down = store.captives.visible(scene, (player,))[npc]["down"]
+                facts = f"Oyuncu yenilmiş {person['object']} öldürmedi, canını bağışladı." + (
+                    f" {name} baygın, bunu duymadı; ama çevredekiler gördü." if down else f" {name} bunu duydu."
+                )
+                prose = (
+                    f"{name} seni duymuyor; göğsü yavaşça inip kalkıyor. Ama o darbenin inmediğini uyanınca bilecek."
+                    if down
+                    else f"{name} uzun uzun yüzüne bakıyor. Söyleyecek söz arıyor, bulamıyor; başını eğmekle yetiniyor."
+                )
             else:
                 store.captives.tie(scene, npc, False)
                 leaves = npc in store.chapters.stage(scene).absent

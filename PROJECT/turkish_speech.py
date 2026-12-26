@@ -140,7 +140,7 @@ TAKING_BACK = re.compile(
 
 #: Hedefsiz saldırıda fiilden önceki yönelme hâli başka bir hedefi gösterir ("yemeğe saldırıyorum").
 OPEN_TARGET = frozenset(
-    "ona onlara suna buna adama herife alcaga serefsize dusmana dusmanlara rakibe rakibime karsimdakine uzerine ustune "
+    "ona onlara suna buna adama kadina herife alcaga serefsize dusmana dusmanlara rakibe rakibime karsimdakine uzerine ustune "
     "hepsine yine gene hala daha once birlikte beraberce aniden derhal hemen ileriye".split()
 )
 BODY = re.compile(

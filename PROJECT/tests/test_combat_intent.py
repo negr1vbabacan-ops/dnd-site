@@ -195,7 +195,10 @@ class AttackStartsFightTests(TableCase):
         self.say("Saldırıyorum!")
         again = self.say("Saldırıyorum!", key="k2")
         self.assertEqual(again["roll_note"], "Zarını at.")
-        self.assertEqual(self.fight(), before)
+        scene, now = self.fight()
+        # Yalnız gerçekten yeniden söylenen söz sayılır (zar ekranı açılsın diye); yinelenen istek değil.
+        self.assertEqual(now.pop("calls"), {"onur": 1})
+        self.assertEqual((scene, now), before)
 
     def test_unclear_and_off_table_lines_leave_the_scene_calm(self):
         self.say("Saldırıyorum!", key="1", channel="table")

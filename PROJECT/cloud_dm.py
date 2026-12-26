@@ -250,8 +250,10 @@ def _drop_repeats(context, rules):
         context["npc_scope"] = " ".join(line for line in kept if not idle or not line.startswith(idle))
 
 
-def _shorten_road(context, rules):
-    """Sonraki bölümlerde açılışın sayaçları bitmiştir; geride kalan her yerden ilk iki cümle yeter."""
+def _shorten_road(context, rules, last=False):
+    """Sonraki bölümlerde açılışın sayaçları bitmiştir; geride kalan her yerden ilk iki cümle yeter.
+
+    ``last``: yine sığmıyorsa eski yerlerden tek cümle kalır, son gelinen yerinki durur."""
     if "## Geride kalan yol" in rules or "geride kaldı:" in rules:
         if adventure := context.get("adventure"):
             context["adventure"] = {"ending": adventure.get("ending")}
@@ -259,8 +261,22 @@ def _shorten_road(context, rules):
     if not mark:
         return rules
     road, gap, tail = rest.partition("\nBuradakiler bunu bilmez")
-    short = [" ".join(re.split(r"(?<=[.!?]) ", line)[:2]) for line in road.split("\n")]
+    lines = road.split("\n")
+    keep = [1 if last and line is not lines[-1] else 2 for line in lines]
+    short = [" ".join(re.split(r"(?<=[.!?]) ", line)[:count]) for line, count in zip(lines, keep)]
     return head + mark + "\n".join(short) + gap + tail
+
+
+def _drop_blanks(context):
+    """Boş kayıtlar yer tutar ama modele bir şey söylemez."""
+    context["entities"] = [
+        {key: value for key, value in item.items() if value not in ("", None, [], {})}
+        for item in context.get("entities") or ()
+    ]
+    if people := context.get("npc_context"):
+        context["npc_context"] = {key: value for key, value in people.items() if value not in ("", None, [], {})}
+    if context.get("burada_olmayanlar"):  # aynı kişiler adlarıyla yazıyor
+        context.pop("inactive_npcs", None)
 
 
 def _groq_messages(messages):
@@ -347,12 +363,28 @@ def _groq_messages(messages):
     if over() and context.get("hayal_ekrani"):  # bulunulan yer ekran kaydında ve bölüm notunda da yazar
         context.pop("yer_kapsami", None)
         context.pop("bulunulan_yer", None)
+    if over() and (gone := [item["name"] for item in context.get("entities") or () if item.get("state") == ABSENT]):
+        # Yol uzadıkça geride kalanlar çoğalır: her biri ayrı kayıt değil, tek satırda ad.
+        context["entities"] = [item for item in context["entities"] if item.get("state") != ABSENT]
+        context["burada_olmayanlar"] = ", ".join(gone)
     if over() and (cards := (context.get("npc_context") or {}).get("profiles")):  # derdi ve sesi kalır
         cards = {
             npc: {key: text for key, text in card.items() if key not in ("past", "rhythm")}
             for npc, card in cards.items()
         }
         context["npc_context"] = {**context["npc_context"], "profiles": cards}
+    if over() and (records := context.get("recalled_memory")):
+        # Bölüm kaydının yer etiketi modele bir şey söylemez; kişiye bağlı kaydın etiketi durur.
+        context["recalled_memory"] = [
+            {key: record[key] for key in ("kind", "content")}
+            if all(tag["id"].endswith(":bolum") for tag in record.get("subjects", ()))
+            else record
+            for record in records
+        ]
+    if over():
+        _drop_blanks(context)
+    if over():
+        rules = _shorten_road(context, rules, last=True)
     if over():
         raise ModelUnavailable("Prompt exceeds the Groq free limit")
     return built()

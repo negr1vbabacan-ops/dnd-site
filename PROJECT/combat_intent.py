@@ -22,7 +22,7 @@ _SWING = rf"(?:sall|savur|sapl|indir|gecir|firlat|at){_NOW}"
 AIMED = re.compile(
     rf"\b(?:(?:vur|oldur|yumrukl|tekmel|tokatl|bicakl|ates ed|(?:uzerine|ustune) at(?:il|l)|yere (?:dusur|devir|ser|yik)|"
     rf"bir? tane (?:\w+ )?(?:cak|patlat|gecir|yapistir)){_NOW}|"
-    r"(?:ok|kilic|hancer|bicag|bicak|balta|mizrag|mizrak|gurz|topuz|yumru|tekme|tokat|samar|fire bolt)\w*"
+    r"(?:ok|kilic|hancer|bicag|bicak|balta|mizrag|mizrak|gurz|topuz|yumru|tekme|tokat|samar|fire bolt|eldritch(?: blast)?|smite|kutsal darbe)\w*"
     rf"(?: \w+)? (?:{_SWING})|(?:kilic|hancer|bicag|bicak|balta|mizrag|mizrak|gurz|topuz)\w* (?:\w+ ){{1,2}}"
     rf"(?:kafa|yuz|surat|karn|gogs|bogaz|kol|baca|omz|sirt|boyn)\w* (?:sapl|indir|gecir|savur){_NOW})\b"
 )
@@ -54,7 +54,7 @@ _HOW = (
     r"(?:kilicimi|hancerimi|bicagimi|silahimi|baltami) (?:cekip|kaldirip)|(?!birlikte)\w{2,}(?:la|le|ca|ce)) )*"
 )
 _BLOWS = r"(?:yumru|tekme|tokat|samar)\w*(?: \w+)? (?:at|savur|indir|gecir)"
-_MISSILES = r"(?:ok|fire bolt)\w* (?:at|firlat)"
+_MISSILES = r"(?:ok|fire bolt|eldritch(?: blast)?)\w* (?:at|firlat)"
 _BLADES = r"(?:kilic|hancer|bicag|bicak|balta|mizrag|mizrak|gurz|topuz)\w* (?:savur|sapl|indir|gecir)"
 _SPOT = r"(?:kafa|yuz|surat|karn|gogs|bogaz|cene|burn)\w*"
 AT_PERSON = re.compile(
@@ -85,13 +85,16 @@ def _attacks_person(phrase: str, entity: Entity) -> bool:
     )
 
 
-def fight_target(raw: str, entities: tuple[Entity, ...]) -> str | None:
-    """Bu söz savaşı şimdi başlatıyorsa kime karşı? Başlatmıyorsa None."""
+def fight_target(raw: str, entities: tuple[Entity, ...], enemy: str = DEFAULT_TARGET) -> str | None:
+    """Bu söz savaşı şimdi başlatıyorsa kime karşı? Başlatmıyorsa None. ``enemy``: ad geçmezse kastedilen."""
     spoken = QUOTED.sub(" ", raw)
     phrase = words(re.sub(r"(?<=\w)['’](?=\w)", "", spoken))  # Haydut'a -> hayduta
     if resolve(spoken, entities).kind != "action" or NOT_NOW.search(phrase):
         return None
-    if _attacks_foe(phrase, entities):
+    if _attacks_foe(phrase, entities, enemy):
+        return enemy
+    other = next((entity for entity in entities if entity.id == DEFAULT_TARGET != enemy), None)
+    if other and _positions(phrase, other) and _attacks_foe(phrase, entities):
         return DEFAULT_TARGET
     people = [entity for entity in entities if entity.id in NPC_TARGETS and _attacks_person(phrase, entity)]
     if len(people) != 1:
@@ -105,15 +108,17 @@ def fight_target(raw: str, entities: tuple[Entity, ...]) -> str | None:
 
 #: Savaş sürerken hedef zaten bellidir; "vuruyorum" tek başına yeter.
 SWING = re.compile(rf"\b(?:vur|ates ed){_NOW}\b")
-SPELL = re.compile(r"\b(?:fire bolt|ates oku|ates topu)\w*")
+SPELL = re.compile(r"\b(?:fire bolt|ates oku|alev oku|ates topu)\w*")
 GUARD = re.compile(
     r"\b(?:savunuyo(?:rum|m)|(?:savunmaya|gard|siper) (?:geciyo|aliyo)(?:rum|m)|savunmada (?:kaliyo|bekliyo)(?:rum|m)|"
     r"kendimi (?:savunuyo|koruyo)(?:rum|m))\b"
 )
+#: Rakibe yönelen güçler; ötekiler oyuncunun kendisine ya da silahınadır.
+STRIKING = {"reckless", "scorching_ray", "shatter", "divine_smite", "action_surge", "eldritch_blast"}
 #: Class gücünün adı söylenir ya da Türkçesiyle anlatılır. Hakkı ve class'ı motor denetler.
 POWER_SAID = {
     "rage": re.compile(
-        rf"\b(?:rage|reyc)\w*|\b(?:ofkelen|cilgina don){_NOW}\b|\b(?:ofkem|gazab)\w* (?:\w+ )?(?:birak|sal){_NOW}\b"
+        rf"\b(?:rage|reyc)\w*|\bofkelenip\b|\b(?:ofkelen|cilgina don){_NOW}\b|\b(?:ofkem|gazab)\w* (?:\w+ )?(?:birak|sal){_NOW}\b"
     ),
     "reckless": re.compile(r"\breckless\w*|\b(?:pervasizca|gozumu karartip|gozum kararmis) \w+"),
     "flurry": re.compile(rf"\bflurry\w*|\byumruk yagdir{_NOW}\b"),
@@ -121,11 +126,58 @@ POWER_SAID = {
     "sacred_weapon": re.compile(rf"\bsacred weapon\w*|\bsilahimi kutsa{_NOW}\b|\bsilahimi kutsuyo(?:rum|m)\b"),
     "scorching_ray": re.compile(r"\b(?:scorching ray|ates isin)\w*"),
     "shatter": re.compile(r"\bshatter\w*"),
+    "divine_smite": re.compile(r"\b(?:divine smite|smite|smayt)\w*|\bkutsal (?:darbe|vurus)\w*"),
+    "action_surge": re.compile(
+        rf"\b(?:action surge|aksiyon surge)\w*|\b(?:iki (?:kez|kere|defa)|ust uste|arka arkaya) (?:\w+ )?(?:vur|saldir){_NOW}\b"
+    ),
+    "eldritch_blast": re.compile(r"\b(?:eldritch|eldric)\w*"),
+    "second_wind": re.compile(
+        rf"\bsecond wind\w*|\b(?:kendimi|nefesimi|solugumu|gucumu) (?:\w+ )?top(?:ar)?l(?:ayip|{_NOW})\b"
+    ),
+    "lay_on_hands": re.compile(
+        rf"\blay on hands?\w*|\bellerimi (?:\w+ ){{0,3}}(?:koy|bastir)(?:up|ip|{_NOW})\b|"
+        rf"\belimi (?:\w+ )?yara\w* (?:\w+ )?(?:koy|bastir)(?:up|ip|{_NOW})\b"
+    ),
+    "hunters_mark": re.compile(
+        rf"\bhunter ?s? mark\w*|\bavci isaret\w*|\b(?!kapi|duvar|yol|yer|harita|agac|tas)\w+[iu] (?:\w+ )?isaretl(?:eyip|{_NOW})\b"
+    ),
 }
+#: Tek başına söylenen güç adı: "Second Wind!"
+CALLED = re.compile(
+    r"rage|reckless attack|martial arts|flurry of blows|sacred weapon|scorching ray|shatter|divine smite|action surge|"
+    r"second wind|lay on hands|hunter ?s? mark|eldritch blast"
+)
+#: "Rage kullanmıyorum"
+REFUSED = re.compile(r"\b(?!tamam\b)\w{2,}m(?:[iu]yo(?:rum|ruz|m|z)|[ae]yaca\w+|[ae]m|[ae]d[iu][mk])\b")
+#: "İyileştiriyorum": hangisini biliyorsa, önce bonus action olan.
+HEAL = re.compile(rf"\b(?:cure wounds\w*|(?:iyilestir|sifa (?:\w+ )?ver|yara\w* (?:\w+ )?(?:sar|kapat)){_NOW}\b)")
+HEALS = ("lay_on_hands", "cure_wounds")
 
 
-def power_said(phrase: str) -> str | None:
-    return next((power for power, said in POWER_SAID.items() if said.search(phrase)), None)
+def power_said(phrase: str, known=None) -> str | None:
+    """``known``: karakterin güçleri; verilirse bilmediği gücün sözü düz hamle sayılır."""
+    for power, said in POWER_SAID.items():
+        if (known is None or power in known) and said.search(phrase):
+            return power
+    return next((heal for heal in HEALS if known and heal in known), None) if HEAL.search(phrase) else None
+
+
+#: "Arkadaşıma", "yoldaşımı": adı söylenmeyen yol arkadaşı.
+FRIEND = re.compile(r"\b(?:arkadas|yoldas|dost|yol arkadas)i[mn]\w*|\byanimdaki\w*")
+
+
+def healed(raw: str, others: dict[str, str]) -> tuple[str | None, bool]:
+    """Şifanın kime gittiği: (koltuk, belli mi). ``others``: koltuk -> ad; kimse anılmadıysa oyuncunun kendisi."""
+    phrase = words(re.sub(r"(?<=\w)['’](?=\w)", "", raw))
+    if re.search(r"\bkendi(?:m|me|mi|min)\b", phrase):
+        return None, True
+    # Ad ilk sözüyle ve ekiyle anılır: "Kaya'yı", "Kaya Demir'e".
+    named = [
+        seat for seat, name in others.items() if re.search(rf"\b{re.escape(words(name).split()[0])}\w{{0,4}}\b", phrase)
+    ]
+    if not named and FRIEND.search(phrase):
+        named = list(others)
+    return (named[0] if len(named) == 1 else None), len(named) < 2 and bool(named or not FRIEND.search(phrase))
 
 
 #: Dövüşten çıkmak. Bir adım geri atmak ya da yana kaçılmak çekilmek değildir.
@@ -140,6 +192,26 @@ PASS = re.compile(
 )
 
 
+#: Dövüşün ortasında can bağışlamak ya da teslim olmasını istemek.
+MERCY = re.compile(
+    r"\b(?:can(?:ini|inizi) (?:\w+ )?bagisl(?:iyo|ar|aya|ad)\w*|bagisliyo(?:rum|m) (?:seni|canini)|"
+    r"(?:seni|onu) (?:\w+ )?(?:bagisliyo|birakiyo|oldurmeyece|oldurmuyo|oldurmem)\w*|"
+    r"teslim ol(?:un|ur mu\w*|sana|abilirsin)?|vazgec(?:in|sene|ebilirsin)?|oldurm(?:eyecegim|ek istemiyo\w*)|"
+    r"(?:silah|asa|kilic|kilig|bicag|balta|hancer|yay|kazma)\w*(?:ni|ini|ini yere) (?:yere )?(?:birak|indir|at)(?:sana|in)?|"
+    r"(?:savas|dovus|vurus|kavga)\w* (?:etmek )?istemiyo\w*|(?:saldirmayi|dovusmeyi|savasmayi|vurmayi) (?:birakiyo|kesiyo)\w*|"
+    r"(?:silahimi|kilicimi|baltami|hancerimi|yayimi) (?:yere )?(?:indiriyo|birakiyo|kinina)\w*|"
+    r"(?:birakmasini|teslim olmasini|gitmesini|vazgecmesini|durmasini) (?:soylu|isti|emred)\w*|git(?:sene|ebilirsin| buradan| hadi)|birak(?:in|iyorum)? gitsin|cek(?:il)? git|bitirelim bunu|yeter (?:artik|bu kadar))\b"
+)
+
+
+def offers_mercy(raw: str, entities: tuple[Entity, ...]) -> bool:
+    """Oyuncu dövüşü şimdi, rakibi öldürmeden bitirmek mi istiyor?"""
+    spoken = QUOTED.sub(" ", raw)
+    if resolve(spoken, entities).kind in {"out_of_character", "hypothetical", "planning"}:
+        return False
+    return bool(MERCY.search(words(raw))) and not wants_blood(raw)
+
+
 def wants_blood(raw: str) -> bool:
     """Oyuncu bu sözle öldürmek istediğini açıkça söyledi mi?"""
     phrase = words(QUOTED.sub(" ", raw))
@@ -150,24 +222,35 @@ def attack_kind(raw: str) -> str:
     return "fire_bolt" if SPELL.search(words(raw)) else "attack"
 
 
-def combat_order(raw: str, entities: tuple[Entity, ...], foe: str) -> str | None:
-    """Süren savaşta söylenen kesin hamle: attack, fire_bolt, dodge, retreat, end ya da class gücü; belirsizse None."""
+def combat_order(raw: str, entities: tuple[Entity, ...], foe: str, known=None) -> str | None:
+    """Süren savaşta söylenen kesin hamle: attack, fire_bolt, dodge, retreat, end ya da class gücü; belirsizse None.
+
+    ``known``: karakterin bildiği güçler ve büyüler (``power_said``)."""
     spoken = QUOTED.sub(" ", raw)
     phrase = words(re.sub(r"(?<=\w)['’](?=\w)", "", spoken))
     intent = resolve(spoken, entities)
-    if intent.kind != "action" or NOT_NOW.search(phrase):
+    if NOT_NOW.search(phrase):
         return None
+    if intent.kind != "action":
+        # "Divine Smite!", "Hayduda Divine Smite!": gücün yalnız adı da hamledir; soru değildir.
+        for entity in entities:
+            if entity.id == foe and 0 in _positions(phrase, entity):
+                phrase = phrase.partition(" ")[2]
+        return power_said(phrase, known) if known and "?" not in raw and CALLED.fullmatch(phrase) else None
     if PASS.search(phrase):
         return "end"
     if RETREAT.search(phrase):
         return "retreat"
-    if power := power_said(phrase):
-        return power
     named = {
         entity.id
         for entity in entities
         if (entity.id in NPC_TARGETS or entity.id == DEFAULT_TARGET) and _positions(phrase, entity)
     }
+    if power := power_said(phrase, known):
+        if REFUSED.search(phrase):
+            return None
+        # "Selma'ya Eldritch Blast": rakipten başkasına yönelen saldırı bu dövüşün hamlesi değildir.
+        return None if power in STRIKING and named and foe not in named else power
     if GUARD.search(phrase) and not named:
         return "dodge"
     if named:
@@ -187,9 +270,9 @@ def heard_once(orders: list[str | None], kinds: list[str]) -> str | None:
     return first
 
 
-def _attacks_foe(phrase: str, entities: tuple[Entity, ...]) -> bool:
-    """Sahnede ayakta duran hayduda, şimdi?"""
-    foe = next((entity for entity in entities if entity.id == DEFAULT_TARGET), None)
+def _attacks_foe(phrase: str, entities: tuple[Entity, ...], enemy: str = DEFAULT_TARGET) -> bool:
+    """Sahnede ayakta duran rakibe, şimdi?"""
+    foe = next((entity for entity in entities if entity.id == enemy), None)
     if foe is None:
         return False
     charge = CHARGE.search(phrase)
@@ -207,9 +290,9 @@ def _attacks_foe(phrase: str, entities: tuple[Entity, ...]) -> bool:
     # "Selma'yı korumak için hayduda saldırıyorum": hedef, fiile en yakın kişidir.
     before = sorted(item for item in people if item[0] < verb.start())
     position, target = before[-1] if before else min(people)
-    if target != DEFAULT_TARGET:
+    if target != enemy:
         return False
-    others = [item[0] for item in before if item[1] != DEFAULT_TARGET]
+    others = [item[0] for item in before if item[1] != enemy]
     if others and JOINED.search(phrase[max(others) : position]):
         return False  # "Selma'ya ve hayduda": kimin hedef olduğu belli değil
     last = phrase[: verb.start()].split()[-1:]

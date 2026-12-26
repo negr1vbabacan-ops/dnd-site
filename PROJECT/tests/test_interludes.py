@@ -73,9 +73,14 @@ def test_fisilti_gurultu_degildir_ve_ara_ust_uste_gelmez():
 
 def test_rastlantinin_devami_gelir_ve_nam_donusumlu():
     walked = {**held(ROAD, 18), "near": ["onur"], "asked": "x", "told": "y"}
-    assert when("Kimsin sen çocuk?", log=[walked], since=1) == SEQUEL
-    assert when("Kimsin sen çocuk?", log=[{**walked, "roll": 10}], since=1) is None
-    assert when("Kimsin sen çocuk?", log=[{**walked, "kind": SEQUEL}], since=1) is None
+    kid = "Çocuğa elimi uzatıyorum."
+    assert when(kid, log=[walked], since=2) == SEQUEL
+    assert when(kid, log=[walked], since=1) is None  # iki zar art arda gelmez
+    assert when("Kimsin sen çocuk?", log=[walked], since=2) is None  # soruya cevap verilir, zar atılmaz
+    assert when("Etrafa bakıyorum, kim var burada?", log=[walked], since=2) is None
+    assert when("Kılıcımı çekiyorum, bırak o silahı!", log=[walked], since=2) != SEQUEL
+    assert when(kid, log=[{**walked, "roll": 10}], since=2) is None
+    assert when(kid, log=[{**walked, "kind": SEQUEL}], since=2) is None
     assert when("Merdivene doğru yürüyorum.", log=[walked], known=True) == FAME
 
 

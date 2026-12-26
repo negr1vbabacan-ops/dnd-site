@@ -44,6 +44,12 @@
   const ANSWERS = ["origin", "joy", "unfinished", "together", "hands_off"];
   const TRAITS = ["look", "personality", "ideal", "flaw", ...ANSWERS];
   const ANSWERS_MIN = 3;
+
+  /* "Kardeşim Lenos. Onu benden iyi bilen yok." → "Kardeşim Lenos": bond adımında kendiliğinden çıkar. */
+  function belovedOf(answer) {
+    const who = String(answer || "").trim().split(/[.,;:!?\n(–—]/)[0].trim();
+    return who.length <= 40 && who.split(/\s+/).length <= 4 && /^\p{L}/u.test(who) ? who : "";
+  }
   const NAMES = ["Ysra", "Kaelen", "Mirela", "Doran", "Thessaly", "Varo", "Iselde", "Bram", "Corvin", "Ashka",
     "Lirien", "Odric", "Seren", "Tamsin", "Halvar", "Neve", "Rusk", "Elowen", "Garrick", "Vesna"];
   const SURNAMES = ["Tuzbilen", "Külgöz", "Sisdeler", "Çanoğlu", "Demirdil", "Karasu", "Ölmezer", "Bedelsiz",
@@ -396,6 +402,7 @@
         saveDraft();
       })));
       byId("people-custom").hidden = peopleMode === "srd";
+      drawFaces();
       byId("people-presets").hidden = peopleMode !== "nadir";
       const lore = peopleMode === "nadir" ? opts()?.peoples_lore?.[sheetForm.elements.species_custom.value.trim()] : null;
       const rumor = byId("people-rumor");
@@ -466,9 +473,12 @@
         sheetForm.elements.species_custom.value = "";
         sheetForm.elements.species_note.value = "";
         applyValues(pregen.values);
-        const s = storyForm.elements;
+        // Hazır karakter yalnız kâğıdı doldurur; hikâyesi kutularda silik örnek olarak durur, oyuncunun sözü yerine geçmez.
         for (const [key, value] of Object.entries(pregen.story || {})) {
-          if (s[key] && !s[key].value.trim()) s[key].value = value;
+          const box = storyForm.elements[key];
+          if (!box) continue;
+          box.placeholder = "ör. " + value;
+          if (box.value.trim() === value) box.value = "";
         }
       } finally {
         restoring = false;
@@ -503,11 +513,19 @@
     }
 
     function drawBond() {
-      const modes = [["none", "Bond yok", "Yalnız başlıyorsun. Bond'lar oyun içinde de kurulur."],
-        ["target", "Masadaki biri ya da güvenli NPC", "Bir yol arkadaşın ya da başlangıca uygun kamusal bir NPC ile bond ve quest."],
+      const loved = belovedOf(storyForm.elements.joy.value);
+      const name = storyForm.elements.bond_name;
+      const near = Boolean(loved) && bondMode === "custom" && name.value.trim() === loved;
+      const modes = [...(loved ? [["loved", loved, "Hikâyende adını verdiğin kişi. Bond'unu onunla kur."]] : []),
+        ["none", "Bond yok", "Yalnız başlıyorsun. Bond'lar oyun içinde de kurulur."],
+        solo() ? ["target", "Güvenli başlangıç NPC'si", "Başlangıca uygun kamusal bir NPC ile bond ve quest."]
+          : ["target", "Masadaki biri ya da güvenli NPC", "Bir yol arkadaşın ya da başlangıca uygun kamusal bir NPC ile bond ve quest."],
         ["custom", "Kendi yazdığım biri", "Listede olmayan biri: aileden biri, eski bir usta, bir düşman."]];
-      byId("bond-mode").replaceChildren(...modes.map(([id, title, desc]) => card({title, desc}, bondMode === id, () => {
-        bondMode = id;
+      const chosen = id => near ? id === "loved" : bondMode === id;
+      byId("bond-mode").replaceChildren(...modes.map(([id, title, desc]) => card({title, desc}, chosen(id), () => {
+        if (id === "loved") name.value = loved;
+        else if (id === "custom" && near) name.value = "";
+        bondMode = id === "loved" ? "custom" : id;
         clearError(byId("bond-mode").closest(".field"));
         drawBond();
         saveDraft();
@@ -567,7 +585,8 @@
       return {
         hook: one(f.hook.value), secret: one(f.secret.value), npc_bond: npcBond,
         story: f.story.value.trim(),
-        traits: Object.fromEntries(TRAITS.map(key => [key, one(f[key].value)])),
+        // Tek kişilik masada "yanındaki" yoktur; taslakta kalmış eski cevap da gitmez.
+        traits: Object.fromEntries(TRAITS.map(key => [key, key === "together" && solo() ? null : one(f[key].value)])),
       };
     }
 
@@ -582,7 +601,9 @@
       if (storyTold()) clearError(root.querySelector("[data-field=answers]"));
     });
     /* "Dokunulmasın" cevabı isteğe bağlıdır; hikâyeyi anlatan dört sorudan üçü yeter. */
-    const answered = () => ANSWERS.filter(key => key !== "hands_off" && storyForm.elements[key].value.trim()).length;
+    const solo = () => Boolean(state?.solo);
+    const answered = () => ANSWERS.filter(key => key !== "hands_off" && !(key === "together" && solo())
+      && storyForm.elements[key].value.trim()).length;
     const storyTold = () => storyForm.elements.story_later.checked || answered() >= ANSWERS_MIN
       || storyForm.elements.story.value.trim().length >= STORY_MIN;
 
@@ -657,7 +678,7 @@
       }
       if (step === "hikaye") {
         need(storyTold(), root.querySelector("[data-field=answers]"),
-          "İlk dört sorudan üçüne birer cümle yaz, uzun hikâyeni yaz ya da \"Hikâyemi sonra yazacağım\"ı işaretle.");
+          (solo() ? "İlk üç soruya" : "İlk dört sorudan üçüne") + " birer cümle yaz, uzun hikâyeni yaz ya da \"Hikâyemi sonra yazacağım\"ı işaretle.");
       }
       if (step === "bag") {
         need(Boolean(s.hook.value.trim()), fieldOf(s.hook), "Önce hook'unu yaz: seni buraya getiren tek bir somut neden.");
@@ -858,9 +879,13 @@
       const field = sheetForm.elements.portrait;
       const faces = opts()?.portraits;
       if (!box || !field || !faces) return;
-      const fits = SPECIES_FACE[sheetForm.elements.species.value] || CLASS_FACE[sheetForm.elements.archetype.value] || "pc-kisa-sac";
-      // Oyuncunun kendi seçimi kalır; öneri halk ve class değiştikçe yenilenir.
-      if (!field.value || field.value === suggestedFace) field.value = fits;
+      // Nadir ve uydurma halk, kural temeli ne olursa olsun insan yüzü alır (portraits.fits).
+      const species = sheetForm.elements.species_custom?.value.trim() ? "human" : sheetForm.elements.species.value;
+      const allowed = key => !species || (opts()?.portrait_species?.[key]?.includes(species) ?? true);
+      const fits = [SPECIES_FACE[species], CLASS_FACE[sheetForm.elements.archetype.value], ...Object.keys(faces)]
+        .find(key => key && allowed(key)) || "pc-kisa-sac";
+      // Oyuncunun halkına uyan kendi seçimi kalır; öneri halk ve class değiştikçe yenilenir.
+      if (!field.value || !allowed(field.value) || field.value === suggestedFace) field.value = fits;
       suggestedFace = fits;
       if (!box.children.length) {
         box.replaceChildren(...Object.entries(faces).map(([key, label]) => {
@@ -878,7 +903,10 @@
           return button;
         }));
       }
-      for (const button of box.children) button.setAttribute("aria-checked", String(button.dataset.face === field.value));
+      for (const button of box.children) {
+        button.hidden = !allowed(button.dataset.face);
+        button.setAttribute("aria-checked", String(button.dataset.face === field.value));
+      }
       const chosen = byId("portrait-chosen");
       const source = "/art/" + field.value + ".jpg";
       for (const image of [chosen, byId("creator-face")]) if (image && image.getAttribute("src") !== source) image.src = source;
@@ -940,7 +968,11 @@
           fire(sheetForm.elements.species_skill);
           sheetForm.elements.str.dispatchEvent(new Event("input", {bubbles: true}));
         }
-        for (const [name, value] of Object.entries(draft.values)) if (storyForm.elements[name]) setValue(storyForm, name, value);
+        // Eski taslakta hazır karakterin sözü oyuncununki gibi duruyor olabilir; kutu boş gelir.
+        const borrowed = new Set((DATA.PREGENS || []).flatMap(pregen => Object.values(pregen.story || {})));
+        for (const [name, value] of Object.entries(draft.values)) {
+          if (storyForm.elements[name]) setValue(storyForm, name, borrowed.has(value) ? "" : value);
+        }
         peopleMode = draft.peopleMode || peopleMode;
         scoresTouched = Boolean(draft.scoresTouched);
         bondMode = draft.bondMode || "";
@@ -1015,6 +1047,8 @@
     function render(next) {
       state = next;
       lobby = next?.lobby || null;
+      const together = storyForm.elements.together?.closest("li");
+      if (together) together.hidden = solo();
       if (!next || next.player === "dm") {
         if (!root.hidden) close();
         return;
@@ -1050,5 +1084,5 @@
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
     else start();
   }
-  if (typeof module !== "undefined") module.exports = {createCreator, miAbilityTag};
+  if (typeof module !== "undefined") module.exports = {createCreator, miAbilityTag, belovedOf};
 })();

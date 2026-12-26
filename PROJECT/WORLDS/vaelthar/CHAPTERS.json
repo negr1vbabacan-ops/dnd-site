@@ -50,7 +50,7 @@
    },
    {
     "id": "hanno",
-    "stems": "(?:hanno\\w*|yazici\\w*|onunla|onu)(?: \\w+){0,4} (?:anlas|koru|yardim|birak|affed|goz yum|sakla|susu|sakli)\\w*",
+    "stems": "(?:hanno\\w*|yazici\\w*|onunla|onu)(?: \\w+){0,4} (?:anlas|koru|yardim|birak|affed|bagisl|goz yum|sakla|susu|sakli)\\w*",
     "text": "Hanno uzun süre konuşamıyor, sonra defterden bir yaprak yırtıp uzatıyor: borcun kimde olduğu orada yazılı. Üçüncü çan bu gece de susuyor ve kalabalık söylene söylene dağılıyor. Ama kentin kapısında artık size borçlu biri var."
    }
   ],
@@ -167,7 +167,7 @@
    },
    {
     "id": "grimar",
-    "stems": "(?:grimar\\w*|ambarci\\w*|ona|onu|onunla)(?: \\w+){0,4} (?:sure|zaman|firsat|sans|yardim|anlas|koru|sakla|susu)\\w*",
+    "stems": "(?:grimar\\w*|ambarci\\w*|ona|onu|onunla)(?: \\w+){0,4} (?:sure|zaman|firsat|sans|yardim|anlas|koru|sakla|susu|affed|bagisl)\\w*",
     "text": "Ayak sesleri eşiğe varmadan Grimar arka kapıdan çıkıyor; kızak şafakta tahılın yarısıyla dönüyor. Meclis oturuyor, sayı kıl payı tutuyor. Thyra değneğine bakıyor, sonra size; hiçbir şey sormuyor. Tahılın karşılığı olan demir ise hâlâ fiyortta bir yerde."
    }
   ],
@@ -633,12 +633,12 @@
   "choices": [
    {
     "id": "oku",
-    "stems": "(?:kalabalig\\w*|herkese|merdiven\\w*|halka)(?: \\w+){0,5} (?:oku|soylu|anlat|acikli|goster|bagir)\\w*|(?:cilt\\w*|cild\\w*|kayd\\w*|mektub\\w*|notu)(?: \\w+){0,3} (?:oku|goster|acikli)\\w*",
+    "stems": "(?:kalabalig\\w*|herkese|merdiven\\w*|halka)(?: \\w+){0,5} (?:oku|soylu|anlat|acikli|goster|bagir)\\w*|(?:cilt\\w*|cild\\w*|kayd\\w*|mektub\\w*|notu)(?: \\w+){0,3} (?:herkese|kalabaliga|halka|onlara|yuksek sesle|merdiven\\w*|acikli)(?: \\w+){0,3} ?(?:oku|goster|acikli|yor)\\w*",
     "text": "Kenar notu merdivenlerin başında yüksek sesle okunuyor. Uğultu önce kesiliyor, sonra yön değiştiriyor. Nikos'un adını bir daha kimse anmıyor. Theano mührünü masaya bırakıp arka kapıdan çıkıyor. Halka açık gece takvimden siliniyor; yerine yeni bir tarih yazılmıyor."
    },
    {
     "id": "theano",
-    "stems": "(?:theano\\w*|nazir\\w*|ona|onun|kendisi\\w*)(?: \\w+){0,5} (?:soyle|anlat|itiraf|acikla|firsat|sans|birak|izin|anlas|sakla|susu)\\w*",
+    "stems": "(?:theano\\w*|nazir\\w*|ona|onun|kendisi\\w*)(?: \\w+){0,5} (?:soyle|anlat|itiraf|acikla|firsat|sans|birak|izin|anlas|sakla|susu|affed|bagisl)\\w*",
     "text": "Theano merdivene kendi çıkıyor. Sesi titremiyor, elleri titriyor. “Yorgun bir camı dinlendirmedim,” diyor; fazlasını söylemiyor. Kalabalık homurdanarak dağılıyor, çırak serbest kalıyor. Gözlemevi gelecek yıl da açılacak. Eksik cilt ise hâlâ sizde ve Theano bunu biliyor."
    }
   ],
@@ -872,7 +872,7 @@
    },
    {
     "id": "konsey",
-    "stems": "(?:konsey\\w*|nesvar\\w*|agaya|muhafiz\\w*|ferzan\\w*|sandi\\w*)(?: \\w+){0,4} (?:gotur|teslim|ver|bildir|sikayet|yakala|haber)\\w*",
+    "stems": "(?!.*\\bnilab)(?:konsey\\w*|nesvar\\w*|agaya|muhafiz\\w*|ferzan\\w*|sandi\\w*)(?: \\w+){0,4} (?:gotur|teslim|ver|bildir|sikayet|yakala|haber)\\w*",
     "text": "Sandık mühürlenip ticaret konseyinin kapısına taşınıyor, Ferzan da yanında yürüyor. Konsey bir ad istiyor, Ferzan veriyor; adın sahibi gece yarısı limandan sessizce demir alıyor. Kuşlar delil diye kilitli kalıyor. Sabah fiyatı en yüksek sesli olan bağırıyor. Konseyin defterinde ise artık sizin adınız da yazılı, borç değil alacak hanesinde."
    }
   ],
@@ -1109,7 +1109,7 @@
    },
    {
     "id": "birak",
-    "stems": "(?:su\\w*|yiyecek\\w*|erzak\\w*|harita\\w*|ona|dedek\\w*)(?: \\w+){0,4} (?:birak|veri|kalsin|kalmasi)\\w*",
+    "stems": "(?:su\\w*|yiyecek\\w*|erzak\\w*|harita\\w*|ona|dedek\\w*)(?: \\w+){0,4} (?:birak|kalsin|kalmasi)\\w*",
     "text": "Dedek'e iki tulum, bir battaniye ve dönüş yolunun haritası kalıyor. “Gelecek kervanı beklerim,” diyor, bunu daha önce de söylemiş gibi. Tavrek defterdeki ‘öldü’ sözünü kazıyıp yerine ‘bekliyor’ yazıyor. Kervan vaktinde, ama iki tulum eksikle yola çıkıyor; ilk moladan önce kimse su istemiyor. Arkada, kara duvarın dibinde küçük bir ateş yanıyor."
    }
   ],

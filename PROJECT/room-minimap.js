@@ -63,7 +63,7 @@
   tab.hidden = true;
   document.body.append(panel, tab);
 
-  let map = null, box = null, shown = "";
+  let map = null, box = null, shown = "", without = false;
   let away = false;
   try { away = localStorage.getItem("vaelthar:minimap") === "away"; } catch { /* Private mode. */ }
   const large = () => panel.classList.contains("is-large");
@@ -94,6 +94,9 @@
   }
 
   function render(next) {
+    // Oyun sürerken bulunan harita köşede açılarak gelir; sayfa haritayla yüklendiyse sessizce durur.
+    panel.classList.toggle("is-found", Boolean(next) && (without || panel.classList.contains("is-found")));
+    without = !next;
     map = next || null;
     if (!map) grow(false);
     place();
@@ -142,6 +145,7 @@
     box = zoom(box, event.deltaY > 0 ? 1.18 : 1 / 1.18, { x: (event.clientX - area.left) / area.width, y: (event.clientY - area.top) / area.height }, ratio());
     draw();
   }, { passive: false });
+  panel.addEventListener("animationend", event => { if (event.target === panel) panel.classList.remove("is-found"); });
   let grip = null;
   board.addEventListener("pointerdown", event => {
     if (event.button) return;

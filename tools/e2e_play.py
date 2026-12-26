@@ -43,8 +43,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "PROJECT"
 sys.path.insert(0, str(PROJECT))
 
-#: Oturumsuz ana menü bu iki adresi yoklar ve 401 alır: tasarım gereği, hata değil.
-BENIGN_401 = {"/api/state", "/api/survey"}
+#: Oturumsuz ana menü bu adresleri yoklar ve 401 alır: tasarım gereği, hata değil.
+BENIGN_401 = {"/api/state", "/api/survey", "/api/recording"}
 PASS, FAIL, WARN, SKIP = "geçti", "kaldı", "uyarı", "ölçülemedi"
 
 #: Sürüm bu dosyayla birlikte artar; rapor başlığında görünür.

@@ -7,8 +7,9 @@ import json
 from dataclasses import asdict, dataclass, replace
 
 from chapter_book import with_hook
+from goods import wares
 from memory_store import EntityRef
-from openings import opening_for, opening_text
+from openings import opening_for, opening_id, opening_text
 from rules_room import check_success
 from vision import check_ability
 
@@ -76,7 +77,7 @@ class Adventure:
         #: Bilinçsiz yatanlar (captives.Captives.down); depo bağlar.
         self.downed = lambda db, scene: set()
         #: Kimin duyduğu (vision.Vision) ve verilen sözler (deeds.Deeds); depo bağlar.
-        self.vision = self.deeds = None
+        self.vision = self.deeds = self.goods = None
 
     @staticmethod
     def _row(db, scene):
@@ -312,6 +313,8 @@ class Adventure:
         elif not state.ending and state.pressure in {2, 4, 6} and state.pressure != previous_pressure:
             cue = opening["pressure"][state.pressure // 2 - 1]
             text = " ".join(part for part in (text, cue) if part)
+        if state.ending == "rescued" and player and self.goods.find_map(db, scene, player):
+            text += " " + wares()["road_map"]["given"][opening_id(scene)]
         if text:
             self._say(db, scene, key, text, seats=near)
         for seat, noise in rest.items():

@@ -1,5 +1,55 @@
 # Değişiklik kaydı
 
+## 2026-12-26 · Beş iş tek sürümde
+
+- Karakter ekranı ve lobi, bulunan harita, Aurelion, class güçleri ve oynanış düzeltmeleri birleştirildi; birlikte işledikleri `tests/test_whole_road.py` ile sınanır (Action Surge ve Divine Smite sonrası Lucan'ı sözle bağışlamak, Hallwyn'i karar vermeden bırakmak).
+- **Yedek DM (`cloud_dm._drop_blanks`):** birleşince en dolu anda metin Groq sınırını 35 karakter aşıyordu; boş kayıtlar artık gönderilmez.
+- **Lucan Vell (300 dövüş, iki oyuncu, level 3):** yalnız silahla %96 galibiyet ve 5,0 tur; class güçleriyle %100 ve 3,3 tur.
+
+## 2026-12-26 · Baştan sona oynanışta takılan yerler
+
+Tek kişilik oyun, sahte DM ile, karakter ekranından Hallwyn'in sonuna kadar Chromium'da oynandı.
+
+- **Bağışlamak (`rules_room.spare`, `captives`):** "canını bağışlıyorum", "teslim ol", "bırak silahını" dövüşte anlaşılır. Rakibin canı yarının altındaysa dövüş biter; değilse ekran "henüz dövüşü bırakacak hâlde değil" der. Yerdeki rakip de sözle bağışlanır. Bağışlama sözü dönüş zarına +3 verir.
+- **Listede olmayan yol (`chapters._quits`, `_abandon`):** oyuncu bitirmediği yeri bırakıp gidebilir. Oyun bir kez hatırlatır, ikinci sözde yol açılır; son yaptıkları o yerin sonu olarak hatırlanır. Hiçbir şeye bakılmadan geçilen yer level vermez.
+- **Yoldan sapan geri dönebilir (`vision._return`):** "Yolun dışı"na çıkan oyuncu bölümdeki birine soru sorunca ya da kararını söyleyince içeri döner; önceden bölüm orada donuyordu. Yalnız küçük yerlerde.
+- **Yola çıkma ve yer adı:** gündelik ve yanlış duyulan sözler ("Korvata", "salt holma", "hadi gidelim") anlaşılır.
+- **Yanlış anlamalar:** "canım" çan sayılmaz; çan çalmak hırsızlık değildir; soru eşyaya değil seslenilen kişiye gider; ağır tehdit Intimidation atar; adsız saldırı yolu kesen rakibe gider; geride kalan kişiler söze karışmaz.
+- **Kendiliğinden kapanan bölümler (`CHAPTERS.json`, `JOURNEY.json`):** defteri okumak, su vermek ya da sandığı taşımak artık son karar sayılmaz.
+- **DM susunca (`local_fallback`):** kurtarma hamleleri oyuncunun kendi sözüyle ilerler, cümleler tekrar etmez.
+- **Ekran:** eski dövüş ya da zar sonucu, oyuncu yeni söz söyleyince satırdan silinir.
+- Şema değişmedi. Doğrulanmadı: gerçek DM modeli, mikrofon, gerçek oyuncu.
+
+## 2026-12-26 · Level 1–3 class güçlerinin eksikleri
+
+- **Yeni güçler (`class_powers.py`):** Fighter Second Wind ve Action Surge; Paladin Lay on Hands ve Divine Smite; Ranger Hunter's Mark; Warlock Eldritch Blast ve Agonizing Blast; Rogue Cunning Action (Disengage) ve Fast Hands; Bard'ın College of Lore'dan gelen üç skill'i. Şema değişmedi; süren kayıtlarda da çalışır (Lore skill'leri level 3'e çıkarken yazılır).
+- **Divine Smite** yalnız isabet edince harcanır, ilki ücretsizdir. **Hunter's Mark** Concentration ister: yara alan ranger CON save'i tutturamazsa söner.
+- **Sözle:** gücün yalnız adı da yeter ("Divine Smite!"), Türkçesi de olur ("Kutsal darbe indiriyorum", "Nefesimi topluyorum", "Haydudu işaretliyorum"). "Öfkelenip saldırıyorum" ikisini birden yapar. "Arkadaşıma ellerimi koyuyorum" ve "Kaya'yı iyileştiriyorum" doğru kişiye gider; Cure Wounds da artık sözle kullanılır.
+- **Sıra dışında söylenen güç** artık DM'e gitmez, "kendi sıranda yapabilirsin" yazar. Önceden DM olmamış bir gücü olmuş gibi anlatabilirdi.
+- **Düzeltilen eski hatalar:** "Rage kullanmıyorum" Rage'i açıyordu; "Alev oku atıyorum" büyü yerine silahla vuruyordu; başkasına söylenen büyü rakibe gidiyordu; zar ekranı kapatılıp saldırı yeniden söylenince ekran açılmıyordu. Zar ekranında artık gücün adı yazar.
+- **Denge (`tools/combat_difficulty.py --powers`, 300 dövüş):** iki kişi, level 3, bütün güçler harcanarak: Varra 3,0 tur, Cassim 3,3 tur, düşen yok. Güçsüz sıradan grupta 3,9 ve 4,5 tur, düşen %5 ve %22. Rakip canları değiştirilmedi.
+- Yok: Bardic Inspiration (arkadaşa), Wild Shape, Metamagic, Cleric Channel Divinity, Deflect Attacks, Weapon Mastery, Expertise, Fighting Style.
+- Doğrulanmadı: gerçek DM modeli, gerçek mikrofon, gerçek oyuncu.
+
+## 2026-12-26 · Beşinci bölüm: Aurelion Defter Kapısı
+
+- **Yeni yer (`JOURNEY.json` `aurelion`):** Hallwyn'in iki kararı da Aurelion'a götürür; altı günlük yol, uzun dinlenme. Günü gelmemiş kâğıtlar şafakta mühürlenecek. Üç ipucu, iki kişi (Nerian Dobb, Hestera Lorn), iki karar: mührü kırmak ya da bütün borçlara kefil olmak.
+- **Silahlı rakip:** gece bekçisi Lucan Vell iki karara da karşı çıkar; kâğıttaki güne baktırılırsa vazgeçebilir. Ölçüm (yalnız silahla, iki oyuncu, level 3, 150 dövüş): %94 galibiyet, ortalama 5,1 tur, birinin düştüğü dövüş %28 (Cassim: %100, 4,5 tur, %21).
+- **Geri dönen:** Hallwyn'de vazgeçirilen ya da bayıltılan Cassim Rook, geçmişine ve gizli zara göre iyi (%70 / %45) ya da kötü döner. Hallwyn'de ‘oldu’ yazdıran ve onunla hiç çatışmayan masaya gelmez.
+- **Yedek DM (`cloud_dm._groq_messages`):** dördüncü bölümden sonra dolu karakterle metin Groq sınırını 150 karaktere kadar aşıyordu. Burada olmayanlar tek satıra iner, bölüm hafızasının yer etiketi düşer, en son çare olarak eski yerlerden tek cümle kalır. Altı açılış, iyi ve kötü dönüş: 1.056 istemin hepsi sığıyor.
+- Resim geçicidir: `scene-astravel-arsiv` karesinin aynalanmışı. Şema değişmedi.
+- Level 3'te kalır; altıncı yer yazılmadı, sonrasını DM serbest anlatır.
+- Doğrulanmadı: gerçek DM modeli, ses ve gerçek oyuncu.
+
+## 2026-12-25 · Karakter ekranı ve lobi
+
+- **Yüzler (`portraits.FACE_SPECIES`):** ork, elf ve tiefling resimlerini yalnız kendi halkı seçebilir; onlar da insan yüzü seçemez. Uymayan resim ekranda görünmez, sunucu da kabul etmez. Resmi olmayan halklar (dragonborn, gnome, goliath, halfling) ile nadir ve uydurma halklar insan yüzlerini kullanır. Kayıtlı karakterlerin yüzü değişmez.
+- **Tek kişilik oyun:** "Neden tek başına değil de yanındakiyle yola çıktın?" sorusu çıkmaz ve cevabı DM'e gitmez (`solo`). Masaya ikinci oyuncu oturursa soru geri gelir.
+- **Boş kutular:** hazır karakter yalnız kâğıdı doldurur; görünüş, kişilik, ideal, kusur ve hook boş gelir, örneği silik yazıyla görünür. Eski taslaktaki hazır karakter sözleri de temizlenir. Secret, bond ve quest kutularına örnek eklendi.
+- **Hikâyedeki kişi:** "Kimi görünce yüzün güler?" sorusunda yazılan kişi (ör. "Kardeşim Lenos") bond adımında ilk seçenek olarak çıkar.
+- **Tek kişilik lobi:** boş arkadaş koltuğu ve oda kodu görünmez; kod ayarlardaki "Oda kodları" bölümünde durur.
+- **Şamdan:** lobideki tek mumun yerine üç kollu bronz şamdan (`tools/render_candelabrum.py`); mumlar ağır ağır erir, alevler bronzda oynar.
+
 ## 2026-12-25 · Bağışlanan rakip kötü de dönebilir
 
 - **Geçmiş ve zar (`JOURNEY.json` `returns` `lean`, `bad`):** masa yeni yere varınca sunucu gizlice bir d20 atar ve rakibin geçmişinin eğilimini ekler. Toplam 11'i bulursa bugünkü gibi iyi, bulmazsa hesap sormaya döner. İyi dönme olasılığı: Kaçak avcı %75, Kaçakçı %65, Hırsız %55, Yağmacı %40, Haydut %35, Korsan %25; Varra sözle vazgeçirildiyse %80, bayıltıldıysa %55.
@@ -9,6 +59,17 @@
 - **Başlatıcı:** sunucu hazır olunca oyunu günün doğru adresiyle tarayıcıda açar (adres günden güne değişiyordu, eski sekme açılmıyordu). `--check` ve kod değişince yeniden başlama tarayıcı açmaz.
 - Testler artık bilgisayardaki gerçek yedek klasörüne (`Vaelthar-Backups`) dosya bırakmaz.
 - Doğrulanmadı: gerçek DM modeli, gerçek oyuncu, Windows'ta tarayıcının açılması.
+
+## 2026-12-25 · Harita oyunda bulunan bir eşya
+
+- **Lobi:** "Köşede harita olsun" kutusunun yerini üç seçenek aldı: "Oyunda bulunsun" (varsayılan), "Baştan açık olsun", "Hiç olmasın". Eski masalar nasıl açıldıysa öyle kalır.
+- **Haritaya giden yollar:** açılışta kurtarılan kişi verir (altı açılışın her birine ayrı söz yazıldı), yenilen ilk rakibin üstünden çıkar, Baldomar 1 mark'a satar, aleti Cartographer's ya da Navigator's Tools olan karakter (Sazlık Rehberi, İskele Tayfası) onunla başlar.
+- Haritayı biri taşır, masa birlikte bakar. Verilir, bırakılır; taşıyan ölür ya da ayrılırsa arkadaşında kalır, masada başka kimse yoksa yeniden bulunabilir.
+- Harita bulunana kadar köşede harita da düğmesi de yoktur. Bulununca o ana kadar masada duyulmuş adlar sisin üstünde ad olarak belirir; çevre yine yalnız gidilince açılır.
+- **DM:** haritayı kimin taşıdığını bilir; satıcının tezgâhında harita yalnız aranıyorsa durur.
+- Köşedeki harita açık panelin (Eşyalar, Karakter) üstüne binmiyor.
+- Şema değişmedi. Eşyanın resmi `tools/render_item_art.py road_map`.
+- Doğrulanmadı: gerçek DM modeli, gerçek oyuncu.
 
 ## 2026-12-24 · Yeni PC'de çıkan başlatıcı hataları
 

@@ -674,7 +674,8 @@ def chapter_note(opening: str, chapter: dict) -> str:
     elif chapter["turn"]:
         lines.append(
             f"## Şimdi\n\n{chapter['turn']} Karar oyuncuların: seçenek sayma, ne yapacaklarını sorma, kararı onların "
-            "yerine verme ve sonucunu ilan etme; kişiler tedirgin bekler."
+            "yerine verme ve sonucunu ilan etme; kişiler tedirgin bekler. Oyuncu beklenmedik bir şey yaparsa yaptığı "
+            "olur: gözle görünen karşılığını anlat, yok sayma."
         )
     if chapter.get("rival"):
         lines.append(f"## Silahlı olan\n\n{chapter['rival']}")

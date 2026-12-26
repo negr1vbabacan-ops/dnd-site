@@ -1201,6 +1201,45 @@ def ash_veil():
         ball(0.055, (x, 1.1, 0.5), mat("brass", BRASS))
 
 
+@item(turn=-9)
+def road_map():
+    """Dörde katlanıp açılmış harita: kat yerleri kabarık, yollar mürekkep, kenarda sayı çentikleri."""
+    paper = mat("chart", PAPER, dark=0.72, bump=0.12)
+    ink = material("ink", (0.05, 0.028, 0.018), rough=0.8, bump=0.0)
+    red = material("red ink", (0.3, 0.03, 0.015), rough=0.7, bump=0.0)
+
+    def height(x, y):
+        fold = 0.2 * abs(math.sin(math.pi * x / 0.8)) + 0.09 * abs(math.sin(math.pi * y / 1.1))
+        curl = 0.2 * max(0, abs(x) - 1.25) * (1 + y)
+        return 0.3 - fold + curl + 0.05 * noise.noise(Vector((x * 1.3, y * 1.3, 2)))
+
+    def edge(x, y):
+        worn = 0.035 * noise.noise(Vector((x * 5, y * 5, 7)))
+        return (x + worn, y + worn, height(x, y))
+
+    def draw(points, surface=ink, thick=0.013):
+        path = []
+        for (ax, ay), (bx, by) in zip(points, points[1:]):
+            path += [(ax + (bx - ax) * i / 8, ay + (by - ay) * i / 8) for i in range(8)]
+        path.append(points[-1])
+        wander = [(x, y + 0.035 * noise.noise(Vector((x * 4, y * 4, 5)))) for x, y in path]
+        tube([(x, y, height(x, y) + 0.02) for x, y in wander], thick, surface)
+
+    sheet(3.2, 2.2, edge, paper, thick=0.018)
+    draw([(-1.35, 0.5), (-0.95, 0.75), (-0.4, 0.62), (0.1, 0.82), (0.7, 0.6), (1.3, 0.78)])  # kıyı
+    draw([(-1.2, -0.75), (-0.7, -0.35), (-0.15, -0.42), (0.35, 0.05), (0.95, 0.12)], red, 0.017)  # yol
+    draw([(-0.15, -0.42), (0.3, -0.75), (0.9, -0.62)], red, 0.012)
+    draw([(-0.55, 0.62), (-0.35, 0.2), (-0.5, -0.1), (-0.25, -0.85)], thick=0.01)  # dere
+    for x, y in ((-1.2, -0.75), (-0.15, -0.42), (0.95, 0.12), (0.9, -0.62)):
+        ring(0.065, 0.014, (x, y, height(x, y) + 0.02), ink)
+    for x, y in ((0.55, 0.3), (0.72, 0.36), (0.9, 0.33), (-1.15, 0.12), (-0.98, 0.18)):  # dağlar
+        draw([(x - 0.08, y - 0.06), (x, y + 0.08), (x + 0.08, y - 0.06)], thick=0.009)
+    for i in range(13):  # adım sayıları
+        x = -1.35 + i * 0.22
+        for step in range(1 + i % 3):
+            draw([(x + step * 0.035, -1.0), (x + step * 0.035, -0.93)], thick=0.007)
+
+
 # --------------------------------------------------------------------------- sahne ve ışık
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)

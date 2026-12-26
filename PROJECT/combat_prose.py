@@ -37,6 +37,15 @@ FIRE_MISS = (
     "Ateş oku {o} kıl payı ıskalayıp karanlıkta sönüyor.",
     "{f} eğiliyor; alev başının üstünden geçip dağılıyor.",
 )
+BLAST_HIT = (
+    "Mor bir ışın karanlığı yırtıp {o} göğsünden vuruyor; {f} geriye savruluyor.",
+    "Işın çarptığında ses çıkmıyor. {f} bir an nefes almayı unutuyor.",
+)
+BLAST_MISS = (
+    "Mor ışın {o} kıl payı ıskalıyor; arkasındaki taş sessizce çatlıyor.",
+    "{f} kendini yana atıyor; ışın geçtiği yerde havayı soğutuyor.",
+)
+SMITE = "Silahın üstünde beyaz bir ışık patlıyor."
 BLOODIED = "{f} artık ayakta zor duruyor."
 DOWN = (
     "{f} dizlerinin üstüne çöküyor, sonra yüzüstü kapanıyor. Sırtı inip kalkıyor: baygın, ama yaşıyor.",
@@ -116,12 +125,12 @@ def _own(scene, foe_id, key, turn):
     return f" “{_pick(lines[key], turn // 2)}”"
 
 
-def player_blow(scene, foe_id, foe, turn, *, hit, critical, hp, was, top, spell=False) -> str:
-    """Oyuncunun vuruşu. ``hp``/``was``: rakibin sonraki ve önceki canı, ``top``: tam canı."""
+def player_blow(scene, foe_id, foe, turn, *, hit, critical, hp, was, top, spell=None) -> str:
+    """Oyuncunun vuruşu. ``spell``: büyüyse adı. ``hp``/``was``: rakibin sonraki ve önceki canı, ``top``: tam canı."""
     if hit and hp > 0:
-        options = CRIT if critical else FIRE_HIT if spell else HIT
+        options = CRIT if critical else BLAST_HIT if spell == "eldritch_blast" else FIRE_HIT if spell else HIT
     else:
-        options = FIRE_MISS if spell else MISS
+        options = BLAST_MISS if spell == "eldritch_blast" else FIRE_MISS if spell else MISS
     text = _pick(options, turn).format(f=foe["name"], o=foe["object"])
     if hit and 2 * hp <= top < 2 * was:
         lines = lines_for(scene, foe_id)
