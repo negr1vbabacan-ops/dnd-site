@@ -67,10 +67,8 @@
       try { win.localStorage.setItem(key, "1"); } catch { /* Private mode. */ }
       box.hidden = true;
       byId("table").inert = false;
-      if (start) {
-        win.roomVoice.interrupt();
-        done();
-      }
+      win.roomVoice.interrupt();   // kapanan ekranın sesi masada sürmez, biri söze girince de
+      if (start) done();
     }
 
     function draw(intro) {

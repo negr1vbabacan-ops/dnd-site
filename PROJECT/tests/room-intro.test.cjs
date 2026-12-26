@@ -85,11 +85,12 @@ test("a silent or blocked voice leaves the whole text and the choice to the play
 });
 
 test("a friend who speaks first closes the speech without starting the opening voice", () => {
-  const { intro, byId } = table();
+  const { intro, byId, calls } = table();
   let started = 0;
   intro.render(state, scene, path, () => { started += 1; });
   const spoken = { ...scene, messages: [{ author: "dm" }, { author: "guest" }] };
   assert.equal(intro.render(state, spoken, path, () => {}), false);
+  assert.equal(calls.interrupted, 1);
   assert.equal(started, 0);
   assert.equal(byId("intro").hidden, true);
   assert.equal(byId("table").inert, false);
