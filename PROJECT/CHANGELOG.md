@@ -1,5 +1,17 @@
 # Değişiklik kaydı
 
+## 2026-12-26 · DM eski sözleri unutmaz, sıra dışı hamleyi geçiştirmez
+
+- **Hatırlanan ad artık silinmiyor (`dm_audit.unknown_names`, `old_words.names_said`):** oyuncunun yirmi satırdan önce koyduğu adı DM doğru hatırlayınca denetim onu "uydurma ad" sayıyor, cevabı atıp genel bir cümle yazıyordu.
+- **Kalıcı sözler (`old_words.py`):** ad koyma, işaret, karar, kendini tanıtma, bir şeyi bir yere bırakma ve huy sözü, konusu geçmese de DM'in önünde kalır; ötekiler o anki söze değince gelir. Türkçe ekler ayrı söz sayılmaz ("kılıcıma" ile "kılıcımın", `memory_store.akin`).
+- **DM'e sorulan eski söz:** "Kılıcımın adı neydi?" sorusunda model unutursa cevabı oyuncunun kendi sözünden sunucu verir. Yanındaki arkadaşın duymadığı söz ortaya söylenmez.
+- **Kendiliğinden geri dönüş (`old_words.returning`):** on beşinci sözden başlayarak sekiz sözde bir, eski bir söz DM'e "uyuyorsa geri getir" diye verilir. Fısıldanan ve DM'in zaten andığı söz seçilmez.
+- **Sıra dışı hamle:** hamlede geçen nesneler DM'e ayrıca verilir. Cevap yalnız "bakıyor, omuz silkiyor, sessizlik" ise bir kez yeniden yazdırılır.
+- **"Anlamadım" azaldı:** iki bozuk cevaptan sonra bile kişi "ne dedin?" demez. Yalnız boş ya da yarım sözde, yanındaki kişi kısa bir soru sorar. "Bu bir plan mı?" sorusu kalktı. Model susarsa verilen söze "başka bir şey sor" denmez.
+- **Yedek DM (`cloud_dm._groq_messages`):** kural metnindeki tekrarlar ve uzun JSON şeması kısaldı; açılan yere eski sözler ile kısa bir anlatı kuralı kondu. Eskiden ikisi de yedeğe hiç gitmiyordu.
+- **Ölçüm (simüle, sahte model):** kurallardan sonra yazılan 12 sözde DM'e ulaşan eski söz 8'den 10'a çıktı. İki bölümlük yolda, kuralları yazarken kullanılan 15 soruda yedeğe ulaşan 1'den 13'e çıktı; bu ikinci sayı iyimserdir. Yedek sınırı altı açılış, üç bölüm ve dövüşte 2592 istemde aşılmadı.
+- Şema değişmedi, ek model çağrısı yalnız geçiştiren cevapta var. Doğrulanmadı: gerçek modelin daha iyi anlatıp anlatmadığı, mikrofon, gerçek oyuncu.
+
 ## 2026-12-26 · İkinci paket: dört iş tek sürümde
 
 - Konuşan yüzler, iki kişilik oyun, Kalloros ve level 4, savaş ve class güçleri birleştirildi. İki oyunculu yol (biri ölür, öteki bölümü kapatıp level 4 olur, yeni karakter level 4'te katılır, birlikte Kalloros'a giderler) `tests/test_whole_road.py` ile sınanır.

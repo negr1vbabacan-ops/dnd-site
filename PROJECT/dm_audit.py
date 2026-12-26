@@ -270,6 +270,8 @@ def _other_casts(turn) -> set[str]:
 
 def unknown_names(text: str, turn, index: NameIndex) -> list[Issue]:
     context = {t for t in words(_context_blob(turn)).split()}
+    # Masada daha önce konan ad uydurma değildir: eski adı hatırlayan cevap geri çevrilmesin.
+    context |= getattr(turn, "names_said", frozenset())
     if getattr(turn, "scene", None) is not None:
         context.add(words(stranded_for(turn.scene)["name"]))  # mahsur kişi adını ilk kez kendisi söyler
     strangers = _other_casts(turn) - context

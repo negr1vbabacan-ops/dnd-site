@@ -11,7 +11,7 @@ from dm_turn import TurnContext
 from game_store import Scene
 
 LAST = "Altın Taç Kilisesi, tanrıların insanları sınamak için sustuğunu öğretir."
-DIALOGUE = (("Mira", "Kilise ne öğretiyor?"), ("dm", LAST), ("dm", ollama_dm.CLARIFICATIONS[0]))
+DIALOGUE = (("Mira", "Kilise ne öğretiyor?"), ("dm", LAST), ("dm", ollama_dm.CLARIFICATIONS[0].format(name="Selma")))
 
 
 def _play(action, *replies):

@@ -123,7 +123,7 @@ class OllamaDMTests(unittest.TestCase):
                         "allow_attack": False,
                     }
                     decision = make_dm("fixture", lambda _: {"message": {"content": json.dumps(reply)}})(turn)
-                    self.assertTrue(decision.narration.endswith("?"))
+                    self.assertTrue(decision.narration.endswith(("?", '?"')))
                     self.assertFalse(decision.allow_attack)
                     self.assertIsNone(decision.adventure_move)
 
@@ -184,7 +184,7 @@ class OllamaDMTests(unittest.TestCase):
     def test_invalid_spoken_correction_asks_without_committing(self):
         turn = replace(self.turn("Yok yok, şunu demek istedim..."), spoken=True)
         result = make_dm("test", lambda _: {"message": {"content": "{}"}})(turn)
-        self.assertTrue(result.narration.endswith("?"))
+        self.assertTrue(result.narration.endswith(("?", '?"')))
         self.assertFalse(result.allow_attack)
         self.assertIsNone(result.adventure_move)
 

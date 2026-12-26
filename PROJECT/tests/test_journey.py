@@ -554,6 +554,14 @@ def test_pity_for_the_birds_does_not_open_their_cage():
 # ------------------------------------------------------------------ DM'e giden metin
 
 
+OLD_WORDS = (
+    "Kılıcıma Karayel adını verdim, çünkü onu ilk kez fırtınalı bir gecede, babamın eski ambarında çektim ve hiç bırakmadım.",
+    "Bundan sonra tehlike görürsem iki kısa ıslık çalacağım, sen de fenerini söndürüp duvarın dibine çökeceksin, anlaştık.",
+    "Atımı çeşmenin yanına bağladım, heybesinde kardeşim Elira'ya aldığım mavi yün atkı duruyor, kimse dokunmasın ona.",
+    "Köprüyü kullanmayalım, dereden yürüyelim; bekçiler köprünün iki başını da tutmuştur, su bizi en fazla dize kadar ıslatır.",
+)
+
+
 @pytest.mark.parametrize(
     ("book", "mercy"),
     [("saltholm", False), ("saltholm", True), ("aurelion", False), ("aurelion", True)]
@@ -613,8 +621,16 @@ def test_the_backup_model_still_fits_when_the_road_is_long_and_the_characters_ar
         reply = {"narration": "Lamba titriyor.", "intent": "open", "target_id": None, "allow_attack": False}
         return {"message": {"content": json.dumps(reply)}}
 
+    # Uzun bir masa: yakın pencereden düşmüş sözler de yedeğe sığmalı.
+    for at in range(36):
+        old = OLD_WORDS[at % len(OLD_WORDS)] if at < 12 else "Zemini yokluyorum."
+        table.store.post_table_message(table.scene, "onur", f"eski{at}", old)
+        table.store.post_table_message(table.scene, "dm", f"yanit{at}", f"Taş soğuk, {OLD_WORDS[at % 4].lower()}")
+
     dm = make_dm("mock", chat)
     lines = (
+        "Kılıcımın adı neydi?",
+        "Pelerinimi yelken niyetine gerip kılıcımla kapıyı zorluyorum.",
         "Etrafıma bakıyorum, ne görüyorum?",
         f"{foe[1]}, bunu neden yapıyorsun?",
         f"{worker[1]}, sana söz veriyorum, bunu düzelteceğim.",
@@ -628,7 +644,10 @@ def test_the_backup_model_still_fits_when_the_road_is_long_and_the_characters_ar
             table.say(reach)
             assert table.view()["rules"]["combat"]
         for line in lines:
-            for check in ({}, {"resolved_check": {"label": "Stealth (Dexterity)", "success": False}}):
+            for check in (
+                {"old_line": ("onur", OLD_WORDS[0])},
+                {"resolved_check": {"label": "Stealth (Dexterity)", "success": False}},
+            ):
                 with suppress(InvalidDMResponse):  # sahte cevabın kendisi önemli değil, giden metin ölçülür
                     dm(replace(build_turn(table.store, table.scene, "onur", line), **check))
     assert len(seen) >= 4 * len(lines)
@@ -639,6 +658,7 @@ def test_the_backup_model_still_fits_when_the_road_is_long_and_the_characters_ar
         assert f"{foe[1]} " in rules and " ne istiyor" in rules and turn.split("{adlar}")[0] in rules
         assert ("## Geri dönen" in rules) is mercy
         assert "hands_off" in context["character_memory"]["current_character"]["traits"]
+        assert context["earlier_in_scene_dialogue"], context["player_action"]
         assert {foe[0], worker[0]} <= {person["id"] for person in context["entities"]}
 
 
