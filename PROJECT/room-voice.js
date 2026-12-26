@@ -246,6 +246,7 @@
     if (narrating === null || !audio || paused) return;
     paused = true;
     clearTimeout(partTimer);
+    clearTimeout(volumeTimer);  // yeni cevaba geçiş de durur; sürdürünce doğrudan o çalar
     try { audio.pause(); } catch { /* Duraklatılamadı. */ }
     narrationStatus.textContent = "DM duraklatıldı. Sürdürmek için oynat düğmesine bas.";
     syncToggle();
@@ -254,6 +255,7 @@
 
   function resumeNarration() {
     if (!paused || narrating === null || !audio) return;
+    if (nextUp) return playNarration(nextUp);
     const run = generation;
     paused = false;
     narrationStatus.textContent = "DM konuşuyor.";
@@ -540,6 +542,7 @@
     interrupt() { if (audio) stop("Ses kesildi."); },
     echoes,
     nod,
+    get changing() { return Boolean(nextUp); },
     get nodding() { return Boolean(nodPlayer); },
     get justSpoke() { return Date.now() - quietSince < 1200; },
     toggle: toggleNarration,

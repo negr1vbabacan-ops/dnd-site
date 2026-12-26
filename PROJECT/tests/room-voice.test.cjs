@@ -637,6 +637,21 @@ test("yeni cevap uzun cümlenin ortasında gelirse ses kısılarak geçer", asyn
   assert.equal(seat.player.volume, 1);
 });
 
+test("yeni cevaba geçerken duraklatmak ikisini de durdurur, sürdürünce yenisi çalar", async () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  seat.voice.readMessages(path, messages, null);
+  Object.assign(seat.player, { duration: 20, currentTime: 2 });
+  seat.voice.readMessages(path, [...messages, {id: 5, author: "dm"}], null);
+  seat.events["narration-stopclick"]();
+  await new Promise(resolve => setTimeout(resolve, 600));
+  assert.equal(seat.played, undefined);
+  assert.equal(seat.voice.paused, true);
+  seat.events["narration-stopclick"]();
+  assert.equal(seat.played, path + "/narration/5.wav");
+  assert.equal(seat.voice.paused, false);
+});
+
 test("DM kendi sesini tanır, oyuncunun sözünü kendisininki sanmaz", () => {
   const seat = openSeat(null);
   seat.voice.setWsConnected(true);

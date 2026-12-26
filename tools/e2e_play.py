@@ -1170,6 +1170,7 @@ def sc_narration(ctx):
     say(h, "Hancıya kuzey kapısını soruyorum.")
     wait_narration_change(h, before)
     with run.step("voice-out", "DM sesi oynar", "Zar/Ses akışı", page=h) as s:
+        h.wait_for_function("() => !roomVoice.changing", timeout=10000)  # açılış anlatısından cevaba geçiş
         wait_audio_playing(h)
         st = audio_state(h)
         s.metrics["süre_sn"] = round(st["d"], 1)
