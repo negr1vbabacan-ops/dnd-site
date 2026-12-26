@@ -7,6 +7,7 @@
 - **Serbest adımlar:** eksik adım varken her adıma geçilir, yazılanlar kalır. Gezilen eksik adım sekmesinde nokta taşır; "Karakteri kaydet" ilk eksik adıma götürür ve eksiği yazar.
 - **Tek kişilik oyun:** oyun ekranının sol altındaki boş "Yol arkadaşı" yeri görünmez; ikinci oyuncu oturursa geri gelir.
 - Test: `tools/e2e_play.py --only creator` (bütün background'lar, bütün ikililer, gerçek fare).
+
 ## 2026-12-26 · DM hiç cevap vermiyordu
 
 - **Neden:** Gemini ve Groq birlikte açıkken DM'in cevabı geliyor, ölçüm kaydı yazılırken sunucu çöküyordu (`dm_turn_log._Sink` içinde `extend` yoktu; 23.12'deki yedekli zincirle başladı). Kota ve internetle ilgisi yoktu.

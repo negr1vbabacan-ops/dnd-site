@@ -509,7 +509,7 @@ class Table:
         if g is None:  # tek kişilik masa lobide "Tek" seçilerek kurulur
             h.click("label:has(input[name=seats][value='1'])")
         h.click("text=Yeni macera başlat")
-        h.wait_for_selector("#lobby-code", state="attached")
+        h.wait_for_selector("#lobby-code", state="visible" if g else "attached")
         code = h.input_value("#lobby-code")
         if g is not None:
             g.goto(guest_base or self.base)
@@ -642,7 +642,7 @@ def sc_creator(ctx):
 
     h.goto(server.base)
     h.click("text=Yeni macera başlat")
-    h.wait_for_selector("#lobby-code", state="attached")
+    h.wait_for_selector("#lobby-code")
     h.wait_for_function("() => typeof creatorOptions === 'function' && creatorOptions()", timeout=10000)
     with run.step("creator", "Her background'da her +2 / +1 ikilisi seçilir", "Kural tutarlılığı", page=h) as s:
         wrong = []
@@ -729,7 +729,7 @@ def sc_return(ctx):
         first = h.evaluate(room)
         h.goto(server.base)
         h.click("text=Yeni macera başlat")
-        h.wait_for_selector("#lobby-code", state="attached")
+        h.wait_for_selector("#lobby-code")
         s.check(h.evaluate(room) != first, "yeni macera yeni masa açmadı")
         h.goto(server.base)
         h.fill("#code", "YANLIS-KOD")
