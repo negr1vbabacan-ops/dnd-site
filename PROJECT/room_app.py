@@ -52,6 +52,7 @@ from combat_intent import (
     power_said,
     wants_blood,
 )
+from dm_nods import NODS, DmNods
 from dm_queue import DMQueue
 from dm_turn import (
     Decision,
@@ -509,6 +510,7 @@ def create_app(
     voice_inflight: dict[tuple, Task] = {}
     fish_voice = FishVoice()
     gemini_voice = GeminiVoice()
+    dm_nods = DmNods(gemini_voice.synthesize)
 
     def active_narrator() -> str:
         """Fixed for the table; only the operator's environment can change it."""
@@ -1042,6 +1044,20 @@ def create_app(
         """Read only: voices are assigned by character, the table just sees the engine state."""
         player_for(request)
         return {"name": active_narrator(), "engine": gemini_voice.status()}
+
+    @app.get("/api/voice/nod/{index}")
+    async def dm_nod(index: int, request: Request):
+        """DM'in dinlerken çıkardığı kısa ses. Hazır değilse 204 döner ve arkada bir kez üretilir."""
+        player_for(request)
+        if not 0 <= index < len(NODS):
+            raise HTTPException(404, "Ses bulunamadı.")
+        narrator = active_narrator()
+        audio = await run_in_threadpool(dm_nods.ready, index, narrator)
+        if audio is None:
+            if dm_nods.due():
+                track_task(dm_nods.make(index, narrator))
+            return Response(status_code=204)
+        return Response(audio, media_type="audio/wav")
 
     build = build_info()
 

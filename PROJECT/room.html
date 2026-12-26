@@ -736,7 +736,7 @@
             <summary>Gelişmiş ayarlar</summary>
             <div class="panel-content">
               <p class="hint">Sürüm: <span id="build-info-table">okunuyor…</span></p>
-              <p id="reflex-help">Canlı modda konuşmaya başlaman DM sesini keser. Ses taslağı, metni göndermeden önce kontrol etmeni sağlar.</p>
+              <p id="reflex-help">Canlı modda konuşurken DM susmaz, sesi kısılır; susturmak için “DM dur” de. Ses taslağı, metni göndermeden önce kontrol etmeni sağlar.</p>
               <div class="join-row">
                 <label for="mic-mode">Mikrofon modu</label>
                 <select id="mic-mode">
@@ -747,7 +747,7 @@
                 </select>
               </div>
               <div class="bargein-test">
-                <button id="bargein-test" type="button">Söz kesme testi</button>
+                <button id="bargein-test" type="button">Mikrofonu dene</button>
                 <output id="bargein-meter" aria-live="off">mikrofon dinlemiyor</output>
                 <p id="bargein-result" role="status"></p>
               </div>
@@ -858,7 +858,14 @@
               <summary class="icon-btn" data-tip="Ses seçenekleri" aria-label="Ses seçenekleri"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="sr-only">Ses seçenekleri</span></summary>
               <div class="panel-content">
                 <input id="narration-enabled" type="checkbox" checked hidden>
-                <label><input id="mic-always-on" type="checkbox" checked> Mikrofonu ben kapatana kadar açık tut (DM konuşurken araya girebilirsin)</label>
+                <label><input id="mic-always-on" type="checkbox" checked> Mikrofonu ben kapatana kadar açık tut (konuşurken DM kısılır; “DM dur” deyince susar)</label>
+                <label class="ambience-level">Mikrofon hassasiyeti
+                  <select id="mic-sensitivity">
+                    <option value="low">Az: gürültülü oda</option>
+                    <option value="normal" selected>Normal</option>
+                    <option value="high">Çok: kısık sesle konuşuyorum</option>
+                  </select>
+                </label>
                 <label class="ambience-level">Ortam sesi (yağmur, rüzgâr, ateş) <input type="range" data-ambience min="0" max="100" step="5"></label>
                 <p class="voice-note">Anlatıcı ve karakter sesleri kişiliklerine göre kendiliğinden seçilir.</p>
                 <p id="voice-status" role="status"></p>

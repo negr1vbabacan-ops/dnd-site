@@ -15,6 +15,7 @@ function openSeat(priorFloor) {
   const timers = new Map();
   let played;
   let blobCount = 0;
+  const mic = { recording: false, speaking: false };
   const player = {
     play() { played = this.src; return Promise.resolve(); },
     pause() { played = undefined; },
@@ -38,7 +39,8 @@ function openSeat(priorFloor) {
   };
   runInNewContext(source, {
     window, document: doc,
-    roomMic: { recording: false },
+    roomMic: mic,
+    Date,
     AbortController,
     setTimeout(fn, ms) {
       if (ms < 10000) return setTimeout(fn, ms);
@@ -59,7 +61,7 @@ function openSeat(priorFloor) {
   return {
     voice,
     listeners,
-    revoked, player, elements, events, timers,
+    mic, revoked, player, elements, events, timers,
     hide(value) { doc.hidden = value; events.visibilitychange?.(); },
     get played() { return played; },
     async deliverFloor(floor) {
@@ -249,13 +251,13 @@ test("a browser without any speech recognition says so instead of hanging", asyn
   assert.equal(seat.elements.get("mic-start").disabled, false);
 });
 
-test("only a started recognizer takes the floor, disconnect closes tracks and discards late results", async () => {
+test("opening the microphone leaves the DM talking, disconnect closes tracks and discards late results", async () => {
   const seat = micSeat();
   await seat.mic();
   assert.equal(seat.events["room-mic-floor"], undefined);
   seat.speech.onstart();
   seat.speech.onstart();
-  assert.equal(seat.events["room-mic-floor"].length, 1);
+  assert.equal(seat.events["room-mic-floor"], undefined, "mikrofon açmak DM'i susturmaz");
   seat.win.roomMic.setRoom("onur/alley", false);
   seat.speech.onend();
   assert.equal(seat.stops, 1);
@@ -307,10 +309,8 @@ test("a hidden tab keeps narration playing instead of cutting it", () => {
   seat.voice.readMessages(path, messages, before);
   assert.equal(seat.played, path + "/narration/3.wav");
   seat.hide(true);
-  seat.voice.readMessages(path, [...messages, { id: 5, author: "dm" }], before);
   assert.equal(seat.played, path + "/narration/3.wav");
-  seat.hide(false);
-  seat.events["narration-replayclick"]();
+  seat.voice.readMessages(path, [...messages, { id: 5, author: "dm" }], before);
   assert.equal(seat.played, path + "/narration/5.wav");
 });
 
@@ -558,12 +558,14 @@ test("local stop survives re-enabling narration until explicit replay or a new t
   assert.equal(seat.played,path+"/narration/4.wav");
 });
 
-test("a hidden tab never starts a new narration", () => {
+test("DM'in yeni cevabı arka sekmede de okunur, özel sahneninki okunmaz", () => {
   const seat = openSeat(null);
   seat.hide(true);
   seat.voice.readMessages(path, messages, null);
-  seat.hide(false);
-  seat.voice.readMessages(path, messages, null);
+  assert.equal(seat.played, path + "/narration/3.wav");
+  seat.voice.setRoom("secret", true);
+  seat.voice.readMessages("/api/scenes/secret", [], null);
+  seat.voice.readMessages("/api/scenes/secret", messages, null);
   assert.equal(seat.played, undefined);
 });
 
@@ -577,30 +579,74 @@ test("device-only mode refuses remote recognition when no pack is installed", as
   assert.match(seat.elements.get("mic-status").textContent, /yazarak/i);
 });
 
-test("hands-free mode defers barge-in until speech starts and toggles mute", async () => {
+test("hands-free mode counts words, not sounds, as speech and toggles mute", async () => {
   const seat = micSeat();
   seat.elements.get("mic-always-on").checked = true;
   await seat.mic();
   seat.speech.onstart();
   assert.equal(seat.events["room-mic-floor"], undefined);
   seat.speech.onspeechstart();
-  assert.equal(seat.events["room-mic-floor"].length, 1);
+  assert.equal(seat.win.roomMic.speaking, false, "ses tek başına söz değildir");
+  seat.speech.onresult({ results: [Object.assign([{ transcript: "Kapıyı" }], { isFinal: false })] });
+  assert.equal(seat.win.roomMic.speaking, true);
+  assert.equal(seat.events["room-mic-floor"], undefined);
   seat.elements.get("mic-mute")._l.click();
   assert.equal(seat.win.roomMic.recording, false);
   assert.equal(seat.elements.get("mic-mute").attrs["aria-label"], "Mikrofonu aç");
 });
 
-test("konuşma başlar başlamaz DM sesi bu tarayıcıda yerelde kesilir", async () => {
-  const seat = micSeat();
-  let cuts = 0;
-  seat.win.roomVoice = { interrupt() { cuts += 1; }, playing: true };
-  seat.elements.get("mic-always-on").checked = true;
-  await seat.mic();
-  seat.speech.onstart();
-  assert.equal(cuts, 0);
-  seat.speech.onspeechstart();
-  assert.equal(cuts, 1);
-  assert.equal(seat.events["room-mic-floor"].length, 1);
+test("oyuncu konuşurken DM kısılır, susmaz; söz bitince sesi geri gelir", async () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  seat.voice.readMessages(path, messages, null, 2);
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  seat.mic.speaking = true;
+  seat.events["room-mic-change"]();
+  await wait(200);
+  assert.equal(seat.player.volume, 0.25);
+  await seat.finishClip();
+  assert.equal(seat.voice.playing, true, "parça arasında da konuşmaya takılmaz");
+  seat.voice.readMessages(path, [...messages, {id: 4, author: "player"}], null, 2);
+  assert.equal(seat.voice.playing, true, "sözün masaya düşmesi DM'i kesmez");
+  seat.mic.speaking = false;
+  seat.events["room-mic-change"]();
+  await wait(500);
+  assert.equal(seat.player.volume, 1);
+});
+
+test("yeni cevap, çalan cümlenin sonu yakınsa onu bekler", async () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  seat.voice.readMessages(path, messages, null, 2);
+  Object.assign(seat.player, { duration: 8, currentTime: 5 });
+  seat.voice.readMessages(path, [...messages, {id: 5, author: "dm"}], null);
+  assert.equal(seat.played, path + "/narration/3.wav?part=0");
+  await seat.finishClip();
+  assert.equal(seat.played, path + "/narration/5.wav");
+});
+
+test("yeni cevap uzun cümlenin ortasında gelirse ses kısılarak geçer", async () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  seat.voice.readMessages(path, messages, null);
+  Object.assign(seat.player, { duration: 20, currentTime: 2 });
+  seat.voice.readMessages(path, [...messages, {id: 5, author: "dm"}], null);
+  assert.equal(seat.played, path + "/narration/3.wav");
+  await new Promise(resolve => setTimeout(resolve, 600));
+  assert.equal(seat.played, path + "/narration/5.wav");
+  assert.equal(seat.player.volume, 1);
+});
+
+test("DM kendi sesini tanır, oyuncunun sözünü kendisininki sanmaz", () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  seat.voice.readMessages(path, [...messages.slice(0, 2), {id: 3, author: "dm",
+    text: "Nesvar baltasını tahtadan çekip bir adım öne çıkar. “Burada bekleyecek vaktimiz yok,” der."}], null);
+  assert.equal(seat.voice.echoes("nesvar baltasını tahtadan çekip bir adım"), true);
+  assert.equal(seat.voice.echoes("Burada bekleyecek vaktimiz var der"), true);
+  for (const said of ["Nesvar'a yaklaşıyorum ve baltasını soruyorum.", "Bir adım", "Burada bekleyecek misin?"]) {
+    assert.equal(seat.voice.echoes(said), false, said);
+  }
 });
 
 test("tek düğme: çalarken duraklatır, aynı düğme kaldığı yerden sürdürür", async () => {

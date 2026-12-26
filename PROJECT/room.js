@@ -1165,7 +1165,6 @@ const roomDice = window.createDice ? window.createDice(document, window) : null;
 
 async function attackRequest() {
   const scene = currentScene();
-  roomVoice.interrupt();
   const key = pendingKey(scene);
   const requestKey = sessionStorage.getItem(key) || crypto.randomUUID();
   sessionStorage.setItem(key, requestKey);
@@ -1342,7 +1341,6 @@ function scenePath(scene) {
 async function talk(operation, clearInput = false) {
   const scene = currentScene();
   if (!scene || !connected || busy) return;
-  roomVoice.interrupt();
   busy = true;
   ++revision;
   render();
@@ -1477,7 +1475,6 @@ async function sendTableTurn(text, speech = {}, input = byId("table-input"), pre
   const signature = turnSignature(scene, prefix + text, speech);
   const key = failedTableMessage?.signature === signature ? failedTableMessage.key : crypto.randomUUID();
   const feedback = byId("turn-status");
-  roomVoice.interrupt();
   busy = true;
   ++revision;
   awaitingDm = waiting;
@@ -1574,9 +1571,10 @@ window.addEventListener("room-mic-final", event => {
   }
   flushSpoken();
 });
+// Oyuncu "DM dur" dedi: aynı yerdeki öbür cihazlarda da DM susar.
 window.addEventListener("room-mic-floor", () => {
   const scene = currentScene();
-  if (!scene || !connected || byId("channel").value === "table") return;
+  if (!scene || !connected) return;
   const through = scene.messages?.at(-1)?.id ?? 0;
   const scope = pendingKey(scene);
   request(scenePath(scene) + "/voice-floor?through=" + through, {}).catch(() => {

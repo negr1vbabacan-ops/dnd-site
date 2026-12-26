@@ -268,7 +268,7 @@ class SttQualityTests(unittest.TestCase):
         import httpx
         from server_stt import STTNoSpeech, build_prompt
 
-        echo = "Darius ve Selma konuşuyor"
+        echo = "Darius, Selma, Insight, Perception"
         self.assertIn(echo, build_prompt())
         body = {
             "text": echo,
@@ -276,6 +276,21 @@ class SttQualityTests(unittest.TestCase):
         }
         result, _ = self.run_clip(lambda request: httpx.Response(200, json=body))
         self.assertIsInstance(result, STTNoSpeech)
+
+    def test_the_shuffled_prompt_from_the_first_real_game_is_cut_out(self):
+        from server_stt import build_prompt, trusted_text
+
+        prompt = build_prompt(speakers=("Orlim", "Nesvar"))
+        heard = "O'lim ve Nesvar konuşuyor. Terimler ve Nesvar konuşuyor. Yükünü kurtarmana yardım edeceğim, Orlim."
+        self.assertEqual(trusted_text(heard, [], prompt), "Yükünü kurtarmana yardım edeceğim, Orlim.")
+        self.assertEqual(trusted_text("Terimler ve Nesvar konuşuyor.", [], prompt), "")
+        for spoken in (
+            "Nesvar ile Orlim konuşuyor mu?",
+            "Insight zarı atıyorum.",
+            "Orlim, Nesvar'a bak.",
+            "Orlim, Nesvar",
+        ):
+            self.assertEqual(trusted_text(spoken, [], prompt), spoken)
 
     def test_phonetic_dnd_terms_are_repaired(self):
         from server_stt import repair_terms

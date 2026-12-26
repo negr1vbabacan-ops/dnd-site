@@ -235,3 +235,7 @@ Kullanıcı onayı 19.12.2026. Kaynak: eski `Beyin\Vaelthar-Kararlari.md` (434 b
 ## 2026-12-26 · Eski sözler (K96)
 
 - **K96 · Hangi eski sözün DM'e gideceğini kod seçer, model değil.** Kullanıcı şikâyeti (22.12, 26.12): DM hatırlamıyor, genel konuşuyor. Ayrı bir özet çağrısı kota ve bekleme isterdi, özetin yanlışı da kanon gibi yerleşirdi; oyuncunun kendi cümlesi olduğu gibi saklanır. Kendiliğinden geri dönüş sekiz sözde birdir: her cevapta anılan söz hafıza değil papağanlık gibi durur. Sıklık ilk gerçek oyunla ayarlanır.
+
+## 2026-12-27 · Konuşurken DM (K98)
+
+- **K98 · Oyuncu konuşunca DM susmaz, yalnız kısılır.** Kullanıcı kararı (27.12, ilk gerçek oyun): 2-4 kişi mikrofonunu kapatıp DM'in cümlesini bekleyemez. Önceki "konuşma sesi anında keser" kuralının yerini alır. Susturan: düğmeler ve "DM dur". Söz, ses yüksekliğiyle değil insan sesi perdesiyle tanınır; bedeli, tam fısıltının (perdesiz) algılanmamasıdır.
