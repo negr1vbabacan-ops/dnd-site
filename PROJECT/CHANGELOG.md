@@ -5,6 +5,7 @@
 - **+2 STR / +1 CON seçilemiyordu (`room-creator.js` `fillGrid`):** puan kutusuna sayı yazıldıktan sonraki ilk tıklama kayboluyordu, çünkü kartlar basma ile bırakma arasında yeniden kuruluyordu. Kartlar artık yalnız içerikleri değişince kurulur. +2, +1'in yeteneğine taşınınca ikisi yer değiştirir.
 - **Yenilenen sayfa kâğıdı silmiyor (`fill`):** taslağın class, puan ve skill yarısı seçenekler gelmeden doldurulduğu için kayboluyordu.
 - **Serbest adımlar:** eksik adım varken her adıma geçilir, yazılanlar kalır. Gezilen eksik adım sekmesinde nokta taşır; "Karakteri kaydet" ilk eksik adıma götürür ve eksiği yazar.
+- **Tek kişilik oyun:** oyun ekranının sol altındaki boş "Yol arkadaşı" yeri görünmez; ikinci oyuncu oturursa geri gelir.
 - Test: `tools/e2e_play.py --only creator` (bütün background'lar, bütün ikililer, gerçek fare).
 
 ## 2026-12-26 · DM eski sözleri unutmaz, sıra dışı hamleyi geçiştirmez

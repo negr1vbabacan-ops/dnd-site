@@ -506,8 +506,10 @@ class Table:
     def open(self, guest_base=None):
         h, g = self.h, self.g
         h.goto(self.base)
+        if g is None:  # tek kişilik masa lobide "Tek" seçilerek kurulur
+            h.click("label:has(input[name=seats][value='1'])")
         h.click("text=Yeni macera başlat")
-        h.wait_for_selector("#lobby-code")
+        h.wait_for_selector("#lobby-code", state="attached")
         code = h.input_value("#lobby-code")
         if g is not None:
             g.goto(guest_base or self.base)
@@ -590,6 +592,8 @@ def sc_solo(ctx):
     with run.step("solo", "Tek oyuncu hazır olunca masa açılır", "Zar/Ses akışı", page=h) as s:
         table.open()
         s.check(h.locator("#utterance-text").count() == 1, "masa ekranı açılmadı")
+        h.wait_for_selector("#party .party-member")
+        s.check(h.locator("#party .party-member").count() == 1, "boş arkadaş yeri görünüyor")
     with run.step("solo", "Tek oyunculu masada yazılı tur DM yanıtı alır", "Gecikme", page=h) as s:
         before = narration(h)
         say(h, "Hancıya kuzey kapısını soruyorum.")
@@ -725,7 +729,7 @@ def sc_return(ctx):
         first = h.evaluate(room)
         h.goto(server.base)
         h.click("text=Yeni macera başlat")
-        h.wait_for_selector("#lobby-code")
+        h.wait_for_selector("#lobby-code", state="attached")
         s.check(h.evaluate(room) != first, "yeni macera yeni masa açmadı")
         h.goto(server.base)
         h.fill("#code", "YANLIS-KOD")

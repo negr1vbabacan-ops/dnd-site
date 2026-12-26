@@ -422,14 +422,16 @@ function renderParty(rules, beside = null) {
   const list = byId("party");
   byId("party-panel").hidden = !rules;
   list.hidden = !rules;
-  const snapshot = JSON.stringify([state.player, rules?.turn, rules?.party, rules?.sheet, rules?.creator, state.lobby?.mine?.character, beside]);
+  const snapshot = JSON.stringify([state.player, state.solo, rules?.turn, rules?.party, rules?.sheet, rules?.creator, state.lobby?.mine?.character, beside]);
   if (list.dataset.snapshot === snapshot) return;
   list.dataset.snapshot = snapshot;
   const party = rules?.party || [];
   // The strip is the V9 seat row: one card per seat the table has, including the
   // seats nobody has taken yet, so the host can see who is still missing.
-  list.dataset.seats = String(party.length);
-  list.replaceChildren(...party.map(member => {
+  // Tek kişilik oyunda beklenen kimse yoktur: boş koltuk görünmez.
+  const seated = state.solo ? party.filter(member => member.present !== false) : party;
+  list.dataset.seats = String(seated.length);
+  list.replaceChildren(...seated.map(member => {
     const card = document.createElement("article");
     card.className = "party-member";
     card.dataset.player = member.id;
