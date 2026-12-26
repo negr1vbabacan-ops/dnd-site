@@ -1,5 +1,16 @@
 # Değişiklik kaydı
 
+## 2026-12-26 · Altıncı bölüm: Kalloros kayıt kulesi, level 4
+
+- **Yeni yer (`JOURNEY.json` `kalloros`):** Aurelion'un iki kararı da Kalloros'a götürür; sekiz günlük yol, uzun dinlenme. İnsanların en mutlu günleri camlarda duruyor. Üç ipucu, iki kişi (Danae Arkas, Dünkü), iki karar: günleri sahiplerine yollamak ya da Dünkü'ye bırakmak.
+- **Silahlı rakip:** bekçi Ione Thall yalnız günlerin geri dönmesine karşı çıkar; kendi camını dinlemeye razı edilirse vazgeçebilir. Ölçüm (iki oyuncu, level 4, 150 dövüş): yalnız silahla %97 galibiyet, 5,2 tur, birinin düştüğü dövüş %23; class güçleriyle %100, 3,9 tur, %1. Tek oyuncu (100 dövüş, silahla): %92, 6,2 tur.
+- **Geri dönen:** Aurelion'da vazgeçirilen ya da bayıltılan Lucan Vell, geçmişine ve gizli zara göre iyi (%75 / %60) ya da kötü döner. Dövüşü kazanıp giden Lucan gelmez.
+- **Level sınırı 4 (`srd52.LEVEL_CAP`, `chapters.MILESTONES`):** ilk iki bölüm birer level verir, sonra iki bölümde bir: level 4 Aurelion kapanınca gelir. Hallwyn'den sonra level hâlâ 3'tür.
+- **Ability Score Improvement (`srd52._improve`):** seçim ekranı yok. En çok kullanılan ability +2 alır; skoru tekse +1 ona, +1 başka bir tek skora gider. Armor Class, saldırı ve can yeniden hesaplanır.
+- **Yedek DM:** altı açılış, iki karar, iyi ve kötü dönüş; 672 istemin hepsi Groq sınırına sığıyor (en uzunu 23.398 / 23.400).
+- Resim geçicidir: `scene-astravel` karesinin aynalanmışı. Şema değişmedi. Yedinci yer yazılmadı.
+- Hepsi simüle: yazılı metinler ve sahte DM ile denendi; gerçek DM modeli, ses ve gerçek oyuncuyla doğrulanmadı.
+
 ## 2026-12-26 · Beş iş tek sürümde
 
 - Karakter ekranı ve lobi, bulunan harita, Aurelion, class güçleri ve oynanış düzeltmeleri birleştirildi; birlikte işledikleri `tests/test_whole_road.py` ile sınanır (Action Surge ve Divine Smite sonrası Lucan'ı sözle bağışlamak, Hallwyn'i karar vermeden bırakmak).

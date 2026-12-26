@@ -58,6 +58,8 @@ SOUNDS_LIKE = 0.8
 WARM = 11
 #: Canını açıkça bağışladığını söylemiş olmak dönüş zarına bunu katar.
 SPOKEN_MERCY = 3
+#: Kaç bölüm kapanınca yeni level gelir: ilk ikisi çabuk, sonra iki bölümde bir (DX13, DX57).
+MILESTONES = (1, 2, 4)
 
 _GO = (
     r"(?:gid(?:iyoruz|iyorum|iyom|iyoz|elim|eyim|ecegim|ecegiz|icem|icez)|"
@@ -271,8 +273,9 @@ class Chapters:
 
     @staticmethod
     def level(state) -> int:
-        """Kapanan her bölüm bir level'dır (milestone); açılış ve düğümü hiç görülmeden bırakılan yer sayılmaz."""
-        return LEVEL + sum(not left.get("skipped") for left in state.get("past", ())) + bool(state.get("choice"))
+        """Kapanan bölümler level getirir (milestone); açılış ve düğümü hiç görülmeden bırakılan yer sayılmaz."""
+        closed = sum(not left.get("skipped") for left in state.get("past", ())) + bool(state.get("choice"))
+        return LEVEL + sum(closed >= needed for needed in MILESTONES)
 
     # --- sahnede kim var ----------------------------------------------------------------------
     def absent(self, db, scene, player=None) -> frozenset:
