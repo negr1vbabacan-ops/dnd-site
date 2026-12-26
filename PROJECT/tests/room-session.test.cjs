@@ -6,7 +6,7 @@ const {join} = require("node:path");
 const source = readFileSync(join(__dirname,"../room.js"),"utf8");
 const flush = () => new Promise(setImmediate);
 
-async function room(occupied=false, answer=()=>undefined) {
+async function room(occupied=false, answer=()=>undefined, kept=null) {
   const events = {}, sockets = [], paths = [], signals = [], scopes = [], turns = [], timers = new Map();
   const elements = new Map();
   const element = () => ({
@@ -25,14 +25,14 @@ async function room(occupied=false, answer=()=>undefined) {
   const context = {
     window:{addEventListener(name,fn){events[name]=fn;}},
     document, location:{search:"?play=1",protocol:"https:",host:"localhost"},
-    sessionStorage:{getItem:()=>null}, URLSearchParams, AbortController,
+    sessionStorage:kept ?? {getItem:()=>null}, URLSearchParams, AbortController,
     setTimeout(fn,ms){timers.set(ms,fn);return ms;}, clearTimeout(id){timers.delete(id);},
     crypto:require("node:crypto"),
     roomMic:{setRoom(){},alternativesFor(){return [];},clearDraft(){}},
     roomVoice:{interrupt(){},setRoom(s){scopes.push(s);},readMessages(){},setWsConnected(){},
       onFloor(signal){signals.push(signal);}},
     WebSocket:class {
-      constructor(){sockets.push(this);}
+      constructor(url){this.url=url;sockets.push(this);}
       addEventListener(name,fn){this["on"+name]=fn;}
       close(){this.closed=true;}
     },
@@ -158,4 +158,56 @@ test("an unchanged table (304) keeps the screen; a changed one is drawn again", 
   status = 200;
   await r.poll();
   assert.equal(r.scopes.length, drawn + 1);
+});
+
+const tabStorage = () => {
+  const kept = new Map();
+  return {kept, getItem:key=>kept.get(key)??null, setItem(key,value){kept.set(key,String(value));}, removeItem(key){kept.delete(key);}};
+};
+
+test("the same tab names itself so it can take its own chair back", async()=>{
+  const storage = tabStorage();
+  const first = await room(false,undefined,storage), again = await room(false,undefined,storage);
+  assert.match(first.sockets[0].url,/\?tab=[0-9a-f-]{36}$/);
+  assert.equal(again.sockets[0].url,first.sockets[0].url);
+});
+
+test("a chair held elsewhere is watched and taken back without a reload", async()=>{
+  let busy = true;
+  const r = await room(false,path=>path === "/api/seat-live" ? {ok:true,json:async()=>({occupied:busy})} : undefined);
+  await r.sockets[0].onclose({code:4409});
+  await r.timers.get(5000)();
+  assert.equal(r.sockets.length,1);
+  busy = false;
+  await r.timers.get(5000)();
+  await flush();
+  assert.equal(r.sockets.length,2);
+  assert.equal(r.document.getElementById("seat-conflict").hidden,true);
+  assert.equal(r.document.getElementById("table").inert,false);
+});
+
+test("a line whose answer was lost is asked again with the same key after a reload", async()=>{
+  const storage = tabStorage();
+  const before = await room(false,undefined,storage);
+  before.events["room-mic-final"]({detail:"Kapıyı açıyorum."});
+  await flush();
+  const after = await room(false,undefined,storage);
+  assert.deepEqual(after.turns.map(turn=>[turn.text,turn.key]),before.turns.map(turn=>[turn.text,turn.key]));
+  assert.equal(after.turns.length,1);
+  const key = [...storage.kept.keys()].find(name=>name.startsWith("vaelthar:turn:"));
+  storage.setItem(key,JSON.stringify({...JSON.parse(storage.getItem(key)),at:Date.now()-600000}));
+  const later = await room(false,undefined,storage);
+  assert.equal(later.turns.length,0,"eski söz kendiliğinden gitmez");
+});
+
+test("while the DM is awaited the friend's news still reaches the screen", async()=>{
+  const r = await room();
+  r.sockets[0].onopen();
+  await flush();
+  r.events["room-mic-final"]({detail:"Kapıyı açıyorum."});
+  await flush();
+  const read = r.paths.filter(path=>path==="/api/state").length;
+  r.sockets[0].onmessage({data:JSON.stringify({type:"refresh",scene_id:"alley"})});
+  await flush();
+  assert.equal(r.paths.filter(path=>path==="/api/state").length,read+1);
 });

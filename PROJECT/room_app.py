@@ -256,7 +256,7 @@ FIXED_ROOM_KEY = "fixed"
 #: A dropped player's turn: the table is told after a short blip has passed, and the
 #: host may skip it only after a silence no reconnect or throttled tab explains.
 STALL_NOTICE = 5
-SKIP_GRACE = 60
+SKIP_GRACE = seat_model.GONE_AFTER
 #: Seat id -> label. The extra seats exist so a message author can always be named;
 #: which seats a *room* has is decided per app in :func:`create_app` (``roster``).
 PLAYERS = dict(seat_model.LABELS)
@@ -486,6 +486,11 @@ def create_app(
             return SKIP_GRACE
         return seat_model.away_seconds(data_room(request), seat_model.HOST) or 0
 
+    def gone_seats(request):
+        """Seats whose player has been silent long enough that the table goes on without them."""
+        room = data_room(request)
+        return {seat for seat in roster if (seat_model.away_seconds(room, seat) or 0) >= SKIP_GRACE}
+
     def held_seats(request):
         """Seats somebody holds. A dropped connection keeps its chair (LB06)."""
         room = getattr(request.state, "local_room", None)
@@ -512,6 +517,7 @@ def create_app(
     voice_waiters = {}
     ws_clients: dict[WebSocket, str] = {}
     ws_narration_demand: dict[WebSocket, bool] = {}
+    ws_tabs: dict[WebSocket, str] = {}  # aynı sekme geri dönünce ölü bağlantısının yerini alır
     ws_loop = None
     bg_tasks: set[Task] = set()
     prewarm_tasks: dict[str, Task] = {}
@@ -570,8 +576,7 @@ def create_app(
                     await client.close()
                 except Exception:
                     pass
-            ws_clients.clear()
-            ws_narration_demand.clear()
+                forget_socket(client)
             await pending
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -692,6 +697,14 @@ def create_app(
             ws_narration_demand.get(ws) and (seat == "dm" or seat in audience) for ws, seat in ws_clients.items()
         )
 
+    def forget_socket(client: WebSocket):
+        """Frees the chair this socket held, once: it may be replaced, cut off or closed."""
+        seat = ws_clients.pop(client, None)
+        ws_narration_demand.pop(client, None)
+        ws_tabs.pop(client, None)
+        if seat is not None:
+            seat_model.release(room_key or FIXED_ROOM_KEY, seat)
+
     async def broadcast_ws(payload: dict):
         scene_id = payload.get("scene_id")
         # An unknown scene id fans out to the whole table; a known one only to the
@@ -720,8 +733,7 @@ def create_app(
         results = await gather(*(send_one(c) for c in targets), return_exceptions=True)
         for item in results:
             if isinstance(item, WebSocket):
-                ws_clients.pop(item, None)
-                ws_narration_demand.pop(item, None)
+                forget_socket(item)
 
     def notify_ws(payload: dict):
         recorder.capture()  # masada bir şey değişti; yeni sözler ve zarlar kayda geçer
@@ -2596,6 +2608,8 @@ def create_app(
                     declared={player: attack} if attack else {},
                     opening=fight_opening(scene, foe),
                     lethal=(player,) if lethal else (),
+                    gone=gone_seats(request),
+                    starter=player,
                 )
                 store.rules.said(scene, player, message_id, mark=True)
         except ValueError as error:
@@ -2657,7 +2671,13 @@ def create_app(
         scene, _ = mechanics_scene(scene_id, request, dm_only=True)
         with turn_lock:
             try:
-                result = store.rules.start(scene, command.request_key, command.distance, seated=held_seats(request))
+                result = store.rules.start(
+                    scene,
+                    command.request_key,
+                    command.distance,
+                    seated=held_seats(request),
+                    gone=gone_seats(request),
+                )
             except ValueError as error:
                 raise HTTPException(409, str(error)) from None
         notify_ws({"type": "refresh", "scene_id": scene_id})
@@ -3133,6 +3153,12 @@ def create_app(
         notify_ws({"type": "voice_floor", "scene_id": scene_id, "floor": floor, "seats": beside})
         return {"ok": True}
 
+    async def close_quietly(client: WebSocket, code: int):
+        try:
+            await wait_for(client.close(code=code), 1.5)
+        except Exception:  # karşı uç çoktan gitmiş olabilir
+            pass
+
     @app.websocket("/api/ws")
     async def room_ws(websocket: WebSocket):
         nonlocal ws_loop
@@ -3156,15 +3182,26 @@ def create_app(
         # is refused (4409) instead of quietly sharing the seat: it would receive that
         # seat's frames and could speak for it. A phone that dropped has no socket any
         # more, so its owner reconnects normally.
-        room = getattr(websocket.state, "local_room", None)
-        room_key = (room or {}).get("id") or FIXED_ROOM_KEY
-        if seat_model.occupied(room_key, player):
+        # A pulled cable or a sleeping laptop leaves its old socket open here until the
+        # keepalive notices (~40 s): the same browser tab takes its own chair back at once.
+        tab = websocket.query_params.get("tab", "")[:64]
+        for old in [client for client, seat in ws_clients.items() if seat == player and tab]:
+            if ws_tabs.get(old) == tab:
+                forget_socket(old)
+                track_task(close_quietly(old, 4409))
+        if seat_model.occupied(room_key or FIXED_ROOM_KEY, player):
             await websocket.close(code=4409)
             return
-        await websocket.accept()
+        # Taken before the first await, so two sockets cannot both find the chair empty.
+        seat_model.occupy(room_key or FIXED_ROOM_KEY, player)
+        try:
+            await websocket.accept()
+        except BaseException:
+            seat_model.release(room_key or FIXED_ROOM_KEY, player)
+            raise
         ws_clients[websocket] = player
         ws_narration_demand[websocket] = False
-        seat_model.occupy(room_key, player)
+        ws_tabs[websocket] = tab
         joined.add(player)
         try:
             while True:
@@ -3183,9 +3220,7 @@ def create_app(
         except (WebSocketDisconnect, RuntimeError):
             pass
         finally:
-            ws_clients.pop(websocket, None)
-            ws_narration_demand.pop(websocket, None)
-            seat_model.release(room_key, player)
+            forget_socket(websocket)
             # A closed socket is not a sign-out: the seat keeps its "present" flag
             # (that is what makes a reconnect land in the same chair), but every
             # HUD hears that the live connection count changed.

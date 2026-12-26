@@ -392,6 +392,46 @@ class RulesRoom:
         build = self._party(db, scene)[actor].get("build")
         return build["stats"][ABILITIES.index(ability)] if build else 2
 
+    def _open_sheet(self, db, scene, actor) -> bool:
+        """Bu koltuk kendi karakterini kaydedebilir mi? Kapanan bölüm, dinlenme ya da savaş hazır karaktere
+        de satır yazar; o satır oyuncunun kendi karakteri değildir, sihirbazdaki oyuncunun önünü kesmez."""
+        row = db.execute(
+            "SELECT data FROM rules_characters WHERE world=? AND campaign=? AND player=?",
+            (scene.world_id, scene.campaign_id, actor),
+        ).fetchone()
+        if row is None:
+            return True
+        pc = json.loads(row["data"])
+        if "build" in pc or pc["dead"]:
+            return False
+        # Yaralı hazır karakter dövüşün ortasında dinç biriyle değişmez.
+        fight = self._load(db, scene)
+        fighting = fight and not fight["ended"] and actor in fight["position"]
+        return not fighting or pc["hp"] == pc["max_hp"]
+
+    @staticmethod
+    def unready(db, scene) -> set:
+        """Masanın beklemeyeceği koltuklar: ölenler ve yeni karakterini henüz yaratmakta olanlar."""
+        pcs = {
+            row["player"]: json.loads(row["data"])
+            for row in db.execute(
+                "SELECT player,data FROM rules_characters WHERE world=? AND campaign=?",
+                (scene.world_id, scene.campaign_id),
+            )
+        }
+        out = {seat for seat, pc in pcs.items() if pc.get("dead") and seat in SHEETS}
+        for alias, pc in pcs.items():
+            seat = alias.partition(".")[0]
+            if alias in SHEETS or "left_at" not in pc or "build" in pcs.get(seat, {}):
+                continue
+            # Hazır karakterle sürdürmeyi seçen, ilk sözüyle hikâyeye döner.
+            spoke = db.execute(
+                "SELECT 1 FROM table_messages WHERE scope=? AND author=? AND channel='character' AND id>?",
+                (json.dumps(scene), seat, pc["left_at"]),
+            ).fetchone()
+            out |= set() if spoke else {seat}
+        return out
+
     def create_character(self, scene, actor, form):
         if actor not in SHEETS:
             raise PermissionError("Karakteri kendi oyuncu koltuğunda oluştur.")
@@ -409,19 +449,15 @@ class RulesRoom:
             if portrait:
                 build["portrait"] = portrait
             self.store._load_scene(db, self._scope(scene), actor)
-            previous = db.execute(
-                """SELECT 1 FROM rules_characters
-                WHERE world=? AND campaign=? AND player=?""",
-                (scene.world_id, scene.campaign_id, actor),
-            ).fetchone()
-            if previous:
+            if not self._open_sheet(db, scene, actor):
                 raise ValueError("Bu kampanyada kayıtlı karakterin var. Mevcut kayıt korundu.")
             # Sonradan gelen ya da ölenin yerine geçen, grubun kazandığı level'da başlar.
             build = at_level(build, self.party_level(db, scene))
             pc = self._fresh(actor, build)
             pc["build"] = build
             db.execute(
-                "INSERT INTO rules_characters VALUES (?,?,?,?)",
+                """INSERT INTO rules_characters VALUES (?,?,?,?)
+                ON CONFLICT(world,campaign,player) DO UPDATE SET data=excluded.data""",
                 (scene.world_id, scene.campaign_id, actor, json.dumps(pc)),
             )
             journey_map.start_with(self.store, db, scene, actor, build)
@@ -488,7 +524,7 @@ class RulesRoom:
             ).fetchone()
             if row:
                 return json.loads(row[0])
-            if db.execute("SELECT 1 FROM rules_characters WHERE world=? AND campaign=? AND player=?", key).fetchone():
+            if not self._open_sheet(db, scene, actor):
                 raise ValueError("Bu kampanyada kayıtlı karakterin var.")
             scores = roll_scores(self.die)
             db.execute("INSERT INTO rules_score_rolls VALUES (?,?,?,?)", (*key, json.dumps(scores)))
@@ -583,6 +619,15 @@ class RulesRoom:
                 "UPDATE rules_characters SET player=? WHERE world=? AND campaign=? AND player=?",
                 (alias, scene.world_id, scene.campaign_id, actor),
             )
+            if died:  # yeni karakter gelene kadar masa bu koltuğu beklemez (``unready``)
+                last = db.execute("SELECT MAX(id) FROM table_messages WHERE scope=?", (self._scope(scene),)).fetchone()[
+                    0
+                ]
+                db.execute(
+                    "UPDATE rules_characters SET data=json_set(data,'$.left_at',?) "
+                    "WHERE world=? AND campaign=? AND player=?",
+                    (last or 0, scene.world_id, scene.campaign_id, alias),
+                )
             self.store.goods.forget(db, scene, actor, heir=alias)
             # LB30: a fight in progress loses the departed character; the next holder
             # of the chair is not dropped into it (they join the next encounter).
@@ -767,11 +812,24 @@ class RulesRoom:
         """The store's id for the foe; the opponent of a scene without named targets has none."""
         return self.store._primary_target(scene) if foe == DEFAULT_TARGET else foe
 
-    def start(self, scene, key, distance, seated=None, foe=DEFAULT_TARGET, declared=None, opening=None, lethal=()):
+    def start(
+        self,
+        scene,
+        key,
+        distance,
+        seated=None,
+        foe=DEFAULT_TARGET,
+        declared=None,
+        opening=None,
+        lethal=(),
+        gone=(),
+        starter=None,
+    ):
         """``seated``: seats somebody holds. An empty chair is never in the fight (its
         turn would never end). None means every invited seat. ``foe``: DEFAULT_TARGET or one of the scene's people.
         ``declared``: {seat: attack} already said aloud, rolled when that seat's turn comes.
-        ``lethal``: seats that said they mean to kill; everybody else's melee blows knock out."""
+        ``lethal``: seats that said they mean to kill; everybody else's melee blows knock out.
+        ``gone``: seats whose player dropped; their open dice are put away. ``starter``: who drew first."""
         with self.store._transaction(write=True) as db:
 
             def start_once():
@@ -796,6 +854,9 @@ class RulesRoom:
                 party = self._party(db, scene)
                 if seated is not None:
                     party = {seat: pc for seat, pc in party.items() if seat in seated}
+                # Yeni karakterini yaratmakta olan savaşa girmez; sırası gelse oynayamazdı.
+                waiting = {seat for seat in self.unready(db, scene) if not party.get(seat, {}).get("dead")}
+                party = {seat: pc for seat, pc in party.items() if seat not in waiting}
                 # Rakibin karşısında olmayan, başka odadaki arkadaş bu savaşta değildir.
                 there = self._target(scene, foe)
                 party = {
@@ -805,7 +866,16 @@ class RulesRoom:
                 }
                 if not any(p["hp"] for p in party.values()):
                     raise ValueError("Oyuncu karakterleri karşılaşmaya hazır değil.")
-                if {*self.store.adventure.waiting(story), *self._checks(db, scene)} & set(party):
+                # Kopan oyuncu zarını atamaz; düşen ve ölen de. Beklenen zarları savaşı tutmaz.
+                silent = {seat for seat, pc in party.items() if seat in gone or pc["dead"] or not pc["hp"]}
+                for seat in silent:
+                    self.store.adventure.cancel_pending(db, scene, seat)
+                self._spend_checks(db, scene, silent)
+                holding = ({*self.store.adventure.waiting(story), *self._checks(db, scene)} & set(party)) - silent
+                if holding and starter not in holding and starter is not None:
+                    names = " ve ".join(character_name(party, seat) for seat in party if seat in holding)
+                    raise ValueError(f"Önce açık bir zar var: {names} zarını atınca yeniden dene.")
+                if holding:
                     raise ValueError("Önce masadaki açık kontrolü çöz.")
                 for pc in party.values():
                     pc["dodge"] = False
@@ -1876,14 +1946,7 @@ class RulesRoom:
                 "SELECT data FROM rules_score_rolls WHERE world=? AND campaign=? AND player=?",
                 (scene.world_id, scene.campaign_id, player),
             ).fetchone()
-            eligible = (
-                own is not None
-                and not db.execute(
-                    """SELECT 1 FROM rules_characters
-                WHERE world=? AND campaign=? AND player=?""",
-                    (scene.world_id, scene.campaign_id, player),
-                ).fetchone()
-            )
+            eligible = own is not None and self._open_sheet(db, scene, player)
             identity = (
                 {
                     "name": sheet["name"],
