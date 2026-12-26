@@ -12,7 +12,7 @@ Sunucuyu yerelde açmak için proje klasöründen **python -B room_app.py** çal
 
 Canlı masada **DM’ye yaz veya konuş** kutusunu kullan. **Son DM yanıtını dinle** son canlı anlatımı tekrar oynatır. **Darius’un hazır ses örneği** mevcut konuşmadan bağımsızdır. Diğer oyuncuyla aynı sahne için **Ortak masa** sekmesini seç. **Saldırı zarını at**, DM saldırıyı onaylayınca çıkar. [İki cihaz testi ve düzeltme](VOICE_USER_REGRESSION.md)
 
-Chrome’da oda kodunla bağlan. **DM sesli yanıt versin** seçeneğini aç. **DM ile Türkçe konuş** modunda mikrofonu aç ve cümleni söyle. Cihaz içi Türkçe paketi gerekirse **Türkçe paketi kur** düğmesi görünür. Cümlen tamamlanınca masaya gönderilir. Uzun duraklamalı cümleleri kontrol etmek için **Türkçe ses taslağı** modunu kullan. Yazılı masa da açık kalır.
+Chrome’da oda kodunla bağlan. **DM sesli yanıt versin** seçeneğini aç. **DM ile Türkçe konuş** modunda mikrofonu aç ve cümleni söyle. Cihaz içi Türkçe paketi yoksa tarayıcı onu kendiliğinden indirir; o sırada konuşmaya devam edebilirsin. Cümlen tamamlanınca masaya gönderilir. Uzun duraklamalı cümleleri kontrol etmek için **Türkçe ses taslağı** modunu kullan. Yazılı masa da açık kalır.
 
 Çıkış için masa sunucusunda yerel Windows Türkçe sesi ve aynı Python ortamında `winrt-Windows.Media.SpeechSynthesis` ile `winrt-Windows.Storage.Streams` gerekir. Mikrofonu açmak veya **Sesi kes** düğmesine basmak çalan anlatımı durdurur. [Prova raporu](IMMERSION_VOICE_REPORT.md)
 
@@ -89,7 +89,7 @@ python -B -m unittest discover -s tests -v
 
 ## Mikrofonla taslak
 
-1. **Yerel Türkçe tanıma** seçip **Mikrofonu aç**. Tarayıcı Türkçe dil paketini indirmeye izin veriyorsa **Türkçe paketi kur** düğmesi görünür.
+1. **Yerel Türkçe tanıma** seçip **Mikrofonu aç**. Türkçe dil paketi, tarayıcı izin veriyorsa **DM ile Türkçe konuş** modunda mikrofon ilk açıldığında kendiliğinden iner.
 2. İzin verip konuş. **Dinlemeyi bitir** son metni düzenlenebilir kutuya alır. **İptal** dinlemeyi durdurur.
 3. Metni gözden geçirip **Gönder**. Çelişkili tanıma seçeneklerinde saldırıdan önce teyit gelir.
 

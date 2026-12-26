@@ -39,7 +39,10 @@ async function request(path, body) {
     const response = await fetch(path, options);
     if (readsState && response.status === 304 && state) return state;
     if (readsState) stateTag = null;
-    const data = await response.json();
+    const data = await response.json().catch(error => {
+      if (response.ok) throw error;
+      return { detail: "Sunucuda bir hata oldu; bağlantınla ilgili değil. Sözün kayıtlı, yeniden gönderebilirsin." };
+    });
     if (!response.ok) {
       const retryAfter = Number(response.headers?.get?.("Retry-After"));
       throw Object.assign(new Error(data.detail || "İşlem tamamlanamadı."), {
@@ -282,8 +285,13 @@ function updateCharacterChoices() {
   const spread = fields.bonus_mode.value === "1-1-1";
   byId("bonus-pair").hidden = spread;
   selectOptions(fields.boost, Object.fromEntries(choices.map(key => [key, abilityLabels[key]])));
+  // +2, +1'in yeteneğine geçerse ikisi yer değiştirir; oyuncunun seçimi kendiliğinden başka yeteneğe kaymaz.
+  const before = fields.boost.dataset.before;
+  const swapped = fields.minor.value === fields.boost.value && choices.includes(before) ? before : "";
+  fields.boost.dataset.before = fields.boost.value;
   selectOptions(fields.minor, Object.fromEntries(choices.filter(key => key !== fields.boost.value)
     .map(key => [key, abilityLabels[key]])));
+  if (swapped && swapped !== fields.boost.value) fields.minor.value = swapped;
   updateSkillChoices();
 }
 
@@ -417,14 +425,16 @@ function renderParty(rules, beside = null) {
   const list = byId("party");
   byId("party-panel").hidden = !rules;
   list.hidden = !rules;
-  const snapshot = JSON.stringify([state.player, rules?.turn, rules?.party, rules?.sheet, rules?.creator, state.lobby?.mine?.character, beside]);
+  const snapshot = JSON.stringify([state.player, state.solo, rules?.turn, rules?.party, rules?.sheet, rules?.creator, state.lobby?.mine?.character, beside]);
   if (list.dataset.snapshot === snapshot) return;
   list.dataset.snapshot = snapshot;
   const party = rules?.party || [];
   // The strip is the V9 seat row: one card per seat the table has, including the
   // seats nobody has taken yet, so the host can see who is still missing.
-  list.dataset.seats = String(party.length);
-  list.replaceChildren(...party.map(member => {
+  // Tek kişilik oyunda beklenen kimse yoktur: boş koltuk görünmez.
+  const seated = state.solo ? party.filter(member => member.present !== false) : party;
+  list.dataset.seats = String(seated.length);
+  list.replaceChildren(...seated.map(member => {
     const card = document.createElement("article");
     card.className = "party-member";
     card.dataset.player = member.id;
@@ -1474,6 +1484,7 @@ async function sendTableTurn(text, speech = {}, input = byId("table-input"), pre
   if (!prefix) keepTurn(scene, { key, text, speech });
   feedback.textContent = "DM yanıtı bekleniyor…";
   document.body?.classList?.add("dm-thinking");
+  window.roomAmbience?.thinking(true);
   render();
   try {
     const result = await request(scenePath(scene) + "/table", { text: prefix + text, request_key: key, ...speech });
@@ -1518,6 +1529,7 @@ async function sendTableTurn(text, speech = {}, input = byId("table-input"), pre
     busy = false;
     awaitingDm = null;
     document.body?.classList?.remove("dm-thinking");
+    window.roomAmbience?.thinking(false);
     try { await refresh(); } catch { render(); }
     if (!failedTableMessage) flushSpoken();  // başarısız hamle önce yeniden denenir
   }
