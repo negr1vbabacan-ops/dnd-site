@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 from time import perf_counter
 
 import addressing
+import journey_map
 import own_past
 from adventure import StoryState
 from backstory import due
@@ -12,7 +13,7 @@ from chapter_book import all_books
 from chapters import Stage
 from combat_intent import fight_target
 from d20_odds import AttackOdds
-from interludes import FREE, without_opening
+from interludes import YIELDS, without_opening
 from memory_store import EntityRef, MemoryRecord, matches, terms
 from npc_profiles import (
     SHIFTS,
@@ -141,6 +142,8 @@ class TurnContext:
     together: tuple[tuple[str, str, str], ...] = ()
     #: Daha önce araya giren zarların bu oyuncunun yanında yaşanan sonuçları.
     interludes: tuple[dict, ...] = ()
+    #: Oyuncunun andığı, haritasındaki küçük yerler (journey_map.said_landmarks).
+    landmarks: tuple[dict, ...] = ()
 
     #: Oyuncunun kendisine okunabilecek geçmiş kaydı (own_past.record); secret ve gizli cümle içermez.
     own_record: dict | None = None
@@ -441,7 +444,7 @@ def build_turn(
     )
     # Araya giren zorunlu zar o turun olayıdır; geçmişe dokunuş onunla aynı söze binmez.
     calm = adventure is not None and not rules.get("combat") and not pending
-    calm = calm and (interlude is None or interlude["kind"] == FREE)
+    calm = calm and (interlude is None or interlude["kind"] in YIELDS)
     touch_count = 0
     if calm:
         # Araya giren zarın kestiği dokunuş kaybolmaz, bir sonraki söze kalır.
@@ -484,6 +487,9 @@ def build_turn(
         own_lately=before,
         interlude=None if to_table else interlude,
         interludes=interludes,
+        landmarks=(
+            journey_map.said_landmarks(scene, store.chapters.state(scene), action) if adventure is not None else ()
+        ),
         question="Bu duruma göre şu an ne yapılmalı?",
         context_target=context_target,
         ooc_notes=ooc_notes_for(channel_lines, player),

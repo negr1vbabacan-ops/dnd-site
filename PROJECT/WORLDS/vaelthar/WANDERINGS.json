@@ -1,0 +1,218 @@
+[
+ {
+  "id": "ses",
+  "ton": "orta",
+  "her_yerde": true,
+  "olay": "Yakından üç kısa tıkırtı geliyor, sonra kesiliyor. Bir an sonra aynı üç tıkırtı biraz daha uzaktan geliyor."
+ },
+ {
+  "id": "dugme",
+  "ton": "iyi",
+  "her_yerde": true,
+  "olay": "Yerde, tozun içinde parlak bir gümüş düğme duruyor. Üstüne küçük bir göz kazınmış."
+ },
+ {
+  "id": "fare",
+  "ton": "orta",
+  "her_yerde": true,
+  "olay": "Bir fare ağzında katlanmış bir kâğıt parçasıyla önünden geçiyor ve durup sana bakıyor."
+ },
+ {
+  "id": "isim",
+  "ton": "kotu",
+  "her_yerde": true,
+  "olay": "Birinin duvara ya da taşa yeni kazıdığı bir çentik dizisi var. Son çentik hâlâ taze, tozu yerde."
+ },
+ {
+  "id": "koku",
+  "ton": "orta",
+  "her_yerde": true,
+  "olay": "Olmayacak bir yerden taze ekmek kokusu geliyor ve hemen kayboluyor."
+ },
+ {
+  "id": "ip",
+  "ton": "iyi",
+  "her_yerde": true,
+  "olay": "Köşede düzgünce sarılmış, sağlam bir ip duruyor. Sahibi ortada yok."
+ },
+ {
+  "id": "kus",
+  "ton": "orta",
+  "her_yerde": true,
+  "olay": "Bir karga alçaktan geçip ağzındaki parlak şeyi ayağının dibine düşürüyor. Geri almak için de pek uzağa gitmiyor."
+ },
+ {
+  "id": "golge",
+  "ton": "kotu",
+  "her_yerde": true,
+  "olay": "Göz ucunda bir gölge kıpırdıyor. Dönüp bakınca yalnız hafifçe sallanan bir bez parçası var."
+ },
+ {
+  "id": "not",
+  "ton": "iyi",
+  "her_yerde": true,
+  "olay": "Bir taşın altına sıkıştırılmış küçük bir not var: “Soldaki ses verir, sağdaki vermez.”"
+ },
+ {
+  "id": "mum",
+  "ton": "orta",
+  "her_yerde": true,
+  "olay": "Yeni sönmüş bir mumun dumanı hâlâ tütüyor. Birisi buradan az önce kalkmış."
+ },
+ {
+  "id": "kopek",
+  "ton": "iyi",
+  "her_yerde": false,
+  "olay": "Topal, sevimli bir köpek peşine takılıyor. Boynundaki ipte yarım bir tahta levha asılı."
+ },
+ {
+  "id": "cocuk",
+  "ton": "orta",
+  "her_yerde": false,
+  "olay": "Bir çocuk koşarak geliyor, eline bir çakıl taşı tutuşturuyor ve “Sende kalsın, beni görmedin,” deyip kaçıyor."
+ },
+ {
+  "id": "araba",
+  "ton": "kotu",
+  "her_yerde": false,
+  "olay": "Tekerleği kırılmış bir yük arabası yolu yarı yarıya kapatmış. Arabacı kendi kendine söyleniyor, yükünün üstündeki örtü kıpırdıyor."
+ },
+ {
+  "id": "seyyar",
+  "ton": "iyi",
+  "her_yerde": false,
+  "olay": "Sırtı tencerelerle dolu bir seyyar satıcı aynı yöne yürüyor. Yalnız yürümekten sıkılmış, laf atıyor."
+ },
+ {
+  "id": "yasli",
+  "ton": "orta",
+  "her_yerde": false,
+  "olay": "Yaşlı bir kadın durup sana uzun uzun bakıyor. “Seni birine benzettim,” diyor, “ama o çoktan öldü.”"
+ },
+ {
+  "id": "nobetci",
+  "ton": "kotu",
+  "her_yerde": false,
+  "olay": "Canı sıkkın iki nöbetçi yolu tutmuş, geçenlere anlamsız sorular soruyor. Sıra sana geliyor."
+ },
+ {
+  "id": "cenaze",
+  "ton": "orta",
+  "her_yerde": false,
+  "olay": "Küçük, sessiz bir cenaze alayı geçiyor. Tabutu taşıyanlardan biri eksik, omuzları zor yetişiyor."
+ },
+ {
+  "id": "dugun",
+  "ton": "iyi",
+  "her_yerde": false,
+  "olay": "Bir düğün kafilesi önünü kesiyor. Gelenek böyleymiş: karşılaşılan ilk yabancı ya bir söz söyler ya bir lokma yer."
+ },
+ {
+  "id": "keci",
+  "ton": "orta",
+  "her_yerde": false,
+  "olay": "İnatçı bir keçi yolun ortasına oturmuş. Ağzında birinin şapkası var, şapkanın sahibi uzaktan bağırıyor."
+ },
+ {
+  "id": "kese",
+  "ton": "kotu",
+  "her_yerde": false,
+  "olay": "Önünde yürüyen adamın kemerinden küçük bir kese düşüyor. Adam fark etmiyor, ama karşıdaki biri fark ediyor."
+ },
+ {
+  "id": "ozan",
+  "ton": "iyi",
+  "her_yerde": false,
+  "olay": "Bir ozan yarım kalmış bir türküde takılmış, geçenlerden son dizeyi istiyor."
+ },
+ {
+  "id": "iz",
+  "ton": "kotu",
+  "her_yerde": false,
+  "olay": "Yumuşak toprakta iri, taze pençe izleri var. Yolu kesip geçiyor ve bir yerde birdenbire bitiyor."
+ },
+ {
+  "id": "ates",
+  "ton": "orta",
+  "her_yerde": false,
+  "olay": "Terk edilmiş bir ateşin közleri hâlâ sıcak. Yanında iki kişilik yemek var, dokunulmamış."
+ },
+ {
+  "id": "mektup",
+  "ton": "iyi",
+  "her_yerde": false,
+  "olay": "Bir ulak aceleyle yanından geçerken çantasından mühürlü bir mektup düşüyor."
+ },
+ {
+  "id": "kavga",
+  "ton": "kotu",
+  "her_yerde": false,
+  "olay": "İki komşu aynı tavuğu çekiştiriyor ve ikisi de seni hakem olmaya çağırıyor."
+ },
+ {
+  "id": "hekim",
+  "ton": "iyi",
+  "her_yerde": false,
+  "olay": "Gezgin bir şifacı dinlenirken otlarını kurutuyor. Yürüyüşüne bakıp “Sen o ayağı zorlamışsın,” diyor."
+ },
+ {
+  "id": "tuzak",
+  "ton": "kotu",
+  "her_yerde": false,
+  "olay": "Yerde yapraklarla örtülmüş bir ip geriliyor. Acemice kurulmuş, ama birisi tam buradan geçilmesini beklemiş."
+ },
+ {
+  "id": "arilar",
+  "ton": "kotu",
+  "her_yerde": false,
+  "olay": "Alçaktan bir uğultu yaklaşıyor: bir arı oğulu yolun tam üstünde dönüyor."
+ },
+ {
+  "id": "ressam",
+  "ton": "orta",
+  "her_yerde": false,
+  "olay": "Biri yolun kenarında resim yapıyor. Resimde burası var, ama içindeki kişi sana çok benziyor."
+ },
+ {
+  "id": "hacilar",
+  "ton": "iyi",
+  "her_yerde": false,
+  "olay": "Yorgun birkaç hacı gölgede ekmeğini bölüşüyor. Biri yana kayıp yer açıyor."
+ },
+ {
+  "id": "can",
+  "ton": "orta",
+  "her_yerde": false,
+  "olay": "Uzaktan bir çan çalıyor. Çevredekiler sayıyor, on üçüncüde herkes susup işine dönüyor."
+ },
+ {
+  "id": "kapan",
+  "ton": "iyi",
+  "her_yerde": false,
+  "olay": "Çalı dibindeki bir kapana küçük bir tilki sıkışmış. Yarası yok, sesi de çıkmıyor, yalnız bakıyor."
+ },
+ {
+  "id": "yabanci",
+  "ton": "kotu",
+  "her_yerde": false,
+  "olay": "Yüzü örtülü biri bir süredir aynı mesafeden yürüyor. Yavaşladığında o da yavaşlıyor."
+ },
+ {
+  "id": "oyun",
+  "ton": "orta",
+  "her_yerde": false,
+  "olay": "Üç çocuk yere bir harita çizmiş, savaş oynuyor. Haydut olacak biri eksikmiş."
+ },
+ {
+  "id": "sandik",
+  "ton": "orta",
+  "her_yerde": false,
+  "olay": "Yol kenarında kapağı açık, boş bir sandık duruyor. Dibine tebeşirle “Geç kaldın” yazılmış."
+ },
+ {
+  "id": "borc",
+  "ton": "iyi",
+  "her_yerde": false,
+  "olay": "Tanımadığın biri avucuna bir sikke bırakıyor. “Borcumdu,” diyor ve seni başkasıyla karıştırdığını fark etmeden gidiyor."
+ }
+]

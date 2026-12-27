@@ -344,6 +344,8 @@ def _groq_messages(messages):
     if over() and (context.get("dm_zari") or {}).get("tur") == "serbest":
         for optional in ("dm_zari", "dm_zari_kapsami"):  # araya girmek bu turda isteğe bağlı; sahne bilgisi öncelikli
             context.pop(optional)
+    if over() and context.get("yol_olayi"):
+        context["yol_olayi_kapsami"] = interludes.SHORT_WANDER
     if over() and (roll := context.get("dm_zari")):
         context["dm_zari"] = {key: roll[key] for key in ("sonuc", "ciddiyet")}
         context["dm_zari_kapsami"] = interludes.SHORT_SCOPE

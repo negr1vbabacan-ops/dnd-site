@@ -1,8 +1,15 @@
 /* Köşedeki sisli harita. Gidilen yerin çevresi açılır, adı duyulan yer sisin üstünde ad olarak görünür.
    Sürükle: gez, tekerlek: yakınlaş, M: büyüt ya da küçült, sol üstteki ok: sayfanın altındaki sekmeye saklan.
-   Bir yere tıkla: harita büyür, o yerin açıklaması altında açılır. */
+   Bir yere tıkla: harita büyür, o yerin açıklaması altında açılır.
+   Büyük haritada gidilen toprağın yakın çizimi, yürünen yol ve köprü, iskele gibi küçük yerler de görünür. */
 (() => {
-  const WIDE = 1600, TALL = 1000, CLOSEST = 220, OPEN = 74;
+  const WIDE = 1600, TALL = 1000, CLOSEST = 220, OPEN = 128, NAMED = 520;
+  /** Küçük yerlerin işaretleri; 24 birimlik kutuya çizilir. */
+  const SIGNS = {
+    kopru: "M3 15c4-7 14-7 18 0M3 9h18M8 9v3M16 9v3M12 9v1", iskele: "M12 4v16M6 8h12M6 14h12M6 8v9M18 8v9", gemi: "M4 15h16l-3 5H7zM12 4v11M12 5l6 7h-6",
+    set: "M4 8v12M9 6v14M14 6v14M19 8v12M3 12h18", kule: "M8 20V8h8v12M7 8V4h2v2h2V4h2v2h2V4h2v4M12 20v-4", koy: "M3 12l6-6 6 6M5 11v9h8v-9M15 12l3-3 3 3v8h-6",
+    tarla: "M12 20V8M12 12c-4 0-5-3-5-5 4 0 5 2 5 5zM12 16c4 0 5-3 5-5-4 0-5 2-5 5z", su: "M3 9c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0", tas: "M6 20V9l3-4 2 4v11M14 20v-8l2-3 3 3v8M3 20h18",
+    agac: "M12 21v-7M12 3l6 11H6z", yarik: "M14 3l-5 7 4 2-5 9", yol: "M8 21c0-6 8-5 8-10 0-4-5-3-5-8" };
 
   /** Görünen kutu haritanın dışına taşmaz; en boy oranı korunur. Saf işlev. */
   function fit(box, ratio) {
@@ -15,8 +22,13 @@
     const next = fit({ ...box, wide: box.wide * factor }, ratio);
     return fit({ ...next, x: box.x + (box.wide - next.wide) * at.x, y: box.y + (box.tall - next.tall) * at.y }, ratio);
   }
+  /** Gidilen iki yer arasındaki yol, düz bir çizgi yerine hafif bir yay. Saf işlev. */
+  const road = spots => spots.slice(1).map((to, index) => {
+    const from = spots[index], bend = index % 2 ? -.14 : .14;
+    return `M${from.x} ${from.y}Q${Math.round((from.x + to.x) / 2 + (to.y - from.y) * bend)} ${Math.round((from.y + to.y) / 2 - (to.x - from.x) * bend)} ${to.x} ${to.y}`;
+  }).join("");
   const around = (spot, wide, ratio) => fit({ x: spot.x - wide / 2, y: spot.y - wide / ratio / 2, wide }, ratio);
-  if (typeof window !== "undefined") window.roomMinimapMath = { fit, zoom, around };
+  if (typeof window !== "undefined") window.roomMinimapMath = { fit, zoom, around, road };
   if (typeof document === "undefined" || !document.getElementById?.("table")) return;
 
   const svg = (tag, attributes = {}, ...children) => {
@@ -43,23 +55,27 @@
   panel.setAttribute("aria-label", "Harita");
   const hide = button("minimap-hide", "Haritayı sakla", "M7 7l10 10M17 9v8H9");
   const size = button("minimap-size", "Haritayı büyüt (M)", "M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7");
-  const holes = svg("g"), marks = svg("g");
-  // Sis düz bir örtü değil: üst üste binen soluk kümeler. Durağandır, her karede yeniden çizilmez.
+  const holes = svg("g"), sheets = svg("g"), lands = svg("g", { class: "minimap-lands" }), way = svg("path", { class: "minimap-way" }), small = svg("g", { class: "minimap-small" }), marks = svg("g");
+  // Yolun üstündeki sis: üst üste binen üç kalınlık, kenarı yumuşatır.
+  const trodden = [70, 48, 26].map(wide => svg("path", { class: "minimap-trodden", "stroke-width": wide }));
+  // Sis düz bir örtü değil: altından dağların ve kıyının karaltısı seçilir, adı ve ayrıntısı seçilmez. Üstünde soluk kümeler durur. Durağandır, her karede yeniden çizilmez.
   const clouds = Array.from({ length: 46 }, (_, index) => svg("ellipse", {
     cx: (index * .7549 % 1) * WIDE, cy: (index * .5698 % 1) * TALL, rx: 90 + (index * 53) % 120, ry: 34 + (index * 31) % 46, fill: "url(#minimap-cloud)",
   }));
   const board = svg("svg", { role: "group", "aria-label": "Bildiğin yerlerin haritası" },
     svg("defs", {},
       svg("radialGradient", { id: "minimap-hole" }, svg("stop", { offset: "0" }), svg("stop", { offset: ".55" }), svg("stop", { offset: "1", "stop-opacity": "0" })),
-      svg("linearGradient", { id: "minimap-mist", x2: "1", y2: "1" }, svg("stop", { offset: "0", "stop-color": "#4B4C4E" }), svg("stop", { offset: ".5", "stop-color": "#35363A" }), svg("stop", { offset: "1", "stop-color": "#47464A" })),
-      svg("radialGradient", { id: "minimap-cloud" }, svg("stop", { offset: "0", "stop-color": "#8B8C90", "stop-opacity": ".42" }), svg("stop", { offset: "1", "stop-color": "#8B8C90", "stop-opacity": "0" })),
-      svg("mask", { id: "minimap-seen", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: WIDE, height: TALL }, svg("rect", { width: WIDE, height: TALL, fill: "#fff" }), holes)),
-    svg("image", { href: "/art/world-map.jpg", width: WIDE, height: TALL }),
-    svg("g", { mask: "url(#minimap-seen)" }, svg("rect", { width: WIDE, height: TALL, fill: "url(#minimap-mist)", "fill-opacity": ".97" }), ...clouds), marks);
+      svg("linearGradient", { id: "minimap-mist", x2: "1", y2: "1" }, svg("stop", { offset: "0", "stop-color": "#2E3A42" }), svg("stop", { offset: ".5", "stop-color": "#262B33" }), svg("stop", { offset: "1", "stop-color": "#3A332E" })),
+      svg("radialGradient", { id: "minimap-cloud" }, svg("stop", { offset: "0", "stop-color": "#A9A596", "stop-opacity": ".2" }), svg("stop", { offset: "1", "stop-color": "#A9A596", "stop-opacity": "0" })),
+      svg("mask", { id: "minimap-seen", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: WIDE, height: TALL }, svg("rect", { width: WIDE, height: TALL, fill: "#fff" }), ...trodden, holes)),
+    svg("image", { href: "/art/world-map.jpg", width: WIDE, height: TALL }), sheets,
+    svg("g", { mask: "url(#minimap-seen)" }, svg("rect", { width: WIDE, height: TALL, fill: "url(#minimap-mist)", "fill-opacity": ".8" }), ...clouds), lands, way, small, marks);
   const card = document.createElement("div");
   card.className = "minimap-card";
+  const rose = svg("svg", { class: "minimap-rose", viewBox: "0 0 80 92", "aria-hidden": "true" },
+    svg("circle", { cx: 40, cy: 52, r: 27 }), svg("circle", { cx: 40, cy: 52, r: 22 }), svg("path", { d: "M40 17l5 30 30 5-30 5-5 30-5-30-30-5 30-5z" }), svg("text", { x: 40, y: 12 }, "K"));
   card.setAttribute("aria-live", "polite");
-  panel.append(board, card, hide, size);
+  panel.append(board, rose, card, hide, size);
   const tab = document.createElement("button");
   tab.type = "button";
   tab.className = "minimap-tab";
@@ -78,12 +94,21 @@
     board.setAttribute("viewBox", [box.x, box.y, box.wide, box.tall].join(" "));
     // Yazılar ve noktalar yakınlaşınca büyümez: ekranda hep aynı boydadır.
     const unit = box.wide / (board.clientWidth || 264);
-    for (const mark of marks.children) mark.setAttribute("transform", `translate(${mark.dataset.x} ${mark.dataset.y}) scale(${unit})`);
+    for (const mark of [...marks.children, ...small.children, ...lands.children]) {
+      const boy = unit * (!large() && mark.parentNode === small ? .72 : 1);
+      mark.setAttribute("transform", `translate(${mark.dataset.x} ${mark.dataset.y}) scale(${boy})`);
+    }
+    way.style.strokeWidth = 3 * unit;
+    way.style.strokeDasharray = `${9 * unit} ${8 * unit}`;
+    // Küçük yerlerin adı yalnız yakından okunur; uzaktan işareti kalır.
+    panel.classList.toggle("is-near", large() && box.wide < NAMED);
     // Üst üste binen adlardan önce seçilenin, bulunulan yerin, sonra son gidilenlerin adı kalır; yakınlaşınca hepsi açılır.
     const kept = [];
     const weight = mark => 2 * mark.classList.contains("is-chosen") + mark.classList.contains("is-here");
-    for (const mark of [...marks.children].reverse().sort((a, b) => weight(b) - weight(a))) {
+    const named = [...[...marks.children].reverse(), ...(large() ? small.children : [])].sort((a, b) => weight(b) - weight(a));
+    for (const mark of named) {
       const name = mark.querySelector("text"), area = name.getBoundingClientRect();
+      if (!area.width) continue;
       const free = kept.every(other => area.right < other.left || area.left > other.right || area.bottom < other.top || area.top > other.bottom);
       name.style.opacity = free ? "" : "0";
       if (free) kept.push(area);
@@ -95,23 +120,29 @@
   }
   function centre() {
     const here = map.places.find(item => item.id === map.here);
-    box = around(here, large() ? 620 : 400, ratio());
+    box = around(here, large() ? 480 : 320, ratio());
   }
 
   /** Seçilen yerin kartı. Gidilmemiş yerin açıklaması sunucudan hiç gelmez; yalnız duyulan söz yazar. */
   function choose(id) {
-    const spot = map.places.find(item => item.id === id) || map.places.find(item => item.id === map.here);
+    const minor = (map.marks || []).find(item => item.id === id);
+    const spot = minor || map.places.find(item => item.id === id) || map.places.find(item => item.id === map.here);
     chosen = spot.id;
-    for (const mark of marks.children) {
+    for (const mark of [...marks.children, ...small.children]) {
       mark.classList.toggle("is-chosen", mark.dataset.id === chosen);
       mark.setAttribute("aria-pressed", String(mark.dataset.id === chosen));
     }
     const line = (tag, text, name = "") => Object.assign(document.createElement(tag), { textContent: text, className: name });
     const words = document.createElement("div");
-    const state = chosen === map.here ? "Buradasın" : spot.seen ? "Gittiğin yer" : "Adını duydun, gitmedin";
+    const state = minor ? minor.near + " yakınında" : chosen === map.here ? "Buradasın" : spot.seen ? "Gittiğin yer" : "Adını duydun, gitmedin";
     words.append(line("small", [spot.land, state].filter(Boolean).join(" · ")), line("h3", spot.ad),
-      spot.seen ? line("p", spot.about)
+      minor ? line("p", spot.metin) : spot.seen ? line("p", spot.about)
         : spot.heard ? line("p", spot.heard, "is-said") : line("p", "Nasıl bir yer olduğunu oraya gidince öğreneceksin."));
+    if (spot.trail?.length) {
+      const list = document.createElement("ul");
+      list.append(...spot.trail.map(said => line("li", said)));
+      words.append(line("small", "Burada yaşadıkların"), list);
+    }
     card.replaceChildren(...(spot.art ? [Object.assign(document.createElement("img"), { src: "/art/" + spot.art + "?w=640", alt: "" })] : []), words);
     draw();
   }
@@ -128,10 +159,26 @@
     const moved = !shown || JSON.parse(shown)?.here !== map.here;
     shown = key;
     holes.replaceChildren(...map.places.filter(item => item.seen).map(item => svg("circle", { cx: item.x, cy: item.y, r: OPEN, fill: "url(#minimap-hole)" })));
+    // Yakın çizimler ağırdır: yalnız harita ilk büyütüldüğünde yüklenir.
+    if (large()) detail();
+    const walked = road((map.way || []).map(id => map.places.find(item => item.id === id)));
+    for (const line of [way, ...trodden]) line.setAttribute("d", walked);
+    lands.replaceChildren(...(map.sheets || []).map(({ land, at }) => {
+      const name = svg("g", {}, svg("text", {}, land));
+      [name.dataset.x, name.dataset.y] = at;
+      return name;
+    }));
+    small.replaceChildren(...(map.marks || []).map(item => {
+      const mark = svg("g", { role: "button", tabindex: large() ? 0 : -1, "aria-label": item.ad }, svg("circle", { class: "minimap-touch", r: 15 }),
+        svg("circle", { class: "minimap-seat", r: 11 }), svg("path", { d: SIGNS[item.tur] || SIGNS.tas, transform: "scale(.62) translate(-12 -12)" }), svg("text", { y: 25 }, item.ad));
+      Object.assign(mark.dataset, { id: item.id, x: item.x, y: item.y });
+      return mark;
+    }));
     marks.replaceChildren(...map.places.map(item => {
       const here = item.id === map.here;
       const mark = svg("g", { class: here ? "is-here" : item.seen ? "is-seen" : "is-heard", role: "button", tabindex: large() ? 0 : -1, "aria-label": item.ad },
         svg("circle", { class: "minimap-touch", r: 20 }), svg("circle", { r: here ? 6 : 4 }), svg("text", { y: -12 }, item.ad));
+      if (item.trail?.length) mark.append(svg("path", { class: "minimap-star", d: "M25-11l2.4 6.6L34-2l-6.6 2.4L25 7l-2.4-6.6L16-2l6.6-2.4z" }));
       if (here) mark.append(svg("circle", { class: "minimap-pulse", r: 14 }));
       mark.dataset.id = item.id;
       mark.dataset.x = item.x;
@@ -144,13 +191,20 @@
     choose(moved ? map.here : chosen);
   }
 
+  function detail() {
+    const wanted = map.sheets || [];
+    if (sheets.children.length === wanted.length) return;
+    sheets.replaceChildren(...wanted.map(({ art, box: [x, y, width, height] }) => svg("image", { href: "/art/" + art, x, y, width, height })));
+  }
+
   function grow(on, id) {
     if (large() === on || (on && !map)) return;
     panel.classList.toggle("is-large", on);
     size.setAttribute("aria-label", on ? "Haritayı küçült (M)" : "Haritayı büyüt (M)");
     size.title = size.getAttribute("aria-label");
     hide.hidden = on;
-    for (const mark of marks.children) mark.setAttribute("tabindex", on ? 0 : -1);
+    for (const mark of [...marks.children, ...small.children]) mark.setAttribute("tabindex", on ? 0 : -1);
+    if (on) detail();
     place();
     if (map) { centre(); choose(id); }
   }
@@ -193,7 +247,7 @@
     if (mark) pick(mark.dataset.id);
   });
   board.addEventListener("pointercancel", () => { grip = null; });
-  marks.addEventListener("keydown", event => {
+  for (const group of [small, marks]) group.addEventListener("keydown", event => {
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
     pick(event.target.closest("g[data-id]").dataset.id);
