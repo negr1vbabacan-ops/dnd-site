@@ -1,5 +1,10 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · Beşinci paket: ilk gerçek denemenin altı düzeltmesi tek sürümde
+
+- PR 155 (haritadaki dünya rehberi), 156 (eşya sırrı ve ipuçları), 157 (DM mantığı), 158 (açılışın yeni sırası), 159 (sade metinler) ve 160 (konuşma tanıma, kişi sesleri) birleştirildi ve birlikte denendi. Şema değişmedi. Doğrulanmadı: gerçek model, gerçek ses servisi, gerçek mikrofon.
+- **Karakter hazırlığı:** karakter kutusunun içi kutuyu doldurur, şamdan "Masadan ayrıl" yazısını örtmez.
+
 ## 2026-12-27 · Dünya rehberi defterden haritaya taşındı
 
 - **Defter:** "Dünya rehberi" listesi ve arama kutusu kalktı; `/api/journal` artık `world_locations` göndermez. O liste gidilmemiş dokuz yeri baştan anlatıyordu.
