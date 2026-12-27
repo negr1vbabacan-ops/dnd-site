@@ -1,5 +1,16 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · Sözü doğru yazmak ve herkese kendi sesi
+
+- **Neden (ikinci gerçek oyun):** "Efendim mi?" "A Venom'u kesme.", "Şu an neredeyiz DM?" "Şu an neredeyiz diyeyim." diye yazıldı. Whisper kısa sözde zayıf; large-v3'ün günlük 100 hakkı bitince daha zayıf olan turbo yazıyor.
+- **Ölçüm (`tools/stt_benchmark.py`, ücretsiz planlar, yeni PC):** aynı 16 oyun cümlesinde Gemini 3.5 Transcribe 15, Whisper turbo 9 doğru; gerçek konuşmacılı 12 klipte turbo kelime hatası %12,3, Gemini (yanıtlanan 7 klip) %1,3. Gemini yaklaşık 2,3 sn, turbo 0,3 sn sürer ve Gemini'nin hakkı dakikada 3'tür. large-v3 oyun cümlelerinde ölçülemedi (günlük hak dolmuştu). Oyun cümlelerini hazır sesler okudu; kullanıcının mikrofonuyla doğrulanmadı.
+- **İkinci kulak (`server_stt.hear`, `gemini_stt.py`):** Whisper'ın güveni düşükse (-0,25 altı) söz Gemini'ye de sorulur. Groq hakkı bitince Gemini tek başına yazar. Tarayıcının canlı yazısı da karşılaştırmaya girer.
+- **"Bunu mu dedin?" (`room-mic.js`):** yazımlar hiç benzemiyorsa, anlamı ters düşüyorsa ("tekneden" / "tekneye") ya da ikinci görüş alınamadıysa söz oyuna gitmez; ekranda sorulur. Düğme, "evet", "hayır" ya da yeniden söylemek yeter. Sekme arkadayken sorulmaz, söz gider.
+- **Adlar:** tanıyıcı yalnız o oyuncunun gördüğü kişileri, masadaki karakterleri ve yeri bilir (önceden hep açılışın üç kişisiydi). Bir harf kayan ad, "DM" sanılmayan "diyeyim" ve "çallık" düzelir.
+- **Her kişiye kendi sesi (`voice_output.cast_apart`):** aynı oyunda karşılaşılabilecek iki kişi aynı sesi almaz ve ses cinsiyete uyar; Gemini'de de yedek serviste (Fish) de. Önceden Fish'te 28 kişiye 4 ses, bir kısmı ters cinsiyetten, düşüyordu. Fish için 30 Türkçe ses seçildi (`FISH_VOICES.json`); çalıştıkları ve perdeleri ölçüldü (`tools/fish_voice_check.py`), kulakla dinlenmedi. Sahibi kaldırırsa yalnız o ses bırakılır.
+- **Ses sınırı:** Gemini'de 14 kadın, 15 erkek ses var (Charon anlatıcının); bugün bir oyunda en çok 11 kadın, 14 erkek var. Daha kalabalık oyunda en az duyulan ses tekrar eder. Windows yedeğinde tek Türkçe ses vardır. Fish'in ücretsiz modeli 31 Aralık 2026'da biter (`fish_voice.FREE_THROUGH`).
+- Şema değişmedi.
+
 ## 2026-12-27 · Dördüncü paket: üç iş tek sürümde
 
 - PR 151 (yedinci bölüm), 152 (akan DM sesi) ve 153 (dövüş) birleştirildi ve birlikte denendi. Şema değişmedi. Doğrulanmadı: gerçek model, gerçek ses servisi, gerçek mikrofon.
