@@ -353,6 +353,7 @@ def shown(pc, sheet) -> list[dict]:
             "id": key,
             "label": power["label"],
             "left": left(pc, sheet, power["pool"]) if "pool" in power else None,
+            "slot": power["slot"],
         }
         for key, power in POWERS.items()
         if knows(sheet, key)

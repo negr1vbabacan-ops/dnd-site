@@ -46,6 +46,7 @@ from bargain import true_prices
 from chapter_book import all_books
 from chapters import ABSENT
 from combat_intent import (
+    ROLLS,
     STRIKING,
     attack_kind,
     busy_move,
@@ -55,6 +56,7 @@ from combat_intent import (
     heard_once,
     offers_mercy,
     power_said,
+    status_asked,
     wants_blood,
 )
 from dm_nods import NODS, DmNods
@@ -133,7 +135,7 @@ from room_models import (
     Utterance,
     WorldAdvance,
 )
-from rules_room import DECLARED, foe_stats
+from rules_room import CANTRIPS, CASTS, DECLARED, foe_stats
 from server_stt import LANES as STT_LANES
 from server_stt import LANGUAGE as STT_LANGUAGE
 from server_stt import MAX_AUDIO_BYTES as STT_MAX_AUDIO_BYTES
@@ -2626,6 +2628,25 @@ def create_app(
         if intents[0] == "correction":
             rules.withdraw_declaration(scene, player)
             return None, False
+        if player in now["order"] and (asked := status_asked(text, now["foe_name"])):
+            return tell_status(scene, scene_id, player, message_id, now, asked), True
+        if (
+            player in now["order"]
+            and not now["own_hp"]
+            and "?" not in text
+            and intents[0] in ("action", "open", "npc_speech")
+        ):
+            # Baygın karakter hamle yapamaz; söylenen her iş ölüm zarını hatırlatır.
+            if now["dying"]:
+                rules.redeclare(scene, player)
+                return "Baygınsın. Ölüm zarını at.", True
+            return f"Baygınsın; sıran gelince ölüm zarı atarsın. {turn_note(now)}", True
+        if "?" not in text and ROLLS.search(words(text)) and now["turn"] == player and not now["check"]:
+            if now["strike"]:
+                rules.redeclare(scene, player)
+                return "Zarını at.", True
+            if not detect_roll(text) and combat_order(text, entities, now["foe"], set()) is None:
+                return "Önce hamleni söyle; zar ona göre önüne gelir.", True
         if offers_mercy(text, entities) and now["turn"]:
             try:
                 return grant_mercy(scene, scene_id, player, message_id, now, background)
@@ -2644,6 +2665,8 @@ def create_app(
                 return "Bu sıradaki eylemini kullandın. Sıranı bitirince savaş ilerler.", True
         if order is None or (order in {"dodge", "retreat", "end"} and now["turn"] != player):
             return None, False
+        if order == "spell":
+            return "Hangi büyü? " + (known_spells(now) or "Şu an kullanabileceğin bir büyün yok."), True
         power = order in class_powers.POWERS or order in SPOKEN_MOVES
         if power and now["turn"] != player and order not in DECLARED:
             return f"Bunu kendi sıranda yapabilirsin. {turn_note(now)}", True
@@ -2667,7 +2690,7 @@ def create_app(
                 )
         try:
             with turn_lock:
-                if order in DECLARED:
+                if order in DECLARED or order == "again":
                     rules.declare(scene, player, order, lethal=wants_blood(text))
                     result = None
                 else:
@@ -2697,6 +2720,49 @@ def create_app(
             narrate_later(background, scene_id, scene, player, key, result["facts"], now["foe"], result["text"])
             return None, True
         return ("Zarını at." if now["turn"] == player else f"Saldırın sıranı bekliyor. {turn_note(now)}"), True
+
+    #: Büyü sayılan güçler; ötekiler class yeteneğidir.
+    CAST_POWERS = CASTS & {*class_powers.POWERS}
+
+    def known_spells(now):
+        names = [own["label"] for own in now["powers"] if own["id"] in CAST_POWERS and own["left"] != 0]
+        names += [CANTRIPS[spell] for spell in now["spells"] if spell in CANTRIPS]
+        names += ["Cure Wounds"] * ("cure_wounds" in now["spells"] and bool(now["slots"]))
+        return "Kullanabildiklerin: " + ", ".join(names) + "." if names else ""
+
+    def tell_status(scene, scene_id, player, message_id, now, asked):
+        """Dövüşte sorulan durum sorusu: cevabı motor bilir, model beklenmez. Hangi hamlenin iyi olduğu söylenmez (D03)."""
+        if asked == "health" or asked == "moves" and not now["own_hp"]:
+            hp, top = now["own_hp"], now["sheet"]["max_hp"]
+            if hp:
+                told = f"Canın {hp}, tamken {top}."
+            elif now["death_saves"]:
+                told = "Baygınsın. Ölüm zarlarında {} başarın, {} başarısızlığın var; üçü bulan kazanır.".format(
+                    *now["death_saves"]
+                )
+            else:
+                told = "Baygınsın ama durumun dengede."
+        elif asked == "turn":
+            told = "Sıra sende." if now["turn"] == player else turn_note(now)
+        elif asked == "foe":
+            step = (now["foe_health"] or {}).get("step", 0)
+            state = ("yerde", "ayakta zor duruyor", "ağır yaralı", "yaralı", "hafif yaralı", "daha yara almadı")[step]
+            told = f"{now['foe_name']} {state}."
+        else:
+            others = any(one["hp"] for one in now["party"] if one["id"] in {*now["order"]} - {player})
+            moves = [f"{now['foe_name']} ile silahınla dövüşebilir", "kendini savunabilir", "geri çekilebilir"]
+            if now["potions"]:
+                moves.insert(1, "iksir içebilir")
+            if others:
+                moves.insert(1, "arkadaşına fırsat açmak için rakibi oyalayabilir")
+            ready = [own["label"] for own in now["powers"] if own["left"] != 0]
+            ready += [CANTRIPS[spell] for spell in now["spells"] if spell in CANTRIPS and CANTRIPS[spell] not in ready]
+            told = ", ".join(moves) + "sin." + (f" Güçlerin: {', '.join(ready)}." if ready else "")
+            told += " Bunlardan biri olmak zorunda değil: aklına geleni söyle, zarı gerekiyorsa önüne gelir."
+        with turn_lock:
+            store.post_table_message(scene, "dm", f"internal-turn:{message_id}", told, near=player)
+        notify_ws({"type": "refresh", "scene_id": scene_id})
+        return None
 
     #: Class gücü olmayan, sözle yapılan hamleler.
     SPOKEN_MOVES = {"cure_wounds", "potion", "shove", "breath_weapon", "help"}
@@ -2894,13 +2960,17 @@ def create_app(
         with turn_lock:
             foe = store.rules.projection(scene, player)["foe"]
             try:
-                result = store.rules.strike(scene, player, command.request_key, quiet=narrates(scene))
+                # Ölüm zarını motor söyler: model beklenmez, sonuç hemen duyulur.
+                quiet = narrates(scene) and not store.rules.projection(scene, player)["dying"]
+                result = store.rules.strike(scene, player, command.request_key, quiet=quiet)
             except ValueError as error:
                 raise HTTPException(409, str(error)) from None
         background.add_task(index_memory)
         notify_ws({"type": "refresh", "scene_id": scene_id})
         # Eski kayıtların sonucunda "facts" yoktur.
         facts = result.pop("facts", result["text"])
+        if result.pop("death_save", False):
+            return result
         key = "strike-" + command.request_key
         narrate_later(background, scene_id, scene, player, key, facts, foe, result["text"])
         return result

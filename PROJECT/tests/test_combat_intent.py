@@ -197,7 +197,7 @@ class AttackStartsFightTests(TableCase):
         self.assertEqual(again["roll_note"], "Zarını at.")
         scene, now = self.fight()
         # Yalnız gerçekten yeniden söylenen söz sayılır (zar ekranı açılsın diye); yinelenen istek değil.
-        self.assertEqual(now.pop("calls"), {"onur": 1})
+        self.assertEqual((now.pop("calls"), now.pop("last")), ({"onur": 1}, {"onur": "attack"}))
         self.assertEqual((scene, now), before)
 
     def test_unclear_and_off_table_lines_leave_the_scene_calm(self):

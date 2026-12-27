@@ -184,12 +184,15 @@ def foe_stats(scene, foe):
     return {**FOES[role], "name": person["name"], "object": person["object"], "retreat": opening["retreat"]}
 
 
-#: Silahlı rakibin canı, karşısındaki oyuncu sayısına göre. Bir kişiye SRD Bandit'i (11); kalabalık onu bir turda
-#: bitirmesin diye her oyuncu canını artırır. Ölçüm: tools/combat_difficulty.py.
-FOE_HP = {1: 11, 2: 24, 3: 36, 4: 48}
+#: Silahlı rakibin canı, karşısındaki oyuncu sayısına göre. SRD Bandit'i (11) ilk
+#: iyi vuruşta düşüyordu; dövüş iki üç tur sürsün diye tek kişiye 16, her yeni oyuncuda daha çok. Ölçüm: tools/combat_difficulty.py.
+FOE_HP = {1: 16, 2: 32, 3: 44, 4: 56}
 #: Sonraki bölümlerin silahlı rakibinin canı: karşısındaki her oyuncu için, grubun level'ı başına. Büyüyle dövüşen
 #: class'lar daha az vurduğundan daha az can getirir; yoksa iki büyücünün dövüşü iki savaşçınınkinin iki katı sürerdi.
 RIVAL_HP, GENTLE_HP = 11, 7
+#: Rakip yarı cana indiğinde grubun canı hâlâ bu oranın üstündeyse kendini sakınmayı bırakır: silahı iki zarla vurur.
+#: Böylece güçlü ikili de tehlikeyi görür, zor dayanan grubun dövüşü ağırlaşmaz. Ölçüm: tools/combat_difficulty.py.
+FRESH = 0.6
 
 
 def foe_strikes(fighters: int) -> int:
@@ -1025,10 +1028,10 @@ class RulesRoom:
         # Only those in the fight count: a chair taken mid-fight joins the next one (LB30).
         fighters = {name: pc for name, pc in party.items() if name in fight["position"]}
         foe = foe_stats(scene, foe_id(fight))
-        if not self._enemy(db, scene, foe_id(fight))["hp"] or all(
-            pc["dead"] or pc["stable"] for pc in fighters.values()
-        ):
+        if not self._enemy(db, scene, foe_id(fight))["hp"]:
             fight["ended"] = True
+            return
+        if self._all_down(fight, fighters, foe, messages):
             return
         while True:
             if self._called_off(fight, party, fighters, messages):
@@ -1056,10 +1059,21 @@ class RulesRoom:
                     messages.tell(f"{foe['name']} ayakta kalan bir rakip görmeyince mesafesini koruyor.")
             # Only fighters count here too: a chair that joined mid-fight must not keep an
             # all-down fight alive (the loop would otherwise never find anyone to act).
-            if all(pc["dead"] or pc["stable"] for pc in fighters.values()):
-                fight["ended"] = True
+            if self._all_down(fight, fighters, foe, messages):
                 return
             self._next(fight, party)
+
+    @staticmethod
+    def _all_down(fight, fighters, foe, messages) -> bool:
+        """Ayakta ya da ölüm zarı atan kimse kalmadıysa dövüş kaybedilmiştir."""
+        if not all(pc["dead"] or pc["stable"] for pc in fighters.values()):
+            return False
+        fight["ended"] = True
+        if foe_id(fight) == DEFAULT_TARGET:  # bölüm rakibinin kazanınca ne yaptığı yazılıdır (chapters._lost)
+            fight["retreated"] = True  # yeniden karşısına çıkılabilir
+            alive = not any(pc["dead"] for pc in fighters.values())
+            messages.tell("Grup dövüşü kaybetti. Karşılaşma bitti.", combat_prose.beaten(foe, alive=alive))
+        return True
 
     @staticmethod
     def _called_off(fight, party, fighters, messages) -> bool:
@@ -1116,7 +1130,8 @@ class RulesRoom:
         if not hit:
             return
         sides, bonus = foe["weapon"]
-        damage = self.die(sides) + (self.die(sides) if roll == 20 else 0) + bonus
+        dice = (1 + bool(fight.get("fury"))) * (2 if roll == 20 else 1)
+        damage = sum(self.die(sides) for _ in range(dice)) + bonus
         if target in fight.get("raging", ()):
             damage //= 2  # Rage: silah hasarına Resistance
         damage = self._deflected(fight, target, sheet, name, damage, messages)
@@ -1342,8 +1357,15 @@ class RulesRoom:
                 raise ValueError("Divine Smite bonus action ister; bu sıradakini kullandın.")
             if player in fight.get("wild", ()) and attack in CASTS:
                 raise ValueError("Wild Shape'teyken büyü yapamazsın; önce kendi hâline dön.")
+            if attack == "again":  # "bir daha": son söylediği saldırı; hakkı bittiyse düz darbe
+                attack = fight.get("last", {}).get(player, "attack")
+                try:
+                    self._able(party[player], player, attack)
+                except ValueError:
+                    attack = "attack"
             self._able(party[player], player, attack)
             fight.setdefault("declared", {})[player] = attack
+            fight["last"] = {**fight.get("last", {}), player: attack}
             calls = fight.setdefault("calls", {})
             calls[player] = calls.get(player, 0) + 1  # yeniden söylenince kapatılmış zar ekranı yine açılır
             if player in fight.get("withdrawn", ()):
@@ -1381,9 +1403,11 @@ class RulesRoom:
             def once():
                 fight = self._load(db, scene)
                 attack = (fight or {}).get("declared", {}).get(player)
+                party = self._party(db, scene)
+                if self._dying(fight, party, player):
+                    return self._clings(db, scene, key, fight, party, player)
                 if not attack or fight["ended"] or self._current(fight) != player:
                     raise ValueError("Bekleyen bir saldırın yok.")
-                party = self._party(db, scene)
                 pc, position = party[player], fight["position"]
                 position.setdefault(player, 0)
 
@@ -1420,6 +1444,29 @@ class RulesRoom:
                 return {**result, "roll": swing} if swing else result
 
             return self._record(db, scene, player, key, {"strike": True}, once, quiet=quiet)
+
+    def _dying(self, fight, party, player) -> bool:
+        """Sırası gelen oyuncu baygın ve bu sıranın ölüm zarını atmadı mı?"""
+        if not fight or fight["ended"] or self._current(fight) != player or fight["death_roll"]:
+            return False
+        pc = party[player]
+        return not (pc["hp"] or pc["stable"] or pc["dead"])
+
+    def _clings(self, db, scene, key, fight, party, player):
+        """Ölüm zarı tek hamlede çözülür: ayılmayanın sırası kendiliğinden geçer, 20 atan aynı sırada oynar."""
+        messages, swing, pc = Report(), {}, party[player]
+        self._move(db, scene, key, fight, party, player, pc, "death_save", None, None, messages, swing)
+        self._settle(db, scene, fight, party, messages, turn_over=not pc["hp"])
+        return messages.result(success=swing.pop("hit"), roll=swing, death_save=True)
+
+    def redeclare(self, scene, player):
+        """Oyuncu zarı yeniden istedi: kapattığı zar ekranı bir kez daha açılır."""
+        with self.store._transaction(write=True) as db:
+            fight = self._load(db, scene)
+            if fight and not fight["ended"]:
+                calls = fight.setdefault("calls", {})
+                calls[player] = calls.get(player, 0) + 1
+                self._save(db, scene, fight, self._party(db, scene))
 
     def skip_turn(self, scene, key, seat, round_number, *, away):
         """The host passes the turn of a player who dropped and did not come back.
@@ -1505,7 +1552,10 @@ class RulesRoom:
         if action == "death_save":
             if pc["hp"] or pc["stable"] or pc["dead"] or fight["death_roll"]:
                 raise ValueError("Bu sırada ölüm zarı gerekmiyor.")
-            death_save(pc, lucky(sheet, self.d20(), self.d20))
+            die = lucky(sheet, self.d20(), self.d20)
+            death_save(pc, die)
+            if swing is not None:
+                swing.update(die=die, modifier=0, total=die, hit=die >= 10)
             fight["death_roll"] = True
             name = character_name(party, player)
             if pc["dead"]:
@@ -1515,7 +1565,7 @@ class RulesRoom:
             if pc["hp"]:
                 return messages.tell("Karakter bilincini kazandı.", f"{name} gözlerini açıyor.")
             return messages.tell(
-                "Ölüm zarı kaydedildi.", f"{name} ölümle yaşam arasında; nefesi bir geliyor, bir gidiyor."
+                "Ölüm zarı kaydedildi.", combat_prose.clings(name, die, pc["successes"], pc["failures"])
             )
         if action == "end":
             if not pc["hp"] and not pc["stable"] and not pc["dead"] and not fight["death_roll"]:
@@ -1921,6 +1971,13 @@ class RulesRoom:
         if fight.get("braced") == "now":
             fight["braced"] = "done"
             foe = foe_stats(scene, foe_id(fight))
+            fighters = [party[seat] for seat in positions if seat in party]
+            if sum(one["hp"] for one in fighters) >= FRESH * sum(one["max_hp"] for one in fighters):
+                fight["fury"] = True
+                messages.tell(
+                    f"{foe['name']} artık kendini sakınmıyor; darbeleri daha ağır.",
+                    combat_prose.fury(foe, fight["round"]),
+                )
             messages.tell(
                 f"{foe['name']} sendeledi ama düşmedi; dişini sıkıp yeniden gardını aldı.",
                 combat_prose.braces(foe, fight["round"]),
@@ -2375,7 +2432,10 @@ class RulesRoom:
                 "prone": pc["prone"] if pc else False,
                 "dead": pc["dead"] if pc else False,
                 "stable": pc["stable"] if pc else False,
-                "strike": bool(
+                "dying": (dying := bool(pc) and self._dying(fight, party, player)),
+                "death_saves": [pc["successes"], pc["failures"]] if pc and not pc["hp"] and not pc["stable"] else None,
+                "strike": dying
+                or bool(
                     fight
                     and not fight["ended"]
                     and self._current(fight) == player
@@ -2383,7 +2443,7 @@ class RulesRoom:
                     and (not fight["action"] or fight["declared"][player] == "action_surge")
                 ),
                 "strike_calls": (fight or {}).get("calls", {}).get(player, 0),
-                "strike_with": self._strike_label(fight, player),
+                "strike_with": "Ölüm zarı" if dying else self._strike_label(fight, player),
                 "acted": bool(fight and not fight["ended"] and fight["action"]),
                 "enemy_distance": ("yakınında" if gap <= 5 else "uzakta" if gap <= 120 else "çok uzakta")
                 if gap is not None

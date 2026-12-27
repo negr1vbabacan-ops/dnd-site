@@ -168,14 +168,16 @@ def foe(store, **values):
 
 
 def test_the_rival_stops_the_blow_that_would_halve_him_once(lucan):
-    store, _ = lucan
+    store, dice = lucan
     top = foe(store)["checkpoint_hp"]
     assert top == 2 * RIVAL_HP
     foe(store, hp=top // 2 + 1)
     seat = store.rules.projection(RIVAL, "onur")["turn"]
     text = store.rules.act(RIVAL, seat, "a", "attack")["facts"]
     assert foe(store)["hp"] == top // 2 and "düşmedi" in text
+    dice["d20"] = 2  # rakibin karşılığı ıskalar
     store.rules.act(RIVAL, seat, "e", "end")
+    dice["d20"] = 19
     seat = store.rules.projection(RIVAL, "onur")["turn"]
     store.rules.act(RIVAL, seat, "a2", "attack")
     assert foe(store)["hp"] < top // 2  # ikinci kez durduramaz

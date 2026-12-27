@@ -171,10 +171,10 @@ class RulesRoomTests(unittest.TestCase):
         self.assertEqual(self.foe_hp(store), rules_room.FOE_HP[2])
         self.assertEqual(store.rules.projection(self.scene, "onur")["foe_health"]["step"], rules_room.HEALTH_STEPS)
 
-    def test_one_player_meets_the_srd_bandit(self):
+    def test_one_player_meets_a_lighter_opponent(self):
         store, _ = self.room([18, 2], lambda sides: 2)
         store.rules.start(self.scene, "start", 5, seated={"onur"})
-        self.assertEqual(self.foe_hp(store), 11)
+        self.assertEqual(self.foe_hp(store), rules_room.FOE_HP[1])
 
     def test_a_second_blow_reaches_only_someone_close(self):
         for near, wounded in ((True, 2), (False, 1)):
