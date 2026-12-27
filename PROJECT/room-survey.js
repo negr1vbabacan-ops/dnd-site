@@ -38,8 +38,8 @@
 
   function scale(question, current) {
     const box = element("fieldset", undefined, "survey-scale");
-    const legend = element("legend", question.title);
-    box.append(legend, element("p", question.hint, "hint"));
+    const legend = element("legend", question.hint);
+    box.append(legend);
     const row = options();
     for (let value = 1; value <= 5; value++) {
       const label = element("label");

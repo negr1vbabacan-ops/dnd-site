@@ -165,7 +165,7 @@
       return true;
     }
     if (overDm && window.roomVoice?.echoes?.(text)) {
-      status.textContent = "Mikrofona DM'in kendi sesi geldi; söz sayılmadı.";
+      status.textContent = "Mikrofona DM'in kendi sesi girdi, sözün sayılmadı. Kulaklık bunu önler.";
       showSentence("");
       return true;
     }
@@ -254,9 +254,9 @@
     } else if (draft?.text && draft.text.length <= 400) {
       stage(draft, review ? "local" : current.mode);
       status.textContent = !review && current.mode === "live"
-        ? "Cümle alındı." : "Yazarak katıl bölümünde taslağı kontrol edip Gönder’e bas.";
+        ? "Cümle alındı." : "Sözün yazı kutusunda. Kontrol edip Gönder’e bas.";
     } else {
-      status.textContent = draft?.text ? "Metin 400 karakteri aşıyor. Daha kısa bir cümle kullan." : message;
+      status.textContent = draft?.text ? "Sözün çok uzun oldu. İkiye bölerek söyle." : message;
     }
     changed();
     if (draft?.text && !review && current.mode === "live") showSentence(draft.text, 5000);
@@ -293,27 +293,26 @@
     }
   }
 
-  // Chrome reports the real reason in `error`; the old generic text hid it, so a
-  // silent device, a blocked service and an unreachable Google endpoint all looked
-  // the same. Keep the code in the status line.
+  // Chrome reports the real reason in `error`: a silent device, a blocked service and an
+  // unreachable endpoint each get their own plain sentence. The code itself goes to the console.
   function describeError(code) {
     switch (code) {
       case "not-allowed": case "service-not-allowed":
-        return "Mikrofon izni verilmedi veya tarayıcı konuşma servisi kapalı (service-not-allowed).";
+        return "Mikrofon izni verilmedi. Adres çubuğundaki mikrofon simgesinden izin ver.";
       case "audio-capture":
-        return "Mikrofon aygıtı bulunamadı (audio-capture). Windows ses aygıtlarını kontrol et.";
+        return "Mikrofon bulunamadı. Takılı olduğuna ve Windows ses ayarlarında seçili olduğuna bak.";
       case "network":
-        return "Tarayıcı konuşma servisine ulaşamadı (network). Yerel Türkçe paket yoksa Chrome çevrimiçi tanıma gerekir.";
+        return "İnternete ulaşılamadığı için sözün yazıya çevrilemedi. Yeniden dene ya da yaz.";
       case "no-speech":
-        return "Konuşma algılanmadı (no-speech). Mikrofon seviyesini artır veya kutuya yaklaş.";
+        return "Konuştuğunu duyamadım. Mikrofona yaklaş ya da biraz daha yüksek konuş.";
       case "language-not-supported":
-        return "Türkçe tanıma bu tarayıcıda desteklenmiyor (language-not-supported).";
+        return "Bu tarayıcı Türkçe konuşmayı yazıya çeviremiyor. Chrome kullan ya da yaz.";
       case "audio-busy":
-        return "Mikrofon başka bir uygulama tarafından kullanılıyor (audio-busy).";
+        return "Mikrofonu başka bir uygulama kullanıyor. Onu kapatıp yeniden dene.";
       case "aborted":
-        return "Tanıma iptal edildi (aborted).";
+        return "Dinleme durdu.";
       default:
-        return "Konuşma tanıma tamamlanmadı" + (code ? " (" + code + ")" : "") + ".";
+        return "Sözün yazıya çevrilemedi. Yeniden söyle ya da yaz.";
     }
   }
 
@@ -340,7 +339,7 @@
         current.level.ticks += 1;
         if (rms < 0.002) current.level.silentTicks += 1;
         if (current.level.peak < 0.002 && current.level.ticks >= 4 && current.phase === "listening") {
-          status.textContent = "Mikrofon sessiz: aygıt ses vermiyor. Windows giriş aygıtını kontrol et.";
+          status.textContent = "Mikrofondan hiç ses gelmiyor. Windows ses ayarlarında doğru mikrofon seçili mi, bak.";
         }
       }, 700);
     } catch { /* Level metering is a diagnostic, never a requirement. */ }
@@ -357,7 +356,7 @@
   function levelNote(current) {
     const peak = current.level?.peak;
     if (typeof peak !== "number") return "";
-    return peak < 0.002 ? " Mikrofon sessiz kaldı (tepe RMS " + peak.toFixed(4) + ")." : "";
+    return peak < 0.002 ? " Mikrofondan hiç ses gelmedi." : "";
   }
 
   // Paket arkada iner; konuşma o sırada tarayıcı tanımasıyla sürer, inince sonraki cümlede devreye girer.
@@ -376,7 +375,7 @@
     let local = false;
     captions.listen(false);  // aynı anda tek tanıma çalışır
     if (typeof Speech !== "function") {
-      end(current, "Bu tarayıcıda konuşma tanıma yok. Aynı kutuya yazabilirsin.", null, false, { fatal: true });
+      end(current, "Bu tarayıcı konuşmayı yazıya çeviremiyor. Sözünü kutuya yazabilirsin.", null, false, { fatal: true });
       return false;
     }
     if (typeof Speech.available === "function") {
@@ -388,24 +387,24 @@
       local = result === "available";
       if (!local) {
         note = coming
-          ? "Türkçe paketi indiriliyor; şimdilik tarayıcı tanıması kullanılıyor."
-          : "Cihaz içi tanıma yok; tarayıcı tanıması kullanılıyor.";
+          ? "Mikrofon açık. Konuşabilirsin."
+          : "Mikrofon açık. Konuşabilirsin.";
       }
     }
     if (!local && current.deviceOnly) {
-      end(current, "Yerel Türkçe tanıma henüz hazır değil. Yazarak katıl seçeneğini kullan.", null, false, { fatal: true });
+      end(current, "Bu bilgisayar sözünü kendi başına yazıya çeviremiyor. Ses ayarlarından başka bir seçenek seç ya da yaz.", null, false, { fatal: true });
       return false;
     }
     let recognizer;
     try { recognizer = new Speech(); }
     catch {
-      end(current, "Konuşma tanıma başlatılamadı. Aynı kutuya yazabilirsin.", null, false, { fatal: true });
+      end(current, "Mikrofon başlatılamadı. Sözünü kutuya yazabilirsin.", null, false, { fatal: true });
       return false;
     }
     recognizer.lang = "tr-TR";
     if ("processLocally" in recognizer) recognizer.processLocally = local;
     if (local && recognizer.processLocally !== true) {
-      end(current, "Tarayıcı yerel tanımayı etkinleştiremedi. Yazarak katıl seçeneğini kullan.", null, false, { fatal: true });
+      end(current, "Bu bilgisayar sözünü kendi başına yazıya çeviremiyor. Ses ayarlarından başka bir seçenek seç ya da yaz.", null, false, { fatal: true });
       return false;
     }
     recognizer.continuous = true;
@@ -416,8 +415,7 @@
         current.started = true;
         changed();
         clearTimeout(current.startTimer);
-        status.textContent = local ? "Mikrofon açık · cihaz içi tanıma."
-          : "Mikrofon açık · tarayıcı tanıması.";
+        status.textContent = "Mikrofon açık. Konuşabilirsin.";
       }
     };
     recognizer.onresult = event => { if (capture === current) readResults(event, current); };
@@ -430,13 +428,12 @@
     };
     recognizer.onspeechend = () => { if (capture === current) current.speechEnded = true; };
     recognizer.onnomatch = () => {
-      if (capture === current) current.note = "Ses geldi ama Türkçe cümle çözülemedi (nomatch).";
+      if (capture === current) current.note = "Sesin geldi ama ne dediğin anlaşılmadı. Yeniden söyle.";
     };
     recognizer.onend = () => {
       // Chrome fires onend after onerror too; the error path already reported it.
       if (capture !== current) return;
-      end(current, "Tanıma sona erdi, cümle alınmadı."
-        + (current.soundStarted ? "" : " (ses algılanmadı)") + levelNote(current), current.draft);
+      end(current, "Söz duyulmadı." + levelNote(current), current.draft);
     };
     recognizer.onerror = event => {
       // `event.error` is the only place Chrome names the real failure.
@@ -688,7 +685,7 @@
     const stream = await acquire();
     if (capture !== current) return;
     current.stream = stream;
-    if (!stream.getAudioTracks()[0]) { end(current, "Ses girişi bulunamadı.", null, true); return; }
+    if (!stream.getAudioTracks()[0]) { end(current, "Mikrofon bulunamadı.", null, true); return; }
     try { openRecorder(current); }
     catch { end(current, "Bu tarayıcı ses kaydını başlatamadı.", null, true); return; }
     clearTimeout(current.startTimer);
@@ -699,8 +696,8 @@
     current.heard = false;
     current.peak = 0;
     status.textContent = current.mode === "live"
-      ? "Mikrofon açık · sunucu tanıması. Konuş, susunca gönderilir."
-      : "Mikrofon açık · sunucu tanıması. Konuş, susunca taslak çıkar.";
+      ? "Mikrofon açık. Konuş, susunca DM’e gider."
+      : "Mikrofon açık. Konuş, susunca yazıya dökülür.";
     watchServerLevel(stream, current);
     captions.listen(true);
     changed();
@@ -720,16 +717,16 @@
       current.detached = true;
       current.context = context;
       capture = null;
-      try { current.recorder.stop(); } catch { status.textContent = "Kayıt durdurulamadı."; }
+      try { current.recorder.stop(); } catch { status.textContent = "Mikrofon durdurulamadı. Sayfayı yenile."; }
       changed();
       start();
       return;
     }
     changed();
     try { current.recorder?.stop(); }
-    catch { end(current, "Kayıt durdurulamadı.", null, true); return; }
+    catch { end(current, "Mikrofon durdurulamadı. Sayfayı yenile.", null, true); return; }
     current.timer = setTimeout(() => {
-      if (capture === current) end(current, "Yazıya çevirme yanıt vermedi.", null, true);
+      if (capture === current) end(current, "Sözün yazıya çevrilemedi. Yeniden söyle ya da yaz.", null, true);
     }, 15000);
   }
 
@@ -741,11 +738,11 @@
     const type = (current.recorder?.mimeType || "audio/webm").split(";")[0] || "audio/webm";
     const blob = new Blob(current.clips || [], { type });
     current.clips = [];
-    if (!blob.size) throw benign("Ses kaydı boş; cümle alınmadı.");
+    if (!blob.size) throw benign("Söz duyulmadı.");
     // A silent clip is not a turn: the device sent room noise, so nothing is uploaded
     // and no bogus sentence reaches the table.
     if (!current.heard || (current.peak || 0) < MIN_PEAK_RMS) {
-      throw benign("Ses algılanmadı; bu kayıt masaya gönderilmedi.");
+      throw benign("Söz duyulmadı, bir şey gönderilmedi.");
     }
     try {
       const headers = { "Content-Type": type };
@@ -760,16 +757,16 @@
         // Ücretsiz kota doldu: bu sayfa açık kaldıkça tarayıcı tanımasına geçilir.
         stt.available = false;
         stt.checked = true;
-        throw benign((data.detail || "Konuşma tanıma kotası doldu.") + " Tarayıcı tanımasına geçildi; tekrar söyle.");
+        throw benign("Son sözün alınamadı. Lütfen tekrar söyle.");
       }
-      if (!response.ok) throw new Error(data.detail || "Konuşma çözülemedi.");
+      if (!response.ok) throw new Error(data.detail || "Sözün yazıya çevrilemedi. Yeniden söyle ya da yaz.");
       const text = String(data.text || "").trim();
-      if (!text) throw new Error("Ses geldi ama cümle çözülemedi.");
-      if (text.length > 400) throw benign("Metin 400 karakteri aşıyor. Daha kısa bir cümle kullan.");
+      if (!text) throw new Error("Sesin geldi ama ne dediğin anlaşılmadı. Yeniden söyle.");
+      if (text.length > 400) throw benign("Sözün çok uzun oldu. İkiye bölerek söyle.");
       return { text, ms: waited() };
     } catch (error) {
-      if (error.name === "AbortError") throw new Error("Yazıya çevirme yanıt vermedi.");
-      if (!error.benign) error.message += " (" + waited() + " ms)";
+      if (error.name === "AbortError") throw new Error("Sözün yazıya çevrilemedi. Yeniden söyle ya da yaz.");
+      if (!error.benign) console.warn("vaelthar: söz yazıya çevrilemedi", waited() + " ms", error.message);
       throw error;
     }
   }
@@ -782,8 +779,8 @@
       end(current, "", { text, alternatives: [] });
       if (!staged || staged.text !== text) return;
       status.textContent = current.mode === "live"
-        ? "Cümle alındı · sunucu tanıması " + ms + " ms."
-        : "Taslak hazır · sunucu tanıması " + ms + " ms. Gönder’e bas.";
+        ? "Cümle alındı."
+        : "Sözün yazı kutusunda. Kontrol edip Gönder’e bas.";
     } catch (error) {
       end(current, error.message);
     }
@@ -809,7 +806,7 @@
       if (consumed(result.text, current.overDm)) return;
       if (!capture?.floorTaken) showSentence(result.text, 5000);
       stage({ text: result.text, alternatives: [] }, "live");
-      status.textContent = "Cümle alındı · sunucu tanıması " + result.ms + " ms.";
+      status.textContent = "Cümle alındı.";
       window.dispatchEvent(new CustomEvent("room-mic-final", { detail: result.text }));
     }).catch(error => { console.warn("vaelthar: cümle iletilemedi", error); });
   }
@@ -825,13 +822,13 @@
       clearTimeout(current.startTimer);
       current.stream = stream;
       if (!stream.getAudioTracks()[0]) {
-        end(current, "Ses girişi bulunamadı.", null, true);
+        end(current, "Mikrofon bulunamadı.", null, true);
         return;
       }
       current.startedAt = Date.now();
       current.phase = "listening";
       status.textContent = current.mode === "sample" ? "Mikrofon açık · Deneme metni kullanılacak."
-        : current.note || "Mikrofon bağlandı. Türkçe tanıma başlıyor…";
+        : current.note || "Mikrofon açılıyor…";
       if (current.mode !== "sample") watchLevel(stream, current);
       // SpeechRecognition.start() takes no arguments; passing the track threw the
       // recognizer onto its own default device and looked like "no speech".
@@ -839,7 +836,7 @@
       if (current.mode !== "sample" && !current.started) {
         current.startTimer = setTimeout(() => {
           if (capture === current && !current.started) {
-            end(current, "Mikrofon başlatma zaman aşımına uğradı. Yeniden dene.", null, true);
+            end(current, "Mikrofon açılamadı. Yeniden dene.", null, true);
           }
         }, 8000);
       }
@@ -847,7 +844,7 @@
       changed();
     } catch (error) {
       end(current, error.name === "NotAllowedError" ? "Mikrofon izni verilmedi."
-        : "Mikrofon veya yerel tanıma başlatılamadı.", null, true, { fatal: error.name === "NotAllowedError" });
+        : "Mikrofon açılamadı. Yeniden dene ya da yaz.", null, true, { fatal: error.name === "NotAllowedError" });
     }
   }
 
@@ -861,7 +858,7 @@
     capture = current;
     status.textContent = "Mikrofon hazırlanıyor…";
     current.startTimer = setTimeout(() => {
-      end(current, "Mikrofon hazırlığı zaman aşımına uğradı. İzni kontrol et veya yazıyla devam et.", null, true);
+      end(current, "Mikrofon açılamadı. Tarayıcının mikrofon iznini kontrol et ya da yaz.", null, true);
     }, 20000);
     window.roomVoice?.unlock?.();
     changed();
@@ -894,10 +891,10 @@
       return;
     }
     current.phase = "finishing";
-    current.timer = setTimeout(() => end(current, "Tamamlanmış bir cümle alınmadı.", current.draft, true), 1200);
+    current.timer = setTimeout(() => end(current, "Söz duyulmadı.", current.draft, true), 1200);
     status.textContent = "Mikrofon kapatılıyor…";
     try { current.recognizer.stop(); }
-    catch { end(current, "Tanıma durdu.", current.draft, true); }
+    catch { end(current, "Dinleme durdu.", current.draft, true); }
     render();
   }
 
@@ -945,7 +942,7 @@
   });
 
   // Mikrofon teşhisi: canlı seviye, eşik ve durum. Konsolda `roomMic.diag` ya da
-  // `vaelBargeInTest()` ile okunur; "Gelişmiş ayarlar" panelindeki ölçer aynı veriyi gösterir.
+  // `vaelBargeInTest()` ile okunur; "Ses ve görüntü ayarları" panelindeki ölçer aynı veriyi gösterir.
   function diagnostics() {
     const track = capture?.stream?.getAudioTracks?.()[0];
     const settings = track?.getSettings?.() || {};
@@ -973,7 +970,7 @@
   async function bargeInTest() {
     const out = document.getElementById("bargein-result");
     const say = text => { if (out) out.textContent = text; };
-    if (!window.roomVoice?.playTest) { say("Ses katmanı hazır değil."); return null; }
+    if (!window.roomVoice?.playTest) { say("Ses henüz hazır değil. Birkaç saniye sonra yeniden dene."); return null; }
     if (!capture) {
       muted = false;
       keepListening = isHandsFree();
@@ -984,7 +981,7 @@
     const before = (window.__bargeIn || []).length;
     const trace = [];
     const timer = setInterval(() => trace.push(diagnostics()), 100);
-    say("Test sesi çalıyor… 1-2 saniye sonra normal sesinle konuş (örn. “bekle, dur”).");
+    say("Deneme sesi çalıyor. Şimdi üstüne normal sesinle konuş, örneğin “bekle, dur” de.");
     await window.roomVoice.playTest(7000);
     const deadline = Date.now() + 8000;
     while (Date.now() < deadline && window.roomVoice.playing && (window.__bargeIn || []).length === before) {
@@ -997,8 +994,8 @@
       threshold: trace.at(-1)?.threshold ?? null, samples: trace.length };
     window.__bargeInTest = { result, trace };
     say(hit
-      ? "Mikrofon seni duydu ve sesi " + (hit.detectMs ?? 0) + " ms'de kıstı (en yüksek seviye " + result.peakRms + ")."
-      : "Konuşman algılanmadı. En yüksek seviye " + result.peakRms + ", eşik " + result.threshold + ". Ses seçeneklerinden hassasiyeti artır.");
+      ? "Mikrofonun çalışıyor: konuşunca seni duydu ve sesi kıstı."
+      : "Seni duyamadım. Ses seçeneklerinden mikrofon hassasiyetini “Çok” yap ve yeniden dene.");
     try { console.info("[barge-in-test]", result); } catch { /* Konsol yok. */ }
     if (window.roomVoice.playing) window.roomVoice.interrupt?.();
     return result;
@@ -1011,8 +1008,8 @@
       if (document.hidden) return;
       const d = diagnostics();
       meter.textContent = d.capturing && d.rms !== null
-        ? "seviye " + d.rms + " · eşik " + d.threshold + " · ses perdesi " + d.pitch + (d.dmPlaying ? " · DM çalıyor" : "") + (d.heard ? " · duyuldu" : "")
-        : "mikrofon dinlemiyor";
+        ? (d.heard ? "Seni duyuyorum" : d.rms > d.threshold ? "Ses geliyor" : "Mikrofon açık, sessiz")
+        : "Mikrofon kapalı";
     }, 250);
   }
 
@@ -1022,6 +1019,8 @@
     // Bu oyuncu şu an gerçekten konuşuyor; nefes ve gürültü sayılmaz.
     get speaking() { return Boolean(capture?.floorTaken && capture.phase === "listening"); },
     get recording() { return Boolean(capture); },
+    // Sözü kim yazıya çeviriyor: ekranda yazmaz, teşhis içindir.
+    get engine() { return !capture ? null : capture.recorder ? "server" : capture.local ? "device" : "browser"; },
     // Mikrofon DM sesini ancak gerçekten söz aldığında susturur: sürekli dinleme açıkken
     // henüz konuşma duyulmadıysa DM çalabilir (yoksa söz kesme hiç doğmazdı).
     get holdsFloor() {

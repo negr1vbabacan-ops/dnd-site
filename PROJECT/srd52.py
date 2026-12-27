@@ -594,7 +594,7 @@ BACKGROUNDS = {
         "feat": "alert",
         "skills": ("insight", "perception"),
         "tool": "Gaming Set",
-        "summary": "Korvath kapılarında çan saatine göre nöbet tuttun; kimin girip kimin çıktığını bilirsin.",
+        "summary": "Bir liman kentinin kapısında nöbet tuttun; kimin girip kimin çıktığını bilirsin.",
     },
     "defter_yamagi": {
         "name": "Defter Yamağı",
@@ -603,7 +603,7 @@ BACKGROUNDS = {
         "feat": "skilled",
         "skills": ("investigation", "persuasion"),
         "tool": "Calligrapher's Supplies",
-        "summary": "Tuz Ortaklığı'nın borç defterlerinde satır temize çektin; her borcun bir yüzü olduğunu öğrendin.",
+        "summary": "Zengin tüccarların borç defterini tuttun; kimin kime borçlu olduğunu bilirsin.",
     },
     "iskele_tayfasi": {
         "name": "İskele Tayfası",
@@ -612,7 +612,7 @@ BACKGROUNDS = {
         "feat": "savage_attacker",
         "skills": ("acrobatics", "perception"),
         "tool": "Navigator's Tools",
-        "summary": "Tuz mavnalarında halat çektin, sisli iskelelerde kavga ve fırtına gördün.",
+        "summary": "Yük teknelerinde halat çektin; kavgaya da fırtınaya da alışıksın.",
     },
     "sazlik_rehberi": {
         "name": "Sazlık Rehberi",
@@ -621,7 +621,7 @@ BACKGROUNDS = {
         "feat": "magic_initiate_druid",
         "skills": ("stealth", "survival"),
         "tool": "Cartographer's Tools",
-        "summary": "Marrowfen'in sazlık geçitlerinde yolcu taşıdın; bataklık kimi yutar, bilirsin.",
+        "summary": "Bataklıkta yolculara yol gösterdin; nereye basılmaz, bilirsin.",
     },
     "ocak_iscisi": {
         "name": "Ocak İşçisi",
@@ -630,7 +630,7 @@ BACKGROUNDS = {
         "feat": "skilled",
         "skills": ("athletics", "investigation"),
         "tool": "Smith's Tools",
-        "summary": "Sump'ın ocaklarında çekiç salladın; borçla çalışan elleri tanırsın.",
+        "summary": "Demir ocağında çekiç salladın; borcunu çalışarak ödeyenlerle büyüdün.",
     },
     "panayir_oyuncusu": {
         "name": "Panayır Oyuncusu",
@@ -639,7 +639,7 @@ BACKGROUNDS = {
         "feat": "skilled",
         "skills": ("acrobatics", "performance"),
         "tool": "Musical Instrument",
-        "summary": "Lyrae Panayırı'yla köy köy dolaştın; kalabalığı okumak ekmeğindi.",
+        "summary": "Gezici bir panayırla köy köy dolaşıp sahneye çıktın; kalabalığı okumayı bilirsin.",
     },
     "dusmus_hane": {
         "name": "Düşmüş Hane Çocuğu",
@@ -648,7 +648,7 @@ BACKGROUNDS = {
         "feat": "skilled",
         "skills": ("history", "persuasion"),
         "tool": "Gaming Set",
-        "summary": "Haneniz bir zamanlar mühür taşırdı; şimdi yalnız adı ve borcu kaldı.",
+        "summary": "Soylu bir ailede doğdun; ailen her şeyini kaybetti, geriye adı ve borcu kaldı.",
     },
     "muhur_sahtecisi": {
         "name": "Mühür Sahtecisi",
@@ -657,7 +657,7 @@ BACKGROUNDS = {
         "feat": "alert",
         "skills": ("deception", "sleight_of_hand"),
         "tool": "Forgery Kit",
-        "summary": "Kapıdan geçiş, borçtan kaçış: ikisi de doğru mühürle olur. Sen o mührü yaptın.",
+        "summary": "Sahte mühür ve belge yaptın; insanlar onlarla kapılardan geçti, borçlarından kaçtı.",
     },
     "frelle_ciftcisi": {
         "name": "Frelle Çiftçisi",
@@ -666,7 +666,7 @@ BACKGROUNDS = {
         "feat": "savage_attacker",
         "skills": ("animal_handling", "nature"),
         "tool": "Carpenter's Tools",
-        "summary": "Frelle Vadisi'nde buğday biçtin; kötü hasat yılında kimin sofrası boş kalır, gördün.",
+        "summary": "Bir vadide buğday yetiştirdin; kötü hasat yılında kimin aç kaldığını gördün.",
     },
     "can_kulesi_inzivacisi": {
         "name": "Çan Kulesi İnzivacısı",
@@ -675,7 +675,7 @@ BACKGROUNDS = {
         "feat": "magic_initiate_cleric",
         "skills": ("medicine", "religion"),
         "tool": "Herbalism Kit",
-        "summary": "Tollrest çanları susunca kulede yalnız kaldın; sessizliğin sesini dinledin.",
+        "summary": "Issız bir çan kulesinde yıllarca yalnız yaşadın; sessizliğe alışıksın.",
     },
 }
 assert all(

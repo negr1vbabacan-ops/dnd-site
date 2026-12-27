@@ -55,10 +55,14 @@ window.createJournal = (request, currentSeat) => {
     }
   }
   function calendarText(data) {
-    return "Takvim · " + data.calendar_date + (data.calendar_era ? " · " + data.calendar_era : "");
+    return "Bugün · " + data.calendar_date + (data.calendar_era ? " · " + data.calendar_era : "");
+  }
+  // Takvimin kısaltması ve ay adı yanında açıklanır; ilk kez oynayan "KS" nedir diye sormaz.
+  function calendarNote() {
+    return element("small", "KS, Büyük Kırılma’dan sonra geçen yıldır. En sondaki ad, bulunduğunuz ay ve günüdür.");
   }
   function renderPlayer(data) {
-    if (data.calendar_date) body.append(element("p", calendarText(data)));
+    if (data.calendar_date) body.append(element("p", calendarText(data)), calendarNote());
     let cardForm = null;
     const card = data.card;
     if (!card) {
@@ -69,7 +73,7 @@ window.createJournal = (request, currentSeat) => {
       field(form,"Karakter adı",name);
       const inputs = {};
       for (const [key,title] of Object.entries({archetype:"Class",background:"Background",
-          local:"Yerel background",witness:"Soy Tanıkları",people:"Halk"})) {
+          local:"Draskeld’deki geçmişin",witness:"Aile kayıtlarında adın var mı?",people:"Halkın"})) {
         inputs[key] = choice(title,Object.fromEntries(data.options[key].map(v => [v,v])));
         field(form,title,inputs[key]);
       }
@@ -78,11 +82,11 @@ window.createJournal = (request, currentSeat) => {
       const answer = element("textarea");
       answer.required = true;
       answer.maxLength = 240;
-      const save = element("button","Karakter kartını oluştur");
+      const save = element("button","Kaydet");
       save.type = "submit";
       form.append(prompt);
       field(form,"Geçmişine ekle",answer);
-      form.append(element("small","Hikâye kartı mevcut savaş istatistiklerini değiştirmez. Kayıtlı karakterinin adı korunur."),save);
+      form.append(element("small","Geçmişine ayrıntı ekler. Karakterinin adını, puanlarını ve gücünü değiştirmez."),save);
       form.addEventListener("submit", event => {
         event.preventDefault();
         const fields = {name:name.value.trim(),answer:answer.value.trim()};
@@ -91,18 +95,18 @@ window.createJournal = (request, currentSeat) => {
       });
       // İsteğe bağlı kart defterin başını kaplamasın: önce duydukları, kart açılınca form.
       const fold = element("details");
-      fold.append(element("summary","Hikâye kartı ekle (isteğe bağlı)"),form);
+      fold.append(element("summary","Geçmişine ayrıntı ekle (isteğe bağlı)"),form);
       cardForm = fold;
     } else {
       const coins=card.chime;
       body.append(element("h3",card.name+" · "+card.archetype),
         element("p",[card.people,card.background,card.local].join(" / ")),
         element("p",data.questions[card.people]+" "+card.answer),
-        element("p","Soy Tanıkları · "+card.witness),
-        element("p","Can "+card.hp+"/"+card.max_hp+" · Can zarı "+card.hit_dice),
+        element("p","Aile kayıtları · "+card.witness),
         element("p",Math.floor(coins/100)+" sovrel · "+Math.floor(coins%100/10)+" mark · "+coins%10+" chime"),
-        element("p",[card.equipment,card.seal && "Lonca mührü",card.rented && "Kiralık ateşli silah"].filter(Boolean).join(" · ") || "Ekipman kaydı yok."));
-      if (card.bond) body.append(element("p","Bağ Zarı "+card.bond.value+" · "+card.bond.result));
+        element("small","1 sovrel = 10 mark = 100 chime"),
+        element("p",[card.equipment,card.seal && "Lonca mührü",card.rented && "Kiralık ateşli silah"].filter(Boolean).join(" · ") || "Özel belgen yok."));
+      if (card.bond) body.append(element("p","İnancın · "+card.bond.result));
     }
     body.append(element("h3","Duydukların"));
     for (const rumor of data.rumors) body.append(element("p",rumor));

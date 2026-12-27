@@ -14,7 +14,7 @@
   /** Koltuk bu tarayıcıya ve bu adrese bağlıdır; dönüş kodu aynı koltuğu başka adreste ya da cihazda açar. */
   function returnCode(world) {
     const box = element("div", undefined, "world-return");
-    const button = element("button", "Dönüş kodunu göster");
+    const button = element("button", "Başka cihazdan devam et");
     button.type = "button";
     const note = element("p", "");
     note.setAttribute("role", "status");
@@ -37,7 +37,7 @@
         field.select();
         const copied = await navigator.clipboard.writeText(code).then(() => true, () => false);
         note.textContent = (copied ? "Kopyalandı. " : "Kodu kopyala. ")
-          + "Oyunun adresi değişirse bu kodu Oda kodu kutusuna yaz. Kimseyle paylaşma: koltuğunu açar.";
+          + "Başka cihazda bu kodu Oda kodu kutusuna yaz, kaldığın yerden devam et. Kimseye verme; senin yerine oynayabilir.";
       } catch {
         button.disabled = false;
         note.textContent = "Dönüş kodu alınamadı. Yeniden dene.";
@@ -69,7 +69,7 @@
       element("span", world.title + " · " + world.place),
     );
     if (world.characters.length) text.append(element("small", world.characters.join(", ")));
-    const state = element("span", world.current ? "Son masan" : world.status_label, "world-state is-" + world.status);
+    const state = element("span", world.current ? "Son oynadığın" : world.status_label, "world-state is-" + world.status);
     button.append(art, text, state);
     form.append(id, button);
     row.append(form, returnCode(world));

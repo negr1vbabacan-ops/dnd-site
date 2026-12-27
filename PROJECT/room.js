@@ -78,8 +78,8 @@ function pendingKey(scene) {
 
 function characterCondition(member) {
   if (member.dead) return "Ölü";
-  if (member.stable) return "Dengelenmiş";
-  if (member.hp === 0) return "Bilinçsiz";
+  if (member.stable) return "Baygın, ölüm tehlikesi geçti";
+  if (member.hp === 0) return "Baygın";
   if (member.prone) return "Yerde";
   if (member.dodge) return "Savunmada";
   return "Ayakta";
@@ -177,11 +177,11 @@ function updateSkillChoices() {
   const previous = Object.fromEntries([...characterForm.querySelectorAll("#class-skills select, #feat-skills select")]
     .map(select => [select.name, select.value]));
   const taken = new Set(background.skills);
-  byId("fixed-skills").textContent = "Background'ından gelen: " + background.skills.map(key => characterOptions.skills[key]).join(", ");
+  byId("fixed-skills").textContent = "Background'ın sana şunları zaten verdi: " + background.skills.map(key => characterOptions.skills[key]).join(", ");
   const classBox = byId("class-skills");
   classBox.replaceChildren();
   classBox.dataset.count = String(count);
-  byId("class-skills-label").textContent = characterOptions.classes[fields.archetype.value] + " listesinden " + count + " skill seç";
+  byId("class-skills-label").textContent = characterOptions.classes[fields.archetype.value] + " olarak " + count + " skill seç";
   const classTaken = new Set(taken);
   for (let index = 1; index <= count; index++) {
     const label = skillSelect("class_skill_" + index, characterOptions.classes[fields.archetype.value] + " skill " + index, options, classTaken);
@@ -195,7 +195,7 @@ function updateSkillChoices() {
   byId("species-skill-field").hidden = !species.skill;
   if (species.skill) {
     const before = keep("species_skill");
-    byId("species-skill-label").textContent = fields.species.value === "elf" ? "Keen Senses: bir skill" : "Skillful: istediğin bir skill";
+    byId("species-skill-label").textContent = fields.species.value === "elf" ? "Elf'in keskin duyuları (Keen Senses): bir skill seç" : "Human fazladan bir skill bilir (Skillful): birini seç";
     blankOptions(fields.species_skill, Object.fromEntries(species.skill.filter(key => !taken.has(key))
       .map(key => [key, characterOptions.skills[key]])));
     if ([...fields.species_skill.options].some(option => option.value === before)) fields.species_skill.value = before;
@@ -209,7 +209,7 @@ function updateSkillChoices() {
   const picks = feats.filter(feat => feat === "skilled").length * characterOptions.skilled_picks;
   featBox.dataset.count = String(picks);
   byId("feat-skills-label").hidden = !picks;
-  byId("feat-skills-label").textContent = "Skilled: istediğin " + picks + " skill";
+  byId("feat-skills-label").textContent = "Özel yeteneğinden (Skilled): istediğin " + picks + " skill";
   const featTaken = new Set(taken);
   for (let slot = 1; slot <= picks; slot++) {
     const label = skillSelect("feat_skill_" + slot, "Skilled " + slot, Object.keys(characterOptions.skills), featTaken);
@@ -233,7 +233,6 @@ function renderMagicInitiate(feats) {
     grid.className = "creator-grid";
     const field = (key, label, options) => {
       const wrapper = document.createElement("label");
-      wrapper.lang = "en";
       const select = document.createElement("select");
       select.name = "mi_" + name + "_" + key;
       select.dataset.cards = key === "ability" ? "ability" : "spell";
@@ -244,11 +243,10 @@ function renderMagicInitiate(feats) {
       grid.append(wrapper);
       return select;
     };
-    const title = name[0].toUpperCase() + name.slice(1);
-    const first = field("cantrip_1", title + " cantrip 1", spells.cantrips);
-    const second = field("cantrip_2", title + " cantrip 2", spells.cantrips);
-    field("spell", title + " level 1 spell", spells.level1);
-    field("ability", "Büyü yeteneği (spellcasting ability)", Object.fromEntries(characterOptions.mi_abilities.map(key => [key, abilityLabels[key]])));
+    const first = field("cantrip_1", "Birinci cantrip", spells.cantrips);
+    const second = field("cantrip_2", "İkinci cantrip", spells.cantrips);
+    field("spell", "1. seviye büyü", spells.level1);
+    field("ability", "Bu büyüler gücünü hangi puandan alsın?", Object.fromEntries(characterOptions.mi_abilities.map(key => [key, abilityLabels[key]])));
     box.append(grid);
   }
 }
@@ -279,8 +277,6 @@ function updateCharacterChoices() {
   byId("size-field").hidden = !species.size;
   if (species.feat && fields.species_feat.options.length < 2) blankOptions(fields.species_feat, characterOptions.feats);
   const background = characterOptions.background_rules[fields.background.value];
-  byId("background-summary").textContent = ["Origin feat: " + characterOptions.feats[background.feat], "Tool: " + background.tool,
-    "Skill: " + background.skills.map(key => characterOptions.skills[key]).join(", ")].join(" · ");
   const choices = characterOptions.backgrounds[fields.background.value][1];
   const spread = fields.bonus_mode.value === "1-1-1";
   byId("bonus-pair").hidden = spread;
@@ -706,7 +702,8 @@ function renderLocalTable(scene) {
       : "";
   }
   const moves = byId("ready-moves");
-  moves.hidden = !state.local_moves || scene.id !== "alley" || !scene.adventure
+  // Yapay zekâ DM varken hazır hamle önerilmez (D03): oyuncu kendi sözüyle oynar.
+  moves.hidden = state.ai_dm || !state.local_moves?.length || scene.id !== "alley" || !scene.adventure
     || scene.adventure.closed || Boolean(scene.rules?.combat);
   const list = byId("local-move-list");
   if (state.local_moves && !list.childElementCount) {
@@ -751,9 +748,7 @@ function renderOoc(scene) {
 /* Sürüm izi: hangi klasörden/commit'ten çalışıldığı köşede görünür (eski kopya kazasını yakalar). */
 fetch("/api/build").then(response => response.ok ? response.json() : null).then(info => {
   if (!info) return;
-  for (const mark of [byId("build-info"), byId("build-info-table")]) {
-    if (mark) mark.textContent = `${info.mark} · ${info.branch}@${info.commit} · ${info.folder}`;
-  }
+  byId("build-info").textContent = `${info.mark} · ${info.branch}@${info.commit} · ${info.folder}`;
 }).catch(() => {});
 
 /* Anlatı metni: akış sürerken "Tümünü göster", Space ve Esc metni hemen tamamlar. Metin
@@ -919,7 +914,7 @@ function render() {
   renderFoe();
   byId("hp").hidden = !scene.target_fallen;
   byId("hp").textContent = scene.target_fallen ? (scene.id === "alley" ? (state.opening?.enemy || "Rakip") + " yerde" : "Hedef yerde") : "";
-  byId("table-label").textContent = state.player === "dm" ? "Sahne anlatımı / NPC repliği" : "Oyuncu hamlesi";
+  byId("table-label").textContent = state.player === "dm" ? "Sahneyi anlat ya da bir karakteri konuştur" : "Ne yapıyorsun?";
   byId("table-send").disabled = !connected || busy;
   byId("table-form").hidden = Boolean(state.ai_dm && state.player !== "dm");
   const adventureStatus = byId("adventure-status");
@@ -941,8 +936,9 @@ function render() {
   byId("rules-start").hidden = !rules || !gameMaster || rules.combat || scene.target_fallen
     || rules.foe === "opponent_bandit" || scene.adventure?.closed;
   byId("rules-offer").hidden = !rules || !gameMaster;
+  byId("dm-tools").hidden = !rules || !gameMaster;
   byId("rules-check").hidden = !rules?.check;
-  const checkText = rules?.check_label ? rules.check_label + " zarını at" : "Yetenek kontrolünü çöz";
+  const checkText = rules?.check_label ? rules.check_label + " zarını at" : "Zarını at";
   if (byId("rules-check").textContent !== checkText) byId("rules-check").textContent = checkText;
   // Oyuncunun kendi isteğiyle açılan zar geri alınabilir; DM'in istediği zar kalır.
   byId("rules-check-cancel").hidden = !rules?.check_cancellable;
@@ -950,8 +946,8 @@ function render() {
   const formWasHidden = turnForm.hidden;
   turnForm.hidden = !(rules?.combat && rules.turn === state.player);
   const actorName = Object.fromEntries((state.seats || []).map(seat => [seat.id, seat.label]));
-  const condition = !rules ? "" : rules.dead ? "Ölü" : rules.stable ? "Dengelenmiş"
-    : rules.own_hp === 0 ? "Bilinçsiz" + (rules.death_saves ? ", ölüm zarları: " + rules.death_saves[0] + " başarı, " + rules.death_saves[1] + " başarısızlık" : "") : rules.prone ? "Yerde" : "";
+  const condition = !rules ? "" : rules.dead ? "Ölü" : rules.stable ? "Baygın, ölüm tehlikesi geçti"
+    : rules.own_hp === 0 ? "Baygın" + (rules.death_saves ? ", ölüm zarları: " + rules.death_saves[0] + "/3 başarı, " + rules.death_saves[1] + "/3 başarısızlık" : "") : rules.prone ? "Yerde" : "";
   const action = byId("rules-action").elements.action;
   for (const spell of ["fire_bolt", "eldritch_blast", "cure_wounds"]) {
     action.querySelector('option[value="' + spell + '"]').disabled = Boolean(rules && !rules.spells?.includes(spell));
@@ -974,7 +970,7 @@ function render() {
   window.roomStage?.turn(rules, state.player, formWasHidden);
   const rulesParts = [rules?.combat ? "Sıra " + actorName[rules.turn] : "", condition,
     rules?.enemy_distance ? rules.foe_name + " " + rules.enemy_distance + "." : "",
-    rules?.slots ? "Büyü yuvası var." : "", rules?.potions ? "İksir var." : "", rules?.proposed_stakes || ""];
+    rules?.slots ? "Spell slot’un var: güçlü büyü yapabilirsin." : "", rules?.proposed_stakes || ""];
   const rulesText = rulesParts.filter(Boolean).join(" · ");
   if (byId("rules-state").textContent !== rulesText) byId("rules-state").textContent = rulesText;
   if (rules?.check || rules?.combat) rulesPanel.open = true;
@@ -1258,7 +1254,7 @@ function rollDie(kind, hint, run = DICE[kind].run, named = "") {
 
 attackButton.addEventListener("click", () => {
   if (attackButton.disabled || busy) return;
-  if (currentScene()?.rules?.dying) rollDie("death", "10 ve üstü başarı. Üç başarı seni hayatta tutar.");
+  if (currentScene()?.rules?.dying) rollDie("death", "10 ve üstü başarı. Üç başarıda ölüm tehlikesi geçer, üç başarısızlıkta karakterin ölür.");
   else if (currentScene()?.rules?.strike) rollDie("strike", "Saldırın hazır. Zarı fırlat.");
   else rollDie("attack");
 });
@@ -1501,7 +1497,7 @@ async function sendTableTurn(text, speech = {}, input = byId("table-input"), pre
   ++revision;
   awaitingDm = waiting;
   if (!prefix) keepTurn(scene, { key, text, speech });
-  feedback.textContent = "DM yanıtı bekleniyor…";
+  feedback.textContent = "DM cevap veriyor…";
   document.body?.classList?.add("dm-thinking");
   window.roomAmbience?.thinking(true);
   render();
@@ -1519,11 +1515,11 @@ async function sendTableTurn(text, speech = {}, input = byId("table-input"), pre
     } else if (result.outside) {
       // Stored in the off-table channel, out of the story box, so the screen has to
       // say where it went and that the DM will not narrate it.
-      feedback.textContent = "Masa dışı mesaj OOC paneline eklendi.";
-      stageNote("Masa dışı · OOC paneline eklendi (anlatıma girmez)");
+      feedback.textContent = "Masa dışı sohbete eklendi.";
+      stageNote("Masa dışı sohbete eklendi. Hikâye değişmedi.");
     } else {
       feedback.textContent = result.message
-        || (result.kind === "ignored" ? "DM’ye gönderilmedi." : "Mesaj masaya ulaştı.");
+        || (result.kind === "ignored" ? "DM’e gönderilmedi." : "Mesaj masaya ulaştı.");
       if (result.kind === "ignored" && result.message) stageNote(result.message);
     }
     if (result.roll_note) {
@@ -1539,8 +1535,8 @@ async function sendTableTurn(text, speech = {}, input = byId("table-input"), pre
     // The status line sits under the dock; say it on the stage too, where the eye is.
     stageNote(feedback.textContent);
     if (error.status === 503 && error.retryAfter && !autoRetry) {
-      feedback.textContent = "Anlatım sağlayıcısı yoğun. Hamlen kayıtlı; " + error.retryAfter
-        + " sn sonra otomatik yeniden denenecek.";
+      feedback.textContent = "DM’in cevabı gecikti. Yazdığın kayıtlı; " + error.retryAfter
+        + " saniye sonra kendiliğinden yeniden denenecek.";
       scheduleProviderRetry(error.retryAfter, signature, scene.id,
                             () => sendTableTurn(text, speech, input, prefix, true));
     }
@@ -1680,8 +1676,7 @@ function connectWs() {
           roomVoice.onFloor?.(msg.floor);
         } else if (msg.type === "dm_retry" && scene && msg.scene_id === scene.id
                    && msg.player === state?.player && busy) {
-          byId("turn-status").textContent = "Anlatım sağlayıcısı yoğun, DM turu yeniden deneniyor ("
-            + msg.attempt + "/" + msg.attempts + ")…";
+          byId("turn-status").textContent = "DM’in cevabı gecikti, yeniden deneniyor…";
         } else if (msg.type === "dm_queue" && scene && msg.scene_id === scene.id
                    && msg.player === state?.player && awaitingDm === "turn") {
           byId("turn-status").textContent = "DM önce arkadaşının sözünü cevaplıyor. Sözün sırada…";
@@ -1715,7 +1710,7 @@ function connectWs() {
       if (conflict) {
         seatConflict = seatOf(state);
         const alert = byId("seat-conflict");
-        alert.textContent = "Bu koltuk başka sekmede veya cihazda açık (4409). Orayı kapatınca burası kendiliğinden devam eder.";
+        alert.textContent = "Bu masa başka sekmede veya cihazda açık. Orayı kapatınca burası kendiliğinden devam eder.";
         watchSeat(seatConflict);
         alert.hidden = false;
         roomMic.setRoom(null, false);
@@ -1750,7 +1745,7 @@ async function loadVoiceStatus() {
   try {
     const { engine } = await request("/api/voice/narrator");
     byId("voice-status").textContent = engine?.available === false
-      ? "Şu an yedek ses çalıyor (" + engine.reason + ")." : "";
+      ? "Şu an DM’in yedek sesi çalıyor." : "";
   } catch { /* Bilgi satırı; masayı etkilemez. */ }
 }
 

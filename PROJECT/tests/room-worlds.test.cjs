@@ -60,13 +60,13 @@ test("the return code is asked for only on demand and lands in a field", async (
   });
   worlds.renderWorlds([world()]);
   const nodes = all(ids["saved-table-list"]);
-  const button = nodes.find(node => node.textContent === "Dönüş kodunu göster");
+  const button = nodes.find(node => node.textContent === "Başka cihazdan devam et");
   assert.equal(button.type, "button");
   assert.equal(asked.length, 0);
   await button.click();
   assert.deepEqual(asked, [["/api/worlds/return-code", '{"world":"room-1"}']]);
   assert.deepEqual([button.replaced.value, button.replaced.readOnly], ["gizli-kod", true]);
-  assert.ok(nodes.some(node => /Kodu kopyala\..*Kimseyle paylaşma/.test(node.textContent)));
+  assert.ok(nodes.some(node => /Kodu kopyala\..*Kimseye verme/.test(node.textContent)));
 });
 
 test("an empty list hides the section", () => {

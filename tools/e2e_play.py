@@ -674,7 +674,8 @@ def sc_solo(ctx):
         h.wait_for_selector("#dice-throw", state="visible", timeout=8000)
         h.click("#dice-throw")
         h.wait_for_function(
-            "() => /\\d+ \\+ -?\\d+ = \\d+/.test(document.getElementById('dice-result').innerText)", timeout=15000
+            "() => /Zar \\d+ [+−] bonus \\d+ = \\d+/.test(document.getElementById('dice-result').innerText)",
+            timeout=15000,
         )
         h.wait_for_selector("#dice-stage", state="hidden", timeout=20000)
     with run.step("solo", "Tek oyunculu masada masa dışı (OOC) mesaj çalışır", "Kural tutarlılığı", page=h) as s:
@@ -934,7 +935,8 @@ def sc_return(ctx):
         h.wait_for_selector("#dice-throw", state="visible", timeout=8000)
         h.dblclick("#dice-throw")
         h.wait_for_function(
-            "() => /\\d+ \\+ -?\\d+ = \\d+/.test(document.getElementById('dice-result').innerText)", timeout=15000
+            "() => /Zar \\d+ [+−] bonus \\d+ = \\d+/.test(document.getElementById('dice-result').innerText)",
+            timeout=15000,
         )
         h.wait_for_selector("#dice-stage", state="hidden", timeout=20000)
     with run.step("return", "Öncü masadan ayrılıp kendi koltuğuna döner", "Dayanıklılık", page=h) as s:
@@ -971,7 +973,7 @@ def sc_return(ctx):
         h.evaluate(OPEN_PARTY)
         h.click("#party-data")
         h.fill("#data-dialog input >> nth=1", "kampanyayı sil")
-        h.locator("#data-dialog button:has-text('Kampanyayı ve odayı sil')").click()
+        h.locator("#data-dialog button:has-text('Bütün masayı sil')").click()
         h.wait_for_url(lambda url: url.rstrip("/") == server.base, timeout=10000)
         h.wait_for_selector(".world-card", state="visible", timeout=5000)
         s.check(h.locator(f'.world-card[data-world="{first}"]').count() == 0, "silinen masa listede kaldı")
@@ -1235,7 +1237,8 @@ def sc_dice(ctx):
     with run.step("dice", "Zar fırlatılır, sonuç ve karar görünür, pencere kapanır", "Zar/Ses akışı", page=h) as s:
         h.click("#dice-throw")
         h.wait_for_function(
-            "() => /\\d+ \\+ -?\\d+ = \\d+/.test(document.getElementById('dice-result').innerText)", timeout=15000
+            "() => /Zar \\d+ [+−] bonus \\d+ = \\d+/.test(document.getElementById('dice-result').innerText)",
+            timeout=15000,
         )
         verdict = h.inner_text("#dice-verdict").strip()
         s.note(f"karar: {verdict}")
@@ -1295,7 +1298,7 @@ OPEN_PARTY = (
 )
 OPEN_RULES = (
     "document.getElementById('drawer-toggle').checked = true;"
-    "for (const id of ['more-panels','dice-panel','rules-controls']) document.getElementById(id).open = true"
+    "for (const id of ['more-panels','dice-panel','rules-controls','dm-tools']) document.getElementById(id).open = true"
 )
 
 
@@ -1343,7 +1346,8 @@ def sc_person_attack(ctx):
         h.wait_for_selector("#dice-throw", state="visible", timeout=8000)
         h.click("#dice-throw")
         h.wait_for_function(
-            "() => /\\d+ \\+ -?\\d+ = \\d+/.test(document.getElementById('dice-result').innerText)", timeout=15000
+            "() => /Zar \\d+ [+−] bonus \\d+ = \\d+/.test(document.getElementById('dice-result').innerText)",
+            timeout=15000,
         )
         verdict = h.inner_text("#dice-verdict")
         s.note(f"{h.inner_text('#dice-line')} · {verdict}")
@@ -1878,7 +1882,7 @@ def sc_data(ctx):
         h.click("#party-data")
         h.wait_for_selector("#data-dialog[open]")
         h.fill("#data-dialog input >> nth=1", "kampanyayı sil")
-        h.locator("#data-dialog button:has-text('Kampanyayı ve odayı sil')").click()
+        h.locator("#data-dialog button:has-text('Bütün masayı sil')").click()
         h.wait_for_url(lambda url: url.rstrip("/") == server.base, timeout=10000)
         status = h.evaluate("fetch('/api/state').then(r => r.status)")
         s.check(status == 401, f"kampanya silindikten sonra durum {status}")

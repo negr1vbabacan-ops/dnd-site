@@ -179,7 +179,7 @@ test("a worker ticker keeps the VAD running and the clip is uploaded on silence"
     // The VAD timer runs inside a worker, not in the throttled page timer.
     assert.equal(room.workers.length, 1);
     assert.equal(room.workers[0].posted[0], 20);
-    assert.ok(room.byId("mic-status").textContent.includes("sunucu tanıması"));
+    assert.equal(room.window.roomMic.engine, "server");
 
     room.setLevel(0.05);
     room.workers[0].tick(10);            // ≈200 ms gerçek ses
@@ -196,7 +196,7 @@ test("a worker ticker keeps the VAD running and the clip is uploaded on silence"
     assert.equal(upload.options.headers["Content-Type"], "audio/webm");
     assert.equal(room.byId("utterance-text").value, HEARD);
     assert.deepEqual(room.finals, [HEARD], "live mode hands the sentence straight to the table");
-    assert.match(room.byId("mic-status").textContent, /sunucu tanıması \d+ ms/);
+    assert.match(room.byId("mic-status").textContent, /Cümle alındı/);
   } finally {
     room.stop();
   }
@@ -426,7 +426,7 @@ test("a 429 from the server switches this page to the browser engine", async () 
     room.setLevel(0);
     room.workers[0].tick();
     await settle();
-    assert.match(room.byId("mic-status").textContent, /Tarayıcı tanımasına geçildi/);
+    assert.match(room.byId("mic-status").textContent, /Lütfen tekrar söyle/);
     await room.byId("mic-start").dispatch("click");
     assert.equal(room.workers.length, 1, "ikinci başlatma sunucu hattını (worker) kurmaz");
   } finally {
@@ -443,7 +443,7 @@ test("a clip with no speech is never uploaded", async () => {
     await room.byId("mic-stop").dispatch("click");
     await settle();
     assert.equal(room.requests.filter(item => item.options.method === "POST").length, 0);
-    assert.match(room.byId("mic-status").textContent, /Ses algılanmadı/);
+    assert.match(room.byId("mic-status").textContent, /Söz duyulmadı/);
   } finally {
     room.stop();
   }
@@ -500,7 +500,7 @@ test("the browser engine stays the fallback when the table has no key", async ()
   try {
     room.window.roomMic.setRoom("alley", true);
     await room.byId("mic-start").dispatch("click");
-    assert.match(room.byId("mic-status").textContent, /tarayıcı tanıması/);
+    assert.equal(room.window.roomMic.engine, "browser");
     assert.equal(room.requests.filter(item => item.options.method === "POST").length, 0);
   } finally {
     room.stop();
@@ -515,7 +515,7 @@ test("device-only mode never probes the configured server or starts a remote rec
     await room.byId("mic-start").dispatch("click");
     assert.equal(room.requests.length, 0);
     assert.equal(room.window.roomMic.recording, false);
-    assert.match(room.byId("mic-status").textContent, /Yerel/);
+    assert.match(room.byId("mic-status").textContent, /kendi başına yazıya çeviremiyor/);
   } finally { room.stop(); }
 });
 

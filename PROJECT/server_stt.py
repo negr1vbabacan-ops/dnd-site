@@ -18,6 +18,7 @@ What keeps the text honest (all of it local and free):
   "pörsepşın") are put back, and a glued "zaratmak" becomes "zar atmak".
 """
 
+import logging
 import os
 import re
 import threading
@@ -81,6 +82,11 @@ DEFAULT_TERMS = (
 PROMPT_BASE = "Vaelthar, Dungeons & Dragons, {}, {}, "
 DEFAULT_SPEAKERS = ("Darius", "Selma")
 MAX_PROMPT_CHARS = 420
+
+
+LOG = logging.getLogger("vaelthar.stt")
+#: Oyuncuya görünen söz: hata kodu ekranda değil günlükte durur.
+FAILED = "Sözün yazıya çevrilemedi. Yeniden söyle ya da yaz."
 
 
 class STTUnavailable(RuntimeError):
@@ -444,11 +450,11 @@ def transcribe(
     """Return the Turkish sentence in `audio`, or raise STTUnavailable."""
     key = api_key()
     if not key:
-        raise STTUnavailable("Sunucu konuşma tanıması yapılandırılmadı; yazarak devam edebilirsin.")
+        raise STTUnavailable("Mikrofon bu oyunda kapalı. Yazarak devam edebilirsin.")
     kind = base_type(content_type)
     suffix = SUFFIXES.get(kind)
     if suffix is None:
-        raise STTUnavailable("Bu ses biçimi tanınmıyor.")
+        raise STTUnavailable("Bu tarayıcının ses kaydı okunamadı. Chrome kullan ya da yaz.")
     if len(audio) < MIN_AUDIO_BYTES:
         raise STTUnavailable("Ses kaydı çok kısa; cümleyi tekrar söyle.")
     if len(audio) > MAX_AUDIO_BYTES:
@@ -472,8 +478,8 @@ def transcribe(
     if failure is not None:
         raise failure
     if spent:
-        raise STTQuota("Ücretsiz konuşma tanıma kotası şimdilik dolu; tarayıcı tanımasına geçiliyor.")
-    raise STTUnavailable("Konuşma servisi kullanılamıyor.")
+        raise STTQuota("Son sözün alınamadı. Lütfen tekrar söyle.")
+    raise STTUnavailable(FAILED)
 
 
 def _transcribe_with(model: str, key: str, audio: bytes, kind: str, suffix: str, prompt: str, timeout: float) -> str:
@@ -494,25 +500,25 @@ def _transcribe_with(model: str, key: str, audio: bytes, kind: str, suffix: str,
         )
     except (httpx.HTTPError, OSError, TimeoutError) as error:
         status = getattr(getattr(error, "response", None), "status_code", None)
-        raise STTUnavailable(
-            f"Konuşma servisine ulaşılamadı ({'http %s' % status if status else type(error).__name__})."
-        ) from error
+        LOG.warning("stt_unreachable: %s", f"http {status}" if status else type(error).__name__)
+        raise STTUnavailable(FAILED) from error
     if response.status_code == 429:
         LANES.cool(model, retry_after(response))
-        raise STTQuota("Ücretsiz konuşma tanıma kotası şimdilik dolu; tarayıcı tanımasına geçiliyor.")
+        raise STTQuota("Son sözün alınamadı. Lütfen tekrar söyle.")
     if response.status_code != 200:
-        raise STTUnavailable(f"Konuşma servisi yanıt vermedi (http {response.status_code}).")
+        LOG.warning("stt_failed: http %s", response.status_code)
+        raise STTUnavailable(FAILED)
     try:
         body = response.json()
         text = clean(body.get("text", ""))
         segments = body.get("segments") or []
     except (ValueError, AttributeError) as error:
-        raise STTUnavailable("Konuşma servisi okunamayan bir yanıt döndürdü.") from error
+        raise STTUnavailable(FAILED) from error
     if not text:
-        raise STTNoSpeech("Konuşma algılanmadı; bu kayıt masaya gönderilmedi.")
+        raise STTNoSpeech("Söz duyulmadı, bir şey gönderilmedi.")
     if is_silence_artifact(text) or silent_segments(segments):
-        raise STTNoSpeech("Ses geldi ama konuşma yok; bu kayıt masaya gönderilmedi.")
+        raise STTNoSpeech("Ses geldi ama konuşma yok; bir şey gönderilmedi.")
     kept = trusted_text(text, segments, prompt)
     if not kept:
-        raise STTNoSpeech("Ses geldi ama konuşma yok; bu kayıt masaya gönderilmedi.")
+        raise STTNoSpeech("Ses geldi ama konuşma yok; bir şey gönderilmedi.")
     return repair_terms(kept)[:400]

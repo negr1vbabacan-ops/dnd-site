@@ -939,7 +939,7 @@ def create_app(
         def list_worlds(command: SavedWorlds, request: Request, response: Response):
             """The tables this browser holds a seat at. Codes come in, never out."""
             if not same_origin(request):
-                raise HTTPException(403, "İstek bu masadan gelmedi.")
+                raise HTTPException(403, "Bir şey ters gitti. Sayfayı yenileyip yeniden dene.")
             current = request.cookies.get(ROOM_COOKIE)
             cards, codes = worlds.saved_worlds(rooms, [*own_codes(request), *command.codes], current)
             remember_worlds(response, codes)
@@ -952,7 +952,7 @@ def create_app(
             Only a table whose code the browser already holds answers, and only with that same code.
             """
             if not same_origin(request):
-                raise HTTPException(403, "İstek bu masadan gelmedi.")
+                raise HTTPException(403, "Bir şey ters gitti. Sayfayı yenileyip yeniden dene.")
             code, _ = worlds.resolve_codes(rooms, own_codes(request)).get(command.world, (None, None))
             if code is None:
                 raise HTTPException(404, "Bu dünyaya bu tarayıcıdan dönülemiyor.")
@@ -966,7 +966,7 @@ def create_app(
         if player == "dm":
             raise HTTPException(403, "Karakteri kendi oyuncu koltuğunda oluştur.")
         if not same_origin(request):
-            raise HTTPException(403, "İstek bu masadan gelmedi.")
+            raise HTTPException(403, "Bir şey ters gitti. Sayfayı yenileyip yeniden dene.")
         content_type = request.headers.get("content-type", "").split(";")[0]
         if content_type != "application/x-www-form-urlencoded" and not (rooms and menu == "start" and not content_type):
             raise HTTPException(415, "Karakter formu bekleniyor.")
@@ -1130,7 +1130,7 @@ def create_app(
         """Transcribe one short recorded clip. Browser STT is only the fallback."""
         player_for(request)
         if not same_origin(request):
-            raise HTTPException(403, "İstek bu masadan gelmedi.")
+            raise HTTPException(403, "Bir şey ters gitti. Sayfayı yenileyip yeniden dene.")
         content_type = request.headers.get("content-type", "")
         if not (
             stt_base_type(content_type).startswith("audio/")
@@ -2207,7 +2207,7 @@ def create_app(
                     "internal-recap:",
                 )
             ):
-                raise HTTPException(422, "Geçersiz istek anahtarı.")
+                raise HTTPException(422, "Bir şey ters gitti. Sayfayı yenileyip yeniden dene.")
             managed = getattr(request.state, "local_room", None) is not None
             if command.local and (
                 not managed or scene_id != "alley" or command.spoken or text not in local_moves(scoped_scene(scene_id))
@@ -2405,9 +2405,7 @@ def create_app(
                         raise HTTPException(
                             503, "DM geçerli bir yanıt veremedi. Aynı hamleyi yeniden gönderebilirsin."
                         ) from None
-                    decision = Decision(
-                        "DM'nin yanıtı doğrulanamadı. Soruyu yeniden sorabilir veya Yerel hamleler ile devam edebilirsin."
-                    )
+                    decision = Decision("DM'in cevabı anlaşılmadı. Aynı şeyi başka sözlerle yeniden söyler misin?")
                 except ModelUnavailable as error:
                     # Every attempt was discarded as an invalid turn; the player's own
                     # line is stored, so re-sending the same request_key resumes it.
@@ -2436,13 +2434,11 @@ def create_app(
                     else:
                         stalled_turns.add(entry["id"])
                         detail = (
-                            "Anlatım sağlayıcısı şu an yoğun (geçici hata). Hamlen kayıtlı; "
-                            "birkaç saniye içinde otomatik olarak yeniden denenecek."
+                            "DM'in cevabı gecikti. Yazdığın kayıtlı; "
+                            "birkaç saniye içinde kendiliğinden yeniden denenecek."
                         )
                         if roll_note:  # alışveriş gibi motorun bitirdiği iş, DM sussa da oyuncuya söylenir
                             detail = f"{roll_note} {detail}"
-                        if managed:
-                            detail += " İstersen Yerel hamleler ile devam edebilirsin."
                         raise HTTPException(
                             503, detail, headers={"Retry-After": str(PROVIDER_RETRY_AFTER_SECONDS)}
                         ) from None

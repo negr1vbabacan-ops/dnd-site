@@ -25,6 +25,16 @@
   chips.push(button("creator-record", "record-lobby"));
   document.getElementById("creator-close")?.before(chips[2]);
 
+  function points(rows) {
+    const list = el("ul");
+    for (const [name, text] of rows) {
+      const row = el("li");
+      row.append(el("strong", name + ": "), text);
+      list.append(row);
+    }
+    return list;
+  }
+
   const dialog = el("dialog", undefined, { id: "record-dialog" });
   dialog.setAttribute("aria-labelledby", "record-title");
   const state = el("p");
@@ -36,11 +46,13 @@
   const wipe = el("button", "Kayıttaki her şeyimi sil", { type: "button" });
   const close = el("button", "Kapat", { type: "button" });
   dialog.append(el("h3", "Oturum kaydı", { id: "record-title" }),
-    el("p", "Masada yazılan ve söylenen sözler ile zarlar, DM'i geliştirmek için oyunu açan bilgisayarda " +
-      "yazılı olarak saklanır ve oyundan sonra incelenir. Karakterini yazarken kaydettiğin hikâye, hook, bond ve " +
-      "kişilik notları da saklanır; raporu okuyan arkadaşın onları görebilir. Sesin ve secret'ının metni " +
-      "saklanmaz. Secret'ına ya da lines/veils notlarına değdiği anlaşılan cümleler çıkarılır; bu ayıklama " +
-      "kusursuz değildir, aşağıdan kontrol et."),
+    el("p", "Oyundan sonra DM'i geliştirmek için, oyunu açan bilgisayarda yazılı bir kayıt tutulur."),
+    points([
+      ["Saklanan", "Yazdığın ve söylediğin sözler, zarların, hikâyen, hook'un, bond'un ve kişilik notların."],
+      ["Saklanmayan", "Sesin ve secret'ın."],
+      ["Kim okuyabilir", "Kaydın raporunu açan arkadaşın. Secret'ını ya da istemediğin konuları anlatan cümleler "
+        + "çıkarılır, ama biri gözden kaçabilir; aşağıdan kontrol et."],
+    ]),
     state, mine, toggle, wipe, close);
   document.body.append(dialog);
 
