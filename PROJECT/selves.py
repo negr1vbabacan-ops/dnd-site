@@ -1,4 +1,4 @@
-"""Karakterler kendini tanıtır: DM'in açılış konuşmasından sonra, hikâyeden önce (DX69).
+"""Karakterler kendini tanıtır: DM'in açılış konuşmasından sonra, hikâyeden önce (DX70).
 
 Söz masadaki sırayla gezer ama kimse beklemez: herkes kendi tanıtımını aynı anda yazar, isteyen geçer. Hepsi bitince
 ilk sahne gelir. Kimin tanıttığı ya da geçtiği bölüm kaydının ``selves`` alanında, söylenen söz ise karakterin kendi
