@@ -14,6 +14,7 @@ from player_intent import resolve, scene_entities
 from test_srd52 import form
 from test_story_after import Table
 
+import room_app
 from game_store import Scene
 
 
@@ -165,6 +166,7 @@ def test_the_dm_waits_for_a_friend_who_is_talking_but_not_forever(monkeypatch):
     assert _floors(queue, _line(2, "guest")) == []  # onur'un turu bunu da cevapladı
     one.join(5)
     assert turns == [(1, [2])]
+    assert not queue._waiting and not queue._active  # iki söz de bitmeden bakılırsa öbürünün sözü daha sıradadır
 
     monkeypatch.setattr(dm_queue, "HOLD_MAX", 0.4)
     queue.speaking("guest", True)
@@ -219,7 +221,7 @@ def test_an_unanswered_turn_gives_the_lines_back():
 
 
 @pytest.mark.parametrize("covers", [True, False])
-def test_one_answer_covers_everyone_who_spoke(tmp_path, covers):
+def test_one_answer_covers_everyone_who_spoke(tmp_path, covers, monkeypatch):
     """Sahte DM: ilk söz cevaplanırken gelen iki söz ("onur" ve "guest") tek turda cevaplanır."""
     asked, go = Event(), Event()
 
@@ -230,13 +232,23 @@ def test_one_answer_covers_everyone_who_spoke(tmp_path, covers):
             return "Kapı gıcırdayarak açılıyor."
         return "Yağmur çatıya vuruyor, ikinize de aynı ses geliyor."
 
+    queue = DMQueue()
+    monkeypatch.setattr(room_app, "DMQueue", lambda: queue)
+
+    def in_line(count):
+        """Söz sıraya girene kadar bekler; sabit süre, yavaş makinede sözü sıraya yetiştirmiyordu."""
+        until = monotonic() + 10
+        while len(queue._waiting) < count:
+            assert monotonic() < until, "söz sıraya girmedi"
+            sleep(0.01)
+
     table = Table(tmp_path, seats=("onur", "guest"), dm=dm, covers=covers)
     first = _start(table.say, "Kapıyı açıyorum.")
     assert asked.wait(10)
     rest = [_start(table.say, "Selma, burası neresi?", "guest")]
-    sleep(0.3)
+    in_line(1)
     rest.append(_start(table.say, "Bence burada bekleyelim.", "onur"))
-    sleep(0.3)
+    in_line(2)
     go.set()
     for thread in (first, *rest):
         thread.join(15)
