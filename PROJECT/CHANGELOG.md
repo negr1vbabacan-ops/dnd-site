@@ -29,6 +29,7 @@ Kullanıcının oyun kaydındaki on söz üzerinden (gerçek Gemini cevaplarıyl
 - **Perception:** "etrafımızda canavar var mı", "izleniyor muyuz", "tuzak var mı" zarı oyuncunun önüne getirir; "ne görüyorum" getirmez, kişiye sorulursa o kişi cevaplar. Zar atılmadan var ya da yok denmez. Tutan zar gerçek bir iz gösterir, tutmayan emin ama eksik bir kanaat verir.
 - **Kısa düzeltme ve kararsızlık:** "Eski bakım geçidinden değil" sözüne rastgele kişi değil DM karşılık verir. "Gideyim mi?" sorusunda DM kararın oyuncuda olduğunu ve iki sonucu söyler.
 - **Yer:** çalılıklara giden oyuncunun eli iki söz sonra maniveladaydı; son gittiği yer DM'e verilir.
+- **Zar sözünü tanıma (`roll_intent._ratio`):** eşiğe ulaşamayacak benzerlik hiç hesaplanmaz; söz başına süre 0,90 ms yerine 0,37 ms, sonuç aynı. GitHub'daki hız testi (dal dahil) bu yüzden düşüyordu.
 - Testler: `test_second_real_game.py`. Şema değişmedi. Simüle: sahte modelle denendi; gerçek DM modeli, ses ve oyuncuyla doğrulanmadı.
 
 ## 2026-12-27 · Açılışın yeni sırası: evren, hazırlık, bekleme odası, tanıtım, özet

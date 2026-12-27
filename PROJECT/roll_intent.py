@@ -296,20 +296,23 @@ def phonetic(word: str) -> str:
     return re.sub(r"(.)\1+", r"\1", w)  # çift harf tek
 
 
+def _ratio(heard: str, target: str, need: float) -> float:
+    """Benzerlik; eşiğe hiç ulaşamayacak çiftte (ucuz üst sınır) pahalı karşılaştırma yapılmaz."""
+    pair = SequenceMatcher(None, heard, target)
+    return pair.ratio() if pair.real_quick_ratio() >= need and pair.quick_ratio() >= need else 0.0
+
+
 def _score(token: str, alias: str, strict: bool) -> float:
     """0 = eşleşmedi; aksi halde benzerlik (yüksek = iyi)."""
     if token in FUZZY_STOP or len(token) < 4 or re.search(r"[iu]yor(?:um|uz)?$", token):  # "çekiyorum" sezgi değil
         return 0.0
     target = phonetic(alias)
     need = 0.88 if (strict or len(alias) <= 5) else 0.8
-    best = SequenceMatcher(None, phonetic(token), target).ratio()
+    heard = {phonetic(token)}
     # Türkçe ek: "sezgiyi", "algiyi", "insightla" kök üzerinden karşılaştırılır.
     if len(token) > len(alias):
-        best = max(
-            best,
-            SequenceMatcher(None, phonetic(token[: len(alias) + 1]), target).ratio(),
-            SequenceMatcher(None, phonetic(token[: len(alias)]), target).ratio(),
-        )
+        heard |= {phonetic(token[: len(alias) + 1]), phonetic(token[: len(alias)])}
+    best = max(_ratio(key, target, need) for key in heard)
     return best if best >= need else 0.0
 
 
