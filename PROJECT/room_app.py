@@ -36,6 +36,7 @@ import joint_turn
 import journey_map
 import own_past
 import player_data
+import plot
 import recap
 import speaking_faces
 import srd_reference
@@ -111,6 +112,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from reflex import CANCEL, QUIET, classify, is_hallucination, words
 from roll_intent import DIFFICULTY, PLAYER_DC
 from roll_intent import detect as detect_roll
+from roll_intent import searches as searches_hidden
 from room_models import (
     AdventureCheck,
     Attack,
@@ -2255,6 +2257,10 @@ def create_app(
                     )
                     roll_note = combat_note or roll_note
                     answered = answered or handled
+                # "Etrafımızda canavar var mı?": belirsiz bir şey aranıyor, zar oyuncunun önüne gelir.
+                if not (answered or to_dm or roll_note or OOC.search(text)) and hunts(scene, player, heard):
+                    roll_note = auto_offer(scene, player, "perception", entry["id"], dc=PLAYER_DC, origin="player")
+                    ruling = True
             note = None
             if not answered:
                 floor = dm_queue.take(
@@ -2444,6 +2450,15 @@ def create_app(
                         adjudicate=lambda db, line: campaign.adjudicate(db, turn, line),
                         joined=[line.id for line in floor.joined] if covered else (),
                     )
+                if result and move is None and not (turn.combat or turn.to_table or intent.attack):
+                    # Hamlesiz geçen söz de zamandır: sahne kendi kendine ilerler.
+                    with turn_lock:
+                        store.adventure.drift(
+                            scene,
+                            player,
+                            entry["id"],
+                            hold=bool(decision.check or broke_in or store.rules.pending_check(scene)),
+                        )
                 if result:
                     schedule_prewarm(scene_id, result)
                     if broke_in and result == decision.narration:
@@ -2490,7 +2505,7 @@ def create_app(
                         heard = (text, *(command.alternatives if command.spoken else ()))
                         roll_note = spend_turn(scene, player, entry["id"], heard) or roll_note
                 settle_session_clocks(request, player)
-                if decision.adventure_move and scene_id == "alley":
+                if scene_id == "alley" and turn.adventure is not None:
                     ended, _ = store.adventure.snapshot(scene)
                     if ended and ended.ending and not turn.adventure.ending:  # zarsız biten macera da anlatılır
                         narrate_later(background, scene_id, scene, player, "closing", ended.ending_text)
@@ -2593,6 +2608,13 @@ def create_app(
         with turn_lock:
             store.post_table_message(scene, "dm", f"internal-ooc:{entry['id']}", decision.narration, channel="table")
         return None
+
+    def hunts(scene, player, text) -> bool:
+        """Oyuncu kimseye sormadan, göremediği bir tehlikeyi mi arıyor? Dövüşte ve macera dışında zar açılmaz."""
+        if not searches_hidden(text) or store.adventure.snapshot(scene)[0] is None:
+            return False
+        target = resolve(text, store.chapters.entities(scene, player=player)).target_id
+        return target is None and not store.rules.fight_running(scene, player)
 
     def auto_offer(scene, player, key, message_id, *, dc, origin, frame=None):
         """Bekleyen başka zar yoksa kontrolü açar; açamazsa oyuncuya gösterilecek nedeni döner."""
@@ -3208,6 +3230,13 @@ def create_app(
             return store.captives.settle(scene, topic, success, name)
         found = store.goods.settle(scene, player, check, success, (result.get("roll") or {}).get("die"))
         skill = check.get("skill")
+        if skill == "perception" and not topic and not found:
+            lines = store.table_messages(scene, player)
+            asked = [line["text"] for line in lines if line["author"] == player and line["channel"] != "table"]
+            if asked and searches_hidden(asked[-1]):
+                story, _ = store.adventure.snapshot(scene)
+                told = [line["text"] for line in lines if line["author"] == "dm"]
+                return plot.search_result(scene, success, opening=bool(story) and not story.ending, told=told)
         if success and not topic and not found and skill in whispers.LABELS:
             # İç ses kendiliğinden en çok bir kez gelir; ötekileri oyuncu sorup zarı tutunca öğrenir.
             if noticed := whispers.unheard(store, scene, player, store.table_messages(scene, player), skill):

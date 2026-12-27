@@ -1,0 +1,117 @@
+{
+  "karanlik-gecit": {
+    "now": "Dere taşıyor ve geçidin içinde bir yolcu mahsur. Kapak açık kalırsa su aşağıdaki evlere dolacak, kapanırsa yolcu içeride kalacak.",
+    "wants": "{guard} evler için kapağı kapatmak istiyor, {companion} önce yolcunun çıkarılmasını.",
+    "else": "Kimse karışmazsa su geçidi doldurur, yolcu içeride kalır.",
+    "says": {
+      "guard": "Dere taştı, içeride bir yolcu kaldı. Bu kapağı kapatırsam o boğulur, kapatmazsam aşağıdaki evler.",
+      "companion": "İçeride biri mahsur, su da yükseliyor. Kapak kapanmadan onu çıkarmak istiyorum.",
+      "worker": "Dere taşıyor, geçitten de sesler geliyor. İçeride kim var, bilmiyorum; haber bekliyorum."
+    },
+    "beats": [
+      "{companion} geçidin ağzından içeri bağırıyor. “Dayan, seni duyuyoruz!” İçerideki ses titreyerek karşılık veriyor: “Su dizime geldi!”",
+      "{guard} kapağa iki eliyle yükleniyor, sesi yağmuru bastırıyor. “Su şu taşa varınca kapatırım. İçeride kim olursa olsun!”",
+      "{companion} suya bir adım atıyor, akıntı dizini büküyor. {guard} onu yakasından geri çekiyor. “Bitti. Bir dalga daha gelirse kapatıyorum!”"
+    ],
+    "found": "Yakında canavar yok. Ama çamurda taze bir çizme izi var, geçidin ağzına iniyor; izin yanında yanık yağ damlamış. İçeride yolcudan başka biri daha olmalı.",
+    "missed": "Çevrede kimse yok, kıpırdayan yalnız dallar. Yanık yağ kokusu da fenerden geliyor olmalı."
+  },
+  "buz-iskelesi": {
+    "now": "Buz limana iniyor ve bir haberci dönen bir buz parçasının üstünde kaldı. Zincir kalkmazsa buz tekneleri ezecek, kalkarsa haberci dışarıda kalacak.",
+    "wants": "{guard} tekneler için zinciri kaldırmak istiyor, {companion} önce habercinin alınmasını.",
+    "else": "Kimse karışmazsa buz limana dayanır, haberci dışarıda kalır.",
+    "says": {
+      "guard": "Buz limana iniyor, bir haberci de üstünde kaldı. Zinciri kaldırırsam o dışarıda kalır, kaldırmazsam tekneler ezilir.",
+      "companion": "Şu buzun üstünde bir haberci var, ayağının altı çatlıyor. Zincir kalkmadan onu almak istiyorum.",
+      "worker": "Buz erken çözüldü, teknelerin hâli kötü. İskelede ne oluyor, buradan göremiyorum."
+    },
+    "beats": [
+      "{companion} iskelenin ucundan bağırıyor. “Kıpırdama, ağırlığını yay!” Buzun üstünden dişleri takırdayan bir ses geliyor: “Sol yanım çatlıyor!”",
+      "{guard} çarka asılıyor, sesi limanı dolduruyor. “Buz şu direğe değince zinciri kaldırırım. Dışarıda kim olursa olsun!”",
+      "{companion} buza bir ayağını basıyor, levha altında ikiye ayrılıyor. {guard} onu kuşağından geri çekiyor. “Bitti. Bir çatırtı daha duyarsam zincir kalkıyor!”"
+    ],
+    "found": "Yakında yaratık yok. Ama karda iki ince kızak izi var, kırık iskelenin altına giriyor; orada biri nefesini tutuyor.",
+    "missed": "Çevrede kimse yok, duyulan yalnız buzun gıcırtısı. Kırık iskeledeki tahta sesi de rüzgârdan olmalı."
+  },
+  "kok-kapisi": {
+    "now": "Kök kapısı daralıyor ve içeride bir otacı çırağı kaldı. Kapı bağlanmazsa kara özsu evlerin içtiği pınara inecek, bağlanırsa çırak içeride kalacak.",
+    "wants": "{guard} pınar için kapıyı bağlamak istiyor, {companion} önce çırağın çıkarılmasını.",
+    "else": "Kimse karışmazsa kapı kapanır, çırak içeride kalır.",
+    "says": {
+      "guard": "Kapı kapanıyor, içeride bir çırak kaldı. Bağlarsam o çıkamaz, bağlamazsam kara özsu pınara iner.",
+      "companion": "İçeride bir çırak var, kökler önünü kapatıyor. Kapı bağlanmadan onu çıkarmak istiyorum.",
+      "worker": "Kök kapısından gıcırtı geliyor, hayra alamet değil. İçeride kim var, bilmiyorum."
+    },
+    "beats": [
+      "{companion} kulağını köke dayayıp bağırıyor. “Bizi duyuyor musun?” İçeriden hızlı, ince bir ses geliyor: “Ses edince daha çabuk kapanıyor!”",
+      "{guard} ipi bileğine bir kez daha doluyor, sesi sakin ama yüksek. “Özsu şu taşa varınca kapıyı bağlarım. İçeride kim olursa olsun.”",
+      "{companion} omzunu aralığa sokuyor, kökler ceketini sıkıyor. {guard} onu kolundan geri çekiyor. “Bitti. Bir gıcırtı daha duyarsam bağlıyorum.”"
+    ],
+    "found": "Yakında yaratık yok. Ama eğreltiler yan oyuğa doğru ezilmiş; ağızda taze post kokusu var, içeride biri saklanıyor.",
+    "missed": "Çevrede kimse yok, ses yalnız köklerden geliyor. Yan oyuktaki çıtırtı da kuru daldan olmalı."
+  },
+  "kirik-mercek": {
+    "now": "Büyük mercek çatladı, ışığı zemini yakıyor ve iç odada bir kâtip kaldı. Kepenk inmezse arşiv yanacak, inerse kâtip içeride kalacak.",
+    "wants": "{guard} arşiv için kepenkleri indirmek istiyor, {companion} önce kâtibin çıkarılmasını.",
+    "else": "Kimse karışmazsa ışık raflara değer, kâtip içeride kalır.",
+    "says": {
+      "guard": "Mercek çatladı, ışığı her yeri yakıyor, içeride de bir kâtip var. Kepenkleri indirirsem o çıkamaz, indirmezsem arşiv yanar.",
+      "companion": "Merceğim çatladı, ışık yakıyor, bir kâtip de iç odada kaldı. Kepenkler inmeden onu çıkarmak istiyorum.",
+      "worker": "Yukarıdan yanık kokusu geliyor. Kubbede ne oldu, bilmiyorum; gong çalarsa arşivi boşaltacağım."
+    },
+    "beats": [
+      "{companion} iç kapıya doğru sesleniyor. “Duvar dibinde kal!” Kapının ardından fazlasıyla kibar bir ses geliyor: “Rica etsem acele eder misiniz, kapı kızarıyor.”",
+      "{guard} kepenk koluna asılıyor, sesi kubbede çınlıyor. “Işık şu rafa varınca kolu indiririm. İçeride kim olursa olsun!”",
+      "{companion} ışığın önünden koşmayı deniyor, eteğinin ucu tütüyor. {guard} onu omzundan geri çekiyor. “Bitti. Bir tur daha dönerse indiriyorum!”"
+    ],
+    "found": "Yakında yaratık yok. Ama dolapların arasında yere yeni düşmüş kâğıtlar var, orada biri nefesini tutuyor.",
+    "missed": "Çevrede kimse yok, kıpırdayan yalnız ışık. Dolaplardaki hışırtı da kavrulan kâğıttan olmalı."
+  },
+  "yanan-rihtim": {
+    "now": "Rıhtıma bağlı gemi yanıyor ve ambarında bir tercüman kaldı. Halat kesilmezse ateş mahalleye atlayacak, kesilirse tercüman yanan gemiyle açığa sürüklenecek.",
+    "wants": "{guard} mahalle için halatı kesmek istiyor, {companion} önce tercümanın çıkarılmasını.",
+    "else": "Kimse karışmazsa ateş gemiyi yutar, tercüman ambarda kalır.",
+    "says": {
+      "guard": "Gemi yanıyor, ambarda bir tercüman kaldı. Halatı kesersem o da gider, kesmezsem ateş mahalleye atlar.",
+      "companion": "Gemim yanıyor, tercümanım ambarda kaldı. Halat kesilmeden onu çıkarmak istiyorum.",
+      "worker": "Aşağıdan duman geliyor, bir gemi yanıyor galiba. İçinde kim var, buradan göremiyorum."
+    },
+    "beats": [
+      "{companion} ambar ızgarasına doğru bağırıyor. “Başını yere yakın tut!” Dumanın içinden öksürüklü bir kahkaha geliyor: “Harika fikir, yer de yanıyor!”",
+      "{guard} baltayı halatın üstüne kaldırıyor, sesi alevi bastırıyor. “Ateş şu direğe varınca keserim. Ambarda kim olursa olsun!”",
+      "{companion} dumana dalıp öksürerek geri çıkıyor. {guard} onu yakasından rıhtıma çekiyor. “Bitti. Bir kıvılcım daha çatıya düşerse kesiyorum!”"
+    ],
+    "found": "Yakında yaratık yok. Ama kıç güvertede ağır, telaşsız bir ayak sesi var; dumanın ardında biri bir sandığın başında bekliyor.",
+    "missed": "Çevrede kimse yok, duyulan yalnız alevin çıtırtısı. Kıç taraftaki sürüklenme sesi de devrilen yüktendir."
+  },
+  "kul-firtinasi": {
+    "now": "Kül fırtınası geliyor ve bir kılavuz dışarıda, ayağı taşın altında. Kapı kapanmazsa sığınaktakiler boğulacak, kapanırsa kılavuz dışarıda kalacak.",
+    "wants": "{guard} içeridekiler için kapıyı kapatmak istiyor, {companion} önce kılavuzun getirilmesini.",
+    "else": "Kimse karışmazsa kül kapıya varır, kılavuz dışarıda kalır.",
+    "says": {
+      "guard": "Kül geliyor, bir kılavuz dışarıda taşın altında kaldı. Kapıyı kapatırsam o ölür, kapatmazsam içeridekiler.",
+      "companion": "Dışarıda bir kılavuz var, ayağı taşın altında. Kapı kapanmadan onu getirmek istiyorum.",
+      "worker": "Ufuk karardı, kül geliyor. Yukarıda kapıda ne oluyor, bilmiyorum."
+    },
+    "beats": [
+      "{companion} bezini indirip dışarı bağırıyor. “Hâlâ orada mısın?” Rüzgârın içinden sakin bir ses geliyor: “Ayak sıkışık. Kül görünür oldu. Gerisi iyi.”",
+      "{guard} omzunu taşa veriyor, sesi alçak ama herkes duyuyor. “Kül şu basamağa varınca kapatırım. Dışarıda kim olursa olsun.”",
+      "{companion} rüzgâra iki adım atıyor, kül onu dizlerinin üstüne çökertiyor. {guard} onu kuşağından içeri çekiyor. “Bitti. Bir esinti daha gelirse kapatıyorum.”"
+    ],
+    "found": "Yakında yaratık yok. Ama çökmüş merdivenin altında metale sürten bir el sesi var; molozun ardında biri saklanıyor.",
+    "missed": "Çevrede kimse yok, duyulan yalnız rüzgâr. Merdivenin altındaki metal sesi de sallanan bir parçadandır."
+  },
+  "varnesk": {
+    "now": "Kale altmış sığınmacıyı içeri aldı, şafakta da ambar kâtibi Wendel asılacak. İç avluda darağacı kuruluyor.",
+    "wants": "{guard} sayının tutmasını istiyor, {companion} sığınmacıları koruyan sözün bozulmamasını.",
+    "else": "Kimse karışmazsa Wendel şafakta asılır.",
+    "says": {
+      "guard": "Altmış sığınmacı içeride, bir mahkûm da aşağıda. Şafakta asılacak. Ben saymaya bakarım.",
+      "companion": "Şafakta Wendel'i asacaklar. Benim sözüm ise bu altmış kişiyi içeride tutuyor.",
+      "worker": "Altmış kişiye çorba kaynatıyorum. Şafakta da birini asacaklar, avludaki çekiç onun için."
+    },
+    "beats": [],
+    "found": "Saklanan bir yaratık yok; çevrede yalnız uyuyanlar, nöbetçiler ve bekleyenler var.",
+    "missed": "Çevrede kimse yok, çekiç sesi başka her şeyi bastırıyor."
+  }
+}
