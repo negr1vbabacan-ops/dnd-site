@@ -13,7 +13,7 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 
 from adventure import CONFIRMABLE, MOVES
 from backstory import scope_for
-from chapter_book import rivals
+from chapter_book import rivals, road_ahead
 from roll_intent import DIFFICULTY, rule_question
 from srd52 import SKILLS
 
@@ -89,6 +89,7 @@ from plot import (
     asks_happening,
     completed,
     corrects,
+    direction,
     last_way,
     pieces,
     plot_for,
@@ -568,10 +569,12 @@ _SENSED = re.compile(
 
 
 PLOT_SCOPE = (
-    "Sahnenin gidişatı. Cevap buna bağlansın: oyuncunun yaptığı ya da yapmadığı şeyin görünen sonucunu tek kısa, anlaşılır "
-    "sözle göster. Ne oluyor diye sorulursa now ve wants düz dille söylenir. Oyuncu başka yere giderse git; olay arkasında "
-    "sürer. Görev verme, ne yapacağını söyleme."
+    "Sahnenin planı; dışına çıkıp yeni olay uydurma, now ile çelişme. Sıra: soruya önce düz cevap; sonra oyuncunun yaptığının "
+    "sahnede değiştirdiği tek somut şey; sonra bir kişinin kendi isteğinden (wants) gelen tepkisi. bu_an, bu cevabın işidir. "
+    "Oyuncu başka yere giderse git; olay arkasında sürer. Kişi kendi ağzıyla yardım isteyebilir; anlatıcı görev, seçenek ve "
+    "öğüt vermez."
 )
+NOW_SCOPE = "bu_an, bu cevabın işidir: soruya önce düz cevap, sonra oyuncunun yaptığının değiştirdiği tek somut şey. Seçenek sayma."
 PIECES_SCOPE = "Oyuncu tek sözde birden çok soru sordu: sırayla her birine açık, düz bir cevap ver; bilinmeyen parça için bilmediğini söyle."
 FIX_SCOPE = (
     "Oyuncu az önceki sözü düzeltiyor. Anlatıcı olarak tek kısa cümleyle kabul et, sözünün devamına yer bırak; kimse "
@@ -905,6 +908,12 @@ def without_questions(text: str) -> str:
     return " ".join(part for part in re.split(r"(?<=[.!?…])\s+(?![^“”]*”)", text) if not part.rstrip().endswith("?"))
 
 
+#: Oyuncunun peşinde olduğu kişi ya da iş hikâyeye bağlanır: düz "bilmem" sahneyi öldürüyordu.
+SEEK_SCOPE = (
+    "Oyuncu kendi hikâyesindeki birini soruyor. Kişi onu yakından tanımaz ama düz 'bilmem' demez: o adı ya da ona benzeyen "
+    "birini iz_yeri tarafında duymuştur; neye benzediğini, neden aklında kaldığını tek küçük ayrıntıyla söyler ya da "
+    "karşılığında bir şey ister. Bulunduğunu, öldüğünü ya da kim olduğunu kesinleme."
+)
 CLAIM_SCOPE = (
     "Oyuncu şu anki olaydan değil kendi geçmişinden söz ediyor; bugünkü sahneyle karıştırma. karakterin_kaydi'nı yalnız sen "
     "biliyorsun. Söz kayda uymuyorsa bu bir yalandır: check_skill=deception yaz, muhatap henüz inanıp inanmadığını belli "
@@ -1631,7 +1640,13 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         if plays and not turn.adventure.ending:
             plot = plot_for(turn.scene)
             context["gidisat"] = {key: plot[key] for key in ("now", "wants", "else")}
+            context["gidisat"]["bu_an"] = direction(
+                turn.scene, turn.adventure, vow=bool(turn.adventure.vow and not turn.adventure.idle)
+            )
             context["gidisat_kapsami"] = PLOT_SCOPE
+        elif plays:
+            context["bu_an"] = direction(turn.scene, turn.adventure, chapter)
+            context["bu_an_kapsami"] = NOW_SCOPE
         if asked := pieces(turn.action) if not intent.attack else []:
             context["sorunun_parcalari"] = asked
             context["parca_kapsami"] = PIECES_SCOPE
@@ -1655,6 +1670,14 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         ):
             context["karakterin_kaydi"] = list(turn.own_record["lines"][:5])
             context["gecmis_beyani_kapsami"] = CLAIM_SCOPE
+        elif (
+            turn.own_record
+            and listener
+            and not (private or ooc or turn.combat or intent.attack)
+            and own_past.seeks(turn.action, turn.own_record)
+            and (road := road_ahead(opening_id(turn.scene), stage.book))
+        ):
+            context["iz_yeri"], context["iz_kapsami"] = road, SEEK_SCOPE
         if not private and not ooc:
             context |= interludes.notes(interlude, getattr(turn, "interludes", ()))
         if INJECTION_HINT.search(turn.action) or any(INJECTION_HINT.search(option) for option in turn.alternatives):

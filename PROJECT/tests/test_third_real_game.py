@@ -69,7 +69,7 @@ def test_sohbet_dm_e_gitmez_yinelenen_soz_oyuna_girer(tmp_path):
         return table.post("/table", {"text": text, "spoken": True}).json()
 
     assert spoken(CHAT[2])["outside"] and not table.turns
-    assert not spoken("Halatı kesiyorum.").get("outside") and len(table.turns) == 1
+    assert not spoken("Halata tutunuyorum.").get("outside") and len(table.turns) == 1
     assert spoken(CHAT[3])["outside"]
     assert not spoken(CHAT[3]).get("outside") and len(table.turns) == 2
 
