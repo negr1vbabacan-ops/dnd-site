@@ -25,7 +25,7 @@ from turkish_speech import MINE
 from turn_notes import just_walks, strolls
 
 NOISE, CLASH, CLAIM, ROAD, FAME, SEQUEL, FREE = "ses", "celiski", "beyan", "yolda", "nam", "devam", "serbest"
-#: Gezerken çıkan küçük olay. Zar masaya söylenmez: yürümek zar istemez, ama yol boş da değildir (K105).
+#: Gezerken çıkan küçük olay. Zar masaya söylenmez: yürümek zar istemez, ama yol boş da değildir (K106).
 WANDER = "gezinti"
 #: Oyuncunun geçmişi ya da sahne daha önemliyse yerini bırakan araya girişler.
 YIELDS = frozenset({FREE, WANDER})
