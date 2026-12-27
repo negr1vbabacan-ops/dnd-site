@@ -18,7 +18,6 @@ from pathlib import Path
 from chapter_book import book_keys
 from openings import opening_id
 from reflex import words
-from v4_world_lore import PUBLIC_LOCATIONS
 
 #: Açılışın ve bölümlerin haritadaki yeri (``harita/veri/yerler.json`` kimliği). Listede olmayanın haritası açılmaz.
 OPENING_SPOTS = {
@@ -75,11 +74,6 @@ def _heard(text: str) -> frozenset:
     return frozenset(key for key, pattern in _names().items() if pattern.search(spoken))
 
 
-@lru_cache(maxsize=1)
-def _guide() -> dict[str, str]:
-    return {item["name"].split(" · ")[0]: item["summary"] for item in PUBLIC_LOCATIONS}
-
-
 @lru_cache(maxsize=1024)
 def _sentence(text: str, spot: str) -> str:
     """Metnin bu yeri anan ilk cümlesi; çok uzunsa sözcük sınırında kesilir."""
@@ -95,7 +89,7 @@ def _about(spot: str, seen: bool, told) -> dict:
     picture = f"scene-{place.get('resim', spot)}.jpg"
     return {
         "land": place["toprak"],
-        "about": _guide().get(place["ad"], place["metin"]),
+        "about": place["metin"],
         "art": picture if (Path(__file__).parent / "art" / picture).is_file() else None,
     }
 

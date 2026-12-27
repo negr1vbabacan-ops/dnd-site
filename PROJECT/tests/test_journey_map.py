@@ -170,7 +170,7 @@ def test_only_a_place_you_reached_is_described(tmp_path):
     """Tıklanınca açılan metin: gidilen yerin açıklaması gelir, duyulanınki tarayıcıya hiç gitmez."""
     table = close_first(tmp_path)
     known = {place["id"]: place for place in table.view()["map"]["places"]}
-    assert "geçiş kenti" in known["korvath"]["about"] and known["korvath"]["land"] == "Veradan"
+    assert "liman kenti" in known["korvath"]["about"] and known["korvath"]["land"] == "Veradan"
     assert known["korvath"]["art"] == "scene-korvath.jpg"
     heard = known["saltholm"]
     assert not {"about", "land", "art"} & set(heard) and "Saltholm" in heard["heard"]
@@ -182,7 +182,9 @@ def test_only_a_place_you_reached_is_described(tmp_path):
 def test_the_journal_no_longer_lists_the_world(tmp_path):
     table = Table(tmp_path)
     reply = table.players["onur"].post(
-        "/api/journal", json={"panel": "player"}, headers={"X-Vaelthar-Seat": "fixed/onur"}
+        "/api/journal",
+        json={"panel": "player"},
+        headers={"Origin": "http://localhost", "X-Vaelthar-Seat": "fixed/onur"},
     )
     assert reply.status_code == 200, reply.text
     journal = reply.json()

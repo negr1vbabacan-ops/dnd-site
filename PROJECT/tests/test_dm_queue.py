@@ -124,6 +124,10 @@ def _floors(queue, *lines, live=BOTH, near=BOTH):
         sleep(0.03)
     for thread in threads:
         thread.join(15)
+    # Aynı kuyruğu kullanan öbür iş parçacığı sözünü bir an sonra bırakabilir.
+    until = monotonic() + 2
+    while (queue._waiting or queue._active) and monotonic() < until:
+        sleep(0.01)
     assert not any(thread.is_alive() for thread in threads) and not queue._waiting and not queue._active
     return turns
 

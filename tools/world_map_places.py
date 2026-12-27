@@ -6,8 +6,8 @@ Yalnız oyuncuya açık bilgi. Yerler PROJECT/site/wiki/mekanlar sayfalarından,
 # kimlik, ad, toprak, tür, (x, y), önem (1 başkent, 2 bilinen yer, 3 yakından), kısa anlatı
 # kimlik "~" ile başlıyorsa wiki sayfası yoktur.
 PLACES = [
-    ("korvath", "Korvath", "Veradan", "liman", (336, 700), 1, "Zalim liman. Şehre gelen herkesin duyduğu ilk ses kapı çanıdır."),
-    ("aurelion", "Aurelion", "Veradan", "baskent", (406, 484), 1, "Uzun kuyrukların kenti. Taht kalesi Caelmont tepesinde durur."),
+    ("korvath", "Korvath", "Veradan", "liman", (336, 700), 1, "Zorlu bir liman kenti. Kapıdan her geçen çan çalar ve ücret öder."),
+    ("aurelion", "Aurelion", "Veradan", "baskent", (406, 484), 1, "Eski krallığın başkenti. Kimin kim olduğu burada yazılır; kuyruklar gece de dağılmaz."),
     ("saltholm", "Saltholm", "Veradan", "ocak", (298, 636), 2, "Borçluların sürüldüğü tuz ocakları. Beyaz toz her şeyin üstündedir."),
     ("hallwyn-manastiri", "Hallwyn Manastırı", "Veradan", "manastir", (392, 728), 2, "Ölmek üzere olanı ve yolcuyu adını sormadan kabul eder."),
     ("marrowfen", "Marrowfen", "Veradan", "koy", (258, 692), 2, "Bataklıkta kazıklar üstünde bir köy. Sabah sisinde yirmi adım ötesi görünmez."),
@@ -34,7 +34,7 @@ PLACES = [
     ("greywood-lodge", "Greywood Lodge", "Caerwen", "konak", (812, 420), 2, "Ormanda tek başına büyük bir ev. Levhasında “burs ve barınak” yazar."),
     ("ilaurea", "Ilaurea", "Caerwen", "sehir", (634, 530), 2, "Kimsenin yönetmediği nehir şehri. Burada sır saklamak yasaktır."),
     ("astravel", "Astravel", "Asterion", "baskent", (1100, 452), 1, "Akademi şehri. Halcyon Collegium burada, kütüphaneler gece de açık."),
-    ("kalloros", "Kalloros", "Asterion", "rasathane", (706, 576), 2, "Beyaz kuleler ve kubbeler. Gökyüzü her gece kayda geçer."),
+    ("kalloros", "Kalloros", "Asterion", "rasathane", (706, 576), 2, "Gözlemevi şehri. Beyaz kulelerden gökyüzü her gece deftere geçer."),
     ("ismara", "Ismara", "Asterion", "sehir", (738, 594), 3, "Mürekkep kokulu dar sokaklar, basımevleri ve kâtip okulları."),
     ("memoria-vault", "Memoria Vault", "Asterion", "ada", (1462, 370), 2, "Kayalık adada dev arşiv. Neyi okuduğun da kayda geçer."),
     ("~rasat", "Rasat Dağları", "Asterion", "dag", (1214, 440), 3, "Gözlemcilerin ilk kulelerini diktiği dağlar."),

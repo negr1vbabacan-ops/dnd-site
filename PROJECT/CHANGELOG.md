@@ -6,6 +6,8 @@
 - **Harita (`room-minimap.js`):** bir yere tıklayınca harita büyür, altında o yerin kartı açılır: toprak, ad, resim, açıklama. Enter ve Boşluk da seçer. Sürüklemek seçmez.
 - **Sızıntı yok (`journey_map._about`):** açıklama, toprak ve resim yalnız gidilen yer için gönderilir. Adı duyulan yerde DM'in o adı andığı ilk cümle yazar; DM anmadıysa "oraya gidince öğreneceksin".
 - **Masadaki "Harita" düğmesi** artık hiçbir açılışta bütün kıtayı açmaz; haritası olmayan masada (kale dahil) görünmez. Bütün kıta ana sayfada durur.
+- **Metin:** kart, haritanın kendi sade cümlelerini okur; Korvath, Aurelion ve Kalloros yeniden yazıldı.
+- **Test:** `test_dm_queue.py`'de ara sıra düşen denetim, öbür iş parçacığının sözünü bırakmasını bekler.
 - Şema değişmedi. Chromium ve yerel DM ile denendi. Doğrulanmadı: gerçek DM modeli, gerçek oyuncu.
 
 ## 2026-12-27 · Dördüncü paket: üç iş tek sürümde
