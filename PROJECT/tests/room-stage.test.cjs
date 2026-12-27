@@ -22,6 +22,13 @@ test("sütun DM'in son satırından bölünür; iç ses bağlı olduğu satırı
   assert.deepEqual(plain(stage.split([{id: 5, author: "onur"}])), {past: [], after: [{id: 5, author: "onur"}]});
 });
 
+test("birlikte okunan cevap ve gelişme geçmişte ikinci kez yazılmaz; ikisinin iç sesi de kalır", () => {
+  const messages = [{id: 1, author: "dm"}, {id: 2, author: "onur"}, {id: 3, author: "dm"}, {id: 4, author: "dm"}, {id: 5, author: "guest"}];
+  const {past, after} = plain(stage.split(messages, [{id: "a", after: 3}, {id: "b", after: 4}], 2));
+  assert.deepEqual(past.map(entry => entry.id), [1, 2]);
+  assert.deepEqual(after.map(entry => entry.id), ["a", "b", 5]);
+});
+
 test("repliğin sahibi yalnız o paragrafta konuşan kişidir", () => {
   const voices = [{name: "Selma", text: "Su yükseliyor."}, {name: "Selma", text: "Acele et."}, {name: "Darius", text: "Dur."}];
   assert.deepEqual(plain(stage.speakersIn("“Su yükseliyor.” “Acele et.”", voices)).map(voice => voice.name), ["Selma"]);

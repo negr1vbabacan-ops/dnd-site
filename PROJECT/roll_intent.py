@@ -392,6 +392,17 @@ def detect(text: str) -> RollRequest | None:
     return None
 
 
+_BARE = re.compile(
+    rf"(?:(?:bir|bi|ben|simdi|hemen|tamam|hadi) )*(?:{'|'.join(SKILL_NAMES.values())})(?: (?:zar\w*|kontrol\w*|check\w*))?"
+    r" (?:at(?:iyorum|ayim|acagim|mak istiyorum|abilir miyim)|yapiyorum|deniyorum)"
+)
+
+
+def only_roll(text: str) -> bool:
+    """Söz yalnız zar isteği mi ("Perception zarı atıyorum")? O zaman DM'in zardan önce söyleyeceği bir şey yoktur."""
+    return "," not in text and bool(_BARE.fullmatch(words(text)))
+
+
 def label(key: str) -> str:
     """Ekranda gösterilen ad: "Insight (Wisdom)" ya da "Strength"."""
     if key in SKILLS:

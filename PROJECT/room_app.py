@@ -35,6 +35,7 @@ import intro
 import joint_turn
 import journey_map
 import meeting
+import moves
 import own_past
 import player_data
 import plot
@@ -59,9 +60,11 @@ from combat_intent import (
     fight_target,
     healed,
     heard_once,
+    hits_and_leaves,
     offers_mercy,
     power_said,
     status_asked,
+    strikes_a_pose,
     wants_blood,
 )
 from dm_nods import NODS, DmNods
@@ -122,7 +125,7 @@ from player_intent import (
 from portraits import PORTRAITS, art_file
 from pydantic import BaseModel, ConfigDict, Field
 from reflex import CANCEL, QUIET, classify, is_hallucination, words
-from roll_intent import DIFFICULTY, PLAYER_DC
+from roll_intent import DIFFICULTY, PLAYER_DC, only_roll
 from roll_intent import detect as detect_roll
 from roll_intent import searches as searches_hidden
 from room_models import (
@@ -2074,6 +2077,7 @@ def create_app(
                     store, scene, player, view["messages"], NPC_ART_FILES.__contains__
                 )
                 projection["rules"] = store.rules.projection(scene, player)
+                projection["rolls"] = roll_keys(scene, player, projection)
                 if spoken_intro:
                     projection["intro"] = intro.projection(spoken_intro, projection["rules"]["party"])
                     projection["selves"] = selves.projection(
@@ -2141,6 +2145,18 @@ def create_app(
             alley = scoped_scene("alley")
             result["local_moves"] = [] if vision_of(alley) else list(local_moves(alley))
         return result
+
+    def roll_keys(scene, player, view) -> list[dict]:
+        """Oyuncunun şimdi isteyebileceği zarlar (moves.rolls); bekleyen zar ya da başkasının sırası varsa boş."""
+        rollable = view["rules"].pop("rollable")
+        story, pending = store.adventure.snapshot(scene, player)
+        if player == "dm" or rollable is None or story is None or pending or decide is None:
+            return []
+        bonuses, tired = rollable
+        # Yeni girilen yeri taramak yeni bir denemedir.
+        tired = {key for key in tired if store.vision.frame(scene, player, key) is None}
+        facing = any(not person["down"] for person in view["faces"]["people"])
+        return moves.rolls(bonuses, tired, facing=facing)
 
     def can_use_darius_dialogue(scene, events):
         return (
@@ -2358,6 +2374,9 @@ def create_app(
                     goods = store.goods.turn(scene, player, entry["id"], heard)
                 roll_note = player_roll(scene, player, entry["id"], heard, command) or goods.note
                 ruling = bool(roll_note or goods.check)
+                if not (answered or roll_note) and only_roll(heard) and narrates(scene):
+                    # Yalnız zar istendi: zar hemen önüne gelir, DM sonucu zardan sonra anlatır.
+                    answered = (store.rules.pending_check(scene, player) or {}).get("auto") == "player"
                 wanted = detect_roll(heard)
                 if goods.check and not to_dm and not (wanted and wanted.explicit):
                     roll_note = (
@@ -2849,6 +2868,14 @@ def create_app(
             known.add("breath_weapon")
         if any(one["hp"] for one in now["party"] if one["id"] in {*now["order"]} - {player}):
             known.add("help")
+        if now["prone"]:
+            known.add("stand")
+        known.add("disengage")
+        if now["turn"] == player and strikes_a_pose(text):
+            return (
+                "Duruşunu aldın; sıran harcanmadı. Bu turu korunarak geçirmek istersen “savunma duruşuna geçiyorum” de.",
+                True,
+            )
         order = heard_once([combat_order(option, entities, now["foe"], known) for option in heard], intents)
         if order is None and in_the_way(now, player, heard, entities):
             if now["turn"] != player:
@@ -2883,7 +2910,7 @@ def create_app(
         try:
             with turn_lock:
                 if order in DECLARED or order == "again":
-                    rules.declare(scene, player, order, lethal=wants_blood(text))
+                    rules.declare(scene, player, order, lethal=wants_blood(text), away=hits_and_leaves(text))
                     result = None
                 else:
                     quiet = narrates(scene) and follow not in DECLARED
@@ -2956,8 +2983,10 @@ def create_app(
         notify_ws({"type": "refresh", "scene_id": scene_id})
         return None
 
+    #: Eylem bitse de sırayı kapatmayan yer değiştirme hamleleri.
+    LOOSE_MOVES = {"stand", "disengage"}
     #: Class gücü olmayan, sözle yapılan hamleler.
-    SPOKEN_MOVES = {"cure_wounds", "potion", "shove", "breath_weapon", "help"}
+    SPOKEN_MOVES = {"cure_wounds", "potion", "shove", "breath_weapon", "help", *LOOSE_MOVES}
 
     def can_strike(rules):
         """Hakkı kalmış, rakibe yönelen güçler ve saldırı büyüleri."""
@@ -2966,7 +2995,12 @@ def create_app(
 
     def power_free(order):
         """Eylemi yemeyen güç: aynı sözde bir de saldırı olabilir."""
-        return order == "potion" or order not in SPOKEN_MOVES and class_powers.POWERS[order]["slot"] != "action"
+        return (
+            order == "potion"
+            or order in LOOSE_MOVES
+            or order not in SPOKEN_MOVES
+            and class_powers.POWERS[order]["slot"] != "action"
+        )
 
     def passed_on(rules, scene, player, message_id, result, quiet):
         now = rules.projection(scene, player)

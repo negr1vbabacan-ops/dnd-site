@@ -2,7 +2,7 @@
 
 ## 2026-12-27 · Altıncı ortak paket: üçüncü gerçek oyunun düzeltmeleri tek sürümde
 
-- PR 164 (karakter tanıtımı), 165 (olay örgüsü), 166 (karakter ekranları), 167 (yüzler), 168 (harita ve yol olayları), 169 (Defter) ve 170 (yedek sesin kurulumu) birleştirildi ve birlikte denendi. Şema değişmedi. Doğrulanmadı: gerçek model, gerçek ses, gerçek oyuncu.
+- PR 164 (karakter tanıtımı), 165 (olay örgüsü), 166 (karakter ekranları), 167 (yüzler), 168 (harita ve yol olayları), 169 (Defter), 170 (yedek sesin kurulumu) ve 171 (aksiyon tuşları) birleştirildi ve birlikte denendi. Şema değişmedi. Doğrulanmadı: gerçek model, gerçek ses, gerçek oyuncu.
 - **DM'in cevabı artık atlanmaz (`room-voice.js`, `room.js`):** cevabın hemen ardından sahnede bir gelişme olunca ekranda ve seste yalnız gelişme kalıyordu. Şimdi ikisi alt alta yazılır ve sırayla okunur; sonradan ulaşan gelişme okunan cevabı kesmez. Yeni söz ve "DM dur" ikisini de keser.
 - **"Başla":** DM konuşması ile karşılaşma metni aynı bekleme süresini paylaşır (en çok 6 sn, önceden 10).
 
@@ -81,6 +81,17 @@
 - **Hata:** oyunun PC'sinde model kurulmadı. Kurulum adımı başlatıcıdaydı (`guncelle_baslat.py`); başlatıcı kodu güncelledi ama kendisi bellekteki eski hâliyle sürdü ve yeni adımı bilmiyordu.
 - **Düzeltme:** kurulumu her açılışta diskteki yeni hâliyle çalışan `rehearsal_launcher.py` arkada başlatır; oyun indirmeyi beklemez, ses iner inmez kullanılır. Sonuç `PLAYTEST_LOGS/ses-modeli.log` dosyasına da yazılır.
 - Şema değişmedi.
+
+## 2026-12-27 · Aksiyon tuşları
+
+- **Neden:** kullanıcı "sıraları geldiğinde sağ alttan basabilecekleri bir şey olmalı, turunu böyle geçirmeliler" dedi (K105, KR34).
+- **Tuş = söz (`moves.py`):** her tuşun yazılı bir cümlesi vardır; basınca o cümle masaya oyuncunun sözü olarak gider. Mikrofonla söylemekle aynı yoldur: aynı zar, aynı sıra geçişi, DM aynı şekilde anlatır. Eskiden dövüş tuşu DM'e uğramıyor ve sırayı geçirmiyordu.
+- **Yalnız yapılabilenler:** listeyi sunucu verir (`rules.moves`). Hakkı biten güç, uzaktaki rakibe itme, kimse yaralı değilken iyileştirme görünmez. Sırası olmayan oyuncuda tuş yoktur.
+- **Zar tuşları (`rolls`):** Perception, Investigation, Insight, Stealth açıkta, öteki on dört skill "Diğer zarlar" altında. Yanında oyuncunun bonusu yazar. Az önce denenen zar sönük durur.
+- **Yalnız zar isteyen söz:** "Perception zarı atıyorum" artık zarı hemen açar, DM önce konuşmaz; sonucu DM anlatır. Söz başka bir şey de içeriyorsa DM eskisi gibi önce cevap verir.
+- **Battle stance:** 2024 kurallarında karşılığı yoktur; duruş sayılır, sıra harcatmaz. "Savunma duruşu" Dodge'dur.
+- **Yeni anlaşılan sözler:** "vurup geri çekiliyorum" (rogue), "ayağa kalkıyorum", "Disengage yapıyorum"; son ikisi sırayı bitirmez.
+- Şema değişmedi. Doğrulanmadı: gerçek DM modeli, mikrofon, gerçek oyuncu.
 
 ## 2026-12-27 · Mikrofonun duyduğu söz oturum kaydında
 

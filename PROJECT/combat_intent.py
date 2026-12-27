@@ -115,7 +115,12 @@ GUARD = re.compile(
     r"\b(?:savunuyo(?:rum|m)|(?:savunmaya|gard|siper) (?:geciyo|aliyo)(?:rum|m)|savunmada (?:kaliyo|bekliyo|duruyo)(?:rum|m)|"
     r"(?:gardimi|savunma pozisyonu) (?:\w+ )?aliyo(?:rum|m)|(?:savunma|bloke?) yapiyo(?:rum|m)|"
     r"(?:korunuyo|savusturuyo|blokl[iu]yo|kaciniyo)(?:rum|m)|kaciniyo(?:rum|m)|dodge(?: \w+)? (?:yapiyo|atiyo|kullaniyo|aliyo)(?:rum|m)|"
-    r"kendimi (?:savunuyo|koruyo)(?:rum|m))\b|^dodge$"
+    r"kendimi (?:savunuyo|koruyo)(?:rum|m)|(?:savunma|defans|defensive|gard) (?:stance|durus|pozisyon)\w* (?:\w+ )?(?:aliyo|geciyo|giriyo)(?:rum|m))\b|^dodge$"
+)
+#: "Battle stance alıyorum": kuralda karşılığı olmayan, sıra harcamayan bir duruş. Korunmak Dodge'dur.
+STANCE = re.compile(
+    r"\b(?:battle|combat|fighting|savas|dovus|saldiri|bat[iu]l) (?:stance|stans|sten[cs]|durus|pozisyon)\w*"
+    r"(?: (?:\w+ )?(?:al|gec|gir)(?:iyo(?:rum|m)|dim|tim|eyim|ayim))?$"
 )
 #: Kalkanı kaldırmak, aynı sözde bir darbe yoksa savunmadır.
 SHIELD = re.compile(rf"\bkalkan\w* (?:\w+ ){{0,2}}(?:kaldir(?:ip\b|{_NOW}\b)|(?:saklan|sigin|gizlen|siper ed){_NOW}\b)")
@@ -141,6 +146,9 @@ POWER_SAID = {
     "reckless": re.compile(r"\breckless\w*|\b(?:pervasizca|gozumu karartip|gozum kararmis) \w+"),
     "flurry": re.compile(rf"\bflurry\w*|\byumruk yagdir{_NOW}\b"),
     "martial_arts": re.compile(r"\bmartial arts?\b|\b(?:bir|ikinci) yumruk daha\b"),
+    "cure_wounds_2": re.compile(
+        r"\b(?:2|iki|ikinci) seviye cure wounds\w*|\bcure wounds\w* (?:2|iki|ikinci) seviye\w*"
+    ),
     "sacred_weapon": re.compile(rf"\bsacred weapon\w*|\bsilahimi kutsa{_NOW}\b|\bsilahimi kutsuyo(?:rum|m)\b"),
     "scorching_ray": re.compile(r"\b(?:scorching ray|ates isin)\w*"),
     "shatter": re.compile(r"\bshatter\w*"),
@@ -186,6 +194,7 @@ REFUSED = re.compile(r"\b(?!tamam\b)\w{2,}m(?:[iu]yo(?:rum|ruz|m|z)|[ae]y[ae]c[a
 #: "İyileştiriyorum": hangisini biliyorsa, önce bonus action olan.
 HEAL = re.compile(rf"\b(?:cure wounds\w*|(?:iyilestir|sifa (?:\w+ )?ver|yara\w* (?:\w+ )?(?:sar|kapat)){_NOW}\b)")
 HEALS = ("lay_on_hands", "cure_wounds")
+_CURE = re.compile(r"\bcure wounds")
 
 
 def power_said(phrase: str, known=None) -> str | None:
@@ -193,6 +202,8 @@ def power_said(phrase: str, known=None) -> str | None:
     for power, said in POWER_SAID.items():
         if (known is None or power in known) and said.search(phrase):
             return power
+    if known and "cure_wounds" in known and _CURE.search(phrase):
+        return "cure_wounds"
     return next((heal for heal in HEALS if known and heal in known), None) if HEAL.search(phrase) else None
 
 
@@ -220,6 +231,8 @@ PLAIN_MOVES = {
     "breath_weapon": re.compile(
         rf"\bbreath weapon\w*|\b(?:ates|alev|asit|buz|zehir|yildirim|simsek|nefes)\w* (?:\w+ )?(?:puskur|uflu|ufl|kus)t?{_NOW}\b"
     ),
+    "disengage": re.compile(r"\bdisengage\w*"),
+    "stand": re.compile(rf"\b(?:ayaga kalk|yerden kalk|dogrul){_NOW}\b"),
     "shove": re.compile(
         rf"\b(?:(?:onu|yere) (?:\w+ )?it|omuz (?:\w+ )?(?:at|vur)|omuzl|celme (?:\w+ )?tak|(?:onu )?yere (?:devir|dusur|yik)|"
         rf"kalkan\w* (?:\w+ )?(?:yuklen|cullan)){_NOW}\b"
@@ -299,7 +312,7 @@ _BLOW_SAID = re.compile(
     rf"(?:kilic|hancer|bicak|balta|mizrak|gurz|topuz|silah)\w*(?:la|le) (?:kes|giris)|"
     rf"(?:onu|adami|herifi|(?:kol|bacag|boyn|karn|parmag|el)\w*n[iu]) (?:\w+ )?(?:kes|bic|des|sisl|dogr)|"
     rf"ok\w* (?!yere)(?:\w+ ){{0,4}}(?:birak|gonder|yoll)|yay\w* gerip (?:\w+ ){{0,2}}birak){_NOW}\b|"
-    rf"\bkes{_NOW} onu\b"
+    rf"\bkes{_NOW} onu\b|\bfire bolt\w* (?:\w+ )?(?:kullan|yap|gonder){_NOW}\b"
 )
 #: Rakibin bedeni ve oyuncunun silahı: sözde başka bir nesne yoksa fiil ne olursa olsun darbedir ("bacağını kırıyorum").
 _HIS_BODY = re.compile(
@@ -324,6 +337,7 @@ def _plain_blow(phrase: str, foe_words=()) -> bool:
 
 _CUT = re.compile(rf"\b(?:kes|bic|des|sisl|dogr|hakl|parcal){_NOW}\b")
 _HIT_AND_RUN = re.compile(r"\b(?:saldir|vur)(?:ip|up) ")
+_THEN_AWAY = re.compile(rf"\b(?:saldir|vur)(?:ip|up) (?:\w+ )?(?:cekil|kac|uzaklas){_NOW}\b")
 #: Adı söylenmeyen büyü: bilinen saldırı cantrip'i varsa odur.
 _ANY_SPELL = re.compile(
     rf"\bbuyu(?:m|mu|yu|mle|yle|ler\w*)? (?:\w+ )?(?:yap|at|kullan|firlat|sal|gonder|saldir){_NOW}\b"
@@ -418,6 +432,15 @@ def wants_blood(raw: str) -> bool:
     return bool(KILL.search(phrase)) and not SPARE.search(phrase) and not NOT_NOW.search(phrase)
 
 
+def strikes_a_pose(raw: str) -> bool:
+    return "?" not in raw and bool(STANCE.search(words(raw)))
+
+
+def hits_and_leaves(raw: str) -> bool:
+    """ "Vurup geri çekiliyorum": darbenin ardından aynı sırada dövüşten çıkmak."""
+    return bool(_THEN_AWAY.search(words(raw)))
+
+
 def attack_kind(raw: str) -> str:
     return "fire_bolt" if SPELL.search(words(raw)) else "attack"
 
@@ -463,6 +486,8 @@ def combat_order(raw: str, entities: tuple[Entity, ...], foe: str, known=None) -
     if PASS.search(phrase) and not (AIMED.search(phrase) and (foe in named or _lands(phrase))):
         return "end"
     struck = CHARGE.search(phrase) or AIMED.search(phrase) or SWING.search(phrase) or _HIT_AND_RUN.search(phrase)
+    if _THEN_AWAY.search(phrase) and (not named or foe in named):
+        return "attack"
     if (away := RETREAT.search(phrase)) and not (struck and struck.start() < away.start()):
         return "retreat"
     if power := power_said(phrase, known):
