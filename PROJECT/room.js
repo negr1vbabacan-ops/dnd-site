@@ -948,26 +948,10 @@ function render() {
   const actorName = Object.fromEntries((state.seats || []).map(seat => [seat.id, seat.label]));
   const condition = !rules ? "" : rules.dead ? "Ölü" : rules.stable ? "Baygın, ölüm tehlikesi geçti"
     : rules.own_hp === 0 ? "Baygın" + (rules.death_saves ? ", ölüm zarları: " + rules.death_saves[0] + "/3 başarı, " + rules.death_saves[1] + "/3 başarısızlık" : "") : rules.prone ? "Yerde" : "";
-  const action = byId("rules-action").elements.action;
-  for (const spell of ["fire_bolt", "eldritch_blast", "cure_wounds"]) {
-    action.querySelector('option[value="' + spell + '"]').disabled = Boolean(rules && !rules.spells?.includes(spell));
-  }
-  // Class güçleri: yalnız karakterin bildiği ve hakkı kalanlar görünür.
-  const powers = new Map((rules?.powers || []).map(power => [power.id, power]));
-  for (const id of ["rage", "reckless", "martial_arts", "flurry", "sacred_weapon", "scorching_ray", "shatter", "cure_wounds_2",
-    "divine_smite", "action_surge", "second_wind", "lay_on_hands", "hunters_mark",
-    "bardic_inspiration", "divine_spark", "preserve_life", "wild_shape", "innate_sorcery", "quickened_spell", "steady_aim",
-    "magic_missile", "guiding_bolt", "thunderwave"]) {
-    const power = powers.get(id);
-    action.querySelector('option[value="' + id + '"]').disabled = !power || power.left === 0;
-  }
-  action.querySelector('option[value="breath_weapon"]').disabled = !rules?.sheet?.breath;
   byId("rules-rest").hidden = !rules || !gameMaster || rules.combat;
-  if (action.selectedOptions[0]?.disabled) {
-    action.value = "attack";
-    action.dispatchEvent(new Event("change", { bubbles: true }));
-  }
-  window.roomStage?.turn(rules, state.player, formWasHidden);
+  const locked = busy || !connected || roomMic.holdsFloor;
+  window.roomStage?.turn(rules, state.player, formWasHidden, locked);
+  window.roomStage?.rolls(intro ? [] : scene.rolls, locked, Boolean(rules?.combat));
   const rulesParts = [rules?.combat ? "Sıra " + actorName[rules.turn] : "", condition,
     rules?.enemy_distance ? rules.foe_name + " " + rules.enemy_distance + "." : "",
     rules?.slots ? "Spell slot’un var: güçlü büyü yapabilirsin." : "", rules?.proposed_stakes || ""];
@@ -1301,28 +1285,30 @@ byId("rules-offer").addEventListener("submit", event => {
     stakes: fields.get("stakes"), success: fields.get("success"), failure: fields.get("failure"),
   });
 });
-/* Kime yapıldığı sorulan hamleler. */
-const AIDED = ["potion", "cure_wounds", "cure_wounds_2", "lay_on_hands", "bardic_inspiration", "help"];
-byId("rules-action").addEventListener("change", event => {
-  const form = event.currentTarget;
-  const action = form.elements.namedItem("action").value;
-  form.querySelector("[data-rules-feet]").hidden = action !== "move";
-  form.querySelector("[data-rules-target]").hidden = !AIDED.includes(action);
-  // İlham ve oyalama insanın kendisine yapılamaz.
-  form.elements.namedItem("target").options[0].textContent = ["bardic_inspiration", "help"].includes(action) ? "Yanımdaki" : "Kendim";
-});
+/* Aksiyon tuşu: tuşun sözü masaya oyuncunun kendi sözü olarak gider; mikrofonla söylemekle aynı yoldur. */
+function speakMove(text) {
+  if (busy || !connected || roomMic.holdsFloor) return;
+  roomVoice.unlock?.();
+  // Yazma kutusundaki yarım cümleye dokunulmaz.
+  sendTableTurn(text, { channel: "character" }, { value: "" });
+}
+window.roomStage?.onSpeak(speakMove);
 byId("rules-action").addEventListener("submit", event => {
   event.preventDefault();
   const fields = new FormData(event.currentTarget);
   const action = fields.get("action");
+  const move = currentScene()?.rules?.moves?.find(item => item.id === action);
+  if (!move) return;
+  const target = fields.get("target") || "";
+  const say = move.to?.find(one => one.id === target)?.say || move.say;
+  if (say && state.ai_dm) return speakMove(say);
+  // Yürümek ölçü ister; DM'i olmayan masada da hamleyi doğrudan kural motoru işler.
   const send = () => rulesSend("action", {
-    action,
+    action: action === "hit_run" ? "attack" : action,
     feet: action === "move" ? Number(fields.get("feet")) : null,
-    target: AIDED.includes(action) ? fields.get("target") || null : null,
+    target: move.to ? target || null : null,
   });
-  // Düğmeyle yapılan saldırı da sözle yapılan gibi zar ekranında atılır.
-  const chosen = action === "attack" ? "Saldırı zarı" : event.currentTarget.elements.namedItem("action").selectedOptions[0].textContent;
-  if (["attack", "fire_bolt", "eldritch_blast", "reckless", "divine_smite", "scorching_ray", "quickened_spell", "guiding_bolt"].includes(action)) { if (!busy) rollDie("strike", "Saldırın hazır. Zarı fırlat.", send, chosen); }
+  if (["attack", "hit_run", "fire_bolt", "eldritch_blast", "reckless", "divine_smite", "scorching_ray", "quickened_spell", "guiding_bolt"].includes(action)) rollDie("strike", "Saldırın hazır. Zarı fırlat.", send, action === "attack" ? "Saldırı zarı" : move.label);
   else if (action === "death_save" && diceReady("death")) attackButton.click();
   else send();
 });

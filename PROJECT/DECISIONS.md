@@ -267,3 +267,7 @@ Kullanıcı onayı 19.12.2026. Kaynak: eski `Beyin\Vaelthar-Kararlari.md` (434 b
 ## 2026-12-27 · Olay örgüsü ve arama zarı (K101)
 
 - **K101 · Sahnenin gidişatı kayıttadır ve saat koddadır; model yalnız anlatır.** Kullanıcı (27.12): "hâlâ bir olay örgüsü yok", "burada bir perception atabilmeliydi". Macera saati yalnız kurtarma hamlesinde ilerliyordu; konuşan oyuncunun önünde sahne duruyordu. Saat artık sözle de ilerler (`BEAT_EVERY`), gelişmeler yazılıdır ve ne yapılacağını söylemez. "Neler oluyor" cevabı eksikse yeniden sormak yerine kayıttan tamamlanır: oyuncu ikinci çağrıyı beklemez. Görünmeyen tehlikeyi arayan sözde zarı kod açar, çünkü model aynı cevapta hem sonucu söylüyor hem zarı atlıyordu.
+
+## 2026-12-27 · Aksiyon tuşları (K105)
+
+- **K105 · Tuş, sözün kısayoludur; ayrı bir oyun yolu değildir.** Kullanıcı sırası gelenin sağ alttan basabileceği tuşlar istedi, ama gerçek masada böyle bir şey olmadığı için kararsızdı. Tuş yalnız oyuncunun kendi cümlesini masaya söyler; DM ve kural motoru konuşulan sözle aynı işi yapar. Sıra sabittir, hiçbir tuş önerilmez ya da öne çıkarılmaz (D03, K36); listede olmayan her şey söylenerek yapılabilir (D02). Dövüş dışında saldırı tuşu yoktur, çünkü kimin düşman olduğunu ele verirdi. K102-K104 başka işlerde kullanıldığı için atlandı.

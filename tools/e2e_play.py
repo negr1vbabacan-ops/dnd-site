@@ -1314,17 +1314,23 @@ def close_dice(page):
         page.wait_for_selector("#dice-stage", state="hidden", timeout=8000)
 
 
+def wait_turn_passed(page, seat: str, round_: int, timeout=8.0):
+    """Sıra ``seat``ten geçene kadar bekler. wait_for_function içindeki fetch beklenmediği için burada sorulur."""
+    until = time.time() + timeout
+    while time.time() < until:
+        now = page.evaluate("fetch('/api/state').then(r => r.json()).then(s => s.scenes[0].rules)")
+        if not now["combat"] or now["turn"] != seat or now["round"] > round_:
+            return
+        page.wait_for_timeout(100)
+    raise TimeoutError(f"sıra {seat} oyuncusundan geçmedi")
+
+
 def end_turn(page):
-    seen = page.evaluate("fetch('/api/state').then(r => r.json()).then(s => s.scenes[0].rules.round)")
+    seat, seen = page.evaluate("fetch('/api/state').then(r => r.json()).then(s => [s.player, s.scenes[0].rules.round])")
     page.evaluate(OPEN_RULES)
     page.wait_for_selector("#rules-action", state="visible", timeout=8000)
     page.click("#turn-actions [data-action=end]")
-    page.wait_for_function(
-        "([round]) => fetch('/api/state').then(r => r.json()).then(s => { const x = s.scenes[0].rules;"
-        " return !x.combat || x.turn !== s.player || x.round > round; })",
-        arg=[seen],
-        timeout=8000,
-    )
+    wait_turn_passed(page, seat, seen)
 
 
 def sc_person_attack(ctx):
@@ -1381,6 +1387,60 @@ def sc_person_attack(ctx):
         )
         s.check(not h.is_visible("#rules-start"), "savaş sürerken başlatma düğmesi hâlâ görünüyor")
     table.close()
+
+
+def sc_keys(ctx):
+    """Aksiyon tuşları: Perception tuşu zarı açar, dövüşte sıradaki oyuncu yalnız tuşlarla sırasını geçirir."""
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    table = Table(browser, server.base, run)
+    table.open()
+    h, g = table.h, table.g
+    rules = "fetch('/api/state').then(r => r.json()).then(s => s.scenes.find(x => x.id === 'alley').rules)"
+    try:
+        with run.step("keys", "Perception tuşu zar penceresini açar", "Zar/Ses akışı", page=h) as s:
+            h.wait_for_selector("#roll-keys [data-roll=perception]:enabled", timeout=8000)
+            open_writing(h)
+            h.fill("#utterance-text", "yarım kalan cümle")
+            h.screenshot(path=str(run.out / "keys-explore.png"))
+            h.click("#roll-keys [data-roll=perception]")
+            h.wait_for_selector("#dice-throw", state="visible", timeout=8000)
+            s.check("Perception" in h.inner_text("#dice-stage"), "açılan zar Perception değil")
+            s.check(not h.is_visible("#roll-dock"), "zar beklerken zar tuşları duruyor")
+            s.check(h.input_value("#utterance-text") == "yarım kalan cümle", "tuş yazılan cümleyi sildi")
+            h.click("#dice-throw")
+            h.wait_for_selector("#dice-stage", state="hidden", timeout=20000)
+            h.wait_for_selector("#roll-keys [data-roll=perception].is-tired", timeout=15000)
+        with run.step("keys", "Diğer zarlar istenince açılır", "Görsel kontrol", page=h) as s:
+            h.click("#roll-keys [data-roll=more]")
+            s.check(h.is_visible("#roll-keys [data-roll=athletics]"), "Athletics tuşu açılmadı")
+            h.screenshot(path=str(run.out / "keys-all.png"))
+            h.click("#roll-keys [data-roll=more]")
+        with run.step("keys", "Sıra tuşla geçer, tuşlar yalnız sıradakinde durur", "Kural tutarlılığı", page=h) as s:
+            h.fill("#utterance-text", "")
+            say(h, "Hayduda saldırıyorum!")
+            h.wait_for_function("() => /^Sıra /.test(document.getElementById('rules-state').textContent)", timeout=8000)
+            pages = {"onur": h, "guest": g}
+            for _ in range(2):
+                now = h.evaluate(rules)
+                mine, other = pages[now["turn"]], pages["guest" if now["turn"] == "onur" else "onur"]
+                close_dice(mine)  # sözle seçilen saldırı sırası gelince zarını açar; kapatan başka hamle seçebilir
+                mine.wait_for_selector("#turn-actions [data-action=dodge]:enabled", timeout=8000)
+                s.check(not other.is_visible("#turn-actions"), "sırası olmayan oyuncuda hamle tuşu var")
+                mine.screenshot(path=str(run.out / f"keys-turn-{now['turn']}.png"))
+                mine.click("#turn-actions [data-action=dodge]")
+                wait_turn_passed(mine, now["turn"], now["round"])
+        with run.step("keys", "Saldır tuşu zar penceresini açar", "Zar/Ses akışı", page=h) as s:
+            now = h.evaluate(rules)
+            page = {"onur": h, "guest": g}[now["turn"]]
+            page.wait_for_selector("#turn-actions [data-action=attack]:enabled", timeout=8000)
+            page.click("#turn-actions [data-action=attack]")
+            page.wait_for_selector("#dice-throw", state="visible", timeout=8000)
+            page.click("#dice-throw")
+            page.wait_for_selector("#dice-stage", state="hidden", timeout=20000)
+            after = page.evaluate(rules)
+            s.check(after["turn"] != now["turn"] or after["round"] > now["round"], "saldırıdan sonra sıra geçmedi")
+    finally:
+        table.close()
 
 
 LIVE_VOICE_SECONDS = 3.0  # sahte servis sesin sonunu ilk parçadan bu kadar sonra verir
@@ -1928,6 +1988,7 @@ FAST = [
     sc_dice,
     sc_ooc_attack,
     sc_person_attack,
+    sc_keys,
     sc_dying,
     sc_narration,
     sc_live_voice,

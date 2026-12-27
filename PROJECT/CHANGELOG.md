@@ -1,5 +1,16 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · Aksiyon tuşları
+
+- **Neden:** kullanıcı "sıraları geldiğinde sağ alttan basabilecekleri bir şey olmalı, turunu böyle geçirmeliler" dedi (K105, KR34).
+- **Tuş = söz (`moves.py`):** her tuşun yazılı bir cümlesi vardır; basınca o cümle masaya oyuncunun sözü olarak gider. Mikrofonla söylemekle aynı yoldur: aynı zar, aynı sıra geçişi, DM aynı şekilde anlatır. Eskiden dövüş tuşu DM'e uğramıyor ve sırayı geçirmiyordu.
+- **Yalnız yapılabilenler:** listeyi sunucu verir (`rules.moves`). Hakkı biten güç, uzaktaki rakibe itme, kimse yaralı değilken iyileştirme görünmez. Sırası olmayan oyuncuda tuş yoktur.
+- **Zar tuşları (`rolls`):** Perception, Investigation, Insight, Stealth açıkta, öteki on dört skill "Diğer zarlar" altında. Yanında oyuncunun bonusu yazar. Az önce denenen zar sönük durur.
+- **Yalnız zar isteyen söz:** "Perception zarı atıyorum" artık zarı hemen açar, DM önce konuşmaz; sonucu DM anlatır. Söz başka bir şey de içeriyorsa DM eskisi gibi önce cevap verir.
+- **Battle stance:** 2024 kurallarında karşılığı yoktur; duruş sayılır, sıra harcatmaz. "Savunma duruşu" Dodge'dur.
+- **Yeni anlaşılan sözler:** "vurup geri çekiliyorum" (rogue), "ayağa kalkıyorum", "Disengage yapıyorum"; son ikisi sırayı bitirmez.
+- Şema değişmedi. Doğrulanmadı: gerçek DM modeli, mikrofon, gerçek oyuncu.
+
 ## 2026-12-27 · Mikrofonun duyduğu söz oturum kaydında
 
 - **Kayıt (`session_transcript.py`):** mikrofonla söylenip oyuna giren sözün satırında `heard` durur: Whisper, Gemini ve tarayıcının ad düzeltmesinden önce yazdığı metin, "Bunu mu dedin?" sorulup sorulmadığı. Kötü cevabın yanlış duymadan mı, DM'den mi geldiği artık ayrılır. Ses kaydı yok, şema değişmedi.

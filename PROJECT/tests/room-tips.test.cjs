@@ -30,8 +30,8 @@ test("kâğıdın kendi başlıkları ve ability'ler açıklanır; bilinmeyen te
 });
 
 test("her savaş düğmesinin açıklaması vardır", () => {
-  const actions = read("room.html").split('<select name="action">')[1].split("</select>")[0];
-  const values = [...actions.matchAll(/value="(\w+)"/g)].map(([, value]) => value);
+  const ids = (file, table) => [...read(file).split(`\n${table} = {`)[1].split("\n}")[0].matchAll(/^ {4}"(\w+)":/gm)].map(([, id]) => id);
+  const values = [...ids("moves.py", "LABELS"), ...ids("class_powers.py", "POWERS")];
   assert.ok(values.length > 30);
   for (const value of values) assert.ok(roomGlossary.MOVES[value], value);
 });
