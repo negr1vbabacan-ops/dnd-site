@@ -1274,6 +1274,18 @@ def create_app(
     def vision_css(request: Request):
         return web_assets.text_response(request, ROOT / "room-vision.css", "text/css")
 
+    @app.get("/room-glossary.js")
+    def glossary_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-glossary.js", "text/javascript")
+
+    @app.get("/room-tips.js")
+    def tips_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-tips.js", "text/javascript")
+
+    @app.get("/room-tips.css")
+    def tips_css(request: Request):
+        return web_assets.text_response(request, ROOT / "room-tips.css", "text/css")
+
     @app.get("/room-pack.js")
     def pack_js(request: Request):
         return web_assets.text_response(request, ROOT / "room-pack.js", "text/javascript")

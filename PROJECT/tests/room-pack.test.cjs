@@ -5,7 +5,7 @@ const { test } = require("node:test");
 const vm = require("node:vm");
 
 const context = vm.createContext({ window: {}, document: {}, setTimeout, clearTimeout });
-for (const file of ["room-foe.js", "room-pack.js", "room-sheet.js"]) vm.runInContext(readFileSync(join(__dirname, "..", file), "utf8"), context);
+for (const file of ["room-glossary.js", "room-tips.js", "room-foe.js", "room-pack.js", "room-sheet.js"]) vm.runInContext(readFileSync(join(__dirname, "..", file), "utf8"), context);
 const { roomFoe, roomPack, roomSheet } = context.window;
 const css = readFileSync(join(__dirname, "../room-pack.css"), "utf8");
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -37,6 +37,16 @@ test("envanter yalnız üzerinde olanı gösterir", () => {
   assert.ok(plain(roomPack.contents({ ...sheet, potions: 1 }, null)).some(item => item.key === "potion"));
 });
 
+test("aslı bilinmeyen eşya hiçbir işaretle ele verilmez", () => {
+  const seen = { name: "Pas rengi bıçak", object: "bıçağı", kind: "silah", look: "Kirli bir bıçak." };
+  const [hidden, other, known] = plain(roomPack.contents({ weapon: [6, 0], equipment: "Dagger" }, { purse: "6 mark",
+    items: [seen, { ...seen, look: "İsli bir fener." }, { ...seen, look: "Peçe.", known: "Soğukta ılık kalıyor." }] })).slice(1);
+  assert.equal(hidden.use, other.use); // her bulunan eşyada aynı söz
+  assert.equal(known.use, "");
+  const source = readFileSync(join(__dirname, "../room-pack.js"), "utf8");
+  assert.doesNotMatch(source, /pack-unknown|aslı bilinmiyor/);
+});
+
 test("her başlangıç eşyasının ve bulunan her eşyanın kendi resmi vardır", () => {
   const art = name => existsSync(join(__dirname, "../art", "item-" + name + ".jpg"));
   const kits = readFileSync(join(__dirname, "../srd52.py"), "utf8").split("EQUIPMENT = {")[1].split("\n}")[0];
@@ -46,6 +56,7 @@ test("her başlangıç eşyasının ve bulunan her eşyanın kendi resmi vardır
     const item = roomPack.contents({ weapon: [6, 0], equipment: name, potions: 0 }, null)[0];
     assert.ok(art(roomPack.artName(item)), name);
     assert.doesNotMatch(item.look, /bakımlı bir silah/, name);
+    assert.ok(item.use, name + " ne işe yarar?");
   }
   assert.equal(roomPack.artName({ key: "gear:Quarterstaff (Arcane Focus)", name: "Quarterstaff (Arcane Focus)" }), "staff");
   const wares = JSON.parse(readFileSync(join(__dirname, "../WORLDS/vaelthar/WARES.json"), "utf8"));

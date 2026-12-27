@@ -81,6 +81,9 @@ USE = re.compile(
     r"\b(?:kullan(?:iyor|di)\w*|dene(?:dim|yeyim)|deniyor\w*|yak(?:iyor|ti)\w*|cak(?:iyor|ti)\w*|"
     r"sur(?:uyor|du)\w*|kes(?:iyor|ti)\w*|takip ed\w*|pesinden git\w*)\b"
 )
+#: Identify büyüsü: aslını zarsız öğretir. Bilen class'lar SRD 5.2.1 listesinden.
+IDENTIFY = re.compile(r"\b(?:identif\w*|aydentifa\w*)\b")
+IDENTIFIERS = {"bard", "wizard"}
 #: Yerdeki rakibin üstünü aramak. Üstünden ne çıktığı açılışa bağlıdır (WARES.json, ``foe_of``).
 SEARCH_BODY = re.compile(
     r"\b(?:ust(?:unu|une|unde\w*|lerini)|cep\w*|ceb\w*|cese[dt]\w*|kemer\w*)\b.*\b(?:ara(?:yip|yarak)?|ariyor\w*|aradi\w*|"
@@ -525,6 +528,14 @@ class Goods:
             return
         if not mine and not offered:
             return
+        if mine and not belief.get("known") and IDENTIFY.search(phrase):
+            refusal = self._cast_identify(db, scene, player)
+            if refusal:
+                event["note"] = refusal
+                event["happened"] = "Identify büyüsü yapılamadı; eşya hakkında yeni bir şey öğrenilmedi."
+            else:
+                learn(variant["truth"])
+            return
         if mine and not belief.get("known") and (USE.search(phrase) or uses(spec, phrase)):
             learn(variant["truth"])
             return
@@ -538,6 +549,25 @@ class Goods:
             return
         if ACCUSE.search(phrase):
             self._bound(belief, event)
+
+    def _cast_identify(self, db, scene, player) -> str | None:
+        """Ücretsiz hakkı ya da bir spell slot'u harcar; yapamıyorsa oyuncuya nedeni döner."""
+        pc = self.store.rules._party(db, scene).get(player, {})
+        build, free = pc.get("build", {}), pc.get("free_casts", {})
+        learned = any(choice["spell"] == "identify" for choice in build.get("magic_initiate", {}).values())
+        if not learned and build.get("archetype") not in IDENTIFIERS:
+            return "Karakterin Identify büyüsünü bilmiyor. Eşyayı inceleyebilir ya da kullanabilirsin."
+        if free.get("identify"):
+            free["identify"] -= 1
+        elif pc["slots"]:
+            pc["slots"] -= 1
+        else:
+            return "Identify için spell slot'un kalmadı; Long Rest ile döner."
+        db.execute(
+            "UPDATE rules_characters SET data=? WHERE world=? AND campaign=? AND player=?",
+            (json.dumps(pc), *self._key(scene), player),
+        )
+        return None
 
     @staticmethod
     def _bound(belief, event):

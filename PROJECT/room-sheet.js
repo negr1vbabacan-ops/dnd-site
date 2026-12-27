@@ -13,7 +13,6 @@
     return node;
   }
 
-  /** Ekrandaki bütün satırlar; boş olan gelmez. Saf işlev: çizimden ayrı denenir. */
   /** Bond bir cümledir: kiminle, nasıl. Kişi adı kendi yazdığı ad, listedeki NPC ya da masadaki arkadaştır. */
   function bondLine(bond, lobby) {
     if (!bond) return "";
@@ -24,6 +23,7 @@
     return [[who, kind].filter(Boolean).join(": "), bond.text, bond.quest && "Quest: " + bond.quest].filter(Boolean).join(". ");
   }
 
+  /** Ekrandaki bütün satırlar; boş olan gelmez. Saf işlev: çizimden ayrı denenir. */
   function facts(sheet, story, lobby) {
     const filled = rows => rows.filter(([, value]) => value);
     return {
@@ -67,24 +67,38 @@
     };
   }
 
-  function list(rows) {
-    return rows.flatMap(([label, value]) => [element("dt", "", label), element("dd", "", value)]);
+  /** "Elf (High Elf)", "Kedi halkı (temel: Elf)", "Level 2": ad ve parantez içi birlikte anlatılır. */
+  function titled(part) {
+    const [, name, inner] = part.match(/^(.+?)(?: \((?:temel: )?(.+)\))?$/);
+    const what = [name.startsWith("Level ") ? "Level" : name, inner].map(roomGlossary.find).filter(Boolean).join(" ");
+    return roomTips.mark(element("span", "", part), what, part);
+  }
+
+  /** Terimleri ipuçlu satırlar (room-tips.js); ``fill`` değeri düğümlere çevirir. */
+  function list(rows, fill) {
+    return rows.flatMap(([label, value]) => {
+      const name = element("dt"), text = element("dd");
+      name.append(roomTips.word(label));
+      text.append(...fill(value));
+      return [name, text];
+    });
   }
 
   function render(sheet, name, lobby, face) {
     const all = facts(sheet, lobby?.mine?.character, lobby);
     if (face) byId("sheet-face").style.backgroundImage = face;
     byId("sheet-name").textContent = sheet.name || name || "";
-    byId("sheet-line").textContent = all.line;
-    byId("sheet-background").textContent = [sheet.background, all.look].filter(Boolean).join(". ");
+    byId("sheet-line").replaceChildren(...all.line.split(" · ").flatMap((part, index) => [index ? " · " : "", titled(part)]));
+    byId("sheet-background").replaceChildren(...[sheet.background && roomTips.mark(element("span", "", sheet.background), sheet.background_about || roomGlossary.find(sheet.background), sheet.background), all.look]
+      .filter(Boolean).flatMap((part, index) => [index ? ". " : "", part]));
 
     const health = byId("sheet-health");
     health.style.setProperty("--left", String(sheet.max_hp ? sheet.hp / sheet.max_hp : 0));
     health.dataset.tone = sheet.hp > sheet.max_hp * .6 ? "strong" : sheet.hp > sheet.max_hp * .25 ? "hurt" : "grave";
-    health.replaceChildren(element("span", "", "Can"), element("b", "", sheet.hp + "/" + sheet.max_hp), element("i"));
+    health.replaceChildren(roomTips.word("Can"), element("b", "", sheet.hp + "/" + sheet.max_hp), element("i"));
     byId("sheet-vitals").replaceChildren(...all.vitals.map(([label, value]) => {
       const tile = element("p");
-      tile.append(element("b", "", value), element("span", "", label));
+      tile.append(element("b", "", value), roomTips.word(label));
       return tile;
     }));
     byId("sheet-abilities").replaceChildren(...all.abilities.map(item => {
@@ -92,24 +106,27 @@
       tile.append(element("span", "", item.short), element("b", "", item.modifier), element("small", "", item.name));
       if (item.score) tile.append(element("em", "", String(item.score)));
       if (item.save) tile.append(element("i", "", "Save"));
-      return tile;
+      const what = roomGlossary.find(item.short) + (item.save ? " " + roomGlossary.find("Save") : "");
+      return roomTips.mark(tile, what, item.name);
     }));
     byId("sheet-skills").replaceChildren(...all.skills.map(([skill, bonus]) => {
-      const item = element("li", "", skill);
+      const item = element("li");
+      item.append(roomTips.word(skill));
       if (bonus !== undefined) item.append(" ", element("b", "", signed(bonus)));
       return item;
     }));
     byId("sheet-spells").replaceChildren(...all.spells.map(([name, note]) => {
-      const item = element("li", "", name);
-      item.append(element("small", "", note));
+      const item = element("li"), how = element("small");
+      how.append(...roomTips.prose(note));
+      item.append(roomTips.word(name), how);
       return item;
     }));
     byId("sheet-magic").hidden = !all.spells.length;
-    byId("sheet-gifts").replaceChildren(...list(all.gifts));
+    byId("sheet-gifts").replaceChildren(...list(all.gifts, roomTips.terms));
     byId("sheet-craft").hidden = !all.skills.length && !all.gifts.length;
     byId("sheet-tale").textContent = all.story;
     byId("sheet-tale").hidden = !all.story;
-    byId("sheet-own").replaceChildren(...list(all.own));
+    byId("sheet-own").replaceChildren(...list(all.own, value => [value]));
     byId("sheet-story").hidden = !all.story && !all.own.length;
   }
 

@@ -309,8 +309,8 @@ characterForm.addEventListener("change", event => {
 });
 
 function renderCharacterCreator(options) {
-  // Oyun başlayınca "hazır karakterle başla" anlamını yitirir.
-  byId("play-preset").hidden = !options || !state.local_room || Boolean(currentScene()?.messages?.some(message => message.author === state.player));
+  // Kendi karakteri varsa ya da oyun başlayınca "hazır karakterle başla" anlamını yitirir.
+  byId("play-preset").hidden = !options || !state.local_room || Boolean(currentScene()?.rules?.sheet?.name) || Boolean(currentScene()?.messages?.some(message => message.author === state.player));
   byId("party-open-creator").hidden = !state.local_room || !byId("lobby-panel").hidden;
   byId("party-open-creator").textContent = options ? "Karakterini oluştur" : "Hikâyeni ve bağını düzenle";
   if (options && !characterOptions) {

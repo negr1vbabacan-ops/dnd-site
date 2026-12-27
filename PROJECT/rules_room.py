@@ -2326,6 +2326,7 @@ class RulesRoom:
                     ),
                     "archetype": _label(CLASSES, sheet["archetype"]),
                     "background": _label(BACKGROUNDS, sheet["background"]),
+                    "background_about": BACKGROUNDS.get(sheet["background"], {}).get("summary", ""),
                     "scores": sheet["scores"],
                     "equipment": EQUIPMENT[sheet["gear"]]["label"],
                     "weapon_dice": sheet["weapon_dice"],

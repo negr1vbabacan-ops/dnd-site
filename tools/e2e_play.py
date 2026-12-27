@@ -743,6 +743,75 @@ def sc_intro(ctx):
     table.close()
 
 
+TIEFLING_SHEET = {
+    **{"species": "tiefling", "lineage": "infernal", "size": "Medium", "archetype": "warlock"},
+    **{"background": "muhur_sahtecisi", "equipment": "warlock_leather", "method": "standard_array"},
+    **{"bonus_mode": "2-1", "boost": "cha", "minor": "dex", "cha": "15", "con": "14", "dex": "13"},
+    **{"wis": "12", "int": "10", "str": "8", "class_skill_1": "arcana", "class_skill_2": "intimidation"},
+}
+
+
+def sc_tips(ctx):
+    """Hiç D&D oynamamış biri: kâğıtta, eşyada ve düğmede üstüne gelince açıklama; eşya ekranı güç sızdırmaz."""
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    table = Table(browser, server.base, run, viewport=(1920, 940), players=1)
+    h = table.h
+
+    def prepare(page):
+        page.evaluate(
+            "sheet => fetch('/', {method: 'POST', body: new URLSearchParams(sheet)}).then(r => r.status)",
+            {**TIEFLING_SHEET, "name": "Sefa"},
+        )
+
+    def tip(selector, picture=None):
+        """Fareyi öğeye götürür, açılan ipucunun metnini döner; kutu ekranın içinde olmalıdır."""
+        h.mouse.move(2, 2)
+        h.wait_for_function("() => !document.querySelector('#tip:popover-open')", timeout=3000)
+        h.hover(selector)
+        h.wait_for_selector("#tip:popover-open", timeout=3000)
+        box = h.locator("#tip").bounding_box()
+        size = h.viewport_size
+        inside = box["x"] >= 0 and box["y"] >= 0 and box["x"] + box["width"] <= size["width"]
+        assert inside and box["y"] + box["height"] <= size["height"], f"ipucu ekrandan taştı: {box}"
+        if picture:
+            h.screenshot(path=str(run.out / picture))
+        return h.inner_text("#tip")
+
+    with run.step("tips", "Kâğıttaki terimler üstüne gelince açıklanır", "Zar/Ses akışı", page=h) as s:
+        table.open(prepare=prepare)
+        h.click(".sigil-nav [data-panel=party-panel]")
+        h.wait_for_selector("#sheet-gifts .has-tip")
+        for name, expected in (("Darkvision", "Karanlıkta"), ("Forgery Kit", "mühür"), ("Disadvantage", "düşüğü")):
+            words = tip(f"#sheet-gifts .has-tip:text-is('{name}')", f"tips-{name.split()[0].lower()}.png")
+            s.check(expected in words, f"{name}: {words}")
+        s.check("çeviklik" in tip("#sheet-abilities p:nth-child(2)"), "ability açıklanmadı")
+        s.check("yalan" in tip("#sheet-skills .has-tip >> nth=0"), "skill açıklanmadı")
+        h.keyboard.press("Escape")
+        s.check(h.locator("#tip:popover-open").count() == 0, "Esc ipucunu kapatmadı")
+        h.locator("#sheet-skills .has-tip >> nth=0").focus()
+        h.keyboard.press("Tab")
+        s.check(h.locator("#tip:popover-open").count() == 1, "klavyeyle gezince ipucu açılmadı")
+    with run.step("tips", "Arcane Focus'un ne olduğu yazar", "Zar/Ses akışı", page=h) as s:
+        h.click(".book-tabs [data-panel=inventory]")
+        s.check("Büyü odağı" in tip(".pack-slot[aria-label='Arcane Focus']", "tips-slot.png"), "yuva açıklanmadı")
+        h.click(".pack-slot[aria-label='Arcane Focus']")
+        s.check("Silah değildir" in h.inner_text(".pack-use"), "kartta ne işe yaradığı yazmıyor")
+        h.screenshot(path=str(run.out / "tips-focus.png"))
+    with run.step("tips", "Alınan bıçak sıradan görünür, gücü yazmaz", "Kural tutarlılığı", page=h) as s:
+        say(h, "Baldomar, bıçağı alıyorum.")
+        h.wait_for_selector(".pack-slot[aria-label='Pas rengi bıçak']", state="attached", timeout=15000)
+        h.click(".pack-slot[aria-label='Pas rengi bıçak']")
+        h.wait_for_timeout(600)  # resim belirsin
+        h.screenshot(path=str(run.out / "tips-knife.png"))
+        card = h.inner_text("#inventory-items")
+        s.check("?" not in card and "ılık" not in card and "mutfak" not in card, f"eşya kendini ele verdi: {card}")
+        s.check("gözünle gördüğün" in card, "nasıl öğrenileceği yazmıyor")
+    with run.step("tips", "Masa düğmeleri açıklanır", "Zar/Ses akışı", page=h) as s:
+        h.click(".drawer-close")
+        s.check("Karakterin kim" in tip(".sigil-nav [data-panel=party-panel]", "tips-nav.png"), "düğme açıklanmadı")
+    table.close()
+
+
 def sc_creator(ctx):
     """Karakter ekranı gerçek fareyle: her background ikilisi, serbest adımlar, eksik adıma dönüş, sayfa yenileme."""
     run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
@@ -1807,6 +1876,7 @@ FAST = [
     sc_mic,
     sc_bargein,
     sc_layout,
+    sc_tips,
     sc_data,
     sc_soak,
 ]

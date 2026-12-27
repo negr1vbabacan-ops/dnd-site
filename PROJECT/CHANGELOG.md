@@ -1,5 +1,14 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · Eşyanın gücü oynayarak öğrenilir, her terimin açıklaması var
+
+- **Neden:** kullanıcı hiç D&D oynamadı. "Arcane Focus" ekranda bir şey anlatmıyordu; eşya ekranı da hangi eşyanın özel olduğunu ele vermemeliydi.
+- **Eşya ekranı (`room-pack.js`):** bulunan eşyanın üstündeki "?" ve "aslı bilinmiyor" sözü kalktı; işaretin kendisi ipucuydu. Bulunan her eşyada aynı söz yazar. Güç ve gözle görülmemiş iz zaten sunucudan çıkmıyordu; artık her mal ve her hâl için `test_goods.py` ile sınanır. Başlangıç eşyasının ne işe yaradığı kartta yazar.
+- **Identify (`goods.py`):** "bıçağa Identify yapıyorum" sözü üzerindeki eşyanın aslını zarsız öğretir. Önce Magic Initiate'in ücretsiz hakkı, sonra bir spell slot harcanır. Bilen: o büyüyü seçen, bard ve wizard. Bilmeyene ya da hakkı bitene nedeni söylenir.
+- **Tek ipucu bileşeni (`room-tips.js/css`, `room-glossary.js`):** kâğıttaki ability, skill, trait, feat, tool, büyü, soy ve class; eşyalar; savaş ve masa düğmeleri; karakter ekranının başlıkları. Fareyle, klavyeyle ve dokununca açılır, Esc kapatır. Cümle içindeki "Disadvantage", "cantrip", "1d10" gibi sözler de açıklanır. Eski `[data-tip]::after` kutusunun yerini aldı.
+- Yeni düğmeye ipucu: `data-tip="…"` ya da `room-tips.js` içindeki `SCREEN` satırı. Yeni trait, tool ya da savaş hamlesi açıklamasız kalırsa `room-tips.test.cjs` düşer.
+- Şema değişmedi. Chromium ve sahte DM ile denendi (`tools/e2e_play.py --only tips`). Doğrulanmadı: gerçek DM modeli, gerçek oyuncu, dokunmatik ekran.
+
 ## 2026-12-27 · Dördüncü paket: üç iş tek sürümde
 
 - PR 151 (yedinci bölüm), 152 (akan DM sesi) ve 153 (dövüş) birleştirildi ve birlikte denendi. Şema değişmedi. Doğrulanmadı: gerçek model, gerçek ses servisi, gerçek mikrofon.
