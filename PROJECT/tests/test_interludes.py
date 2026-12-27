@@ -17,9 +17,11 @@ ENTITIES = scene_entities("alley", False)
 COVER = "Selma, bizim goblinin kusuruna bakma, baltaları satılıktır, onları satmak için geldik."
 
 
-def when(text, *, others=(), log=(), since=9, known=False, people=("guard_selma",)):
+def when(text, *, others=(), log=(), since=9, known=False, people=("guard_selma",), walked=0):
     others = [(line, resolve(line, ENTITIES)) for line in others]
-    return occasion(text, resolve(text, ENTITIES), others, people=people, known_name=known, log=log, since=since)
+    return occasion(
+        text, resolve(text, ENTITIES), others, people=people, known_name=known, log=log, since=since, walked=walked
+    )
 
 
 def held(kind=CLASH, roll=4, weight="orta"):

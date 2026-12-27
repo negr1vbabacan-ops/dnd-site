@@ -852,6 +852,7 @@ def unseen_places(action: str, turn, entities) -> list[str]:
             json.dumps([stage.chapter, turn.vision], ensure_ascii=False, default=str),
             *(f"{e.name} {' '.join(e.aliases)} {e.location} {e.state}" for e in entities),
             *(line for _, line in turn.recent_dialogue),
+            *(mark["ad"] for mark in getattr(turn, "landmarks", ())),
         )
     )
     known = {word[:5] for word in words(seen).split()}
@@ -1612,7 +1613,12 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "allow_attack=false, adventure_move=none, check_skill=none. Sahneyi ilerletme, yeni olay, NPC sözü "
                 "veya hava betimi ekleme; rakam yazma."
             )
-        if walking and not interlude:
+        if marks := [] if private or ooc or turn.combat else getattr(turn, "landmarks", ()):
+            context["haritadaki_kucuk_yerler"] = list(marks)
+            context["kucuk_yer_kapsami"] = (
+                "Oyuncu haritasında gördüğü bu küçük yeri anıyor; yakındadır ve gidilebilir. Kaydına uyarak kendin betimle."
+            )
+        if walking and (not interlude or interlude["kind"] == interludes.WANDER):
             last = [line for who, line in turn.recent_dialogue if who == "dm"][-1:]
             context["yer_degisimi"] = {
                 "onceki_yeri": [line for line in turn.own_lately if just_walks(line)][-2:],

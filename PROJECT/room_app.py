@@ -2058,6 +2058,7 @@ def create_app(
                     [message["text"] for message in view["messages"]],
                     store.goods.map_carried(scene),
                     told,
+                    store.interludes.trail(scene, player),
                 )
                 # Haritası olmayan masada düğmesi de yok: bütün kıta, gidilmemiş yerleri de anlatırdı.
                 projection["map_off"] = projection["map"] is None

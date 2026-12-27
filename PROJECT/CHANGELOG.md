@@ -41,6 +41,16 @@
 - **Geçici:** Wenna (önlükte mavi leke) Accio'da yeniden çizdirilecek.
 - Doğrulanmadı: oyun ekranında gözle bakılmadı; kırpılmış resimler tek tek kontrol edildi.
 
+## 2026-12-27 · Büyük, ayrıntılı harita ve gezerken çıkan olaylar
+
+- **Harita (`room-minimap.js`):** köşedeki harita ve büyük hâli büyüdü, gidilen yerin çevresi daha geniş açılır. Büyük haritada toprağın yakın çizimi, yürünen yol, toprağın adı ve pusula vardır. Sis düz gri değil: altından dağ ve kıyı karaltısı seçilir, gidilmemiş yerin adı yazmaz.
+- **34 küçük yer (`LANDMARKS.json`):** köprü, iskele, kule, köy gibi. Yalnız gidilen yerin çevresindekiler görünür (`journey_map._around`). Oyuncu birini anınca DM onu bilir, "öyle bir yer yok" demez.
+- **Yol olayı (`interludes.WANDER`, `WANDERINGS.json`, 36 olay):** yürürken ya da gezerken küçük bir olay çıkar. İhtimal: gezerken %75, bir yere yürürken %45; açılıştaki tehlike sürerken %40 ve %20. Boş geçen her yürüyüş 20 ekler; iki olay arasında en az iki söz geçer. Zar masaya söylenmez (K98 geçerli). Aynı olay tekrar etmez.
+- **Eski yol zarı** altı söz yerine dört sözde bir gelebilir.
+- **İz:** yaşanan olay o yerin kartında "Burada yaşadıkların" altında durur; yalnız orada olan oyuncu görür.
+- **Düzeltme:** "başında bir köpek" sözü oyuncunun ölümü sanılıp DM'e boşuna ikinci kez soruluyordu (`kop` ve `ucu` kökleri).
+- Şema değişmedi. Chromium ve sahte DM ile denendi. Doğrulanmadı: gerçek DM modeli, gerçek oyuncu, olayların sıklığı.
+
 ## 2026-12-27 · Mikrofonun duyduğu söz oturum kaydında
 
 - **Kayıt (`session_transcript.py`):** mikrofonla söylenip oyuna giren sözün satırında `heard` durur: Whisper, Gemini ve tarayıcının ad düzeltmesinden önce yazdığı metin, "Bunu mu dedin?" sorulup sorulmadığı. Kötü cevabın yanlış duymadan mı, DM'den mi geldiği artık ayrılır. Ses kaydı yok, şema değişmedi.
