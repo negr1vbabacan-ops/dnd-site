@@ -247,3 +247,7 @@ Kullanıcı onayı 19.12.2026. Kaynak: eski `Beyin\Vaelthar-Kararlari.md` (434 b
 ## 2026-12-27 · İlk gerçek oyun (K99)
 
 - **K99 · Sözün kime söylendiğini kod ayırır; kuşkuda söz oyunundur.** Kullanıcı (27.12): "dm anlamıyor onunla konuştuğumda", "dış masada konuşurken nasıl konuşacağız". Modele bırakılınca DM'e sorulan soruyu sahnedeki kişi cevapladı. DM'e giden soru sahnesiz, küçük bir istemle sorulur: kişisi olmayan istemde kişi konuşamaz. Yürüyüşte zar kod tarafından kapalıdır; "Dur" demek modelin yargısıdır, çünkü yolun açık olup olmadığını kod bilmez.
+
+## 2026-12-27 · DM sesinin hızı (K100)
+
+- **K100 · Hız, kaliteden ya da kotadan alınmaz: ses akar, metin beklenir.** DM'in cevabı denetimden geçmeden seslendirilmez (yarım cevabı seslendirmek, sonradan atılan cümleyi oyuncuya duyurur ve ses hakkını boşa harcar). İlk cümleyi daha küçük parçalara bölmek de reddedildi: dakikada üç ses hakkı var. Kazanç, aynı isteğin sesini geldikçe çalmaktan gelir.

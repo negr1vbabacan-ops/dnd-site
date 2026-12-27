@@ -1,5 +1,15 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · DM'in sesi üretilirken çalmaya başlar
+
+- **Ölçüm (ilk gerçek oyunun kaydı):** cümle yazıya dökülünce DM sesine kadar ortanca 4,8 sn. DM'in kararı 1,6 sn, ekrana geliş 0,05 sn, seslendirme çok parçalı cevapta 2,1-2,5 sn, tek uzun cümlede 3,5-4,5 sn. Ses servisi bitirmeden hiçbir şey çalmıyordu.
+- **Akan ses (`voice_stream.py`, `gemini_voice.stream`, `fish_voice.stream`):** servis sesi parça parça verir, sunucu geldikçe tarayıcıya iletir (`/narration/…wav?live=1`). İstek sayısı aynıdır; aynı sözü dinleyenler tek isteği paylaşır. Akış olmazsa söz eskisi gibi bütün hâlde, aynı sesle istenir. Yarıda kesilen ses saklanmaz.
+- **Neden FLAC:** Chromium WAV'ı çalmadan önce ~240 KB (24 kHz'te 5 sn) biriktiriyor; küçük FLAC çerçevelerinde 0,7 sn'lik ses yetiyor. Sıkıştırma yok, ek bağımlılık yok.
+- **Tarayıcı (`room-voice.js`):** Chrome ve Firefox canlı dinler, ötekiler sesin bütününü bekler. Sıradaki parça inmediyse beklenmez, o da canlı dinlenir. Canlı ses açılmazsa parça bir kez bütün hâlde istenir.
+- **Dolan ses hakkı (`gemini_voice`):** üst üste gelen 429 beklemeyi 25 sn'den 15 dk'ya kadar uzatır; ilk gerçek oyunda günlük hak dolunca da her cevap önce Gemini'ye soruyordu.
+- **Kayıt:** `dm_turns.jsonl` satırı `repeat_kinds` taşır. O oyunda 98 cevabın 33'ü ikinci kez yazdırıldı (ortanca 1,6 yerine 3,2 sn); hangi denetimin istediği bilinmiyordu.
+- **Sahte servisle Chromium ölçümü:** ses isteğinden ilk sese ortanca 3,5 sn yerine 1,0 sn (servisin ilk parçayı 0,6 sn'de verdiği varsayıldı). Şema değişmedi. Doğrulanmadı: gerçek Gemini ve Fish akışı, gerçek süre, Firefox.
+
 ## 2026-12-27 · Üçüncü paket: beş iş tek sürümde
 
 - PR 144 (mumlu giriş), 146 (sesli açılış, milliyet), 147 (birlikte konuşma), 148 (mikrofon ve DM sesi) ve 149 (DM'in anlaması) birleştirildi. Birbirine değdikleri yerler `tests/test_third_package.py` ile sınanır.

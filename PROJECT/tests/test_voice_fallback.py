@@ -78,6 +78,8 @@ class FallbackChainTests(unittest.TestCase):
                 second = narration_url(client, "İkinci bakış.")
                 with (
                     patch.object(httpx.AsyncClient, "post", AsyncMock(side_effect=quota)) as gemini,
+                    patch("gemini_voice.GeminiVoice.stream", AsyncMock(return_value=False)),
+                    patch("fish_voice.FishVoice.stream", AsyncMock(return_value=False)),
                     patch("fish_voice.FishVoice.synthesize", AsyncMock(return_value=WAV)) as fish,
                     patch("room_app.speak_turkish", AsyncMock(return_value=WAV)) as local,
                 ):
