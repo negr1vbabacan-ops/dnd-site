@@ -11,6 +11,10 @@ kapatabilir: biri kapattıysa kimsenin sözü yazılmaz, o arada söylenenler so
 
 Bunların yalnız kimden geldiği ve neden boş olduğu kalır (``hidden``).
 
+Mikrofonla söylenen sözün satırında ``heard`` durur: her tanıma motorunun düzeltilmeden önce yazdığı metin.
+Böylece yanlış cevabın yanlış duymadan mı, DM'den mi geldiği ayrılır. Yalnız oyuna giren ve metni yazılan sözde
+bulunur; oyuncunun göndermediği söz hiç yazılmaz.
+
 Karakter yaratırken kaydedilen hikâye, hook, bond ve kişilik notları da ``character`` satırı olur; her satır
 yalnız o kaydetmede değişeni taşır. Secret'ın metni hiç yazılmaz, hikâyenin ona değen cümleleri çıkarılır.
 """
@@ -23,9 +27,11 @@ import re
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import RLock
+from time import monotonic
 
 from character_memory import BOND_QUESTIONS
 from reflex import words
+from server_stt import Heard, likeness
 
 LOG = logging.getLogger("vaelthar.transcript")
 
@@ -33,6 +39,11 @@ DEFAULT_PATH = Path(__file__).resolve().parents[1] / "PLAYTEST_LOGS" / "transcri
 ROW_FORMAT = 1
 #: Hikâyeden çıkarılan cümlenin yerinde duran işaret.
 HELD = "[gizli cümle yazılmadı]"
+
+#: Duyulan söz oyuna bu kadar saniye içinde girmediyse unutulur ("Bunu mu dedin?" ile DM'in cevabı arada geçer).
+HEARD_FOR = 180
+#: Oyuncu yazıyı düzeltip gönderebilir; bundan az benzeyen söz başka sözdür.
+SAME_WORDS = 0.6
 
 FIELDS = {
     "sheet": "Karakter kâğıdı",
@@ -183,7 +194,9 @@ class TranscriptLog:
 
     def own(self, *, room: str, seat: str) -> list[dict]:
         rows = [row for row in self.rows() if row["room"] == room and row["seat"] == seat and row["type"] != "consent"]
-        return [{key: row[key] for key in ("ts", "type", "text", "hidden", "fields") if key in row} for row in rows]
+        return [
+            {key: row[key] for key in ("ts", "type", "text", "heard", "hidden", "fields") if key in row} for row in rows
+        ]
 
 
 def parse(lines) -> list[dict]:
@@ -205,6 +218,8 @@ class Recorder:
         self.log, self.store, self.scene, self.room = log, store, scene, room
         self.roster, self.names, self.safety = roster, names, safety
         self._lock = RLock()
+        #: Koltuğun mikrofonundan yeni çıkan, henüz kayda geçmemiş sözler; yalnız bellekte durur.
+        self._heard: dict[str, list[tuple[float, Heard]]] = {}
         self.off = log.off(room) if log else set()
         # Bu açılıştan önceki sözler ya kayıtlıdır ya da kayıt kapalıyken söylenmiştir; geriye dönülmez.
         self._message, self._roll = self._ends() if log else (0, 0)
@@ -213,6 +228,30 @@ class Recorder:
         self._secrets: set[str] = set()
         if log:
             self._read_packages()
+
+    def hear(self, seat: str, heard: Heard) -> None:
+        """Mikrofonun duyduğu; söz oyuna girince satırına eklenir."""
+        with self._lock:
+            if self.log is None or self.off or not heard.raw:
+                return
+            now = monotonic()
+            recent = [entry for entry in self._heard.get(seat, ()) if now - entry[0] < HEARD_FOR]
+            self._heard[seat] = [*recent, (now, heard)]
+
+    def _heard_as(self, seat: str, text: str) -> dict:
+        """Bu satırın duyulan hâli ({} yazılmış söz). Aynı kayıt ikinci bir satıra eklenmez."""
+        entries = [entry for entry in self._heard.get(seat, ()) if monotonic() - entry[0] < HEARD_FOR]
+        near, _, best = max(
+            (
+                (max(likeness(text, option) for option in (entry[1].text, *entry[1].options)), -at, entry)
+                for at, entry in enumerate(entries)
+            ),
+            default=(0, 0, None),
+        )
+        if near < SAME_WORDS:
+            return {}
+        self._heard[seat] = [entry for entry in entries if entry is not best]
+        return {**best[1].raw, "asked": not best[1].sure}
 
     def _ends(self) -> tuple[int, int]:
         scope = (json.dumps(self.scene),)
@@ -251,6 +290,7 @@ class Recorder:
 
     def _capture(self) -> None:
         if self.off:
+            self._heard.clear()
             self._message, self._roll = self._ends()
             self._read_packages()
             return
@@ -311,7 +351,11 @@ class Recorder:
             line = {"type": "line", "id": row["id"], "seat": row["author"], "name": names.get(row["author"])}
             if row["channel"] == "table":
                 line["ooc"] = True
-            rows.append({**base, **line, **worded(row["text"], row["id"] in apart)})
+            line |= worded(row["text"], row["id"] in apart)
+            heard = self._heard_as(row["author"], row["text"])
+            if heard and "text" in line and not any(private(said) for said in heard.values() if isinstance(said, str)):
+                line["heard"] = heard
+            rows.append({**base, **line})
         if rows:
             self.log.write(rows)
         self._message = said[-1]["id"] if said else self._message
@@ -322,6 +366,7 @@ class Recorder:
             if self.log is None or on == (seat not in self.off):
                 return
             self._capture()
+            self._heard.clear()
             self.log.write(
                 [
                     {
@@ -341,6 +386,7 @@ class Recorder:
         with self._lock:
             if self.log is not None:
                 self._capture()
+                self._heard.pop(seat, None)
                 self.log.forget(room=self.room, seat=seat)
 
     def leave(self, seat: str) -> None:
@@ -348,6 +394,7 @@ class Recorder:
         self.capture()
         with self._lock:
             self.off = self.off - {seat}
+            self._heard.pop(seat, None)
             try:
                 if self.log is not None:
                     self.log.retire(room=self.room, seat=seat)

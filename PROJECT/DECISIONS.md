@@ -255,6 +255,11 @@ Kullanıcı onayı 19.12.2026. Kaynak: eski `Beyin\Vaelthar-Kararlari.md` (434 b
 - **Bir oyunda bir ses, bir kişi.** Karşılaşması mümkün olmayan iki kişi (başka açılışların insanları) aynı sesi paylaşabilir; bütün evrende benzersiz ses mümkün değil (30 Gemini sesi, 62 kişi).
 - **Fish sesleri** adı ünlü, karakter ya da belli bir kişiye ait olmayanlardan seçilir.
 
+## 2026-12-27 · Bilgisayarda çalışan yedek ses (K103)
+
+- **K103 · Son yedek, internete ve kotaya bağlı olmayan Supertonic 3'tür; Windows sesi yalnız o da yoksa konuşur.** Fish'in ücretsiz dönemi bitince tek ses kalıyordu. Çalışma yetkisi MIT kod ve OpenRAIL-M model lisansından gelir (ücretsiz; kötüye kullanım yasak). Şirketi geliştirmeyi bıraktığı için sürüm ve özet sabittir, ağdan kendiliğinden güncellenmez. Oyun zorunlu bağımlılığı yapılmadı: kurulamazsa masa yine açılır.
+- **Kişi sayısı ses sayısını aşınca iki hazır sesin ortası kullanılır.** İki kişiye aynı sesi vermek kullanıcının kuralına aykırı.
+
 ## 2026-12-27 · DM sesinin hızı (K100)
 
 - **K100 · Hız, kaliteden ya da kotadan alınmaz: ses akar, metin beklenir.** DM'in cevabı denetimden geçmeden seslendirilmez (yarım cevabı seslendirmek, sonradan atılan cümleyi oyuncuya duyurur ve ses hakkını boşa harcar). İlk cümleyi daha küçük parçalara bölmek de reddedildi: dakikada üç ses hakkı var. Kazanç, aynı isteğin sesini geldikçe çalmaktan gelir.

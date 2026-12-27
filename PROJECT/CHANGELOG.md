@@ -1,5 +1,23 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · Mikrofonun duyduğu söz oturum kaydında
+
+- **Kayıt (`session_transcript.py`):** mikrofonla söylenip oyuna giren sözün satırında `heard` durur: Whisper, Gemini ve tarayıcının ad düzeltmesinden önce yazdığı metin, "Bunu mu dedin?" sorulup sorulmadığı. Kötü cevabın yanlış duymadan mı, DM'den mi geldiği artık ayrılır. Ses kaydı yok, şema değişmedi.
+- **Gizlilik:** gönderilmeyen söz yazılmaz ve en çok 3 dakika bellekte durur; kaydı kapalı masada hiç tutulmaz; secret'a, lines/veils'e ya da ayrı yerdeki söze değen satırda duyulan metin de yoktur. Silme ve dışa aktarma onu da kapsar.
+- **Rapor (`tools/session_report.py`):** duyulan, oyuna giren sözden farklıysa yanında yazar; "Mikrofon başka duydu" yeni işarettir.
+- Doğrulanmadı: gerçek mikrofon ve gerçek tanıma servisi.
+
+## 2026-12-27 · Bilgisayarda çalışan yedek ses
+
+- **Neden:** Fish'in ücretsiz modeli 31 Aralık 2026'da bitiyor. Sonra Gemini'nin ses hakkı dolunca herkes Windows'un tek sesiyle konuşacaktı.
+- **Supertonic 3 (`supertonic_voice.py`):** internetsiz ve ücretsiz Türkçe ses. Sıra: Gemini, Fish, Supertonic, Windows. Cümle cümle üretilir, ilk cümle bitince çalar.
+- **30 ayrı ses (`SUPERTONIC_VOICES.json`):** modelde 5 kadın, 5 erkek ses var; aynı cinsiyetten iki sesin ortası da yeni ses olarak kullanılır. Aynı oyunda iki kişi aynı sesi almaz, anlatıcının sesi (M5) kimseye verilmez.
+- **Kurulum (`tools/ses_modeli_kur.py`):** başlatıcı ilk açılışta yaklaşık 150 MB indirir ve özetini denetler. Kurulamazsa oyun yine açılır. Model depoya girmez.
+- **Ölçüm (Linux bulut makinesi, 4 çekirdek):** 11 saniyelik söz 1,8 sn'de üretildi; üç cümlelik sözde ilk ses 0,7 sn'de geldi (ilk açılışta 1,4 sn). Whisper turbo, 22 sesin okuduğu 44 oyun cümlesini birkaç küçük fark dışında doğru yazdı ("Üç" yerine "3" gibi).
+- **Kullanıcının PC'sinde (Ryzen 5 7500F):** 10 saniyelik söz 1,7 sn'de üretildi; ekran kartı kullanılmaz.
+- **Sınır:** modeli yapan şirket Temmuz 2026'da geliştirmeyi bıraktı; dosya sürümü sabittir. Karışım sesler yapıldıkları seslere benzer.
+- Şema değişmedi.
+
 ## 2026-12-27 · Beşinci paket: ilk gerçek denemenin altı düzeltmesi tek sürümde
 
 - PR 155 (haritadaki dünya rehberi), 156 (eşya sırrı ve ipuçları), 157 (DM mantığı), 158 (açılışın yeni sırası), 159 (sade metinler) ve 160 (konuşma tanıma, kişi sesleri) birleştirildi ve birlikte denendi. Şema değişmedi. Doğrulanmadı: gerçek model, gerçek ses servisi, gerçek mikrofon.

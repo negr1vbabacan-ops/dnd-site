@@ -402,6 +402,7 @@ def isolate_providers(keep_env: bool = False):
                 os.environ.pop(name, None)
     import fish_voice
     import gemini_voice
+    import supertonic_voice
 
     async def no_provider(self, *args, **kwargs):
         return None
@@ -410,6 +411,8 @@ def isolate_providers(keep_env: bool = False):
     fish_voice.FishVoice.synthesize = no_provider
     gemini_voice.GeminiVoice.stream = no_provider
     fish_voice.FishVoice.stream = no_provider
+    supertonic_voice.SupertonicVoice.synthesize = no_provider
+    supertonic_voice.SupertonicVoice.stream = no_provider
 
 
 class Wire:

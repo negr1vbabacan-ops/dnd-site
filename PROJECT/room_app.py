@@ -166,6 +166,7 @@ from session_transcript import Recorder, TranscriptLog
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import HTTPConnection
+from supertonic_voice import SupertonicVoice
 from turkish_speech import MINE
 from turn_notes import BODY, stranded_for
 from v4_campaign import Campaign
@@ -533,6 +534,7 @@ def create_app(
     voice_cache = {}
     voice_inflight: dict[tuple, tuple[Task, LiveClip]] = {}
     fish_voice = FishVoice()
+    home_voice = SupertonicVoice()
     gemini_voice = GeminiVoice()
     dm_nods = DmNods(gemini_voice.synthesize)
 
@@ -772,13 +774,16 @@ def create_app(
                 pass
 
     async def speak_run(segments, narrator) -> tuple[bytes, str]:
-        """One request of at most two speakers: Gemini, then Fish, then the local voice."""
+        """One request of at most two speakers: Gemini, Fish, this computer's model, then the Windows voice."""
         voices = {actor: narrator if actor == "dm" else npc_voice(actor) for actor, *_ in segments}
         provider = "charon"
         audio = await gemini_voice.synthesize(segments, voices)
         if audio is None:
             provider = "fish"
             audio = await fish_voice.synthesize(segments)
+        if audio is None:
+            provider = "supertonic"
+            audio = await home_voice.synthesize(segments)
         if audio is None:
             provider = "local"
             audio = await wait_for(speak_turkish(" ".join(item[1] for item in segments), segments), 4)
@@ -816,6 +821,8 @@ def create_app(
             if gemini_voice.can_speak(segments, voices):
                 return False  # yalnız akış olmadı: söz asıl sesiyle, bütün hâlde istenir
             clip.whole = await fish_voice.stream(segments, partial(clip.feed, "fish"))
+        if not clip.started:
+            clip.whole = await home_voice.stream(segments, partial(clip.feed, "supertonic"))
         return clip.started
 
     def start_clip(scene_id: str, text: str, segments: tuple | None = None):
@@ -1175,6 +1182,7 @@ def create_app(
             raise HTTPException(429, str(error)) from error
         except STTUnavailable as error:
             raise HTTPException(503, str(error)) from error
+        await run_in_threadpool(recorder.hear, player, heard)
         return {
             "text": heard.text,
             "sure": heard.sure,

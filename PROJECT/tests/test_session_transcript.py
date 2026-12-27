@@ -5,6 +5,7 @@ import json
 import pytest
 from dm_turn import Decision
 from fastapi.testclient import TestClient
+from server_stt import Heard
 from session_transcript import Recorder, TranscriptLog, touches
 from tests.test_lobby import ORIGIN
 from tests.test_vision import Table
@@ -229,3 +230,43 @@ def test_a_story_written_while_off_or_wiped_is_not_kept(room):
     text = room.path.read_text(encoding="utf-8")
     assert "Yeni hook." not in text and "Selam." not in text
     assert guest.get("/api/me/export").json()["background"]["hook"] == "Yeni hook."
+
+
+def heard_in(room, client, monkeypatch, heard):
+    monkeypatch.setattr("room_app.hear_clip", lambda *args, **more: heard)
+    client.post("/api/stt", content=b"\0" * 4000, headers={"content-type": "audio/webm"}).raise_for_status()
+
+
+def test_what_the_microphone_heard_stands_next_to_the_line(room, monkeypatch):
+    onur, guest = room.sit("lead"), room.sit("peer")
+    raw = {"whisper": "Şu an neredeyiz diyeyim.", "browser": "şu an neredeyiz dm"}
+    heard_in(room, onur, monkeypatch, Heard("Şu an neredeyiz DM?", raw=raw))
+    heard_in(room, onur, monkeypatch, Heard("Efendim mi?", False, ("A Venom mu?",), raw={"whisper": "A Venom mu?"}))
+    room.say(guest, "Şu an neredeyiz DM?")  # yazdı; başkasının mikrofonu ona eklenmez
+    room.say(onur, "Şu an neredeyiz DM?")
+    room.say(onur, "Şu an neredeyiz DM?")  # bu kez yazdı
+    rows = [row for row in room.rows() if row["seat"] != "dm"]
+    assert [row.get("heard") for row in rows] == [None, {**raw, "asked": False}, None]
+    assert "Venom" not in room.path.read_text(encoding="utf-8")  # gönderilmeyen söz yazılmaz
+    room.say(onur, "Efendim mi?")
+    assert room.rows()[-2 if room.rows()[-1]["seat"] == "dm" else -1]["heard"]["asked"] is True
+
+
+def test_a_closed_record_keeps_nothing_the_microphone_heard(room, monkeypatch):
+    onur, guest = room.sit("lead"), room.sit("peer")
+    guest.post("/api/recording", json={"on": False})
+    heard_in(room, onur, monkeypatch, Heard("Kapıyı açıyorum.", raw={"whisper": "Kapalı duyulan."}))
+    guest.post("/api/recording", json={"on": True})
+    room.say(onur, "Kapıyı açıyorum.")
+    assert "Kapalı duyulan" not in room.path.read_text(encoding="utf-8")
+
+
+def test_a_misheard_secret_is_not_written_either(tmp_path):
+    table, log = Table(tmp_path), TranscriptLog(None)
+    recorder = Recorder(log, table.store, table.scene, "oda", roster=("onur", "guest"), names=dict, safety=dict)
+    table.store.characters.save_backstory(table.scene, "guest", secret="Babamı ben öldürdüm.")
+    recorder.hear("guest", Heard("Baharı ben gördüm.", raw={"whisper": "Babamı ben öldürdüm."}))
+    table.store.post_table_message(table.scene, "guest", "a", "Baharı ben gördüm.")
+    recorder.capture()
+    (row,) = (row for row in log.rows() if row["type"] == "line")
+    assert row["text"] == "Baharı ben gördüm." and "heard" not in row
