@@ -7,6 +7,7 @@
 - **Yol olayı (`interludes.WANDER`, `WANDERINGS.json`, 36 olay):** yürürken ya da gezerken küçük bir olay çıkar. İhtimal: gezerken %75, bir yere yürürken %45; açılıştaki tehlike sürerken %40 ve %20. Boş geçen her yürüyüş 20 ekler; iki olay arasında en az iki söz geçer. Zar masaya söylenmez (K98 geçerli). Aynı olay tekrar etmez.
 - **Eski yol zarı** altı söz yerine dört sözde bir gelebilir.
 - **İz:** yaşanan olay o yerin kartında "Burada yaşadıkların" altında durur; yalnız orada olan oyuncu görür.
+- **Karakter kâğıdı (`room-sheet.js`):** değişmeyen kâğıt her yenilenişte baştan çizilmez; açık ipucu kendiliğinden kapanmaz.
 - **Düzeltme:** "başında bir köpek" sözü oyuncunun ölümü sanılıp DM'e boşuna ikinci kez soruluyordu (`kop` ve `ucu` kökleri).
 - Şema değişmedi. Chromium ve sahte DM ile denendi. Doğrulanmadı: gerçek DM modeli, gerçek oyuncu, olayların sıklığı.
 
