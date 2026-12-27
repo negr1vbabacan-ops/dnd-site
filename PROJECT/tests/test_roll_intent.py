@@ -107,13 +107,19 @@ def test_labels_use_english_skill_and_ability_names():
 
 
 def test_detection_is_fast_enough_to_run_on_every_line():
-    from time import perf_counter
+    from time import process_time
 
-    lines = [text for text, _ in TABLE] * 20
-    started = perf_counter()
-    for text in lines:
-        detect(text)
-    per_line_ms = (perf_counter() - started) * 1000 / len(lines)
+    # Testler paralel koşarken duvar saati öteki işçilerin bekletmesini de sayar; en az bekletilen turun
+    # işlemci süresi kodun kendi hızını verir.
+    lines = [text for text, _ in TABLE] * 4
+
+    def one_round():
+        started = process_time()
+        for text in lines:
+            detect(text)
+        return process_time() - started
+
+    per_line_ms = min(one_round() for _ in range(5)) * 1000 / len(lines)
     assert per_line_ms < 2.0
 
 
