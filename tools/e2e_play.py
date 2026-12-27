@@ -219,6 +219,14 @@ class Run:
         except Exception as error:  # Playwright zaman aşımı vb.
             s.status = FAIL
             s.detail.append(f"{type(error).__name__}: {str(error).splitlines()[0][:300]}")
+        if s.status == FAIL and (page or self.page) is not None:
+            # CI'da ekran görüntüsüne bakılamayınca da nedeni günlükten okunur.
+            try:
+                s.detail[-1] += " · ekran: " + json.dumps(
+                    (page or self.page).evaluate(SCREEN_STATE), ensure_ascii=False
+                )
+            except Exception:
+                pass
         s.seconds = round(time.perf_counter() - t0, 2)
         target = page or self.page
         if target is not None:
@@ -240,6 +248,24 @@ class Run:
             flush=True,
         )
 
+
+#: Düşen adımda sayfanın hâli: konuş düğmesini ne örtüyor, hangi katman açık, sıra kimde.
+SCREEN_STATE = """async () => {
+  const id = name => document.getElementById(name);
+  const box = id('speak')?.getBoundingClientRect();
+  const top = box && document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+  const frame = await Promise.race([new Promise(done => requestAnimationFrame(() => done(true))),
+                                    new Promise(done => setTimeout(() => done(false), 1000))]);
+  const read = await fetch('/api/state').then(r => r.json()).catch(() => null);
+  const rules = read?.scenes?.find(scene => scene.id === 'alley')?.rules;
+  return {
+    konus: box && [Math.round(box.x), Math.round(box.y), id('speak').disabled], ustte: top && (top.id || top.className || top.tagName),
+    kare: frame, kilitli: id('table')?.inert, zar: id('dice-stage')?.dataset.phase, koltuk: id('seat-conflict')?.hidden === false,
+    acik: [...document.querySelectorAll('#intro:not([hidden]), .creator:not([hidden]), dialog[open]')].map(node => node.id || node.className),
+    durum: id('turn-status')?.textContent, ekranda: id('rules-state')?.textContent,
+    sunucuda: rules && [rules.combat, rules.turn, rules.round, rules.strike, rules.own_hp],
+  };
+}"""
 
 CATEGORIES = [
     "Dayanıklılık",
