@@ -2265,6 +2265,8 @@ def create_app(
                     seats = seat_registry.members(room["id"]) if room and seat_registry is not None else set()
                     chatting = addressing.whom(text, seats=seats - {player}, entities=around) == addressing.TABLE
                 mine = own_past.record((store.characters.projection(scene, player) or {}).get("own"))
+                if command.spoken and not chatting:
+                    chatting = beside(scene, player, text, around, (mine or {}).get("lines", ()))
                 to_dm = own_past.asks(heard, mine) or addressing.to_dm(heard) and not MINE.search(words(heard))
             else:
                 heard = text
@@ -2309,7 +2311,7 @@ def create_app(
                 answered = (
                     decide is None or player == "dm" or bool(OOC.search(text)) or store.answered(scene, entry["id"])
                 )
-            roll_note, ruling = None, False
+            roll_note, ruling, hunted = None, False, False
             if player != "dm" and scene_id == "alley":
                 recap.touch(store, scene)
                 # Kural katmanı: oyuncu zarı açıkça istediyse kontrol DM'i beklemeden açılır,
@@ -2340,7 +2342,7 @@ def create_app(
                 # "Etrafımızda canavar var mı?": belirsiz bir şey aranıyor, zar oyuncunun önüne gelir.
                 if not (answered or to_dm or roll_note or OOC.search(text)) and hunts(scene, player, heard):
                     roll_note = auto_offer(scene, player, "perception", entry["id"], dc=PLAYER_DC, origin="player")
-                    ruling = True
+                    ruling, hunted = True, roll_note is None
             note = None
             if not answered:
                 floor = dm_queue.take(
@@ -2353,7 +2355,7 @@ def create_app(
                 # Aynı söz yeniden gönderildiyse cevabı biz beklerken yazılmış olabilir.
                 answered = store.answered(scene, entry["id"])
             if not answered:
-                if player != "dm" and scene_id == "alley" and not command.local and not to_dm:
+                if player != "dm" and scene_id == "alley" and not command.local and not to_dm and not hunted:
                     with turn_lock:  # DM'in araya giren zarı, modelden önce atılır ve saklanır
                         store.interludes.prepare(scene, player, entry["id"], heard)
                 try:
@@ -2384,6 +2386,9 @@ def create_app(
                         decision = Decision("Saldırmak istediğini duydum. Kimi hedefliyorsun?")
                     elif campaign.reserved(turn):
                         decision = Decision("Bu hamle için açık bir beyan gerekiyor.")
+                    elif hunted:
+                        # Cevabı zar verecek: model çağrılmaz, oyuncu beklemez ve sonuç zardan önce sezilmez.
+                        decision = Decision(plot.roll_line(turn.recent_dialogue, entry["id"]))
                     else:
 
                         def provider_retry(attempt, attempts, delay, status):
@@ -2639,6 +2644,16 @@ def create_app(
             if signal := voice_waiters.pop((scene_id, seat), None):
                 signal.set()
         notify_ws({"type": "voice_floor", "scene_id": scene_id, "floor": floor, "seats": beside})
+
+    def beside(scene, player, text, around, past) -> bool:
+        """Mikrofonun duyduğu söz masadaki gerçek hayata mı ait? Aynı sözü yineleyen oyuncu oyuna söylüyordur."""
+        lines = store.table_messages(scene, player)
+        own = [line for line in lines if line["author"] == player][-1:]
+        chat = bool(own) and own[0]["channel"] == "table"
+        if chat and words(own[0]["text"]) == words(text):
+            return False
+        recent = [line["text"] for line in lines if line["channel"] != "table"][-8:]
+        return addressing.beside(text, recent=(*recent, *past), entities=around, after_chat=chat)
 
     def asked_again(scene, player):
         """DM'in son sözü "bir daha söyler misin" miydi? Öyleyse ikinci bozuk ses yeniden sorulmaz."""

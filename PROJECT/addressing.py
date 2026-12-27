@@ -37,6 +37,43 @@ _HEARING = re.compile(r"\bses\w* (?:geliyor|gidiyor) m[iu]\w*|\bsira (?:kimde|be
 _BUDDY = re.compile(r"\b(?:kanka|kanki|knk|moruk|lan oglum|abi ya|oglum ya)\b")
 
 
+#: Günlük hayat: ders, sınav, trafik. Aynı söz sahnede de geçiyorsa oyunundur.
+_DAILY = re.compile(
+    r"\b(?:(?:sinav|ehliyet|parkur|direksiyon|trafi[kg]|otopark|vites|universite|minibus|okul servis|maas[ia])\w*|"
+    r"(?:normal|gercek) (?:bir )?araba\w*|araba\w* (?:kullan|sur)\w*|saat (?:\d+|bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz|on)"
+    r"(?:[td][ae]n?|[ae]|y[ae]|bucuk)? (?:once|sonra|gibi|bucuk\w*|[td][ae]n? (?:once|sonra)))\b"
+)
+#: Yanındakine konuşurken ağızdan çıkan sözler ve rakam; tek başına yetmez.
+_CHATTY = re.compile(r"\b(?:abi|abla|be|lan|ya|falan|filan|vallaha?|hani|kanka|oglum|aynen|\d+)\b")
+#: Masa dışı sayılması için gereken en az sözcük: kısa söz her zaman oyunundur.
+LONG_CHAT = 9
+FOLLOW_CHAT = 5
+
+
+def _stems(text: str) -> set[str]:
+    return {word[:5] for word in words(text).split() if len(word) > 4 and word not in _GRAMMAR}
+
+
+def beside(text: str, *, recent=(), entities=(), after_chat=False) -> bool:
+    """Oyuncu yanındaki gerçek insanla mı konuşuyor? Tek kişilik masada da olur: "saat 5'ten önce sınav yerine gidelim".
+
+    ``recent``: sahnede son söylenenler ve karakterin geçmişi; ``after_chat``: bir önceki sözü de masa dışıydı."""
+    from player_intent import entity_mentions
+
+    phrase = words(text)
+    if to_dm(text) or entities and entity_mentions(text, tuple(entities)):
+        return False
+    told = {stem for line in recent for stem in _stems(line)}
+    if daily := _DAILY.search(phrase):
+        return not (_stems(daily.group()) - {"norma", "gerce"}) & told
+    if MINE.search(phrase) or _stems(text) & told:
+        return False
+    size = len(phrase.split())
+    if after_chat and size >= FOLLOW_CHAT and not ASKING.search(phrase):
+        return True
+    return size >= LONG_CHAT and bool(_CHATTY.search(phrase))
+
+
 def to_dm(text: str) -> bool:
     """Oyuncu masadaki DM'e adıyla mı sesleniyor: "DM, ...", "... neydi DM?"."""
     return bool(_TO_DM.search(words(text)))

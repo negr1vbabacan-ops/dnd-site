@@ -14,7 +14,13 @@
       "{companion} suya bir adım atıyor, akıntı dizini büküyor. {guard} onu yakasından geri çekiyor. “Bitti. Bir dalga daha gelirse kapatıyorum!”"
     ],
     "found": "Yakında canavar yok. Ama çamurda taze bir çizme izi var, geçidin ağzına iniyor; izin yanında yanık yağ damlamış. İçeride yolcudan başka biri daha olmalı.",
-    "missed": "Çevrede kimse yok, kıpırdayan yalnız dallar. Yanık yağ kokusu da fenerden geliyor olmalı."
+    "missed": "Çevrede kimse yok, kıpırdayan yalnız dallar. Yanık yağ kokusu da fenerden geliyor olmalı.",
+    "choice": {
+      "act": "kapa[nt]\\w*",
+      "undone": "ev(?:ler|e|i)\\w*",
+      "done": "yolcu\\w*|iceri\\w*",
+      "truth": "Kapak açık kalırsa su aşağıdaki evlere dolacak, kapanırsa yolcu içeride kalacak."
+    }
   },
   "buz-iskelesi": {
     "now": "Buz limana iniyor ve bir haberci dönen bir buz parçasının üstünde kaldı. Zincir kalkmazsa buz tekneleri ezecek, kalkarsa haberci dışarıda kalacak.",
@@ -31,7 +37,13 @@
       "{companion} buza bir ayağını basıyor, levha altında ikiye ayrılıyor. {guard} onu kuşağından geri çekiyor. “Bitti. Bir çatırtı daha duyarsam zincir kalkıyor!”"
     ],
     "found": "Yakında yaratık yok. Ama karda iki ince kızak izi var, kırık iskelenin altına giriyor; orada biri nefesini tutuyor.",
-    "missed": "Çevrede kimse yok, duyulan yalnız buzun gıcırtısı. Kırık iskeledeki tahta sesi de rüzgârdan olmalı."
+    "missed": "Çevrede kimse yok, duyulan yalnız buzun gıcırtısı. Kırık iskeledeki tahta sesi de rüzgârdan olmalı.",
+    "choice": {
+      "act": "kal[dk]\\w*",
+      "undone": "tekne\\w*",
+      "done": "haberci\\w*",
+      "truth": "Zincir kalkmazsa buz tekneleri ezecek, kalkarsa haberci dışarıda kalacak."
+    }
   },
   "kok-kapisi": {
     "now": "Kök kapısı daralıyor ve içeride bir otacı çırağı kaldı. Kapı bağlanmazsa kara özsu evlerin içtiği pınara inecek, bağlanırsa çırak içeride kalacak.",
@@ -48,7 +60,13 @@
       "{companion} omzunu aralığa sokuyor, kökler ceketini sıkıyor. {guard} onu kolundan geri çekiyor. “Bitti. Bir gıcırtı daha duyarsam bağlıyorum.”"
     ],
     "found": "Yakında yaratık yok. Ama eğreltiler yan oyuğa doğru ezilmiş; ağızda taze post kokusu var, içeride biri saklanıyor.",
-    "missed": "Çevrede kimse yok, ses yalnız köklerden geliyor. Yan oyuktaki çıtırtı da kuru daldan olmalı."
+    "missed": "Çevrede kimse yok, ses yalnız köklerden geliyor. Yan oyuktaki çıtırtı da kuru daldan olmalı.",
+    "choice": {
+      "act": "bagla\\w*",
+      "undone": "pinar\\w*|ozsu\\w*",
+      "done": "cirak\\w*|cirag\\w*",
+      "truth": "Kapı bağlanmazsa kara özsu pınara inecek, bağlanırsa çırak içeride kalacak."
+    }
   },
   "kirik-mercek": {
     "now": "Büyük mercek çatladı, ışığı zemini yakıyor ve iç odada bir kâtip kaldı. Kepenk inmezse arşiv yanacak, inerse kâtip içeride kalacak.",
@@ -65,7 +83,13 @@
       "{companion} ışığın önünden koşmayı deniyor, eteğinin ucu tütüyor. {guard} onu omzundan geri çekiyor. “Bitti. Bir tur daha dönerse indiriyorum!”"
     ],
     "found": "Yakında yaratık yok. Ama dolapların arasında yere yeni düşmüş kâğıtlar var, orada biri nefesini tutuyor.",
-    "missed": "Çevrede kimse yok, kıpırdayan yalnız ışık. Dolaplardaki hışırtı da kavrulan kâğıttan olmalı."
+    "missed": "Çevrede kimse yok, kıpırdayan yalnız ışık. Dolaplardaki hışırtı da kavrulan kâğıttan olmalı.",
+    "choice": {
+      "act": "in(?:er|mez|dir)\\w*",
+      "undone": "arsiv\\w*|raf\\w*",
+      "done": "katip\\w*|katib\\w*",
+      "truth": "Kepenk inmezse arşiv yanacak, inerse kâtip içeride kalacak."
+    }
   },
   "yanan-rihtim": {
     "now": "Rıhtıma bağlı gemi yanıyor ve ambarında bir tercüman kaldı. Halat kesilmezse ateş mahalleye atlayacak, kesilirse tercüman yanan gemiyle açığa sürüklenecek.",
@@ -82,7 +106,13 @@
       "{companion} dumana dalıp öksürerek geri çıkıyor. {guard} onu yakasından rıhtıma çekiyor. “Bitti. Bir kıvılcım daha çatıya düşerse kesiyorum!”"
     ],
     "found": "Yakında yaratık yok. Ama kıç güvertede ağır, telaşsız bir ayak sesi var; dumanın ardında biri bir sandığın başında bekliyor.",
-    "missed": "Çevrede kimse yok, duyulan yalnız alevin çıtırtısı. Kıç taraftaki sürüklenme sesi de devrilen yüktendir."
+    "missed": "Çevrede kimse yok, duyulan yalnız alevin çıtırtısı. Kıç taraftaki sürüklenme sesi de devrilen yüktendir.",
+    "choice": {
+      "act": "kes\\w*",
+      "undone": "mahalle\\w*",
+      "done": "tercuman\\w*",
+      "truth": "Halat kesilmezse ateş mahalleye atlayacak, kesilirse tercüman gemiyle açığa sürüklenecek."
+    }
   },
   "kul-firtinasi": {
     "now": "Kül fırtınası geliyor ve bir kılavuz dışarıda, ayağı taşın altında. Kapı kapanmazsa sığınaktakiler boğulacak, kapanırsa kılavuz dışarıda kalacak.",
@@ -99,7 +129,13 @@
       "{companion} rüzgâra iki adım atıyor, kül onu dizlerinin üstüne çökertiyor. {guard} onu kuşağından içeri çekiyor. “Bitti. Bir esinti daha gelirse kapatıyorum.”"
     ],
     "found": "Yakında yaratık yok. Ama çökmüş merdivenin altında metale sürten bir el sesi var; molozun ardında biri saklanıyor.",
-    "missed": "Çevrede kimse yok, duyulan yalnız rüzgâr. Merdivenin altındaki metal sesi de sallanan bir parçadandır."
+    "missed": "Çevrede kimse yok, duyulan yalnız rüzgâr. Merdivenin altındaki metal sesi de sallanan bir parçadandır.",
+    "choice": {
+      "act": "kapa[nt]\\w*",
+      "undone": "siginak\\w*|iceridekiler\\w*",
+      "done": "kilavuz\\w*",
+      "truth": "Kapı kapanmazsa sığınaktakiler boğulacak, kapanırsa kılavuz dışarıda kalacak."
+    }
   },
   "varnesk": {
     "now": "Kale altmış sığınmacıyı içeri aldı, şafakta da ambar kâtibi Wendel asılacak. İç avluda darağacı kuruluyor.",

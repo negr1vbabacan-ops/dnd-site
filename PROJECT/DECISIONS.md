@@ -264,6 +264,10 @@ Kullanıcı onayı 19.12.2026. Kaynak: eski `Beyin\Vaelthar-Kararlari.md` (434 b
 
 - **K100 · Hız, kaliteden ya da kotadan alınmaz: ses akar, metin beklenir.** DM'in cevabı denetimden geçmeden seslendirilmez (yarım cevabı seslendirmek, sonradan atılan cümleyi oyuncuya duyurur ve ses hakkını boşa harcar). İlk cümleyi daha küçük parçalara bölmek de reddedildi: dakikada üç ses hakkı var. Kazanç, aynı isteğin sesini geldikçe çalmaktan gelir.
 
+## 2026-12-27 · Masa dışı söz ve kodun düzelttiği cümleler (K104)
+
+- **K104 · Bilinen DM kusurunu yeniden sormak yerine kod düzeltir; masa dışı söz kuşkuda oyunundur.** Üçüncü gerçek oyunda yedek model ikilemi ters anlattı ve oyuncuya ne yapacağını sıraladı. İkinci çağrı oyuncuyu bekletir ve aynı hatayı yineleyebilir; doğru cümle zaten kayıttadır. Masa dışı ayrımı tek kişide de yapılır, ama yanlış ayrılan hamle oyunu bozacağı için kanıt ister (günlük hayat sözü ya da uzun, sahneye hiç değmeyen konuşma) ve yinelenen söz her zaman oyuna girer.
+
 ## 2026-12-27 · Olay örgüsü ve arama zarı (K101)
 
 - **K101 · Sahnenin gidişatı kayıttadır ve saat koddadır; model yalnız anlatır.** Kullanıcı (27.12): "hâlâ bir olay örgüsü yok", "burada bir perception atabilmeliydi". Macera saati yalnız kurtarma hamlesinde ilerliyordu; konuşan oyuncunun önünde sahne duruyordu. Saat artık sözle de ilerler (`BEAT_EVERY`), gelişmeler yazılıdır ve ne yapılacağını söylemez. "Neler oluyor" cevabı eksikse yeniden sormak yerine kayıttan tamamlanır: oyuncu ikinci çağrıyı beklemez. Görünmeyen tehlikeyi arayan sözde zarı kod açar, çünkü model aynı cevapta hem sonucu söylüyor hem zarı atlıyordu.

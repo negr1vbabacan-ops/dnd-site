@@ -1517,7 +1517,7 @@ async function sendTableTurn(text, speech = {}, input = byId("table-input"), pre
       // Stored in the off-table channel, out of the story box, so the screen has to
       // say where it went and that the DM will not narrate it.
       feedback.textContent = "Masa dışı sohbete eklendi.";
-      stageNote("Masa dışı sohbete eklendi. Hikâye değişmedi.");
+      stageNote("Masa dışı sohbete eklendi, hikâye değişmedi. Oyuna söylediysen bir daha söyle.");
     } else {
       feedback.textContent = result.message
         || (result.kind === "ignored" ? "DM’e gönderilmedi." : "Mesaj masaya ulaştı.");
