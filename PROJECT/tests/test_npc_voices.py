@@ -24,6 +24,9 @@ from voice_output import (
     npc_voice,
     playable_wav,
     profile,
+    supertonic_cast,
+    supertonic_library,
+    supertonic_voice,
     tables,
     voice_cast,
     voice_gender,
@@ -81,6 +84,13 @@ class ProfileTests(unittest.TestCase):
         for npc, record in load_profiles().items():
             self.assertIn(cast[npc], shelves[record["gender"]], npc)
         self.assertNotIn(profile("dm")["fish_voice"].rsplit("/", 1)[-1], cast.values())
+
+    def test_the_voice_made_on_this_computer_keeps_people_apart_too(self):
+        cast, library = supertonic_cast(), supertonic_library()
+        self.apart(cast)
+        for npc, record in load_profiles().items():
+            self.assertIn(cast[npc], {voice["id"] for voice in library[record["gender"]]}, npc)
+        self.assertNotIn(supertonic_voice("dm"), cast.values())
 
     def apart(self, cast):
         profiles = load_profiles()

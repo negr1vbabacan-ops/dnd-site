@@ -83,16 +83,19 @@ def test_fast_mode_isolates_real_providers(monkeypatch):
 
     import fish_voice
     import gemini_voice
+    import supertonic_voice
 
     # Sınıf yamasını test sonunda geri al: aynı pytest sürecindeki ses testleri etkilenmesin.
-    monkeypatch.setattr(gemini_voice.GeminiVoice, "synthesize", gemini_voice.GeminiVoice.synthesize)
-    monkeypatch.setattr(fish_voice.FishVoice, "synthesize", fish_voice.FishVoice.synthesize)
+    for provider in (gemini_voice.GeminiVoice, fish_voice.FishVoice, supertonic_voice.SupertonicVoice):
+        for name in ("synthesize", "stream"):
+            monkeypatch.setattr(provider, name, getattr(provider, name))
     e2e.isolate_providers()
 
     assert "GEMINI_API_KEY" not in os.environ and "FISH_AUDIO_API_KEY" not in os.environ
     assert os.environ["VAELTHAR_E2E_CHROMIUM"] == "/x"
     assert asyncio.run(gemini_voice.GeminiVoice().synthesize([], None)) is None
     assert asyncio.run(fish_voice.FishVoice().synthesize([])) is None
+    assert asyncio.run(supertonic_voice.SupertonicVoice().synthesize([("dm", "Dur.")])) is None
 
 
 def test_median_and_rss_helpers():

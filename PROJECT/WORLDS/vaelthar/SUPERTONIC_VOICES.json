@@ -1,0 +1,17 @@
+{
+  "narrator": "M5",
+  "female": [
+    {"id": "F1", "sid": 0, "fits": "calm measured composed quiet slow mature"},
+    {"id": "F2", "sid": 1, "fits": "lively cheerful bright young urgent quick flourish"},
+    {"id": "F3", "sid": 2, "fits": "dry formal firm grave weighty"},
+    {"id": "F4", "sid": 3, "fits": "firm commanding stern quick bright"},
+    {"id": "F5", "sid": 4, "fits": "warm kind gentle soft anxious shy"}
+  ],
+  "male": [
+    {"id": "M1", "sid": 5, "fits": "lively cheerful bright urgent quick flourish"},
+    {"id": "M2", "sid": 6, "fits": "calm grave weighty old mature gravelly measured"},
+    {"id": "M3", "sid": 7, "fits": "firm commanding stern dry formal composed"},
+    {"id": "M4", "sid": 8, "fits": "young kind gentle anxious shy conversational soft"},
+    {"id": "M5", "sid": 9, "fits": "warm calm weary slow old quiet"}
+  ]
+}

@@ -157,6 +157,15 @@ def _bytes(samples: array) -> bytes:
     return samples.tobytes()
 
 
+def pcm_wav(rate: int, pcm: bytes) -> bytes:
+    """16 bit tek kanallı PCM'i çalınabilir WAV yapar."""
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as out:
+        out.setparams((1, 2, rate, 0, "NONE", "NONE"))
+        out.writeframes(pcm)
+    return buffer.getvalue()
+
+
 class LiveClip:
     """Üretilmekte olan bir ses. Kaç kişi dinlerse dinlesin sağlayıcıya tek istek gider."""
 
@@ -189,11 +198,7 @@ class LiveClip:
         """Ses bitti: kuyruğu ekler ve önbelleğe girecek bütün WAV'ı verir."""
         self._add(self._gate.finish())
         self.packets.append(self._flac.finish())
-        buffer = io.BytesIO()
-        with wave.open(buffer, "wb") as out:
-            out.setparams((1, 2, self._gate.rate, 0, "NONE", "NONE"))
-            out.writeframes(bytes(self._pcm))
-        return buffer.getvalue()
+        return pcm_wav(self._gate.rate, bytes(self._pcm))
 
     def close(self):
         self.done = True
