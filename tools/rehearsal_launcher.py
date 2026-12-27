@@ -6,6 +6,7 @@ import math
 import os
 import re
 import socket
+import subprocess
 import sys
 import tempfile
 import threading
@@ -701,6 +702,16 @@ def serve(check: bool = False, browse: bool = False) -> None:
                 room_app.main()
 
 
+def start_voice_install() -> subprocess.Popen:
+    """Yedek ses modelini oyun acikken arkada kurar; kuruluysa hemen biter, kurulamazsa oyun etkilenmez.
+
+    Baslaticida degil burada durur: baslatici kodu gunceller ama kendisi bellekteki eski haliyle surer,
+    bu dosya ise her acilista diskteki yeni haliyle calisir."""
+    return subprocess.Popen([sys.executable, "-B", str(ROOT / "tools" / "ses_modeli_kur.py")])
+
+
 if __name__ == "__main__":
     only_check = sys.argv[1:] == ["--check"]
+    if not only_check:
+        start_voice_install()
     serve(check=only_check, browse=not only_check and not os.environ.get("VAELTHAR_NO_BROWSER"))

@@ -21,6 +21,7 @@ LIBRARY = "sherpa-onnx==2.0.4"
 NAME = "sherpa-onnx-supertonic-3-tts-int8-2026-05-11"
 URL = f"https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/{NAME}.tar.bz2"
 SHA256 = "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427"
+LOG = ROOT / "PLAYTEST_LOGS" / "ses-modeli.log"
 LINE = "Yağmur dinmeden yola çıkmayalım. Köprünün orada bizi bekliyorlar."
 
 
@@ -60,6 +61,14 @@ def install_library():
     subprocess.run([*command, LIBRARY], check=True)
 
 
+def report(line):
+    """Pencereye ve kayda yazar: sonuç sonradan da görülebilsin."""
+    print(f"  {line}", flush=True)
+    LOG.parent.mkdir(exist_ok=True)
+    with open(LOG, "a", encoding="utf-8") as log:
+        log.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {line}\n")
+
+
 def sample(path):
     sys.path.insert(0, str(ROOT / "PROJECT"))
     import asyncio
@@ -89,13 +98,13 @@ def main(argv=None):
         return sample(args.dene)
     try:
         if not TARGET.is_dir():
-            print("  Yedek ses modeli bir kez indiriliyor (yaklaşık 150 MB)...", flush=True)
+            report("Yedek ses modeli arkada bir kez indiriliyor (yaklaşık 150 MB); oyun beklemez.")
         install_library()
         install_model()
     except (OSError, ValueError, StopIteration, tarfile.TarError, subprocess.CalledProcessError) as error:
-        print(f"  UYARI: yedek ses modeli kurulamadı ({type(error).__name__}). Oyun yine açılır.")
+        report(f"UYARI: yedek ses modeli kurulamadı ({type(error).__name__}: {error}). Oyun yine açılır.")
         return 1
-    print("  Yedek ses modeli hazır.")
+    report("Yedek ses modeli hazır.")
     return 0
 
 

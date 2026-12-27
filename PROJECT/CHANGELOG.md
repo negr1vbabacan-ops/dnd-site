@@ -58,6 +58,12 @@
 - **Rapor (`tools/session_report.py`):** duyulan, oyuna giren sözden farklıysa yanında yazar; "Mikrofon başka duydu" yeni işarettir.
 - Doğrulanmadı: gerçek mikrofon ve gerçek tanıma servisi.
 
+## 2026-12-27 · Yedek ses modeli ilk açılışta kurulur
+
+- **Hata:** oyunun PC'sinde model kurulmadı. Kurulum adımı başlatıcıdaydı (`guncelle_baslat.py`); başlatıcı kodu güncelledi ama kendisi bellekteki eski hâliyle sürdü ve yeni adımı bilmiyordu.
+- **Düzeltme:** kurulumu her açılışta diskteki yeni hâliyle çalışan `rehearsal_launcher.py` arkada başlatır; oyun indirmeyi beklemez, ses iner inmez kullanılır. Sonuç `PLAYTEST_LOGS/ses-modeli.log` dosyasına da yazılır.
+- Şema değişmedi.
+
 ## 2026-12-27 · Bilgisayarda çalışan yedek ses
 
 - **Neden:** Fish'in ücretsiz modeli 31 Aralık 2026'da bitiyor. Sonra Gemini'nin ses hakkı dolunca herkes Windows'un tek sesiyle konuşacaktı.
