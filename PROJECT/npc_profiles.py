@@ -112,7 +112,10 @@ NAME_QUESTION = re.compile(r"\b(?:ad(?:in|iniz) (?:ne|nedir)|ismin(?:iz)? (?:ne|
 
 def name_note(title):
     """Adı sorulan kişi için not; ad kayıttan gelir, model çevirmez ya da uydurmaz."""
-    return f" Oyuncu adını soruyor: önce adını tırnak içinde, aynen şöyle söyler: {title}."
+    return (
+        f" Oyuncu adını soruyor: önce adını tırnak içinde, aynen şöyle söyler: {title}. Yalnız adla bitirmez: burada ne "
+        "yaptığını ya da sorunun geri kalanını da aynı sözde söyler."
+    )
 
 
 def _worn_topics(said):

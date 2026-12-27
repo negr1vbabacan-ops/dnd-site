@@ -1,5 +1,17 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · İkinci gerçek oyun: anlaşılır cevap, ilerleyen olay, Perception
+
+Kullanıcının oyun kaydındaki on söz üzerinden (gerçek Gemini cevaplarıyla):
+
+- **Sorunun her parçası (`plot.py` `pieces`, `completed`):** "Selma sen kimsin? Burada neler oluyor?" yalnız "Selma benim" cevabını alıyordu. DM sorunun parçalarını ayrı ayrı görür; olay anlatılmadıysa cevabı kayıt tamamlar, ikinci model çağrısı yoktur. Kişi yalnız kendi bildiğini söyler. Cevabı "eksik bırakmayı" öneren açılış cümlesi kalktı.
+- **Olay örgüsü (`WORLDS/vaelthar/PLOT.json`):** altı açılış ve kale için ne olduğu, kimin ne istediği ve kimse karışmazsa ne olacağı yazıldı; DM her cevapta görür.
+- **İlerleyen sahne (`adventure.drift`):** oyuncular konuşur ya da gezerken her 4 sözde bir (her ek oyuncu için iki söz daha) sahne bir adım ilerler. Hiç karışılmazsa açılış kötü biter ve hikâye sürer. DM'e sorulan soru, dövüş ve bekleyen zar zamanı ilerletmez. Kalede zamanı yürüyüş ilerletir, değişmedi.
+- **Perception:** "etrafımızda canavar var mı", "izleniyor muyuz", "tuzak var mı" zarı oyuncunun önüne getirir; "ne görüyorum" getirmez, kişiye sorulursa o kişi cevaplar. Zar atılmadan var ya da yok denmez. Tutan zar gerçek bir iz gösterir, tutmayan emin ama eksik bir kanaat verir.
+- **Kısa düzeltme ve kararsızlık:** "Eski bakım geçidinden değil" sözüne rastgele kişi değil DM karşılık verir. "Gideyim mi?" sorusunda DM kararın oyuncuda olduğunu ve iki sonucu söyler.
+- **Yer:** çalılıklara giden oyuncunun eli iki söz sonra maniveladaydı; son gittiği yer DM'e verilir.
+- Testler: `test_second_real_game.py`. Şema değişmedi. Simüle: sahte modelle denendi; gerçek DM modeli, ses ve oyuncuyla doğrulanmadı.
+
 ## 2026-12-27 · Dördüncü paket: üç iş tek sürümde
 
 - PR 151 (yedinci bölüm), 152 (akan DM sesi) ve 153 (dövüş) birleştirildi ve birlikte denendi. Şema değişmedi. Doğrulanmadı: gerçek model, gerçek ses servisi, gerçek mikrofon.

@@ -52,7 +52,7 @@ BEATS = (
     "Bu turun açılışı: oyuncunun söylediğinin ya da yaptığının sahnede bıraktığı somut iz (bir nesne, bir hareket).",
     "Bu turun açılışı: NPC'nin elindeki ya da bedenindeki küçük bir iş; ardından kısa bir söz.",
     "Bu turun açılışı: sahnede yeni bir bilgi ya da küçük bir gelişme; ortam betimi olmadan.",
-    "Bu turun açılışı: NPC'nin yanıt vermeyi nasıl geciktirdiği ya da yanıtın neden eksik kaldığı; ardından replik.",
+    "Bu turun açılışı: olup bitenin kişide bıraktığı görünür iz; ardından sahneyi ilerleten bir söz.",
 )
 
 

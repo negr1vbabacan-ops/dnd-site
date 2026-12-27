@@ -111,6 +111,25 @@ _ASKED_WORK = (
 )
 
 
+#: Oyuncunun görmediği bir tehlikeyi araması: "etrafımızda canavar var mı", "izleniyor muyuz", "tuzak arıyorum".
+_LURKS = (
+    r"(?:canavar|yaratik|yaratig|dusman|tuzak|tuzag|pusu|tehlike|gozcu|casus|hayalet|kurt|hayvan|haydut|"
+    r"sakli|gizli|saklanan|gizlenen|izleyen|takip eden|gozetleyen|dinleyen|pesimiz\w*)\w*"
+)
+_SEARCHES = re.compile(
+    rf"\b{_LURKS}(?: \w+){{0,3}} (?:var|yok) m[iu]\b|\b(?:izlen|takip edil|gozetlen|dinlen)iyor mu(?:y[iu][mz])?\b|"
+    rf"\b(?:bizi|beni) (?:\w+ )?(?:izliyor|takip ediyor|gozetliyor) mu\b|\b(?:tuzak|pusu|canavar|yaratik)\w* (?:ariyo|kontrol e)\w*"
+)
+#: "Bu dünyada canavar var mı": bilgi sorusudur, çevreyi aramak değil.
+_WIDE = re.compile(r"\b(?:dunya|diyar|evren|sehir|sehr|kent|ulke|oyun)\w*\b")
+
+
+def searches(text: str) -> bool:
+    """Oyuncu belirsiz bir şeyin varlığını mı arıyor? O zaman Perception açılır; düz "ne görüyorum" bakışı sayılmaz."""
+    phrase = words(text)
+    return bool(_SEARCHES.search(phrase)) and not _WIDE.search(phrase)
+
+
 def rule_question(text: str) -> str | None:
     """Oyuncu hangi zarın gerektiğini soruyorsa kısa cevap; zar açılmaz. Beceri anlaşılmazsa genel cevap."""
     phrase = words(text)
@@ -361,6 +380,8 @@ def detect(text: str) -> RollRequest | None:
     if re.search(r"\bzar(?:i|imi)? at\w*|\bzar istiyorum\b|\broll\b", phrase):
         # Hangi zar olduğu söylenmedi: DM seçer.
         return RollRequest(True)
+    if searches(text):
+        return RollRequest(False, skill="perception")
     done = QUOTING.sub("", phrase)
     for key, pattern in HINTS:
         if re.search(pattern, done):
