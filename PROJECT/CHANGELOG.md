@@ -1,5 +1,14 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · DM karakteri somut tanıtır, sır yalnız sahibinin ekranında durur
+
+- **Neden:** kullanıcı gerçek oyunda "sessiz öfkeyle buralara uzanıyor, aradığını kendi içinde bulmayı umuyor" gibi bir tanıtım gördü; karakterin ne yaptığı ve ne istediği anlaşılmıyordu.
+- **Tanıtım (`intro.py`):** DM karakterin geçmişini, amacını ve neden yol arkadaşı istediğini açıkça söyler; oyuncunun yazdığı kişi ve yer adları kullanılır. Yazılanların yaklaşık yarısını DM anlatır, kalanı oyuncuya kalır. Oyuncunun yazdığına değmeyen süslü paragraf geri çevrilir. Model susarsa DM oyuncunun kendi cümlesini okur. Modele tanınan süre 4 yerine 6 saniye.
+- **İki liste (`cues.py`, `room-selves.js`):** "Kendini tanıt" ekranında solda "Bunları anlatabilirsin" (tıklayınca söze eklenir, DM'in söyledikleri işaretli), sağda nedeniyle birlikte "Bunları söyleme" durur. İkincisi karakter ekranında da kalır. Oyun söyleyeni durdurmaz.
+- **Ne saklanır:** secret, köşeli parantez içi, dokunulmaz konu, secret'a yakın cümle, suç, peşindeki kişi, sahte kimlik. Model açılışta başka riskli cümleleri de ayırabilir; yalnız cümlenin numarasını verir.
+- **Sızıntı yok:** iki liste yalnız sahibinin yanıtına girer; kayıtta cümle değil özeti durur, hikâye silinince liste de gider.
+- Şema değişmedi. Chromium ve sahte DM ile denendi. Doğrulanmadı: gerçek DM modeli, gerçek ses, gerçek oyuncu. Sınır: oyuncunun hiç işaretlemediği bir sırrı kural tanımaz, model de kaçırabilir.
+
 ## 2026-12-27 · Mikrofonun duyduğu söz oturum kaydında
 
 - **Kayıt (`session_transcript.py`):** mikrofonla söylenip oyuna giren sözün satırında `heard` durur: Whisper, Gemini ve tarayıcının ad düzeltmesinden önce yazdığı metin, "Bunu mu dedin?" sorulup sorulmadığı. Kötü cevabın yanlış duymadan mı, DM'den mi geldiği artık ayrılır. Ses kaydı yok, şema değişmedi.

@@ -3,6 +3,7 @@
 import json
 import threading
 
+import cues
 import homelands
 import intro
 import pytest
@@ -24,26 +25,28 @@ STORY = (
 SCENE_OPENING = load_openings()["yanan-rihtim"]
 
 
-def person(name="Ysra", hook="Kardeşim Lenos kayboldu, onu arıyorum.", notes=(SECRET,), **more):
+def person(name="Ysra", hook="Kardeşim Lenos kayboldu, onu arıyorum.", notes=(SECRET,), more=(), **fields):
+    lines = [["hook", hook]] if hook else []
     return {
         "seat": "onur",
         "name": name,
         "homeland": "skarvheim",
         "archetype": "fighter",
-        "hook": hook,
-        "story": "",
-        "private": {"notes": list(notes), "told": hook},
-    } | more
+        "alone": True,
+        "lines": lines + [list(line) for line in more],
+        "private": list(notes),
+    } | fields
 
 
 def reply(text):
     return {"message": {"content": json.dumps({"narration": text, "intent": "open"})}}
 
 
-GOOD = (
-    "Ysra kışın hiç bitmediği kuzeyden geliyor. Elleri silaha yabancı değil. "
-    "Yarım kalmış bir arayış onu bu geceye kadar getirdi, daha ötesini kendisi anlatır."
+SPOKEN = (
+    "Ysra kuzeyden, Skarvheim'dan gelen bir savaşçı. Kardeşi Lenos kaybolunca yola çıktı, onu arıyor. "
+    "Eskiden ne yaptığını kendisi anlatacak."
 )
+GOOD = "Sakla: yok\n" + SPOKEN
 
 
 # ------------------------------------------------------------------ kuralla yazılan konuşma
@@ -57,7 +60,7 @@ def test_one_player_and_a_party_are_addressed_differently():
     alone = intro.speech(SCENE_OPENING, [person()])
     party = intro.speech(SCENE_OPENING, [person(), person("Doran", "Güç arıyorum.", ())])
     assert "söz sende" in alone and "söz sizde" in party
-    assert "güç arayışı" in party and "yarım kalmış bir arayış" in party
+    assert "Güç arıyorum." in party and "onu arıyorum." in party
     assert "söz sizde" in intro.speech(SCENE_OPENING, [person()], seated=2)
 
 
@@ -67,9 +70,12 @@ def test_two_alike_characters_are_not_told_with_the_same_words():
     assert "Doran, o da Skarvheimlı." in intro.speech(SCENE_OPENING, [person(), person("Doran")])
 
 
-def test_the_purpose_is_veiled_and_no_past_is_invented():
-    text = intro.speech(SCENE_OPENING, [person()])
-    assert "Lenos" not in text and "kardeş" not in text.lower()
+def test_the_purpose_is_told_plainly_and_no_past_is_invented():
+    hero = person(alone=False, more=[("origin", "Karlı bir köyde demirciydim.")])
+    text = intro.portrait(hero, 0)
+    assert "Karlı bir köyde demirciydim." in text and "Kardeşim Lenos kayboldu, onu arıyorum." in text
+    assert intro.COMPANY[0] in text and "uçurum" not in text
+    assert not any(line in intro.portrait(person(), 0) for line in intro.COMPANY)  # tek başına oynayan
     empty = intro.portrait(person(hook="", notes=()), 0)
     assert intro.motive("") is None and "kendi ağzından" in empty
 
@@ -96,44 +102,56 @@ def test_a_long_story_needs_two_hints():
 
 # ------------------------------------------------------------------ modelin yazdığı
 def test_a_clean_paragraph_is_spoken():
-    assert intro.ask(lambda payload: reply(GOOD), [person()]) == [GOOD]
+    assert intro.ask(lambda payload: reply(GOOD), [person()]) == [(SPOKEN, [])]
 
 
 @pytest.mark.parametrize(
     "bad",
     [
-        GOOD.replace("Yarım kalmış bir arayış", "Kardeşi Lenos"),
-        GOOD.replace("kuzeyden", "Karlıdere'den"),
-        "Lenos hâlâ kayıp. " + GOOD,
+        SPOKEN,  # neyi sakladığını söylemeyen cevap
+        GOOD.replace("yok", "3"),
+        GOOD.replace("Lenos", "Torvald"),
+        GOOD.replace("Skarvheim'dan", "Karlıdere'den"),
         GOOD + " Onu uçurumdan itenin kim olduğunu biliyor.",
         GOOD.replace("Ysra", "Bu yolcu"),
         GOOD + "\n\n" + GOOD,
         GOOD + " Üstünde 12 altın var.",
-        "Ysra burada.",
+        "Sakla: yok\nYsra burada.",
         GOOD + " Şöyle der: “Geldim.”",
+        # Kullanıcının şikâyet ettiği cümleler: hiçbir şey anlatmayan süslü söz.
+        "Sakla: yok\nYsra geride bıraktığı sessiz öfkeyle buralara kadar uzanıyor. Aradığını kendi içinde bulmayı umuyor.",
     ],
 )
 def test_a_paragraph_that_breaks_a_rule_is_thrown_away(bad):
     assert intro.ask(lambda payload: reply(bad), [person()]) is None
 
 
-def test_the_players_own_sentence_is_not_read_back():
-    hook = "yıllardır kapısı kapalı duran değirmenin anahtarını taşıyorum"
-    copied = "Ysra yıllardır kapısı kapalı duran değirmenin anahtarını taşıyor. Gerisini kendisi anlatır."
-    assert intro.acceptable(copied, [person(hook=hook, notes=())]) is None
+def test_a_line_the_model_holds_back_is_not_spoken_and_reaches_the_owners_list():
+    hero = person(more=[("origin", "Tapınaktan ayrıldım."), ("unfinished", "Mühürlü sandığı nehre attım.")])
+    held = GOOD.replace("yok", "3")
+    parts = intro.ask(lambda payload: reply(held), [hero])
+    assert parts == [(SPOKEN, [2])]
+    assert intro.marks([hero], parts)["onur"]["kept"] == [cues.mark("Mühürlü sandığı nehre attım.")]
+    assert intro.ask(lambda payload: reply(held + " Nehre bir şey attı."), [hero]) is None
+
+
+def test_one_players_secret_is_not_told_in_anothers_paragraph():
+    doran = person("Doran", "Daha çok güç istiyorum.", (), alone=False)
+    text = GOOD + "\n\nSakla: yok\nDoran daha çok güç istiyor. Lenos'un uçurumdan itildiğini de biliyor."
+    assert intro.acceptable(text, [person(alone=False), doran]) is None
 
 
 def test_a_dead_or_slow_model_never_holds_the_table():
     def broken(payload):
         raise RuntimeError("503")
 
-    assert "Ysra" in intro.Writer(broken).text(SCENE_OPENING, [person()])
+    assert "Ysra" in intro.Writer(broken).text(SCENE_OPENING, [person()])[0]
     gate = threading.Event()
     slow = intro.Writer(lambda payload: gate.wait(5) and reply(GOOD))
-    assert GOOD not in slow.text(SCENE_OPENING, [person()], wait=0.05)
+    assert SPOKEN not in slow.text(SCENE_OPENING, [person()], wait=0.05)[0]
     gate.set()
     # Geç gelen söz boşa gitmez: aynı karakterlerle yeniden sorulursa hazırdır, ikinci istek atılmaz.
-    assert GOOD in slow.text(SCENE_OPENING, [person()], wait=5)
+    assert SPOKEN in slow.text(SCENE_OPENING, [person()], wait=5)[0]
 
 
 def test_the_model_is_not_asked_about_a_character_without_a_story():
@@ -218,12 +236,11 @@ def test_the_table_opens_with_the_speech_and_keeps_the_story_apart(tmp_path):
     assert "intro" not in room.alley(room.host)
     alley = room.start()
     told = alley["intro"]
-    assert GOOD in told["paragraphs"] and told["parts"] == 2
+    assert SPOKEN in told["paragraphs"] and told["parts"] == 2
     assert told["faces"][0]["name"] == "Ysra"
     # Hikâye akışı aynı kalır: tek DM sözü ilk sahnedir, masa dışı panelinde de görünmez.
     assert [message["author"] for message in alley["messages"]] == ["dm"] and alley["ooc"] == []
-    text = "".join(told["paragraphs"])
-    assert "Lenos" not in text and "uçurum" not in text
+    assert "uçurum" not in "".join(told["paragraphs"])
 
 
 def test_the_model_only_sees_the_public_side(tmp_path):
@@ -286,10 +303,15 @@ def test_everyone_introduces_themselves_and_nobody_waits(tmp_path):
     code = room.host.get("/api/state").json()["local_room"]["room_code"]
     guest.post("/?menu=join", data={"code": code}, follow_redirects=False)
     Room.join(guest)
-    room.character(room.host, "Ysra", hook="Güç arıyorum.")
+    room.character(room.host, "Ysra", hook="Güç arıyorum.", secret=SECRET)
     room.character(guest, "Doran", hook="Yeni bir hayat istiyorum.")
     alley = room.start(guest, room.host)
     assert alley["selves"]["turn"] == "onur" and [p["name"] for p in alley["selves"]["people"]] == ["Ysra", "Doran"]
+    # Neyi anlatacağı ve neyi söylemeyeceği yalnız kendi ekranına gelir.
+    assert alley["selves"]["cues"]["keep"][0]["text"] == SECRET
+    other = guest.get("/api/state")
+    assert "uçurum" not in other.text
+    assert [row["text"] for row in room.alley(guest)["selves"]["cues"]["tell"]] == ["Yeni bir hayat istiyorum."]
     # Özet karakterlerin amacını da üstü kapalı anar.
     assert "Ysra için güç arayışı" in alley["messages"][0]["text"]
     # Sırası gelmeyen de sözünü söyler, ötekini beklemez.
@@ -330,3 +352,55 @@ def test_a_table_without_the_round_has_no_introductions(tmp_path):
     room = Room(tmp_path / "a.sqlite")
     assert "selves" not in room.alley(room.host)
     assert introduce(room.host, text="Geç kaldım.").status_code == 409
+
+
+# ------------------------------------------------------------------ neyi anlatabilir, neyi söylememeli
+PACK = {
+    "hook": "Kardeşimi arıyorum. Peşimde ödül avcıları var.",
+    "secret": SECRET,
+    "story": "Kuzeyde demirciydim. Kaçakçılık yaptım. Kaçakçılar köyümü yaktı. [Mührü ben çaldım.]",
+    "traits": {"origin": "Bir balıkçı köyünden.", "joy": "Kedim Pus.", "hands_off": "Annem yaşıyor."},
+}
+
+
+def test_the_two_lists_come_from_the_players_own_words():
+    view = cues.projection(PACK)
+    told = [row["text"] for row in view["tell"]]
+    assert told == [
+        "Kardeşimi arıyorum.",
+        "Bir balıkçı köyünden.",
+        "Kuzeyde demirciydim.",
+        "Kaçakçılar köyümü yaktı.",
+        "Kedim Pus.",
+    ]
+    kept = {row["text"]: row["why"] for row in view["keep"]}
+    assert set(kept) == {
+        SECRET,
+        "Mührü ben çaldım.",
+        "Peşimde ödül avcıları var.",
+        "Kaçakçılık yaptım.",
+        "Annem yaşıyor.",
+    }
+    assert kept["Kaçakçılık yaptım."] == cues.WHY["crime"]
+
+
+def test_a_line_close_to_the_secret_is_neither_told_nor_suggested():
+    view = cues.projection({"hook": "Lenos uçurumdan düştü.", "secret": SECRET})
+    assert view["tell"] == [] and view["keep"][1]["why"] == cues.WHY["near"]
+
+
+def test_the_dm_tells_about_half_and_always_the_purpose():
+    lines, _ = cues.sort(PACK)
+    share = cues.spoken(lines)
+    assert [line.topic for line in share] == ["hook", "origin", "story"] and len(lines) == 5
+    assert cues.spoken([]) == []
+
+
+def test_the_record_holds_no_copy_of_the_players_words(tmp_path):
+    room = Room(tmp_path / "a.sqlite")
+    room.character(room.host, "Ysra", hook="Güç arıyorum.", secret=SECRET)
+    alley = room.start()
+    assert [row["told"] for row in alley["selves"]["cues"]["tell"]] == [True]
+    with room.store._transaction() as db:
+        states = [row["state"] for row in db.execute("SELECT state FROM chapter_runs")]
+    assert states and not any("uçurum" in state or "Güç" in state for state in states)

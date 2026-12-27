@@ -1497,9 +1497,9 @@ def create_app(
             if store.adventure.snapshot(scene)[0] is not None:
                 seated = [seat for seat in roster if seat in presence]
                 opening, cast = opening_for(scene), intro_cast(presence)
-                words = intro_writer.text(opening, cast, seated=len(seated))
+                words, marks = intro_writer.text(opening, cast, seated=len(seated))
                 if intro.save(store, scene, words, opening_text(opening, intro.seeking(cast))):
-                    selves.begin(store, scene, seated)
+                    selves.begin(store, scene, seated, marks)
         try:
             lobby.start(actor, presence)
         except PermissionError as error:
@@ -2042,7 +2042,7 @@ def create_app(
                 if spoken_intro:
                     projection["intro"] = intro.projection(spoken_intro, projection["rules"]["party"])
                     projection["selves"] = selves.projection(
-                        store, scene, projection["rules"]["party"], set(ws_clients.values()), PLAYERS
+                        store, scene, projection["rules"]["party"], set(ws_clients.values()), PLAYERS, player
                     )
                 projection["rules"]["foe_art"] = foe_art(scene, projection["rules"]["foe"])
                 if player != "dm":

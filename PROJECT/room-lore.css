@@ -45,8 +45,29 @@
 #selves-form[hidden] { display: none; }
 .selves-asks { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 26px; margin: 0; padding: 0; list-style: none; font-size: 17px; color: #E6DAC8; }
 #selves-text { width: 100%; padding: 14px 16px; font: 400 18px/1.5 var(--font-body); color: var(--on-surface); background: rgba(16, 13, 11, .9); border: 1px solid var(--line-strong); border-radius: 0; resize: vertical; }
+.selves .intro-body:has(.selves-cue:not([hidden])) { width: min(94rem, 100%); }
+.selves-desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 46rem) minmax(0, 1fr); gap: clamp(20px, 2.4vw, 44px); justify-items: center; align-items: start; width: 100%; }
+#selves-form { grid-column: 2; }
+.selves-cue { width: 100%; text-align: left; }
+.selves-cue[hidden] { display: none; }
+.selves-cue.is-keep { grid-column: 3; }
+.selves-cue h3 { margin: 0; font: 600 22px/1.25 var(--font-display); color: var(--primary); }
+.selves-cue.is-keep h3 { color: #E58B78; }
+.selves-cue p { margin: 4px 0 0; font-size: 15px; line-height: 1.4; color: var(--on-surface-variant); }
+.selves-cue ul { display: grid; margin: 12px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line-strong); }
+.selves-cue li { border-bottom: 1px solid var(--line-strong); font-size: 16px; line-height: 1.4; color: var(--on-surface); overflow-wrap: anywhere; }
+.selves-cue small { display: block; font-size: 14px; line-height: 1.4; color: var(--on-surface-variant); }
+.selves-cue.is-keep li { padding: 10px 0; }
+.selves-cue li button { display: block; width: 100%; min-height: 0; padding: 10px 0; font: inherit; letter-spacing: 0; text-align: left; text-transform: none; white-space: normal; color: inherit; background: none; border: 0; box-shadow: none; cursor: pointer; }
+.selves-cue li button:hover { color: var(--primary); }
+.selves-cue .is-told span { color: var(--on-surface-variant); }
 .selves-hint { margin: 0; font-size: 16px; color: var(--on-surface-variant); }
 .selves-skip { position: fixed; right: clamp(20px, 3vw, 44px); bottom: clamp(20px, 3.5vh, 40px); min-height: 3rem; padding-inline: 28px; font-size: 17px; }
+@media (max-width: 75rem) {
+  .selves-desk { grid-template-columns: minmax(0, 46rem); justify-content: center; }
+  #selves-form, .selves-cue.is-keep { grid-column: 1; }
+  #selves-form { grid-row: 1; }
+}
 @media (max-width: 60rem) {
   .lore-world, .lore-start, .lore-start dl { grid-template-columns: minmax(0, 1fr); }
   .lore-start dl { grid-auto-flow: row; grid-template-rows: none; }

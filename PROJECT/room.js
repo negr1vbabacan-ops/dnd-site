@@ -481,7 +481,8 @@ function renderParty(rules, beside = null) {
   renderRisen(sheet);
   const mine = party.find(member => member.id === state.player);
   const seatFace = list.querySelector('[data-player="' + state.player + '"] .avatar');
-  window.roomSheet?.render(sheet, mine?.name, state.lobby, seatFace && getComputedStyle(seatFace).backgroundImage);
+  window.roomSheet?.render(sheet, mine?.name, state.lobby, seatFace && getComputedStyle(seatFace).backgroundImage,
+    currentScene()?.selves?.cues?.keep);
 }
 
 /* Görkem katmanı (GD09): replays a short CSS entrance when a scene or a DM line

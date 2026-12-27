@@ -725,7 +725,9 @@ def sc_intro(ctx):
     with run.step("intro", "Masa açılınca DM karakterleri sesli tanıtır", "Hikâye anlatımı", page=h) as s:
         table.open(start_story=False, prepare=prepare)
         text = h.text_content("#intro-text")
-        s.check(all(word in text for word in ("Ysra", "Doran", "güç arayışı", "yeni bir sayfa")), "konuşma eksik")
+        s.check(
+            all(word in text for word in ("Ysra", "Doran", "Daha çok güç istiyorum", "yeni bir sayfa")), "konuşma eksik"
+        )
         s.check("Lenos" not in text + g.text_content("#intro-text"), "sır konuşmaya sızdı")
         wait_audio_playing(h)
         s.check("/narration/" in audio_state(h)["src"], "konuşma seslendirilmedi")
@@ -734,6 +736,8 @@ def sc_intro(ctx):
         h.wait_for_selector("#selves:not([hidden])")
         s.check(not h.evaluate("roomVoice.playing"), "tanıtım sırasında ilk sahne okunuyor")
         g.wait_for_selector("#selves:not([hidden])", timeout=10000)
+        s.check("Lenos" in h.text_content("#selves-keep-list"), "söyleme listesinde secret yok")
+        s.check("Lenos" not in g.content(), "sır arkadaşın sayfasında")
         g.fill("#selves-text", "Ben Doran. Kervan korurdum.")  # sıra Ysra'da; Doran beklemeden bitirir
         g.click("#selves-done")
         h.wait_for_selector("#selves-faces q:has-text('Kervan korurdum')")

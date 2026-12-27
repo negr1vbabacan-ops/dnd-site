@@ -53,6 +53,8 @@
 .sheet-list:empty { display: none; }
 .sheet-list dt { font-size: 15px; line-height: 1.45; color: var(--primary); }
 .sheet-list dd { margin: 0; font-size: 16px; line-height: 1.45; color: var(--on-surface); overflow-wrap: anywhere; }
+.sheet-keep { display: grid; gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; font-size: 16px; line-height: 1.45; color: var(--on-surface); overflow-wrap: anywhere; }
+.sheet-keep small { display: block; font-size: 15px; color: var(--on-surface-variant); }
 .sheet-tale { margin: 0; font: 500 21px/1.5 var(--font-display); color: #EDE2D0; }
 .sheet-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .sheet-actions:not(:has(> :not([hidden]))) { display: none; }

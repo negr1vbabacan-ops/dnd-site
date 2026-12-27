@@ -84,7 +84,7 @@
     });
   }
 
-  function render(sheet, name, lobby, face) {
+  function render(sheet, name, lobby, face, keep = []) {
     const all = facts(sheet, lobby?.mine?.character, lobby);
     if (face) byId("sheet-face").style.backgroundImage = face;
     byId("sheet-name").textContent = sheet.name || name || "";
@@ -128,6 +128,13 @@
     byId("sheet-tale").hidden = !all.story;
     byId("sheet-own").replaceChildren(...list(all.own, value => [value]));
     byId("sheet-story").hidden = !all.story && !all.own.length;
+    // Söylenirse ileride sorun çıkaracak sözler (cues.py).
+    byId("sheet-keep-list").replaceChildren(...keep.map(row => {
+      const item = element("li", "", row.text);
+      item.append(element("small", "", row.why));
+      return item;
+    }));
+    byId("sheet-keep").hidden = !keep.length;
   }
 
   window.roomSheet = { render, facts, risen };

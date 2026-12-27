@@ -97,3 +97,24 @@ test("evren tanıtımı lobide masa başına bir kez açılır", () => {
   assert.equal(byId("lore").hidden, true);
   assert.equal(lore.due({ ...lobby, lobby: { phase: "playing" } }, false), false);
 });
+
+test("öneriler sözün yanında durur, tıklanınca söze eklenir, yenilemede yeniden çizilmez", () => {
+  const { byId, doc } = page();
+  const view = selves.create(doc, {});
+  const now = scene("onur", person("onur", "Ysra"));
+  now.selves.cues = {
+    tell: [{ topic: "Amacın", text: "Kardeşimi arıyorum", told: false }],
+    keep: [{ text: "Onu ben ittim.", why: "Secret'ın bu." }],
+  };
+  view.render(state, now, async () => {}, () => {});
+  assert.equal(byId("selves-tell").hidden, false);
+  assert.equal(byId("selves-keep").hidden, false);
+  const row = byId("selves-tell-list").children[0];
+  row.children[0].click();
+  assert.equal(byId("selves-text").value, "Kardeşimi arıyorum.");
+  view.render(state, now, async () => {}, () => {});
+  assert.equal(byId("selves-tell-list").children[0], row);
+  // Sözünü bitirince ikisi de kapanır.
+  view.render(state, { ...now, selves: { ...now.selves, turn: "guest", people: [person("guest", "Doran"), person("onur", "Ysra", { done: true })] } }, async () => {}, () => {});
+  assert.equal(byId("selves-keep").hidden, true);
+});

@@ -243,6 +243,12 @@
         <h2 id="selves-title" class="eyebrow">Kendini tanıt</h2>
         <ul id="selves-faces" class="intro-faces" aria-label="Masadaki karakterler"></ul>
         <p id="selves-now" class="selves-now" role="status"></p>
+        <div class="selves-desk">
+        <aside id="selves-tell" class="selves-cue" aria-labelledby="selves-tell-title" hidden>
+          <h3 id="selves-tell-title">Bunları anlatabilirsin</h3>
+          <p>Backstory'nden. Tıklarsan sözüne eklenir.</p>
+          <ul id="selves-tell-list"></ul>
+        </aside>
         <form id="selves-form">
           <ul class="selves-asks">
             <li>Nereden geldin?</li>
@@ -257,6 +263,12 @@
             <button type="submit" id="selves-done" class="button-primary">Kendimi tanıttım</button>
           </div>
         </form>
+        <aside id="selves-keep" class="selves-cue is-keep" aria-labelledby="selves-keep-title" hidden>
+          <h3 id="selves-keep-title">Bunları söyleme</h3>
+          <p>Yalnız sen görüyorsun. Söylersen karar senin, oyun seni durdurmaz.</p>
+          <ul id="selves-keep-list"></ul>
+        </aside>
+        </div>
         <p id="selves-status" class="intro-status" role="status"></p>
       </div>
       <button type="button" id="selves-skip" class="selves-skip">Geç</button>
@@ -756,6 +768,10 @@
                       <h4>Hikâyen <small>Yalnız sen görürsün</small></h4>
                       <p id="sheet-tale" class="sheet-tale"></p>
                       <dl id="sheet-own" class="sheet-list"></dl>
+                    </section>
+                    <section id="sheet-keep" hidden>
+                      <h4>Masada söyleme <small>Yalnız sen görürsün</small></h4>
+                      <ul id="sheet-keep-list" class="sheet-keep"></ul>
                     </section>
                     <p id="play-clock" class="hint play-clock" hidden></p>
                     <div class="sheet-actions">
