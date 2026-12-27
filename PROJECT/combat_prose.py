@@ -138,6 +138,37 @@ def braces(foe, turn) -> str:
     return _upper(_pick(BRACES, turn).format(f=foe["name"], o=foe["object"]))
 
 
+FURY = (
+    "{f} artık kendini korumuyor. Bundan sonra inen her darbe daha ağır.",
+    "Gözlerindeki hesap siliniyor; {f} yalnız ileri bakıyor. Silahı bu kez bütün gövdesiyle geliyor.",
+)
+
+
+def fury(foe, turn) -> str:
+    return _upper(_pick(FURY, turn).format(f=foe["name"]))
+
+
+#: Ölüm zarı: kaçıncı başarı ya da başarısızlık olduğu sözden anlaşılır.
+HOLDS_ON = (
+    "{p} karanlıkta bir sese tutunuyor. İlk başarı.",
+    "{p} göğsünün yeniden inip kalktığını duyuyor. İkinci başarı; bir tane daha yeter.",
+)
+SLIPS = (
+    "{p} üşüyor; sesler uzaklaşıyor. İlk başarısızlık.",
+    "{p} artık kendi nefesini de duymuyor. İkinci başarısızlık; bir tane daha olursa dönüş yok.",
+)
+
+
+def clings(name, die, successes, failures) -> str:
+    lines, count = (HOLDS_ON, successes) if die >= 10 else (SLIPS, failures)
+    return lines[min(count, len(lines)) - 1].format(p=name)
+
+
+def beaten(foe, *, alive) -> str:
+    end = "Bu dövüşü kaybettiniz ama yaşıyorsunuz." if alive else "Bu dövüş kaybedildi."
+    return _upper(f"{foe['name']} ayakta kimse kalmadığını görüyor ve silahını indiriyor. {end}")
+
+
 def turned_back(foe, name) -> str:
     return _upper(f"{name} sırtını dönüyor; {foe['name']} o anı bekliyormuş.")
 
