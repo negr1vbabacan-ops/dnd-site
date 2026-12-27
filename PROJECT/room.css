@@ -811,7 +811,7 @@ body:has(#lobby-panel:not([hidden])) .scene-canvas::after {
 #lobby-count { margin: 0; }
 .lobby-actions { gap: 10px; }
 .lobby-actions button { min-height: 2.9rem; padding-inline: 20px; }
-#lobby-leave { margin-left: auto; background: transparent; color: var(--on-surface-variant); border-color: transparent; }
+#lobby-leave { background: transparent; color: var(--on-surface-variant); border-color: transparent; }
 #lobby-leave:hover { color: var(--error); border-color: var(--error); background: transparent; }
 .lobby-session-zero { grid-column: 1; margin-top: 18px; padding: 22px 24px; gap: 14px;
   background: rgba(20, 17, 15, .92); border-left: 2px solid var(--ember); }
@@ -992,7 +992,6 @@ details[open] > summary { color: var(--on-surface); border-color: var(--primary-
   .menu-actions { grid-template-columns: 1fr; }
   #joining:not([hidden]) ~ .srd-attribution { position: static; text-align: left; padding: 0 20px 16px; }
   .lobby-session-zero, #lobby-private { padding: 16px; }
-  #lobby-leave { margin-left: 0; }
   .creator-grid.ability-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .play-downtime { display: grid; gap: 6px; padding: 8px 10px; margin: 6px 0; border-left: 3px solid var(--primary); background: var(--surface-low); border-radius: 4px; }
