@@ -69,6 +69,12 @@
 - **Kayıt (`rehearsal_launcher.py`):** oyun açıkken dakikada bir `session-alive` satırı yazılır; süreç birden ölürse ne zaman durduğu bulunur.
 - Denendi (sahte DM): `e2e_play.py --only journal,layout`. Doğrulanmadı: kullanıcının gördüğü hatanın asıl nedeni; oyun kaydında ve Windows günlüğünde iz yok.
 
+## 2026-12-27 · Yedek ses modeli ilk açılışta kurulur
+
+- **Hata:** oyunun PC'sinde model kurulmadı. Kurulum adımı başlatıcıdaydı (`guncelle_baslat.py`); başlatıcı kodu güncelledi ama kendisi bellekteki eski hâliyle sürdü ve yeni adımı bilmiyordu.
+- **Düzeltme:** kurulumu her açılışta diskteki yeni hâliyle çalışan `rehearsal_launcher.py` arkada başlatır; oyun indirmeyi beklemez, ses iner inmez kullanılır. Sonuç `PLAYTEST_LOGS/ses-modeli.log` dosyasına da yazılır.
+- Şema değişmedi.
+
 ## 2026-12-27 · Mikrofonun duyduğu söz oturum kaydında
 
 - **Kayıt (`session_transcript.py`):** mikrofonla söylenip oyuna giren sözün satırında `heard` durur: Whisper, Gemini ve tarayıcının ad düzeltmesinden önce yazdığı metin, "Bunu mu dedin?" sorulup sorulmadığı. Kötü cevabın yanlış duymadan mı, DM'den mi geldiği artık ayrılır. Ses kaydı yok, şema değişmedi.
@@ -81,6 +87,7 @@
 - **Hata:** oyunun PC'sinde model kurulmadı. Kurulum adımı başlatıcıdaydı (`guncelle_baslat.py`); başlatıcı kodu güncelledi ama kendisi bellekteki eski hâliyle sürdü ve yeni adımı bilmiyordu.
 - **Düzeltme:** kurulumu her açılışta diskteki yeni hâliyle çalışan `rehearsal_launcher.py` arkada başlatır; oyun indirmeyi beklemez, ses iner inmez kullanılır. Sonuç `PLAYTEST_LOGS/ses-modeli.log` dosyasına da yazılır.
 - Şema değişmedi.
+
 
 ## 2026-12-27 · Bilgisayarda çalışan yedek ses
 
