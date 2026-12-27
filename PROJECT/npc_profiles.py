@@ -122,7 +122,7 @@ def _worn_topics(said):
     return f"Şunlardan yeterince söz etti, bu cevapta hiç anmaz: {', '.join(worn[:4])}. " if worn else ""
 
 
-def speaker_note(name, card, *, with_habit=True, mood=None, heard=(), asked=True, said=()):
+def speaker_note(name, card, *, with_habit=True, mood=None, heard=(), asked=True, said=(), met=""):
     """Muhatabın kartından bu cevap için kısa oyunculuk notu; model uzun kartı değil bunu izliyor."""
     habit = f"Sözlü huy: {card['habit']}" if with_habit else "Sözlü huyunu bu cevapta kullanma, az önce duyuldu."
     bearing = f"Tavrı: {mood['manner']} Tavır ritmini bozmaz. " if mood else ""
@@ -130,10 +130,11 @@ def speaker_note(name, card, *, with_habit=True, mood=None, heard=(), asked=True
     if said:
         candor += f"Şunları zaten söyledi, yinelemez ve yeni bir şey söyler: {' / '.join(said)} "
     wrong = card.get("misbelief")
+    met = f"Oyuncularla (siz) tanışır, yabancı saymaz: {met} " if met else ""
     wrong = f"Konu buna değerse kendi kesin inancı olarak söylediği yanlış: {wrong} " if wrong else ""
     return (
         f"Bu cevapta {name} konuşuyor; tırnak içinde en az bir kısa sözü olsun, yalnız jest yetmez. Ritim: {card['rhythm']} {habit} "
-        f"{bearing}{candor}"
+        f"{bearing}{candor}{met}"
         f"{_worn_topics(said)}Bilgi sınırı: {'; '.join(card['knows'])}. Oyuncuların bu masada ona söylediklerini ve "
         f"yanında olanları da bilir, sorulursa söyler. Bunların dışında bilmediği konu sorulursa açıklama yapmaz, bilmediğini kendi "
         f"üslubuyla söyler; sebep, mekanizma veya çözüm uydurmaz. Bildiği bir şey soruluyorsa geçiştirmez, somut bir "

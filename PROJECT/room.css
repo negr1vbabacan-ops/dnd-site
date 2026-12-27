@@ -1596,7 +1596,7 @@ body:has(#table:not([hidden])) .build-info { display: none; }
   .lobby:has(#lobby-seats:is([data-count="1"], [data-count="2"])) :is(#lobby-opening, #lobby-seats, #lobby-mine) { order: -1; }
   .lobby:has(#lobby-seats:is([data-count="1"], [data-count="2"])) #lobby-seats { grid-column: 1; margin: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lobby:has(#lobby-seats:is([data-count="1"], [data-count="2"])) #lobby-mine { grid-column: 2; align-self: stretch; align-content: space-between; }
-  .lobby:has(#lobby-seats:is([data-count="1"], [data-count="2"])) :is(.lobby-session-zero, #lobby-private) { grid-column: auto; grid-row: auto; }
+  .lobby:has(#lobby-seats:is([data-count="1"], [data-count="2"])) :is(.lobby-session-zero, #lobby-private) { grid-column: auto; grid-row: 11; margin-top: 28px; }
   .lobby:has(#lobby-bond-round[hidden]) #lobby-private { grid-column: 1 / -1; }
   .lobby-seats[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .lobby-seats[data-count="3"] .lobby-seat { aspect-ratio: 1; }

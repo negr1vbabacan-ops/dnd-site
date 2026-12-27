@@ -78,10 +78,10 @@ test("an empty list hides the section", () => {
 test("the lobby shows the opening scenario of this table", () => {
   const {ids, worlds} = page();
   worlds.renderOpening({id:"buz-iskelesi", title:"Buz İskelesi", place:"Hrafnvik", land:"Skarvheim toprakları",
-    prologue:["Bir.", "İki."], destination:"Hrafnvik'e"});
+    teaser:"Çözülen fiyort.", destination:"Hrafnvik'e"});
   assert.equal(ids["lobby-opening"].hidden, false);
   assert.equal(ids["lobby-opening-land"].textContent, "Hrafnvik · Skarvheim toprakları");
-  assert.deepEqual(ids["lobby-opening-text"].children.map(node => node.textContent), ["Bir.", "İki."]);
+  assert.equal(ids["lobby-opening-text"].textContent, "Çözülen fiyort.");
   assert.equal(ids["creator-destination"].textContent, "Hrafnvik'e");
   worlds.renderOpening(null);
   assert.equal(ids["lobby-opening"].hidden, true);

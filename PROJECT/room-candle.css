@@ -14,11 +14,9 @@
 .lobby-choice input, .ambience-level input { width: auto; margin: 0; accent-color: var(--primary); }
 .ambience-level { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
-/* Giriş ekranı: ortada yalnız masa ve şamdan; yazı ve düğme kenarlarda kalır, hikâye sonraki ekrandadır.
+/* Bekleme odası (hazır verenin ekranı): ortada yalnız masa ve şamdan; oda kodu, masadakiler ve düğmeler kenarlardadır.
    Oda resmi (art/scene-giris.jpg) ekranı kaplar; şamdan aynı ölçüyle büyüdüğü için hep masanın üstünde durur. */
 .lobby:not(.at-gate) .lobby-gate, .lobby.at-gate > :not(#lobby-title, #lobby-first-line, #lobby-code-row, #lobby-gate, #lobby-feedback) { display: none; }
-#lobby-gate-back { background: transparent; border-color: transparent; color: var(--on-surface-variant); margin-left: auto; }
-#lobby-gate-back + #lobby-leave { margin-left: 0; }
 body.in-lobby.at-gate { --room: max(100vw, calc(100dvh * 16 / 9)); --candle-wide: calc(var(--room) * .198); --candle-foot: calc(50dvh - var(--room) * .1); }
 body.at-gate:has(#lobby-panel:not([hidden])) .scene-canvas::after { opacity: 1; animation: none; background: url('/art/scene-giris.jpg') center / var(--room) auto no-repeat; filter: brightness(.62); transition: filter 1.4s ease; }
 body.at-gate[data-lit="2"]:has(#lobby-panel:not([hidden])) .scene-canvas::after { filter: brightness(.78); }
@@ -36,5 +34,17 @@ body.in-lobby.at-gate #table { padding: clamp(20px, 3vw, 48px) clamp(20px, 4vw, 
 .lobby.at-gate > #lobby-code-row { grid-area: 1 / 2; align-self: start; }
 .lobby.at-gate > #lobby-gate { grid-area: 4 / 1 / 5 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; }
 .lobby.at-gate > #lobby-feedback { grid-area: 5 / 1 / 6 / -1; margin: 0; }
-#lobby-gate-who { margin: 0; font: 500 20px/1.35 var(--font-display); color: #E6DAC8; text-shadow: 0 1px 14px #000, 0 0 3px #000; }
-#lobby-gate-go { min-height: 3.2rem; padding-inline: 34px; font-size: 17px; margin-left: auto; }
+#lobby-gate-seats { display: grid; gap: 4px; margin: 0 0 8px; padding: 0; list-style: none; font: 500 20px/1.35 var(--font-display); color: #E6DAC8; text-shadow: 0 1px 14px #000, 0 0 3px #000; }
+#lobby-gate-seats span { margin-left: 10px; font: 400 16px/1.3 var(--font-body); }
+#lobby-gate-seats .is-ready span { color: #FFD99A; }
+.gate-who #lobby-blocker { margin: 0; font-size: 16px; color: #E6DAC8; text-shadow: 0 1px 14px #000, 0 0 3px #000; }
+.gate-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-left: auto; }
+.gate-actions .lobby-choice { font: 400 16px/1.3 var(--font-label); letter-spacing: 0; text-transform: none; text-shadow: 0 1px 10px #000; }
+.gate-actions button { min-height: 3.2rem; padding-inline: 28px; font-size: 17px; }
+.lobby-todo li strong, .lobby-todo li small { display: block; }
+.lobby-todo li small { margin-top: 2px; font-size: 15px; line-height: 1.4; font-weight: 400; color: var(--on-surface-variant); }
+.lobby-private summary { cursor: pointer; font-size: 16px; color: var(--on-surface-variant); }
+.lobby-private details[open] { display: grid; gap: 10px; }
+.lobby:not(.at-gate) .lobby-hook { display: none; }
+.lobby-mine > *, .lobby-mine .lobby-todo { width: 100%; max-width: none; }
+.lore-link { margin-bottom: 10px; }

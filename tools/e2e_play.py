@@ -561,7 +561,7 @@ class Table:
             g.fill("#code", code)
             g.click("#join-button")
         for page in self.pages:
-            page.click("#lobby-gate-go")
+            page.click("#lore-go")
             page.wait_for_selector("#lobby-ready")
             if prepare:
                 prepare(page)
@@ -575,6 +575,11 @@ class Table:
             page.wait_for_selector("#intro:not([hidden])")
             if start_story:
                 page.click("#intro-go")
+        if start_story:
+            for page in self.pages:
+                page.click("#selves-skip")
+            for page in self.pages:
+                page.wait_for_selector("#selves", state="hidden")
         return code
 
     def close(self):
@@ -626,6 +631,18 @@ def wait_audio_playing(page, timeout=15000):
 # --------------------------------------------------------------------------- senaryolar
 def sc_lobby(ctx):
     run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    table = Table(browser, server.base, run)
+    with run.step("lobby", "Hazır veren şamdanlı odada bekler, isterse döner", "Zar/Ses akışı", page=table.h) as s:
+
+        def wait_and_return(page):
+            page.click("#lobby-ready")
+            page.wait_for_selector("body.at-gate #lobby-gate-back")
+            s.check(page is not table.h or page.is_visible("#lobby-code"), "bekleme odasında oda kodu yok")
+            page.click("#lobby-gate-back")
+            page.wait_for_selector("body:not(.at-gate) #lobby-ready")
+
+        table.open(prepare=wait_and_return)
+    table.close()
     table = Table(browser, server.base, run)
     with run.step("lobby", "İki oyuncu odaya girer, hazır olur, masa açılır", "Zar/Ses akışı", page=table.h) as s:
         table.open()
@@ -707,15 +724,27 @@ def sc_intro(ctx):
         s.check("Lenos" not in text + g.text_content("#intro-text"), "sır konuşmaya sızdı")
         wait_audio_playing(h)
         s.check("/narration/" in audio_state(h)["src"], "konuşma seslendirilmedi")
-    with run.step("intro", "Konuşma bitince ilk sahne kendiliğinden sesli başlar", "Hikâye anlatımı", page=h) as s:
+    with run.step("intro", "Karakterler aynı anda kendini tanıtır, biri geçer", "Hikâye anlatımı", page=h) as s:
         h.wait_for_selector("#intro", state="hidden", timeout=40000)
+        h.wait_for_selector("#selves:not([hidden])")
+        s.check(not h.evaluate("roomVoice.playing"), "tanıtım sırasında ilk sahne okunuyor")
+        g.wait_for_selector("#selves:not([hidden])", timeout=10000)
+        g.fill("#selves-text", "Ben Doran. Kervan korurdum.")  # sıra Ysra'da; Doran beklemeden bitirir
+        g.click("#selves-done")
+        h.wait_for_selector("#selves-faces q:has-text('Kervan korurdum')")
+        s.check(h.is_visible("#selves-form"), "arkadaşın sözü benimkini kapattı")
+        h.click("#selves-skip")
+        h.wait_for_selector("#selves", state="hidden", timeout=15000)
+    with run.step("intro", "Tanıtım bitince özet ve ilk sahne sesli başlar", "Hikâye anlatımı", page=h) as s:
         wait_audio_playing(h)
         s.check(h.is_visible("#scene-narration"), "ilk sahne görünmedi")
+        s.check("Amacınız" in h.text_content("#scene-narration"), "özet yok")
     with run.step("intro", "Konuşma yenilemede geri gelmez, arkadaşta sürer", "Hikâye anlatımı", page=h) as s:
         h.reload()
         h.wait_for_selector("#utterance-text", state="attached")
         h.wait_for_timeout(800)
         s.check(h.is_hidden("#intro"), "konuşma yenilemede yeniden açıldı")
+        s.check(h.is_hidden("#selves"), "tanıtım yenilemede yeniden açıldı")
     table.close()
     table = Table(browser, server.base, run)
     people = {table.h: people[h], table.g: people[g]}  # iki paragraf: söz bitmeden konuşma bitmesin
@@ -767,6 +796,7 @@ def sc_creator(ctx):
 
     h.goto(server.base)
     h.click("text=Yeni macera başlat")
+    h.click("#lore-go")
     h.wait_for_selector("#lobby-code")
     h.wait_for_function("() => typeof creatorOptions === 'function' && creatorOptions()", timeout=10000)
     with run.step("creator", "Her background'da her +2 / +1 ikilisi seçilir", "Kural tutarlılığı", page=h) as s:
@@ -854,6 +884,7 @@ def sc_return(ctx):
         first = h.evaluate(room)
         h.goto(server.base)
         h.click("text=Yeni macera başlat")
+        h.click("#lore-go")
         h.wait_for_selector("#lobby-code")
         s.check(h.evaluate(room) != first, "yeni macera yeni masa açmadı")
         h.goto(server.base)

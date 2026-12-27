@@ -6,7 +6,7 @@ yazar (``ask``). Model susarsa, geç kalırsa ya da denetime takılırsa kuralla
 
 Sır girmez: modele yalnız ``story_excerpt.public_part`` süzgecinden geçen metin gider, dönen paragraf da secret,
 köşeli parantez, dokunulmaz konu, özel ad ve birebir alıntı için denetlenir. Hikâyesi olmayan karaktere geçmiş
-uydurulmaz. Konuşma masa kaydında ``internal-intro`` anahtarıyla, hikâye dışı kanalda durur: DM'in tur
+uydurulmaz. Ardından herkes kendini tanıtır (``selves.py``), sonra özetle birlikte hikâye başlar. Konuşma masa kaydında ``internal-intro`` anahtarıyla, hikâye dışı kanalda durur: DM'in tur
 istemine girmez, şema değişmez.
 """
 
@@ -119,6 +119,16 @@ def motive(hook: str, story: str = "") -> str | None:
     return most[1] if most[0] >= 2 else None
 
 
+def seeking(cast: list[dict]) -> str:
+    """Özetteki son cümle: karakterlerin amacı, konuşmadaki gibi üstü kapalı."""
+    found = [(person["name"], reason) for person in cast if (reason := motive(person["hook"], person["story"]))]
+    if not found:
+        return ""
+    if len(cast) == 1:
+        return f"Ama {found[0][0]} için bu yolun bir adı daha var: {found[0][1]}."
+    return "Ama herkesin bu yolda aradığı başka: " + "; ".join(f"{name} için {reason}" for name, reason in found) + "."
+
+
 def people(rules, characters, scene, present) -> list[dict]:
     """Konuşmada anılacak karakterler: yalnız kendi kâğıdı olan koltuklar, masadaki sırayla.
 
@@ -183,7 +193,7 @@ def speech(opening: dict, cast: list[dict], portraits: list[str] | None = None, 
     else:
         first = "Ateş yandı, masa tamam. Hikâyeye başlamadan önce, bu gece aynı yola çıkanları tanıyalım."
     where = f"{'Yolu' if solo else 'Yolları'} bu akşam {opening['region']} topraklarına çıkıyor."
-    last = f"{where} {opening['errand']} {'Şimdi gözünü aç.' if solo else 'Şimdi gözlerinizi açın.'}"
+    last = f"{where} {opening['errand']} {'Ama önce söz sende: kendini kendi ağzından tanıt.' if solo else 'Ama önce söz sizde: herkes kendini kendi ağzından tanıtsın.'}"
     middle = portraits or [portrait(person, index, cast[:index]) for index, person in enumerate(cast)]
     return "\n\n".join((first, *middle, last))
 
@@ -288,12 +298,17 @@ class Writer:
         return speech(opening, cast, parts, seated=seated)
 
 
-def save(store, scene, text: str) -> bool:
-    """Masada henüz oyuncu sözü yoksa konuşmayı bir kez yazar."""
+def save(store, scene, text: str, opening: str | None = None) -> bool:
+    """Masada henüz oyuncu sözü yoksa konuşmayı bir kez yazar. ``opening``: karakterlerin amacını da anan ilk sahne."""
     scope = json.dumps(scene)
     with store._transaction(write=True) as db:
         if db.execute("SELECT 1 FROM table_messages WHERE scope=? AND author<>'dm'", (scope,)).fetchone():
             return False
+        if opening:
+            db.execute(
+                "UPDATE table_messages SET text=? WHERE scope=? AND author='dm' AND request_key='internal-adventure:opening'",
+                (opening, scope),
+            )
         return (
             db.execute(
                 "INSERT OR IGNORE INTO table_messages(scope, author, request_key, text, channel) "

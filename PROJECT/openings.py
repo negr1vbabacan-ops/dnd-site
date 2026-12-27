@@ -37,13 +37,31 @@ def opening_for(scene) -> dict:
     return load_openings()[opening_id(scene)]
 
 
-def opening_text(opening: dict) -> str:
-    """Oyunun ilk DM mesajı: evrene giriş, sonra oyuncuların önündeki sahne."""
-    return "\n\n".join((*opening["prologue"], opening["scene"]))
+def recap(opening: dict, seeking: str = "") -> tuple[str, ...]:
+    """Hikâyeden önceki özet: neredesiniz, burası nasıl bir yer, yanınızdakiler kim, neden buradasınız.
+
+    ``seeking``: karakterlerin üstü kapalı amacı (``intro.seeking``); masa açılınca belli olur."""
+    start = opening["start"]
+    return (
+        f"{start['where']} {start['culture']}",
+        f"{start['companion']} {start['guard']}",
+        " ".join(filter(None, (start["aim"], seeking))),
+    )
+
+
+def opening_text(opening: dict, seeking: str = "") -> str:
+    """Oyunun ilk DM mesajı: özet, evrene giriş, sonra oyuncuların önündeki sahne."""
+    return "\n\n".join((*recap(opening, seeking), *opening["prologue"], opening["scene"]))
 
 
 def person_name(opening: dict, npc: str) -> str:
     return next(item["name"] for item in opening["entities"] if item["id"] == npc)
+
+
+def met(opening: dict, npc: str | None) -> str:
+    """Bu kişinin oyuncularla nasıl tanıştığı; özette söylenen, kişinin de bildiği."""
+    role = (npc or "").split("_")[0]
+    return opening["start"][role] if any(person["id"] == npc for person in opening["bonds"]) else ""
 
 
 def land(opening: dict) -> str:
@@ -55,8 +73,15 @@ def public_opening(scene) -> dict:
     opening = opening_for(scene)
     return {
         "id": opening_id(scene),
-        **{key: opening[key] for key in ("title", "place", "region", "art", "teaser", "destination", "prologue")},
+        **{key: opening[key] for key in ("title", "place", "region", "art", "teaser", "destination")},
         "land": land(opening),
+        "where": opening["start"]["where"],
+        "culture": opening["start"]["culture"],
+        "spot": opening["start"]["spot"],
+        "people": [
+            {"id": person["id"], **{key: person[key] for key in ("name", "role", "about")}}
+            for person in opening["bonds"]
+        ],
         "enemy": opening["enemy"]["name"],
     }
 

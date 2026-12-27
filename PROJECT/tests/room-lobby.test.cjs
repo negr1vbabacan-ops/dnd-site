@@ -1,7 +1,7 @@
 /* Lobby panel: draws only what the server's lobby projection gives this seat. */
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
-const {createLobby, gateLine, seatStatus, homework, todo, leaveWarning} = require("../room-lobby.js");
+const {createLobby, gateLines, seatStatus, homework, todo, leaveWarning} = require("../room-lobby.js");
 
 function element() {
   return {
@@ -70,9 +70,8 @@ test("a player sees seats, their own notes and no start button", () => {
   assert.equal(clockLabel.textContent, "Kişisel clock: Alacaklı yaklaşıyor · 1/4");
   assert.deepEqual(dial.children.map(slice => slice.className), ["slice s0 filled", "slice s1", "slice s2", "slice s3"]);
   assert.equal(doc.nodes.get("lobby-bond").elements.asker.value, "onur");
-  assert.match(doc.nodes.get("lobby-bond-hint").textContent, /Öncü soruyor/);
+  assert.match(doc.nodes.get("lobby-bond-hint").textContent, /Karakterin ile Öncü önceden tanışıyor/);
   assert.equal(doc.nodes.get("lobby-bonds").children.length, 1);
-  assert.equal(doc.nodes.get("lobby-ready").textContent, "Hazırım");
 });
 
 test("the host sees the room code and why the table cannot open", () => {
@@ -80,12 +79,12 @@ test("the host sees the room code and why the table cannot open", () => {
   const lobby = createLobby(async () => ({}), null, doc);
   const state = lobbyState({player:"onur", local_room:{id:"room-1", seat:"onur", room_code:"ABC-DEF"}});
   state.lobby.can_start = false;
-  state.lobby.start_blocker = "Hazır olmayan: Yol arkadaşı.";
+  state.lobby.start_blocker = "Beklenen: Yol arkadaşı.";
   lobby.render(state);
   assert.equal(doc.nodes.get("lobby-code").value, "ABC-DEF");
   assert.equal(doc.nodes.get("lobby-start").hidden, false);
   assert.equal(doc.nodes.get("lobby-start").disabled, true);
-  assert.equal(doc.nodes.get("lobby-blocker").textContent, "Hazır olmayan: Yol arkadaşı.");
+  assert.equal(doc.nodes.get("lobby-blocker").textContent, "Herkes Hazırım deyince oyunu başlatabilirsin.");
 });
 
 test("ready click posts the toggled value and the panel hides once playing", async () => {
@@ -102,9 +101,9 @@ test("ready click posts the toggled value and the panel hides once playing", asy
 });
 
 test("homework tells the table only whether hook and secret exist", () => {
-  assert.equal(homework({taken:true, has_hook:false, has_secret:true}), "eksik: hook");
-  assert.equal(homework({taken:true, has_sheet:false, has_hook:false, has_secret:true}), "eksik: karakter, hook");
-  assert.equal(homework({taken:true, has_hook:true, has_secret:true}), "Session 0 tamam");
+  assert.equal(homework({taken:true, has_hook:false, has_secret:true}), "henüz yazılmadı: hook");
+  assert.equal(homework({taken:true, has_sheet:false, has_hook:false, has_secret:true}), "henüz yazılmadı: karakter, hook");
+  assert.equal(homework({taken:true, has_hook:true, has_secret:true}), "Karakteri tamam");
   assert.equal(homework({taken:false}), "");
 });
 
@@ -119,8 +118,9 @@ test("the lobby lists what the seat still owes, each with a way into the wizard"
   const state = lobbyState();
   state.lobby.seats[1].has_hook = true;
   lobby.render(state);
-  assert.deepEqual(doc.nodes.get("lobby-todo").children.map(row => row.children[0].textContent),
-    ["Hikâyen · DM bunu sahnelere taşır", "Secret · sakladığın gerçek"]);
+  assert.deepEqual(doc.nodes.get("lobby-todo").children.map(row => row.children[0].children.map(part => part.textContent)),
+    [["Hikâyen", "İsteğe bağlı. DM bunu sahnelerde kullanır."],
+      ["Secret", "Arkadaşlarından sakladığın bir gerçek. Yalnız sen ve DM görür."]]);
 });
 
 test("bond form posts asker, question number and answer", async () => {
@@ -185,7 +185,7 @@ test("the lobby names step 1 by the seat's sheet", () => {
   const lobby = createLobby(async () => ({}), null, doc);
   const state = lobbyState({scenes:[{id:"alley", rules:{creator:{species:{}}}}]});
   lobby.render(state);
-  assert.match(doc.nodes.get("lobby-sheet-summary").textContent, /ayrı bir ekranda, adım adım/);
+  assert.match(doc.nodes.get("lobby-sheet-summary").textContent, /Oynayacağın kişiyi burada kurarsın/);
   state.lobby.seats[1].has_sheet = true;
   state.lobby.seats[1].name = "Ysra";
   lobby.render(state);
@@ -283,31 +283,44 @@ test("hikâyede adı geçen kişi bond adımına taşınır", () => {
   for (const text of ["", null, "Kimseyi görünce yüzüm gülmez artık benim"]) assert.equal(belovedOf(text), "");
 });
 
-test("giriş ekranı önce gelir, kişi sayısı kadar mum yakar ve hikâyeye bir düğmeyle geçilir", () => {
+test("hazır veren şamdanlı odada bekler, ötekiler hazırlanmayı sürdürür", async () => {
   const doc = fakeDocument();
-  const classes = {};
+  const classes = {}, calls = [];
   doc.body = {dataset:{}, classList:{toggle(name, on) { classes[name] = on; }}};
-  const lobby = createLobby(async () => ({}), null, doc);
+  const lobby = createLobby(async (path, body) => { calls.push([path, body]); return {}; }, null, doc);
   const state = lobbyState();
   lobby.render(state);
-  assert.equal(classes["at-gate"], true);
+  assert.equal(classes["at-gate"], false);   // Öncü hazır ama bu oyuncu hâlâ hazırlanıyor
   assert.equal(doc.body.dataset.lit, "3");
-  assert.equal(doc.nodes.get("lobby-gate-who").textContent, "Masada 3 kişi: Öncü, Yol arkadaşı (sen), Maceracı 3");
-  doc.nodes.get("lobby-gate-go").handlers.click();
-  assert.equal(classes["at-gate"], false);
-  // Arkadaş ayrılınca mumu söner; ekran girişe geri atmaz.
-  state.lobby.seats[2].taken = false;
+  state.lobby.mine.ready = state.lobby.seats[1].ready = true;
   lobby.render(state);
-  assert.equal(doc.body.dataset.lit, "2");
-  assert.equal(classes["at-gate"], false);
-  doc.nodes.get("lobby-gate-back").handlers.click();
   assert.equal(classes["at-gate"], true);
-  // Masa açılınca giriş ekranı kalmaz.
+  assert.deepEqual(doc.nodes.get("lobby-gate-seats").children.map(row => row.children.map(part => part.textContent)),
+    [["Öncü", "hazır"], ["Yol arkadaşı (sen)", "hazır"], ["Maceracı 3", "bağlantısı koptu"]]);
+  await doc.nodes.get("lobby-gate-back").handlers.click();
+  assert.deepEqual(calls, [["/api/lobby/ready", {ready:false}]]);
+  // Masa açılınca bekleme odası kalmaz.
   state.lobby.phase = "playing";
   lobby.render(state);
   assert.equal(classes["at-gate"], false);
 });
 
-test("tek kişilik girişte isim satırı yoktur", () => {
-  assert.equal(gateLine([{taken:true, label:"Öncü", you:true}, {taken:false, label:"Boş"}], true), "");
+test("bond turu karakter kurulmadan sorulmaz; tek arkadaş varken kiminle olduğu seçtirilmez", () => {
+  const doc = fakeDocument();
+  const lobby = createLobby(async () => ({}), null, doc);
+  const state = lobbyState();
+  state.lobby.seats[1].has_sheet = false;
+  state.lobby.bonds = [];
+  lobby.render(state);
+  assert.equal(doc.nodes.get("lobby-bond-round").hidden, true);
+  state.lobby.seats[1].has_sheet = true;
+  state.lobby.seats[2].taken = false;
+  lobby.render(state);
+  assert.equal(doc.nodes.get("lobby-bond-round").hidden, false);
+  assert.equal(doc.nodes.get("lobby-bond-asker").hidden, true);
+});
+
+test("boş koltuk bekleme odasında sayılmaz", () => {
+  assert.deepEqual(gateLines([{taken:true, label:"Öncü", you:true, ready:true}, {taken:false, label:"Boş"}]),
+    [{name:"Öncü (sen)", state:"hazır", ready:true}]);
 });
