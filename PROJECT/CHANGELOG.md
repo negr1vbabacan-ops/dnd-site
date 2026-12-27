@@ -1,5 +1,12 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · Dokuz kişiye yüz resmi
+
+- **Yanan Rıhtım:** Nesvar, Orlim, Korsan (konuşma yüzü ve dövüş çubuğu) ve Baldomar artık baş harf yerine yüzle görünür.
+- **Ayrıca:** Nilab, Ferzan, Kelm, Osanna, Perrin (`PROJECT/art/npc-<kart>.jpg`, 600×720). Kod değişmedi.
+- **Geçici:** Korsan (cildi parlak) ve Baldomar (ince taramalar) Accio'da yeniden çizdirilecek.
+- Doğrulanmadı: oyun ekranında gözle bakılmadı; kırpılmış resimler tek tek kontrol edildi.
+
 ## 2026-12-27 · Mikrofonun duyduğu söz oturum kaydında
 
 - **Kayıt (`session_transcript.py`):** mikrofonla söylenip oyuna giren sözün satırında `heard` durur: Whisper, Gemini ve tarayıcının ad düzeltmesinden önce yazdığı metin, "Bunu mu dedin?" sorulup sorulmadığı. Kötü cevabın yanlış duymadan mı, DM'den mi geldiği artık ayrılır. Ses kaydı yok, şema değişmedi.
