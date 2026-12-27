@@ -1277,6 +1277,7 @@ def sc_dying(ctx):
     """Tek kişi düşer: her ölüm zarı kendiliğinden açılır, dövüş biter ve oyuncu haydudun karşısına yeniden çıkabilir."""
     run, browser = ctx["run"], ctx["browser"]
     d20 = {"now": 2}
+    backups = os.environ["VAELTHAR_BACKUP_DIR"]  # ikinci sunucu bunu değiştirir; sonraki senaryolar asıl klasöre bakar
     server = Server(make_fake_dm(load_recordings()), None, fake_voice=True, dice=lambda: d20["now"])
     table = Table(browser, server.base, run, players=1)
     try:
@@ -1314,6 +1315,7 @@ def sc_dying(ctx):
     finally:
         table.close()
         server.close()
+        os.environ["VAELTHAR_BACKUP_DIR"] = backups
 
 
 def sc_narration(ctx):
