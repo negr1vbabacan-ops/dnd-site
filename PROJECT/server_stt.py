@@ -159,9 +159,14 @@ NO_SPEECH_WITH_LOW_LOGPROB = (0.4, -0.9)  # (no_speech_prob >=, avg_logprob <)
 MIN_AVG_LOGPROB = -1.6
 MAX_COMPRESSION_RATIO = 2.4
 
-# Oyuncuya sormadan geçilen en düşük güven ve iki yazımın "aynı söz" sayıldığı benzerlik.
-SURE_LOGPROB = -0.5
-SAME_WORDS = 0.8
+# 27 Aralık 2026 ölçümü (tools/stt_benchmark.py, whisper turbo, 28 klip): -0.25'in üstündeki 20 klipte sözün anlamı
+# doğruydu; altındaki 8 kısa klipten 6'sı yanlıştı ("Kim o?" -> "Kimo?" -0.39). -0.45'in altı ancak sorularak geçer.
+SURE_LOGPROB = -0.25
+ASK_LOGPROB = -0.45
+SAME_WORDS = 0.8  # iki yazımın "aynı söz" sayıldığı benzerlik
+NEAR_WORDS = 0.6  # Gemini'nin yazdığı ötekilerden birine en az bu kadar benziyorsa sorulmadan geçer
+#: Tek başına söylenince Whisper'ın hep düşük puan verdiği ama doğru yazdığı sözler.
+PLAIN_ANSWERS = {"evet", "hayir", "tamam", "olur", "olmaz", "peki", "yok", "var", "bekle", "dur"}
 SECOND_TIMEOUT = 5.0  # ikinci görüş için oyuncu en çok bu kadar bekler
 
 # English D&D words as a Turkish ear writes them, plus the glued "zar atmak".
@@ -528,17 +533,17 @@ def agree(one: str, other: str) -> bool:
 
 
 def weigh(text: str, logprob: float, second: str = "", third: str = "", model: str = MODEL) -> Heard:
-    """Whisper'ın yazdığı (``text``), tarayıcının canlı yazısı (``second``) ve gerekirse Gemini'nin yazdığı
-    (``third``) arasında karar verir. İki ayrı kulak aynı şeyi duyduysa oyuncuya sorulmaz."""
-    if not third:
-        if logprob >= SURE_LOGPROB or agree(text, second):
-            return Heard(text, model=model)
-        return Heard(text, False, (second,) if second else (), model)
-    if agree(text, third) or agree(text, second):
-        return Heard(text, model=model)
-    if agree(third, second):
-        return Heard(third, True, (text,), gemini_stt.MODEL)
-    return Heard(third, False, (text,), gemini_stt.MODEL)
+    """Whisper'ın emin olmadığı söz (``text``) için karar.
+
+    ``second`` tarayıcının canlı yazısı, ``third`` Gemini'nin yazdığıdır; ikisi de boş olabilir. Ölçümde Gemini
+    kısa sözlerin hepsini doğru yazdı, bu yüzden varsa onunki geçer; ötekilere hiç benzemiyorsa oyuncuya sorulur."""
+    if third:
+        others = tuple(option for option in dict.fromkeys((text, second)) if option and fold(option) != fold(third))
+        near = max(likeness(third, text), likeness(third, second))
+        return Heard(third, near >= NEAR_WORDS, others, gemini_stt.MODEL)
+    others = (second,) if second and fold(second) != fold(text) else ()
+    sure = logprob >= ASK_LOGPROB or agree(text, second) or fold(text) in PLAIN_ANSWERS
+    return Heard(text, sure, others, model)
 
 
 def hear(audio: bytes, content_type: str, *, names=(), second: str = "", timeout: float = REQUEST_TIMEOUT) -> Heard:
@@ -569,7 +574,7 @@ def hear(audio: bytes, content_type: str, *, names=(), second: str = "", timeout
             raise
         return Heard(polish(third), model=gemini_stt.MODEL)
     text = polish(text)
-    if logprob >= SURE_LOGPROB or agree(text, second):
+    if logprob >= SURE_LOGPROB or fold(text) == fold(second) or fold(text) in PLAIN_ANSWERS:
         return Heard(text, model=model)
     return weigh(text, logprob, second, polish(_gemini(audio, kind, names, SECOND_TIMEOUT)), model)
 
@@ -578,12 +583,14 @@ def _gemini(audio: bytes, kind: str, names, timeout: float) -> str:
     """İkinci görüş; motor kapalıysa, kotası bittiyse ya da yanıt vermediyse ''."""
     if not gemini_stt.available() or not LANES.ready(gemini_stt.MODEL):
         return ""
+    if LANES.usage().get(gemini_stt.MODEL, {}).get("last_minute", 0) >= gemini_stt.PER_MINUTE:
+        return ""
     LANES.count(gemini_stt.MODEL)
     kind = "audio/webm" if kind == "application/octet-stream" else kind
     try:
         response = gemini_stt.request(http_client(), audio, kind, ["DM", *vocabulary(names)], timeout)
         if response.status_code == 429:
-            LANES.cool(gemini_stt.MODEL, retry_after(response))
+            LANES.cool(gemini_stt.MODEL, gemini_stt.wait_of(response.text))
         if response.status_code != 200:
             LOG.warning("gemini_stt_failed: http %s", response.status_code)
             return ""

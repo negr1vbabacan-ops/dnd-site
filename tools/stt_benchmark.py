@@ -19,13 +19,17 @@ import json
 import os
 import random
 import statistics
+import subprocess
 import sys
 import tarfile
+import threading
 import time
 import wave
 from array import array
 from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import httpx
 
@@ -237,6 +241,57 @@ class Pipe:
         return out
 
 
+RECORDER_PAGE = """<script>(async () => {
+  const audio = new AudioContext();
+  const clip = await audio.decodeAudioData(await (await fetch("/clip")).arrayBuffer());
+  const out = audio.createMediaStreamDestination(), player = audio.createBufferSource();
+  player.buffer = clip; player.connect(out);
+  const recorder = new MediaRecorder(out.stream, {mimeType: "audio/webm;codecs=opus", audioBitsPerSecond: 32000});
+  const parts = [];
+  recorder.ondataavailable = event => parts.push(event.data);
+  recorder.onstop = () => fetch("/webm", {method: "POST", body: new Blob(parts)});
+  player.onended = () => setTimeout(() => recorder.stop(), 300);
+  recorder.start(250); player.start();
+})()</script>"""
+
+
+def record_in_browser(folder: Path, browser: str, name: str):
+    """Oyunun gönderdiği biçimi üretir: klibi gerçek Chrome'un MediaRecorder'ı webm/opus olarak kaydeder."""
+    source, done = folder / f"{name}.wav", threading.Event()
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            page = self.path != "/clip"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html" if page else "audio/wav")
+            self.end_headers()
+            self.wfile.write(RECORDER_PAGE.encode() if page else source.read_bytes())
+
+        def do_POST(self):
+            audio = self.rfile.read(int(self.headers["Content-Length"]))
+            (folder / f"tarayici-{name}.webm").write_bytes(audio)
+            (folder / f"tarayici-{name}.txt").write_text(source.with_suffix(".txt").read_text("utf-8"), "utf-8")
+            self.send_response(200)
+            self.end_headers()
+            done.set()
+
+        def log_message(self, *_):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    with TemporaryDirectory(ignore_cleanup_errors=True) as profile:
+        flags = ["--headless=new", "--autoplay-policy=no-user-gesture-required", "--no-first-run"]
+        flags += ["--no-sandbox"] if sys.platform.startswith("linux") else []
+        window = subprocess.Popen(
+            [browser, *flags, f"--user-data-dir={profile}", f"http://127.0.0.1:{server.server_port}/"]
+        )
+        print("tarayıcı kaydı:", "tamam" if done.wait(40) else "OLMADI")
+        window.terminate()
+        window.wait(10)
+    server.shutdown()
+
+
 def ask_whisper(clip, model, prompt):
     answer = stt.http_client().post(
         stt.ENDPOINT,
@@ -262,17 +317,20 @@ def ask_whisper(clip, model, prompt):
 
 
 def ask_gemini(clip):
-    answer = gemini_stt.request(stt.http_client(), clip.read_bytes(), "audio/wav", stt.vocabulary(NAMES), 30)
+    kind = "audio/webm" if clip.suffix == ".webm" else "audio/wav"
+    answer = gemini_stt.request(stt.http_client(), clip.read_bytes(), kind, stt.vocabulary(NAMES), 30)
     if answer.status_code != 200:
         return {"error": f"{answer.status_code} {answer.text[:400]}"}
     text = gemini_stt.text_of(answer.json())
     return {"text": text} if text else {"text": "", "raw": answer.text[:600]}
 
 
-def online(folder: Path):
+def online(folder: Path, engine: str = "", only: str = ""):
     """Her motoru aynı kliplerle dener; ayrıntıyı ``sonuc.json`` dosyasına, özeti ekrana yazar."""
     prepare(folder)
-    clips = sorted(folder.glob("*.wav"))
+    clips = sorted([*folder.glob("*.wav"), *folder.glob("*.webm")])
+    if only:
+        clips = [clip for clip in clips if clip.stem in only.split(",")]
     plain = stt.build_prompt(NAMES)
 
     def before(clip):
@@ -288,6 +346,7 @@ def online(folder: Path):
         [("whisper turbo", lambda clip: ask_whisper(clip, stt.FALLBACK_MODEL, plain))],
         [("gemini transcribe", ask_gemini)],
     ]
+    lanes = [chosen for lane in lanes if (chosen := [item for item in lane if engine in item[0]])]
     rows = []
 
     def run(lane):
@@ -302,14 +361,19 @@ def online(folder: Path):
                 row |= {"engine": name, "clip": clip.stem, "said": said}
                 row["ms"] = round((time.perf_counter() - started) * 1000)
                 rows.append(row)
-                time.sleep(max(0, 6.3 - row["ms"] / 1000))  # ücretsiz plan: dakikada 10 istek
+                pause = (
+                    60 / gemini_stt.PER_MINUTE if name.startswith("gemini") else 6
+                )  # ücretsiz planın dakikalık hakkı
+                time.sleep(max(0, pause + 0.5 - row["ms"] / 1000))
 
     with ThreadPoolExecutor(len(lanes)) as pool:
         list(pool.map(run, lanes))
-    (folder / "sonuc.json").write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
+    (folder / f"sonuc{'-' + engine if engine else ''}.json").write_text(
+        json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8"
+    )
     print(f"{'motor':26} {'klip':6} {'WER':>7} {'tam doğru':>10} {'medyan ms':>10} {'hata':>5}")
     for name in dict.fromkeys(row["engine"] for row in rows):
-        for kind in ("oyun", "insan"):
+        for kind in ("oyun", "insan", "tarayici"):
             mine = [row for row in rows if row["engine"] == name and row["clip"].startswith(kind)]
             heard = [row for row in mine if "error" not in row]
             if heard:
@@ -335,7 +399,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--audio-dir", type=Path)
     parser.add_argument("--env", type=Path, help="anahtarların olduğu .env dosyası")
+    parser.add_argument("--browser", help="Chrome/Edge yolu: --record klibini oyunun ses biçiminde de kaydeder")
+    parser.add_argument("--record", default="oyun00", help="--browser ile kaydedilecek klip")
+    parser.add_argument("--engine", default="", help="yalnız adında bu geçen motor (whisper, turbo, gemini)")
+    parser.add_argument("--clips", default="", help="yalnız bu klipler, virgülle: oyun03,oyun07")
     args = parser.parse_args()
     if args.env:
         load_keys(args.env)
-    sys.exit(online(args.audio_dir) if args.audio_dir else offline())
+    if args.browser and args.audio_dir:
+        prepare(args.audio_dir)
+        record_in_browser(args.audio_dir, args.browser, args.record)
+    sys.exit(online(args.audio_dir, args.engine, args.clips) if args.audio_dir else offline())

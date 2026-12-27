@@ -2,16 +2,19 @@
 
 Whisper'dan farkı, oyunun özel adlarını ayrı bir sözlük alanında almasıdır (``custom_vocabulary``,
 ai.google.dev/gemini-api/docs/transcribe). Güven puanı döndürmez; güven kararı ``server_stt`` içindedir.
+Dakikada yalnız üç istek hakkı vardır, bu yüzden ilk motor değil, Whisper emin olmayınca sorulan ikinci kulaktır.
 Yalnız ``VAELTHAR_FREE_TIER`` içinde ``gemini`` onayı varsa çağrılır.
 """
 
 import base64
 import os
+import re
 
 import free_tier
 
 ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/interactions"
 MODEL = "gemini-3.5-transcribe"
+PER_MINUTE = 3  # ücretsiz planın sınırı (27 Aralık 2026'da 429 yanıtında yazan)
 MAX_TERMS = 60  # belge en iyi sonucu yaklaşık 100 terime kadar veriyor
 
 
@@ -40,6 +43,12 @@ def text_of(answer) -> str:
             if isinstance(part, dict) and isinstance(part.get("text"), str):
                 said.append(part["text"])
     return " ".join(said).strip()
+
+
+def wait_of(refusal: str) -> float:
+    """Seconds to wait after a 429 ("Please retry in 43 s"); a minute when it does not say."""
+    said = re.search(r"retry in ([\d.]+)\s*s", refusal)
+    return float(said[1]) if said else 60.0
 
 
 def request(client, audio: bytes, kind: str, terms, timeout: float):
