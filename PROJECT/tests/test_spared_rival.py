@@ -6,10 +6,22 @@ from dm_turn import build_turn
 from ollama_dm import chapter_note
 from player_intent import DEFAULT_TARGET, narration_oversteps
 from recap import facts
-from test_journey import AURELION, BOOK, CLOSING, KALLOROS, at_aurelion, at_kalloros, close_first, settle_rival, solve
+from test_journey import (
+    AURELION,
+    BOOK,
+    CLOSING,
+    ILAUREA,
+    KALLOROS,
+    at_aurelion,
+    at_ilaurea,
+    at_kalloros,
+    close_first,
+    settle_rival,
+    solve,
+)
 from test_story_after import Table
 
-VARRA, CASSIM, LUCAN = "worker_varra", "worker_cassim", "worker_lucan"
+VARRA, CASSIM, LUCAN, IONE = "worker_varra", "worker_cassim", "worker_lucan", "worker_ione"
 
 
 def saltholm(path, key="karanlik-gecit", said="Saldırıyorum!", table=None):
@@ -206,12 +218,28 @@ def test_lucan_climbs_the_tower_by_the_same_rule(tmp_path, roll):
     assert (check["advantage"], check["disadvantage"]) == (roll == 20, roll == 1)
 
 
+@pytest.mark.parametrize("roll", [20, 1])
+def test_ione_sits_at_the_table_by_the_same_rule(tmp_path, roll):
+    guest = guest_back("ilaurea", "karanlik-gecit", grudge=roll == 1)
+    table = at_ilaurea(tmp_path, before=lambda t: setattr(t, "die", roll))
+    assert IONE not in people(table)
+    table.say("Sofradaki davetiyelere bakıyorum.")
+    assert table.heard()[-1] == guest["after"]["yielded"] and IONE in people(table)
+    table.say("Çeşmenin dibini inceliyorum.")
+    table.check(20)
+    assert table.heard()[-2:] == [ILAUREA["foe"]["enters"], guest["stands"]]
+    table.say("Eirik, vazgeç, kupana bir bak.")
+    check = table.store.rules.pending_check(table.scene)
+    assert (check["advantage"], check["disadvantage"]) == (roll == 20, roll == 1)
+
+
 def test_every_later_return_is_whole_and_speaks_for_nobody_else():
-    for key in ("hallwyn", "aurelion", "kalloros"):
+    for key in ("hallwyn", "aurelion", "kalloros", "ilaurea"):
         guest = guest_back(key, "karanlik-gecit")
         bad = guest["bad"]
         assert guest["lean"].keys() == guest["after"].keys() == {"yielded", "spared"}
-        for text in (*guest["after"].values(), *(guest[k] for k in ("stands", "goal", "state")), *bad.values()):
+        said = [value for value in bad.values() if isinstance(value, str)]  # x ve y metin değildir
+        for text in (*guest["after"].values(), *(guest[k] for k in ("stands", "goal", "state")), *said):
             assert not any(c.isdigit() for c in text) and not narration_oversteps(text), text
 
 

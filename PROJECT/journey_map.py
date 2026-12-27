@@ -32,6 +32,7 @@ BOOK_SPOTS = {
     "hallwyn": "hallwyn-manastiri",
     "aurelion": "aurelion",
     "kalloros": "kalloros",
+    "ilaurea": "ilaurea",
 }
 
 

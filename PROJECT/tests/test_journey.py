@@ -1,4 +1,4 @@
-"""Uzun hikâye: altı açılışın yolu Saltholm'da birleşir, Hallwyn ve Aurelion'dan Kalloros'a sürer (``WORLDS/vaelthar/JOURNEY.json``)."""
+"""Uzun hikâye: altı açılışın yolu Saltholm'da birleşir, Hallwyn, Aurelion ve Kalloros'tan Ilaurea'ya sürer (``WORLDS/vaelthar/JOURNEY.json``)."""
 
 import json
 from contextlib import suppress
@@ -20,7 +20,9 @@ from vision import _match
 
 from room_app import SCENE_ART_FILES
 
-BOOK, HALLWYN, AURELION, KALLOROS = (load_journey()[key] for key in ("saltholm", "hallwyn", "aurelion", "kalloros"))
+BOOK, HALLWYN, AURELION, KALLOROS, ILAUREA = (
+    load_journey()[key] for key in ("saltholm", "hallwyn", "aurelion", "kalloros", "ilaurea")
+)
 WAYS = [(key, choice) for key, played in PLAYED.items() for choice in played[3]]
 CLOSING = {"yak": "Kâğıtları mangalda yakıyorum.", "gotur": "Sandığı yanımıza alıyorum."}
 
@@ -95,9 +97,9 @@ def test_nobody_on_the_road_shares_a_name_or_a_place():
     for key in load_chapters():
         names = [words(name) for road in book_keys(key) for p in LOCALS[road] for name in (p.name, *p.aliases)]
         assert len(names) == len(set(names))
-        assert book_keys(key) == (key, "saltholm", "hallwyn", "aurelion", "kalloros")
-        roads = [next_book(key, now) for now in (None, "saltholm", "hallwyn", "aurelion", "kalloros")]
-        assert roads == ["saltholm", "hallwyn", "aurelion", "kalloros", None]
+        road = ["saltholm", "hallwyn", "aurelion", "kalloros", "ilaurea"]
+        assert book_keys(key) == (key, *road)
+        assert [next_book(key, now) for now in (None, *road)] == [*road, None]
 
 
 @pytest.mark.parametrize(("key", "choice"), WAYS)
@@ -242,7 +244,7 @@ def solve_kalloros(table):
 
 
 @pytest.mark.parametrize("choice", GIVEN)
-def test_kalloros_closes_in_two_ways_and_the_written_road_ends(tmp_path, choice):
+def test_kalloros_closes_in_two_ways_and_opens_the_road_to_ilaurea(tmp_path, choice):
     table = at_kalloros(tmp_path, yields=False)
     view = table.view()
     assert (view["title"], view["map"]["here"], len(view["vision"]["people"])) == (KALLOROS["title"], "kalloros", 2)
@@ -259,11 +261,71 @@ def test_kalloros_closes_in_two_ways_and_the_written_road_ends(tmp_path, choice)
         table.check(20)
         assert table.heard()[-1] == KALLOROS["foe"]["yields"]
         table.say(GIVEN[choice])
-    assert table.heard()[-1] == next(item for item in KALLOROS["choices"] if item["id"] == choice)["text"]
+    ending = next(item for item in KALLOROS["choices"] if item["id"] == choice)["text"]
+    assert table.heard()[-1] == ending + " " + trace("ilaurea", "karanlik-gecit")[choice]
+    table.go("Ilaurea'ya doğru yola çıkıyoruz.")
+    assert ILAUREA["arrival"] in table.heard()[-1] and table.view()["vision"]["art"] == "ilaurea"
+
+
+TOLD = {"ver": "Bu akşamı çeşmeye veriyoruz.", "soyle": "Herkese gerçeği söylüyorum."}
+
+
+def at_ilaurea(path, key="karanlik-gecit", end="geri", yields=True, table=None, before=lambda table: None):
+    """Kalloros'u kapatıp Ilaurea'ya varır. ``yields``: Ione sözle vazgeçirildi mi, yoksa dövüşü kazandı mı?"""
+    table = at_kalloros(path, key, yields=False, table=table)
+    solve_kalloros(table)
+    if yields:
+        table.say("Ione, camını bir kez dinle.")
+        table.check(20)
+    else:
+        with table.store._transaction(write=True) as db:
+            chapters = table.store.chapters
+            chapters._save(db, table.scene, chapters._load(db, table.scene) | {"foe": "won"})
+    table.say(GIVEN[end])
+    before(table)
+    table.go("Ilaurea'ya doğru yola çıkıyoruz.")
+    return table
+
+
+def solve_ilaurea(table):
+    table.say("Sofradaki davetiyelere bakıyorum.")
+    table.say("Idwal, o yaprağı neden kapatıyorsun?")
+    table.check(20)
+
+
+@pytest.mark.parametrize("choice", TOLD)
+def test_ilaurea_closes_in_two_ways_and_the_written_road_ends(tmp_path, choice):
+    table = at_ilaurea(tmp_path, yields=False)
+    view = table.view()
+    assert (view["title"], view["map"]["here"], len(view["vision"]["people"])) == (ILAUREA["title"], "ilaurea", 2)
+    table.say(TOLD[choice])
+    assert "choice" not in table.store.chapters.state(table.scene)  # düğüm çözülmeden karar verilmez
+    solve_ilaurea(table)
+    heard = " ".join(table.heard())
+    assert trace("ilaurea", "karanlik-gecit")["iz"] in heard and "Etiketinde sizin adlarınız yazıyor; cam ılık" in heard
+    assert table.heard()[-1] == ILAUREA["foe"]["enters"]  # kazanıp kalan Ione gelmez
+    table.say(TOLD[choice])
+    if choice in ILAUREA["foe"]["against"]:
+        assert table.heard()[-1] == ILAUREA["foe"]["bars"]
+        table.say("Eirik, dinle, kaç sabahtır içmiyorsun.")
+        table.check(20)
+        assert table.heard()[-1] == ILAUREA["foe"]["yields"]
+        table.say(TOLD[choice])
+    assert table.heard()[-1] == next(item for item in ILAUREA["choices"] if item["id"] == choice)["text"]
     # Yazılmış yol burada biter: gitmek isteyen masa bölümü silmez, aynı metni yeniden duymaz.
     table.go("Yola çıkıyoruz.")
     state = table.store.chapters.state(table.scene)
-    assert (state["book"], state["choice"], len(state["past"])) == ("kalloros", choice, 4)
+    assert (state["book"], state["choice"], len(state["past"])) == ("ilaurea", choice, 5)
+
+
+def test_eirik_fights_when_the_secret_is_told_twice(tmp_path):
+    table = at_ilaurea(tmp_path, yields=False)
+    solve_ilaurea(table)
+    for _ in range(2):
+        table.say(TOLD["soyle"])
+    rules = table.view()["rules"]
+    assert rules["combat"] and rules["foe"] == ILAUREA["foe"]["id"]
+    assert "choice" not in table.store.chapters.state(table.scene)
 
 
 def test_ione_fights_when_the_glass_is_raised_twice(tmp_path):
@@ -523,6 +585,48 @@ SPOKEN = {
             "Aya bakıyorum.",
         ),
     },
+    "ilaurea": {
+        "ver": (
+            "Bu akşamı çeşmeye veriyoruz.",
+            "Günümüzü veriyorum.",
+            "Bizim günümüz sizin olsun.",
+            "Al günümüzü Evadne.",
+            "Camımızı doldurun, günümüzü alın.",
+            "Camı dolduruyorum.",
+            "Verelim günümüzü.",
+            "En güzel günümüzü bu şehre bırakıyoruz.",
+        ),
+        "soyle": (
+            "Herkese gerçeği söylüyorum.",
+            "Meydana çıkıp her şeyi anlatıyorum.",
+            "Evadne'nin sırrını açıklıyorum.",
+            "Idwal, deftere yaz.",
+            "Sırrı deftere yazıyoruz.",
+            "Söyleyelim herkese.",
+            "Bağırıyorum herkese, bu su çalıntı.",
+            "Çeşmeyi kapatıyorum.",
+        ),
+        None: (
+            "Çeşmeye bakıyorum.",
+            "Sırrımı söylüyorum.",
+            "Deftere sırrımı yazıyorum.",
+            "Herkese selam veriyorum.",
+            "Herkese kendi hikâyemi anlatıyorum.",
+            "Evadne'ye gerçeği söylüyorum.",
+            "Kimseye söylemiyorum.",
+            "Herkese söylemeyelim.",
+            "Herkese söylersek ne olur?",
+            "Günümüzü vermiyoruz.",
+            "Günümüzü alma.",
+            "Günümüzü versek mi?",
+            "Sana söz veriyorum Evadne.",
+            "Camı kırıyorum.",
+            "Deftere bakıyorum.",
+            "Bir bardak su alıyorum.",
+            "Defterde ne yazıyor?",
+            "Bana ekmek ver.",
+        ),
+    },
 }
 
 
@@ -534,7 +638,8 @@ def test_only_a_clear_word_decides_and_looking_never_does(tmp_path, book):
         **chapters.state(table.scene),
         "book": book,
         "turned": True,
-        "clues": ["tahta", "terazi", "defter", "perrin", "raf", "imza", "nerian", "cam", "gozlem", "dunku"],
+        "clues": ["tahta", "terazi", "defter", "perrin", "raf", "imza", "nerian", "cam", "gozlem", "dunku"]
+        + ["sofra", "cesme", "idwal"],
     }
     state.pop("choice")
     for choice, said in SPOKEN[book].items():
@@ -569,7 +674,7 @@ FRIENDS = (("guest", "Bora"), ("p3", "Mira"), ("p4", "Toran"))
 @pytest.mark.parametrize(
     ("book", "mercy"),
     [("saltholm", False), ("saltholm", True), ("aurelion", False), ("aurelion", True)]
-    + [("kalloros", False), ("kalloros", True)],
+    + [("kalloros", False), ("kalloros", True), ("ilaurea", False), ("ilaurea", True)],
 )
 def test_the_backup_model_still_fits_when_the_road_is_long_and_the_characters_are_full(tmp_path, book, mercy):
     """Yerin en dolu anı: iki uzun hikâye, silahlı rakip, geri dönen eski rakip, geride kalan yol. Groq sınırı aşılırsa yedek susar."""
@@ -602,6 +707,20 @@ def test_the_backup_model_still_fits_when_the_road_is_long_and_the_characters_ar
         table.check(20)
         table.say(GIVEN["geri"])
         foe, worker, turn, reach = ("worker_ione", "Ione"), ("worker_danae", "Danae"), KALLOROS["turn"], GIVEN["geri"]
+    elif book == "ilaurea":
+        # En uzun hâl: Ione kötü döner, üç ipucu da bulunmuştur.
+        bitter = lambda t: setattr(t, "die", 1)  # noqa: E731
+        at_ilaurea(tmp_path, yields=mercy, table=table, before=bitter)
+        solve_ilaurea(table)
+        table.say("Çeşmenin dibini inceliyorum.")
+        table.check(20)
+        table.say(TOLD["soyle"])
+        foe, worker, turn, reach = (
+            ("worker_eirik", "Eirik"),
+            ("worker_evadne", "Evadne"),
+            ILAUREA["turn"],
+            TOLD["soyle"],
+        )
     else:
         # En uzun hâl: Cassim kötü döner, üç ipucu da bulunmuştur.
         bitter = lambda t: setattr(t, "die", 1)  # noqa: E731

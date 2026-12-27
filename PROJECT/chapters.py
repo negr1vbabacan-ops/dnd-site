@@ -400,6 +400,8 @@ class Chapters:
             "place": book["place"],
             "summary": book["summary"],
             "problem": book["problem"],
+            # Oranın insanları masayı tanıyorsa yazılır; yoksa kimse tanımaz.
+            "known": book.get("known"),
             "idle": book["idle"],
             "found": [clue["text"] for clue in book["clues"] if clue["key"] in found],
             "hints": [clue["hint"] for clue in book["clues"] if clue["key"] not in found] if not choice else [],

@@ -290,7 +290,7 @@ def _shorten_road(context, rules, last=False):
     head, mark, rest = rules.partition("## Geride kalan yol\n\n")
     if not mark:
         return rules
-    road, gap, tail = rest.partition("\nBuradakiler bunu bilmez")
+    road, gap, tail = rest.partition("\nBuradakiler bunu")
     lines = road.split("\n")
     keep = [1 if last and line is not lines[-1] else 2 for line in lines]
     short = [" ".join(re.split(r"(?<=[.!?]) ", line)[:count]) for line, count in zip(lines, keep)]
@@ -395,6 +395,9 @@ def _groq_messages(messages):
             context.pop(spare, None)
     if over():
         rules = _shorten_road(context, rules)
+    if over() and (context.get("hayal_ekrani") or {}).get("gorunen"):
+        # Yerin görünüşü ekran kaydında, derdi hemen altta yazıyor; konuşma hafızası ondan önce gelir.
+        rules = re.sub(r"## Yer\n\n[^\n]*\n\n(?=## Dert)", "", rules)
     if over():
         _shorten_past(context, over, last=True)
     drop_old_lines(2)

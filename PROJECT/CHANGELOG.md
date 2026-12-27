@@ -1,5 +1,15 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · Yedinci bölüm: Ilaurea, Gülen Çeşme
+
+- **Yeni yer (`JOURNEY.json` `ilaurea`):** Kalloros'un iki kararı da Ilaurea'ya götürür; iki günlük yol, uzun dinlenme. Kâğıtları yazdıran kişi sofranın başında bekler. Üç ipucu, iki kişi (Evadne Loris, Idwal Carrow), iki karar: bu akşamı çeşmeye vermek ya da sırrı şehre söylemek.
+- **Silahlı rakip:** kayıkçı Eirik Dray yalnız sırrın söylenmesine karşı çıkar; kaç gündür sudan içmediğini anlarsa vazgeçebilir. Ölçüm (iki oyuncu, level 4, 100 dövüş): yalnız silahla %98 galibiyet, 6,0 tur, birinin düştüğü dövüş %38; class güçleriyle (60 dövüş) %100, 4,7 tur, %2.
+- **Geri dönen:** Kalloros'ta vazgeçirilen ya da bayıltılan Ione Thall, geçmişine ve gizli zara göre iyi (%65 / %50) ya da kötü döner.
+- **Tanınan masa (`known`):** bir yerin insanları oyuncuları tanıyorsa bölüm kaydına yazılır; DM onları yabancı gibi oynatmaz. Şimdilik yalnız Ilaurea'da.
+- **Yedek DM:** metin dolunca ekran kaydında zaten yazan yer özeti konuşma hafızasından önce çıkar.
+- Level sınırı 4'te kaldı; level 5 sekizinci bölümle açılır. Resim geçicidir: `scene-dis-avlu` karesinin aynalanmışı. Şema değişmedi.
+- Hepsi simüle: yazılı metinler ve sahte DM ile denendi; gerçek DM modeli, ses ve gerçek oyuncuyla doğrulanmadı.
+
 ## 2026-12-27 · Üçüncü paket: beş iş tek sürümde
 
 - PR 144 (mumlu giriş), 146 (sesli açılış, milliyet), 147 (birlikte konuşma), 148 (mikrofon ve DM sesi) ve 149 (DM'in anlaması) birleştirildi. Birbirine değdikleri yerler `tests/test_third_package.py` ile sınanır.
