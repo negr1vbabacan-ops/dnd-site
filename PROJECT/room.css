@@ -568,8 +568,8 @@ dd { margin: 0; font-family: var(--font-mono); font-size: 11px; }
 .journal-clock-seg {display:inline-flex;align-items:center;justify-content:center;min-width:1.8rem;padding:.15rem .35rem;border-radius:4px;border:1px solid currentColor;font-size:1.1rem}
 .journal-clock-seg.filled {background:var(--primary);color:var(--surface, #111);border-color:var(--primary)}
 .journal-clock-seg.empty {opacity:.5}
-.journal-lore-list, .journal-economy {display:grid;gap:.45rem;font-size:.92rem}
-.journal-lore-list p, .journal-economy p {padding:.4rem .55rem;background:var(--surface-high);border-radius:6px}
+.journal-economy {display:grid;gap:.45rem;font-size:.92rem}
+.journal-economy p {padding:.4rem .55rem;background:var(--surface-high);border-radius:6px}
 
 #mic-preview:not(:empty) {padding:.5rem .75rem;border-radius:6px;background:var(--surface-high);border-inline-start:3px solid var(--primary);font-size:1rem;color:var(--on-surface, #e5e1e4)}
 #mic-preview:not(:empty)::before {content:"Sen: ";color:var(--primary);font-weight:600}

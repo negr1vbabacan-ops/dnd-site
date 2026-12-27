@@ -1936,12 +1936,14 @@ def create_app(
                 projection["vision"] = store.vision.screen(scene, player, told)
                 journey = store.chapters.state(scene)
                 projection["map"] = journey_map.projection(
-                    scene, journey, [message["text"] for message in view["messages"]], store.goods.map_carried(scene)
+                    scene,
+                    journey,
+                    [message["text"] for message in view["messages"]],
+                    store.goods.map_carried(scene),
+                    told,
                 )
-                # Haritası olmayan masada düğmesi de yok; yeri haritada olmayan açılışta eskisi gibi kıta açılır.
-                projection["map_off"] = projection["map"] is None and (
-                    journey_map.mode(journey) == journey_map.OFF or journey_map.findable(scene, journey)
-                )
+                # Haritası olmayan masada düğmesi de yok: bütün kıta, gidilmemiş yerleri de anlatırdı.
+                projection["map_off"] = projection["map"] is None
                 projection["faces"] = speaking_faces.projection(
                     store, scene, player, view["messages"], NPC_ART_FILES.__contains__
                 )

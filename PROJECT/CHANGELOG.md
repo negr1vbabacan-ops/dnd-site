@@ -1,5 +1,13 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · Dünya rehberi defterden haritaya taşındı
+
+- **Defter:** "Dünya rehberi" listesi ve arama kutusu kalktı; `/api/journal` artık `world_locations` göndermez. O liste gidilmemiş dokuz yeri baştan anlatıyordu.
+- **Harita (`room-minimap.js`):** bir yere tıklayınca harita büyür, altında o yerin kartı açılır: toprak, ad, resim, açıklama. Enter ve Boşluk da seçer. Sürüklemek seçmez.
+- **Sızıntı yok (`journey_map._about`):** açıklama, toprak ve resim yalnız gidilen yer için gönderilir. Adı duyulan yerde DM'in o adı andığı ilk cümle yazar; DM anmadıysa "oraya gidince öğreneceksin".
+- **Masadaki "Harita" düğmesi** artık hiçbir açılışta bütün kıtayı açmaz; haritası olmayan masada (kale dahil) görünmez. Bütün kıta ana sayfada durur.
+- Şema değişmedi. Chromium ve yerel DM ile denendi. Doğrulanmadı: gerçek DM modeli, gerçek oyuncu.
+
 ## 2026-12-27 · Dördüncü paket: üç iş tek sürümde
 
 - PR 151 (yedinci bölüm), 152 (akan DM sesi) ve 153 (dövüş) birleştirildi ve birlikte denendi. Şema değişmedi. Doğrulanmadı: gerçek model, gerçek ses servisi, gerçek mikrofon.

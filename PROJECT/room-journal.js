@@ -111,27 +111,6 @@ window.createJournal = (request, currentSeat) => {
         body.append(element("p",clue.kind.replace("_"," ")+" · "+clue.text));
     }
     if (!data.rumors.length && !data.clues.length) body.append(element("p","Duydukların ve bulduğun ipuçları oynadıkça buraya yazılır."));
-    if (Array.isArray(data.world_locations) && data.world_locations.length) {
-      body.append(element("h3", "Dünya rehberi"));
-      const filter = element("input");
-      filter.placeholder = "Yer veya bölge ara…";
-      const list = element("div");
-      const drawLocations = () => {
-        const q = (filter.value || "").trim().toLowerCase();
-        const items = data.world_locations.filter(loc =>
-          !q || (loc.name + " " + loc.region + " " + loc.summary).toLowerCase().includes(q)
-        );
-        list.replaceChildren(...items.map(loc => {
-          const row = element("p");
-          row.append(element("strong", loc.name), element("small", loc.region), element("span", loc.summary));
-          return row;
-        }));
-      };
-      filter.addEventListener("input", drawLocations);
-      drawLocations();
-      list.className = "journal-lore-list";
-      body.append(filter, list);
-    }
     if (cardForm) body.append(cardForm);
     if (Array.isArray(data.recent_economy) && data.recent_economy.length) {
       body.append(element("h3", "Son işlemler"));

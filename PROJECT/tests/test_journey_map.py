@@ -11,6 +11,7 @@ from test_srd52 import form
 from test_story_after import Table
 
 from game_store import Scene
+from room_app import SCENE_ART_FILES
 
 
 def spots(view, seen):
@@ -163,3 +164,40 @@ def test_the_map_stays_at_the_table_when_its_carrier_leaves(tmp_path):
 def test_old_tables_keep_the_map_they_had():
     assert journey_map.mode({}) == "open" and journey_map.mode({"nomap": True}) == "off"
     assert journey_map.mode({"nomap": False}) == "open"
+
+
+def test_only_a_place_you_reached_is_described(tmp_path):
+    """Tıklanınca açılan metin: gidilen yerin açıklaması gelir, duyulanınki tarayıcıya hiç gitmez."""
+    table = close_first(tmp_path)
+    known = {place["id"]: place for place in table.view()["map"]["places"]}
+    assert "geçiş kenti" in known["korvath"]["about"] and known["korvath"]["land"] == "Veradan"
+    assert known["korvath"]["art"] == "scene-korvath.jpg"
+    heard = known["saltholm"]
+    assert not {"about", "land", "art"} & set(heard) and "Saltholm" in heard["heard"]
+    table.go("Saltholm'a doğru yola çıkıyoruz.")
+    reached = next(place for place in table.view()["map"]["places"] if place["id"] == "saltholm")
+    assert "tuz ocakları" in reached["about"]
+
+
+def test_the_journal_no_longer_lists_the_world(tmp_path):
+    table = Table(tmp_path)
+    reply = table.players["onur"].post(
+        "/api/journal", json={"panel": "player"}, headers={"X-Vaelthar-Seat": "fixed/onur"}
+    )
+    assert reply.status_code == 200, reply.text
+    journal = reply.json()
+    assert "world_locations" not in journal and "Hollowspire" not in str(journal)
+
+
+def test_a_heard_place_quotes_only_the_sentence_that_named_it():
+    told = ["Yağmur dindi. Selma başını kaldırdı: Hargate'e giden yol kapalı. Sonra sustu.", "Hargate uzak."]
+    assert journey_map._about("hargate", False, told) == {"heard": "Selma başını kaldırdı: Hargate'e giden yol kapalı."}
+    assert journey_map._about("hargate", False, []) == {"heard": ""}
+    long = "Hargate " + "çok uzak " * 60
+    assert len(journey_map._about("hargate", False, [long])["heard"]) <= journey_map.SAID_MOST + 1
+
+
+def test_every_reachable_place_has_a_description():
+    for spot in {*journey_map.OPENING_SPOTS.values(), *journey_map.BOOK_SPOTS.values()}:
+        shown = journey_map._about(spot, True, [])
+        assert shown["about"] and shown["art"] in SCENE_ART_FILES, spot

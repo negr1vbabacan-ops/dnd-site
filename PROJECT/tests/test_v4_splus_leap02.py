@@ -28,7 +28,6 @@ class V4SPlusLeap02Test(unittest.TestCase):
         css_text = (PROJECT_DIR / "room.css").read_text(encoding="utf-8")
         self.assertIn(".journal-clock-seg.filled", css_text)
         self.assertIn(".journal-economy", css_text)
-        self.assertIn(".journal-lore-list", css_text)
 
     def test_eval_adapter_catches_velutan_and_dm_secrets(self):
         self.assertEqual(eval_adapter.check_player_text("Korvath rıhtımında nöbetçiler bekliyor."), [])

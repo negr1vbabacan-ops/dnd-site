@@ -25,7 +25,7 @@ from v4_turn import (
     resting,
     still_gone,
 )
-from v4_world_lore import PUBLIC_LOCATIONS, format_vaelthar_date, format_vaelthar_era
+from v4_world_lore import format_vaelthar_date, format_vaelthar_era
 
 TYPES = {"character", "faction", "location", "item", "concept", "event", "session", "clock", "rumor"}
 # SRD 5.2.1 + Vaelthar background names (YH07); one source: srd52.
@@ -193,7 +193,6 @@ class Campaign:
                     day=data.get("day", 0),
                     calendar_date=format_vaelthar_date(data.get("day", 0)),
                     calendar_era=format_vaelthar_era(data.get("day", 0)),
-                    world_locations=list(PUBLIC_LOCATIONS),
                     clocks=[dict(c, filled=data["ticks"].get(k, 0)) for k, c in self.canon.clocks.items()],
                     notes=data["notes"],
                     revealed=data["revealed"],
@@ -231,7 +230,6 @@ class Campaign:
                 questions=QUESTIONS,
                 calendar_date=format_vaelthar_date(data.get("day", 0)),
                 calendar_era=format_vaelthar_era(data.get("day", 0)),
-                world_locations=list(PUBLIC_LOCATIONS),
                 rumors=[self.canon.rumors[k] for k in data["known"] if k in self.canon.rumors],
                 clues=[
                     dict(kind=c["kind"], text=c["text"], revealed=True, visibility="player")
