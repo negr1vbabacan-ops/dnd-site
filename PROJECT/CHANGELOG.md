@@ -1,5 +1,12 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · Mikrofonun duyduğu söz oturum kaydında
+
+- **Kayıt (`session_transcript.py`):** mikrofonla söylenip oyuna giren sözün satırında `heard` durur: Whisper, Gemini ve tarayıcının ad düzeltmesinden önce yazdığı metin, "Bunu mu dedin?" sorulup sorulmadığı. Kötü cevabın yanlış duymadan mı, DM'den mi geldiği artık ayrılır. Ses kaydı yok, şema değişmedi.
+- **Gizlilik:** gönderilmeyen söz yazılmaz ve en çok 3 dakika bellekte durur; kaydı kapalı masada hiç tutulmaz; secret'a, lines/veils'e ya da ayrı yerdeki söze değen satırda duyulan metin de yoktur. Silme ve dışa aktarma onu da kapsar.
+- **Rapor (`tools/session_report.py`):** duyulan, oyuna giren sözden farklıysa yanında yazar; "Mikrofon başka duydu" yeni işarettir.
+- Doğrulanmadı: gerçek mikrofon ve gerçek tanıma servisi.
+
 ## 2026-12-27 · Beşinci paket: ilk gerçek denemenin altı düzeltmesi tek sürümde
 
 - PR 155 (haritadaki dünya rehberi), 156 (eşya sırrı ve ipuçları), 157 (DM mantığı), 158 (açılışın yeni sırası), 159 (sade metinler) ve 160 (konuşma tanıma, kişi sesleri) birleştirildi ve birlikte denendi. Şema değişmedi. Doğrulanmadı: gerçek model, gerçek ses servisi, gerçek mikrofon.

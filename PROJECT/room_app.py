@@ -1175,6 +1175,7 @@ def create_app(
             raise HTTPException(429, str(error)) from error
         except STTUnavailable as error:
             raise HTTPException(503, str(error)) from error
+        await run_in_threadpool(recorder.hear, player, heard)
         return {
             "text": heard.text,
             "sure": heard.sure,

@@ -23,7 +23,7 @@ import os
 import re
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from difflib import SequenceMatcher
 
 import gemini_stt
@@ -520,12 +520,14 @@ def retry_after(response) -> float:
 class Heard:
     """One recognised sentence. ``sure`` false: ask the player before it becomes a turn.
 
-    ``options``: other readings of the same clip, best first."""
+    ``options``: other readings of the same clip, best first. ``raw``: what each engine wrote before any
+    name or term was repaired; only the session record reads it."""
 
     text: str
     sure: bool = True
     options: tuple[str, ...] = ()
     model: str = MODEL
+    raw: dict[str, str] = field(default_factory=dict, compare=False)
 
 
 def likeness(one: str, other: str) -> float:
@@ -591,7 +593,12 @@ def hear(audio: bytes, content_type: str, *, names=(), second: str = "", timeout
     def polish(text):
         return repair_names(repair_terms(text), names)[:400]
 
-    second = polish(clean(second))
+    raw = {"browser": clean(second)}
+
+    def result(found: Heard) -> Heard:
+        return replace(found, raw={engine: said[:400] for engine, said in raw.items() if said})
+
+    second = polish(raw["browser"])
     try:
         text, logprob, model = _whisper(audio, kind, suffix, build_prompt(names), timeout)
     except (STTNoSpeech, STTQuota, STTUnavailable) as failure:
@@ -599,11 +606,14 @@ def hear(audio: bytes, content_type: str, *, names=(), second: str = "", timeout
         third = "" if isinstance(failure, STTNoSpeech) else _gemini(audio, kind, names, timeout)
         if not third:
             raise
-        return Heard(polish(third), model=gemini_stt.MODEL)
+        raw["gemini"] = third
+        return result(Heard(polish(third), model=gemini_stt.MODEL))
+    raw["whisper"] = text
     text = polish(text)
     if logprob >= SURE_LOGPROB or fold(text) == fold(second) or fold(text) in PLAIN_ANSWERS:
-        return Heard(text, model=model)
-    return weigh(text, logprob, second, polish(_gemini(audio, kind, names, SECOND_TIMEOUT)), model)
+        return result(Heard(text, model=model))
+    raw["gemini"] = _gemini(audio, kind, names, SECOND_TIMEOUT)
+    return result(weigh(text, logprob, second, polish(raw["gemini"]), model))
 
 
 def _gemini(audio: bytes, kind: str, names, timeout: float) -> str:

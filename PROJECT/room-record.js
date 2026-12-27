@@ -48,7 +48,7 @@
   dialog.append(el("h3", "Oturum kaydı", { id: "record-title" }),
     el("p", "Oyundan sonra DM'i geliştirmek için, oyunu açan bilgisayarda yazılı bir kayıt tutulur."),
     points([
-      ["Saklanan", "Yazdığın ve söylediğin sözler, zarların, hikâyen, hook'un, bond'un ve kişilik notların."],
+      ["Saklanan", "Yazdığın ve söylediğin sözler, mikrofonun yazıya çevirdiği hâli, zarların, hikâyen, hook'un, bond'un ve kişilik notların."],
       ["Saklanmayan", "Sesin ve secret'ın."],
       ["Kim okuyabilir", "Kaydın raporunu açan arkadaşın. Secret'ını ya da istemediğin konuları anlatan cümleler "
         + "çıkarılır, ama biri gözden kaçabilir; aşağıdan kontrol et."],

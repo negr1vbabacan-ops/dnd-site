@@ -89,3 +89,13 @@ def test_shows_which_part_of_a_story_the_dm_used(tmp_path):
     text = report.read_text(encoding="utf-8")
     assert "Hook (4 sözcük, 1 kez kaydedildi): **hiç kullanılmadı**" in text
     assert "gümüş" not in text and "gümüş" in stories.read_text(encoding="utf-8")
+
+
+def test_shows_what_the_microphone_heard_when_it_differs():
+    game = rows(("onur", "Efendim mi?"), ("onur", "Kapıyı açıyorum."), ("onur", "Yazarak söylüyorum."))
+    game[0]["heard"] = {"whisper": "A Venom", "asked": False}
+    game[1]["heard"] = {"whisper": "kapıyı açıyorum", "browser": "kapıyı açıyorum", "asked": False}
+    assert [kind for kind, _ in session_report.analyse(game)["marks"]] == ["duyma"]
+    text = session_report.render(game)
+    assert "Efendim mi? _(mikrofon: Whisper “A Venom”)_" in text
+    assert "Mikrofonla söylenen söz: 2; başka duyulmuş olabilecek: 1" in text and "“kapıyı" not in text
