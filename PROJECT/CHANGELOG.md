@@ -1,5 +1,17 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · Dövüş baştan sona takılmadan sürer
+
+- **Söz anlama (`combat_intent.py`):** dövüş başladıktan sonra istek, niyet ve deneme sözleri de hamledir ("vurmak istiyorum", "kılıcımı indiriyorum", "bir daha", "zar atıyorum"). Zarı yine oyuncu atar. Dövüşü başlatan söz eskisi gibi kesin olmalıdır (KR14). "Ne yapabilirim", "canım kaç", "sıra kimde" sorularını kural motoru cevaplar, model çağrılmaz, sıra harcanmaz.
+- **Ölüm zarı:** baygın oyuncunun sırasında zar penceresi kendiliğinden açılır, tek zar sırayı geçirir. Önceden hamle ve sırayı bitirme ayrı ayrı istenir, tek kişilik masa burada takılırdı.
+- **Zar penceresi (`room.js`):** pencere açıkken gelen ikinci zar isteği kapanınca açılır. Sessiz okuma, çizilmesi gereken ekranı "değişmedi" diye atlamaz; atlayınca düğmeler kilitli kalırdı.
+- **Yenilgi:** haydut herkesi düşürünce DM bunu söyler, ayılan grup onunla yeniden dövüşebilir.
+- **Zorluk:** haydutun canı 16/32/44/56 (11/24/36/48 idi). Bölüm rakibi yarı canda, grup hâlâ diriyse öfkelenir ve silahı iki zar vurur (`FRESH`).
+- **Panel:** yapılamayacak hamleler (harcanan action, baygınken iksir) görünmez.
+- **Ölçüm (simüle, `tools/combat_difficulty.py`):** açılış dövüşü tek kişide 1,8'den 2,5 tura, iki kişide 2,1'den 2,6 tura çıktı. En güçlü ikilide Lucan karşısında birinin düşme oranı 0'dan yaklaşık %6-11'e çıktı; ikili yine kaybetmiyor.
+- **Ölçüm (yazılı söz):** hiç bakılmadan yazılan 88 dövüş sözünde doğru anlama 46'dan 62'ye çıktı. Kalanlar sonra düzeltildi, bu yüzden bugünkü sayı iyimserdir.
+- Testler: `test_spoken_fight.py`, `room-session.test.cjs`, `tools/e2e_play.py --only dying`. Şema değişmedi. Doğrulanmadı: gerçek DM modeli, gerçek mikrofon, gerçek oyuncu.
+
 ## 2026-12-27 · Üçüncü paket: beş iş tek sürümde
 
 - PR 144 (mumlu giriş), 146 (sesli açılış, milliyet), 147 (birlikte konuşma), 148 (mikrofon ve DM sesi) ve 149 (DM'in anlaması) birleştirildi. Birbirine değdikleri yerler `tests/test_third_package.py` ile sınanır.
