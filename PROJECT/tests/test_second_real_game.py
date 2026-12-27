@@ -174,12 +174,11 @@ def test_belirsiz_arayis_ile_duz_bakis_ayrilir(text, rolls):
 
 
 def test_canavar_sorusu_zari_oyuncunun_onune_getirir(tmp_path):
-    lines = ["Yakında yaratık yok. Bir dal çıtırdıyor.", "Çamurda bir çizme izi parlıyor."]
-    table = Table(tmp_path, dm=lambda turn: lines[min(len(table.turns), 2) - 1])
+    table = Table(tmp_path, dm="Çamurda bir çizme izi parlıyor.")
     reply = table.say("Etrafımızda hiç canavar var mı?")
     assert "roll_note" not in reply
     assert table.store.rules.pending_check(table.scene, "onur")["skill"] == "perception"
-    assert table.turns[0].pending_check
+    assert not table.turns  # zar beklerken model çağrılmaz
     table.check(18)
     assert table.turns[-1].resolved_check["gercek"] == plot_for(table.scene)["found"]
 

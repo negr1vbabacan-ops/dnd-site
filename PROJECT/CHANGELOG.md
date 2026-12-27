@@ -1,5 +1,15 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · Üçüncü gerçek oyundan DM düzeltmeleri
+
+- **Masa dışı sohbet (`addressing.beside`):** tek kişilik masada da mikrofona giren sınav, trafik, "saat 5'ten önce" gibi günlük sözler masa dışına yazılır; kişiler cevap vermez, sahne ilerlemez. Sahnede geçen şeye değen, kişi adı ya da hamle taşıyan söz oyunundur. Yanlış ayrılırsa aynı sözü yinelemek onu oyuna sokar; ekran bunu söyler.
+- **Yinelenen hareket (`plot.rested`):** kişi son cevaplarındaki hareketi yinelerse hareket düşer, sözü kendi sesiyle kalır.
+- **Perception (`plot.roll_line`):** tehlike aranınca DM modeli beklemeden zarı verir; sonuç zardan sonra anlatılır. Eskiden aynı anda gelen model cevabı soruyu geçiştiriyordu.
+- **Akıl verme (`plot.without_advice`):** anlatıcının "en acil iş", "isteyebilirsin" cümleleri atılır. Oyuncu yolu kendisi sorduysa cevap kalır.
+- **Ters sebep (`plot.twisted`, `PLOT.json` `choice`):** altı açılışın ikilemi ters anlatılırsa cümlenin yerine kayıttaki doğrusu gelir. İkinci model çağrısı yoktur.
+- **Oturum özeti:** kayıtta olmayan karar "karar verdiniz" diye anlatılmaz; model yine yazarsa olgular düz okunur.
+- Şema değişmedi. Kayıttaki sözler sahte DM ile denendi. Doğrulanmadı: gerçek DM modeli, gerçek mikrofon.
+
 ## 2026-12-27 · Mikrofonun duyduğu söz oturum kaydında
 
 - **Kayıt (`session_transcript.py`):** mikrofonla söylenip oyuna giren sözün satırında `heard` durur: Whisper, Gemini ve tarayıcının ad düzeltmesinden önce yazdığı metin, "Bunu mu dedin?" sorulup sorulmadığı. Kötü cevabın yanlış duymadan mı, DM'den mi geldiği artık ayrılır. Ses kaydı yok, şema değişmedi.
