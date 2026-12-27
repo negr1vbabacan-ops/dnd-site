@@ -901,11 +901,13 @@ function render() {
   byId("scene-land").hidden = scene.id !== "alley" || !state.opening;
   byId("scene-land").textContent = state.opening ? (scene.place || state.opening.place) + " · " + (scene.land || state.opening.land) : "";
   const latestNarration = (scene.messages || []).findLast(message => message.author === "dm");
-  const narrationText = latestNarration?.text || "DM anlatımı burada görünecek.";
-  if (byId("scene-narration").dataset.raw !== narrationText) {
+  // Oyuncunun sözünden sonra gelen bütün DM satırları: cevap, ardından sahnedeki gelişme.
+  const narrationText = roomVoice.block(scene.messages).map(message => message.text).join("\n\n") || "DM anlatımı burada görünecek.";
+  const shown = byId("scene-narration").dataset.raw;
+  if (shown !== narrationText) {
     // Epik metin: paragraflar, yumuşak vurgu, kelime kelime belirme (atlanabilir).
     if (window.roomProse) window.roomProse.render(byId("scene-narration"), narrationText, {
-      animate: !proseInstant,
+      animate: !proseInstant && !narrationText.startsWith(shown + "\n\n"),  // okunan cevap baştan belirmez, devamı eklenir
       onStart: () => { byId("prose-skip").hidden = false; },
       onDone: () => { byId("prose-skip").hidden = true; },
     });
@@ -1027,7 +1029,7 @@ function render() {
   const voiceSignature = [seatOf(state), scene.id, scene.messages?.at(-1)?.id ?? 0, scene.voice_floor?.token ?? ""].join("/");
   if (!intro && voiceSignature !== voiceRead) {
     voiceRead = voiceSignature;
-    roomVoice.readMessages(scenePath(scene), scene.messages || [], scene.voice_floor, scene.narration_parts || 1);
+    roomVoice.readMessages(scenePath(scene), scene.messages || [], scene.voice_floor, scene.narration_parts);
   }
   byId("turn").textContent = rules?.dying ? "Baygınsın. Ölüm zarını at." : rules?.strike ? "Saldırın hazır. Zarını at." : scene.can_attack ? "DM saldırıyı onayladı. Saldırı zarını atabilirsin."
     : hearingLine(scene);

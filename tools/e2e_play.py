@@ -1964,6 +1964,8 @@ def sc_soak(ctx):
     ) as s:
         state = h.request.get(server.base + "/api/state").text()
         s.check("Soak turu 1:" in state, "ilk tur sunucu kaydında yok (kararlar hatırlanmıyor)")
+        # Son sözün ardından sahne de ilerlemiş olabilir: ekran sunucudaki son satıra yetişince bakılır.
+        h.wait_for_timeout(1500)
         last = narration(h)
         # Dönen oyuncu "?play=1" ile gelir; yenilemedeki "&setup=1" ilk-kez karakter ekranını açar.
         h.goto(server.base + "/?play=1")

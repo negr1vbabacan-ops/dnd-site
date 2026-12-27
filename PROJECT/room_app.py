@@ -2029,7 +2029,11 @@ def create_app(
                     ]
                     for message in [message for message in view["messages"] if message["author"] == "dm"][-8:]
                 }
-                projection["narration_parts"] = len(split_voice_chunks(narration["text"], scene, directed=True))
+                # Cevabın ardından gelen gelişme ayrı satırdır; ekran da ses de ikisini art arda verir.
+                projection["narration_parts"] = {
+                    message["id"]: len(split_voice_chunks(message["text"], scene, directed=True))
+                    for message in [message for message in view["messages"] if message["author"] == "dm"][-3:]
+                }
             projection["voice_floor"] = voice_floor.get((scene_id, player))
             if decide is not None:
                 projection["can_attack"] = player != "dm" and store.attack_approved(scene, player)

@@ -66,7 +66,7 @@ async function room(state) {
     setTimeout(){return 0;}, clearTimeout(){},
     crypto:require("node:crypto"),
     roomMic:{setRoom(){},alternativesFor(){return [];},clearDraft(){}},
-    roomVoice:{interrupt(){},setRoom(){},readMessages(){},setWsConnected(){},onFloor(){}},
+    roomVoice:{block:lines=>(lines||[]).filter(line=>line.author==="dm").slice(-1),interrupt(){},setRoom(){},readMessages(){},setWsConnected(){},onFloor(){}},
     WebSocket:class { constructor(){} addEventListener(){} close(){} },
     async fetch() {
       return {ok:true, json:async()=>state};

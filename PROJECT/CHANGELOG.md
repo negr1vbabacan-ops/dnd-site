@@ -1,5 +1,11 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · Altıncı ortak paket: üçüncü gerçek oyunun düzeltmeleri tek sürümde
+
+- PR 164 (karakter tanıtımı), 165 (olay örgüsü), 166 (karakter ekranları), 167 (yüzler), 168 (harita ve yol olayları), 169 (Defter) ve 170 (yedek sesin kurulumu) birleştirildi ve birlikte denendi. Şema değişmedi. Doğrulanmadı: gerçek model, gerçek ses, gerçek oyuncu.
+- **DM'in cevabı artık atlanmaz (`room-voice.js`, `room.js`):** cevabın hemen ardından sahnede bir gelişme olunca ekranda ve seste yalnız gelişme kalıyordu. Şimdi ikisi alt alta yazılır ve sırayla okunur; sonradan ulaşan gelişme okunan cevabı kesmez. Yeni söz ve "DM dur" ikisini de keser.
+- **"Başla":** DM konuşması ile karşılaşma metni aynı bekleme süresini paylaşır (en çok 6 sn, önceden 10).
+
 ## 2026-12-27 · Açılış sahneleri kısa, olaya yakın
 
 - **Neden:** Kırık Mercek açılışı bilginin kilitli oluşunu ve yılda bir açılan geceyi ikişer kez anlatıyordu; oyuncu yine de "neredeyiz?" diye sordu.
