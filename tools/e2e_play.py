@@ -407,6 +407,8 @@ def isolate_providers(keep_env: bool = False):
 
     gemini_voice.GeminiVoice.synthesize = no_provider
     fish_voice.FishVoice.synthesize = no_provider
+    gemini_voice.GeminiVoice.stream = no_provider
+    fish_voice.FishVoice.stream = no_provider
 
 
 class Wire:
@@ -1273,6 +1275,54 @@ def sc_person_attack(ctx):
     table.close()
 
 
+LIVE_VOICE_SECONDS = 3.0  # sahte servis sesin sonunu ilk parçadan bu kadar sonra verir
+
+
+def sc_live_voice(ctx):
+    """Ses servisi sözü parça parça verince DM, sesin sonu gelmeden konuşmaya başlar."""
+    import asyncio
+
+    import fish_voice
+
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    began, ended = [], []
+
+    async def stream(self, segments, feed):
+        began.append(time.time())
+        audio = tone_wav(6.0, 24000, speech_from=0.0)[44:]
+        step = len(audio) // 30 // 2 * 2
+        for at in range(0, len(audio), step):
+            feed(24000, audio[at : at + step])
+            await asyncio.sleep(LIVE_VOICE_SECONDS / 30)
+        ended.append(time.time())
+        return True
+
+    kept, fish_voice.FishVoice.stream = fish_voice.FishVoice.stream, stream
+    table = None
+    try:
+        table = Table(browser, server.base, run, players=1)
+        table.open()
+        h = table.h
+        before = narration(h)
+        with run.step("voice-live", "Ses üretilirken çalar", "Zar/Ses akışı", page=h) as s:
+            h.evaluate("roomVoice.interrupt()")
+            began.clear(), ended.clear()
+            say(h, "Hancıya kuzey kapısını soruyorum.")
+            wait_narration_change(h, before)
+            wait_audio_playing(h)
+            s.metrics["ilk_ses_sn"] = round(time.time() - began[0], 2)
+            s.check("live=1" in audio_state(h)["src"], "canlı ses istenmedi")
+            s.check(not ended, "ses, sonu gelince başladı")
+            h.wait_for_function(
+                "() => { const a = document.getElementById('narration-player'); return a.duration > 5 && a.duration < 7; }",
+                timeout=8000,
+            )
+    finally:
+        fish_voice.FishVoice.stream = kept
+        if table:
+            table.close()
+
+
 def sc_narration(ctx):
     run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
     table = Table(browser, server.base, run)
@@ -1706,6 +1756,7 @@ FAST = [
     sc_ooc_attack,
     sc_person_attack,
     sc_narration,
+    sc_live_voice,
     sc_prose,
     sc_mic,
     sc_bargein,

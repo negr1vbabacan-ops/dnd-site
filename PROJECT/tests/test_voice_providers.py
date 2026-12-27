@@ -173,6 +173,7 @@ class VoiceRecoveryTests(unittest.TestCase):
                 url = f"{base}/narration/{msg}.wav"
                 with (
                     patch.object(httpx.AsyncClient, "post", AsyncMock(side_effect=TimeoutError())) as post,
+                    patch("gemini_voice.GeminiVoice.stream", AsyncMock(return_value=False)),
                     patch("fish_voice.FishVoice.synthesize", return_value=None) as fish,
                     patch("room_app.speak_turkish", side_effect=[b"", OSError("WinRT"), TimeoutError(), WAV]) as local,
                 ):

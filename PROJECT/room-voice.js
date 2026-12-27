@@ -32,6 +32,7 @@
   let unlocked = false;
   let wsActive = false;
   const prefetched = new Map();
+  const arrived = new Set();  // önden istenip inmiş parçalar
   let prefetchController = null;
   let settle = null;         // tell() bekleyenine haber: true = sonuna kadar söylendi
   const SILENT_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
@@ -45,7 +46,13 @@
       }).catch(() => {});
     }
     prefetched.clear();
+    arrived.clear();
   }
+
+  /* Ses daha üretilirken çalmaya başlar (sunucu FLAC akıtır). Yalnız denenen tarayıcılarda; ötekiler sesin
+     bütününü bekler. */
+  const PLAYS_LIVE = /(?:Chrome|Firefox)\//.test(globalThis.navigator?.userAgent || "") && Boolean(narrationPlayer?.canPlayType?.("audio/flac"));
+  const live = url => PLAYS_LIVE ? url + (url.includes("?") ? "&" : "?") + "live=1" : url;
 
   function prefetchUrl(url) {
     if (prefetched.has(url) || typeof fetch !== "function") return;
@@ -54,6 +61,7 @@
       if (!response?.ok || typeof response.blob !== "function" || typeof URL?.createObjectURL !== "function") return null;
       return URL.createObjectURL(await response.blob());
     }).catch(() => null);
+    task.then(() => { if (prefetched.get(url) === task) arrived.add(url); });
     prefetched.set(url, task);
   }
 
@@ -321,6 +329,7 @@
     clip.onwaiting = watch;
     clip.onplaying = () => {
       if (generation !== run) return;
+      started = true;
       clearTimeout(partTimer);
       narrationStatus.textContent = "DM konuşuyor.";
     };
@@ -334,19 +343,30 @@
         stop("", true);
       }
     };
+    let started = false, whole = false;
     const unavailable = error => {
       if (generation !== run) return;
+      if (PLAYS_LIVE && !started && !whole && clip.src?.includes("live=1") && error?.name !== "NotAllowedError") {
+        // Canlı ses açılmadı: aynı parça bir kez de bütün hâlde istenir.
+        whole = true;
+        clip.src = clipUrl;
+        if (paused) pendingPlay = () => clip.play();
+        else clip.play().catch(unavailable);
+        return;
+      }
       stop(error?.name === "NotAllowedError"
         ? "Tarayıcı otomatik sesi bekletti. Son DM yanıtını dinle düğmesine bas."
         : "Ses açılamadı. Son DM yanıtını yeniden dinlemeyi dene.");
     };
-    clip.onerror = unavailable;
+    // Adres değişince eski adresin geciken hatası (clip.error boş) sayılmaz.
+    clip.onerror = error => { if (clip.error !== null) unavailable(error); };
     const clipUrl = parts > 1 ? message.url + "?part=" + partIndex : message.url;
     // İki parça ileriyi birden hazırla: TTS gecikmesi (1-3 sn) bir parçanın süresini aşarsa
     // cümleler arasında sessizlik kalır. Toplam istek sayısı değişmez, yalnız daha erken gider.
     for (const ahead of [1, 2]) if (partIndex + ahead < parts) prefetchUrl(message.url + "?part=" + (partIndex + ahead));
-    let resolvedUrl = clipUrl;
-    if (prefetched.has(clipUrl)) {
+    let resolvedUrl = live(clipUrl);
+    // Önden istenen parça daha inmediyse beklenmez: aynı ses, üretildiği yerden canlı dinlenir.
+    if (prefetched.has(clipUrl) && (!PLAYS_LIVE || arrived.has(clipUrl))) {
       const cached = await prefetched.get(clipUrl);
       if (generation !== run || !online) return;
       if (cached) resolvedUrl = cached;
@@ -364,6 +384,7 @@
       }
       await clip.play();
     } catch (error) {
+      if (whole) return;  // canlı ses bırakıldı, bütün hâli açılıyor
       // Yüklenirken duraklatmak play() vaadini AbortError ile bozar: bu hata değil, sürdürülünce başlar.
       if (generation === run && paused && error?.name === "AbortError") {
         pendingPlay = () => clip.play();

@@ -75,7 +75,7 @@ from eval_adapter import check_player_text
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fish_voice import FishVoice, load_fish_env
 from gemini_voice import GeminiVoice
 from lobby import Lobby
@@ -169,6 +169,7 @@ from voice_output import (
     voice_runs,
     voice_segments,
 )
+from voice_stream import LiveClip
 from whispers import heard_by
 
 import seats as seat_model
@@ -516,7 +517,7 @@ def create_app(
     stalled_turns: set[int] = set()
     voice_lock = AsyncLock()
     voice_cache = {}
-    voice_inflight: dict[tuple, Task] = {}
+    voice_inflight: dict[tuple, tuple[Task, LiveClip]] = {}
     fish_voice = FishVoice()
     gemini_voice = GeminiVoice()
     dm_nods = DmNods(gemini_voice.synthesize)
@@ -791,7 +792,20 @@ def create_app(
                 return audio, "fish"
             return await wait_for(speak_turkish(" ".join(item[1] for item in segments), segments), 4), "local"
 
-    async def synthesize_clip(scene_id: str, text: str, segments: tuple | None = None) -> tuple[bytes, str]:
+    async def speak_live(segments, narrator, clip: LiveClip) -> bool:
+        """Tek istekte söylenebilen sözü geldikçe ``clip``e verir; ``False``: ses akmadı, bütün hâlde istenir."""
+        if len(voice_runs(segments)) != 1:
+            return False
+        voices = {actor: narrator if actor == "dm" else npc_voice(actor) for actor, *_ in segments}
+        clip.whole = await gemini_voice.stream(segments, voices, partial(clip.feed, "charon"))
+        if not clip.started:
+            if gemini_voice.can_speak(segments, voices):
+                return False  # yalnız akış olmadı: söz asıl sesiyle, bütün hâlde istenir
+            clip.whole = await fish_voice.stream(segments, partial(clip.feed, "fish"))
+        return clip.started
+
+    def start_clip(scene_id: str, text: str, segments: tuple | None = None):
+        """Önbellekteki ses ya da ``(iş, yayın)``: aynı sözü isteyen herkes aynı isteği paylaşır."""
         resolved_segments = (
             segments if segments is not None else voice_segments(text, scoped_scene(scene_id), directed=True)
         )
@@ -800,9 +814,10 @@ def create_app(
         narrator = active_narrator()
         cache_key = (scene_id, text, resolved_segments, narrator)
         if cache_key in voice_cache:
-            return voice_cache[cache_key]
+            return voice_cache[cache_key], None
         inflight = voice_inflight.get(cache_key)
         if inflight is None:
+            clip = LiveClip()
 
             async def _run():
                 try:
@@ -813,18 +828,31 @@ def create_app(
                     cached = voice_cache.get(cache_key)
                     if cached is not None:
                         return cached
-                    audio, provider = await speak_runs(resolved_segments, narrator)
+                    whole = True
+                    if await speak_live(resolved_segments, narrator, clip):
+                        audio, provider, whole = clip.wav(), clip.provider, clip.whole
+                    else:
+                        audio, provider = await speak_runs(resolved_segments, narrator)
+                    if not whole:
+                        return audio, provider  # yarıda kesilen ses saklanmaz, tekrar dinlenince baştan istenir
                     async with voice_lock:
                         while len(voice_cache) >= 24:
                             voice_cache.pop(next(iter(voice_cache)))
                         voice_cache[cache_key] = (audio, provider)
                         return voice_cache[cache_key]
                 finally:
+                    clip.close()
                     voice_inflight.pop(cache_key, None)
 
-            inflight = create_task(_run())
-            voice_inflight[cache_key] = inflight
-        return await shield(inflight)
+            # Dinleyen vazgeçse de ses üretilip saklanır; hatası istenmemişse burada görülmüş sayılır.
+            task = track_task(_run())
+            task.add_done_callback(lambda done: done.cancelled() or done.exception())
+            inflight = voice_inflight[cache_key] = (task, clip)
+        return None, inflight
+
+    async def synthesize_clip(scene_id: str, text: str, segments: tuple | None = None) -> tuple[bytes, str]:
+        ready, inflight = start_clip(scene_id, text, segments)
+        return ready or await shield(inflight[0])
 
     async def prewarm_narration(scene_id: str, text: str):
         chunks = split_voice_chunks(text, scoped_scene(scene_id), directed=True)
@@ -3295,7 +3323,9 @@ def create_app(
         return FileResponse(ROOT / "audio" / (clip + ".wav"), media_type="audio/wav")
 
     @app.get("/api/scenes/{scene_id}/narration/{message_id}.wav")
-    async def spoken_narration(scene_id: str, message_id: int, request: Request, part: int | None = None):
+    async def spoken_narration(
+        scene_id: str, message_id: int, request: Request, part: int | None = None, live: bool = False
+    ):
         player = player_for(request)
         if not known_scene(scene_id):
             raise HTTPException(404, "Ses bulunamadı.")
@@ -3318,6 +3348,16 @@ def create_app(
                 raise HTTPException(404, "Ses parçası bulunamadı.")
             text, segments = chunks[part]
         try:
+            if live:
+                # Ses daha üretilirken çalmaya başlar; hazırsa ya da akmıyorsa aşağıdaki bütün ses gider.
+                _, inflight = start_clip(scene_id, text, segments)
+                if inflight and await inflight[1].ready():
+                    clip = inflight[1]
+                    if hasattr(request.state, "playtest"):
+                        request.state.playtest.update(provider=clip.provider, part=part, live=True)
+                    return StreamingResponse(
+                        clip.listen(), media_type="audio/flac", headers={"X-Voice-Provider": clip.provider}
+                    )
             audio, provider = await synthesize_clip(scene_id, text, segments)
             if hasattr(request.state, "playtest"):
                 request.state.playtest.update(provider=provider, part=part)

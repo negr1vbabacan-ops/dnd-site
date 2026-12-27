@@ -252,6 +252,7 @@ def test_repetition_retry_is_counted_for_the_metrics_panel(tmp_path):
     decide(turn)
     row = log.rows[0]
     assert row["repeated"] is True and "audit" not in row
+    assert row["repeat_kinds"] == ["repetition"]
     summary = dm_turn_log.summarize(log.rows)
     assert summary["repeated_turns"] == 1 and summary["audit_retried_turns"] == 0
     assert _json.loads((tmp_path / "dm_turns.jsonl").read_text(encoding="utf-8"))["repeated"] is True
