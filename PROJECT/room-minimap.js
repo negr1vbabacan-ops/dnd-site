@@ -1,5 +1,6 @@
 /* Köşedeki sisli harita. Gidilen yerin çevresi açılır, adı duyulan yer sisin üstünde ad olarak görünür.
-   Sürükle: gez, tekerlek: yakınlaş, M: büyüt ya da küçült, sol üstteki ok: sayfanın altındaki sekmeye saklan. */
+   Sürükle: gez, tekerlek: yakınlaş, M: büyüt ya da küçült, sol üstteki ok: sayfanın altındaki sekmeye saklan.
+   Bir yere tıkla: harita büyür, o yerin açıklaması altında açılır. */
 (() => {
   const WIDE = 1600, TALL = 1000, CLOSEST = 220, OPEN = 74;
 
@@ -47,7 +48,7 @@
   const clouds = Array.from({ length: 46 }, (_, index) => svg("ellipse", {
     cx: (index * .7549 % 1) * WIDE, cy: (index * .5698 % 1) * TALL, rx: 90 + (index * 53) % 120, ry: 34 + (index * 31) % 46, fill: "url(#minimap-cloud)",
   }));
-  const board = svg("svg", { role: "img", "aria-label": "Bildiğin yerlerin haritası" },
+  const board = svg("svg", { role: "group", "aria-label": "Bildiğin yerlerin haritası" },
     svg("defs", {},
       svg("radialGradient", { id: "minimap-hole" }, svg("stop", { offset: "0" }), svg("stop", { offset: ".55" }), svg("stop", { offset: "1", "stop-opacity": "0" })),
       svg("linearGradient", { id: "minimap-mist", x2: "1", y2: "1" }, svg("stop", { offset: "0", "stop-color": "#4B4C4E" }), svg("stop", { offset: ".5", "stop-color": "#35363A" }), svg("stop", { offset: "1", "stop-color": "#47464A" })),
@@ -55,7 +56,10 @@
       svg("mask", { id: "minimap-seen", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: WIDE, height: TALL }, svg("rect", { width: WIDE, height: TALL, fill: "#fff" }), holes)),
     svg("image", { href: "/art/world-map.jpg", width: WIDE, height: TALL }),
     svg("g", { mask: "url(#minimap-seen)" }, svg("rect", { width: WIDE, height: TALL, fill: "url(#minimap-mist)", "fill-opacity": ".97" }), ...clouds), marks);
-  panel.append(board, hide, size);
+  const card = document.createElement("div");
+  card.className = "minimap-card";
+  card.setAttribute("aria-live", "polite");
+  panel.append(board, card, hide, size);
   const tab = document.createElement("button");
   tab.type = "button";
   tab.className = "minimap-tab";
@@ -63,21 +67,22 @@
   tab.hidden = true;
   document.body.append(panel, tab);
 
-  let map = null, box = null, shown = "", without = false;
+  let map = null, box = null, shown = "", without = false, chosen = "";
   let away = false;
   try { away = localStorage.getItem("vaelthar:minimap") === "away"; } catch { /* Private mode. */ }
   const large = () => panel.classList.contains("is-large");
-  const ratio = () => (panel.clientWidth || 264) / (panel.clientHeight || 165);
+  const ratio = () => (board.clientWidth || 264) / (board.clientHeight || 165);
 
   function draw() {
     if (!box) return;
     board.setAttribute("viewBox", [box.x, box.y, box.wide, box.tall].join(" "));
     // Yazılar ve noktalar yakınlaşınca büyümez: ekranda hep aynı boydadır.
-    const unit = box.wide / (panel.clientWidth || 264);
+    const unit = box.wide / (board.clientWidth || 264);
     for (const mark of marks.children) mark.setAttribute("transform", `translate(${mark.dataset.x} ${mark.dataset.y}) scale(${unit})`);
-    // Üst üste binen adlardan önce bulunulan yerin, sonra son gidilenlerin adı kalır; yakınlaşınca hepsi açılır.
+    // Üst üste binen adlardan önce seçilenin, bulunulan yerin, sonra son gidilenlerin adı kalır; yakınlaşınca hepsi açılır.
     const kept = [];
-    for (const mark of [...marks.children].reverse().sort((a, b) => b.classList.contains("is-here") - a.classList.contains("is-here"))) {
+    const weight = mark => 2 * mark.classList.contains("is-chosen") + mark.classList.contains("is-here");
+    for (const mark of [...marks.children].reverse().sort((a, b) => weight(b) - weight(a))) {
       const name = mark.querySelector("text"), area = name.getBoundingClientRect();
       const free = kept.every(other => area.right < other.left || area.left > other.right || area.bottom < other.top || area.top > other.bottom);
       name.style.opacity = free ? "" : "0";
@@ -91,6 +96,24 @@
   function centre() {
     const here = map.places.find(item => item.id === map.here);
     box = around(here, large() ? 620 : 400, ratio());
+  }
+
+  /** Seçilen yerin kartı. Gidilmemiş yerin açıklaması sunucudan hiç gelmez; yalnız duyulan söz yazar. */
+  function choose(id) {
+    const spot = map.places.find(item => item.id === id) || map.places.find(item => item.id === map.here);
+    chosen = spot.id;
+    for (const mark of marks.children) {
+      mark.classList.toggle("is-chosen", mark.dataset.id === chosen);
+      mark.setAttribute("aria-pressed", String(mark.dataset.id === chosen));
+    }
+    const line = (tag, text, name = "") => Object.assign(document.createElement(tag), { textContent: text, className: name });
+    const words = document.createElement("div");
+    const state = chosen === map.here ? "Buradasın" : spot.seen ? "Gittiğin yer" : "Adını duydun, gitmedin";
+    words.append(line("small", [spot.land, state].filter(Boolean).join(" · ")), line("h3", spot.ad),
+      spot.seen ? line("p", spot.about)
+        : spot.heard ? line("p", spot.heard, "is-said") : line("p", "Nasıl bir yer olduğunu oraya gidince öğreneceksin."));
+    card.replaceChildren(...(spot.art ? [Object.assign(document.createElement("img"), { src: "/art/" + spot.art + "?w=640", alt: "" })] : []), words);
+    draw();
   }
 
   function render(next) {
@@ -107,8 +130,10 @@
     holes.replaceChildren(...map.places.filter(item => item.seen).map(item => svg("circle", { cx: item.x, cy: item.y, r: OPEN, fill: "url(#minimap-hole)" })));
     marks.replaceChildren(...map.places.map(item => {
       const here = item.id === map.here;
-      const mark = svg("g", { class: here ? "is-here" : item.seen ? "is-seen" : "is-heard" }, svg("circle", { r: here ? 6 : 4 }), svg("text", { y: -12 }, item.ad));
+      const mark = svg("g", { class: here ? "is-here" : item.seen ? "is-seen" : "is-heard", role: "button", tabindex: large() ? 0 : -1, "aria-label": item.ad },
+        svg("circle", { class: "minimap-touch", r: 20 }), svg("circle", { r: here ? 6 : 4 }), svg("text", { y: -12 }, item.ad));
       if (here) mark.append(svg("circle", { class: "minimap-pulse", r: 14 }));
+      mark.dataset.id = item.id;
       mark.dataset.x = item.x;
       mark.dataset.y = item.y;
       return mark;
@@ -116,17 +141,18 @@
     board.setAttribute("aria-label", "Bulunduğun yer: " + map.places.find(item => item.id === map.here).ad
       + ". Bildiğin yerler: " + map.places.map(item => item.ad).join(", "));
     if (moved) centre();
-    draw();
+    choose(moved ? map.here : chosen);
   }
 
-  function grow(on) {
-    if (large() === on) return;
+  function grow(on, id) {
+    if (large() === on || (on && !map)) return;
     panel.classList.toggle("is-large", on);
     size.setAttribute("aria-label", on ? "Haritayı küçült (M)" : "Haritayı büyüt (M)");
     size.title = size.getAttribute("aria-label");
     hide.hidden = on;
+    for (const mark of marks.children) mark.setAttribute("tabindex", on ? 0 : -1);
     place();
-    if (map) { centre(); draw(); }
+    if (map) { centre(); choose(id); }
   }
   function stow(on) {
     away = on;
@@ -158,7 +184,20 @@
     box = fit({ ...grip.box, x: grip.box.x - (event.clientX - grip.x) * unit, y: grip.box.y - (event.clientY - grip.y) * unit }, ratio());
     draw();
   });
-  for (const name of ["pointerup", "pointercancel"]) board.addEventListener(name, () => { grip = null; });
+  const pick = id => large() ? choose(id) : grow(true, id);
+  board.addEventListener("pointerup", event => {
+    const still = grip && Math.hypot(event.clientX - grip.x, event.clientY - grip.y) < 5;
+    grip = null;
+    // Sürüklemek için tutulan haritada tıklamanın hedefi hep haritadır; altındaki yer imleçten bulunur.
+    const mark = still && document.elementFromPoint(event.clientX, event.clientY)?.closest(".minimap g[data-id]");
+    if (mark) pick(mark.dataset.id);
+  });
+  board.addEventListener("pointercancel", () => { grip = null; });
+  marks.addEventListener("keydown", event => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    pick(event.target.closest("g[data-id]").dataset.id);
+  });
   addEventListener("resize", () => { if (box) { box = fit(box, ratio()); draw(); } });
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && large()) return grow(false);
@@ -166,5 +205,5 @@
     if (event.target?.closest?.("input, textarea, select, [contenteditable='true']") || document.querySelector("dialog[open]")) return;
     grow(!large());
   });
-  window.roomMinimap = { render, grow, ready: () => Boolean(map) };
+  window.roomMinimap = { render, grow };
 })();

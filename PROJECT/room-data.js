@@ -17,8 +17,8 @@
   const dialog = el("dialog", undefined, { id: "data-dialog" });
   dialog.setAttribute("aria-labelledby", "data-title");
   const title = el("h3", "Verilerim", { id: "data-title" });
-  const intro = el("p", "Karakterini, hook ve background kayıtlarını, bond'larını, mesajlarını, anket " +
-    "yanıtlarını ve oturum kaydındaki sözlerini indirebilir ya da silebilirsin. DM'e özel notlar ve başkalarının sırları hiçbir dosyada olmaz.");
+  const intro = el("p", "Bu masada sana ait her şeyi indirebilir ya da silebilirsin: karakterin, hikâyen, sözlerin " +
+    "ve anket cevapların. Başkalarının sırları indirdiğin dosyada olmaz.");
   const links = el("p", undefined, { className: "data-links" });
   const status = el("p", "", { id: "data-status" });
   status.setAttribute("role", "status");
@@ -45,7 +45,7 @@
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "Silinemedi.");
-        status.textContent = url.includes("campaign") ? "Kampanya silindi." : "Verin silindi.";
+        status.textContent = url.includes("campaign") ? "Masa silindi." : "Verin silindi.";
         input.value = "";
         if (url.includes("campaign")) {
           window.vaelForgetTable?.(info.seat_key.split("/")[0]);
@@ -62,21 +62,21 @@
 
   function render() {
     links.replaceChildren();
-    for (const [text, format] of [["JSON indir", "json"], ["Okunabilir özet (Markdown)", "md"]]) {
+    for (const [text, format] of [["Okumak için indir", "md"], ["Yedek olarak indir", "json"]]) {
       const a = el("a", text, { href: "/api/me/export?format=" + format, download: "" });
       a.className = "data-download";
       a.dataset.format = format;
       links.append(a);
     }
     sections.replaceChildren(danger("Verimi kalıcı olarak sil", info.seat_phrase, "/api/me/delete",
-      "Karakterin, hook/secret/bond kayıtların, mesajların, anket yanıtların ve oturum kaydındaki sözlerin silinir. Bu geri alınamaz; " +
-      "silmeden önce sunucuda yedek alınır. Savaş sürerken silinemez."));
+      "Karakterin, hikâyen, kayıttakiler dahil bütün sözlerin ve anket cevapların silinir. Bunu geri alamazsın; " +
+      "yalnız oyunu açan bilgisayarda bir yedek kalır. Savaş sürerken silinemez."));
     if (info.owner) {
-      const a = el("a", "Kampanyayı indir (JSON)", { href: "/api/campaign/export", download: "" });
+      const a = el("a", "Bütün masayı yedek olarak indir", { href: "/api/campaign/export", download: "" });
       a.className = "data-download";
       links.append(a);
-      sections.append(danger("Kampanyayı ve odayı sil", info.campaign_phrase, "/api/campaign/delete",
-        "Masanın bütün kampanyası ve oda kodu silinir; herkes masadan atılır. Bu geri alınamaz."));
+      sections.append(danger("Bütün masayı sil", info.campaign_phrase, "/api/campaign/delete",
+        "Masadaki hikâye, bütün karakterler ve oda kodu silinir; herkes masadan çıkar. Bunu geri alamazsın."));
     }
   }
 

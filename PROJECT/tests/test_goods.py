@@ -10,6 +10,7 @@ from goods import NOTHING_LEFT, SELLER, START_CHIME, WARNING, find_ware, giveawa
 from ollama_dm import make_dm
 from openings import load_openings
 from player_data import export_seat
+from srd52 import build_character
 
 from game_store import GameStore
 from room_app import create_app, scene_for
@@ -278,6 +279,74 @@ def test_ad_asli_ogrenilene_kadar_iddiayi_soylemez(table):
     table.say("Elimdeki bıçağı kullanıyorum.")
     item = table.view()["goods"]["items"][0]
     assert item["name"] == KNIFE["fake"]["name"] and item["known"] == KNIFE["fake"]["truth"]
+
+
+#: Sage'in Magic Initiate'i Identify'ı uzun dinlenme başına bir kez ücretsiz verir.
+SAGE = {
+    **{"name": "Ysra", "species": "dwarf", "archetype": "fighter", "background": "sage", "equipment": "heavy"},
+    **{"method": "standard_array", "bonus_mode": "2-1", "boost": "con", "minor": "int"},
+    **{"str": "15", "con": "14", "dex": "13", "wis": "12", "int": "10", "cha": "8"},
+    **{"class_skill_1": "perception", "class_skill_2": "survival", "mi_wizard_ability": "int"},
+    **{"mi_wizard_cantrip_1": "light", "mi_wizard_cantrip_2": "mending", "mi_wizard_spell": "identify"},
+}
+WIZARD = SAGE | {
+    **{"archetype": "wizard", "equipment": "staff", "background": "soldier", "boost": "con", "minor": "dex"},
+    **{"class_skill_1": "arcana", "class_skill_2": "insight"},
+}
+
+
+def become(table, form, slots=0):
+    """Karakteri kurar ve spell slot sayısını ayarlar."""
+    from rules_room import RulesRoom
+
+    sheet = build_character(form)
+    pc = RulesRoom._fresh("onur", sheet) | {"build": sheet, "slots": slots}
+    with table.store._transaction(write=True) as db:
+        db.execute("INSERT OR REPLACE INTO rules_characters VALUES (?,?,?,?)", (*SCENE[:2], "onur", json.dumps(pc)))
+
+
+def left(table):
+    with table.store._transaction() as db:
+        pc = table.store.rules._party(db, SCENE)["onur"]
+    return pc["slots"], pc["free_casts"].get("identify", 0)
+
+
+@pytest.mark.parametrize(("form", "slots", "after"), [(WIZARD, 1, (0, 0)), (SAGE, 0, (0, 0)), (SAGE, 1, (1, 0))])
+def test_identify_asli_zarsiz_ogretir_ve_hakkini_harcar(table, form, slots, after):
+    table.say("Baldomar, bıçağı alıyorum.")
+    become(table, form, slots)
+    table.say("Elimdeki bıçağa Identify yapıyorum.")
+    item = table.view()["goods"]["items"][0]
+    assert item["known"] == KNIFE["fake"]["truth"] and left(table) == after
+    assert KNIFE["fake"]["truth"] in table.last()
+
+
+@pytest.mark.parametrize(
+    ("form", "slots", "reason"), [(WIZARD, 0, "slot"), (SAGE | {"mi_wizard_spell": "alarm"}, 1, "bilmiyor")]
+)
+def test_identify_bilmeyen_ya_da_hakki_biten_bir_sey_ogrenmez(table, form, slots, reason):
+    table.say("Baldomar, bıçağı alıyorum.")
+    become(table, form, slots)
+    assert reason in table.say("Elimdeki bıçağa Identify büyüsü yapıyorum.")["roll_note"]
+    assert "known" not in table.view()["goods"]["items"][0] and left(table) == (slots, 0)
+
+
+@pytest.mark.parametrize("variant", ["true", "fake"])
+@pytest.mark.parametrize("ware", list(wares()))
+def test_bilinmeyen_esyanin_gucu_tarayiciya_gitmez(table, ware, variant):
+    """Üzerindeki eşyanın aslı da, gerçek mi sahte mi olduğu da öğrenilmeden hiçbir yanıtta yoktur."""
+    spec = wares()[ware]
+    if variant not in spec:
+        pytest.skip("tek hâli var")
+    with table.store._transaction(write=True) as db:
+        db.execute("UPDATE goods_wares SET owner='onur', taken=1, variant=? WHERE ware=?", (variant, ware))
+    sent = table.players["onur"].get("/api/state").text
+    assert spec["look"] in sent
+    for side in ("true", "fake"):
+        for field in ("truth", "tell"):
+            assert spec.get(side, {}).get(field, "\0") not in sent
+    if spec[variant]["name"] != spec["plain"]:
+        assert spec[variant]["name"] not in sent
 
 
 def drop_foe(table):

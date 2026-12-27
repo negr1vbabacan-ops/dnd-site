@@ -158,8 +158,8 @@ class RoomProviderErrorTests(unittest.TestCase):
             failed = client.post("/api/scenes/alley/table", json=body)
             self.assertEqual(failed.status_code, 503)
             self.assertEqual(failed.headers["retry-after"], str(PROVIDER_RETRY_AFTER_SECONDS))
-            self.assertIn("sağlayıcısı şu an yoğun", failed.json()["detail"])
-            self.assertIn("otomatik", failed.json()["detail"])
+            self.assertIn("DM'in cevabı gecikti", failed.json()["detail"])
+            self.assertIn("yeniden denenecek", failed.json()["detail"])
             self.assertNotIn("RAW", failed.text)
             pending = client.get("/api/state").json()["scenes"][0]
             self.assertEqual(len(pending["messages"]), 1)  # the invalid turn left nothing behind

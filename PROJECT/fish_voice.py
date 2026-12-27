@@ -10,7 +10,8 @@ from datetime import UTC, date, datetime
 from time import monotonic
 
 import httpx
-from voice_output import delivery, playable_wav, pooled_client, profile
+from voice_output import delivery, playable_wav, pooled_client, profile, voice_presets
+from voice_output import fish_voice as cast_voice
 from voice_stream import StreamFormatError, WavReader
 
 FREE_THROUGH = date(2026, 12, 31)
@@ -74,6 +75,7 @@ def normalized_wav(audio: bytes) -> bytes:
 class FishVoice:
     def __init__(self):
         self.retry_after = 0
+        self.gone: set[str] = set()  # servisin tanımadığı ses kimlikleri; o kişi türünün sesiyle konuşur
         self.streams = True  # çalınamayan biçim gelirse kapanır, ses bütün hâlde istenir
 
     def _request_for(self, segments):
@@ -92,9 +94,10 @@ class FishVoice:
             voices = {}
         if not isinstance(voices, dict):
             voices = {}
+        refs = [voices.get(segment[0]) or cast_voice(segment[0]) for segment in segments]
         refs = [
-            voices.get(segment[0], profile(segment[0]).get("fish_voice", "").removeprefix(PUBLIC_MODEL_ENDPOINT))
-            for segment in segments
+            profile(segment[0]).get("fish_voice", "").removeprefix(PUBLIC_MODEL_ENDPOINT) if ref in self.gone else ref
+            for segment, ref in zip(segments, refs)
         ]
         # A missing or stale reference id must not disable the provider: the free
         # model also speaks with its own default voice when no reference is sent.
@@ -120,7 +123,7 @@ class FishVoice:
         try:
             return await wait_for(self._request(*request), REQUEST_TIMEOUT)
         except (httpx.HTTPError, TimeoutError, ValueError) as error:
-            self._failed(error)
+            self._failed(error, request[1])
             return None
 
     async def stream(self, segments, feed) -> bool:
@@ -154,16 +157,23 @@ class FishVoice:
             self.streams = False
             return False
         except (httpx.HTTPError, TimeoutError, ValueError) as error:
-            self._failed(error)
+            self._failed(error, body)
             return False
         return True
 
-    def _failed(self, error):
+    def _failed(self, error, body):
         LOG.warning("fish_tts_failed: %s", failure_reason(error))
         status = getattr(getattr(error, "response", None), "status_code", None)
         # A timeout or a dropped connection says nothing about the account, so it
         # must not mute Fish for minutes: the next clip retries after a short pause.
         transient = status is None or status >= 500
+        refs = body.get("reference_id") or []
+        ours = {str(preset.get("fish_voice", "")).rsplit("/", 1)[-1] for preset in voice_presets().values()}
+        fresh = ({refs} if isinstance(refs, str) else set(refs)) - ours
+        if status in (400, 404, 422) and fresh - self.gone:
+            # Sahibi sesini kaldırmış olabilir: bütün servisi susturma, o sesleri bırak.
+            self.gone |= fresh
+            return
         if status == 429:
             pause = QUOTA_COOLDOWN
         elif transient:

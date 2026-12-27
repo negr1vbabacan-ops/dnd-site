@@ -9,7 +9,8 @@ from dataclasses import asdict, dataclass, replace
 from chapter_book import with_hook
 from goods import wares
 from memory_store import EntityRef
-from openings import opening_for, opening_id, opening_text
+from openings import load_openings, opening_for, opening_id, opening_text
+from plot import beat_every, load_plots, plot_for
 from rules_room import RulesRoom, check_success
 from vision import check_ability
 
@@ -53,6 +54,9 @@ class StoryState:
     leaving: tuple[str, ...] = ()
     #: Üst üste tutmayan denemeler: her biri sonrakini kolaylaştırır, kötü zar masayı kilitlemez.
     tries: int = 0
+    #: Son hamleden beri geçen söz sayısı ve anlatılan gelişmeler (``drift``).
+    idle: int = 0
+    beat: int = 0
 
     def context(self):
         return asdict(self)
@@ -68,7 +72,9 @@ class StoryState:
         elif self.pressure >= 2:
             message = " ".join(filter(None, (opening["pressure"][0], moved)))
         else:
-            message = moved or opening["status"]
+            # İlk gelişmeden sonra durum satırı neyin söz konusu olduğunu da söyler.
+            stakes = next((load_plots()[key]["else"] for key, item in load_openings().items() if item is opening), None)
+            message = moved or (stakes if self.beat else None) or opening["status"]
         return {"closed": bool(self.ending), "message": message}
 
 
@@ -218,6 +224,32 @@ class Adventure:
         else:
             self._apply(db, scene, state, key, step, True, player=player)
 
+    def drift(self, scene, player, action_id, *, hold=False) -> bool:
+        """Oyuncular konuşurken ya da gezerken sahne beklemez: birkaç sözde bir kendi kendine bir adım ilerler.
+
+        ``hold``: bekleyen zar ya da araya giren olay var; söz sayılır, gelişme sonraki söze kalır."""
+        with self.transaction(write=True) as db:
+            row = self._row(db, scene)
+            if row is None or self.vision._ground(db, scene)[0] is not None:
+                return False  # ekranlı yerde zamanı yürüyüş ilerletir
+            state = StoryState(**json.loads(row["state"]))
+            if state.ending:
+                return False
+            state = replace(state, idle=state.idle + 1)
+            audience = json.loads(
+                db.execute("SELECT visible_to FROM scenes WHERE scope=?", (json.dumps(scene),)).fetchone()["visible_to"]
+            )
+            due = state.idle >= beat_every(len(self._seated(db, scene, audience)))
+            if hold or self.waiting(row) or not due:
+                db.execute(
+                    "UPDATE adventure_runs SET state=? WHERE scope=?", (json.dumps(state.context()), json.dumps(scene))
+                )
+                return False
+            self._apply(
+                db, scene, state, f"drift:{action_id}", "wait", True, quiet=True, beats=plot_for(scene)["beats"]
+            )
+            return True
+
     def cancel_pending(self, db, scene, player):
         waiting = self.waiting(self._row(db, scene))
         if waiting.pop(player, None):
@@ -279,11 +311,21 @@ class Adventure:
         if not state.ending:
             self._apply(db, scene, state, f"combat:{event_id}", "wait", True, quiet=True)
 
-    def _apply(self, db, scene, state, key, step, success, *, quiet=False, player=None):
-        """``player``: hamleyi yapan. Sonucu yanındakiler, zamanın sesini herkes duyar."""
+    def _able(self, db, scene, npc) -> bool:
+        """Kişi yaşıyor ve ayakta mı?"""
+        dead = db.execute(
+            "SELECT 1 FROM campaign_deaths WHERE world_id=? AND campaign_id=? AND target_id=?",
+            (scene.world_id, scene.campaign_id, npc),
+        ).fetchone()
+        return not dead and npc not in self.downed(db, scene)
+
+    def _apply(self, db, scene, state, key, step, success, *, quiet=False, player=None, beats=()):
+        """``player``: hamleyi yapan. Sonucu yanındakiler, zamanın sesini herkes duyar. ``beats``: hamlesiz geçen
+        zamanda sırayla anlatılacak gelişmeler."""
         opening = opening_for(scene)
         previous_pressure = state.pressure
         again = state.tries > 0
+        state = replace(state, idle=0)
         if step != "wait":
             state = replace(state, tries=0 if success else state.tries + 1)
         if success and step in {"signal", "open_route", "secure"}:
@@ -294,12 +336,10 @@ class Adventure:
             state = replace(state, pressure=state.pressure + 1)
             if state.pressure >= (8 if state.signal else 7):
                 state = replace(state, ending="flooded")
-        guard_present = not db.execute(
-            """
-            SELECT 1 FROM campaign_deaths WHERE world_id=? AND campaign_id=? AND target_id=?
-        """,
-            (scene.world_id, scene.campaign_id, opening["guard"]),
-        ).fetchone() and opening["guard"] not in self.downed(db, scene)
+        fresh = beats[state.beat] if len(beats) > state.beat and not state.ending else ""
+        if fresh and state.pressure not in {2, 4, 6}:
+            state = replace(state, beat=state.beat + 1)
+        guard_present = self._able(db, scene, opening["guard"])
         if state.ending:
             endings = opening["terminal" if guard_present else "terminal_unguarded"]
             state = replace(state, ending_text=with_hook(scene, state.ending, endings[state.ending]))
@@ -323,6 +363,8 @@ class Adventure:
         elif not state.ending and state.pressure in {2, 4, 6} and state.pressure != previous_pressure:
             cue = opening["pressure"][state.pressure // 2 - 1]
             text = " ".join(part for part in (text, cue) if part)
+        elif fresh and all(self._able(db, scene, opening[role]) for role in ("guard", "companion")):
+            text = cue = fresh
         if state.ending == "rescued" and player and self.goods.find_map(db, scene, player):
             text += " " + wares()["road_map"]["given"][opening_id(scene)]
         if text:

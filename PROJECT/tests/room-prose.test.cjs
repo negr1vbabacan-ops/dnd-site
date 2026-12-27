@@ -74,7 +74,8 @@ test("sayfa sözleşmesi: tek ekrana sığma, atlama, reduced-motion, çerçeves
   // 1366x768 kuralları dokunulmadan duruyor: dock kendi içinde kayar, başlık küçülür.
   assert.match(css, /\.hud-bottom \.dialogue-dock \{ flex: 0 1 auto; min-height: 0; max-height: none; width: 100%; overflow-y: auto/);
   // Tooltip çerçevesiz kalır.
-  assert.doesNotMatch(css.match(/\[data-tip\]::after \{[^}]*\}/)[0], /border:\s*[^0n]/);
+  assert.match(readFileSync(join(__dirname, "../room-tips.css"), "utf8"), /^\.tip \{[^}]*border: 0;/m);
+  assert.doesNotMatch(css, /\[data-tip\]::after/); // tek bileşen: room-tips.js
 });
 
 test("paragraf türleri: diyalog, aksiyon, sahne görsel olarak ayrışır", () => {

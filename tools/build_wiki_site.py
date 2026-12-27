@@ -220,6 +220,8 @@ def build(wiki_dir: Path, out_dir: Path) -> list[str]:
             private.add(key)
             continue
         body = re.sub(r"\n\*Kaynak:.*\*\s*$", "", body.strip())
+        # Geri bağlantılar yazarın aracıdır; okuyana sayfanın sonunda uzun bir ad yığını olarak görünmez.
+        body = re.sub(r"\n---\n\*\*Bu sayfaya bağlananlar:\*\*[^\n]*", "", body)
         pages[key] = (meta.get("baslik", path.stem), body)
     for (kat, slug), (_, body) in pages.items():
         for url in re.findall(r"\]\(([^)\s]+\.md)(?:#[^)]*)?\)", body):
@@ -245,7 +247,7 @@ def build(wiki_dir: Path, out_dir: Path) -> list[str]:
         written.append(f"{kat}/{slug}")
     index = [
         "<h1>Wiki</h1>",
-        "<p>Masada ve oturumlar arasında bakabileceğin dünya bilgisi. Her sayfa taslaktır; oynadıkça değişir.</p>",
+        "<p>Oynarken ya da sonra bakabileceğin dünya bilgisi. Hepsini okuman gerekmez; merak ettiğine tıkla.</p>",
         lands_row(),
     ]
     for kat, label in KAT.items():

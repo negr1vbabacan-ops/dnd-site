@@ -12,6 +12,8 @@ function element(id, value = "") {
   return {
     id, value, textContent: "", hidden: false, disabled: false, checked: false,
     dataset: {}, listeners,
+    children: [],
+    replaceChildren(...children) { this.children = children; },
     addEventListener(type, handler) {
       if (!listeners.has(type)) listeners.set(type, []);
       listeners.get(type).push(handler);
@@ -135,6 +137,7 @@ function harness({ sttAvailable = true, text = HEARD, level = 0 } = {}) {
   const document = {
     hidden: false,
     getElementById: byId,
+    createElement: tag => element(tag),
     addEventListener(type, handler) {
       if (!documentListeners.has(type)) documentListeners.set(type, []);
       documentListeners.get(type).push(handler);
@@ -179,7 +182,7 @@ test("a worker ticker keeps the VAD running and the clip is uploaded on silence"
     // The VAD timer runs inside a worker, not in the throttled page timer.
     assert.equal(room.workers.length, 1);
     assert.equal(room.workers[0].posted[0], 20);
-    assert.ok(room.byId("mic-status").textContent.includes("sunucu tanıması"));
+    assert.equal(room.window.roomMic.engine, "server");
 
     room.setLevel(0.05);
     room.workers[0].tick(10);            // ≈200 ms gerçek ses
@@ -196,7 +199,7 @@ test("a worker ticker keeps the VAD running and the clip is uploaded on silence"
     assert.equal(upload.options.headers["Content-Type"], "audio/webm");
     assert.equal(room.byId("utterance-text").value, HEARD);
     assert.deepEqual(room.finals, [HEARD], "live mode hands the sentence straight to the table");
-    assert.match(room.byId("mic-status").textContent, /sunucu tanıması \d+ ms/);
+    assert.match(room.byId("mic-status").textContent, /Cümle alındı/);
   } finally {
     room.stop();
   }
@@ -426,7 +429,7 @@ test("a 429 from the server switches this page to the browser engine", async () 
     room.setLevel(0);
     room.workers[0].tick();
     await settle();
-    assert.match(room.byId("mic-status").textContent, /Tarayıcı tanımasına geçildi/);
+    assert.match(room.byId("mic-status").textContent, /Lütfen tekrar söyle/);
     await room.byId("mic-start").dispatch("click");
     assert.equal(room.workers.length, 1, "ikinci başlatma sunucu hattını (worker) kurmaz");
   } finally {
@@ -443,7 +446,7 @@ test("a clip with no speech is never uploaded", async () => {
     await room.byId("mic-stop").dispatch("click");
     await settle();
     assert.equal(room.requests.filter(item => item.options.method === "POST").length, 0);
-    assert.match(room.byId("mic-status").textContent, /Ses algılanmadı/);
+    assert.match(room.byId("mic-status").textContent, /Söz duyulmadı/);
   } finally {
     room.stop();
   }
@@ -500,7 +503,7 @@ test("the browser engine stays the fallback when the table has no key", async ()
   try {
     room.window.roomMic.setRoom("alley", true);
     await room.byId("mic-start").dispatch("click");
-    assert.match(room.byId("mic-status").textContent, /tarayıcı tanıması/);
+    assert.equal(room.window.roomMic.engine, "browser");
     assert.equal(room.requests.filter(item => item.options.method === "POST").length, 0);
   } finally {
     room.stop();
@@ -515,7 +518,7 @@ test("device-only mode never probes the configured server or starts a remote rec
     await room.byId("mic-start").dispatch("click");
     assert.equal(room.requests.length, 0);
     assert.equal(room.window.roomMic.recording, false);
-    assert.match(room.byId("mic-status").textContent, /Yerel/);
+    assert.match(room.byId("mic-status").textContent, /kendi başına yazıya çeviremiyor/);
   } finally { room.stop(); }
 });
 
@@ -623,5 +626,76 @@ test("izin verilmezse ikon kapalıya döner ve yeniden denenmez", async () => {
     assert.equal(room.window.roomMic.diag.keepListening, false);
     assert.equal(room.byId("mic-start").hidden, false);
     assert.match(room.byId("mic-status").textContent, /izni verilmedi/);
+  } finally { room.stop(); }
+});
+
+function answering(room, ...answers) {
+  const original = room.sandbox.fetch;
+  room.sandbox.fetch = (path, options = {}) => {
+    if (options.method !== "POST") return original(path, options);
+    room.requests.push({ path, options });
+    return Promise.resolve({ ok: true, status: 200, json: async () => answers.shift() });
+  };
+}
+
+test("emin olunmayan söz oyuna gitmez, sorulur; seçilen gider", async () => {
+  const room = await openMic();
+  try {
+    answering(room, { text: "A Venom'u kesme.", sure: false, options: ["Efendim mi?"] });
+    speak(room);
+    await settle();
+    assert.deepEqual(room.finals, []);
+    assert.equal(room.byId("mic-ask").hidden, false);
+    const buttons = room.byId("mic-ask-choices").children;
+    assert.deepEqual(buttons.map(button => button.textContent),
+      ["“A Venom'u kesme.”", "“Efendim mi?”", "Düzelt", "Boş ver"]);
+    buttons[1].dispatch("click");
+    assert.deepEqual(room.finals, ["Efendim mi?"]);
+    assert.equal(room.byId("mic-ask").hidden, true);
+    assert.equal(room.window.roomMic.recording, true, "mikrofon dinlemeyi sürdürür");
+  } finally { room.stop(); }
+});
+
+test("soru açıkken evet onaylar, hayır siler, yeni cümle eskisinin yerine geçer", async () => {
+  for (const [reply, finals] of [
+    ["Evet.", ["Kapıya gidiyorum"]], ["Hayır.", []], ["Kapıyı açıyorum.", ["Kapıyı açıyorum."]],
+  ]) {
+    const room = await openMic();
+    try {
+      answering(room, { text: "Kapıya gidiyorum", sure: false }, { text: reply });
+      speak(room);
+      await settle();
+      speak(room);
+      await settle();
+      assert.deepEqual(room.finals, finals, reply);
+      assert.equal(room.byId("mic-ask").hidden, true);
+    } finally { room.stop(); }
+  }
+});
+
+test("sekme arkadayken soru görünmez; söz gider", async () => {
+  const room = await openMic();
+  try {
+    answering(room, { text: "Kapıya gidiyorum", sure: false });
+    room.sandbox.document.hidden = true;
+    speak(room);
+    await settle();
+    assert.deepEqual(room.finals, ["Kapıya gidiyorum"]);
+  } finally { room.stop(); }
+});
+
+test("tarayıcının canlı yazısı sunucuya ikinci kulak olarak gider", async () => {
+  const room = await openMic();
+  try {
+    answering(room, { text: "Efendim mi?" });
+    await settle();
+    room.setLevel(0.05);
+    room.workers.at(-1).tick(10);
+    room.engines[0].onresult({ results: [Object.assign([{ transcript: "efendim mi" }], { isFinal: false })] });
+    room.setLevel(0);
+    room.advance(900);
+    room.workers.at(-1).tick();
+    await settle();
+    assert.equal(room.requests.at(-1).options.headers["X-Vaelthar-Heard"], encodeURIComponent("efendim mi"));
   } finally { room.stop(); }
 });

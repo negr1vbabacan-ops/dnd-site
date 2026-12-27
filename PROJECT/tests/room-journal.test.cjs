@@ -29,7 +29,7 @@ test("Defter sayfadan ayrılınca kapanır ve geç gelen yanıtı göstermez", a
   assert.equal(body.children.length,0);
 });
 
-test("Oyuncu defteri takvim ve dünya rehberini gösterir", async () => {
+test("Oyuncu defteri takvimi gösterir, dünya rehberini göstermez", async () => {
   const events = {};
   const listen = (name, fn) => { events[name] = fn; };
   const makeEl = (tag, text) => ({
@@ -58,7 +58,7 @@ test("Oyuncu defteri takvim ve dünya rehberini gösterir", async () => {
   await events.toggle();
   const texts = body.children.map(c => c.textContent).join(" | ");
   assert.match(texts, /1328 KS · Kış · Frostwake 1 · Solan Taçlar Çağı 82\. yıl/);
-  assert.match(texts, /Dünya rehberi/);
+  assert.doesNotMatch(texts, /Dünya rehberi|Korvath/);
 });
 
 test("Oyuncu defteri kalıcı son ekonomi işlemlerini gösterir", async () => {
@@ -81,7 +81,6 @@ test("Oyuncu defteri kalıcı son ekonomi işlemlerini gösterir", async () => {
            witness: "Kayıtlı", answer: "Bir.", hp: 8, max_hp: 8, hit_dice: 1, chime: 125},
     questions: {Elf: "Kaç bedel taşıdın?"},
     calendar_date: "1328 KS · Kış · Frostwake 1",
-    world_locations: [],
     rumors: [], clues: [],
     recent_economy: [{day: 1, player: "p1", op: "rent", summary: "Kira sözleşmesi yenilendi."}]
   }), () => "A/player");

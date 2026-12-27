@@ -23,7 +23,7 @@ from pathlib import Path
 from threading import Lock
 from time import monotonic
 from typing import Annotated, Literal, NamedTuple
-from urllib.parse import parse_qs, urlencode, urlparse
+from urllib.parse import parse_qs, unquote, urlencode, urlparse
 
 import addressing
 import class_powers
@@ -36,7 +36,9 @@ import joint_turn
 import journey_map
 import own_past
 import player_data
+import plot
 import recap
+import selves
 import speaking_faces
 import srd_reference
 import web_assets
@@ -45,6 +47,7 @@ import worlds
 from bargain import true_prices
 from chapter_book import all_books
 from chapters import ABSENT
+from character_memory import INTRODUCTION_LIMIT
 from combat_intent import (
     ROLLS,
     STRIKING,
@@ -93,7 +96,15 @@ from ollama_dm import (
     ModelUnavailable,
     make_dm,
 )
-from openings import DEFAULT_OPENING, PREVIEW, load_openings, opening_for, opening_id, person_name, public_opening
+from openings import (
+    DEFAULT_OPENING,
+    PREVIEW,
+    load_openings,
+    opening_for,
+    opening_id,
+    opening_text,
+    public_opening,
+)
 from player_intent import (
     DEFAULT_TARGET,
     OOC,
@@ -111,6 +122,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from reflex import CANCEL, QUIET, classify, is_hallucination, words
 from roll_intent import DIFFICULTY, PLAYER_DC
 from roll_intent import detect as detect_roll
+from roll_intent import searches as searches_hidden
 from room_models import (
     AdventureCheck,
     Attack,
@@ -143,7 +155,7 @@ from server_stt import MODEL as STT_MODEL
 from server_stt import STTNoSpeech, STTQuota, STTUnavailable
 from server_stt import available as stt_available
 from server_stt import base_type as stt_base_type
-from server_stt import transcribe as transcribe_clip
+from server_stt import hear as hear_clip
 from session_survey import DEFAULT_PATH as SURVEY_LOG_PATH
 from session_survey import RETURN_CHOICES as SURVEY_RETURN_CHOICES
 from session_survey import SurveyLog
@@ -926,7 +938,7 @@ def create_app(
         def list_worlds(command: SavedWorlds, request: Request, response: Response):
             """The tables this browser holds a seat at. Codes come in, never out."""
             if not same_origin(request):
-                raise HTTPException(403, "İstek bu masadan gelmedi.")
+                raise HTTPException(403, "Bir şey ters gitti. Sayfayı yenileyip yeniden dene.")
             current = request.cookies.get(ROOM_COOKIE)
             cards, codes = worlds.saved_worlds(rooms, [*own_codes(request), *command.codes], current)
             remember_worlds(response, codes)
@@ -939,7 +951,7 @@ def create_app(
             Only a table whose code the browser already holds answers, and only with that same code.
             """
             if not same_origin(request):
-                raise HTTPException(403, "İstek bu masadan gelmedi.")
+                raise HTTPException(403, "Bir şey ters gitti. Sayfayı yenileyip yeniden dene.")
             code, _ = worlds.resolve_codes(rooms, own_codes(request)).get(command.world, (None, None))
             if code is None:
                 raise HTTPException(404, "Bu dünyaya bu tarayıcıdan dönülemiyor.")
@@ -953,7 +965,7 @@ def create_app(
         if player == "dm":
             raise HTTPException(403, "Karakteri kendi oyuncu koltuğunda oluştur.")
         if not same_origin(request):
-            raise HTTPException(403, "İstek bu masadan gelmedi.")
+            raise HTTPException(403, "Bir şey ters gitti. Sayfayı yenileyip yeniden dene.")
         content_type = request.headers.get("content-type", "").split(";")[0]
         if content_type != "application/x-www-form-urlencoded" and not (rooms and menu == "start" and not content_type):
             raise HTTPException(415, "Karakter formu bekleniyor.")
@@ -1112,12 +1124,25 @@ def create_app(
         player_for(request)
         return {"available": stt_available(), "model": STT_MODEL, "language": STT_LANGUAGE, "usage": STT_LANES.usage()}
 
+    def names_near(scene_id: str, player: str) -> list[str]:
+        """Bu oyuncunun ağzından çıkabilecek özel adlar: yanındakiler, masadaki karakterler, bulunduğu yer.
+
+        Yalnız oyuncunun zaten gördüğü adlar verilir; henüz tanışılmayan kişi sözlükten de sızmaz."""
+        scene = scoped_scene(scene_id)
+        opening = opening_for(scene)
+        company = roster if player == "dm" else store.vision.company(scene, player)
+        people = [entity.name for entity in store.chapters.entities(scene, company, player)]
+        heroes = [name for name in table_names().values() if name not in PLAYERS.values()]
+        return [*people, *heroes, opening["place"], opening["region"]]
+
     @app.post("/api/stt")
     async def stt_clip(request: Request):
-        """Transcribe one short recorded clip. Browser STT is only the fallback."""
-        player_for(request)
+        """Transcribe one short recorded clip. Browser STT is only the fallback.
+
+        ``sure`` false: the page asks the player before the sentence reaches the game."""
+        player = player_for(request)
         if not same_origin(request):
-            raise HTTPException(403, "İstek bu masadan gelmedi.")
+            raise HTTPException(403, "Bir şey ters gitti. Sayfayı yenileyip yeniden dene.")
         content_type = request.headers.get("content-type", "")
         if not (
             stt_base_type(content_type).startswith("audio/")
@@ -1129,13 +1154,18 @@ def create_app(
             payload.extend(chunk)
             if len(payload) > STT_MAX_AUDIO_BYTES:
                 raise HTTPException(413, "Ses kaydı çok uzun.")
-        opening = opening_for(scoped_scene("alley"))
-        here = [person_name(opening, opening[role]) for role in ("companion", "guard", "worker")]
-        here += [opening["enemy"]["name"], opening["place"], opening["region"]]
+        scene_id = unquote(request.headers.get("x-vaelthar-scene", ""))
+        if not known_scene(scene_id) or player != "dm" and player not in scene_audience(scene_id):
+            scene_id = "alley"
+        second = unquote(request.headers.get("x-vaelthar-heard", ""))[:200]
+        try:
+            names = await run_in_threadpool(names_near, scene_id, player)
+        except (LookupError, PermissionError, ValueError):
+            names = []  # sahne henüz kurulmadı; söz adlar olmadan da yazılır
         started = monotonic()
         try:
-            text = await run_in_threadpool(
-                partial(transcribe_clip, extra_terms=here, speakers=here[:2]), bytes(payload), content_type
+            heard = await run_in_threadpool(
+                partial(hear_clip, names=names, second=second), bytes(payload), content_type
             )
         except STTNoSpeech as error:
             # 422, not 503: an empty clip is a normal outcome, not a service failure.
@@ -1145,7 +1175,13 @@ def create_app(
             raise HTTPException(429, str(error)) from error
         except STTUnavailable as error:
             raise HTTPException(503, str(error)) from error
-        return {"text": text, "provider": "groq", "model": STT_MODEL, "seconds": round(monotonic() - started, 3)}
+        return {
+            "text": heard.text,
+            "sure": heard.sure,
+            "options": list(heard.options),
+            "model": heard.model,
+            "seconds": round(monotonic() - started, 3),
+        }
 
     #: Sekme ikonu: amber elmas içinde "V" (masa ekranındaki işaretle aynı dil). Dosya gerekmez.
     favicon_svg = (
@@ -1238,6 +1274,18 @@ def create_app(
     def intro_css(request: Request):
         return web_assets.text_response(request, ROOT / "room-intro.css", "text/css")
 
+    @app.get("/room-lore.js")
+    def lore_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-lore.js", "text/javascript")
+
+    @app.get("/room-lore.css")
+    def lore_css(request: Request):
+        return web_assets.text_response(request, ROOT / "room-lore.css", "text/css")
+
+    @app.get("/room-selves.js")
+    def selves_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-selves.js", "text/javascript")
+
     @app.get("/room-candle.js")
     def candle_js(request: Request):
         return web_assets.text_response(request, ROOT / "room-candle.js", "text/javascript")
@@ -1273,6 +1321,18 @@ def create_app(
     @app.get("/room-vision.css")
     def vision_css(request: Request):
         return web_assets.text_response(request, ROOT / "room-vision.css", "text/css")
+
+    @app.get("/room-glossary.js")
+    def glossary_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-glossary.js", "text/javascript")
+
+    @app.get("/room-tips.js")
+    def tips_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-tips.js", "text/javascript")
+
+    @app.get("/room-tips.css")
+    def tips_css(request: Request):
+        return web_assets.text_response(request, ROOT / "room-tips.css", "text/css")
 
     @app.get("/room-pack.js")
     def pack_js(request: Request):
@@ -1427,8 +1487,11 @@ def create_app(
         # Konuşma masa açılmadan yazılır: ekranlar açıldığı anda DM'in sözü hazırdır.
         if actor == seat_model.HOST and lobby.phase() == "lobby" and not lobby.blocker(presence):
             if store.adventure.snapshot(scene)[0] is not None:
-                seated = sum(seat in presence for seat in roster)
-                intro.save(store, scene, intro_writer.text(opening_for(scene), intro_cast(presence), seated=seated))
+                seated = [seat for seat in roster if seat in presence]
+                opening, cast = opening_for(scene), intro_cast(presence)
+                words = intro_writer.text(opening, cast, seated=len(seated))
+                if intro.save(store, scene, words, opening_text(opening, intro.seeking(cast))):
+                    selves.begin(store, scene, seated)
         try:
             lobby.start(actor, presence)
         except PermissionError as error:
@@ -1438,6 +1501,26 @@ def create_app(
         journey_map.choose(store, scoped_scene("alley"), (body or LobbyStart()).map)
         notify_ws({"type": "lobby", "scene_id": "alley"})
         return {"phase": "playing"}
+
+    class Introduction(BaseModel):
+        """``text`` boşsa sözü geçilir. ``seat``: bağlantısı kopan arkadaşın sözü de geçilebilir."""
+
+        model_config = ConfigDict(extra="forbid")
+        text: str = Field(default="", max_length=INTRODUCTION_LIMIT)
+        seat: str | None = None
+
+    @app.post("/api/introduction")
+    def introduce(command: Introduction, request: Request):
+        actor = lobby_actor(request)
+        seat = command.seat or actor
+        if seat != actor and (command.text or seat in set(ws_clients.values())):
+            raise HTTPException(403, "Bu söz onun; masadayken yalnız kendisi geçebilir.")
+        try:
+            selves.tell(store, scoped_scene("alley"), seat, command.text)
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from None
+        notify_ws({"type": "refresh", "scene_id": "alley"})
+        return {"told": bool(command.text.strip())}
 
     # ------------------------------------------------------------ DM screen
     def dm_actor(request: Request, *, write=False) -> str:
@@ -1936,18 +2019,23 @@ def create_app(
                 projection["vision"] = store.vision.screen(scene, player, told)
                 journey = store.chapters.state(scene)
                 projection["map"] = journey_map.projection(
-                    scene, journey, [message["text"] for message in view["messages"]], store.goods.map_carried(scene)
+                    scene,
+                    journey,
+                    [message["text"] for message in view["messages"]],
+                    store.goods.map_carried(scene),
+                    told,
                 )
-                # Haritası olmayan masada düğmesi de yok; yeri haritada olmayan açılışta eskisi gibi kıta açılır.
-                projection["map_off"] = projection["map"] is None and (
-                    journey_map.mode(journey) == journey_map.OFF or journey_map.findable(scene, journey)
-                )
+                # Haritası olmayan masada düğmesi de yok: bütün kıta, gidilmemiş yerleri de anlatırdı.
+                projection["map_off"] = projection["map"] is None
                 projection["faces"] = speaking_faces.projection(
                     store, scene, player, view["messages"], NPC_ART_FILES.__contains__
                 )
                 projection["rules"] = store.rules.projection(scene, player)
                 if spoken_intro:
                     projection["intro"] = intro.projection(spoken_intro, projection["rules"]["party"])
+                    projection["selves"] = selves.projection(
+                        store, scene, projection["rules"]["party"], set(ws_clients.values()), PLAYERS
+                    )
                 projection["rules"]["foe_art"] = foe_art(scene, projection["rules"]["foe"])
                 if player != "dm":
                     projection["goods"] = store.goods.projection(scene, player)
@@ -2142,7 +2230,7 @@ def create_app(
                     "internal-recap:",
                 )
             ):
-                raise HTTPException(422, "Geçersiz istek anahtarı.")
+                raise HTTPException(422, "Bir şey ters gitti. Sayfayı yenileyip yeniden dene.")
             managed = getattr(request.state, "local_room", None) is not None
             if command.local and (
                 not managed or scene_id != "alley" or command.spoken or text not in local_moves(scoped_scene(scene_id))
@@ -2241,6 +2329,10 @@ def create_app(
                     )
                     roll_note = combat_note or roll_note
                     answered = answered or handled
+                # "Etrafımızda canavar var mı?": belirsiz bir şey aranıyor, zar oyuncunun önüne gelir.
+                if not (answered or to_dm or roll_note or OOC.search(text)) and hunts(scene, player, heard):
+                    roll_note = auto_offer(scene, player, "perception", entry["id"], dc=PLAYER_DC, origin="player")
+                    ruling = True
             note = None
             if not answered:
                 floor = dm_queue.take(
@@ -2336,9 +2428,7 @@ def create_app(
                         raise HTTPException(
                             503, "DM geçerli bir yanıt veremedi. Aynı hamleyi yeniden gönderebilirsin."
                         ) from None
-                    decision = Decision(
-                        "DM'nin yanıtı doğrulanamadı. Soruyu yeniden sorabilir veya Yerel hamleler ile devam edebilirsin."
-                    )
+                    decision = Decision("DM'in cevabı anlaşılmadı. Aynı şeyi başka sözlerle yeniden söyler misin?")
                 except ModelUnavailable as error:
                     # Every attempt was discarded as an invalid turn; the player's own
                     # line is stored, so re-sending the same request_key resumes it.
@@ -2367,13 +2457,11 @@ def create_app(
                     else:
                         stalled_turns.add(entry["id"])
                         detail = (
-                            "Anlatım sağlayıcısı şu an yoğun (geçici hata). Hamlen kayıtlı; "
-                            "birkaç saniye içinde otomatik olarak yeniden denenecek."
+                            "DM'in cevabı gecikti. Yazdığın kayıtlı; "
+                            "birkaç saniye içinde kendiliğinden yeniden denenecek."
                         )
                         if roll_note:  # alışveriş gibi motorun bitirdiği iş, DM sussa da oyuncuya söylenir
                             detail = f"{roll_note} {detail}"
-                        if managed:
-                            detail += " İstersen Yerel hamleler ile devam edebilirsin."
                         raise HTTPException(
                             503, detail, headers={"Retry-After": str(PROVIDER_RETRY_AFTER_SECONDS)}
                         ) from None
@@ -2430,6 +2518,15 @@ def create_app(
                         adjudicate=lambda db, line: campaign.adjudicate(db, turn, line),
                         joined=[line.id for line in floor.joined] if covered else (),
                     )
+                if result and move is None and not (turn.combat or turn.to_table or intent.attack):
+                    # Hamlesiz geçen söz de zamandır: sahne kendi kendine ilerler.
+                    with turn_lock:
+                        store.adventure.drift(
+                            scene,
+                            player,
+                            entry["id"],
+                            hold=bool(decision.check or broke_in or store.rules.pending_check(scene)),
+                        )
                 if result:
                     schedule_prewarm(scene_id, result)
                     if broke_in and result == decision.narration:
@@ -2476,7 +2573,7 @@ def create_app(
                         heard = (text, *(command.alternatives if command.spoken else ()))
                         roll_note = spend_turn(scene, player, entry["id"], heard) or roll_note
                 settle_session_clocks(request, player)
-                if decision.adventure_move and scene_id == "alley":
+                if scene_id == "alley" and turn.adventure is not None:
                     ended, _ = store.adventure.snapshot(scene)
                     if ended and ended.ending and not turn.adventure.ending:  # zarsız biten macera da anlatılır
                         narrate_later(background, scene_id, scene, player, "closing", ended.ending_text)
@@ -2579,6 +2676,13 @@ def create_app(
         with turn_lock:
             store.post_table_message(scene, "dm", f"internal-ooc:{entry['id']}", decision.narration, channel="table")
         return None
+
+    def hunts(scene, player, text) -> bool:
+        """Oyuncu kimseye sormadan, göremediği bir tehlikeyi mi arıyor? Dövüşte ve macera dışında zar açılmaz."""
+        if not searches_hidden(text) or store.adventure.snapshot(scene)[0] is None:
+            return False
+        target = resolve(text, store.chapters.entities(scene, player=player)).target_id
+        return target is None and not store.rules.fight_running(scene, player)
 
     def auto_offer(scene, player, key, message_id, *, dc, origin, frame=None):
         """Bekleyen başka zar yoksa kontrolü açar; açamazsa oyuncuya gösterilecek nedeni döner."""
@@ -3194,6 +3298,13 @@ def create_app(
             return store.captives.settle(scene, topic, success, name)
         found = store.goods.settle(scene, player, check, success, (result.get("roll") or {}).get("die"))
         skill = check.get("skill")
+        if skill == "perception" and not topic and not found:
+            lines = store.table_messages(scene, player)
+            asked = [line["text"] for line in lines if line["author"] == player and line["channel"] != "table"]
+            if asked and searches_hidden(asked[-1]):
+                story, _ = store.adventure.snapshot(scene)
+                told = [line["text"] for line in lines if line["author"] == "dm"]
+                return plot.search_result(scene, success, opening=bool(story) and not story.ending, told=told)
         if success and not topic and not found and skill in whispers.LABELS:
             # İç ses kendiliğinden en çok bir kez gelir; ötekileri oyuncu sorup zarı tutunca öğrenir.
             if noticed := whispers.unheard(store, scene, player, store.table_messages(scene, player), skill):

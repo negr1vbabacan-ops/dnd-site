@@ -2,19 +2,32 @@
 
 import json
 import re
+from pathlib import Path
 
 import eval_adapter
+import openings as openings_module
 import pytest
 import worlds
 from adventure import MOVES, StoryState
 from dm_audit import audit
 from dm_turn import Decision, TurnContext, build_turn, fight_opening, local_adventure_dm, local_moves, public_outcome
 from fastapi.testclient import TestClient
+from journey_map import OPENING_SPOTS
 from lobby import BOND_NPC_IDS, bond_npcs
 from local_rooms import LocalRooms
 from npc_profiles import load_profiles, moods
 from ollama_dm import adventure_note, localized, make_dm, place_facts, scene_answer
-from openings import DEFAULT_OPENING, PREVIEW, load_openings, opening_for, opening_text, pick_opening
+from openings import (
+    DEFAULT_OPENING,
+    PREVIEW,
+    load_openings,
+    met,
+    opening_for,
+    opening_text,
+    pick_opening,
+    public_opening,
+    recap,
+)
 from player_intent import (
     LOCALS,
     NPC_TARGETS,
@@ -75,6 +88,31 @@ def test_an_opening_is_complete(key):
     assert {bond["id"] for bond in opening["bonds"]} == {opening["guard"], opening["companion"]} <= BOND_NPC_IDS
     # Ayrı bir giriş metni: önce dünya, sonra oyuncuların önündeki sahne.
     assert len(opening["prologue"]) >= 2 and len(opening_text(opening).split()) >= 90
+
+
+@pytest.mark.parametrize("key", load_openings())
+def test_the_recap_says_where_who_and_why(key):
+    """Oyuncu hikâyeden önce yerini, yanındakileri ve amacını bilir."""
+    opening = load_openings()[key]
+    text = " ".join(recap(opening, "Ama Ysra için bu yolun bir adı daha var: güç arayışı."))
+    assert opening["region"] in text and "Amacınız" in text and text.endswith("güç arayışı.")
+    names = {item["id"]: item["name"] for item in opening["entities"]}
+    assert names[opening["companion"]] in text
+    # Varnesk'te kapıdaki kadının adı ancak tanışınca söylenir (VISIONS.json).
+    assert (names[opening["guard"]] in text) == (key != "varnesk")
+    assert opening_text(opening).startswith(recap(opening)[0])
+    assert met(opening, opening["companion"]) in text and met(opening, "severin_vask") == ""
+    # Başka maceranın kişileri buraya karışmaz.
+    others = {n for k, o in load_openings().items() if k != key for n in (b["name"].split()[-1] for b in o["bonds"])}
+    said = json.dumps([text, public_opening(Scene("vaelthar", "c", key, "alley"))], ensure_ascii=False)
+    assert not [name for name in others if name in said]
+
+
+def test_the_first_screen_pins_the_place_on_the_map():
+    places = json.loads((Path(openings_module.__file__).parent / "harita/veri/yerler.json").read_text(encoding="utf-8"))
+    spots = {place["id"]: [place["x"], place["y"]] for place in places["yerler"]}
+    for key, opening in load_openings().items():
+        assert opening["start"]["spot"] == spots.get(OPENING_SPOTS.get(key))
 
 
 def strings(value):

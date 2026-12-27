@@ -35,6 +35,7 @@ from captives import TABLES as CAPTIVE_TABLES
 from goods import TABLES as GOODS_TABLES
 from intro import KEY as INTRO_KEY
 from npc_profiles import SAID
+from openings import opening_for, opening_text
 
 FORMAT = 1
 SEAT_PHRASE = "SİL"
@@ -358,6 +359,11 @@ def delete_seat(
             db.execute("UPDATE table_messages SET text=? WHERE scope=? AND author=?", (REMOVED_TEXT, scope, seat))
             # DM'in açılış konuşması oyuncunun hikâyesinden yazıldı.
             db.execute("DELETE FROM table_messages WHERE scope=? AND request_key=?", (scope, INTRO_KEY))
+        # İlk sahnenin özeti de karakterlerin amacını anıyordu; düz hâline döner.
+        db.execute(
+            "UPDATE table_messages SET text=? WHERE scope=? AND author='dm' AND request_key='internal-adventure:opening'",
+            (opening_text(opening_for(scene)), json.dumps(scene)),
+        )
     store.rules.forget_character(scene, seat)
     alias = lobby.forget(seat)  # hook/secret/bond/lines/veils silinir; kararlar ve hafıza takma ada taşınır
     if alias is not None:

@@ -1,0 +1,54 @@
+/* Evren tanıtımı (room-lore.js): solda herkesin bildikleri, sağda harita, altta maceranın başladığı yer. */
+.lore { position: fixed; inset: 0; z-index: 54; overflow: auto; padding: clamp(16px, 2.6vh, 40px) clamp(20px, 5vw, 80px) 0;
+  background: linear-gradient(180deg, rgba(13, 11, 10, .86), rgba(13, 11, 10, .97) 70%), var(--scene-art, none) center / cover fixed, var(--bg); animation: intro-in 700ms ease-out both; }
+.lore-body { display: grid; gap: clamp(10px, 1.8vh, 28px); max-width: 82rem; margin: 0 auto; }
+.lore-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; }
+.lore-head h2 { margin: 0; font: 600 clamp(36px, 6vh, 60px)/1 var(--font-display); color: var(--on-surface); }
+.lore-code { margin: 0; color: var(--on-surface-variant); }
+.lore-code strong { margin-inline: 6px 10px; font-size: 20px; letter-spacing: .06em; color: var(--on-surface); }
+.lore-world, .lore-start { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 24px clamp(28px, 4vw, 64px); align-items: start; }
+.lore p, .lore li, .lore dd { font-size: 17px; line-height: 1.45; text-wrap: pretty; }
+.lore-text p { margin: 0 0 8px; font: 500 20px/1.36 var(--font-display); color: var(--on-surface); }
+.lore-text h3, .lore-start h4 { margin: 12px 0 6px; font: 600 16px/1.3 var(--font-body); color: var(--primary); }
+.lore-start h4 { margin-top: 0; }
+.lore-text ul { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; color: var(--on-surface-variant); }
+.lore-text li strong { color: var(--on-surface); }
+.lore-map { justify-self: end; width: min(100%, 72vh); margin: 0; }
+.lore-map .world-map { margin: 0; }
+.lore-map .map-land.is-here { fill: rgba(240, 207, 147, .16); stroke: #F0CF93; }
+.lore-map .map-name { font-size: 46px; opacity: .6; }
+.lore-map .map-name.is-here { font-size: 62px; opacity: 1; fill: #FFD99A; }
+.lore-pin { fill: #FFB65C; stroke: #2A1507; stroke-width: 5; }
+.lore-pin-glow { fill: rgba(255, 170, 84, .38); }
+.lore-start { padding-top: clamp(10px, 1.8vh, 28px); border-top: 1px solid var(--outline-variant); }
+.lore-start h3 { margin: 2px 0 6px; font: 600 clamp(26px, 3.6vh, 38px)/1.05 var(--font-display); color: var(--on-surface); }
+.lore-start .eyebrow { margin: 0; }
+.lore-start #lore-where { color: var(--on-surface); }
+.lore-start p:not(.eyebrow) { margin: 0 0 6px; color: var(--on-surface-variant); }
+.lore-start dl { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: auto auto; gap: 4px 28px; margin: 0; }
+.lore-start dt { font: 600 21px/1.2 var(--font-display); color: var(--on-surface); }
+.lore-start dt small { display: block; margin-top: 3px; font: 400 15px/1.3 var(--font-body); color: var(--on-surface-variant); }
+.lore-start dd { margin: 0; color: var(--on-surface-variant); }
+.lore-actions { position: sticky; bottom: 0; display: flex; justify-content: flex-end; padding: 8px 0 clamp(12px, 2vh, 28px); background: linear-gradient(0deg, rgba(13, 11, 10, .98) 60%, transparent); }
+.lore-actions button { min-height: 3.2rem; padding-inline: 34px; font-size: 17px; }
+
+/* Karakterler kendini tanıtıyor (room-selves.js): açılış konuşmasıyla aynı karanlık sahne. */
+.selves .intro-body { width: min(60rem, 100%); padding-bottom: 72px; }
+.selves .intro-faces { align-items: start; }
+.selves .intro-faces li { max-width: 19rem; font: 600 21px/1.25 var(--font-display); opacity: .55; }
+.selves .intro-faces li:has(q) { opacity: 1; color: var(--on-surface); }
+.selves .intro-faces .is-now { opacity: 1; }
+.selves .intro-faces small { font: 400 16px/1.4 var(--font-body); }
+.selves .intro-faces q { font: 500 19px/1.42 var(--font-display); text-wrap: pretty; overflow-wrap: anywhere; quotes: "“" "”"; }
+.selves-now { min-height: 1.4em; margin: 0; font: 500 clamp(20px, 2.6vh, 24px)/1.4 var(--font-display); color: var(--on-surface); }
+#selves-form { display: grid; gap: 14px; width: min(46rem, 100%); }
+#selves-form[hidden] { display: none; }
+.selves-asks { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 26px; margin: 0; padding: 0; list-style: none; font-size: 17px; color: #E6DAC8; }
+#selves-text { width: 100%; padding: 14px 16px; font: 400 18px/1.5 var(--font-body); color: var(--on-surface); background: rgba(16, 13, 11, .9); border: 1px solid var(--line-strong); border-radius: 0; resize: vertical; }
+.selves-hint { margin: 0; font-size: 16px; color: var(--on-surface-variant); }
+.selves-skip { position: fixed; right: clamp(20px, 3vw, 44px); bottom: clamp(20px, 3.5vh, 40px); min-height: 3rem; padding-inline: 28px; font-size: 17px; }
+@media (max-width: 60rem) {
+  .lore-world, .lore-start, .lore-start dl { grid-template-columns: minmax(0, 1fr); }
+  .lore-start dl { grid-auto-flow: row; grid-template-rows: none; }
+}
+@media (prefers-reduced-motion: reduce) { .lore { animation: none; } }

@@ -153,17 +153,18 @@ class FakeStt:
         self.texts: queue.Queue[str] = queue.Queue()
         self.clips: list[int] = []
 
-    def push(self, text: str):
+    def push(self, text):
         self.texts.put(text)
 
-    def transcribe(self, audio, content_type, **_):
-        from server_stt import STTNoSpeech, STTUnavailable
+    def hear(self, audio, content_type, **_):
+        from server_stt import Heard, STTNoSpeech, STTUnavailable
 
         self.clips.append(len(audio))
         if len(audio) < 400:
             raise STTUnavailable("Ses kaydı çok kısa; cümleyi tekrar söyle.")
         try:
-            return self.texts.get_nowait()
+            said = self.texts.get_nowait()
+            return said if isinstance(said, Heard) else Heard(said)
         except queue.Empty:
             raise STTNoSpeech("Konuşma algılanmadı.") from None
 
@@ -482,7 +483,7 @@ class Server:
             room_app.speak_turkish = fake_tts
         if stt is not None:
             room_app.stt_available = lambda: True
-            room_app.transcribe_clip = stt.transcribe
+            room_app.hear_clip = stt.hear
         self.port = free_port()
         rolls = {"roll_d20": dice, "roll_die": lambda sides: sides} if dice else {}
         self.store = GameStore(Path(self.dir.name) / "e2e.sqlite", **rolls)
@@ -561,7 +562,7 @@ class Table:
             g.fill("#code", code)
             g.click("#join-button")
         for page in self.pages:
-            page.click("#lobby-gate-go")
+            page.click("#lore-go")
             page.wait_for_selector("#lobby-ready")
             if prepare:
                 prepare(page)
@@ -575,6 +576,11 @@ class Table:
             page.wait_for_selector("#intro:not([hidden])")
             if start_story:
                 page.click("#intro-go")
+        if start_story:
+            for page in self.pages:
+                page.click("#selves-skip")
+            for page in self.pages:
+                page.wait_for_selector("#selves", state="hidden")
         return code
 
     def close(self):
@@ -627,6 +633,18 @@ def wait_audio_playing(page, timeout=15000):
 def sc_lobby(ctx):
     run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
     table = Table(browser, server.base, run)
+    with run.step("lobby", "Hazır veren şamdanlı odada bekler, isterse döner", "Zar/Ses akışı", page=table.h) as s:
+
+        def wait_and_return(page):
+            page.click("#lobby-ready")
+            page.wait_for_selector("body.at-gate #lobby-gate-back")
+            s.check(page is not table.h or page.is_visible("#lobby-code"), "bekleme odasında oda kodu yok")
+            page.click("#lobby-gate-back")
+            page.wait_for_selector("body:not(.at-gate) #lobby-ready")
+
+        table.open(prepare=wait_and_return)
+    table.close()
+    table = Table(browser, server.base, run)
     with run.step("lobby", "İki oyuncu odaya girer, hazır olur, masa açılır", "Zar/Ses akışı", page=table.h) as s:
         table.open()
         s.check(
@@ -657,7 +675,8 @@ def sc_solo(ctx):
         h.wait_for_selector("#dice-throw", state="visible", timeout=8000)
         h.click("#dice-throw")
         h.wait_for_function(
-            "() => /\\d+ \\+ -?\\d+ = \\d+/.test(document.getElementById('dice-result').innerText)", timeout=15000
+            "() => /Zar \\d+ [+−] bonus \\d+ = \\d+/.test(document.getElementById('dice-result').innerText)",
+            timeout=15000,
         )
         h.wait_for_selector("#dice-stage", state="hidden", timeout=20000)
     with run.step("solo", "Tek oyunculu masada masa dışı (OOC) mesaj çalışır", "Kural tutarlılığı", page=h) as s:
@@ -707,15 +726,27 @@ def sc_intro(ctx):
         s.check("Lenos" not in text + g.text_content("#intro-text"), "sır konuşmaya sızdı")
         wait_audio_playing(h)
         s.check("/narration/" in audio_state(h)["src"], "konuşma seslendirilmedi")
-    with run.step("intro", "Konuşma bitince ilk sahne kendiliğinden sesli başlar", "Hikâye anlatımı", page=h) as s:
+    with run.step("intro", "Karakterler aynı anda kendini tanıtır, biri geçer", "Hikâye anlatımı", page=h) as s:
         h.wait_for_selector("#intro", state="hidden", timeout=40000)
+        h.wait_for_selector("#selves:not([hidden])")
+        s.check(not h.evaluate("roomVoice.playing"), "tanıtım sırasında ilk sahne okunuyor")
+        g.wait_for_selector("#selves:not([hidden])", timeout=10000)
+        g.fill("#selves-text", "Ben Doran. Kervan korurdum.")  # sıra Ysra'da; Doran beklemeden bitirir
+        g.click("#selves-done")
+        h.wait_for_selector("#selves-faces q:has-text('Kervan korurdum')")
+        s.check(h.is_visible("#selves-form"), "arkadaşın sözü benimkini kapattı")
+        h.click("#selves-skip")
+        h.wait_for_selector("#selves", state="hidden", timeout=15000)
+    with run.step("intro", "Tanıtım bitince özet ve ilk sahne sesli başlar", "Hikâye anlatımı", page=h) as s:
         wait_audio_playing(h)
         s.check(h.is_visible("#scene-narration"), "ilk sahne görünmedi")
+        s.check("Amacınız" in h.text_content("#scene-narration"), "özet yok")
     with run.step("intro", "Konuşma yenilemede geri gelmez, arkadaşta sürer", "Hikâye anlatımı", page=h) as s:
         h.reload()
         h.wait_for_selector("#utterance-text", state="attached")
         h.wait_for_timeout(800)
         s.check(h.is_hidden("#intro"), "konuşma yenilemede yeniden açıldı")
+        s.check(h.is_hidden("#selves"), "tanıtım yenilemede yeniden açıldı")
     table.close()
     table = Table(browser, server.base, run)
     people = {table.h: people[h], table.g: people[g]}  # iki paragraf: söz bitmeden konuşma bitmesin
@@ -743,6 +774,75 @@ def sc_intro(ctx):
     table.close()
 
 
+TIEFLING_SHEET = {
+    **{"species": "tiefling", "lineage": "infernal", "size": "Medium", "archetype": "warlock"},
+    **{"background": "muhur_sahtecisi", "equipment": "warlock_leather", "method": "standard_array"},
+    **{"bonus_mode": "2-1", "boost": "cha", "minor": "dex", "cha": "15", "con": "14", "dex": "13"},
+    **{"wis": "12", "int": "10", "str": "8", "class_skill_1": "arcana", "class_skill_2": "intimidation"},
+}
+
+
+def sc_tips(ctx):
+    """Hiç D&D oynamamış biri: kâğıtta, eşyada ve düğmede üstüne gelince açıklama; eşya ekranı güç sızdırmaz."""
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    table = Table(browser, server.base, run, viewport=(1920, 940), players=1)
+    h = table.h
+
+    def prepare(page):
+        page.evaluate(
+            "sheet => fetch('/', {method: 'POST', body: new URLSearchParams(sheet)}).then(r => r.status)",
+            {**TIEFLING_SHEET, "name": "Sefa"},
+        )
+
+    def tip(selector, picture=None):
+        """Fareyi öğeye götürür, açılan ipucunun metnini döner; kutu ekranın içinde olmalıdır."""
+        h.mouse.move(2, 2)
+        h.wait_for_function("() => !document.querySelector('#tip:popover-open')", timeout=3000)
+        h.hover(selector)
+        h.wait_for_selector("#tip:popover-open", timeout=3000)
+        box = h.locator("#tip").bounding_box()
+        size = h.viewport_size
+        inside = box["x"] >= 0 and box["y"] >= 0 and box["x"] + box["width"] <= size["width"]
+        assert inside and box["y"] + box["height"] <= size["height"], f"ipucu ekrandan taştı: {box}"
+        if picture:
+            h.screenshot(path=str(run.out / picture))
+        return h.inner_text("#tip")
+
+    with run.step("tips", "Kâğıttaki terimler üstüne gelince açıklanır", "Zar/Ses akışı", page=h) as s:
+        table.open(prepare=prepare)
+        h.click(".sigil-nav [data-panel=party-panel]")
+        h.wait_for_selector("#sheet-gifts .has-tip")
+        for name, expected in (("Darkvision", "Karanlıkta"), ("Forgery Kit", "mühür"), ("Disadvantage", "düşüğü")):
+            words = tip(f"#sheet-gifts .has-tip:text-is('{name}')", f"tips-{name.split()[0].lower()}.png")
+            s.check(expected in words, f"{name}: {words}")
+        s.check("çeviklik" in tip("#sheet-abilities p:nth-child(2)"), "ability açıklanmadı")
+        s.check("yalan" in tip("#sheet-skills .has-tip >> nth=0"), "skill açıklanmadı")
+        h.keyboard.press("Escape")
+        s.check(h.locator("#tip:popover-open").count() == 0, "Esc ipucunu kapatmadı")
+        h.locator("#sheet-skills .has-tip >> nth=0").focus()
+        h.keyboard.press("Tab")
+        s.check(h.locator("#tip:popover-open").count() == 1, "klavyeyle gezince ipucu açılmadı")
+    with run.step("tips", "Arcane Focus'un ne olduğu yazar", "Zar/Ses akışı", page=h) as s:
+        h.click(".book-tabs [data-panel=inventory]")
+        s.check("Büyü odağı" in tip(".pack-slot[aria-label='Arcane Focus']", "tips-slot.png"), "yuva açıklanmadı")
+        h.click(".pack-slot[aria-label='Arcane Focus']")
+        s.check("Silah değildir" in h.inner_text(".pack-use"), "kartta ne işe yaradığı yazmıyor")
+        h.screenshot(path=str(run.out / "tips-focus.png"))
+    with run.step("tips", "Alınan bıçak sıradan görünür, gücü yazmaz", "Kural tutarlılığı", page=h) as s:
+        say(h, "Baldomar, bıçağı alıyorum.")
+        h.wait_for_selector(".pack-slot[aria-label='Pas rengi bıçak']", state="attached", timeout=15000)
+        h.click(".pack-slot[aria-label='Pas rengi bıçak']")
+        h.wait_for_timeout(600)  # resim belirsin
+        h.screenshot(path=str(run.out / "tips-knife.png"))
+        card = h.inner_text("#inventory-items")
+        s.check("?" not in card and "ılık" not in card and "mutfak" not in card, f"eşya kendini ele verdi: {card}")
+        s.check("gözünle gördüğün" in card, "nasıl öğrenileceği yazmıyor")
+    with run.step("tips", "Masa düğmeleri açıklanır", "Zar/Ses akışı", page=h) as s:
+        h.click(".drawer-close")
+        s.check("Karakterin kim" in tip(".sigil-nav [data-panel=party-panel]", "tips-nav.png"), "düğme açıklanmadı")
+    table.close()
+
+
 def sc_creator(ctx):
     """Karakter ekranı gerçek fareyle: her background ikilisi, serbest adımlar, eksik adıma dönüş, sayfa yenileme."""
     run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
@@ -767,6 +867,7 @@ def sc_creator(ctx):
 
     h.goto(server.base)
     h.click("text=Yeni macera başlat")
+    h.click("#lore-go")
     h.wait_for_selector("#lobby-code")
     h.wait_for_function("() => typeof creatorOptions === 'function' && creatorOptions()", timeout=10000)
     with run.step("creator", "Her background'da her +2 / +1 ikilisi seçilir", "Kural tutarlılığı", page=h) as s:
@@ -835,7 +936,8 @@ def sc_return(ctx):
         h.wait_for_selector("#dice-throw", state="visible", timeout=8000)
         h.dblclick("#dice-throw")
         h.wait_for_function(
-            "() => /\\d+ \\+ -?\\d+ = \\d+/.test(document.getElementById('dice-result').innerText)", timeout=15000
+            "() => /Zar \\d+ [+−] bonus \\d+ = \\d+/.test(document.getElementById('dice-result').innerText)",
+            timeout=15000,
         )
         h.wait_for_selector("#dice-stage", state="hidden", timeout=20000)
     with run.step("return", "Öncü masadan ayrılıp kendi koltuğuna döner", "Dayanıklılık", page=h) as s:
@@ -854,6 +956,7 @@ def sc_return(ctx):
         first = h.evaluate(room)
         h.goto(server.base)
         h.click("text=Yeni macera başlat")
+        h.click("#lore-go")
         h.wait_for_selector("#lobby-code")
         s.check(h.evaluate(room) != first, "yeni macera yeni masa açmadı")
         h.goto(server.base)
@@ -871,7 +974,7 @@ def sc_return(ctx):
         h.evaluate(OPEN_PARTY)
         h.click("#party-data")
         h.fill("#data-dialog input >> nth=1", "kampanyayı sil")
-        h.locator("#data-dialog button:has-text('Kampanyayı ve odayı sil')").click()
+        h.locator("#data-dialog button:has-text('Bütün masayı sil')").click()
         h.wait_for_url(lambda url: url.rstrip("/") == server.base, timeout=10000)
         h.wait_for_selector(".world-card", state="visible", timeout=5000)
         s.check(h.locator(f'.world-card[data-world="{first}"]').count() == 0, "silinen masa listede kaldı")
@@ -1135,7 +1238,8 @@ def sc_dice(ctx):
     with run.step("dice", "Zar fırlatılır, sonuç ve karar görünür, pencere kapanır", "Zar/Ses akışı", page=h) as s:
         h.click("#dice-throw")
         h.wait_for_function(
-            "() => /\\d+ \\+ -?\\d+ = \\d+/.test(document.getElementById('dice-result').innerText)", timeout=15000
+            "() => /Zar \\d+ [+−] bonus \\d+ = \\d+/.test(document.getElementById('dice-result').innerText)",
+            timeout=15000,
         )
         verdict = h.inner_text("#dice-verdict").strip()
         s.note(f"karar: {verdict}")
@@ -1195,7 +1299,7 @@ OPEN_PARTY = (
 )
 OPEN_RULES = (
     "document.getElementById('drawer-toggle').checked = true;"
-    "for (const id of ['more-panels','dice-panel','rules-controls']) document.getElementById(id).open = true"
+    "for (const id of ['more-panels','dice-panel','rules-controls','dm-tools']) document.getElementById(id).open = true"
 )
 
 
@@ -1243,7 +1347,8 @@ def sc_person_attack(ctx):
         h.wait_for_selector("#dice-throw", state="visible", timeout=8000)
         h.click("#dice-throw")
         h.wait_for_function(
-            "() => /\\d+ \\+ -?\\d+ = \\d+/.test(document.getElementById('dice-result').innerText)", timeout=15000
+            "() => /Zar \\d+ [+−] bonus \\d+ = \\d+/.test(document.getElementById('dice-result').innerText)",
+            timeout=15000,
         )
         verdict = h.inner_text("#dice-verdict")
         s.note(f"{h.inner_text('#dice-line')} · {verdict}")
@@ -1505,6 +1610,26 @@ def sc_mic(ctx):
         h.click("#mic-mute")
         h.wait_for_timeout(500)
         s.check(not h.evaluate("roomMic.recording"), "mikrofon ikonu kapatmadı")
+    with run.step("mic", "Emin olunmayan söz sorulur, seçilen masaya gider", "Zar/Ses akışı", page=h) as s:
+        from server_stt import Heard
+
+        wrong, right = "A Venom'u kesme.", "Efendim, hancı nerede?"
+        stt.clips.clear()
+        stt.push(Heard(wrong, False, (right,)))
+        h.click("#mic-mute")
+        try:
+            h.wait_for_selector("#mic-ask:not([hidden])", timeout=30000)
+        except Exception:
+            s.check(False, "belirsiz söz sorulmadı")
+        h.screenshot(path=str(run.out / "mic-soru.png"))
+        s.check(wrong not in narration(h), "belirsiz söz sorulmadan masaya gitti")
+        h.click("#mic-ask .mic-ask-option >> nth=1")
+        try:
+            h.wait_for_function("line => document.body.textContent.includes(line)", arg=right, timeout=20000)
+        except Exception:
+            s.check(False, "seçilen söz masaya gitmedi")
+        s.check(h.is_hidden("#mic-ask"), "soru kutusu kapanmadı")
+        h.click("#mic-mute")
     table.close()
 
 
@@ -1778,7 +1903,7 @@ def sc_data(ctx):
         h.click("#party-data")
         h.wait_for_selector("#data-dialog[open]")
         h.fill("#data-dialog input >> nth=1", "kampanyayı sil")
-        h.locator("#data-dialog button:has-text('Kampanyayı ve odayı sil')").click()
+        h.locator("#data-dialog button:has-text('Bütün masayı sil')").click()
         h.wait_for_url(lambda url: url.rstrip("/") == server.base, timeout=10000)
         status = h.evaluate("fetch('/api/state').then(r => r.status)")
         s.check(status == 401, f"kampanya silindikten sonra durum {status}")
@@ -1807,6 +1932,7 @@ FAST = [
     sc_mic,
     sc_bargein,
     sc_layout,
+    sc_tips,
     sc_data,
     sc_soak,
 ]

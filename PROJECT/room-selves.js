@@ -1,0 +1,146 @@
+/* Karakterler kendini tanıtır (selves.py): DM'in açılış konuşmasından sonra, ilk sahneden önce.
+   Söz masadaki sırayla gezer ama kimse beklemez: herkes kendi sözünü aynı anda hazırlar, isteyen geçer.
+   Herkes bitirince ilk sahne gelir; son sözler okunacak kadar kısa bir süre ekranda kalır. */
+(function () {
+  const READING = 6000;
+
+  /* Ekran ne zaman gösterilir: tanıtım bitmemiş, masa açık, kimse oyuna söz söylememiş. */
+  const due = (state, scene) => Boolean(scene?.selves?.turn) && state.player !== "dm" && state.lobby?.phase === "playing"
+    && (scene.messages || []).every(message => message.author === "dm");
+
+  /* Ekrandaki durum satırı: sıra kimde, oyuncu şimdi ne yapabilir. */
+  function line(selves, me) {
+    const now = selves.people.find(person => person.seat === selves.turn);
+    if (!now) return "Hikâye başlıyor…";
+    if (now.seat === me) return selves.people.length > 1 ? "Söz sende." : "";
+    const mine = selves.people.find(person => person.seat === me);
+    if (now.away) return now.name + " şu an bağlı değil.";
+    return mine && !mine.done ? "Söz " + now.name + " karakterinde. Beklemeden sen de hazırlayabilirsin."
+      : now.name + " kendini tanıtıyor…";
+  }
+
+  function create(doc, win) {
+    const byId = id => doc.getElementById(id);
+    const box = byId("selves"), field = byId("selves-text");
+    let open = null;     // {seat, selves, send, done}
+    let timer = 0;
+    let busy = false;
+
+    async function tell(body) {
+      if (!open || busy) return;
+      busy = true;
+      try {
+        await open.send("/api/introduction", body);
+        if (!body.seat) field.value = "";
+      } catch (error) {
+        byId("selves-status").textContent = error.message || "Söz iletilemedi, yeniden dene.";
+      } finally {
+        busy = false;
+      }
+    }
+
+    function close(start) {
+      if (!open) return;
+      const {done} = open;
+      open = null;
+      clearTimeout(timer);
+      timer = 0;
+      box.hidden = true;
+      byId("table").inert = false;
+      if (start) done();
+    }
+
+    function draw() {
+      const {selves, seat} = open;
+      const mine = selves.people.find(person => person.seat === seat);
+      byId("selves-faces").replaceChildren(...selves.people.map(person => {
+        const item = doc.createElement("li");
+        item.classList.toggle("is-now", person.seat === selves.turn || (!selves.turn && Boolean(person.text)));
+        const art = doc.createElement("span");
+        art.className = "avatar " + person.art;
+        if (person.portrait) art.style.backgroundImage = "url('/art/" + person.portrait + "')";
+        const name = doc.createElement("span");
+        name.textContent = person.name;
+        item.append(art, name);
+        if (person.done) {
+          const said = doc.createElement("q");
+          said.textContent = person.text;
+          if (person.text) item.append(said);
+          else {
+            const passed = doc.createElement("small");
+            passed.textContent = "Kendini sonra tanıtacak";
+            item.append(passed);
+          }
+        }
+        return item;
+      }));
+      byId("selves-now").textContent = line(selves, seat);
+      const talking = Boolean(mine && !mine.done);
+      byId("selves-form").hidden = !talking;
+      // Sözünü bitiren ancak bağlantısı kopanı ya da son bekleyişi geçebilir; konuşan arkadaşının sözünü kesemez.
+      const absent = selves.people.find(person => person.seat === selves.turn && person.away);
+      byId("selves-skip").hidden = !talking && !absent && Boolean(selves.turn);
+      byId("selves-skip").textContent = !talking && absent ? absent.name + " gelmeden sürdür" : "Geç";
+      const listening = byId("mic-start").hidden;
+      byId("selves-mic").textContent = listening ? "Mikrofonu kapat" : "Mikrofonla anlat";
+      byId("selves-status").textContent = talking && listening ? byId("mic-status").textContent : "";
+    }
+
+    byId("selves-form").addEventListener("submit", event => {
+      event.preventDefault();
+      if (field.value.trim()) tell({text: field.value.trim()});
+      else {
+        byId("selves-status").textContent = "Birkaç kelime yaz ya da sağ alttan geç.";
+        field.focus();
+      }
+    });
+    byId("selves-skip").addEventListener("click", () => {
+      if (!open) return;
+      const {selves, seat} = open;
+      if (!selves.turn) return close(true);
+      const mine = selves.people.find(person => person.seat === seat);
+      tell(mine && !mine.done ? {} : {seat: selves.turn});
+    });
+    byId("selves-mic").addEventListener("click", () => byId(byId("mic-start").hidden ? "mic-mute" : "mic-start").click());
+    box.addEventListener("keydown", event => event.stopPropagation());   // masanın kısayolları arkada çalışmaz
+
+    return {
+      /* Her çizimde çağrılır; tanıtım ekrandaysa true döner. */
+      render(state, scene, send, done) {
+        if (due(state, scene)) {
+          const fresh = !open;
+          open = {seat: state.player, selves: scene.selves, send, done};
+          draw();
+          byId("table").inert = true;
+          if (fresh) {
+            box.hidden = false;
+            if (!byId("selves-form").hidden) field.focus({preventScroll: true});
+          }
+          return true;
+        }
+        if (!open) return false;
+        if (!scene?.selves || scene.selves.turn || state.lobby?.phase !== "playing") {
+          close(false);
+          return false;
+        }
+        open = {...open, selves: scene.selves, done};
+        draw();
+        byId("table").inert = true;
+        const others = scene.selves.people.some(person => person.seat !== state.player && person.text);
+        if (!timer) timer = setTimeout(() => close(true), others ? READING : 0);
+        return true;
+      },
+      /* Mikrofonda biten cümle oyuna hamle olarak gitmez, tanıtıma eklenir. */
+      hear(text) {
+        if (!open) return false;
+        if (!byId("selves-form").hidden) field.value = (field.value.trim() + " " + text).trim().slice(0, 600);
+        return true;
+      },
+    };
+  }
+
+  if (typeof window !== "undefined" && typeof document !== "undefined" && document.getElementById?.("selves")) {
+    window.roomSelves = create(document, window);
+  }
+  if (typeof module !== "undefined") module.exports = {create, due, line};
+})();

@@ -498,7 +498,7 @@
       if (latestNarration && latestNarration.id > interruptedThrough && online) {
         playNarration(latestNarration);
       } else {
-        narrationStatus.textContent = "Yeni DM yanıtları sesli okunacak.";
+        narrationStatus.textContent = "DM’in yeni cevapları sesli okunacak.";
       }
     }
   });

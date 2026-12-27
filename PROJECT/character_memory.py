@@ -202,6 +202,8 @@ def _text(value, limit, *, optional=False):
 
 #: LB33: uzun hikâye ve kişilik notları. Hikâye çok satırlıdır; kontrol karakteri taşımaz.
 STORY_LIMIT = 6000
+#: Karakterin masa açılırken kendi ağzından söylediği tanıtım (``selves.py``); hikâyenin ilk cümleleri sayılır.
+INTRODUCTION, INTRODUCTION_LIMIT = "introduction", 600
 TRAIT_FIELDS = {"look": 300, "personality": 300, "ideal": 200, "flaw": 200, **dict.fromkeys(ANSWERS, 200)}
 #: DM bağlamına giren hikâye parçası (story_excerpt): her turda tam metin göndermek gereksiz token harcar.
 STORY_CONTEXT_LIMIT = 900
@@ -283,12 +285,14 @@ class CharacterMemory:
             )
         with self._transaction(write=True) as db:
             row = db.execute(
-                "SELECT secret_revealed, secret FROM character_backstories "
+                "SELECT secret_revealed, secret, traits FROM character_backstories "
                 "WHERE world_id=? AND campaign_id=? AND seat=?",
                 (scene.world_id, scene.campaign_id, seat),
             ).fetchone()
             if row and row["secret_revealed"] and secret != row["secret"]:
                 raise ValueError("Masada açılmış sır değiştirilemez.")
+            if traits is not None and row and (told := self._traits(row).get(INTRODUCTION)):
+                traits[INTRODUCTION] = told
             db.execute(
                 """
                 INSERT INTO character_backstories(world_id, campaign_id, seat, hook, secret,
@@ -315,6 +319,17 @@ class CharacterMemory:
                     time_ns(),
                 ),
             )
+
+    def introduce(self, db, scene, seat, text):
+        """Oyuncunun masaya kendini tanıtırken söyledikleri; paketinin geri kalanına dokunmaz."""
+        row = self._backstory_row(db, scene, seat)
+        traits = json.dumps({**(self._traits(row) if row else {}), INTRODUCTION: text}, ensure_ascii=False)
+        db.execute(
+            """INSERT INTO character_backstories(world_id, campaign_id, seat, traits, updated_ns) VALUES (?,?,?,?,?)
+            ON CONFLICT(world_id, campaign_id, seat) DO UPDATE SET
+                traits=excluded.traits, updated_ns=excluded.updated_ns, version=version+1""",
+            (scene.world_id, scene.campaign_id, seat, traits, time_ns()),
+        )
 
     def manage_clock(self, scene, actor, seat, op, *, name=None, detail=None):
         """Kişisel saati yalnız DM kurar ve ilerletir (§4.5): set, tick, intervene, clear."""
@@ -965,6 +980,8 @@ class CharacterMemory:
             # LB33: tam metin DM ekranındadır; tura en çok STORY_CONTEXT_LIMIT karakter girer.
             story = row["story"] or ""
             traits = self._traits(row) or {}
+            # Kendini tanıtırken söyledikleri hikâyesinin başıdır ve aynı bütçeden düşer.
+            story = "\n".join(filter(None, (traits.pop(INTRODUCTION, ""), story)))
             if not private:
                 story = public_part(story, secret)
                 traits = {key: public_part(text, secret) for key, text in traits.items()}

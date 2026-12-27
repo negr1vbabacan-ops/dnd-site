@@ -480,7 +480,7 @@ class GameStore:
                 raise ValueError("Adventure has ended")
             combat = self.rules._load(db, scene)
             if combat and not combat["ended"]:
-                raise ValueError("Etkin karşılaşmanın savaş denetimlerini kullan.")
+                raise ValueError("Savaş sürüyor: hamleni savaş düğmelerinden seç.")
             if not self._holds_turn(row, player) and (story is None or not require_approval):
                 raise PermissionError("Only an authorized player may roll")
             target_id = self._primary_target(scene)

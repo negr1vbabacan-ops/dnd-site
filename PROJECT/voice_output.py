@@ -11,12 +11,14 @@ from asyncio import get_running_loop
 from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
+from types import SimpleNamespace
 from weakref import WeakKeyDictionary
 from xml.sax.saxutils import escape
 
 import httpx
 from npc_profiles import load_profiles
-from player_intent import entity_mentions, possible_guests, scene_entities
+from openings import DEFAULT_OPENING, load_openings
+from player_intent import VISITORS, entity_mentions, possible_guests, scene_entities
 from reflex import words
 
 _CLIENTS = WeakKeyDictionary()
@@ -141,22 +143,67 @@ def voice_gender(name: str) -> str:
 
 
 @lru_cache(maxsize=1)
+def tables() -> tuple[frozenset[str], ...]:
+    """Aynı oyunda karşılaşılabilecek kişiler, açılış başına bir küme (kişi kartı kimlikleriyle).
+
+    Yolculardan (``VISITORS``) bir masaya yalnız biri düşer, bu yüzden her biri kendi kümesindedir."""
+    groups = []
+    for opening in load_openings():
+        people = {
+            entity.card or entity.id
+            for entity in scene_entities(SimpleNamespace(scene_id="alley", session_id=opening), False)
+        }
+        people |= {person.id for person in possible_guests(SimpleNamespace(session_id=opening))}
+        guests = {person.id for person in VISITORS}
+        groups.extend(
+            frozenset(people - guests | {guest}) for guest in (guests if opening == DEFAULT_OPENING else {""})
+        )
+    return tuple(groups)
+
+
+def cast_apart(profiles, saved: dict[str, str], wishes) -> dict[str, str]:
+    """Kişi -> ses. Aynı oyunda karşılaşılabilecek iki kişi, sesler yettikçe aynı sesi almaz.
+
+    ``saved`` kişi kartında yazılı sesler, ``wishes(kart)`` uygun sesler (en uygunu önce). Hiçbir açılışta
+    geçmeyen kart herkesle karşılaşabilir sayılır. Sesler biterse o oyunda en az duyulan ses tekrar eder."""
+    known = frozenset().union(*tables())
+
+    def meets(one, other):
+        return one not in known or other not in known or any(one in group and other in group for group in tables())
+
+    #: Çok oyunda geçen kişi önce seçer: en çok komşusu olan sona kalırsa ona ses kalmaz.
+    order = sorted(profiles, key=lambda npc: (-sum(npc in group for group in tables()), npc not in saved))
+    cast: dict[str, str] = {}
+    for npc in order:
+        near = [voice for other, voice in cast.items() if meets(npc, other)]
+        pool = list(wishes(profiles[npc]))
+        if npc in saved:
+            pool = [saved[npc], *(voice for voice in pool if voice != saved[npc])]
+        if npc in saved and saved[npc] not in near:
+            cast[npc] = saved[npc]
+        elif pool:
+            kept = [voice for other, voice in saved.items() if meets(npc, other)]
+            everyone = list(cast.values())
+            # min() eşitlikte listenin başını, yani en uygunu seçer
+            cast[npc] = min(pool, key=lambda v: (near.count(v), kept.count(v), everyone.count(v)))
+    return cast
+
+
+@lru_cache(maxsize=1)
 def voice_cast() -> dict[str, str]:
     """NPC -> Gemini voice, chosen from the profile; players never pick.
 
-    A saved ``voice_name`` stays as long as it matches the character's gender. Everyone
-    else gets the first free voice that fits their personality; once a gender's voices
-    run out, the least used one repeats.
+    A saved ``voice_name`` stays as long as it matches the character's gender and nobody else
+    in the same game has it. Everyone else gets a free voice that fits their personality.
     """
     profiles = load_profiles()
-    cast: dict[str, str] = {}
+    saved = {}
     for npc, record in profiles.items():
-        saved = gemini_catalog_name(record.get("voice_name"))
-        if saved and record.get("gender", voice_gender(saved)) == voice_gender(saved):
-            cast[npc] = saved
-    for npc, record in profiles.items():
-        if npc in cast:
-            continue
+        name = gemini_catalog_name(record.get("voice_name"))
+        if name and record.get("gender", voice_gender(name)) == voice_gender(name):
+            saved[npc] = name
+
+    def wishes(record):
         gender = "female" if record.get("gender") == "female" else "male"
         direction = words(record.get("delivery", {}).get("direction", "")).split()
         fitting = [
@@ -166,10 +213,9 @@ def voice_cast() -> dict[str, str]:
             for voice in voices
         ]
         rest = [name for name, _ in GEMINI_CATALOG.values() if voice_gender(name) == gender]
-        pool = [name for name in dict.fromkeys(fitting + rest) if name != GEMINI_VOICE_DEFAULT]
-        used = list(cast.values())
-        cast[npc] = min(pool, key=used.count)  # min() eşitlikte listenin başını, yani en uygunu seçer
-    return cast
+        return [name for name in dict.fromkeys(fitting + rest) if name != GEMINI_VOICE_DEFAULT]
+
+    return cast_apart(profiles, saved, wishes)
 
 
 def npc_voice(actor: str) -> str:
@@ -177,6 +223,39 @@ def npc_voice(actor: str) -> str:
     if actor == NARRATOR:
         return GEMINI_VOICE_DEFAULT
     return voice_cast().get(actor) or profile(actor)["gemini_voice"]
+
+
+@lru_cache(maxsize=1)
+def fish_library() -> dict[str, list[dict]]:
+    """Fish'in herkese açık Türkçe sesleri, cinsiyete göre. Bir kişiye ait olduğu belli olan ses alınmaz."""
+    path = Path(__file__).parent / "WORLDS" / "vaelthar" / "FISH_VOICES.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def fish_cast() -> dict[str, str]:
+    """Kişi -> yedek servisteki (Fish) ses; Gemini'dekiyle aynı kural: bir oyunda bir ses, bir kişi."""
+    profiles, library = load_profiles(), fish_library()
+
+    def shelf(record):
+        return library["female" if record.get("gender") == "female" else "male"]
+
+    saved = {}
+    for npc, record in profiles.items():
+        ref = str(record.get("fish_voice") or "").rsplit("/", 1)[-1]
+        if any(voice["id"] == ref for voice in shelf(record)):
+            saved[npc] = ref
+
+    def wishes(record):
+        direction = set(words(record.get("delivery", {}).get("direction", "")).split())
+        return [v["id"] for v in sorted(shelf(record), key=lambda v: -len(direction & set(v["fits"].split())))]
+
+    return cast_apart(profiles, saved, wishes)
+
+
+def fish_voice(actor: str) -> str:
+    """The Fish voice id an actor speaks with; '' when none is known."""
+    return fish_cast().get(actor) or profile(actor).get("fish_voice", "").rsplit("/", 1)[-1]
 
 
 def voice_runs(segments):

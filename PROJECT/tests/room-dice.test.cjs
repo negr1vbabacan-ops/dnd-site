@@ -39,10 +39,10 @@ test("zar duvardan yansır ve sürtünmeyle yavaşlar", () => {
 test("gösterilen sayı sunucu cevabından gelir, hareketten değil", () => {
   const check = math.describeRoll("adventure", {success: true, roll: {die: 17, modifier: -1, total: 16, dc: 12}});
   assert.equal(check.face, "17");
-  assert.equal(check.line, "17 − 1 = 16 · Zorluk 12");
+  assert.equal(check.line, "Zar 17 − bonus 1 = 16 · Gereken 12");
   assert.equal(check.verdict, "Başarı");
-  assert.equal(math.describeRoll("rules", {success: false, roll: {die: 1, modifier: 2, total: 3, dc: 10}}).natural, "Doğal 1");
-  assert.equal(math.describeRoll("rules", {success: true, roll: {die: 20, modifier: 0, dc: 10}}).natural, "Doğal 20");
+  assert.equal(math.describeRoll("rules", {success: false, roll: {die: 1, modifier: 2, total: 3, dc: 10}}).natural, "En düşük zar: 1");
+  assert.equal(math.describeRoll("rules", {success: true, roll: {die: 20, modifier: 0, dc: 10}}).natural, "En yüksek zar: 20");
   const hit = math.describeRoll("attack", {cue: "impact", text: "Hamlen isabet etti."});
   assert.equal(hit.verdict, "İsabet");
   assert.equal(math.describeRoll("attack", {cue: "miss", text: "x"}).verdict, "Iska");
@@ -50,7 +50,7 @@ test("gösterilen sayı sunucu cevabından gelir, hareketten değil", () => {
   assert.equal(math.describeRoll("rules", {success: true}).face, "✦");
   // Sözle ilan edilen saldırı: hesap görünür, hedefin zırhı söylenmez.
   const strike = math.describeRoll("strike", {success: true, roll: {die: 17, modifier: 5, total: 22}});
-  assert.deepEqual([strike.face, strike.line, strike.verdict], ["17", "17 + 5 = 22", "İsabet"]);
+  assert.deepEqual([strike.face, strike.line, strike.verdict], ["17", "Zar 17 + bonus 5 = 22", "İsabet"]);
   assert.equal(math.describeRoll("strike", {success: false, roll: {die: 3, modifier: 5, total: 8}}).verdict, "Iska");
   assert.equal(math.describeRoll("strike", {success: false, message: "Yetişemiyor."}).verdict, "Yetişemedin");
 });

@@ -129,8 +129,8 @@
 
   close.addEventListener("click", () => dialog.close?.());
   for (const button of document.querySelectorAll("[data-open-map]")) button.addEventListener("click", () => {
-    // Masada sisli harita büyür; bütün kıta yalnız ana sayfada ve masanın yeri bilinmiyorsa açılır.
-    if (button.closest("#table") && window.roomMinimap?.ready()) window.roomMinimap.grow(true);
+    // Masada yalnız sisli harita büyür; bütün kıta ana sayfada açılır.
+    if (button.closest("#table")) window.roomMinimap?.grow(true);
     else open();
   });
   // Ana sayfa: toprağa tıklayınca bölge sayfasına gitmek yerine yakın plan açılır (yeni sekme kısayolları bozulmaz).

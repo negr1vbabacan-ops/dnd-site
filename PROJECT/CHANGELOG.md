@@ -1,5 +1,73 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · Beşinci paket: ilk gerçek denemenin altı düzeltmesi tek sürümde
+
+- PR 155 (haritadaki dünya rehberi), 156 (eşya sırrı ve ipuçları), 157 (DM mantığı), 158 (açılışın yeni sırası), 159 (sade metinler) ve 160 (konuşma tanıma, kişi sesleri) birleştirildi ve birlikte denendi. Şema değişmedi. Doğrulanmadı: gerçek model, gerçek ses servisi, gerçek mikrofon.
+- **Karakter hazırlığı:** karakter kutusunun içi kutuyu doldurur, şamdan "Masadan ayrıl" yazısını örtmez.
+
+## 2026-12-27 · Dünya rehberi defterden haritaya taşındı
+
+- **Defter:** "Dünya rehberi" listesi ve arama kutusu kalktı; `/api/journal` artık `world_locations` göndermez. O liste gidilmemiş dokuz yeri baştan anlatıyordu.
+- **Harita (`room-minimap.js`):** bir yere tıklayınca harita büyür, altında o yerin kartı açılır: toprak, ad, resim, açıklama. Enter ve Boşluk da seçer. Sürüklemek seçmez.
+- **Sızıntı yok (`journey_map._about`):** açıklama, toprak ve resim yalnız gidilen yer için gönderilir. Adı duyulan yerde DM'in o adı andığı ilk cümle yazar; DM anmadıysa "oraya gidince öğreneceksin".
+- **Masadaki "Harita" düğmesi** artık hiçbir açılışta bütün kıtayı açmaz; haritası olmayan masada (kale dahil) görünmez. Bütün kıta ana sayfada durur.
+- **Metin:** kart, haritanın kendi sade cümlelerini okur; Korvath, Aurelion ve Kalloros yeniden yazıldı.
+- **Test:** `test_dm_queue.py`'de ara sıra düşen denetim, öbür iş parçacığının sözünü bırakmasını bekler.
+- Şema değişmedi. Chromium ve yerel DM ile denendi. Doğrulanmadı: gerçek DM modeli, gerçek oyuncu.
+
+## 2026-12-27 · Eşyanın gücü oynayarak öğrenilir, her terimin açıklaması var
+
+- **Neden:** kullanıcı hiç D&D oynamadı. "Arcane Focus" ekranda bir şey anlatmıyordu; eşya ekranı da hangi eşyanın özel olduğunu ele vermemeliydi.
+- **Eşya ekranı (`room-pack.js`):** bulunan eşyanın üstündeki "?" ve "aslı bilinmiyor" sözü kalktı; işaretin kendisi ipucuydu. Bulunan her eşyada aynı söz yazar. Güç ve gözle görülmemiş iz zaten sunucudan çıkmıyordu; artık her mal ve her hâl için `test_goods.py` ile sınanır. Başlangıç eşyasının ne işe yaradığı kartta yazar.
+- **Identify (`goods.py`):** "bıçağa Identify yapıyorum" sözü üzerindeki eşyanın aslını zarsız öğretir. Önce Magic Initiate'in ücretsiz hakkı, sonra bir spell slot harcanır. Bilen: o büyüyü seçen, bard ve wizard. Bilmeyene ya da hakkı bitene nedeni söylenir.
+- **Tek ipucu bileşeni (`room-tips.js/css`, `room-glossary.js`):** kâğıttaki ability, skill, trait, feat, tool, büyü, soy ve class; eşyalar; savaş ve masa düğmeleri; karakter ekranının başlıkları. Fareyle, klavyeyle ve dokununca açılır, Esc kapatır. Cümle içindeki "Disadvantage", "cantrip", "1d10" gibi sözler de açıklanır. Eski `[data-tip]::after` kutusunun yerini aldı.
+- Yeni düğmeye ipucu: `data-tip="…"` ya da `room-tips.js` içindeki `SCREEN` satırı. Yeni trait, tool ya da savaş hamlesi açıklamasız kalırsa `room-tips.test.cjs` düşer.
+- Şema değişmedi. Chromium ve sahte DM ile denendi (`tools/e2e_play.py --only tips`). Doğrulanmadı: gerçek DM modeli, gerçek oyuncu, dokunmatik ekran.
+
+## 2026-12-27 · İkinci gerçek oyun: anlaşılır cevap, ilerleyen olay, Perception
+
+Kullanıcının oyun kaydındaki on söz üzerinden (gerçek Gemini cevaplarıyla):
+
+- **Sorunun her parçası (`plot.py` `pieces`, `completed`):** "Selma sen kimsin? Burada neler oluyor?" yalnız "Selma benim" cevabını alıyordu. DM sorunun parçalarını ayrı ayrı görür; olay anlatılmadıysa cevabı kayıt tamamlar, ikinci model çağrısı yoktur. Kişi yalnız kendi bildiğini söyler. Cevabı "eksik bırakmayı" öneren açılış cümlesi kalktı.
+- **Olay örgüsü (`WORLDS/vaelthar/PLOT.json`):** altı açılış ve kale için ne olduğu, kimin ne istediği ve kimse karışmazsa ne olacağı yazıldı; DM her cevapta görür.
+- **İlerleyen sahne (`adventure.drift`):** oyuncular konuşur ya da gezerken her 4 sözde bir (her ek oyuncu için iki söz daha) sahne bir adım ilerler. Hiç karışılmazsa açılış kötü biter ve hikâye sürer. DM'e sorulan soru, dövüş ve bekleyen zar zamanı ilerletmez. Kalede zamanı yürüyüş ilerletir, değişmedi.
+- **Perception:** "etrafımızda canavar var mı", "izleniyor muyuz", "tuzak var mı" zarı oyuncunun önüne getirir; "ne görüyorum" getirmez, kişiye sorulursa o kişi cevaplar. Zar atılmadan var ya da yok denmez. Tutan zar gerçek bir iz gösterir, tutmayan emin ama eksik bir kanaat verir.
+- **Kısa düzeltme ve kararsızlık:** "Eski bakım geçidinden değil" sözüne rastgele kişi değil DM karşılık verir. "Gideyim mi?" sorusunda DM kararın oyuncuda olduğunu ve iki sonucu söyler.
+- **Yer:** çalılıklara giden oyuncunun eli iki söz sonra maniveladaydı; son gittiği yer DM'e verilir.
+- **Zar sözünü tanıma (`roll_intent._ratio`):** eşiğe ulaşamayacak benzerlik hiç hesaplanmaz; söz başına süre 0,90 ms yerine 0,37 ms, sonuç aynı. GitHub'daki hız testi (dal dahil) bu yüzden düşüyordu.
+- Testler: `test_second_real_game.py`. Şema değişmedi. Simüle: sahte modelle denendi; gerçek DM modeli, ses ve oyuncuyla doğrulanmadı.
+
+## 2026-12-27 · Açılışın yeni sırası: evren, hazırlık, bekleme odası, tanıtım, özet
+
+- **Evren tanıtımı (`room-lore.js/css`):** lobiye giren oyuncunun ilk ekranı. Vaelthar'ı, herkesin bildiklerini, haritada başlanan yeri, oranın kültürünü ve orada tanınacak kişileri anlatır; oda kodu da buradadır. Masa başına bir kez kendiliğinden açılır, lobiden ve masa akışından yeniden okunur (oyunda haritasız).
+- **Hazırlık ve bekleme odası (`room-lobby.js`, `room-candle.css`):** herkes karakterini aynı anda hazırlar. "Hazırım" diyen şamdanlı odaya geçer, ötekilerin durumunu ve oda kodunu görür, isterse karakterine döner. Oyunu ve harita seçimini masayı kuran oradan başlatır.
+- **Kendini tanıtma (`selves.py`, `room-selves.js`, `/api/introduction`):** DM'in konuşmasından sonra karakterler kendini tanıtır; yazıyla ya da mikrofonla, hepsi aynı anda hazırlanabilir, sağ altta "Geç" durur. Söz karakterin paketinde saklanır: DM onu hikâyesinin başı sayar (istem büyümez), koltuk silinince silinir. DM cevabı doğurmaz.
+- **Özet (`openings.recap`, `OPENINGS.json` `start`):** ilk sahne artık nerede olduğunuzu, yörenin kültürünü, yanınızdaki iki kişinin kim olduğunu ve nasıl tanıştığınızı, amacınızı ve karakterlerin üstü kapalı amacını söyleyerek başlar. Yedi açılışın hepsinde. O iki kişi de oyuncuları tanır (`npc_profiles.speaker_note` `met`).
+- **Açılış konuşmasının son cümlesi** kimin zorda olduğunu ve seçimin ne olduğunu açık söyler; sözü oyunculara bırakır.
+- **Lobi yazıları:** hook, secret, bond, lines ve veils ne işe yaradıklarını söyler; bond turu karakter kurulmadan çıkmaz. "Darius'un hazır ses örneği" düğmesi kalktı.
+- Şema değişmedi; eski masalar olduğu gibi sürer. Doğrulanmadı: gerçek DM modeli, gerçek ses, gerçek mikrofon, iki gerçek bilgisayar.
+
+## 2026-12-27 · Metinler hiç D&D oynamamış birine göre yeniden yazıldı
+
+- **Karakter ekranı:** class, background, halk, feat, alet ve eşya açıklamaları ne işe yaradığını söyler; class kartında can miktarı ve en önemli puan, puanın yanında zara etkisi (17 → zarına +3), özette eksikler kırmızı görünür. Kural ve veri anahtarları aynı.
+- **Ana sayfa:** "Nasıl oynanır?" üç adımla anlatılır; altı bölgenin tanıtımı ne bulacağını söyler (`tools/world_map_places.py`).
+- **Masa:** zar sonucu "Zar 14 + bonus 3 = 17 · Gereken 12" diye yazar. Mikrofon, savaş ve bağlantı mesajlarında hata kodu, ms ve sağlayıcı adı yok; kodlar konsolda ve sunucu günlüğünde durur. "Dengelenmiş" yerine "Baygın, ölüm tehlikesi geçti".
+- **Paneller:** masa sahibinin elle zar isteme ve savaş başlatma formları kapalı "Masa sahibinin araçları" içinde. Yapay zekâ DM varken hazır hamle listesi ve hazır ses örneği görünmez (D03). Sürüm satırı oyuncu panelinden kalktı, köşede duruyor.
+- **Evren sayfaları:** 110 wiki sayfasından geliştirici notları ("öneri", karar numaraları, ses ayarı adları) ve sayfa sonundaki bağlantı yığını çıktı. Kaynak md dosyaları da düzeltildi. `dunya.html` kurum tablosu her grubun ne yaptığını tek cümleyle söyler.
+- **Koruma:** `test_plain_text.py` geliştirici notu ya da iç terim oyuncu ekranına dönerse kalır.
+- DM'in söyledikleri, kurallar ve veritabanı değişmedi. Doğrulanmadı: gerçek mikrofon ve hiç oynamamış gerçek bir oyuncu.
+
+## 2026-12-27 · Sözü doğru yazmak ve herkese kendi sesi
+
+- **Neden (ikinci gerçek oyun):** "Efendim mi?" "A Venom'u kesme.", "Şu an neredeyiz DM?" "Şu an neredeyiz diyeyim." diye yazıldı. Whisper kısa sözde zayıf; large-v3'ün günlük 100 hakkı bitince daha zayıf olan turbo yazıyor.
+- **Ölçüm (`tools/stt_benchmark.py`, ücretsiz planlar, yeni PC):** aynı 16 oyun cümlesinde Gemini 3.5 Transcribe 15, Whisper turbo 9 doğru; gerçek konuşmacılı 12 klipte turbo kelime hatası %12,3, Gemini (yanıtlanan 7 klip) %1,3. Gemini yaklaşık 2,3 sn, turbo 0,3 sn sürer ve Gemini'nin hakkı dakikada 3'tür. large-v3 oyun cümlelerinde ölçülemedi (günlük hak dolmuştu). Oyun cümlelerini hazır sesler okudu; kullanıcının mikrofonuyla doğrulanmadı.
+- **İkinci kulak (`server_stt.hear`, `gemini_stt.py`):** Whisper'ın güveni düşükse (-0,25 altı) söz Gemini'ye de sorulur. Groq hakkı bitince Gemini tek başına yazar. Tarayıcının canlı yazısı da karşılaştırmaya girer.
+- **"Bunu mu dedin?" (`room-mic.js`):** yazımlar hiç benzemiyorsa, anlamı ters düşüyorsa ("tekneden" / "tekneye") ya da ikinci görüş alınamadıysa söz oyuna gitmez; ekranda sorulur. Düğme, "evet", "hayır" ya da yeniden söylemek yeter. Sekme arkadayken sorulmaz, söz gider.
+- **Adlar:** tanıyıcı yalnız o oyuncunun gördüğü kişileri, masadaki karakterleri ve yeri bilir (önceden hep açılışın üç kişisiydi). Bir harf kayan ad, "DM" sanılmayan "diyeyim" ve "çallık" düzelir.
+- **Her kişiye kendi sesi (`voice_output.cast_apart`):** aynı oyunda karşılaşılabilecek iki kişi aynı sesi almaz ve ses cinsiyete uyar; Gemini'de de yedek serviste (Fish) de. Önceden Fish'te 28 kişiye 4 ses, bir kısmı ters cinsiyetten, düşüyordu. Fish için 30 Türkçe ses seçildi (`FISH_VOICES.json`); çalıştıkları ve perdeleri ölçüldü (`tools/fish_voice_check.py`), kulakla dinlenmedi. Sahibi kaldırırsa yalnız o ses bırakılır.
+- **Ses sınırı:** Gemini'de 14 kadın, 15 erkek ses var (Charon anlatıcının); bugün bir oyunda en çok 11 kadın, 14 erkek var. Daha kalabalık oyunda en az duyulan ses tekrar eder. Windows yedeğinde tek Türkçe ses vardır. Fish'in ücretsiz modeli 31 Aralık 2026'da biter (`fish_voice.FREE_THROUGH`).
+- Şema değişmedi.
+
 ## 2026-12-27 · Dördüncü paket: üç iş tek sürümde
 
 - PR 151 (yedinci bölüm), 152 (akan DM sesi) ve 153 (dövüş) birleştirildi ve birlikte denendi. Şema değişmedi. Doğrulanmadı: gerçek model, gerçek ses servisi, gerçek mikrofon.

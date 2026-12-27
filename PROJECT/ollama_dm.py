@@ -71,7 +71,7 @@ from npc_profiles import (
     touches_worry,
 )
 from old_words import objects, odd, passes_over, weight
-from openings import DEFAULT_OPENING, ENEMY_ID, load_openings, opening_for, opening_id, person_name
+from openings import DEFAULT_OPENING, ENEMY_ID, load_openings, met, opening_for, opening_id, person_name
 from player_intent import (
     INTENTS,
     VISITORS,
@@ -84,8 +84,10 @@ from player_intent import (
     unnamed_addressee,
     with_context_target,
 )
+from plot import asks_happening, completed, corrects, last_way, pieces, plot_for, search_only, unsure, weighs
 from recap import LEAD, plain
 from reflex import words
+from roll_intent import searches
 from srd_reference import ai_digest
 from turkish_speech import moves_in
 from turn_notes import (
@@ -171,7 +173,8 @@ CHECK_RULE = (
     "beceri anahtarını (perception, insight, athletics...) ya da yetenek anahtarını (str, dex...) yaz, "
     "check_difficulty alanına easy, medium veya hard yaz; zar gerekmiyorsa check_skill=none. "
     "check_skill seçtiğinde anlatıda sonucu verme: yalnız denemeyi ve gerilimi anlat; zarı oyuncu atacak, "
-    "sonucu sunucu belirleyecek. Soru, plan, saldırı veya adventure_move varken check_skill=none. "
+    "sonucu sunucu belirleyecek. Görünmeyen birini, tuzağı ya da tehlikeyi arayan söz soru olsa da perception ister. Başka "
+    "soruda, plan, saldırı veya adventure_move varken check_skill=none. "
     "Yeteneği eylemin doğasından seç: itme, kırma, tutma, tırmanma, yüzme = athletics (str); denge, süzülme, "
     "kaçınma = acrobatics (dex); parmak ustalığı, cep, kilit = sleight_of_hand (dex); bakma, dinleme, koklama = "
     "perception; ipucu arama, inceleme = investigation; birinin yalan söyleyip söylemediğini ya da niyetini "
@@ -550,6 +553,24 @@ _SENSED = re.compile(
 )
 
 
+PLOT_SCOPE = (
+    "Sahnenin gidişatı. Cevap buna bağlansın: oyuncunun yaptığı ya da yapmadığı şeyin görünen sonucunu tek kısa, anlaşılır "
+    "sözle göster. Ne oluyor diye sorulursa now ve wants düz dille söylenir. Oyuncu başka yere giderse git; olay arkasında "
+    "sürer. Görev verme, ne yapacağını söyleme."
+)
+PIECES_SCOPE = "Oyuncu tek sözde birden çok soru sordu: sırayla her birine açık, düz bir cevap ver; bilinmeyen parça için bilmediğini söyle."
+FIX_SCOPE = (
+    "Oyuncu az önceki sözü düzeltiyor. Anlatıcı olarak tek kısa cümleyle kabul et, sözünün devamına yer bırak; kimse "
+    "konuşmasın, tırnak kullanma."
+)
+DOUBT_SCOPE = (
+    "Oyuncu bunu yapıp yapmayacağını DM'e soruyor: kararın onun olduğunu söyle, yaparsa ve yapmazsa görünürde ne olacağını "
+    "birer kısa sözle anlat. Öğüt verme, tırnak kullanma."
+)
+PLACE_SCOPE = (
+    "Oyuncunun kendi sözüyle en son gittiği yer. Geri döndüğünü söylemediyse oradadır: geride kalan şeye eli değmez, oradaki "
+    "kişi uzaktan görülür ve seslenerek konuşur."
+)
 CHECK_WON = (
     "Kontrol BAŞARILI: karakterin fark ettiği ya da başardığı somut, sahneyle tutarlı bir ayrıntıyı anlat ve hamle tam "
     "olarak işe yarasın: gizlenen fark edilmez, kimse irkilmez, silahına davranmaz, ondan yana dönmez; gercek alanı varsa "
@@ -1438,6 +1459,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                     speaker_note(
                         addressee.name,
                         speaker,
+                        met=met(opening_for(turn.scene), intent.target_id),
                         with_habit=addressed % 2 == 0,
                         mood=turn.npc_context.get("moods", {}).get(intent.target_id),
                         asked=touches_worry(speaker, turn.action),
@@ -1568,6 +1590,25 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 "zaten_soruldu": bool(last and HALTS.match(last[0])),
             }
             context["yer_degisimi_kapsami"] = WALK_SCOPE
+        # Olay örgüsü: açılış sürerken DM ne olduğunu, kimin ne istediğini ve zamanın neye gittiğini hep bilir.
+        plays = not private and not ooc and not turn.combat and turn.adventure is not None
+        if plays and not turn.adventure.ending:
+            plot = plot_for(turn.scene)
+            context["gidisat"] = {key: plot[key] for key in ("now", "wants", "else")}
+            context["gidisat_kapsami"] = PLOT_SCOPE
+        if asked := pieces(turn.action) if not intent.attack else []:
+            context["sorunun_parcalari"] = asked
+            context["parca_kapsami"] = PIECES_SCOPE
+        fixes = plays and not trapped and intent.target_id is None and corrects(turn.action, entities)
+        doubts = plays and not trapped and intent.target_id is None and not intent.attack and unsure(turn.action)
+        if fixes or doubts:
+            context["soz_kapsami"] = FIX_SCOPE if fixes else DOUBT_SCOPE
+        if plays and not turn.vision and not walking and (way := last_way(turn.own_lately)):
+            context["oyuncunun_son_yeri"] = way
+            context["son_yer_kapsami"] = PLACE_SCOPE
+        hunting = searches(turn.action) and bool(getattr(turn, "pending_check", None))
+        if hunting:
+            context["check_scope"] += " Aranan şey için var ya da yok deme, ne olduğunu söyleme."
         listener = intent.target_id or getattr(turn, "context_target", None)
         if (
             turn.own_record
@@ -2114,6 +2155,26 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 raise _Retry(HIDING_SCOPE)
             text = kept if len(kept.split()) > 2 else "Bir an kimse kıpırdamıyor. Gerisi senin zarında."
         text = without_script(text)
+        if hunting:
+            text = search_only(text)
+        if model_intent != "out_of_character" and not recap and not intent.attack and (plays or chapter):
+            if fixes and QUOTE.search(text):
+                text = "Tamam, orası değil."  # düzeltmeyi DM karşılar; araya giren kişi sözü geri çeviriyordu
+            if doubts and not weighs(text, turn.action):
+                if retry is None:
+                    dm_audit.emit({"stage": "missed_info", "kinds": ["doubt"]})
+                    raise _Retry("Oyuncu kendi hamlesini sana sordu, cevap vermedin. " + DOUBT_SCOPE)
+                text = f"Karar senin. {text}"
+            mood = ((turn.npc_context or {}).get("moods") or {}).get(intent.target_id) or {}
+            if asks_happening(turn.action) and not trapped and mood.get("change") not in {"strain", "boundary"}:
+                text = completed(
+                    text,
+                    turn.action,
+                    turn.scene,
+                    next((entity for entity in entities if entity.id == intent.target_id), None),
+                    now=(chapter["ending"] or chapter["problem"]) if chapter else (turn.adventure.ending_text or None),
+                    heard=[line for who, line in turn.recent_dialogue if who == "dm"],
+                )
         question = None
         if interlude and model_intent != "out_of_character":
             if interludes.kills_player(text):

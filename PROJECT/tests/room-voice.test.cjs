@@ -223,7 +223,7 @@ test("a downloadable local language pack falls back to browser recognition", asy
   await seat.mic();
   assert.equal(seat.win.roomMic.recording, true);
   assert.equal(seat.speech.processLocally, false);
-  assert.match(seat.elements.get("mic-status").textContent, /tarayıcı tanıması/i);
+  assert.equal(seat.win.roomMic.engine, "browser");
   assert.equal(seat.events["room-mic-floor"], undefined);
 });
 
@@ -233,7 +233,7 @@ test("an unavailable local engine still opens the microphone", async () => {
   await seat.mic();
   assert.equal(seat.win.roomMic.recording, true);
   assert.equal(seat.speech.processLocally, false);
-  assert.match(seat.elements.get("mic-status").textContent, /tarayıcı tanıması/i);
+  assert.equal(seat.win.roomMic.engine, "browser");
 });
 
 test("a browser without the on-device availability probe still records", async () => {
@@ -249,7 +249,7 @@ test("a browser without any speech recognition says so instead of hanging", asyn
   seat.win.SpeechRecognition = undefined;
   await seat.mic();
   assert.equal(seat.win.roomMic.recording, false);
-  assert.match(seat.elements.get("mic-status").textContent, /konuşma tanıma yok/i);
+  assert.match(seat.elements.get("mic-status").textContent, /yazıya çeviremiyor/i);
   assert.equal(seat.elements.get("mic-start").disabled, false);
 });
 
@@ -289,7 +289,7 @@ test("room-mic startup timeout fires even after phase becomes listening if onsta
   const startTimeout = timeouts.find(t => t.ms === 8000);
   assert.ok(startTimeout);
   startTimeout.fn();
-  assert.match(elements.get("mic-status").textContent, /zaman aşımı/i);
+  assert.match(elements.get("mic-status").textContent, /Mikrofon açılamadı/i);
 });
 
 test("waitForFloor retries transient HTTP failures and still interrupts on subsequent floor", async () => {
@@ -339,12 +339,13 @@ test("three consecutive turns keep narrating in order", async () => {
   assert.equal(seat.played, path + "/narration/7.wav");
 });
 
-test("a speech error keeps the browser error code visible in the status", async () => {
+test("a speech error says what happened in plain words, without the browser code", async () => {
   const seat = micSeat();
   await seat.mic();
   seat.speech.onstart();
   seat.speech.onerror({ error: "network" });
-  assert.match(seat.elements.get("mic-status").textContent, /network/);
+  assert.match(seat.elements.get("mic-status").textContent, /İnternete ulaşılamadığı/);
+  assert.doesNotMatch(seat.elements.get("mic-status").textContent, /network/);
   assert.equal(seat.win.roomMic.recording, false);
 });
 
@@ -467,7 +468,7 @@ test("the Turkish pack downloads by itself, once, while browser recognition goes
   await seat.mic();
   assert.equal(asked, 1);
   assert.equal(seat.speech.processLocally, false);
-  assert.match(seat.elements.get("mic-status").textContent, /paketi indiriliyor/);
+  assert.equal(seat.win.roomMic.engine, "browser");
   seat.elements.get("mic-cancel")._l.click();
   await seat.mic();
   assert.equal(asked, 1);
@@ -542,7 +543,7 @@ test("no cloud recognition if the browser silently ignores local-only mode",asyn
   await seat.mic();
   assert.equal(seat.events["room-mic-floor"],undefined);
   assert.equal(seat.win.roomMic.recording,false);
-  assert.match(seat.elements.get("mic-status").textContent,/yerel/i);
+  assert.match(seat.elements.get("mic-status").textContent,/kendi başına/i);
 });
 
 test("local stop survives re-enabling narration until explicit replay or a new turn", async () => {
@@ -578,7 +579,7 @@ test("device-only mode refuses remote recognition when no pack is installed", as
   await seat.mic();
   assert.equal(seat.win.roomMic.recording, false);
   assert.equal(seat.speech, undefined);
-  assert.match(seat.elements.get("mic-status").textContent, /yazarak/i);
+  assert.match(seat.elements.get("mic-status").textContent, /ya da yaz/i);
 });
 
 test("hands-free mode counts words, not sounds, as speech and toggles mute", async () => {
