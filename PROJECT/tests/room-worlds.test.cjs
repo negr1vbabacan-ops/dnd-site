@@ -82,7 +82,6 @@ test("the lobby shows the opening scenario of this table", () => {
   assert.equal(ids["lobby-opening"].hidden, false);
   assert.equal(ids["lobby-opening-land"].textContent, "Hrafnvik · Skarvheim toprakları");
   assert.equal(ids["lobby-opening-text"].textContent, "Çözülen fiyort.");
-  assert.equal(ids["creator-destination"].textContent, "Hrafnvik'e");
   worlds.renderOpening(null);
   assert.equal(ids["lobby-opening"].hidden, true);
 });

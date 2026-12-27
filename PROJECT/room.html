@@ -288,14 +288,24 @@
               <li><strong>Büyü</strong> gerçektir ve her zaman bir bedeli vardır. Kullananı hem ararlar hem ondan çekinirler.</li>
               <li><strong>Tanrılar</strong> susuyor. Kilise buna sınav der; başkaları köklere, atalara ya da yıldızlara inanır.</li>
               <li><strong>Kılıç ve ok</strong> her yerdedir. Barut nadir ve pahalıdır.</li>
-              <li><strong>Altı toprak</strong> vardır. Her birinin yasası, inancı ve korkusu başkadır.</li>
             </ul>
           </div>
           <figure class="lore-map">
             <div class="world-map" id="lore-map"></div>
           </figure>
         </div>
-        <section class="lore-start" aria-labelledby="lore-place">
+        <section class="lore-lands" aria-labelledby="lore-lands-title">
+          <h3 id="lore-lands-title">Altı toprak · karakterin hangisinden geliyor?</h3>
+          <dl>
+            <div><dt>Veradan</dt><dd>Krallığın merkezi: ordu, vergi, mühür ve borç defterleri. Başkent Aurelion, liman Korvath.</dd></div>
+            <div><dt>Skarvheim</dt><dd>Kuzeyin dağları ve adaları: klanlar, demirciler, uzun kış. Verilen söz yazıdan ağırdır.</dd></div>
+            <div><dt>Caerwen</dt><dd>Batının kadim ormanları. Pek çok halk aynı mecliste oturur; insan ormanda misafirdir.</dd></div>
+            <div><dt>Asterion</dt><dd>Doğunun akademileri ve gözlemevleri. Bilgi kilit altındadır, anahtarı soylulardadır.</dd></div>
+            <div><dt>Mirzahar</dt><dd>Güneyin Altın Limanları: baharat, tercümanlar, ticaret konseyleri ve korsanlar.</dd></div>
+            <div><dt>Drael</dt><dd>Güneydoğunun kül ovası: yıkık kaleler, savaş lordları. Eski ailelerin soyuna Ashkin denir.</dd></div>
+          </dl>
+        </section>
+        <section id="lore-start" class="lore-start" aria-labelledby="lore-place" hidden>
           <div>
             <p id="lore-land" class="eyebrow"></p>
             <h3 id="lore-place"></h3>
@@ -303,11 +313,11 @@
             <p id="lore-culture"></p>
           </div>
           <div>
-            <h4>Orada tanıyacağın kişiler</h4>
-            <dl id="lore-people"></dl>
+            <h4>Neden oradasın</h4>
+            <p id="lore-aim"></p>
           </div>
         </section>
-        <div class="lore-actions"><button type="button" id="lore-go" class="button-primary">Karakterini hazırla</button></div>
+        <div class="lore-actions"><button type="button" id="lore-go" class="button-primary">Hikâyeni yaz</button></div>
       </div>
     </section>
     <section id="table" hidden>
@@ -326,7 +336,7 @@
             <ul id="lobby-gate-seats" aria-label="Masadakiler"></ul>
             <p id="lobby-blocker" role="status"></p>
           </div>
-          <div class="gate-actions">
+          <div class="gate-actions" id="lobby-gate-actions">
             <label id="lobby-map" class="lobby-choice" hidden>Oyundaki harita <select><option value="found">Oyun içinde bulunur</option><option value="open">Baştan görünür</option><option value="off">Harita yok</option></select></label>
             <button type="button" id="lobby-gate-back">Karakterime dön</button>
             <button type="button" id="lobby-start" class="button-primary" hidden disabled>Oyunu başlat</button>
@@ -336,7 +346,11 @@
           <p id="lobby-opening-land" class="eyebrow"></p>
           <h3 id="lobby-opening-title"></h3>
           <p id="lobby-opening-text"></p>
-          <button type="button" data-open-lore>Evreni ve başlangıç yerini oku</button>
+          <dl id="lobby-aim" class="lobby-aim" hidden>
+            <dt>Neredesin</dt><dd id="lobby-aim-where"></dd>
+            <dt>Neden oradasın</dt><dd id="lobby-aim-why"></dd>
+          </dl>
+          <button type="button" data-open-lore>Evreni oku</button>
         </section>
         <ul id="lobby-seats" class="lobby-seats" aria-label="Koltuklar"></ul>
         <p id="lobby-count" class="hint"></p>
@@ -350,7 +364,8 @@
           <button type="button" id="open-creator" class="button-primary">Karakterini oluştur</button>
         </section>
         <div class="lobby-actions">
-          <button type="button" id="lobby-ready">Hazırım</button>
+          <button type="button" id="lobby-ready">Hazırım, bekleme odasına geç</button>
+          <span id="lobby-solo" class="lobby-solo"></span>
           <button type="button" id="lobby-data" data-open-data>Verilerim</button>
           <label class="lobby-choice lobby-sound">Ateş sesi <input type="range" data-ambience min="0" max="100" step="5"></label>
           <button type="button" id="lobby-leave">Masadan ayrıl</button>
@@ -362,7 +377,7 @@
         </div>
         <section id="lobby-bond-round" class="lobby-session-zero" aria-labelledby="lobby-bond-title">
           <form id="lobby-bond" class="lobby-private">
-            <h3 id="lobby-bond-title">Bond · karakterlerinizin ortak geçmişi</h3>
+            <h3 id="lobby-bond-title">Önceden tanışıyor musunuz? <small>· isteğe bağlı bond</small></h3>
             <p id="lobby-bond-hint" class="hint"></p>
             <label id="lobby-bond-asker">Kiminle?<select name="asker"></select></label>
             <label>Sana sorduğu<select name="question"></select></label>
@@ -389,7 +404,7 @@
             <p class="eyebrow"><span lang="en">Session 0</span> · oyundan önceki hazırlık</p>
             <h2 id="creator-title">Karakterini oluştur</h2>
           </div>
-          <button type="button" id="creator-close" class="creator-close">Lobiye dön</button>
+          <button type="button" id="creator-close" class="creator-close">Sonra devam et</button>
         </header>
         <nav class="creator-nav" aria-label="Adımlar"><ol id="creator-nav"></ol></nav>
         <div id="creator-alert" class="creator-alert" role="alert" hidden></div>
@@ -556,49 +571,45 @@
           </section>
 
           <form id="lobby-character" novalidate>
-            <section class="creator-step creator-story" data-step="hikaye" data-title="Hikâye" hidden>
-              <h3>Hikâyen</h3>
-              <p class="step-lede">Oyunu yöneten anlatıcı (DM) seni bu cevaplardan tanır. Her soruya bir cümle yeter; aklına bir şey gelmezse geç, oynarken bulursun. Yazdıkların bu cihazda kendiliğinden saklanır.</p>
-              <div class="field" data-field="answers">
-                <ol class="short-answers">
-                <li class="field"><label for="answer-origin">Nereden geliyorsun ve oradan neden ayrıldın?</label><textarea id="answer-origin" name="origin" maxlength="200" rows="2" placeholder="ör. Bir balıkçı köyünden. Babamın borcu yüzünden kaçtım."></textarea></li>
-                <li class="field"><label for="answer-joy">Kimi görünce yüzün güler? Adı ne?</label><textarea id="answer-joy" name="joy" maxlength="200" rows="2" placeholder="ör. Kız kardeşim Mira. Benden iyi kürek çeker."></textarea></li>
-                <li class="field"><label for="answer-unfinished">Hangi iş yarım kaldı?</label><textarea id="answer-unfinished" name="unfinished" maxlength="200" rows="2" placeholder="ör. Komşumuza yeni bir tekne sözü verdim, daha yapmadım."></textarea></li>
-                <li class="field"><label for="answer-together">Neden tek başına değil de yanındakiyle yola çıktın?</label><textarea id="answer-together" name="together" maxlength="200" rows="2" placeholder="ör. Yolu o biliyor, ben de geceleri iyi görürüm."></textarea></li>
-                <li class="field"><label for="answer-hands_off">Hikâyende hiç dokunulmasını istemediğin bir şey var mı? <small>· boş bırakabilirsin</small></label><textarea id="answer-hands_off" name="hands_off" maxlength="200" rows="2" placeholder="ör. Annem yaşıyor, ona bir şey olmasın."></textarea></li>
-                </ol>
-              </div>
+            <section class="creator-step creator-story" data-step="hikaye" data-title="Hikâyen" hidden>
+              <h3>Hikâyeni yaz</h3>
+              <p class="step-lede">Kimsin, ne iş yaparsın, başından ne geçti? Kısa da olur, uzun da. Sonraki adımlarda sana buradan çıkan fikirler sunulur; DM de seni bu yazıdan tanır.</p>
               <div class="field" data-field="story">
-                <label for="creator-story">Uzun hikâyen <small>· istersen</small></label>
-                <textarea id="creator-story" name="story" maxlength="6000" rows="8" placeholder="Anlatmak istediğin daha çok şey varsa buraya yaz…"></textarea>
+                <label for="creator-story">Hikâyen</label>
+                <textarea id="creator-story" name="story" maxlength="6000" rows="8" placeholder="ör. Bir liman kentinde kaçakçılık yapıyorum. Geceleri mal taşır, gündüzleri balık satarım. Geçen kış bir sandığı yanlış adrese götürdüm ve o günden beri…"></textarea>
                 <p class="story-meta"><output id="story-count">0 kelime · 0 / 6000</output> <span id="story-saved" class="hint"></span></p>
                 <p class="field-hint">Arkadaşın duymasın istediğin cümleyi köşeli paranteze al, DM onu ortak sahnede kullanmaz. Örnek: [Babamı ben ele verdim.]</p>
                 <label class="check"><input type="checkbox" name="story_later" id="story-later"> Hikâyemi sonra yazacağım</label>
               </div>
-              <div class="field-pair">
-                <div class="field"><label for="trait-look">Görünüş</label><textarea id="trait-look" name="look" maxlength="300" rows="2" placeholder="ör. Kısa kesilmiş kızıl saç, kalkanında üç çentik."></textarea></div>
-                <div class="field"><label for="trait-personality">Kişilik</label><textarea id="trait-personality" name="personality" maxlength="300" rows="2" placeholder="ör. Az konuşur, söz verdiyse tutar."></textarea></div>
-                <div class="field"><label for="trait-ideal">İdeal · neye inanırsın?</label><textarea id="trait-ideal" name="ideal" maxlength="200" rows="2" placeholder="ör. Kimse geride bırakılmaz."></textarea></div>
-                <div class="field"><label for="trait-flaw">Kusur · seni ne zayıflatır?</label><textarea id="trait-flaw" name="flaw" maxlength="200" rows="2" placeholder="ör. Emir vermeyi sever, almayı sevmez."></textarea></div>
+              <div class="field" data-field="answers">
+                <p class="field-label">Nereden başlayacağını bilmiyorsan şu üç soruya birer cümle yaz, yeter</p>
+                <ol class="short-answers">
+                <li class="field"><label for="answer-origin">Nereden geliyorsun ve oradan neden ayrıldın?</label><textarea id="answer-origin" name="origin" maxlength="200" rows="2" placeholder="ör. Bir balıkçı köyünden. Babamın borcu yüzünden kaçtım."></textarea></li>
+                <li class="field"><label for="answer-joy">Kimi görünce yüzün güler? Adı ne?</label><textarea id="answer-joy" name="joy" maxlength="200" rows="2" placeholder="ör. Kız kardeşim Mira. Benden iyi kürek çeker."></textarea></li>
+                <li class="field"><label for="answer-unfinished">Hangi iş yarım kaldı?</label><textarea id="answer-unfinished" name="unfinished" maxlength="200" rows="2" placeholder="ör. Komşumuza yeni bir tekne sözü verdim, daha yapmadım."></textarea></li>
+                <li class="field"><label for="answer-hands_off">Hikâyende hiç dokunulmasını istemediğin bir şey var mı? <small>· boş bırakabilirsin</small></label><textarea id="answer-hands_off" name="hands_off" maxlength="200" rows="2" placeholder="ör. Annem yaşıyor, ona bir şey olmasın."></textarea></li>
+                </ol>
               </div>
             </section>
 
             <section class="creator-step" data-step="bag" data-title="Hook, secret ve bond" hidden>
-              <h3>Neden buradasın?</h3>
-              <p class="step-lede">Üç kısa şey yaz; DM hikâyeyi bunların üstüne kurar. Yazdıklarını yalnız sen ve DM görür.</p>
+              <h3>Seni yola ne çıkardı?</h3>
+              <p class="step-lede">DM hikâyeyi bunların üstüne kurar. Öneriler yazdığın hikâyeden çıkar: birine dokunursan kutuya girer, sonra değiştirebilirsin. DM hook'unu ve geçmişinin bir kısmını oyunun başında masaya anlatır; secret'ını yalnız sen ve DM görür.</p>
               <div class="field" data-field="hook">
-                <label for="creator-hook">Hook · seni <span id="creator-destination">buraya</span> getiren sebep</label>
-                <p class="field-hint">Hikâye orada başlıyor. Bir cümle yeter: kimi arıyorsun, neden kaçıyorsun, ne istiyorsun?</p>
+                <label for="creator-hook">Hook · seni yola çıkaran sebep</label>
+                <p class="field-hint">Bir cümle yeter: kimi arıyorsun, neden kaçıyorsun, ne istiyorsun?</p>
                 <textarea id="creator-hook" name="hook" maxlength="240" rows="2" placeholder="ör. Bölüğüm yolda dağıldı; sancağımı geri almadan dönmeyeceğim."></textarea>
-                <details class="ideas"><summary>Hook fikirleri</summary><div id="lobby-hook-suggestions" class="lobby-suggestions"></div></details>
+                <div class="idea-box" data-ideas="hook" data-ideas-label="Hikâyene göre öneriler" hidden></div>
               </div>
               <div class="field" data-field="secret">
                 <label for="creator-secret">Secret · kimseye söylemediğin gerçek</label>
                 <textarea id="creator-secret" name="secret" maxlength="240" rows="2" placeholder="ör. Bölüğü o geçide ben soktum; kimse bilmiyor."></textarea>
+                <div class="idea-box" data-ideas="secret" data-ideas-label="Hikâyene göre öneriler" hidden></div>
               </div>
               <div class="field" data-field="bond_mode">
                 <span class="field-label">Bond · hayatında önemli biri var mı?</span>
                 <p class="field-hint">Bond, birine olan bağın: sevgi, borç ya da korku.</p>
+                <div class="idea-box" data-ideas="bond" data-ideas-label="Hikâyene göre kişiler" hidden></div>
                 <div id="bond-mode" class="choice-grid choice-grid-tight" role="radiogroup" aria-label="Bond seçeneği"></div>
               </div>
               <div id="bond-target-box" class="field" data-field="bond_target" hidden>
@@ -623,6 +634,12 @@
                   <label for="bond-quest">Quest · onun için yapman gereken bir şey var mı? (isteğe bağlı)</label>
                   <textarea id="bond-quest" name="bond_quest" maxlength="240" rows="2" placeholder="ör. Borcunu ödeyip onu o şehirden çıkarmalıyım."></textarea>
                 </div>
+              </div>
+              <div class="field-pair">
+                <div class="field"><label for="trait-look">Görünüş</label><textarea id="trait-look" name="look" maxlength="300" rows="2" placeholder="ör. Kısa kesilmiş kızıl saç, kalkanında üç çentik."></textarea></div>
+                <div class="field"><label for="trait-personality">Kişilik</label><textarea id="trait-personality" name="personality" maxlength="300" rows="2" placeholder="ör. Az konuşur, söz verdiyse tutar."></textarea><div class="idea-box" data-ideas="personality" data-ideas-label="Hikâyene göre öneriler" hidden></div></div>
+                <div class="field"><label for="trait-ideal">İdeal · neye inanırsın?</label><textarea id="trait-ideal" name="ideal" maxlength="200" rows="2" placeholder="ör. Kimse geride bırakılmaz."></textarea><div class="idea-box" data-ideas="ideal" data-ideas-label="Hikâyene göre öneriler" hidden></div></div>
+                <div class="field"><label for="trait-flaw">Kusur · seni ne zayıflatır?</label><textarea id="trait-flaw" name="flaw" maxlength="200" rows="2" placeholder="ör. Emir vermeyi sever, almayı sevmez."></textarea><div class="idea-box" data-ideas="flaw" data-ideas-label="Hikâyene göre öneriler" hidden></div></div>
               </div>
             </section>
           </form>

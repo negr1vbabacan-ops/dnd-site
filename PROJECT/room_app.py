@@ -34,6 +34,7 @@ import interludes
 import intro
 import joint_turn
 import journey_map
+import meeting
 import own_past
 import player_data
 import plot
@@ -41,6 +42,7 @@ import recap
 import selves
 import speaking_faces
 import srd_reference
+import story_ideas
 import web_assets
 import whispers
 import worlds
@@ -136,6 +138,7 @@ from room_models import (
     JournalCommand,
     LobbyBond,
     LobbyCharacter,
+    LobbyIdeas,
     LobbyPrivate,
     LobbyReady,
     MemoryInput,
@@ -1412,7 +1415,9 @@ def create_app(
         lobby.set_ready(actor, command.ready)
         presence = joined | set(ws_clients.values())
         if command.ready and lobby.phase() == "lobby" and not lobby.blocker(presence):
-            intro_writer.prepare(intro_cast(presence))  # herkes hazır: konuşma arkada yazılmaya başlar
+            cast = intro_cast(presence)  # herkes hazır: konuşma arkada yazılmaya başlar
+            intro_writer.prepare(cast)
+            how_they_met.prepare(opening_for(scoped_scene("alley")), cast, table_bonds(cast))
         # The frame says only that the lobby changed; each seat re-reads its own view.
         notify_ws({"type": "lobby", "scene_id": "alley"})
         return {"ready": command.ready}
@@ -1476,7 +1481,25 @@ def create_app(
         notify_ws({"type": "lobby", "scene_id": "alley"})
         return {"saved": True}
 
+    idea_writer = story_ideas.Ideas(tell)
+
+    @app.post("/api/lobby/ideas")
+    def lobby_ideas(command: LobbyIdeas, request: Request):
+        """LB48: hook, secret, kişilik ve bond önerileri; oyuncunun kendi hikâyesinden, yalnız kendi ekranına."""
+        actor = lobby_actor(request)
+        return {"ideas": idea_writer.suggest(actor, command.story, command.about, command.field, command.seen)}
+
     intro_writer = intro.Writer(tell)
+    how_they_met = meeting.Meeting(tell)
+
+    def table_bonds(cast) -> list[str]:
+        """Oyuncuların masaya açık yazdığı ortak geçmiş; DM karşılaşmayı buna uydurur."""
+        names = {person["seat"]: person["name"] for person in cast}
+        return [
+            f"{names[bond['between'][1]]}, {names[bond['between'][0]]} hakkında: {bond['question']} {bond['answer']}"
+            for bond in store.characters.projection(scoped_scene("alley"), "dm")["bonds"]
+            if all(seat in names for seat in bond["between"])
+        ]
 
     def intro_cast(presence) -> list[dict]:
         """DM'in açılışta tanıtacağı karakterler; hazır karakterle oturan koltuk burada yoktur."""
@@ -1498,7 +1521,10 @@ def create_app(
                 seated = [seat for seat in roster if seat in presence]
                 opening, cast = opening_for(scene), intro_cast(presence)
                 words, marks = intro_writer.text(opening, cast, seated=len(seated))
-                if intro.save(store, scene, words, opening_text(opening, intro.seeking(cast))):
+                met = how_they_met.text(opening, cast, table_bonds(cast))
+                # Tek kişilikte DM'in paragrafı nedeni zaten anlatır; aynı şey bir de özetin sonunda söylenmez.
+                seeking = "" if met and len(cast) == 1 else intro.seeking(cast)
+                if intro.save(store, scene, words, opening_text(opening, seeking, met)):
                     selves.begin(store, scene, seated, marks)
         try:
             lobby.start(actor, presence)

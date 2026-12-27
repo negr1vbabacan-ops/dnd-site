@@ -40,10 +40,12 @@
 
   const gearList = DATA.gearList || (label => [[label, ""]]);
 
-  const STEPS = ["kimlik", "sinif", "puan", "beceri", "kagit", "hikaye", "bag", "ozet"];
+  // Önce hikâye yazılır; sonraki adımların önerileri ondan çıkar (LB48).
+  const STEPS = ["hikaye", "kimlik", "sinif", "puan", "beceri", "kagit", "bag", "ozet"];
   const MECHANICAL = new Set(["kimlik", "sinif", "puan", "beceri"]);
-  const STORY_MIN = 200;
-  const ANSWERS = ["origin", "joy", "unfinished", "together", "hands_off"];
+  const STORY_MIN = 60;
+  // "Neden yanındakiyle yola çıktın" sorulmaz: ekibin yolunun nasıl kesiştiğini DM seçer (LB49).
+  const ANSWERS = ["origin", "joy", "unfinished", "hands_off"];
   const TRAITS = ["look", "personality", "ideal", "flaw", ...ANSWERS];
   const ANSWERS_MIN = 3;
 
@@ -51,6 +53,28 @@
   function belovedOf(answer) {
     const who = String(answer || "").trim().split(/[.,;:!?\n(–—]/)[0].trim();
     return who.length <= 40 && who.split(/\s+/).length <= 4 && /^\p{L}/u.test(who) ? who : "";
+  }
+  /* Hikâyede geçen konu -> uyan class ve background'lar. Yalnız kartta "Hikâyene uygun" yazar, seçim oyuncunundur. */
+  const STORY_FITS = [
+    [/kaçakçı|hırsız|yankesici|korsan|soygun|çete|dolandır/, ["rogue", "bard"], ["criminal", "muhur_sahtecisi"]],
+    [/asker|ordu|muhafız|savaş|bölü[kğ]|komutan|cephe|nöbet/, ["fighter", "paladin", "barbarian"], ["soldier", "kapi_nobetcisi"]],
+    [/tapına[kğ]|rahip|rahibe|tanrı|kilise|manastır|dua/, ["cleric", "paladin", "monk"], ["acolyte", "can_kulesi_inzivacisi"]],
+    [/büyü|akademi|kitap|kütüphane|bilgin|kâtip|katip/, ["wizard", "sorcerer"], ["sage", "defter_yamagi"]],
+    [/orman|avcı|avlan|kurt(?!ar|ul)|çoban|iz sür/, ["ranger", "druid"], ["sazlik_rehberi"]],
+    [/şarkı|ozan|müzik|tiyatro|sahne/, ["bard"], ["panayir_oyuncusu"]],
+    [/denizci|gemi|liman|balıkçı|iskele/, [], ["iskele_tayfasi"]],
+    [/demirci|örs|ocak/, ["fighter"], ["ocak_iscisi"]],
+    [/çiftçi|tarla|hasat/, [], ["frelle_ciftcisi"]],
+    [/soylu|lord|konak|hanedan/, [], ["dusmus_hane"]],
+    [/anlaşma|lanet|fısılda|ses duy|rüya/, ["warlock", "sorcerer"], []],
+  ];
+  const LANDS = {veradan: /veradan|korvath|aurelion/, skarvheim: /skarvheim/, caerwen: /caerwen/, asterion: /asterion|astravel/,
+    mirzahar: /mirzahar|marhaal/, drael: /drael|ashkeld/};
+  function storyFits(story) {
+    const text = String(story || "").toLocaleLowerCase("tr-TR");
+    const hits = STORY_FITS.filter(([pattern]) => pattern.test(text));
+    return {classes: new Set(hits.flatMap(hit => hit[1])), backgrounds: new Set(hits.flatMap(hit => hit[2])),
+      homelands: new Set(Object.keys(LANDS).filter(key => LANDS[key].test(text)))};
   }
   const NAMES = ["Ysra", "Kaelen", "Mirela", "Doran", "Thessaly", "Varo", "Iselde", "Bram", "Corvin", "Ashka",
     "Lirien", "Odric", "Seren", "Tamsin", "Halvar", "Neve", "Rusk", "Elowen", "Garrick", "Vesna"];
@@ -65,7 +89,7 @@
     const storyForm = byId("lobby-character");
     let state = null;
     let lobby = null;
-    let current = "kimlik";
+    let current = "hikaye";
     const visited = new Set();
     let peopleMode = "srd";
     let scoresTouched = false;
@@ -152,7 +176,8 @@
       }
       if (kind === "lineage") return {title: label, desc: DATA.LINEAGES?.[label] || ""};
       if (kind === "class") {
-        const [tag, desc] = DATA.CLASSES?.[label] || ["", ""];
+        const [usual, desc] = DATA.CLASSES?.[label] || ["", ""];
+        const tag = storyFits(toldStory()).classes.has(value) ? "Hikâyene uygun" + (usual ? " · " + usual : "") : usual;
         const rules = o?.class_rules?.[value];
         return {title: label, tag, desc, extra: rules ? "Canı " + (rules.die >= 10 ? "çok" : rules.die === 8 ? "orta" : "az") : "",
           note: rules ? "En önemli puanı: " + rules.primary.map(key => ABILITY[key]).join(value === "fighter" ? " ya da " : " ve ") : ""};
@@ -161,7 +186,7 @@
         const rules = o?.background_rules?.[value];
         const raises = o?.backgrounds?.[value]?.[1] || [];
         const primary = o?.class_rules?.[sheetForm.elements.archetype?.value]?.primary || [];
-        return {title: label, tag: primary.some(key => raises.includes(key)) ? "Class'ına uygun" : "",
+        return {title: label, tag: [storyFits(toldStory()).backgrounds.has(value) && "Hikâyene uygun", primary.some(key => raises.includes(key)) && "Class'ına uygun"].filter(Boolean).join(" · "),
           desc: rules?.summary || DATA.BACKGROUNDS?.[label] || "",
           note: "Yükselttiği puanlar: " + raises.map(key => ABILITY[key]).join(", ")};
       }
@@ -172,7 +197,7 @@
       }
       if (kind === "homeland") {
         const [, land, desc] = o?.homelands?.[value] || [];
-        return {title: label, tag: land || "Memleketi yok", desc: desc || ""};
+        return {title: label, tag: (land || "Memleketi yok") + (storyFits(toldStory()).homelands.has(value) ? " · hikâyende geçiyor" : ""), desc: desc || ""};
       }
       if (kind === "rarity") return {title: label, desc: o?.species_rarity?.[value] || ""};
       if (kind === "skill") {
@@ -538,7 +563,7 @@
       saveDraft();
       go("beceri");
       const note = byId("character-feedback");
-      if (note) note.textContent = pregen.title + " yüklendi. Adımlara bakıp istediğini değiştir; hikâyeni 'Hikâye' adımında yaz.";
+      if (note) note.textContent = pregen.title + " yüklendi. Adımlara bakıp istediğini değiştir.";
     }
 
     byId("creator-random-name")?.addEventListener("click", () => {
@@ -602,20 +627,93 @@
       }));
     }
 
-    function drawHookIdeas() {
-      const groups = lobby?.session_zero?.hook_suggestions || {};
-      byId("lobby-hook-suggestions").replaceChildren(...Object.entries(groups).flatMap(([theme, hooks]) => [
-        el("p", "ideas-theme", theme),
-        ...hooks.map(text => {
-          const button = el("button", "", text);
+    /* ----------------------------------------------------------- hikâyeye göre öneriler (LB48) */
+    const ideaBoxes = [...root.querySelectorAll("[data-ideas]")];
+    const pool = {};       // alan -> ekrandaki öneriler
+    const seen = {};       // alan -> gösterilmiş bütün öneriler; yenisi istenince geri gelmez
+    const mine = {};       // alan -> öneriye dokunmadan önce oyuncunun kendi yazdığı
+    const waitingFor = new Set();
+    let ideasFor = null;
+    const ideaText = idea => typeof idea === "string" ? idea : idea.text;
+    const boxValue = field => storyForm.elements[field === "bond" ? "bond_text" : field].value.trim();
+
+    /* Karakterin öneriyi etkileyen kısa özeti: ad, halk, class ve background. */
+    function aboutMe() {
+      if (!hasSheetForm()) return "";
+      const f = sheetForm.elements;
+      const label = select => select?.selectedOptions?.[0]?.text || "";
+      return [f.name.value.trim(), f.species_custom.value.trim() || label(f.species), label(f.archetype), label(f.background)].filter(Boolean).join(", ").slice(0, 300);
+    }
+
+    async function fetchIdeas(field = null) {
+      const story = toldStory();
+      if (!field && ideasFor === story) return;
+      if (waitingFor.has(field || "all")) return;
+      if (!field) ideasFor = story;
+      waitingFor.add(field || "all");
+      drawIdeas();
+      try {
+        const {ideas} = await request("/api/lobby/ideas", {story: story.slice(0, 7000), about: aboutMe(), field,
+          seen: (field ? seen[field] || [] : Object.values(seen).flat()).slice(-60)});
+        for (const [key, list] of Object.entries(ideas || {})) {
+          if (!list.length) continue;
+          pool[key] = list;
+          seen[key] = [...(seen[key] || []), ...list.map(ideaText)];
+        }
+      } catch {
+        if (!field) ideasFor = null;   // bağlantı koptuysa adım yeniden açılınca bir daha sorulur
+      } finally {
+        waitingFor.delete(field || "all");
+        drawIdeas();
+      }
+    }
+
+    function takeIdea(field, idea) {
+      const s = storyForm.elements;
+      const before = boxValue(field);
+      if (before && !(seen[field] || []).includes(before)) {
+        mine[field] = field === "bond" ? {name: s.bond_name.value, kind: s.bond_kind.value, text: before} : before;
+      }
+      if (field === "bond") {
+        bondMode = "custom";
+        [s.bond_name.value, s.bond_kind.value, s.bond_text.value] = [idea.name, idea.kind, idea.text];
+        clearError(byId("bond-mode").closest(".field"));
+        for (const name of ["bond_name", "bond_kind", "bond_text"]) clearError(s[name].closest(".field"));
+        drawBond();
+      } else {
+        s[field].value = idea;
+        clearError(s[field].closest(".field"));
+      }
+      drawIdeas();
+      saveDraft();
+    }
+
+    function drawIdeas() {
+      for (const box of ideaBoxes) {
+        const field = box.dataset.ideas;
+        const busy = waitingFor.has(field) || (waitingFor.has("all") && !pool[field]);
+        const list = [...(pool[field] || [])];
+        // Oyuncunun kendi cümlesi kaybolmaz: öneriye dokununca burada durur, dokununca geri gelir.
+        const own = mine[field] && ideaText(mine[field]) !== boxValue(field) ? mine[field] : null;
+        box.hidden = !list.length && !busy && !own;
+        const title = el("p", "idea-title", busy ? "Hikâyene bakıyorum…" : box.dataset.ideasLabel);
+        const chosen = boxValue(field);
+        const pick = (idea, note) => {
+          const button = el("button", "idea" + (ideaText(idea) === chosen ? " is-chosen" : ""));
           button.type = "button";
-          button.addEventListener("click", () => {
-            storyForm.elements.hook.value = text;
-            clearError(storyForm.elements.hook.closest(".field"));
-            saveDraft();
-          });
+          button.setAttribute("aria-pressed", String(ideaText(idea) === chosen));
+          if (note) button.append(el("small", "", note));
+          if (idea.name) button.append(el("strong", "", idea.name + " · " + idea.kind));
+          button.append(el("span", "", ideaText(idea)));
+          button.addEventListener("click", () => takeIdea(field, idea));
           return button;
-        })]));
+        };
+        const more = el("button", "idea-more", "Başka öner");
+        more.type = "button";
+        more.disabled = busy;
+        more.addEventListener("click", () => fetchIdeas(field));
+        box.replaceChildren(title, ...(own ? [pick(own, "Kendi yazdığın")] : []), ...list.map(idea => pick(idea)), ...(list.length ? [more] : []));
+      }
     }
 
     function characterBody() {
@@ -633,8 +731,7 @@
       return {
         hook: one(f.hook.value), secret: one(f.secret.value), npc_bond: npcBond,
         story: f.story.value.trim(),
-        // Tek kişilik masada "yanındaki" yoktur; taslakta kalmış eski cevap da gitmez.
-        traits: Object.fromEntries(TRAITS.map(key => [key, key === "together" && solo() ? null : one(f[key].value)])),
+        traits: Object.fromEntries(TRAITS.map(key => [key, one(f[key].value)])),
       };
     }
 
@@ -646,12 +743,13 @@
     }
     storyForm.elements.story?.addEventListener("input", () => {
       drawStoryMeta();
-      if (storyTold()) clearError(root.querySelector("[data-field=answers]"));
+      if (storyTold()) clearError(root.querySelector("[data-field=story]"));
     });
-    /* "Dokunulmasın" cevabı isteğe bağlıdır; hikâyeyi anlatan dört sorudan üçü yeter. */
+    /* Öneriler ve uygun kartlar bu metne bakar. "Dokunulmasın" cevabı karışmaz: o konu açılmaz. */
+    const toldStory = () => ["story", "origin", "joy", "unfinished"].map(key => storyForm.elements[key]?.value.trim()).filter(Boolean).join("\n");
+    /* "Dokunulmasın" cevabı isteğe bağlıdır; öteki üç sorunun hepsi yazılınca hikâye anlatılmış sayılır. */
     const solo = () => Boolean(state?.solo);
-    const answered = () => ANSWERS.filter(key => key !== "hands_off" && !(key === "together" && solo())
-      && storyForm.elements[key].value.trim()).length;
+    const answered = () => ANSWERS.filter(key => key !== "hands_off" && storyForm.elements[key].value.trim()).length;
     const storyTold = () => storyForm.elements.story_later.checked || answered() >= ANSWERS_MIN
       || storyForm.elements.story.value.trim().length >= STORY_MIN;
 
@@ -726,11 +824,11 @@
         }
       }
       if (step === "hikaye") {
-        need(storyTold(), root.querySelector("[data-field=answers]"),
-          (solo() ? "İlk üç soruya" : "İlk dört sorudan üçüne") + " birer cümle yaz, uzun hikâyeni yaz ya da \"Hikâyemi sonra yazacağım\"ı işaretle.");
+        need(storyTold(), root.querySelector("[data-field=story]"),
+          "Hikâyeni birkaç cümleyle anlat, aşağıdaki ilk üç soruya birer cümle yaz ya da \"Hikâyemi sonra yazacağım\"ı işaretle.");
       }
       if (step === "bag") {
-        need(Boolean(s.hook.value.trim()), fieldOf(s.hook), "Hook'unu yaz: seni buraya getiren sebep.");
+        need(Boolean(s.hook.value.trim()), fieldOf(s.hook), "Hook'unu yaz: seni yola çıkaran sebep.");
         need(!s.hook.value.trim() || plausible(s.hook.value, 3), fieldOf(s.hook), "Bu bir cümleye benzemiyor. Hook'u en az üç kelimeyle, anlaşılır yaz.");
         need(Boolean(s.secret.value.trim()), fieldOf(s.secret), "Secret'ını yaz: kimseye söylemediğin bir gerçek.");
         need(!s.secret.value.trim() || plausible(s.secret.value, 3), fieldOf(s.secret), "Bu bir cümleye benzemiyor. Secret'ı en az üç kelimeyle, anlaşılır yaz.");
@@ -795,15 +893,22 @@
       // Önceki adımın bildirimi ("… yüklendi") yeni adımda anlamsız kalır.
       const note = byId("character-feedback");
       if (note && !saving) note.textContent = "";
-      const index = steps.indexOf(step);
+      drawFoot();
+      if (step === "ozet") drawSummary();
+      if (step === "kagit") drawSavedSheet();
+      if (step === "hikaye") drawStoryMeta();
+      // Son mekanik adımda istenir ki "Hook, secret ve bond" açılınca öneriler hazır olsun.
+      if (step === "beceri" || step === "bag") fetchIdeas();
+      if (step === "bag") drawIdeas();
+      root.querySelector(".creator-body")?.scrollTo?.({top: 0});
+    }
+
+    function drawFoot() {
+      const steps = visibleSteps(), index = steps.indexOf(current);
       byId("creator-back").disabled = index === 0;
       byId("creator-next").hidden = index === steps.length - 1;
       byId("save-character").hidden = index !== steps.length - 1;
       drawNav();
-      if (step === "ozet") drawSummary();
-      if (step === "kagit") drawSavedSheet();
-      if (step === "hikaye") drawStoryMeta();
-      root.querySelector(".creator-body")?.scrollTo?.({top: 0});
     }
 
     function drawNav() {
@@ -1065,7 +1170,6 @@
       drawPeople();
       drawPregens();
       drawBond();
-      drawHookIdeas();
       sync();
       go(step || (current && visibleSteps().includes(current) ? current : visibleSteps()[0]));
       byId("creator-title").focus?.();
@@ -1078,7 +1182,7 @@
     win.addEventListener?.("creator-open", event => open(event.detail?.step));
     win.addEventListener?.("creator-options", () => {
       fill();
-      if (!root.hidden) sync();
+      if (!root.hidden) { sync(); drawFoot(); }   // class ve puan adımları seçenekler gelince belirir
     });
     win.addEventListener?.("creator-result", event => {
       const {saved, reason} = event.detail || {};
@@ -1113,8 +1217,6 @@
     function render(next) {
       state = next;
       lobby = next?.lobby || null;
-      const together = storyForm.elements.together?.closest("li");
-      if (together) together.hidden = solo();
       if (!next || next.player === "dm") {
         if (!root.hidden) close();
         return;
@@ -1144,5 +1246,5 @@
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
     else start();
   }
-  if (typeof module !== "undefined") module.exports = {createCreator, miAbilityTag, belovedOf};
+  if (typeof module !== "undefined") module.exports = {createCreator, miAbilityTag, belovedOf, storyFits};
 })();

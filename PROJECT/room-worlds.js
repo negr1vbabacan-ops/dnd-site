@@ -97,7 +97,6 @@
     document.getElementById("lobby-opening-land").textContent = opening.place + " · " + opening.land;
     document.getElementById("lobby-opening-title").textContent = opening.title;
     document.getElementById("lobby-opening-text").textContent = opening.teaser;
-    document.getElementById("creator-destination").textContent = opening.destination;
   }
 
   window.roomWorlds = { renderWorlds, renderOpening, worldName };

@@ -566,12 +566,13 @@ class Table:
             g.click("#join-button")
         for page in self.pages:
             page.click("#lore-go")
-            page.wait_for_selector("#lobby-ready")
+            page.click("#creator-close")  # tanıtımdan doğruca hikâye yazmaya geçilir
+            page.wait_for_selector("#lobby-ready", state="visible" if g else "attached")
             if prepare:
                 prepare(page)
         if g is not None:
             g.click("#lobby-ready")
-        h.click("#lobby-ready")
+            h.click("#lobby-ready")
         h.wait_for_selector("#lobby-start:not([disabled])")
         h.click("#lobby-start")
         for page in self.pages:
@@ -873,9 +874,10 @@ def sc_creator(ctx):
         h.locator(f"#character-create [name={name}] + .choice-grid button").nth(index).click(delay=40)
 
     h.goto(server.base)
+    h.click("label:has(input[name=seats][value='1'])")
     h.click("text=Yeni macera başlat")
     h.click("#lore-go")
-    h.wait_for_selector("#lobby-code")
+    h.wait_for_selector("#creator-story", state="visible")
     h.wait_for_function("() => typeof creatorOptions === 'function' && creatorOptions()", timeout=10000)
     with run.step("creator", "Her background'da her +2 / +1 ikilisi seçilir", "Kural tutarlılığı", page=h) as s:
         wrong = []
@@ -916,7 +918,60 @@ def sc_creator(ctx):
         s.check(h.evaluate(sheet) == before, "yenileyince kâğıttaki seçimler değişti")
         show("ozet")
         h.click("#save-character")
-        s.check(h.evaluate(step_now) == "kimlik" and h.is_visible("#creator-alert"), "eksik ilk adıma götürmedi")
+        s.check(h.evaluate(step_now) == "hikaye" and h.is_visible("#creator-alert"), "eksik ilk adıma götürmedi")
+    with run.step(
+        "creator", "Hikâyeden öneri çıkar, seçilince girer, kendi yazdığın geri gelir", "Kural tutarlılığı", page=h
+    ) as s:
+        show("hikaye")
+        h.fill("#creator-story", "Marhaal'da kaçakçılık yapıyorum. Geceleri mal taşırım. Kardeşim evde bekliyor.")
+        show("sinif")
+        s.check(
+            h.locator(".choice:has-text('Rogue') .choice-tag:has-text('Hikâyene uygun')").count() == 1,
+            "class işaretlenmedi",
+        )
+        show("bag")
+        ideas = "[data-ideas=secret] .idea"
+        h.wait_for_selector(ideas)
+        s.check(h.input_value("#creator-secret") == "", "öneri kutuya kendiliğinden yazıldı")
+        h.fill("#creator-secret", "Bunu ben kendim yazdım.")
+        first = h.locator(ideas + " span").first.inner_text()
+        h.locator(ideas).first.click()
+        s.check(h.input_value("#creator-secret") == first, "seçilen öneri girmedi")
+        h.click("[data-ideas=secret] .idea:has-text('Kendi yazdığın')")
+        s.check(h.input_value("#creator-secret") == "Bunu ben kendim yazdım.", "oyuncunun sözü kayboldu")
+        h.click("[data-ideas=bond] .idea >> nth=0")
+        s.check(h.input_value("#bond-name") == "Kardeşim", "hikâyedeki kişi bond'a gelmedi")
+    with run.step(
+        "creator", "Tek kişilikte şamdanlı oda yok; amaç karakterden sonra gelir", "Kural tutarlılığı", page=h
+    ) as s:
+        s.check(h.evaluate("getComputedStyle(document.getElementById('candle')).display") == "none", "şamdan görünüyor")
+        h.fill("#creator-hook", "Kardeşimi arıyorum, izi buraya çıkıyor.")
+        show("kimlik")
+        h.fill("#creator-name", "Ysra")
+        h.select_option("[name=homeland]", "mirzahar", force=True)
+        show("sinif")
+        press("background", "soldier")  # Magic Initiate seçimi istemeyen background
+        show("beceri")
+        for name in h.evaluate(
+            "[...document.querySelectorAll('#class-skills select, #feat-skills select, #species-skill-field select, #species-feat-field select')].map(n => n.name)"
+        ):
+            h.evaluate(
+                """name => { const pick = document.querySelector(`#character-create [name=${name}]`);
+                  const held = new Set([...document.querySelectorAll('select[data-cards=skill]')].map(n => n.value));
+                  (creatorOptions().background_rules[document.querySelector('[name=background]').value].skills).forEach(k => held.add(k));
+                  if (!pick.value) pick.value = [...pick.options].find(o => o.value && !held.has(o.value) && !/Magic|Skilled/.test(o.text)).value;
+                  pick.dispatchEvent(new Event('change', {bubbles: true})); }""",
+                name,
+            )
+        show("puan")
+        h.click("#creator-suggest-scores")
+        show("ozet")
+        h.click("#save-character")
+        h.wait_for_selector("#lobby-aim", state="visible", timeout=10000)
+        s.check("Kardeşimi arıyorum" in h.inner_text("#lobby-aim-why"), "hook amaçta görünmüyor")
+        s.check(h.is_visible("#lobby-start") and not h.is_visible("#lobby-ready"), "Oyunu başlat yerinde değil")
+        h.click("#lobby-start")
+        h.wait_for_selector("#intro:not([hidden])")
     table.close()
 
 
@@ -964,7 +1019,8 @@ def sc_return(ctx):
         h.goto(server.base)
         h.click("text=Yeni macera başlat")
         h.click("#lore-go")
-        h.wait_for_selector("#lobby-code")
+        h.click("#creator-close")
+        h.wait_for_selector("#lobby-code", state="attached")
         s.check(h.evaluate(room) != first, "yeni macera yeni masa açmadı")
         h.goto(server.base)
         h.fill("#code", "YANLIS-KOD")

@@ -1,12 +1,5 @@
-/* Lobideki dört kollu şamdan (room-candle.js): resmin üstünde, panellerin arkasında. */
+/* Dört kollu şamdan (room-candle.js) yalnız bekleme odasında durur (LB50): hazırlık ekranında ve tek kişilik oyunda yoktur. */
 .candle, .candle-glow { display: none; }
-@media (min-width: 60rem) {
-  /* Panelin yanındaki boşluğa sığar: dar ekranda küçülür, geniş ekranda ortasında durur. */
-  body.in-lobby { --gutter: calc((100vw - 78rem) / 2); --candle-wide: clamp(200px, calc(var(--gutter) + 8px), 330px); --candle-right: max(-80px, calc((var(--gutter) - var(--candle-wide)) / 2)); }
-  body.in-lobby .candle { position: fixed; z-index: 2; display: block; right: var(--candle-right); bottom: -6px; width: var(--candle-wide); height: auto; aspect-ratio: 290 / 510; pointer-events: none; }
-  body.in-lobby .candle-glow { position: fixed; z-index: 2; display: block; right: calc(var(--candle-right) + var(--candle-wide) / 2 - 520px); bottom: calc(var(--candle-wide) * 1.52 - 520px); width: 1040px; height: 1040px; pointer-events: none;
-    background: radial-gradient(closest-side, rgba(255, 170, 84, .34), rgba(226, 120, 48, .15) 38%, rgba(200, 96, 36, .05) 66%, transparent); mix-blend-mode: screen; }
-}
 .lobby-actions .lobby-choice { display: inline-flex; align-items: center; gap: 10px; margin: 0; font: 400 16px/1.3 var(--font-label); letter-spacing: 0; text-transform: none; color: var(--on-surface); }
 .lobby-actions .lobby-choice[hidden] { display: none; }
 .lobby-choice input[type="range"] { width: 110px; }
@@ -48,3 +41,10 @@ body.in-lobby.at-gate #table { padding: clamp(20px, 3vw, 48px) clamp(20px, 4vw, 
 .lobby:not(.at-gate) .lobby-hook { display: none; }
 .lobby-mine > *, .lobby-mine .lobby-todo { width: 100%; max-width: none; }
 .lore-link { margin-bottom: 10px; }
+.lobby-solo { display: contents; }
+.lobby-solo #lobby-start { min-height: 3rem; }
+.lobby-opening.is-secret > :not(button) { display: none; }   /* yer ve amaç karakterden sonra belli olur */
+.lobby-aim { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 20px; max-width: 46rem; margin: 0 0 12px; }
+.lobby-aim[hidden] { display: none; }
+.lobby-aim dt { font: 600 16px/1.6 var(--font-body); color: var(--primary); }
+.lobby-aim dd { margin: 0 0 8px; font-size: 17px; line-height: 1.5; color: #E6DAC8; text-wrap: pretty; }

@@ -598,8 +598,6 @@ dd { margin: 0; font-family: var(--font-mono); font-size: 11px; }
 .lobby-session-zero h3 { margin: 0; font-size: 14px; color: var(--on-surface-variant); }
 .lobby-private select { font: inherit; color: var(--on-surface); background: var(--surface); border: 1px solid var(--outline-variant); border-radius: 4px; padding: 6px; }
 .lobby-npc-bond { display: grid; gap: 8px; border: 1px solid var(--outline-variant); border-radius: 6px; padding: 8px 12px; }
-.lobby-suggestions { display: flex; flex-wrap: wrap; gap: 6px; }
-.lobby-suggestions button { font-size: 12px; padding: 4px 8px; }
 .lobby-bonds { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .lobby-bonds li { padding: 8px 12px; border-left: 3px solid var(--secondary); background: var(--surface-low); border-radius: 4px; }
 .lobby-bonds q { display: block; font-style: italic; color: var(--on-surface-variant); }
@@ -822,9 +820,6 @@ body:has(#lobby-panel:not([hidden])) .scene-canvas::after {
 .lobby-private textarea, .lobby-private select { background-color: rgba(13, 11, 10, .9); border-color: var(--line-strong); border-radius: 3px; padding: 10px 12px; font-size: 16px; }
 .lobby-npc-bond { border-color: var(--outline-variant); border-radius: 0; padding: 12px 14px; }
 .lobby-npc-bond legend { font: 600 12px/1 var(--font-label); letter-spacing: .14em; text-transform: uppercase; color: var(--primary); padding: 0 6px; }
-.lobby-suggestions { display: grid; gap: 8px; }
-.lobby-suggestions button { text-align: left; white-space: normal; font: 400 16px/1.4 var(--font-body); padding: 12px 14px; min-height: 0; background: transparent; }
-.lobby-suggestions button:hover { border-color: var(--primary); background: rgba(217, 170, 91, .07); }
 .lobby-bonds li { border-left-color: var(--primary); background: var(--surface-low); border-radius: 0; }
 .lobby-bonds q { font: italic 500 18px/1.35 var(--font-display); color: var(--on-surface); }
 #lobby-private { grid-column: 2; grid-row: span 2; margin-top: 18px; padding: 20px; border: 1px solid var(--outline-variant); background: rgba(20, 17, 15, .92); }
@@ -1271,8 +1266,14 @@ body.creating #table > :not(#creator):not(.drawer-switch) { visibility: hidden; 
 #creator-story { min-height: 12rem; font: 400 18px/1.65 var(--font-display) !important; }
 .story-meta { display: flex; gap: 12px; margin: 0; font-size: 13px; color: var(--on-surface-variant); }
 .check { display: flex; align-items: center; gap: 8px; font-size: 14px !important; letter-spacing: 0 !important; }
-.ideas summary { cursor: pointer; color: var(--primary); font-size: 14px; }
-.ideas-theme { margin: 8px 0 0; font: 600 12px/1 var(--font-label); letter-spacing: .14em; text-transform: uppercase; color: var(--primary); }
+.idea-box { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 8px; margin-top: 4px; }
+.idea-box[hidden] { display: none; }
+.idea-title { grid-column: 1 / -1; margin: 0; font: 600 14px/1.3 var(--font-body); color: var(--primary); }
+.idea-box .idea { display: grid; align-content: start; gap: 2px; min-height: 0; padding: 10px 14px; text-align: left; white-space: normal; font: 400 16px/1.4 var(--font-body); letter-spacing: 0; text-transform: none; background: transparent; }
+.idea-box .idea:hover { border-color: var(--primary); background: rgba(217, 170, 91, .07); }
+.idea-box .idea.is-chosen { border-color: var(--primary); background: rgba(217, 170, 91, .12); }
+.idea small { font-size: 14px; color: var(--on-surface-variant); }
+.idea-box .idea-more { grid-column: 1 / -1; justify-self: start; min-height: 0; margin-bottom: 8px; padding: 6px 12px; font-size: 14px; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { min-height: 0; padding: 5px 10px; border-radius: 999px; font: 500 13px/1.2 var(--font-body); text-transform: none; letter-spacing: 0;
   background: transparent; border: 1px solid var(--outline-variant); color: var(--on-surface-variant); }
@@ -1592,7 +1593,7 @@ body:has(#table:not([hidden])) .build-info { display: none; }
   /* Sıra "order" ile: Öncüde oda kodu satırı var, diğer koltuklarda yok; sabit satır numarası kayıyordu. */
   .lobby:has(#lobby-seats:is([data-count="1"], [data-count="2"])) :is(#lobby-opening, #lobby-seats, #lobby-mine) { order: -1; }
   .lobby:has(#lobby-seats:is([data-count="1"], [data-count="2"])) #lobby-seats { grid-column: 1; margin: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .lobby:has(#lobby-seats:is([data-count="1"], [data-count="2"])) #lobby-mine { grid-column: 2; align-self: stretch; align-content: space-between; }
+  .lobby:has(#lobby-seats:is([data-count="1"], [data-count="2"])) #lobby-mine { grid-column: 2; align-self: start; }
   .lobby:has(#lobby-seats:is([data-count="1"], [data-count="2"])) :is(.lobby-session-zero, #lobby-private) { grid-column: auto; grid-row: 11; margin-top: 28px; }
   .lobby:has(#lobby-bond-round[hidden]) #lobby-private { grid-column: 1 / -1; }
   .lobby-seats[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }

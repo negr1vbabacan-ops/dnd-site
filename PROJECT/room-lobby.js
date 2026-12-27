@@ -49,16 +49,17 @@
   function todo(seat, mine) {
     if (!seat?.taken) return [];
     const items = [];
+    if (!mine?.character?.story) items.push({step: "hikaye", text: "Hikâyen", why: "DM seni buradan tanır, öneriler de buradan çıkar.", soft: true});
     if (seat.has_sheet === false) items.push({step: "kimlik", text: "Karakter kâğıdı", why: "Adın, halkın, class'ın. Oynamak için gerekli."});
-    if (!mine?.character?.story) items.push({step: "hikaye", text: "Hikâyen", why: "İsteğe bağlı. DM bunu sahnelerde kullanır.", soft: true});
     if (!seat.has_hook) items.push({step: "bag", text: "Hook", why: "Karakterini yola çıkaran neden."});
     if (!seat.has_secret) items.push({step: "bag", text: "Secret", why: "Arkadaşlarından sakladığın bir gerçek. Yalnız sen ve DM görür."});
     return items;
   }
 
   /* Şamdanlı odadaki satırlar: masada kimler var, kim hazır, kim hâlâ hazırlanıyor. */
-  const gateLines = seats => seats.filter(seat => seat.taken).map(seat => ({
-    name: (seat.name || seat.label) + (seat.you ? " (sen)" : ""), state: WAITING[seatStatus(seat)], ready: Boolean(seat.ready)}));
+  const gateLines = seats => seats.map(seat => seat.taken ? {
+    name: (seat.name || seat.label) + (seat.you ? " (sen)" : ""), state: WAITING[seatStatus(seat)], ready: Boolean(seat.ready)}
+    : {name: "Boş koltuk", state: "arkadaşını bekliyor", ready: false});
 
   function createLobby(request, onChange, doc = document, {onLeft} = {}) {
     const byId = id => doc.getElementById(id);
@@ -74,8 +75,9 @@
     };
 
     /* Şamdanlı oda bekleme ekranıdır: "Hazırım" diyen oraya geçer ve ötekileri bekler. Herkes aynı anda hazırlanır,
-       kimse kimseyi beklemez; hazır veren isterse karakterine döner (LB47). */
-    let waiting = false;
+       kimse kimseyi beklemez; hazır veren isterse karakterine döner (LB47). Tek kişilik oyunda beklenecek kimse yoktur:
+       oda ve şamdan hiç görünmez, oyun karakter ekranından başlar (LB50). */
+    let waiting = false, alone = false;
     function drawGate(gate) {
       byId("lobby-panel").classList?.toggle("at-gate", gate);
       doc.body?.classList?.toggle("at-gate", gate);
@@ -111,8 +113,9 @@
 
     byId("lobby-ready").addEventListener("click", () => send("/api/lobby/ready", {ready: true}));
     byId("lobby-gate-back").addEventListener("click", () => send("/api/lobby/ready", {ready: false}));
-    byId("lobby-start").addEventListener("click", () => {
+    byId("lobby-start").addEventListener("click", async () => {
       byId("lobby-feedback").textContent = "Oyun başlıyor, DM söze hazırlanıyor…";
+      if (alone && !await send("/api/lobby/ready", {ready: true}, "Oyun başlıyor, DM söze hazırlanıyor…")) return;
       send("/api/lobby/start", {map: byId("lobby-map").querySelector("select").value});
     });
     byId("lobby-private").addEventListener("submit", event => {
@@ -192,7 +195,7 @@
       byId("lobby-bond-asker").hidden = others.length === 1;
       const asker = others.find(seat => seat.id === form.elements.asker.value);
       byId("lobby-bond-hint").textContent = asker
-        ? "Karakterin ile " + (asker.name || asker.label) + " önceden tanışıyor. Bir soru seç, cevabını sen yaz. Cevabı masadaki herkes görür."
+        ? "Boş bırakırsan yollarınızın nasıl kesiştiğini oyunun başında DM anlatır. Karakterin ile " + (asker.name || asker.label) + " önceden tanışıyorsa bir soru seç, cevabını sen yaz. Cevabı masadaki herkes görür."
         : "";
       byId("lobby-bonds").replaceChildren(...(lobby.bonds || []).map(bond => {
         const item = doc.createElement("li");
@@ -292,7 +295,8 @@
       // During play the clock lives in the Karakter panel: it may tick at session end.
       drawClock(byId("play-clock"), state?.player !== "dm" ? lobby?.mine?.character?.clock : null);
       drawDowntime(lobby, state?.player);
-      drawGate(open && Boolean(lobby.mine?.ready));
+      alone = Boolean(state?.solo);
+      drawGate(open && Boolean(lobby.mine?.ready) && !alone);
       if (!open) return false;
       // Masadaki her kişi için bir mum yanar (room-candle.js).
       if (doc.body?.dataset) doc.body.dataset.lit = String(lobby.seats.filter(seat => seat.taken).length);
@@ -320,7 +324,13 @@
         row.replaceChildren(text, go);
         return row;
       }));
-      byId("open-creator").textContent = you?.has_sheet ? "Karakterini düzenle" : "Karakterini oluştur";
+      byId("open-creator").textContent = you?.has_sheet ? "Karakterini düzenle" : "Hikâyeni yaz";
+      // Başlangıç yeri ve amaç, karakter kurulunca belli olur (LB49).
+      byId("lobby-opening").classList?.toggle("is-secret", you?.has_sheet === false);
+      byId("lobby-aim").hidden = !you?.has_sheet || !state.opening?.aim;
+      byId("lobby-aim-where").textContent = state.opening?.where || "";
+      byId("lobby-aim-why").textContent = [state.opening?.aim, lobby.mine?.character?.hook && "Senin nedenin: " + lobby.mine.character.hook,
+        !state.solo && "Ekibin yollarının nasıl kesiştiğini oyun başlayınca DM anlatır."].filter(Boolean).join(" ");
       // Ekranda tek altın düğme: önce karakter, karakter varsa masayı açmak.
       byId("open-creator").classList?.toggle("button-primary", you?.has_sheet === false);
 
@@ -331,7 +341,8 @@
       const code = state.local_room?.room_code;
       // Tek kişilik masada arkadaş yeri ve oda kodu görünmez; kod ayarlardaki "kodlar" bölümünde durur.
       const solo = Boolean(state.solo);
-      byId("lobby-title").textContent = solo ? (waiting ? "Yol seni bekliyor" : "Yola hazırlan") : waiting ? "Herkes hazır olunca başlıyoruz" : "Karakterini hazırla";
+      byId("lobby-title").textContent = you?.has_sheet === false ? "Önce hikâyeni yaz" : solo ? "Yol seni bekliyor"
+        : !waiting ? "Yola hazırlan" : lobby.free ? "Arkadaşların bekleniyor" : "Herkes hazır olunca başlıyoruz";
       byId("lobby-gate-seats").replaceChildren(...(solo ? [] : gateLines(lobby.seats)).map(line => {
         const item = doc.createElement("li");
         item.className = line.ready ? "is-ready" : "";
@@ -350,7 +361,7 @@
       if (list.dataset) list.dataset.count = String(shown.length);
       list.replaceChildren(...shown.map(seat => {
         const item = doc.createElement("li");
-        const kind = seatStatus(seat);
+        const kind = solo && seat.has_sheet ? "ready" : seatStatus(seat);
         item.className = "lobby-seat " + kind + (seat.you ? " you" : "");
         item.dataset.seat = seat.id;
         const work = homework(seat);
@@ -380,18 +391,22 @@
         item.replaceChildren(portrait, who, name, state);
         return item;
       }));
-      byId("lobby-count").textContent = solo ? "Tek kişilik oyun. Karakterin hazır olunca Hazırım de."
+      byId("lobby-count").textContent = solo ? "Tek kişilik oyun. Karakterin hazır olunca oyunu başlat."
         : lobby.free
         ? lobby.free + " koltuk boş. En çok " + lobby.max + " oyuncu."
         : "Masa dolu (" + lobby.max + "/" + lobby.max + ").";
 
       byId("lobby-ready").classList?.toggle("button-primary", you?.has_sheet !== false);
+      byId("lobby-ready").hidden = solo;
 
       const host = lobby.can_start !== undefined;
       const start = byId("lobby-start");
       start.hidden = !host;
       byId("lobby-map").hidden = !host;
-      start.disabled = !lobby.can_start;
+      start.disabled = !solo && !lobby.can_start;
+      start.classList?.toggle("button-primary", you?.has_sheet !== false);
+      const home = byId(solo ? "lobby-solo" : "lobby-gate-actions");
+      if (start.parentElement !== home) home.append?.(byId("lobby-map"), start);
       byId("lobby-blocker").textContent = host
         ? (solo ? "" : lobby.start_blocker ? "Herkes Hazırım deyince oyunu başlatabilirsin." : "Herkes hazır. Oyunu başlatabilirsin.")
         : "Oyunu masayı kuran başlatacak.";
