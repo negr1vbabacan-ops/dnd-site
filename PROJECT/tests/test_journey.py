@@ -562,6 +562,10 @@ OLD_WORDS = (
 )
 
 
+#: Birlikte konuşan üç arkadaş: yedek modele hepsinin sözü sığmalı.
+FRIENDS = (("guest", "Bora"), ("p3", "Mira"), ("p4", "Toran"))
+
+
 @pytest.mark.parametrize(
     ("book", "mercy"),
     [("saltholm", False), ("saltholm", True), ("aurelion", False), ("aurelion", True)]
@@ -573,7 +577,7 @@ def test_the_backup_model_still_fits_when_the_road_is_long_and_the_characters_ar
     long_words = "yorgun bir demirci " * 10
     keys = ("look", "personality", "ideal", "flaw", "origin", "joy", "unfinished", "together", "hands_off")
     for seat, name in (("onur", "Asel"), ("guest", "Bora")):
-        table.store.rules.create_character(table.scene, seat, form(name=name))
+        table.store.rules.create_character(table.scene, seat, form(name=name, homeland="mirzahar"))
         table.store.characters.save_backstory(
             table.scene,
             seat,
@@ -638,25 +642,39 @@ def test_the_backup_model_still_fits_when_the_road_is_long_and_the_characters_ar
         "Sessizce kapıya sızıyorum.",
         "Masaya vurup bağırıyorum: yalan söylüyorsunuz!",
         "Darius, sen burayı biliyor musun?",
+        "Kulenin arasından geçip limana gidiyorum.",
+        "Son gemimde kimse yoktu.",
     )
+    mine = {"name": "Onur", "bond": "", "bond_npc": "", "lines": ("Gemim yandı, on iki adamım öldü. " * 6,) * 6}
     for fight in (False, True):
         if fight:
             table.say(reach)
             assert table.view()["rules"]["combat"]
         for line in lines:
             for check in (
-                {"old_line": ("onur", OLD_WORDS[0])},
+                {"old_line": ("onur", OLD_WORDS[0]), "own_record": mine, "context_target": worker[0]},
                 {"resolved_check": {"label": "Stealth (Dexterity)", "success": False}},
+                {"together": tuple((seat, name, "Bence burada beklemeyelim. " * 6) for seat, name in FRIENDS)},
+                {  # hepsi aynı anda: masa birlikte konuşurken geçmişle ilgili söz
+                    "together": tuple((seat, name, "Bence burada beklemeyelim. " * 6) for seat, name in FRIENDS),
+                    "old_line": ("onur", OLD_WORDS[0]),
+                    "own_record": mine,
+                    "context_target": worker[0],
+                },
             ):
                 with suppress(InvalidDMResponse):  # sahte cevabın kendisi önemli değil, giden metin ölçülür
                     dm(replace(build_turn(table.store, table.scene, "onur", line), **check))
     assert len(seen) >= 4 * len(lines)
+    assert sum("birlikte_soylenenler" in messages[1]["content"] for messages in seen) >= len(lines)
+    asked = " ".join(messages[1]["content"] for messages in seen)
+    assert "karakterin_kaydi" in asked and "yer_degisimi" in asked
     for messages in seen:
         sent = _groq_messages(messages)
         assert sum(len(item["content"]) for item in sent) <= GROQ_PROMPT_CHARS
         rules, context = sent[0]["content"], json.loads(sent[1]["content"])
         assert f"{foe[1]} " in rules and " ne istiyor" in rules and turn.split("{adlar}")[0] in rules
         assert ("## Geri dönen" in rules) is mercy
+        assert len(context.get("birlikte_soylenenler", FRIENDS)) == len(FRIENDS)
         assert "hands_off" in context["character_memory"]["current_character"]["traits"]
         assert context["earlier_in_scene_dialogue"], context["player_action"]
         assert {foe[0], worker[0]} <= {person["id"] for person in context["entities"]}

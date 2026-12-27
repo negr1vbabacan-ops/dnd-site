@@ -1,6 +1,7 @@
 """Deterministic starter D&D rules and durable room encounters."""
 
 import json
+import re
 from functools import lru_cache
 from pathlib import Path
 from uuid import uuid4
@@ -11,10 +12,12 @@ import journey_map
 from chapter_book import rivals
 from d20_odds import attack_hits
 from dice import crypto
+from homelands import HOMELANDS
 from npc_profiles import NPC_STATES
 from openings import opening_for
 from player_intent import DEFAULT_TARGET, GUEST_OBJECTS, PEDDLER, possible_guests
 from portraits import FACE_SPECIES, PORTRAITS, art_file, fits
+from reflex import words
 
 from seats import LABELS as SEAT_LABELS
 from seats import SEAT_ORDER
@@ -295,6 +298,9 @@ def rested(pc, sheet):
     )
 
 
+_THROWN_AND_SAID = re.compile(r"\batiyorum\b.*\bdiyorum\b")
+
+
 class RulesRoom:
     def __init__(self, store, d20, die=None):
         self.store = store
@@ -330,7 +336,22 @@ class RulesRoom:
     def _checks(self, db, scene) -> dict[str, dict]:
         row = db.execute("SELECT data FROM rules_checks WHERE scope=?", (self._scope(scene),)).fetchone()
         packed = json.loads(row["data"]) if row else {}
-        return packed["many"] if "many" in packed else {packed["player"]: packed} if packed else {}
+        checks = packed["many"] if "many" in packed else {packed["player"]: packed} if packed else {}
+        return {seat: check for seat, check in checks.items() if not self._misheard(db, scene, check)}
+
+    def _misheard(self, db, scene, check) -> bool:
+        """27 Aralık 2026'ya kadar "pelerini atıyorum ve diyorum ki" Insight isteği sanılıyordu; o zar masada beklemez."""
+        if check.get("auto") != "player" or check.get("skill") != "insight" or check.get("topic"):
+            return False
+        from roll_intent import detect
+
+        row = db.execute(
+            """SELECT said.text FROM rules_commands AS offer JOIN table_messages AS said
+            ON offer.key='auto-check:' || said.id AND said.scope=offer.scope
+            WHERE offer.scope=? AND offer.actor='dm' AND offer.input=? ORDER BY said.id DESC LIMIT 1""",
+            (self._scope(scene), json.dumps(check, sort_keys=True)),
+        ).fetchone()
+        return bool(row) and bool(_THROWN_AND_SAID.search(words(row["text"]))) and detect(row["text"]) is None
 
     def _keep_checks(self, db, scene, checks):
         """Tek kontrol eski biçimiyle yazılır: önceki sürüm de okuyabilsin."""
@@ -402,6 +423,12 @@ class RulesRoom:
     def adventure_modifier(self, db, scene, actor, ability):
         build = self._party(db, scene)[actor].get("build")
         return build["stats"][ABILITIES.index(ability)] if build else 2
+
+    def sheets(self, scene) -> dict[str, dict]:
+        """Koltuk -> oyuncunun kendi kurduğu karakter kâğıdı; hazır karakterle oturan koltuk yoktur."""
+        with self.store._transaction() as db:
+            party = self._party(db, scene)
+        return {seat: pc["build"] for seat, pc in party.items() if "name" in pc.get("build", {})}
 
     def _open_sheet(self, db, scene, actor) -> bool:
         """Bu koltuk kendi karakterini kaydedebilir mi? Kapanan bölüm, dinlenme ya da savaş hazır karaktere
@@ -2233,6 +2260,11 @@ class RulesRoom:
                             "species_reaction": SPECIES_RARITY.get(sheet["species_rarity"], ""),
                         }
                         if sheet.get("species_rarity")
+                        else {}
+                    ),
+                    **(
+                        {"homeland": HOMELANDS[sheet["homeland"]]["people"]}
+                        if sheet.get("homeland") in HOMELANDS
                         else {}
                     ),
                     "archetype": _label(CLASSES, sheet["archetype"]),

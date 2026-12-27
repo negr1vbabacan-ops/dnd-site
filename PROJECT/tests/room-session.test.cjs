@@ -75,14 +75,14 @@ test("a changed room cookie invalidates playback and rejects old WS pushes", asy
   assert.equal(r.sockets.length,2);
 });
 
-test("only in-character recognition takes the floor, bounded by the displayed message", async()=>{
+test("DM dur öbür cihazlara ekrandaki son sözle sınırlı gider, masa dışı seçiliyken de", async()=>{
   const r=await room();
   r.events["room-mic-floor"]();
   assert.equal(r.paths.at(-1),"/api/scenes/alley/voice-floor?through=3");
   const count=r.paths.length;
   r.document.getElementById("channel").value="table";
   r.events["room-mic-floor"]();
-  assert.equal(r.paths.length,count);
+  assert.equal(r.paths.length,count+1);
 });
 
 test("stalled turn unlocks, retries once with the same key and original seat", async()=>{

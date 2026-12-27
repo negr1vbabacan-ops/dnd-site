@@ -278,9 +278,9 @@ a.sigil-button { border-radius: 2px; }
 }
 /* Stitch V7+ party portraits stand in for both seats. The extra classes are the
    remaining two V9 portraits, ready if more seats are ever added. */
-.party-member .avatar.guest { background-image: url('/art/img-06.jpg'); }
-.party-member .avatar.mira { background-image: url('/art/img-04.jpg'); }
-.party-member .avatar.thorne { background-image: url('/art/img-09.jpg'); }
+:is(.party-member, .intro-faces) .avatar.guest { background-image: url('/art/img-06.jpg'); }
+:is(.party-member, .intro-faces) .avatar.mira { background-image: url('/art/img-04.jpg'); }
+:is(.party-member, .intro-faces) .avatar.thorne { background-image: url('/art/img-09.jpg'); }
 /* A seat the table has but nobody took yet: same card, dimmed, never a fake player. */
 .party-member.waiting .avatar { opacity: .35; filter: grayscale(.55); border-style: dashed; }
 .party-member.waiting strong { color: var(--on-surface-variant); }

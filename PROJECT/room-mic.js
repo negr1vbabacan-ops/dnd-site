@@ -1,4 +1,40 @@
 (() => {
+  /* Ses perdesi: 0 (nefes, üfleme, hışırtı) ile 1 (sesli harf) arası. Türkçede her hecede sesli harf vardır ve
+     ses telleri saniyede 75-400 kez titreşir; nefes ne kadar yüksek olursa olsun böyle tekrar etmez. */
+  function voicing(samples, rate) {
+    const step = Math.max(1, Math.round(rate / 12000));
+    const size = Math.floor(samples.length / step);
+    const data = new Float32Array(size);
+    for (let i = 0; i < size; i++) {
+      let sum = 0;
+      for (let j = 0; j < step; j++) sum += samples[i * step + j];
+      data[i] = sum / step;
+    }
+    const low = Math.floor(rate / step / 400);
+    const high = Math.min(Math.ceil(rate / step / 75), size >> 1);
+    const span = size - high;
+    let best = 0;
+    for (let lag = low; lag <= high; lag++) {
+      let cross = 0, one = 0, two = 0;
+      for (let i = 0; i < span; i++) {
+        cross += data[i] * data[i + lag];
+        one += data[i] * data[i];
+        two += data[i + lag] * data[i + lag];
+      }
+      best = Math.max(best, cross / Math.sqrt(one * two + 1e-12));
+    }
+    return best;
+  }
+
+  /* "DM dur": masaya giden bir hamle değil, sesi susturan söz. Yazılı eşi: joint_turn.py `_STOP`. */
+  const plain = text => String(text || "").toLocaleLowerCase("tr").replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+  const DM_NAME = "(?:d ?m|dem|di ?em|deem)";
+  const DM_HUSH = "(?:dur|sus|yeter|kes|bekle|sessiz ol|dursana|sussana)";
+  const HUSH = new RegExp("^(?:(?:hey|tamam) )?(?:" + DM_NAME + " (?:bir |lütfen |artık )?" + DM_HUSH + "|" + DM_HUSH + " " + DM_NAME
+    + ")(?: (?:lütfen|artık|tamam|bir dakika|bir saniye|dur|sus))*$");
+  const hushes = text => HUSH.test(plain(text));
+
+  window.roomMicMath = { voicing, hushes };
   const find = id => document.getElementById(id);
   const mode = find("mic-mode");
   const startButton = find("mic-start");
@@ -66,39 +102,83 @@
   // sesi benzer): kısa komut ("zar atıyorum") çabuk kapanır, uzun anlatıda duraksama payı
   // kalır. Çok kısa tutmak bir cümleyi ikiye böler ve ücretsiz kotadan (günde 100 istek)
   // fazla istek harcar; bu yüzden alt sınır 520 ms.
-  const TICK_MS = 20;          // VAD dilimi; söz kesme gecikmesinin ana kaynağı
-  const MIN_SPEECH_MS = 250;   // a cough or a door slam is not a sentence
-  const MIN_VOICED_MS = 160;   // gerçekten sesli kalan süre; altındaki kayıt yüklenmez
+  const TICK_MS = 20;          // VAD dilimi
+  // Konuşma sayılması için son 300 ms'nin en az 120 ms'sinde (DM konuşurken 180) insan sesi perdesi olmalı.
+  // Nefes, üfleme, klavye ve fan ne kadar yüksek olursa olsun bu perdeyi taşımaz.
+  const WINDOW_TICKS = 15;
+  const NEED_TICKS = 6;
+  const NEED_TICKS_OVER_DM = 9;
+  const VOICED = 0.6;
+  const STILL_VOICED = 0.45;   // cümle başladıktan sonra fısıltıya kaçan hece de cümledendir
+  const FRESH_CLIP_MS = 10000; // konuşma yokken kayıt bu aralıkla yenilenir; cümlenin önünde uzun sessizlik gitmez
+  // Oyuncunun seçtiği hassasiyet: en düşük ses eşiği. Üstüne odanın kendi gürültüsü ölçülür.
+  const SENSITIVITY = { low: 0.02, normal: 0.01, high: 0.005 };
+  const SENSITIVITY_KEY = "vaelthar:mic-sensitivity";
+  const sensitivity = find("mic-sensitivity");
+  try { if (sensitivity && SENSITIVITY[localStorage.getItem(SENSITIVITY_KEY)]) sensitivity.value = localStorage.getItem(SENSITIVITY_KEY); }
+  catch { /* Private mode. */ }
+  sensitivity?.addEventListener("change", () => {
+    try { localStorage.setItem(SENSITIVITY_KEY, sensitivity.value); } catch { /* Private mode. */ }
+  });
+  let roomNoise = 0.002;       // odanın gürültüsü; cümleler arasında unutulmaz
+  // Yalnız sesli harfler sayılır; konuşmanın yaklaşık yarısıdır.
   const silenceMs = current => {
     const voiced = (current.voicedTicks || 0) * TICK_MS;
-    return voiced < 1200 ? 520 : voiced < 8000 ? 650 : 800;
+    return voiced < 700 ? 520 : voiced < 4500 ? 650 : 800;
   };
+  // DM'in "hı hı"sı: en az altı saniyelik sözün içindeki kısa duraksamada, dakikada en çok bir kez.
+  const NOD_AFTER_MS = 3000;
+  const NOD_PAUSE_MS = 260;
+  const NOD_EVERY_MS = 60000;
+  let lastNod = 0;
   const CAPTURE_CAP_MS = 60000;
   const CAP_NOTE = "Bir dakikadır aralıksız ses var, bu kayıt gönderilmedi. Kısa cümlelerle konuş.";
   const MIN_PEAK_RMS = 0.004;  // below this the device sent silence, not a sentence
 
-  // Söz kesme: konuşma algılandığı anda DM sesi bu tarayıcıda hemen susar. Eskiden ses
-  // yalnız sunucuya gidip WebSocket'ten dönen "söz alındı" olayıyla kesiliyordu; bu yol
-  // gecikmeli ya da hiç gelmeyebiliyordu. Sunucu bildirimi diğer cihazlar için sürer.
-  // Ölçüm: "algılama" ilk yüksek ses diliminden tetiklemeye, "kesme" interrupt çağrısına
-  // kadar geçen süredir. Konsola ve mikrofon durum satırına yazılır.
+  // Oyuncu konuşunca DM susmaz, kısılır (room-voice.js `speaking` değerine bakar). Susturan yalnız düğme
+  // ve "DM dur" sözüdür. Ölçüm konsola yazılır: ilk sesli dilimden kısılmaya kadar geçen süre.
   const clock = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
-  function takeFloor(current) {
-    const wasPlaying = Boolean(window.roomVoice?.playing);
-    const started = clock();
-    try { window.roomVoice?.interrupt?.(); } catch { /* Ses katmanı yoksa yalnız bildirim gider. */ }
-    const stopped = clock();
-    window.dispatchEvent(new Event("room-mic-floor"));
-    if (wasPlaying) {
-      const detect = current?.firstLoudAt ? Math.round(started - current.firstLoudAt) : null;
-      const cut = Math.round(stopped - started);
-      const report = { detectMs: detect, cutMs: cut, totalMs: detect === null ? null : detect + cut };
-      (window.__bargeIn ??= []).push(report);
-      try { console.info("[barge-in] konuşma algılandı → ses durdu", report); } catch { /* Konsol yok. */ }
-      if (current) current.bargeNote = true;
-      status.textContent = "Araya girdin · DM sesi " + (report.totalMs ?? cut) + " ms'de kesildi.";
-    }
+  function speakUp(current) {
+    if (current.floorTaken) return;
+    current.floorTaken = true;
+    current.overDm = Boolean(window.roomVoice?.playing || window.roomVoice?.justSpoke);
+    captions.mark();
+    showSentence("");
     changed();
+    if (current.overDm) {
+      const report = { detectMs: current.firstLoudAt ? Math.round(clock() - current.firstLoudAt) : null };
+      (window.__bargeIn ??= []).push(report);
+      try { console.info("[barge-in] konuşma algılandı → DM sesi kısıldı", report); } catch { /* Konsol yok. */ }
+    }
+  }
+
+  function hushDm() {
+    window.roomVoice?.interrupt?.();
+    window.dispatchEvent(new Event("room-mic-floor"));  // masadaki öbür cihazlar da susar
+  }
+
+  /* Biten söz masaya gitmeli mi? "DM dur" burada tükenir; hoparlörden dönen DM sesi söz sayılmaz. */
+  function consumed(text, overDm) {
+    if (hushes(text)) {
+      hushDm();
+      status.textContent = "DM sustu.";
+      return true;
+    }
+    if (overDm && window.roomVoice?.echoes?.(text)) {
+      status.textContent = "Mikrofona DM'in kendi sesi geldi; söz sayılmadı.";
+      showSentence("");
+      return true;
+    }
+    return false;
+  }
+
+  let sentenceTimer = null;
+  /* Söylediğin cümle, söylerken ve bittikten sonra kısa süre altta durur. */
+  function showSentence(text, keepMs = 0) {
+    clearTimeout(sentenceTimer);
+    sentenceTimer = null;
+    preview.textContent = text;
+    if (text && keepMs) sentenceTimer = setTimeout(() => { preview.textContent = ""; }, keepMs);
   }
 
   function render() {
@@ -126,6 +206,7 @@
 
   function changed() {
     if (!capture && !wantsOpen()) release();
+    if (capture ? capture.mode === "sample" : !wantsOpen()) captions.listen(false);
     render();
     window.dispatchEvent(new Event("room-mic-change"));
   }
@@ -164,11 +245,13 @@
         current.recorder.stop();
       }
     } catch { /* The recorder may already have stopped. */ }
-    preview.textContent = "";
+    if (!current.recorder || abort) showSentence("");
     // Never submit a prefix while a correction is still provisional.
     const review = Boolean(draft && (abort || current.interim || !current.started && current.mode !== "sample"));
     if (review) draft = { text: [draft.text, current.interim].filter(Boolean).join(" "), alternatives: [] };
-    if (draft?.text && draft.text.length <= 400) {
+    if (draft?.text && !review && current.mode === "live" && consumed(draft.text, current.overDm)) {
+      draft = null;
+    } else if (draft?.text && draft.text.length <= 400) {
       stage(draft, review ? "local" : current.mode);
       status.textContent = !review && current.mode === "live"
         ? "Cümle alındı." : "Yazarak katıl bölümünde taslağı kontrol edip Gönder’e bas.";
@@ -176,6 +259,7 @@
       status.textContent = draft?.text ? "Metin 400 karakteri aşıyor. Daha kısa bir cümle kullan." : message;
     }
     changed();
+    if (draft?.text && !review && current.mode === "live") showSentence(draft.text, 5000);
     if (!review && current.mode === "live" && staged?.mode === "live" && draft?.text === staged.text && draft.text.length <= 400) {
       window.dispatchEvent(new CustomEvent("room-mic-final", { detail: draft.text }));
     }
@@ -200,11 +284,9 @@
       item.slice(1).map(option => completed.map((part, i) => i === index ? option : part[0]).join(" ").trim()));
     current.draft = { text, alternatives: alternatives.filter(option => option && option.length <= 400).slice(0, 3) };
     current.interim = interim.map(item => item[0]).join(" ");
-    preview.textContent = [text, current.interim].filter(Boolean).join(" ");
-    if (isHandsFree() && current.mode === "live" && !current.floorTaken && preview.textContent) {
-      current.floorTaken = true;
-      takeFloor(current);
-    }
+    const heardText = [text, current.interim].filter(Boolean).join(" ");
+    if (heardText && current.mode === "live") speakUp(current);
+    showSentence(heardText);
     clearTimeout(current.pauseTimer);
     if (current.mode === "live" && text && !interim.length && current.phase === "listening") {
       current.pauseTimer = setTimeout(() => { if (capture === current) finish(); }, 450);
@@ -292,6 +374,7 @@
   async function attachRecognizer(Speech, current) {
     let note = "";
     let local = false;
+    captions.listen(false);  // aynı anda tek tanıma çalışır
     if (typeof Speech !== "function") {
       end(current, "Bu tarayıcıda konuşma tanıma yok. Aynı kutuya yazabilirsin.", null, false, { fatal: true });
       return false;
@@ -332,10 +415,6 @@
       if (capture === current && current.phase === "listening" && !current.started) {
         current.started = true;
         changed();
-        if (current.mode === "live" && !isHandsFree()) {
-          current.floorTaken = true;
-          takeFloor(current);
-        }
         clearTimeout(current.startTimer);
         status.textContent = local ? "Mikrofon açık · cihaz içi tanıma."
           : "Mikrofon açık · tarayıcı tanıması.";
@@ -347,11 +426,7 @@
     recognizer.onspeechstart = () => {
       if (capture !== current) return;
       clearTimeout(current.pauseTimer);
-      if (isHandsFree() && current.mode === "live" && !current.floorTaken) {
-        current.floorTaken = true;
-        takeFloor(current);
-      }
-      if (!current.bargeNote) status.textContent = "Seni duyuyorum…";
+      status.textContent = "Seni duyuyorum…";
     };
     recognizer.onspeechend = () => { if (capture === current) current.speechEnded = true; };
     recognizer.onnomatch = () => {
@@ -376,6 +451,67 @@
     current.note = note;
     return true;
   }
+
+  /* Canlı yazı: sunucu tanıması cümleyi ancak bitince yazar. Bu yüzden yanında tarayıcının tanıması yalnız
+     ekrana yazmak için dinler; masaya giden söz yine sunucununkidir. Çalışmazsa oyun etkilenmez. */
+  const captions = (() => {
+    let engine = null, timer = null, wanted = false, failed = 0, words = [], used = 0;
+    const phone = /Android|iPhone|iPad/i.test(globalThis.navigator?.userAgent || "");  // telefonda mikrofonu iki dinleyici paylaşamaz
+    const drop = () => {
+      clearTimeout(timer);
+      const old = engine;
+      engine = null;
+      words = [];
+      used = 0;
+      try { old?.abort(); } catch { /* Zaten durmuş. */ }
+    };
+    async function open() {
+      const Speech = speechAPI();
+      if (!wanted || engine || phone || failed >= 4 || typeof Speech !== "function") return;
+      const mine = engine = new Speech();
+      mine.lang = "tr-TR";
+      mine.continuous = true;
+      mine.interimResults = true;
+      let local = false;
+      try {
+        const result = await Speech.available?.(language);
+        local = result === "available";
+        if (result === "downloadable") fetchPack(Speech);
+      } catch { /* Tarayıcı tanıması kullanılır. */ }
+      if (engine !== mine) return;
+      if ("processLocally" in mine) mine.processLocally = local;
+      mine.onresult = event => {
+        if (engine !== mine) return;
+        failed = 0;
+        words = Array.from(event.results, item => item[0].transcript).join(" ").split(/\s+/).filter(Boolean);
+        const text = words.slice(used).join(" ");
+        if (!text || !capture?.recorder || !capture.floorTaken) return;
+        showSentence(capture.overDm && window.roomVoice?.echoes?.(text) ? "" : text);
+      };
+      mine.onerror = event => {
+        if (engine !== mine || ["no-speech", "aborted"].includes(event.error)) return;
+        failed = ["not-allowed", "service-not-allowed", "language-not-supported"].includes(event.error) ? 9 : failed + 1;
+      };
+      mine.onend = () => {
+        if (engine !== mine) return;
+        engine = null;
+        words = [];
+        used = 0;
+        timer = setTimeout(open, 250 * 2 ** failed);
+      };
+      try { mine.start(); } catch { engine = null; }
+    }
+    return {
+      listen(on) {
+        if (on === wanted) return;
+        wanted = on;
+        if (on) open(); else drop();
+      },
+      /* Buraya kadar yazılanlar önceki söze aittir. */
+      mark() { used = words.length; },
+      get running() { return Boolean(engine); },
+    };
+  })();
 
   function recorderMime() {
     if (typeof MediaRecorder !== "function") return null;
@@ -432,9 +568,19 @@
     try {
       const audio = new Ctx();
       const analyser = audio.createAnalyser();
-      analyser.fftSize = 1024;
-      audio.createMediaStreamSource(stream).connect(analyser);
+      analyser.fftSize = 2048;
+      // Üfleme ve şebeke uğultusu 150 Hz'in altındadır; insan sesinin üst harmonikleri süzgeçten geçer.
+      let node = audio.createMediaStreamSource(stream);
+      for (let pass = 0; pass < 2 && audio.createBiquadFilter; pass += 1) {
+        const filter = audio.createBiquadFilter();
+        filter.type = "highpass";
+        filter.frequency.value = 150;
+        node.connect(filter);
+        node = filter;
+      }
+      node.connect(analyser);
       const buffer = new Float32Array(analyser.fftSize);
+      const recent = [];
       current.level = { context: audio, peak: 0, silentTicks: 0, stalled: 0 };
       // A hidden tab may leave the context suspended; keep it running instead of
       // dropping the measurement that decides when the sentence ended.
@@ -453,50 +599,89 @@
         const rms = Math.sqrt(sum / buffer.length);
         current.level.peak = Math.max(current.level.peak, rms);
         const now = Date.now();
-        // DM konuşurken hoparlör sesi mikrofona sızabilir. O sırada eşik, ölçülen sızıntı
-        // tabanının 3 katıdır (en az 0.012, en çok 0.03); belirgin yüksek ses tek dilimde
-        // (≈40 ms), sınırdaki ses iki dilimde tetikler. Sessizken eşik 0.008.
-        const dmSpeaking = Boolean(window.roomVoice?.playing);
-        current.floor = current.floor === undefined ? rms : current.floor;
-        const threshold = dmSpeaking ? Math.min(0.025, Math.max(0.009, current.floor * 2.2)) : 0.008;
-        const loud = rms > threshold;
-        if (!loud) current.floor = current.floor * 0.95 + rms * 0.05;
-        current.loudTicks = loud ? (current.loudTicks || 0) + 1 : 0;
-        if (loud && !current.firstLoudAt) current.firstLoudAt = clock();
-        if (loud) current.voicedTicks = (current.voicedTicks || 0) + 1;
-        // Ön kısma: ilk yüksek dilimde DM sesi hemen kısılır, onay (2 dilim) gelince kesilir;
-        // gelmezse (klavye tıkı, öksürük) ses geri açılır. Kulağa gecikme yerine anında tepki.
-        if (dmSpeaking && !current.heard) {
-          if (loud && !current.ducked) { current.ducked = true; try { window.roomVoice?.duck?.(true); } catch { /* Ses katmanı yok. */ } }
-          else if (!loud && current.ducked) { current.ducked = false; try { window.roomVoice?.duck?.(false); } catch { /* Ses katmanı yok. */ } }
+        const dmSpeaking = Boolean(window.roomVoice?.playing || window.roomVoice?.nodding);
+        const least = SENSITIVITY[sensitivity?.value] || SENSITIVITY.normal;
+        // Eşik odaya uyar: fanlı odada yükselir, sessiz odada en düşük değere iner. DM çalarken hoparlörden
+        // sızan ses de insan sesidir; o sırada eşik biraz daha yüksektir.
+        const threshold = Math.min(0.04, Math.max(least * (dmSpeaking ? 1.3 : 1), roomNoise * (dmSpeaking ? 3 : 2.5)))
+          * (current.heard ? 0.6 : 1);
+        const pitch = rms > threshold ? voicing(buffer, audio.sampleRate || 48000) : 0;
+        const loud = pitch > (current.heard ? STILL_VOICED : VOICED);
+        // Gürültü tabanı hızlı iner, yavaş çıkar: konuşmadan önceki nefes eşiği yükseltmez.
+        if (!loud && !current.heard) {
+          roomNoise = rms < roomNoise ? roomNoise + (rms - roomNoise) * 0.2 : Math.min(rms, roomNoise * 1.005 + 0.00001);
         }
-        if (!loud) current.firstLoudAt = current.heard ? current.firstLoudAt : 0;
-        const confident = rms > threshold * 2;
+        recent.push(loud);
+        if (recent.length > WINDOW_TICKS) recent.shift();
+        const voicedNow = recent.filter(Boolean).length;
+        if (loud) {
+          current.voicedTicks = (current.voicedTicks || 0) + 1;
+          current.firstLoudAt ||= clock();
+        } else if (!current.heard && !voicedNow) {
+          current.firstLoudAt = 0;
+          current.voicedTicks = 0;
+        }
+        if (rms > threshold * 0.6) current.stirredAt = now;
         current.lastRms = rms;
+        current.lastPitch = pitch;
         current.maxRms = Math.max(current.maxRms || 0, rms);
         current.lastThreshold = threshold;
         current.lastTickAt = now;
-        if (loud && (!dmSpeaking || current.heard || confident || current.loudTicks >= 2)) {
+        if (loud && (current.heard || voicedNow >= (dmSpeaking ? NEED_TICKS_OVER_DM : NEED_TICKS))) {
           if (!current.heard) {
             current.heard = true;
             failures = 0;
-            if (current.mode === "live") takeFloor(current);
-            else changed();
+            speakUp(current);
           }
           current.heardAt = now;
-          if (!current.bargeNote) status.textContent = "Seni duyuyorum…";
-        } else if (current.heard && now - current.heardAt >= silenceMs(current) && now - current.startedAt >= MIN_SPEECH_MS) {
+          current.overDm ||= dmSpeaking;
+          status.textContent = current.overDm ? "Seni duyuyorum, DM kısıldı…" : "Seni duyuyorum…";
+        } else if (current.heard && now - current.heardAt >= silenceMs(current)) {
           finishServer(current);
           return;
-        } else if (!current.heard && now - current.startedAt >= CAPTURE_CAP_MS) {
-          // Sürekli dinlemede sessizlik mikrofonu kapatmaz: kayıt yenilenir, dinleme sürer.
-          if (isHandsFree() && keepListening && !muted) end(current, "Mikrofon açık · dinliyorum.", null, false);
-          else end(current, "Konuşma algılanmadı; mikrofon kapatıldı. Yeniden dene.", null, true);
+        } else if (current.heard && !dmSpeaking && current.mode === "live" && now - current.heardAt >= NOD_PAUSE_MS
+                   && current.voicedTicks * TICK_MS >= NOD_AFTER_MS && now - lastNod >= NOD_EVERY_MS) {
+          lastNod = now;
+          window.roomVoice?.nod?.();
+        } else if (!current.heard && now - current.openedAt >= CAPTURE_CAP_MS && !(isHandsFree() && keepListening && !muted)) {
+          end(current, "Konuşma algılanmadı; mikrofon kapatıldı. Yeniden dene.", null, true);
           return;
+        } else if (!current.heard && now - current.startedAt >= FRESH_CLIP_MS && !voicedNow && now - (current.stirredAt || 0) >= 400) {
+          freshClip(current);
         }
         if (current.heard && now - current.startedAt >= CAPTURE_CAP_MS) end(current, CAP_NOTE, null, true, { quiet: true });
       }, TICK_MS);
     } catch { /* Level metering is a diagnostic, never a requirement. */ }
+  }
+
+  function openRecorder(current) {
+    const type = recorderMime();
+    const recorder = type
+      ? new MediaRecorder(current.stream, { mimeType: type, audioBitsPerSecond: 32000 })
+      : new MediaRecorder(current.stream);
+    current.recorder = recorder;
+    current.clips = [];
+    recorder.ondataavailable = event => {
+      if (current.recorder === recorder && (capture === current || current.detached) && event.data?.size) current.clips.push(event.data);
+    };
+    recorder.onstop = () => {
+      if (current.recorder !== recorder) return;
+      if (current.detached) { deliver(current); return; }
+      if (capture !== current) return;
+      if (current.phase === "finishing") transcribeClip(current);
+      else end(current, "Kayıt kesildi. Yeniden dene.", null, true);
+    };
+    recorder.start(250);
+    current.startedAt = Date.now();
+  }
+
+  /* Konuşma gelmeden dolan kayıt atılır, yenisi aynı anda başlar. Mikrofon kapanmaz. */
+  function freshClip(current) {
+    const old = current.recorder;
+    try {
+      openRecorder(current);
+      if (old.state !== "inactive") old.stop();
+    } catch { end(current, "Bu tarayıcı ses kaydını yenileyemedi.", null, true); }
   }
 
   async function startServerCapture(current) {
@@ -504,31 +689,12 @@
     if (capture !== current) return;
     current.stream = stream;
     if (!stream.getAudioTracks()[0]) { end(current, "Ses girişi bulunamadı.", null, true); return; }
-    const type = recorderMime();
-    try {
-      current.recorder = type
-        ? new MediaRecorder(stream, { mimeType: type, audioBitsPerSecond: 32000 })
-        : new MediaRecorder(stream);
-    } catch { end(current, "Bu tarayıcı ses kaydını başlatamadı.", null, true); return; }
-    current.clips = [];
-    current.recorder.ondataavailable = event => {
-      if ((capture === current || current.detached) && event.data?.size) current.clips.push(event.data);
-    };
-    current.recorder.onstop = () => {
-      if (current.detached) { deliver(current); return; }
-      if (capture !== current) return;
-      if (current.phase === "finishing") transcribeClip(current);
-      else end(current, "Kayıt kesildi. Yeniden dene.", null, true);
-    };
-    current.recorder.start(250);
+    try { openRecorder(current); }
+    catch { end(current, "Bu tarayıcı ses kaydını başlatamadı.", null, true); return; }
     clearTimeout(current.startTimer);
     current.started = true;
-    current.limitTimer = setTimeout(() => {
-      if (!current.heard && isHandsFree() && keepListening && !muted) end(current, "Mikrofon açık · dinliyorum.", null, false);
-      else end(current, CAP_NOTE, null, true, { quiet: true });
-    }, CAPTURE_CAP_MS);
     current.phase = "listening";
-    current.startedAt = Date.now();
+    current.openedAt = current.startedAt;
     current.heardAt = 0;
     current.heard = false;
     current.peak = 0;
@@ -536,6 +702,7 @@
       ? "Mikrofon açık · sunucu tanıması. Konuş, susunca gönderilir."
       : "Mikrofon açık · sunucu tanıması. Konuş, susunca taslak çıkar.";
     watchServerLevel(stream, current);
+    captions.listen(true);
     changed();
   }
 
@@ -558,7 +725,7 @@
       start();
       return;
     }
-    render();
+    changed();
     try { current.recorder?.stop(); }
     catch { end(current, "Kayıt durdurulamadı.", null, true); return; }
     current.timer = setTimeout(() => {
@@ -580,10 +747,6 @@
     if (!current.heard || (current.peak || 0) < MIN_PEAK_RMS) {
       throw benign("Ses algılanmadı; bu kayıt masaya gönderilmedi.");
     }
-    // Öksürük/kapı sesi: yeterince uzun sesli kısım yoksa kota harcanmaz.
-    if ((current.voicedTicks || 0) * TICK_MS < MIN_VOICED_MS) {
-      throw benign("Çok kısa bir ses duydum; cümle sayılmadı.");
-    }
     try {
       const headers = { "Content-Type": type };
       if (current.seat) headers["X-Vaelthar-Seat"] = current.seat;
@@ -592,7 +755,7 @@
       });
       const data = await response.json().catch(() => ({}));
       // Server-side no-speech guard (silence artefacts): benign, not a failure.
-      if (response.status === 422) throw benign(data.detail || "Konuşma algılanmadı.");
+      if (response.status === 422) throw Object.assign(benign(data.detail || "Konuşma algılanmadı."), { silent: true });
       if (response.status === 429) {
         // Ücretsiz kota doldu: bu sayfa açık kaldıkça tarayıcı tanımasına geçilir.
         stt.available = false;
@@ -617,6 +780,7 @@
       const { text, ms } = await readClip(current);
       if (capture !== current) return;
       end(current, "", { text, alternatives: [] });
+      if (!staged || staged.text !== text) return;
       status.textContent = current.mode === "live"
         ? "Cümle alındı · sunucu tanıması " + ms + " ms."
         : "Taslak hazır · sunucu tanıması " + ms + " ms. Gönder’e bas.";
@@ -635,11 +799,15 @@
       const { result, error } = await reading;
       if (context !== current.context) return;  // sahne değişti: söz başka masaya gitmez
       if (error) {
-        status.textContent = error.message;
+        // Masa başında "söz çıkmadı" bir hata değildir; mikrofon zaten dinliyor.
+        status.textContent = error.silent ? "Mikrofon açık · dinliyorum." : error.message;
+        if (!capture?.floorTaken) showSentence("");
         // Kota dolduysa açık kayıt da sunucuya gidemez; tarayıcı tanımasıyla yeniden başlar.
         if (stt.checked && !stt.available && capture?.recorder) end(capture, error.message, null, true, { quiet: true });
         return;
       }
+      if (consumed(result.text, current.overDm)) return;
+      if (!capture?.floorTaken) showSentence(result.text, 5000);
       stage({ text: result.text, alternatives: [] }, "live");
       status.textContent = "Cümle alındı · sunucu tanıması " + result.ms + " ms.";
       window.dispatchEvent(new CustomEvent("room-mic-final", { detail: result.text }));
@@ -776,7 +944,7 @@
     }
   });
 
-  // Söz kesme teşhisi: canlı seviye, eşik ve durum. Konsolda `roomMic.diag` ya da
+  // Mikrofon teşhisi: canlı seviye, eşik ve durum. Konsolda `roomMic.diag` ya da
   // `vaelBargeInTest()` ile okunur; "Gelişmiş ayarlar" panelindeki ölçer aynı veriyi gösterir.
   function diagnostics() {
     const track = capture?.stream?.getAudioTracks?.()[0];
@@ -788,7 +956,9 @@
       rms: capture?.lastRms === undefined ? null : Number(capture.lastRms.toFixed(4)),
       threshold: capture?.lastThreshold === undefined ? null : Number(capture.lastThreshold.toFixed(4)),
       maxRms: capture?.maxRms === undefined ? null : Number(capture.maxRms.toFixed(4)),
-      floor: capture?.floor === undefined ? null : Number(capture.floor.toFixed(4)),
+      floor: Number(roomNoise.toFixed(4)),
+      pitch: capture?.lastPitch === undefined ? null : Number(capture.lastPitch.toFixed(2)),
+      captions: captions.running,
       tickAgeMs: capture?.lastTickAt ? Date.now() - capture.lastTickAt : null,
       dmPlaying: Boolean(window.roomVoice?.playing),
       handsFree: isHandsFree(),
@@ -823,12 +993,12 @@
     clearInterval(timer);
     const hit = (window.__bargeIn || []).length > before ? window.__bargeIn.at(-1) : null;
     const peak = trace.reduce((top, item) => Math.max(top, item.maxRms || 0), 0);
-    const result = { cut: Boolean(hit), report: hit, peakRms: Number(peak.toFixed(4)),
+    const result = { ducked: Boolean(hit), report: hit, peakRms: Number(peak.toFixed(4)),
       threshold: trace.at(-1)?.threshold ?? null, samples: trace.length };
     window.__bargeInTest = { result, trace };
     say(hit
-      ? "Söz kesme çalıştı: ses " + (hit.totalMs ?? hit.cutMs) + " ms'de kesildi (en yüksek seviye " + result.peakRms + ")."
-      : "Söz kesme tetiklenmedi. En yüksek mikrofon seviyesi " + result.peakRms + ", eşik " + result.threshold + ". Daha yüksek/yakın konuş ya da kulaklık tak.");
+      ? "Mikrofon seni duydu ve sesi " + (hit.detectMs ?? 0) + " ms'de kıstı (en yüksek seviye " + result.peakRms + ")."
+      : "Konuşman algılanmadı. En yüksek seviye " + result.peakRms + ", eşik " + result.threshold + ". Ses seçeneklerinden hassasiyeti artır.");
     try { console.info("[barge-in-test]", result); } catch { /* Konsol yok. */ }
     if (window.roomVoice.playing) window.roomVoice.interrupt?.();
     return result;
@@ -841,7 +1011,7 @@
       if (document.hidden) return;
       const d = diagnostics();
       meter.textContent = d.capturing && d.rms !== null
-        ? "seviye " + d.rms + " · eşik " + d.threshold + (d.dmPlaying ? " · DM çalıyor" : "") + (d.heard ? " · duyuldu" : "")
+        ? "seviye " + d.rms + " · eşik " + d.threshold + " · ses perdesi " + d.pitch + (d.dmPlaying ? " · DM çalıyor" : "") + (d.heard ? " · duyuldu" : "")
         : "mikrofon dinlemiyor";
     }, 250);
   }
@@ -849,6 +1019,8 @@
   window.roomMic = {
     get diag() { return diagnostics(); },
     get listening() { return Boolean(capture?.started || capture?.mode === "sample" && capture.stream); },
+    // Bu oyuncu şu an gerçekten konuşuyor; nefes ve gürültü sayılmaz.
+    get speaking() { return Boolean(capture?.floorTaken && capture.phase === "listening"); },
     get recording() { return Boolean(capture); },
     // Mikrofon DM sesini ancak gerçekten söz aldığında susturur: sürekli dinleme açıkken
     // henüz konuşma duyulmadıysa DM çalabilir (yoksa söz kesme hiç doğmazdı).

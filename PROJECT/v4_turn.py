@@ -19,10 +19,13 @@ SOVREL = 10 * MARK
 REST = {"inn": "Han", "monastery": "Manastır", "healer": "Şifa evi", "road": "Yol", "ruin": "Harabe"}
 SAFE = {"inn", "monastery", "healer"}
 PARTIAL = "İstediğin sonuç mümkün değil. Bedelini öğrenip daha dar bir hedef seçebilirsin."
+#: Kişinin kendisi gitti ya da konuşmayı kapattı. "Orlim'den uzaklaşırken" oyuncuyu anlatır, sayılmaz.
 EXIT = re.compile(
-    r"\b(?:konusmayi (?:bitir|kapat|kes)|sohbeti (?:bitir|kapat)|"
-    r"(?:sahneden|oradan|yanindan|buradan) ayril|ayriliyor|gitti\b|uzaklas|cekilip git|cekip gid|veda ed)"
+    r"\b(?:(?:konusmayi|sohbeti) (?:bitir|kapat|kes)(?:iyor|iyo|di|ti|ip)\w*|"
+    r"(?:ayril|uzaklas|cekilip gid|cekip gid|veda ed)(?:iyor|di|ti)\b|"
+    r"(?:ayrildi|uzaklasti|gitti|cekilip gitti|cekip gitti|veda etti))\b"
 )
+_QUOTED = re.compile(r'"[^"]*"|“[^”]*”')
 FORBIDDEN = re.compile(r"\b(?:dm_secrets|gercek gecmis|kime ne soyler|visibility dm|gizli saat)\b")
 ORDERS = {
     "uzun dinleniyorum": "rest",
@@ -118,13 +121,37 @@ def mentions(text, names):
 
 
 def departures(text, names):
+    """Sahneden kendi ayağıyla ayrılan kişiler. Kişi cümlenin öznesidir: adı ek almaz, fiil onu anlatır."""
     leaving = set()
-    for sentence in re.split(r"[.!?\n]", text):
-        if EXIT.search(words(sentence)):
-            found = mentions(sentence, names)
-            if len(found) == 1:
+    for sentence in re.split(r"[.!?\n]", _QUOTED.sub(" ", text)):
+        if not EXIT.search(words(sentence)):
+            continue
+        found = mentions(sentence, names)
+        if len(found) == 1:
+            name = names[next(iter(found))]
+            subject = re.search(rf"(?<!\w){re.escape(name)}(?![\w'’])(.*)", sentence, re.IGNORECASE | re.DOTALL)
+            if subject and EXIT.search(words(subject[1])):
                 leaving.update(found)
     return leaving
+
+
+#: 27 Aralık 2026'ya kadar kapatan kalıp; yalnız o günlerde yanlış kapanan kişiyi geri açmak için durur.
+_OLD_EXIT = re.compile(
+    r"\b(?:konusmayi (?:bitir|kapat|kes)|sohbeti (?:bitir|kapat)|"
+    r"(?:sahneden|oradan|yanindan|buradan) ayril|ayriliyor|gitti\b|uzaklas|cekilip git|cekip gid|veda ed)"
+)
+
+
+def still_gone(closed, lines, names):
+    """Kapalı sayılanlardan gerçekten ayrılmış olanlar. Kaydı yalnız eski, yanlış okunan cümle kapattıysa kişi döner."""
+    left = set().union(*(departures(line, names) for line in lines))
+    mistaken = set()
+    for line in lines:
+        for sentence in re.split(r"[.!?\n]", line):
+            found = mentions(sentence, names)
+            if len(found) == 1 and _OLD_EXIT.search(words(sentence)):
+                mistaken |= found
+    return [npc for npc in closed if npc in left or npc not in mistaken]
 
 
 def public_line(text, closed, names):

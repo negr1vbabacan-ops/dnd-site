@@ -34,7 +34,9 @@ function harness({ sttAvailable = true, text = HEARD, level = 0 } = {}) {
   const finals = [];
   const workers = [];
   const timers = new Set();
-  const state = { level, offset: 0, opened: 0, deny: null };
+  let seed = 7;
+  const noise = () => (seed = seed * 16807 % 2147483647) / 1073741823.5 - 1;
+  const state = { breath: false, level, offset: 0, opened: 0, deny: null };
 
   const track = { stopped: false, addEventListener() {}, stop() { this.stopped = true; } };
   const stream = { getAudioTracks: () => [track], getTracks: () => [track] };
@@ -61,14 +63,22 @@ function harness({ sttAvailable = true, text = HEARD, level = 0 } = {}) {
     createAnalyser() {
       return {
         fftSize: 1024,
-        getFloatTimeDomainData(buffer) { buffer.fill(state.level); },
+        // Konuşma: 150 Hz'lik ses teli titreşimi. Nefes: aynı yükseklikte, perdesiz gürültü.
+        getFloatTimeDomainData(buffer) {
+          const scale = state.level * (state.breath ? Math.sqrt(3) : Math.SQRT2);
+          for (let i = 0; i < buffer.length; i++) {
+            buffer[i] = scale * (state.breath ? noise() : Math.sin(2 * Math.PI * 150 * i / 48000));
+          }
+        },
       };
     }
     createMediaStreamSource() { return { connect() {} }; }
     close() { this.state = "closed"; }
   }
 
+  const engines = [];
   class SpeechStub {
+    constructor() { engines.push(this); }
     start() { this.onstart?.(); }
     stop() { this.onend?.(); }
     abort() {}
@@ -150,9 +160,10 @@ function harness({ sttAvailable = true, text = HEARD, level = 0 } = {}) {
 
   runInNewContext(source, sandbox);
   return {
-    window, sandbox, state, track, byId, requests, finals, workers, elements,
+    window, sandbox, state, track, engines, byId, requests, finals, workers, elements,
     documentListeners, windowListeners, timers,
-    setLevel(value) { state.level = value; },
+    setLevel(value) { state.level = value; state.breath = false; },
+    breathe(value) { state.level = value; state.breath = true; },
     advance(ms) { state.offset += ms; },
     stop: () => { for (const id of timers) { clearTimeout(id); clearInterval(id); } timers.clear(); },
   };
@@ -191,65 +202,153 @@ test("a worker ticker keeps the VAD running and the clip is uploaded on silence"
   }
 });
 
-test("DM konuşurken sesli konuşma 1-2 dilimde sesi keser ve süreyi raporlar", async () => {
+test("nefes ne kadar yüksek olursa olsun söz sayılmaz, kısık konuşma sayılır", async () => {
+  const room = await openMic();
+  try {
+    room.setLevel(0.001);
+    room.workers.at(-1).tick(50);
+    room.breathe(0.08);
+    room.workers.at(-1).tick(100);
+    assert.equal(room.window.roomMic.speaking, false);
+    assert.equal(room.window.roomMic.diag.heard, false);
+    room.setLevel(0.014);
+    room.workers.at(-1).tick(12);
+    assert.equal(room.window.roomMic.speaking, true, "nefesin hemen ardından gelen kısık söz duyulur");
+    assert.equal(room.requests.some(item => item.options.method === "POST"), false);
+  } finally { room.stop(); }
+});
+
+test("gerçek konuşma kaydı perdeyi geçer, nefes ve üfleme geçmez", () => {
   const room = harness();
+  room.stop();
+  const { voicing } = room.window.roomMicMath;
+  const share = samples => {
+    let loud = 0, voiced = 0;
+    for (let at = 0; at + 1024 <= samples.length; at += 441) {
+      const part = samples.subarray(at, at + 1024);
+      if (Math.sqrt(part.reduce((sum, v) => sum + v * v, 0) / 1024) < 0.01) continue;
+      loud++;
+      if (voicing(part, 22050) > 0.6) voiced++;
+    }
+    return voiced / loud;
+  };
+  for (const name of ["dm", "darius"]) {
+    const wav = readFileSync(join(__dirname, "../audio/" + name + ".wav"));
+    const samples = Float32Array.from({ length: (wav.length - 44) >> 1 }, (_, i) => wav.readInt16LE(44 + i * 2) / 32768);
+    assert.ok(share(samples) > 0.8, name + " " + share(samples));
+  }
+  let seed = 3;
+  const noise = () => (seed = seed * 16807 % 2147483647) / 1073741823.5 - 1;
+  let soft = 0;
+  assert.equal(share(Float32Array.from({ length: 44100 }, () => noise() * 0.2)), 0);
+  assert.ok(share(Float32Array.from({ length: 44100 }, () => (soft += (noise() - soft) * 0.25))) < 0.02);
+});
+
+test("fanlı odada eşik yükselir, sessiz odada düşük kalır; oyuncu hassasiyeti seçer", async () => {
+  const room = await openMic();
+  try {
+    room.breathe(0.001);
+    room.workers.at(-1).tick(50);
+    assert.equal(room.window.roomMic.diag.threshold, 0.01);
+    room.breathe(0.009);
+    room.workers.at(-1).tick(1500);
+    assert.ok(room.window.roomMic.diag.threshold > 0.02);
+    room.breathe(0.0005);
+    room.workers.at(-1).tick(100);
+    room.byId("mic-sensitivity").value = "high";
+    room.workers.at(-1).tick();
+    assert.equal(room.window.roomMic.diag.threshold, 0.005);
+  } finally { room.stop(); }
+});
+
+test("konuşmak DM'i susturmaz: kesme yok, masaya susturma haberi gitmez", async () => {
+  const room = await openMic();
   try {
     let cuts = 0;
-    room.window.roomVoice = { playing: true, interrupt() { cuts += 1; } };
-    room.window.roomMic.setRoom("A/onur/alley", true, "A/onur");
-    await room.byId("mic-start").dispatch("click");
-    room.setLevel(0.002);
-    room.workers[0].tick();              // hoparlör sızıntısı tabanı
-    room.setLevel(0.015);
-    room.workers[0].tick();              // sınırda: tek dilim yetmez
+    room.window.roomVoice = { playing: true, interrupt() { cuts += 1; }, unlock() {} };
+    const floors = [];
+    room.window.addEventListener("room-mic-floor", event => floors.push(event));
+    room.setLevel(0.05);
+    room.workers.at(-1).tick(3);
+    assert.equal(room.window.roomMic.speaking, false, "60 ms ses söz değildir");
+    room.workers.at(-1).tick(7);
+    assert.equal(room.window.roomMic.speaking, true);
     assert.equal(cuts, 0);
-    room.workers[0].tick();              // ikinci dilim
-    assert.equal(cuts, 1);
-    const report = room.window.__bargeIn.at(-1);
-    assert.ok(report.cutMs >= 0 && report.totalMs >= 0);
-    assert.match(room.byId("mic-status").textContent, /Araya girdin/);
-  } finally {
-    room.stop();
-  }
+    assert.equal(floors.length, 0);
+    assert.match(room.byId("mic-status").textContent, /DM kısıldı/);
+    assert.ok(room.window.__bargeIn.at(-1).detectMs >= 0);
+  } finally { room.stop(); }
 });
 
-test("DM konuşurken belirgin yüksek ses tek dilimde keser", async () => {
-  const room = harness();
+test("DM dur deyince DM susar, söz masaya hamle olarak gitmez", async () => {
+  const spare = harness();
+  spare.stop();
+  const { hushes } = spare.window.roomMicMath;
+  for (const said of ["DM dur.", "D.M., sus!", "Dur DM", "Di em dur lütfen", "Tamam DM yeter", "DM kes", "DM sussana"]) assert.equal(hushes(said), true, said);
+  for (const said of ["Dur!", "DM durumu anlat", "DM, durduğum yerden ne görüyorum?", "Nesvar dur", "DM"]) assert.equal(hushes(said), false, said);
+  const room = await openMic({ text: "DM, dur." });
   try {
-    let cuts = 0;
-    room.window.roomVoice = { playing: true, interrupt() { cuts += 1; } };
-    room.window.roomMic.setRoom("A/onur/alley", true, "A/onur");
-    await room.byId("mic-start").dispatch("click");
-    room.setLevel(0.002);
-    room.workers[0].tick();
-    room.setLevel(0.2);
-    room.workers[0].tick();
-    assert.equal(cuts, 1);
-  } finally {
-    room.stop();
-  }
+    let cuts = 0, floors = 0;
+    room.window.roomVoice = { playing: true, interrupt() { cuts += 1; }, unlock() {} };
+    room.window.addEventListener("room-mic-floor", () => { floors += 1; });
+    speak(room);
+    await settle();
+    assert.deepEqual([cuts, floors, room.finals.length], [1, 1, 0]);
+  } finally { room.stop(); }
 });
 
-test("DM konuşurken normal (kısık) konuşma da keser ve teşhis seviyeyi gösterir", async () => {
-  const room = harness();
+test("hoparlörden dönen DM sesi oyuncunun sözü sayılmaz", async () => {
+  const room = await openMic();
   try {
-    let cuts = 0;
-    room.window.roomVoice = { playing: true, interrupt() { cuts += 1; } };
-    room.window.roomMic.setRoom("A/onur/alley", true, "A/onur");
-    await room.byId("mic-start").dispatch("click");
-    room.setLevel(0.004);
-    room.workers[0].tick();
-    room.setLevel(0.02);
-    room.workers[0].tick();
-    assert.equal(cuts, 1, "0.02 seviyesi 0.004 sızıntı tabanının üstünde tek dilimde keser");
-    const diag = room.window.roomMic.diag;
-    assert.equal(diag.capturing, true);
-    assert.equal(diag.heard, true);
-    assert.equal(diag.rms, 0.02);
-    assert.ok(diag.threshold <= 0.025 && diag.threshold >= 0.009);
-  } finally {
-    room.stop();
-  }
+    room.window.roomVoice = { playing: true, echoes: text => text === HEARD, unlock() {} };
+    speak(room);
+    await settle();
+    assert.deepEqual(room.finals, []);
+    assert.match(room.byId("mic-status").textContent, /kendi sesi/);
+  } finally { room.stop(); }
+});
+
+test("söylenen cümle sunucu tanımasında da konuşurken altta görünür", async () => {
+  const room = await openMic();
+  try {
+    await settle();
+    const engine = room.engines[0];
+    const say = text => engine.onresult({ results: [Object.assign([{ transcript: text }], { isFinal: false })] });
+    say("uğultu");
+    assert.equal(room.byId("mic-preview").textContent, "", "konuşma başlamadan yazı çıkmaz");
+    room.setLevel(0.05);
+    room.workers.at(-1).tick(10);
+    say("uğultu gemiye doğru");
+    assert.equal(room.byId("mic-preview").textContent, "gemiye doğru");
+    room.setLevel(0);
+    room.advance(900);
+    room.workers.at(-1).tick();
+    await settle();
+    assert.equal(room.byId("mic-preview").textContent, HEARD, "bitince sunucunun yazdığı cümle kalır");
+    assert.deepEqual(room.finals, [HEARD]);
+    assert.equal(room.engines.length, 1, "cümleler arasında dinleyici yeniden kurulmaz");
+  } finally { room.stop(); }
+});
+
+test("uzun sözdeki duraksamada DM bir kez onaylar, kısa sözde susar", async () => {
+  const room = await openMic();
+  try {
+    let nods = 0;
+    room.window.roomVoice = { playing: false, nod() { nods += 1; }, unlock() {} };
+    const phrase = ticks => {
+      room.setLevel(0.05);
+      room.workers.at(-1).tick(ticks);
+      room.setLevel(0);
+      room.advance(300);
+      room.workers.at(-1).tick(2);
+    };
+    phrase(20);
+    assert.equal(nods, 0);
+    phrase(160);
+    assert.equal(nods, 1);
+    phrase(160);
+    assert.equal(nods, 1, "dakikada en çok bir");
+  } finally { room.stop(); }
 });
 
 test("sürekli dinlemede sessizlik mikrofonu kapatmaz, kayıt yenilenir", async () => {
@@ -264,13 +363,14 @@ test("sürekli dinlemede sessizlik mikrofonu kapatmaz, kayıt yenilenir", async 
     room.workers[0].tick();
     await new Promise(resolve => setTimeout(resolve, 200));
     assert.equal(room.window.roomMic.recording, true, "dinleme yeniden başlamış olmalı");
+    assert.equal(room.workers.length, 1, "kayıt aynı anda yenilenir, mikrofon arada sağır kalmaz");
     assert.notEqual(room.window.roomMic.diag.keepListening, false);
   } finally {
     room.stop();
   }
 });
 
-test("a cough shorter than 160 ms voiced is never uploaded", async () => {
+test("a sound shorter than 120 ms voiced is never uploaded", async () => {
   const room = harness();
   try {
     room.window.roomMic.setRoom("A/onur/alley", true, "A/onur");
@@ -282,7 +382,7 @@ test("a cough shorter than 160 ms voiced is never uploaded", async () => {
     room.workers[0].tick();
     await settle();
     assert.equal(room.requests.filter(item => item.options.method === "POST").length, 0);
-    assert.match(room.byId("mic-status").textContent, /Çok kısa/);
+    assert.equal(room.window.roomMic.speaking, false);
   } finally {
     room.stop();
   }
@@ -309,25 +409,6 @@ test("a short command closes after 520 ms of silence, a long story waits longer"
   assert.equal(await clipClosesAfter(20, 400), false, "400 ms susma cümle sonu sayılmaz");
   assert.equal(await clipClosesAfter(500, 560), false, "10 s anlatıda 560 ms duraksama kapatmaz");
   assert.equal(await clipClosesAfter(500, 820), true);
-});
-
-test("DM sesi ilk yüksek dilimde kısılır, onaylanmayan ses geri açılır", async () => {
-  const room = harness();
-  try {
-    const ducks = [];
-    room.window.roomVoice = { playing: true, interrupt() {}, duck(on) { ducks.push(on); } };
-    room.window.roomMic.setRoom("A/onur/alley", true, "A/onur");
-    await room.byId("mic-start").dispatch("click");
-    room.setLevel(0.002);
-    room.workers[0].tick();
-    room.setLevel(0.015);                // sınırda tek dilim: kısılır, kesilmez
-    room.workers[0].tick();
-    room.setLevel(0.002);
-    room.workers[0].tick();              // ses gitti: geri açılır
-    assert.deepEqual(ducks, [true, false]);
-  } finally {
-    room.stop();
-  }
 });
 
 test("a 429 from the server switches this page to the browser engine", async () => {
@@ -517,7 +598,7 @@ test("sessize alınca kapanır, cümleyi gönderme düğmesi mikrofonu kapatmaz"
   try {
     assert.equal(room.byId("mic-cancel").hidden, true, "konuşma yokken iptal düğmesi görünmez");
     room.setLevel(0.05);
-    room.workers.at(-1).tick(3);
+    room.workers.at(-1).tick(8);
     assert.equal(room.byId("mic-cancel").hidden, false);
     await room.byId("mic-cancel").dispatch("click");
     await wait(200);

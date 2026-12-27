@@ -392,6 +392,9 @@ def _ssml(segments, voice_name):
     )
 
 
+CHUNK_CHARS = 320
+
+
 def split_voice_chunks(text: str, scene, *, directed: bool = True) -> list[tuple[str, tuple]]:
     """Resolve speaker/mood on complete narration first, then split into chunks."""
     cleaned = text.strip()
@@ -408,7 +411,10 @@ def split_voice_chunks(text: str, scene, *, directed: bool = True) -> list[tuple
             expanded.append((actor, part, *mood))
     chunks: list[list[tuple]] = []
     for item in expanded:
-        if chunks and (len(" ".join(s[1] for s in chunks[-1])) < 24 or len(chunks) >= 3):
+        size = len(" ".join(s[1] for s in chunks[-1])) if chunks else 0
+        # Üçüncü parçadan sonrası toplanır (istek kotası), ama uzun metin tek isteğe yığılmaz: ses servisinin
+        # süre ve boyut sınırını aşar.
+        if chunks and (size < 24 or (len(chunks) >= 3 and size + len(item[1]) < CHUNK_CHARS)):
             chunks[-1].append(item)
         else:
             chunks.append([item])

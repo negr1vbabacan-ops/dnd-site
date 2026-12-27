@@ -1,5 +1,63 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · Üçüncü paket: beş iş tek sürümde
+
+- PR 144 (mumlu giriş), 146 (sesli açılış, milliyet), 147 (birlikte konuşma), 148 (mikrofon ve DM sesi) ve 149 (DM'in anlaması) birleştirildi. Birbirine değdikleri yerler `tests/test_third_package.py` ile sınanır.
+- **Açılış konuşması:** konuşunca kısılır; "DM dur" iki oyuncuda da susturur ve metin ekranda kalır. Hoparlörden dönen açılış sesi oyuncunun sözü sayılmaz.
+- **"DM dur"** yazıyla ve sesle aynı sözleri tanır (`room-mic.js` `HUSH`, `joint_turn.py` `_STOP`).
+- **DM'e sorulan söz** arkadaşının cevabına eklenmez, kendi turunu alır (`joint_turn`, `addressing`). DM'e birlikte giden sözler de toparlanmış hâliyledir.
+- **Eski masa:** "pelerinimi atıyorum ve diyorum ki" sözünden yanlış açılmış, bekleyen Insight zarı görünmez (`rules_room._misheard`); yanlış kapanan Orlim yeniden konuşur.
+- Yedek DM sınırı, hepsinin aynı anda bulunduğu istemde de aşılmadı (`test_journey.py`). Şema değişmedi. Doğrulanmadı: gerçek model, gerçek mikrofon ve hoparlör, iki ayrı bilgisayar.
+
+## 2026-12-27 · DM'in sesli açılış konuşması ve milliyet
+
+- **Açılış konuşması (`intro.py`, `room-intro.js/css`):** masa açılınca DM, ilk sahneden önce karakterleri sesli tanıtır: nereden geldikleri, üstü kapalı amaçları, bu akşamki iş. Paragraflar sesle aydınlanır, anlatılanın yüzü öne çıkar. Bitince ilk sahne kendiliğinden başlar; "Geç" ile atlanır, tarayıcı başına bir kez gösterilir.
+- **Kim yazar:** "Hazırım" denince DM modeli karakter paragraflarını yazmaya başlar. Geç kalırsa (4 sn), susarsa ya da denetime takılırsa kuralla yazılan konuşma söylenir. Yazılmış hikâye yoksa modele sorulmaz, geçmiş uydurulmaz.
+- **Sır:** modele yalnız `story_excerpt.public_part` süzgecinden geçen metin gider; dönen paragraf secret, köşeli parantez, özel ad ve birebir alıntı için denetlenir. Konuşma DM'in tur istemine girmez.
+- **Milliyet (`homelands.py`):** karakter ekranında altı toprak ya da "Yersiz yurtsuz". DM'e ve konuşmaya gider, kuralları değiştirmez. Eski kâğıtlar milliyetsiz çalışır.
+- **Ses (`voice_output.split_voice_chunks`):** uzun metnin kalanı artık tek büyük isteğe yığılmaz.
+- Şema değişmedi. Masa başına en çok birkaç kısa model çağrısı (hazır karakterler değişirse yeniden). Doğrulanmadı: gerçek DM modeli, gerçek ses, gerçek oyuncu.
+
+## 2026-12-27 · Masa birlikte konuşur, DM hepsine tek cevap verir
+
+- **Neden:** kullanıcı ilk gerçek oyundan sonra yazdı: 2-4 kişi mikrofonunu kapatıp DM'in cümlesini bekleyemez. Aynı anda konuşan her kişi ayrı cevap alıyor, sonuncu öncekilerin cevabını bekliyordu.
+- **Söz toplama (`dm_queue.py`):** yan yana duranların sözleri ortalık durulunca tek turda, kimin ne dediği adıyla DM'e gider (`TurnContext.together`, `birlikte_soylenenler`). Masa hiç susmasa da DM en geç 8 sn sonra söze girer.
+- **Kendi turunu alan söz (`joint_turn.needs_own_turn`):** zar, saldırı, dinlenme, NPC'de iz bırakan söz ve sıradan yürüyüş olmayan hamle başkasının cevabına eklenmez. Savaşta ve ayrı yerdeki oyuncularda kurallar aynıdır (K2, dağılmış masa). DM hazır ya da yerel bir cevap verirse öbür sözler kaybolmaz, kendi turunu alır.
+- **Konuşma işareti (`room.js`, ws `speaking`):** DM yalnız bağlı bir arkadaş konuşurken bekler. 0,5 sn'den kısa ses söz sayılmaz.
+- **"DM dur":** anlatım yanındakiler için de kesilir, model çağrılmaz, söz masaya yazılmaz.
+- **Kayıt:** ortak cevabın anahtarı `internal-turn:12+13` biçimindedir. Şema değişmedi, ek model çağrısı yok.
+- **Ölçüm (simüle, `tools/joint_talk.py`, 1-4 oyuncu):** aynı anda söylenen 2, 3 ve 4 söz tek cevap aldı. Eklenen bekleme tek kişide yok, çok kişilik masada yazılı sözde yaklaşık 0,5 sn, mikrofonda 0,1 sn'den az.
+- Yedek DM (Groq) sınırı üç arkadaşın uzun sözüyle de aşılmadı (`test_journey.py`). Doğrulanmadı: gerçek model, gerçek mikrofon, gerçek oyuncular.
+
+## 2026-12-27 · Mikrofon nefesi söz saymaz, konuşunca DM susmaz
+
+İlk gerçek oyunda mikrofon 94 kez söz aldı, yalnız 25'i cümle oldu; 27 DM satırından 17'si yarıda kaldı ya da hiç duyulmadı.
+
+- **Neden:** sabit ses eşiği (RMS 0,008) ve 20 ms yetiyordu; söz alınınca DM sesi doğrulama beklemeden durduruluyordu.
+- **Nefes süzgeci (`room-mic.js` `voicing`):** söz sayılması için son 300 ms'nin 120 ms'sinde insan sesi perdesi gerekir. Eşik odanın gürültüsüne uyar, "Mikrofon hassasiyeti" ayarı vardır. Konuşmasız kayıt 10 saniyede bir yenilenir.
+- **DM kısılır, susmaz (`room-voice.js`):** konuşurken ses %25'e iner, bitince döner. Susturan düğmeler ve "DM dur" sözüdür (`voice-floor` artık yalnız bunun için). Yeni cevap çalan cümlenin sonunu bekler ya da ses kısılarak geçer. Hoparlörden dönen DM sesi metinden tanınıp atılır.
+- **Canlı yazı (`captions`):** Groq tanıması cümleyi bitince yazdığı için altyazı boştu. Tarayıcının tanıması yalnız altyazı için yanında dinler; Türkçe paketi inmişse bilgisayarda, inmemişse tarayıcının çevrimiçi servisinde çalışır.
+- **Arka sekme:** ortam sesi, DM'in sesi ve yeni gelen cevap sekme ya da pencere değişince de sürer. Özel sahne arkada çalmaz.
+- **"Hı hı" (`dm_nods.py`):** uzun sözün duraksamasında, dakikada en çok bir. Üç ses birer kez üretilip bilgisayarda saklanır.
+- **Whisper ipucu (`server_stt`):** ipucundan "… konuşuyor" cümlesi çıktı; "Terimler ve Nesvar konuşuyor" gibi geri okumalar cümle cümle ayıklanır.
+- Şema değişmedi. Doğrulanmadı: gerçek mikrofon ve hoparlör, gerçek altyazı, gerçek "hı hı" sesi, yeni ipucunun tanıma başarısına etkisi.
+
+## 2026-12-27 · İlk gerçek oyundan sonra: DM kiminle konuştuğunu bilir
+
+- **Söz kime (`addressing.py`):** "DM, ..." diye başlayan söz ve oyuncunun kendi geçmişine dair sorusu masadaki DM'e gider; DM kendi ağzıyla kısa cevap verir, sahnedeki kişiler karışmaz. Oyuncular arası sohbet (mikrofonla) masa dışı kanala yazılır. "Eee..." sıra harcamaz. Tanınmayan sözde DM duyduğunu söyleyip bir kez sorar.
+- **Kendi geçmişi (`own_past.py`):** kardeşinin adı gibi kesin cevap kayıttan gelir, model çağrılmaz. Secret ve köşeli parantezli cümle bu yola hiç girmez.
+- **Kişiler geçmişi bilmez (`dm_audit.past_leaks`):** oyuncunun söylemediği yakını ya da adı anan cevap bir kez yeniden yazdırılır, yine olursa yalnız o cümle atılır.
+- **Geçmiş hakkında yalan:** söz kayda uymuyorsa DM'den Deception istemesi beklenir; doğruyu kimse söylemez.
+- **Yürüyüşte zar yok (`turn_notes.just_walks`):** ne DM'in araya giren zarı ne beceri zarı. Koşmak, sızmak, alevden geçmek hariç. Araya giren zar aralığı 5-6 söze çıktı.
+- **"Atıyorum ve diyorum ki" Insight açmıyor (`roll_intent.detect`)**; "tekne deniyorum" "tekneden iniyorum" olarak anlaşılır.
+- **"Dur":** DM yalnız yer değiştiren oyuncuya, yol kapalıysa ya da yer sahnede yoksa nerede olduğunu söyleyip bir kez sorabilir. Yasaklamaz.
+- **Haksız kapanan kişi (`v4_turn.departures`):** "Orlim'den uzaklaşırken" cümlesi Orlim'i sahneden çıkarmıyor; eski kayıttaki yanlış kapanış da düzelir.
+- **Muhatap:** "Söz veriyorum, Selma." sözü, önce başkası anılsa da Selma'ya gider.
+- **İç ses:** sahne başına en çok bir; ötekiler oyuncu Insight ya da Perception isteyip zarı tutunca gelir.
+- **Tekrar (`dm_style.worn_things`):** son beş cevabın üçünde geçen nesne dinlendirilir. Nesvar'ın sayma kalıbı yumuşatıldı.
+- **Hedef satırı (`progress`):** yol açılınca ya da tehlike bastırılınca değişir. Islak kumaşı aleve atmak rıhtımda ateşi gerçekten bastırır.
+- Yedek DM sınırı (23.400) değişmedi, şema değişmedi. Yalnız sahte modelle denendi: gerçek DM'in "dur" demesi, yalanı tanıması ve daha az tekrar etmesi doğrulanmadı.
+
 ## 2026-12-27 · Karakter ekranında kaybolan tıklama ve serbest adımlar
 
 - **+2 STR / +1 CON seçilemiyordu (`room-creator.js` `fillGrid`):** puan kutusuna sayı yazıldıktan sonraki ilk tıklama kayboluyordu, çünkü kartlar basma ile bırakma arasında yeniden kuruluyordu. Kartlar artık yalnız içerikleri değişince kurulur. +2, +1'in yeteneğine taşınınca ikisi yer değiştirir.
@@ -16,6 +74,14 @@
 - **Ortam sesi (`room-ambience.js`):** DM düşünürken açık mikrofon odadaki sesi söz sanıp ortamı %6'ya indiriyordu; artık bu sırada %60'ta kalır.
 - **"Türkçe paketi kur" düğmesi kalktı (`room-mic.js`):** tarayıcı tanıması kullanılıyorsa paket mikrofon ilk açıldığında kendiliğinden istenir; inene kadar tarayıcı tanıması sürer.
 - Doğrulanmadı: gerçek modelle canlı oyun, gerçek mikrofon ve hoparlör, paketin gerçekten inmesi.
+
+## 2026-12-26 · Giriş ekranı ve dört kollu şamdan
+
+- **Lobi iki ekran oldu (`room-lobby.js` `drawGate`):** önce giriş: gotik odada bir masa, üstünde şamdan; ortada başka hiçbir şey yok. "Hikâyeye geç" ile açılış hikâyesi ve karakter hazırlığı gelir, "Girişe dön" geri götürür. Sayfa yenilenince oyuncu bulunduğu ekranda kalır.
+- **Kişi başına bir mum (`body[data-lit]`, `room-candle.js`):** şamdan dört kollu. Masada oturan her kişi için bir mum yanar, kalanlar sönük durur; biri masadan ayrılınca mumu söner. Yanan mum arttıkça oda aydınlanır. Bağlantısı kopan oyuncunun mumu yanık kalır, çünkü koltuğu onu bekler.
+- **Tek kişilikte** isim satırı, oda kodu ve arkadaş koltuğu görünmez.
+- **Resimler:** `candelabrum.webp` yeniden çizildi (`tools/render_candelabrum.py`). `scene-giris.jpg` geçicidir: `scene-secret` karesinin kırpılmışı, üstündeki mum silindi.
+- Şema ve sunucu kuralı değişmedi. Doğrulanmadı: kullanıcının kendi bilgisayarı, iki ayrı bilgisayar.
 
 ## 2026-12-26 · DM eski sözleri unutmaz, sıra dışı hamleyi geçiştirmez
 

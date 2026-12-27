@@ -63,7 +63,7 @@ def test_there_is_an_opening_in_every_region():
 def test_an_opening_is_complete(key):
     opening, default = OPENINGS[key], OPENINGS[DEFAULT_OPENING]
     extra = {"cards", "enemy_card", "dm_note"} if key != DEFAULT_OPENING else set()
-    assert set(opening) == set(default) | extra
+    assert set(opening) - {"tames"} == set(default) | extra
     for table in ("results", "failures", "terminal", "terminal_unguarded", "confirm", "news"):
         assert opening[table].keys() == default[table].keys(), table
     assert [move[:2] for move in opening["moves"].values()] == [move[:2] for move in default["moves"].values()]

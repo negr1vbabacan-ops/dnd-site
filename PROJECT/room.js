@@ -807,6 +807,13 @@ const journal = window.createJournal?.(request, () => seatOf(state));
 const lobby = window.createLobby?.(request, () => refresh());
 const dmBoard = window.createDmBoard?.(request, null);
 const dmReference = window.createDmReference?.(request);
+/* DM konuşmasını bitirdi: ilk sahne ekrana gelir ve okunur. */
+function startStory() {
+  byId("scene-narration").dataset.raw = "";
+  render();
+  roomVoice.replay();
+}
+
 let seatConflict = null;
 function render() {
   if (seatConflict) return;
@@ -884,6 +891,8 @@ function render() {
     reveal(byId("scene"));
   }
   byId("scene").dataset.scene = scene.id;
+  // Açılış konuşması sürerken ilk sahne arkada bekler: metni ve sesi konuşma bitince baştan gelir.
+  const intro = Boolean(window.roomIntro?.render(state, scene, scenePath(scene), startStory));
   byId("scene").dataset.art = scene.id === "alley" ? scene.art || state.opening?.art || "alley" : "";
   byId("scene-land").hidden = scene.id !== "alley" || !state.opening;
   byId("scene-land").textContent = state.opening ? (scene.place || state.opening.place) + " · " + (scene.land || state.opening.land) : "";
@@ -901,7 +910,7 @@ function render() {
   }
   byId("scene-narration").classList.toggle("is-own", Boolean(latestNarration?.own));
   window.roomStage?.render(scene, state.player);
-  window.roomFaces?.render(scene);
+  if (!intro) window.roomFaces?.render(scene);
   for (const button of document.querySelectorAll("#table [data-open-map]")) button.hidden = Boolean(scene.map_off);
   window.roomAmbience?.render(scene, byId("scene").dataset.art, !byId("lobby-panel").hidden);
   visionScreen()?.render(scene, state.player);
@@ -995,7 +1004,8 @@ function render() {
   const freshLine = log.dataset.last !== lastLine;
   log.dataset.last = lastLine;
   const readPosition = log.scrollTop;
-  log.replaceChildren(...(scene.messages || []).map(message => {
+  const spoken = scene.intro ? [{author: "dm", speaker: "DM", text: scene.intro.paragraphs.join(" ")}] : [];
+  log.replaceChildren(...[...spoken, ...(scene.messages || [])].map(message => {
     const item = document.createElement("li");
     if (message.author === "dm") item.className = "is-dm";
     const who = document.createElement("strong");
@@ -1009,7 +1019,7 @@ function render() {
   // Repeated renders used to re-enter readMessages and nudge the message cursor;
   // only a real message or floor change should reach the voice layer.
   const voiceSignature = [seatOf(state), scene.id, scene.messages?.at(-1)?.id ?? 0, scene.voice_floor?.token ?? ""].join("/");
-  if (voiceSignature !== voiceRead) {
+  if (!intro && voiceSignature !== voiceRead) {
     voiceRead = voiceSignature;
     roomVoice.readMessages(scenePath(scene), scene.messages || [], scene.voice_floor, scene.narration_parts || 1);
   }
@@ -1165,7 +1175,6 @@ const roomDice = window.createDice ? window.createDice(document, window) : null;
 
 async function attackRequest() {
   const scene = currentScene();
-  roomVoice.interrupt();
   const key = pendingKey(scene);
   const requestKey = sessionStorage.getItem(key) || crypto.randomUUID();
   sessionStorage.setItem(key, requestKey);
@@ -1342,7 +1351,6 @@ function scenePath(scene) {
 async function talk(operation, clearInput = false) {
   const scene = currentScene();
   if (!scene || !connected || busy) return;
-  roomVoice.interrupt();
   busy = true;
   ++revision;
   render();
@@ -1477,7 +1485,6 @@ async function sendTableTurn(text, speech = {}, input = byId("table-input"), pre
   const signature = turnSignature(scene, prefix + text, speech);
   const key = failedTableMessage?.signature === signature ? failedTableMessage.key : crypto.randomUUID();
   const feedback = byId("turn-status");
-  roomVoice.interrupt();
   busy = true;
   ++revision;
   awaitingDm = waiting;
@@ -1574,10 +1581,12 @@ window.addEventListener("room-mic-final", event => {
   }
   flushSpoken();
 });
+// Oyuncu "DM dur" dedi: aynı yerdeki öbür cihazlarda da DM susar.
 window.addEventListener("room-mic-floor", () => {
   const scene = currentScene();
-  if (!scene || !connected || byId("channel").value === "table") return;
-  const through = scene.messages?.at(-1)?.id ?? 0;
+  if (!scene || !connected) return;
+  // Açılış konuşması mesaj listesinde değildir; o sürerken söylenen "DM dur" onu da keser.
+  const through = Math.max(scene.messages?.at(-1)?.id ?? 0, scene.intro?.id ?? 0);
   const scope = pendingKey(scene);
   request(scenePath(scene) + "/voice-floor?through=" + through, {}).catch(() => {
     if (currentScene() && pendingKey(currentScene()) === scope) {
@@ -1596,6 +1605,16 @@ function syncNarrationDemand() {
     try { ws.send(JSON.stringify({ type: "narration", enabled: Boolean(roomVoice.enabled) })); } catch {}
   }
 }
+
+/* Sunucu, masada biri konuşurken DM'e söz vermez: konuşma başlayınca, uzadıkça ve bitince haber verilir. */
+let speakingSent = 0;
+window.setInterval?.(() => {
+  const on = Boolean(window.roomMic?.speaking);
+  if (!wsReady || ws?.readyState !== 1) { speakingSent = 0; return; }
+  if (on ? Date.now() - speakingSent < 2000 : !speakingSent) return;
+  speakingSent = on ? Date.now() : 0;
+  try { ws.send(JSON.stringify({ type: "speaking", on })); } catch { /* Bağlantı kapanıyor. */ }
+}, 200);
 
 /* Aynı sekme (yenilense de) kopan bağlantısının yerini hemen alır; başka sekme alamaz. */
 let tabId = "";
@@ -1650,6 +1669,9 @@ function connectWs() {
         } else if (msg.type === "dm_queue" && scene && msg.scene_id === scene.id
                    && msg.player === state?.player && awaitingDm === "turn") {
           byId("turn-status").textContent = "DM önce arkadaşının sözünü cevaplıyor. Sözün sırada…";
+        } else if (msg.type === "dm_listens" && scene && msg.scene_id === scene.id
+                   && msg.player === state?.player && awaitingDm === "turn") {
+          byId("turn-status").textContent = "DM masayı dinliyor, hepinize birlikte cevap verecek…";
         } else if (msg.type === "campaign_deleted") {
           // Bu çerçeve silme isteğinin yanıtından önce gelebilir; sayfa değişmeden kod burada da düşer.
           window.vaelForgetTable(state?.local_room?.id);

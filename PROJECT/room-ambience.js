@@ -1,6 +1,6 @@
 /* Ortam sesi: yağmur, rüzgâr, ateş, deniz ve taş altında damla. Ses dosyası yoktur, hepsi tarayıcıda üretilir;
    bu yüzden lisans kaydı gerektirmez. Müzik yoktur. Tarayıcı izin vermediği için ilk tıklamada ya da tuşta başlar.
-   Mikrofon söz alınca neredeyse susar, DM konuşurken kısılır. Yer bilgisi sahneden okunur, oyuna karışmaz. */
+   Oyuncu ya da DM konuşurken kısılır, susmaz; sekme ya da pencere değişince de sürer. Yer bilgisi sahneden okunur, oyuna karışmaz. */
 (function () {
   // Her yerin ses karışımı: katman -> ağırlık (0-1).
   const PLACES = {
@@ -23,7 +23,7 @@
     [/magara|dehliz|mahzen/, "cavern"], [/dis-han/, "hearth"], [/lethariel/, "forest"], [/hollowspire/, "ash"],
     [/alley$|korvath/, "rain"], [/dis-/, "open"],
   ];
-  const DUCK = { floor: .06, voice: .4, thinking: .6, free: 1 };
+  const DUCK = { floor: .3, voice: .4, thinking: .6, free: 1 };
 
   /* Ortam sesinin seviyesi. DM düşünürken mikrofon odadaki sesi söz sanabilir; bekleyiş yine de sessiz kalmaz. */
   function levelOf({ floor, voice, thinking }) {
@@ -125,8 +125,8 @@
   };
 
   /* Ateşin çıtırtısı: kısacık, süzülmüş gürültü. */
-  function crackle(out) {
-    const at = audio.currentTime + Math.random() * .1, source = audio.createBufferSource(), filter = audio.createBiquadFilter(), level = audio.createGain();
+  function crackle(out, later = 0) {
+    const at = audio.currentTime + later + Math.random() * .1, source = audio.createBufferSource(), filter = audio.createBiquadFilter(), level = audio.createGain();
     const loud = .05 + Math.random() ** 3 * .32;
     source.buffer = noise.white;
     filter.type = "bandpass";
@@ -140,10 +140,10 @@
   }
 
   /* Taş altında damla: tiz başlayıp düşen kısa ses ve yankısı. */
-  function drop(out) {
+  function drop(out, later = 0) {
     const pitch = 900 + Math.random() * 900;
     for (const [delay, loud] of [[0, .11], [.19, .035], [.37, .014]]) {
-      const at = audio.currentTime + delay, tone = audio.createOscillator(), level = audio.createGain();
+      const at = audio.currentTime + later + delay, tone = audio.createOscillator(), level = audio.createGain();
       tone.frequency.setValueAtTime(pitch * 1.5, at);
       tone.frequency.exponentialRampToValueAtTime(pitch, at + .03);
       level.gain.setValueAtTime(0, at);
@@ -158,9 +158,13 @@
   const weight = name => PLACES[place]?.[name] || 0;
   function spark() {
     timer = setTimeout(spark, 90 + Math.random() * 260);
-    if (audio.state !== "running" || document.hidden) return;
-    if (layers.fire && weight("fire") && Math.random() < .55) crackle(layers.fire);
-    if (layers.drip && weight("drip") && Math.random() < .09) drop(layers.drip);
+    if (audio.state !== "running") return;
+    // Arka sekmede zamanlayıcı saniyede bire iner; çıtırtı ve damla o saniyeye yayılır.
+    for (let i = document.hidden ? 5 : 1; i > 0; i--) {
+      const later = document.hidden ? Math.random() : 0;
+      if (layers.fire && weight("fire") && Math.random() < .55) crackle(layers.fire, later);
+      if (layers.drip && weight("drip") && Math.random() < .09) drop(layers.drip, later);
+    }
   }
 
   function mix(seconds = 2.5) {
@@ -179,7 +183,7 @@
   let thinking = false;
   function duck() {
     if (!audio) return;
-    const floor = window.roomMic?.holdsFloor, voice = !floor && window.roomVoice?.playing;
+    const floor = window.roomMic?.speaking, voice = !floor && window.roomVoice?.playing;
     const level = levelOf({ floor, voice, thinking });
     room.gain.setTargetAtTime(level, audio.currentTime, level < 1 ? .06 : .6);
   }
@@ -200,7 +204,7 @@
       noise = { white: grain(audio, false), brown: grain(audio, true) };
       spark();
     }
-    if (audio.state === "suspended" && !document.hidden) audio.resume().catch(() => { /* Sonraki tıklamada yeniden denenir. */ });
+    if (audio.state === "suspended") audio.resume().catch(() => { /* Sonraki tıklamada yeniden denenir. */ });
     loudness();
     mix();
     duck();
@@ -217,9 +221,8 @@
   addEventListener("room-mic-change", duck);
   for (const name of ["playing", "pause", "ended", "emptied"]) document.getElementById("narration-player")?.addEventListener(name, duck);
   document.addEventListener("visibilitychange", () => {
-    if (!audio) return;
-    if (document.hidden) audio.suspend();
-    else if (volume) audio.resume();
+    // Sekme değişince susmaz. Tarayıcı kendisi durdurduysa dönünce yeniden başlar.
+    if (audio && !document.hidden && volume && place) audio.resume();
   });
   addEventListener("pagehide", () => clearTimeout(timer));
   loudness();
@@ -238,7 +241,7 @@
     },
     /* Karakterin kısa ezgisi: yumuşak dört nota. Mikrofon söz almışken çalmaz, ortam sesi kapalıysa susar. */
     motif(notes) {
-      if (!audio || audio.state !== "running" || !volume || window.roomMic?.holdsFloor) return;
+      if (!audio || audio.state !== "running" || !volume || window.roomMic?.speaking) return;
       notes.forEach((pitch, index) => {
         const at = audio.currentTime + .05 + index * .26, long = index === notes.length - 1 ? 2.2 : .9;
         for (const [ratio, loud] of [[1, .11], [2, .03], [3, .009]]) {

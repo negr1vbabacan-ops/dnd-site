@@ -572,10 +572,7 @@ class Vision:
     def _outside(self, scene, state) -> dict | None:
         """Dışarının resmi: yola çıkış sözüne ve DM'in ona verdiği cevaba göre. Sonraki sözler resmi değiştirmez."""
         with self.store._transaction() as db:
-            row = db.execute(
-                "SELECT text FROM table_messages WHERE scope=? AND author='dm' AND request_key=?",
-                (json.dumps(scene), f"internal-turn:{state.get('off_at')}"),
-            ).fetchone()
+            row = self.store.turn_reply(db, scene, state.get("off_at"))
         return picture(state["off"], row["text"] if row else "", opening_for(scene)["region"])
 
     def context(self, scene, player) -> dict | None:

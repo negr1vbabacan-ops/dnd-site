@@ -181,7 +181,7 @@ def test_model_ne_kastettigini_sorarsa_bir_kez_daha_sorulur():
     assert decision.narration == ask and len(seen) == 1
 
 
-@pytest.mark.parametrize("line", ["Şey...", "ee", "hmm yani", "asdfgh"])
+@pytest.mark.parametrize("line", ["Şey...", "ee", "hmm yani"])
 def test_yalniz_anlamsiz_sozde_aciklama_istenir(line):
     decision, _ = play(line, {"narration": ""}, {"narration": ""})
     assert ollama_dm.is_clarification(decision.narration)

@@ -34,7 +34,8 @@ def held(kind=CLASH, roll=4, weight="orta"):
         ("Darius'a bağırıyorum: kes sesini!", NOISE),
         ("SENİN YÜZÜNDEN BU HALDEYİZ", NOISE),
         ("Selma, seni gebertirim.", NOISE),
-        ("Merdivene doğru yürüyorum.", ROAD),
+        ("Koşarak merdivene gidiyorum.", ROAD),
+        ("Merdivene doğru yürüyorum.", None),
     ],
 )
 def test_dm_dogru_anda_araya_girer(text, kind):
@@ -67,7 +68,7 @@ def test_oyuncunun_zari_ve_sorusu_bolunmez(text):
 
 def test_fisilti_gurultu_degildir_ve_ara_ust_uste_gelmez():
     assert when("Darius'un kulağına fısıldıyorum: bağırma.") != NOISE
-    assert when("Merdivene doğru yürüyorum.", since=2) is None
+    assert when("Koşarak merdivene gidiyorum.", since=2) is None
     assert when("Darius'a bağırıyorum: kes sesini!", since=1) is None
 
 
@@ -81,7 +82,7 @@ def test_rastlantinin_devami_gelir_ve_nam_donusumlu():
     assert when("Kılıcımı çekiyorum, bırak o silahı!", log=[walked], since=2) != SEQUEL
     assert when(kid, log=[{**walked, "roll": 10}], since=2) is None
     assert when(kid, log=[{**walked, "kind": SEQUEL}], since=2) is None
-    assert when("Merdivene doğru yürüyorum.", log=[walked], known=True) == FAME
+    assert when("Koşarak merdivene gidiyorum.", log=[walked], known=True) == FAME
 
 
 def test_bantlar_ve_metinler_tam():

@@ -58,14 +58,17 @@ class StoryState:
         return asdict(self)
 
     def public(self, opening):
+        # Oyuncunun yaptığı sahnede değişiklik yarattıysa durum satırı da onu söyler.
+        done = [step for step in ("open_route", "secure") if getattr(self, step)]
+        moved = opening.get("progress", {}).get("both" if len(done) == 2 else done[0]) if done else None
         if self.ending:
             message = self.ending_text or opening["terminal"][self.ending]
         elif self.pressure >= 4:
-            message = opening["pressure"][-1]
+            message = " ".join(filter(None, (opening["pressure"][-1], moved)))
         elif self.pressure >= 2:
-            message = opening["pressure"][0]
+            message = " ".join(filter(None, (opening["pressure"][0], moved)))
         else:
-            message = opening["status"]
+            message = moved or opening["status"]
         return {"closed": bool(self.ending), "message": message}
 
 

@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="/room-minimap.css">
   <link rel="stylesheet" href="/room-faces.css">
   <link rel="stylesheet" href="/room-candle.css">
+  <link rel="stylesheet" href="/room-intro.css">
   <link rel="stylesheet" href="/room-theme.css">
   <script defer src="/room-mic.js"></script>
   <script defer src="/room-voice.js"></script>
@@ -40,6 +41,7 @@
   <script defer src="/room-minimap.js"></script>
   <script defer src="/room-faces.js"></script>
   <script defer src="/room-candle.js"></script>
+  <script defer src="/room-intro.js"></script>
   <script defer src="/room-ambience.js"></script>
   <script defer src="/room-theme.js"></script>
   <script defer src="/room.js"></script>
@@ -212,6 +214,19 @@
       </ul>
     </section>
 
+    <section id="intro" class="intro" role="dialog" aria-modal="true" aria-labelledby="intro-title" hidden>
+      <div class="intro-art" aria-hidden="true"></div>
+      <div class="intro-body">
+        <h2 id="intro-title" class="eyebrow">DM anlatıyor</h2>
+        <ul id="intro-faces" class="intro-faces" aria-hidden="true"></ul>
+        <div id="intro-text" class="intro-text"></div>
+        <p id="intro-status" class="intro-status" role="status"></p>
+        <div class="intro-actions">
+          <button type="button" id="intro-listen" hidden>DM'i dinle</button>
+          <button type="button" id="intro-go" class="button-primary">Hikâyeye başla</button>
+        </div>
+      </div>
+    </section>
     <section id="table" hidden>
       <input type="checkbox" id="drawer-toggle" class="drawer-switch" aria-label="Panelleri aç veya kapat">
 
@@ -223,6 +238,10 @@
           <input id="lobby-code" readonly>
           <button type="button" id="lobby-code-copy">Kopyala</button>
         </div>
+        <section id="lobby-gate" class="lobby-gate" aria-label="Giriş">
+          <p id="lobby-gate-who" role="status"></p>
+          <button type="button" id="lobby-gate-go" class="button-primary">Hikâyeye geç</button>
+        </section>
         <section id="lobby-opening" class="lobby-opening" aria-labelledby="lobby-opening-title" hidden>
           <p id="lobby-opening-land" class="eyebrow"></p>
           <h3 id="lobby-opening-title"></h3>
@@ -245,6 +264,7 @@
           <label id="lobby-map" class="lobby-choice" hidden>Harita <select><option value="found">Oyunda bulunsun</option><option value="open">Baştan açık olsun</option><option value="off">Hiç olmasın</option></select></label>
           <button type="button" id="lobby-data" data-open-data>Verilerim</button>
           <label class="lobby-choice lobby-sound">Ateş sesi <input type="range" data-ambience min="0" max="100" step="5"></label>
+          <button type="button" id="lobby-gate-back">Girişe dön</button>
           <button type="button" id="lobby-leave">Masadan ayrıl</button>
         </div>
         <div id="lobby-leave-confirm" class="lobby-leave-confirm" role="group" aria-labelledby="lobby-leave-text" hidden>
@@ -301,6 +321,13 @@
                   <input id="creator-name" name="name" maxlength="36" autocomplete="off" placeholder="ör. Ysra Tuzbilen">
                   <button type="button" id="creator-random-name">Rastgele ad</button>
                 </div>
+              </div>
+              <div class="field" data-field="homeland">
+                <span class="field-label">Milliyetin</span>
+                <p class="field-hint">Doğduğun ya da kendini ait saydığın toprak. Masadaki herkes bilir; DM seni açılışta bununla tanıtır. Kurallarını değiştirmez.</p>
+                <select name="homeland" data-cards="homeland">
+                  <option value="">Seç…</option><option value="veradan">Veradanlı</option><option value="skarvheim">Skarvheimlı</option><option value="caerwen">Caerwenli</option><option value="asterion">Asterionlu</option><option value="mirzahar">Mirzaharlı</option><option value="drael">Draelli</option><option value="yersiz">Yersiz yurtsuz</option>
+                </select>
               </div>
               <div class="field" data-field="people">
                 <span class="field-label">Halk kaynağı</span>
@@ -736,7 +763,7 @@
             <summary>Gelişmiş ayarlar</summary>
             <div class="panel-content">
               <p class="hint">Sürüm: <span id="build-info-table">okunuyor…</span></p>
-              <p id="reflex-help">Canlı modda konuşmaya başlaman DM sesini keser. Ses taslağı, metni göndermeden önce kontrol etmeni sağlar.</p>
+              <p id="reflex-help">Canlı modda konuşurken DM susmaz, sesi kısılır; susturmak için “DM dur” de. Ses taslağı, metni göndermeden önce kontrol etmeni sağlar.</p>
               <div class="join-row">
                 <label for="mic-mode">Mikrofon modu</label>
                 <select id="mic-mode">
@@ -747,7 +774,7 @@
                 </select>
               </div>
               <div class="bargein-test">
-                <button id="bargein-test" type="button">Söz kesme testi</button>
+                <button id="bargein-test" type="button">Mikrofonu dene</button>
                 <output id="bargein-meter" aria-live="off">mikrofon dinlemiyor</output>
                 <p id="bargein-result" role="status"></p>
               </div>
@@ -858,7 +885,14 @@
               <summary class="icon-btn" data-tip="Ses seçenekleri" aria-label="Ses seçenekleri"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="sr-only">Ses seçenekleri</span></summary>
               <div class="panel-content">
                 <input id="narration-enabled" type="checkbox" checked hidden>
-                <label><input id="mic-always-on" type="checkbox" checked> Mikrofonu ben kapatana kadar açık tut (DM konuşurken araya girebilirsin)</label>
+                <label><input id="mic-always-on" type="checkbox" checked> Mikrofonu ben kapatana kadar açık tut (konuşurken DM kısılır; “DM dur” deyince susar)</label>
+                <label class="ambience-level">Mikrofon hassasiyeti
+                  <select id="mic-sensitivity">
+                    <option value="low">Az: gürültülü oda</option>
+                    <option value="normal" selected>Normal</option>
+                    <option value="high">Çok: kısık sesle konuşuyorum</option>
+                  </select>
+                </label>
                 <label class="ambience-level">Ortam sesi (yağmur, rüzgâr, ateş) <input type="range" data-ambience min="0" max="100" step="5"></label>
                 <p class="voice-note">Anlatıcı ve karakter sesleri kişiliklerine göre kendiliğinden seçilir.</p>
                 <p id="voice-status" role="status"></p>

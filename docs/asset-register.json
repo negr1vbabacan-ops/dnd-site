@@ -99,7 +99,7 @@
     {
       "id": "gorsel-sahne",
       "kategori": "image",
-      "ad": "Sahne görselleri (scene-alley/hallwyn/korvath/saltholm/secret)",
+      "ad": "Sahne görselleri (scene-alley/hallwyn/korvath/saltholm/secret; scene-giris, secret karesinin kırpılmışı, geçici)",
       "kayit_tarihi": "2026-12-21",
       "kaynak_url": "bilinmiyor",
       "yaratici": "Yaratıcı/araç kayıtsız (commit mesajı: 'GD15 yuvaları')",
@@ -187,7 +187,7 @@
     {
       "id": "gorsel-samdan",
       "kategori": "image",
-      "ad": "Lobideki üç kollu şamdan",
+      "ad": "Lobideki dört kollu şamdan",
       "kayit_tarihi": "2026-12-25",
       "kaynak_url": "tools/render_candelabrum.py",
       "yaratici": "Vaelthar projesi (kendi 3B modelleri, betikle üretildi)",

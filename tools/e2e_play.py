@@ -29,6 +29,7 @@ import json
 import math
 import os
 import queue
+import random
 import socket
 import struct
 import sys
@@ -67,11 +68,19 @@ HUMAN_ONLY = [
 
 
 # --------------------------------------------------------------------------- ses
-def tone_wav(seconds: float, rate: int = 16000, *, speech_from: float = 0.0, speech_to: float | None = None) -> bytes:
+def tone_wav(
+    seconds: float,
+    rate: int = 16000,
+    *,
+    speech_from: float = 0.0,
+    speech_to: float | None = None,
+    breath: tuple[float, float] = (0.0, 0.0),
+) -> bytes:
     """Konuşma benzeri sentetik ses: hece hızında zarflanmış harmonikler. Gerçek Türkçe DEĞİLDİR;
     mikrofon -> VAD -> MediaRecorder -> /api/stt hattını gerçek ses verisiyle sürmeye yarar."""
     speech_to = seconds if speech_to is None else speech_to
     frames = bytearray()
+    noise = random.Random(7)
     for i in range(int(seconds * rate)):
         t = i / rate
         if speech_from <= t < speech_to:
@@ -85,6 +94,8 @@ def tone_wav(seconds: float, rate: int = 16000, *, speech_from: float = 0.0, spe
                     + 0.3 * math.sin(2 * math.pi * 1200 * t)
                 )
             )
+        elif breath[0] <= t < breath[1]:  # konuşma kadar yüksek ama perdesiz: oyuncunun nefesi
+            v = 0.3 * noise.uniform(-1, 1) * math.sin(math.pi * (t - breath[0]) / (breath[1] - breath[0]))
         else:
             v = 0.0
         frames += struct.pack("<h", int(v * 20000))
@@ -476,6 +487,11 @@ class Table:
             ctx = browser.new_context(
                 viewport={"width": viewport[0], "height": viewport[1]}, locale="tr-TR", permissions=["microphone"]
             )
+            # Playwright'in headless kabuğunda konuşma servisi yoktur; dil paketi sorulunca sayfa çöker.
+            # Gerçek Chrome cevap verir. Burada paket yok denir, oyunun geri kalanı aynen koşar.
+            ctx.add_init_script(
+                "if (window.webkitSpeechRecognition) webkitSpeechRecognition.available = async () => 'unavailable';"
+            )
             page = ctx.new_page()
             # "Failed to load resource" satırları URL taşımaz; URL'li karşılığı aşağıdaki response dinleyicisinde.
             page.on(
@@ -503,7 +519,8 @@ class Table:
         self.h = self.pages[0]
         self.g = self.pages[1] if players > 1 else None
 
-    def open(self, guest_base=None):
+    def open(self, guest_base=None, start_story=True, prepare=None):
+        """``start_story``: DM'in açılış konuşmasını geç. ``prepare``: hazır demeden önce her sayfada çalışır."""
         h, g = self.h, self.g
         h.goto(self.base)
         if g is None:  # tek kişilik masa lobide "Tek" seçilerek kurulur
@@ -515,13 +532,21 @@ class Table:
             g.goto(guest_base or self.base)
             g.fill("#code", code)
             g.click("#join-button")
-            g.wait_for_selector("#lobby-ready")
+        for page in self.pages:
+            page.click("#lobby-gate-go")
+            page.wait_for_selector("#lobby-ready")
+            if prepare:
+                prepare(page)
+        if g is not None:
             g.click("#lobby-ready")
         h.click("#lobby-ready")
         h.wait_for_selector("#lobby-start:not([disabled])")
         h.click("#lobby-start")
         for page in self.pages:
             page.wait_for_selector("#utterance-text", state="attached")
+            page.wait_for_selector("#intro:not([hidden])")
+            if start_story:
+                page.click("#intro-go")
         return code
 
     def close(self):
@@ -615,6 +640,78 @@ def sc_solo(ctx):
             "() => document.getElementById('ooc-lines').textContent.toLowerCase().includes('pizza')", timeout=8000
         )
         s.check(narration(h) == before, "masa dışı mesaj hikâye anlatısını değiştirdi")
+    table.close()
+
+
+INTRO_SHEET = {
+    **{"species": "dwarf", "archetype": "fighter", "background": "soldier", "equipment": "heavy"},
+    **{"method": "point_buy", "bonus_mode": "2-1", "boost": "str", "minor": "con", "str": "15", "dex": "14"},
+    **{"con": "13", "int": "10", "wis": "12", "cha": "8", "class_skill_1": "perception", "class_skill_2": "survival"},
+}
+
+
+def sc_intro(ctx):
+    """DM'in açılış konuşması: karakterleri tanıtır, sır söylemez, sonra ilk sahne sesli gelir; bir kez görünür."""
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    table = Table(browser, server.base, run)
+    h, g = table.h, table.g
+    people = {
+        h: ("Ysra", "skarvheim", "Eski hayatımdan kaçıp yeni bir sayfa açmak istiyorum.", "Lenos'u ben ittim."),
+        g: ("Doran", "mirzahar", "Daha çok güç istiyorum.", ""),
+    }
+
+    def prepare(page):
+        name, homeland, hook, secret = people[page]
+        page.evaluate(
+            """async ([sheet, pack]) => {
+                await fetch("/", {method: "POST", body: new URLSearchParams(sheet)});
+                const room = (await (await fetch("/api/state")).json()).local_room;
+                await fetch("/api/lobby/character", {method: "POST", body: JSON.stringify(pack),
+                  headers: {"content-type": "application/json", "x-vaelthar-seat": room.id + "/" + room.seat}});
+            }""",
+            [{**INTRO_SHEET, "name": name, "homeland": homeland}, {"hook": hook, "secret": secret}],
+        )
+
+    with run.step("intro", "Masa açılınca DM karakterleri sesli tanıtır", "Hikâye anlatımı", page=h) as s:
+        table.open(start_story=False, prepare=prepare)
+        text = h.text_content("#intro-text")
+        s.check(all(word in text for word in ("Ysra", "Doran", "güç arayışı", "yeni bir sayfa")), "konuşma eksik")
+        s.check("Lenos" not in text + g.text_content("#intro-text"), "sır konuşmaya sızdı")
+        wait_audio_playing(h)
+        s.check("/narration/" in audio_state(h)["src"], "konuşma seslendirilmedi")
+    with run.step("intro", "Konuşma bitince ilk sahne kendiliğinden sesli başlar", "Hikâye anlatımı", page=h) as s:
+        h.wait_for_selector("#intro", state="hidden", timeout=40000)
+        wait_audio_playing(h)
+        s.check(h.is_visible("#scene-narration"), "ilk sahne görünmedi")
+    with run.step("intro", "Konuşma yenilemede geri gelmez, arkadaşta sürer", "Hikâye anlatımı", page=h) as s:
+        h.reload()
+        h.wait_for_selector("#utterance-text", state="attached")
+        h.wait_for_timeout(800)
+        s.check(h.is_hidden("#intro"), "konuşma yenilemede yeniden açıldı")
+    table.close()
+    table = Table(browser, server.base, run)
+    people = {table.h: people[h], table.g: people[g]}  # iki paragraf: söz bitmeden konuşma bitmesin
+    h, g = table.h, table.g
+    with run.step(
+        "intro", "Açılışta konuşunca DM kısılır; \"DM dur\" ikinizde de susturur", "Zar/Ses akışı", page=h
+    ) as s:
+        ctx["stt"].clips.clear()
+        ctx["stt"].push("DM dur.")
+        table.open(start_story=False, prepare=prepare)
+        for page in (h, g):
+            wait_audio_playing(page)
+        h.evaluate("""() => { document.getElementById('mic-mode').value = 'live'; window.__low = null;
+            setInterval(() => { const p = document.getElementById('narration-player');
+              if (roomMic.speaking && roomVoice.playing) __low = {volume: Math.min(__low?.volume ?? 1, p.volume),
+                paused: (__low?.paused ?? false) || p.paused}; }, 40);
+            document.getElementById('mic-start').click(); }""")
+        for page in (h, g):
+            page.wait_for_selector("#intro-go:text-is('Hikâyeye başla')", timeout=30000)
+        low = h.evaluate("__low")
+        s.metrics["en düşük ses"] = json.dumps(low)
+        s.check(low and low["volume"] <= 0.3, "konuşunca açılış kısılmadı")
+        s.check(h.is_visible("#intro") and g.is_visible("#intro"), "susturunca açılış metni kapandı")
+        s.check(not g.evaluate("roomVoice.playing"), "arkadaşta DM susmadı")
     table.close()
 
 
@@ -1159,6 +1256,7 @@ def sc_narration(ctx):
     say(h, "Hancıya kuzey kapısını soruyorum.")
     wait_narration_change(h, before)
     with run.step("voice-out", "DM sesi oynar", "Zar/Ses akışı", page=h) as s:
+        h.wait_for_function("() => !roomVoice.changing", timeout=10000)  # açılış anlatısından cevaba geçiş
         wait_audio_playing(h)
         st = audio_state(h)
         s.metrics["süre_sn"] = round(st["d"], 1)
@@ -1294,23 +1392,35 @@ def sc_bargein(ctx):
     table = Table(browser, server.base, run)
     table.open()
     h = table.h
-    with run.step("bargein", "DM konuşurken söze girince ses kesilir", "Zar/Ses akışı", page=h) as s:
-        before = narration(h)
-        say(h, "Hancıya kuzey kapısını soruyorum.")
-        wait_narration_change(h, before)
-        wait_audio_playing(h)
-        ctx["stt"].push("bir dakika")
+    with run.step("bargein", "Nefes DM'i etkilemez; konuşunca kısılır, susmaz", "Zar/Ses akışı", page=h) as s:
         h.evaluate("document.getElementById('mic-mode').value = 'live'")
         h.click("#mic-start")
-        try:
-            h.wait_for_function("() => document.getElementById('narration-player').paused", timeout=12000)
-        except Exception:
-            pass
-        rep = h.evaluate("window.__bargeIn || []")
-        s.metrics["ölçüm"] = json.dumps(rep[-1]) if rep else "yok"
-        s.check(audio_state(h)["paused"], "mikrofona konuşulunca DM sesi durmadı")
-        if rep and rep[-1].get("totalMs") is not None:
-            s.check(rep[-1]["totalMs"] < 1500, f"söz kesme çok yavaş: {rep[-1]['totalMs']} ms")
+        h.wait_for_function("() => roomMic.diag.capturing && roomMic.diag.rms !== null", timeout=12000)
+        # Saat gibi örnekler: seviye yüksekken perde yoksa nefes, perde varsa konuşma.
+        h.evaluate("""() => { window.__probe = []; window.__probeTimer = setInterval(() => {
+            const d = roomMic.diag, p = document.getElementById('narration-player');
+            __probe.push({rms: d.rms, pitch: d.pitch, limit: d.threshold, speaking: roomMic.speaking,
+                          playing: roomVoice.playing, paused: p.paused, volume: p.volume}); }, 50); }""")
+        h.evaluate("roomVoice.playTest(20000)")
+        h.wait_for_timeout(11000)
+        probe = h.evaluate("(clearInterval(__probeTimer), __probe)")
+        breaths = [p for p in probe if p["rms"] and p["rms"] > p["limit"] and p["pitch"] < 0.45 and not p["speaking"]]
+        talking = [p for p in probe if p["speaking"] and p["playing"]]
+        s.metrics["nefes/konuşma örneği"] = f"{len(breaths)}/{len(talking)}"
+        s.metrics["ölçüm"] = json.dumps(h.evaluate("(window.__bargeIn || []).at(-1) || null"))
+        s.check(len(breaths) > 8, "sahte nefes mikrofona ulaşmadı, ölçüm geçersiz")
+        s.check(all(p["volume"] == 1 for p in breaths[2:-2] if p["playing"]), "nefeste DM kısıldı")
+        s.check(len(talking) > 8, "konuşma algılanmadı")
+        s.check(all(not p["paused"] for p in talking), "konuşunca DM sesi durdu")
+        s.check(min((p["volume"] for p in talking), default=1) <= 0.3, "konuşunca DM kısılmadı")
+        s.check(len(h.evaluate("window.__bargeIn || []")) <= 2, "nefes söz sayıldı")
+        h.evaluate("roomVoice.interrupt()")
+    with run.step("bargein", "Arka sekmede ortam sesi sürer", "Zar/Ses akışı", page=h) as s:
+        h.evaluate("""() => { Object.defineProperty(document, 'hidden', {configurable: true, get: () => true});
+            document.dispatchEvent(new Event('visibilitychange')); }""")
+        h.wait_for_timeout(600)
+        s.check(h.evaluate("roomAmbience.state().running"), "sekme gizlenince ortam sesi sustu")
+        h.evaluate("() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }")
         try:
             h.click("#mic-mute", timeout=1000)
         except Exception:
@@ -1559,6 +1669,7 @@ def sc_data(ctx):
 FAST = [
     sc_lobby,
     sc_solo,
+    sc_intro,
     sc_creator,
     sc_return,
     sc_stall,
@@ -1728,7 +1839,7 @@ def main(argv=None) -> int:
     server = None
     if scenarios:
         audio = out / "fake-mic.wav"
-        audio.write_bytes(tone_wav(7.0, 16000, speech_from=0.6, speech_to=3.0))
+        audio.write_bytes(tone_wav(9.0, 16000, breath=(0.4, 2.6), speech_from=3.4, speech_to=5.8))
         server = Server(decide, stt, fake_voice=True, keep_env=args.live)
         launch = {
             "headless": not args.headed,
