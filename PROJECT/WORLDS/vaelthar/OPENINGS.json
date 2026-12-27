@@ -11,14 +11,13 @@
         684
       ],
       "where": "Veradan'dasınız, kıtanın batısındaki eski krallıkta. Liman kenti Korvath yarım gün ötede; siz o kente inen dere yolunda, bir değirmenin önündesiniz.",
-      "culture": "Veradan'ı ordu, vergi ve borç ayakta tutar. İnsanlar kapıya gelenin önce kime borçlu olduğunu, sonra adını sorar. Sözünü tutan yoksul, sözünü bozan zenginden saygındır.",
-      "companion": "Darius'la iki gün önce bu yolda tanıştınız: taşan bir derenin başında size halatını uzattı, o günden beri yol arkadaşınız. İnsanları kötü yollardan çıkarmakla geçinen bir gezgindir.",
-      "guard": "Selma bu değirmenin ve aşağıdaki evlerin muhafızı. Bir saat önce sizi yağmurdan içeri aldı, ocağın başını gösterdi ve yolun bu gece tekin olmadığını söyledi.",
+      "culture": "Veradan'ı ordu, vergi ve borç ayakta tutar; insanlar önce kime borçlu olduğunuzu, sonra adınızı sorar.",
+      "companion": "Darius'la iki gün önce bu yolda tanıştınız: taşan bir derenin başında size halatını uzattı, o günden beri yol arkadaşınız.",
+      "guard": "Bu değirmenin ve aşağıdaki evlerin muhafızı Selma, bir saat önce sizi yağmurdan içeri aldı.",
       "aim": "Amacınız sabaha Korvath'a varmak; kente giden yol bu değirmenin yanından geçiyor."
     },
     "prologue": [
-      "Veradan'da her geçişin bir ücreti, her ücretin bir defteri vardır. Korvath'ın çanları bu gece uzaktan, ıslak bir yünün altından gelir gibi duyuluyor. Üç gündür yağıyor; yol çamura, çamur dereye karıştı.",
-      "Kente varmadan önceki son değirmenin altında, eski ustaların açtığı bir bakım geçidi var. Kimse oradan geçmez. Bu gece biri geçmeye kalkmış."
+      "Üç gündür yağıyor, dere taşmak üzere. Değirmenin altında kimsenin kullanmadığı eski bir bakım geçidi var. Az önce oradan bir bağırış geldi; Selma geçidin kapağına koştu."
     ],
     "scene": "Geçidin demir kapağına yağmur vuruyor. İçeriden bir yolcunun sesi geliyor: “Yukarı çıkabildim ama su yükseliyor!” Muhafız Selma kapağı tutuyor. “Bu açık kalırsa dere, aşağıdaki evlere dolacak.” Darius sesi dinlemek için bir adım öne çıkıyor. Yüksek yoldaki işçiyle satıcı sizi henüz fark etmedi. Kapının yanında bir çan ve bir fener var.",
     "status": "Yolcu içeride. Su yükseliyor.",
@@ -252,14 +251,13 @@
         200
       ],
       "where": "Skarvheim'dasınız, kıtanın en kuzeyinde. Hrafnvik, uzun bir fiyordun başında, klan meclisinin toplandığı liman kentidir; siz aşağıda, balıkçı iskelesindesiniz.",
-      "culture": "Skarvheim dağ kalelerinin, demircilerin ve balıkçıların ülkesidir. Klanlar kâğıda değil yemine güvenir; bozulan yemin, sahibinden uzun yaşar. Kış uzun, ekmek azdır: bir tekne, bir ailenin baharıdır.",
-      "companion": "Kırk Kış Halvard sizi dün fiyordun öte yakasından kayığıyla geçirdi. Ücret yerine bir hikâye istedi, sonra geceyi de sizinle geçirdi. Buzun sesinden havayı okuyan yaşlı bir kayıkçıdır.",
-      "guard": "Zincir Hanımı Ingrun liman zincirinden sorumlu muhafız. Karaya çıktığınızda adınızı sordu, yükünüzü saydı ve bu gece iskelede oyalanmamanızı söyledi.",
+      "culture": "Burada klanlar kâğıda değil yemine güvenir; bir tekne, bir ailenin bütün kışlık ekmeğidir.",
+      "companion": "Yaşlı kayıkçı Kırk Kış Halvard sizi dün fiyordun öte yakasından geçirdi; ücret yerine bir hikâye istedi.",
+      "guard": "Liman zincirinden sorumlu muhafız Zincir Hanımı Ingrun, karaya çıktığınızda adınızı sordu ve bu gece iskelede oyalanmamanızı söyledi.",
       "aim": "Amacınız Hrafnvik'in uzun salonuna, ateşin başına varmak."
     },
     "prologue": [
-      "Skarvheim'da söz, yazıdan ağırdır. Hrafnvik'in uzun salonunda klanlar bu kış da aynı masaya oturacak; ama masaya oturmadan önce herkesin fiyordu geçmesi gerek. Fiyort ise bu yıl kimseye söz vermedi.",
-      "Gece yarısına doğru buz konuşmaya başladı. Önce uzak bir çatırtı, sonra kemikte duyulan alçak bir inilti. Balıkçılar ocaklarını bırakıp iskeleye indi, çünkü bu sesi büyükannelerinden biliyorlar: buz limana iniyor."
+      "Gece yarısına doğru fiyorttan bir çatırtı koptu. Balıkçılar ocaklarını bırakıp yanınıza, iskeleye indi: buz kırılmış, limana iniyor."
     ],
     "scene": "İskelenin ucundan sonrası kara su ve kırık beyaz levhalar. Otuz adım ötede, dönen bir buz parçasının üstünde bir haberci diz çökmüş: “Buz ayağımın altında bölünüyor!” Limanın Zincir Hanımı Ingrun, zincirin çarkına asılmış. “Zincir kalkmazsa buz bütün tekneleri ezer. Kalkarsa o dışarıda kalır.” Fiyordun en eski kayıkçısı, Kırk Kış Halvard, ödünç bir kancayı elinde tartıyor. Kayalık yoldaki ağ onarıcısıyla gezgin satıcı aşağıda olanı henüz görmedi. Çarkın yanında bir boru ve bir fener asılı.",
     "status": "Haberci buzun üstünde. Buz limana iniyor.",
@@ -629,14 +627,13 @@
         412
       ],
       "where": "Caerwen'desiniz, Veradan'ın kuzeydoğusundaki kadim ormanda. Dev ağaçların gövdesine kurulu Lethariel kenti yarım gün ileride; siz ona giden eski orman yolundasınız.",
-      "culture": "Caerwen'de birçok halk aynı ormanı paylaşır, kararları meclisler uzlaşarak verir. Canlı ağaç kesilmez, ağaca metal çakılmaz; ormana zarar veren meclise hesap verir.",
-      "companion": "Tekbalta Cadoch'la dün akşam yol ateşinde tanıştınız. Ekmeğini bölüştü ve Lethariel'e kadar size yoldaşlık etmeyi teklif etti. Yalnız devrilmiş ağacı kesen, konuşkan bir oduncudur.",
-      "guard": "Yeminli Rhoswen bu yolun bekçisi. Sabah sizi ilk şeridin yanında karşıladı ve ormanda kimsenin bıçağını boşuna çekmemesini istedi.",
+      "culture": "Burada kararları meclisler verir; canlı ağaç kesilmez, ormana zarar veren hesap verir.",
+      "companion": "Oduncu Tekbalta Cadoch'la dün akşam yol ateşinde tanıştınız; ekmeğini bölüştü, Lethariel'e kadar size katıldı.",
+      "guard": "Yolun bekçisi Yeminli Rhoswen sabah sizi karşıladı ve ormanda kimsenin bıçağını boşuna çekmemesini istedi.",
       "aim": "Amacınız hava kararmadan Lethariel'e varmak; yol bir kök kapısının içinden geçiyor."
     },
     "prologue": [
-      "Caerwen'de orman kimseye ait değildir; insanlar ormanda misafirdir. Lethariel'e giden eski yolda ağaçlara şeritler bağlanır: beyazı açık yol, sarısı dikkatli yol. Bu sabah şeritlerin yarısı siyaha dönmüş.",
-      "Yol, dev bir gövdenin köklerinden oyulmuş bir kapıdan geçiyor. Kökler kışın uyur, herkes böyle bilir. Ama yaprakların altında bir şey geriniyor, ve sis, soluk alır gibi kapının ağzında gidip geliyor."
+      "Kapının köklerinin kışın kımıldamaması gerekir. Siz yaklaşırken toprak titredi, yaprakların altında bir şey gerindi. Rhoswen koşmaya başladı."
     ],
     "scene": "Kök kapısı ağır ağır daralıyor. İçeriden bir otacı çırağının sesi geliyor: “Kolumu sıyırdım ama kökler önümü kapatıyor!” Yol bekçisi Yeminli Rhoswen örgü ipin ucunu avucuna dolamış. “Kapıyı bağlamazsam kara özsu pınara iner. Evler o pınardan içiyor.” Oduncu Tekbalta Cadoch kulağını köke dayıyor. Yamaçtaki keresteciyle gezgin satıcı aşağıda olanı henüz fark etmedi. Kapının yanında bir çıngırak ipi ve bir fener dalı var.",
     "status": "Çırak içeride. Kökler daralıyor.",
@@ -1005,17 +1002,16 @@
         1100,
         452
       ],
-      "where": "Asterion'dasınız, kıtanın doğusunda. Akademi kenti Astravel aşağıda, gece de sönmeyen kütüphane ışıklarıyla duruyor; siz kentin yukarısındaki gözlemevindesiniz.",
-      "culture": "Asterion'u akademiler ve soylular yönetir. Burada bilgi altından değerlidir: kitaplar zincirlenir, soru sormak bile izne bağlıdır. Herkes göğe bakar, çünkü parçalanan Veyra'nın izleri hâlâ oradadır.",
-      "companion": "Üstat Melara'yla bu akşam merdivenlerde tanıştınız. Ağır alet sandığını taşımasına yardım edilince sizi kubbeye kadar yanında çıkardı. Büyük merceği döken ustaların sonuncusudur.",
-      "guard": "Kubbe Çavuşu Kallis kapıdaki genç nöbetçi. Adlarınızı deftere yazdı, kuralları ezberden okudu ve sizi Melara'nın konukları olarak içeri aldı.",
-      "aim": "Amacınız yılda bir gece herkese açılan kubbeden göğe bakmak, sabah da Astravel'e inmek."
+      "where": "Asterion'dasınız, kıtanın doğusunda. Akademi kenti Astravel aşağıda; siz kentin yukarısındaki gözlemevindesiniz.",
+      "culture": "Burada bilgi altından değerlidir: kitaplar zincirlenir, soru sormak bile izne bağlıdır.",
+      "companion": "Üstat Melara'yla bu akşam merdivenlerde tanıştınız: ağır alet sandığını taşımasına yardım ettiniz, o da sizi kubbeye kadar yanında çıkardı.",
+      "guard": "Kapıdaki genç nöbetçi, Kubbe Çavuşu Kallis, adlarınızı deftere yazıp sizi Melara'nın konukları olarak içeri aldı.",
+      "aim": "Amacınız yılda bir gece halka açılan bu kubbeden göğe bakmak, sabah da Astravel'e inmek."
     },
     "prologue": [
-      "Asterion'da bilgi kilit altında tutulur ve anahtarın da bir fiyatı vardır. Astravel'in yukarısındaki gözlemevi, yılda bir gece kapısını herkese açar: Veyra'nın kırık parçalarının gökte en parlak olduğu gece.",
-      "Bu yıl merdivenler yine doluydu. Sonra kubbeden ince, temiz bir çınlama geldi; bardağa vurulmuş gibi. Kalabalık bir an sustu, ardından herkes aynı anda aşağı koşmaya başladı. Yukarıda, kubbenin aralığından inen ışık artık beyaz değil."
+      "Siz daha göğe bakamadan tepenizde ince bir çınlama koptu, bardağa vurulmuş gibi. Kalabalık bir an sustu, sonra herkes aşağı koşmaya başladı. Melara yerinden kımıldamadı."
     ],
-    "scene": "Büyük mercek ortadan çatlamış, altın rengi bir ışık taş zemini yakarak geziniyor. İç kapının ardından bir kâtibin sesi geliyor: “Kapı kızdı, dokunamıyorum!” Kubbe Çavuşu Kallis kepenk kolunu iki eliyle tutuyor. “Işık raflara değerse aşağıdaki bütün arşiv yanar.” Merceği döken Üstat Melara çatlağın kollarını sayıyor. Alt terastaki taşıyıcıyla gezgin satıcı yukarıda olanı henüz anlamadı. Kolun yanında bir gong ve bir fener var.",
+    "scene": "Büyük mercek ortadan çatlamış, altın rengi bir ışık taş zemini yakarak geziniyor. İç kapının ardından bir kâtibin sesi geliyor: “Kapı kızdı, dokunamıyorum!” Kubbe Çavuşu Kallis kepenk kolunu iki eliyle tutuyor. “Işık raflara değerse aşağıdaki bütün arşiv yanar. Kepenkleri indirirsem ışık durur ama iç kapı da kilitlenir, kâtip içeride kalır!” Merceği döken Üstat Melara çatlağın kollarını sayıyor. Alt terastaki taşıyıcıyla gezgin satıcı yukarıda olanı henüz anlamadı. Kolun yanında bir gong ve bir fener var.",
     "status": "Kâtip içeride. Işık raflara yaklaşıyor.",
     "progress": {
       "open_route": "İç odaya geçiş açıldı. Kâtip hâlâ içeride.",
@@ -1384,14 +1380,13 @@
         848
       ],
       "where": "Mirzahar'dasınız, kıtanın güney kıyısında. Marhaal, Altın Limanlar denen ticaret kentlerinin en kalabalığıdır; siz rıhtımdasınız, baharat ambarları ve mahalle hemen arkanızda.",
-      "culture": "Mirzahar'ı krallar değil ticaret konseyleri yönetir. Her dilden, her inançtan insan aynı pazarda yan yana durur. Kimse nereden geldiğinizi ayıplamaz ama herkes ne taşıdığınızı sorar.",
-      "companion": "Kaptan Orlim sizi buraya kendi dümeninde getirdi; üç gün aynı güvertede uyudunuz, bugün öğleden sonra karaya çıktınız. Beş dilde küfreden, mürettebatını hiç eksik saymamış bir dümencidir.",
-      "guard": "Rıhtım Ağası Nesvar karaya çıkanı ve yükü sayan muhafız. Çantalarınıza baktı, adlarınızı yazdı ve sizden ücretten fazlasını almadı; bu limanda bu, dostluk sayılır.",
+      "culture": "Burayı krallar değil ticaret konseyleri yönetir; kimse nereden geldiğinizi ayıplamaz ama herkes ne taşıdığınızı sorar.",
+      "companion": "Kaptan Orlim sizi buraya kendi gemisiyle getirdi; üç gün aynı güvertede uyudunuz, bugün öğleden sonra karaya çıktınız.",
+      "guard": "Yük sayan muhafız Rıhtım Ağası Nesvar çantalarınıza baktı, adlarınızı yazdı ve sizden ücretten fazlasını almadı.",
       "aim": "Amacınız geceyi Marhaal'da geçirip sabah yolunuza buradan devam etmek."
     },
     "prologue": [
-      "Mirzahar'da rıhtımın kuralı her bayrak için aynıdır: önce yük sayılır, sonra isim sorulur. Marhaal, Altın Limanlar'ın kalbi, bu akşam da baharat, katran ve pişmiş ekmek kokuyordu.",
-      "Sonra koku değişti. Üç gemi ötede bir yelken, güneş batarken olması gerekenden daha turuncu parladı. Çağırıcılar fiyatları yarıda kesti. Pazarlık edenler sustu. Rüzgâr denizden karaya, baharat ambarlarına doğru esiyor."
+      "Güneş batarken rıhtımın kokusu değişti: önce katran, sonra duman. Üç gemi ötede bir yelken tutuştu. Pazarlık edenler sustu; rüzgâr denizden karaya, baharat ambarlarına doğru esiyor."
     ],
     "scene": "Rıhtıma bağlı bir yük gemisinin direği yanıyor. Ambar ızgarasının altından bir tercümanın sesi geliyor: “Merdiven çöktü, duman iniyor!” Rıhtım Ağası Nesvar baltasını bağlama halatının üstünde tutuyor. “Halatı kesmezsem ateş ambarlara atlar, bütün mahalle gider.” Kaptan Orlim ıslak bir yelkeni omzuna çekmiş. Yukarı setteki vinççiyle gezgin satıcı aşağıda ne olduğunu henüz görmedi. Babanın yanında bir çan ve bir fener var.",
     "status": "Tercüman ambarda. Ateş rıhtıma yaklaşıyor.",
@@ -1763,14 +1758,13 @@
         626
       ],
       "where": "Drael'desiniz, kıtanın güneydoğusundaki kül ovasında. Yıkık eski başkent Ashkeld batınızda kaldı; siz kara kule Hollowspire'ın eteğinde, eski bir kervan sığınağındasınız.",
-      "culture": "Drael'de tek bir taht yoktur: savaş lordları, kalıntılar ve kendi başına yaşayan köyler vardır. Kül soyundan Ashkin'lerin yurdu da burasıdır. Yolda kapısını kapatan ayıplanmaz, suyunu saklayan unutulmaz.",
-      "companion": "Külokur Morrick'le beş gündür aynı kervandasınız. Önünüzde yürüyüp külde silinen izi bulan odur; az konuşur, borcunu unutmaz.",
-      "guard": "Kapı Anası Ysald bu sığınağın bekçisi. Öğleyin kervanla birlikte sizi de içeri aldı, başınızı saydı ve son ekmekten size de pay ayırdı.",
+      "culture": "Drael'in tek bir tahtı yoktur, savaş lordları vardır; yolda kapısını kapatan ayıplanmaz, suyunu saklayan unutulmaz.",
+      "companion": "İz sürücü Külokur Morrick'le beş gündür aynı kervandasınız; külde silinen yolu bulan odur.",
+      "guard": "Sığınağın bekçisi Kapı Anası Ysald öğleyin kervanla birlikte sizi de içeri aldı ve son ekmekten size pay ayırdı.",
       "aim": "Amacınız kervanla birlikte ovanın öte yanına sağ çıkmak."
     },
     "prologue": [
-      "Drael'de yollar haritada değil, kılavuzların aklında durur. Kül ovası her rüzgârda yer değiştirir; dün geçtiğin sırt bugün çukurdur. Değişmeyen tek işaret Hollowspire'dır: kapısı olmayan kara kule, yalnız bir pencere, bazı geceler o pencerede bir ışık.",
-      "Bugün öğleden beri hava kıpırtısızdı. Sonra ufuk kalktı. Kervandakiler bunu söylemenin başka yolunu bilmiyor: ufuk yerinden kalktı ve yürümeye başladı."
+      "Öğleden beri hava kıpırtısızdı. Sonra ufuk kalktı ve yürümeye başladı: bir kül fırtınası, doğruca buraya geliyor."
     ],
     "scene": "Kulenin eteğindeki eski taş sığınağın kapısı yarı açık. İçeride kervandan yedi kişi, bir de bebek var. Dışarıda, çökmüş merdivenin öte yanından bir kılavuzun sesi geliyor: “Ayağım taşın altında!” Kervanların Kapı Anası dediği Ysald omzunu taşa dayamış. “Kül içeri dolarsa kimse sabaha çıkmaz.” İz sürücü Külokur Morrick bir bezi suya batırıp yüzüne sarıyor. Alt yoldaki hurda toplayıcıyla gezgin satıcı fırtınayı henüz görmedi. Kapının yanında asılı bir demir levha ve bir fener var.",
     "status": "Kılavuz dışarıda. Kül duvarı yaklaşıyor.",
@@ -2139,15 +2133,13 @@
     "start": {
       "spot": null,
       "where": "Veradan'dasınız, kıtanın batısındaki eski krallıkta. Varnesk, Frelle Vadisi'nin yolunu tutan eski bir sınır kalesidir; bu kış altmış sığınmacıya kapısını açtı.",
-      "culture": "Veradan'ı ordu, vergi ve borç ayakta tutar. Kıtlıkta ambarlar önce orduya açılır, mührü kıranın cezası iptir. Bu yüzden halk iyiliği fısıltıyla anlatır.",
-      "companion": "Borçsuz Ansel'i Frelle'den tanıyorsunuz: açlık gecesinde aynı çuvalın öteki ucundaydı. Yeminli bir şövalyedir, kimseye borçlu kalmamakla övünür.",
+      "culture": "Veradan'da kıtlıkta ambarlar önce orduya açılır, mührü kıranın cezası iptir.",
+      "companion": "Yeminli şövalye Borçsuz Ansel'i Frelle'den tanıyorsunuz: açlık gecesinde aynı çuvalın öteki ucundaydı.",
       "guard": "Kapıyı, belinde bir halka anahtarla gelenleri sayan bir kadın tutuyor; onu ilk kez bu akşam görüyorsunuz.",
       "aim": "Amacınız yağmurdan bir gecelik çıkmak; Ansel'in de burada olduğunu duydunuz."
     },
     "prologue": [
-      "Veradan'da ekmek ordunundur, sonra vergidir, en son yiyenindir. Bu kış Frelle Vadisi'nde sıra yiyene gelmedi. Vadinin ortasındaki ambar ağzına kadar doluydu; kapısında mühür, mührün önünde nöbetçi vardı.",
-      "Mührü Borçsuz Ansel kırdı. O gece siz de oradaydınız: karanlıkta el ele verip çuval taşıdınız, sabaha vadinin bacaları tüttü. Ansel kimseden teşekkür almadı, kimseye de ne ödeneceğini söylemedi. Yalnız “Bunun hesabı gelir,” dedi.",
-      "Hesap, Varnesk Kalesi'ne geldi. Yol sizi de bu akşam oraya getirdi."
+      "O gece Ansel ambarın mührünü kırdı, siz de karanlıkta çuval taşıdınız; sabaha vadinin bacaları tüttü. Ansel yalnız “Bunun hesabı gelir,” dedi. Hesap, Varnesk Kalesi'ne geldi."
     ],
     "scene": "Kapı arkanızdan iniyor, demir taşa oturuyor. İç avluda yağmur ince ince yağıyor. Duvar diplerinde yamalı çadırlar, çadırların arasında ellerini ateşe uzatmış insanlar var. Avlunun ortasında bir adam, fener ışığında kalas çakıyor; kurduğu şeyin direği dikilmiş, üst kirişinden bir ip sarkıyor. Kapının yanında, belinde bir halka dolusu anahtarla duran kadın, gelenleri parmağıyla sayıyor: “Altmış, altmış bir... Siz sığınmacı değilsiniz. Baştan sayacağım.” Gezgin satıcı arabasını çadırların yanına çekmiş, ıslanan mallarının üstünü örtüyor. Yukarıda, surun üstünde, kırmızı pelerinli biri aşağıya bakmadan duruyor.",
     "status": "Yağmur, çekiç sesi, ince bir ateş kokusu.",

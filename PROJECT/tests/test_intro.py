@@ -34,7 +34,9 @@ def person(name="Ysra", hook="Kardeşim Lenos kayboldu, onu arıyorum.", notes=(
         "archetype": "fighter",
         "alone": True,
         "lines": lines + [list(line) for line in more],
-        "private": list(notes),
+        "hook": hook,
+        "story": "",
+        "private": {"notes": list(notes)},
     } | fields
 
 

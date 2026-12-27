@@ -87,7 +87,8 @@ def test_an_opening_is_complete(key):
     assert set(opening["fight"]) == people | {"opponent_bandit", PEDDLER}
     assert {bond["id"] for bond in opening["bonds"]} == {opening["guard"], opening["companion"]} <= BOND_NPC_IDS
     # Ayrı bir giriş metni: önce dünya, sonra oyuncuların önündeki sahne.
-    assert len(opening["prologue"]) >= 2 and len(opening_text(opening).split()) >= 90
+    # Sahneden önce yalnız olayın başlangıcı anlatılır; evrenin geri kalanı oyunda çıkar.
+    assert len(opening["prologue"]) == 1 and 90 <= len(opening_text(opening).split()) <= 175
 
 
 @pytest.mark.parametrize("key", load_openings())

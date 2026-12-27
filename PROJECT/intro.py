@@ -144,11 +144,7 @@ def motive(hook: str, story: str = "") -> str | None:
 
 def seeking(cast: list[dict]) -> str:
     """Özetteki son cümle: karakterlerin amacı, konuşmadaki gibi üstü kapalı."""
-    found = [
-        (person["name"], reason)
-        for person in cast
-        if (reason := motive(_said(person, "hook"), _said(person, "origin", "unfinished", "story")))
-    ]
+    found = [(person["name"], reason) for person in cast if (reason := motive(person["hook"], person["story"]))]
     if not found:
         return ""
     if len(cast) == 1:
@@ -176,7 +172,10 @@ def people(rules, characters, scene, present) -> list[dict]:
                 "archetype": sheet["archetype"],
                 "alone": len(present) == 1,
                 "lines": [list(line) for line in lines],
-                "private": [text for text, _ in keep],
+                # Yollarının nasıl kesiştiğini yazan DM'e giden özet.
+                "hook": " ".join(line.text for line in lines if line.topic == "hook"),
+                "story": " ".join(line.text for line in lines if line.topic in ("origin", "unfinished", "story")),
+                "private": {"notes": [text for text, _ in keep]},
             }
         )
     return found
@@ -184,10 +183,6 @@ def people(rules, characters, scene, present) -> list[dict]:
 
 def _lines(person: dict) -> list[cues.Line]:
     return [cues.Line(*line) for line in person["lines"]]
-
-
-def _said(person: dict, *topics: str) -> str:
-    return " ".join(line.text for line in _lines(person) if line.topic in topics)
 
 
 def _quoted(lines: list[cues.Line]) -> str:
@@ -266,7 +261,7 @@ def acceptable(text, cast: list[dict]) -> list[tuple[str, list[int]]] | None:
         found.append((part, kept))
     # Kimsenin saklanan sözü hiçbir paragrafta sezilmez; oyuncunun kendi sır metinleri de buna dahildir.
     hidden = [_lines(person)[number].text for person, (_, kept) in zip(cast, found) for number in kept]
-    private = [note for person in cast for note in person["private"]]
+    private = [note for person in cast for note in person["private"]["notes"]]
     for person, (part, kept) in zip(cast, found):
         lines = _lines(person)
         told = " ".join(line.text for line in cues.spoken(lines) if lines.index(line) not in kept)

@@ -1,5 +1,12 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · Açılış sahneleri kısa, olaya yakın
+
+- **Neden:** Kırık Mercek açılışı bilginin kilitli oluşunu ve yılda bir açılan geceyi ikişer kez anlatıyordu; oyuncu yine de "neredeyiz?" diye sordu.
+- **Metin (`OPENINGS.json`):** yedi açılışın hepsi yaklaşık dörtte bir kısaldı (ortalama 220 kelimeden 160'a). Sıra: yer ve tek cümle kültür, yanınızdaki iki kişi, amaç, olayın patladığı an, sahne. Tekrar eden evren bilgisi çıktı.
+- **Kırık Mercek:** Kallis artık ikilemi kendisi söyler: kepenk inerse ışık durur ama kâtip içeride kilitli kalır.
+- Doğrulanmadı: gerçek DM modeli, gerçek oyuncu.
+
 ## 2026-12-27 · DM karakteri somut tanıtır, sır yalnız sahibinin ekranında durur
 
 - **Neden:** kullanıcı gerçek oyunda "sessiz öfkeyle buralara uzanıyor, aradığını kendi içinde bulmayı umuyor" gibi bir tanıtım gördü; karakterin ne yaptığı ve ne istediği anlaşılmıyordu.
