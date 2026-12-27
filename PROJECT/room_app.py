@@ -23,7 +23,7 @@ from pathlib import Path
 from threading import Lock
 from time import monotonic
 from typing import Annotated, Literal, NamedTuple
-from urllib.parse import parse_qs, urlencode, urlparse
+from urllib.parse import parse_qs, unquote, urlencode, urlparse
 
 import addressing
 import class_powers
@@ -103,7 +103,6 @@ from openings import (
     opening_for,
     opening_id,
     opening_text,
-    person_name,
     public_opening,
 )
 from player_intent import (
@@ -156,7 +155,7 @@ from server_stt import MODEL as STT_MODEL
 from server_stt import STTNoSpeech, STTQuota, STTUnavailable
 from server_stt import available as stt_available
 from server_stt import base_type as stt_base_type
-from server_stt import transcribe as transcribe_clip
+from server_stt import hear as hear_clip
 from session_survey import DEFAULT_PATH as SURVEY_LOG_PATH
 from session_survey import RETURN_CHOICES as SURVEY_RETURN_CHOICES
 from session_survey import SurveyLog
@@ -1125,10 +1124,23 @@ def create_app(
         player_for(request)
         return {"available": stt_available(), "model": STT_MODEL, "language": STT_LANGUAGE, "usage": STT_LANES.usage()}
 
+    def names_near(scene_id: str, player: str) -> list[str]:
+        """Bu oyuncunun ağzından çıkabilecek özel adlar: yanındakiler, masadaki karakterler, bulunduğu yer.
+
+        Yalnız oyuncunun zaten gördüğü adlar verilir; henüz tanışılmayan kişi sözlükten de sızmaz."""
+        scene = scoped_scene(scene_id)
+        opening = opening_for(scene)
+        company = roster if player == "dm" else store.vision.company(scene, player)
+        people = [entity.name for entity in store.chapters.entities(scene, company, player)]
+        heroes = [name for name in table_names().values() if name not in PLAYERS.values()]
+        return [*people, *heroes, opening["place"], opening["region"]]
+
     @app.post("/api/stt")
     async def stt_clip(request: Request):
-        """Transcribe one short recorded clip. Browser STT is only the fallback."""
-        player_for(request)
+        """Transcribe one short recorded clip. Browser STT is only the fallback.
+
+        ``sure`` false: the page asks the player before the sentence reaches the game."""
+        player = player_for(request)
         if not same_origin(request):
             raise HTTPException(403, "Bir şey ters gitti. Sayfayı yenileyip yeniden dene.")
         content_type = request.headers.get("content-type", "")
@@ -1142,13 +1154,18 @@ def create_app(
             payload.extend(chunk)
             if len(payload) > STT_MAX_AUDIO_BYTES:
                 raise HTTPException(413, "Ses kaydı çok uzun.")
-        opening = opening_for(scoped_scene("alley"))
-        here = [person_name(opening, opening[role]) for role in ("companion", "guard", "worker")]
-        here += [opening["enemy"]["name"], opening["place"], opening["region"]]
+        scene_id = unquote(request.headers.get("x-vaelthar-scene", ""))
+        if not known_scene(scene_id) or player != "dm" and player not in scene_audience(scene_id):
+            scene_id = "alley"
+        second = unquote(request.headers.get("x-vaelthar-heard", ""))[:200]
+        try:
+            names = await run_in_threadpool(names_near, scene_id, player)
+        except (LookupError, PermissionError, ValueError):
+            names = []  # sahne henüz kurulmadı; söz adlar olmadan da yazılır
         started = monotonic()
         try:
-            text = await run_in_threadpool(
-                partial(transcribe_clip, extra_terms=here, speakers=here[:2]), bytes(payload), content_type
+            heard = await run_in_threadpool(
+                partial(hear_clip, names=names, second=second), bytes(payload), content_type
             )
         except STTNoSpeech as error:
             # 422, not 503: an empty clip is a normal outcome, not a service failure.
@@ -1158,7 +1175,13 @@ def create_app(
             raise HTTPException(429, str(error)) from error
         except STTUnavailable as error:
             raise HTTPException(503, str(error)) from error
-        return {"text": text, "provider": "groq", "model": STT_MODEL, "seconds": round(monotonic() - started, 3)}
+        return {
+            "text": heard.text,
+            "sure": heard.sure,
+            "options": list(heard.options),
+            "model": heard.model,
+            "seconds": round(monotonic() - started, 3),
+        }
 
     #: Sekme ikonu: amber elmas içinde "V" (masa ekranındaki işaretle aynı dil). Dosya gerekmez.
     favicon_svg = (

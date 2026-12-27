@@ -153,17 +153,18 @@ class FakeStt:
         self.texts: queue.Queue[str] = queue.Queue()
         self.clips: list[int] = []
 
-    def push(self, text: str):
+    def push(self, text):
         self.texts.put(text)
 
-    def transcribe(self, audio, content_type, **_):
-        from server_stt import STTNoSpeech, STTUnavailable
+    def hear(self, audio, content_type, **_):
+        from server_stt import Heard, STTNoSpeech, STTUnavailable
 
         self.clips.append(len(audio))
         if len(audio) < 400:
             raise STTUnavailable("Ses kaydı çok kısa; cümleyi tekrar söyle.")
         try:
-            return self.texts.get_nowait()
+            said = self.texts.get_nowait()
+            return said if isinstance(said, Heard) else Heard(said)
         except queue.Empty:
             raise STTNoSpeech("Konuşma algılanmadı.") from None
 
@@ -482,7 +483,7 @@ class Server:
             room_app.speak_turkish = fake_tts
         if stt is not None:
             room_app.stt_available = lambda: True
-            room_app.transcribe_clip = stt.transcribe
+            room_app.hear_clip = stt.hear
         self.port = free_port()
         rolls = {"roll_d20": dice, "roll_die": lambda sides: sides} if dice else {}
         self.store = GameStore(Path(self.dir.name) / "e2e.sqlite", **rolls)
@@ -1609,6 +1610,26 @@ def sc_mic(ctx):
         h.click("#mic-mute")
         h.wait_for_timeout(500)
         s.check(not h.evaluate("roomMic.recording"), "mikrofon ikonu kapatmadı")
+    with run.step("mic", "Emin olunmayan söz sorulur, seçilen masaya gider", "Zar/Ses akışı", page=h) as s:
+        from server_stt import Heard
+
+        wrong, right = "A Venom'u kesme.", "Efendim, hancı nerede?"
+        stt.clips.clear()
+        stt.push(Heard(wrong, False, (right,)))
+        h.click("#mic-mute")
+        try:
+            h.wait_for_selector("#mic-ask:not([hidden])", timeout=30000)
+        except Exception:
+            s.check(False, "belirsiz söz sorulmadı")
+        h.screenshot(path=str(run.out / "mic-soru.png"))
+        s.check(wrong not in narration(h), "belirsiz söz sorulmadan masaya gitti")
+        h.click("#mic-ask .mic-ask-option >> nth=1")
+        try:
+            h.wait_for_function("line => document.body.textContent.includes(line)", arg=right, timeout=20000)
+        except Exception:
+            s.check(False, "seçilen söz masaya gitmedi")
+        s.check(h.is_hidden("#mic-ask"), "soru kutusu kapanmadı")
+        h.click("#mic-mute")
     table.close()
 
 

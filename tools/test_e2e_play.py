@@ -53,9 +53,9 @@ def test_fake_stt_counts_clip_and_reports_no_speech():
 
     stt = e2e.FakeStt()
     stt.push("merhaba")
-    assert stt.transcribe(b"x" * 1000, "audio/webm") == "merhaba"
+    assert stt.hear(b"x" * 1000, "audio/webm").text == "merhaba"
     with pytest.raises(STTNoSpeech):
-        stt.transcribe(b"x" * 1000, "audio/webm")
+        stt.hear(b"x" * 1000, "audio/webm")
     assert stt.clips == [1000, 1000]
 
 

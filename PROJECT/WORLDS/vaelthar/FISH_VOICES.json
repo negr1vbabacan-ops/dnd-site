@@ -1,0 +1,36 @@
+{
+  "female": [
+    {"id": "c006808fee7148e5b7f8586f0a341ddf", "title": "Aylin", "fits": "calm gentle warm mature"},
+    {"id": "979c28ed51854fb6ad98df0070861d09", "title": "Elif", "fits": "firm quick commanding"},
+    {"id": "8f0984f38785468eb3a4bd00cba60692", "title": "Ece", "fits": "warm soft kind quiet"},
+    {"id": "b8c121ff4fca4940bf44657f1b0d5734", "title": "Canlı Türkçe Kadın Sesi", "fits": "lively urgent mature"},
+    {"id": "c7ff9955a6a840f19549116690000eae", "title": "Neşeli Genç Kadın", "fits": "cheerful lively young bright"},
+    {"id": "16e48a4339404751af93079974053936", "title": "Canlı Türkçe Kadın", "fits": "bright cheerful flourish"},
+    {"id": "01af92d626d14b949f243b6b710e663d", "title": "Yaşlı Kadın Ses", "fits": "old weary measured"},
+    {"id": "fc263d12b5534bc3ad97cd1e5b9cea35", "title": "Bilge Anadolu Kadını", "fits": "old gravelly weary dry"},
+    {"id": "6cc2a4be489742398391e8dc80622601", "title": "Samimi ve Genç Kadın Sesi", "fits": "shy anxious soft gentle"},
+    {"id": "8317f1ca70814f67ae1796d8a14c1aec", "title": "Genç Kadın Sesi", "fits": "young calm measured"},
+    {"id": "88f67dca9aec4db3a2e688815e69df0d", "title": "İmparatoriçe", "fits": "stern commanding firm formal"},
+    {"id": "11d2d8abb28548dfbff0b011edb9cf2a", "title": "Canlı Kadın Seslendirmen", "fits": "young quick lively"},
+    {"id": "bfceed978dd4428c85dec9822b935ede", "title": "Lively Turkish Female", "fits": "urgent quick young"},
+    {"id": "4b8ef8b50ec840448457b6a56788263d", "title": "Deniz", "fits": "firm dry stern"}
+  ],
+  "male": [
+    {"id": "8ee27f84226c4a15881fa68e7b9a2b2a", "title": "Darius", "fits": "warm friendly"},
+    {"id": "778d117554c9470bb7c664a781fe13a5", "title": "Kerem", "fits": "quick firm"},
+    {"id": "9900961ae5e8444d91643b318df2f06a", "title": "Murat", "fits": "warm kind friendly gentle"},
+    {"id": "eea09230cdac44fdb466466e2d51d5d9", "title": "Mehmet", "fits": "calm friendly"},
+    {"id": "8257f4d6d6334d9bb1603bfcd815e707", "title": "İnsan", "fits": "calm"},
+    {"id": "241fac3c0dd14046a1f31816d9cdcc6d", "title": "Türkçe Erkek Ses", "fits": "formal measured dry"},
+    {"id": "818b100de4474dc88ed45920f61ff525", "title": "Erkek Ses", "fits": "calm measured commanding"},
+    {"id": "f8ed24f996c4497fb834d141f7990892", "title": "Genç Sohbet Sesi", "fits": "cheerful lively young bright"},
+    {"id": "a3d4b7d39d9f4ed395f01edfa626d6b8", "title": "Genç Erkek Sesi", "fits": "young quiet calm"},
+    {"id": "db58d1777b6a425c9390eee4112753c9", "title": "Genç Erkek Konuşmacı", "fits": "shy anxious young"},
+    {"id": "4c8816e57a7a4383abe13a748303577e", "title": "Tecrübeli Bilge Anlatıcı", "fits": "old formal"},
+    {"id": "eeeb3c44a92a4518b3c1025b9d4b7712", "title": "Düşünceli Anlatıcı", "fits": "old weary calm"},
+    {"id": "9ba4ae71548a4378acaf9d5d354be8c1", "title": "Kadim Anlatıcı", "fits": "gravelly gruff old"},
+    {"id": "50ae045248554c1bb5568aea5d07dd87", "title": "Neşeli Genç Adam", "fits": "cheerful flourish lively"},
+    {"id": "12a7efab747e475c962c1e614a04c1ca", "title": "Genç ve Dinamik", "fits": "quick urgent"},
+    {"id": "09ddcd2d80a0497784263cdc84eb5cf7", "title": "Sakin Gözlem", "fits": "gentle quiet kind"}
+  ]
+}

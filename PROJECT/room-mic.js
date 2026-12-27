@@ -172,6 +172,75 @@
     return false;
   }
 
+  /* Sunucu sözden emin değilse söz oyuna gitmez: oyuncuya bir kez, ekranda sorulur. Mikrofon dinlemeyi
+     sürdürür; oyuncu düğmeye basar, "evet" der ya da cümleyi yeniden söyler. */
+  const ask = find("mic-ask");
+  const askChoices = find("mic-ask-choices");
+  const YES = /^(?:evet|aynen|do[ğg]ru|tamam|h[ıi] h[ıi]|evet (?:öyle|aynen|do[ğg]ru|onu dedim))$/;
+  const NO = /^(?:hayır|yok|değil|yanlış|hayır (?:değil|öyle değil|yanlış))$/;
+  let asked = null;
+  let askTimer = null;
+
+  function send(text, alternatives = []) {
+    if (!capture?.floorTaken) showSentence(text, 5000);
+    stage({ text, alternatives }, "live");
+    window.dispatchEvent(new CustomEvent("room-mic-final", { detail: text }));
+  }
+
+  function dropAsk() {
+    clearTimeout(askTimer);
+    if (asked && editor.value === asked.text) editor.value = "";
+    asked = null;
+    if (ask) ask.hidden = true;
+  }
+
+  /* true: soruldu. Sekme arkadaysa oyuncu soruyu göremez; söz eskisi gibi gider. */
+  function askBack(text, options) {
+    if (!ask || !askChoices || document.hidden) return false;
+    dropAsk();
+    asked = { text, context };
+    const choice = (label, name, act) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = name;
+      button.textContent = label;
+      button.addEventListener("click", act);
+      return button;
+    };
+    askChoices.replaceChildren(
+      ...[text, ...options].map(option => choice("“" + option + "”", "mic-ask-option", () => {
+        dropAsk();
+        send(option, [text, ...options].filter(other => other !== option));
+        status.textContent = "Cümle gönderildi.";
+      })),
+      choice("Düzelt", "mic-ask-edit", () => {
+        dropAsk();
+        editor.value = text;
+        editor.focus?.();
+      }),
+      choice("Boş ver", "mic-ask-drop", () => { dropAsk(); status.textContent = "Söz gönderilmedi."; }),
+    );
+    ask.hidden = false;
+    if (!capture?.floorTaken) showSentence("");
+    status.textContent = "Tam duyamadım. Seç, düzelt ya da yeniden söyle.";
+    askTimer = setTimeout(dropAsk, 30000);
+    return true;
+  }
+
+  /* Soru açıkken gelen söz önce onun cevabıdır: "evet" ilk yazılanı gönderir, "hayır" siler (null döner),
+     başka söz eskisinin yerine geçer. */
+  function answered(text) {
+    if (!asked) return { text };
+    const first = asked.text;
+    const reply = text.toLocaleLowerCase("tr").replace(/[^\p{L}\s]/gu, "").trim();
+    dropAsk();
+    if (YES.test(reply)) return { text: first };
+    if (!NO.test(reply)) return { text };
+    showSentence("");
+    status.textContent = "Tamam, o sözü sildim. Yeniden söyle.";
+    return null;
+  }
+
   let sentenceTimer = null;
   /* Söylediğin cümle, söylerken ve bittikten sonra kısa süre altta durur. */
   function showSentence(text, keepMs = 0) {
@@ -483,6 +552,7 @@
         words = Array.from(event.results, item => item[0].transcript).join(" ").split(/\s+/).filter(Boolean);
         const text = words.slice(used).join(" ");
         if (!text || !capture?.recorder || !capture.floorTaken) return;
+        capture.caption = text;
         showSentence(capture.overDm && window.roomVoice?.echoes?.(text) ? "" : text);
       };
       mine.onerror = event => {
@@ -747,6 +817,10 @@
     try {
       const headers = { "Content-Type": type };
       if (current.seat) headers["X-Vaelthar-Seat"] = current.seat;
+      const place = context?.split("/").at(-1);
+      if (place) headers["X-Vaelthar-Scene"] = encodeURIComponent(place);
+      // Tarayıcının canlı yazısı ikinci kulaktır: sunucu emin olmadığı sözü bununla karşılaştırır.
+      if (current.caption && !current.overDm) headers["X-Vaelthar-Heard"] = encodeURIComponent(current.caption.slice(0, 200));
       const response = await fetch("/api/stt", {
         method: "POST", credentials: "same-origin", headers, body: blob, signal: current.upload.signal,
       });
@@ -763,7 +837,9 @@
       const text = String(data.text || "").trim();
       if (!text) throw new Error("Sesin geldi ama ne dediğin anlaşılmadı. Yeniden söyle.");
       if (text.length > 400) throw benign("Sözün çok uzun oldu. İkiye bölerek söyle.");
-      return { text, ms: waited() };
+      const options = (Array.isArray(data.options) ? data.options : []).map(String)
+        .filter(option => option && option !== text && option.length <= 400).slice(0, 2);
+      return { text, ms: waited(), sure: data.sure !== false, options };
     } catch (error) {
       if (error.name === "AbortError") throw new Error("Sözün yazıya çevrilemedi. Yeniden söyle ya da yaz.");
       if (!error.benign) console.warn("vaelthar: söz yazıya çevrilemedi", waited() + " ms", error.message);
@@ -774,9 +850,20 @@
   async function transcribeClip(current) {
     current.upload = new AbortController();
     try {
-      const { text, ms } = await readClip(current);
+      const { text, ms, sure, options } = await readClip(current);
       if (capture !== current) return;
-      end(current, "", { text, alternatives: [] });
+      if (current.mode === "live") {
+        const answer = answered(text);
+        if (!answer) { end(current, status.textContent); return; }
+        if (answer.text !== text) { end(current, ""); send(answer.text, options); return; }
+        if (!sure) {
+          if (consumed(text, current.overDm)) { end(current, status.textContent); return; }
+          end(current, "");
+          if (!askBack(text, options)) send(text, options);
+          return;
+        }
+      }
+      end(current, "", { text, alternatives: options });
       if (!staged || staged.text !== text) return;
       status.textContent = current.mode === "live"
         ? "Cümle alındı."
@@ -804,10 +891,11 @@
         return;
       }
       if (consumed(result.text, current.overDm)) return;
-      if (!capture?.floorTaken) showSentence(result.text, 5000);
-      stage({ text: result.text, alternatives: [] }, "live");
+      const answer = answered(result.text);
+      if (!answer) return;
+      if (!result.sure && answer.text === result.text && askBack(result.text, result.options)) return;
+      send(answer.text, result.options);
       status.textContent = "Cümle alındı.";
-      window.dispatchEvent(new CustomEvent("room-mic-final", { detail: result.text }));
     }).catch(error => { console.warn("vaelthar: cümle iletilemedi", error); });
   }
 
@@ -1040,6 +1128,7 @@
       seat = nextSeat;
       const moved = context !== nextContext;
       if (moved) {
+        dropAsk();
         if (context !== null) editor.value = "";
         staged = null;
         context = nextContext;

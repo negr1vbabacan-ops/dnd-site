@@ -248,6 +248,13 @@ Kullanıcı onayı 19.12.2026. Kaynak: eski `Beyin\Vaelthar-Kararlari.md` (434 b
 
 - **K99 · Sözün kime söylendiğini kod ayırır; kuşkuda söz oyunundur.** Kullanıcı (27.12): "dm anlamıyor onunla konuştuğumda", "dış masada konuşurken nasıl konuşacağız". Modele bırakılınca DM'e sorulan soruyu sahnedeki kişi cevapladı. DM'e giden soru sahnesiz, küçük bir istemle sorulur: kişisi olmayan istemde kişi konuşamaz. Yürüyüşte zar kod tarafından kapalıdır; "Dur" demek modelin yargısıdır, çünkü yolun açık olup olmadığını kod bilmez.
 
+## 2026-12-27 · Sözün doğruluğu ve kişi sesleri (K102)
+
+- **Yanlış yazılan söz oyuna girmez, ama soru seyrektir.** Whisper hızlı olduğu için ilk motor kalır; yalnız emin olmadığı kısa sözde Gemini Transcribe'a sorulur (dakikada 3 ücretsiz hak). Oyuncuya ancak iki yazım birbirini tutmuyorsa sorulur ve bunu DM değil ekran yapar; DM'in "anlamadım, tekrar söyle" demesi istenmiyor.
+- **Ses kaydı Google'a da gider:** kuşkulu klip ücretsiz Gemini'ye yollanır; DM metni ve tarayıcının canlı yazısı zaten Google'a gidiyordu. Kapatmak için `VAELTHAR_FREE_TIER` içinden `gemini` çıkarılır (o zaman DM de kapanır).
+- **Bir oyunda bir ses, bir kişi.** Karşılaşması mümkün olmayan iki kişi (başka açılışların insanları) aynı sesi paylaşabilir; bütün evrende benzersiz ses mümkün değil (30 Gemini sesi, 62 kişi).
+- **Fish sesleri** adı ünlü, karakter ya da belli bir kişiye ait olmayanlardan seçilir.
+
 ## 2026-12-27 · DM sesinin hızı (K100)
 
 - **K100 · Hız, kaliteden ya da kotadan alınmaz: ses akar, metin beklenir.** DM'in cevabı denetimden geçmeden seslendirilmez (yarım cevabı seslendirmek, sonradan atılan cümleyi oyuncuya duyurur ve ses hakkını boşa harcar). İlk cümleyi daha küçük parçalara bölmek de reddedildi: dakikada üç ses hakkı var. Kazanç, aynı isteğin sesini geldikçe çalmaktan gelir.

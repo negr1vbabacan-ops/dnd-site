@@ -23,8 +23,13 @@ import os
 import re
 import threading
 import time
+from dataclasses import dataclass
+from difflib import SequenceMatcher
 
+import gemini_stt
 import httpx
+
+LOG = logging.getLogger("vaelthar.stt")
 
 ENDPOINT = "https://api.groq.com/openai/v1/audio/transcriptions"
 # Groq's own guide recommends large-v3 for error-sensitive multilingual speech (WER 10.3
@@ -74,13 +79,10 @@ DEFAULT_TERMS = (
     "advantage",
     "disadvantage",
     "d20",
-    "DM",
-    "Vaelthar",
 )
 # Tam cümle yazılmaz: 27 Aralık 2026'daki ilk gerçek oyunda Whisper "… ve Nesvar konuşuyor. Terimler: …"
 # ipucunu oyuncunun sözüymüş gibi geri okudu.
-PROMPT_BASE = "Vaelthar, Dungeons & Dragons, {}, {}, "
-DEFAULT_SPEAKERS = ("Darius", "Selma")
+PROMPT_BASE = "Vaelthar, Dungeons & Dragons, DM, "
 MAX_PROMPT_CHARS = 420
 
 
@@ -162,6 +164,16 @@ NO_SPEECH_WITH_LOW_LOGPROB = (0.4, -0.9)  # (no_speech_prob >=, avg_logprob <)
 MIN_AVG_LOGPROB = -1.6
 MAX_COMPRESSION_RATIO = 2.4
 
+# 27 Aralık 2026 ölçümü (tools/stt_benchmark.py, whisper turbo, 28 klip): -0.25'in üstündeki 20 klipte sözün anlamı
+# doğruydu; altındaki 8 kısa klipten 6'sı yanlıştı ("Kim o?" -> "Kimo?" -0.39). -0.45'in altı ancak sorularak geçer.
+SURE_LOGPROB = -0.25
+ASK_LOGPROB = -0.45
+SAME_WORDS = 0.8  # iki yazımın "aynı söz" sayıldığı benzerlik
+NEAR_WORDS = 0.6  # Gemini'nin yazdığı ötekilerden birine en az bu kadar benziyorsa sorulmadan geçer
+#: Tek başına söylenince Whisper'ın hep düşük puan verdiği ama doğru yazdığı sözler.
+PLAIN_ANSWERS = {"evet", "hayir", "tamam", "olur", "olmaz", "peki", "yok", "var", "bekle", "dur"}
+SECOND_TIMEOUT = 5.0  # ikinci görüş için oyuncu en çok bu kadar bekler
+
 # English D&D words as a Turkish ear writes them, plus the glued "zar atmak".
 TERM_REPAIRS = {
     "insajt": "Insight",
@@ -209,6 +221,19 @@ TERM_REPAIRS = {
 TOKEN = re.compile(r"[\wçğıöşüÇĞİÖŞÜ]+(?:['’][\wçğıöşüÇĞİÖŞÜ]+)?", re.UNICODE)
 GLUED_ROLL = re.compile(r"\bzarat(?=(?:mak|mayı|ayım|alım|ıyorum|iyorum|acağım|ıcam|ıyom|mam|ar|ıp)\b)", re.IGNORECASE)
 D20_SPOKEN = re.compile(r"\b(?:d|di|dee|dii)\s*(?:yirmi|20)\b", re.IGNORECASE)
+#: "DM" iki harf olarak söylenince ("di em") Türkçe bir kelimeye benzer. 27 Aralık 2026: "Şu an neredeyiz DM?"
+#: sözü "Şu an neredeyiz diyeyim." diye yazıldı. "diyem" Türkçede yoktur; "diyeyim" ise yalnız bir sorunun
+#: ucunda ve söz birine aktarılmıyorken ("ona nerede diyeyim") "DM" sayılır.
+DM_ALONE = re.compile(r"\b(?:di\s?em|diyem|dî\s?em)\b(?!\s+ki\b)", re.IGNORECASE)
+DM_AFTER_QUESTION = re.compile(
+    r"^(?=.*\b(?:nere\w*|kim\w*|nasıl\w*|kaç\w*|hangi\w*|neden|niye|niçin|ne zaman|ne var|ne oluyor|ne oldu|m[ıiuü]\w*)\b)"
+    r"(?!.*\b(?:on[au]|onlara|sana|size|bun[au]|şuna|kime|\w+['’][ae]|\w+['’]y[ae]|ne)\s+(?:\w+\s+){0,3}diyeyim\b)"
+    r"(?!.*\bnasıl\s+diyeyim\b)"  # "nasıl diyeyim" söz arayan birinin kalıbıdır
+    r"(?P<asked>.+?)[\s,]+diyeyim(?P<end>[.?!…]*)$",
+    re.IGNORECASE,
+)
+#: Whisper'ın hece yuttuğu, Türkçede olmayan yazımlar.
+MISSPELT = ((re.compile(r"\b([Çç])allı(?=[kğ])"), r"\1alılı"),)
 REPEAT_RUN = re.compile(r"\b([\wçğıöşü]+)(?:[\s,.]+\1\b){3,}", re.IGNORECASE)
 
 _CLIENT = None
@@ -234,7 +259,7 @@ def api_key() -> str:
 
 
 def available() -> bool:
-    return bool(api_key())
+    return bool(api_key()) or gemini_stt.available()
 
 
 def base_type(content_type: str) -> str:
@@ -254,19 +279,23 @@ def models() -> tuple[str, ...]:
 # --- prompt ---------------------------------------------------------------------------
 
 
-def build_prompt(extra_terms=(), speakers=DEFAULT_SPEAKERS) -> str:
-    """The vocabulary hint sent as Whisper's `prompt`, capped well under 224 tokens.
-
-    ``speakers``: the two people this table talks to most; Whisper spells their names right."""
+def vocabulary(extra_terms=()) -> list[str]:
+    """Masanın sözlüğü: önce sahnedeki adlar, sonra oyun terimleri; tekrarsız."""
     env = [term.strip() for term in os.environ.get("VAELTHAR_STT_TERMS", "").split(",")]
-    seen, terms = set(), []
+    terms = {}
     for term in [*extra_terms, *env, *DEFAULT_TERMS]:
         term = clean(term)
-        if term and term.casefold() not in seen:
-            seen.add(term.casefold())
-            terms.append(term)
-    text = PROMPT_BASE.format(*speakers)
-    for term in terms:
+        if term:
+            terms.setdefault(term.casefold(), term)
+    return list(terms.values())
+
+
+def build_prompt(extra_terms=()) -> str:
+    """The vocabulary hint sent as Whisper's `prompt`, capped well under 224 tokens.
+
+    ``extra_terms``: the names this player can say right now; they come first."""
+    text = PROMPT_BASE
+    for term in vocabulary(extra_terms):
         piece = term + ", "
         if len(text) + len(piece) > MAX_PROMPT_CHARS:
             break
@@ -339,7 +368,12 @@ def silent_segments(segments) -> bool:
 
 def trusted_text(text: str, segments, prompt: str = "") -> str:
     """The text with every untrustworthy segment removed; '' when nothing real is left."""
-    pieces = []
+    return trusted(text, segments, prompt)[0]
+
+
+def trusted(text: str, segments, prompt: str = "") -> tuple[str, float]:
+    """``trusted_text`` and how sure Whisper was of it: the worst ``avg_logprob`` among the kept segments."""
+    pieces, worst = [], 0.0
     if segments and all(isinstance(segment, dict) for segment in segments):
         for segment in segments:
             piece = clean(segment.get("text", ""))
@@ -348,12 +382,14 @@ def trusted_text(text: str, segments, prompt: str = "") -> str:
             piece = without_echo(piece, prompt) if prompt else piece
             if piece:
                 pieces.append(piece)
+                logprob = segment.get("avg_logprob")
+                worst = min(worst, logprob) if isinstance(logprob, (int, float)) else worst
     else:
         piece = clean(text)
         if piece and not is_silence_artifact(piece):
             piece = without_echo(piece, prompt) if prompt else piece
             pieces.append(piece)
-    return clean(" ".join(pieces))
+    return clean(" ".join(pieces)), worst
 
 
 # --- repair ---------------------------------------------------------------------------
@@ -381,8 +417,44 @@ def repair_terms(text: str) -> str:
     text = TOKEN.sub(swap, text)
     text = GLUED_ROLL.sub("zar at", text)
     text = D20_SPOKEN.sub("d20", text)
+    text = DM_ALONE.sub("DM", text)
+    text = SENTENCE.sub(lambda match: DM_AFTER_QUESTION.sub(r"\g<asked>, DM\g<end>", match.group(0)), text)
+    for wrong, right in MISSPELT:
+        text = wrong.sub(right, text)
     text = REPEAT_RUN.sub(lambda match: match.group(1), text)
     return clean(text)
+
+
+def one_edit(one: str, other: str) -> bool:
+    """True when the two words differ by one letter: changed, missing or extra."""
+    if abs(len(one) - len(other)) > 1:
+        return False
+    if len(one) > len(other):
+        one, other = other, one
+    at = next((i for i, letter in enumerate(one) if letter != other[i]), len(one))
+    return one[at + (len(one) == len(other)) :] == other[at + 1 :]
+
+
+def repair_names(text: str, names) -> str:
+    """Sahnedeki bir adın bir harf yanlış yazılmışı ("Nesfar'a") doğrusuna döner.
+
+    Kısa adlara dokunulmaz (gerçek kelimeyle karışır). Cümlenin ilk kelimesi zaten büyük harfle başlar,
+    bu yüzden orada ayrıca kesme işareti aranır."""
+    known = {fold(part): part for name in names for part in str(name).split() if len(part) >= 5}
+
+    def swap(match):
+        stem, mark, suffix = re.match(r"([^'’]+)(['’]?)(.*)", match.group(0)).groups()
+        first = not re.search(r"\w[^.!?…]*$", text[: match.start()])
+        if not stem[:1].isupper():
+            return match.group(0)
+        if fold(stem) in known:
+            return known[fold(stem)] + mark + suffix
+        if first and not mark:
+            return match.group(0)
+        close = [name for key, name in known.items() if key[0] == fold(stem)[0] and one_edit(fold(stem), key)]
+        return close[0] + mark + suffix if len(close) == 1 else match.group(0)
+
+    return TOKEN.sub(swap, text)
 
 
 # --- quota ----------------------------------------------------------------------------
@@ -444,45 +516,138 @@ def retry_after(response) -> float:
         return 60.0
 
 
-def transcribe(
-    audio: bytes, content_type: str, *, timeout: float = REQUEST_TIMEOUT, extra_terms=(), speakers=DEFAULT_SPEAKERS
-) -> str:
-    """Return the Turkish sentence in `audio`, or raise STTUnavailable."""
-    key = api_key()
-    if not key:
-        raise STTUnavailable("Mikrofon bu oyunda kapalı. Yazarak devam edebilirsin.")
+@dataclass(frozen=True)
+class Heard:
+    """One recognised sentence. ``sure`` false: ask the player before it becomes a turn.
+
+    ``options``: other readings of the same clip, best first."""
+
+    text: str
+    sure: bool = True
+    options: tuple[str, ...] = ()
+    model: str = MODEL
+
+
+def likeness(one: str, other: str) -> float:
+    """0..1, iki yazımın ne kadar aynı söz olduğu; noktalama, büyük harf ve boşluk sayılmaz."""
+    return SequenceMatcher(None, fold(one).replace(" ", ""), fold(other).replace(" ", "")).ratio()
+
+
+def agree(one: str, other: str) -> bool:
+    return bool(one and other) and likeness(one, other) >= SAME_WORDS
+
+
+FROM_THERE = re.compile(r"(?:dan|den|tan|ten)$")
+TO_THERE = re.compile(r"[ae]$")
+NEGATED = re.compile(r"m[iu]yor")
+
+
+def opposed(one: str, other: str) -> bool:
+    """İki yazım birbirine benziyor ama anlamı ters: "tekneden"/"tekneye", "iniyorum"/"inmiyorum"."""
+    left, right = fold(one).split(), fold(other).split()
+    if bool(NEGATED.search(" ".join(left))) != bool(NEGATED.search(" ".join(right))):
+        return True
+    return any(
+        a != b
+        and a[:3] == b[:3]
+        and (FROM_THERE.search(a) and TO_THERE.search(b) or TO_THERE.search(a) and FROM_THERE.search(b))
+        for a, b in zip(left, right)
+    )
+
+
+def weigh(text: str, logprob: float, second: str = "", third: str = "", model: str = MODEL) -> Heard:
+    """Whisper'ın emin olmadığı söz (``text``) için karar.
+
+    ``second`` tarayıcının canlı yazısı, ``third`` Gemini'nin yazdığıdır; ikisi de boş olabilir. Ölçümde Gemini
+    kısa sözlerin hepsini doğru yazdı, bu yüzden varsa onunki geçer; ötekilere hiç benzemiyorsa ya da
+    anlamı ters düşüyorsa ("Tekneden iniyorum" -> "Tekneye biniyorum") oyuncuya sorulur."""
+    if third:
+        others = tuple(option for option in dict.fromkeys((text, second)) if option and fold(option) != fold(third))
+        near = max(likeness(third, text), likeness(third, second))
+        sure = near >= NEAR_WORDS and not any(
+            opposed(third, option) for option in others if likeness(third, option) >= NEAR_WORDS
+        )
+        return Heard(third, sure, others, gemini_stt.MODEL)
+    others = (second,) if second and fold(second) != fold(text) else ()
+    sure = logprob >= ASK_LOGPROB or agree(text, second) or fold(text) in PLAIN_ANSWERS
+    return Heard(text, sure, others, model)
+
+
+def hear(audio: bytes, content_type: str, *, names=(), second: str = "", timeout: float = REQUEST_TIMEOUT) -> Heard:
+    """The Turkish sentence in `audio` and whether it is safe to play it, or STTUnavailable.
+
+    ``names``: what this player can call people and places now. ``second``: the browser's live caption."""
     kind = base_type(content_type)
     suffix = SUFFIXES.get(kind)
     if suffix is None:
         raise STTUnavailable("Bu tarayıcının ses kaydı okunamadı. Chrome kullan ya da yaz.")
     if len(audio) < MIN_AUDIO_BYTES:
-        raise STTUnavailable("Ses kaydı çok kısa; cümleyi tekrar söyle.")
+        raise STTUnavailable("Ses çok kısa geldi. Cümleyi tekrar söyle.")
     if len(audio) > MAX_AUDIO_BYTES:
-        raise STTUnavailable("Ses kaydı çok uzun; daha kısa bir cümle kullan.")
-    prompt = build_prompt(extra_terms, speakers)
-    failure: STTUnavailable | None = None
+        raise STTUnavailable("Sözün çok uzun oldu. İkiye bölerek söyle.")
+    if not available():
+        raise STTUnavailable("Mikrofon bu oyunda kapalı. Yazarak devam edebilirsin.")
+
+    def polish(text):
+        return repair_names(repair_terms(text), names)[:400]
+
+    second = polish(clean(second))
+    try:
+        text, logprob, model = _whisper(audio, kind, suffix, build_prompt(names), timeout)
+    except (STTNoSpeech, STTQuota, STTUnavailable) as failure:
+        # Boş kayıt için ikinci motora gidilmez; servis düştüyse ya da kota bittiyse Gemini tek başına yazar.
+        third = "" if isinstance(failure, STTNoSpeech) else _gemini(audio, kind, names, timeout)
+        if not third:
+            raise
+        return Heard(polish(third), model=gemini_stt.MODEL)
+    text = polish(text)
+    if logprob >= SURE_LOGPROB or fold(text) == fold(second) or fold(text) in PLAIN_ANSWERS:
+        return Heard(text, model=model)
+    return weigh(text, logprob, second, polish(_gemini(audio, kind, names, SECOND_TIMEOUT)), model)
+
+
+def _gemini(audio: bytes, kind: str, names, timeout: float) -> str:
+    """İkinci görüş; motor kapalıysa, kotası bittiyse ya da yanıt vermediyse ''."""
+    if not gemini_stt.available() or not LANES.ready(gemini_stt.MODEL):
+        return ""
+    if LANES.usage().get(gemini_stt.MODEL, {}).get("last_minute", 0) >= gemini_stt.PER_MINUTE:
+        return ""
+    LANES.count(gemini_stt.MODEL)
+    kind = "audio/webm" if kind == "application/octet-stream" else kind
+    try:
+        response = gemini_stt.request(http_client(), audio, kind, ["DM", *vocabulary(names)], timeout)
+        if response.status_code == 429:
+            LANES.cool(gemini_stt.MODEL, gemini_stt.wait_of(response.text))
+        if response.status_code != 200:
+            LOG.warning("gemini_stt_failed: http %s", response.status_code)
+            return ""
+        text = clean(gemini_stt.text_of(response.json()))
+    except (httpx.HTTPError, OSError, TimeoutError, ValueError) as error:
+        LOG.warning("gemini_stt_failed: %s", type(error).__name__)
+        return ""
+    return "" if is_silence_artifact(text) else text
+
+
+def _whisper(audio: bytes, kind: str, suffix: str, prompt: str, timeout: float) -> tuple[str, float, str]:
+    """(metin, güven, model): ücretsiz iki Whisper şeridinden ilk açık olanı."""
+    key = api_key()
+    if not key:
+        raise STTUnavailable(FAILED)
     spent = False
     for model in models():
         if not LANES.ready(model):
             spent = True
             continue
         try:
-            return _transcribe_with(model, key, audio, kind, suffix, prompt, timeout)
+            return *_transcribe_with(model, key, audio, kind, suffix, prompt, timeout), model
         except STTQuota:
             spent = True
-        except STTNoSpeech:
-            raise
-        except STTUnavailable as error:
-            failure = error
-            break
-    if failure is not None:
-        raise failure
     if spent:
         raise STTQuota("Son sözün alınamadı. Lütfen tekrar söyle.")
     raise STTUnavailable(FAILED)
 
 
-def _transcribe_with(model: str, key: str, audio: bytes, kind: str, suffix: str, prompt: str, timeout: float) -> str:
+def _transcribe_with(model: str, key: str, audio: bytes, kind: str, suffix: str, prompt: str, timeout: float):
     LANES.count(model)
     try:
         response = http_client().post(
@@ -518,7 +683,7 @@ def _transcribe_with(model: str, key: str, audio: bytes, kind: str, suffix: str,
         raise STTNoSpeech("Söz duyulmadı, bir şey gönderilmedi.")
     if is_silence_artifact(text) or silent_segments(segments):
         raise STTNoSpeech("Ses geldi ama konuşma yok; bir şey gönderilmedi.")
-    kept = trusted_text(text, segments, prompt)
+    kept, logprob = trusted(text, segments, prompt)
     if not kept:
         raise STTNoSpeech("Ses geldi ama konuşma yok; bir şey gönderilmedi.")
-    return repair_terms(kept)[:400]
+    return kept, logprob
