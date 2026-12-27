@@ -1,5 +1,6 @@
 /* Envanter: yalnız karakterin üzerinde olanlar. Resimli yuvalar ve seçilen eşyanın büyük resmi.
-   Keşfedilmemiş eşya yalnız görünüşüyle ve satıcının sözüyle durur; aslını sunucu, oyuncu öğrenince gönderir. */
+   Keşfedilmemiş eşya yalnız görünüşüyle ve satıcının sözüyle durur; aslını sunucu, oyuncu öğrenince gönderir.
+   Yuvasında "?" gibi bir işaret de yoktur: işaret, özel bir eşya olduğunu ele verirdi. */
 (() => {
   /* Resim adı: başlangıç donanımında SRD adından, bulunan eşyada sunucudaki belirtme hâlinden (yalnız görünüş). */
   const GEAR = [
@@ -57,17 +58,20 @@
       const kind = gearKind(name);
       const main = kind === "silah" && !armed;
       armed ||= main;
-      return { key: "gear:" + name, name, kind, count: Number(count || 1), look: gearOf(name)[2], damage: main ? damage : "" };
+      return { key: "gear:" + name, name, kind, count: Number(count || 1), look: gearOf(name)[2], use: glossary.useOf(name), damage: main ? damage : "" };
     });
   }
+
+  const glossary = window.roomGlossary;
+  const tips = window.roomTips;
 
   /** Yuvalara girecek her şey. Bitmiş iksir ve boş satır gösterilmez. */
   function contents(sheet, goods) {
     return [
       ...gear(sheet),
-      ...(sheet.potions ? [{ key: "potion", name: "İyileştirme iksiri", kind: "iksir", count: sheet.potions, look: "Savaşta içen ya da içirilen can kazanır." }] : []),
-      ...(goods?.items || []).map(item => ({ ...item, key: "found:" + item.look, count: 1, found: true })),
-      ...(goods ? [{ key: "purse", name: "Kese", kind: "kese", count: 1, look: goods.purse }] : []),
+      ...(sheet.potions ? [{ key: "potion", name: "İyileştirme iksiri", kind: "iksir", count: sheet.potions, look: "Tadı pas ve nane; ikisi de hayatta olduğunu hatırlatır.", use: glossary.THINGS.potion }] : []),
+      ...(goods?.items || []).map(item => ({ ...item, key: "found:" + item.look, count: 1, found: true, use: item.known ? "" : glossary.THINGS.found })),
+      ...(goods ? [{ key: "purse", name: "Kese", kind: "kese", count: 1, look: goods.purse, use: glossary.THINGS.purse }] : []),
     ];
   }
 
@@ -97,9 +101,18 @@
     frame.append(picture(item));
     const words = element("div", "pack-words");
     words.append(element("h4", "", item.name), element("p", "pack-kind", KINDS[item.kind] || "Eşya"), element("p", "pack-look", item.look));
+    if (item.use) {
+      const use = element("p", "pack-use");
+      use.append(...tips.prose(item.use));
+      words.append(use);
+    }
     const facts = element("dl");
     for (const [label, value] of [["Hasar", item.damage], ["Söylenen", item.claim], ["Gözüne çarpan", item.noticed], ["Öğrendiğin", item.known]]) {
-      if (value) facts.append(element("dt", "", label), element("dd", "", value));
+      if (!value) continue;
+      const name = element("dt"), told = element("dd");
+      name.append(tips.word(label));
+      told.append(...(label === "Hasar" ? tips.prose(value) : [value]));
+      facts.append(name, told);
     }
     if (facts.children.length) words.append(facts);
     if (unknown(item)) {
@@ -137,15 +150,14 @@
     for (const item of items) {
       const slot = element("button", "pack-slot");
       slot.type = "button";
-      slot.title = item.name;
-      slot.setAttribute("aria-label", item.name + (item.count > 1 ? ", " + item.count + " adet" : "") + (unknown(item) ? ", aslı bilinmiyor" : ""));
+      if (item !== chosen) tips.mark(slot, item.use || item.known || item.look, item.name); // seçilenin kartı açık zaten
+      slot.setAttribute("aria-label", item.name + (item.count > 1 ? ", " + item.count + " adet" : ""));
       slot.setAttribute("aria-pressed", String(item === chosen));
-      slot.classList.toggle("is-new", item.key !== "purse" && state.seen.get(item.key) !== print(item));
+      slot.classList.toggle("is-new", item.key !== "purse" && !item.key.startsWith("gear:") && state.seen.get(item.key) !== print(item));
       const plate = element("span", "pack-plate");
       plate.append(picture(item));
       slot.append(plate, element("span", "pack-name", item.name));
       if (item.count > 1) plate.append(element("span", "pack-count", String(item.count)));
-      if (unknown(item)) plate.append(element("span", "pack-unknown", "?"));
       slot.addEventListener("click", () => {
         state.chosen = item.key;
         state.seen.set(item.key, print(item));

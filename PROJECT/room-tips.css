@@ -1,0 +1,14 @@
+/* İpucu kutusu (room-tips.js). Renkler room.css değişkenlerinden gelir. */
+.tip { position: fixed; inset: auto; margin: 0; width: max-content; max-width: min(21rem, calc(100vw - 20px)); padding: 10px 14px 11px; border: 0; border-radius: 4px;
+  background: #241C16; color: var(--on-surface); box-shadow: 0 0 0 1px rgba(217, 170, 91, .28), 0 12px 34px rgba(0, 0, 0, .6);
+  font: 400 15px/1.45 var(--font-body); letter-spacing: 0; text-align: left; text-transform: none; pointer-events: none; }
+.tip:popover-open { animation: tip-in 130ms ease-out; }
+.tip b { display: block; margin-bottom: 2px; font: 600 18px/1.25 var(--font-display); color: var(--primary); }
+.tip b[hidden] { display: none; }
+.has-tip { cursor: help; text-decoration: underline dotted rgba(217, 170, 91, .55); text-decoration-thickness: 1px; text-underline-offset: .24em; }
+.has-tip:hover { text-decoration-color: var(--primary); }
+.has-tip:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 2px; }
+.sheet-abilities .has-tip { text-decoration: none; }
+.sheet-abilities .has-tip:hover { border-color: var(--primary); }
+@keyframes tip-in { from { opacity: 0; transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { .tip:popover-open { animation: none; } }
