@@ -248,19 +248,23 @@ def models() -> tuple[str, ...]:
 # --- prompt ---------------------------------------------------------------------------
 
 
+def vocabulary(extra_terms=()) -> list[str]:
+    """Masanın sözlüğü: önce sahnedeki adlar, sonra oyun terimleri; tekrarsız."""
+    env = [term.strip() for term in os.environ.get("VAELTHAR_STT_TERMS", "").split(",")]
+    terms = {}
+    for term in [*extra_terms, *env, *DEFAULT_TERMS]:
+        term = clean(term)
+        if term:
+            terms.setdefault(term.casefold(), term)
+    return list(terms.values())
+
+
 def build_prompt(extra_terms=(), speakers=DEFAULT_SPEAKERS) -> str:
     """The vocabulary hint sent as Whisper's `prompt`, capped well under 224 tokens.
 
     ``speakers``: the two people this table talks to most; Whisper spells their names right."""
-    env = [term.strip() for term in os.environ.get("VAELTHAR_STT_TERMS", "").split(",")]
-    seen, terms = set(), []
-    for term in [*extra_terms, *env, *DEFAULT_TERMS]:
-        term = clean(term)
-        if term and term.casefold() not in seen:
-            seen.add(term.casefold())
-            terms.append(term)
     text = PROMPT_BASE.format(*speakers)
-    for term in terms:
+    for term in vocabulary(extra_terms):
         piece = term + ", "
         if len(text) + len(piece) > MAX_PROMPT_CHARS:
             break
