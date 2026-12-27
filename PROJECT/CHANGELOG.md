@@ -1,10 +1,10 @@
 # Değişiklik kaydı
 
-## 2026-12-27 · Dokuz kişiye yüz resmi
+## 2026-12-27 · On üç kişiye yüz resmi
 
 - **Yanan Rıhtım:** Nesvar, Orlim, Korsan (konuşma yüzü ve dövüş çubuğu) ve Baldomar artık baş harf yerine yüzle görünür.
-- **Ayrıca:** Nilab, Ferzan, Kelm, Osanna, Perrin (`PROJECT/art/npc-<kart>.jpg`, 600×720). Kod değişmedi.
-- **Geçici:** Korsan (cildi parlak) ve Baldomar (ince taramalar) Accio'da yeniden çizdirilecek.
+- **Ayrıca:** Nilab, Ferzan, Kelm, Osanna, Perrin, Varra, Hestera, Dünkü, Wenna (`PROJECT/art/npc-<kart>.jpg`, 600×720). Kod değişmedi.
+- **Geçici:** Wenna (önlükte mavi leke) Accio'da yeniden çizdirilecek.
 - Doğrulanmadı: oyun ekranında gözle bakılmadı; kırpılmış resimler tek tek kontrol edildi.
 
 ## 2026-12-27 · Mikrofonun duyduğu söz oturum kaydında
