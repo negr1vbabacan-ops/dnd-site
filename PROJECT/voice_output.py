@@ -10,6 +10,7 @@ from array import array
 from asyncio import get_running_loop
 from dataclasses import replace
 from functools import lru_cache
+from itertools import combinations
 from pathlib import Path
 from types import SimpleNamespace
 from weakref import WeakKeyDictionary
@@ -256,6 +257,60 @@ def fish_cast() -> dict[str, str]:
 def fish_voice(actor: str) -> str:
     """The Fish voice id an actor speaks with; '' when none is known."""
     return fish_cast().get(actor) or profile(actor).get("fish_voice", "").rsplit("/", 1)[-1]
+
+
+@lru_cache(maxsize=1)
+def supertonic_library() -> dict:
+    """Bu bilgisayarda üretilen sesler (``supertonic_voice``), cinsiyete göre.
+
+    Modelde on hazır ses var; bir oyunda bundan çok kişi bulunur. Aynı cinsiyetten iki sesin ortası da yeni bir
+    ses olduğu için ikililer de eklenir: ``sids`` sesin karıldığı hazır seslerdir, sırası ses dosyasındaki yeridir."""
+    path = Path(__file__).parent / "WORLDS" / "vaelthar" / "SUPERTONIC_VOICES.json"
+    presets = json.loads(path.read_text(encoding="utf-8"))
+    library = {"narrator": presets["narrator"]}
+    for gender in ("female", "male"):
+        library[gender] = [{**voice, "sids": (voice["sid"],)} for voice in presets[gender]] + [
+            {"id": f"{one['id']}+{two['id']}", "sids": (one["sid"], two["sid"]), "fits": f"{one['fits']} {two['fits']}"}
+            for one, two in combinations(presets[gender], 2)
+        ]
+    return library
+
+
+@lru_cache(maxsize=1)
+def supertonic_cast() -> dict[str, str]:
+    """Kişi -> bilgisayarda üretilen ses. Kural öbür servislerdekiyle aynı; anlatıcının sesi kimseye verilmez."""
+    library = supertonic_library()
+
+    def wishes(record):
+        direction = set(words(record.get("delivery", {}).get("direction", "")).split())
+        shelf = [
+            voice
+            for voice in library["female" if record.get("gender") == "female" else "male"]
+            if voice["id"] != library["narrator"]
+        ]
+        # Hazır ses karışımdan, anlatıcıya benzemeyen karışım benzeyenden önce gelir.
+        return [
+            voice["id"]
+            for voice in sorted(
+                shelf,
+                key=lambda v: (
+                    len(v["sids"]),
+                    library["narrator"] in v["id"],
+                    -len(direction & set(v["fits"].split())),
+                ),
+            )
+        ]
+
+    return cast_apart(load_profiles(), {}, wishes)
+
+
+def supertonic_voice(actor: str) -> str:
+    """Kişinin bilgisayarda üretilen sesi; kartı olmayan kişi cinsiyetinin ilk sesiyle konuşur."""
+    library = supertonic_library()
+    if actor == NARRATOR:
+        return library["narrator"]
+    gender = "female" if profile(actor).get("gender") == "female" else "male"
+    return supertonic_cast().get(actor) or library[gender][0]["id"]
 
 
 def voice_runs(segments):

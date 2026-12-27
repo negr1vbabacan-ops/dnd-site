@@ -57,3 +57,5 @@ def _clean_provider_environment(monkeypatch, tmp_path_factory):
     monkeypatch.setenv("VAELTHAR_OPENING", "karanlik-gecit")
     # Silme ve temizleme öncesi alınan otomatik yedek kişinin gerçek ~/Vaelthar-Backups klasörüne düşmesin.
     monkeypatch.setenv("VAELTHAR_BACKUP_DIR", str(tmp_path_factory.getbasetemp() / "yedekler"))
+    # Yedek ses modeli kurulu bir bilgisayarda da testler onu yüklemesin.
+    monkeypatch.setattr("supertonic_voice.MODEL_DIR", tmp_path_factory.getbasetemp() / "model-yok")
