@@ -672,9 +672,18 @@ def serve(check: bool = False, browse: bool = False) -> None:
                 )
                 if browse:
                     threading.Thread(target=open_when_ready, args=(server, origin + "/"), daemon=True).start()
+                # Surec bir anda olurse session-end yazilamaz; son satir oyunun ne zaman durdugunu dakikasina gosterir.
+                stopped = threading.Event()
+
+                def pulse():
+                    while not stopped.wait(60):
+                        record(layer="session", name="session-alive", wall_ms=time.time() * 1000)
+
+                threading.Thread(target=pulse, daemon=True).start()
                 try:
                     server.run()
                 finally:
+                    stopped.set()
                     print(
                         f"Gecikme raporu: python -B tools\\voice_latency_report.py --session {session}",
                         file=console,

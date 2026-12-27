@@ -1818,11 +1818,59 @@ def sc_layout(ctx):
                 "(() => { const r = document.getElementById('speak').getBoundingClientRect(); return [r.top, r.bottom, innerHeight]; })()"
             )
             s.check(r[0] >= -1 and r[1] <= r[2] + 1, f"Gönder düğmesi görünür alana getirilemedi ({r})")
+            # Mikrofon açıkken ve DM konuşurken bütün düğmeler birlikte görünür; satır yine sütuna sığmalı.
+            spill = h.evaluate("""() => {
+              const row = document.querySelector('.dock-row'), all = [...row.querySelectorAll(':scope > button')];
+              const was = all.map(b => b.hidden);
+              const text = document.getElementById('scene-narration'), said = [...text.childNodes];
+              all.forEach(b => { b.hidden = false; });
+              text.textContent = 'uzunsöz'.repeat(40);
+              const right = Math.max(text.scrollWidth - text.clientWidth + text.getBoundingClientRect().right,
+                                     ...[...row.children].map(e => e.getBoundingClientRect().right));
+              all.forEach((b, i) => { b.hidden = was[i]; });
+              text.replaceChildren(...said);
+              return Math.round(right); }""")
+            s.check(spill <= m["w"], f"konuşma sütunu sağdan taşıyor ({spill} / {m['w']})")
             clash = overlaps(h)
             if clash:
                 s.warn("üst üste binen öğeler: " + "; ".join(clash))
             if m["scrollH"] > m["h"] + 2 and w >= 1280:
                 s.warn(f"masaüstü boyutunda sayfa dikey kayıyor ({m['scrollH']} > {m['h']})")
+    table.close()
+
+
+def sc_journal(ctx):
+    """Defter gelmezse oyuncu ne yapacağını okur; bağlantı dönünce defter kendiliğinden açılır."""
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    table = Table(browser, server.base, run, players=1)
+    table.open()
+    h = table.h
+    body, opened = h.locator("#journal-body"), "Duydukların"
+    with run.step("journal", "Bir anlık kopma defterde görünmez", "Hata/sızıntı", page=h) as s:
+        h.route("**/api/journal", lambda route: route.abort(), times=1)
+        h.click("#cap-nav [data-panel=journal-panel]")
+        body.get_by_text(opened, exact=True).wait_for(timeout=5000)
+        s.check(h.locator(".journal-error").count() == 0, "geçici hata ekranda kaldı")
+    reopen = "for (const open of [false, true]) await new Promise(r => { const p = document.getElementById('journal-panel'); p.open = open; setTimeout(r, 50); })"
+    for name, pattern, words in [
+        ("Yalnız defter isteği durdurulunca", "**/api/journal", "Oyun açık ama"),
+        ("Sunucuya hiç ulaşılamayınca", "**/api/**", "siyah pencereye bakın"),
+    ]:
+        with run.step(
+            "journal", f"{name} nedeni Türkçe yazar, sonra kendiliğinden açılır", "Hata/sızıntı", page=h
+        ) as s:
+            h.route(pattern, lambda route: route.abort())
+            h.evaluate("async () => { " + reopen + " }")
+            h.locator(".journal-error").wait_for(timeout=5000)
+            told = body.inner_text()
+            s.check(words in told and "fetch" not in told.lower(), f"yazı: {told}")
+            h.screenshot(path=str(run.shots / f"defter-{len(run.steps)}.png"))
+            if pattern == "**/api/**":
+                h.locator("#turn-status", has_text=words).wait_for(timeout=15000)
+                h.screenshot(path=str(run.shots / "sunucu-yok.png"))
+            h.unroute(pattern)
+            body.get_by_text(opened, exact=True).wait_for(timeout=9000)
+            h.locator("#speak:not([disabled])").wait_for(timeout=9000)
     table.close()
 
 
@@ -1997,6 +2045,7 @@ FAST = [
     sc_layout,
     sc_tips,
     sc_data,
+    sc_journal,
     sc_soak,
 ]
 NAMES = {f.__name__[3:]: f for f in FAST}

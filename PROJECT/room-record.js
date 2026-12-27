@@ -138,7 +138,7 @@
       view = result;
       render();
     } catch (error) {
-      state.textContent = error.message || "Değiştirilemedi.";
+      state.textContent = error instanceof TypeError ? window.vaelNetworkText(error) : error.message || "Değiştirilemedi.";
     } finally {
       toggle.disabled = false;
     }

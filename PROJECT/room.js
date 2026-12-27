@@ -18,6 +18,11 @@ function seatOf(snapshot) {
   return snapshot ? (snapshot.local_room?.id ?? "fixed") + "/" + snapshot.player : null;
 }
 
+/* Tarayıcının kendi hatası ("Failed to fetch") İngilizcedir ve ne yapılacağını söylemez. */
+window.vaelNetworkText = error => error?.name === "AbortError"
+  ? "Oyundan zamanında cevap gelmedi. Birazdan yeniden dene."
+  : "Oyuna ulaşılamıyor. Oyunu açan bilgisayardaki siyah pencereye bakın: “Sunucu kapandi” ya da “SUNUCU COKTU” yazıyorsa R yazıp Enter’a basın. Pencere kapanmışsa oyunu yeniden başlatın.";
+
 /* Sunucu, masa değişmediyse boş 304 döner; o zaman eldeki durum geçerlidir ve yeniden çizilmez. */
 let stateTag = null;
 
@@ -36,7 +41,9 @@ async function request(path, body) {
     }
     const readsState = path === "/api/state" && body === undefined;
     if (readsState && state && stateTag) options.headers = { "If-None-Match": stateTag };
-    const response = await fetch(path, options);
+    const response = await fetch(path, options).catch(error => {
+      throw Object.assign(new Error(window.vaelNetworkText(error)), { offline: true, cause: error });
+    });
     if (readsState && response.status === 304 && state) return state;
     if (readsState) stateTag = null;
     const data = await response.json().catch(error => {
@@ -1103,6 +1110,8 @@ function render() {
 }
 
 let renderOwed = false;
+/* Üst üste üç okuma sunucuya ulaşamazsa düğmelerin üstünde yazar; yoksa oyuncu yalnız sönük düğmeler görür. */
+let lostReads = 0;
 async function refresh(quiet = false) {
   const current = ++revision;
   // Araya giren sessiz okuma, çizilmesi gereken bir ekranı "değişmedi" diye atlamasın: düğmeler kilitli kalırdı.
@@ -1111,6 +1120,8 @@ async function refresh(quiet = false) {
   const previousSeat = seatOf(state);
   try {
     const result = await request("/api/state");
+    if (lostReads > 2) byId("turn-status").textContent = "Bağlantı geri geldi.";
+    lostReads = 0;
     if (current !== revision) {
       stateTag = null;  // bu yanıt ekrana hiç gelmedi; sonraki okuma tam gelsin
       return false;
@@ -1125,6 +1136,7 @@ async function refresh(quiet = false) {
   } catch (error) {
     if (current !== revision) return false;
     connected = false;
+    if (error.offline && ++lostReads > 2) byId("turn-status").textContent = error.message;
     if (error.status === 401) state = null;
   }
   if (previousSeat && state && previousSeat !== seatOf(state) && previousSeat.split("/")[0] === seatOf(state).split("/")[0]) {

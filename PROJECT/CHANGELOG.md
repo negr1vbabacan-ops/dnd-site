@@ -51,6 +51,14 @@
 - **Düzeltme:** "başında bir köpek" sözü oyuncunun ölümü sanılıp DM'e boşuna ikinci kez soruluyordu (`kop` ve `ucu` kökleri).
 - Şema değişmedi. Chromium ve sahte DM ile denendi. Doğrulanmadı: gerçek DM modeli, gerçek oyuncu, olayların sıklığı.
 
+## 2026-12-27 · Defter bağlantı hatasını Türkçe anlatır, konuşma sütunu taşmaz
+
+- **Defter (`room-journal.js`):** "Failed to fetch" yerine ne yapılacağı yazar. Kısa kopma hiç görünmez; uzarsa birkaç saniyede bir yeniden denenir ve defter kendiliğinden açılır. Oyun cevap veriyor ama defter gelmiyorsa bunu ayrıca söyler. Kaydedilemeyen geçmiş yazısı formda kalır.
+- **Masa (`room.js`):** sunucuya üç okuma üst üste ulaşamazsa düğmelerin üstünde yazar; önceden yalnız düğmeler sönüyordu. Veri, anket ve kayıt pencereleri de aynı yazıyı kullanır.
+- **Taşma (`room.css`):** mikrofon açık ve DM konuşurken sağdaki düğme satırı yaklaşık 1300 pikselden dar pencerelerde ekrandan taşıyordu; artık alt satıra geçer.
+- **Kayıt (`rehearsal_launcher.py`):** oyun açıkken dakikada bir `session-alive` satırı yazılır; süreç birden ölürse ne zaman durduğu bulunur.
+- Denendi (sahte DM): `e2e_play.py --only journal,layout`. Doğrulanmadı: kullanıcının gördüğü hatanın asıl nedeni; oyun kaydında ve Windows günlüğünde iz yok.
+
 ## 2026-12-27 · Mikrofonun duyduğu söz oturum kaydında
 
 - **Kayıt (`session_transcript.py`):** mikrofonla söylenip oyuna giren sözün satırında `heard` durur: Whisper, Gemini ve tarayıcının ad düzeltmesinden önce yazdığı metin, "Bunu mu dedin?" sorulup sorulmadığı. Kötü cevabın yanlış duymadan mı, DM'den mi geldiği artık ayrılır. Ses kaydı yok, şema değişmedi.

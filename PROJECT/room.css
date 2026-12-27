@@ -1373,7 +1373,7 @@ body.dm-thinking .narration-body::after { content: "DM düşünüyor…"; displa
    Ses kontrolleri: Discord tarzı küçük ikon düğmeleri (mikrofon aç/kapa, DM sesi,
    DM'i durdur, yanıtı tekrar dinle). Metin yok; etiket aria-label ve tooltip'te.
    ====================================================================== */
-.dock-row { gap: 8px; flex-wrap: nowrap; }
+.dock-row { gap: 8px; min-width: 0; }
 .icon-btn { display: inline-grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; min-height: 0; padding: 0;
   border-radius: 50%; background: rgba(20, 17, 15, .92); border: 1px solid var(--line-strong); color: var(--on-surface-variant); }
 .icon-btn .ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -1523,7 +1523,7 @@ body:has(#table:not([hidden])) .build-info { display: none; }
 .voice-dock #sound-options > summary::after { content: none; }
 .voice-dock #sound-options > summary::-webkit-details-marker { display: none; }
 .voice-dock #sound-options[open] > .panel-content { left: 0; right: auto; bottom: calc(100% + 6px); width: min(100%, 26rem); }
-.voice-dock #channel { flex: none; width: 10.5rem; min-height: 2.75rem; }
+.voice-dock #channel { flex: 0 1 10.5rem; width: 10.5rem; min-height: 2.75rem; }
 .voice-dock #writing > summary, .voice-dock #writing label[for="utterance-text"] { display: none; }
 .voice-dock #writing > .panel-content { margin: 0; padding: 0; border: 0; background: none; }
 .voice-dock #writing .join-row { flex-wrap: nowrap; }
