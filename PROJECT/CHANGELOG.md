@@ -1,5 +1,10 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · Dördüncü paket: üç iş tek sürümde
+
+- PR 151 (yedinci bölüm), 152 (akan DM sesi) ve 153 (dövüş) birleştirildi ve birlikte denendi. Şema değişmedi. Doğrulanmadı: gerçek model, gerçek ses servisi, gerçek mikrofon.
+- Oyun testi düşen adımda ekranı neyin örttüğünü ve sıranın kimde olduğunu yazar (`tools/e2e_play.py` `SCREEN_STATE`).
+
 ## 2026-12-27 · Yedinci bölüm: Ilaurea, Gülen Çeşme
 
 - **Yeni yer (`JOURNEY.json` `ilaurea`):** Kalloros'un iki kararı da Ilaurea'ya götürür; iki günlük yol, uzun dinlenme. Kâğıtları yazdıran kişi sofranın başında bekler. Üç ipucu, iki kişi (Evadne Loris, Idwal Carrow), iki karar: bu akşamı çeşmeye vermek ya da sırrı şehre söylemek.
