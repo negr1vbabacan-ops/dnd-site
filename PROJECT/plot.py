@@ -25,11 +25,13 @@ from voice_output import QUOTE
 
 ROLES = ("guard", "companion", "worker")
 #: Tek kişilik masada bu kadar söz hamlesiz geçince sahne bir adım ilerler; her ek oyuncu için iki söz daha.
-BEAT_EVERY = 4
+BEAT_EVERY = 3
+#: İlk gelişme (birinin oyuncudan yardım istemesi) bekletmez.
+FIRST_BEAT = 2
 
 
-def beat_every(seats: int) -> int:
-    return BEAT_EVERY + 2 * max(0, seats - 1)
+def beat_every(seats: int, beat: int = 1) -> int:
+    return (BEAT_EVERY if beat else FIRST_BEAT) + 2 * max(0, seats - 1)
 
 
 @lru_cache(maxsize=1)
@@ -151,6 +153,70 @@ def last_way(lines) -> str | None:
         if _WENT.search(_STAYS.sub(" ", words(line))):
             return line
     return None
+
+
+# ------------------------------------------------------------------ sahnenin asıl kararı
+
+#: "kesiyorum", "keselim", "keseceğim", "kes", "kesin", "kesmesini söylüyorum". Koşul, geçmiş ve ulaç sayılmaz.
+_DOES = (
+    r"(?:ay?)?(?:[iu]?yor(?:um|uz)|[iu]yom|[ae]l[iu]m|[ae]y[iu]m|[ae]c[ae](?:g[iu][mz]|m)|[iu]c[ae]m|[iu]n|s[iu]n|sene|"
+    r"m[ae](?:s[iu]n[iu]|n[iu]) (?:soyl|ist|emr|rica)\w*)?"
+)
+_LEAVES = r"m[ae](?:y[iu]n|s[iu]n|y[ae]l[iu]m|sene|m[ae]s[iu]n[iu]|m[ae]n[iu])?|m[iu]yor(?:um|uz)"
+_WAITS = re.compile(
+    r"\b(?:bekle|bekleyin|beklesin|dur|durun|sabret|vakit ver|zaman ver|biraz (?:daha )?(?:zaman|vakit|sure))\b"
+)
+#: Uyarıdan sonra vazgeçen ya da kararından dönmeyen söz.
+_BACKS_OFF = re.compile(r"^(?:hayir|yok|olmaz|tamam birak\w*)\b|\b(?:vazgec|birakiyorum|yapmiyorum|yapamam|dur)\w*")
+SURE = re.compile(
+    r"^(?:(?:evet|tamam|biliyorum|eminim|eminiz|yap|yapin|yapiyorum|devam|devam et|yine de|farkindayim|kararliyim|"
+    r"baska (?:care|yol) yok|mecburum|mecburuz) ?)+(?:$| (?:cunku|ama) )|^(?:evet|eminim|eminiz|yine de)\b"
+)
+
+
+def chooses(text: str, scene, entities=(), *, sworn=False) -> str | None:
+    """Oyuncunun sözü sahnenin asıl kararı mı? ``do``: yapıyor ya da yaptırıyor; ``hold``: muhafızdan süre istiyor.
+
+    ``sworn``: oyuncu az önce el attı, "emin misin" diye soruldu; kısa cevabı da sayılır.
+    Yalnız kesin söz sayılır: soru, koşul ("kesersem") ve başka birinin sözünü aktarmak karar değildir."""
+    rule = plot_for(scene).get("choice")
+    if not rule or "?" in text or unsure(text):
+        return None
+    phrase = words(re.sub(r"[“\"][^“”\"]*[”\"]", " ", text)) or words(text)
+    told = any(entity.id == opening_for(scene)["guard"] for entity in entity_mentions(text, tuple(entities)))
+    if sworn and _BACKS_OFF.search(phrase):
+        return "hold"
+    if not (told or sworn or re.search(rf"\b(?:{rule['thing']})\b", phrase)):
+        return None
+    if re.search(rf"\b{rule['root']}\w*?(?:{_LEAVES})\b", phrase) or told and _WAITS.search(phrase):
+        return "hold"
+    return "do" if re.search(rf"\b{rule['root']}{_DOES}\b", phrase) or sworn and SURE.search(phrase) else None
+
+
+# ------------------------------------------------------------------ DM'in bu turdaki işi
+
+_STAGES = (
+    "Olay yeni açıldı: biri oyuncuyu işin içine çeksin, ondan küçük ve somut bir şey istesin.",
+    "İki kişi oyuncuyu kendi yanına çekiyor: yaptığı birinin işine yarasın, ötekini kızdırsın.",
+    "Süre daralıyor: tehlikenin yeni vardığı yeri göster, kişiler birbirine de çıkışsın.",
+    "Ortaya yeni bir şey çıktı ve kimse açıklayamıyor: biri ona dair bir şey sorsun ya da saklasın.",
+    "Son an: her cevap sonu yaklaştırsın, kimse konuyu değiştirmesin.",
+)
+
+
+def direction(scene, story, chapter=None, *, vow=False) -> str:
+    """Sahnenin bu andaki dramatik işi; DM her turda baştan uydurmasın diye kod seçer."""
+    if chapter is not None:
+        if chapter["ending"]:
+            return "Karar verildi: kişiler sonucuna göre davransın, kimi memnun kimi kırgın."
+        if chapter["turn"]:
+            return "Her şey ortada, karar bekleniyor: kişiler ne kaybedeceğini kendi ağzıyla söylesin."
+        return "Bir şey saklanıyor: konuşulan kişi derdini belli etsin, cevabı oyuncuyu bir ayrıntıya yaklaştırsın."
+    if story.ending:
+        return "Sonuç ortada: kişiler oyuncunun yaptığına göre konuşsun. Merak, geride kalan izde."
+    if vow:
+        return "Oyuncu geri dönüşü olmayan işe el attı: herkes durup ona bakıyor, ikinci sözünü bekliyor."
+    return _STAGES[min(story.beat, len(_STAGES) - 1)]
 
 
 # ------------------------------------------------------------------ ters anlatılan sonuç

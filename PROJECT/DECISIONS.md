@@ -264,6 +264,10 @@ Kullanıcı onayı 19.12.2026. Kaynak: eski `Beyin\Vaelthar-Kararlari.md` (434 b
 
 - **K100 · Hız, kaliteden ya da kotadan alınmaz: ses akar, metin beklenir.** DM'in cevabı denetimden geçmeden seslendirilmez (yarım cevabı seslendirmek, sonradan atılan cümleyi oyuncuya duyurur ve ses hakkını boşa harcar). İlk cümleyi daha küçük parçalara bölmek de reddedildi: dakikada üç ses hakkı var. Kazanç, aynı isteğin sesini geldikçe çalmaktan gelir.
 
+## 2026-12-27 · Hikâyenin omurgası (K105)
+
+- **K105 · Dönüm noktaları yazılıdır ve kod uygular; model aralarını oynar.** Ücretsiz model her turda baştan uydurunca olay örgüsü tutmuyor. Bu yüzden asıl karar, kişinin isteği, süre, sürpriz ve son `PLOT.json`'dadır; model yalnız o anın işini alır (`bu_an`). Geri dönüşü olmayan karar iki söz ister: mikrofon yanlış duyabilir ve bedeli önce duyulmalıdır. Kötü son bekleyene gelir ama bölümün kararını oyun kendiliğinden vermez.
+
 ## 2026-12-27 · Masa dışı söz ve kodun düzelttiği cümleler (K104)
 
 - **K104 · Bilinen DM kusurunu yeniden sormak yerine kod düzeltir; masa dışı söz kuşkuda oyunundur.** Üçüncü gerçek oyunda yedek model ikilemi ters anlattı ve oyuncuya ne yapacağını sıraladı. İkinci çağrı oyuncuyu bekletir ve aynı hatayı yineleyebilir; doğru cümle zaten kayıttadır. Masa dışı ayrımı tek kişide de yapılır, ama yanlış ayrılan hamle oyunu bozacağı için kanıt ister (günlük hayat sözü ya da uzun, sahneye hiç değmeyen konuşma) ve yinelenen söz her zaman oyuna girer.

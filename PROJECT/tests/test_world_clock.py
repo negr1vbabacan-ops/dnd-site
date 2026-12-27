@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 from fastapi.testclient import TestClient
 from memory_store import EntityRef
 from ollama_dm import make_dm
+from plot import plot_for
 
 from game_store import GameStore
 from room_app import create_app, scene_for
@@ -208,6 +209,7 @@ class WorldClockTests(unittest.TestCase):
                 audience=("onur", "guest"),
                 known_by=("guard_selma",),
             )
+            beats = plot_for(scene)["beats"]
             for key in ("valid", "invalid"):
                 result = client.post(
                     "/api/scenes/alley/table",
@@ -215,13 +217,15 @@ class WorldClockTests(unittest.TestCase):
                 )
                 result.raise_for_status()
                 state = client.get("/api/state").json()["scenes"][0]
+                state["messages"] = [line for line in state["messages"] if line["text"] not in beats]
                 if key == "valid":
                     self.assertIn("işçisi duymuş", state["messages"][-1]["text"])
                 else:
                     self.assertTrue(state["messages"][-1]["text"].startswith("Selma "))  # muhatap susmaz
                     self.assertNotIn("kimseyi görmedim", state["messages"][-1]["text"])
                 self.assertEqual(
-                    (state["adventure"]["world_minute"], state["events"], state["can_attack"]), (0, [], False)
+                    (state["adventure"]["world_minute"], state["events"], state["can_attack"]),
+                    (0 if key == "valid" else 5, [], False),  # ikinci sözde sahne bir adım ilerler
                 )
 
     def test_managed_host_advances_world_only_after_closure(self):

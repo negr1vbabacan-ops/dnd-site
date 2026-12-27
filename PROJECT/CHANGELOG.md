@@ -1,5 +1,15 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · Hikâyenin omurgası: asıl karar gerçekten olur
+
+- **Neden:** kullanıcı "olay örgüsünü henüz kuramıyor, bu haliyle oynanamaz" dedi. Altı açılışın ikilemi (halatı kesmek, kepengi indirmek, kapağı kapatmak...) oyunda hiçbir hamleye karşılık gelmiyordu: "Halatı kesiyorum" sözünden sonra sahne aynı kalıyordu. Tek kişilik açılış, hiç karışılmazsa 28 sözde bitiyordu; üç gerçek oyunun hiçbiri bir sona varmadı.
+- **Asıl karar (`adventure.decide`, `plot.chooses`):** ilk söz bedelini gösterir ve biri "emin misin" der; ikinci kesin söz geri dönüşsüz uygular. Vazgeçen ya da "kesme, bekle" diyen muhafızdan bir kez süre alır. Soru, koşul ve başka şeye dair söz karar sayılmaz.
+- **Kişiler oyuncuya gelir (`PLOT.json` `beats`):** ikinci sözden sonra yol arkadaşı oyuncudan yardım ister, sonra süre konur, beklenmedik bir şey çıkar, son uyarı gelir ve sahne kendi sonuna varır. Tek kişide en geç 14 söz.
+- **Sonraki yer (`chapters.drift`):** açılış bitince yol arkadaşı bir kez çağırır, "geliyorum" demek yeter. Bölümde oyalanan masaya bulunmamış ipucu kendini gösterir. Kararı kimse oyuncunun yerine vermez.
+- **DM'in planı (`plot.direction`):** her turda sahnenin o anki işi modele gider: önce düz cevap, sonra değişen tek şey, sonra kişinin tepkisi. Henüz açılmamış olay modele gitmez.
+- **Aranan kişi (`own_past.seeks`):** oyuncu kendi hikâyesindeki birini sorunca kişi "bilmem" deyip geçmez; iz sonraki yere bağlanır.
+- Şema değişmedi. Doğrulanmadı: gerçek DM modeli, gerçek oyuncu.
+
 ## 2026-12-27 · Üçüncü gerçek oyundan DM düzeltmeleri
 
 - **Masa dışı sohbet (`addressing.beside`):** tek kişilik masada da mikrofona giren sınav, trafik, "saat 5'ten önce" gibi günlük sözler masa dışına yazılır; kişiler cevap vermez, sahne ilerlemez. Sahnede geçen şeye değen, kişi adı ya da hamle taşıyan söz oyunundur. Yanlış ayrılırsa aynı sözü yinelemek onu oyuna sokar; ekran bunu söyler.

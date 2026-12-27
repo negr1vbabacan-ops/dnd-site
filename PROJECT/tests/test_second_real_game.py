@@ -113,7 +113,7 @@ def test_her_acilisin_gidisati_yazili():
     for key in load_openings():
         plot = plot_for(scene_of(key))
         lines = [plot["now"], plot["wants"], plot["else"], *plot["beats"], *plot["says"].values(), plot["found"]]
-        assert set(plot["says"]) == set(ROLES) and len(plot["beats"]) == (0 if key == "varnesk" else 3)
+        assert set(plot["says"]) == set(ROLES) and len(plot["beats"]) == (0 if key == "varnesk" else 4)
         for line in lines:
             assert "{" not in line and not any(char.isdigit() for char in line), line
             assert not narration_oversteps(line, uncommitted=True), line
@@ -122,19 +122,19 @@ def test_her_acilisin_gidisati_yazili():
 def test_sahne_oyuncu_yalniz_konussa_da_ilerler(tmp_path):
     table = Table(tmp_path, dm=lambda turn: f"Dal {len(table.turns)} kez çıtırdıyor.")
     plot = plot_for(table.scene)
-    for number in range(beat_every(2) - 1):
+    for number in range(beat_every(2, 0) - 1):
         table.say(f"Çalıların kokusu güzel, sayı {number}.")
     assert plot["beats"][0] not in table.heard()
     table.say("Yağmur ne kadar da ince.")
     assert table.heard()[-1] == plot["beats"][0]
     assert table.view()["adventure"]["message"] == plot["else"]
-    for number in range(2 * beat_every(2)):
+    for number in range(beat_every(2)):
         table.say(f"Taşlara bakıyorum, sayı {number}.")
-    heard = table.heard()
     pressure = load_openings()["karanlik-gecit"]["pressure"]
-    assert heard.index(pressure[0]) < heard.index(plot["beats"][1])
-    for number in range(4 * beat_every(2)):
+    assert table.heard()[-1] == f"{pressure[0]} {plot['beats'][1]}"
+    for number in range(3 * beat_every(2)):
         table.say(f"Buluta bakıyorum, sayı {number}.")
+    assert any(plot["beats"][3] in line for line in table.heard())
     assert table.store.adventure.snapshot(table.scene)[0].ending == "flooded"
 
 

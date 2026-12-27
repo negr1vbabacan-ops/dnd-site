@@ -301,7 +301,8 @@ def test_a_merchant_loses_patience_and_laughs_at_insults(table):
         table.say("Baldomar, bıçak için indirim yap.")
         assert table.check(1)["success"] is False
     table.say("Baldomar, bıçak için indirim yap.")
-    assert table.store.rules.pending_check(table.scene) is None and "kapandı" in table.heard()[-1]
+    assert table.store.rules.pending_check(table.scene) is None
+    assert any("kapandı" in line for line in table.heard()[-2:])  # ardından sahne kendi yoluna gider
     assert knife(table) == asking
     table.say("Baldomar, bıçağa dört mark vereyim.")  # isteneni veren her zaman alır
     assert "anlaştınız" in table.heard()[-1]

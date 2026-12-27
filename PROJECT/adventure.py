@@ -10,7 +10,7 @@ from chapter_book import with_hook
 from goods import wares
 from memory_store import EntityRef
 from openings import load_openings, opening_for, opening_id, opening_text
-from plot import beat_every, load_plots, plot_for
+from plot import beat_every, chooses, load_plots, plot_for
 from rules_room import RulesRoom, check_success
 from vision import check_ability
 
@@ -57,6 +57,9 @@ class StoryState:
     #: Son hamleden beri geçen söz sayısı ve anlatılan gelişmeler (``drift``).
     idle: int = 0
     beat: int = 0
+    #: Asıl karara el atan koltuk (ikinci sözü bekleniyor) ve muhafızdan bir kez alınan süre.
+    vow: str = ""
+    held: bool = False
 
     def context(self):
         return asdict(self)
@@ -239,7 +242,7 @@ class Adventure:
             audience = json.loads(
                 db.execute("SELECT visible_to FROM scenes WHERE scope=?", (json.dumps(scene),)).fetchone()["visible_to"]
             )
-            due = state.idle >= beat_every(len(self._seated(db, scene, audience)))
+            due = state.idle >= beat_every(len(self._seated(db, scene, audience)), state.beat)
             if hold or self.waiting(row) or not due:
                 db.execute(
                     "UPDATE adventure_runs SET state=? WHERE scope=?", (json.dumps(state.context()), json.dumps(scene))
@@ -248,6 +251,35 @@ class Adventure:
             self._apply(
                 db, scene, state, f"drift:{action_id}", "wait", True, quiet=True, beats=plot_for(scene)["beats"]
             )
+            return True
+
+    def decide(self, scene, player, message_id, text, entities=()) -> bool:
+        """Sahnenin asıl kararı ("halatı kesiyorum") gerçekten olur: önce bedeli görünür, ikinci sözde geri dönüşü yoktur.
+
+        Karara karşı çıkan muhafızdan bir kez süre alabilir. Cevap masaya yazıldıysa True."""
+        with self.transaction(write=True) as db:
+            row = self._row(db, scene)
+            if row is None or self.vision._ground(db, scene)[0] is not None:
+                return False
+            state, key = StoryState(**json.loads(row["state"])), f"choice:{message_id}"
+            if state.ending or not (rule := plot_for(scene).get("choice")):
+                return False
+            what = chooses(text, scene, entities, sworn=state.vow == player)
+            opening = opening_for(scene)
+            if what == "do" and not state.vow and self._able(db, scene, opening["companion"]):
+                state, said = replace(state, vow=player, idle=0), rule["asks"]
+            elif what == "do":
+                self._apply(db, scene, state, key, "withdraw", True, player=player, told=rule["did"])
+                return True
+            elif what == "hold" and (state.vow or not state.held) and self._able(db, scene, opening["guard"]):
+                spare = max(0, state.pressure - 1) if not state.held else state.pressure
+                state, said = replace(state, vow="", held=True, idle=0, pressure=spare), rule["holds"]
+            else:
+                return False
+            db.execute(
+                "UPDATE adventure_runs SET state=? WHERE scope=?", (json.dumps(state.context()), json.dumps(scene))
+            )
+            self._say(db, scene, key, said)
             return True
 
     def cancel_pending(self, db, scene, player):
@@ -319,9 +351,9 @@ class Adventure:
         ).fetchone()
         return not dead and npc not in self.downed(db, scene)
 
-    def _apply(self, db, scene, state, key, step, success, *, quiet=False, player=None, beats=()):
+    def _apply(self, db, scene, state, key, step, success, *, quiet=False, player=None, beats=(), told=""):
         """``player``: hamleyi yapan. Sonucu yanındakiler, zamanın sesini herkes duyar. ``beats``: hamlesiz geçen
-        zamanda sırayla anlatılacak gelişmeler."""
+        zamanda sırayla anlatılacak gelişmeler; bitince sahne kendi sonuna varır. ``told``: asıl kararın sonucu."""
         opening = opening_for(scene)
         previous_pressure = state.pressure
         again = state.tries > 0
@@ -330,19 +362,22 @@ class Adventure:
             state = replace(state, tries=0 if success else state.tries + 1)
         if success and step in {"signal", "open_route", "secure"}:
             state = replace(state, **{step: True})
+        if told:
+            state = replace(state, vow=player)
         if success and step in {"extract", "withdraw"}:
             state = replace(state, ending="rescued" if step == "extract" else "withdrawn")
         else:
             state = replace(state, pressure=state.pressure + 1)
-            if state.pressure >= (8 if state.signal else 7):
+            if state.pressure >= (8 if state.signal else 7) or beats and state.beat >= len(beats):
                 state = replace(state, ending="flooded")
         fresh = beats[state.beat] if len(beats) > state.beat and not state.ending else ""
-        if fresh and state.pressure not in {2, 4, 6}:
+        if fresh:
             state = replace(state, beat=state.beat + 1)
         guard_present = self._able(db, scene, opening["guard"])
         if state.ending:
+            state = replace(state, vow=state.vow if told else "")
             endings = opening["terminal" if guard_present else "terminal_unguarded"]
-            state = replace(state, ending_text=with_hook(scene, state.ending, endings[state.ending]))
+            state = replace(state, ending_text=with_hook(scene, state.ending, told or endings[state.ending]))
         waiting = {} if state.ending else self.waiting(self._row(db, scene))
         waiting.pop(player, None)
         near = self.vision.near(db, scene, player) if player else self.vision._seats(db, scene)
@@ -363,8 +398,8 @@ class Adventure:
         elif not state.ending and state.pressure in {2, 4, 6} and state.pressure != previous_pressure:
             cue = opening["pressure"][state.pressure // 2 - 1]
             text = " ".join(part for part in (text, cue) if part)
-        elif fresh and all(self._able(db, scene, opening[role]) for role in ("guard", "companion")):
-            text = cue = fresh
+        if fresh and not state.ending and all(self._able(db, scene, opening[role]) for role in ("guard", "companion")):
+            text, cue = (" ".join(part for part in (line, fresh) if part) for line in (text, cue))
         if state.ending == "rescued" and player and self.goods.find_map(db, scene, player):
             text += " " + wares()["road_map"]["given"][opening_id(scene)]
         if text:

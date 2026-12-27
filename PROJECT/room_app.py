@@ -2540,6 +2540,8 @@ def create_app(
                             entry["id"],
                             hold=bool(decision.check or broke_in or store.rules.pending_check(scene)),
                         )
+                        if not (decision.check or broke_in):
+                            store.chapters.drift(scene, player, entry["id"])
                 if result:
                     schedule_prewarm(scene_id, result)
                     if broke_in and result == decision.narration:
@@ -3360,7 +3362,11 @@ def create_app(
             if order:
                 return captive_order(scene, scene_id, player, message_id, text, order, background)
         with turn_lock:
-            step = store.chapters.turn(scene, player, message_id, text)
+            chosen = store.adventure.decide(scene, player, message_id, text, stage.place(scene_entities(scene, False)))
+            step = None if chosen else store.chapters.turn(scene, player, message_id, text)
+        if chosen:
+            background.add_task(index_memory)
+            return None, True
         if step is None:
             return None, False
         if step.get("check"):
@@ -3436,6 +3442,9 @@ def create_app(
         notify_ws({"type": "refresh", "scene_id": "alley"})
 
     def closing_told(scene):
+        story, _ = store.adventure.snapshot(scene)
+        if story and story.ending and story.vow:
+            return True  # asıl kararın sonucu yazılı metniyle anlatıldı
         return any(store.has_table_reply(scene, f"internal-rules:narrate:{seat}:closing") for seat in roster)
 
     def narrate_result(
