@@ -186,6 +186,19 @@ class FishCooldownTests(unittest.IsolatedAsyncioTestCase):
         pause = await self.pause_after(error)
         self.assertGreaterEqual(pause, fish_voice.QUOTA_COOLDOWN - 0.5)
 
+    async def test_a_voice_removed_by_its_owner_does_not_mute_the_service(self):
+        voice = fish_voice.FishVoice()
+        line = (("guard_selma", "Dur."),)
+        with patch.dict("os.environ", {"FISH_AUDIO_API_KEY": "fixture"}, clear=True):
+            _, body = voice._request_for(line)
+            request = httpx.Request("POST", "https://test.invalid")
+            voice._failed(
+                httpx.HTTPStatusError("x", request=request, response=httpx.Response(404, request=request)), body
+            )
+            again = voice._request_for(line)
+        self.assertIsNotNone(again)
+        self.assertNotEqual(again[1]["reference_id"], body["reference_id"])
+
     async def test_a_rejected_request_keeps_the_long_pause(self):
         error = httpx.HTTPStatusError(
             "bad",

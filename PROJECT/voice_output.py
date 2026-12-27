@@ -225,6 +225,39 @@ def npc_voice(actor: str) -> str:
     return voice_cast().get(actor) or profile(actor)["gemini_voice"]
 
 
+@lru_cache(maxsize=1)
+def fish_library() -> dict[str, list[dict]]:
+    """Fish'in herkese açık Türkçe sesleri, cinsiyete göre. Bir kişiye ait olduğu belli olan ses alınmaz."""
+    path = Path(__file__).parent / "WORLDS" / "vaelthar" / "FISH_VOICES.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def fish_cast() -> dict[str, str]:
+    """Kişi -> yedek servisteki (Fish) ses; Gemini'dekiyle aynı kural: bir oyunda bir ses, bir kişi."""
+    profiles, library = load_profiles(), fish_library()
+
+    def shelf(record):
+        return library["female" if record.get("gender") == "female" else "male"]
+
+    saved = {}
+    for npc, record in profiles.items():
+        ref = str(record.get("fish_voice") or "").rsplit("/", 1)[-1]
+        if any(voice["id"] == ref for voice in shelf(record)):
+            saved[npc] = ref
+
+    def wishes(record):
+        direction = set(words(record.get("delivery", {}).get("direction", "")).split())
+        return [v["id"] for v in sorted(shelf(record), key=lambda v: -len(direction & set(v["fits"].split())))]
+
+    return cast_apart(profiles, saved, wishes)
+
+
+def fish_voice(actor: str) -> str:
+    """The Fish voice id an actor speaks with; '' when none is known."""
+    return fish_cast().get(actor) or profile(actor).get("fish_voice", "").rsplit("/", 1)[-1]
+
+
 def voice_runs(segments):
     """Group segments into provider requests of at most two speakers.
 

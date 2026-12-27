@@ -17,10 +17,13 @@ from npc_profiles import active_profiles, load_profiles
 from openings import load_openings
 from voice_output import (
     GEMINI_CATALOG,
+    fish_cast,
+    fish_library,
     gemini_catalog_name,
     join_wavs,
     npc_voice,
     playable_wav,
+    profile,
     tables,
     voice_cast,
     voice_gender,
@@ -68,7 +71,19 @@ class ProfileTests(unittest.TestCase):
         self.assertIsNotNone(gemini_catalog_name(npc_voice("unknown_npc")))
 
     def test_nobody_met_in_the_same_game_shares_a_voice(self):
-        cast, profiles = voice_cast(), load_profiles()
+        self.apart(voice_cast())
+
+    def test_the_fallback_provider_keeps_people_apart_too(self):
+        cast = fish_cast()
+        self.apart(cast)
+        shelves = {gender: {voice["id"] for voice in fish_library()[gender]} for gender in ("female", "male")}
+        self.assertFalse(shelves["female"] & shelves["male"])
+        for npc, record in load_profiles().items():
+            self.assertIn(cast[npc], shelves[record["gender"]], npc)
+        self.assertNotIn(profile("dm")["fish_voice"].rsplit("/", 1)[-1], cast.values())
+
+    def apart(self, cast):
+        profiles = load_profiles()
         self.assertGreater(len(tables()), len(load_openings()) - 1)
         for table in tables():
             people = [npc for npc in table if npc in profiles]

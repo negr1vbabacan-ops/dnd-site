@@ -377,6 +377,31 @@ class SecondEarTests(unittest.TestCase):
         self.assertTrue(agreed.sure)
         self.assertEqual([name for name, _ in self.asked], ["whisper"], "tarayıcı aynı şeyi duyduysa istek harcanmaz")
 
+    def test_a_reading_with_the_opposite_meaning_is_asked(self):
+        heard = self.hear("Tekneden giniyorum.", -0.40, gemini="Tekneye biniyorum.")
+        self.assertEqual((heard.text, heard.sure), ("Tekneye biniyorum.", False))
+        self.assertFalse(self.hear("İnmiyorum aşağı.", -0.40, gemini="İniyorum aşağı.").sure)
+        for wrong, right in (  # ölçümde turbo'nun yazdıkları ve doğruları
+            ("Efendimi?", "Efendim mi?"),
+            ("Şu an neredeyiz de hemen?", "Şu an neredeyiz DM?"),
+            ("Kimo?", "Kim o?"),
+            ("Selma, St. Kimson,", "Selma, sen kimsin?"),
+            ("Perceptions are atabili me.", "Perception zarı atabilir miyim?"),
+        ):
+            self.setUp()
+            heard = self.hear(wrong, -0.40, gemini=right)
+            self.assertEqual((heard.text, heard.sure), (right, True), wrong)
+
+    def test_a_short_plain_answer_is_never_questioned(self):
+        self.assertTrue(self.hear("Hayır.", -0.67).sure)
+        self.assertEqual(len(self.asked), 1)
+
+    def test_gemini_is_not_asked_more_than_its_minute_allows(self):
+        for _ in range(4):
+            heard = self.hear("Kapıya gidiyorum", -0.6, gemini="Kapıya gidiyorum.")
+        self.assertEqual([name for name, _ in self.asked], ["whisper"])
+        self.assertFalse(heard.sure)
+
     def test_gemini_is_only_used_when_its_free_plan_is_confirmed(self):
         heard = self.hear("A Venom'u kesme.", -0.9, gemini="x", env={"GROQ_API_KEY": "k", "GEMINI_API_KEY": "k"})
         self.assertEqual([name for name, _ in self.asked], ["whisper"])

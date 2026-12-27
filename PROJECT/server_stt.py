@@ -532,15 +532,37 @@ def agree(one: str, other: str) -> bool:
     return bool(one and other) and likeness(one, other) >= SAME_WORDS
 
 
+FROM_THERE = re.compile(r"(?:dan|den|tan|ten)$")
+TO_THERE = re.compile(r"[ae]$")
+NEGATED = re.compile(r"m[iu]yor")
+
+
+def opposed(one: str, other: str) -> bool:
+    """İki yazım birbirine benziyor ama anlamı ters: "tekneden"/"tekneye", "iniyorum"/"inmiyorum"."""
+    left, right = fold(one).split(), fold(other).split()
+    if bool(NEGATED.search(" ".join(left))) != bool(NEGATED.search(" ".join(right))):
+        return True
+    return any(
+        a != b
+        and a[:3] == b[:3]
+        and (FROM_THERE.search(a) and TO_THERE.search(b) or TO_THERE.search(a) and FROM_THERE.search(b))
+        for a, b in zip(left, right)
+    )
+
+
 def weigh(text: str, logprob: float, second: str = "", third: str = "", model: str = MODEL) -> Heard:
     """Whisper'ın emin olmadığı söz (``text``) için karar.
 
     ``second`` tarayıcının canlı yazısı, ``third`` Gemini'nin yazdığıdır; ikisi de boş olabilir. Ölçümde Gemini
-    kısa sözlerin hepsini doğru yazdı, bu yüzden varsa onunki geçer; ötekilere hiç benzemiyorsa oyuncuya sorulur."""
+    kısa sözlerin hepsini doğru yazdı, bu yüzden varsa onunki geçer; ötekilere hiç benzemiyorsa ya da
+    anlamı ters düşüyorsa ("Tekneden iniyorum" -> "Tekneye biniyorum") oyuncuya sorulur."""
     if third:
         others = tuple(option for option in dict.fromkeys((text, second)) if option and fold(option) != fold(third))
         near = max(likeness(third, text), likeness(third, second))
-        return Heard(third, near >= NEAR_WORDS, others, gemini_stt.MODEL)
+        sure = near >= NEAR_WORDS and not any(
+            opposed(third, option) for option in others if likeness(third, option) >= NEAR_WORDS
+        )
+        return Heard(third, sure, others, gemini_stt.MODEL)
     others = (second,) if second and fold(second) != fold(text) else ()
     sure = logprob >= ASK_LOGPROB or agree(text, second) or fold(text) in PLAIN_ANSWERS
     return Heard(text, sure, others, model)
