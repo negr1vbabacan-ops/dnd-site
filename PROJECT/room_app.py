@@ -1520,8 +1520,12 @@ def create_app(
             if store.adventure.snapshot(scene)[0] is not None:
                 seated = [seat for seat in roster if seat in presence]
                 opening, cast = opening_for(scene), intro_cast(presence)
+                # İki metin aynı anda yazılır ve aynı süreyi paylaşır: "Başla"da en çok bir bekleme olur.
+                began, bonds = monotonic(), table_bonds(cast)
+                how_they_met.prepare(opening, cast, bonds)
                 words, marks = intro_writer.text(opening, cast, seated=len(seated))
-                met = how_they_met.text(opening, cast, table_bonds(cast))
+                left = max(0.0, intro.WAIT_SECONDS - (monotonic() - began))
+                met = how_they_met.text(opening, cast, bonds, wait=min(meeting.WAIT_SECONDS, left))
                 # Tek kişilikte DM'in paragrafı nedeni zaten anlatır; aynı şey bir de özetin sonunda söylenmez.
                 seeking = "" if met and len(cast) == 1 else intro.seeking(cast)
                 if intro.save(store, scene, words, opening_text(opening, seeking, met)):
