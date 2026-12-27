@@ -38,6 +38,7 @@ import own_past
 import player_data
 import plot
 import recap
+import selves
 import speaking_faces
 import srd_reference
 import web_assets
@@ -46,6 +47,7 @@ import worlds
 from bargain import true_prices
 from chapter_book import all_books
 from chapters import ABSENT
+from character_memory import INTRODUCTION_LIMIT
 from combat_intent import (
     ROLLS,
     STRIKING,
@@ -94,7 +96,16 @@ from ollama_dm import (
     ModelUnavailable,
     make_dm,
 )
-from openings import DEFAULT_OPENING, PREVIEW, load_openings, opening_for, opening_id, person_name, public_opening
+from openings import (
+    DEFAULT_OPENING,
+    PREVIEW,
+    load_openings,
+    opening_for,
+    opening_id,
+    opening_text,
+    person_name,
+    public_opening,
+)
 from player_intent import (
     DEFAULT_TARGET,
     OOC,
@@ -1240,6 +1251,18 @@ def create_app(
     def intro_css(request: Request):
         return web_assets.text_response(request, ROOT / "room-intro.css", "text/css")
 
+    @app.get("/room-lore.js")
+    def lore_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-lore.js", "text/javascript")
+
+    @app.get("/room-lore.css")
+    def lore_css(request: Request):
+        return web_assets.text_response(request, ROOT / "room-lore.css", "text/css")
+
+    @app.get("/room-selves.js")
+    def selves_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-selves.js", "text/javascript")
+
     @app.get("/room-candle.js")
     def candle_js(request: Request):
         return web_assets.text_response(request, ROOT / "room-candle.js", "text/javascript")
@@ -1441,8 +1464,11 @@ def create_app(
         # Konuşma masa açılmadan yazılır: ekranlar açıldığı anda DM'in sözü hazırdır.
         if actor == seat_model.HOST and lobby.phase() == "lobby" and not lobby.blocker(presence):
             if store.adventure.snapshot(scene)[0] is not None:
-                seated = sum(seat in presence for seat in roster)
-                intro.save(store, scene, intro_writer.text(opening_for(scene), intro_cast(presence), seated=seated))
+                seated = [seat for seat in roster if seat in presence]
+                opening, cast = opening_for(scene), intro_cast(presence)
+                words = intro_writer.text(opening, cast, seated=len(seated))
+                if intro.save(store, scene, words, opening_text(opening, intro.seeking(cast))):
+                    selves.begin(store, scene, seated)
         try:
             lobby.start(actor, presence)
         except PermissionError as error:
@@ -1452,6 +1478,26 @@ def create_app(
         journey_map.choose(store, scoped_scene("alley"), (body or LobbyStart()).map)
         notify_ws({"type": "lobby", "scene_id": "alley"})
         return {"phase": "playing"}
+
+    class Introduction(BaseModel):
+        """``text`` boşsa sözü geçilir. ``seat``: bağlantısı kopan arkadaşın sözü de geçilebilir."""
+
+        model_config = ConfigDict(extra="forbid")
+        text: str = Field(default="", max_length=INTRODUCTION_LIMIT)
+        seat: str | None = None
+
+    @app.post("/api/introduction")
+    def introduce(command: Introduction, request: Request):
+        actor = lobby_actor(request)
+        seat = command.seat or actor
+        if seat != actor and (command.text or seat in set(ws_clients.values())):
+            raise HTTPException(403, "Bu söz onun; masadayken yalnız kendisi geçebilir.")
+        try:
+            selves.tell(store, scoped_scene("alley"), seat, command.text)
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from None
+        notify_ws({"type": "refresh", "scene_id": "alley"})
+        return {"told": bool(command.text.strip())}
 
     # ------------------------------------------------------------ DM screen
     def dm_actor(request: Request, *, write=False) -> str:
@@ -1964,6 +2010,9 @@ def create_app(
                 projection["rules"] = store.rules.projection(scene, player)
                 if spoken_intro:
                     projection["intro"] = intro.projection(spoken_intro, projection["rules"]["party"])
+                    projection["selves"] = selves.projection(
+                        store, scene, projection["rules"]["party"], set(ws_clients.values()), PLAYERS
+                    )
                 projection["rules"]["foe_art"] = foe_art(scene, projection["rules"]["foe"])
                 if player != "dm":
                     projection["goods"] = store.goods.projection(scene, player)

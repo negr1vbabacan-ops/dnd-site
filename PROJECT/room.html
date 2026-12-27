@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="/room-faces.css">
   <link rel="stylesheet" href="/room-candle.css">
   <link rel="stylesheet" href="/room-intro.css">
+  <link rel="stylesheet" href="/room-lore.css">
   <link rel="stylesheet" href="/room-theme.css">
   <link rel="stylesheet" href="/room-tips.css">
   <script defer src="/room-mic.js"></script>
@@ -45,6 +46,8 @@
   <script defer src="/room-faces.js"></script>
   <script defer src="/room-candle.js"></script>
   <script defer src="/room-intro.js"></script>
+  <script defer src="/room-selves.js"></script>
+  <script defer src="/room-lore.js"></script>
   <script defer src="/room-ambience.js"></script>
   <script defer src="/room-theme.js"></script>
   <script defer src="/room.js"></script>
@@ -230,6 +233,67 @@
         </div>
       </div>
     </section>
+    <section id="selves" class="intro selves" role="dialog" aria-modal="true" aria-labelledby="selves-title" hidden>
+      <div class="intro-art" aria-hidden="true"></div>
+      <div class="intro-body">
+        <h2 id="selves-title" class="eyebrow">Kendini tanıt</h2>
+        <ul id="selves-faces" class="intro-faces" aria-label="Masadaki karakterler"></ul>
+        <p id="selves-now" class="selves-now" role="status"></p>
+        <form id="selves-form">
+          <ul class="selves-asks">
+            <li>Nereden geldin?</li>
+            <li>Önceden ne iş yapardın? Demirci, haberci, kelle avcısı…</li>
+            <li>Orayı neden bıraktın?</li>
+          </ul>
+          <label for="selves-text" class="sr-only">Karakterinin ağzından kendini tanıt</label>
+          <textarea id="selves-text" maxlength="600" rows="4" placeholder="Karakterinin ağzından anlat: “Adım Ysra. Limanda demirciydim…”"></textarea>
+          <p class="selves-hint">Birkaç cümle yeter. Sırrını kendine sakla; masadaki herkes bunu duyar, DM de hatırlar.</p>
+          <div class="intro-actions">
+            <button type="button" id="selves-mic">Mikrofonla anlat</button>
+            <button type="submit" id="selves-done" class="button-primary">Kendimi tanıttım</button>
+          </div>
+        </form>
+        <p id="selves-status" class="intro-status" role="status"></p>
+      </div>
+      <button type="button" id="selves-skip" class="selves-skip">Geç</button>
+    </section>
+    <section id="lore" class="lore" role="dialog" aria-modal="true" aria-labelledby="lore-title" hidden>
+      <div class="lore-body">
+        <header class="lore-head">
+          <h2 id="lore-title">Vaelthar</h2>
+          <p id="lore-code" class="lore-code" hidden>Oda kodu <strong></strong> <button type="button">Kopyala</button></p>
+        </header>
+        <div class="lore-world">
+          <div class="lore-text">
+            <p>Gökte bir zamanlar iki ışık vardı: beyaz Ael ve altın Veyra. 1328 yıl önce Veyra parçalandı. Kıta yer değiştirdi, eski uygarlıklar yıkıldı, bazı yerlerde doğanın kuralları bozuk kaldı.</p>
+            <p>Toprağın altından dev, taşlaşmış kalıntılar çıktı. Kimi onlara tanrıların bedeni der, kimi daha eski bir halkın işi. Krallıklar bu kalıntıların çevresinde büyüdü, bugün birer birer çözülüyor.</p>
+            <h3>Herkesin bildiği</h3>
+            <ul>
+              <li><strong>Büyü</strong> gerçektir ve her zaman bir bedeli vardır. Kullananı hem ararlar hem ondan çekinirler.</li>
+              <li><strong>Tanrılar</strong> susuyor. Kilise buna sınav der; başkaları köklere, atalara ya da yıldızlara inanır.</li>
+              <li><strong>Kılıç ve ok</strong> her yerdedir. Barut nadir ve pahalıdır.</li>
+              <li><strong>Altı toprak</strong> vardır. Her birinin yasası, inancı ve korkusu başkadır.</li>
+            </ul>
+          </div>
+          <figure class="lore-map">
+            <div class="world-map" id="lore-map"></div>
+          </figure>
+        </div>
+        <section class="lore-start" aria-labelledby="lore-place">
+          <div>
+            <p id="lore-land" class="eyebrow"></p>
+            <h3 id="lore-place"></h3>
+            <p id="lore-where"></p>
+            <p id="lore-culture"></p>
+          </div>
+          <div>
+            <h4>Orada tanıyacağın kişiler</h4>
+            <dl id="lore-people"></dl>
+          </div>
+        </section>
+        <div class="lore-actions"><button type="button" id="lore-go" class="button-primary">Karakterini hazırla</button></div>
+      </div>
+    </section>
     <section id="table" hidden>
       <input type="checkbox" id="drawer-toggle" class="drawer-switch" aria-label="Panelleri aç veya kapat">
 
@@ -241,14 +305,22 @@
           <input id="lobby-code" readonly>
           <button type="button" id="lobby-code-copy">Kopyala</button>
         </div>
-        <section id="lobby-gate" class="lobby-gate" aria-label="Giriş">
-          <p id="lobby-gate-who" role="status"></p>
-          <button type="button" id="lobby-gate-go" class="button-primary">Hikâyeye geç</button>
+        <section id="lobby-gate" class="lobby-gate" aria-label="Bekleme odası">
+          <div class="gate-who">
+            <ul id="lobby-gate-seats" aria-label="Masadakiler"></ul>
+            <p id="lobby-blocker" role="status"></p>
+          </div>
+          <div class="gate-actions">
+            <label id="lobby-map" class="lobby-choice" hidden>Oyundaki harita <select><option value="found">Oyun içinde bulunur</option><option value="open">Baştan görünür</option><option value="off">Harita yok</option></select></label>
+            <button type="button" id="lobby-gate-back">Karakterime dön</button>
+            <button type="button" id="lobby-start" class="button-primary" hidden disabled>Oyunu başlat</button>
+          </div>
         </section>
         <section id="lobby-opening" class="lobby-opening" aria-labelledby="lobby-opening-title" hidden>
           <p id="lobby-opening-land" class="eyebrow"></p>
           <h3 id="lobby-opening-title"></h3>
-          <div id="lobby-opening-text"></div>
+          <p id="lobby-opening-text"></p>
+          <button type="button" data-open-lore>Evreni ve başlangıç yerini oku</button>
         </section>
         <ul id="lobby-seats" class="lobby-seats" aria-label="Koltuklar"></ul>
         <p id="lobby-count" class="hint"></p>
@@ -262,12 +334,9 @@
           <button type="button" id="open-creator" class="button-primary">Karakterini oluştur</button>
         </section>
         <div class="lobby-actions">
-          <button type="button" id="lobby-ready" aria-pressed="false">Hazırım</button>
-          <button type="button" id="lobby-start" class="button-primary" hidden disabled>Masayı aç</button>
-          <label id="lobby-map" class="lobby-choice" hidden>Harita <select><option value="found">Oyunda bulunsun</option><option value="open">Baştan açık olsun</option><option value="off">Hiç olmasın</option></select></label>
+          <button type="button" id="lobby-ready">Hazırım</button>
           <button type="button" id="lobby-data" data-open-data>Verilerim</button>
           <label class="lobby-choice lobby-sound">Ateş sesi <input type="range" data-ambience min="0" max="100" step="5"></label>
-          <button type="button" id="lobby-gate-back">Girişe dön</button>
           <button type="button" id="lobby-leave">Masadan ayrıl</button>
         </div>
         <div id="lobby-leave-confirm" class="lobby-leave-confirm" role="group" aria-labelledby="lobby-leave-text" hidden>
@@ -275,24 +344,25 @@
           <button type="button" id="lobby-leave-yes">Evet, ayrıl ve sil</button>
           <button type="button" id="lobby-leave-no">Vazgeç</button>
         </div>
-        <p id="lobby-blocker" class="hint"></p>
         <section id="lobby-bond-round" class="lobby-session-zero" aria-labelledby="lobby-bond-title">
           <form id="lobby-bond" class="lobby-private">
-            <h3 id="lobby-bond-title">Bond turu · masaya açık</h3>
+            <h3 id="lobby-bond-title">Bond · karakterlerinizin ortak geçmişi</h3>
             <p id="lobby-bond-hint" class="hint"></p>
-            <label>Soran karakter<select name="asker"></select></label>
-            <label>Soru<select name="question"></select></label>
-            <label>Cevabın<textarea name="answer" maxlength="240" rows="2" required></textarea></label>
-            <button type="submit">Bond'u yaz</button>
+            <label id="lobby-bond-asker">Kiminle?<select name="asker"></select></label>
+            <label>Sana sorduğu<select name="question"></select></label>
+            <label>Senin cevabın<textarea name="answer" maxlength="240" rows="2" required></textarea></label>
+            <button type="submit">Bond'u kaydet</button>
           </form>
           <ul id="lobby-bonds" class="lobby-bonds" aria-label="Masadaki bond'lar"></ul>
         </section>
         <form id="lobby-private" class="lobby-private">
-          <p class="eyebrow">Yalnız sen ve DM</p>
-          <h3>Masa güvenliği: lines ve veils</h3>
-          <label>Lines (hiç olmayacaklar)<textarea name="lines" maxlength="300" rows="2"></textarea></label>
-          <label>Veils (sahne dışında kalacaklar)<textarea name="veils" maxlength="300" rows="2"></textarea></label>
-          <button type="submit">Notlarımı kaydet</button>
+          <details>
+            <summary>Görmek istemediğin konular (isteğe bağlı)</summary>
+            <p class="hint">Yalnız sen ve DM görür. Boş bırakabilirsin.</p>
+            <label>Lines · oyunda hiç geçmesin<textarea name="lines" maxlength="300" rows="2" placeholder="Örneğin örümcek, işkence"></textarea></label>
+            <label>Veils · olabilir ama ayrıntısı anlatılmasın<textarea name="veils" maxlength="300" rows="2" placeholder="Örneğin ağır yaralar"></textarea></label>
+            <button type="submit">Notlarımı kaydet</button>
+          </details>
         </form>
         <p id="lobby-feedback" role="status"></p>
       </section>
@@ -634,6 +704,7 @@
         <div class="foldouts">
           <details class="history" id="session-log" open>
             <summary>Masa akışı</summary>
+            <button type="button" class="lore-link" data-open-lore>Evreni ve başlangıç yerini oku</button>
             <div class="panel-content">
               <ol id="table-messages"></ol>
             </div>
@@ -783,7 +854,6 @@
               </div>
               <label><input type="checkbox" id="effects-enabled"> Sahne efektleri</label>
               <label><input type="checkbox" id="prose-instant"> Metni anında göster (kelime kelime belirme kapalı)</label>
-              <button id="load-dialogue" type="button" hidden>Darius’un hazır ses örneği</button>
               <section id="scene-dialogue" class="dialogue" aria-labelledby="dialogue-heading" hidden>
                 <h4 id="dialogue-heading">Hazır ses örneği · Mağara girişi</h4>
                 <ol id="dialogue-lines"></ol>

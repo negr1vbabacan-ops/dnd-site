@@ -31,6 +31,16 @@ Kullanıcının oyun kaydındaki on söz üzerinden (gerçek Gemini cevaplarıyl
 - **Yer:** çalılıklara giden oyuncunun eli iki söz sonra maniveladaydı; son gittiği yer DM'e verilir.
 - Testler: `test_second_real_game.py`. Şema değişmedi. Simüle: sahte modelle denendi; gerçek DM modeli, ses ve oyuncuyla doğrulanmadı.
 
+## 2026-12-27 · Açılışın yeni sırası: evren, hazırlık, bekleme odası, tanıtım, özet
+
+- **Evren tanıtımı (`room-lore.js/css`):** lobiye giren oyuncunun ilk ekranı. Vaelthar'ı, herkesin bildiklerini, haritada başlanan yeri, oranın kültürünü ve orada tanınacak kişileri anlatır; oda kodu da buradadır. Masa başına bir kez kendiliğinden açılır, lobiden ve masa akışından yeniden okunur (oyunda haritasız).
+- **Hazırlık ve bekleme odası (`room-lobby.js`, `room-candle.css`):** herkes karakterini aynı anda hazırlar. "Hazırım" diyen şamdanlı odaya geçer, ötekilerin durumunu ve oda kodunu görür, isterse karakterine döner. Oyunu ve harita seçimini masayı kuran oradan başlatır.
+- **Kendini tanıtma (`selves.py`, `room-selves.js`, `/api/introduction`):** DM'in konuşmasından sonra karakterler kendini tanıtır; yazıyla ya da mikrofonla, hepsi aynı anda hazırlanabilir, sağ altta "Geç" durur. Söz karakterin paketinde saklanır: DM onu hikâyesinin başı sayar (istem büyümez), koltuk silinince silinir. DM cevabı doğurmaz.
+- **Özet (`openings.recap`, `OPENINGS.json` `start`):** ilk sahne artık nerede olduğunuzu, yörenin kültürünü, yanınızdaki iki kişinin kim olduğunu ve nasıl tanıştığınızı, amacınızı ve karakterlerin üstü kapalı amacını söyleyerek başlar. Yedi açılışın hepsinde. O iki kişi de oyuncuları tanır (`npc_profiles.speaker_note` `met`).
+- **Açılış konuşmasının son cümlesi** kimin zorda olduğunu ve seçimin ne olduğunu açık söyler; sözü oyunculara bırakır.
+- **Lobi yazıları:** hook, secret, bond, lines ve veils ne işe yaradıklarını söyler; bond turu karakter kurulmadan çıkmaz. "Darius'un hazır ses örneği" düğmesi kalktı.
+- Şema değişmedi; eski masalar olduğu gibi sürer. Doğrulanmadı: gerçek DM modeli, gerçek ses, gerçek mikrofon, iki gerçek bilgisayar.
+
 ## 2026-12-27 · Dördüncü paket: üç iş tek sürümde
 
 - PR 151 (yedinci bölüm), 152 (akan DM sesi) ve 153 (dövüş) birleştirildi ve birlikte denendi. Şema değişmedi. Doğrulanmadı: gerçek model, gerçek ses servisi, gerçek mikrofon.

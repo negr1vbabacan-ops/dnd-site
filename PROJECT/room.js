@@ -807,8 +807,9 @@ const journal = window.createJournal?.(request, () => seatOf(state));
 const lobby = window.createLobby?.(request, () => refresh());
 const dmBoard = window.createDmBoard?.(request, null);
 const dmReference = window.createDmReference?.(request);
-/* DM konuşmasını bitirdi: ilk sahne ekrana gelir ve okunur. */
+/* Açılış bitti (DM'in konuşması, sonra karakterlerin tanıtımı): ilk sahne ekrana gelir ve okunur. */
 function startStory() {
+  if (currentScene()?.selves?.turn) return render();   // DM sustu, söz karakterlerde
   byId("scene-narration").dataset.raw = "";
   render();
   roomVoice.replay();
@@ -839,6 +840,7 @@ function render() {
     return;
   }
   lobby?.render(state);
+  window.roomLore?.render(state);
   // The lobby is a page of its own that scrolls; the play screen is a fixed stage.
   // A body class instead of :has() so older browsers scroll the lobby as well.
   document.body?.classList?.toggle("in-lobby", !byId("lobby-panel").hidden);
@@ -858,8 +860,6 @@ function render() {
 
   roomMic.setRoom(seatOf(state) + "/" + scene.id, connected, seatOf(state));
   roomVoice.setRoom(seatOf(state) + "/" + scene.id, connected);
-  byId("load-dialogue").hidden = !scene.has_dialogue;
-  byId("load-dialogue").disabled = busy || !connected || roomMic.holdsFloor;
   const tabs = byId("scene-tabs");
   const sceneList = state.scenes.map(item => item.id).join(",");
   if (tabs.dataset.sceneList !== sceneList || tabs.childElementCount === 0) {
@@ -892,7 +892,8 @@ function render() {
   }
   byId("scene").dataset.scene = scene.id;
   // Açılış konuşması sürerken ilk sahne arkada bekler: metni ve sesi konuşma bitince baştan gelir.
-  const intro = Boolean(window.roomIntro?.render(state, scene, scenePath(scene), startStory));
+  const intro = Boolean(window.roomIntro?.render(state, scene, scenePath(scene), startStory)
+    || window.roomSelves?.render(state, scene, async (path, body) => { await request(path, body); await refresh(); }, startStory));
   byId("scene").dataset.art = scene.id === "alley" ? scene.art || state.opening?.art || "alley" : "";
   byId("scene-land").hidden = scene.id !== "alley" || !state.opening;
   byId("scene-land").textContent = state.opening ? (scene.place || state.opening.place) + " · " + (scene.land || state.opening.land) : "";
@@ -1005,6 +1006,7 @@ function render() {
   log.dataset.last = lastLine;
   const readPosition = log.scrollTop;
   const spoken = scene.intro ? [{author: "dm", speaker: "DM", text: scene.intro.paragraphs.join(" ")}] : [];
+  for (const person of scene.selves?.people || []) if (person.text) spoken.push({speaker: person.name, text: person.text});
   log.replaceChildren(...[...spoken, ...(scene.messages || [])].map(message => {
     const item = document.createElement("li");
     if (message.author === "dm") item.className = "is-dm";
@@ -1413,7 +1415,6 @@ byId("confirm-attack").addEventListener("click", () => talk(scene =>
 byId("cancel-attack").addEventListener("click", () => talk(scene =>
   sendUtterance(scene, "Vazgeçtim", "character")));
 
-byId("load-dialogue").addEventListener("click", () => talk(scene => request(scenePath(scene) + "/dialogue")));
 let failedTableMessage = null;
 /* DM'e gönderilen son söz, cevabı gelene kadar sekmede durur: sayfa yenilenirse ya da bağlantı koparsa
    aynı anahtarla yeniden gönderilir. Sunucu aynı sözü iki kez işlemez. */
@@ -1577,6 +1578,10 @@ function flushSpoken() {
 window.addEventListener("room-mic-final", event => {
   const scene = currentScene();
   if (!scene) return;
+  if (window.roomSelves?.hear(event.detail)) {
+    if (byId("utterance-text").value === event.detail) byId("utterance-text").value = "";
+    return;
+  }
   const scope = pendingKey(scene);
   const channel = byId("channel").value;
   const waiting = spokenQueue?.scope === scope && spokenQueue.channel === channel ? spokenQueue.text + " " : "";

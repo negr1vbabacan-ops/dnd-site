@@ -360,7 +360,6 @@ body:has(#lobby-panel:not([hidden])) .scene-canvas::after {
   .lobby-mine { grid-column: 2; grid-row: 3 / 6; align-self: end; display: grid; gap: 14px; padding: 20px 22px; background: rgba(16, 13, 11, .9); border: 1px solid var(--line-strong); }
   .lobby-actions { grid-column: 1 / -1; grid-row: 7; }
   .lobby-leave-confirm { grid-column: 1 / -1; grid-row: 8; }
-  #lobby-blocker { grid-column: 1 / -1; grid-row: 9; margin: 0; }
   .lobby-session-zero { grid-row: 11; margin-top: 56px; }
   #lobby-private { grid-column: 2; grid-row: 11; margin-top: 56px; }
   #lobby-feedback { grid-row: 10; }

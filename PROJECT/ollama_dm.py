@@ -71,7 +71,7 @@ from npc_profiles import (
     touches_worry,
 )
 from old_words import objects, odd, passes_over, weight
-from openings import DEFAULT_OPENING, ENEMY_ID, load_openings, opening_for, opening_id, person_name
+from openings import DEFAULT_OPENING, ENEMY_ID, load_openings, met, opening_for, opening_id, person_name
 from player_intent import (
     INTENTS,
     VISITORS,
@@ -1459,6 +1459,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                     speaker_note(
                         addressee.name,
                         speaker,
+                        met=met(opening_for(turn.scene), intent.target_id),
                         with_habit=addressed % 2 == 0,
                         mood=turn.npc_context.get("moods", {}).get(intent.target_id),
                         asked=touches_worry(speaker, turn.action),

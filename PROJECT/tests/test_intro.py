@@ -13,7 +13,7 @@ from srd52 import CharacterError, build_character, creator_options
 from test_srd52 import form as sheet_form
 from voice_output import CHUNK_CHARS, split_voice_chunks
 
-from game_store import GameStore
+from game_store import GameStore, Scene
 from room_app import create_app
 
 SECRET = "Lenos'u uçurumdan ben ittim."
@@ -56,9 +56,9 @@ def test_every_opening_has_a_spoken_errand():
 def test_one_player_and_a_party_are_addressed_differently():
     alone = intro.speech(SCENE_OPENING, [person()])
     party = intro.speech(SCENE_OPENING, [person(), person("Doran", "Güç arıyorum.", ())])
-    assert "gözünü aç" in alone and "gözlerinizi açın" in party
+    assert "söz sende" in alone and "söz sizde" in party
     assert "güç arayışı" in party and "yarım kalmış bir arayış" in party
-    assert "gözlerinizi açın" in intro.speech(SCENE_OPENING, [person()], seated=2)
+    assert "söz sizde" in intro.speech(SCENE_OPENING, [person()], seated=2)
 
 
 def test_two_alike_characters_are_not_told_with_the_same_words():
@@ -273,3 +273,60 @@ def test_the_speech_never_enters_the_dms_turn(tmp_path):
     turn = build_turn(room.store, Scene(*json.loads(scope)), "onur", "Etrafa bakıyorum.")
     assert told["paragraphs"][0] not in repr(turn)
     assert "Skarvheimlı" in repr(turn)
+
+
+# ------------------------------------------------------------------ karakterler kendini tanıtır
+def introduce(client, **body):
+    return client.post("/api/introduction", json=body)
+
+
+def test_everyone_introduces_themselves_and_nobody_waits(tmp_path):
+    room = Room(tmp_path / "a.sqlite", seats=2)
+    guest = TestClient(room.app, base_url="http://localhost", headers={"origin": "http://localhost"})
+    code = room.host.get("/api/state").json()["local_room"]["room_code"]
+    guest.post("/?menu=join", data={"code": code}, follow_redirects=False)
+    Room.join(guest)
+    room.character(room.host, "Ysra", hook="Güç arıyorum.")
+    room.character(guest, "Doran", hook="Yeni bir hayat istiyorum.")
+    alley = room.start(guest, room.host)
+    assert alley["selves"]["turn"] == "onur" and [p["name"] for p in alley["selves"]["people"]] == ["Ysra", "Doran"]
+    # Özet karakterlerin amacını da üstü kapalı anar.
+    assert "Ysra için güç arayışı" in alley["messages"][0]["text"]
+    # Sırası gelmeyen de sözünü söyler, ötekini beklemez.
+    assert introduce(guest, text="Ben Doran. Demirciydim,\nocağı sattım.").status_code == 200
+    now = room.alley(room.host)["selves"]
+    assert now["turn"] == "onur" and now["people"][1]["text"] == "Ben Doran. Demirciydim, ocağı sattım."
+    assert introduce(guest, text="Bir daha.").status_code == 409
+    assert introduce(room.host).status_code == 200  # "Geç"
+    done = room.alley(guest)
+    assert done["selves"]["turn"] is None and done["selves"]["people"][0]["text"] == ""
+    # Tanıtım oyuna hamle değildir: DM cevabı doğurmaz, masa kaydında yalnız ilk sahne durur.
+    assert [message["author"] for message in done["messages"]] == ["dm"] and done["ooc"] == []
+
+
+def test_the_dm_remembers_the_introduction(tmp_path):
+    room = Room(tmp_path / "a.sqlite")
+    room.character(room.host, "Ysra", hook="Güç arıyorum.", secret=SECRET)
+    room.start()
+    introduce(room.host, text="Ben Ysra. Skarvheim'da demirciydim. Ocağım söndü.").raise_for_status()
+    room.host.post(
+        "/api/lobby/character", json={"hook": "Güç arıyorum.", "traits": {"joy": "Deniz."}}
+    ).raise_for_status()
+    with room.store._transaction() as db:
+        scope = next(row["scope"] for row in db.execute("SELECT scope FROM chapter_runs"))
+    scene = Scene(*json.loads(scope))
+    own = room.store.characters.dm_context(scene, "onur", ("onur", "guest"))["current_character"]
+    assert "demirciydim" in own["story"] and "introduction" not in own["traits"] and "uçurum" not in str(own)
+    assert "güç arayışı" in room.alley(room.host)["messages"][0]["text"]
+
+
+def test_the_purpose_line_is_silent_when_nobody_gave_a_reason():
+    assert intro.seeking([person(hook="", notes=())]) == ""
+    assert "Ysra için" in intro.seeking([person()]) and "Lenos" not in intro.seeking([person()])
+
+
+def test_a_table_without_the_round_has_no_introductions(tmp_path):
+    """Eski masalarda ve lobide kayıt yoktur: ekran açılmaz, söz de alınmaz."""
+    room = Room(tmp_path / "a.sqlite")
+    assert "selves" not in room.alley(room.host)
+    assert introduce(room.host, text="Geç kaldım.").status_code == 409

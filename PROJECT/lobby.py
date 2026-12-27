@@ -500,7 +500,7 @@ class Lobby:
             }
         waiting = [seat_model.label(seat) for seat in seated if seat not in ready]
         if waiting:
-            return "Hazır olmayan: " + ", ".join(waiting) + "."
+            return "Beklenen: " + ", ".join(waiting) + "."
         return None
 
     def start(self, seat, present):

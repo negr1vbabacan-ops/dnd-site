@@ -163,7 +163,7 @@ class ReadyTests(unittest.TestCase):
         """Tek kişi de oynayabilir: tek hazır oyuncu masayı açar."""
         lobby = self.room.view("onur")["lobby"]
         self.assertFalse(lobby["can_start"])
-        self.assertIn("Hazır olmayan", lobby["start_blocker"])
+        self.assertIn("Beklenen", lobby["start_blocker"])
         self.assertEqual(self.room.post("onur", "/api/lobby/start").status_code, 409)
         self.room.post("onur", "/api/lobby/ready", {"ready": True}).raise_for_status()
         lobby = self.room.view("onur")["lobby"]
