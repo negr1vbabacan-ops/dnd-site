@@ -1,5 +1,13 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · Önce hikâye yazılır, öneriler ondan çıkar
+
+- **Sıra:** kısa evren tanıtımı (altı toprak), "Hikâyeni yaz", sonra kimlik, class, puan, skill, hook/secret/bond. "Orada tanıyacağın kişiler" kalktı. Başlangıç yeri ve amaç karakter kaydedilince görünür.
+- **Öneriler (`story_ideas.py`, `/api/lobby/ideas`):** hook, secret, kişilik, ideal, kusur ve bond için hikâyeden doğan fikirler. Kutuya kendiliğinden yazılmaz, seçilince girer; oyuncunun kendi cümlesi "Kendi yazdığın" diye durur. Model yoksa ya da 9 saniyede yetişmezse hikâyedeki konuya göre hazır listeden rastgele gelir. Koltuk başına saatte en çok 12 model sorusu. Hikâyeye uyan class ve background kartında "Hikâyene uygun" yazar (`storyFits`).
+- **Ekibin yolu (`meeting.py`):** karakterlerin nasıl bir araya geldiğini DM doğaçlar, ilk sahnenin özetinde anlatılır. "Neden yanındakiyle yola çıktın?" sorusu kalktı; önceden tanışma isteğe bağlıdır, yazılırsa DM ona uyar. Secret modele gitmez.
+- **Şamdan:** yalnız çok kişilik masanın bekleme odasında; boş koltuklar da orada yazar. Tek kişilik oyun karakter ekranındaki "Oyunu başlat" ile açılır.
+- Şema değişmedi. Chromium ve sahte DM ile denendi. Doğrulanmadı: gerçek modelin önerileri ve karşılaşma paragrafı.
+
 ## 2026-12-27 · Mikrofonun duyduğu söz oturum kaydında
 
 - **Kayıt (`session_transcript.py`):** mikrofonla söylenip oyuna giren sözün satırında `heard` durur: Whisper, Gemini ve tarayıcının ad düzeltmesinden önce yazdığı metin, "Bunu mu dedin?" sorulup sorulmadığı. Kötü cevabın yanlış duymadan mı, DM'den mi geldiği artık ayrılır. Ses kaydı yok, şema değişmedi.

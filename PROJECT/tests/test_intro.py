@@ -232,7 +232,7 @@ def test_the_model_only_sees_the_public_side(tmp_path):
     room.character(room.host, "Ysra", hook="Kardeşim Lenos kayboldu, onu arıyorum.", secret=SECRET, story=STORY)
     room.start()
     sent = json.dumps(seen, ensure_ascii=False)
-    assert len(seen) == 1 and "Kuzeyde büyüdüm" in sent
+    assert len(seen) == 2 and "Kuzeyde büyüdüm" in sent
     assert "uçurum" not in sent and "iten bendim" not in sent
 
 
