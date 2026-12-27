@@ -38,6 +38,8 @@
     return CASTING_ABILITY[archetype] === ability ? "Class'ının büyü yeteneği" : "";
   }
 
+  const gearList = DATA.gearList || (label => [[label, ""]]);
+
   const STEPS = ["kimlik", "sinif", "puan", "beceri", "kagit", "hikaye", "bag", "ozet"];
   const MECHANICAL = new Set(["kimlik", "sinif", "puan", "beceri"]);
   const STORY_MIN = 200;
@@ -121,8 +123,24 @@
       const klass = o.classes[f.archetype.value];
       const better = Object.keys(o.backgrounds).filter(backgroundFits).map(key => o.backgrounds[key][0]).slice(0, 4);
       advice.textContent = o.backgrounds[f.background.value][0] + " bonusu " + o.backgrounds[f.background.value][1].map(key => ABILITY[key]).join("/")
-        + "'ya gider; " + klass + " ise " + (o.class_rules[f.archetype.value].primary.map(key => ABILITY[key]).join(" ve ")) + " ister. "
-        + "Hikâyen için bilerek seçtiysen sorun yok; daha güçlü başlangıç için: " + better.join(", ") + ".";
+        + " puanlarına gider; " + klass + " ise en çok " + (o.class_rules[f.archetype.value].primary.map(key => ABILITY[key]).join(" ve ")) + " kullanır. "
+        + "Hikâyen için bilerek seçtiysen sorun yok; daha güçlü bir başlangıç için: " + better.join(", ") + ".";
+    }
+
+    /* Seçilen background'ın verdikleri: ne olduğu adının yanında yazar. */
+    function drawBackgroundGifts() {
+      const box = byId("background-summary");
+      const o = opts();
+      const rules = o?.background_rules?.[sheetForm.elements.background?.value];
+      if (!box || !rules) return;
+      const feat = o.feats[rules.feat];
+      const rows = [["Özel yetenek · origin feat", feat, DATA.FEATS?.[feat]], ["Alet · tool", rules.tool, DATA.TOOLS?.[rules.tool]],
+        ...rules.skills.map(key => ["Skill", o.skills[key], DATA.SKILLS?.[o.skills[key]]?.[1]])];
+      box.replaceChildren(...rows.flatMap(([term, name, use]) => {
+        const value = el("dd", "", use ? " " + use : "");
+        value.prepend(el("b", "", name));
+        return [el("dt", "", term), value];
+      }));
     }
 
     function describe(kind, value, label, select) {
@@ -130,27 +148,27 @@
       if (kind === "species") {
         const [tag, desc] = DATA.SPECIES?.[label] || ["", ""];
         const rules = o?.species_rules?.[value];
-        return {title: label, tag, desc, extra: rules ? "Hız " + rules.speed + " ft" : ""};
+        return {title: label, tag, desc, extra: rules?.speed > 30 ? "Hızlı · " + rules.speed + " ft" : ""};
       }
       if (kind === "lineage") return {title: label, desc: DATA.LINEAGES?.[label] || ""};
       if (kind === "class") {
         const [tag, desc] = DATA.CLASSES?.[label] || ["", ""];
         const rules = o?.class_rules?.[value];
-        return {title: label, tag, desc, extra: rules ? "Hit Die d" + rules.die : ""};
+        return {title: label, tag, desc, extra: rules ? "Canı " + (rules.die >= 10 ? "çok" : rules.die === 8 ? "orta" : "az") : "",
+          note: rules ? "En önemli puanı: " + rules.primary.map(key => ABILITY[key]).join(value === "fighter" ? " ya da " : " ve ") : ""};
       }
       if (kind === "background") {
         const rules = o?.background_rules?.[value];
-        const local = rules?.source === "vaelthar";
-        const fits = backgroundFits(value);
-        return {title: label, tag: (local ? "Vaelthar" : "SRD") + (fits ? " · class'ına uygun" : ""),
+        const raises = o?.backgrounds?.[value]?.[1] || [];
+        const primary = o?.class_rules?.[sheetForm.elements.archetype?.value]?.primary || [];
+        return {title: label, tag: primary.some(key => raises.includes(key)) ? "Class'ına uygun" : "",
           desc: rules?.summary || DATA.BACKGROUNDS?.[label] || "",
-          extra: (o?.backgrounds?.[value]?.[1] || []).map(key => ABILITY[key]).join(" · ")};
+          note: "Yükselttiği puanlar: " + raises.map(key => ABILITY[key]).join(", ")};
       }
       if (kind === "equipment") {
         const count = [...(sheetForm.elements.equipment?.options || [])].filter(option => option.value).length;
         const names = {heavy: "Ağır zırh paketi", light: "Hafif zırh ve yay paketi", staff: "Asa paketi", dagger: "Hançer paketi"};
-        return count === 1 ? {title: "Class'ının paketi", tag: "Tek seçenek · kendiliğinden seçili", desc: label}
-          : {title: names[value] || "Başlangıç paketi", desc: label};
+        return {title: count === 1 ? "Class'ının verdiği eşyalar" : names[value] || "Başlangıç eşyaları", items: gearList(label)};
       }
       if (kind === "homeland") {
         const [, land, desc] = o?.homelands?.[value] || [];
@@ -172,14 +190,13 @@
         return {title: label, tag: primary.includes(value) ? "Class'ın için önerilir" : "", desc: ""};
       }
       if (kind === "method") {
-        return {title: label, desc: {point_buy: "27 puanı istediğin gibi dağıt (8–15).",
-          standard_array: "15, 14, 13, 12, 10, 8 değerlerini birer kez yerleştir.",
-          rolled: "Sunucu 4d6 atar, en düşüğü atılır; altı sonucu yerleştirirsin."}[value] || ""};
+        return {title: label, desc: {point_buy: "27 puanın var. Yüksek puan daha pahalıdır; her biri 8 ile 15 arasında kalır.",
+          standard_array: "Hazır altı sayı: 15, 14, 13, 12, 10, 8. Her birini bir puana ver. En kolayı.",
+          rolled: "Şansına kalmış: her puan için dört zar atılır, en düşüğü sayılmaz."}[value] || ""};
       }
       if (kind === "bonus_mode") {
-        return {title: label, desc: value === "2-1" ? "Bir yeteneğe +2, başka birine +1." : "Background'ın üç yeteneğine +1."};
+        return {title: label, desc: value === "2-1" ? "Bir puana +2, başka birine +1." : "Üç puanın her birine +1."};
       }
-      if (kind === "size") return {title: label, desc: value === "Small" ? "Küçük boy" : "Orta boy"};
       return {title: label};
     }
 
@@ -195,6 +212,12 @@
       button.append(head);
       if (info.tag) button.append(el("span", "choice-tag", info.tag));
       if (info.desc) button.append(el("span", "choice-desc", info.desc));
+      for (const [name, use] of info.items || []) {
+        const row = el("span", "choice-item");
+        row.append(el("b", "", name), use ? " " + use : "");
+        button.append(row);
+      }
+      if (info.note) button.append(el("span", "choice-note", info.note));
       button.addEventListener("click", onPick);
       return button;
     }
@@ -305,6 +328,7 @@
           label.classList.add("field");
         }
         drawScores();
+        drawBackgroundGifts();
         drawBackgroundAdvice();
         drawFaces();
       } finally {
@@ -353,9 +377,9 @@
           box.append(el("span", "ability-final"));
         }
         const final = scores[key];
-        box.querySelector(".ability-final").textContent = "Toplam " + final + " (" + signed(mod(final)) + ")";
+        box.querySelector(".ability-final").textContent = final + " → zarına " + signed(mod(final));
       }
-      drawScoreStrip(scores);
+      drawScoreStrip();
       const o = opts();
       const klass = o?.class_rules?.[sheetForm.elements.archetype?.value];
       const advice = byId("class-advice");
@@ -364,16 +388,15 @@
         const weak = klass.primary.filter(key => scores[key] < 13);
         advice.hidden = !weak.length;
         advice.textContent = weak.length ? name + " için " + klass.primary.map(key => ABILITY[key]).join(" ve ")
-          + " önemlidir; şu an " + weak.map(key => ABILITY[key] + " " + scores[key]).join(", ")
+          + " önemli; şu an " + weak.map(key => ABILITY[key] + " " + scores[key]).join(", ")
           + ". \"Class'ıma göre öner\" düğmesi dengeli bir dağılım yapar." : "";
       }
     }
 
-    /* Tek şerit: kalan puan, background bonusu ve altı modifier, hepsi canlı. */
-    function drawScoreStrip(scores) {
+    /* Tek şerit: kalan puan ve background bonusu. Zara eklenen sayı her puanın kendi kutusunda durur. */
+    function drawScoreStrip() {
       const bonus = byId("score-bonus");
-      const mods = byId("score-mods");
-      if (!bonus || !mods) return;
+      if (!bonus) return;
       const f = sheetForm.elements;
       const background = opts()?.backgrounds?.[f.background?.value];
       let parts = [];
@@ -385,9 +408,6 @@
         }
       }
       bonus.textContent = "Background bonusu: " + (parts.join(" · ") || "seçilmedi");
-      const total = ABILITY_KEYS.reduce((sum, key) => sum + mod(scores[key]), 0);
-      mods.replaceChildren(...ABILITY_KEYS.map(key => el("span", "score-mod", ABILITY[key] + " " + signed(mod(scores[key])))),
-        el("strong", "score-mod-total", "Σ " + signed(total)));
     }
 
     function suggestScores() {
@@ -415,9 +435,9 @@
 
     /* ----------------------------------------------------------- peoples (LB35) */
     function drawPeople() {
-      const modes = [["srd", "Vaelthar'ın yaygın halkları", "SRD halkları: Dragonborn, Dwarf, Elf, Gnome, Goliath, Halfling, Human, Orc, Tiefling."],
-        ["nadir", "Nadir ve yabancı halklar", (DATA.PEOPLES || []).length + " hazır fikir: kedi halkı, minotor, yarı-elf… Kuralları bir SRD halkından gelir."],
-        ["custom", "Kendi halkın · DM yerleştirir", "Adını ve görünüşünü sen yazarsın; kurallar bir SRD halkından, yeri dünyada DM'den."]];
+      const modes = [["srd", "Yaygın halklar", "Dokuz halktan birini seç. İlk karakterin için en kolayı."],
+        ["nadir", "Nadir halklar", "Kedi halkı, minotor, yarı-elf ve benzeri " + (DATA.PEOPLES || []).length + " hazır fikir."],
+        ["custom", "Kendi halkım", "Adını ve görünüşünü sen yazarsın, DM onu dünyaya katar."]];
       byId("people-mode").replaceChildren(...modes.map(([id, title, desc]) => card({title, desc}, peopleMode === id, () => {
         const presetName = (DATA.PEOPLES || []).some(people => people.name === sheetForm.elements.species_custom.value.trim());
         peopleMode = id;
@@ -436,14 +456,14 @@
       const rumor = byId("people-rumor");
       if (rumor) {
         rumor.hidden = !lore;
-        rumor.textContent = lore ? "Vaelthar'da dolaşan söylenti: " + lore.rumor + " İlk karşılaşmada esnaf: \u201c" + lore.esnaf + "\u201d" : "";
+        rumor.textContent = lore ? "Halkın hakkında söylenen: " + lore.rumor + " Seni ilk gören esnaf: \u201c" + lore.esnaf + "\u201d" : "";
       }
       byId("people-presets-label").textContent = peopleMode === "nadir"
         ? "Nadir ve yabancı halklar · birini seç, adını istersen değiştir" : "Kendi halkın";
-      byId("species-label").textContent = peopleMode === "srd" ? "Halk" : "Mekanik temel (SRD halkı)";
+      byId("species-label").textContent = peopleMode === "srd" ? "Halk" : "Güçleri hangi halktan?";
       const name = sheetForm.elements.species_custom.value.trim();
       byId("people-presets").replaceChildren(...(DATA.PEOPLES || []).map(people => card(
-        {title: people.name, tag: people.rarity + " · temel: " + (opts()?.species?.[people.base] || people.base)
+        {title: people.name, tag: people.rarity + " · güçleri: " + (opts()?.species?.[people.base] || people.base)
           + (opts()?.peoples_lore?.[people.name]?.where ? " · " + opts().peoples_lore[people.name].where : ""), desc: people.about},
         name === people.name, () => {
           sheetForm.elements.species_custom.value = people.name;
@@ -536,7 +556,7 @@
         role: "Masadaki oyuncu karakteri" + (seat.has_sheet ? "" : " (henüz adı yok)"),
         about: "Bir yol arkadaşınla ortak geçmiş: ikiniz de sahnede olacaksınız."}));
       const npcs = (zero.npcs || []).filter(npc => npc.id !== "korvath" && npc.id !== "custom")
-        .map(npc => ({id: npc.id, name: npc.name, role: npc.role, about: npc.about || "Güvenli başlangıç NPC'si."}));
+        .map(npc => ({id: npc.id, name: npc.name, role: npc.role, about: npc.about || "Hikâyede karşına çıkabilecek biri."}));
       return [...seats, ...npcs];
     }
 
@@ -544,10 +564,10 @@
       const loved = belovedOf(storyForm.elements.joy.value);
       const name = storyForm.elements.bond_name;
       const near = Boolean(loved) && bondMode === "custom" && name.value.trim() === loved;
-      const modes = [...(loved ? [["loved", loved, "Hikâyende adını verdiğin kişi. Bond'unu onunla kur."]] : []),
-        ["none", "Bond yok", "Yalnız başlıyorsun. Bond'lar oyun içinde de kurulur."],
-        solo() ? ["target", "Güvenli başlangıç NPC'si", "Başlangıca uygun kamusal bir NPC ile bond ve quest."]
-          : ["target", "Masadaki biri ya da güvenli NPC", "Bir yol arkadaşın ya da başlangıca uygun kamusal bir NPC ile bond ve quest."],
+      const modes = [...(loved ? [["loved", loved, "Hikâyende adını verdiğin kişi."]] : []),
+        ["none", "Bond yok", "Şimdilik kimse yok. Oyunda da kurabilirsin."],
+        solo() ? ["target", "Hikâyeden biri", "DM'in oynattığı bir karakter (NPC)."]
+          : ["target", "Listeden biri", "Arkadaşının karakteri ya da DM'in oynattığı biri (NPC)."],
         ["custom", "Kendi yazdığım biri", "Listede olmayan biri: aileden biri, eski bir usta, bir düşman."]];
       const chosen = id => near ? id === "loved" : bondMode === id;
       byId("bond-mode").replaceChildren(...modes.map(([id, title, desc]) => card({title, desc}, chosen(id), () => {
@@ -694,7 +714,7 @@
           need(!missing, box.closest(".field"), missing + " skill daha seçmelisin.");
         }
         if (!byId("species-skill-field").hidden) need(Boolean(f.species_skill.value), byId("species-skill-field"), "Halkının verdiği skill'i seç.");
-        if (!byId("species-feat-field").hidden) need(Boolean(f.species_feat.value), byId("species-feat-field"), "Ek origin feat'ini seç.");
+        if (!byId("species-feat-field").hidden) need(Boolean(f.species_feat.value), byId("species-feat-field"), "Fazladan özel yeteneğini (origin feat) seç.");
         for (const select of byId("magic-initiate-lists").querySelectorAll("select")) {
           need(Boolean(select.value), select.closest("label"), "Magic Initiate için bir seçim yap.");
         }
@@ -710,17 +730,17 @@
           (solo() ? "İlk üç soruya" : "İlk dört sorudan üçüne") + " birer cümle yaz, uzun hikâyeni yaz ya da \"Hikâyemi sonra yazacağım\"ı işaretle.");
       }
       if (step === "bag") {
-        need(Boolean(s.hook.value.trim()), fieldOf(s.hook), "Önce hook'unu yaz: seni buraya getiren tek bir somut neden.");
+        need(Boolean(s.hook.value.trim()), fieldOf(s.hook), "Hook'unu yaz: seni buraya getiren sebep.");
         need(!s.hook.value.trim() || plausible(s.hook.value, 3), fieldOf(s.hook), "Bu bir cümleye benzemiyor. Hook'u en az üç kelimeyle, anlaşılır yaz.");
-        need(Boolean(s.secret.value.trim()), fieldOf(s.secret), "Secret'ını yaz: kimsenin bilmediği bir gerçek.");
+        need(Boolean(s.secret.value.trim()), fieldOf(s.secret), "Secret'ını yaz: kimseye söylemediğin bir gerçek.");
         need(!s.secret.value.trim() || plausible(s.secret.value, 3), fieldOf(s.secret), "Bu bir cümleye benzemiyor. Secret'ı en az üç kelimeyle, anlaşılır yaz.");
         need(Boolean(bondMode), byId("bond-mode").closest(".field"), "Bir bond seçeneği seç (\"Bond yok\" da geçerli).");
         if (bondMode === "target") need(Boolean(bondTarget), byId("bond-target-box"), "Bond kuracağın kişiyi seç.");
         if (bondMode === "custom") need(Boolean(s.bond_name.value.trim()), fieldOf(s.bond_name), "Bond kurduğun kişinin adını yaz.");
         if (bondMode === "custom") need(!s.bond_name.value.trim() || plausible(s.bond_name.value, 1), fieldOf(s.bond_name), "Bu bir ada benzemiyor. Gerçek bir ad ve kim olduğunu yaz.");
         if (bondMode && bondMode !== "none") {
-          need(Boolean(s.bond_kind.value.trim()), fieldOf(s.bond_kind), "Bond türünü kendi sözlerinle yaz.");
-          need(!s.bond_kind.value.trim() || plausible(s.bond_kind.value, 1), fieldOf(s.bond_kind), "Bond türü anlaşılmıyor. Kendi sözlerinle yaz ya da bir örneğe dokun; ilişki yoksa yukarıdan \"Bond yok\" seç.");
+          need(Boolean(s.bond_kind.value.trim()), fieldOf(s.bond_kind), "Aranızda ne olduğunu yaz.");
+          need(!s.bond_kind.value.trim() || plausible(s.bond_kind.value, 1), fieldOf(s.bond_kind), "Aranızda ne olduğu anlaşılmıyor. Kendi sözlerinle yaz ya da bir örneğe dokun; ilişki yoksa yukarıdan \"Bond yok\" seç.");
           need(Boolean(s.bond_text.value.trim()), fieldOf(s.bond_text), "Bond'u tek cümleyle anlat.");
           need(!s.bond_text.value.trim() || plausible(s.bond_text.value, 3), fieldOf(s.bond_text), "Bond cümlesi anlaşılmıyor. En az üç kelimeyle yaz ya da yukarıdan \"Bond yok\" seç.");
           need(!s.bond_quest.value.trim() || plausible(s.bond_quest.value, 2), fieldOf(s.bond_quest), "Quest anlaşılmıyor. Boş bırakabilir ya da gerçek bir cümle yazabilirsin.");
@@ -823,6 +843,7 @@
     });
     byId("creator-close").addEventListener("click", () => close());
 
+    const MISSING = "Eksik";
     function summaryRows() {
       const o = opts();
       const f = sheetForm.elements;
@@ -832,23 +853,23 @@
       if (o) {
         const scores = finalScores();
         rows.push(["Ad", f.name.value.trim() || "—"],
-          ["Halk", (peopleMode !== "srd" && f.species_custom.value.trim() ? f.species_custom.value.trim() + " (temel: " + label(f.species) + ")" : label(f.species))
+          ["Halk", (peopleMode !== "srd" && f.species_custom.value.trim() ? f.species_custom.value.trim() + " (güçleri: " + label(f.species) + ")" : label(f.species))
             + (f.lineage.value ? " · " + label(f.lineage) : "")],
           ["Milliyet", f.homeland.value ? label(f.homeland) : "—"],
           ["Class", label(f.archetype)], ["Background", label(f.background)],
           ["Ability score'lar", ABILITY_KEYS.map(key => ABILITY[key] + " " + scores[key]).join(" · ")],
-          ["Skill'ler", [...sheetForm.querySelectorAll("select[data-cards=skill]")].map(label).filter(text => text !== "Seç…").join(", ") || "—"]);
+          ["Skill'ler", [...(o.background_rules[f.background.value]?.skills || []).map(key => o.skills[key]), ...[...sheetForm.querySelectorAll("select[data-cards=skill]")].map(label).filter(text => text !== "Seç…")].join(", ") || "—"]);
       }
       const body = characterBody();
       rows.push(["Hikâye", [answered() && answered() + " kısa cevap",
-          body.story && body.story.split(/\s+/).length + " kelime"].filter(Boolean).join(" · ") || "Sonra yazılacak"],
-        ["Hook", body.hook || "—"], ["Secret", body.secret ? "Yazıldı (yalnız sen ve DM)" : "—"],
+          body.story && body.story.split(/\s+/).length + " kelime"].filter(Boolean).join(" · ") || (s.story_later.checked ? "Sonra yazacaksın" : MISSING)],
+        ["Hook", body.hook || MISSING], ["Secret", body.secret ? "Yazıldı (yalnız sen ve DM görür)" : MISSING],
         ["Bond", body.npc_bond ? (body.npc_bond.name || bondTargets().find(t => t.id === body.npc_bond.npc)?.name || "")
-          + " · " + body.npc_bond.kind + (body.npc_bond.quest ? " · Quest: " + body.npc_bond.quest : "") : "Bond yok"]);
+          + " · " + body.npc_bond.kind + (body.npc_bond.quest ? " · Quest: " + body.npc_bond.quest : "") : bondMode === "none" ? "Bond yok" : MISSING]);
       return rows;
     }
     function drawRows(node, rows) {
-      node.replaceChildren(...rows.flatMap(([term, value]) => [el("dt", "", term), el("dd", "", value)]));
+      node.replaceChildren(...rows.flatMap(([term, value]) => [el("dt", "", term), el("dd", value === MISSING ? "is-missing" : "", value)]));
     }
     function drawSummary() { drawRows(byId("creator-summary"), summaryRows()); }
     function drawSavedSheet() {
@@ -1071,7 +1092,7 @@
         byId("character-feedback").textContent = reason || "Karakter kaydedilemedi.";
         const alert = byId("creator-alert");
         alert.hidden = false;
-        alert.replaceChildren(el("strong", "", "Sunucu kâğıdı kabul etmedi: "), el("span", "", reason || "bilinmeyen hata"));
+        alert.replaceChildren(el("strong", "", "Karakter kaydedilemedi: "), el("span", "", reason || "bir şey ters gitti, yeniden dene."));
       });
     });
     byId("party-open-creator")?.addEventListener("click", () => open());

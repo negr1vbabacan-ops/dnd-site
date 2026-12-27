@@ -1,5 +1,15 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · Metinler hiç D&D oynamamış birine göre yeniden yazıldı
+
+- **Karakter ekranı:** class, background, halk, feat, alet ve eşya açıklamaları ne işe yaradığını söyler; class kartında can miktarı ve en önemli puan, puanın yanında zara etkisi (17 → zarına +3), özette eksikler kırmızı görünür. Kural ve veri anahtarları aynı.
+- **Ana sayfa:** "Nasıl oynanır?" üç adımla anlatılır; altı bölgenin tanıtımı ne bulacağını söyler (`tools/world_map_places.py`).
+- **Masa:** zar sonucu "Zar 14 + bonus 3 = 17 · Gereken 12" diye yazar. Mikrofon, savaş ve bağlantı mesajlarında hata kodu, ms ve sağlayıcı adı yok; kodlar konsolda ve sunucu günlüğünde durur. "Dengelenmiş" yerine "Baygın, ölüm tehlikesi geçti".
+- **Paneller:** masa sahibinin elle zar isteme ve savaş başlatma formları kapalı "Masa sahibinin araçları" içinde. Yapay zekâ DM varken hazır hamle listesi ve hazır ses örneği görünmez (D03). Sürüm satırı oyuncu panelinden kalktı, köşede duruyor.
+- **Evren sayfaları:** 110 wiki sayfasından geliştirici notları ("öneri", karar numaraları, ses ayarı adları) ve sayfa sonundaki bağlantı yığını çıktı. Kaynak md dosyaları da düzeltildi. `dunya.html` kurum tablosu her grubun ne yaptığını tek cümleyle söyler.
+- **Koruma:** `test_plain_text.py` geliştirici notu ya da iç terim oyuncu ekranına dönerse kalır.
+- DM'in söyledikleri, kurallar ve veritabanı değişmedi. Doğrulanmadı: gerçek mikrofon ve hiç oynamamış gerçek bir oyuncu.
+
 ## 2026-12-27 · Dördüncü paket: üç iş tek sürümde
 
 - PR 151 (yedinci bölüm), 152 (akan DM sesi) ve 153 (dövüş) birleştirildi ve birlikte denendi. Şema değişmedi. Doğrulanmadı: gerçek model, gerçek ses servisi, gerçek mikrofon.

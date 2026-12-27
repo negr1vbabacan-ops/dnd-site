@@ -70,7 +70,7 @@
   function line(entry, player, voices) {
     if (entry.whisper) {
       const item = element("li", "whisper");
-      item.append(element("b", "", "İç ses · " + entry.skill), " " + entry.text);
+      item.append(element("b", "", "Yalnız sen fark ettin · " + entry.skill), " " + entry.text);
       return item;
     }
     if (entry.author === "dm") {

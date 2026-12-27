@@ -63,13 +63,13 @@
     const modifier = Number.isInteger(roll.modifier) ? roll.modifier : 0;
     const total = Number.isInteger(roll.total) ? roll.total : roll.die + modifier;
     const sign = modifier < 0 ? " − " : " + ";
-    let line = roll.die + sign + Math.abs(modifier) + " = " + total;
-    if (Number.isInteger(roll.dc)) line += " · Zorluk " + roll.dc;
+    let line = "Zar " + roll.die + sign + "bonus " + Math.abs(modifier) + " = " + total;
+    if (Number.isInteger(roll.dc)) line += " · Gereken " + roll.dc;
     const success = outcome?.success;
     const words = kind === "strike" ? ["İsabet", "Iska"] : ["Başarı", "Başarısız"];
     return {
       face: String(roll.die), line, verdict: success ? words[0] : words[1], tone: success ? "good" : "bad",
-      natural: roll.die === 20 ? "Doğal 20" : roll.die === 1 ? "Doğal 1" : null,
+      natural: roll.die === 20 ? "En yüksek zar: 20" : roll.die === 1 ? "En düşük zar: 1" : null,
     };
   }
 

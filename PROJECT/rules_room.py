@@ -766,7 +766,7 @@ class RulesRoom:
         ).fetchone()
         if prior:
             if prior["input"] != packed:
-                raise ValueError("Bu istek anahtarı başka hamleye ait.")
+                raise ValueError("Bir şey ters gitti. Sayfayı yenileyip yeniden dene.")
             return json.loads(prior["result"])
         result = execute()
         db.execute(
@@ -936,7 +936,7 @@ class RulesRoom:
                     names = " ve ".join(character_name(party, seat) for seat in party if seat in holding)
                     raise ValueError(f"Önce açık bir zar var: {names} zarını atınca yeniden dene.")
                 if holding:
-                    raise ValueError("Önce masadaki açık kontrolü çöz.")
+                    raise ValueError("Masada bekleyen bir zar var. Önce o atılmalı.")
                 for pc in party.values():
                     pc["dodge"] = False
                 if foe == DEFAULT_TARGET or foe in rivals():
@@ -1274,7 +1274,7 @@ class RulesRoom:
             def once():
                 fight = self._load(db, scene)
                 if not fight or fight["ended"] or self._current(fight) != player:
-                    raise ValueError("Bu hamle için etkin savaş sıran yok.")
+                    raise ValueError("Şu an sıra sende değil.")
                 party = self._party(db, scene)
                 pc = party[player]
                 messages, swing = Report(), {}
@@ -1348,11 +1348,11 @@ class RulesRoom:
             fight = self._load(db, scene)
             party = self._party(db, scene)
             if not fight or fight["ended"] or player not in fight["order"]:
-                raise ValueError("Bu savaşta sıran yok.")
+                raise ValueError("Şu an sıra sende değil.")
             if not party[player]["hp"]:
-                raise ValueError("Bilinçsizken saldıramazsın.")
+                raise ValueError("Baygınken saldıramazsın.")
             if self._current(fight) == player and fight["action"] and attack != "action_surge":
-                raise ValueError("Bu sıradaki eylemini kullandın. Sıranı bitirince savaş ilerler.")
+                raise ValueError("Bu sıradaki asıl hamleni yaptın. Sıranı bitirince savaş ilerler.")
             if self._current(fight) == player and fight["bonus"] and attack == "divine_smite":
                 raise ValueError("Divine Smite bonus action ister; bu sıradakini kullandın.")
             if player in fight.get("wild", ()) and attack in CASTS:
@@ -1548,7 +1548,7 @@ class RulesRoom:
         prose = None
         sheet = pc.get("build", SHEETS[player])
         if not pc["hp"] and action not in {"death_save", "end"}:
-            raise ValueError("Bilinçsizken bu hamle yapılamaz.")
+            raise ValueError("Baygınken bu hamle yapılamaz.")
         if action == "death_save":
             if pc["hp"] or pc["stable"] or pc["dead"] or fight["death_roll"]:
                 raise ValueError("Bu sırada ölüm zarı gerekmiyor.")
@@ -1561,7 +1561,7 @@ class RulesRoom:
             if pc["dead"]:
                 return messages.tell("Karakter öldü.", f"{name} son nefesini veriyor.")
             if pc["stable"]:
-                return messages.tell("Karakter dengelendi.", f"{name} hâlâ baygın ama nefesi düzene giriyor.")
+                return messages.tell("Ölüm tehlikesi geçti.", f"{name} hâlâ baygın ama nefesi düzene giriyor.")
             if pc["hp"]:
                 return messages.tell("Karakter bilincini kazandı.", f"{name} gözlerini açıyor.")
             return messages.tell(
@@ -1569,7 +1569,7 @@ class RulesRoom:
             )
         if action == "end":
             if not pc["hp"] and not pc["stable"] and not pc["dead"] and not fight["death_roll"]:
-                raise ValueError("Önce ölüm zarını çöz.")
+                raise ValueError("Önce ölüm zarını at.")
             return messages.tell(f"{character_name(party, player)} sırasını bitirdi.")
         if action == "stand":
             # SRD 5.2.1: standing up costs an amount of movement equal to half your Speed.
@@ -1584,7 +1584,7 @@ class RulesRoom:
         positions.setdefault(player, 0)
         if action == "move":
             if type(feet) is not int or not 1 <= abs(feet) <= speed(sheet):
-                raise ValueError("Geçersiz adım.")
+                raise ValueError("O kadar yürüyemezsin.")
             cost = abs(feet) * (2 if pc["prone"] else 1)
             if cost > fight["distance"]:
                 raise ValueError("Bu sırada o kadar hareketin kalmadı.")
@@ -1639,7 +1639,7 @@ class RulesRoom:
         cunning = action == "disengage" and class_powers.is_at(sheet, "rogue", 2) and not fight["bonus"]
         action_slot = "bonus" if action == "potion" or cunning or action in class_powers.BONUS else "action"
         if fight[action_slot] or action == "divine_smite" and fight["bonus"]:
-            raise ValueError("Bu sıradaki ilgili eylem harcandı.")
+            raise ValueError("Bu sırada o hakkını kullandın.")
         if action in STRIKES:
             gap = abs(positions[player] - positions["enemy"])
             foe = foe_stats(scene, foe_id(fight))
@@ -1648,7 +1648,7 @@ class RulesRoom:
             spare = action in class_powers.MELEE and player not in fight.get("lethal", ())
             reach = REACH.get(action, 5)
             if not enemy["hp"] or gap > reach:
-                raise ValueError("Hedef menzilde veya ayakta değil.")
+                raise ValueError("Rakibe buradan yetişemezsin ya da rakip zaten yerde.")
             fight["provoked"] = [seat for seat in fight.get("provoked", ()) if seat != player] + [player]
             if action == "breath_weapon":
                 # Dragonborn Breath Weapon (SRD 5.2.1): replaces an attack; Dex save
@@ -1917,7 +1917,7 @@ class RulesRoom:
             if player in fight.get("marking", ()):
                 raise ValueError("Rakip zaten işaretli.")
             if abs(positions[player] - positions["enemy"]) > REACH[action]:
-                raise ValueError("Hedef menzilde değil.")
+                raise ValueError("Rakibe buradan yetişemezsin.")
             class_powers.spend(pc, sheet, "mark")
             fight["marking"] = [*fight.get("marking", ()), player]
             text = f"{character_name(party, player)} Hunter's Mark kullandı."
@@ -1936,7 +1936,7 @@ class RulesRoom:
                 or abs(positions[player] - positions.get(recipient, 0)) > 5
                 or party[recipient]["dead"]
             ):
-                raise ValueError("İyileştirme hedefi geçersiz veya menzil dışında.")
+                raise ValueError("İyileştirmek istediğin kişi yetişemeyeceğin kadar uzakta.")
             if action == "lay_on_hands":
                 amount = party[recipient]["max_hp"] - party[recipient]["hp"]
                 if not amount:
@@ -1949,7 +1949,7 @@ class RulesRoom:
             elif action == "cure_wounds":
                 free = pc.get("free_casts", {})
                 if "cure_wounds" not in self._spells(pc, player) or not (free.get("cure_wounds") or pc["slots"]):
-                    raise ValueError("Gerekli büyü veya büyü yuvası yok.")
+                    raise ValueError("Bu büyüyü bilmiyorsun ya da spell slot’un kalmadı.")
                 if free.get("cure_wounds"):
                     free["cure_wounds"] -= 1  # Magic Initiate: the free cast goes first.
                 else:
@@ -1965,7 +1965,7 @@ class RulesRoom:
             heal(party[recipient], amount)
             text = f"{character_name(party, recipient)} iyileşti."
         else:
-            raise ValueError("Geçersiz savaş eylemi.")
+            raise ValueError("Savaşta böyle bir hamle yok.")
         self._use(fight, action_slot)
         messages.tell(text, prose)
         if fight.get("braced") == "now":
@@ -2048,11 +2048,11 @@ class RulesRoom:
                 if fight and not fight["ended"]:
                     sheet = self._party(db, scene)[data["player"]].get("build", {})
                     if self._current(fight) != data["player"] or fight[self._check_slot(fight, sheet, data)]:
-                        raise ValueError("Kuralı sınayacak oyuncunun kullanılabilir eylemi yok.")
+                        raise ValueError("Bu oyuncu bu sıradaki hamlesini yaptı; sırası gelince zar istenebilir.")
                     data["round"] = fight["round"]
                 checks = self._checks(db, scene)
                 if data["player"] in checks:
-                    raise ValueError("Masada bekleyen bir yetenek kontrolü var.")
+                    raise ValueError("Masada bekleyen bir zar var. Önce o atılmalı.")
                 self._keep_checks(db, scene, {**checks, data["player"]: data})
                 return {"text": data["stakes"]}
 
@@ -2076,7 +2076,7 @@ class RulesRoom:
         skill = key if key in SKILLS else None
         ability = SKILLS[key][1] if skill else key
         if ability not in ABILITIES:
-            raise ValueError("Bilinmeyen kontrol.")
+            raise ValueError("Böyle bir zar yok.")
         with self.store._transaction() as db:
             last = db.execute(
                 "SELECT after_id FROM rules_auto_checks WHERE scope=? AND player=? AND skill=?",
@@ -2178,7 +2178,7 @@ class RulesRoom:
             def once():
                 check = self._checks(db, scene).get(player)
                 if not check:
-                    raise ValueError("Bu oyuncuyu bekleyen bir kontrol yok.")
+                    raise ValueError("Senden istenen bir zar yok.")
                 fight = self._load(db, scene)
                 if check.get("round") is not None:
                     build = self._party(db, scene)[player].get("build", {})
@@ -2189,7 +2189,7 @@ class RulesRoom:
                         or self._current(fight) != player
                         or fight[slot := self._check_slot(fight, build, check)]
                     ):
-                        raise ValueError("Kontrol artık bu sıraya ait değil.")
+                        raise ValueError("Bu zarın sırası geçti.")
                     if not check.get("save"):  # save tepkidir, eylem yemez
                         self._use(fight, slot)
                 else:
@@ -2197,7 +2197,7 @@ class RulesRoom:
                 party = self._party(db, scene)
                 pc = party[player]
                 if not pc["hp"]:
-                    raise ValueError("Bilinçsiz karakter kontrol yapamaz.")
+                    raise ValueError("Baygın karakter bu zarı atamaz.")
                 sheet = pc.get("build", SHEETS[player])
                 base, proficiency = self._check_parts(sheet, check)
                 modifier = base + proficiency
@@ -2260,7 +2260,7 @@ class RulesRoom:
             seat = next((seat for seat in fallen if not party[seat]["stable"]), fallen[0])
             party[seat].update(stable=True, successes=0, failures=0)
             name = character_name(party, seat)
-            messages.tell(f"{name} dengelendi.", f"{name} hâlâ baygın ama nefesi düzene giriyor.")
+            messages.tell(f"{name} için ölüm tehlikesi geçti.", f"{name} hâlâ baygın ama nefesi düzene giriyor.")
         elif not check.get("topic"):
             self._edge(fight, "any")
             foe = foe_stats(scene, foe_id(fight))
@@ -2273,7 +2273,7 @@ class RulesRoom:
             def once():
                 fight = self._load(db, scene)
                 if not fight or fight["ended"] or self._current(fight) != player or fight["action"]:
-                    raise ValueError("Bu hamle için etkin savaş sıran yok.")
+                    raise ValueError("Şu an sıra sende değil.")
                 party, messages = self._party(db, scene), Report()
                 self._use(fight, "action")
                 self._settle(db, scene, fight, party, messages, turn_over=fight["action"])

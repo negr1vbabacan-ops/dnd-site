@@ -119,7 +119,7 @@ test("4409 reports duplicate seat and suppresses background reconnect", async()=
   r.sockets[0].onclose({code:4409});
   const alert=r.document.getElementById("seat-conflict");
   assert.equal(alert.hidden,false);
-  assert.match(alert.textContent,/başka sekmede.*4409/);
+  assert.match(alert.textContent,/başka sekmede.*açık/);
   assert.equal(r.timers.has(1000),false);
   assert.equal(r.document.getElementById("table").inert,true);
   await r.timers.get(800)();

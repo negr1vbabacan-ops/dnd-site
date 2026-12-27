@@ -586,7 +586,7 @@ class RoomAppTests(unittest.TestCase):
             body = {"text": "Uyarı çanını çalıyorum.", "request_key": "online"}
             failed = client.post(path, json=body)
             self.assertEqual(failed.status_code, 503)
-            self.assertIn("Yerel hamleler", failed.json()["detail"])
+            self.assertIn("Yazdığın kayıtlı", failed.json()["detail"])
             self.assertNotIn("raw provider", failed.text)
             self.assertEqual(client.get("/api/state").json()["scenes"][0]["adventure"]["world_minute"], 0)
             self.assertEqual(
@@ -909,7 +909,7 @@ class RoomAppTests(unittest.TestCase):
             scene = client.get("/api/state").json()["scenes"][0]
             self.assertFalse(scene["can_attack"])
             self.assertNotIn(raw_leak, str(scene["messages"]))
-            self.assertIn("doğrulanamadı", scene["messages"][-1]["text"])
+            self.assertIn("anlaşılmadı", scene["messages"][-1]["text"])
 
     def test_api_state_version_http_lifecycle_readonly_and_failures(self):
         rolls = iter([18, 12, 2, 17, 15])

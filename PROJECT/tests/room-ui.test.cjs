@@ -14,16 +14,16 @@ const mic = readFileSync(join(__dirname, "../room-mic.js"), "utf8");
 
 test("an off-table message says where it went", () => {
   assert.match(js, /if \(result\.outside\) \{/, "sendTableTurn branches on the outside flag");
-  assert.match(js, /Masa dışı mesaj OOC paneline eklendi\./);
+  assert.match(js, /Masa dışı sohbete eklendi\./);
   const outside = js.indexOf("if (result.outside) {");
-  const fallback = js.indexOf('result.kind === "ignored" ? "DM’ye gönderilmedi."');
+  const fallback = js.indexOf('result.kind === "ignored" ? "DM’e gönderilmedi."');
   assert.ok(outside > 0 && fallback > outside,
     "the outside branch runs before the generic ignored/ok fallback");
 });
 
 test("the OOC panel exists, is collapsible and carries an unread badge", () => {
   assert.match(html, /<details id="ooc-panel">/);
-  assert.match(html, /<summary>Masa Dışı \(OOC\)/);
+  assert.match(html, /<summary>Masa dışı/);
   assert.match(html, /<span id="ooc-badge" class="ooc-badge" hidden>/);
   assert.match(html, /<ol id="ooc-lines"><\/ol>/);
   assert.match(html, /data-panel="ooc-panel"/, "reachable from the top bar");
@@ -84,14 +84,14 @@ test("the microphone measures inside a worker, not a page timer", () => {
 test("a provider 503 shows a Turkish wait notice and retries once without locking the room", () => {
   assert.match(js, /response\.headers\?\.get\?\.\("Retry-After"\)/, "request() exposes Retry-After");
   assert.match(js, /error\.status === 503 && error\.retryAfter && !autoRetry/, "only one automatic retry");
-  assert.match(js, /Anlatım sağlayıcısı yoğun\. Hamlen kayıtlı; /);
-  assert.match(js, /otomatik yeniden denenecek\./);
+  assert.match(js, /DM’in cevabı gecikti\. Yazdığın kayıtlı; /);
+  assert.match(js, /kendiliğinden yeniden denenecek\./);
   // The retry is a timer, not an await inside sendTableTurn, so `busy` is released
   // in finally and the room stays usable while it waits.
   assert.match(js, /providerRetryTimer = setTimeout\(/);
   assert.match(js, /if \(busy \|\| failedTableMessage\?\.signature !== signature \|\| currentScene\(\)\?\.id !== sceneKey\) return;/);
   assert.match(js, /msg\.type === "dm_retry"/, "server-side backoff is announced while busy");
-  assert.match(js, /DM turu yeniden deneniyor \("/);
+  assert.match(js, /DM’in cevabı gecikti, yeniden deneniyor/);
 });
 
 test("the composer and the table log survive opening another panel", () => {
