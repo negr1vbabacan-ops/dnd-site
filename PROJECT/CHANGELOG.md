@@ -6,6 +6,13 @@
 - **Düzeltme:** kurulumu her açılışta diskteki yeni hâliyle çalışan `rehearsal_launcher.py` arkada başlatır; oyun indirmeyi beklemez, ses iner inmez kullanılır. Sonuç `PLAYTEST_LOGS/ses-modeli.log` dosyasına da yazılır.
 - Şema değişmedi.
 
+## 2026-12-27 · Mikrofonun duyduğu söz oturum kaydında
+
+- **Kayıt (`session_transcript.py`):** mikrofonla söylenip oyuna giren sözün satırında `heard` durur: Whisper, Gemini ve tarayıcının ad düzeltmesinden önce yazdığı metin, "Bunu mu dedin?" sorulup sorulmadığı. Kötü cevabın yanlış duymadan mı, DM'den mi geldiği artık ayrılır. Ses kaydı yok, şema değişmedi.
+- **Gizlilik:** gönderilmeyen söz yazılmaz ve en çok 3 dakika bellekte durur; kaydı kapalı masada hiç tutulmaz; secret'a, lines/veils'e ya da ayrı yerdeki söze değen satırda duyulan metin de yoktur. Silme ve dışa aktarma onu da kapsar.
+- **Rapor (`tools/session_report.py`):** duyulan, oyuna giren sözden farklıysa yanında yazar; "Mikrofon başka duydu" yeni işarettir.
+- Doğrulanmadı: gerçek mikrofon ve gerçek tanıma servisi.
+
 ## 2026-12-27 · Bilgisayarda çalışan yedek ses
 
 - **Neden:** Fish'in ücretsiz modeli 31 Aralık 2026'da bitiyor. Sonra Gemini'nin ses hakkı dolunca herkes Windows'un tek sesiyle konuşacaktı.

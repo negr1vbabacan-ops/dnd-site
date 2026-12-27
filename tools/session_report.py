@@ -27,6 +27,7 @@ from dm_turn_log import DEFAULT_PATH as TURNS_PATH  # noqa: E402
 from dm_turn_log import read_rows as read_turns  # noqa: E402
 from player_intent import resolve, scene_entities  # noqa: E402
 from reflex import words  # noqa: E402
+from server_stt import NEAR_WORDS, likeness  # noqa: E402
 from session_survey import DEFAULT_PATH as SURVEY_PATH  # noqa: E402
 from session_survey import QUESTIONS, latest  # noqa: E402
 from session_survey import read_rows as read_surveys  # noqa: E402
@@ -51,6 +52,7 @@ TITLES = {
     "hafıza": "Hatırlamadı",
     "tekrar": "Kendini tekrar etti",
     "yavaş": "Geç cevap verdi",
+    "duyma": "Mikrofon başka duydu (cevap bundan bozulmuş olabilir)",
     "yedek": "Modelden cevap gelmedi",
     "zar": "Araya giren zar rahatsız etti",
 }
@@ -77,6 +79,30 @@ COMMON = {
     "adam kadın insan insanlar çocuk biraz hiçbir birkaç söylüyor bakıyor duruyor geliyor gidiyor kapıyı".split()
 }
 BROKE_IN = re.compile(r"Zar atıyorum… [^\n.]+\.")  # interludes.opening (PR 128)
+
+
+ENGINES = {"whisper": "Whisper", "gemini": "Gemini", "browser": "tarayıcı"}
+
+
+def misheard(row) -> bool:
+    """Motorlardan biri oyuna giren sözden belirgin başka bir şey yazmış mı, ya da oyuncuya sorulmuş mu?"""
+    heard = row.get("heard", {})
+    return bool(heard.get("asked")) or any(
+        likeness(heard[engine], row["text"]) < NEAR_WORDS for engine in ENGINES if engine in heard
+    )
+
+
+def ear(row) -> str:
+    """Mikrofonun duyduğu; oyuna giren sözle harfi harfine aynıysa boş."""
+    heard = row.get("heard", {})
+    kinds = [f"{name} “{heard[key]}”" for key, name in ENGINES.items() if key in heard]
+    if (
+        not kinds
+        or not heard["asked"]
+        and all(words(heard[key]) == words(row["text"]) for key in ENGINES if key in heard)
+    ):
+        return ""
+    return f" _(mikrofon: {', '.join(kinds)}{'; oyuncuya soruldu' if heard['asked'] else ''})_"
 
 
 def when(row) -> datetime:
@@ -142,6 +168,8 @@ def analyse(game, turns=()) -> dict:
                 marks.append(("tekrar", at))
             dm_said.append(text)
             continue
+        if misheard(row):
+            marks.append(("duyma", at))
         if not row.get("ooc"):
             kind = resolve(text, entities).kind
             kinds.setdefault(row.get("name") or row["seat"], Counter())[KINDS.get(kind, "belirsiz")] += 1
@@ -242,7 +270,7 @@ def render_stories(game, uses) -> str:
 def said(row) -> str:
     who = "DM" if row["seat"] == "dm" else (row.get("name") or row["seat"])
     text = " ".join(row["text"].split()) if "text" in row else f"[metin yazılmadı: {row['hidden']}]"
-    return f"**{who}**{' (masa dışı)' if row.get('ooc') else ''}: {text}"
+    return f"**{who}**{' (masa dışı)' if row.get('ooc') else ''}: {text}{ear(row)}"
 
 
 def rolled(row) -> str:
@@ -283,6 +311,8 @@ def render(game, turns=(), surveys=(), uses=()) -> str:
         )
     else:
         out.append("- DM hiç araya girip zar atmadı")
+    spoken = [row for row in found["lines"] if "heard" in row]
+    out.append(f"- Mikrofonla söylenen söz: {len(spoken)}; başka duyulmuş olabilecek: {count['duyma']}")
     out += [f"- Aynı giriş: {times} anlatım “{start}…” diye başlıyor" for start, times in found["openings"]]
     out += [f"- Modelin reddedilen cevabı: {reason} ({times})" for reason, times in found["rejected"].most_common(5)]
     out += ["", "## Kim ne yaptı", ""]

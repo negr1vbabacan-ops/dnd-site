@@ -459,3 +459,17 @@ class SecondEarTests(unittest.TestCase):
         names = call.call_args.kwargs["names"]
         self.assertIn("Darius", names)
         self.assertNotIn("Wenna", names)  # ikinci bölümün insanı; henüz tanışılmadı
+
+
+def test_the_raw_words_of_every_engine_are_kept(monkeypatch):
+    import server_stt
+
+    monkeypatch.setattr(server_stt, "available", lambda: True)
+    monkeypatch.setattr(server_stt, "_whisper", lambda *args: ("Şu an neredeyiz diyeyim?", -0.9, "whisper"))
+    monkeypatch.setattr(server_stt, "_gemini", lambda *args: "Şu an neredeyiz, di em?")
+    heard = server_stt.hear(b"\0" * 4000, "audio/webm", second="şu an neredeyiz")
+    assert heard.raw == {
+        "browser": "şu an neredeyiz",
+        "whisper": "Şu an neredeyiz diyeyim?",
+        "gemini": "Şu an neredeyiz, di em?",
+    }
