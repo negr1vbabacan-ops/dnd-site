@@ -822,8 +822,12 @@ def sc_tips(ctx):
         s.check("yalan" in tip("#sheet-skills .has-tip >> nth=0"), "skill açıklanmadı")
         h.keyboard.press("Escape")
         s.check(h.locator("#tip:popover-open").count() == 0, "Esc ipucunu kapatmadı")
+        # Esc çekmeceyi de kapatır; kapalı panelde odak alınmaz ve Tab rastgele bir yere gider.
+        if not h.locator("#party-panel").evaluate("panel => panel.open"):
+            h.click(".book-tabs [data-panel=party-panel]")
         h.locator("#sheet-skills .has-tip >> nth=0").focus()
         h.keyboard.press("Tab")
+        s.check(h.evaluate("() => !!document.activeElement.closest('#sheet-skills')"), "Tab skill listesinde kalmadı")
         s.check(h.locator("#tip:popover-open").count() == 1, "klavyeyle gezince ipucu açılmadı")
     with run.step("tips", "Arcane Focus'un ne olduğu yazar", "Zar/Ses akışı", page=h) as s:
         h.click(".book-tabs [data-panel=inventory]")
