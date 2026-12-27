@@ -830,6 +830,11 @@ def sc_tips(ctx):
         h.locator("#sheet-skills .has-tip >> nth=0").focus()
         h.keyboard.press("Tab")
         s.check(h.locator("#tip:popover-open").count() == 1, "klavyeyle gezince ipucu açılmadı")
+        # Masa tam o anda yenilenirse kâğıt baştan çizilmez, ipucu açık kalır.
+        h.evaluate(
+            "() => roomSheet.render(state.scenes.find(scene => scene.rules?.sheet).rules.sheet, 'Sefa', state.lobby)"
+        )
+        s.check(h.locator("#tip:popover-open").count() == 1, "sayfa yenilenince ipucu kapandı")
     with run.step("tips", "Arcane Focus'un ne olduğu yazar", "Zar/Ses akışı", page=h) as s:
         h.click(".book-tabs [data-panel=inventory]")
         s.check("Büyü odağı" in tip(".pack-slot[aria-label='Arcane Focus']", "tips-slot.png"), "yuva açıklanmadı")

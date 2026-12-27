@@ -84,9 +84,15 @@
     });
   }
 
+  let drawn = "";
+
   function render(sheet, name, lobby, face, keep = []) {
     const all = facts(sheet, lobby?.mine?.character, lobby);
     if (face) byId("sheet-face").style.backgroundImage = face;
+    // Masa her yenilenişte burayı çağırır. Değişmeyen kâğıt yeniden çizilmez: odak ve açık ipucu yerinde kalır.
+    const now = JSON.stringify([sheet, name, all, keep]);
+    if (now === drawn) return;
+    drawn = now;
     byId("sheet-name").textContent = sheet.name || name || "";
     byId("sheet-line").replaceChildren(...all.line.split(" · ").flatMap((part, index) => [index ? " · " : "", titled(part)]));
     byId("sheet-background").replaceChildren(...[sheet.background && roomTips.mark(element("span", "", sheet.background), sheet.background_about || roomGlossary.find(sheet.background), sheet.background), all.look]
