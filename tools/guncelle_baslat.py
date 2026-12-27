@@ -454,9 +454,6 @@ def full_cycle(args):
     step(3, "Python ortami ve bagimliliklar")
     if not ensure_venv(force=requirements_changed, dry_run=args.dry_run):
         return False
-    if not args.dry_run and not args.check:
-        # Kurulamazsa oyun yine acilir: yalniz yedek ses eksik kalir.
-        subprocess.call([str(venv_python()), str(ROOT / "tools" / "ses_modeli_kur.py")])
     step(4, ".env denetleniyor (degerler yazilmaz)")
     ready, lines = env_report()
     for line in lines:
