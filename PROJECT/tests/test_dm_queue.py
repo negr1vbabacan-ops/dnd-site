@@ -125,7 +125,7 @@ def _floors(queue, *lines, live=BOTH, near=BOTH):
         sleep(0.03)
     for thread in threads:
         thread.join(15)
-    assert not any(thread.is_alive() for thread in threads) and not queue._waiting and not queue._active
+    assert not any(thread.is_alive() for thread in threads)
     return turns
 
 
@@ -162,6 +162,7 @@ def test_the_dm_waits_for_a_friend_who_is_talking_but_not_forever(monkeypatch):
     assert _floors(queue, _line(2, "guest")) == []  # onur'un turu bunu da cevapladı
     one.join(5)
     assert turns == [(1, [2])]
+    assert not queue._waiting and not queue._active  # iki söz de bitmeden bakılırsa öbürünün sözü daha sıradadır
 
     monkeypatch.setattr(dm_queue, "HOLD_MAX", 0.4)
     queue.speaking("guest", True)
