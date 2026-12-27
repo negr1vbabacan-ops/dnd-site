@@ -2011,5 +2011,483 @@
     }
    }
   }
+ },
+ "ilaurea": {
+  "title": "En Güzel Gününüz",
+  "place": "Ilaurea, Gülen Çeşme",
+  "region": "Caerwen",
+  "summary": "Kimsenin yönetmediği nehir şehri Ilaurea'nın meydanı: iki yakada fenerler, gülmeye benzeyen bir ses çıkaran bir çeşme ve başında uzun, dolu bir sofra. Burada sır saklamak yasaktır; kapıdan giren bir sırrını söyler.",
+  "to": "ilaurea|gulen cesme|nehir sehri",
+  "travel": 2880,
+  "arrival": "Yol iki gün sürüyor ve hep iniyor; son akşam bir nehir teknesi, kimse sormadan yer açıyor. Ilaurea'nın iki yakası da fener içinde. Kapıda nöbetçi yok, bir masa var: içeri giren bir sırrını söylüyor, kâtip deftere yazıyor, arkadakiler alkışlıyor. “Kaynanamın çorbasını hep köpeğe veriyorum,” diyor öndeki adam. “Köpek de geldi, o da şikâyetçi,” diyor Kâtip Idwal Carrow. Başını kaldırınca kalem elinden düşüyor. “Geldiler!” Meydanda, sesi gülmeye benzeyen bir çeşmenin başında uzun bir sofra kurulu; kimse oturmamış. Sofranın ucunda ak saçlı bir kadın ayağa kalkıyor. “Acele etmediniz,” diyor Evadne Loris. “İyi ettiniz. Ekmek yeni çıktı.”",
+  "problem": "Sır saklamanın yasak olduğu Ilaurea'da grup için bir sofra kurulmuş; kimin, neden çağırdığını kimse bilmiyor.",
+  "known": "Evadne, Idwal ve misafirler oyuncuları tanır, yolda yaptıklarını duymuştur; yüz yüze ilk kez görüşürler.",
+  "idle": "Çeşme kıkırdar gibi akıyor. Sofrada biri tabağını düzeltiyor, sonra yanındakininkini de.",
+  "word": {
+   "by": "worker_idwal",
+   "text": "“Dün nehirden sahipsiz bir sır geldi,” diyor Idwal Carrow. “Biri bir söz vermiş, tutulmamış.” Defterde bir satırı gösteriyor; ad yeri boş. “Adını yazmadım. Belki kendisi söylemek ister.”"
+  },
+  "clues": [
+   {
+    "key": "sofra",
+    "stems": "sofra\\w*|taba[kg]\\w*|davet\\w*|misafir\\w*|konuk\\w*|masa(?:ya|yi|nin|da|daki)?",
+    "skill": null,
+    "hint": "sofradakilerin elindeki davetiyeler",
+    "text": "Her tabağın yanında bir ad, her sandalyede başka bir yolun tozu var. {iz} Kimi teşekkür etmeye gelmiş, kimi yalnız yüzünüzü görmeye; hepsi içten. Davetiyelerini gururla gösteriyorlar. Üstlerindeki gün, teşekkür ettikleri günden önce."
+   },
+   {
+    "key": "cesme",
+    "stems": "cesme\\w*|su(?:yu|ya|yun|dan)|kurna\\w*|kupa\\w*",
+    "skill": "investigation",
+    "hint": "gülen çeşmenin dibi",
+    "text": "Kurnaya eğilince ses çözülüyor: suyun içinde başka başka insanlar gülüyor. Dibi ince cam kırığıyla döşenmiş, aralarında adlar yazılı mumlar var. Bir çocuk bir yudum içip kıkırdıyor, neye güldüğünü bilmiyor. Bütün şehir her sabah buradan içiyor; on dokuz yıldır burada kimse sesini yükseltmemiş."
+   },
+   {
+    "key": "idwal",
+    "stems": "idwal\\w*|idval\\w*|katip\\w*|katib\\w*",
+    "skill": "persuasion",
+    "hint": "kâtibin durmadan kapattığı yaprak",
+    "text": "Idwal defteri çeviriyor. Bütün şehir sırlarıyla orada; bir yaprak bomboş. “Evadne'nin,” diyor Idwal. “Her yıl ‘benim sırrım yok’ der, ben de inanmış gibi yaparım.” Kalemini dudağına vuruyor. “Sırrı olmayan insan olmaz. Ama o kadar iyi biri ki soramadım. On dokuz yıldır benim tek sırrım bu.”"
+   }
+  ],
+  "turn": "Evadne önünüze boş bir cam bırakıyor. Etiketinde {adlar} yazıyor; cam ılık. “Kâğıtları ben yazdırdım,” diyor Evadne, ekmek uzatır gibi. “Borcu olan gününü satar, günler çeşmeye gider, burada kimse kimseye el kaldırmaz.” Elini camdan çekmiyor. “Herkese bir cam ayırttım. En uzun boş kalan sizinkiydi. İnsanı mutlu etmek için önce yola çıkarmak gerekiyor.” Sofra size kadeh kaldırıyor. “Bu akşamı verirseniz çeşmeye bir ömür yeter, bir daha kimseye kâğıt yazılmaz,” diyor Evadne. “Ya da defter orada. Sır bir kez yazılırsa çeşme susar.”",
+  "choices": [
+   {
+    "id": "ver",
+    "stems": "(?:gunumuz\\w*|gunumu|bu gunu|bugunu|bu (?:geceyi|aksami)|en (?:mutlu|guzel) gunu?m\\w*|camimiz\\w*|camimi|cami)(?: \\w+){0,3} (?:(?:ver|birak|doldur|bagisla|teslim ed)(?!m|il|ul)\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b|(?:al|alin|alabilirsin(?:iz)?)\\b|(?:senin|sizin|onlarin|sehrin|cesmenin) olsun\\b)|(?:ver|birak)(?!m|il)\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b (?:gunumuz\\w*|gunumu|bu gunu|bugunu|bu (?:geceyi|aksami)|en (?:mutlu|guzel) gunu?m\\w*|camimiz\\w*|camimi|cami)|(?:al|alin) (?:gunumuz\\w*|gunumu|bu gunu|bugunu|bu (?:geceyi|aksami)|en (?:mutlu|guzel) gunu?m\\w*|camimiz\\w*|camimi|cami)",
+    "text": "Evadne camı kaldırıyor. Meydanın bütün sesi bir an camın içine çekiliyor, sonra geri geliyor. Çeşme kabarıyor; yaşlı bir adam sandalyesini bırakıp dans ediyor. Evadne yazılmamış kâğıtları suya atıyor, mürekkep çözülüyor. “Bu akşamı hatırlayacaksınız,” diyor Evadne. “Kim ne dedi, kim ne yedi, hepsini. Yalnız, anlatırken neden gülümsediğinizi bulamayacaksınız.” Şafakta borç kâğıdı bekleyen kapılar çalınmıyor. Boşalan camın ipinde mühür yok; paslı bir zincir halkası var, ağzı açık."
+   },
+   {
+    "id": "soyle",
+    "stems": "(?:herkese|sehre|halka|meydana|kalabaliga|sofradakilere|misafirlere|insanlara)(?: (?!selam|sirrim|adim|kendi|tesekkur|hikaye|saka|masal|fikra|turku|sarki)\\w+){0,4} (?:soyl(?!em|en|et)|anlat(?!m|il)|acikl(?!am|an)|duyur(?!m|ul)|oku(?!m|n|t)|haykir(?!m|il)|bagir(?!m|il))\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b|(?:soyl(?!em|en|et)|anlat(?!m|il)|acikl(?!am|an)|duyur(?!m|ul)|oku(?!m|n|t)|haykir(?!m|il)|bagir(?!m|il))\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b(?: (?!selam|sirrim|adim|kendi|tesekkur|hikaye|saka|masal|fikra|turku|sarki)\\w+){0,2} (?:herkese|sehre|halka|meydana|kalabaliga|sofradakilere|misafirlere|insanlara)|(?:sirri(?:ni|nizi)?|(?:cesmenin|camlarin) sirrini)(?: \\w+){0,3} (?:(?:soyl(?!em|en|et)|anlat(?!m|il)|acikl(?!am|an)|duyur(?!m|ul)|oku(?!m|n|t)|haykir(?!m|il)|bagir(?!m|il))\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b|yaz(?!m|il)\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b)|(?:deftere|yapragina)(?: (?!selam|sirrim|adim|kendi|tesekkur|hikaye|saka|masal|fikra|turku|sarki)\\w+){0,4} (?:yaz(?!m|il|i\\b|dik)\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b|yaz\\b)|cesme(?:yi|nin suyunu|sini)?(?: \\w+){0,2} (?:kapat(?!m|il)|durdur(?!m|ul)|sustur(?!m|ul)|kurut(?!m|ul)|tika(?!m|n))\\w*(?:yorum|yoruz|yom|alim|elim|ayim|eyim|cagim|cagiz|cegim|cegiz|ip|up|dim|dik|tim|tik)\\b",
+    "text": "Idwal yazıyor, her sözcüğü yüksek sesle okuyarak. Meydan gülüyor; sonra biri gülmüyor. Çeşme öksürüyor, inceliyor, susuyor. On dokuz yılın ilk kavgası bir kaşık yüzünden çıkıyor. İki kardeş yaka yakayken duruyor; anneleri geçen kış ölmüş, ilk kez şimdi ağlıyorlar. Evadne kendi yaprağını açıp yazmaya başlıyor. Kimse onu bağışlamıyor. Biri yanına bir sandalye çekiyor. Sofra sabaha kadar dağılmıyor. Kuruyan kurnanın dibinde, camların arasında paslı bir zincir halkası duruyor; ağzı açık."
+   }
+  ],
+  "scene": {
+   "id": "ilaurea-meydan",
+   "art": "ilaurea",
+   "air": "dust",
+   "sky": "açık gece; ay ince bulutların arasında, fenerler rüzgârda",
+   "focus": 40,
+   "stems": "meydan\\w*|cesme(?:nin basi\\w*|ye)|sofra(?:nin basi\\w*|ya)",
+   "arrive": "Meydana dönünce önce o ses karşılıyor: su, güler gibi. Sofrada yer hâlâ açık.",
+   "again": "Yeniden fenerler, yeniden o kıkırdayan su. Biri tabakların üstünü örtmüş, soğumasın diye.",
+   "sight": [
+    "Kemerli evlerin çevrelediği geniş bir meydan. Solda, alçak taş kurnasıyla bir çeşme; kancalarında sıra sıra kupa asılı. Ortada, bir uçtan bir uca kurulmuş uzun bir sofra ve çevresinde ayakta bekleyen insanlar. Başında ak saçlı bir kadın duruyor. Çeşmenin yanında, dizinde kalın bir defterle oturan bir adam var. Geride nehre inen basamaklar ve bağlı bir kayık görünüyor."
+   ],
+   "hears": [
+    {
+     "text": "gülmeye benzeyen su",
+     "x": 7,
+     "y": 74
+    },
+    {
+     "text": "tabakların usulca yer değiştirmesi",
+     "x": 50,
+     "y": 76
+    },
+    {
+     "text": "iskeleye değen bir kürek",
+     "x": 30,
+     "y": 60
+    }
+   ],
+   "people": [
+    {
+     "id": "worker_evadne",
+     "x": 60,
+     "y": 60,
+     "label": "Sofranın başında ak saçlı bir kadın"
+    },
+    {
+     "id": "worker_idwal",
+     "x": 21,
+     "y": 70,
+     "label": "Dizinde kalın bir defter tutan bir adam"
+    },
+    {
+     "id": "worker_eirik",
+     "x": 36,
+     "y": 60,
+     "label": "Omzunda kürek taşıyan iri bir adam"
+    }
+   ],
+   "fires": [
+    [
+     82,
+     62,
+     4
+    ],
+    [
+     73.7,
+     18,
+     2
+    ],
+    [
+     60,
+     31.5,
+     2
+    ]
+   ],
+   "things": [
+    {
+     "stems": "kope[kg]\\w*|corba\\w*",
+     "text": "Sofranın altında iri, mutsuz bir köpek yatıyor. Önüne bir kâse çorba konuyor; başını öbür yana çeviriyor."
+    },
+    {
+     "stems": "fener\\w*|isi[kg]\\w*",
+     "text": "Fenerlerin her birine bir ad bağlanmış. Biri sönünce yanındaki evden biri çıkıp kendi feneri olmasa da yakıyor."
+    },
+    {
+     "stems": "ay(?:a|i|in)?|gok\\w*|bulut\\w*",
+     "text": "Ay ince bulutların arasından geçiyor. Kurnadaki yansıması, su güldükçe titriyor."
+    }
+   ],
+   "details": [
+    {
+     "id": "kupa",
+     "label": "kuru kalmış kupa",
+     "x": 10,
+     "y": 66,
+     "stems": "kupa\\w*|kanca\\w*|bardak\\w*",
+     "tell": "orumcek\\w*|eirik\\w*",
+     "know": "Kancalardaki kupaların hepsi ıslak, her birinin altında bir ad yazılı. Yalnız biri kuru; içine örümcek ağ germiş. Altındaki ad: Eirik.",
+     "hint": "Kancadaki kupalardan biri ötekiler gibi parlamıyor."
+    },
+    {
+     "id": "sandalye",
+     "label": "kimsenin oturmadığı sandalye",
+     "x": 66,
+     "y": 74,
+     "stems": "sandalye\\w*|baskose\\w*|koltu[kg]\\w*",
+     "tell": "pabu[cç]\\w*",
+     "know": "Evadne'nin yanındaki sandalyenin ayağına küçük, eski bir çocuk pabucu bağlanmış. Evadne sofrayı düzeltirken her şeye dokunuyor, ona dokunmuyor.",
+     "hint": "Evadne'nin yanındaki sandalyeyi kimse çekmiyor, kalabalıkta bile."
+    },
+    {
+     "id": "yaprak",
+     "label": "defterin eskimiş yaprağı",
+     "x": 24,
+     "y": 78,
+     "stems": "defter\\w*|yapra[kg]\\w*|sayfa\\w*",
+     "tell": "parmak iz\\w*",
+     "know": "Defterin bir yaprağında tek harf yok, ama kenarı ötekilerden çok aşınmış. Orada mürekkepli bir parmak izi var; kâtibin eli, her yıl aynı yerde durmuş.",
+     "hint": "Defter kapanırken hep aynı yerden aralanıyor."
+    },
+    {
+     "id": "tas",
+     "label": "sonradan konmuş taş",
+     "x": 47,
+     "y": 88,
+     "stems": "tas(?:a|lar\\w*|i)?|zemin\\w*|yer(?:e|deki)",
+     "tell": "yikan\\w*|atlay\\w*",
+     "know": "Meydanın ortasındaki bir taş sonradan konmuş; yıkanmış, yine yıkanmış, ötekilerden açık kalmış. İnsanlar üstünden atlayarak geçiyor ve neden atladıklarını bilmiyor.",
+     "hint": "Meydanın taşlarından biri ötekilerle aynı renkte değil."
+    },
+    {
+     "id": "kayik",
+     "label": "kıyıdaki kayığın dibi",
+     "x": 31,
+     "y": 64,
+     "stems": "kayi[kg]\\w*|iskele\\w*|nehir\\w*|nehr\\w*",
+     "tell": "saman\\w*",
+     "know": "Kayığın dibine kalın saman serilmiş; samanın içinde ince cam tozu parlıyor. Bu kayık geceleri balığa çıkmamış.",
+     "hint": "Kıyıdaki kayık, balıkçı kayığına göre fazla temiz."
+    }
+   ],
+   "off": {
+    "go": [
+     "Fenerli sokak nehre iniyor. Kapıların hiçbirinde kilit yok; bir eşikte unutulmuş bir kese duruyor, içi dolu.",
+     "Yan sokakta iki komşu, hangisinin haklı olduğunu öbürüne bırakmak için yarışıyor.",
+     "Köprünün ortasında bir çocuk suya eğilmiş, nehre bir sır fısıldıyor."
+    ],
+    "stay": [
+     "Biri sofradan bir ekmek bölüyor, büyük parçayı yanındakine veriyor.",
+     "Çeşme bir an susuyor gibi oluyor, sonra yeniden kıkırdıyor.",
+     "Fenerler hafifçe sallanıyor; ışık tabaktan tabağa geçiyor."
+    ]
+   },
+   "after": {
+    "ver": {
+     "people": [
+      {
+       "id": "worker_evadne",
+       "x": 60,
+       "y": 60
+      },
+      {
+       "id": "worker_idwal",
+       "x": 21,
+       "y": 70
+      },
+      {
+       "id": "worker_eirik",
+       "x": 36,
+       "y": 60
+      }
+     ],
+     "again": "Çeşme gür akıyor. Sofradan hâlâ kahkaha geliyor.",
+     "sight": [
+      "Sofra dağılmamış; insanlar yer değiştirip duruyor, herkes herkesin yanında oturmuş. Çeşmenin suyu kurnadan taşıyor, çocuklar ayaklarını sokuyor. Evadne ilk kez oturmuş, elleri kucağında boş. Idwal defterin temiz yaprağına bakıyor; kalemi elinde, kapağı açık bırakıyor."
+     ],
+     "hears": [
+      {
+       "text": "dolup taşan, gülen su",
+       "x": 7,
+       "y": 74
+      }
+     ]
+    },
+    "soyle": {
+     "people": [
+      {
+       "id": "worker_evadne",
+       "x": 60,
+       "y": 60
+      },
+      {
+       "id": "worker_idwal",
+       "x": 21,
+       "y": 70
+      },
+      {
+       "id": "worker_eirik",
+       "x": 36,
+       "y": 60
+      }
+     ],
+     "again": "Çeşme susmuş. Meydanda ilk kez ayak sesleri duyuluyor.",
+     "sight": [
+      "Kurna kurumuş, dibindeki camlar fener ışığında parlıyor. Sofranın bir ucunda tartışıyorlar, öbür ucunda biri birinin omzunda ağlıyor. Ortadaki açık renkli taşın çevresinde birkaç kişi durmuş, başlarını eğmiş. Evadne yazıyor; yanındaki küçük sandalyeyi kendine doğru çekmiş."
+     ],
+     "hears": [
+      {
+       "text": "bir ağlama, sonra birinin ona seslenmesi",
+       "x": 50,
+       "y": 70
+      }
+     ]
+    }
+   }
+  },
+  "people": [
+   {
+    "id": "worker_evadne",
+    "name": "Evadne Loris",
+    "aliases": [
+     "Evadne",
+     "ev sahibi"
+    ],
+    "object": "Evadne Loris'i",
+    "location": "sofranın başı",
+    "state": "ayakta, elini boş bir sandalyenin yanına dayamış, gülümsüyor",
+    "fight": "Evadne Loris yerinden kıpırdamıyor; sofradakiler önüne geçiyor. Savaş başladı.",
+    "card": {
+     "tier": "onemli",
+     "gender": "female",
+     "voice_preset": "human",
+     "voice_provider": "gemini",
+     "delivery": {
+      "rate": -4,
+      "pitch": -1,
+      "direction": "warm"
+     },
+     "look": "yetmişine yakın, ak saçı gevşek örülü, kollarında un izi olan, gülümsemesi gözlerine geç ulaşan bir kadın",
+     "goal": "Bu akşamın gerçekten güzel geçmesi ve o günün çeşmeye verilmesi; zorla almaz, çünkü zorla alınan gün gülmez.",
+     "past": "On dokuz yıl önce bu meydanda bir kavga çıktı; nedenini kimse hatırlamıyor. Evadne hatırlıyor, oğlu o kavganın arasında kaldı. Bir daha olmasın diye günleri toplamaya başladı.",
+     "tension": "Herkesi doyurur, herkesi dinler; bedelini kime ödettiğini tek tek bilir ve hepsinin adını ezbere söyler.",
+     "voice": "Yavaş ve sıcak; en korkunç sözü sofrada tuz ister gibi söyler.",
+     "rhythm": "Önce ne yediğinizi sorar, sonra asıl sözü tek cümlede bırakır.",
+     "habit": "Konuşurken tabağınıza bir şey daha koyar.",
+     "worry": "Kendisi çeşmeden hiç içmedi; içerse oğlunu güler yüzle hatırlayacağından korkuyor.",
+     "cover": "Ben yalnız sofrayı kurdum, çocuklar.",
+     "tell": "yanındaki boş sandalyenin arkalığını tutar",
+     "knows": [
+      "kâğıtlar, borçlar, camlar ve çeşme; sorulursa saklamadan anlatır",
+      "grubu yola kendisinin çıkardığı; Hallwyn'de az kalsın ölmelerini istemedi ama kâğıdı da durdurmadı",
+      "ilk camı, yağmurlu bir gece gelen birinden aldığı; adını hiç sormadı"
+     ],
+     "misbelief": "Acısı olmayan insanın kötülük etmeyeceğine inanır.",
+     "warm": "Sandalyedeki pabucun kimin olduğunu kendisi söyler.",
+     "cold": "Üzülür, tabağınızı yine de doldurur ve kapının açık olduğunu hatırlatır."
+    }
+   },
+   {
+    "id": "worker_idwal",
+    "name": "Idwal Carrow",
+    "aliases": [
+     "Idwal",
+     "İdval",
+     "kapı kâtibi"
+    ],
+    "object": "Idwal Carrow'u",
+    "location": "çeşmenin yanı",
+    "state": "Açık Defter dizinde, kulağının arkasında iki kalem, herkesin sırrını yazmaya hazır",
+    "fight": "Idwal Carrow defteri başının üstüne tutup sofranın altına giriyor; köpek yer açıyor. Savaş başladı.",
+    "card": {
+     "tier": "tanidik",
+     "gender": "male",
+     "voice_preset": "human",
+     "voice_provider": "gemini",
+     "delivery": {
+      "rate": 6,
+      "pitch": 3,
+      "direction": "bright"
+     },
+     "look": "kırklarında, uzun boyunlu, parmakları ve burnunun ucu mürekkepli, kulağının arkasında iki kalem taşıyan bir kâtip",
+     "goal": "Boş yaprağın bir gün dolması; ama dolduran kendisi olmasın.",
+     "past": "Sır tutamadığı için üç şehirden kovuldu. Ilaurea ona iş verdi.",
+     "tension": "Herkesin sırrını yüksek sesle okur; kendi bildiği tek büyük sırrı kimseye söyleyemedi.",
+     "voice": "Hızlı, neşeli, patavatsız; kendi ayıbını araya sıkıştırır.",
+     "rhythm": "Lafa girer, fazla söyler, ‘bunu da yazayım’ der.",
+     "habit": "Duyduğu her sırra not verir: ‘Güzel sır’, ‘Bunu geçen yıl da söylemiştin’.",
+     "worry": "Evadne'yi seviyor; sorarsa cevabını yazmak zorunda kalacak.",
+     "cover": "Burada herkesin yaprağı dolu, bakın!",
+     "tell": "boş yaprağın üstüne elini kapatır",
+     "knows": [
+      "Ilaurea'nın yasası: kapıdan giren bir sırrını söyler, deftere yazılan geri alınmaz",
+      "Evadne'nin yaprağının on dokuz yıldır boş olduğu",
+      "kayıkçı Eirik'in kaç gündür çeşmede sıra verip içmediği; sorulursa parmağıyla sayar"
+     ],
+     "misbelief": "Söylenen her sırrın insanı hafiflettiğine inanır.",
+     "warm": "Kendi yaprağını açar ve en utanç verici satırı okutur.",
+     "cold": "Kalemi kapatır; onun için bundan ağır ceza yoktur."
+    }
+   },
+   {
+    "id": "worker_eirik",
+    "name": "Eirik Dray",
+    "aliases": [
+     "Eirik",
+     "kayıkçı"
+    ],
+    "object": "Eirik Dray'i",
+    "location": "nehre inen basamaklar",
+    "state": "küreğini iki eliyle tutmuş, çeşmeden gözünü ayırmıyor",
+    "fight": "Eirik Dray küreği mızrak gibi çeviriyor; eller bunu unutmamış. Savaş başladı.",
+    "card": {
+     "tier": "tanidik",
+     "gender": "male",
+     "voice_preset": "human",
+     "voice_provider": "gemini",
+     "delivery": {
+      "rate": -4,
+      "pitch": -5,
+      "direction": "warm"
+     },
+     "look": "elli yaşlarında, çok iri, sakalı iki örgülü, kollarında eski kılıç izleri olan, dikkatle hareket eden bir kayıkçı",
+     "goal": "Çeşmenin susmaması; susarsa eski hâline döneceğinden korkuyor.",
+     "past": "Kuzeyde para karşılığı köy yakan bir askerdi. Ilaurea kapısında sırrını saydı, çeşmeden içti, bir daha el kaldırmadı.",
+     "tension": "Bir daha dövüşmemek için dövüşmeye hazır.",
+     "voice": "Kalın ve çok yumuşak; bardak kırmaktan korkan biri gibi.",
+     "rhythm": "Az konuşur; cümlenin sonunda özür diler.",
+     "habit": "Eline aldığı her şeyi iki kez yoklayıp yavaşça bırakır.",
+     "worry": "Geceleri ellerine bakıyor ve onların kimin olduğunu soruyor.",
+     "cover": "Ben kayıkçıyım. Karşıya geçiririm.",
+     "tell": "yumruklarını kollarının altına saklar",
+     "knows": [
+      "camları geceleri nehirden kendisinin taşıdığı",
+      "kaç gündür çeşmeden içmediğinin farkında olmadığı",
+      "Evadne'nin sudan hiç içmediği"
+     ],
+     "misbelief": "İçindeki iyiliğin sudan geldiğine inanır.",
+     "warm": "Küreği elinden bırakır ve ekmeği ikiye böler.",
+     "cold": "Basamakların başında durur, yol vermez, özür diler."
+    }
+   }
+  ],
+  "from": {
+   "*": {
+    "geri": "Etiketin ipi, nehir teknelerinde kullanılan kırmızı keten. Danae onu tanıyor: Ilaurea, sır saklamanın yasak olduğu şehir. İki günlük yol.",
+    "birak": "Etiketin ipi, nehir teknelerinde kullanılan kırmızı keten. Danae onu tanıyor: Ilaurea, sır saklamanın yasak olduğu şehir. İki günlük yol."
+   },
+   "karanlik-gecit": {
+    "iz": "Korvath yolundan bir değirmenci gelmiş, kucağında bir çuval un."
+   },
+   "buz-iskelesi": {
+    "iz": "Hrafnvik'ten bir balıkçı gelmiş, heybesinde yolda erimemiş bir parça buz."
+   },
+   "kok-kapisi": {
+    "iz": "Lethariel'den iki çocuk gelmiş, ellerinde bir testi pınar suyu."
+   },
+   "kirik-mercek": {
+    "iz": "Astravel'den genç bir camcı gelmiş, cebinde sizin için döktüğü bir mercek."
+   },
+   "yanan-rihtim": {
+    "iz": "Marhaal'den bir hamal gelmiş, omzunda bir sandık hurma."
+   },
+   "kul-firtinasi": {
+    "iz": "Hollowspire'dan bir kervancı gelmiş, matarasında paylaşmak için sakladığı su."
+   }
+  },
+  "foe": {
+   "id": "worker_eirik",
+   "against": [
+    "soyle"
+   ],
+   "rules": {
+    "armor_class": 14,
+    "hit": 6,
+    "weapon": [
+     10,
+     5
+    ],
+    "initiative": 2
+   },
+   "enters": "Nehre inen basamaklardan iri bir adam çıkıyor; küreğini kayıkta bırakmamış. “Çeşmeye dokunan olmasın,” diyor kayıkçı Eirik Dray. Sesi yumuşak, elleri değil. “Bu kapıdan girdiğim gece kâtip sırrımı sordu. Saymaya başladım.” Idwal başını eğiyor; defterdeki en uzun yaprak o. “Sabah bu sudan içtim,” diyor Eirik. “O günden beri kimseye el kaldırmadım.”",
+   "bars": "Kürek, defterle aranıza iniyor. “Yazılırsa su durur,” diyor Eirik. “Su durursa o adam geri gelir. Onu bir tek ben tanıyorum.” Küreğin ucu titriyor. “Ne olur çağırmayın. Bir daha uzanan olursa onu ben de tutamam.”",
+   "yields": "Eirik çeşmeye, kupaların asılı olduğu kancalara bakıyor. Kendi kupasını eline alıyor; içinde bir örümcek ağı var. “Hep sıra verdin,” diyor Idwal usulca. “Kaç sabahtır içmiyorsun.” Eirik kupayı çeviriyor, içinden toz dökülüyor. “Öyleyse sabahları çocukları karşıya geçiren kimdi?” diyor Eirik. Kimse cevap vermiyor; o da beklemiyor. Kupayı yerine asıyor. “Yazın,” diyor Eirik ve kayığına iniyor. Küreği bu kez omzunda değil, elinde; kürek gibi.",
+   "refuses": "Eirik gözünü sudan ayırmıyor. “Güzel konuşuyorsunuz,” diyor Eirik. “O adam da güzel konuşurdu. Özür dilerim.”",
+   "wins": "Eirik küreği, yanmış gibi elinden atıyor. Herkesin nefesini dinliyor, sonra ellerine bakıyor. “Su akıyor,” diyor Eirik. “Hâlâ akıyor. Yine de geldi.” Idwal ona bir şey söylemek istiyor, sesi çıkmıyor. Eirik kayığına biniyor ve küreksiz, elleriyle, karanlığa doğru çekiliyor. Defterin önü açık kalıyor.",
+   "wants": "çeşme susmasın; sır deftere yazılırsa dövüşür, gün verilirse karışmaz; kaç gündür sudan içmediğini anlarsa vazgeçebilir",
+   "lines": {
+    "stake": "çeşmeyi korumak; öldürmek istemiyor, içindeki eski askerden korkuyor",
+    "weapon": "uzun küreği",
+    "hurt": [
+     "Acıyor. Güzel. Demek hâlâ benim.",
+     "Bunu sofrada konuşabilirdik."
+    ],
+    "missed": [
+     "Özür dilerim. Bir daha olmaz.",
+     "Tabaklara dikkat edin, onlar misafirin."
+    ],
+    "bloodied": "Geliyor… Duyuyor musunuz? Bırakın, gidin! Onu tutamıyorum!",
+    "strikes": [
+     "Çağırmayın demiştim!",
+     "Bu kürek. Kılıç değil. Kılıç değil!"
+    ]
+   },
+   "lead": "Eirik camları geceleri nehirden taşırdı. Bir gece Evadne'ye ilk camın nereden geldiğini sordu; Evadne yağmurdan söz etti. O camın ipinde mühür yerine bir zincir halkası asılıydı."
+  },
+  "returns": {
+   "*": {
+    "id": "worker_ione",
+    "location": "sofranın kıyısı, yanınızda",
+    "x": 44,
+    "y": 74,
+    "label": "Kısa saçlı, omuzları güçlü bir kadın",
+    "state": "önünde iki tabak var, ikincisini kaldırmıyor",
+    "goal": "İkinci tabağın sahibini anlatabilmek; bunu ilk kez ağlamadan denemek istiyor.",
+    "after": {
+     "yielded": "Sofranın kıyısından biri iki tabağı birden uzatıyor. “Oturun, soğuyor,” diyor Ione Thall. Pergeli yok, gözlerinin altı hâlâ mor. “Eve gittim. Masayı kurdum, iki tabak. İkincisini bu kez kaldırmadım.” Tabağın kenarını düzeltiyor. “Zor. Ama eskisinden az üşüyorum.”",
+     "spared": "Bir kolu boynuna asılı bir kadın, ekmeği tek eliyle bölmeye uğraşıyor. “Yardım etmeyin,” diyor Ione Thall başını kaldırmadan. Ekmek bölünüyor. “Beni bitirebilirdiniz, elinizi çektiniz. O gece uyuyunca birini gördüm. Uyanınca adını biliyordum.” Yarısını yanındaki boş tabağa koyuyor."
+    },
+    "stands": "Ione boş tabağı Eirik'in önüne sürüyor. “Ben de bir camın önünde durdum,” diyor Ione. “İçinden bir canavar çıkacak sandım. Küçük ayaklar çıktı.” Eirik'in küreği bir karış iniyor.",
+    "lean": {
+     "yielded": 3,
+     "spared": 0
+    },
+    "bad": {
+     "location": "çeşmenin başı",
+     "x": 14,
+     "y": 72,
+     "label": "Kupasını üst üste dolduran kısa saçlı bir kadın",
+     "state": "çeşmenin başında, kupası elinde, gülümsüyor",
+     "goal": "Hatırladığını bu suyla yeniden unutmak; çeşmeyi susturacak olanı durdurmak.",
+     "after": "Çeşmenin başında bir kadın art arda üç kupa içiyor. “İyi ki geldiniz,” diyor Ione Thall; gülümsemesi yüzüne büyük geliyor. “O kapıyı araladınız, arkasını bana bıraktınız. Her gece ayak sesi duydum. Burada duymuyorum.” Kupayı yeniden dolduruyor. “Bunu da mı alacaksınız?”",
+     "stands": "Ione dolu kupasını Eirik'in eline tutuşturuyor. “İç,” diyor Ione. “Onları dinleme. Güzel konuşurlar, sonra giderler, geriye sen kalırsın.” Eirik içmiyor, ama küreği de indirmiyor."
+    }
+   }
+  }
  }
 }

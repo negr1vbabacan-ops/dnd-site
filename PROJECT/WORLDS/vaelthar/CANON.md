@@ -41,6 +41,7 @@ Sütunlar: `canon` = `hard` (değişmez, çelişen anlatı reddedilir) veya `sof
 | loc_hallwyn | Hallwyn Manastırı | Hallwyn | place | hard | Veradan | public | Korvath'a yarım günlük yolda, ölmek üzere olanları ve yolcuyu kabul eden manastır. |
 | loc_defter_kapisi | Defter Kapısı | | place | soft | Veradan | public | Aurelion'da, taht kalesinin eteğindeki kayıt kapısı ve arkasındaki salon; kâğıtlar burada mühürlenir. |
 | loc_kalloros | Kalloros | | place | soft | Asterion | public | Asterion'un rasathane şehri; beyaz kulelerinde gökyüzü her gece deftere yazılır. |
+| loc_ilaurea | Ilaurea | | place | soft | Caerwen | public | Kimsenin yönetmediği nehir şehri; sır saklamak yasaktır, kapıdan giren bir sırrını Açık Defter'e yazdırır. |
 | loc_karanlik_gecit | Karanlık Geçit | | place | soft | Veradan | public | Korvath'a yarım günlük yolda, dere kıyısındaki bir değirmenin altından geçen eski bakım geçidi; şehir dışı, yakınında birkaç ev var. |
 | loc_marrowfen | Marrowfen | | place | hard | Veradan | public | Korvath'a bir günlük yolda bataklık kıyısı balıkçı ve kömürcü köyü; sazlık geçitleri ve sisli iskeleler. |
 | loc_hollowspire | Hollowspire | | place | hard | Drael | public | Eski dünyanın rüzgârla oyulmuş kulesi ve çevresindeki kül düzlükleri. |

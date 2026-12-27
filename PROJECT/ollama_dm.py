@@ -689,18 +689,23 @@ def adventure_note(opening: str) -> str:
 def chapter_note(opening: str, chapter: dict) -> str:
     """Açılıştan sonraki yerin sahne notu. DM yalnız masanın bildiğini ve gözle görüneni bilir."""
     record = load_openings()[opening]
+    strangers = "Buradaki kişiler oyuncuları tanımıyor; açılışta olanları ancak onlar anlatırsa bilir."
     lines = [
         f"# {chapter['title']} · {chapter['place']}",
         f"## Yer\n\n{chapter['summary']}",
-        f"## Dert\n\n{chapter['problem']} Buradaki kişiler oyuncuları tanımıyor; açılışta olanları ancak onlar "
-        f"anlatırsa bilir. {record['title']} geride kaldı: orayı, oranın eşyasını ve orada kalan kişileri buradaymış "
+        f"## Dert\n\n{chapter['problem']} {chapter.get('known') or strangers} "
+        f"{record['title']} geride kaldı: orayı, oranın eşyasını ve orada kalan kişileri buradaymış "
         "gibi anlatma.",
     ]
     if chapter.get("past"):
         lines.append(
             "## Geride kalan yol\n\n"
             + "\n".join(f"- {left['place']}: {left['ending']}" for left in chapter["past"])
-            + "\nBuradakiler bunu bilmez; oyuncular anlatırsa ya da izi buraya vardıysa konu olur."
+            + (
+                "\nBuradakiler bunu duymuştur; ayrıntısını oyunculardan dinlemek ister."
+                if chapter.get("known")
+                else "\nBuradakiler bunu bilmez; oyuncular anlatırsa ya da izi buraya vardıysa konu olur."
+            )
         )
     if chapter["found"] or chapter["turn"]:
         lines.append("## Masanın öğrendiği\n\n" + "\n".join(f"- {part}" for part in chapter["found"]))
