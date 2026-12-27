@@ -1070,7 +1070,7 @@ function render() {
     const asked = diceKind === "rules" && rules?.check_cancellable;
     if (diceKind === "strike" || diceKind === "death") attackButton.click();
     else rollDie(diceKind, asked ? "İstediğin zar hazır. Fırlat ya da vazgeç."
-      : "Sürükleyip fırlat ya da düğmeye bas.").then(() => { try { render(); } catch { /* Sahne kapandı. */ } });
+      : "Sürükleyip fırlat ya da düğmeye bas.");
   }
   byId("dice-ready").hidden = !actionable;
 
@@ -1103,8 +1103,11 @@ function render() {
   }));
 }
 
+let renderOwed = false;
 async function refresh(quiet = false) {
   const current = ++revision;
+  // Araya giren sessiz okuma, çizilmesi gereken bir ekranı "değişmedi" diye atlamasın: düğmeler kilitli kalırdı.
+  if (!quiet) renderOwed = true;
   const before = connected ? state : null;
   const previousSeat = seatOf(state);
   try {
@@ -1113,7 +1116,7 @@ async function refresh(quiet = false) {
       stateTag = null;  // bu yanıt ekrana hiç gelmedi; sonraki okuma tam gelsin
       return false;
     }
-    if (quiet && result === before) return true;
+    if (quiet && !renderOwed && result === before) return true;
     state = result;
     connected = true;
     // Atılmış ama cevabı yolda kaybolmuş zarın anahtarı sonraki zara kalmaz.
@@ -1156,6 +1159,7 @@ async function refresh(quiet = false) {
     byId("turn-status").textContent = "";
     if (state) connectWs();
   }
+  renderOwed = false;
   render();
   return connected;
 }
@@ -1243,7 +1247,11 @@ function rollDie(kind, hint, run = DICE[kind].run, named = "") {
   stage?.style?.setProperty?.("--dice-art", foeArt);
   stage?.classList?.toggle("has-foe", Boolean(foeArt));
   return roomDice.offer({ kind, heavy: Boolean(currentScene()?.vision), title, hint, kicker: kind === "death" ? "Hayatla ölüm arasında" : own ? "Senin hamlen" + (kind === "strike" ? " · " + currentScene().rules.foe_name : "") : "DM zar istedi", run, opener: document.activeElement,
-    parts: kind === "rules" ? currentScene()?.rules?.check_parts : null }).finally(renderFoe);
+    parts: kind === "rules" ? currentScene()?.rules?.check_parts : null }).finally(() => {
+    renderFoe();
+    // Pencere açıkken gelen yeni zar isteği (sıradaki ölüm zarı, ikinci vuruş) kapanınca açılır.
+    try { render(); } catch { /* Sahne kapandı. */ }
+  });
 }
 
 attackButton.addEventListener("click", () => {
