@@ -222,11 +222,14 @@
       choice.textContent = names[choice.value] || choice.textContent;
     }
     const down = rules.own_hp === 0;
+    // Eylemi harcanan sırada yalnız hâlâ yapılabilenler durur; geçersiz düğme hata verip oyuncuyu şaşırtmasın.
+    const spent = new Set(!rules.acted ? [] : ["attack", "fire_bolt", "eldritch_blast", "cure_wounds", "breath_weapon", "shove", "dodge", "help",
+      ...(rules.powers || []).filter(power => power.slot === "action").map(power => power.id)]);
     const possible = {
-      stand: rules.prone && !down, death_save: down, potion: rules.potions > 0, cure_wounds: rules.slots > 0, end: true,
+      stand: rules.prone && !down, death_save: Boolean(rules.dying), potion: !down && rules.potions > 0, cure_wounds: !down && rules.slots > 0, end: !rules.dying,
       help: !down && seats.some(member => member.hp > 0),
     };
-    const usable = [...action.options].filter(item => !item.disabled && (possible[item.value] ?? !down));
+    const usable = [...action.options].filter(item => !item.disabled && !spent.has(item.value) && (possible[item.value] ?? !down));
     const asks = value => value === "move" || (["potion", "cure_wounds", "cure_wounds_2", "lay_on_hands", "bardic_inspiration", "help"].includes(value) && seats.length > 0);
     const list = byId("turn-actions");
     const details = moveDetails(rules);

@@ -755,7 +755,7 @@
         stage.classList.toggle?.("heavy", pace === HEAVY);
         countTimers = [];
         showParts(parts || []);
-        if (sealed) { sealed.hidden = kind === "attack" || kind === "strike"; sealed.querySelector("b").textContent = "?"; }
+        if (sealed) { sealed.hidden = ["attack", "strike", "death"].includes(kind); sealed.querySelector("b").textContent = "?"; }
         landedAt = 0; label = null; DIE.target = null;
         throwButton.hidden = false;
         closeButton.textContent = "Şimdi değil";

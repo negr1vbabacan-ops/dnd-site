@@ -950,7 +950,7 @@ function render() {
   turnForm.hidden = !(rules?.combat && rules.turn === state.player);
   const actorName = Object.fromEntries((state.seats || []).map(seat => [seat.id, seat.label]));
   const condition = !rules ? "" : rules.dead ? "Ölü" : rules.stable ? "Dengelenmiş"
-    : rules.own_hp === 0 ? "Bilinçsiz" : rules.prone ? "Yerde" : "";
+    : rules.own_hp === 0 ? "Bilinçsiz" + (rules.death_saves ? ", ölüm zarları: " + rules.death_saves[0] + " başarı, " + rules.death_saves[1] + " başarısızlık" : "") : rules.prone ? "Yerde" : "";
   const action = byId("rules-action").elements.action;
   for (const spell of ["fire_bolt", "eldritch_blast", "cure_wounds"]) {
     action.querySelector('option[value="' + spell + '"]').disabled = Boolean(rules && !rules.spells?.includes(spell));
@@ -1023,7 +1023,7 @@ function render() {
     voiceRead = voiceSignature;
     roomVoice.readMessages(scenePath(scene), scene.messages || [], scene.voice_floor, scene.narration_parts || 1);
   }
-  byId("turn").textContent = rules?.strike ? "Saldırın hazır. Zarını at." : scene.can_attack ? "DM saldırıyı onayladı. Saldırı zarını atabilirsin."
+  byId("turn").textContent = rules?.dying ? "Baygınsın. Ölüm zarını at." : rules?.strike ? "Saldırın hazır. Zarını at." : scene.can_attack ? "DM saldırıyı onayladı. Saldırı zarını atabilirsin."
     : hearingLine(scene);
   const initiativeLine = byId("initiative-line");
   const initiative = scene.initiative;
@@ -1034,7 +1034,7 @@ function render() {
   const canStrike = scene.can_attack || Boolean(rules?.strike);
   attackButton.hidden = !canStrike && !pending;
   attackButton.disabled = busy || roomMic.holdsFloor || !connected || (!canStrike && !pending);
-  attackButton.textContent = pending ? "Zar isteğini yeniden gönder" : "Saldırı zarını at";
+  attackButton.textContent = pending ? "Zar isteğini yeniden gönder" : rules?.dying ? "Ölüm zarını at" : "Saldırı zarını at";
   const dice = byId("dice-panel");
   const ownTurn = Boolean(rules?.combat && rules.turn === state.player);
   const actionable = !attackButton.hidden || !adventureCheck.hidden || Boolean(rules?.check)
@@ -1058,7 +1058,7 @@ function render() {
   }
   dice.dataset.turnCue = turnCue;
   // DM zar isteyince sinematik zar kendiliğinden açılır; oyuncu kapatırsa aynı istek için yeniden açılmaz.
-  const diceKind = ["strike", "attack", "adventure", "rules"].find(diceReady);
+  const diceKind = ["death", "strike", "attack", "adventure", "rules"].find(diceReady);
   // İstek başka bir sekmede çözüldüyse atılmamış zar ekranda asılı kalmaz.
   if (!actionable && roomDice?.phase?.() === "idle") roomDice.close();
   const diceBusy = Boolean(roomDice?.isOpen());
@@ -1068,9 +1068,9 @@ function render() {
   if (!freshCue || canOpen || !roomDice) dice.dataset.cue = diceCue;
   if (canOpen) {
     const asked = diceKind === "rules" && rules?.check_cancellable;
-    if (diceKind === "strike") attackButton.click();
+    if (diceKind === "strike" || diceKind === "death") attackButton.click();
     else rollDie(diceKind, asked ? "İstediğin zar hazır. Fırlat ya da vazgeç."
-      : "Sürükleyip fırlat ya da düğmeye bas.").then(() => { try { render(); } catch { /* Sahne kapandı. */ } });
+      : "Sürükleyip fırlat ya da düğmeye bas.");
   }
   byId("dice-ready").hidden = !actionable;
 
@@ -1103,8 +1103,11 @@ function render() {
   }));
 }
 
+let renderOwed = false;
 async function refresh(quiet = false) {
   const current = ++revision;
+  // Araya giren sessiz okuma, çizilmesi gereken bir ekranı "değişmedi" diye atlamasın: düğmeler kilitli kalırdı.
+  if (!quiet) renderOwed = true;
   const before = connected ? state : null;
   const previousSeat = seatOf(state);
   try {
@@ -1113,7 +1116,7 @@ async function refresh(quiet = false) {
       stateTag = null;  // bu yanıt ekrana hiç gelmedi; sonraki okuma tam gelsin
       return false;
     }
-    if (quiet && result === before) return true;
+    if (quiet && !renderOwed && result === before) return true;
     state = result;
     connected = true;
     // Atılmış ama cevabı yolda kaybolmuş zarın anahtarı sonraki zara kalmaz.
@@ -1156,6 +1159,7 @@ async function refresh(quiet = false) {
     byId("turn-status").textContent = "";
     if (state) connectWs();
   }
+  renderOwed = false;
   render();
   return connected;
 }
@@ -1220,13 +1224,14 @@ function adventureRequest() {
 
 const DICE = {
   strike: { title: () => currentScene()?.rules?.strike_with || "Saldırı zarı", run: () => rulesSend("strike") },
+  death: { title: "Ölüm zarı", run: () => rulesSend("strike") },
   attack: { title: "Saldırı zarı", run: () => attackRequest() },
   adventure: { title: "Riskli hamle", run: () => adventureRequest() },
   rules: { title: () => currentScene()?.rules?.check_label || "Kader zarı", run: () => rulesSend("check") },
 };
 function diceReady(kind) {
   if (busy || !connected || roomMic.holdsFloor) return false;
-  if (kind === "strike") return Boolean(currentScene()?.rules?.strike);
+  if (kind === "strike" || kind === "death") return Boolean(currentScene()?.rules?.strike) && Boolean(currentScene().rules.dying) === (kind === "death");
   if (kind === "attack") return !attackButton.hidden && !attackButton.disabled;
   if (kind === "adventure") return !byId("adventure-check").hidden && !byId("adventure-check").disabled;
   return !byId("rules-check").hidden;
@@ -1241,13 +1246,18 @@ function rollDie(kind, hint, run = DICE[kind].run, named = "") {
   const stage = byId("dice-stage");
   stage?.style?.setProperty?.("--dice-art", foeArt);
   stage?.classList?.toggle("has-foe", Boolean(foeArt));
-  return roomDice.offer({ kind, heavy: Boolean(currentScene()?.vision), title, hint, kicker: own ? "Senin hamlen" + (kind === "strike" ? " · " + currentScene().rules.foe_name : "") : "DM zar istedi", run, opener: document.activeElement,
-    parts: kind === "rules" ? currentScene()?.rules?.check_parts : null }).finally(renderFoe);
+  return roomDice.offer({ kind, heavy: Boolean(currentScene()?.vision), title, hint, kicker: kind === "death" ? "Hayatla ölüm arasında" : own ? "Senin hamlen" + (kind === "strike" ? " · " + currentScene().rules.foe_name : "") : "DM zar istedi", run, opener: document.activeElement,
+    parts: kind === "rules" ? currentScene()?.rules?.check_parts : null }).finally(() => {
+    renderFoe();
+    // Pencere açıkken gelen yeni zar isteği (sıradaki ölüm zarı, ikinci vuruş) kapanınca açılır.
+    try { render(); } catch { /* Sahne kapandı. */ }
+  });
 }
 
 attackButton.addEventListener("click", () => {
   if (attackButton.disabled || busy) return;
-  if (currentScene()?.rules?.strike) rollDie("strike", "Saldırın hazır. Zarı fırlat.");
+  if (currentScene()?.rules?.dying) rollDie("death", "10 ve üstü başarı. Üç başarı seni hayatta tutar.");
+  else if (currentScene()?.rules?.strike) rollDie("strike", "Saldırın hazır. Zarı fırlat.");
   else rollDie("attack");
 });
 
@@ -1315,6 +1325,7 @@ byId("rules-action").addEventListener("submit", event => {
   // Düğmeyle yapılan saldırı da sözle yapılan gibi zar ekranında atılır.
   const chosen = action === "attack" ? "Saldırı zarı" : event.currentTarget.elements.namedItem("action").selectedOptions[0].textContent;
   if (["attack", "fire_bolt", "eldritch_blast", "reckless", "divine_smite", "scorching_ray", "quickened_spell", "guiding_bolt"].includes(action)) { if (!busy) rollDie("strike", "Saldırın hazır. Zarı fırlat.", send, chosen); }
+  else if (action === "death_save" && diceReady("death")) attackButton.click();
   else send();
 });
 

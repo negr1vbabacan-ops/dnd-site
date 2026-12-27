@@ -695,6 +695,19 @@
   {
    "aliases": [],
    "canon": "soft",
+   "id": "loc_ilaurea",
+   "kind": "place",
+   "name": "Ilaurea",
+   "region": "Caerwen",
+   "reveal": "public",
+   "sources": [
+    "CANON.md"
+   ],
+   "summary": "Kimsenin yönetmediği nehir şehri; sır saklamak yasaktır, kapıdan giren bir sırrını Açık Defter'e yazdırır."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
    "id": "loc_kalloros",
    "kind": "place",
    "name": "Kalloros",
@@ -1197,6 +1210,32 @@
   {
    "aliases": [],
    "canon": "soft",
+   "id": "npc_worker_eirik",
+   "kind": "npc",
+   "name": "Eirik Dray",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
+   ],
+   "summary": "Ilaurea, Gülen Çeşme insanı."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_evadne",
+   "kind": "npc",
+   "name": "Evadne Loris",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
+   ],
+   "summary": "Ilaurea, Gülen Çeşme insanı."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
    "id": "npc_worker_ferzan",
    "kind": "npc",
    "name": "Ferzan",
@@ -1271,6 +1310,19 @@
     "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
    ],
    "summary": "Pınar başı insanı."
+  },
+  {
+   "aliases": [],
+   "canon": "soft",
+   "id": "npc_worker_idwal",
+   "kind": "npc",
+   "name": "Idwal Carrow",
+   "region": "",
+   "reveal": "clue",
+   "sources": [
+    "WORLDS/vaelthar/CHAPTERS.json, JOURNEY.json"
+   ],
+   "summary": "Ilaurea, Gülen Çeşme insanı."
   },
   {
    "aliases": [],
@@ -1627,12 +1679,12 @@
  "retired_terms": 6,
  "secret_terms": 15,
  "sources": {
-  "CANON.md": "f347aa576eea",
+  "CANON.md": "649fc63f5a21",
   "NPC_PROFILES.json": "383037d3a560",
   "PUBLIC_LORE.md": "9b40c9ac078b",
   "v4_world_lore.py": "3583e6fb3309"
  },
  "world": "vaelthar",
- "world_version": "1328KS-213654a153fb",
+ "world_version": "1328KS-58dadd5d0d86",
  "year": 1328
 }

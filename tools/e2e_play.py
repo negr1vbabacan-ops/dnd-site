@@ -219,6 +219,14 @@ class Run:
         except Exception as error:  # Playwright zaman aşımı vb.
             s.status = FAIL
             s.detail.append(f"{type(error).__name__}: {str(error).splitlines()[0][:300]}")
+        if s.status == FAIL and (page or self.page) is not None:
+            # CI'da ekran görüntüsüne bakılamayınca da nedeni günlükten okunur.
+            try:
+                s.detail[-1] += " · ekran: " + json.dumps(
+                    (page or self.page).evaluate(SCREEN_STATE), ensure_ascii=False
+                )
+            except Exception:
+                pass
         s.seconds = round(time.perf_counter() - t0, 2)
         target = page or self.page
         if target is not None:
@@ -240,6 +248,24 @@ class Run:
             flush=True,
         )
 
+
+#: Düşen adımda sayfanın hâli: konuş düğmesini ne örtüyor, hangi katman açık, sıra kimde.
+SCREEN_STATE = """async () => {
+  const id = name => document.getElementById(name);
+  const box = id('speak')?.getBoundingClientRect();
+  const top = box && document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+  const frame = await Promise.race([new Promise(done => requestAnimationFrame(() => done(true))),
+                                    new Promise(done => setTimeout(() => done(false), 1000))]);
+  const read = await fetch('/api/state').then(r => r.json()).catch(() => null);
+  const rules = read?.scenes?.find(scene => scene.id === 'alley')?.rules;
+  return {
+    konus: box && [Math.round(box.x), Math.round(box.y), id('speak').disabled], ustte: top && (top.id || top.className || top.tagName),
+    kare: frame, kilitli: id('table')?.inert, zar: id('dice-stage')?.dataset.phase, koltuk: id('seat-conflict')?.hidden === false,
+    acik: [...document.querySelectorAll('#intro:not([hidden]), .creator:not([hidden]), dialog[open]')].map(node => node.id || node.className),
+    durum: id('turn-status')?.textContent, ekranda: id('rules-state')?.textContent,
+    sunucuda: rules && [rules.combat, rules.turn, rules.round, rules.strike, rules.own_hp],
+  };
+}"""
 
 CATEGORIES = [
     "Dayanıklılık",
@@ -381,6 +407,8 @@ def isolate_providers(keep_env: bool = False):
 
     gemini_voice.GeminiVoice.synthesize = no_provider
     fish_voice.FishVoice.synthesize = no_provider
+    gemini_voice.GeminiVoice.stream = no_provider
+    fish_voice.FishVoice.stream = no_provider
 
 
 class Wire:
@@ -1247,6 +1275,99 @@ def sc_person_attack(ctx):
     table.close()
 
 
+LIVE_VOICE_SECONDS = 3.0  # sahte servis sesin sonunu ilk parçadan bu kadar sonra verir
+
+
+def sc_live_voice(ctx):
+    """Ses servisi sözü parça parça verince DM, sesin sonu gelmeden konuşmaya başlar."""
+    import asyncio
+
+    import fish_voice
+
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    began, ended = [], []
+
+    async def stream(self, segments, feed):
+        began.append(time.time())
+        audio = tone_wav(6.0, 24000, speech_from=0.0)[44:]
+        step = len(audio) // 30 // 2 * 2
+        for at in range(0, len(audio), step):
+            feed(24000, audio[at : at + step])
+            await asyncio.sleep(LIVE_VOICE_SECONDS / 30)
+        ended.append(time.time())
+        return True
+
+    kept, fish_voice.FishVoice.stream = fish_voice.FishVoice.stream, stream
+    table = None
+    try:
+        table = Table(browser, server.base, run, players=1)
+        table.open()
+        h = table.h
+        before = narration(h)
+        with run.step("voice-live", "Ses üretilirken çalar", "Zar/Ses akışı", page=h) as s:
+            h.evaluate("roomVoice.interrupt()")
+            began.clear(), ended.clear()
+            say(h, "Hancıya kuzey kapısını soruyorum.")
+            wait_narration_change(h, before)
+            wait_audio_playing(h)
+            s.metrics["ilk_ses_sn"] = round(time.time() - began[0], 2)
+            s.check("live=1" in audio_state(h)["src"], "canlı ses istenmedi")
+            s.check(not ended, "ses, sonu gelince başladı")
+            h.wait_for_function(
+                "() => { const a = document.getElementById('narration-player'); return a.duration > 5 && a.duration < 7; }",
+                timeout=8000,
+            )
+    finally:
+        fish_voice.FishVoice.stream = kept
+        if table:
+            table.close()
+
+
+def sc_dying(ctx):
+    """Tek kişi düşer: her ölüm zarı kendiliğinden açılır, dövüş biter ve oyuncu haydudun karşısına yeniden çıkabilir."""
+    run, browser = ctx["run"], ctx["browser"]
+    d20 = {"now": 2}
+    backups = os.environ["VAELTHAR_BACKUP_DIR"]  # ikinci sunucu bunu değiştirir; sonraki senaryolar asıl klasöre bakar
+    server = Server(make_fake_dm(load_recordings()), None, fake_voice=True, dice=lambda: d20["now"])
+    table = Table(browser, server.base, run, players=1)
+    try:
+        table.open()
+        h = table.h
+        rules = "fetch('/api/state').then(r => r.json()).then(s => s.scenes.find(x => x.id === 'alley').rules)"
+        rested = (
+            "() => { const d = document.getElementById('dice-stage'); return d.hidden || d.dataset.phase === 'idle'; }"
+        )
+        with run.step("dying", "Düşen oyuncuya ölüm zarı penceresi açılır", "Zar/Ses akışı", page=h) as s:
+            say(h, "Hayduda saldırıyorum!")
+            h.wait_for_selector("#dice-throw", state="visible", timeout=8000)
+            h.click("#dice-throw")
+            h.wait_for_selector("#dice-stage", state="hidden", timeout=20000)
+            d20["now"] = 18  # bundan sonra haydut hep vurur
+            for _ in range(6):
+                if h.evaluate(rules)["dying"]:
+                    break
+                before = narration(h)
+                say(h, "Sıramı geçiyorum.")
+                wait_narration_change(h, before)
+            h.wait_for_selector("#dice-throw", state="visible", timeout=8000)
+            s.check(h.text_content("#dice-title") == "Ölüm zarı", "açılan pencere ölüm zarı değil")
+            h.screenshot(path=str(run.out / "death-die.png"))
+        with run.step("dying", "Art arda ölüm zarları kendiliğinden açılır, dövüş biter", "Zar/Ses akışı", page=h) as s:
+            d20["now"] = 12
+            for _ in range(3):
+                h.wait_for_selector("#dice-throw", state="visible", timeout=8000)
+                h.click("#dice-throw")
+                h.wait_for_selector("#dice-result", state="visible", timeout=15000)
+                h.wait_for_function(rested, timeout=20000)
+            now = h.evaluate(rules)
+            s.check(not now["combat"], "üç başarıdan sonra dövüş bitmedi")
+            s.check(not h.is_visible("#dice-throw"), "dövüş bittiği hâlde zar bekliyor")
+    finally:
+        table.close()
+        server.close()
+        os.environ["VAELTHAR_BACKUP_DIR"] = backups
+
+
 def sc_narration(ctx):
     run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
     table = Table(browser, server.base, run)
@@ -1679,7 +1800,9 @@ FAST = [
     sc_dice,
     sc_ooc_attack,
     sc_person_attack,
+    sc_dying,
     sc_narration,
+    sc_live_voice,
     sc_prose,
     sc_mic,
     sc_bargein,

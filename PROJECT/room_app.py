@@ -46,6 +46,7 @@ from bargain import true_prices
 from chapter_book import all_books
 from chapters import ABSENT
 from combat_intent import (
+    ROLLS,
     STRIKING,
     attack_kind,
     busy_move,
@@ -55,6 +56,7 @@ from combat_intent import (
     heard_once,
     offers_mercy,
     power_said,
+    status_asked,
     wants_blood,
 )
 from dm_nods import NODS, DmNods
@@ -75,7 +77,7 @@ from eval_adapter import check_player_text
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fish_voice import FishVoice, load_fish_env
 from gemini_voice import GeminiVoice
 from lobby import Lobby
@@ -133,7 +135,7 @@ from room_models import (
     Utterance,
     WorldAdvance,
 )
-from rules_room import DECLARED, foe_stats
+from rules_room import CANTRIPS, CASTS, DECLARED, foe_stats
 from server_stt import LANES as STT_LANES
 from server_stt import LANGUAGE as STT_LANGUAGE
 from server_stt import MAX_AUDIO_BYTES as STT_MAX_AUDIO_BYTES
@@ -169,6 +171,7 @@ from voice_output import (
     voice_runs,
     voice_segments,
 )
+from voice_stream import LiveClip
 from whispers import heard_by
 
 import seats as seat_model
@@ -516,7 +519,7 @@ def create_app(
     stalled_turns: set[int] = set()
     voice_lock = AsyncLock()
     voice_cache = {}
-    voice_inflight: dict[tuple, Task] = {}
+    voice_inflight: dict[tuple, tuple[Task, LiveClip]] = {}
     fish_voice = FishVoice()
     gemini_voice = GeminiVoice()
     dm_nods = DmNods(gemini_voice.synthesize)
@@ -791,7 +794,20 @@ def create_app(
                 return audio, "fish"
             return await wait_for(speak_turkish(" ".join(item[1] for item in segments), segments), 4), "local"
 
-    async def synthesize_clip(scene_id: str, text: str, segments: tuple | None = None) -> tuple[bytes, str]:
+    async def speak_live(segments, narrator, clip: LiveClip) -> bool:
+        """Tek istekte söylenebilen sözü geldikçe ``clip``e verir; ``False``: ses akmadı, bütün hâlde istenir."""
+        if len(voice_runs(segments)) != 1:
+            return False
+        voices = {actor: narrator if actor == "dm" else npc_voice(actor) for actor, *_ in segments}
+        clip.whole = await gemini_voice.stream(segments, voices, partial(clip.feed, "charon"))
+        if not clip.started:
+            if gemini_voice.can_speak(segments, voices):
+                return False  # yalnız akış olmadı: söz asıl sesiyle, bütün hâlde istenir
+            clip.whole = await fish_voice.stream(segments, partial(clip.feed, "fish"))
+        return clip.started
+
+    def start_clip(scene_id: str, text: str, segments: tuple | None = None):
+        """Önbellekteki ses ya da ``(iş, yayın)``: aynı sözü isteyen herkes aynı isteği paylaşır."""
         resolved_segments = (
             segments if segments is not None else voice_segments(text, scoped_scene(scene_id), directed=True)
         )
@@ -800,9 +816,10 @@ def create_app(
         narrator = active_narrator()
         cache_key = (scene_id, text, resolved_segments, narrator)
         if cache_key in voice_cache:
-            return voice_cache[cache_key]
+            return voice_cache[cache_key], None
         inflight = voice_inflight.get(cache_key)
         if inflight is None:
+            clip = LiveClip()
 
             async def _run():
                 try:
@@ -813,18 +830,31 @@ def create_app(
                     cached = voice_cache.get(cache_key)
                     if cached is not None:
                         return cached
-                    audio, provider = await speak_runs(resolved_segments, narrator)
+                    whole = True
+                    if await speak_live(resolved_segments, narrator, clip):
+                        audio, provider, whole = clip.wav(), clip.provider, clip.whole
+                    else:
+                        audio, provider = await speak_runs(resolved_segments, narrator)
+                    if not whole:
+                        return audio, provider  # yarıda kesilen ses saklanmaz, tekrar dinlenince baştan istenir
                     async with voice_lock:
                         while len(voice_cache) >= 24:
                             voice_cache.pop(next(iter(voice_cache)))
                         voice_cache[cache_key] = (audio, provider)
                         return voice_cache[cache_key]
                 finally:
+                    clip.close()
                     voice_inflight.pop(cache_key, None)
 
-            inflight = create_task(_run())
-            voice_inflight[cache_key] = inflight
-        return await shield(inflight)
+            # Dinleyen vazgeçse de ses üretilip saklanır; hatası istenmemişse burada görülmüş sayılır.
+            task = track_task(_run())
+            task.add_done_callback(lambda done: done.cancelled() or done.exception())
+            inflight = voice_inflight[cache_key] = (task, clip)
+        return None, inflight
+
+    async def synthesize_clip(scene_id: str, text: str, segments: tuple | None = None) -> tuple[bytes, str]:
+        ready, inflight = start_clip(scene_id, text, segments)
+        return ready or await shield(inflight[0])
 
     async def prewarm_narration(scene_id: str, text: str):
         chunks = split_voice_chunks(text, scoped_scene(scene_id), directed=True)
@@ -2626,6 +2656,25 @@ def create_app(
         if intents[0] == "correction":
             rules.withdraw_declaration(scene, player)
             return None, False
+        if player in now["order"] and (asked := status_asked(text, now["foe_name"])):
+            return tell_status(scene, scene_id, player, message_id, now, asked), True
+        if (
+            player in now["order"]
+            and not now["own_hp"]
+            and "?" not in text
+            and intents[0] in ("action", "open", "npc_speech")
+        ):
+            # Baygın karakter hamle yapamaz; söylenen her iş ölüm zarını hatırlatır.
+            if now["dying"]:
+                rules.redeclare(scene, player)
+                return "Baygınsın. Ölüm zarını at.", True
+            return f"Baygınsın; sıran gelince ölüm zarı atarsın. {turn_note(now)}", True
+        if "?" not in text and ROLLS.search(words(text)) and now["turn"] == player and not now["check"]:
+            if now["strike"]:
+                rules.redeclare(scene, player)
+                return "Zarını at.", True
+            if not detect_roll(text) and combat_order(text, entities, now["foe"], set()) is None:
+                return "Önce hamleni söyle; zar ona göre önüne gelir.", True
         if offers_mercy(text, entities) and now["turn"]:
             try:
                 return grant_mercy(scene, scene_id, player, message_id, now, background)
@@ -2644,6 +2693,8 @@ def create_app(
                 return "Bu sıradaki eylemini kullandın. Sıranı bitirince savaş ilerler.", True
         if order is None or (order in {"dodge", "retreat", "end"} and now["turn"] != player):
             return None, False
+        if order == "spell":
+            return "Hangi büyü? " + (known_spells(now) or "Şu an kullanabileceğin bir büyün yok."), True
         power = order in class_powers.POWERS or order in SPOKEN_MOVES
         if power and now["turn"] != player and order not in DECLARED:
             return f"Bunu kendi sıranda yapabilirsin. {turn_note(now)}", True
@@ -2667,7 +2718,7 @@ def create_app(
                 )
         try:
             with turn_lock:
-                if order in DECLARED:
+                if order in DECLARED or order == "again":
                     rules.declare(scene, player, order, lethal=wants_blood(text))
                     result = None
                 else:
@@ -2697,6 +2748,49 @@ def create_app(
             narrate_later(background, scene_id, scene, player, key, result["facts"], now["foe"], result["text"])
             return None, True
         return ("Zarını at." if now["turn"] == player else f"Saldırın sıranı bekliyor. {turn_note(now)}"), True
+
+    #: Büyü sayılan güçler; ötekiler class yeteneğidir.
+    CAST_POWERS = CASTS & {*class_powers.POWERS}
+
+    def known_spells(now):
+        names = [own["label"] for own in now["powers"] if own["id"] in CAST_POWERS and own["left"] != 0]
+        names += [CANTRIPS[spell] for spell in now["spells"] if spell in CANTRIPS]
+        names += ["Cure Wounds"] * ("cure_wounds" in now["spells"] and bool(now["slots"]))
+        return "Kullanabildiklerin: " + ", ".join(names) + "." if names else ""
+
+    def tell_status(scene, scene_id, player, message_id, now, asked):
+        """Dövüşte sorulan durum sorusu: cevabı motor bilir, model beklenmez. Hangi hamlenin iyi olduğu söylenmez (D03)."""
+        if asked == "health" or asked == "moves" and not now["own_hp"]:
+            hp, top = now["own_hp"], now["sheet"]["max_hp"]
+            if hp:
+                told = f"Canın {hp}, tamken {top}."
+            elif now["death_saves"]:
+                told = "Baygınsın. Ölüm zarlarında {} başarın, {} başarısızlığın var; üçü bulan kazanır.".format(
+                    *now["death_saves"]
+                )
+            else:
+                told = "Baygınsın ama durumun dengede."
+        elif asked == "turn":
+            told = "Sıra sende." if now["turn"] == player else turn_note(now)
+        elif asked == "foe":
+            step = (now["foe_health"] or {}).get("step", 0)
+            state = ("yerde", "ayakta zor duruyor", "ağır yaralı", "yaralı", "hafif yaralı", "daha yara almadı")[step]
+            told = f"{now['foe_name']} {state}."
+        else:
+            others = any(one["hp"] for one in now["party"] if one["id"] in {*now["order"]} - {player})
+            moves = [f"{now['foe_name']} ile silahınla dövüşebilir", "kendini savunabilir", "geri çekilebilir"]
+            if now["potions"]:
+                moves.insert(1, "iksir içebilir")
+            if others:
+                moves.insert(1, "arkadaşına fırsat açmak için rakibi oyalayabilir")
+            ready = [own["label"] for own in now["powers"] if own["left"] != 0]
+            ready += [CANTRIPS[spell] for spell in now["spells"] if spell in CANTRIPS and CANTRIPS[spell] not in ready]
+            told = ", ".join(moves) + "sin." + (f" Güçlerin: {', '.join(ready)}." if ready else "")
+            told += " Bunlardan biri olmak zorunda değil: aklına geleni söyle, zarı gerekiyorsa önüne gelir."
+        with turn_lock:
+            store.post_table_message(scene, "dm", f"internal-turn:{message_id}", told, near=player)
+        notify_ws({"type": "refresh", "scene_id": scene_id})
+        return None
 
     #: Class gücü olmayan, sözle yapılan hamleler.
     SPOKEN_MOVES = {"cure_wounds", "potion", "shove", "breath_weapon", "help"}
@@ -2894,13 +2988,17 @@ def create_app(
         with turn_lock:
             foe = store.rules.projection(scene, player)["foe"]
             try:
-                result = store.rules.strike(scene, player, command.request_key, quiet=narrates(scene))
+                # Ölüm zarını motor söyler: model beklenmez, sonuç hemen duyulur.
+                quiet = narrates(scene) and not store.rules.projection(scene, player)["dying"]
+                result = store.rules.strike(scene, player, command.request_key, quiet=quiet)
             except ValueError as error:
                 raise HTTPException(409, str(error)) from None
         background.add_task(index_memory)
         notify_ws({"type": "refresh", "scene_id": scene_id})
         # Eski kayıtların sonucunda "facts" yoktur.
         facts = result.pop("facts", result["text"])
+        if result.pop("death_save", False):
+            return result
         key = "strike-" + command.request_key
         narrate_later(background, scene_id, scene, player, key, facts, foe, result["text"])
         return result
@@ -3295,7 +3393,9 @@ def create_app(
         return FileResponse(ROOT / "audio" / (clip + ".wav"), media_type="audio/wav")
 
     @app.get("/api/scenes/{scene_id}/narration/{message_id}.wav")
-    async def spoken_narration(scene_id: str, message_id: int, request: Request, part: int | None = None):
+    async def spoken_narration(
+        scene_id: str, message_id: int, request: Request, part: int | None = None, live: bool = False
+    ):
         player = player_for(request)
         if not known_scene(scene_id):
             raise HTTPException(404, "Ses bulunamadı.")
@@ -3318,6 +3418,16 @@ def create_app(
                 raise HTTPException(404, "Ses parçası bulunamadı.")
             text, segments = chunks[part]
         try:
+            if live:
+                # Ses daha üretilirken çalmaya başlar; hazırsa ya da akmıyorsa aşağıdaki bütün ses gider.
+                _, inflight = start_clip(scene_id, text, segments)
+                if inflight and await inflight[1].ready():
+                    clip = inflight[1]
+                    if hasattr(request.state, "playtest"):
+                        request.state.playtest.update(provider=clip.provider, part=part, live=True)
+                    return StreamingResponse(
+                        clip.listen(), media_type="audio/flac", headers={"X-Voice-Provider": clip.provider}
+                    )
             audio, provider = await synthesize_clip(scene_id, text, segments)
             if hasattr(request.state, "playtest"):
                 request.state.playtest.update(provider=provider, part=part)

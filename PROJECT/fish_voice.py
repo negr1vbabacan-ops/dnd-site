@@ -5,12 +5,13 @@ import logging
 import os
 import re
 import struct
-from asyncio import wait_for
+from asyncio import get_running_loop, timeout, wait_for
 from datetime import UTC, date, datetime
 from time import monotonic
 
 import httpx
 from voice_output import delivery, playable_wav, pooled_client, profile
+from voice_stream import StreamFormatError, WavReader
 
 FREE_THROUGH = date(2026, 12, 31)
 FREE_MODEL = "s3-pro-free"
@@ -21,6 +22,7 @@ SETTINGS = {"FISH_AUDIO_API_KEY", "FISH_AUDIO_FREE_CONFIRMED", "FISH_AUDIO_VOICE
 # request costs 1.0-3.9 s (multi-speaker is the slow case), so the old 1.3 s wait
 # cancelled most real clips and the chain dropped to the local Windows voice.
 REQUEST_TIMEOUT = 10.0
+STREAM_GAP = 6.0  # ses başladıktan sonra iki parça arasında en çok bu kadar beklenir
 QUOTA_COOLDOWN = 60
 # Network timeouts and 5xx answers are not account problems: a long mute only pushed the
 # table onto the local Windows voice for five minutes after one slow clip.
@@ -72,8 +74,10 @@ def normalized_wav(audio: bytes) -> bytes:
 class FishVoice:
     def __init__(self):
         self.retry_after = 0
+        self.streams = True  # çalınamayan biçim gelirse kapanır, ses bütün hâlde istenir
 
-    async def synthesize(self, segments):
+    def _request_for(self, segments):
+        """(key, body) of the provider request, or None when Fish must not be asked now."""
         if datetime.now(UTC).date() > FREE_THROUGH or monotonic() < self.retry_after:
             return None
         # The key alone is enough: the operator attestation flag is optional because
@@ -107,22 +111,66 @@ class FishVoice:
         body = {"text": " ".join(lines), "language": "tr", "format": "wav"}
         if ids:
             body["reference_id"] = list(ids) if len(ids) > 1 else ids[0]
-        try:
-            return await wait_for(self._request(key, body), REQUEST_TIMEOUT)
-        except (httpx.HTTPError, TimeoutError, ValueError) as error:
-            LOG.warning("fish_tts_failed: %s", failure_reason(error))
-            status = getattr(getattr(error, "response", None), "status_code", None)
-            # A timeout or a dropped connection says nothing about the account, so it
-            # must not mute Fish for minutes: the next clip retries after a short pause.
-            transient = status is None or status >= 500
-            if status == 429:
-                pause = QUOTA_COOLDOWN
-            elif transient:
-                pause = TRANSIENT_COOLDOWN
-            else:
-                pause = FAILURE_COOLDOWN
-            self.retry_after = monotonic() + pause
+        return key, body
+
+    async def synthesize(self, segments):
+        request = self._request_for(segments)
+        if request is None:
             return None
+        try:
+            return await wait_for(self._request(*request), REQUEST_TIMEOUT)
+        except (httpx.HTTPError, TimeoutError, ValueError) as error:
+            self._failed(error)
+            return None
+
+    async def stream(self, segments, feed) -> bool:
+        """``synthesize`` ile aynı istek, ama ses parçaları geldikçe ``feed(hız, pcm)`` ile verilir.
+
+        ``False``: ses hiç gelmedi ya da yarıda kesildi."""
+        request = self._request_for(segments) if self.streams else None
+        if request is None:
+            return False
+        key, body = request
+        reader, fed, loop = WavReader(), 0, get_running_loop()
+        try:
+            async with timeout(REQUEST_TIMEOUT) as limit:
+                async with pooled_client().stream(
+                    "POST", ENDPOINT, headers={"Authorization": f"Bearer {key}", "model": FREE_MODEL}, json=body
+                ) as result:
+                    result.raise_for_status()
+                    async for chunk in result.aiter_bytes():
+                        pcm = reader.push(chunk)
+                        if not pcm:
+                            continue
+                        fed += len(pcm)
+                        if fed > 3_000_000:
+                            raise ValueError("Voice response too large")
+                        feed(reader.rate, pcm)
+                        limit.reschedule(loop.time() + STREAM_GAP)
+            if not fed:
+                raise ValueError("Invalid voice response")
+        except StreamFormatError as error:
+            LOG.warning("fish_tts_stream_format: %s", error)
+            self.streams = False
+            return False
+        except (httpx.HTTPError, TimeoutError, ValueError) as error:
+            self._failed(error)
+            return False
+        return True
+
+    def _failed(self, error):
+        LOG.warning("fish_tts_failed: %s", failure_reason(error))
+        status = getattr(getattr(error, "response", None), "status_code", None)
+        # A timeout or a dropped connection says nothing about the account, so it
+        # must not mute Fish for minutes: the next clip retries after a short pause.
+        transient = status is None or status >= 500
+        if status == 429:
+            pause = QUOTA_COOLDOWN
+        elif transient:
+            pause = TRANSIENT_COOLDOWN
+        else:
+            pause = FAILURE_COOLDOWN
+        self.retry_after = monotonic() + pause
 
     async def _request(self, key, body):
         async with pooled_client().stream(

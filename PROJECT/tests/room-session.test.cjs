@@ -160,6 +160,30 @@ test("an unchanged table (304) keeps the screen; a changed one is drawn again", 
   assert.equal(r.scopes.length, drawn + 1);
 });
 
+test("a quiet poll that overtakes an owed drawing still draws an unchanged table", async()=>{
+  let hold=false, release;
+  const table={ok:true,status:200,headers:{get:name=>name==="ETag"?'"v1"':null},json:async()=>({
+    player:"onur",ai_dm:true,local_room:{id:"A"},local_moves:[],
+    scenes:[{id:"alley",events:[],messages:[{id:3,author:"dm"}]}],
+  })};
+  let same=false;
+  const r=await room(false,path=>{
+    if (path !== "/api/state") return undefined;
+    if (hold) { hold=false; return new Promise(resolve=>{release=()=>resolve(table);}); }
+    return same ? {ok:false,status:304,json:async()=>{throw new Error("empty body");}} : table;
+  });
+  r.sockets[0].onopen();
+  await flush();
+  same=true;
+  const drawn=r.scopes.length;
+  hold=true;
+  r.sockets[0].onmessage({data:JSON.stringify({type:"refresh"})});  // çizilmesi gereken okuma yolda kalır
+  await r.poll();                                                    // sessiz okuma onu geçer, tablo aynıdır
+  release();
+  await flush();
+  assert.ok(r.scopes.length>drawn);
+});
+
 const tabStorage = () => {
   const kept = new Map();
   return {kept, getItem:key=>kept.get(key)??null, setItem(key,value){kept.set(key,String(value));}, removeItem(key){kept.delete(key);}};

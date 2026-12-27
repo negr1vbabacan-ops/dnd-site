@@ -144,6 +144,8 @@ class _Turn:
         """DM çıktı denetimi (dm_audit): yalnız tür ve aşama, ham metin yok."""
         if event.get("stage") == "repeat":  # kalıp tekrarı denetim reddi değildir; ayrı sayılır
             self.row["repeated"] = True
+            # Hangi denetim ikinci çağrıyı istedi: her biri oyuncuyu ~1,5 sn bekletir ve kotadan bir istek yer.
+            self.row.setdefault("repeat_kinds", []).extend(event.get("kinds", ()))
             return
         if event.get("stage") == "invalid":  # ret nedeni; deneme/yedek sayılmaz
             self.row.setdefault("invalid_reasons", []).append(event.get("reason", ""))

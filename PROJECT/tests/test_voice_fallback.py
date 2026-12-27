@@ -78,6 +78,8 @@ class FallbackChainTests(unittest.TestCase):
                 second = narration_url(client, "İkinci bakış.")
                 with (
                     patch.object(httpx.AsyncClient, "post", AsyncMock(side_effect=quota)) as gemini,
+                    patch("gemini_voice.GeminiVoice.stream", AsyncMock(return_value=False)),
+                    patch("fish_voice.FishVoice.stream", AsyncMock(return_value=False)),
                     patch("fish_voice.FishVoice.synthesize", AsyncMock(return_value=WAV)) as fish,
                     patch("room_app.speak_turkish", AsyncMock(return_value=WAV)) as local,
                 ):
@@ -113,6 +115,8 @@ class FallbackChainTests(unittest.TestCase):
                 scene = next(item for item in client.get("/api/state").json()["scenes"] if item["id"] == "secret")
                 url = f"/api/scenes/secret/narration/{scene['messages'][-1]['id']}.wav"
                 with (
+                    patch("gemini_voice.GeminiVoice.stream", AsyncMock(return_value=False)),
+                    patch("fish_voice.FishVoice.stream", AsyncMock(return_value=False)),
                     patch("gemini_voice.GeminiVoice.synthesize", AsyncMock(return_value=WAV)) as gemini,
                     patch("fish_voice.FishVoice.synthesize", AsyncMock(return_value=None)) as fish,
                     patch("room_app.speak_turkish", AsyncMock(return_value=WAV)) as local,
@@ -131,6 +135,8 @@ class FallbackChainTests(unittest.TestCase):
                 open_room(tmp, client)
                 url = narration_url(client, "Bakış.")
                 with (
+                    patch("gemini_voice.GeminiVoice.stream", AsyncMock(return_value=False)),
+                    patch("fish_voice.FishVoice.stream", AsyncMock(return_value=False)),
                     patch.object(httpx.AsyncClient, "post", AsyncMock(side_effect=TimeoutError())),
                     patch("fish_voice.FishVoice.synthesize", AsyncMock(return_value=None)) as fish,
                     patch("room_app.speak_turkish", AsyncMock(return_value=WAV)) as local,

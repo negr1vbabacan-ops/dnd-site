@@ -8,7 +8,7 @@ const source = readFileSync(join(__dirname, "../room-voice.js"), "utf8");
 const path = "/api/scenes/alley";
 const messages = [{ id: 1, author: "dm" }, { id: 2, author: "player" }, { id: 3, author: "dm" }];
 
-function openSeat(priorFloor) {
+function openSeat(priorFloor, userAgent) {
   const elements = new Map();
   const listeners = [];
   const revoked = [];
@@ -21,6 +21,7 @@ function openSeat(priorFloor) {
     pause() { played = undefined; },
     removeAttribute() {},
     load() {},
+    canPlayType: () => "probably",
   };
   elements.set("narration-player", player);
   const events = {};
@@ -39,6 +40,7 @@ function openSeat(priorFloor) {
   };
   runInNewContext(source, {
     window, document: doc,
+    navigator: { userAgent },
     roomMic: mic,
     Date,
     AbortController,
@@ -741,4 +743,55 @@ test("a told text reports whether it was heard to the end", async () => {
   assert.equal(await cut, false);
   seat.elements.get("narration-enabled").checked = false;
   assert.equal(await seat.voice.tell({ id: 9, url: "x", parts: 1 }), false);
+});
+
+const CHROME = "Mozilla/5.0 Chrome/143.0 Safari/537.36";
+const tick = () => new Promise(setImmediate);
+
+test("a tested browser hears the voice while it is still being made", async () => {
+  const seat = openSeat(null, CHROME);
+  seat.voice.readMessages(path, messages, null);
+  await tick();
+  assert.equal(seat.played, path + "/narration/3.wav?live=1");
+  const phone = openSeat(null, "Mozilla/5.0 (iPhone) CriOS/143.0 Safari/604.1");
+  phone.voice.readMessages(path, messages, null);
+  await tick();
+  assert.equal(phone.played, path + "/narration/3.wav");
+});
+
+test("the next part never waits for its download", async () => {
+  const seat = openSeat(null, CHROME);
+  seat.voice.readMessages(path, messages, null, 3);
+  await tick();
+  assert.equal(seat.played, path + "/narration/3.wav?part=0&live=1");
+  await seat.finishClip();
+  assert.equal(seat.played, path + "/narration/3.wav?part=1&live=1");
+  seat.resolvePrefetch(path + "/narration/3.wav?part=2");
+  await tick();
+  await tick();
+  await seat.finishClip();
+  await tick();
+  assert.match(seat.played, /^blob:/);
+});
+
+test("a live voice that does not open is asked once more as a whole", async () => {
+  const seat = openSeat(null, CHROME);
+  const asked = [];
+  let broken = true;
+  seat.player.play = function () {
+    asked.push(this.src);
+    return this.src.includes("live=1") || broken ? Promise.reject(new Error("NotSupportedError")) : Promise.resolve();
+  };
+  broken = false;
+  seat.voice.readMessages(path, messages, null);
+  await tick();
+  seat.player.error = null;
+  seat.player.onerror?.({});  // bırakılan adresin geciken hatası
+  assert.deepEqual(asked, [path + "/narration/3.wav?live=1", path + "/narration/3.wav"]);
+  assert.equal(seat.voice.playing, true);
+  broken = true;
+  seat.voice.replay();
+  await tick();
+  assert.equal(asked.length, 4);
+  assert.equal(seat.voice.playing, false);
 });

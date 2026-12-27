@@ -1,5 +1,42 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · Dördüncü paket: üç iş tek sürümde
+
+- PR 151 (yedinci bölüm), 152 (akan DM sesi) ve 153 (dövüş) birleştirildi ve birlikte denendi. Şema değişmedi. Doğrulanmadı: gerçek model, gerçek ses servisi, gerçek mikrofon.
+- Oyun testi düşen adımda ekranı neyin örttüğünü ve sıranın kimde olduğunu yazar (`tools/e2e_play.py` `SCREEN_STATE`).
+
+## 2026-12-27 · Yedinci bölüm: Ilaurea, Gülen Çeşme
+
+- **Yeni yer (`JOURNEY.json` `ilaurea`):** Kalloros'un iki kararı da Ilaurea'ya götürür; iki günlük yol, uzun dinlenme. Kâğıtları yazdıran kişi sofranın başında bekler. Üç ipucu, iki kişi (Evadne Loris, Idwal Carrow), iki karar: bu akşamı çeşmeye vermek ya da sırrı şehre söylemek.
+- **Silahlı rakip:** kayıkçı Eirik Dray yalnız sırrın söylenmesine karşı çıkar; kaç gündür sudan içmediğini anlarsa vazgeçebilir. Ölçüm (iki oyuncu, level 4, 100 dövüş): yalnız silahla %98 galibiyet, 6,0 tur, birinin düştüğü dövüş %38; class güçleriyle (60 dövüş) %100, 4,7 tur, %2.
+- **Geri dönen:** Kalloros'ta vazgeçirilen ya da bayıltılan Ione Thall, geçmişine ve gizli zara göre iyi (%65 / %50) ya da kötü döner.
+- **Tanınan masa (`known`):** bir yerin insanları oyuncuları tanıyorsa bölüm kaydına yazılır; DM onları yabancı gibi oynatmaz. Şimdilik yalnız Ilaurea'da.
+- **Yedek DM:** metin dolunca ekran kaydında zaten yazan yer özeti konuşma hafızasından önce çıkar.
+- Level sınırı 4'te kaldı; level 5 sekizinci bölümle açılır. Resim geçicidir: `scene-dis-avlu` karesinin aynalanmışı. Şema değişmedi.
+- Hepsi simüle: yazılı metinler ve sahte DM ile denendi; gerçek DM modeli, ses ve gerçek oyuncuyla doğrulanmadı.
+
+## 2026-12-27 · DM'in sesi üretilirken çalmaya başlar
+
+- **Ölçüm (ilk gerçek oyunun kaydı):** cümle yazıya dökülünce DM sesine kadar ortanca 4,8 sn. DM'in kararı 1,6 sn, ekrana geliş 0,05 sn, seslendirme çok parçalı cevapta 2,1-2,5 sn, tek uzun cümlede 3,5-4,5 sn. Ses servisi bitirmeden hiçbir şey çalmıyordu.
+- **Akan ses (`voice_stream.py`, `gemini_voice.stream`, `fish_voice.stream`):** servis sesi parça parça verir, sunucu geldikçe tarayıcıya iletir (`/narration/…wav?live=1`). İstek sayısı aynıdır; aynı sözü dinleyenler tek isteği paylaşır. Akış olmazsa söz eskisi gibi bütün hâlde, aynı sesle istenir. Yarıda kesilen ses saklanmaz.
+- **Neden FLAC:** Chromium WAV'ı çalmadan önce ~240 KB (24 kHz'te 5 sn) biriktiriyor; küçük FLAC çerçevelerinde 0,7 sn'lik ses yetiyor. Sıkıştırma yok, ek bağımlılık yok.
+- **Tarayıcı (`room-voice.js`):** Chrome ve Firefox canlı dinler, ötekiler sesin bütününü bekler. Sıradaki parça inmediyse beklenmez, o da canlı dinlenir. Canlı ses açılmazsa parça bir kez bütün hâlde istenir.
+- **Dolan ses hakkı (`gemini_voice`):** üst üste gelen 429 beklemeyi 25 sn'den 15 dk'ya kadar uzatır; ilk gerçek oyunda günlük hak dolunca da her cevap önce Gemini'ye soruyordu.
+- **Kayıt:** `dm_turns.jsonl` satırı `repeat_kinds` taşır. O oyunda 98 cevabın 33'ü ikinci kez yazdırıldı (ortanca 1,6 yerine 3,2 sn); hangi denetimin istediği bilinmiyordu.
+- **Sahte servisle Chromium ölçümü:** ses isteğinden ilk sese ortanca 3,5 sn yerine 1,0 sn (servisin ilk parçayı 0,6 sn'de verdiği varsayıldı). Şema değişmedi. Doğrulanmadı: gerçek Gemini ve Fish akışı, gerçek süre, Firefox.
+
+## 2026-12-27 · Dövüş baştan sona takılmadan sürer
+
+- **Söz anlama (`combat_intent.py`):** dövüş başladıktan sonra istek, niyet ve deneme sözleri de hamledir ("vurmak istiyorum", "kılıcımı indiriyorum", "bir daha", "zar atıyorum"). Zarı yine oyuncu atar. Dövüşü başlatan söz eskisi gibi kesin olmalıdır (KR14). "Ne yapabilirim", "canım kaç", "sıra kimde" sorularını kural motoru cevaplar, model çağrılmaz, sıra harcanmaz.
+- **Ölüm zarı:** baygın oyuncunun sırasında zar penceresi kendiliğinden açılır, tek zar sırayı geçirir. Önceden hamle ve sırayı bitirme ayrı ayrı istenir, tek kişilik masa burada takılırdı.
+- **Zar penceresi (`room.js`):** pencere açıkken gelen ikinci zar isteği kapanınca açılır. Sessiz okuma, çizilmesi gereken ekranı "değişmedi" diye atlamaz; atlayınca düğmeler kilitli kalırdı.
+- **Yenilgi:** haydut herkesi düşürünce DM bunu söyler, ayılan grup onunla yeniden dövüşebilir.
+- **Zorluk:** haydutun canı 16/32/44/56 (11/24/36/48 idi). Bölüm rakibi yarı canda, grup hâlâ diriyse öfkelenir ve silahı iki zar vurur (`FRESH`).
+- **Panel:** yapılamayacak hamleler (harcanan action, baygınken iksir) görünmez.
+- **Ölçüm (simüle, `tools/combat_difficulty.py`):** açılış dövüşü tek kişide 1,8'den 2,5 tura, iki kişide 2,1'den 2,6 tura çıktı. En güçlü ikilide Lucan karşısında birinin düşme oranı 0'dan yaklaşık %6-11'e çıktı; ikili yine kaybetmiyor.
+- **Ölçüm (yazılı söz):** hiç bakılmadan yazılan 88 dövüş sözünde doğru anlama 46'dan 62'ye çıktı. Kalanlar sonra düzeltildi, bu yüzden bugünkü sayı iyimserdir.
+- Testler: `test_spoken_fight.py`, `room-session.test.cjs`, `tools/e2e_play.py --only dying`. Şema değişmedi. Doğrulanmadı: gerçek DM modeli, gerçek mikrofon, gerçek oyuncu.
+
 ## 2026-12-27 · Üçüncü paket: beş iş tek sürümde
 
 - PR 144 (mumlu giriş), 146 (sesli açılış, milliyet), 147 (birlikte konuşma), 148 (mikrofon ve DM sesi) ve 149 (DM'in anlaması) birleştirildi. Birbirine değdikleri yerler `tests/test_third_package.py` ile sınanır.
