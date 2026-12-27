@@ -273,7 +273,7 @@ def online(folder: Path):
     """Her motoru aynı kliplerle dener; ayrıntıyı ``sonuc.json`` dosyasına, özeti ekrana yazar."""
     prepare(folder)
     clips = sorted(folder.glob("*.wav"))
-    plain = stt.build_prompt(NAMES, NAMES[:2])
+    plain = stt.build_prompt(NAMES)
 
     def before(clip):
         note = clip.with_suffix(".dm")

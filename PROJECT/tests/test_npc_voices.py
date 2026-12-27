@@ -14,12 +14,14 @@ from dm_turn import Decision
 from fastapi.testclient import TestClient
 from gemini_voice import GeminiVoice
 from npc_profiles import active_profiles, load_profiles
+from openings import load_openings
 from voice_output import (
     GEMINI_CATALOG,
     gemini_catalog_name,
     join_wavs,
     npc_voice,
     playable_wav,
+    tables,
     voice_cast,
     voice_gender,
     voice_runs,
@@ -64,6 +66,16 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(len(scene), len(set(scene)))
         self.assertEqual(npc_voice("guard_selma"), "Kore")
         self.assertIsNotNone(gemini_catalog_name(npc_voice("unknown_npc")))
+
+    def test_nobody_met_in_the_same_game_shares_a_voice(self):
+        cast, profiles = voice_cast(), load_profiles()
+        self.assertGreater(len(tables()), len(load_openings()) - 1)
+        for table in tables():
+            people = [npc for npc in table if npc in profiles]
+            self.assertGreaterEqual(len(people), 5)
+            for gender in ("female", "male"):
+                heard = [cast[npc] for npc in people if profiles[npc]["gender"] == gender]
+                self.assertEqual(len(heard), len(set(heard)), sorted(people))
 
     def test_a_card_without_a_voice_is_cast_by_gender_and_personality(self):
         cards = {
