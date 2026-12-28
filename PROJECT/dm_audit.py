@@ -145,6 +145,8 @@ def _context_blob(turn) -> str:
     parts += [text for _, text in getattr(turn, "recent_dialogue", ()) or ()]
     parts += getattr(turn, "told_to", ()) or ()  # oyuncunun bu kişiye söylediği ad uydurma değildir
     parts += [record.content for record in getattr(turn, "memories", ()) or () if hasattr(record, "content")]
+    parts += [text for _, text in getattr(turn, "earlier_dialogue", ()) or ()]  # hatırlanan sayı uydurma değildir
+    parts += [*(getattr(turn, "told_before", ()) or ()), *(getattr(turn, "wishes", ()) or ())]
     parts += list(getattr(turn, "ooc_notes", ()) or ())
     for field in ("player_character", "v4_public_context", "character_memory", "npc_context", "table_safety", "goods"):
         value = getattr(turn, field, None)
