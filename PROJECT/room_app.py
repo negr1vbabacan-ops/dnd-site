@@ -40,6 +40,7 @@ import own_past
 import player_data
 import plot
 import recap
+import scene_shots
 import selves
 import speaking_faces
 import srd_reference
@@ -1328,6 +1329,14 @@ def create_app(
     def foe_js(request: Request):
         return web_assets.text_response(request, ROOT / "room-foe.js", "text/javascript")
 
+    @app.get("/room-shots.js")
+    def shots_js(request: Request):
+        return web_assets.text_response(request, ROOT / "room-shots.js", "text/javascript")
+
+    @app.get("/room-shots.css")
+    def shots_css(request: Request):
+        return web_assets.text_response(request, ROOT / "room-shots.css", "text/css")
+
     @app.get("/room-vision.js")
     def vision_js(request: Request):
         return web_assets.text_response(request, ROOT / "room-vision.js", "text/javascript")
@@ -2062,6 +2071,16 @@ def create_app(
                     if message["id"] in own_lines:
                         message["own"] = True
                 projection["vision"] = store.vision.screen(scene, player, told)
+                # Resmi olan yere geçildiyse sahnenin resmi onunla değişir; hayal gücü ekranı kendi resmini taşır.
+                projection["shot"] = (
+                    None
+                    if projection["vision"]
+                    else scene_shots.shot(
+                        view["messages"],
+                        (chapter or {}).get("land") or opening_for(scene)["region"],
+                        scene_shots.arrivals(store, scene),
+                    )
+                )
                 journey = store.chapters.state(scene)
                 projection["map"] = journey_map.projection(
                     scene,

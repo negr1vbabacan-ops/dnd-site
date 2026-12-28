@@ -19,6 +19,8 @@
   };
   const AIR = { rain: "rain", wind: "storm", ember: "hearth", dust: "still" };
   const ART = [
+    [/bulusma-buz-(?:avlu|kalabalik)/, "hearth"], [/bulusma-buz/, "snow"], [/bulusma-gecit/, "rain"],
+    [/bulusma-rihtim/, "harbour"], [/bulusma-kok/, "forest"],
     [/yangin-liman|marhaal$/, "blaze"], [/kiyi|liman/, "harbour"], [/kis-orman|dis-kar\b|hrafnvik$/, "snow"],
     [/magara|dehliz|mahzen/, "cavern"], [/dis-han/, "hearth"], [/lethariel/, "forest"], [/hollowspire/, "ash"],
     [/alley$|korvath/, "rain"], [/dis-/, "open"],

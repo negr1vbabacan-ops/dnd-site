@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="/room-faces.css">
   <link rel="stylesheet" href="/room-candle.css">
   <link rel="stylesheet" href="/room-intro.css">
+  <link rel="stylesheet" href="/room-shots.css">
   <link rel="stylesheet" href="/room-lore.css">
   <link rel="stylesheet" href="/room-theme.css">
   <link rel="stylesheet" href="/room-tips.css">
@@ -47,6 +48,7 @@
   <script defer src="/room-candle.js"></script>
   <script defer src="/room-intro.js"></script>
   <script defer src="/room-selves.js"></script>
+  <script defer src="/room-shots.js"></script>
   <script defer src="/room-lore.js"></script>
   <script defer src="/room-ambience.js"></script>
   <script defer src="/room-theme.js"></script>
@@ -272,6 +274,20 @@
         <p id="selves-status" class="intro-status" role="status"></p>
       </div>
       <button type="button" id="selves-skip" class="selves-skip">Geç</button>
+    </section>
+    <section id="gathering" class="gathering" role="dialog" aria-modal="true" aria-labelledby="gathering-title" hidden>
+      <div id="gathering-art" class="shot-stack" aria-hidden="true"></div>
+      <canvas id="gathering-air" class="gathering-air" aria-hidden="true"></canvas>
+      <div class="gathering-body">
+        <h2 id="gathering-title" class="sr-only">DM hikâyeyi anlatıyor</h2>
+        <p id="gathering-text" class="gathering-text" aria-live="polite"></p>
+        <div class="gathering-foot">
+          <p id="gathering-status" class="intro-status" role="status"></p>
+          <button type="button" id="gathering-listen" hidden>DM'i dinle</button>
+          <button type="button" id="gathering-next" class="button-primary">Devam</button>
+          <button type="button" id="gathering-skip">Geç</button>
+        </div>
+      </div>
     </section>
     <section id="lore" class="lore" role="dialog" aria-modal="true" aria-labelledby="lore-title" hidden>
       <div class="lore-body">
