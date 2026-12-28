@@ -1,5 +1,14 @@
 # Değişiklik kaydı
 
+## 2026-12-28 · İlk beş dakika yeniden tasarlandı
+
+- **Neden:** kullanıcı arayüzü, izlediği kurgu videosunun düşünme ve yaratıcılık düzeyinde bulmadı.
+- **Fikir (`room-ash.js`, `room-page.css`):** kırılan ay Veyra'dan yağan kül ekranı kaplayıp sayfa olur; aynı kül söze, haritaya ve oyuncunun kendi cümlesinden maceranın yerine giden yola dönüşür. Kamera oraya iner, mekânın mürekkep çizimi boyanır ve oyunun sahnesi olur. Tek sayfa, tek kamera, kesme yok.
+- **Ekranlar:** ana ekran, evren tanıtımı, hikâye yazma, karakter adımları, tek kişilik oda, DM'in tanıtımı ve kendini tanıtma aynı parşömende. Çok kişilik bekleme odasında şamdan olduğu gibi durur.
+- **DM konuşurken yalnız sahne (kullanıcı isteği):** masada iki buçuk saniye dokunulmazsa yazı ve düğmeler çekilir, resim ekranı kaplar; fare, tuş ya da yazı geri getirir. Dövüşte çekilmez. DM'in tanıtımında da söz yazmaz; ses yoksa yazar.
+- Fontlar: Quintessential (DM) ve Bad Script (oyuncu), OFL. WebGL yoksa ya da hareket azaltılmışsa ekranlar düz parşömenle çalışır.
+- Şema ve DM istemi değişmedi. Chromium (yazılım çizimi) ve sahte DM ile denendi. Doğrulanmadı: ekran kartlı bilgisayarda akıcılık, gerçek ses, gerçek oyuncu.
+
 ## 2026-12-28 · Yedek ses, PyPI kesikken de kurulur
 
 - **Hata:** oyunun PC'sinde pypi.org ile GitHub'ın indirme sunucuları bağlantıyı kesiyordu (WinError 10054), kurulum bu yüzden düştü. Kesintinin nedeni bilinmiyor; aynı PC'de github.com ve huggingface.co açık.
