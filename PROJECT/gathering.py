@@ -25,7 +25,7 @@ from voice_output import NARRATOR, voice_segments
 GATHERING_ENV = "VAELTHAR_GATHERING"
 ART = Path(__file__).parent / "art"
 #: Açılış anlatımının paragrafları sırasıyla hangi karede okunur: haritadaki yer, kapı, ekip, kapanan kapı.
-SHOTS = ("yer", "kapi", "kapi", "avlu")
+SHOTS = ("yer", "kapi", "kalabalik", "avlu")
 #: Kesenin zarı: konusu ve DC'si.
 PURSE = "hall:purse"
 PURSE_DC = 13
@@ -98,9 +98,9 @@ def purse_result(success: bool, die: int | None) -> str:
 
 
 def shot_art(book: dict, shot: str) -> str:
-    """Karenin adı (``scene-<ad>.jpg``); resmi henüz gelmediyse eldeki en yakın sahne."""
-    art = f"{book['art']}-{shot}"
-    return art if (ART / f"scene-{art}.jpg").exists() else book["fallback"][shot]
+    """Karenin adı (``scene-<ad>.jpg``); resmi gelmediyse aynı yerin avlusu, o da yoksa eldeki en yakın sahne."""
+    names = (f"{book['art']}-{name}" for name in (shot, "avlu"))
+    return next((art for art in names if (ART / f"scene-{art}.jpg").exists()), book["fallback"][shot])
 
 
 def art_files() -> tuple[str, ...]:

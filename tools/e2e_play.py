@@ -715,6 +715,7 @@ def sc_hall(ctx):
         )
 
     run, browser = ctx["run"], ctx["browser"]
+    backups = os.environ["VAELTHAR_BACKUP_DIR"]  # ikinci sunucu bunu değiştirir; sonraki senaryolar asıl klasöre bakar
     server = Server(lambda turn: Decision("Yağmur sürüyor."), None, True, dice=lambda: 20, gathering=True)
     table = Table(browser, server.base, run, players=1)
     h = table.h
@@ -745,6 +746,7 @@ def sc_hall(ctx):
         s.check("Karanlık Geçit" in h.inner_text("#scene-title"), "olay başladı ama sahne değişmedi")
     table.close()
     server.close()
+    os.environ["VAELTHAR_BACKUP_DIR"] = backups
 
 
 def sc_intro(ctx):

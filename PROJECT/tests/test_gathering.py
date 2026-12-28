@@ -284,3 +284,14 @@ def test_deleting_a_seat_takes_the_name_out_of_the_hall(table):
     story, _ = store.adventure.snapshot(scene)
     told = [line["text"] for line in store.table_messages(scene, "dm") if line["channel"] != "table"]
     assert "Ysra" not in "".join([*story.deeds, *told])
+
+
+def test_a_missing_picture_stays_at_the_same_place(tmp_path, monkeypatch):
+    book = BOOKS["karanlik-gecit"]
+    monkeypatch.setattr(gathering, "ART", tmp_path)
+    assert {gathering.shot_art(book, shot) for shot in gathering.SHOTS} == {"alley"}
+    for shot in ("yer", "avlu"):
+        (tmp_path / f"scene-{book['art']}-{shot}.jpg").touch()
+    assert [gathering.shot_art(book, shot) for shot in gathering.SHOTS] == [
+        f"{book['art']}-{shot}" for shot in ("yer", "avlu", "avlu", "avlu")
+    ]
