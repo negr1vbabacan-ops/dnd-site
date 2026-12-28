@@ -8,7 +8,7 @@
 - **DM konuşurken yalnız sahne (kullanıcı isteği):** masada iki buçuk saniye dokunulmazsa yazı ve düğmeler çekilir, resim ekranı kaplar; fare, tuş ya da yazı geri getirir. Dövüşte çekilmez. DM'in tanıtımında da söz yazmaz; ses yoksa yazar.
 - Fontlar: Quintessential (DM) ve Bad Script (oyuncu), OFL. WebGL yoksa ya da hareket azaltılmışsa ekranlar düz parşömenle çalışır.
 - **Boş Sandalye kararı:** "Thyra'ya yalan söylüyorum" sözü geri dönüşsüz "salona anlat" kararını veriyordu; artık oyuncunun kendi yalanı hiçbir bölümde karar sayılmaz, Thyra'ya da ancak gerçek anlatılınca karar verilir (`chapters.LYING`).
-- Ekran kartı olmayan bilgisayarda kül hareketi açılmaz, ekranlar düz parşömenle çalışır.
+- Ekran kartı olmayan bilgisayarda kül hareketi açılmaz; kart yetişemezse hareket kendiliğinden bırakılır. İkisinde de ekranlar düz parşömenle çalışır.
 - Şema ve DM istemi değişmedi. Chromium (yazılım çizimi) ve sahte DM ile denendi. Doğrulanmadı: ekran kartlı bilgisayarda akıcılık, gerçek ses, gerçek oyuncu.
 
 ## 2026-12-28 · Yedek ses, PyPI kesikken de kurulur

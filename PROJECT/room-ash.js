@@ -8,6 +8,12 @@
   const CLOSE_UPS = { Veradan: [110, 430, 660], Skarvheim: [290, 20, 1000], Caerwen: [490, 322, 430], Asterion: [560, 240, 960], Mirzahar: [520, 545, 720], Drael: [1040, 500, 560] };
   const GRAINS = 24000, SHOT = 96;      // SHOT: sahne çiziminin haritadaki genişliği
   const MOST_PIXELS = 2300000;
+  /** Çizimi ekran kartı yerine işlemci mi yapıyor? Tarayıcı bunu her zaman kendisi bildirmez, adından anlaşılır. */
+  const SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render/i;
+  function onProcessor(gl) {
+    const names = gl.getExtension("WEBGL_debug_renderer_info");
+    return SOFTWARE.test(String(gl.getParameter(names ? names.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
+  }
 
   const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   const clamp = (value, low = 0, high = 1) => Math.min(Math.max(value, low), high);
@@ -88,7 +94,7 @@ precision highp float; in float at; uniform float head,alpha; out vec4 o; void m
     const calm = win.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const byId = id => doc.getElementById(id);
     const open = id => { if (id === "solo-lobby") return doc.body.classList.contains("is-solo") && open("lobby-panel"); const node = byId(id); return Boolean(node) && !node.hidden && !node.closest("[hidden]"); };
-    let canvas = null, gl = null, tools = null, broken = false, frame = 0, scale = 1, slow = 0, last = 0;
+    let canvas = null, gl = null, tools = null, broken = false, frame = 0, scale = 1, slow = 0, stuck = 0, last = 0;
     let at = { ...PLACES.map }, where = "", place = null, shown = "";
     const now = { drawn: 0, close: 0, paint: 0, whole: 0, shot: 0, fade: 0, t: 1, alpha: 0, head: 0, road: 0 };
     const moves = new Map();
@@ -148,7 +154,7 @@ precision highp float; in float at; uniform float head,alpha; out vec4 o; void m
       try {
         // Ekran kartı yoksa (yazılım çizimi) sayfa takılır; o bilgisayarda ekranlar düz parşömenle çalışır.
         gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: true, failIfMajorPerformanceCaveat: true });
-        if (!gl) throw new Error("webgl2");
+        if (!gl || onProcessor(gl)) throw new Error("webgl2");
         const quad = gl.createBuffer(), lay = gl.createVertexArray();
         gl.bindVertexArray(lay);
         gl.bindBuffer(gl.ARRAY_BUFFER, quad);
@@ -189,9 +195,20 @@ precision highp float; in float at; uniform float head,alpha; out vec4 o; void m
         gl = null;
         return false;
       }
-      canvas.addEventListener("webglcontextlost", () => { broken = true; gl = null; canvas.remove(); });
+      canvas.addEventListener("webglcontextlost", quit);
       doc.body.prepend(canvas);
       return true;
+    }
+    /** Çizim sürdürülemiyor: açık ekran düz parşömende kalır, bekleyen her hareket hemen biter. */
+    function quit() {
+      if (broken) return;
+      broken = true;
+      gl = null;
+      const pending = [...moves.values()];
+      moves.clear();
+      for (const move of pending) move.done();
+      if (diving) leave();
+      canvas.remove();
     }
     function fitCanvas() {
       const wide = win.innerWidth, tall = win.innerHeight, dense = Math.min(win.devicePixelRatio || 1, Math.sqrt(MOST_PIXELS / (wide * tall))) * scale;
@@ -219,6 +236,9 @@ precision highp float; in float at; uniform float head,alpha; out vec4 o; void m
       last = time;
       if (gap > 30 && gap < 400) slow += 1; else if (slow) slow -= 1;
       if (slow > 24 && scale > .5) { scale *= .8; slow = 0; }
+      // Kare saniyenin dörtte birinden uzun sürüyorsa çözünürlük kurtarmaz: çizim bırakılır (arka sekmenin uzun boşluğu sayılmaz).
+      stuck = gap > 250 && gap < 5000 ? stuck + 1 : 0;
+      if (stuck > 5) { quit(); return; }
       fitCanvas();
       const res = [canvas.width, canvas.height], cam = [at.x, at.y, at.h], seconds = time / 1000;
       gl.viewport(0, 0, ...res);
@@ -504,5 +524,5 @@ precision highp float; in float at; uniform float head,alpha; out vec4 o; void m
   }
 
   if (typeof window !== "undefined" && typeof document !== "undefined" && document.getElementById?.("lore")) window.roomAsh = create(document, window);
-  if (typeof module !== "undefined") module.exports = { create, between, route, stage, PLACES };
+  if (typeof module !== "undefined") module.exports = { create, between, route, stage, onProcessor, PLACES };
 })();
