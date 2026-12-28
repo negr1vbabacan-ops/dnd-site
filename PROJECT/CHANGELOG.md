@@ -57,7 +57,7 @@
 
 ## 2026-12-28 · Dört yüz daha ve geçidin iki giriş karesi
 
-- **Giriş anlatımı:** Karanlık Geçit'in yer ve kapı kareleri (kullanıcının Canva Craft resimleri, `scene-bulusma-gecit-{yer,kapi}.jpg`, 1920×1080).
+- **Giriş anlatımı:** Karanlık Geçit'in yer, kapı ve avlu kareleri (kullanıcının Canva Craft ve Nano Banana resimleri, `scene-bulusma-gecit-{yer,kapi,avlu}.jpg`, 1920×1080).
 - **Yüzler:** Nerian, Danae, Ione, Lucan eklendi; Wenna'nın resmi yenisiyle değişti.
 - Doğrulanmadı: oyun ekranında gözle bakılmadı.
 

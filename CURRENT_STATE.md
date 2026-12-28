@@ -27,6 +27,8 @@ Bu dosya projenin tek yetkili operasyonel durum kaydıdır. Tarihsel ayrıntıla
 - **Kişi yüzleri (27.12):** Selma ve Darius dışında on yedi kişinin resmi var. Oyun ekranında gözle bakılmadı.
 
 - **Kişi yüzleri (27.12):** Selma ve Darius dışında on yedi kişinin resmi var; geçit girişinin yer ve kapı kareleri eklendi. Oyun ekranında gözle bakılmadı.
+
+- **Kişi yüzleri (27.12):** Selma ve Darius dışında on yedi kişinin resmi var; geçit girişinin yer, kapı ve avlu kareleri eklendi. Oyun ekranında gözle bakılmadı.
 - **Eşya sırrı ve ipuçları (27.12):** bulunan eşya hiçbir işaret taşımaz, aslı inceleyerek, kullanarak ya da Identify ile öğrenilir (`goods.py`, `room-pack.js`); terimler ve düğmeler üstüne gelince açıklanır (`room-tips.js`, `room-glossary.js`). Chromium ve sahte DM ile denendi. Doğrulanmadı: gerçek DM modeli, gerçek oyuncu, dokunmatik ekran.
 - **Sade metin (27.12):** oyuncunun gördüğü yazılar hiç oynamamış birine göre yazılır; hata kodu ekrana değil günlüğe gider, `test_plain_text.py` korur. Chromium e2e bütün senaryolar geçti (sahte DM). Doğrulanmadı: gerçek mikrofon, gerçek yeni oyuncu.
 - **Açılış konuşması ve milliyet (27.12):** `PROJECT/intro.py`, `homelands.py`, `room-intro.js/css`; masa açılınca DM karakterleri sesli tanıtır, sonra ilk sahne gelir. pytest **2404 geçti, 1 atlandı**, node **187/187**, Chromium e2e 71 adım (`--only intro` dahil; sahte DM ve sahte ses). Doğrulanmadı: gerçek DM modeli, gerçek ses, gerçek oyuncu.
