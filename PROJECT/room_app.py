@@ -2411,6 +2411,9 @@ def create_app(
             roll_note, ruling, hunted = None, False, False
             if player != "dm" and scene_id == "alley":
                 recap.touch(store, scene)
+                if not (answered or to_dm or OOC.search(text)) and hall_moment(scene, player, entry["id"], heard):
+                    notify_ws({"type": "refresh", "scene_id": scene_id})
+                    return describe_message(entry)
                 # Kural katmanı: oyuncu zarı açıkça istediyse kontrol DM'i beklemeden açılır,
                 # pencere hemen belirir. Sonucu yine yalnız motor belirler (resolve_check).
                 # Eşya kaydı zardan önce: kontrolün hangi mala ya da kişiye bakacağını o belirler.
@@ -2634,25 +2637,12 @@ def create_app(
                 if result and move is None and not (turn.combat or turn.to_table or intent.attack):
                     # Hamlesiz geçen söz de zamandır: sahne kendi kendine ilerler.
                     with turn_lock:
-                        moved = store.adventure.drift(
+                        store.adventure.drift(
                             scene,
                             player,
                             entry["id"],
                             hold=bool(decision.check or broke_in or store.rules.pending_check(scene)),
                         )
-                        story, _ = store.adventure.snapshot(scene)
-                    if moved and story.hall == gathering.ELBOW:
-                        # Çarpan dirseğin ardından keseye uzanan el: zar, dirseği yiyen oyuncunundur.
-                        roll_note = auto_offer(
-                            scene,
-                            player,
-                            "perception",
-                            entry["id"],
-                            dc=gathering.PURSE_DC,
-                            origin="dm",
-                            frame={"topic": gathering.PURSE, "dc": gathering.PURSE_DC},
-                        )
-                    with turn_lock:
                         if not (decision.check or broke_in):
                             store.chapters.drift(scene, player, entry["id"])
                 if result:
@@ -3333,7 +3323,7 @@ def create_app(
                 and decide not in (None, local_dm, local_adventure_dm)
             )
             looked = bool(pending) and (pending.get("topic") or "").startswith(
-                ("look:", gathering.PURSE)
+                ("look:", gathering.MOMENT)
             )  # sonucu görülenler söyler
             try:
                 result = store.rules.resolve_check(scene, player, command.request_key, quiet=narrated or looked)
@@ -3440,9 +3430,9 @@ def create_app(
     def settle_check(scene, player, check, result):
         """Çözülen kontrolün konusuna düşen sonuç: ipucu, esir, pazarlık ya da eşya."""
         success, topic = bool(result.get("success")), check.get("topic") or ""
-        if topic == gathering.PURSE:
+        if topic == gathering.MOMENT:
             die = (result.get("roll") or {}).get("die")
-            return {"told": store.adventure.purse(scene, player, success, die)}
+            return {"told": store.adventure.moment(scene, player, success, die)}
         if topic.startswith("look:"):
             return store.vision.settle(scene, player, topic, result)
         if topic.startswith("clue:"):
@@ -3470,6 +3460,27 @@ def create_app(
             if noticed := whispers.unheard(store, scene, player, store.table_messages(scene, player), skill):
                 return {"gercek": noticed}
         return found
+
+    def hall_moment(scene, player, message_id, text) -> bool:
+        """Bekleyişteki ana karışan ilk söz modele gitmez: masa nefesini tutar, zar o oyuncunun önüne gelir."""
+        story, _ = store.adventure.snapshot(scene)
+        book = gathering.gathering_for(scene)
+        if story is None or not story.waiting or not gathering.moment_open(story, book):
+            return False
+        if store.has_table_reply(scene, f"internal-adventure:hall:held:{message_id}"):
+            return True  # aynı söz yeniden gönderildi
+        if store.rules.pending_check(scene) or not gathering.steps_in(text):
+            return False
+        if resolve(text, scene_entities(scene, False)).attack:
+            return False
+        wanted = detect_roll(text)
+        skill = wanted.key if wanted and wanted.key else book["moment"]["skill"]
+        frame = {"topic": gathering.MOMENT, "dc": gathering.MOMENT_DC}
+        if auto_offer(scene, player, skill, message_id, dc=gathering.MOMENT_DC, origin="dm", frame=frame):
+            return False
+        with turn_lock:
+            store.adventure.hold_breath(scene, message_id)
+        return True
 
     def story_flow(scene, scene_id, player, message_id, text, request, background):
         """Esirler ve açılıştan sonraki bölüm: (ekran notu, DM'in yerine cevap verildi mi)."""

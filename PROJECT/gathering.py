@@ -1,10 +1,11 @@
 """Buluşma: tanıtımdan sonra, olay patlamadan önce ekibin toplandığı yer (DX79).
 
-DM yeri, bağlı olduğu loncayı ve duyulan söylentileri anlatır; kapı kapanır ve herkes gecikmiş birini bekler. Oyuncular
-birbirleriyle konuşurken bekleyiş kendi kendine ilerler (``adventure.drift``):
+DM yeri, orayı kimin yönettiğini ve duyulan söylentileri anlatır; kapı kapanır ve herkes gecikmiş birini bekler. Her
+yerin kendi olayı vardır (Halkalı Değirmen'de deftere yanlış yazılan yolcular, Yol Ocağı'nda yargılanan keçi).
+Oyuncular birbirleriyle konuşurken bekleyiş kendi kendine ilerler (``adventure.drift``):
 
-1. ``murmur``: kalabalıktan adsız iki kişi homurdanır.
-2. ``elbow``: biri konuşan oyuncuya çarpar, kemerinde bir el gezinir. Sonucu ``purse`` zarı söyler.
+1. ``beats``: olay adım adım büyür; son adım ("an") konuşan oyuncunun karakterine döner.
+2. ``moment``: karışan ilk oyuncunun zarı olayın sonunu seçer; kimse karışmazsa ``pass`` yaşanır.
 3. ``turn``: beklenen kişinin neden gelmediği ortaya çıkar ve açılışın kendi sahnesi başlar.
 
 Metinler ``WORLDS/vaelthar/GATHERINGS.json`` içindedir, oyuncuya açıktır ve oyun sırasında üretilmez. Bekleyiş
@@ -14,11 +15,13 @@ Buluşması yazılmamış açılış (Varnesk) eskisi gibi doğrudan ilk sahnesi
 
 import json
 import os
+import re
 from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 
 from openings import load_openings, opening_for, opening_id, opening_text
+from reflex import words
 from voice_output import NARRATOR, voice_segments
 
 #: ``off``: masa buluşmayı atlar, doğrudan olayla açılır (test ve prova araçları için).
@@ -26,25 +29,26 @@ GATHERING_ENV = "VAELTHAR_GATHERING"
 ART = Path(__file__).parent / "art"
 #: Açılış anlatımının paragrafları sırasıyla hangi karede okunur: haritadaki yer, kapı, ekip, kapanan kapı.
 SHOTS = ("yer", "kapi", "kalabalik", "avlu")
-#: Kesenin zarı: konusu ve DC'si.
-PURSE = "hall:purse"
-PURSE_DC = 13
-#: ``StoryState.hall`` değeri: dirseğin çarptığı adım.
-ELBOW = 2
+#: Anın zarı: konusu ve DC'si.
+MOMENT = "hall:moment"
+MOMENT_DC = 13
 #: Karakterinin adı yazılmamış oyuncu.
 SOMEONE = "Biriniz"
-#: Keseyi geri alacak yol arkadaşı ayakta değilse.
-DROPPED = "Kese ıslak taşa düşüyor; ona uzanan el kalabalığa karışıp kayboluyor. Kesenin ağzı hâlâ bağlı, içi tamam."
-#: Sonucun hafızada kalan cümlesi.
-DEEDS = {
-    "crit": "{place} denen yerde beklerken {name}, kesesine uzanan yankesicinin bileğini kırdı.",
-    "success": "{place} denen yerde beklerken {name}, kesesine uzanan yankesiciyi suçüstü yakaladı.",
-    "failure": "{place} denen yerde beklerken {name} kesesini çaldırdı, {companion} geri aldı.",
-    "fumble": "{place} denen yerde beklerken {name} hırsız diye yanlış kişiyi yakaladı, herkes güldü; keseyi {companion} geri aldı.",
-}
+#: Karışmak sayılmayan sözler: oyuncu bakar, bekler, susar ya da kendi üstüyle başıyla uğraşır.
+PASSIVE = re.compile(
+    r"\b(?:sus|bekl|izl|dinl|bak|seyre|gozl|suz|karism|cekil|yaslan|otur|duzelt|isin|gulums|esn|titr|silk|kaldir|"
+    r"tut|yap|kal|demi|soylemi|cikarm)\w*(?:yorum|yoruz|cagim|cagiz|cegim|cegiz|[ae]yim|[ae]lim|[aei]rim|mam|mem)\b"
+)
+#: Bakarken bile söz söyleyen oyuncu karışmıştır.
+SPEAKS = re.compile(r"\b(?:diyorum|soyluyorum|fisildiyorum|bagiriyorum|sesleniyorum|anlatiyorum)\b")
+#: Tek başına söylenince de cevap sayılan sözler.
+ANSWERS = {"hayir", "evet", "ben", "olmaz", "dur", "durun", "yok", "elime", "kagidima", "bes", "on"}
+#: "Kimin sorduğunu görmedim" soru değil, cevaptır.
+DENIES = re.compile(r"\b(?:gormedim|duymadim|bilmiyorum|bilmiyoruz|gormedik|duymadik)\b")
+ASKS = re.compile(r"\b(?:ne|neden|niye|nasil|kim|kimin|nerede|neresi|hangi|kac|m[iu](?:y\w+|s\w+)?)\b")
 RULES = (
     "Olay henüz başlamadı: herkes bekliyor. Bu sahnenin işi sohbettir; oyuncular birbirini tanısın, çevreyi sorsun, "
-    "kalabalıkla laflasın. Kalabalıktan adsız insanları kısa ve canlı konuştur, homurdansınlar, şakalaşsınlar. "
+    "kalabalıkla laflasın. Kalabalıktan adsız insanları bu yerin âdetine ve derdine göre kısa ve canlı konuştur. "
     "Beklenen kişiyi getirme, kapıyı açma, tehlike, canavar ya da felaket başlatma; bunların zamanı gelince masaya "
     "kendiliğinden yazılır. Beklenen kişinin başına ne geldiğini kimse bilmez, sen de bilmiyorsun: tahmin sorulursa "
     "kişiler kendi tahminini söyler ve yanılabilir. Oyuncu gitmeye ya da kapıyı zorlamaya kalkarsa engelin görünen "
@@ -93,7 +97,23 @@ def turn_text(opening: dict, *, able: bool) -> str:
     return "\n\n".join((book["turn"], opening["scene"]) if able else (opening["errand"],))
 
 
-def purse_result(success: bool, die: int | None) -> str:
+def moment_open(story, book: dict) -> bool:
+    """An masaya soruldu ve henüz kimse karışmadı."""
+    return story is not None and story.hall == len(book["beats"]) and not story.deeds
+
+
+def steps_in(text: str) -> bool:
+    """Söz ana karışıyor mu? Soru sormak, bakmak ve susmak karışmak değildir."""
+    for part in re.findall(r"[^.,!?…]+[.,!?…]*", text):
+        said = words(part)
+        asks = "?" in part or ASKS.search(said) and not DENIES.search(said)
+        idle = PASSIVE.search(said) and not SPEAKS.search(said)
+        if not (asks or idle) and (len(said.split()) > 1 or said in ANSWERS):
+            return True
+    return False
+
+
+def moment_result(success: bool, die: int | None) -> str:
     return "crit" if die == 20 else "fumble" if die == 1 else "success" if success else "failure"
 
 
@@ -146,6 +166,20 @@ def place(scene, story) -> dict | None:
     return gathering_for(scene)["people"] if story is not None and story.waiting else None
 
 
+def now(story, book: dict) -> str:
+    """DM'in o an masada ne olduğuna dair bildiği."""
+    if not story.hall:
+        return "Kapı yeni kapandı. Ortam sessiz, oyuncular birbiriyle konuşabilsin diye boşluk bırak."
+    if story.deeds:
+        return f"Az önce oldu, geri alınmaz: {story.deeds[-1]} Kalabalık bunu konuşuyor."
+    if moment_open(story, book):
+        return (
+            f"{book['moment']['stake']} Anın sonucunu sen söyleme: oyuncu karışınca zar belirler. Soruyu kısa cevapla, "
+            "herkesin hâlâ beklediğini hissettir."
+        )
+    return "Olay yeni başladı ve büyüyor. Kalabalık onu konuşsun; nereye varacağını sen de bilmiyorsun."
+
+
 def brief(scene, story) -> dict | None:
     """DM'in bekleyiş boyunca bildiği her şey."""
     if story is None or not story.waiting:
@@ -162,11 +196,7 @@ def brief(scene, story) -> dict | None:
         + "\n".join(f"- {line}" for line in book["rumors"])
         + "\nBunlar duyulmuş sözlerdir; soran oyuncuya söylenir, kesin gerçek diye değil."
         + f"\n\n## Şimdi\n\n{RULES}",
-        "now": (
-            "Kapı yeni kapandı. Ortam sessiz, oyuncular birbiriyle konuşabilsin diye boşluk bırak."
-            if not story.hall
-            else "Bekleyiş uzadı, kalabalık huysuz ve dirsek dirseğe. Laf atan, yakınan, meraklanan çıksın."
-        ),
+        "now": now(story, book),
     }
 
 
