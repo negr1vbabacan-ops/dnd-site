@@ -6,10 +6,11 @@ The rules are the same in every corner of the world; the words come from ``openi
 import json
 from dataclasses import asdict, dataclass, replace
 
+import gathering
 from chapter_book import with_hook
 from goods import wares
 from memory_store import EntityRef
-from openings import load_openings, opening_for, opening_id, opening_text
+from openings import load_openings, opening_for, opening_id, opening_text, person_name
 from plot import beat_every, chooses, load_plots, plot_for
 from rules_room import RulesRoom, check_success
 from vision import check_ability
@@ -60,6 +61,15 @@ class StoryState:
     #: Asıl karara el atan koltuk (ikinci sözü bekleniyor) ve muhafızdan bir kez alınan süre.
     vow: str = ""
     held: bool = False
+    #: Olaydan önceki buluşma (``gathering``): anlatılan bekleyiş adımı; -1 ise bekleyiş yok ya da bitti.
+    hall: int = -1
+    gathered: bool = False
+    #: Bekleyişte kesinleşen ve unutulmayacak olaylar.
+    deeds: tuple[str, ...] = ()
+
+    @property
+    def waiting(self) -> bool:
+        return self.hall >= 0
 
     def context(self):
         return asdict(self)
@@ -68,7 +78,9 @@ class StoryState:
         # Oyuncunun yaptığı sahnede değişiklik yarattıysa durum satırı da onu söyler.
         done = [step for step in ("open_route", "secure") if getattr(self, step)]
         moved = opening.get("progress", {}).get("both" if len(done) == 2 else done[0]) if done else None
-        if self.ending:
+        if self.waiting:
+            message = gathering.gathering_of(opening)["status"]
+        elif self.ending:
             message = self.ending_text or opening["terminal"][self.ending]
         elif self.pressure >= 4:
             message = " ".join(filter(None, (opening["pressure"][-1], moved)))
@@ -90,6 +102,8 @@ class Adventure:
         self.modifier = modifier
         #: Bilinçsiz yatanlar (captives.Captives.down); depo bağlar.
         self.downed = lambda db, scene: set()
+        #: Koltuğun karakter adı (rules_room.RulesRoom.called); depo bağlar.
+        self.called = lambda db, scene, player: None
         #: Kimin duyduğu (vision.Vision) ve verilen sözler (deeds.Deeds); depo bağlar.
         self.vision = self.deeds = self.goods = None
 
@@ -120,6 +134,90 @@ class Adventure:
             state = StoryState(**json.loads(self._row(db, scene)["state"]))
             if state.ending:
                 self.world.closed_adventure(db, scene, state.ending, alerted=state.signal)
+
+    def gather(self, scene) -> bool:
+        """Masa açılırken olay beklemeye alınır: önce ekibin buluştuğu yer yaşanır."""
+        if gathering.planned(opening_for(scene)) is None:
+            return False
+        with self.transaction(write=True) as db:
+            row = self._row(db, scene)
+            if row is None or json.loads(row["state"]) != json.loads(json.dumps(StoryState().context())):
+                return False
+            self._keep(db, scene, StoryState(hall=0))
+            return True
+
+    @staticmethod
+    def _keep(db, scene, state):
+        db.execute("UPDATE adventure_runs SET state=? WHERE scope=?", (json.dumps(state.context()), json.dumps(scene)))
+
+    def unname(self, db, scene, player) -> None:
+        """Verisi silinen oyuncunun karakter adı buluşmanın satırlarından çıkar."""
+        name, row = self.called(db, scene, player), self._row(db, scene)
+        if not name or row is None:
+            return
+        state = self.read(row)
+        self._keep(
+            db, scene, replace(state, deeds=tuple(deed.replace(name, gathering.SOMEONE) for deed in state.deeds))
+        )
+        db.execute(
+            "UPDATE table_messages SET text=replace(text, ?, ?) "
+            "WHERE scope=? AND author='dm' AND request_key LIKE 'internal-adventure:hall:%'",
+            (name, gathering.SOMEONE, json.dumps(scene)),
+        )
+
+    def turned(self, scene) -> int:
+        """Buluşmayı bitiren DM satırının kimliği; buluşma olmadıysa 0."""
+        with self.transaction() as db:
+            row = db.execute(
+                "SELECT id FROM table_messages WHERE scope=? AND author='dm' AND request_key='internal-adventure:turn'",
+                (json.dumps(scene),),
+            ).fetchone()
+        return row["id"] if row else 0
+
+    def gathered_in(self, scene) -> int:
+        """Buluşma yerini anlatan DM satırının kimliği; buluşma olmadıysa 0."""
+        with self.transaction() as db:
+            row = self._row(db, scene)
+            story = row and self.read(row)
+            if not story or not (story.waiting or story.gathered):
+                return 0
+            return db.execute(
+                "SELECT id FROM table_messages WHERE scope=? AND author='dm' AND request_key='internal-adventure:opening'",
+                (json.dumps(scene),),
+            ).fetchone()["id"]
+
+    def _wait(self, db, scene, player, state) -> None:
+        """Bekleyişin sıradaki adımı: homurdanma, çarpan dirsek, sonra olayın kendisi."""
+        opening, book = opening_for(scene), gathering.gathering_for(scene)
+        step = state.hall + 1
+        if step <= gathering.ELBOW:
+            key, state = f"hall:{step}", replace(state, hall=step, idle=0)
+            text = book[("murmur", "elbow")[step - 1]].replace(
+                "{name}", (self.called(db, scene, player) or gathering.SOMEONE)
+            )
+        else:
+            key, state = "turn", replace(state, hall=-1, gathered=True, idle=0)
+            text = gathering.turn_text(
+                opening, able=all(self._able(db, scene, opening[role]) for role in ("guard", "companion"))
+            )
+        self._keep(db, scene, state)
+        self._say(db, scene, key, text)
+        self.world.advance(scene, "adventure:" + json.dumps(scene) + ":" + key, 5, database=db)
+
+    def purse(self, scene, player, success, die) -> str:
+        """Bekleyişte keseye uzanan elin zarı. Yazılı sonuç masaya düşer; DM ayrıca anlatmaz."""
+        result, opening = gathering.purse_result(success, die), opening_for(scene)
+        book = gathering.gathering_for(scene)
+        with self.transaction(write=True) as db:
+            state, name = self.read(self._row(db, scene)), (self.called(db, scene, player) or gathering.SOMEONE)
+            helped = result in ("crit", "success") or self._able(db, scene, opening["companion"])
+            text = book["purse"][result].replace("{name}", name) if helped else gathering.DROPPED
+            deed = gathering.DEEDS[result].format(
+                place=book["name"], name=name, companion=person_name(opening, opening["companion"])
+            )
+            self._keep(db, scene, replace(state, deeds=(*state.deeds, *([deed] if helped else [])), idle=0))
+            self._say(db, scene, "hall:purse", text)
+        return text
 
     def _say(self, db, scene, key, text, *, near=None, seats=None, own=False):
         """``near``: yalnız bu oyuncunun yanındakiler duyar. ``seats``: yalnız bu koltuklar duyar."""
@@ -183,7 +281,7 @@ class Adventure:
         state = StoryState(**json.loads(row["state"]))
         step, risk, needs_confirmation = move
         key = f"turn:{action_id}"
-        if state.ending:
+        if state.ending or state.waiting:
             return
         if step == "extract" and not state.open_route:
             self._say(db, scene, key, opening_for(scene)["blocked"], near=player)
@@ -242,12 +340,15 @@ class Adventure:
             audience = json.loads(
                 db.execute("SELECT visible_to FROM scenes WHERE scope=?", (json.dumps(scene),)).fetchone()["visible_to"]
             )
-            due = state.idle >= beat_every(len(self._seated(db, scene, audience)), state.beat)
+            due = state.idle >= beat_every(len(self._seated(db, scene, audience)), 0 if state.waiting else state.beat)
             if hold or self.waiting(row) or not due:
                 db.execute(
                     "UPDATE adventure_runs SET state=? WHERE scope=?", (json.dumps(state.context()), json.dumps(scene))
                 )
                 return False
+            if state.waiting:
+                self._wait(db, scene, player, state)
+                return True
             self._apply(
                 db, scene, state, f"drift:{action_id}", "wait", True, quiet=True, beats=plot_for(scene)["beats"]
             )
@@ -262,7 +363,7 @@ class Adventure:
             if row is None or self.vision._ground(db, scene)[0] is not None:
                 return False
             state, key = StoryState(**json.loads(row["state"])), f"choice:{message_id}"
-            if state.ending or not (rule := plot_for(scene).get("choice")):
+            if state.ending or state.waiting or not (rule := plot_for(scene).get("choice")):
                 return False
             what = chooses(text, scene, entities, sworn=state.vow == player)
             opening = opening_for(scene)
@@ -340,7 +441,7 @@ class Adventure:
         if row is None:
             return
         state = StoryState(**json.loads(row["state"]))
-        if not state.ending:
+        if not state.ending and not state.waiting:
             self._apply(db, scene, state, f"combat:{event_id}", "wait", True, quiet=True)
 
     def _able(self, db, scene, npc) -> bool:

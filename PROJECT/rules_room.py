@@ -428,6 +428,10 @@ class RulesRoom:
         build = self._party(db, scene)[actor].get("build")
         return build["stats"][ABILITIES.index(ability)] if build else 2
 
+    def called(self, db, scene, actor) -> str | None:
+        """Oyuncunun karakterine verdiği ad; hazır karakterle oturan koltukta None."""
+        return self._party(db, scene).get(actor, {}).get("build", {}).get("name")
+
     def sheets(self, scene) -> dict[str, dict]:
         """Koltuk -> oyuncunun kendi kurduğu karakter kâğıdı; hazır karakterle oturan koltuk yoktur."""
         with self.store._transaction() as db:

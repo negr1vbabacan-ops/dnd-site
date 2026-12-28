@@ -464,7 +464,9 @@ class Wire:
 
 
 class Server:
-    def __init__(self, decide, stt: FakeStt | None, fake_voice: bool, keep_env: bool = False, dice=None):
+    def __init__(
+        self, decide, stt: FakeStt | None, fake_voice: bool, keep_env: bool = False, dice=None, gathering=False
+    ):
         import room_app
 
         if fake_voice:
@@ -477,6 +479,8 @@ class Server:
         # Silme öncesi otomatik yedek geçici klasöre gider (gerçek ~/Vaelthar-Backups'a değil).
         # Senaryolar Karanlık Geçit'in kişileriyle yazıldı; öbür köşeleri test_openings.py oynar.
         os.environ["VAELTHAR_OPENING"] = "karanlik-gecit"
+        # Buluşmayı "hall" senaryosu oynar; ötekiler doğrudan olayla açılır.
+        os.environ["VAELTHAR_GATHERING"] = "on" if gathering else "off"
         os.environ["VAELTHAR_BACKUP_DIR"] = str(Path(self.dir.name) / "yedekler")
         if fake_voice:
 
@@ -702,6 +706,48 @@ INTRO_SHEET = {
     **{"method": "point_buy", "bonus_mode": "2-1", "boost": "str", "minor": "con", "str": "15", "dex": "14"},
     **{"con": "13", "int": "10", "wis": "12", "cha": "8", "class_skill_1": "perception", "class_skill_2": "survival"},
 }
+
+
+def sc_hall(ctx):
+    """Hikâyeli giriş: buluşma yeri, homurdanan kalabalık, keseye uzanan el ve zar, sonra olay."""
+    from dm_turn import Decision
+
+    def seen(text):
+        h.wait_for_function(
+            "([t]) => document.getElementById('scene-narration').textContent.includes(t)", arg=[text], timeout=20000
+        )
+
+    run, browser = ctx["run"], ctx["browser"]
+    server = Server(lambda turn: Decision("Yağmur sürüyor."), None, True, dice=lambda: 20, gathering=True)
+    table = Table(browser, server.base, run, players=1)
+    h = table.h
+    with run.step("hall", "Masa olayla değil buluşma yeriyle açılır", "Hikâye anlatımı", page=h) as s:
+        table.open()
+        s.check("Halkalı Değirmen" in h.inner_text("#scene-title"), "sahnenin adı buluşma yeri değil")
+        s.check("Yolcu içeride" not in h.text_content("body"), "olay bekleyişte ele veriliyor")
+    with run.step("hall", "Bekleyiş konuştukça ilerler, dirsekten sonra zar gelir", "Hikâye anlatımı", page=h) as s:
+        for text, wanted in (
+            ("Etrafıma bakıyorum.", "Yağmur sürüyor"),
+            ("Duvara yaslanıyorum.", "Mızlanma be"),
+            ("Yakamı kaldırıyorum.", "Yağmur sürüyor"),
+            ("Kalabalığı süzüyorum.", "Yeniler hep ortada durur"),
+        ):
+            say(h, text)
+            seen(wanted)
+            h.wait_for_timeout(300)
+        h.wait_for_selector("#dice-throw", state="visible", timeout=8000)
+        h.click("#dice-throw")
+        h.wait_for_selector("#dice-stage", state="hidden", timeout=20000)
+        seen("Kırdın")
+    with run.step("hall", "Bekleyiş olaya bağlanır", "Hikâye anlatımı", page=h) as s:
+        say(h, "Bıçağı yerden alıyorum.")
+        seen("Yağmur sürüyor")
+        h.wait_for_timeout(300)
+        say(h, "Geri çekiliyorum.")
+        seen("Yukarı çıkabildim")
+        s.check("Karanlık Geçit" in h.inner_text("#scene-title"), "olay başladı ama sahne değişmedi")
+    table.close()
+    server.close()
 
 
 def sc_intro(ctx):
@@ -2199,6 +2245,7 @@ FAST = [
     sc_solo,
     sc_intro,
     sc_shots,
+    sc_hall,
     sc_creator,
     sc_return,
     sc_stall,

@@ -288,6 +288,10 @@ Kullanıcı onayı 19.12.2026. Kaynak: eski `Beyin\Vaelthar-Kararlari.md` (434 b
 
 - **K106 · Yürümek zar istemez, ama yol boş değildir.** Kullanıcı (27.12): "random gezerken event çıkma ihtimali daha yüksek olsun"; aynı gün "basit yürüyüşte zar atmasın". İkisi birlikte: olayın çıkıp çıkmayacağını sunucu sessizce belirler, DM onu zar demeden sahneye katar. Olay açık uçludur, ne yapılacağını söylemez, ödül ve savaş vermez. Birinin yanına giden, soru soran ya da zar bekleyen oyuncu bölünmez. Sıklık gerçek oyunla ayarlanır (`ODDS`).
 
+## 2026-12-28 · Hikâyeli giriş (K111)
+
+- **K111 · Bekleyiş sürerken DM olayı bilmez.** Buluşma `StoryState.hall` ile yürür; o sürede `TurnContext.adventure` boştur ve modele yalnız buluşma yerinin bilgisi gider. "Söyleme" demek yerine vermemek seçildi, çünkü model bildiğini er geç ele verir. Kese zarının sonucu yazılı metindir, model çağrılmaz; envanteri değiştirmez, çünkü oyuncunun daha ilk hamlesinden önce kalıcı kayıp haksız olur.
+
 ## 2026-12-27 · Aksiyon tuşları (K105)
 
 - **K105 · Tuş, sözün kısayoludur; ayrı bir oyun yolu değildir.** Kullanıcı sırası gelenin sağ alttan basabileceği tuşlar istedi, ama gerçek masada böyle bir şey olmadığı için kararsızdı. Tuş yalnız oyuncunun kendi cümlesini masaya söyler; DM ve kural motoru konuşulan sözle aynı işi yapar. Sıra sabittir, hiçbir tuş önerilmez ya da öne çıkarılmaz (D03, K36); listede olmayan her şey söylenerek yapılabilir (D02). Dövüş dışında saldırı tuşu yoktur, çünkü kimin düşman olduğunu ele verirdi. K102-K104 başka işlerde kullanıldığı için atlandı.

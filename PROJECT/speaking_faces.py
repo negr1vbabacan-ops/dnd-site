@@ -7,6 +7,7 @@ kaydından okunur. Kartın gizli alanları (dert, yalan, geçmiş) buradan hiç 
 import re
 from functools import lru_cache
 
+import gathering
 from chapters import ABSENT
 from npc_profiles import NPC_STATES, load_profiles
 from player_intent import DEFAULT_TARGET, resolve
@@ -38,13 +39,13 @@ def _speakers(text, scene) -> tuple[str, ...]:
 
 
 @lru_cache(maxsize=256)
-def _parts(text, scene) -> tuple:
+def _parts(text, scene, split=split_voice_chunks) -> tuple:
     return tuple(
         tuple(
             (None if actor == NARRATOR else actor, len(line), mood[0] if mood else "")
             for actor, line, *mood in segments
         )
-        for _, segments in split_voice_chunks(text, scene, directed=True)
+        for _, segments in split(text, scene)
     )
 
 
@@ -142,10 +143,11 @@ def projection(store, scene, player, messages, has_art) -> dict:
             }
         )
     latest = told[-1]["text"]
+    split = gathering.chunks if told[-1]["id"] == store.adventure.gathered_in(scene) else split_voice_chunks
     return {
         "people": people,
         "lines": _lines(latest, scene),
-        "parts": _parts(latest, scene),
+        "parts": _parts(latest, scene, split),
         "whisper": _hushed(player, messages, {actor: here[actor] for actor in around}),
         "weight": _weight(traces),
     }

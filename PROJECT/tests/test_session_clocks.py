@@ -6,6 +6,7 @@ human DM desk keeps the clocks in the DM's hands."""
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from dm_turn import local_adventure_dm
 from fastapi.testclient import TestClient
@@ -24,6 +25,9 @@ class SessionEndTickTests(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "clock.sqlite"
+        rehearsal = patch.dict("os.environ", {"VAELTHAR_GATHERING": "off"})
+        rehearsal.start()
+        self.addCleanup(rehearsal.stop)
 
     def clocks(self, store, scene):
         packages = store.characters.projection(scene, "dm")["characters"]
