@@ -310,8 +310,9 @@
     narration.classList.toggle("is-brief", told.reduce((length, message) => length + message.text.length, 0) < 130);
     document.body.classList.toggle("in-combat", Boolean(scene.rules?.combat));
     // Yolun dışında içerinin havası sürmez: gidilen yerin karı, külü ya da kıvılcımı görünür.
-    const outside = scene.vision?.framed && window.roomAmbienceMath?.placeOf(scene, "", false);
-    const place = outside ? OUTSIDE[outside] || "kale-dust" : scene.vision ? "kale-" + scene.vision.air : scene.id === "alley" ? byId("scene").dataset.art : "ember";
+    const art = byId("scene").dataset.art;
+    const outside = (scene.vision?.framed || (!scene.vision && /^(?:dis|bulusma)-/.test(art))) && window.roomAmbienceMath?.placeOf(scene, art, false);
+    const place = outside ? OUTSIDE[outside] || "kale-dust" : scene.vision ? "kale-" + scene.vision.air : scene.id === "alley" ? art : "ember";
     (atmosphere ||= window.roomAtmosphere?.create(byId("atmosphere")))?.set(place);
 
     if (document.body.classList.contains("in-lobby")) return;

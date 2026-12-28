@@ -815,7 +815,7 @@ function startStory() {
   if (currentScene()?.selves?.turn) return render();   // DM sustu, söz karakterlerde
   byId("scene-narration").dataset.raw = "";
   render();
-  roomVoice.replay();
+  if (byId("gathering")?.hidden !== false) roomVoice.replay();   // buluşma sahnesi kendi sesini çalar
 }
 
 let seatConflict = null;
@@ -831,6 +831,7 @@ function render() {
   if (showingMenu) showWorlds();
   window.roomWorlds?.renderOpening(state?.opening);
   if (showingMenu) {
+    window.roomShots?.show("");
     window.roomAmbience?.render(null, "", false);
     roomMic.setRoom(null, false);
     roomVoice.setRoom(null, false);
@@ -896,10 +897,15 @@ function render() {
   byId("scene").dataset.scene = scene.id;
   // Açılış konuşması sürerken ilk sahne arkada bekler: metni ve sesi konuşma bitince baştan gelir.
   const intro = Boolean(window.roomIntro?.render(state, scene, scenePath(scene), startStory)
-    || window.roomSelves?.render(state, scene, async (path, body) => { await request(path, body); await refresh(); }, startStory));
-  byId("scene").dataset.art = scene.id === "alley" ? scene.art || state.opening?.art || "alley" : "";
+    || window.roomSelves?.render(state, scene, async (path, body) => { await request(path, body); await refresh(); }, startStory)
+    || window.roomShots?.gather(state, scene, scenePath(scene), render));
+  // Yolda geçilen yerin resmi (shot) sahnenin kendi resminin önündedir; buluşma sürerken resmi sahne seçer.
+  const shot = scene.gathering?.live ? null : scene.shot;
+  const sceneArt = scene.id === "alley" ? shot?.art || scene.art || state.opening?.art || "alley" : "";
+  byId("scene").dataset.art = sceneArt;
+  window.roomShots?.show(sceneArt);
   byId("scene-land").hidden = scene.id !== "alley" || !state.opening;
-  byId("scene-land").textContent = state.opening ? (scene.place || state.opening.place) + " · " + (scene.land || state.opening.land) : "";
+  byId("scene-land").textContent = state.opening ? (shot?.name || scene.place || state.opening.place) + " · " + (scene.land || state.opening.land) : "";
   const latestNarration = (scene.messages || []).findLast(message => message.author === "dm");
   // Oyuncunun sözünden sonra gelen bütün DM satırları: cevap, ardından sahnedeki gelişme.
   const narrationText = roomVoice.block(scene.messages).map(message => message.text).join("\n\n") || "DM anlatımı burada görünecek.";
@@ -918,7 +924,7 @@ function render() {
   window.roomStage?.render(scene, state.player);
   if (!intro) window.roomFaces?.render(scene);
   for (const button of document.querySelectorAll("#table [data-open-map]")) button.hidden = Boolean(scene.map_off);
-  window.roomAmbience?.render(scene, byId("scene").dataset.art, !byId("lobby-panel").hidden);
+  window.roomAmbience?.render(scene, window.roomShots?.telling || sceneArt, !byId("lobby-panel").hidden);
   visionScreen()?.render(scene, state.player);
   window.roomMinimap?.render(byId("lobby-panel").hidden ? scene.map : null);
   renderFoe();

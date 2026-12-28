@@ -585,6 +585,9 @@ class Table:
                 page.click("#selves-skip")
             for page in self.pages:
                 page.wait_for_selector("#selves", state="hidden")
+                page.wait_for_timeout(100)
+                if page.is_visible("#gathering"):  # buluşma anlatımı "shots" senaryosunda denenir
+                    page.click("#gathering-skip")
         return code
 
     def close(self):
@@ -788,6 +791,95 @@ TIEFLING_SHEET = {
     **{"bonus_mode": "2-1", "boost": "cha", "minor": "dex", "cha": "15", "con": "14", "dex": "13"},
     **{"wis": "12", "int": "10", "str": "8", "class_skill_1": "arcana", "class_skill_2": "intimidation"},
 }
+
+
+def sc_shots(ctx):
+    """Buluşma kare kare, sesle birlikte gösterilir; masa başka yere geçince sahnenin resmi değişir."""
+    from dm_turn import Decision
+
+    run, browser = ctx["run"], ctx["browser"]
+    replies = {
+        "dama": "Kiremitler ayağının altında kayıyor. Damın ucundan bütün dere görünüyor.",
+        "kuleye": "Kapı kilitli; Selma başını iki yana sallıyor.",
+        "geri": "Selma seni kapağın yanında bekliyor.",
+    }
+
+    def decide(turn):
+        return Decision(next((text for key, text in replies.items() if key in turn.action.lower()), "Yağmur sürüyor."))
+
+    server = Server(decide, None, fake_voice=True)
+    table = Table(browser, server.base, run, players=1)
+    h = table.h
+    frames = ["korvath", "dis-avlu", "dis-sokak"]
+
+    def inject(route):
+        """Sunucu buluşmayı kendisi göndermiyorsa eldeki resimlerle kurulur; ekranın kendisi denenir."""
+        answer = route.fetch()
+        if answer.status != 200:
+            return route.fulfill(response=answer)
+        state = answer.json()
+        for scene in state.get("scenes", ()):
+            lines = [m for m in scene.get("messages", ()) if m["author"] == "dm"]
+            if scene["id"] == "alley" and lines and not scene.get("gathering"):
+                shots = [{"art": art, "text": f"{n}. kare. Yağmurda bekliyorsunuz."} for n, art in enumerate(frames, 1)]
+                scene["gathering"] = {"id": lines[0]["id"], "shots": shots, "live": False}
+        route.fulfill(response=answer, json=state)
+
+    def picture(selector):
+        return h.evaluate("s => [...document.querySelectorAll(s)].at(-1)?.style.backgroundImage || ''", selector)
+
+    def wait_picture(selector, name):
+        h.wait_for_function(
+            "([s, name]) => [...document.querySelectorAll(s)].at(-1)?.style.backgroundImage.includes(name)",
+            arg=[selector, name],
+            timeout=25000,
+        )
+
+    h.route("**/api/state*", inject)
+    with run.step("shots", "Buluşmanın karesi DM'in sesiyle birlikte değişir", "Hikâye anlatımı", page=h) as s:
+        table.open(start_story=False)
+        h.click("#intro-go")
+        h.click("#selves-skip")
+        h.wait_for_selector("#gathering:not([hidden])")
+        first = h.evaluate("roomShots.telling")
+        wait_picture("#gathering-art .shot", first)
+        wait_audio_playing(h)
+        s.check(h.is_hidden("#gathering-next"), "ses çalarken kare elle çevriliyor")
+        h.wait_for_function("first => roomShots.telling !== first", arg=first, timeout=25000)
+        s.check(h.evaluate("roomVoice.part") >= 1, "kare sesten önce değişti")
+        h.wait_for_timeout(2000)  # kare ve yazı yerine otursun
+        wait_picture("#gathering-art .shot", h.evaluate("roomShots.telling"))
+    with run.step("shots", "Geç masayı açar, ses kesilir, sahnenin resmi görünür", "Hikâye anlatımı", page=h) as s:
+        h.click("#gathering-skip")
+        h.wait_for_selector("#gathering", state="hidden")
+        s.check(not h.evaluate("roomVoice.playing"), "buluşmanın sesi masada sürüyor")
+        s.check(h.is_visible("#scene-narration"), "masa açılmadı")
+        wait_picture(".scene-shots .shot", "scene-")
+    with run.step(
+        "shots", "DM başka yeri anlatınca resim değişir, dönünce eski yer gelir", "Hikâye anlatımı", page=h
+    ) as s:
+        home = picture(".scene-shots .shot")
+        for text, wanted in (
+            ("Dama tırmanıyorum.", "dis-dam"),
+            ("Kuleye giriyorum.", "dis-dam"),
+            ("Geri dönüyorum.", home),
+        ):
+            before = narration(h)
+            say(h, text)
+            wait_narration_change(h, before)
+            wait_picture(".scene-shots .shot", wanted)
+            h.wait_for_timeout(2200)
+            s.check(
+                wanted in picture(".scene-shots .shot"), f"{text} sonrası resim yanlış: {picture('.scene-shots .shot')}"
+            )
+            h.screenshot(path=str(run.shots / f"masa-{text.split()[0]}.jpg"), type="jpeg", quality=80)
+    with run.step("shots", "Buluşma yenilemede geri gelmez", "Hikâye anlatımı", page=h) as s:
+        h.reload()
+        h.wait_for_selector("#utterance-text", state="attached")
+        h.wait_for_timeout(800)
+        s.check(h.is_hidden("#gathering"), "buluşma yeniden açıldı")
+    table.close()
+    server.close()
 
 
 def sc_tips(ctx):
@@ -2098,6 +2190,7 @@ FAST = [
     sc_lobby,
     sc_solo,
     sc_intro,
+    sc_shots,
     sc_creator,
     sc_return,
     sc_stall,

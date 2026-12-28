@@ -79,14 +79,17 @@ def _target(terrain, phrase) -> bool:
     return any(not re.search(r"[dt][ae]n$", m.group()) for m in re.finditer(rf"\b(?:{terrain.stems})\b", phrase))
 
 
+def going(phrase: str) -> Terrain | None:
+    """Oyuncunun gittiğini söylediği yer. Son söylenen varılan yerdir: "sokaktan geçip mahzene iniyorum"."""
+    named = [terrain for terrain in TERRAINS if _target(terrain, phrase)]
+    return max(named, key=lambda t: max(m.start() for m in re.finditer(rf"\b(?:{t.stems})\b", phrase)), default=None)
+
+
 def picture(said: str, told: str, region: str) -> dict | None:
     """``said``: oyuncunun yola çıkış sözü, ``told``: DM'in ilk cevabı. Dönen: {"name", "art"} ya da None."""
     phrase, story = words(said), words(told)
-    going = [terrain for terrain in TERRAINS if _target(terrain, phrase)]
-    if going:
-        # Söylenen son yer varılan yerdir: "sokaktan geçip mahzene iniyorum".
-        best = max(going, key=lambda t: max(m.start() for m in re.finditer(rf"\b(?:{t.stems})\b", phrase)))
-    else:
+    best = going(phrase)
+    if best is None:
         counts = [(len(re.findall(rf"\b(?:{t.stems})\b", story)), t) for t in TERRAINS]
         most = max(count for count, _ in counts)
         first = [terrain for count, terrain in counts if count == most]
