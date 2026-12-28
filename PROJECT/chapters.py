@@ -142,6 +142,8 @@ LOOKING = re.compile(
 #: "Oldu diye yaz" bir buyruktur; niyet anlatan "yakarım diye düşünüyorum" değildir.
 ORDERED = re.compile(r"\bdiye (?=yaz|soyle|goster)")
 REFUSAL = re.compile(r"\b\w+m[iu]yo(?:rum|ruz|m|z)\b")
+#: "Thyra'ya yalan söylüyorum": oyuncunun kendi yalanı gerçeği açıklamak değildir, bölümün kararını vermez.
+LYING = re.compile(r"\b(?:yalan (?:soyl|at|uydur)\w*(?:um|uz|im|iz|om|oz)|blof \w+)\b")
 
 
 @dataclass(frozen=True)
@@ -754,7 +756,13 @@ class Chapters:
         """Sözün karşılığı: ("choice", karar), ("clue", ipucu) ya da None. ``away``: sorulan kişi uzakta olabilir."""
         book = self.book(scene, state)
         firm = kind != "question" and "?" not in text and not NOT_NOW.search(ORDERED.sub("", phrase))
-        if state.get("turned") and firm and kind != "planning" and not REFUSAL.search(phrase):
+        if (
+            state.get("turned")
+            and firm
+            and kind != "planning"
+            and not REFUSAL.search(phrase)
+            and not LYING.search(phrase)
+        ):
             choice = next((c for c in book["choices"] if re.search(rf"\b(?:{c['stems']})", heard_words(text))), None)
             if choice:
                 return "choice", choice

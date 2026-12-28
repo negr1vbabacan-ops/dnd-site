@@ -162,7 +162,7 @@
   "choices": [
    {
     "id": "salon",
-    "stems": "(?:herkese|meclis\\w*|klan\\w*|salon\\w*|thyra\\w*)(?: \\w+){0,4} (?:soylu|anlat|acikli|goster|haber veri|bildiri)\\w*",
+    "stems": "(?:herkese|meclis\\w*|klan\\w*|salon\\w*)(?: \\w+){0,4} (?:soylu|anlat|acikli|goster|haber veri|bildiri)\\w*|thyra\\w*(?: \\w+){0,3} (?:gercek|gerceg|dogru|her sey|olan|bildik|bildig|grimar|ambar|tahil|cuval|talas|demir)\\w*(?: \\w+){0,4} (?:soylu|anlat|acikli|goster|haber veri|bildiri)\\w*|(?:gercek|gerceg|dogru|her sey|olan|bildik|bildig|grimar|ambar|tahil|cuval|talas|demir)\\w*(?: \\w+){0,4} thyra\\w*(?: \\w+){0,2} (?:soylu|anlat|acikli|goster|haber veri|bildiri)\\w*",
     "text": "Söz salonun ortasında söyleniyor ve bir daha geri alınamıyor. Kurt klanı sandalyesine oturuyor, ama Grimar'ın anahtarı ateş çukuruna atılıyor. Tahıl artık herkesin gözü önünde bölüşülecek. Grimar kapıdan çıkarken kimse adını söylemiyor."
    },
    {
