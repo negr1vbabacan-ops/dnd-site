@@ -378,7 +378,7 @@ precision highp float; in float at; uniform float head,alpha; out vec4 o; void m
       const land = CLOSE_UPS[place?.region];
       if (land) load("near", "/art/ink-map-" + place.region.toLowerCase() + ".jpg");
       load("map", "/art/ink-map.jpg");
-      canvas.classList.add("is-diving");
+      canvas.classList.add("is-diving", "is-shut");   // iniş sürerken görünmeyen düğmeye basılmaz; ilk dokunuş inişi geçer
       nearBox = land || [0, 0, 1600];
       shotAt = spot;
       Object.assign(now, { drawn: 1, shot: 0, paint: 0, whole: 0, head: 0, road: 1, close: 0 });
@@ -415,13 +415,14 @@ precision highp float; in float at; uniform float head,alpha; out vec4 o; void m
       if (!over()) await finish(mine);
     }
     async function finish(mine) {
+      canvas.classList.remove("is-shut");
       await to("fade", 0, 900);
       if (diving === mine) leave();
     }
     function leave() {
       diving = null;
       where = "";
-      canvas?.classList.remove("is-diving");
+      canvas?.classList.remove("is-diving", "is-shut");
       doc.body.classList.remove("on-page");
       now.fade = 0; now.alpha = 0; now.road = 0;
     }

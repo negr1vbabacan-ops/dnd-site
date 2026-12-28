@@ -590,6 +590,7 @@ class Table:
             for page in self.pages:
                 page.wait_for_selector("#selves", state="hidden")
                 page.wait_for_timeout(100)
+                page.keyboard.press("Shift")  # haritadan sahneye iniş ilk dokunuşta geçilir
                 if page.is_visible("#gathering"):  # buluşma anlatımı "shots" senaryosunda denenir
                     page.click("#gathering-skip")
         return code
