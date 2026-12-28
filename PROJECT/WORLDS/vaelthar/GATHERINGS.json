@@ -4,9 +4,9 @@
     "art": "bulusma-gecit",
     "fallback": {
       "yer": "alley",
-      "kapi": "dis-avlu",
-      "avlu": "kale-avlu",
-      "kalabalik": "kale-avlu"
+      "kapi": "alley",
+      "avlu": "alley",
+      "kalabalik": "alley"
     },
     "call": "Dağ yolunun kıyısında, kapısında demir halka asılı bir yol evi var; bu gece birbirini tanımayan yirmi bir kişinin adı aynı listeye yazıldı.",
     "summary": "Korvath'a inen dere yolunda, eski bir geçiş kalesinden bozma surlu değirmen; Draskeld Loncası'nın yol evlerinden biri.",
@@ -70,9 +70,9 @@
     "art": "bulusma-rihtim",
     "fallback": {
       "yer": "marhaal",
-      "kapi": "marhaal-kus-carsisi",
+      "kapi": "marhaal",
       "avlu": "marhaal",
-      "kalabalik": "marhaal-kus-carsisi"
+      "kalabalik": "marhaal"
     },
     "call": "Rıhtımın ucunda, denizde yeri yurdu olmayanlara yatak veren bir ocak var; bu akşam kapısında her dilden insan aynı kişiyi bekliyor.",
     "summary": "Marhaal rıhtımının ucunda, denize açık avlulu tayfa ocağı; gemisi olmayan herkes bir geceliğine buranın tayfası sayılır.",
@@ -136,7 +136,7 @@
     "art": "bulusma-buz",
     "fallback": {
       "yer": "hrafnvik",
-      "kapi": "dis-kar",
+      "kapi": "hrafnvik",
       "avlu": "hrafnvik-salon",
       "kalabalik": "hrafnvik-salon"
     },
@@ -202,9 +202,9 @@
     "art": "bulusma-kok",
     "fallback": {
       "yer": "lethariel",
-      "kapi": "dis-kis-orman",
-      "avlu": "dis-kis-orman",
-      "kalabalik": "dis-kis-orman"
+      "kapi": "lethariel",
+      "avlu": "lethariel",
+      "kalabalik": "lethariel"
     },
     "call": "Orman yolunun ağzında, iki dev kökün arasında bir yol ocağı var; bu sabah herkes orada, bileğine bağlanacak bir şeridi bekliyor.",
     "summary": "Lethariel yolunun ağzında, dev köklerin çevrelediği açık çember; ormana girecek yolcuların beklediği, halklar meclisine bağlı yol ocağı.",
@@ -335,8 +335,8 @@
     "fallback": {
       "yer": "hollowspire",
       "kapi": "hollowspire",
-      "avlu": "dis-han",
-      "kalabalik": "dis-han"
+      "avlu": "hollowspire",
+      "kalabalik": "hollowspire"
     },
     "call": "Kara kulenin eteğinde, kül yolunun son sığınağı var; bu akşamüstü içeridekiler dışarı çıkıp yola bakan bir adamın dönmesini bekliyor.",
     "summary": "Hollowspire'ın eteğinde, kül yolundaki yedi sığınağın sonuncusu; kalın taş duvarlı, tek ocaklı bir kervan durağı.",

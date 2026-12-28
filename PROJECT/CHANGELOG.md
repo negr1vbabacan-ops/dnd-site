@@ -50,6 +50,7 @@
 - **Olaya bağlanma:** beklenen kişi, açılışta mahsur kalan kişidir. Bekleyiş sürerken olay DM modeline hiç gitmez, bu yüzden erken ele verilemez.
 - **Hafıza:** buluşma yeri ve kese olayı sonraki turlarda DM'in kartında kalır.
 - **Resim:** `art/scene-bulusma-<yer>-<kare>.jpg` dosyası gelince kendiliğinden kullanılır, yoksa eldeki sahne resmi gösterilir. Oyunda resim üretilmez.
+- **Ses (`room.js`):** "Başla" açılış satırını yerinde yeniden yazar; ekran eski metnin parça sayısını tuttuğu için anlatım sonda "Ses açılamadı" diyebiliyordu. Metin değişince ses de yenilenir.
 - `VAELTHAR_GATHERING=off` girişi atlar. Şema değişmedi. e2e `hall` senaryosu eklendi. Doğrulanmadı: gerçek DM modeli, gerçek ses, gerçek oyuncu.
 
 ## 2026-12-28 · Dört yüz daha

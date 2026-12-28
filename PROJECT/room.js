@@ -1018,7 +1018,9 @@ function render() {
   renderOoc(scene);
   // Repeated renders used to re-enter readMessages and nudge the message cursor;
   // only a real message or floor change should reach the voice layer.
-  const voiceSignature = [seatOf(state), scene.id, scene.messages?.at(-1)?.id ?? 0, scene.voice_floor?.token ?? ""].join("/");
+  // "Başla" açılış satırını yerinde yeniden yazar: kimlik aynı kalır, metin ve ses parçaları değişir.
+  const newest = scene.messages?.at(-1);
+  const voiceSignature = [seatOf(state), scene.id, newest?.id ?? 0, scene.voice_floor?.token ?? "", newest?.text ?? ""].join("/");
   if (!intro && voiceSignature !== voiceRead) {
     voiceRead = voiceSignature;
     roomVoice.readMessages(scenePath(scene), scene.messages || [], scene.voice_floor, scene.narration_parts);
