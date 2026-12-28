@@ -163,7 +163,8 @@ body:has(#joining:not([hidden])) .home-frame, .menu-intro .eyebrow, #joining .ho
 .intro textarea:focus-visible { outline: none; border-bottom-color: var(--primary); background: rgba(255, 246, 222, .5) !important; }
 
 /* Tek kişilik masa: beklenecek kimse yok; karakter, yer ve "Oyunu başlat" aynı sayfada. */
-.on-page:has(#ash) .is-solo #lobby-panel, .is-solo #lobby-panel { background: none; border: 0; box-shadow: none; }
+.is-solo #lobby-panel { background: radial-gradient(ellipse at 34% 38%, #DEC596, #A98759 68%, #5E422A); border: 0; box-shadow: none; }
+.on-page.is-solo:has(#ash) #lobby-panel { background: none; }
 .is-solo #lobby-panel:not([hidden]) { position: fixed; inset: 0; z-index: 5; display: grid; align-content: center; justify-items: start; gap: 14px; overflow: auto; max-width: none; margin: 0; padding: 40px 8vw; }
 .is-solo #lobby-panel > * { width: min(46rem, 100%); max-width: none; margin: 0; }
 .is-solo :is(.lobby-hook, #lobby-gate, #lobby-seats, #lobby-count, #lobby-bond-round) { display: none !important; }

@@ -146,7 +146,8 @@ precision highp float; in float at; uniform float head,alpha; out vec4 o; void m
       canvas.className = "ash";
       canvas.setAttribute("aria-hidden", "true");
       try {
-        gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: true });
+        // Ekran kartı yoksa (yazılım çizimi) sayfa takılır; o bilgisayarda ekranlar düz parşömenle çalışır.
+        gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: true, failIfMajorPerformanceCaveat: true });
         if (!gl) throw new Error("webgl2");
         const quad = gl.createBuffer(), lay = gl.createVertexArray();
         gl.bindVertexArray(lay);
