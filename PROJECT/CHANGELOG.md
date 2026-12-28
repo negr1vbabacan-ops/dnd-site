@@ -42,6 +42,11 @@
 - **Resim:** `art/scene-bulusma-<yer>-<kare>.jpg` dosyası gelince kendiliğinden kullanılır, yoksa eldeki sahne resmi gösterilir. Oyunda resim üretilmez.
 - `VAELTHAR_GATHERING=off` girişi atlar. Şema değişmedi. e2e `hall` senaryosu eklendi. Doğrulanmadı: gerçek DM modeli, gerçek ses, gerçek oyuncu.
 
+## 2026-12-28 · Dört yüz daha
+
+- **Yüzler:** Nerian, Danae, Ione, Lucan eklendi; Wenna'nın resmi yenisiyle değişti.
+- Doğrulanmadı: oyun ekranında gözle bakılmadı. Sahne kareleri bundan sonra Leonardo AI'dan gelecek.
+
 ## 2026-12-27 · Altıncı ortak paket: üçüncü gerçek oyunun düzeltmeleri tek sürümde
 
 - PR 164 (karakter tanıtımı), 165 (olay örgüsü), 166 (karakter ekranları), 167 (yüzler), 168 (harita ve yol olayları), 169 (Defter), 170 (yedek sesin kurulumu) ve 171 (aksiyon tuşları) birleştirildi ve birlikte denendi. Şema değişmedi. Doğrulanmadı: gerçek model, gerçek ses, gerçek oyuncu.
