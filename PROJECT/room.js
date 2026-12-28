@@ -921,6 +921,8 @@ function render() {
   window.roomAmbience?.render(scene, byId("scene").dataset.art, !byId("lobby-panel").hidden);
   visionScreen()?.render(scene, state.player);
   window.roomMinimap?.render(byId("lobby-panel").hidden ? scene.map : null);
+  // Açılış konuşması sürerken haber bekler; konuşma bitince, o sırada duyulan yerlerle birlikte gelir.
+  if (!intro && byId("lobby-panel").hidden) window.roomMinimap?.news(scene.known, (state.local_room?.id || "fixed") + "/" + state.player);
   renderFoe();
   byId("hp").hidden = !scene.target_fallen;
   byId("hp").textContent = scene.target_fallen ? (scene.id === "alley" ? (state.opening?.enemy || "Rakip") + " yerde" : "Hedef yerde") : "";

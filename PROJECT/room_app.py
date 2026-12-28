@@ -236,7 +236,12 @@ ART_FILES = ("img-13.jpg", "img-11.jpg", "img-06.jpg", "img-04.jpg", "img-09.jpg
 #: Per-scene art (GD15). Optional: until a file exists the stylesheet falls back to the tavern.
 SCENE_ART_FILES = (
     "world-map.jpg",
-    *(f"world-map-{land}.jpg" for land in ("veradan", "skarvheim", "caerwen", "asterion", "mirzahar", "drael")),
+    "ink-map.jpg",
+    *(
+        f"{chart}-map-{land}.jpg"
+        for chart in ("world", "ink")
+        for land in ("veradan", "skarvheim", "caerwen", "asterion", "mirzahar", "drael")
+    ),
     "scene-alley.jpg",
     "scene-giris.jpg",
     "scene-secret.jpg",
@@ -2066,11 +2071,11 @@ def create_app(
                 projection["map"] = journey_map.projection(
                     scene,
                     journey,
-                    [message["text"] for message in view["messages"]],
                     store.goods.map_carried(scene),
                     told,
                     store.interludes.trail(scene, player),
                 )
+                projection["known"] = journey_map.known(scene, journey, told)
                 # Haritası olmayan masada düğmesi de yok: bütün kıta, gidilmemiş yerleri de anlatırdı.
                 projection["map_off"] = projection["map"] is None
                 projection["faces"] = speaking_faces.projection(

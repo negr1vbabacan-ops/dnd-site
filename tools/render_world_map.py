@@ -28,64 +28,6 @@ SCENE = OUTPUT.parents[1] / "harita" / "veri"
 W, H = geo.WIDTH, geo.HEIGHT
 PAGE = np.array([13, 11, 10], np.float32) / 255  # sayfa zemini; resmin kenarı buna erir
 
-RIVERS = [
-    # kuzey dağlarından Caerwen'in içinden geçip Korvath körfezine
-    [(716, 262), (700, 330), (668, 400), (676, 462), (630, 520), (556, 574), (492, 600), (452, 648), (396, 668), (340, 700), (318, 730)],
-    [(560, 330), (598, 398), (636, 430), (674, 458)],
-    # Aurelion'un nehri
-    [(470, 318), (440, 372), (424, 432), (418, 486), (448, 540), (492, 600)],
-    # Asterion yaylasından Marhaal deltasına
-    [(1120, 420), (1064, 470), (1040, 520), (984, 566), (958, 668), (930, 730), (946, 790), (900, 850), (886, 924), (880, 968)],
-    [(860, 470), (900, 530), (984, 566)],
-    [(990, 256), (940, 236), (904, 222), (884, 196)],
-    [(1220, 640), (1290, 668), (1352, 720), (1380, 806)],
-]  # fmt: skip
-LAKES = [
-    (1062, 474, 26, 12),
-    (676, 462, 15, 8),
-    (424, 436, 9, 6),
-    (946, 760, 13, 7),
-    (800, 830, 36, 13),
-]  # sonuncu Pacelia lagünü
-# (x, y, yarı en, yarı boy)
-MARSHES = [(700, 514, 46, 22), (256, 692, 40, 26)]
-# (noktalar, genişlik, yükseklik)
-RANGES = [
-    ([(420, 280), (520, 236), (640, 250), (740, 226), (800, 250)], 40, 74),
-    ([(930, 262), (1020, 222), (1110, 262), (1180, 252)], 38, 70),
-    ([(700, 160), (780, 142)], 26, 40),
-    ([(970, 130), (1040, 146)], 26, 44),
-    ([(1130, 372), (1204, 408), (1220, 470), (1180, 530)], 34, 58),
-    ([(1290, 330), (1310, 360)], 22, 34),
-    ([(372, 604), (420, 584), (468, 556)], 17, 34),
-    ([(318, 396), (346, 470)], 22, 26),
-    ([(664, 700), (712, 736), (716, 786)], 21, 28),
-    ([(1060, 740), (1118, 700)], 24, 32),
-    ([(1250, 580), (1330, 604), (1386, 572)], 24, 40),
-    ([(1400, 700), (1416, 750)], 20, 30),
-]
-ROADS = [
-    [(330, 690), (350, 640), (346, 566), (376, 520), (410, 500)],  # Korvath, Hargate, Aurelion
-    [(330, 690), (392, 676), (452, 640), (528, 602)],  # Korvath, Karanlık Geçit, Threnn
-    [(362, 660), (392, 622), (424, 592)],  # Draskeld patikası
-    [(330, 690), (300, 640)],
-    [(330, 690), (290, 700), (262, 690)],
-    [(338, 700), (392, 716), (462, 756), (540, 752), (600, 710), (680, 672), (800, 700), (955, 690)],
-    [(346, 566), (300, 524)],
-    [(420, 490), (460, 540), (528, 602)],
-    [(528, 602), (586, 566), (634, 534), (672, 556), (706, 576), (780, 590), (900, 560), (1010, 500), (1080, 462)],
-    [(634, 534), (640, 470), (640, 424)],
-    [(676, 470), (722, 438), (770, 392), (800, 330), (796, 304)],  # Cadryn'in eski taş yolu
-    [(640, 416), (604, 392), (574, 372)],
-    [(420, 470), (440, 400), (530, 330), (640, 316), (796, 304), (850, 270), (900, 222)],
-    [(640, 316), (590, 280), (604, 214)],
-    [(900, 560), (910, 640), (955, 690), (940, 770), (900, 840)],
-    [(955, 690), (800, 800), (850, 812), (900, 840)],
-    [(955, 690), (1040, 716), (1094, 716), (1160, 690), (1330, 694)],
-    [(1330, 694), (1300, 750), (1262, 796)],
-    [(1330, 694), (1390, 660), (1420, 634)],
-]
-
 
 # ---------------------------------------------------------------- gürültü
 
@@ -252,7 +194,7 @@ def build_terrain():
     ridge = fbm(shape, 58, 211, 6, ridged=True)
     ridge_warped = ndi.map_coordinates(ridge, [yy + warp_y * 0.5, xx + warp_x * 0.5], order=1, mode="reflect")
     rough = np.zeros(shape, np.float32)
-    for points, width, tall in RANGES:
+    for points, width, tall in geo.RANGES:
         d = distance_to([curve(points)])
         d = d * (0.75 + fbm(shape, 34, int(points[0][0])) * 0.55)
         body = np.exp(-((d / width) ** 2))
@@ -265,7 +207,7 @@ def build_terrain():
     height += (terraced - height) * weights["Mirzahar"] * smooth(9, 15, height) * 0.85
     erode(height, np.clip(rough * 1.3 + 0.12, 0, 1) * (1 - 0.6 * weights["Mirzahar"]), 420_000, 7)
 
-    rivers = [meander(points, i + 3, 3.4) for i, points in enumerate(RIVERS)]
+    rivers = [meander(points, i + 3, 3.4) for i, points in enumerate(geo.RIVERS)]
     return dict(shore=shore, height=height, rough=rough, weights=weights, rivers=rivers, xx=xx, yy=yy)
 
 
@@ -671,12 +613,12 @@ def paint(terrain, scale):
         image = distance_to([line])
         nearest = np.clip(((xx - line[0, 0]) ** 2 + (yy - line[0, 1]) ** 2) ** 0.5 / 380, 0, 1)
         river = np.minimum(river, image - (grow[0] + (grow[-1] - grow[0]) * nearest))
-    for x, y, rx, ry in LAKES:
+    for x, y, rx, ry in geo.LAKES:
         lake = (np.sqrt(((xx - x) / rx) ** 2 + ((yy - y) / ry) ** 2) - 1) * ry + (fbm((H, W), 14, 71) - 0.5) * 5
         river = np.minimum(river, lake)
     wet = np.zeros((H, W), np.float32)
     pools = fbm((H, W), 11, 811, 3)
-    for x, y, rx, ry in MARSHES:
+    for x, y, rx, ry in geo.MARSHES:
         inside = 1 - np.sqrt(((xx - x) / rx) ** 2 + ((yy - y) / ry) ** 2)
         wet = np.maximum(wet, smooth(0, 0.35, inside))
         river = np.where(
@@ -781,7 +723,7 @@ def paint(terrain, scale):
     color[..., :3] = color[..., :3] * (1 - bog) + np.array((0.17, 0.18, 0.09), np.float32) * (0.7 + 0.7 * fine) * bog
     salt = smooth(0.02, 0.2, zoom(pits))[..., None] * 0.85
     color[..., :3] = color[..., :3] * (1 - salt) + np.array((0.80, 0.77, 0.72), np.float32) * (0.8 + 0.3 * fine) * salt
-    roads = zoom(distance_to([meander(points, i + 40, 2.2) for i, points in enumerate(ROADS)]))
+    roads = zoom(distance_to([meander(points, i + 40, 2.2) for i, points in enumerate(geo.ROADS)]))
     road = (smooth(1.35, 0.5, roads) * (~water) * (~stream))[..., None] * 0.62
     color[..., :3] = color[..., :3] * (1 - road) + np.array((0.62, 0.52, 0.36), np.float32) * road
 
@@ -834,7 +776,7 @@ def farmsteads(boxes, lights, farm, height):
 def bridges(river, shore):
     """Yolun nehri kestiği her yere taş köprü."""
     out = []
-    for index, points in enumerate(ROADS):
+    for index, points in enumerate(geo.ROADS):
         line = meander(points, index + 40, 2.2)
         wet = [river[int(y), int(x)] < 0.5 and shore[int(y), int(x)] > 2 for x, y in line]
         start = None
@@ -865,11 +807,11 @@ def plant(terrain, height, slope, river, boxes):
         + w["Drael"] * 0.012
     )
     density *= smooth(4, 10, shore) * smooth(1.0, 2.2, river) * smooth(0.95, 0.5, slope) * smooth(30, 18, height)
-    for x, y, rx, ry in MARSHES:
+    for x, y, rx, ry in geo.MARSHES:
         density *= (
             smooth(0.3, 1.15, np.sqrt(((terrain["xx"] - x) / rx) ** 2 + ((terrain["yy"] - y) / ry) ** 2)) * 0.9 + 0.1
         )
-    for line in ROADS:
+    for line in geo.ROADS:
         density *= smooth(1.5, 4.5, distance_to([curve(line)]))
     keep = np.ones((H, W), np.float32)
     for box in boxes:
@@ -1053,7 +995,7 @@ def export_scene(scene, folder, scale):
                     for b in part["boxes"]],
         "isiklar": [rounded(*light_) for light_ in scene["lights"]],
         "gemiler": SHIPS,
-        "yollar": [[rounded(*p) for p in meander(points, i + 40, 2.2)[::3]] for i, points in enumerate(ROADS)],
+        "yollar": [[rounded(*p) for p in meander(points, i + 40, 2.2)[::3]] for i, points in enumerate(geo.ROADS)],
     }  # fmt: skip
     (folder / "sahne.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
 

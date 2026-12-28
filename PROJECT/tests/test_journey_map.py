@@ -1,4 +1,4 @@
-"""Sisli harita: gidilen yer açılır, adı duyulan yer yalnız ad olarak görünür (journey_map)."""
+"""Sisli harita: gidilen yer açılır, anlatılan yerin sisi incelir, adı duyulan yer ad olarak durur (journey_map)."""
 
 import journey_map
 import pytest
@@ -15,7 +15,7 @@ from room_app import SCENE_ART_FILES
 
 
 def spots(view, seen):
-    return {place["id"] for place in view["map"]["places"] if place["seen"] is seen}
+    return {place["id"] for place in view["map"]["places"] if (place["level"] == journey_map.SEEN) is seen}
 
 
 def test_every_written_place_is_on_the_map():
@@ -75,7 +75,7 @@ def test_a_table_may_start_without_a_map(tmp_path):
 
 
 def test_the_castle_has_no_map():
-    assert journey_map.projection(Scene("vaelthar", "m", "varnesk", "alley"), {}, ["Korvath"]) is None
+    assert journey_map.projection(Scene("vaelthar", "m", "varnesk", "alley"), {}, True, ["Korvath"]) is None
 
 
 def has_map(view):
@@ -173,7 +173,7 @@ def test_only_a_place_you_reached_is_described(tmp_path):
     assert "liman kenti" in known["korvath"]["about"] and known["korvath"]["land"] == "Veradan"
     assert known["korvath"]["art"] == "scene-korvath.jpg"
     heard = known["saltholm"]
-    assert not {"about", "land", "art"} & set(heard) and "Saltholm" in heard["heard"]
+    assert not {"about", "land", "art"} & set(heard) and "Saltholm" in heard["heard"][0]
     table.go("Saltholm'a doğru yola çıkıyoruz.")
     reached = next(place for place in table.view()["map"]["places"] if place["id"] == "saltholm")
     assert "tuz ocakları" in reached["about"]
@@ -191,15 +191,68 @@ def test_the_journal_no_longer_lists_the_world(tmp_path):
     assert "world_locations" not in journal and "Hollowspire" not in str(journal)
 
 
-def test_a_heard_place_quotes_only_the_sentence_that_named_it():
+def test_a_heard_place_quotes_only_what_was_said_about_it():
     told = ["Yağmur dindi. Selma başını kaldırdı: Hargate'e giden yol kapalı. Sonra sustu.", "Hargate uzak."]
-    assert journey_map._about("hargate", False, told) == {"heard": "Selma başını kaldırdı: Hargate'e giden yol kapalı."}
-    assert journey_map._about("hargate", False, []) == {"heard": ""}
+    said = journey_map._said(told)
+    assert said == {"hargate": ["Selma başını kaldırdı: Hargate'e giden yol kapalı.", "Hargate uzak."]}
     long = "Hargate " + "çok uzak " * 60
-    assert len(journey_map._about("hargate", False, [long])["heard"]) <= journey_map.SAID_MOST + 1
+    assert len(journey_map._said([long])["hargate"][0]) <= journey_map.SAID_MOST + 1
+
+
+@pytest.mark.parametrize(
+    ("told", "level"),
+    [
+        (["Astravel uzak."], journey_map.HEARD),
+        (
+            ["Astravel'e mi gidiyorsun, bu havada, bu yolda?", "Astravel'i hiç gördün mü sen, söyle bana?"],
+            journey_map.HEARD,
+        ),
+        (["Astravel camdan kuleleriyle bilinen eski bir kenttir."], journey_map.HEARD),
+        (["Astravel cam kuleleriyle bilinir, der. Orada gece bile kimse ışık yakmaz."], journey_map.TOLD),
+        (["Astravel cam kuleleriyle bilinir, der. Kapı kapanır ve yağmur yeniden başlar."], journey_map.HEARD),
+        (
+            ["Astravel cam kuleleriyle bilinir, der.", "Kervancı Astravel yolunun kesildiğini söylüyor."],
+            journey_map.TOLD,
+        ),
+    ],
+)
+def test_a_place_is_known_once_enough_is_told_about_it(told, level):
+    scene = Scene("vaelthar", "m", "karanlik-gecit", "alley")
+    [place] = [place for place in journey_map.known(scene, {}, told) if place["id"] == "astravel"]
+    assert place["level"] == level
+    shown = next(p for p in journey_map.projection(scene, {}, True, told)["places"] if p["id"] == "astravel")
+    assert shown["level"] == level and not {"kind", "about", "land", "art"} & set(shown)
+
+
+def test_the_players_own_words_open_no_place(tmp_path):
+    table = Table(tmp_path)
+    before = {place["id"] for place in table.view()["known"]}
+    table.say("Selma, Memoria Vault nerede?")
+    said = [
+        message for message in table.view()["messages"] if message["author"] == "dm" and "Memoria" in message["text"]
+    ]
+    assert bool(said) == ("memoria-vault" in {place["id"] for place in table.view()["known"]} - before)
+
+
+def test_what_is_heard_gathers_before_a_map_is_found(tmp_path):
+    table = close_first(tmp_path)
+    table.store.goods.map_carried = lambda scene: False
+    journey_map.choose(table.store, table.scene, "found")
+    view = table.view()
+    assert view["map"] is None and "saltholm" in {place["id"] for place in view["known"]}
+    journey_map.choose(table.store, table.scene, "off")
+    assert table.view()["known"] is None
+
+
+def test_the_drawn_map_hides_the_towns_it_does_not_name():
+    """Resimde şehir yoktur; ekrana giden harita da bilinmeyen yerin adını taşımaz."""
+    scene = Scene("vaelthar", "m", "karanlik-gecit", "alley")
+    sent = str(journey_map.projection(scene, {}, True, ["Yağmur yağıyor."]))
+    assert "ink-map-veradan.jpg" in sent and not any(name in sent for name in ("Aurelion", "Saltholm", "Gravehold"))
+    assert {f"ink-map-{land.lower()}.jpg" for land in journey_map._sheets()} <= set(SCENE_ART_FILES)
 
 
 def test_every_reachable_place_has_a_description():
     for spot in {*journey_map.OPENING_SPOTS.values(), *journey_map.BOOK_SPOTS.values()}:
-        shown = journey_map._about(spot, True, [])
+        shown = journey_map._about(spot)
         assert shown["about"] and shown["art"] in SCENE_ART_FILES, spot

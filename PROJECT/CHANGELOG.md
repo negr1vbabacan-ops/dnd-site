@@ -1,5 +1,13 @@
 # Değişiklik kaydı
 
+## 2026-12-28 · Çizim harita, kademeli sis, yer haberleri
+
+- **Neden:** kullanıcı "map ve bilgi ile açılmasını iyi ayarla" dedi ve konuşurken bir yer açılınca ekranına bildirim gelmediğini yazdı. Bildirim hiç yazılmamıştı; harita bulunmadan duyulan yerin ekranda izi de yoktu.
+- **Haber (`journey_map.known`, `room-minimap.js` `news`):** DM bir yerin adını anınca "Adını duydun", hakkında yeterince anlatınca "Artık bilgin var", oraya varınca "Haritada açıldı" kartı haritanın altında çıkar. Tıklayınca o yer açılır. Harita bulunmadan da gelir, sayfa yenilenince yinelenmez, açılış konuşması bitene kadar bekler.
+- **Sis dört kademe (DX81):** haritadaki toprağın dağları ve yolları incelmiş sisin altından seçilir; adı duyulan yer ad olarak durur; anlatılan yerin çevresi incelir ve kartında söylenenler birikir; gidilen yer bütünüyle açılır. Oyuncunun kendi andığı ad artık yer açmaz, yalnız DM'in söyledikleri açar.
+- **Çizim (`tools/render_ink_map.py`):** masadaki harita mürekkeple çizilmiş eski harita gibi görünür; dış görsel ya da yapay zekâ çıktısı yoktur. Şehirler resimde değildir, yalnız bilinenler ekranda çizilir. Ana sayfa ve wiki haritası değişmedi.
+- Şema değişmedi. Chromium ve sahte DM ile denendi. Doğrulanmadı: gerçek DM modeli, gerçek oyuncu, ekran kartlı bilgisayarda sürükleme hızı.
+
 ## 2026-12-27 · Altıncı ortak paket: üçüncü gerçek oyunun düzeltmeleri tek sürümde
 
 - PR 164 (karakter tanıtımı), 165 (olay örgüsü), 166 (karakter ekranları), 167 (yüzler), 168 (harita ve yol olayları), 169 (Defter), 170 (yedek sesin kurulumu) ve 171 (aksiyon tuşları) birleştirildi ve birlikte denendi. Şema değişmedi. Doğrulanmadı: gerçek model, gerçek ses, gerçek oyuncu.

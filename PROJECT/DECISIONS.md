@@ -276,6 +276,10 @@ Kullanıcı onayı 19.12.2026. Kaynak: eski `Beyin\Vaelthar-Kararlari.md` (434 b
 
 - **K101 · Sahnenin gidişatı kayıttadır ve saat koddadır; model yalnız anlatır.** Kullanıcı (27.12): "hâlâ bir olay örgüsü yok", "burada bir perception atabilmeliydi". Macera saati yalnız kurtarma hamlesinde ilerliyordu; konuşan oyuncunun önünde sahne duruyordu. Saat artık sözle de ilerler (`BEAT_EVERY`), gelişmeler yazılıdır ve ne yapılacağını söylemez. "Neler oluyor" cevabı eksikse yeniden sormak yerine kayıttan tamamlanır: oyuncu ikinci çağrıyı beklemez. Görünmeyen tehlikeyi arayan sözde zarı kod açar, çünkü model aynı cevapta hem sonucu söylüyor hem zarı atlıyordu.
 
+## 2026-12-28 · Haritayı bilgi açar (K110)
+
+- **K110 · Sis, DM'in söyledikleriyle açılır; oyuncunun kendi sözü yer açmaz.** Kullanıcı (28.12): "map ve bilgi ile açılmasını iyi ayarlaman gerek", "bildirim gelmedi". Bilgi ayrı kayda yazılmaz, oyuncunun gördüğü DM satırlarından okunur: iki anlatan cümle (soru ve beş sözcükten kısa cümle sayılmaz) yeri "anlatılmış" yapar. Oyuncunun andığı ad yer açsaydı wiki okuyan bütün haritayı açardı. Bilinmeyen yerin türü ve açıklaması tarayıcıya gitmez, resimde de şehir yoktur. K107-K109 başka işlere bırakıldı.
+
 ## 2026-12-27 · Yol olayları (K106)
 
 - **K106 · Yürümek zar istemez, ama yol boş değildir.** Kullanıcı (27.12): "random gezerken event çıkma ihtimali daha yüksek olsun"; aynı gün "basit yürüyüşte zar atmasın". İkisi birlikte: olayın çıkıp çıkmayacağını sunucu sessizce belirler, DM onu zar demeden sahneye katar. Olay açık uçludur, ne yapılacağını söylemez, ödül ve savaş vermez. Birinin yanına giden, soru soran ya da zar bekleyen oyuncu bölünmez. Sıklık gerçek oyunla ayarlanır (`ODDS`).
