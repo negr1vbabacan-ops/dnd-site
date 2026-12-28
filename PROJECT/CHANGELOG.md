@@ -1,5 +1,11 @@
 # Değişiklik kaydı
 
+## 2026-12-28 · Geçit buluşma kareleri ve dört yüz daha
+
+- **Giriş anlatımı:** Karanlık Geçit'in yer, kapı ve avlu kareleri (`PROJECT/art/scene-bulusma-gecit-*.jpg`, 1920×1080). Kalabalık karesi henüz üretilmedi.
+- **Yüzler:** Nerian, Danae, Ione, Lucan eklendi; Wenna'nın resmi yenisiyle değişti.
+- Doğrulanmadı: oyun ekranında gözle bakılmadı; kareler karanlık, karartmanın altında kontrol edilmeli.
+
 ## 2026-12-27 · Altıncı ortak paket: üçüncü gerçek oyunun düzeltmeleri tek sürümde
 
 - PR 164 (karakter tanıtımı), 165 (olay örgüsü), 166 (karakter ekranları), 167 (yüzler), 168 (harita ve yol olayları), 169 (Defter), 170 (yedek sesin kurulumu) ve 171 (aksiyon tuşları) birleştirildi ve birlikte denendi. Şema değişmedi. Doğrulanmadı: gerçek model, gerçek ses, gerçek oyuncu.
