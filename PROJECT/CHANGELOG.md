@@ -1,10 +1,9 @@
 # Değişiklik kaydı
 
-## 2026-12-28 · Geçit buluşma kareleri ve dört yüz daha
+## 2026-12-28 · Dört yüz daha
 
-- **Giriş anlatımı:** Karanlık Geçit'in yer, kapı ve avlu kareleri (`PROJECT/art/scene-bulusma-gecit-*.jpg`, 1920×1080). Kalabalık karesi henüz üretilmedi.
 - **Yüzler:** Nerian, Danae, Ione, Lucan eklendi; Wenna'nın resmi yenisiyle değişti.
-- Doğrulanmadı: oyun ekranında gözle bakılmadı; kareler karanlık, karartmanın altında kontrol edilmeli.
+- Doğrulanmadı: oyun ekranında gözle bakılmadı. Sahne kareleri bundan sonra Leonardo AI'dan gelecek.
 
 ## 2026-12-27 · Altıncı ortak paket: üçüncü gerçek oyunun düzeltmeleri tek sürümde
 
