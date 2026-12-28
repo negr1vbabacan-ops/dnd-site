@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 from time import perf_counter
 
 import addressing
+import gathering
 import journey_map
 import own_past
 from adventure import StoryState
@@ -84,6 +85,8 @@ class TurnContext:
     character_memory: dict | None = None
     #: DX16: the table's lines & veils, merged and unattributed. None when nobody wrote any.
     table_safety: dict | None = None
+    #: Olaydan önceki bekleyiş (gathering.brief). Doluysa ``adventure`` None'dır: DM olayı bilmez.
+    hall: dict | None = None
     #: Masadaki oyuncu satırının id'si; yalnız sunucu kayıtları (DM tur kaydı) için.
     message_id: int | None = None
     #: Oyuncu satırından çıkan zar niyeti (roll_intent.detect); yalnız ipucu/teyit.
@@ -285,11 +288,12 @@ def build_turn(
         history = [entry for entry in history if entry["id"] not in joined]
     health = store.combat_status(scene, player)
     adventure, _ = store.adventure.snapshot(scene)
+    hall = gathering.brief(scene, adventure)
     store.scene_audience(scene, player)  # erişim denetimi
     # Yalnız yan yana duranlar aynı şeyi görür; başka yerdeki arkadaşın yaşadığı bu tura girmez.
     audience = store.vision.company(scene, player)
     stage = store.chapters.stage(scene, audience, player)
-    visitor = visitor_for(scene) if adventure is not None and not stage.there else None
+    visitor = visitor_for(scene) if adventure is not None and not (hall or stage.there) else None
     entities = stage.place(scene_entities(scene, state["hp"] == 0, visitors=stage.guests))
     channel_lines = [entry for entry in history if entry["id"] != current_message_id]
     own_entries = [
@@ -371,6 +375,8 @@ def build_turn(
             if entity_id in present
         )
         cast, extras = scene_cast(addressed or people, tuple(focus), promoted)
+        if stage.hall is not None:
+            cast = {npc: gathering.card(card, stage.hall.get(npc, {})) for npc, card in cast.items()}
         if stage.there:
             cast = {npc: on_the_road(card) if npc.startswith("companion_") else card for npc, card in cast.items()}
             if stage.back and stage.back["id"] in cast:
@@ -517,7 +523,8 @@ def build_turn(
         known_fallen_npcs=tuple(sorted(known)),
         memories=tuple(memories),
         memory_lookup_ms=memory_lookup_ms,
-        adventure=adventure,
+        adventure=None if hall else adventure,
+        hall=hall,
         npc_context=npc_context,
         npc_shift=npc_shift,
         extra_target=extra_target,
@@ -637,6 +644,8 @@ def local_dm(turn: TurnContext) -> Decision:
         return Decision(fight_opening(turn.scene, turn.foe))
     if turn.stage.chapter:
         return Decision(turn.stage.chapter["idle"])
+    if turn.hall:
+        return Decision(turn.hall["idle"][0])
     if turn.target_fallen:
         return Decision(opening_for(turn.scene)["enemy_down"])
     if turn.scene.scene_id == "secret":

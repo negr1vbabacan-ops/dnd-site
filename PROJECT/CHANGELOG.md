@@ -1,5 +1,15 @@
 # Değişiklik kaydı
 
+## 2026-12-28 · Hikâyeli giriş: buluşma yeri ve bekleyiş
+
+- **Neden:** kullanıcı tanıtımdan sonra DM'in ekibin toplandığı yeri, haritadaki konumunu, bağlı olduğu loncayı ve duyumları anlatmasını, sonra kalabalık bir bekleyişten hikâyeye bağlanmasını istedi.
+- **Metin (`GATHERINGS.json`):** altı açılışın her birine bir buluşma yeri; dört kare (yer, kapı, kalabalık, avlu), her karede hava, ses ve koku. Karanlık Geçit'te Halkalı Değirmen. Varnesk'in kendi sahnesi var, buluşması yok.
+- **Bekleyiş (`gathering.py`, `adventure.gather`):** oyuncular konuşunca kalabalık homurdanır, biri dirsek atar, biri keseye uzanır. Perception (DC 13) atılır: 20'de bilek kırılır, başarıda el yakalanır, başarısızlıkta kese gider, 1'de el fark edilmez. Kese olayı hikâyedir; envanter, HP ve altın değişmez. Zar beklerken sahne ilerlemez.
+- **Olaya bağlanma:** beklenen kişi, açılışta mahsur kalan kişidir. Bekleyiş sürerken olay DM modeline hiç gitmez, bu yüzden erken ele verilemez.
+- **Hafıza:** buluşma yeri ve kese olayı sonraki turlarda DM'in kartında kalır.
+- **Resim:** `art/scene-bulusma-<yer>-<kare>.jpg` dosyası gelince kendiliğinden kullanılır, yoksa eldeki sahne resmi gösterilir. Oyunda resim üretilmez.
+- `VAELTHAR_GATHERING=off` girişi atlar. Şema değişmedi. e2e `hall` senaryosu eklendi. Doğrulanmadı: gerçek DM modeli, gerçek ses, gerçek oyuncu.
+
 ## 2026-12-27 · Altıncı ortak paket: üçüncü gerçek oyunun düzeltmeleri tek sürümde
 
 - PR 164 (karakter tanıtımı), 165 (olay örgüsü), 166 (karakter ekranları), 167 (yüzler), 168 (harita ve yol olayları), 169 (Defter), 170 (yedek sesin kurulumu) ve 171 (aksiyon tuşları) birleştirildi ve birlikte denendi. Şema değişmedi. Doğrulanmadı: gerçek model, gerçek ses, gerçek oyuncu.

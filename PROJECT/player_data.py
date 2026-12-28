@@ -30,6 +30,7 @@ import json
 from datetime import UTC, datetime
 
 import db_backup
+import gathering
 from bargain import TABLES as BARGAIN_TABLES
 from captives import TABLES as CAPTIVE_TABLES
 from goods import TABLES as GOODS_TABLES
@@ -343,6 +344,8 @@ def delete_seat(
             "DELETE FROM memory_records WHERE world_id=? AND campaign_id=? AND audience=?",
             (scene.world_id, scene.campaign_id, json.dumps([seat])),
         )
+        # Buluşmanın yazılı satırlarında karakterin adı geçer.
+        store.adventure.unname(db, scene, seat)
         # NPC'nin ortak anısı kalır, oyuncunun içindeki kendi sözü silinir (mesaj metinleri gibi).
         db.execute(
             "UPDATE memory_records SET content=substr(content, 1, instr(content, ?) - 1), terms=NULL, excerpt=NULL "
@@ -360,9 +363,13 @@ def delete_seat(
             # DM'in açılış konuşması oyuncunun hikâyesinden yazıldı.
             db.execute("DELETE FROM table_messages WHERE scope=? AND request_key=?", (scope, INTRO_KEY))
         # İlk sahnenin özeti de karakterlerin amacını anıyordu; düz hâline döner.
+        story, opening = store.adventure._row(db, scene), opening_for(scene)
+        story = story and store.adventure.read(story)
+        met = story is not None and (story.waiting or story.gathered)
+        first = gathering.first_text(opening) if met else opening_text(opening)
         db.execute(
             "UPDATE table_messages SET text=? WHERE scope=? AND author='dm' AND request_key='internal-adventure:opening'",
-            (opening_text(opening_for(scene)), json.dumps(scene)),
+            (first, json.dumps(scene)),
         )
     store.rules.forget_character(scene, seat)
     alias = lobby.forget(seat)  # hook/secret/bond/lines/veils silinir; kararlar ve hafıza takma ada taşınır

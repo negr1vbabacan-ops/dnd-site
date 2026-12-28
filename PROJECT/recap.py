@@ -9,6 +9,7 @@ import json
 import time
 from contextlib import closing
 
+import gathering
 from goods import wares
 from openings import opening_for
 
@@ -92,7 +93,9 @@ def facts(store, scene, player=None) -> list[str]:
         return []
     opening, audience = opening_for(scene), store.scene_seats(scene)
     heard, saw = _witnessed(store, scene, player)
-    told = [opening["summary"]]
+    # Bekleyişte olay henüz bilinmez: ilk cümle buluşma yeridir.
+    told = [gathering.gathering_for(scene)["summary"] if story.waiting else opening["summary"]]
+    told += gathering.lived(scene, story)
     if story.ending:
         told.append(story.ending_text)
     else:

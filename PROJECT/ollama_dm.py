@@ -338,13 +338,15 @@ WHERE_QUESTION = re.compile(
 )
 
 
-def place_facts(scene, chapter=None) -> list[dict]:
+def place_facts(scene, chapter=None, hall=None) -> list[dict]:
     """Masanın bulunduğu yer, bölgesi ve kaydında adı geçen yerler (yalnız public). ``chapter``: açılıştan
-    sonra varılan yer (chapters.Stage.chapter)."""
+    sonra varılan yer (chapters.Stage.chapter). ``hall``: olaydan önceki buluşma yeri (gathering.brief)."""
     if getattr(scene, "scene_id", scene) != "alley":
         return []
     opening = opening_for(scene)
     here = {"ad": opening["title"], "bolge": opening["region"], "ozet": opening["summary"]}
+    if hall:
+        here = {"ad": hall["name"], "bolge": hall["region"], "ozet": hall["summary"]}
     if chapter:
         here = {
             **here,
@@ -575,6 +577,11 @@ PLOT_SCOPE = (
     "öğüt vermez."
 )
 NOW_SCOPE = "bu_an, bu cevabın işidir: soruya önce düz cevap, sonra oyuncunun yaptığının değiştirdiği tek somut şey. Seçenek sayma."
+HALL_SCOPE = (
+    "Olay başlamadı, herkes bekliyor. Soruya önce düz cevap; sonra kalabalıktan ya da yanındakilerden kısa, canlı bir "
+    "karşılık. Oyuncular kendi aralarında konuşuyorsa araya girme, tek kısa cümleyle yetin. bu_an, bu cevabın işidir. "
+    "Yeni olay başlatma, seçenek sayma."
+)
 PIECES_SCOPE = "Oyuncu tek sözde birden çok soru sordu: sırayla her birine açık, düz bir cevap ver; bilinmeyen parça için bilmediğini söyle."
 FIX_SCOPE = (
     "Oyuncu az önceki sözü düzeltiyor. Anlatıcı olarak tek kısa cümleyle kabul et, sözünün devamına yer bırak; kimse "
@@ -818,7 +825,7 @@ def table_context(turn, entities) -> dict:
     stage = getattr(turn, "stage", None) or Stage()
     misheard = misheard_names(turn.action, entities)
     recall = told_answer(turn.action, turn.own_words, to_dm=True) if turn.own_words else None
-    place = place_facts(turn.scene, stage.chapter)
+    place = place_facts(turn.scene, stage.chapter, turn.hall)
     context = {
         "masa_sorusu": True,
         "player_action": turn.action,
@@ -852,7 +859,7 @@ def unseen_places(action: str, turn, entities) -> list[str]:
         (
             *(value for value in record.values() if isinstance(value, str)),
             *(str(part) for part in record.get("prologue", ())),
-            json.dumps([stage.chapter, turn.vision], ensure_ascii=False, default=str),
+            json.dumps([stage.chapter, turn.vision, getattr(turn, "hall", None)], ensure_ascii=False, default=str),
             *(f"{e.name} {' '.join(e.aliases)} {e.location} {e.state}" for e in entities),
             *(line for _, line in turn.recent_dialogue),
             *(mark["ad"] for mark in getattr(turn, "landmarks", ())),
@@ -1258,7 +1265,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             context["olasi_dogru_adlar"] = misheard
         # "Neredeyim" bozuk duyulmuş olabilir; soruda yer kaydı her zaman DM'in elinde olsun.
         asks_place = bool(PLACE_QUESTION.search(words(turn.action)))
-        place = place_facts(turn.scene, chapter) if asks_place or intent.kind in {"question", "open"} else []
+        place = place_facts(turn.scene, chapter, turn.hall) if asks_place or intent.kind in {"question", "open"} else []
         if place and not (turn.vision or {}).get("kendi_yolu"):
             context["bulunulan_yer"], context["yakin_yerler"] = place[0], place[1:]
             context["yer_kapsami"] = (
@@ -1636,8 +1643,11 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             }
             context["yer_degisimi_kapsami"] = WALK_SCOPE
         # Olay örgüsü: açılış sürerken DM ne olduğunu, kimin ne istediğini ve zamanın neye gittiğini hep bilir.
-        plays = not private and not ooc and not turn.combat and turn.adventure is not None
-        if plays and not turn.adventure.ending:
+        plays = not private and not ooc and not turn.combat and bool(turn.adventure or turn.hall)
+        if plays and turn.hall:
+            context["gidisat"] = {"now": turn.hall["status"], "bu_an": turn.hall["now"]}
+            context["gidisat_kapsami"] = HALL_SCOPE
+        elif plays and not turn.adventure.ending:
             plot = plot_for(turn.scene)
             context["gidisat"] = {key: plot[key] for key in ("now", "wants", "else")}
             context["gidisat"]["bu_an"] = direction(
@@ -1762,6 +1772,8 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             if private
             else chapter_note(opening_id(turn.scene), chapter)
             if chapter
+            else turn.hall["note"]
+            if turn.hall
             else (adventure_note(opening_id(turn.scene)) if turn.adventure is not None else scene_note)
         )
         rules = localized(address_first + RULES + CHECK_RULE + INJECTION_RULE, opening_id(turn.scene))
@@ -2231,7 +2243,9 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                     turn.action,
                     turn.scene,
                     next((entity for entity in entities if entity.id == intent.target_id), None),
-                    now=(chapter["ending"] or chapter["problem"]) if chapter else (turn.adventure.ending_text or None),
+                    now=(chapter["ending"] or chapter["problem"])
+                    if chapter
+                    else (turn.hall["status"] if turn.hall else turn.adventure.ending_text or None),
                     heard=[line for who, line in turn.recent_dialogue if who == "dm"],
                 )
             if not doubts and not ASKS_WAY.search(words(turn.action)) and (kept := without_advice(text)) != text:
@@ -2242,7 +2256,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                         "hamlesinin görünen sonucunu yaz, öneri ve seçenek yazma."
                     )
                 text = kept or carry_on(turn, entities, closed_npcs, private=private)
-            if not chapter and not turn.adventure.ending and (kept := straightened(text, turn.scene)) != text:
+            if not (chapter or turn.hall or turn.adventure.ending) and (kept := straightened(text, turn.scene)) != text:
                 dm_audit.emit({"stage": "contradiction", "kinds": ["cause"]})
                 text = kept
             if (kept := rested(text, turn.recent_dialogue, people, turn.action)) != text:
@@ -2453,7 +2467,7 @@ def scene_answer(turn, entities, closed=(), *, unnamed=False, asked=True, place=
         else:
             options.append(f"{crowd} dönüp sana bakıyor. Kimse seni durdurmaya kalkmıyor.")
     stage = getattr(turn, "stage", None) or Stage()
-    here = place_facts(turn.scene, stage.chapter)[:1]
+    here = place_facts(turn.scene, stage.chapter, getattr(turn, "hall", None))[:1]
     if asked and here:
         options.insert(0 if place else len(options), f"Burası {here[0]['ad']}. {here[0]['ozet']}")
     said = {words(line) for speaker, line in turn.recent_dialogue[-6:] if speaker == "dm"}

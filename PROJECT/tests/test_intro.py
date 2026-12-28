@@ -4,6 +4,7 @@ import json
 import threading
 
 import cues
+import gathering
 import homelands
 import intro
 import pytest
@@ -55,7 +56,7 @@ GOOD = "Sakla: yok\n" + SPOKEN
 def test_every_opening_has_a_spoken_errand():
     for opening in load_openings().values():
         text = intro.speech(opening, [person()])
-        assert opening["region"] in text and opening["errand"] in text
+        assert opening["region"] in text and gathering.call(opening) in text
 
 
 def test_one_player_and_a_party_are_addressed_differently():

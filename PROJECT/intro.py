@@ -25,6 +25,7 @@ from threading import Lock, Thread
 from time import monotonic
 
 import cues
+import gathering
 from dm_audit import proper_names
 from eval_adapter import check_player_text
 from homelands import HOMELANDS
@@ -232,7 +233,7 @@ def speech(opening: dict, cast: list[dict], portraits: list[str] | None = None, 
     else:
         first = "Ateş yandı, masa tamam. Hikâyeye başlamadan önce, bu gece aynı yola çıkanları tanıyalım."
     where = f"{'Yolu' if solo else 'Yolları'} bu akşam {opening['region']} topraklarına çıkıyor."
-    last = f"{where} {opening['errand']} {'Ama önce söz sende: kendini kendi ağzından tanıt.' if solo else 'Ama önce söz sizde: herkes kendini kendi ağzından tanıtsın.'}"
+    last = f"{where} {gathering.call(opening)} {'Ama önce söz sende: kendini kendi ağzından tanıt.' if solo else 'Ama önce söz sizde: herkes kendini kendi ağzından tanıtsın.'}"
     middle = portraits or [portrait(person, index, cast[:index]) for index, person in enumerate(cast)]
     return "\n\n".join((first, *middle, last))
 

@@ -30,6 +30,7 @@ import class_powers
 import combat_prose
 import downtime as downtime_rules
 import elsewhere
+import gathering
 import interludes
 import intro
 import joint_turn
@@ -107,7 +108,6 @@ from openings import (
     load_openings,
     opening_for,
     opening_id,
-    opening_text,
     public_opening,
 )
 from player_intent import (
@@ -251,6 +251,7 @@ SCENE_ART_FILES = (
     ),
     *(f"scene-{book['scene']['art']}.jpg" for book in all_books().values() if "scene" in book),
     *(f"scene-{art}.jpg" for art in elsewhere.ARTS),
+    *gathering.art_files(),
     *(
         f"scene-{opening['art']}.jpg"
         for key, opening in load_openings().items()
@@ -303,9 +304,10 @@ STALL_PHRASES = {"ne yapacagimi bilmiyorum", "karar veremedim"}
 OOC_PREFIX = re.compile(r"^\s*(?:\(?ooc\)?\s*[::\-]?|oyun dışı\s*[::\-]?|masa dışı\s*[::\-]?)", re.IGNORECASE)
 
 
-def pacing_hint(scene):
+def pacing_hint(scene, story=None):
     """Masa uzun süre sessiz kalınca sahneden gelen küçük işaret."""
-    return {"kind": "initiative", "speaker": "Anlatıcı", "message": opening_for(scene)["hint"]}
+    source = gathering.brief(scene, story) or opening_for(scene)
+    return {"kind": "initiative", "speaker": "Anlatıcı", "message": source["hint"]}
 
 
 LOG = logging.getLogger("vaelthar.room")
@@ -1531,7 +1533,8 @@ def create_app(
                 met = how_they_met.text(opening, cast, bonds, wait=min(meeting.WAIT_SECONDS, left))
                 # Tek kişilikte DM'in paragrafı nedeni zaten anlatır; aynı şey bir de özetin sonunda söylenmez.
                 seeking = "" if met and len(cast) == 1 else intro.seeking(cast)
-                if intro.save(store, scene, words, opening_text(opening, seeking, met)):
+                if intro.save(store, scene, words, gathering.first_text(opening, seeking, met)):
+                    store.adventure.gather(scene)
                     selves.begin(store, scene, seated, marks)
         try:
             lobby.start(actor, presence)
@@ -2034,7 +2037,7 @@ def create_app(
                 }
                 # Cevabın ardından gelen gelişme ayrı satırdır; ekran da ses de ikisini art arda verir.
                 projection["narration_parts"] = {
-                    message["id"]: len(split_voice_chunks(message["text"], scene, directed=True))
+                    message["id"]: len(voice_parts(scene, message["id"], message["text"]))
                     for message in [message for message in view["messages"] if message["author"] == "dm"][-3:]
                 }
             projection["voice_floor"] = voice_floor.get((scene_id, player))
@@ -2050,6 +2053,8 @@ def create_app(
                     projection.update({key: chapter[key] for key in ("title", "place", "land", "art")})
                     projection["adventure"]["message"] = chapter["message"]
                 projection["adventure"]["world_minute"] = store.world.minute(scene)
+                if waiting := gathering.view(scene, story):
+                    projection.update(waiting)
                 if pending:
                     projection["adventure"]["check_action"] = pending["action_id"]
                     projection["adventure"]["confirm"] = pending.get("confirm", False)
@@ -2078,6 +2083,9 @@ def create_app(
                 )
                 projection["rules"] = store.rules.projection(scene, player)
                 projection["rolls"] = roll_keys(scene, player, projection)
+                if story is not None and (story.waiting or story.gathered):
+                    first = next((message for message in view["messages"] if message["author"] == "dm"), None)
+                    projection["gathering"] = gathering.projection(scene, first, live=story.waiting)
                 if spoken_intro:
                     projection["intro"] = intro.projection(spoken_intro, projection["rules"]["party"])
                     projection["selves"] = selves.projection(
@@ -2094,7 +2102,9 @@ def create_app(
             if len(stalls) == 3:
                 for view in scenes:
                     if view["id"] == "alley":
-                        view["initiative"] = pacing_hint(scoped_scene("alley"))
+                        view["initiative"] = pacing_hint(
+                            scoped_scene("alley"), store.adventure.snapshot(scoped_scene("alley"))[0]
+                        )
         shared = next((view["rules"]["party"] for view in scenes if view["id"] == "alley"), ())
         names = PLAYERS | {member["id"]: member["name"] for member in shared}
         for member in shared:
@@ -2143,7 +2153,8 @@ def create_app(
             result["solo"] = seat_registry is not None and len(taken) < 2 and seat_registry.world(room["id"])[1] == 1
             # Hayal gücü ekranında hazır hamle listesi görev listesine dönerdi: oyuncu kendi sözüyle oynar.
             alley = scoped_scene("alley")
-            result["local_moves"] = [] if vision_of(alley) else list(local_moves(alley))
+            waiting = gathering.view(alley, store.adventure.snapshot(alley)[0])
+            result["local_moves"] = [] if vision_of(alley) or waiting else list(local_moves(alley))
         return result
 
     def roll_keys(scene, player, view) -> list[dict]:
@@ -2588,12 +2599,25 @@ def create_app(
                 if result and move is None and not (turn.combat or turn.to_table or intent.attack):
                     # Hamlesiz geçen söz de zamandır: sahne kendi kendine ilerler.
                     with turn_lock:
-                        store.adventure.drift(
+                        moved = store.adventure.drift(
                             scene,
                             player,
                             entry["id"],
                             hold=bool(decision.check or broke_in or store.rules.pending_check(scene)),
                         )
+                        story, _ = store.adventure.snapshot(scene)
+                    if moved and story.hall == gathering.ELBOW:
+                        # Çarpan dirseğin ardından keseye uzanan el: zar, dirseği yiyen oyuncunundur.
+                        roll_note = auto_offer(
+                            scene,
+                            player,
+                            "perception",
+                            entry["id"],
+                            dc=gathering.PURSE_DC,
+                            origin="dm",
+                            frame={"topic": gathering.PURSE, "dc": gathering.PURSE_DC},
+                        )
+                    with turn_lock:
                         if not (decision.check or broke_in):
                             store.chapters.drift(scene, player, entry["id"])
                 if result:
@@ -3273,7 +3297,9 @@ def create_app(
                 and narrate_rolls
                 and decide not in (None, local_dm, local_adventure_dm)
             )
-            looked = bool(pending) and (pending.get("topic") or "").startswith("look:")  # sonucu görülenler söyler
+            looked = bool(pending) and (pending.get("topic") or "").startswith(
+                ("look:", gathering.PURSE)
+            )  # sonucu görülenler söyler
             try:
                 result = store.rules.resolve_check(scene, player, command.request_key, quiet=narrated or looked)
             except ValueError as error:
@@ -3379,6 +3405,9 @@ def create_app(
     def settle_check(scene, player, check, result):
         """Çözülen kontrolün konusuna düşen sonuç: ipucu, esir, pazarlık ya da eşya."""
         success, topic = bool(result.get("success")), check.get("topic") or ""
+        if topic == gathering.PURSE:
+            die = (result.get("roll") or {}).get("die")
+            return {"told": store.adventure.purse(scene, player, success, die)}
         if topic.startswith("look:"):
             return store.vision.settle(scene, player, topic, result)
         if topic.startswith("clue:"):
@@ -3398,7 +3427,9 @@ def create_app(
             if asked and searches_hidden(asked[-1]):
                 story, _ = store.adventure.snapshot(scene)
                 told = [line["text"] for line in lines if line["author"] == "dm"]
-                return plot.search_result(scene, success, opening=bool(story) and not story.ending, told=told)
+                return plot.search_result(
+                    scene, success, opening=bool(story) and not (story.ending or story.waiting), told=told
+                )
         if success and not topic and not found and skill in whispers.LABELS:
             # İç ses kendiliğinden en çok bir kez gelir; ötekileri oyuncu sorup zarı tutunca öğrenir.
             if noticed := whispers.unheard(store, scene, player, store.table_messages(scene, player), skill):
@@ -3604,6 +3635,12 @@ def create_app(
             raise HTTPException(404, "Bu sahnede ses bulunamadı.")
         return FileResponse(ROOT / "audio" / (clip + ".wav"), media_type="audio/wav")
 
+    def voice_parts(scene, message_id, text):
+        """DM satırının ses parçaları. Buluşmanın anlatımı paragraf paragraf okunur: her paragrafın resmi ayrıdır."""
+        if message_id == store.adventure.gathered_in(scene):
+            return gathering.chunks(text, scene)
+        return split_voice_chunks(text, scene, directed=True)
+
     @app.get("/api/scenes/{scene_id}/narration/{message_id}.wav")
     async def spoken_narration(
         scene_id: str, message_id: int, request: Request, part: int | None = None, live: bool = False
@@ -3624,7 +3661,7 @@ def create_app(
             chunks = (
                 intro.chunks(text)
                 if opening_speech and opening_speech["id"] == message_id
-                else split_voice_chunks(text, scoped_scene(scene_id), directed=True)
+                else await run_in_threadpool(voice_parts, scoped_scene(scene_id), message_id, text)
             )
             if part < 0 or part >= len(chunks):
                 raise HTTPException(404, "Ses parçası bulunamadı.")
@@ -3853,7 +3890,10 @@ def create_app(
                     if progress != pacing_progress:
                         stalls.clear()
                         pacing_progress = progress
-                    cue = pacing_hint(scoped_scene(scene_id)) if len(stalls) == 2 else {"kind": "ignored"}
+                    spot = scoped_scene(scene_id)
+                    cue = {"kind": "ignored"}
+                    if len(stalls) == 2:
+                        cue = pacing_hint(spot, store.adventure.snapshot(spot)[0])
                     stalls[key] = cue
                     return cue
             return {"kind": result}
