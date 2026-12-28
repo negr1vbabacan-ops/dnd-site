@@ -747,6 +747,7 @@ def sc_hall(ctx):
     table.close()
     server.close()
     os.environ["VAELTHAR_BACKUP_DIR"] = backups
+    os.environ["VAELTHAR_GATHERING"] = "off"
 
 
 def sc_intro(ctx):
@@ -2094,7 +2095,7 @@ def sc_errors(ctx):
         for line in uniq[:8]:
             s.note(line[:200])
         s.metrics["toplam_hata"] = len(run.console)
-        s.check(not uniq, f"{len(uniq)} farklı hata kaydı")
+        s.check(not uniq, f"{len(uniq)} farklı hata kaydı: " + "; ".join(uniq[:3])[:300])
 
 
 def sc_data(ctx):
