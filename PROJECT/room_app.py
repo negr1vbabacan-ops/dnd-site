@@ -2068,6 +2068,8 @@ def create_app(
                         message["own"] = True
                 projection["vision"] = store.vision.screen(scene, player, told)
                 journey = store.chapters.state(scene)
+                # Açılış konuşmasında anılan yer de duyulmuş sayılır; konuşma sohbet kanalında durur.
+                told = [message["text"] for message in stored if message["id"] == (spoken_intro or {}).get("id")] + told
                 projection["map"] = journey_map.projection(
                     scene,
                     journey,

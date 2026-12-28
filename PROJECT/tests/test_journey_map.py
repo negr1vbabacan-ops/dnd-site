@@ -1,5 +1,6 @@
 """Sisli harita: gidilen yer açılır, anlatılan yerin sisi incelir, adı duyulan yer ad olarak durur (journey_map)."""
 
+import intro
 import journey_map
 import pytest
 from chapter_book import all_books
@@ -232,6 +233,13 @@ def test_the_players_own_words_open_no_place(tmp_path):
         message for message in table.view()["messages"] if message["author"] == "dm" and "Memoria" in message["text"]
     ]
     assert bool(said) == ("memoria-vault" in {place["id"] for place in table.view()["known"]} - before)
+
+
+def test_a_place_named_in_the_opening_speech_is_heard(tmp_path):
+    table = Table(tmp_path)
+    intro.save(table.store, table.scene, "Hoş geldiniz.\n\nToran, Astravel'den geliyor.\n\nGözlerinizi açın.")
+    [place] = [place for place in table.view()["known"] if place["id"] == "astravel"]
+    assert place["level"] == journey_map.HEARD and "Toran" in place["said"]
 
 
 def test_what_is_heard_gathers_before_a_map_is_found(tmp_path):
