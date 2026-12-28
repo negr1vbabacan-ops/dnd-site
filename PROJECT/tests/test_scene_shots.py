@@ -1,16 +1,17 @@
 """Masa başka yere geçince resim değişir: sözü DM'in anlatımı doğrular, emin olunamazsa sahnenin resmi durur."""
 
 import pytest
+from elsewhere import TERRAINS
 from scene_shots import shot
 
 
-def table(*lines, region="Veradan", arrivals=()):
+def table(*lines, region="Veradan", arrivals=(), opening=""):
     """Satırlar sırayla; "DM:" ile başlayan DM'indir."""
     messages = [
         {"id": n, "author": "dm" if line.startswith("DM:") else "onur", "text": line.removeprefix("DM:").strip()}
         for n, line in enumerate(lines, 1)
     ]
-    return (shot(messages, region, frozenset(arrivals)) or {}).get("art")
+    return (shot(messages, region, frozenset(arrivals), opening) or {}).get("art")
 
 
 @pytest.mark.parametrize(
@@ -48,6 +49,25 @@ def test_a_new_chapter_ends_the_detour():
 
 def test_a_land_without_that_picture_keeps_its_own():
     assert table("Ormana giriyorum.", "DM: Ağaçlar sıklaşıyor.", region="Mirzahar") is None
+
+
+@pytest.mark.parametrize(
+    ("going", "told", "region", "opening"),
+    [
+        ("Dama tırmanıyorum.", "Dam ıslak.", "Veradan", "karanlik-gecit"),  # değirmenin damından kent görünmez
+        ("Avluya çıkıyorum.", "Avlu ıslak.", "Veradan", "karanlik-gecit"),
+        ("Kıyıya iniyorum.", "Kıyı çamurlu.", "Veradan", ""),  # resimde kar ve fiyort var
+        ("Mağaraya giriyorum.", "Mağara kuru.", "Drael", "kul-firtinasi"),  # resimde şelale var
+        ("Mezarlığa gidiyorum.", "Mezarlık karlı.", "Skarvheim", "buz-iskelesi"),
+    ],
+)
+def test_a_picture_with_the_wrong_weather_or_place_never_shows(going, told, region, opening):
+    assert table(going, "DM: " + told, region=region, opening=opening) is None
+
+
+def test_camels_only_in_the_desert_land():
+    assert {land for t in TERRAINS for land, art in t.lands.items() if art == "dis-avlu"} == {"Mirzahar"}
+    assert "dis-avlu" not in {t.art for t in TERRAINS}
 
 
 def test_opening_texts_do_not_move_the_table():

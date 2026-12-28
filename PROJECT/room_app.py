@@ -2079,6 +2079,7 @@ def create_app(
                         view["messages"],
                         (chapter or {}).get("land") or opening_for(scene)["region"],
                         scene_shots.arrivals(store, scene),
+                        "" if chapter else opening_id(scene),
                     )
                 )
                 journey = store.chapters.state(scene)

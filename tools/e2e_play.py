@@ -799,7 +799,7 @@ def sc_shots(ctx):
 
     run, browser = ctx["run"], ctx["browser"]
     replies = {
-        "dama": "Kiremitler ayağının altında kayıyor. Damın ucundan bütün dere görünüyor.",
+        "mahzene": "Mahzenin havası ağır. Fıçılar duvar boyunca dizili.",
         "kuleye": "Kapı kilitli; Selma başını iki yana sallıyor.",
         "geri": "Selma seni kapağın yanında bekliyor.",
     }
@@ -811,7 +811,7 @@ def sc_shots(ctx):
     server = Server(decide, None, fake_voice=True)
     table = Table(browser, server.base, run, players=1)
     h = table.h
-    frames = ["korvath", "dis-avlu", "dis-sokak"]
+    frames = ["alley", "hallwyn", "korvath"]
 
     def inject(route):
         """Sunucu buluşmayı kendisi göndermiyorsa eldeki resimlerle kurulur; ekranın kendisi denenir."""
@@ -862,8 +862,8 @@ def sc_shots(ctx):
     ) as s:
         home = picture(".scene-shots .shot")
         for text, wanted in (
-            ("Dama tırmanıyorum.", "dis-dam"),
-            ("Kuleye giriyorum.", "dis-dam"),
+            ("Mahzene iniyorum.", "dis-mahzen"),
+            ("Kuleye giriyorum.", "dis-mahzen"),
             ("Geri dönüyorum.", home),
         ):
             before = narration(h)

@@ -69,10 +69,11 @@ def _named(name: str):
     return next(terrain for terrain in TERRAINS if terrain.name == name)
 
 
-def shot(messages: list[dict], region: str, arrivals: frozenset = frozenset()) -> dict | None:
+def shot(messages: list[dict], region: str, arrivals: frozenset = frozenset(), opening: str = "") -> dict | None:
     """Masanın şu an durduğu yerin resmi: {"name", "art"}; sahnenin kendi yerindeyse None.
 
-    ``messages``: oyuncunun okuduğu hikâye satırları. ``arrivals``: yeni bölümü açan satırlar; yolculuk biter."""
+    ``messages``: oyuncunun okuduğu hikâye satırları. ``arrivals``: yeni bölümü açan satırlar; yolculuk biter.
+    ``opening``: masa hâlâ açılışın yerindeyse onun kimliği."""
     now, said = None, []
     for message in messages:
         if message["author"] != "dm":
@@ -87,7 +88,7 @@ def shot(messages: list[dict], region: str, arrivals: frozenset = frozenset()) -
     if now is None:
         return None
     terrain = _named(now)
-    art = terrain.lands.get(region, terrain.art)
+    art = terrain.lands.get(opening, terrain.lands.get(region, terrain.art))
     return {"name": now, "art": art} if art else None
 
 
