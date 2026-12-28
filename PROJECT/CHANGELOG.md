@@ -1,5 +1,11 @@
 # Değişiklik kaydı
 
+## 2026-12-28 · Yedek ses, PyPI kesikken de kurulur
+
+- **Hata:** oyunun PC'sinde pypi.org ile GitHub'ın indirme sunucuları bağlantıyı kesiyordu (WinError 10054), kurulum bu yüzden düştü. Kesintinin nedeni bilinmiyor; aynı PC'de github.com ve huggingface.co açık.
+- **Düzeltme (`tools/ses_modeli_kur.py`):** model Hugging Face'ten, olmazsa GitHub'dan iner. Kütüphane PyPI'den, olmazsa iki aynasından iner. Her dosyanın SHA-256 özeti sabittir; tutmayan dosya kurulmaz.
+- Şema değişmedi.
+
 ## 2026-12-27 · Altıncı ortak paket: üçüncü gerçek oyunun düzeltmeleri tek sürümde
 
 - PR 164 (karakter tanıtımı), 165 (olay örgüsü), 166 (karakter ekranları), 167 (yüzler), 168 (harita ve yol olayları), 169 (Defter), 170 (yedek sesin kurulumu) ve 171 (aksiyon tuşları) birleştirildi ve birlikte denendi. Şema değişmedi. Doğrulanmadı: gerçek model, gerçek ses, gerçek oyuncu.

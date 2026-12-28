@@ -10,28 +10,48 @@ from tools import rehearsal_launcher
 from tools import ses_modeli_kur as kur
 
 
-def archive(path):
-    with tarfile.open(path, "w:bz2") as bundle:
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+@pytest.fixture
+def source(tmp_path):
+    """Yerel klasörden verilen model: hem dosya dosya hem tek pakette."""
+    (tmp_path / "voice.bin").write_bytes(b"ses")
+    with tarfile.open(tmp_path / "m.tar.bz2", "w:bz2") as bundle:
         info = tarfile.TarInfo("model/voice.bin")
         info.size = 3
         bundle.addfile(info, io.BytesIO(b"ses"))
-    return path.as_uri(), hashlib.sha256(path.read_bytes()).hexdigest()
+    return {
+        "target": tmp_path / "sesler" / "supertonic-3",
+        "page": tmp_path.as_uri() + "/",
+        "files": {"voice.bin": digest(tmp_path / "voice.bin")},
+        "archive": (tmp_path / "m.tar.bz2").as_uri(),
+        "archive_sha256": digest(tmp_path / "m.tar.bz2"),
+    }
 
 
-def test_the_model_lands_whole(tmp_path):
-    url, digest = archive(tmp_path / "m.tar.bz2")
-    target = tmp_path / "sesler" / "supertonic-3"
-    kur.install_model(target, url, digest)
+@pytest.mark.parametrize("change", [{}, {"page": "file:///yok/"}, {"archive": "file:///yok"}])
+def test_the_model_lands_whole_from_either_source(source, change):
+    kur.install_model(**{**source, **change})
+    target = source["target"]
     assert (target / "voice.bin").read_bytes() == b"ses"
     assert [path.name for path in target.parent.iterdir()] == ["supertonic-3"]
 
 
-def test_a_changed_file_is_not_installed(tmp_path):
-    url, _ = archive(tmp_path / "m.tar.bz2")
-    target = tmp_path / "sesler" / "supertonic-3"
+def test_a_changed_file_is_not_installed(source):
     with pytest.raises(ValueError):
-        kur.install_model(target, url, "0" * 64)
-    assert list(target.parent.iterdir()) == []
+        kur.install_model(**{**source, "files": {"voice.bin": "0" * 64}, "archive_sha256": "0" * 64})
+    assert list(source["target"].parent.iterdir()) == []
+
+
+def test_a_blocked_or_wrong_address_falls_to_the_next(tmp_path):
+    """28.12: oyunun PC'sinde PyPI bağlantısı kesiliyordu."""
+    (tmp_path / "bozuk").write_bytes(b"x")
+    (tmp_path / "dogru").write_bytes(b"ses")
+    urls = ["file:///yok", (tmp_path / "bozuk").as_uri(), (tmp_path / "dogru").as_uri()]
+    kur.fetch(urls, tmp_path / "inen", digest(tmp_path / "dogru"))
+    assert (tmp_path / "inen").read_bytes() == b"ses"
 
 
 def test_the_game_still_opens_without_the_internet(monkeypatch, tmp_path, capsys):
