@@ -14,6 +14,7 @@ import re
 from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 
+import gathering
 from chapter_book import all_books, guest_back, next_book, trace
 from combat_intent import NOT_NOW, QUOTED
 from memory_store import EntityRef
@@ -141,6 +142,8 @@ LOOKING = re.compile(
 #: "Oldu diye yaz" bir buyruktur; niyet anlatan "yakarım diye düşünüyorum" değildir.
 ORDERED = re.compile(r"\bdiye (?=yaz|soyle|goster)")
 REFUSAL = re.compile(r"\b\w+m[iu]yo(?:rum|ruz|m|z)\b")
+#: "Thyra'ya yalan söylüyorum": oyuncunun kendi yalanı gerçeği açıklamak değildir, bölümün kararını vermez.
+LYING = re.compile(r"\b(?:yalan (?:soyl|at|uydur)\w*(?:um|uz|im|iz|om|oz)|blof \w+)\b")
 
 
 @dataclass(frozen=True)
@@ -159,9 +162,13 @@ class Stage:
     back: dict | None = None
     #: Adı söylenmeyen saldırının gideceği kişi: açılışın ya da yerin silahlı rakibi. Yoksa None.
     enemy: str | None = DEFAULT_TARGET
+    #: Olaydan önceki bekleyişte kimin nerede olduğu (gathering.place); bekleyiş yoksa None.
+    hall: dict | None = None
 
     def place(self, entities):
         """Kişilerin yerini ve hâlini bugünkü duruma getirir; geride kalan eşya sahneden çıkar."""
+        if self.hall is not None:
+            entities = gathering.place_people(entities, self.hall)
         held = self.captives or {}
         placed = []
         for entity in entities:
@@ -367,7 +374,9 @@ class Chapters:
     def stage(self, scene, audience=None, player=None) -> Stage:
         if scene.scene_id != "alley":
             return Stage()
-        visitor = visitor_for(scene) if self.store.adventure.snapshot(scene)[0] is not None else None
+        story, _ = self.store.adventure.snapshot(scene)
+        hall = gathering.place(scene, story)
+        visitor = visitor_for(scene) if story is not None and hall is None else None
         with self.store._transaction() as db:
             state = self._load(db, scene)
             absent = self.absent(db, scene, player)
@@ -390,7 +399,9 @@ class Chapters:
             chapter=self._public(scene, state, rival, back) if there else None,
             book=self.key(scene, state) if there else None,
             back=back,
-            enemy=armed or (None if there and (back or DEFAULT_TARGET in absent) else DEFAULT_TARGET),
+            hall=hall,
+            enemy=armed
+            or (None if hall is not None or there and (back or DEFAULT_TARGET in absent) else DEFAULT_TARGET),
         )
 
     def entities(self, scene, audience=None, player=None):
@@ -745,7 +756,13 @@ class Chapters:
         """Sözün karşılığı: ("choice", karar), ("clue", ipucu) ya da None. ``away``: sorulan kişi uzakta olabilir."""
         book = self.book(scene, state)
         firm = kind != "question" and "?" not in text and not NOT_NOW.search(ORDERED.sub("", phrase))
-        if state.get("turned") and firm and kind != "planning" and not REFUSAL.search(phrase):
+        if (
+            state.get("turned")
+            and firm
+            and kind != "planning"
+            and not REFUSAL.search(phrase)
+            and not LYING.search(phrase)
+        ):
             choice = next((c for c in book["choices"] if re.search(rf"\b(?:{c['stems']})", heard_words(text))), None)
             if choice:
                 return "choice", choice

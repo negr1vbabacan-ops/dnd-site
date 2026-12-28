@@ -75,6 +75,7 @@ class GameStore:
         self.deeds = Deeds(self)
         self.interludes = Interludes(self)
         self.adventure.vision, self.adventure.deeds, self.adventure.goods = self.vision, self.deeds, self.goods
+        self.adventure.called = self.rules.called
         self.adventure.downed = self.world.downed = self.captives.down
         with closing(self._connect()) as db:
             db.executescript("""

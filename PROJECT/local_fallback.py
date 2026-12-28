@@ -75,6 +75,8 @@ def _unsaid(turn: TurnContext, line: str) -> str:
     chapter = turn.stage.chapter
     if chapter:
         ambient = [chapter["idle"], *(f"Gözün bir şeye takılıyor: {hint}." for hint in chapter["hints"])]
+    elif turn.hall:
+        ambient = [*turn.hall["idle"], turn.hall["hint"]]
     elif turn.adventure and turn.adventure.ending:
         ahead = book_for(turn.scene)
         ambient = [opening["enemy_down"] if turn.target_fallen else opening["idle"]]

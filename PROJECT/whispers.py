@@ -63,6 +63,7 @@ def heard(opening: str, messages: list[dict], speakers, passive) -> list[dict]:
 def unheard(store, scene, player: str, messages: list[dict], skill: str) -> str | None:
     """Zarı tutan oyuncunun fark edeceği, henüz duymadığı ilk ayrıntı; bu beceride kalmadıysa None."""
     told = {item["id"] for item in heard_by(store, scene, player, messages)}
+    messages = _since(store, scene, messages)
     said = " ".join(message["text"] for message in messages if message["author"] == "dm")
     lines = sum(message["author"] == "dm" for message in messages)
     for whisper in load_whispers().get(opening_id(scene), ()):
@@ -74,11 +75,20 @@ def unheard(store, scene, player: str, messages: list[dict], skill: str) -> str 
     return None
 
 
+def _since(store, scene, messages: list[dict]) -> list[dict]:
+    """İç sesler olayın sahnesine aittir: olaydan önceki bekleyişin satırları sayılmaz."""
+    story, _ = store.adventure.snapshot(scene)
+    if story is not None and story.waiting:
+        return []
+    began = store.adventure.turned(scene)
+    return [message for message in messages if message["id"] >= began]
+
+
 def heard_by(store, scene, player: str, messages: list[dict]) -> list[dict]:
     """Bu oyuncunun bu masada şimdiye kadar duyduğu fısıltılar; ekran da DM bağlamı da buradan okur."""
     return heard(
         opening_id(scene),
-        messages,
+        _since(store, scene, messages),
         lambda text: {actor for actor, *_ in voice_segments(text, scene)},
         lambda skill: store.rules.passive_score(scene, player, skill) or 0,
     )

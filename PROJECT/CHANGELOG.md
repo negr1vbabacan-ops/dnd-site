@@ -1,5 +1,70 @@
 # Değişiklik kaydı
 
+## 2026-12-28 · İlk beş dakika yeniden tasarlandı (DX90)
+
+- **Neden:** kullanıcı arayüzü, izlediği kurgu videosunun düşünme ve yaratıcılık düzeyinde bulmadı.
+- **Fikir (`room-ash.js`, `room-page.css`):** kırılan ay Veyra'dan yağan kül ekranı kaplayıp sayfa olur; aynı kül söze, haritaya ve oyuncunun kendi cümlesinden maceranın yerine giden yola dönüşür. Kamera oraya iner, mekânın mürekkep çizimi boyanır ve oyunun sahnesi olur. Tek sayfa, tek kamera, kesme yok.
+- **Ekranlar:** ana ekran, evren tanıtımı, hikâye yazma, karakter adımları, tek kişilik oda, DM'in tanıtımı ve kendini tanıtma aynı parşömende. Çok kişilik bekleme odasında şamdan olduğu gibi durur.
+- **DM konuşurken yalnız sahne (kullanıcı isteği):** masada iki buçuk saniye dokunulmazsa yazı ve düğmeler çekilir, resim ekranı kaplar; fare, tuş ya da yazı geri getirir. Dövüşte çekilmez. DM'in tanıtımında da söz yazmaz; ses yoksa yazar.
+- Fontlar: Quintessential (DM) ve Bad Script (oyuncu), OFL. WebGL yoksa ya da hareket azaltılmışsa ekranlar düz parşömenle çalışır.
+- **Boş Sandalye kararı:** "Thyra'ya yalan söylüyorum" sözü geri dönüşsüz "salona anlat" kararını veriyordu; artık oyuncunun kendi yalanı hiçbir bölümde karar sayılmaz, Thyra'ya da ancak gerçek anlatılınca karar verilir (`chapters.LYING`).
+- Ekran kartı olmayan bilgisayarda kül hareketi açılmaz; kart yetişemezse hareket kendiliğinden bırakılır. İkisinde de ekranlar düz parşömenle çalışır.
+- Şema ve DM istemi değişmedi. Chromium (yazılım çizimi) ve sahte DM ile denendi. Doğrulanmadı: ekran kartlı bilgisayarda akıcılık, gerçek ses, gerçek oyuncu.
+
+## 2026-12-28 · Yedek ses, PyPI kesikken de kurulur
+
+- **Hata:** oyunun PC'sinde pypi.org ile GitHub'ın indirme sunucuları bağlantıyı kesiyordu (WinError 10054), kurulum bu yüzden düştü. Kesintinin nedeni bilinmiyor; aynı PC'de github.com ve huggingface.co açık.
+- **Düzeltme (`tools/ses_modeli_kur.py`):** model Hugging Face'ten, olmazsa GitHub'dan iner. Kütüphane PyPI'den, olmazsa iki aynasından iner. Her dosyanın SHA-256 özeti sabittir; tutmayan dosya kurulmaz.
+- Şema değişmedi.
+
+## 2026-12-28 · DM uzun oyunda kendi anlattığını unutmaz
+
+- **Neden:** kullanıcı "hikâyeyi, diyalogları ve istekleri unutmaması lazım" dedi. Ölçüm (sahte model, 30, 150 ve 400 sözlük oyun, dokuz bilgi): son yirmi satırdan düşünce DM'in önüne ana modelde dokuz bilgiden üçü, yedek modelde ikisi geliyordu. Oyuncunun sözü saklanıyor, DM'in kendi sözü saklanmıyordu; uzun anlatımın 220. karakterden sonrası hep kayboluyordu.
+- **DM'in sözleri (`old_words.py`):** anlatım cümlelerine ayrılır, konuşan kişi cümlesiyle kalır. İlk kez söylenen ad, sayı, borç, vaat ve yer konu geçmese de DM'in önünde durur; ötekiler sorulunca bulunur. Açılış konuşması da buna dahildir.
+- **Kalıcı istek (`wishes`):** "bundan sonra daha kısa anlat", "örümcek olmasın", "bana Kaptan de" iki cevap sonra düşüyordu; artık oyun boyunca geçerlidir. Zarı ve kuralı değiştiren istek alınmaz.
+- **DM'e sorulan eski bilgi:** "Bekçi kimdi?" sorusunda DM kendi eski cümlelerini görür; yine "bilmiyorum" derse bir kez daha yazdırılır, masadaki cevapta eski cümle okunur. Yanındaki arkadaşın duymadığı anlatım cevaba girmez.
+- **Denetim:** eskiden söylenmiş sayı ("kırk gümüş borç") artık uydurma sayılıp silinmez.
+- **Sonuç:** aynı ölçümde ana modele dokuzda dokuz, yedek modele dokuzda sekiz bilgi ulaşır. 160 ayrı kişinin adı geçen oyunda sorulan 20 kişinin 19'u bulunur. Çok uzun oyunda (1.500 söz) hazırlık süresi 1,4 sn'den 0,7 sn'ye indi (`reflex.words` önbelleği).
+- Ek model çağrısı yok, şema değişmedi. Doğrulanmadı: gerçek modelin önüne gelen bilgiyi her zaman kullanması, gerçek oyuncu. Sınır: konusu hiç açılmayan eski bilgilerden en ağır 14 cümle durur, kalanı ancak sorulunca gelir.
+
+## 2026-12-28 · Yer değişince resim de değişir
+
+- **Neden:** kullanıcı "her sahne geçişinde yeni fotoğraf verilir" istedi. Altı açılışta oyuncu dama da çıksa mahzene de inse ekranda aynı resim kalıyordu.
+- **Masada (`scene_shots.py`):** DM başka bir yeri anlatınca o yerin hazır resmi gelir ve sahnenin adının altında yeni yer yazar; dönünce eski resim gelir. Resmi yalnız DM'in anlatımı değiştirir: "dama çıkıyorum" sözüne DM "kapı kilitli" derse resim yerinde kalır. DM "mahzene iniyorsunuz" derse oyuncu söylemeden de değişir. Tanınmayan yerde resim değişmez.
+- **Hikâyenin başı (`room-shots.js`):** sunucu `gathering` alanını gönderince buluşma tam ekran, kare kare anlatılır. Ses çalarken ekranda yalnız resim durur (kullanıcı isteği), kareyi DM'in sesi çevirir; ses kapalıysa ya da kesilirse söz yazıyla görünür ve oyuncu "Devam" der, "Geç" masayı açar. Bir tarayıcıda bir kez gösterilir. Metni ve kareleri yazan iş ayrıdır; o gelene kadar bu ekran açılmaz.
+- **Yere uymayan resim gösterilmez (`elsewhere.py`):** iklimi, saati ya da yapısı tutmayan kareler o bölgede kapatıldı; uyan yoksa sahnenin kendi resmi kalır. Develi avlu yalnız Mirzahar'dadır. Karanlık Geçit'te dam ve avlu sözü artık kent ve sokak resmi getirmez; Veradan kıyısına karlı fiyort, Drael ve Mirzahar'a şelaleli mağara gelmez. Aynı liste hayal gücü ekranında da geçerlidir.
+- Bütün resim geçişleri yumuşaktır, inmeyen resim eskisini bozmaz. Oyunda resim üretilmez, şema değişmedi. DM modeline giden metin değişmedi.
+- Chromium ve sahte DM ile denendi (`tools/e2e_play.py --only shots`). Doğrulanmadı: gerçek DM'in sözünden yer tanıma oranı, gerçek ses, gerçek oyuncu.
+
+## 2026-12-28 · Çizim harita, kademeli sis, yer haberleri
+
+- **Neden:** kullanıcı "map ve bilgi ile açılmasını iyi ayarla" dedi ve konuşurken bir yer açılınca ekranına bildirim gelmediğini yazdı. Bildirim hiç yazılmamıştı; harita bulunmadan duyulan yerin ekranda izi de yoktu.
+- **Haber (`journey_map.known`, `room-minimap.js` `news`):** DM bir yerin adını anınca "Adını duydun", hakkında yeterince anlatınca "Artık bilgin var", oraya varınca "Haritada açıldı" kartı haritanın altında çıkar. Tıklayınca o yer açılır. Harita bulunmadan da gelir, sayfa yenilenince yinelenmez, açılış konuşması bitene kadar bekler.
+- **Sis dört kademe (DX81):** haritadaki toprağın dağları ve yolları incelmiş sisin altından seçilir; adı duyulan yer ad olarak durur; anlatılan yerin çevresi incelir ve kartında söylenenler birikir; gidilen yer bütünüyle açılır. Oyuncunun kendi andığı ad artık yer açmaz, yalnız DM'in söyledikleri açar.
+- **Çizim (`tools/render_ink_map.py`):** masadaki harita mürekkeple çizilmiş eski harita gibi görünür; dış görsel ya da yapay zekâ çıktısı yoktur. Şehirler resimde değildir, yalnız bilinenler ekranda çizilir. Ana sayfa ve wiki haritası değişmedi.
+- Şema değişmedi. Chromium ve sahte DM ile denendi. Doğrulanmadı: gerçek DM modeli, gerçek oyuncu, ekran kartlı bilgisayarda sürükleme hızı.
+
+## 2026-12-28 · Hikâyeli giriş: buluşma yeri ve bekleyiş
+
+- **Neden:** kullanıcı tanıtımdan sonra DM'in ekibin toplandığı yeri, haritadaki konumunu, bağlı olduğu loncayı ve duyumları anlatmasını, sonra kalabalık bir bekleyişten hikâyeye bağlanmasını istedi.
+- **Metin (`GATHERINGS.json`):** altı açılışın her birine bir buluşma yeri; dört kare (yer, kapı, kalabalık, avlu), her karede hava, ses ve koku. Karanlık Geçit'te Halkalı Değirmen. Varnesk'in kendi sahnesi var, buluşması yok.
+- **Bekleyiş (`gathering.py`, `adventure.gather`):** her yerin kendi olayı var. Halkalı Değirmen'de memur herkesi dün gece geçmiş yazıyor; Çıpa Ocağı'nda başını oynatan malı alıyor; Ters Kayık'ta ortak ekmekten talaş çıkıyor; Yol Ocağı'nda şeridi yiyen keçi yargılanıyor; Suskunlar Sofası'nda bir çocuk yasak soruyu soruyor; Yedinci Ocak'ta su çizgisi bir fazla çıkıyor. Kullanıcının örneğindeki kese, dirsek ve homurtu yalnız örnekti, çıkarıldı.
+- **An:** olay konuşan oyuncunun karakterine döner. Karışan ilk söz zarı açar (DC 13; beceriyi söz seçer, yoksa yerin kendi becerisi), 20 ve 1 dahil dört ayrı son vardır; kimse karışmazsa olay onsuz biter. Soru sormak, bakmak ve susmak karışmak sayılmaz. Envanter, HP ve altın değişmez. Zar beklerken sahne ilerlemez.
+- **Olaya bağlanma:** beklenen kişi, açılışta mahsur kalan kişidir. Bekleyiş sürerken olay DM modeline hiç gitmez, bu yüzden erken ele verilemez.
+- **Hafıza:** buluşma yeri ve oradaki olayın sonu sonraki turlarda DM'in kartında kalır.
+- **Resim:** `art/scene-bulusma-<yer>-<kare>.jpg` dosyası gelince kendiliğinden kullanılır, yoksa eldeki sahne resmi gösterilir. Oyunda resim üretilmez.
+- **Konuşan (`voice_output.py`):** memur, çoban, ihtiyar gibi adsız kişilerin sözü artık yanındaki tanıdık kişinin sesi ve yüzüyle gelmez, DM'in sesiyle okunur.
+- **Ses (`room.js`):** "Başla" açılış satırını yerinde yeniden yazar; ekran eski metnin parça sayısını tuttuğu için anlatım sonda "Ses açılamadı" diyebiliyordu. Metin değişince ses de yenilenir.
+- `VAELTHAR_GATHERING=off` girişi atlar. Şema değişmedi. e2e `hall` senaryosu eklendi. Doğrulanmadı: gerçek DM modeli, gerçek ses, gerçek oyuncu.
+
+## 2026-12-28 · Dört yüz daha
+
+## 2026-12-28 · Dört yüz daha ve geçidin iki giriş karesi
+
+- **Giriş anlatımı:** Karanlık Geçit'in yer, kapı ve avlu kareleri (kullanıcının Canva Craft ve Nano Banana resimleri, `scene-bulusma-gecit-{yer,kapi,avlu}.jpg`, 1920×1080). Yanan Rıhtım'ın yer, kapı, avlu ve Buz İskelesi'nin yer kareleri de eklendi (Leonardo üretimi).
+- **Yüzler:** Nerian, Danae, Ione, Lucan, Ingrun, Halvard, Thyra, Idris eklendi; Wenna'nın resmi yenisiyle değişti.
+- Doğrulanmadı: oyun ekranında gözle bakılmadı.
+
 ## 2026-12-27 · Altıncı ortak paket: üçüncü gerçek oyunun düzeltmeleri tek sürümde
 
 - PR 164 (karakter tanıtımı), 165 (olay örgüsü), 166 (karakter ekranları), 167 (yüzler), 168 (harita ve yol olayları), 169 (Defter), 170 (yedek sesin kurulumu) ve 171 (aksiyon tuşları) birleştirildi ve birlikte denendi. Şema değişmedi. Doğrulanmadı: gerçek model, gerçek ses, gerçek oyuncu.

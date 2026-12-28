@@ -6,7 +6,7 @@ const { runInNewContext } = require("node:vm");
 
 const window = {};
 runInNewContext(readFileSync(join(__dirname, "..", "room-minimap.js"), "utf8"), { window });
-const { fit, zoom, around, road } = window.roomMinimapMath;
+const { fit, zoom, around, road, learned } = window.roomMinimapMath;
 
 test("harita kenardan taşmaz ve en çok bütün kıta kadar uzaklaşır", () => {
   const corner = around({ x: 10, y: 990 }, 340, 1.6);
@@ -31,4 +31,28 @@ test("yol, gidilen yerleri sırasıyla birleştirir; tek yerde yol yoktur", () =
   const line = road([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }]);
   assert.equal(line.match(/M/g).length, 2);
   assert.ok(line.startsWith("M0 0Q50 ") && line.endsWith(" 100 100") && !line.includes("NaN"));
+});
+
+test("yeni öğrenilen yer bir kez, kademesiyle haber verilir", () => {
+  const plain = value => JSON.parse(JSON.stringify(value));
+  const known = [{ id: "korvath", ad: "Korvath", level: 3, near: 4 }, { id: "hargate", ad: "Hargate", level: 1, said: "Hargate yolu kapalı." }];
+  assert.deepEqual(plain(learned({ map: 1, korvath: 1 }, known, true)).map(item => item.title), ["Haritada açıldı: Korvath", "Adını duydun: Hargate"]);
+  assert.deepEqual(plain(learned({ map: 1, korvath: 3, hargate: 1 }, known, true)), []);
+  const told = learned({ map: 1, korvath: 3, hargate: 1 }, [{ ...known[1], level: 2 }], true);
+  assert.equal(told[0].title, "Artık bilgin var: Hargate");
+  assert.equal(told[0].text, "Hargate yolu kapalı.");
+});
+
+test("harita yokken gidilen yer haber olmaz, duyulan ad olur; harita gelince o söylenir", () => {
+  const known = [{ id: "korvath", ad: "Korvath", level: 3, near: 4 }, { id: "hargate", ad: "Hargate", level: 1, said: "" }];
+  assert.equal(learned({}, known, false).map(item => item.id).join(), "hargate");
+  assert.equal(learned({ korvath: 3, hargate: 1 }, known, true).map(item => item.title).join(), "Artık bir haritan var");
+});
+
+test("çok haber iki satırda toplanır", () => {
+  const known = ["A", "B", "C", "D", "E"].map(ad => ({ id: ad, ad, level: 1, said: ad }));
+  const news = learned({ map: 1 }, known, true);
+  assert.equal(news.length, 2);
+  assert.equal(news[1].title, "4 yer daha öğrendin");
+  assert.equal(news[1].text, "B, C, D, E");
 });

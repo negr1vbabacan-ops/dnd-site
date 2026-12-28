@@ -355,7 +355,9 @@ class Interludes:
             if kind is None:
                 return None
             if kind == WANDER:
-                return self._wander(db, scene, player, message_id, text, kept, danger=not story.ending)
+                return self._wander(
+                    db, scene, player, message_id, text, kept, danger=not (story.ending or story.waiting)
+                )
             grudge = any(
                 deed["kind"] == "zarar" and deed["state"] == "acik" and deed["npc"] in people for deed in deeds
             )

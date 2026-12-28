@@ -46,6 +46,9 @@
       open = null;
       clearTimeout(timer);
       timer = 0;
+      // Sayfadaki son söz çözülüp maceranın yerine giden yol olur.
+      const mine = [...byId("selves-faces").querySelectorAll("q")];
+      win.roomAsh?.keep(mine.length ? mine : [byId("selves-title")]);
       box.hidden = true;
       byId("table").inert = false;
       if (start) done();

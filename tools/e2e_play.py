@@ -464,7 +464,9 @@ class Wire:
 
 
 class Server:
-    def __init__(self, decide, stt: FakeStt | None, fake_voice: bool, keep_env: bool = False, dice=None):
+    def __init__(
+        self, decide, stt: FakeStt | None, fake_voice: bool, keep_env: bool = False, dice=None, gathering=False
+    ):
         import room_app
 
         if fake_voice:
@@ -477,6 +479,8 @@ class Server:
         # Silme öncesi otomatik yedek geçici klasöre gider (gerçek ~/Vaelthar-Backups'a değil).
         # Senaryolar Karanlık Geçit'in kişileriyle yazıldı; öbür köşeleri test_openings.py oynar.
         os.environ["VAELTHAR_OPENING"] = "karanlik-gecit"
+        # Buluşmayı "hall" senaryosu oynar; ötekiler doğrudan olayla açılır.
+        os.environ["VAELTHAR_GATHERING"] = "on" if gathering else "off"
         os.environ["VAELTHAR_BACKUP_DIR"] = str(Path(self.dir.name) / "yedekler")
         if fake_voice:
 
@@ -585,6 +589,11 @@ class Table:
                 page.click("#selves-skip")
             for page in self.pages:
                 page.wait_for_selector("#selves", state="hidden")
+                page.wait_for_timeout(300)
+                page.keyboard.press("Shift")  # haritadan sahneye iniş ilk dokunuşta geçilir
+                page.wait_for_function("() => !document.querySelector('#ash.is-diving')")
+                if page.is_visible("#gathering"):  # buluşma anlatımı "shots" senaryosunda denenir
+                    page.click("#gathering-skip")
         return code
 
     def close(self):
@@ -701,6 +710,54 @@ INTRO_SHEET = {
 }
 
 
+def sc_hall(ctx):
+    """Hikâyeli giriş: buluşma yeri, defterinde herkesi geçmiş yazan memur, itiraz ve zar, sonra olay."""
+    from dm_turn import Decision
+
+    def seen(text):
+        h.wait_for_function(
+            "([t]) => document.getElementById('scene-narration').textContent.includes(t)", arg=[text], timeout=20000
+        )
+
+    run, browser = ctx["run"], ctx["browser"]
+    backups = os.environ["VAELTHAR_BACKUP_DIR"]  # ikinci sunucu bunu değiştirir; sonraki senaryolar asıl klasöre bakar
+    server = Server(lambda turn: Decision("Yağmur sürüyor."), None, True, dice=lambda: 20, gathering=True)
+    table = Table(browser, server.base, run, players=1)
+    h = table.h
+    with run.step("hall", "Masa olayla değil buluşma yeriyle açılır", "Hikâye anlatımı", page=h) as s:
+        table.open()
+        s.check("Halkalı Değirmen" in h.inner_text("#scene-title"), "sahnenin adı buluşma yeri değil")
+        s.check("Yolcu içeride" not in h.text_content("body"), "olay bekleyişte ele veriliyor")
+    with run.step("hall", "Bekleyiş konuştukça ilerler, itiraz edilince zar gelir", "Hikâye anlatımı", page=h) as s:
+        for text, wanted in (
+            ("Etrafıma bakıyorum.", "Yağmur sürüyor"),
+            ("Duvara yaslanıyorum.", "Korvath kapısının geçiş memuruyum"),
+            ("Yakamı kaldırıyorum.", "Yağmur sürüyor"),
+            ("Kalabalığı süzüyorum.", "Elinize mi basayım"),
+        ):
+            say(h, text)
+            seen(wanted)
+            h.wait_for_timeout(300)
+        s.check(not h.is_visible("#dice-throw"), "oyuncu karışmadan zar geldi")
+        say(h, "Ben dün gece Korvath'a hiç varmadım.")
+        seen("Memurun damgası havada")
+        h.wait_for_selector("#dice-throw", state="visible", timeout=8000)
+        h.click("#dice-throw")
+        h.wait_for_selector("#dice-stage", state="hidden", timeout=20000)
+        seen("Bu benim adım")
+    with run.step("hall", "Bekleyiş olaya bağlanır", "Hikâye anlatımı", page=h) as s:
+        say(h, "Yaşlı kadına yer açıyorum.")
+        seen("Yağmur sürüyor")
+        h.wait_for_timeout(300)
+        say(h, "Geri çekiliyorum.")
+        seen("O daha gelmedi bile")
+        s.check("Karanlık Geçit" in h.inner_text("#scene-title"), "olay başladı ama sahne değişmedi")
+    table.close()
+    server.close()
+    os.environ["VAELTHAR_BACKUP_DIR"] = backups
+    os.environ["VAELTHAR_GATHERING"] = "off"
+
+
 def sc_intro(ctx):
     """DM'in açılış konuşması: karakterleri tanıtır, sır söylemez, sonra ilk sahne sesli gelir; bir kez görünür."""
     run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
@@ -788,6 +845,98 @@ TIEFLING_SHEET = {
     **{"bonus_mode": "2-1", "boost": "cha", "minor": "dex", "cha": "15", "con": "14", "dex": "13"},
     **{"wis": "12", "int": "10", "str": "8", "class_skill_1": "arcana", "class_skill_2": "intimidation"},
 }
+
+
+def sc_shots(ctx):
+    """Buluşma kare kare, sesle birlikte gösterilir; masa başka yere geçince sahnenin resmi değişir."""
+    from dm_turn import Decision
+
+    run, browser = ctx["run"], ctx["browser"]
+    replies = {
+        "mahzene": "Mahzenin havası ağır. Fıçılar duvar boyunca dizili.",
+        "kuleye": "Kapı kilitli; Selma başını iki yana sallıyor.",
+        "geri": "Selma seni kapağın yanında bekliyor.",
+    }
+
+    def decide(turn):
+        return Decision(next((text for key, text in replies.items() if key in turn.action.lower()), "Yağmur sürüyor."))
+
+    backups = os.environ["VAELTHAR_BACKUP_DIR"]  # ikinci sunucu bunu değiştirir; sonraki senaryolar asıl klasöre bakar
+    server = Server(decide, None, fake_voice=True)
+    table = Table(browser, server.base, run, players=1)
+    h = table.h
+    frames = ["alley", "hallwyn", "korvath"]
+
+    def inject(route):
+        """Sunucu buluşmayı kendisi göndermiyorsa eldeki resimlerle kurulur; ekranın kendisi denenir."""
+        answer = route.fetch()
+        if answer.status != 200:
+            return route.fulfill(response=answer)
+        state = answer.json()
+        for scene in state.get("scenes", ()):
+            lines = [m for m in scene.get("messages", ()) if m["author"] == "dm"]
+            if scene["id"] == "alley" and lines and not scene.get("gathering"):
+                shots = [{"art": art, "text": f"{n}. kare. Yağmurda bekliyorsunuz."} for n, art in enumerate(frames, 1)]
+                scene["gathering"] = {"id": lines[0]["id"], "shots": shots, "live": False}
+        route.fulfill(response=answer, json=state)
+
+    def picture(selector):
+        return h.evaluate("s => [...document.querySelectorAll(s)].at(-1)?.style.backgroundImage || ''", selector)
+
+    def wait_picture(selector, name):
+        h.wait_for_function(
+            "([s, name]) => [...document.querySelectorAll(s)].at(-1)?.style.backgroundImage.includes(name)",
+            arg=[selector, name],
+            timeout=25000,
+        )
+
+    h.route("**/api/state*", inject)
+    with run.step("shots", "Buluşmanın karesi DM'in sesiyle birlikte değişir", "Hikâye anlatımı", page=h) as s:
+        table.open(start_story=False)
+        h.click("#intro-go")
+        h.click("#selves-skip")
+        h.wait_for_selector("#gathering:not([hidden])")
+        first = h.evaluate("roomShots.telling")
+        wait_picture("#gathering-art .shot", first)
+        wait_audio_playing(h)
+        s.check(h.is_hidden("#gathering-next"), "ses çalarken kare elle çevriliyor")
+        s.check(h.is_hidden("#gathering-text"), "ses çalarken DM'in sözü ekranda yazıyor")
+        h.wait_for_function("first => roomShots.telling !== first", arg=first, timeout=25000)
+        s.check(h.evaluate("roomVoice.part") >= 1, "kare sesten önce değişti")
+        h.wait_for_timeout(2000)  # kare ve yazı yerine otursun
+        wait_picture("#gathering-art .shot", h.evaluate("roomShots.telling"))
+    with run.step("shots", "Geç masayı açar, ses kesilir, sahnenin resmi görünür", "Hikâye anlatımı", page=h) as s:
+        h.click("#gathering-skip")
+        h.wait_for_selector("#gathering", state="hidden")
+        s.check(not h.evaluate("roomVoice.playing"), "buluşmanın sesi masada sürüyor")
+        s.check(h.is_visible("#scene-narration"), "masa açılmadı")
+        wait_picture(".scene-shots .shot", "scene-")
+    with run.step(
+        "shots", "DM başka yeri anlatınca resim değişir, dönünce eski yer gelir", "Hikâye anlatımı", page=h
+    ) as s:
+        home = picture(".scene-shots .shot")
+        for text, wanted in (
+            ("Mahzene iniyorum.", "dis-mahzen"),
+            ("Kuleye giriyorum.", "dis-mahzen"),
+            ("Geri dönüyorum.", home),
+        ):
+            before = narration(h)
+            say(h, text)
+            wait_narration_change(h, before)
+            wait_picture(".scene-shots .shot", wanted)
+            h.wait_for_timeout(2200)
+            s.check(
+                wanted in picture(".scene-shots .shot"), f"{text} sonrası resim yanlış: {picture('.scene-shots .shot')}"
+            )
+            h.screenshot(path=str(run.shots / f"masa-{text.split()[0]}.jpg"), type="jpeg", quality=80)
+    with run.step("shots", "Buluşma yenilemede geri gelmez", "Hikâye anlatımı", page=h) as s:
+        h.reload()
+        h.wait_for_selector("#utterance-text", state="attached")
+        h.wait_for_timeout(800)
+        s.check(h.is_hidden("#gathering"), "buluşma yeniden açıldı")
+    table.close()
+    server.close()
+    os.environ["VAELTHAR_BACKUP_DIR"] = backups
 
 
 def sc_tips(ctx):
@@ -1465,6 +1614,10 @@ def sc_keys(ctx):
     table.open()
     h, g = table.h, table.g
     rules = "fetch('/api/state').then(r => r.json()).then(s => s.scenes.find(x => x.id === 'alley').rules)"
+    # Haydut ilk davranıp kritik vurursa oyuncu bayılır ve hamle tuşu yerine ölüm zarı gelir. Burada tuşlar
+    # denendiği için zar sabittir (haydut ıskalar); bayılmayı sc_dying dener.
+    rules_room = server.store.rules
+    d20, rules_room.d20 = rules_room.d20, lambda: 2
     try:
         with run.step("keys", "Perception tuşu zar penceresini açar", "Zar/Ses akışı", page=h) as s:
             h.wait_for_selector("#roll-keys [data-roll=perception]:enabled", timeout=8000)
@@ -1510,6 +1663,7 @@ def sc_keys(ctx):
             s.check(after["turn"] != now["turn"] or after["round"] > now["round"], "saldırıdan sonra sıra geçmedi")
     finally:
         table.close()
+        rules_room.d20 = d20
 
 
 LIVE_VOICE_SECONDS = 3.0  # sahte servis sesin sonunu ilk parçadan bu kadar sonra verir
@@ -2046,7 +2200,7 @@ def sc_errors(ctx):
         for line in uniq[:8]:
             s.note(line[:200])
         s.metrics["toplam_hata"] = len(run.console)
-        s.check(not uniq, f"{len(uniq)} farklı hata kaydı")
+        s.check(not uniq, f"{len(uniq)} farklı hata kaydı: " + "; ".join(uniq[:3])[:300])
 
 
 def sc_data(ctx):
@@ -2098,6 +2252,8 @@ FAST = [
     sc_lobby,
     sc_solo,
     sc_intro,
+    sc_shots,
+    sc_hall,
     sc_creator,
     sc_return,
     sc_stall,

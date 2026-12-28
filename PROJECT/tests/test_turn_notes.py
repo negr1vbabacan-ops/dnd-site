@@ -241,6 +241,7 @@ def test_another_opening_shows_its_own_people(tmp_path, monkeypatch):
     assert set(load_stranded()) == set(load_openings())
     monkeypatch.syspath_prepend(str(__import__("pathlib").Path(__file__).resolve().parents[2] / "tools"))
     monkeypatch.setenv("VAELTHAR_OPENING", "buz-iskelesi")
+    monkeypatch.setenv("VAELTHAR_GATHERING", "off")
     import live_play
 
     seen = []
@@ -306,6 +307,7 @@ def test_a_pull_is_not_counted_as_tying_a_rope():
 def test_the_rescue_is_told_and_the_table_goes_on(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(__import__("pathlib").Path(__file__).resolve().parents[2] / "tools"))
     monkeypatch.setenv("VAELTHAR_OPENING", "karanlik-gecit")
+    monkeypatch.setenv("VAELTHAR_GATHERING", "off")
     import live_play
 
     import room_app

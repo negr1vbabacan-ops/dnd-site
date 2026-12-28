@@ -96,7 +96,7 @@ def test_the_first_screen_tells_the_six_lands_and_nobody_to_meet():
     lore = page.split('id="lore"')[1].split('id="lore-go"')[0]
     for land in HOMELANDS.values():
         if land["land"]:
-            assert f"<dt>{land['land']}</dt><dd>{land['about']}</dd>" in lore
+            assert re.search(f'data-land="{land["land"]}" data-tale="[^"]+"', lore)
     assert "tanıyacağın" not in lore
     steps = re.findall(r'data-step="(\w+)"', page)
     assert steps.count("hikaye") == 1 and set(re.findall(r'data-ideas="(\w+)"', page)) == set(FIELDS)

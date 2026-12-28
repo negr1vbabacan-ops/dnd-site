@@ -7,7 +7,7 @@ const source = readFileSync(join(__dirname,"../room.js"),"utf8");
 const flush = () => new Promise(setImmediate);
 
 async function room(occupied=false, answer=()=>undefined, kept=null) {
-  const events = {}, sockets = [], paths = [], signals = [], scopes = [], turns = [], timers = new Map();
+  const events = {}, sockets = [], paths = [], signals = [], scopes = [], turns = [], read = [], timers = new Map();
   const elements = new Map();
   const element = () => ({
     dataset:{}, selectedOptions:[], children:[], value:"", classList:{toggle(){}},
@@ -29,7 +29,7 @@ async function room(occupied=false, answer=()=>undefined, kept=null) {
     setTimeout(fn,ms){timers.set(ms,fn);return ms;}, clearTimeout(id){timers.delete(id);},
     crypto:require("node:crypto"),
     roomMic:{setRoom(){},alternativesFor(){return [];},clearDraft(){}},
-    roomVoice:{block:lines=>(lines||[]).filter(line=>line.author==="dm").slice(-1),interrupt(){},setRoom(s){scopes.push(s);},readMessages(){},setWsConnected(){},
+    roomVoice:{block:lines=>(lines||[]).filter(line=>line.author==="dm").slice(-1),interrupt(){},setRoom(s){scopes.push(s);},readMessages(...told){read.push(told);},setWsConnected(){},
       onFloor(signal){signals.push(signal);}},
     WebSocket:class {
       constructor(url){this.url=url;sockets.push(this);}
@@ -56,7 +56,7 @@ async function room(occupied=false, answer=()=>undefined, kept=null) {
   };
   runInNewContext(source,context);
   await flush();
-  return {events,sockets,signals,scopes,paths,document,timers,turns,
+  return {events,sockets,signals,scopes,paths,document,timers,turns,read,
     async poll(){await runInNewContext("pollRoom()",context);await flush();},
     async switchRoom(){id="B";await runInNewContext("refresh()",context);await flush();}};
 }
@@ -234,4 +234,19 @@ test("while the DM is awaited the friend's news still reaches the screen", async
   r.sockets[0].onmessage({data:JSON.stringify({type:"refresh",scene_id:"alley"})});
   await flush();
   assert.equal(r.paths.filter(path=>path==="/api/state").length,read+1);
+});
+
+test("the opening rewritten in place reaches the voice with its new part count", async()=>{
+  let text = "Eski açılış.", parts = 5;
+  const r=await room(false,path=>path !== "/api/state" ? undefined : {ok:true,status:200,headers:{get:()=>null},json:async()=>({
+    player:"onur",ai_dm:true,local_room:{id:"A"},local_moves:[],
+    scenes:[{id:"alley",events:[],messages:[{id:1,author:"dm",text}],narration_parts:{1:parts}}],
+  })});
+  const before = r.read.length;
+  await r.poll();
+  assert.equal(r.read.length, before);
+  text = "Buluşma yeri."; parts = 4;
+  await r.poll();
+  assert.equal(r.read.length, before + 1);
+  assert.equal(r.read.at(-1)[3][1], 4);
 });

@@ -9,6 +9,7 @@ import pytest
 from chapter_book import all_books, book_keys, load_chapters, load_journey, next_book, trace
 from cloud_dm import GROQ_PROMPT_CHARS, _groq_messages
 from dm_turn import build_turn
+from gathering import load_gatherings
 from npc_profiles import speaker_note
 from ollama_dm import InvalidDMResponse, chapter_note, make_dm
 from player_intent import LOCALS, narration_oversteps, resolve
@@ -736,6 +737,10 @@ def test_the_backup_model_still_fits_when_the_road_is_long_and_the_characters_ar
             SEALED["kir"],
         )
     assert table.store.chapters.state(table.scene)["foe"] == "barred"
+    with table.store._transaction(write=True) as db:  # hikâyeli girişten gelen masa: buluşma da hatırlanır
+        story = table.store.adventure.read(table.store.adventure._row(db, table.scene))
+        deed = load_gatherings()["karanlik-gecit"]["deeds"]["fumble"].format(place="Halkalı Değirmen", name="Asel")
+        table.store.adventure._keep(db, table.scene, replace(story, gathered=True, deeds=(deed,)))
 
     seen = []
 

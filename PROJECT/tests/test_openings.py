@@ -442,7 +442,8 @@ def test_codes_kept_by_the_old_page_join_the_list(table):
     assert len(listed(other)) == 1  # artık çerezde
 
 
-def test_the_card_follows_the_party_and_the_story(table):
+def test_the_card_follows_the_party_and_the_story(table, monkeypatch):
+    monkeypatch.setenv("VAELTHAR_GATHERING", "off")
     store, app = table
     host, friend = browser(app), browser(app)
     room = start(host, 4)["local_room"]
@@ -464,7 +465,8 @@ def row_opening(store, room_id):
     return LocalRooms(store._transaction).world(room_id)[0]
 
 
-def test_a_lone_player_can_withdraw(table):
+def test_a_lone_player_can_withdraw(table, monkeypatch):
+    monkeypatch.setenv("VAELTHAR_GATHERING", "off")
     store, app = table
     host = browser(app)
     room = start(host, 1)["local_room"]

@@ -264,6 +264,10 @@ Kullanıcı onayı 19.12.2026. Kaynak: eski `Beyin\Vaelthar-Kararlari.md` (434 b
 
 - **K100 · Hız, kaliteden ya da kotadan alınmaz: ses akar, metin beklenir.** DM'in cevabı denetimden geçmeden seslendirilmez (yarım cevabı seslendirmek, sonradan atılan cümleyi oyuncuya duyurur ve ses hakkını boşa harcar). İlk cümleyi daha küçük parçalara bölmek de reddedildi: dakikada üç ses hakkı var. Kazanç, aynı isteğin sesini geldikçe çalmaktan gelir.
 
+## 2026-12-28 · Uzun oyun hafızası (K107)
+
+- **K107 · Neyin hatırlanacağını kod seçer; bütün konuşma modele gönderilmez, özet için ek çağrı yapılmaz.** Ücretsiz günlük istek sınırlı, yedek modelin yeri dar ve küçük model uzun metinde ayrıntı kaçırır. DM'in cümleleri oyuncunun sözleriyle aynı süzgeçten geçer: ilk kez söylenen ad, sayı, borç, vaat ve yer kalır, gerisi konusu açılınca döner. Oyuncunun kalıcı isteği hiç düşmez ama kuralı, zarı ve sırrı değiştirmez. Seçilmeyen: konuşmayı modele özetletmek (kota ve uydurma riski).
+
 ## 2026-12-27 · Hikâyenin omurgası (K105)
 
 - **K105 · Dönüm noktaları yazılıdır ve kod uygular; model aralarını oynar.** Ücretsiz model her turda baştan uydurunca olay örgüsü tutmuyor. Bu yüzden asıl karar, kişinin isteği, süre, sürpriz ve son `PLOT.json`'dadır; model yalnız o anın işini alır (`bu_an`). Geri dönüşü olmayan karar iki söz ister: mikrofon yanlış duyabilir ve bedeli önce duyulmalıdır. Kötü son bekleyene gelir ama bölümün kararını oyun kendiliğinden vermez.
@@ -276,9 +280,17 @@ Kullanıcı onayı 19.12.2026. Kaynak: eski `Beyin\Vaelthar-Kararlari.md` (434 b
 
 - **K101 · Sahnenin gidişatı kayıttadır ve saat koddadır; model yalnız anlatır.** Kullanıcı (27.12): "hâlâ bir olay örgüsü yok", "burada bir perception atabilmeliydi". Macera saati yalnız kurtarma hamlesinde ilerliyordu; konuşan oyuncunun önünde sahne duruyordu. Saat artık sözle de ilerler (`BEAT_EVERY`), gelişmeler yazılıdır ve ne yapılacağını söylemez. "Neler oluyor" cevabı eksikse yeniden sormak yerine kayıttan tamamlanır: oyuncu ikinci çağrıyı beklemez. Görünmeyen tehlikeyi arayan sözde zarı kod açar, çünkü model aynı cevapta hem sonucu söylüyor hem zarı atlıyordu.
 
+## 2026-12-28 · Haritayı bilgi açar (K110)
+
+- **K110 · Sis, DM'in söyledikleriyle açılır; oyuncunun kendi sözü yer açmaz.** Kullanıcı (28.12): "map ve bilgi ile açılmasını iyi ayarlaman gerek", "bildirim gelmedi". Bilgi ayrı kayda yazılmaz, oyuncunun gördüğü DM satırlarından okunur: iki anlatan cümle (soru ve beş sözcükten kısa cümle sayılmaz) yeri "anlatılmış" yapar. Oyuncunun andığı ad yer açsaydı wiki okuyan bütün haritayı açardı. Bilinmeyen yerin türü ve açıklaması tarayıcıya gitmez, resimde de şehir yoktur. K107-K109 başka işlere bırakıldı.
+
 ## 2026-12-27 · Yol olayları (K106)
 
 - **K106 · Yürümek zar istemez, ama yol boş değildir.** Kullanıcı (27.12): "random gezerken event çıkma ihtimali daha yüksek olsun"; aynı gün "basit yürüyüşte zar atmasın". İkisi birlikte: olayın çıkıp çıkmayacağını sunucu sessizce belirler, DM onu zar demeden sahneye katar. Olay açık uçludur, ne yapılacağını söylemez, ödül ve savaş vermez. Birinin yanına giden, soru soran ya da zar bekleyen oyuncu bölünmez. Sıklık gerçek oyunla ayarlanır (`ODDS`).
+
+## 2026-12-28 · Hikâyeli giriş (K111)
+
+- **K111 · Bekleyiş sürerken DM olayı bilmez.** Buluşma `StoryState.hall` ile yürür; o sürede `TurnContext.adventure` boştur ve modele yalnız buluşma yerinin bilgisi gider. "Söyleme" demek yerine vermemek seçildi, çünkü model bildiğini er geç ele verir. Her buluşmanın olayı oranın düzeninden ve korkusundan doğar; zar kendiliğinden düşmez, oyuncu karışınca açılır, karışmazsa olay onsuz biter. Sonuç yazılı metindir, model çağrılmaz; envanteri ve HP'yi değiştirmez, çünkü oyuncunun daha ilk hamlesinden önce kalıcı kayıp haksız olur.
 
 ## 2026-12-27 · Aksiyon tuşları (K105)
 

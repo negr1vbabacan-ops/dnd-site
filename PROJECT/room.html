@@ -16,9 +16,11 @@
   <link rel="stylesheet" href="/room-faces.css">
   <link rel="stylesheet" href="/room-candle.css">
   <link rel="stylesheet" href="/room-intro.css">
+  <link rel="stylesheet" href="/room-shots.css">
   <link rel="stylesheet" href="/room-lore.css">
   <link rel="stylesheet" href="/room-theme.css">
   <link rel="stylesheet" href="/room-tips.css">
+  <link rel="stylesheet" href="/room-page.css">
   <script defer src="/room-mic.js"></script>
   <script defer src="/room-voice.js"></script>
   <script defer src="/room-journal.js"></script>
@@ -45,8 +47,10 @@
   <script defer src="/room-minimap.js"></script>
   <script defer src="/room-faces.js"></script>
   <script defer src="/room-candle.js"></script>
+  <script defer src="/room-ash.js"></script>
   <script defer src="/room-intro.js"></script>
   <script defer src="/room-selves.js"></script>
+  <script defer src="/room-shots.js"></script>
   <script defer src="/room-lore.js"></script>
   <script defer src="/room-ambience.js"></script>
   <script defer src="/room-theme.js"></script>
@@ -69,8 +73,8 @@
       </div>
       <div class="menu-intro">
         <p class="eyebrow">1–4 kişi · yapay zekâ DM</p>
-        <h2 id="menu-title">Küllerin <em>Mirası</em></h2>
-        <p class="lede">Bir hikâyenin kahramanı olursun. Yapay zekâ DM, yani oyunu anlatan kişi, sahneyi anlatır; sen ne yapacağını söylersin. Tek başına ya da arkadaşlarınla oynanır, D&amp;D bilmen gerekmez.</p>
+        <h2 id="menu-title">Küllerin Mirası</h2>
+        <p class="lede">Yapay zekâ DM sahneyi anlatır, sen ne yapacağını söylersin. Kararların hatırlanır.</p>
       </div>
       <p id="menu-feedback" role="status"></p>
       <div class="menu-actions">
@@ -84,7 +88,7 @@
             <label><input type="radio" name="seats" value="4"><span>4</span></label>
           </fieldset>
           <button class="button-primary" type="submit">Yeni macera başlat</button>
-          <button class="button-preview" type="submit" name="opening" value="varnesk" data-tip="Yeni sahne biçimini denediğimiz kısa bir macera: bir kalenin içinde gezersin.">Deneme: kale macerası</button>
+          <button class="button-preview" type="submit" name="opening" value="varnesk" data-tip="Yeni sahne biçimini denediğimiz kısa bir macera: bir kalenin içinde gezersin.">Kale denemesi</button>
         </form>
       </div>
       <section id="saved-tables" aria-labelledby="saved-tables-title" hidden>
@@ -100,11 +104,6 @@
         </div>
         <p class="hint">Masayı kuran arkadaşının sana verdiği 6 karakterlik kodu yaz.<br><small>Başka cihazdaki oyununa dönmek için kendi dönüş kodunu yaz.</small></p>
       </form>
-      <ul class="home-facts">
-        <li>Kararların hatırlanır</li>
-        <li>Sesle ya da yazarak oyna</li>
-        <li>D&amp;D 5.5e kuralları</li>
-      </ul>
       <p class="home-world"><a href="/dunya/index.html">Vaelthar dünyasını tanı</a></p>
       <a class="scroll-cue" href="#home-moment">Aşağı kaydır</a>
     </section>
@@ -273,37 +272,44 @@
       </div>
       <button type="button" id="selves-skip" class="selves-skip">Geç</button>
     </section>
-    <section id="lore" class="lore" role="dialog" aria-modal="true" aria-labelledby="lore-title" hidden>
+    <section id="gathering" class="gathering" role="dialog" aria-modal="true" aria-labelledby="gathering-title" hidden>
+      <div id="gathering-art" class="shot-stack" aria-hidden="true"></div>
+      <canvas id="gathering-air" class="gathering-air" aria-hidden="true"></canvas>
+      <div class="gathering-body">
+        <h2 id="gathering-title" class="sr-only">DM hikâyeyi anlatıyor</h2>
+        <p id="gathering-text" class="gathering-text" aria-live="polite"></p>
+        <div class="gathering-foot">
+          <p id="gathering-status" class="intro-status" role="status"></p>
+          <button type="button" id="gathering-listen" hidden>DM'i dinle</button>
+          <button type="button" id="gathering-next" class="button-primary">Devam</button>
+          <button type="button" id="gathering-skip">Geç</button>
+        </div>
+      </div>
+    </section>
+    <section id="lore" class="lore" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="lore-title" hidden>
       <div class="lore-body">
         <header class="lore-head">
-          <h2 id="lore-title">Vaelthar</h2>
+          <h2 id="lore-title" class="sr-only">Vaelthar</h2>
           <p id="lore-code" class="lore-code" hidden>Oda kodu <strong></strong> <button type="button">Kopyala</button></p>
         </header>
-        <div class="lore-world">
-          <div class="lore-text">
-            <p>Gökte bir zamanlar iki ışık vardı: beyaz Ael ve altın Veyra. 1328 yıl önce Veyra parçalandı. Kıta yer değiştirdi, eski uygarlıklar yıkıldı, bazı yerlerde doğanın kuralları bozuk kaldı.</p>
-            <p>Toprağın altından dev, taşlaşmış kalıntılar çıktı. Kimi onlara tanrıların bedeni der, kimi daha eski bir halkın işi. Krallıklar bu kalıntıların çevresinde büyüdü, bugün birer birer çözülüyor.</p>
-            <h3>Herkesin bildiği</h3>
-            <ul>
-              <li><strong>Büyü</strong> gerçektir ve her zaman bir bedeli vardır. Kullananı hem ararlar hem ondan çekinirler.</li>
-              <li><strong>Tanrılar</strong> susuyor. Kilise buna sınav der; başkaları köklere, atalara ya da yıldızlara inanır.</li>
-              <li><strong>Kılıç ve ok</strong> her yerdedir. Barut nadir ve pahalıdır.</li>
-            </ul>
-          </div>
-          <figure class="lore-map">
-            <div class="world-map" id="lore-map"></div>
-          </figure>
+        <div id="lore-tale" class="lore-tale" aria-live="polite">
+          <p>Gökte iki ışık vardı: beyaz Ael ve altın Veyra.</p>
+          <p>1328 yıl önce Veyra parçalandı.</p>
+          <p data-map>Kıta yer değiştirdi. Bazı yerlerde doğanın kuralları bozuk kaldı.</p>
+          <p>Toprağın altından dev, taşlaşmış kalıntılar çıktı. Krallıklar onların çevresinde büyüdü.</p>
+          <p>Büyü gerçektir ve bedeli vardır. Tanrılar susuyor.</p>
         </div>
-        <section class="lore-lands" aria-labelledby="lore-lands-title">
-          <h3 id="lore-lands-title">Altı toprak · karakterin hangisinden geliyor?</h3>
-          <dl>
-            <div><dt>Veradan</dt><dd>Krallığın merkezi: ordu, vergi, mühür ve borç defterleri. Başkent Aurelion, liman Korvath.</dd></div>
-            <div><dt>Skarvheim</dt><dd>Kuzeyin dağları ve adaları: klanlar, demirciler, uzun kış. Verilen söz yazıdan ağırdır.</dd></div>
-            <div><dt>Caerwen</dt><dd>Batının kadim ormanları. Pek çok halk aynı mecliste oturur; insan ormanda misafirdir.</dd></div>
-            <div><dt>Asterion</dt><dd>Doğunun akademileri ve gözlemevleri. Bilgi kilit altındadır, anahtarı soylulardadır.</dd></div>
-            <div><dt>Mirzahar</dt><dd>Güneyin Altın Limanları: baharat, tercümanlar, ticaret konseyleri ve korsanlar.</dd></div>
-            <div><dt>Drael</dt><dd>Güneydoğunun kül ovası: yıkık kaleler, savaş lordları. Eski ailelerin soyuna Ashkin denir.</dd></div>
-          </dl>
+        <section id="lore-lands" class="lore-lands" aria-labelledby="lore-lands-title" hidden>
+          <h3 id="lore-lands-title">Altı toprak</h3>
+          <ul>
+            <li><button type="button" data-land="Veradan" data-tale="Krallığın merkezi: ordu, vergi, mühür ve borç defterleri. Başkent Aurelion, liman Korvath.">Veradan</button></li>
+            <li><button type="button" data-land="Skarvheim" data-tale="Kuzeyin dağları ve adaları: klanlar, demirciler, uzun kış. Verilen söz yazıdan ağırdır.">Skarvheim</button></li>
+            <li><button type="button" data-land="Caerwen" data-tale="Batının kadim ormanları. Pek çok halk aynı mecliste oturur; insan ormanda misafirdir.">Caerwen</button></li>
+            <li><button type="button" data-land="Asterion" data-tale="Doğunun akademileri ve gözlemevleri. Bilgi kilit altındadır, anahtarı soylulardadır.">Asterion</button></li>
+            <li><button type="button" data-land="Mirzahar" data-tale="Güneyin Altın Limanları: baharat, tercümanlar, ticaret konseyleri ve korsanlar.">Mirzahar</button></li>
+            <li><button type="button" data-land="Drael" data-tale="Güneydoğunun kül ovası: yıkık kaleler, savaş lordları. Eski ailelerin soyuna Ashkin denir.">Drael</button></li>
+          </ul>
+          <p id="lore-land-tale" class="lore-land-tale" role="status">Merak ettiğin toprağa dokun.</p>
         </section>
         <section id="lore-start" class="lore-start" aria-labelledby="lore-place" hidden>
           <div>
@@ -317,7 +323,7 @@
             <p id="lore-aim"></p>
           </div>
         </section>
-        <div class="lore-actions"><button type="button" id="lore-go" class="button-primary">Hikâyeni yaz</button></div>
+        <div class="lore-actions"><button type="button" id="lore-next" class="lore-next">Devam</button><button type="button" id="lore-go" class="button-primary">Hikâyeni yaz</button></div>
       </div>
     </section>
     <section id="table" hidden>
@@ -412,7 +418,7 @@
         <div class="creator-body">
           <form id="character-create" method="post" action="/" novalidate>
             <section class="creator-step" data-step="kimlik" data-title="Kimlik ve halk">
-              <h3>Kimsin?</h3>
+              <h3>Adın ne, nerelisin?</h3>
               <p class="step-lede">Karakterine bir ad ver, memleketini ve halkını seç.</p>
               <details id="pregen-box" class="pregen-box">
                 <summary>Acele mi var? Hazır karakterle başla</summary>
@@ -572,8 +578,8 @@
 
           <form id="lobby-character" novalidate>
             <section class="creator-step creator-story" data-step="hikaye" data-title="Hikâyen" hidden>
-              <h3>Hikâyeni yaz</h3>
-              <p class="step-lede">Kimsin, ne iş yaparsın, başından ne geçti? Kısa da olur, uzun da. Sonraki adımlarda sana buradan çıkan fikirler sunulur; DM de seni bu yazıdan tanır.</p>
+              <h3>Kimsin?</h3>
+              <p class="step-lede">Ne iş yaparsın, başından ne geçti? Kısa da olur, uzun da. DM seni bu yazıdan tanır.</p>
               <div class="field" data-field="story">
                 <label for="creator-story">Hikâyen</label>
                 <textarea id="creator-story" name="story" maxlength="6000" rows="8" placeholder="ör. Bir liman kentinde kaçakçılık yapıyorum. Geceleri mal taşır, gündüzleri balık satarım. Geçen kış bir sandığı yanlış adrese götürdüm ve o günden beri…"></textarea>

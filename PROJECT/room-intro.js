@@ -24,6 +24,7 @@
 
     function light(upTo, face) {
       [...byId("intro-text").children].forEach((p, index) => {
+        if (index === upTo && !p.classList.contains("is-now") && !box.classList.contains("is-voiced")) win.roomAsh?.write(p);
         p.classList.toggle("is-told", index <= upTo);
         p.classList.toggle("is-now", index === upTo);
       });
@@ -43,6 +44,7 @@
       clearInterval(timer);
       const telling = win.roomVoice.tell({id: mine.intro.id, url: mine.path + "/narration/" + mine.intro.id + ".wav", parts: mine.intro.parts,
         text: mine.intro.paragraphs.join(" ")});
+      box.classList.toggle("is-voiced", Boolean(win.roomVoice.playing));   // sesi duyulan söz ekranda ayrıca yazmaz
       if (win.roomVoice.playing) { follow(); timer = setInterval(follow, 200); }
       const finished = await telling;
       if (open !== mine) return;
@@ -52,6 +54,7 @@
         return;
       }
       // Ses kapalı, engelli ya da kesildi: metin tamamlanır, başlatmak oyuncunundur.
+      box.classList.toggle("is-voiced", false);
       light(mine.intro.paragraphs.length, -1);
       byId("intro-status").textContent = byId("narration-status").textContent;
       byId("intro-listen").hidden = !win.roomVoice.enabled;

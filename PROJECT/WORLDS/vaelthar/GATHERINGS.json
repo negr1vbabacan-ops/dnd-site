@@ -1,0 +1,476 @@
+{
+  "karanlik-gecit": {
+    "name": "Halkalı Değirmen",
+    "art": "bulusma-gecit",
+    "fallback": {
+      "yer": "alley",
+      "kapi": "alley",
+      "avlu": "alley",
+      "kalabalik": "alley"
+    },
+    "call": "Dağ yolunun kıyısında, kapısında demir halka asılı bir yol evi var; bu gece birbirini tanımayan yirmi bir kişinin adı orada aynı listeye yazıldı.",
+    "summary": "Korvath'a inen dere yolunda, eski bir geçiş kalesinden bozma surlu değirmen; Draskeld Loncası'nın yol evlerinden biri.",
+    "place": [
+      "Veradan'dasınız, kıtanın batısındaki eski krallıkta. Kuzeydeki dağlardan inen dereyi izliyorsunuz; liman kenti Korvath yarım gün aşağıda, yağmurun ardında birkaç soluk ışık. Burayı ordu, vergi ve borç ayakta tutar. İnsanlar borçsuz olmakla övünür, çünkü çoğu değildir. En çok da bir deftere yanlış yazılmaktan korkarlar: Veradan'da kâğıt ne diyorsa o olmuşsunuzdur. Yağmur üç gündür dinmedi; pelerinleriniz ağır, çizmeleriniz çamur dolu.",
+      "Yolun kıyısında surlu, eski bir değirmen duruyor: Halkalı Değirmen. Vaktiyle geçiş kalesiymiş; şimdi Draskeld Loncası'nın yol evlerinden biri. Lonca kılıcını sözleşmeyle kiralar, her kapısına da aynı demir halkayı asar. Yolda duyduğunuza göre o halkanın altında yatan yolcuya gece kimse dokunamazmış, alacaklısı bile. Kapı bir kez yıkılıp kalaslarla onarılmış, kalasların rengi taştan açık. Duvarlar ıslak un ve yanık yağ kokuyor, çark taşan suyun altında inleyerek dönüyor."
+    ],
+    "crew": "Saçaktan inen su ensenize kaçıyor, avluda ıslak yün ve at kokusu var.",
+    "wait": "Akşamın son yolcuları avluya doluyor ve dış kapı zincirle yere iniyor. İç kapı hâlâ kapalı. Selma bir fenerin altında listesini açıyor; mürekkep dağılmasın diye kâğıdı göğsüne yaslıyor. “Sabah Korvath'a birlikte inilecek. Listede yirmi bir ad var, burada yirmi kişi. Eksik gelmeden iç kapı açılmaz.” Biri üşüdüğünü söylüyor, yanındaki daha çok üşüdüğünü. Sonra sesler birer birer sönüyor. Geriye saçaktan damlayan su kalıyor.",
+    "status": "İç kapı kapalı. Avluda herkes yirmi birinci kişiyi bekliyor.",
+    "hint": "Surun üstünden bir yaprak yığını kayıp suya düşüyor. Birkaç kişi irkiliyor, sonra kimse irkilmemiş gibi yapıyor.",
+    "idle": [
+      "Yağmur avlunun taşlarında birikiyor. İç kapının ardında bir ışık geçiyor, durmuyor.",
+      "Biri ıslak pabucunu çıkarıp suyunu döküyor. Gözler yine iç kapıda.",
+      "Duvardaki demir halka rüzgârda bir kez taşa vuruyor. Kimse yerinden ayrılmıyor."
+    ],
+    "note": "Yağmurlu akşam. Yirmi yolcu surlu iç avluda bekliyor; dış kapı zincirle inmiş, iç kapı kapalı. Sabah Korvath'a inecek yolcuların listesinde yirmi bir ad var, biri gelmedi. Kim olduğunu kimse bilmiyor.",
+    "rumors": [
+      "Draskeld Loncası'nın her yol evinde aynı demir halka asılıdır; altında yatan yolcuya gece alacaklısı bile dokunamaz.",
+      "Veradan'da kâğıt ne diyorsa o olmuşsundur.",
+      "Değirmen eskiden geçiş kalesiymiş."
+    ],
+    "people": {
+      "guard_selma": {
+        "location": "iç kapının önü",
+        "state": "elindeki listeyi yağmurdan koruyup kapıdakileri sayıyor",
+        "goal": "Listedeki eksik kişi gelsin, sonra iç kapıyı açsın.",
+        "knows": [
+          "listede yirmi bir ad olduğunu",
+          "dış kapının gece açılmayacağını",
+          "eksik kişinin kim olduğunu bilmez"
+        ]
+      },
+      "companion_darius": {
+        "location": "avlunun ortası, yanınızda",
+        "state": "halatını omzunda düzeltip kalabalığı süzüyor",
+        "goal": "Yanındakilerle kuru bir köşe bulsun, geceyi kavgasız geçirsin.",
+        "knows": [
+          "halat, düğüm ve dere",
+          "Korvath kapısında geçiş ücretinin üç mark olduğunu",
+          "neden bekletildiklerini herkes kadar bilir"
+        ]
+      },
+      "worker_peddler": {
+        "location": "avlunun köşesi, saçak altı",
+        "state": "arabasını tuvalle örtmüş, ıslananlara mal beğendirmeye çalışıyor"
+      }
+    },
+    "beats": [
+      "Dış kapı yumruklanıyor: üç vuruş, araları eşit. Selma yerinden kıpırdamıyor. “Bu saatte alacaklıya da kapalı.” Dışarıdan kuru bir ses geliyor. “Alacaklı değilim. Korvath kapısının geçiş memuruyum.” Zincir bir adamlık kalkıyor. İçeri ufak tefek, sırılsıklam bir adam giriyor. Elinde yağlı kâğıttan bir şemsiye var, onu kendine değil koltuğundaki deftere tutuyor. Avluda ıslanmamış tek şey o defter.",
+      "Memur fenerin altına geçip okuyor. “Dün gece Korvath kapısından geçenler. Ücreti ödenmemiş.” Okuduğu her adda avludan biri irkiliyor. “Ben daha oraya varmadım ki,” diyor yaşlı bir kadın. “Defter varmışsınız diyor, hanımefendi. Üç mark.” Kadın, belki unutmuştur diye bir an düşünüyor. Memur sayfayı çeviriyor. “{name}. Dün gece geçmiş.” Başını kaldırıp cebinden ıslak bir damga çıkarıyor. “Elinize mi basayım, kâğıdınıza mı?”"
+    ],
+    "moment": {
+      "skill": "persuasion",
+      "held": "Memurun damgası havada duruyor. Defterin üstüne ilk yağmur damlası düşüyor; o fark etmiyor.",
+      "stake": "Korvath kapısının memuru, daha Korvath'a varmamış insanlardan dün geceki geçişin ücretini istiyor ve damgasını oyuncuya uzatmış cevap bekliyor. Kibardır, kötü biri değildir; yalnız deftere inanır, gözüne inanmaz. Halkanın altında zorla para alamaz, yalnız yazar.",
+      "crit": "“Defter yanılmaz,” diyor memur ve kanıtlamak için sayfayı çeviriyor. Parmağı satırlardan aşağı iniyor, birinde duruyor. Dudakları kıpırdıyor. “Bu benim adım.” Bir kez daha okuyor. “Ben de geçmişim. Ödememişim.” Cebinden üç mark çıkarıp kendi kutusuna atıyor, kendine makbuz kesiyor, sonra makbuza uzun uzun bakıyor. Yaşlı kadın gülmeye başlıyor, onu bütün avlu izliyor. Bu gece kimse ödemiyor.",
+      "success": "Memur damgayı ağır ağır cebine koyuyor, satırın yanına küçük bir harf yazıyor. “İtirazlı. On bir yıldır ilk kez yazıyorum.” Kalemi hokkaya götürürken duruyor. “Siz buradaysanız dün gece oradan kim geçti?” Sorduğuna kendisi de pişman oluyor. Yaşlı kadın çıkardığı üç markı usulca kuşağına geri koyuyor.",
+      "failure": "Memur sonuna kadar dinliyor, başını sallıyor ve yazıyor. “Israrla inkâr. O ayrı satır.” Deftere göre {name} dün gece Korvath'tan artık iki kez geçmiş; borç altı mark. “İkincisinde acele etmişsiniz,” diyor memur, sayfaya bakarak. Darius eğilip fısıldıyor. “Dostum, sus. Üçüncüsünde seni oraya gömerler.” Kimse para vermiyor, adam da istemiyor. Yazmış olmak ona yetiyor.",
+      "fumble": "Memur damgayı basacak düz bir yer arıyor, {name} tam o anda yanlış yana dönüyor. Şap. Alnında, ters ama kusursuz okunaklı tek sözcük: “geçti.” Üç gündür her şeyi yıkayan yağmur onu yıkamıyor. “İyi mürekkeptir,” diyor memur gururla. Selma listesine çok dikkatli bakıyor; omuzları sarsılıyor.",
+      "pass": "Kimseden ses çıkmıyor. Memur susmayı da cevap sayıp satırın yanına bir işaret koyuyor. Yaşlı kadın kuşağından üç mark çıkarıp kutuya bırakıyor: daha görmediği bir kapının parasını. “Makbuzunuz, hanımefendi.” Kadın makbuzu katlayıp koynuna koyuyor. Avluda herkes kendi çizmesine bakıyor."
+    },
+    "deeds": {
+      "crit": "{place} avlusunda Korvath kapısının memuru, {name} karşısında kendi adını da geçenler defterinde buldu; kimse ücret ödemedi.",
+      "success": "{place} avlusunda {name}, Korvath memurunun defterine on bir yılın ilk itirazını yazdırdı.",
+      "failure": "{place} avlusunda Korvath kapısının memuru {name} adını deftere iki kez geçmiş diye yazdı; altı mark borç görünüyor, ödenmedi.",
+      "fumble": "{place} avlusunda Korvath kapısının memuru damgayı yanlışlıkla {name} adlı yolcunun alnına bastı; “geçti” yazısı çıkmıyor.",
+      "pass": "{place} avlusunda Korvath kapısının memuru, daha kapıya varmamış yolculardan geçiş ücreti yazdı; yaşlı bir kadın ödedi, kimse karışmadı."
+    },
+    "turn": "Memur son satıra geliyor. “Yirmi birinci. O da geçmiş.” Selma listesinden başını kaldırıyor. “O daha gelmedi bile.” “Geldi,” diyor yaşlı kadın usulca. “Şemsiyeyi görünce aşağı kaçtı. Elinde bir kâğıt vardı.” Tam o anda bir bağırış geliyor, ayaklarınızın altından: değirmenin altında kimsenin kullanmadığı eski bir bakım geçidi var. Selma yan kapıyı omuzluyor. Baldomar arabasını sudan uzağa, yüksek yola sürüyor. Siz Selma'nın ardından dereye, geçidin ağzına iniyorsunuz."
+  },
+  "yanan-rihtim": {
+    "name": "Çıpa Ocağı",
+    "art": "bulusma-rihtim",
+    "fallback": {
+      "yer": "marhaal",
+      "kapi": "marhaal",
+      "avlu": "marhaal",
+      "kalabalik": "marhaal"
+    },
+    "call": "Rıhtımın ucunda, gemisi olmayanlara yatak veren bir ocak var; bu akşam avlusunda sahipsiz mallar satılıyor ve kimse başını oynatmıyor.",
+    "summary": "Marhaal rıhtımının ucunda, denize açık avlulu tayfa ocağı; gemisi olmayan herkes bir geceliğine buranın tayfası sayılır.",
+    "place": [
+      "Mirzahar'dasınız, kıtanın güney kıyısında. Marhaal, Altın Limanlar'ın en kalabalık kenti, denize teras teras iniyor; en altta rıhtım, hemen arkasında baharat ambarları. Burayı krallar değil ticaret konseyleri yönetir. Marhaallılar her şeyin fiyatını bilmekle övünür; tek korkuları yarınki fiyatı başkasının önce duymasıdır. Kimse nereden geldiğinizi ayıplamaz, herkes ne taşıdığınızı sorar. Rüzgâr ılık ve tuzlu; martı çığlıkları satıcıların sesine karışıyor.",
+      "Rıhtımın ucundaki kemerli, alçak yapı Çıpa Ocağı; kapı tokmağı bir çıpa. Gemisi olmayan herkes bir geceliğine buranın tayfası sayılır. Yatakların parası her gün batımı bu avludaki mezattan çıkar: sahibinin adı yazılmamış yük, içi açılmadan satılır. Gemide sizi uyarmışlardı. Bu mezatta söz değil baş geçermiş, başını oynatan vermiş sayılırmış. Geçen yıl esneyen bir rahip balina almış. Kapıdan tarçın, balık ve ter kokusu birlikte çıkıyor."
+    ],
+    "crew": "Güneş suyun üstünde bakır gibi parlıyor, ayağınızın altındaki taş hâlâ günün sıcağını veriyor.",
+    "wait": "Avlu doluyor: işsiz tayfalar, hamallar, kadife yelekli iki tüccar. Kemerin ağzına zincir geriliyor; mezat bitmeden çıkış yok. Nesvar bir fıçının üstüne çıkıyor. “Rüzgâr denizden. Son sandığın yazısını okuyamadık. Tercüman gemiye gitti, okuyup dönecek. O gelene kadar ötekileri satarız.” Tokmağını kaldırıyor. “Herkes boynuna sahip çıksın.” Yüz kişi aynı anda taş kesiliyor. Geriye bağlı gemilerin gıcırtısı kalıyor.",
+    "status": "Mezat sürüyor. Ocakta herkes son sandığın yazısını okuyacak tercümanı bekliyor.",
+    "hint": "Bağlı gemilerden birinde bir makara kendi kendine dönüyor. Avluda herkes ona gözünün ucuyla bakıyor, başıyla değil.",
+    "idle": [
+      "Güneş ambarların damına değdi. Bir hamalın burnuna sinek konuyor; adam ağlamaklı, kıpırdamıyor.",
+      "Kadife yelekli tüccarlar boyunları dimdik, dudaklarını oynatmadan dedikodu ediyor.",
+      "Rüzgâr denizden karaya esiyor. Zincirin halkaları birbirine değip susuyor."
+    ],
+    "note": "Ilık kış akşamı, gün batımı. Rıhtımın ucundaki ocağın denize açık avlusunda sahipsiz mal mezadı var; kemerin ağzında zincir. Başını oynatan teklif vermiş sayılır, konuşmak serbesttir. Son sandık Orlim'in gemisinde duruyor, yazısı okunamadı; tercüman onu okumaya gitti, dönmedi. Rıhtımda her şey olağan.",
+    "rumors": [
+      "Altın Limanlar'ın her kentinde kapısı çıpalı bir ocak vardır; gemisi olmayan bir geceliğine tayfa sayılır.",
+      "Marhaal mezadında başını oynatan vermiş sayılır; geçen yıl esneyen bir rahip balina almış.",
+      "Sahibinin adı yazılmamış yük içi açılmadan satılır."
+    ],
+    "people": {
+      "guard_nesvar": {
+        "location": "fıçının üstü",
+        "state": "elinde tokmak ve yük listesi, avludaki boyunları izliyor",
+        "goal": "Mezat kuralına göre bitsin, sahipsiz mal kalmasın.",
+        "knows": [
+          "rıhtım, halatlar ve yük listeleri",
+          "son sandığın ücretinin iki kat ödendiğini, sahibinin yazılmadığını",
+          "tercümanın neden geciktiğini bilmez"
+        ]
+      },
+      "companion_orlim": {
+        "location": "avlunun ortası, yanınızda",
+        "state": "boynunu iki eliyle tutuyor, gülmemeye çalışıyor",
+        "goal": "Yolcularına yatak bulsun, tercümana da bir içki ısmarlasın; ona can borcu var.",
+        "knows": [
+          "gemiler, tayfalar ve limanın dedikoduları",
+          "sandığı kendi gemisinin taşıdığını, ücreti kimin ödediğini sormadığını",
+          "tercümanın neden geciktiğini bilmez"
+        ]
+      },
+      "worker_peddler": {
+        "location": "fıçının önü",
+        "state": "arabasının yanında, burnunu tutuyor"
+      }
+    },
+    "beats": [
+      "Nesvar ayağının dibindeki sandığa vuruyor. “Birinci mal. İçi bilinmez, kokusu deri.” Avluda tek boyun oynamıyor. Bir hamal yandaki fiyata gözünün ucuyla bakmayı deniyor, gözü yaşarıyor. Tam o sırada Baldomar hapşırıyor. Nesvar tokmağı indiriyor. “Satıldı.” Sandık açılıyor: kırk çizme, kırkı da sol ayak. Baldomar onlara uzun uzun bakıyor. “Tek bacaklı bir alay tanıyorum,” diyor sonunda. Kimse inanmıyor, kendisi de.",
+      "“Son mal,” diyor Nesvar. “Sandık hâlâ gemide. Ücreti iki kat ödenmiş, sahibi yazılmamış. Taşıyan hamal, içinde bir şeyin kıpırdadığına yemin ediyor.” Arkada yüzüklü bir adam başını eğiyor. Fiyat beklemeden bir daha eğiyor; kendi verdiğini artırıyor. Nesvar'ın kaşı kalkıyor. Yüzüklü adam {name} ile omuz omuza ve dudaklarını oynatmadan konuşuyor. “Boynunu tut dostum. Tutmanın da bir fiyatı var. Söyle, kaç?”"
+    ],
+    "moment": {
+      "skill": "deception",
+      "held": "Nesvar'ın tokmağı havada bekliyor. Bütün gözler yana kaymış, bütün boyunlar yerinde.",
+      "stake": "Yüzüklü bir adam, gemideki sahipsiz sandığı ne pahasına olursa olsun almak istiyor ve oyuncuya karışmaması için para teklif ediyor. Adını söylemez, sandığın içini bildiğini belli etmek istemez; sorulursa gülümser, lafı çevirir. Mezatta başını oynatan teklif vermiş sayılır.",
+      "crit": "Yüzüklü adam şaşırıyor ve boynu kendiliğinden gidip geliyor: beş, on, yirmi. Kendisiyle yarışıyor, kazanıyor da. Nesvar tokmağı indiriyor. “Satıldı!” Kalemi uzatıyor. “Adını yaz, sandık senin.” Adamın eli havada kalıyor. “Adımı mı?” Avludaki bütün başlar aynı anda ona dönüyor; bu kez kimse bir şey satın almıyor. Adam kalabalığı yarıp zincirin üstünden atlıyor. Kolundan yere bir avuç darı dökülüyor.",
+      "success": "Nesvar tokmağı indirmiyor. “Görmediği mala bu kadar veren, içindekini biliyordur.” Fıçıdan iniyor. “Tercüman yazıyı okumadan bu sandık satılmaz.” Yüzüklü adam gülümsemeye devam ediyor, ama yüzüklerini tek tek çevirmeye başlıyor. Ayağının dibine bir avuç darı dökülmüş. Çabucak üstüne basıyor.",
+      "failure": "Yüzüklü adam başını son bir kez eğiyor. Nesvar istemeye istemeye vuruyor. “Satıldı.” Adam bakır pulu alıyor, deftere adı yerine iki sözcük yazıyor: “Bir dost.” Çıkarken adam duruyor, {name} ile göz göze geliyor. “Güzel boyun,” diyor. “Yazık olmasın.” Yürüdüğü yere kolundan ince ince darı dökülüyor.",
+      "fumble": "{name} tam ağzını açarken burnuna bir sinek konuyor. Nesvar tokmağı indiriyor. “Satıldı!” Ama sandık değil: Nesvar araya küçük bir mal sıkıştırmış. Fıçının arkasından bir kafes çıkıyor, içinde tüyü dökük bir papağan. “Konuşur,” diyor Nesvar. Papağan yeni sahibine bakıyor. “Satma,” diyor ve bir daha ağzını açmıyor. Yüzüklü adam o arada sandığı almış bile. Nesvar papağana ocakta bakmaya söz veriyor.",
+      "pass": "Kimse karışmıyor. Yüzüklü adam sandığı kendine karşı yarışarak kazanıyor. Nesvar bakır pulu uzatıyor, ama ucunu bırakmıyor. “Adın?” Adam gülümsüyor. “Bir dost.” İkisi pulu bir an birlikte tutuyor. Sonra Nesvar bırakıyor; kural bunu sormayı yasaklamıyor, cevabı da zorunlu kılmıyor. Adamın yürüdüğü yere kolundan ince ince darı dökülüyor."
+    },
+    "deeds": {
+      "crit": "{place} mezadında {name}, sahipsiz sandığı isteyen yüzüklü adamın oyununu bozdu; adam adını yazamayıp kaçtı, kolundan darı döküldü.",
+      "success": "{place} mezadında {name} yüzünden sahipsiz sandığın satışı durdu; onu isteyen yüzüklü adamın ayağının dibine darı dökülmüştü.",
+      "failure": "{place} mezadında yüzüklü bir adam sahipsiz sandığı “bir dost” adıyla aldı, {name} durduramadı; adamın kolundan darı dökülüyordu.",
+      "fumble": "{place} mezadında {name} yanlışlıkla konuşmayan bir papağan aldı, papağan ocakta kaldı; sahipsiz sandığı yüzüklü bir adam aldı.",
+      "pass": "{place} mezadında yüzüklü bir adam sahipsiz sandığı “bir dost” adıyla aldı; kimse karışmadı, kolundan darı dökülüyordu."
+    },
+    "turn": "Rıhtımın kokusu değişiyor: önce katran, sonra duman. Bu kez bütün başlar birden dönüyor ve kimse satmıyor. Üç gemi ötede bir yelken tutuşmuş, rüzgâr oradan baharat ambarlarına esiyor. “Sandık o gemide,” diyor Nesvar. Orlim'in sesi ilk kez şakasız: “O gemi benim. Tercümanım da içinde.” Nesvar baltayı kapıyor, zincir yere düşüyor. Baldomar çizmelerini yukarı sete çekiyor. Siz rıhtıma koşuyorsunuz."
+  },
+  "buz-iskelesi": {
+    "name": "Ters Kayık",
+    "art": "bulusma-buz",
+    "fallback": {
+      "yer": "hrafnvik",
+      "kapi": "hrafnvik",
+      "avlu": "hrafnvik-salon",
+      "kalabalik": "hrafnvik-salon"
+    },
+    "call": "İskelenin başında, ters çevrilmiş bir gemi gövdesinin altında tek bir ateş yanıyor; bu gece onun başında oturan herkes bir doğru söylemek zorunda.",
+    "summary": "Hrafnvik'in balıkçı iskelesinde, ters çevrilmiş eski bir gemi gövdesinden yapılma kürekçi barınağı; uzun salona çıkmadan önce yabancıların beklediği yer.",
+    "place": [
+      "Skarvheim'dasınız, kıtanın en kuzeyinde. Uzun bir fiyordun dibinde Hrafnvik var, tepesinde klan meclisinin toplandığı uzun salon; siz aşağıda, balıkçı iskelesindesiniz. Burada kral yok, klanların yemini var. Kimse sözünü kâğıda yazmaz: yazmak, unutabilirim demektir. Savaştan değil kıştan korkarlar; bu yüzden bütün klanların tahılı tek ortak ambarda durur. Kar yan yağıyor, nefesiniz yüzünüze varmadan donuyor.",
+      "İskelenin başında ters çevrilmiş koca bir savaş gemisi yatıyor; şimdi adı Ters Kayık, kürekçilerin ocağı. İçinde tek ateş yanar, çevresinde oturan herkes o gece aynı teknenin kürekçisi sayılır. Halvard yolda anlatmıştı: ateşte bir ekmek elden ele dolaşırmış. Ekmeği bölen, kendine dair bir doğru söylermiş. Yalan söyleyenin lokması boğazında kalırmış. Tahtalar katran, is ve kurutulmuş balık kokuyor, rüzgâr eski kaburgaların arasından ıslık çalıyor."
+    ],
+    "crew": "Ateş yüzünüzü yakıyor, sırtınız buz gibi, parmaklarınız yeni yeni sızlamaya başlıyor.",
+    "wait": "Kar bastırıyor. Son girenler kapıyı sırtlarıyla kapatıyor: iki kürekçi, bir de sakalı buz tutmuş çoban, peşinde köpeği. Ingrun sürgüyü indiriyor. “Uzun salon bu gece yabancıya kapalı. Kurt klanı üç gündür meclise cevap vermiyor. Cevabı bir haberci getirecek, buzun üstünden. O gelsin, sizi ben çıkarırım.” Kurt sözü geçince iki kürekçi birbirinden biraz uzağa oturuyor. Altınızda buz uzun uzun inliyor.",
+    "status": "Salonun yolu kapalı. Ters Kayık'ta herkes karşı kıyıdan gelecek haberciyi bekliyor.",
+    "hint": "Geminin eski kaburgaları soğuktan gıcırdıyor. Ateşin başındakiler tavana bakıyor, sonra birbirine.",
+    "idle": [
+      "Ateşe bir odun daha atılıyor. Buz dışarıda uzun uzun inliyor, kürekçiler dinlemiyormuş gibi yapıyor.",
+      "Çobanın sakalındaki buz çözülüp ateşe damlıyor, her damla küçük bir tıslama.",
+      "Duvarda asılı kürekler hafifçe birbirine değiyor. Kapıdan içeri kimse girmiyor."
+    ],
+    "note": "Karlı kış gecesi. Yolcular ve kürekçiler ters gemi gövdesinin içinde tek ateşin başında; kapı sürgülü. Kurt klanı üç gündür meclise cevap vermiyor, cevabını donmuş fiyordun üstünden bir haberci getirecek; gecikti. Ekmek elden ele dolaşır, bölen kendine dair bir doğru söyler. Buz yer yer inliyor; Halvard bunu kış için olağan ama fazla erken bulur.",
+    "rumors": [
+      "Ateşin başında oturanlar bir gece aynı teknenin kürekçisi sayılır.",
+      "Ekmeği bölen kendine dair bir doğru söyler; yalan söyleyenin lokması boğazında kalır.",
+      "Bütün klanların kışlık tahılı tek ortak ambarda durur."
+    ],
+    "people": {
+      "guard_ingrun": {
+        "location": "kapının önü",
+        "state": "sırtını sürgüye vermiş, dışarıyı dinliyor",
+        "goal": "Haberci gelsin, sonra yabancıları salona kendisi çıkarsın.",
+        "knows": [
+          "liman zinciri, çark ve tekneler",
+          "habercinin kurt klanının cevabını getireceğini, cevabın ne olduğunu bilmediğini",
+          "ateşin başında klanlıların birbirine tanıklık edemeyeceğini"
+        ]
+      },
+      "companion_halvard": {
+        "location": "ateşin başı, yanınızda",
+        "state": "ellerini ısıtıyor, bir kulağı buzda",
+        "goal": "Yolcularını sağ salim salona çıkarsın, yolda bir de iyi hikâye dinlesin.",
+        "knows": [
+          "buzun sesi, akıntı ve kayıklar",
+          "buzun bu gece her zamankinden çok konuştuğunu",
+          "habercinin nerede kaldığını bilmez"
+        ]
+      },
+      "worker_peddler": {
+        "location": "barınağın arka ucu",
+        "state": "arabasını içeri sığdıramamış, ekmek kendisine gelmesin diye uyuyor gibi yapıyor"
+      }
+    },
+    "beats": [
+      "Halvard ekmeği dizine koyup kabuğuna iki kez vuruyor. “Âdettir. Böl, bir doğru söyle, uzat.” İlk lokmayı kendisi alıyor. “Kırk kıştır bu ihtiyarın üstünden geçerim. Bir kez geç kaldım.” Başka bir şey söylemiyor, kimse de sormuyor. Sıra çobanda. “Köpeğimi karımdan çok severim.” Köpek kuyruğunu yere vuruyor. “Karım biliyor,” diye ekliyor çoban. “O da köpeği seçti.” Gülüşmeler ateşin çevresini dolanıyor, ekmek de onlarla birlikte.",
+      "Ekmek genç bir kürekçiye geliyor. Bölüyor ve içinden talaş dökülüyor, sapsarı, taze. Ortak ambarın unundan pişmiş ekmek bu. “Kurtlar,” diyor kürekçilerden biri. “Kurtlar tahıla dokunmaz, sayar,” diyor öteki ve ayağa kalkıyor. İkisi de küreğine uzanmış. “Burada klanlı klanlıya tanık olamaz,” diyor Ingrun kapıdan. Yarım ekmek, hiçbir klandan olmayan bir avuca bırakılıyor. {name} onu tutarken bütün ocak susuyor. “Yabancı söylesin,” diyor Ingrun. “Bu ne?”"
+    ],
+    "moment": {
+      "skill": "persuasion",
+      "held": "Kürekler havada duruyor. Ateşin başında kimse yutkunmuyor, köpek bile.",
+      "stake": "Ortak ambarın ekmeğinden talaş çıktı. Kurt klanından bir kürekçiyle başka klandan bir kürekçi birbirini hırsızlıkla suçluyor, ikisi de küreğe sarıldı. Tarafsız sayılan yabancının ne diyeceğini bekliyorlar. Talaşı kimin koyduğunu ateşin başında kimse bilmez.",
+      "crit": "Kürekler iniyor, önce biri, sonra öteki. “Sabah ambara birlikte gideriz,” diyor kurt klanından olan. “Sen say, ben bakayım.” Öteki avucunu ateşe tutup yemin ediyor; bu halkada on yıldır iki klan aynı yemini etmemiş. Ingrun kısacık bir söz söylüyor: “Ruun.” Halvard şapkasını gözüne indiriyor. “Duman kaçtı,” diyor. Bu ateşte yalan söylenmez, ama kimse yüzüne vurmuyor.",
+      "success": "Kürekler duvara dayanıyor. Kimse barışmış değil, ama ikisi de oturuyor, hem de aynı yana. Ingrun talaşı yerden topluyor, bir beze sarıp koynuna koyuyor. “Bunu mecliste ben açarım.” Çoban torbasından yarım peynir çıkarıp halkaya uzatıyor. “Bunda talaş yok,” diyor. “Biraz köpek var.”",
+      "failure": "Sözler havada kalıyor. Kurt klanından kürekçi küreğini alıp ışığın dışına yürüyor, sırtını dönüp orada oturuyor. Öteki arkasından bir şey mırıldanıyor. Az önce aynı teknedeydiler; şimdi tekne ortasından ikiye ayrılmış gibi. Ingrun talaşı bir beze sarıyor. “Kan akmadı,” diyor. “Bu gece o da iyi.”",
+      "fumble": "{name} ne diyeceğini düşünürken elindeki ekmeği alışkanlıkla ısırıyor. Çıtırtıyı herkes duyuyor. Dilinde kocaman bir kıymık. İki kürekçi kavgayı unutup bakıyor. “Yedi,” diyor biri. “Yedi,” diyor öteki. İlk kez aynı fikirdeler. Kürekler iniyor. Kıymığı çoban çekiyor, pençeden diken çıkarır gibi; köpek de yakından ilgileniyor.",
+      "pass": "Kimseden bir söz çıkmıyor. Ekmek bir taşın üstünde kalıyor. Sonunda Ingrun aralarından geçip iki küreği de alıyor ve kapının arkasına koyuyor. “Sabaha kadar herkes haklı.” Kürekçiler ateşin iki ayrı yanına oturuyor. Talaşı bir beze sarıp koynuna koyarken Ingrun'un eli hiç titremiyor; bakışı titriyor."
+    },
+    "deeds": {
+      "crit": "{place} ateşinde ortak ambarın ekmeğinden talaş çıktı; {name} iki klanın kürekçisini barıştırdı, ambarı sabah birlikte sayacaklar.",
+      "success": "{place} ateşinde ortak ambarın ekmeğinden talaş çıktı; {name} kavgayı durdurdu, talaşı Ingrun mecliste gösterecek.",
+      "failure": "{place} ateşinde ortak ambarın ekmeğinden talaş çıktı; {name} iki klanın kürekçisini yatıştıramadı, talaş Ingrun'da.",
+      "fumble": "{place} ateşinde {name} talaşlı ekmeği ısırdı; kavga gülerek bitti, talaş Ingrun'da.",
+      "pass": "{place} ateşinde ortak ambarın ekmeğinden talaş çıktı; kimse karışmadı, iki klanın kürekçileri ayrı oturdu, talaş Ingrun'da."
+    },
+    "turn": "“Cevap habercide,” diyor Ingrun, kulağı kapıda. “O gelsin, kimin yalan söylediğini öğreniriz.” Kapıdan önce fiyort konuşuyor: uzun, derin bir çatırtı, ayağınızın altındaki tahtalar titriyor. Halvard'ın yüzündeki gülümseme siliniyor. “İhtiyar kırıldı. Limana iniyor.” Ingrun sürgüyü tek hamlede çekip dışarı fırlıyor. Baldomar uyuyor gibi yapmayı bırakıp mallarını toparlıyor, yukarı, kayalık yola koşuyor. Siz balıkçılarla birlikte iskelenin ucuna iniyorsunuz."
+  },
+  "kok-kapisi": {
+    "name": "Yol Ocağı",
+    "art": "bulusma-kok",
+    "fallback": {
+      "yer": "lethariel",
+      "kapi": "lethariel",
+      "avlu": "lethariel",
+      "kalabalik": "lethariel"
+    },
+    "call": "Orman yolunun ağzında, iki dev kökün arasında bir yol ocağı var; bu sabah orada bir duruşma görülecek ve sanık şimdiden geviş getiriyor.",
+    "summary": "Lethariel yolunun ağzında, dev köklerin çevrelediği açık çember; ormana girecek yolcuların beklediği, halklar meclisine bağlı yol ocağı.",
+    "place": [
+      "Caerwen'desiniz, Veradan'ın kuzeydoğusundaki kadim ormanda. Dev gövdelerin üstüne kurulu Lethariel yarım gün ileride, sisin içinde birkaç yeşil ışık. Burayı halklar meclisi yönetir ve mecliste ormanın da bir sandalyesi vardır; boş durur, ama oy verilirken ona da bakılır. Caerwenliler hiç canlı ağaç kesmemekle övünür, ormanın küsmesinden korkar. Küsünce yollar yer değiştirirmiş. Sis dizlerinize kadar çıkıyor, yosun her adımda ayağınızın altında çöküyor.",
+      "Yolun ağzında köklerin kendiliğinden çevirdiği bir açıklık var: Yol Ocağı. Tek çivi çakılmamış, kapısı canlı dallardan örülü. Ağaçlardaki şeritler yolu söyler: beyaz açık, sarı dikkatli, siyah kapalı. Cadoch dün akşam anlatmıştı: burada suç işleyen, kim olursa olsun, sabah ateşinin başında yargılanırmış. Geçen ay rüzgârı yargılamışlar. Gelmemiş, yokluğunda ceza almış. İçerisi ıslak toprak, reçine ve kekik dumanı kokuyor, yapraklardan tek tük damla iniyor."
+    ],
+    "crew": "Uzakta tek bir kuş ötüyor, susuyor, sonra daha uzakta başka biri cevap veriyor.",
+    "wait": "Dal kapı ardınızdan usulca örülüyor. Ateşin başında sepetçiler, bir çalgıcı ve iki ihtiyar, hepsi aynı ağaca bakıyor: beyaz şeridin durması gereken dal çıplak. Rhoswen yola örgü bir ip geriyor. “Şerit yoksa yol ne açıktır ne kapalı. Otacının çırağı yenisini getirecek; o gelmeden geçmeyin.” Sonra hiç gülmeden ekliyor: “Beklerken usulü yerine getirelim. Sanığı alın.” Sisin içinden küçük bir çan sesi yaklaşıyor.",
+    "status": "Orman yolu ne açık ne kapalı. Ocakta herkes yeni şeridi getirecek çırağı bekliyor.",
+    "hint": "Köklerin arasında kuru bir dal kendi kendine çatırdıyor. İhtiyarlardan biri şapkasını çıkarıp ona selam veriyor.",
+    "idle": [
+      "Sis ateşin çevresinde dönüyor, içeri girmiyor. Çalgıcı tek bir teli akort edip bırakıyor.",
+      "İhtiyarlardan biri uyuyor, öteki onun yerine de dinliyor.",
+      "Çıplak dalda bir çiy damlası büyüyor. Yolun ilerisinden kimse gelmiyor."
+    ],
+    "note": "Sisli kış sabahı. Yolcular köklerin çevrelediği açık çemberde küçük bir ateşin başında; canlı dallardan kapı ve örgü ip kapalı. Yolun açık olduğunu gösteren beyaz şerit dalında yok, bir keçi yemekle suçlanıyor. Yenisini otacının çırağı getirecek, gecikti. Ağaca metal çakılmaz, bıçak boşuna çekilmez.",
+    "rumors": [
+      "Ormana giren her yolun başında bir ocak vardır, hepsi Lethariel'deki halklar meclisine bağlıdır.",
+      "Suç işleyen, kim olursa olsun, ocakta yargılanır; geçen ay rüzgâr yokluğunda ceza aldı.",
+      "Orman küsünce yollar yer değiştirir."
+    ],
+    "people": {
+      "guard_rhoswen": {
+        "location": "örgü ipin başı",
+        "state": "dizinde tutanak defteri, gözü çıplak dalda",
+        "goal": "Duruşma usulünce bitsin, yeni şerit gelsin, yolcular ormana öyle girsin.",
+        "knows": [
+          "yol, şeritler ve kapının ipi",
+          "çırağın güneş doğmadan yola çıkması gerektiğini",
+          "çırağın neden geciktiğini bilmez"
+        ]
+      },
+      "companion_cadoch": {
+        "location": "ateşin başı, yanınızda",
+        "state": "ekmeğini bölüşüyor, ağaçları akraba gibi tanıtıyor",
+        "goal": "Hava kararmadan Lethariel'e varsın, yolda sıkılmasın.",
+        "knows": [
+          "odun, kabuk ve köklerin sertliği",
+          "ormanda uyulacak âdetleri",
+          "çırağın nerede kaldığını bilmez"
+        ]
+      },
+      "worker_peddler": {
+        "location": "dal kapının yanı",
+        "state": "arabasını bir köke yaslamış, keçiden uzak tutmaya çalışıyor"
+      }
+    },
+    "beats": [
+      "Sanık bir keçi. Beyaz, sakallı, hiç pişman değil. Ufak tefek bir kadın onu boynuzundan tutmuş getiriyor. İhtiyarlardan biri kalkıp şapkasını çıkarıyor. “Ben ağaç adına konuşuyorum,” diyor ve kulağını gövdeye dayayıp uzun uzun dinliyor. “Ağaç diyor ki: şeridimi yedi.” Herkes keçiye bakıyor. Keçi geviş getiriyor. “Sanık susma hakkını kullandı,” diyor Rhoswen ve bunu gerçekten deftere yazıyor.",
+      "“Usul gereği keçinin de bir sözcüsü olmalı,” diyor ihtiyar. “Sahibi olamaz, ağladı.” Kadın burnunu çekiyor. “Ormandan biri de olamaz, taraf tutar.” Uzun bir düşünme başlıyor. Keçi beklemiyor: ateşin çevresini ağır ağır dolaşıp {name} ile burun buruna geliyor, çömeliyor ve oraya yerleşiyor. “Sanık seçimini yaptı,” diyor Rhoswen, yazarken. İhtiyar kulağını gövdeden ayırmadan soruyor. “Ağaç bir kış ceza istiyor. Keçi ne diyor?”"
+    ],
+    "moment": {
+      "skill": "performance",
+      "held": "Rhoswen'in kalemi bekliyor. Keçi ilk kez çiğnemeyi bırakıyor.",
+      "stake": "Ocakta bir keçi, yolun beyaz şeridini yediği için ciddi ciddi yargılanıyor ve oyuncu onun sözcüsü seçildi. Kimse bunu şaka saymaz, en komik anda bile. İhtiyar ağaç adına konuşur, önce gövdeyi dinler. Keçi yalnız geviş getirir.",
+      "crit": "İhtiyar kulağını gövdeye dayıyor ve bu kez çok uzun kalıyor. Doğrulduğunda gözleri ıslak. “Ağaç özür diliyor,” diyor. “Şeridi alçağa asmışlar.” Keçi beraat ediyor, üstüne bir kış boyunca o ağacın düşen yapraklarını yeme hakkı kazanıyor. Cadoch alkışlayacak oluyor, bütün ocak ona dönüp susturuyor. Keçi kararı umursamıyor; ama {name} hangi yana kıpırdasa başını o yana çeviriyor.",
+      "success": "İhtiyarlar fısıldaşıyor, ağaca bir kez daha danışıyor. Karar çıkıyor: keçi bir kış boyunca her sabah ağaca günaydın diyecek. Sahibi, yerine getireceğine söz veriyor. Keçi söz vermiyor. “İlk kez bir sanık sözcüsünü sonuna kadar dinledi,” diyor Rhoswen ve bunu da deftere yazıyor.",
+      "failure": "İhtiyar kulağını gövdeden çekiyor, yüzü asık. “Ağaç ikna olmadı. Sözcüyü de suça ortak sayıyor.” Ceza bölünüyor: keçi yarım kış ağacın dibinde bekleyecek; {name} ise bu yoldan her geçişinde ağaca selam verecek, adıyla. “Adı ne?” diye fısıldıyor biri. “Teyze,” diyor Cadoch hiç düşünmeden ve gövdeye eğilip selam veriyor. İhtiyar ağacı dinliyor. “Kabul etti.”",
+      "fumble": "{name} söze başlıyor. Keçi de başlıyor: sözcüsünün kolunun ucundan. “Sanık yeni bir suç işliyor,” diyor Rhoswen, gözünü defterden kaldırmadan. “Duruşma sırasında.” Kol kurtarılıyor, ucu ıslak, iki diş izi var. Ağaç adına konuşan ihtiyar yüzünü gövdeye bastırıyor, omuzları sarsılıyor. “Ağaç gülüyor,” diyor boğuk bir sesle. “Dava düştü.”",
+      "pass": "Keçi adına kimse konuşmuyor. İhtiyar bunu da ağaca soruyor. “Ağaç sessizliği dinledi. Yarım kış.” Keçi cezasını ağacın dibinde yatarak çekecek; zaten oraya uzanmış bile. Sahibi kadın çanı boynundan çıkarıp avucunda tutuyor. Kimsenin gözüne bakmıyor, ama herkes onun bakmadığını görüyor."
+    },
+    "deeds": {
+      "crit": "{place} denen yerde {name}, şerit yemekle yargılanan bir keçiyi savundu ve beraat ettirdi; ağaç özür diledi.",
+      "success": "{place} denen yerde {name}, şerit yemekle yargılanan bir keçiyi savundu; keçi her sabah ağaca günaydın diyecek.",
+      "failure": "{place} denen yerde {name}, savunduğu keçiyle birlikte ceza aldı: bu yoldan her geçişinde Teyze adlı ağaca selam verecek.",
+      "fumble": "{place} denen yerde {name} bir keçiyi savunurken keçi kolunu çiğnedi; dava gülerek düştü.",
+      "pass": "{place} denen yerde bir keçi şerit yemekten yargılandı; onu kimse savunmadı, yarım kış ceza aldı."
+    },
+    "turn": "Kadın keçinin çenesinden yarı çiğnenmiş şeridi çekip alıyor. Bir ucu beyaz. Öbür ucu simsiyah ve boyası kadının parmağına geçiyor. “Yaş daha,” diyor. “Bunu biri bu sabah boyamış.” Rhoswen şeridi alıp hiçbir şey söylemeden cebine koyuyor. “Çırak nerede?” diyor Cadoch. Cevabı toprak veriyor: ateşin taşları birbirine vuruyor, yaprakların altında uzun bir şey geriniyor. “Kapının kökleri kışın kımıldamaz,” diyor Rhoswen ve koşmaya başlıyor. Baldomar arabasını yamaca, sağlam toprağa çekiyor. Siz Rhoswen'in ardından köklerden oyulmuş kapıya varıyorsunuz."
+  },
+  "kirik-mercek": {
+    "name": "Suskunlar Sofası",
+    "art": "bulusma-mercek",
+    "fallback": {
+      "yer": "astravel",
+      "kapi": "astravel-arsiv",
+      "avlu": "astravel-arsiv",
+      "kalabalik": "astravel-arsiv"
+    },
+    "call": "Gözlemevinin kubbesi altında, kimsenin yüksek sesle konuşmadığı bir sofa var; yılda bir gece herkes oraya bir soru bırakır, yalnız biri cevap alır.",
+    "summary": "Astravel'in yukarısındaki gözlemevinde, kubbenin altındaki yuvarlak taş sofa; Halcyon Collegium'un halka yılda bir gece açtığı bekleme yeri.",
+    "place": [
+      "Asterion'dasınız, kıtanın doğusunda. Akademi kenti Astravel dağın yamacından aşağı ışık ışık dökülüyor; siz en yukarıda, gözlemevindesiniz. Gökte iki ay var: beyazı bütün, altın olanı kırık. Kentte son sözü Halcyon Collegium söyler; soylu da olsanız soru sormak izne bağlıdır. Astravelliler her gecenin göğünü deftere yazmış olmakla övünür. Yanlış cevaptan değil, cevabı olmayan sorudan korkarlar. Hava bıçak gibi temiz, merdivenin taşları kırağıyla parlıyor.",
+      "Kubbenin altındaki yuvarlak salon, Suskunlar Sofası. Duvarlarında zincirli gece defterleri durur ve halka yılda bir gece açılır: bu gece. Herkes bir soru yazıp cam kutuya atar, içlerinden yalnız biri okunur ve cevabı defterlerden verilir. Tek kural fısıltıdır. Merdivende duyduğunuza göre geçen yıl kutudan “Tuvalet nerede?” çıkmış; cevabı yarım saat sürmüş. İçerisi balmumu, eski deri ve pirinç cilası kokuyor, en küçük adım bile kubbede geri dönüyor."
+    ],
+    "crew": "Mumların alevi hiç titremiyor, soluğunuzun sesini bile duyuyorsunuz.",
+    "wait": "Son gelenler ayakkabılarını çıkarıp keçe terlik giyiyor; artık yürüyeni yalnız gölgesinden anlıyorsunuz. Kucağında küçük bir kız olan bir baba yanınıza oturuyor. Cam kutu kâğıtla dolu. Kallis bronz iç kapının önünde dimdik, fısıltıyla bağırıyor. “Kural on yedi, yani, neyse. Kutunun anahtarı kâtipte, efendim. Efendimler. Kâtip iner inmez soru çekilir, kubbeye çıkılır.” Yukarıda dönen büyük merceğin uğultusu duyuluyor. Herkes aynı şeyi umuyor: kendi kâğıdını.",
+    "status": "Kubbenin kapısı kapalı. Sofada herkes soru kutusunun anahtarını getirecek kâtibi bekliyor.",
+    "hint": "Zincirli defterlerden biri kendi ağırlığıyla kapanıyor. Sofadaki herkes suçlu gibi birbirine bakıyor.",
+    "idle": [
+      "Merceğin uğultusu tavandan süzülüyor, düzenli, neredeyse uyutucu. Bronz kapı kapalı.",
+      "Bir öğrenci cam kutuya eğilip kendi kâğıdını arıyor, bulamamış gibi doğruluyor.",
+      "Keçe terlikler taşın üstünde kar gibi sessiz. Kutunun kilidi yerinde."
+    ],
+    "note": "Açık, yıldızlı kış gecesi. Halk kubbenin altındaki yuvarlak taş sofada fısıltıyla bekliyor; bronz iç kapı kapalı. Cam kutudan çekilecek tek sorunun cevabı zincirli gece defterlerinden okunur. Kutunun ve zincirlerin anahtarı kâtipte, kâtip yukarıda ve gecikti. Sesini yükselten sofadan çıkarılır. Büyük mercek üstte olağan uğultusuyla dönüyor.",
+    "rumors": [
+      "Halka açık tek sofa budur, yılda bir gece.",
+      "Geçen yıl kutudan “Tuvalet nerede?” çıkmış, cevabı yarım saat sürmüş.",
+      "Sesini yükselten çıkarılır, bir daha da alınmaz."
+    ],
+    "people": {
+      "guard_kallis": {
+        "location": "bronz iç kapının önü",
+        "state": "dimdik duruyor, gözü merdivende",
+        "goal": "Kâtip anahtarla gelsin, soru kurala göre çekilsin, herkes kubbeye sırayla çıksın.",
+        "knows": [
+          "kepenk kolu, kapılar ve nöbet kuralları",
+          "kutunun ve zincirlerin anahtarının kâtipte olduğunu",
+          "kâtibin yukarıda neden oyalandığını bilmez"
+        ]
+      },
+      "companion_melara": {
+        "location": "sofanın ortası, yanınızda",
+        "state": "alet sandığının üstüne oturmuş, merceğin uğultusunu dinliyor",
+        "goal": "Konuklarına göğü göstersin, merceğinin sesini de bir kez rahat dinlesin.",
+        "knows": [
+          "mercek, çember ve ışığın dönüş hızı",
+          "merceğin sesinin bu gece kulağına biraz ince geldiğini",
+          "kâtibin nerede olduğunu bilmez"
+        ]
+      },
+      "worker_peddler": {
+        "location": "sofanın girişi",
+        "state": "arabasını aşağıda bırakmış, fısıltıyla terlik satmayı deniyor"
+      }
+    },
+    "beats": [
+      "Önünüzdeki iki öğrenci fısıldayarak kavga ediyor. “Benim sorum çıkarsa Collegium yıkılır.” “Ne sordun?” “Söyleyemem. Çok ağır.” Bir sessizlik. “Kediler neden...” “Evet, ağırmış.” Arkalarından yaşlı bir adam eğiliyor. Otuz yıldır her yıl aynı soruyu atıyormuş, hiç çıkmamış. “Cevabını yirmi yıl önce buldum,” diye fısıldıyor. “Ama bir de onların ağzından duymak istiyorum.”",
+      "Babasının kucağındaki kız doğruluyor, tavana bakıyor ve soruyor. Fısıldamadan, bütün sesiyle. “Altın ay neden kırık?” Kubbe soruyu alıyor, yedi kez geri veriyor. Kimse nefes almıyor; Astravel'de bu soruyu herkes bilir, kimse sormaz. Keçe terlikli bir memur kalabalığın arasından sessizce geliyor, elinde dili sökülmüş bir çanla bir kara tahta. Kızın babası bembeyaz. Memur kızın önünde {name} ile karşı karşıya kalıyor, tebeşirle iki sözcük yazıp tahtayı çeviriyor: “Kim sordu?”"
+    ],
+    "moment": {
+      "skill": "persuasion",
+      "held": "Tebeşir tahtanın üstünde bekliyor. Kubbe son yankıyı da bırakmış, yeni bir ses istiyor.",
+      "stake": "Küçük bir kız sofada yüksek sesle “Altın ay neden kırık?” diye sordu. Kurala göre sesini yükselten çıkarılır, bir daha alınmaz. Memur oyuncuya kara tahtayla kimin sorduğunu soruyor; hiç konuşmaz, yalnız yazar. Herkes fısıldar. Sorunun kesin cevabını burada kimse bilmez.",
+      "crit": "Memur daha kıpırdamadan arkadan bir fısıltı geliyor. “Altın ay neden kırık?” Otuz yıldır kâğıt atan yaşlı adam bu. Sonra bir öğrenci. Sonra köylüler; sonra Kallis'in bile dudakları oynuyor. Bütün sofa aynı soruyu fısıldıyor, kubbe fısıltıyı denize çeviriyor. Memur tahtasına bakıyor, yazdığını koluyla siliyor, yerine tek sözcük yazıyor: “Hepimiz.” Küçük kız çoktan uykuya dalmış.",
+      "success": "Memur uzun uzun bakıyor: önce {name}, sonra baba, sonra uyuyor gibi yapan kız. Tahtaya bir şey yazıyor. “Kubbe gıcırdadı.” Altına imzasını atıyor ve geldiği gibi sessizce gidiyor. Babanın omuzları iniyor, teşekkür etmek için ağzını açıyor, kubbeye bakıp kapatıyor. Kız tek gözünü açıp gülüyor.",
+      "failure": "Memur başını iki yana sallıyor ve dili sökülmüş çanı kaldırıyor. Hiç ses çıkmıyor; bütün sofa yine de irkiliyor. Baba kızını kucaklayıp kalkıyor. Kapıda kız, babasının omzunun üstünden bir şey daha soruyor. Bu kez fısıldıyor. “Bilmiyorlar mı?” Kapı kapanıyor. Soru içeride kalıyor.",
+      "fumble": "{name} en alçak sesiyle başlıyor ve kubbe tam da o sesi seviyor. İlk hece yedi kez dönüyor, her seferinde daha kalın. Zincirli defterlerden biri kendiliğinden kapanıyor. Biri terliğini düşürüyor. Sessizlik geri geldiğinde kızı kimse hatırlamıyor. Memur tahtaya uzun uzun yazıyor ve {name} okuyana kadar bekliyor: “Rica ederim, bir daha deneme.”",
+      "pass": "Kimse cevap vermiyor. Baba kızını arkasına alıp kendini gösteriyor. Memur adını yazıyor, eliyle kapıyı işaret ediyor. Adam terliklerini çıkarırken kız bir şey daha soruyor. Bu kez fısıldıyor. “Bilmiyorlar mı?” Kapı kapanıyor. Sofada herkes birden tavana bakmaya başlıyor."
+    },
+    "deeds": {
+      "crit": "{place} içinde küçük bir kız altın ayın neden kırık olduğunu yüksek sesle sordu; {name} onu ele vermedi, bütün sofa soruyu birlikte fısıldadı.",
+      "success": "{place} içinde {name}, altın ayı yüksek sesle soran küçük kızı kovulmaktan kurtardı.",
+      "failure": "{place} içinde altın ayı yüksek sesle soran küçük kızla babası çıkarıldı; {name} engelleyemedi.",
+      "fumble": "{place} içinde {name} kubbeyi kendi sesiyle inletti; altın ayı soran küçük kızı herkes unuttu, kız kaldı.",
+      "pass": "{place} içinde altın ayı yüksek sesle soran küçük kızla babası çıkarıldı; kimse karışmadı."
+    },
+    "turn": "Kallis oyalanmak için zincirli defterleri sayıyor. Zincirlerden biri elinde kolayca geliyor; ucunda defter yok. “Bu olamaz,” diye fısıldıyor Kallis, sesi çatlıyor. “Anahtar yalnız kâtipte.” Melara başını tavana kaldırmış. “Koca gözün sesi inceldi,” diyor. Sonra tepenizde bir çınlama kopuyor, bardağa vurulmuş gibi, ve artık kimse fısıldamıyor. Kalabalık aşağı koşuyor, Baldomar da onlarla alt terasa iniyor. “Bu benim merceğim,” diyor Melara ve yukarı koşuyor. Kallis bronz kapıyı açıyor, siz kubbeye çıkıyorsunuz."
+  },
+  "kul-firtinasi": {
+    "name": "Yedinci Ocak",
+    "art": "bulusma-kul",
+    "fallback": {
+      "yer": "hollowspire",
+      "kapi": "hollowspire",
+      "avlu": "hollowspire",
+      "kalabalik": "hollowspire"
+    },
+    "call": "Kara kulenin eteğinde, kül yolunun son sığınağı var; bu akşamüstü orada su tek tasta dolaşacak ve içen herkes duvara bir çizgi çekecek.",
+    "summary": "Hollowspire'ın eteğinde, kül yolundaki yedi sığınağın sonuncusu; kalın taş duvarlı, tek ocaklı bir kervan durağı.",
+    "place": [
+      "Drael'desiniz, kıtanın güneydoğusundaki kül ovasında. Yıkık eski başkent Ashkeld batıda kaldı; önünüzde Hollowspire yükseliyor, kapısını kimsenin bulamadığı kara kule. Buranın tek bir tahtı yoktur, savaş lordları vardır; onların sözü de suyun bittiği yerde biter. Draelliler yolda kimseyi dışarıda bırakmamakla övünür. Kılıçtan çok, sayının tutmamasından korkarlar. Gök sarımsı gri, güneş külün ardında soluk bir para gibi duruyor.",
+      "Kulenin eteğinde taştan alçak bir yapı var: Yedinci Ocak, kül yolundaki yedi sığınağın sonuncusu. Her kervan bir testi su bırakır, birini içer. Morrick yolda âdeti anlatmıştı, dörder sözcükle. Su tek tasta dolaşırmış. İçene bakılmaz, yüzler duvara dönermiş. Her içen isli parmağıyla bir çizgi çekermiş. Sonra çizgiler ve insanlar sayılırmış. Tutmazsa ne olduğunu anlatmamıştı. İçerisi is, kuru ekmek ve ter kokuyor, kül dişlerinizin arasında gıcırdıyor."
+    ],
+    "crew": "Ocağın sıcağı yüzünüze vuruyor, dudaklarınız çatlak, herkes sudan önce testilere bakıyor.",
+    "wait": "Kapı taşı itiliyor, yalnız bir karış aralık kalıyor. İçeride kervandan yedi yorgun insan, kucakta bir bebek, bir de siz varsınız; dizler dizlere değiyor. Ysald parmağıyla herkesi tek tek sayıyor, bebeği de. “Kılavuz yola bakmaya çıktı. O dönene kadar suyu paylaşırız.” Ocak çıtırdıyor. Dışarıda hava hiç kıpırdamıyor; aralıktan giren ışık külün üstünde ince bir çizgi. Tası ilk isteyen olmak istemiyor kimse.",
+    "status": "Su paylaşılıyor. Sığınakta herkes dışarı çıkan kılavuzu bekliyor.",
+    "hint": "Duvardaki testilerden biri kendi kendine ince bir ses çıkarıyor. Ysald elini üstüne koyup susturuyor.",
+    "idle": [
+      "Hava kıpırtısız. Kapının aralığından giren ışık, külün üstünde ince bir çizgi gibi duruyor.",
+      "Bebeğin annesi aynı ninniyi baştan alıyor. Kimse sıkılmıyor.",
+      "Ocakta bir köz yarılıyor. Birkaç kişi kapı aralığına bakıyor; dışarıda yalnız kül var."
+    ],
+    "note": "Kış ikindisi, hava kıpırtısız. Kervandan yedi kişi, bir bebek ve oyuncular dar taş sığınakta; kapı taşı bir karış aralık. Su tek tasta dolaşır, içene bakılmaz, her içen duvara isle bir çizgi çeker; sonra çizgiler sayılır. Kılavuz yolu görmek için dışarı çıktı, gecikti. Ufuk sakin, hava olağandışı durgun.",
+    "rumors": [
+      "Kül yolunda yedi ortak sığınak vardır, bu sonuncusudur.",
+      "Drael'de sayı tutmazsa ya biri iki kez içmiştir ya da içeride sayılmayan biri vardır.",
+      "Hollowspire'ın kapısını kimse bulamamıştır."
+    ],
+    "people": {
+      "guard_ysald": {
+        "location": "kapının aralığı",
+        "state": "elinde su tası, içeridekileri baştan sayıyor",
+        "goal": "Kılavuz dönsün, su da sayı da tutsun, herkes geceyi sağ geçirsin.",
+        "knows": [
+          "sığınak, kapı ve içerideki insanlar",
+          "testilerin kaçının dolu olduğunu",
+          "kılavuzun ne gördüğünü bilmez"
+        ]
+      },
+      "companion_morrick": {
+        "location": "ocağın yanı, yanınızda",
+        "state": "çizmesinden kül boşaltıyor, duvardaki çizgilere bakıyor",
+        "goal": "Kılavuz yolu bulsun, kervan yarın yürüsün; kılavuza bir yol borçlu.",
+        "knows": [
+          "izler, kül ve ovanın sırtları",
+          "havanın bu kadar durgun olmasını sevmediğini",
+          "kılavuzun ne kadar uzağa gittiğini bilmez"
+        ]
+      },
+      "worker_peddler": {
+        "location": "kapı aralığının yanı",
+        "state": "arabası dışarıda, alt yolda kalmış; ikide bir ona bakıyor"
+      }
+    },
+    "beats": [
+      "Ysald tası dolduruyor, yüzler duvara dönüyor. Yalnız sesler kalıyor: bir yudum, bir nefes, taşa sürünen isli bir parmak. Tas elden ele geçiyor. Yaşlı bir kervancı duvara konuşuyor. “Elli yıldır bu duvara içerim. Karımın yüzünden çok gördüm.” Karşı köşeden bir kadın sesi cevap veriyor. “Duvar da ondan böyle kararmış.” Kısık bir gülüş dolaşıyor. Tas en dibe gidip hafiflemiş olarak geri dönüyor.",
+      "Ysald çizgileri sayıyor. Sonra insanları. Sonra yine çizgileri. “Bir fazla.” Ocağın çıtırtısı birden çok yüksek geliyor. Kervancılar birbirine bakmıyor, hepsi aynı kişiye bakıyor: kucağında bebeği olan kadına. Kadın bebeği biraz daha sıkı tutuyor. “Ben bir çizgi çektim.” Drael'de su çalanın yeri kapının dışıdır. Ysald ona cevap vermiyor, {name} ile göz göze geliyor. “Yanında sen oturuyordun,” diyor Ysald alçak sesle. “Ne duydun?”"
+    ],
+    "moment": {
+      "skill": "insight",
+      "held": "Kadın nefesini tutmuş. Ysald gözünü kırpmıyor. Bebek, herkesin yerine kıpırdanıyor.",
+      "stake": "Duvarda bir su çizgisi fazla. Kervancılar bebekli kadından şüpheleniyor; Ysald, yanında oturan oyuncuya ne duyduğunu soruyor. Kadın gerçekten bir kez içti. Fazla çizgiyi kimin çektiğini içeride kimse bilmez. Su çalan dışarı konur, ama Ysald bunu yapmak istemez.",
+      "crit": "Ysald feneri duvara yaklaştırıyor. Çizgilerin hepsi omuz hizasında; fazla olan diz hizasında, kapı aralığının hemen yanında. “Bunu oturan biri çekmemiş,” diyor. “Bunu eğilen biri çekmiş.” Kadına bakan bütün gözler kapıya dönüyor. Yaşlı kervancı kendi payını kadına uzatıyor. Özür dilemenin Drael'de tek sözcüğü var, onu söylüyor: “İç.”",
+      "success": "Ysald kadının karşısına çömeliyor, parmağıyla bebeğin dudağına dokunuyor. Kuru. “Su çalan anne önce çocuğunu ıslatır,” diyor ve doğruluyor. “Çizgi onun değil.” Kimse özür dilemiyor, ama iki kişi kayıp kadına ocağın yanında yer açıyor. Sayı hâlâ bir fazla. Bunu kimse yüksek sesle söylemiyor.",
+      "failure": "Kadın sessizliğe dayanamıyor. “Ben içtim,” diyor. Dudakları çatlak, bebeğinki de. Yalan söylediğini herkes duyuyor; su içmiş birinin sesi böyle çıkmaz. Ysald kendi tasını onun önüne koyuyor. “O zaman bir daha iç.” Sayı böylece tutmuş oluyor. Morrick çizgiye bakmayı bırakmıyor. “Güzel,” diyor. “Tuttu. Hiç sevmedim.”",
+      "fumble": "{name} elini kaldırıyor ve bütün sığınak o ele bakıyor: bileğine kadar is. Dayandığı duvarda beş parmaklı, kocaman bir leke var. “Bu bir mi sayılır, beş mi?” diyor yaşlı kervancı. Gülmek iyi geliyor; bebek bile gülüyor. Kadın tuttuğu nefesi bırakıyor. Yalnız Ysald gülmüyor. Lekenin yanında, hâlâ fazla olan o tek çizgiye bakıyor.",
+      "pass": "Kimse cevap vermiyor. Kadın bebeğini alıp kapıya yakın bir yere geçiyor, kendiliğinden, kimse itmeden. Ysald bunu görüyor. Kendi payını götürüp onun önüne bırakıyor. “Kimse dışarı çıkmıyor,” diyor herkese. “Sayı tutsa da, tutmasa da.” Yaşlı kervancı duvara dönüyor. Bu kez duvara söyleyecek bir şey bulamıyor."
+    },
+    "deeds": {
+      "crit": "{place} denen sığınakta su çizgisi bir fazla çıktı; {name} sayesinde bebekli kadın aklandı, fazla çizgi kapının yanında, diz hizasındaydı.",
+      "success": "{place} denen sığınakta su çizgisi bir fazla çıktı; {name} bebekli kadını akladı, fazla çizginin sahibi bulunamadı.",
+      "failure": "{place} denen sığınakta su çizgisi bir fazla çıktı; {name} engelleyemedi, bebekli kadın çalmadığı suyu üstlendi.",
+      "fumble": "{place} denen sığınakta su çizgisi bir fazla çıktı; {name} isli eliyle herkesi güldürdü, bebekli kadın kurtuldu, çizginin sahibi bulunamadı.",
+      "pass": "{place} denen sığınakta su çizgisi bir fazla çıktı; kimse karışmadı, Ysald kendi payını şüphelenilen bebekli kadına verdi."
+    },
+    "turn": "Morrick fazla çizgiye dokunuyor. Parmağına is geçiyor. “Yaş daha,” diyor. “Az önce çekilmiş. İyi haber: hâlâ yakında.” Kimse soramadan, kapı aralığından gelen ışık sönmeye başlıyor. Ufuk yerinden kalkmış, yürüyor: bir kül fırtınası, doğruca buraya geliyor. Kervancılar bebeği en dibe alıyor. Baldomar hâlâ dışarıda duran arabasına, alt yola koşuyor. Ysald omzunu taşa veriyor; siz de kapıya, onun yanına geçiyorsunuz."
+  }
+}

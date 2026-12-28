@@ -9,12 +9,19 @@
 .minimap .minimap-hide { left: 0; }
 .minimap .minimap-size { right: 0; }
 .minimap text { font: 600 15px/1 var(--font-body); fill: #F3E7D3; paint-order: stroke; stroke: rgba(10, 8, 7, .92); stroke-width: 4px; text-anchor: middle; }
-.minimap .is-heard circle { fill: none; stroke: #DDD0BD; stroke-width: 2; }
-.minimap .is-seen circle { fill: #DDD0BD; }
-.minimap .is-here circle { fill: var(--primary); }
+.minimap .minimap-dot { fill: rgba(42, 27, 20, .55); stroke: #EAD7B4; stroke-width: 2; }
+.minimap .is-told .minimap-dot { fill: #EAD7B4; }
+.minimap .minimap-town { fill: #26170F; stroke: #EAD7B4; stroke-width: 1.6; paint-order: stroke; stroke-linejoin: round; }
+.minimap .is-here .minimap-town { stroke: #FFE3A6; stroke-width: 2.6; }
+.minimap .minimap-name path { fill: #B98F62; stroke: #2E1B12; stroke-width: 1.2; stroke-linejoin: round; }
+.minimap .minimap-name path:first-child { fill: #8A6544; }
+.minimap .is-here .minimap-name path:nth-child(2) { fill: #E0B878; }
+.minimap .is-heard .minimap-name path { fill: #7D6650; }
+.minimap .minimap-name path + text { font: 700 17px/1 var(--font-display); fill: #1F120B; stroke: none; }
+.minimap .is-heard .minimap-name text { fill: #F3E7D3; }
 .minimap g[data-id] { cursor: pointer; outline: none; }
 .minimap g[data-id] .minimap-touch { fill: transparent; stroke: none; }
-.minimap g[data-id]:is(:hover, :focus-visible) text { fill: #FFF6E6; stroke: #6B4414; }
+.minimap g[data-id]:is(:hover, :focus-visible) .minimap-name path { stroke: #FFF0CF; }
 .minimap.is-large .is-chosen .minimap-touch, .minimap g[data-id]:focus-visible .minimap-touch { stroke: var(--primary); stroke-width: 1.5; }
 .minimap-card { display: none; }
 .minimap .minimap-pulse { fill: none; stroke: var(--primary); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: minimap-pulse 2.8s ease-out infinite; }
@@ -33,19 +40,33 @@
 .minimap-card li::before { content: "✦ "; color: var(--primary); }
 .minimap-card ul + *, .minimap-card p + small { display: block; margin-top: 8px; }
 .minimap-trodden { fill: none; stroke: #000; stroke-opacity: .45; stroke-linecap: round; }
-.minimap-way { fill: none; stroke: #F0D29A; stroke-opacity: .85; stroke-linecap: round; pointer-events: none; }
+.minimap-way { fill: none; stroke: #7A1F14; stroke-opacity: .9; stroke-linecap: round; pointer-events: none; }
+.minimap-card p + p { margin-top: 4px; font-size: 17px; }
 .minimap .minimap-star { fill: var(--primary); stroke: rgba(10, 8, 7, .9); stroke-width: 1; }
 .minimap-small .minimap-seat { fill: rgba(20, 16, 13, .82); stroke: rgba(217, 170, 91, .7); stroke-width: 1; }
-.minimap-small path { fill: none; stroke: #EBDCC2; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.minimap .minimap-small text { display: none; font-size: 14px; font-weight: 500; fill: #E6DAC8; }
-.minimap.is-near .minimap-small text, .minimap.is-large .minimap-small g:is(:hover, :focus-visible, .is-chosen) text { display: block; opacity: 1; }
+.minimap-small > g > path { fill: none; stroke: #EBDCC2; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.minimap .minimap-small .minimap-name { display: none; }
+.minimap .minimap-small text { font-size: 14px; font-weight: 500; fill: #E6DAC8; }
+.minimap.is-near .minimap-small .minimap-name, .minimap.is-large .minimap-small g:is(:hover, :focus-visible, .is-chosen) .minimap-name { display: block; }
 .minimap:not(.is-large) .minimap-lands, .minimap:not(.is-large) .minimap-rose { display: none; }
-.minimap .minimap-lands text { font: italic 600 34px/1 var(--font-display); letter-spacing: .3em; fill: rgba(243, 231, 211, .5); stroke: rgba(10, 8, 7, .35); pointer-events: none; }
+.minimap .minimap-lands text { font: italic 600 34px/1 var(--font-display); letter-spacing: .3em; fill: rgba(46, 27, 18, .62); stroke: rgba(234, 215, 180, .28); pointer-events: none; }
 .minimap > .minimap-rose { position: absolute; top: 14px; left: 18px; width: 72px; height: 83px; pointer-events: none; fill: none; stroke: rgba(240, 210, 154, .75); stroke-width: 1; }
 .minimap-rose path { fill: rgba(217, 170, 91, .55); }
 .minimap .minimap-rose text { font-size: 14px; }
+.minimap mask polygon { fill: #000; stroke: #000; fill-opacity: .07; stroke-opacity: .07; stroke-linejoin: round; }
+/* Yeni öğrenilen yerin haberi: haritanın hemen altında, tıklayınca o yeri açar. */
+.minimap-news { position: fixed; z-index: 5; top: 88px; left: 28px; display: grid; gap: 8px; width: clamp(300px, 21vw, 420px); }
+.minimap:not([hidden]) ~ .minimap-news { top: calc(100px + clamp(300px, 21vw, 420px) / 1.6); }
+.minimap-news button { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 2px 12px; align-items: center; min-height: 0; padding: 11px 16px 12px 12px; border: 1px solid #6B4A2E; border-left: 3px solid var(--primary); border-radius: 2px; background: linear-gradient(100deg, #D9BC8C, #C29B69); box-shadow: 0 8px 26px rgba(0, 0, 0, .5); color: #23150D; text-align: left; animation: minimap-told .5s cubic-bezier(.2, .8, .3, 1); }
+.minimap-news button:is(:hover, :focus-visible) { background: linear-gradient(100deg, #E8CD9F, #CFA976); }
+.minimap-news svg { grid-row: span 2; width: 26px; height: 26px; fill: none; stroke: #6B2A17; stroke-width: 2; stroke-linecap: round; }
+.minimap-news strong { font: 700 20px/1.15 var(--font-display); }
+.minimap-news span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font: 500 16px/1.3 var(--font-display); }
+.minimap-news span:empty { display: none; }
+@keyframes minimap-told { from { transform: translateX(-24px); opacity: 0; } }
 .minimap-tab { position: fixed; z-index: 4; left: 50%; bottom: 0; translate: -50% 0; min-height: 0; padding: 5px 18px 6px; border: 1px solid rgba(217, 170, 91, .38); border-bottom: 0; background: #14110F; color: #DDD0BD; font: 600 14px/1.2 var(--font-body); }
 body.in-combat .minimap:not(.is-large), body.is-met .minimap:not(.is-large), body:has(#drawer-toggle:checked) .minimap:not(.is-large) { visibility: hidden; }
 @media (max-width: 59.99rem) { .minimap:not(.is-large), .minimap-tab { display: none; } }
-@media (prefers-reduced-motion: reduce) { .minimap .minimap-pulse { animation: none; opacity: .5; } .minimap.is-found { animation: none !important; } }
+@media (max-width: 59.99rem) { .minimap-news { top: 72px; left: 14px; width: min(360px, calc(100vw - 28px)); } }
+@media (prefers-reduced-motion: reduce) { .minimap-news button { animation: none; } .minimap .minimap-pulse { animation: none; opacity: .5; } .minimap.is-found { animation: none !important; } }
 @media (max-width: 40rem) { .minimap-card img { display: none; } }

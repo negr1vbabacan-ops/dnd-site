@@ -429,6 +429,37 @@ def test_each_corner_goes_on_in_its_own_way(key, choice, tmp_path):
     assert any(ending[:80] in record.content for record in fact)
 
 
+def to_the_turn(tmp_path, key):
+    """Bölümün düğümüne kadar oynanmış masa: bundan sonraki söz kararı verebilir."""
+    table = Table(tmp_path, key)
+    go, free, guarded, _ = PLAYED[key]
+    table.finish_opening()
+    table.go(go)
+    table.say(free)
+    table.say(guarded)
+    table.check(20)
+    assert table.store.chapters.state(table.scene).get("turned")
+    return table
+
+
+@pytest.mark.parametrize(
+    ("said", "choice"),
+    [
+        ("Thyra'ya yalan söylüyorum: ambarda her şey yerinde.", None),
+        ("Salonda Thyra'ya yalan söylüyorum.", None),
+        ("Herkese yalan söyleyeceğim.", None),
+        ("Thyra'ya adımı söylüyorum.", None),
+        ("Thyra'ya gerçeği söylüyorum.", "salon"),
+        ("Grimar'ın yaptığını Thyra'ya anlatıyorum.", "salon"),
+        ("Herkese Grimar'ın yalan söylediğini anlatıyorum.", "salon"),
+    ],
+)
+def test_a_lie_to_thyra_does_not_decide_the_chapter(said, choice, tmp_path):
+    table = to_the_turn(tmp_path, "buz-iskelesi")
+    table.say(said)
+    assert table.store.chapters.state(table.scene).get("choice") == choice
+
+
 def test_everybody_must_want_to_leave(tmp_path):
     table = Table(tmp_path, seats=("onur", "guest"))
     table.finish_opening()

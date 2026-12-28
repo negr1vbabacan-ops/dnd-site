@@ -40,6 +40,42 @@
       "durum": "tamam"
     },
     {
+      "id": "font-quintessential",
+      "kategori": "font",
+      "ad": "Quintessential (latin, latin-ext)",
+      "kayit_tarihi": "2026-12-28",
+      "kaynak_url": "https://fonts.google.com/specimen/Quintessential",
+      "yaratici": "Brian J. Bonislawsky (Astigmatic)",
+      "lisans": "OFL-1.1",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "evet",
+      "dosyalar": [
+        "PROJECT/fonts/quintessential-*.woff2",
+        "PROJECT/fonts/OFL-Quintessential.txt"
+      ],
+      "kullanim": "Sayfadaki DM yazısı (room-page.css)",
+      "not": "OFL metni ve telif satırı font dosyalarıyla birlikte dağıtılıyor.",
+      "durum": "tamam"
+    },
+    {
+      "id": "font-bad-script",
+      "kategori": "font",
+      "ad": "Bad Script (latin, latin-ext)",
+      "kayit_tarihi": "2026-12-28",
+      "kaynak_url": "https://github.com/alexeiva/badscript",
+      "yaratici": "The Bad Script Project Authors",
+      "lisans": "OFL-1.1",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "evet",
+      "dosyalar": [
+        "PROJECT/fonts/bad-script-*.woff2",
+        "PROJECT/fonts/OFL-BadScript.txt"
+      ],
+      "kullanim": "Oyuncunun kendi el yazısı (room-page.css)",
+      "not": "OFL metni ve telif satırı font dosyalarıyla birlikte dağıtılıyor.",
+      "durum": "tamam"
+    },
+    {
       "id": "gorsel-stitch-img",
       "kategori": "image",
       "ad": "Stitch V7+ ana ekran görselleri (img-04/06/09/11/13/16)",
@@ -75,6 +111,24 @@
         "PROJECT/harita/veri/*"
       ],
       "kullanim": "Ana sayfa, Bölgeler sayfası, oyundaki harita penceresi ve /harita (3B)",
+      "not": "Dış görsel, yazı tipi ya da yapay zekâ görsel üretimi kullanılmadı; araçtan yeniden üretilebilir.",
+      "durum": "tamam"
+    },
+    {
+      "id": "gorsel-masa-haritasi",
+      "kategori": "image",
+      "ad": "Masadaki mürekkep çizimi harita (ink-map*)",
+      "kayit_tarihi": "2026-12-28",
+      "kaynak_url": "yerel",
+      "yaratici": "Vaelthar projesi (tools/render_ink_map.py ile hesaplanarak çizildi)",
+      "lisans": "Proje içi (telif: proje sahibi)",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "hayir",
+      "dosyalar": [
+        "PROJECT/art/ink-map*.jpg",
+        "PROJECT/art/ink-map*.webp"
+      ],
+      "kullanim": "Masadaki sisli harita",
       "not": "Dış görsel, yazı tipi ya da yapay zekâ görsel üretimi kullanılmadı; araçtan yeniden üretilebilir.",
       "durum": "tamam"
     },
