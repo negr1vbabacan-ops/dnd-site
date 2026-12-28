@@ -446,7 +446,7 @@ precision highp float; in float at; uniform float head,alpha; out vec4 o; void m
         where = next;
         load("map", "/art/ink-map.jpg");
         if (fresh) { at = { ...(next === "land" ? PLACES.map : PLACES[next]), ...(next === "map" ? { h: 760 } : {}) }; Object.assign(now, { shot: 0, paint: 0, whole: 0, road: 0, close: 0, drawn: next === "map" ? 0 : 1 }); }
-        if (arriving) { now.fade = 1; arriving = false; win.requestAnimationFrame(() => win.requestAnimationFrame(() => doc.documentElement.classList.toggle("from-ash", false))); } else to("fade", 1, fresh ? 1100 : 300);
+        if (arriving) { now.fade = 1; arriving = false; wake(); win.requestAnimationFrame(() => win.requestAnimationFrame(() => doc.documentElement.classList.toggle("from-ash", false))); } else to("fade", 1, fresh ? 1100 : 300);
         if (next === "land") travel(PLACES.map, 2600).then(() => { if (where === "land" && !diving) travel(goal(next), 14000); });
         else if (!fresh || next !== "map") travel(goal(next), fresh ? 10 : 2300);
         return;

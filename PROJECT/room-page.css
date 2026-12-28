@@ -219,3 +219,4 @@ body.is-telling .minimap-news { opacity: 0 !important; }
 .from-ash body { background: radial-gradient(ellipse at 34% 38%, #D2B483, #A98759 68%, #6E5031); }
 .from-ash .scene-canvas { visibility: hidden; }
 .selves .selves-skip { opacity: 1; font-size: 23px; }
+.from-ash body:not(.on-page) main.app { visibility: hidden; }
