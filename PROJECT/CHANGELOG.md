@@ -4,10 +4,12 @@
 
 - **Neden:** kullanıcı tanıtımdan sonra DM'in ekibin toplandığı yeri, haritadaki konumunu, bağlı olduğu loncayı ve duyumları anlatmasını, sonra kalabalık bir bekleyişten hikâyeye bağlanmasını istedi.
 - **Metin (`GATHERINGS.json`):** altı açılışın her birine bir buluşma yeri; dört kare (yer, kapı, kalabalık, avlu), her karede hava, ses ve koku. Karanlık Geçit'te Halkalı Değirmen. Varnesk'in kendi sahnesi var, buluşması yok.
-- **Bekleyiş (`gathering.py`, `adventure.gather`):** oyuncular konuşunca kalabalık homurdanır, biri dirsek atar, biri keseye uzanır. Perception (DC 13) atılır: 20'de bilek kırılır, başarıda el yakalanır, başarısızlıkta kese gider, 1'de el fark edilmez. Kese olayı hikâyedir; envanter, HP ve altın değişmez. Zar beklerken sahne ilerlemez.
+- **Bekleyiş (`gathering.py`, `adventure.gather`):** her yerin kendi olayı var. Halkalı Değirmen'de memur herkesi dün gece geçmiş yazıyor; Çıpa Ocağı'nda başını oynatan malı alıyor; Ters Kayık'ta ortak ekmekten talaş çıkıyor; Yol Ocağı'nda şeridi yiyen keçi yargılanıyor; Suskunlar Sofası'nda bir çocuk yasak soruyu soruyor; Yedinci Ocak'ta su çizgisi bir fazla çıkıyor. Kullanıcının örneğindeki kese, dirsek ve homurtu yalnız örnekti, çıkarıldı.
+- **An:** olay konuşan oyuncunun karakterine döner. Karışan ilk söz zarı açar (DC 13; beceriyi söz seçer, yoksa yerin kendi becerisi), 20 ve 1 dahil dört ayrı son vardır; kimse karışmazsa olay onsuz biter. Soru sormak, bakmak ve susmak karışmak sayılmaz. Envanter, HP ve altın değişmez. Zar beklerken sahne ilerlemez.
 - **Olaya bağlanma:** beklenen kişi, açılışta mahsur kalan kişidir. Bekleyiş sürerken olay DM modeline hiç gitmez, bu yüzden erken ele verilemez.
-- **Hafıza:** buluşma yeri ve kese olayı sonraki turlarda DM'in kartında kalır.
+- **Hafıza:** buluşma yeri ve oradaki olayın sonu sonraki turlarda DM'in kartında kalır.
 - **Resim:** `art/scene-bulusma-<yer>-<kare>.jpg` dosyası gelince kendiliğinden kullanılır, yoksa eldeki sahne resmi gösterilir. Oyunda resim üretilmez.
+- **Konuşan (`voice_output.py`):** memur, çoban, ihtiyar gibi adsız kişilerin sözü artık yanındaki tanıdık kişinin sesi ve yüzüyle gelmez, DM'in sesiyle okunur.
 - **Ses (`room.js`):** "Başla" açılış satırını yerinde yeniden yazar; ekran eski metnin parça sayısını tuttuğu için anlatım sonda "Ses açılamadı" diyebiliyordu. Metin değişince ses de yenilenir.
 - `VAELTHAR_GATHERING=off` girişi atlar. Şema değişmedi. e2e `hall` senaryosu eklendi. Doğrulanmadı: gerçek DM modeli, gerçek ses, gerçek oyuncu.
 

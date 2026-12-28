@@ -706,7 +706,7 @@ INTRO_SHEET = {
 
 
 def sc_hall(ctx):
-    """Hikâyeli giriş: buluşma yeri, homurdanan kalabalık, keseye uzanan el ve zar, sonra olay."""
+    """Hikâyeli giriş: buluşma yeri, defterinde herkesi geçmiş yazan tahsildar, itiraz ve zar, sonra olay."""
     from dm_turn import Decision
 
     def seen(text):
@@ -723,26 +723,29 @@ def sc_hall(ctx):
         table.open()
         s.check("Halkalı Değirmen" in h.inner_text("#scene-title"), "sahnenin adı buluşma yeri değil")
         s.check("Yolcu içeride" not in h.text_content("body"), "olay bekleyişte ele veriliyor")
-    with run.step("hall", "Bekleyiş konuştukça ilerler, dirsekten sonra zar gelir", "Hikâye anlatımı", page=h) as s:
+    with run.step("hall", "Bekleyiş konuştukça ilerler, itiraz edilince zar gelir", "Hikâye anlatımı", page=h) as s:
         for text, wanted in (
             ("Etrafıma bakıyorum.", "Yağmur sürüyor"),
-            ("Duvara yaslanıyorum.", "Mızlanma be"),
+            ("Duvara yaslanıyorum.", "Korvath kapısının tahsildarıyım"),
             ("Yakamı kaldırıyorum.", "Yağmur sürüyor"),
-            ("Kalabalığı süzüyorum.", "Yeniler hep ortada durur"),
+            ("Kalabalığı süzüyorum.", "Elinize mi basayım"),
         ):
             say(h, text)
             seen(wanted)
             h.wait_for_timeout(300)
+        s.check(not h.is_visible("#dice-throw"), "oyuncu karışmadan zar geldi")
+        say(h, "Ben dün gece Korvath'a hiç varmadım.")
+        seen("Tahsildarın damgası havada")
         h.wait_for_selector("#dice-throw", state="visible", timeout=8000)
         h.click("#dice-throw")
         h.wait_for_selector("#dice-stage", state="hidden", timeout=20000)
-        seen("Kırdın")
+        seen("Bu benim adım")
     with run.step("hall", "Bekleyiş olaya bağlanır", "Hikâye anlatımı", page=h) as s:
-        say(h, "Bıçağı yerden alıyorum.")
+        say(h, "Yaşlı kadına yer açıyorum.")
         seen("Yağmur sürüyor")
         h.wait_for_timeout(300)
         say(h, "Geri çekiliyorum.")
-        seen("Yukarı çıkabildim")
+        seen("O daha gelmedi bile")
         s.check("Karanlık Geçit" in h.inner_text("#scene-title"), "olay başladı ama sahne değişmedi")
     table.close()
     server.close()

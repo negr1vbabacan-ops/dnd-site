@@ -10,7 +10,7 @@ import gathering
 from chapter_book import with_hook
 from goods import wares
 from memory_store import EntityRef
-from openings import load_openings, opening_for, opening_id, opening_text, person_name
+from openings import load_openings, opening_for, opening_id, opening_text
 from plot import beat_every, chooses, load_plots, plot_for
 from rules_room import RulesRoom, check_success
 from vision import check_ability
@@ -187,37 +187,43 @@ class Adventure:
             ).fetchone()["id"]
 
     def _wait(self, db, scene, player, state) -> None:
-        """Bekleyişin sıradaki adımı: homurdanma, çarpan dirsek, sonra olayın kendisi."""
+        """Bekleyişin sıradaki adımı: yerin kendi olayı büyür, an geçer, sonra açılışın olayı başlar."""
         opening, book = opening_for(scene), gathering.gathering_for(scene)
-        step = state.hall + 1
-        if step <= gathering.ELBOW:
-            key, state = f"hall:{step}", replace(state, hall=step, idle=0)
-            text = book[("murmur", "elbow")[step - 1]].replace(
-                "{name}", (self.called(db, scene, player) or gathering.SOMEONE)
-            )
+        able = all(self._able(db, scene, opening[role]) for role in ("guard", "companion"))
+        name = self.called(db, scene, player) or gathering.SOMEONE
+        if able and gathering.moment_open(state, book):  # soruldu, kimse karışmadı
+            key = self._settle(db, scene, state, "pass", name)
+        elif able and state.hall < len(book["beats"]):
+            key = f"hall:{state.hall + 1}"
+            self._keep(db, scene, replace(state, hall=state.hall + 1, idle=0))
+            self._say(db, scene, key, book["beats"][state.hall].replace("{name}", name))
         else:
-            key, state = "turn", replace(state, hall=-1, gathered=True, idle=0)
-            text = gathering.turn_text(
-                opening, able=all(self._able(db, scene, opening[role]) for role in ("guard", "companion"))
-            )
-        self._keep(db, scene, state)
-        self._say(db, scene, key, text)
+            key = "turn"
+            self._keep(db, scene, replace(state, hall=-1, gathered=True, idle=0))
+            self._say(db, scene, key, gathering.turn_text(opening, able=able))
         self.world.advance(scene, "adventure:" + json.dumps(scene) + ":" + key, 5, database=db)
 
-    def purse(self, scene, player, success, die) -> str:
-        """Bekleyişte keseye uzanan elin zarı. Yazılı sonuç masaya düşer; DM ayrıca anlatmaz."""
-        result, opening = gathering.purse_result(success, die), opening_for(scene)
+    def _settle(self, db, scene, state, result, name) -> str:
+        """Anın yazılı sonu masaya düşer ve hafızada kalır."""
         book = gathering.gathering_for(scene)
+        deed = book["deeds"][result].format(place=book["name"], name=name)
+        self._keep(db, scene, replace(state, deeds=(*state.deeds, deed), idle=0))
+        self._say(db, scene, "hall:end", book["moment"][result].replace("{name}", name))
+        return "hall:end"
+
+    def moment(self, scene, player, success, die) -> str:
+        """Ana karışan oyuncunun zarı. Yazılı sonuç masaya düşer; DM ayrıca anlatmaz."""
+        result, book = gathering.moment_result(success, die), gathering.gathering_for(scene)
         with self.transaction(write=True) as db:
             state, name = self.read(self._row(db, scene)), (self.called(db, scene, player) or gathering.SOMEONE)
-            helped = result in ("crit", "success") or self._able(db, scene, opening["companion"])
-            text = book["purse"][result].replace("{name}", name) if helped else gathering.DROPPED
-            deed = gathering.DEEDS[result].format(
-                place=book["name"], name=name, companion=person_name(opening, opening["companion"])
-            )
-            self._keep(db, scene, replace(state, deeds=(*state.deeds, *([deed] if helped else [])), idle=0))
-            self._say(db, scene, "hall:purse", text)
-        return text
+            if gathering.moment_open(state, book):
+                self._settle(db, scene, state, result, name)
+        return book["moment"][result].replace("{name}", name)
+
+    def hold_breath(self, scene, message_id) -> None:
+        """Zar atılana kadar masada duran satır."""
+        with self.transaction(write=True) as db:
+            self._say(db, scene, f"hall:held:{message_id}", gathering.gathering_for(scene)["moment"]["held"])
 
     def _say(self, db, scene, key, text, *, near=None, seats=None, own=False):
         """``near``: yalnız bu oyuncunun yanındakiler duyar. ``seats``: yalnız bu koltuklar duyar."""

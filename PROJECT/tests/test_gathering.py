@@ -1,6 +1,7 @@
-"""Buluşma: tanıtımdan sonra anlatılan yer, bekleyiş, keseye uzanan el ve olaya geçiş."""
+"""Buluşma: tanıtımdan sonra anlatılan yer, bekleyiş, o yere özgü olay ve olaya geçiş."""
 
 import json
+import re
 from contextlib import suppress
 from types import SimpleNamespace
 
@@ -15,11 +16,14 @@ from openings import load_openings, opening_text, person_name
 from plot import load_plots
 from recap import facts
 from reflex import words
+from srd52 import SKILLS
 from test_intro import Room
 from turn_notes import load_stranded
+from voice_output import NARRATOR, voice_segments
 
 BOOKS = gathering.load_gatherings()
 SHOT_WORDS = 90
+ENDS = {"crit", "success", "failure", "fumble", "pass"}
 
 
 def every_line(book):
@@ -27,9 +31,8 @@ def every_line(book):
         *book["place"],
         book["crew"],
         book["wait"],
-        book["murmur"],
-        book["elbow"],
-        *book["purse"].values(),
+        *book["beats"],
+        *(text for key, text in book["moment"].items() if key not in {"skill", "stake"}),
         book["turn"],
     ]
 
@@ -47,9 +50,15 @@ def test_the_words_of_a_gathering_hold_together(key):
     assert opening["region"] in shots[0] and book["name"] in shots[1]
     assert opening["start"]["guard"] in shots[2] and "bir handa" in shots[2]
     assert all(len(shot.split()) <= SHOT_WORDS for shot in shots)
+    assert all(len(line.split()) <= SHOT_WORDS for line in every_line(book))
     assert not any(check_player_text(line) for line in every_line(book))
-    assert "{" not in book["wait"] + book["murmur"] + book["turn"] and "{name}" in book["elbow"]
-    assert set(book["purse"]) == set(gathering.DEEDS)
+    *before, moment = book["beats"]
+    assert "{" not in book["wait"] + "".join(before) + book["moment"]["held"] + book["moment"]["pass"] + book["turn"]
+    assert "{name}" in moment and book["moment"]["skill"] in SKILLS
+    assert set(book["moment"]) - {"skill", "stake", "held"} == set(book["deeds"]) == ENDS
+    for end, deed in book["deeds"].items():
+        assert "{place}" in deed and ("{name}" in deed) == (end != "pass")
+        assert not check_player_text(deed.format(place=book["name"], name="Ysra"))
     people = {person["id"] for person in opening["entities"]}
     assert set(book["people"]) <= people and {opening["guard"], opening["companion"]} <= set(book["people"])
     for role in ("guard", "companion"):  # olayı anlatan kart bilgisi bekleyişe taşınmaz
@@ -64,6 +73,33 @@ def test_nothing_before_the_turn_gives_the_event_away(key):
     assert load_plots()[key]["now"] not in before
     assert "mahsur" not in before
     assert BOOKS[key]["call"] in gathering.call(load_openings()[key])
+
+
+def test_no_two_openings_share_their_event():
+    """Altı sahne aynı kalıptan çıkmış durmasın: hiçbir cümle iki yerde geçmez."""
+    seen = {}
+    for key, book in BOOKS.items():
+        for sentence in re.findall(r"[^.!?…“”]{25,}", " ".join(every_line(book))):
+            assert seen.setdefault(words(sentence), key) == key, sentence
+
+
+@pytest.mark.parametrize(
+    "text, acts",
+    [
+        ("Ben dün gece buradaydım.", True),
+        ("Hayır!", True),
+        ("Buradaydım ben, nasıl geçmiş olabilirim?", True),
+        ("Kimin sorduğunu görmedim.", True),
+        ("Kadına bakıyorum ve o yapmadı diyorum.", True),
+        ("Bu adam kim?", False),
+        ("Selma, burada neler oluyor?", False),
+        ("Kalabalığı izliyorum.", False),
+        ("Bir şey demiyorum.", False),
+        ("Yakamı kaldırıyorum.", False),
+    ],
+)
+def test_only_stepping_in_opens_the_die(text, acts):
+    assert gathering.steps_in(text) is acts
 
 
 def test_a_rehearsal_can_skip_the_hall(monkeypatch):
@@ -87,8 +123,8 @@ def test_every_picture_falls_back_to_one_we_have(key):
 @pytest.mark.parametrize(
     "success, die, wanted", [(True, 20, "crit"), (True, 14, "success"), (False, 5, "failure"), (False, 1, "fumble")]
 )
-def test_the_purse_has_four_ends(success, die, wanted):
-    assert gathering.purse_result(success, die) == wanted
+def test_the_moment_has_four_ends(success, die, wanted):
+    assert gathering.moment_result(success, die) == wanted
 
 
 def test_an_old_table_keeps_its_story():
@@ -199,28 +235,38 @@ def test_the_prompt_of_the_wait_keeps_the_secret_and_fits_the_backup(tmp_path, m
         assert sum(len(item["content"]) for item in _groq_messages([rules, context])) <= GROQ_PROMPT_CHARS
 
 
+def to_the_moment(table):
+    """Masayı, olayın oyuncuya döndüğü ana kadar getirir."""
+    for text in TALK:
+        view = table.say(text)
+    return view
+
+
 def test_the_wait_walks_to_the_event_by_itself(table):
     book, opening = BOOKS["karanlik-gecit"], load_openings()["karanlik-gecit"]
     table.open()
     table.say(TALK[0])
-    assert book["murmur"] not in texts(table.alley(table.host))
+    assert book["beats"][0] not in texts(table.alley(table.host))
     view = table.say(TALK[1])
-    assert texts(view)[-1] == book["murmur"]
-    table.say(TALK[2])
-    view = table.say(TALK[3])
-    assert texts(view)[-1] == book["elbow"].replace("{name}", "Ysra")
+    assert texts(view)[-1] == book["beats"][0]
+    view = [table.say(text) for text in TALK[2:]][-1]
+    assert texts(view)[-1] == book["beats"][1].replace("{name}", "Ysra")
+    assert table.store.rules.pending_check(table.scene, "onur") is None  # zar kendiliğinden düşmez
+    known = build_turn(table.store, table.scene, "onur", "Bu adam kim?").hall["now"]
+    assert book["moment"]["stake"] in known
+    view = table.say("Ben dün gece bu avludaydım, Korvath'ı görmedim bile.")
+    assert texts(view)[-1] == book["moment"]["held"]
     check = table.store.rules.pending_check(table.scene, "onur")
-    assert check["skill"] == "perception" and view["rules"]["check"]
-    assert "yankesici" not in json.dumps(check, ensure_ascii=False)
-    # Zar beklerken olay patlamaz.
+    assert check["skill"] == book["moment"]["skill"] and check["dc"] == gathering.MOMENT_DC and view["rules"]["check"]
+    # Zar beklerken olay patlamaz, ikinci zar açılmaz.
     for line in ("Bir an duruyorum.", "Nefesimi tutuyorum.", "Dinliyorum."):
         view = table.say(line)
-    assert view["gathering"]["live"]
+    assert view["gathering"]["live"] and texts(view).count(book["moment"]["held"]) == 1
     view = table.roll()
-    results = [line.replace("{name}", "Ysra") for line in book["purse"].values()]
-    assert texts(view)[-1] in results
+    assert texts(view)[-1] in [line.replace("{name}", "Ysra") for line in book["moment"].values()]
     story, _ = table.store.adventure.snapshot(table.scene)
     assert len(story.deeds) == 1 and "Ysra" in story.deeds[0]
+    assert story.deeds[0] in build_turn(table.store, table.scene, "onur", "Selma?").hall["now"]
     table.say("Kemerimi sıkıyorum.")
     view = table.say("Etrafı süzüyorum.")
     assert texts(view)[-1] == book["turn"] + "\n\n" + opening["scene"]
@@ -233,15 +279,38 @@ def test_the_wait_walks_to_the_event_by_itself(table):
     assert table.host.get("/api/state").json()["local_moves"]
 
 
-@pytest.mark.parametrize("die, result", [(20, "crit"), (1, "fumble")])
-def test_the_die_decides_the_purse(tmp_path, monkeypatch, die, result):
-    monkeypatch.setenv("VAELTHAR_OPENING", "yanan-rihtim")
-    table = Table(tmp_path / "a.sqlite")
+@pytest.mark.parametrize("key", BOOKS)
+def test_a_silent_table_still_sees_how_it_ends(tmp_path, monkeypatch, key):
+    monkeypatch.setenv("VAELTHAR_OPENING", key)
+    table, book = Table(tmp_path / "a.sqlite"), BOOKS[key]
     table.open()
-    table.store.rules._roll_d20 = table.store.rules.roll = lambda: die
-    monkeypatch.setattr(gathering, "purse_result", lambda success, rolled: result)
-    text = table.store.adventure.purse(table.scene, "onur", die == 20, die)
-    assert text == BOOKS["yanan-rihtim"]["purse"][result].replace("{name}", "Ysra")
+    to_the_moment(table)
+    view = [table.say(text) for text in ("Bir şey demiyorum.", "Bekliyorum.")][-1]
+    assert texts(view)[-1] == book["moment"]["pass"]
+    story, _ = table.store.adventure.snapshot(table.scene)
+    assert story.deeds == [book["deeds"]["pass"].format(place=book["name"])] and story.waiting
+    view = [table.say(text) for text in TALK[:2]][-1]
+    assert texts(view)[-1].startswith(book["turn"])
+
+
+def test_the_words_choose_the_skill(table):
+    table.open()
+    to_the_moment(table)
+    table.say("Tahsildarı tehdit ediyorum, o defteri dereye atarım.")
+    assert table.store.rules.pending_check(table.scene, "onur")["skill"] == "intimidation"
+
+
+@pytest.mark.parametrize("die, result", [(20, "crit"), (1, "fumble")])
+@pytest.mark.parametrize("key", BOOKS)
+def test_the_die_decides_the_moment(tmp_path, monkeypatch, key, die, result):
+    monkeypatch.setenv("VAELTHAR_OPENING", key)
+    table, book = Table(tmp_path / "a.sqlite"), BOOKS[key]
+    table.open()
+    to_the_moment(table)
+    text = table.store.adventure.moment(table.scene, "onur", die == 20, die)
+    assert text == book["moment"][result].replace("{name}", "Ysra") == texts(table.alley(table.host))[-1]
+    table.store.adventure.moment(table.scene, "onur", True, 12)  # an bir kez biter
+    assert len(table.store.adventure.snapshot(table.scene)[0].deeds) == 1
 
 
 def test_moves_of_the_event_do_nothing_before_it_begins(table):
@@ -269,6 +338,40 @@ def test_the_voice_reads_one_paragraph_per_picture():
     assert "guard_selma" in {actor for actor, *_ in parts[-1][1]}  # Selma'nın sözü kendi sesiyle
 
 
+def test_a_nameless_person_never_borrows_a_known_voice():
+    """Memurun, çobanın ya da ihtiyarın sözü yanındaki tanıdık kişinin sesiyle ve yüzüyle gelmez."""
+    known = {
+        "karanlik-gecit": {"guard_selma", "companion_darius"},
+        "yanan-rihtim": {"guard_nesvar", "companion_orlim", "worker_peddler"},
+        "buz-iskelesi": {"guard_ingrun", "companion_halvard"},
+        "kok-kapisi": {"guard_rhoswen", "companion_cadoch"},
+        "kirik-mercek": {"guard_kallis", "companion_melara"},
+        "kul-firtinasi": {"guard_ysald", "companion_morrick"},
+    }
+    strangers = {
+        "Defter yanılmaz,",
+        "Geldi,",
+        "Bir dost.",
+        "Satma,",
+        "Karım biliyor,",
+        "Kurtlar,",
+        "Ağaç özür diliyor,",
+        "Yaş daha,",
+        "Altın ay neden kırık?",
+        "Ben içtim,",
+    }
+    heard = set()
+    for key, book in BOOKS.items():
+        scene = SimpleNamespace(session_id=key, scene_id="alley")
+        for line in every_line(book):
+            for actor, said in voice_segments(line.replace("{name}", "Ysra"), scene):
+                assert actor == NARRATOR or actor in known[key], (key, actor, said)
+                if said in strangers and (key, said) != ("kul-firtinasi", "Yaş daha,"):  # orada Morrick söyler
+                    heard.add(said)
+                    assert actor == NARRATOR, (key, said)
+    assert heard == strangers
+
+
 def test_the_recap_names_the_hall_not_the_event(table):
     table.open()
     told = " ".join(facts(table.store, table.scene))
@@ -278,7 +381,8 @@ def test_the_recap_names_the_hall_not_the_event(table):
 def test_deleting_a_seat_takes_the_name_out_of_the_hall(table):
     table.open()
     scene, store = table.scene, table.store
-    store.adventure.purse(scene, "onur", True, 12)
+    to_the_moment(table)
+    store.adventure.moment(scene, "onur", True, 12)
     with store._transaction(write=True) as db:
         store.adventure.unname(db, scene, "onur")
     story, _ = store.adventure.snapshot(scene)

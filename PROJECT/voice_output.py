@@ -118,7 +118,8 @@ SPEECH_TAG = re.compile(
 # Kayıtlı olmayan bir konuşmacı: sözü, önceki cümledeki tanıdık kişiye yazılmaz.
 STRANGER = re.compile(
     # "Birinin sepeti" ve cümle başındaki "Sesi titriyor" yeni birini anlatmaz.
-    r"\b(?:yolcu|cocuk|kadin|adam|biri(?!nin\b)|(?!^)sesi|ses(?!i)|kalabalik|hanci|koylu|bekci|asker|yabanci)\w*\b"
+    r"\b(?:yolcu|cocuk|kadin|adam|biri(?!nin\b)|(?!^)sesi|ses(?!i|len)|kalabalik|hanci|koylu|bekci|asker|yabanci|"
+    r"coban|kurekci|kervanci|ihtiyar|memur|ogrenci|papagan)\w*\b|\b(?:oteki|kiz)\b"
 )
 EMOTIONS = (
     (re.compile(r"\b(?:fisildadi|fisildayarak|usulca)\b"), "whispering", -9, -3),
@@ -442,6 +443,8 @@ def _speaker(before: str, after: str, cast, species: bool, previous: str):
     tagged = bool(SPEECH_TAG.match(words(tag)))
     if tagged and entity_mentions(tag, cast):
         return _subject(tag, cast) or NARRATOR, words(tag)
+    if tagged and STRANGER.search(words(tag)):
+        return NARRATOR, words(tag)  # "Defter öyle diyor," dedi memur.
     sentences = re.split(r"[.!?;\n]", before)
     clause = words(sentences[-1])
     if species and not entity_mentions(sentences[-1], cast):

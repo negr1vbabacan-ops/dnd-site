@@ -282,7 +282,7 @@ Kullanıcı onayı 19.12.2026. Kaynak: eski `Beyin\Vaelthar-Kararlari.md` (434 b
 
 ## 2026-12-28 · Hikâyeli giriş (K111)
 
-- **K111 · Bekleyiş sürerken DM olayı bilmez.** Buluşma `StoryState.hall` ile yürür; o sürede `TurnContext.adventure` boştur ve modele yalnız buluşma yerinin bilgisi gider. "Söyleme" demek yerine vermemek seçildi, çünkü model bildiğini er geç ele verir. Kese zarının sonucu yazılı metindir, model çağrılmaz; envanteri değiştirmez, çünkü oyuncunun daha ilk hamlesinden önce kalıcı kayıp haksız olur.
+- **K111 · Bekleyiş sürerken DM olayı bilmez.** Buluşma `StoryState.hall` ile yürür; o sürede `TurnContext.adventure` boştur ve modele yalnız buluşma yerinin bilgisi gider. "Söyleme" demek yerine vermemek seçildi, çünkü model bildiğini er geç ele verir. Her buluşmanın olayı oranın düzeninden ve korkusundan doğar; zar kendiliğinden düşmez, oyuncu karışınca açılır, karışmazsa olay onsuz biter. Sonuç yazılı metindir, model çağrılmaz; envanteri ve HP'yi değiştirmez, çünkü oyuncunun daha ilk hamlesinden önce kalıcı kayıp haksız olur.
 
 ## 2026-12-27 · Aksiyon tuşları (K105)
 
