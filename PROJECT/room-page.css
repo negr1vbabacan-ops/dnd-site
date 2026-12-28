@@ -114,7 +114,7 @@
 .intro-actions button:not(.button-primary), .selves-skip { font: 400 21px/1 var(--hand-dm); color: var(--on-surface); background: none; border: 0; box-shadow: none; }
 .intro-actions button:not(.button-primary):hover, .selves-skip:hover { color: var(--primary); background: none; }
 /* DM konuşurken ekranda söz yazmaz: harita maceranın yerine yaklaşır, anlatılan kişinin yüzü öne gelir. */
-.is-voiced :is(.intro-text, .gathering-text) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.is-voiced .intro-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #intro.is-voiced { place-items: end stretch; padding: 0 36px 32px 6vw; }
 #intro.is-voiced .intro-body { width: 100%; display: flex; align-items: flex-end; justify-content: space-between; }
 #intro.is-voiced .eyebrow, #intro.is-voiced .intro-status { display: none; }

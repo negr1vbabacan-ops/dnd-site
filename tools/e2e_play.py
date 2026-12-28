@@ -807,6 +807,7 @@ def sc_shots(ctx):
     def decide(turn):
         return Decision(next((text for key, text in replies.items() if key in turn.action.lower()), "Yağmur sürüyor."))
 
+    backups = os.environ["VAELTHAR_BACKUP_DIR"]  # ikinci sunucu bunu değiştirir; sonraki senaryolar asıl klasöre bakar
     server = Server(decide, None, fake_voice=True)
     table = Table(browser, server.base, run, players=1)
     h = table.h
@@ -845,6 +846,7 @@ def sc_shots(ctx):
         wait_picture("#gathering-art .shot", first)
         wait_audio_playing(h)
         s.check(h.is_hidden("#gathering-next"), "ses çalarken kare elle çevriliyor")
+        s.check(h.is_hidden("#gathering-text"), "ses çalarken DM'in sözü ekranda yazıyor")
         h.wait_for_function("first => roomShots.telling !== first", arg=first, timeout=25000)
         s.check(h.evaluate("roomVoice.part") >= 1, "kare sesten önce değişti")
         h.wait_for_timeout(2000)  # kare ve yazı yerine otursun
@@ -880,6 +882,7 @@ def sc_shots(ctx):
         s.check(h.is_hidden("#gathering"), "buluşma yeniden açıldı")
     table.close()
     server.close()
+    os.environ["VAELTHAR_BACKUP_DIR"] = backups
 
 
 def sc_tips(ctx):
@@ -1557,6 +1560,10 @@ def sc_keys(ctx):
     table.open()
     h, g = table.h, table.g
     rules = "fetch('/api/state').then(r => r.json()).then(s => s.scenes.find(x => x.id === 'alley').rules)"
+    # Haydut ilk davranıp kritik vurursa oyuncu bayılır ve hamle tuşu yerine ölüm zarı gelir. Burada tuşlar
+    # denendiği için zar sabittir (haydut ıskalar); bayılmayı sc_dying dener.
+    rules_room = server.store.rules
+    d20, rules_room.d20 = rules_room.d20, lambda: 2
     try:
         with run.step("keys", "Perception tuşu zar penceresini açar", "Zar/Ses akışı", page=h) as s:
             h.wait_for_selector("#roll-keys [data-roll=perception]:enabled", timeout=8000)
@@ -1602,6 +1609,7 @@ def sc_keys(ctx):
             s.check(after["turn"] != now["turn"] or after["round"] > now["round"], "saldırıdan sonra sıra geçmedi")
     finally:
         table.close()
+        rules_room.d20 = d20
 
 
 LIVE_VOICE_SECONDS = 3.0  # sahte servis sesin sonunu ilk parçadan bu kadar sonra verir

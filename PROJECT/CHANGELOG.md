@@ -20,7 +20,7 @@
 
 - **Neden:** kullanıcı "her sahne geçişinde yeni fotoğraf verilir" istedi. Altı açılışta oyuncu dama da çıksa mahzene de inse ekranda aynı resim kalıyordu.
 - **Masada (`scene_shots.py`):** DM başka bir yeri anlatınca o yerin hazır resmi gelir ve sahnenin adının altında yeni yer yazar; dönünce eski resim gelir. Resmi yalnız DM'in anlatımı değiştirir: "dama çıkıyorum" sözüne DM "kapı kilitli" derse resim yerinde kalır. DM "mahzene iniyorsunuz" derse oyuncu söylemeden de değişir. Tanınmayan yerde resim değişmez.
-- **Hikâyenin başı (`room-shots.js`):** sunucu `gathering` alanını gönderince buluşma tam ekran, kare kare anlatılır. Kareyi DM'in sesi çevirir; ses kapalıysa ya da kesilirse oyuncu "Devam" der, "Geç" masayı açar. Bir tarayıcıda bir kez gösterilir. Metni ve kareleri yazan iş ayrıdır; o gelene kadar bu ekran açılmaz.
+- **Hikâyenin başı (`room-shots.js`):** sunucu `gathering` alanını gönderince buluşma tam ekran, kare kare anlatılır. Ses çalarken ekranda yalnız resim durur (kullanıcı isteği), kareyi DM'in sesi çevirir; ses kapalıysa ya da kesilirse söz yazıyla görünür ve oyuncu "Devam" der, "Geç" masayı açar. Bir tarayıcıda bir kez gösterilir. Metni ve kareleri yazan iş ayrıdır; o gelene kadar bu ekran açılmaz.
 - Bütün resim geçişleri yumuşaktır, inmeyen resim eskisini bozmaz. Oyunda resim üretilmez, şema değişmedi. DM modeline giden metin değişmedi.
 - Chromium ve sahte DM ile denendi (`tools/e2e_play.py --only shots`). Doğrulanmadı: gerçek DM'in sözünden yer tanıma oranı, gerçek ses, gerçek oyuncu.
 

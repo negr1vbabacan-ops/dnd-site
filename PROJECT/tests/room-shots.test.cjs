@@ -57,6 +57,7 @@ test("ses yokken kareyi oyuncu çevirir, sonuncudan sonra masa açılır ve bir 
   run();
   await new Promise(setImmediate);
   assert.equal(byId("gathering-text").textContent, "Dere yolu.");
+  assert.equal(byId("gathering-text").hidden, false);
   assert.equal(view.telling, "bulusma-gecit-yer");
   assert.equal(byId("gathering-next").hidden, false);
   byId("gathering-next").click();
@@ -76,7 +77,7 @@ test("ses çalarken kareyi sesin parçası çevirir", async () => {
   const view = shots.create(doc, win);
   view.gather(state, scene, "/yol", () => {});
   run();
-  assert.equal(byId("gathering-next").hidden, true);
+  for (const id of ["text", "status", "next"]) assert.equal(byId("gathering-" + id).hidden, true, id);   // yalnız resim
   win.roomVoice.part = 1;
   win.beat();
   assert.equal(byId("gathering-text").textContent, "Kapı.");
@@ -84,6 +85,19 @@ test("ses çalarken kareyi sesin parçası çevirir", async () => {
   await new Promise(setImmediate);
   run();
   assert.equal(byId("gathering").hidden, true);
+});
+
+test("ses yarıda kesilirse söz yazıyla görünür, kareyi oyuncu çevirir", async () => {
+  let finish;
+  const { byId, doc, win, run } = page({ enabled: true, playing: true, tell: () => new Promise(resolve => { finish = resolve; }) });
+  shots.create(doc, win).gather(state, scene, "/yol", () => {});
+  run();
+  assert.equal(byId("gathering-text").hidden, true);
+  finish(false);
+  await new Promise(setImmediate);
+  assert.equal(byId("gathering-text").hidden, false);
+  assert.equal(byId("gathering-next").hidden, false);
+  assert.equal(byId("gathering").hidden, false);
 });
 
 test("biri söze girince anlatım kapanır", () => {
