@@ -426,6 +426,8 @@ precision highp float; in float at; uniform float head,alpha; out vec4 o; void m
       canvas?.classList.remove("is-diving", "is-shut");
       doc.body.classList.remove("on-page");
       now.fade = 0; now.alpha = 0; now.road = 0;
+      for (const move of [...moves.values()]) move.done();
+      moves.clear();   // sayfa kapandı: görünmeyen çizim ekran kartını yormaz
     }
 
     /* DM konuşurken harita maceranın başladığı toprağa doğru yavaşça yaklaşır. */
