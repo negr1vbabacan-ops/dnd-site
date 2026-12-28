@@ -264,6 +264,10 @@ Kullanıcı onayı 19.12.2026. Kaynak: eski `Beyin\Vaelthar-Kararlari.md` (434 b
 
 - **K100 · Hız, kaliteden ya da kotadan alınmaz: ses akar, metin beklenir.** DM'in cevabı denetimden geçmeden seslendirilmez (yarım cevabı seslendirmek, sonradan atılan cümleyi oyuncuya duyurur ve ses hakkını boşa harcar). İlk cümleyi daha küçük parçalara bölmek de reddedildi: dakikada üç ses hakkı var. Kazanç, aynı isteğin sesini geldikçe çalmaktan gelir.
 
+## 2026-12-28 · Uzun oyun hafızası (K107)
+
+- **K107 · Neyin hatırlanacağını kod seçer; bütün konuşma modele gönderilmez, özet için ek çağrı yapılmaz.** Ücretsiz günlük istek sınırlı, yedek modelin yeri dar ve küçük model uzun metinde ayrıntı kaçırır. DM'in cümleleri oyuncunun sözleriyle aynı süzgeçten geçer: ilk kez söylenen ad, sayı, borç, vaat ve yer kalır, gerisi konusu açılınca döner. Oyuncunun kalıcı isteği hiç düşmez ama kuralı, zarı ve sırrı değiştirmez. Seçilmeyen: konuşmayı modele özetletmek (kota ve uydurma riski).
+
 ## 2026-12-27 · Hikâyenin omurgası (K105)
 
 - **K105 · Dönüm noktaları yazılıdır ve kod uygular; model aralarını oynar.** Ücretsiz model her turda baştan uydurunca olay örgüsü tutmuyor. Bu yüzden asıl karar, kişinin isteği, süre, sürpriz ve son `PLOT.json`'dadır; model yalnız o anın işini alır (`bu_an`). Geri dönüşü olmayan karar iki söz ister: mikrofon yanlış duyabilir ve bedeli önce duyulmalıdır. Kötü son bekleyene gelir ama bölümün kararını oyun kendiliğinden vermez.

@@ -2,6 +2,7 @@
 
 import re
 import unicodedata
+from functools import lru_cache
 
 CLEAR_ATTACK = {"saldiriyorum", "hedefe saldiriyorum", "vuruyorum", "hedefe vuruyorum"}
 QUIET = {"", "evet", "tamam", "hmm", "hi", "peki", "oksuruk", "kahkaha", "saldiralim mi", "vuralim mi"}
@@ -15,6 +16,8 @@ HALLUCINATION = re.compile(
 CANCEL = re.compile(r"\b(?:vazgectim|iptal|bekle|saldirmiyorum|vurmuyorum|geri cekiliyorum)\b")
 
 
+#: Uzun oyunda her turda bütün eski satırlar okunur; aynı satır yeniden çözülmez.
+@lru_cache(maxsize=32768)
 def words(text: str) -> str:
     turkish_lower = text.translate(str.maketrans({"I": "ı", "İ": "i"})).lower()
     transliterated = unicodedata.normalize("NFKD", turkish_lower.replace("ı", "i"))

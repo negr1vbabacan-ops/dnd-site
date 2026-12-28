@@ -1,5 +1,15 @@
 # Değişiklik kaydı
 
+## 2026-12-28 · DM uzun oyunda kendi anlattığını unutmaz
+
+- **Neden:** kullanıcı "hikâyeyi, diyalogları ve istekleri unutmaması lazım" dedi. Ölçüm (sahte model, 30, 150 ve 400 sözlük oyun, dokuz bilgi): son yirmi satırdan düşünce DM'in önüne ana modelde dokuz bilgiden üçü, yedek modelde ikisi geliyordu. Oyuncunun sözü saklanıyor, DM'in kendi sözü saklanmıyordu; uzun anlatımın 220. karakterden sonrası hep kayboluyordu.
+- **DM'in sözleri (`old_words.py`):** anlatım cümlelerine ayrılır, konuşan kişi cümlesiyle kalır. İlk kez söylenen ad, sayı, borç, vaat ve yer konu geçmese de DM'in önünde durur; ötekiler sorulunca bulunur. Açılış konuşması da buna dahildir.
+- **Kalıcı istek (`wishes`):** "bundan sonra daha kısa anlat", "örümcek olmasın", "bana Kaptan de" iki cevap sonra düşüyordu; artık oyun boyunca geçerlidir. Zarı ve kuralı değiştiren istek alınmaz.
+- **DM'e sorulan eski bilgi:** "Bekçi kimdi?" sorusunda DM kendi eski cümlelerini görür; yine "bilmiyorum" derse bir kez daha yazdırılır, masadaki cevapta eski cümle okunur. Yanındaki arkadaşın duymadığı anlatım cevaba girmez.
+- **Denetim:** eskiden söylenmiş sayı ("kırk gümüş borç") artık uydurma sayılıp silinmez.
+- **Sonuç:** aynı ölçümde ana modele dokuzda dokuz, yedek modele dokuzda sekiz bilgi ulaşır. 160 ayrı kişinin adı geçen oyunda sorulan 20 kişinin 19'u bulunur. Çok uzun oyunda (1.500 söz) hazırlık süresi 1,4 sn'den 0,7 sn'ye indi (`reflex.words` önbelleği).
+- Ek model çağrısı yok, şema değişmedi. Doğrulanmadı: gerçek modelin önüne gelen bilgiyi her zaman kullanması, gerçek oyuncu. Sınır: konusu hiç açılmayan eski bilgilerden en ağır 14 cümle durur, kalanı ancak sorulunca gelir.
+
 ## 2026-12-27 · Altıncı ortak paket: üçüncü gerçek oyunun düzeltmeleri tek sürümde
 
 - PR 164 (karakter tanıtımı), 165 (olay örgüsü), 166 (karakter ekranları), 167 (yüzler), 168 (harita ve yol olayları), 169 (Defter), 170 (yedek sesin kurulumu) ve 171 (aksiyon tuşları) birleştirildi ve birlikte denendi. Şema değişmedi. Doğrulanmadı: gerçek model, gerçek ses, gerçek oyuncu.

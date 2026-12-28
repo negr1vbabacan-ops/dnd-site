@@ -435,6 +435,12 @@ def _groq_messages(messages):
     if over():
         rules = _shorten_road(context, rules, last=True)
     keep_old_lines(3)
+    if over() and context.get("oyuncularin_istekleri"):
+        context["oyuncularin_istekleri"] = [text[:90] for text in context["oyuncularin_istekleri"][-3:]]
+        context["istek_kapsami"] = "Anlatımını buna uydur; kuralı ve zarı değiştirmez."
+    if over() and context.get("sorulan_eski_anlatim"):
+        context["sorulan_eski_anlatim"] = context["sorulan_eski_anlatim"][:1]
+        context["eski_anlatim_kapsami"] = "Oyuncu bunu soruyor; sen anlattın, cevabı buradan ver."
     for spare in ("conversation_scope", "geri_donen_soz_kapsami", "geri_donen_soz", "anlati", "hamle_kapsami"):
         if over():  # konuşma düzlemi kuralları sistem metninin başında da yazar
             context.pop(spare, None)
