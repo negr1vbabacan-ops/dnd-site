@@ -25,6 +25,7 @@
     let open = null;     // {seat, selves, send, done}
     let timer = 0;
     let busy = false;
+    let listed = "";     // çizilmiş öneriler; ağ yenilemesi listeyi ve odağı bozmasın
 
     async function tell(body) {
       if (!open || busy) return;
@@ -48,6 +49,40 @@
       box.hidden = true;
       byId("table").inert = false;
       if (start) done();
+    }
+
+    const add = text => { field.value = (field.value.trim() + " " + text).trim().slice(0, 600); };
+
+    /* Solda backstory'den anlatılabilecekler, sağda söylenmemesi gerekenler. İkisi de yalnız bu oyuncuya gelir. */
+    function advise(cues, talking) {
+      const tell = cues?.tell || [], keep = cues?.keep || [];
+      byId("selves-tell").hidden = !talking || !tell.length;
+      byId("selves-keep").hidden = !talking || !keep.length;
+      const now = JSON.stringify([tell, keep]);
+      if (now === listed) return;
+      listed = now;
+      const part = (tag, text) => {
+        const node = doc.createElement(tag);
+        node.textContent = text;
+        return node;
+      };
+      byId("selves-tell-list").replaceChildren(...tell.map(row => {
+        const item = doc.createElement("li"), pick = doc.createElement("button");
+        pick.type = "button";
+        pick.append(part("small", row.topic + (row.told ? " · DM söyledi" : "")), part("span", row.text));
+        item.classList.toggle("is-told", row.told);
+        pick.addEventListener("click", () => {
+          add(/[.!?…]$/.test(row.text) ? row.text : row.text + ".");
+          field.focus();
+        });
+        item.append(pick);
+        return item;
+      }));
+      byId("selves-keep-list").replaceChildren(...keep.map(row => {
+        const item = doc.createElement("li");
+        item.append(part("span", row.text), part("small", row.why));
+        return item;
+      }));
     }
 
     function draw() {
@@ -77,6 +112,7 @@
       byId("selves-now").textContent = line(selves, seat);
       const talking = Boolean(mine && !mine.done);
       byId("selves-form").hidden = !talking;
+      advise(selves.cues, talking);
       // Sözünü bitiren ancak bağlantısı kopanı ya da son bekleyişi geçebilir; konuşan arkadaşının sözünü kesemez.
       const absent = selves.people.find(person => person.seat === selves.turn && person.away);
       byId("selves-skip").hidden = !talking && !absent && Boolean(selves.turn);
@@ -133,7 +169,7 @@
       /* Mikrofonda biten cümle oyuna hamle olarak gitmez, tanıtıma eklenir. */
       hear(text) {
         if (!open) return false;
-        if (!byId("selves-form").hidden) field.value = (field.value.trim() + " " + text).trim().slice(0, 600);
+        if (!byId("selves-form").hidden) add(text);
         return true;
       },
     };

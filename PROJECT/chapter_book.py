@@ -39,6 +39,14 @@ def next_book(opening: str, current: str | None) -> str | None:
     return left[0] if left else None
 
 
+def road_ahead(opening: str, current: str | None = None) -> str | None:
+    """Sonraki yerin adı. ``current``: şu an bulunulan bölüm; None ise masa daha açılıştadır."""
+    if current is None:
+        return (load_chapters().get(opening) or {}).get("place")
+    key = next_book(opening, None if current == opening else current)
+    return all_books()[key]["place"] if key else None
+
+
 def trace(key: str, opening: str) -> dict:
     """``key`` yerine getiren izler: her masaya aynı olanlar (``*``) ve bu açılışa özel olanlar."""
     ways = load_journey()[key]["from"]

@@ -1,4 +1,4 @@
-/* Lobide ve karakter ekranında duran dört kollu şamdan: masadaki her kişi için bir mum yanar (body data-lit, room-lobby.js).
+/* Bekleme odasındaki dört kollu şamdan: masadaki her kişi için bir mum yanar (body data-lit, room-lobby.js).
    Yanan mum ağır ağır erir, ışığı odaya vurur.
    Bronz tek resimdir (art/candelabrum.webp, tools/render_candelabrum.py); mum ve alev burada çizilir.
    Yalnız süs. Saniyede en çok 30 kare; sekme gizliyken, lobi kapalıyken ve reduced-motion'da durur. */
@@ -133,7 +133,7 @@
     }
   }
 
-  const awake = () => document.body.classList.contains("in-lobby") && !document.hidden;
+  const awake = () => document.body.classList.contains("at-gate") && !document.hidden;
   function tick(now) {
     frame = 0;
     if (!awake()) return;

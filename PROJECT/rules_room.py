@@ -9,6 +9,7 @@ from uuid import uuid4
 import class_powers
 import combat_prose
 import journey_map
+import moves
 from chapter_book import rivals
 from d20_odds import attack_hits
 from dice import crypto
@@ -1342,8 +1343,10 @@ class RulesRoom:
 
             return self._record(db, scene, player, key, {"spare": True}, once, quiet=True)
 
-    def declare(self, scene, player, attack, *, lethal=False):
-        """The player said the attack aloud: hold it until their turn, where ``strike`` rolls it."""
+    def declare(self, scene, player, attack, *, lethal=False, away=False):
+        """The player said the attack aloud: hold it until their turn, where ``strike`` rolls it.
+
+        ``away``: "vurup çekiliyorum", they leave the fight right after the blow."""
         with self.store._transaction(write=True) as db:
             fight = self._load(db, scene)
             party = self._party(db, scene)
@@ -1371,6 +1374,8 @@ class RulesRoom:
             if player in fight.get("withdrawn", ()):
                 fight["withdrawn"].remove(player)
             fight["lethal"] = [seat for seat in fight.get("lethal", ()) if seat != player] + [player] * lethal
+            if away or player in fight.get("away", ()):
+                fight["away"] = [seat for seat in fight.get("away", ()) if seat != player] + [player] * away
             self._save(db, scene, fight, party)
 
     def said(self, scene, player, message_id, *, mark=False):
@@ -1437,6 +1442,10 @@ class RulesRoom:
                         swing = max(swing, again, key=lambda one: (one["hit"], one["die"]))
                 else:
                     messages.tell(f"{character_name(party, player)} yaklaşıyor ama bu sırada yetişemiyor.")
+                if player in fight.get("away", ()):
+                    fight["away"].remove(player)
+                    if fight["action"] and not pc["prone"] and self._enemy(db, scene, foe_id(fight))["hp"]:
+                        move("retreat")
                 self._settle(
                     db, scene, fight, party, messages, turn_over=bool(self._enemy(db, scene, foe_id(fight))["hp"])
                 )
@@ -2059,6 +2068,37 @@ class RulesRoom:
             # Kendiliğinden açılan zar ekranda zaten görünür; hikâyeye yazılırsa DM'in sözünü örter ve seslendirilir.
             return self._record(db, scene, "dm", key, dict(data), once, quiet=bool(data.get("auto")))
 
+    def rollable(self, db, scene, player, fight, party) -> tuple[dict, set] | None:
+        """Zar tuşları için (skill -> bonus, durum değişmeden atılamayanlar); şimdi zar istenemiyorsa None."""
+        pc = party.get(player)
+        if pc is None or not pc["hp"] or player in self._checks(db, scene):
+            return None
+        if fight and not fight["ended"] and (self._current(fight) != player or fight["action"]):
+            return None
+        sheet = pc.get("build", SHEETS[player])
+        bonuses = {
+            key: sum(self._check_parts(sheet, {"ability": ability, "skill": key, "proficient": False}))
+            for key, (_, ability) in SKILLS.items()
+        }
+        rolled = db.execute(
+            "SELECT skill FROM rules_auto_checks WHERE scope=? AND player=?", (self._scope(scene), player)
+        ).fetchall()
+        return bonuses, {key for (key,) in rolled if self._too_soon(db, scene, player, key)}
+
+    def _too_soon(self, db, scene, player, key) -> bool:
+        last = db.execute(
+            "SELECT after_id FROM rules_auto_checks WHERE scope=? AND player=? AND skill=?",
+            (self._scope(scene), player, key),
+        ).fetchone()
+        if last is None:
+            return False
+        turns = db.execute(
+            """SELECT COUNT(*) FROM table_messages WHERE scope=? AND author='dm'
+            AND request_key LIKE 'internal-turn:%' AND id>?""",
+            (self._scope(scene), last[0]),
+        ).fetchone()[0]
+        return turns < self.AUTO_COOLDOWN
+
     #: Aynı oyuncu aynı beceriyi, sonuç çıktıktan sonra bu kadar DM anlatısı geçmeden
     #: kendiliğinden yeniden açamaz (SRD: durum değişmeden aynı kontrol tekrarlanmaz).
     AUTO_COOLDOWN = 2
@@ -2078,17 +2118,8 @@ class RulesRoom:
         if ability not in ABILITIES:
             raise ValueError("Böyle bir zar yok.")
         with self.store._transaction() as db:
-            last = db.execute(
-                "SELECT after_id FROM rules_auto_checks WHERE scope=? AND player=? AND skill=?",
-                (self._scope(scene), player, key),
-            ).fetchone()
-            if last is not None and not again and not (frame and frame.get("topic")):
-                turns = db.execute(
-                    """SELECT COUNT(*) FROM table_messages WHERE scope=? AND author='dm'
-                    AND request_key LIKE 'internal-turn:%' AND id>?""",
-                    (self._scope(scene), last[0]),
-                ).fetchone()[0]
-                if turns < self.AUTO_COOLDOWN:
+            if not again and not (frame and frame.get("topic")):
+                if self._too_soon(db, scene, player, key):
                     raise ValueError("Aynı durumda aynı zar yeniden atılmaz. Durum değişince yeniden deneyebilirsin.")
         name = label(key)
         who = SEAT_LABELS.get(player, player)
@@ -2381,7 +2412,25 @@ class RulesRoom:
                 else None
             )
             states = self.store.memory.relationship_states(scene, player, (player,), database=db)
+            mine = pc and not fight["ended"] and self._current(fight) == player
+            waits = mine and player in fight.get("declared", {})
+            rollable = self.rollable(db, scene, player, fight, party)
             return {
+                # Sırası gelen oyuncunun tuşları (moves.py); saldırısı zar bekliyorsa yeni hamle sorulmaz.
+                "moves": moves.in_fight(
+                    fight,
+                    party,
+                    player,
+                    sheet,
+                    spells=self._spells(pc, player),
+                    casts=CASTS,
+                    reach=REACH,
+                    stride=speed(sheet),
+                    names={seat: character_name(party, seat) for seat in party},
+                )
+                if mine
+                else [],
+                "rollable": None if waits else rollable,
                 "party": public_party,
                 "npcs": [
                     {"id": npc, "state": NPC_STATES[change]}

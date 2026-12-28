@@ -62,6 +62,16 @@ class LobbyCharacter(BaseModel):
     traits: LobbyTraits | None = None
 
 
+class LobbyIdeas(BaseModel):
+    """LB48: hikâyeye göre öneri isteği. Taslak kaydedilmez; öneriler yalnız isteyen oyuncuya döner."""
+
+    model_config = ConfigDict(extra="forbid")
+    story: str = Field(default="", max_length=7000)
+    about: str = Field(default="", max_length=300)
+    field: Literal["hook", "secret", "personality", "ideal", "flaw", "bond"] | None = None
+    seen: list[Annotated[str, Field(max_length=300)]] = Field(default_factory=list, max_length=60)
+
+
 class SurveyScores(BaseModel):
     model_config = ConfigDict(extra="forbid")
     mechanics: int = Field(ge=1, le=5)

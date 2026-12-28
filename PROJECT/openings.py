@@ -37,21 +37,23 @@ def opening_for(scene) -> dict:
     return load_openings()[opening_id(scene)]
 
 
-def recap(opening: dict, seeking: str = "") -> tuple[str, ...]:
+def recap(opening: dict, seeking: str = "", meeting: str = "") -> tuple[str, ...]:
     """Hikâyeden önceki özet: neredesiniz, burası nasıl bir yer, yanınızdakiler kim, neden buradasınız.
 
-    ``seeking``: karakterlerin üstü kapalı amacı (``intro.seeking``); masa açılınca belli olur."""
+    ``seeking``: karakterlerin üstü kapalı amacı (``intro.seeking``); ``meeting``: yollarının nasıl kesiştiği
+    (``meeting.py``). İkisi de masa açılınca belli olur."""
     start = opening["start"]
     return (
         f"{start['where']} {start['culture']}",
+        *([meeting] if meeting else []),
         f"{start['companion']} {start['guard']}",
         " ".join(filter(None, (start["aim"], seeking))),
     )
 
 
-def opening_text(opening: dict, seeking: str = "") -> str:
+def opening_text(opening: dict, seeking: str = "", meeting: str = "") -> str:
     """Oyunun ilk DM mesajı: özet, evrene giriş, sonra oyuncuların önündeki sahne."""
-    return "\n\n".join((*recap(opening, seeking), *opening["prologue"], opening["scene"]))
+    return "\n\n".join((*recap(opening, seeking, meeting), *opening["prologue"], opening["scene"]))
 
 
 def person_name(opening: dict, npc: str) -> str:
@@ -77,6 +79,7 @@ def public_opening(scene) -> dict:
         "land": land(opening),
         "where": opening["start"]["where"],
         "culture": opening["start"]["culture"],
+        "aim": opening["start"]["aim"],
         "spot": opening["start"]["spot"],
         "people": [
             {"id": person["id"], **{key: person[key] for key in ("name", "role", "about")}}

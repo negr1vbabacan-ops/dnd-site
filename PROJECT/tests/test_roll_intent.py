@@ -153,7 +153,7 @@ def say(client, key, text, **extra):
 
 def test_explicit_request_opens_check_before_dm_and_engine_decides(table):
     host, guest, _, store, lines, turns = table
-    say(host, "ins", "Insight zarı atmak istiyorum")
+    say(host, "ins", "Selma'nın yüzüne bakıyorum, Insight zarı atmak istiyorum")
     # DM çağrısı kontrolün açık olduğunu biliyor: sonucu anlatmaması söylendi.
     assert turns[-1].pending_check == {"label": "Insight (Wisdom)", "origin": "player"}
     mine, theirs = rules_of(host), rules_of(guest)
@@ -331,7 +331,7 @@ def test_explicit_request_tells_model_not_to_narrate_result(tmp_path):
     with TestClient(app, base_url="http://localhost") as host, TestClient(app, base_url="http://localhost") as guest:
         host.post("/api/join", json={"code": "a"}).raise_for_status()
         guest.post("/api/join", json={"code": "b"}).raise_for_status()
-        say(host, "x", "Insight zarı atmak istiyorum")
+        say(host, "x", "Selma'nın yüzüne bakıyorum, Insight zarı atmak istiyorum")
         assert contexts[-1]["pending_check"] == {"label": "Insight (Wisdom)", "origin": "player"}
         assert "Sonucu anlatma" in contexts[-1]["check_scope"]
         # Bekleyen zar varken modelin istediği ikinci zar yok sayılır.

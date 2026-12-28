@@ -120,7 +120,7 @@ test("sentence-level narration plays parts sequentially and WebSocket onFloor in
   const before = { token: "before-mic", after: 0 };
   const seat = openSeat(before);
   seat.voice.setWsConnected(true);
-  seat.voice.readMessages(path, messages, before, 2);
+  seat.voice.readMessages(path, messages, before, {3: 2});
   assert.equal(seat.played, path + "/narration/3.wav?part=0");
   const prefetchUrl = path + "/narration/3.wav?part=1";
   assert.equal(seat.listeners.filter(item => item.url === prefetchUrl).length, 1);
@@ -312,7 +312,7 @@ test("a hidden tab keeps narration playing instead of cutting it", () => {
   assert.equal(seat.played, path + "/narration/3.wav");
   seat.hide(true);
   assert.equal(seat.played, path + "/narration/3.wav");
-  seat.voice.readMessages(path, [...messages, { id: 5, author: "dm" }], before);
+  seat.voice.readMessages(path, [...messages, {id: 4, author: "player"}, {id: 5, author: "dm"}], before);
   assert.equal(seat.played, path + "/narration/5.wav");
 });
 
@@ -332,7 +332,7 @@ test("three consecutive turns keep narrating in order", async () => {
   seat.voice.readMessages(path, messages, floor);
   assert.equal(seat.played, path + "/narration/3.wav");
   await seat.finishClip();
-  seat.voice.readMessages(path, [...messages, { id: 5, author: "dm" }], floor);
+  seat.voice.readMessages(path, [...messages, {id: 4, author: "player"}, {id: 5, author: "dm"}], floor);
   assert.equal(seat.played, path + "/narration/5.wav");
   await seat.finishClip();
   seat.voice.readMessages(path, [...messages, { id: 5, author: "dm" }, { id: 7, author: "dm" }], floor);
@@ -363,7 +363,7 @@ test("a stale microphone draft no longer marks typed chat as spoken", async () =
 test("a public sentence survives hiding, but background private audio and page exit stop", async () => {
   const seat = openSeat(null);
   seat.voice.setWsConnected(true);
-  seat.voice.readMessages(path, messages, null, 2);
+  seat.voice.readMessages(path, messages, null, {3: 2});
   seat.hide(true);
   seat.resolvePrefetch(path + "/narration/3.wav?part=1");
   await seat.finishClip();
@@ -407,7 +407,7 @@ test("20 interrupted prefetched replies cannot replace the next turn", async () 
   const seat = openSeat(null);
   seat.voice.setWsConnected(true);
   for (let id = 2; id <= 21; id++) {
-    seat.voice.readMessages(path, [{id, author:"dm"}], null, 2);
+    seat.voice.readMessages(path, [{id, author:"dm"}], null, {[id]: 2});
     const end = seat.player.onended;
     end();
     seat.voice.onFloor({token:String(id), after:id});
@@ -477,7 +477,7 @@ test("the Turkish pack downloads by itself, once, while browser recognition goes
 test("a blocked prefetch releases the player and cannot resume after recovery", async () => {
   const seat = openSeat(null);
   seat.voice.setWsConnected(true);
-  seat.voice.readMessages(path, messages, null, 2);
+  seat.voice.readMessages(path, messages, null, {3: 2});
   await seat.finishClip();
   assert.equal(seat.timers.size,1);
   [...seat.timers.values()][0]();
@@ -601,7 +601,7 @@ test("hands-free mode counts words, not sounds, as speech and toggles mute", asy
 test("oyuncu konuşurken DM kısılır, susmaz; söz bitince sesi geri gelir", async () => {
   const seat = openSeat(null);
   seat.voice.setWsConnected(true);
-  seat.voice.readMessages(path, messages, null, 2);
+  seat.voice.readMessages(path, messages, null, {3: 2});
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   seat.mic.speaking = true;
   seat.events["room-mic-change"]();
@@ -609,7 +609,7 @@ test("oyuncu konuşurken DM kısılır, susmaz; söz bitince sesi geri gelir", a
   assert.equal(seat.player.volume, 0.25);
   await seat.finishClip();
   assert.equal(seat.voice.playing, true, "parça arasında da konuşmaya takılmaz");
-  seat.voice.readMessages(path, [...messages, {id: 4, author: "player"}], null, 2);
+  seat.voice.readMessages(path, [...messages, {id: 4, author: "player"}], null, {3: 2});
   assert.equal(seat.voice.playing, true, "sözün masaya düşmesi DM'i kesmez");
   seat.mic.speaking = false;
   seat.events["room-mic-change"]();
@@ -620,9 +620,9 @@ test("oyuncu konuşurken DM kısılır, susmaz; söz bitince sesi geri gelir", a
 test("yeni cevap, çalan cümlenin sonu yakınsa onu bekler", async () => {
   const seat = openSeat(null);
   seat.voice.setWsConnected(true);
-  seat.voice.readMessages(path, messages, null, 2);
+  seat.voice.readMessages(path, messages, null, {3: 2});
   Object.assign(seat.player, { duration: 8, currentTime: 5 });
-  seat.voice.readMessages(path, [...messages, {id: 5, author: "dm"}], null);
+  seat.voice.readMessages(path, [...messages, {id: 4, author: "player"}, {id: 5, author: "dm"}], null);
   assert.equal(seat.played, path + "/narration/3.wav?part=0");
   await seat.finishClip();
   assert.equal(seat.played, path + "/narration/5.wav");
@@ -633,7 +633,7 @@ test("yeni cevap uzun cümlenin ortasında gelirse ses kısılarak geçer", asyn
   seat.voice.setWsConnected(true);
   seat.voice.readMessages(path, messages, null);
   Object.assign(seat.player, { duration: 20, currentTime: 2 });
-  seat.voice.readMessages(path, [...messages, {id: 5, author: "dm"}], null);
+  seat.voice.readMessages(path, [...messages, {id: 4, author: "player"}, {id: 5, author: "dm"}], null);
   assert.equal(seat.played, path + "/narration/3.wav");
   await new Promise(resolve => setTimeout(resolve, 600));
   assert.equal(seat.played, path + "/narration/5.wav");
@@ -645,7 +645,7 @@ test("yeni cevaba geçerken duraklatmak ikisini de durdurur, sürdürünce yenis
   seat.voice.setWsConnected(true);
   seat.voice.readMessages(path, messages, null);
   Object.assign(seat.player, { duration: 20, currentTime: 2 });
-  seat.voice.readMessages(path, [...messages, {id: 5, author: "dm"}], null);
+  seat.voice.readMessages(path, [...messages, {id: 4, author: "player"}, {id: 5, author: "dm"}], null);
   seat.events["narration-stopclick"]();
   await new Promise(resolve => setTimeout(resolve, 600));
   assert.equal(seat.played, undefined);
@@ -697,9 +697,9 @@ test("duraklatılmışken parça bitişi/zaman aşımı sesi öldürmez; yeni DM
   seat.voice.readMessages(path, messages, null);
   seat.events["narration-stopclick"]();
   assert.equal(seat.timers.size, 0, "duraklatınca 30 sn bekçisi kurulu kalmaz");
-  seat.voice.readMessages(path, [...messages, {id: 4, author: "dm"}], null);
+  seat.voice.readMessages(path, [...messages, {id: 4, author: "player"}, {id: 5, author: "dm"}], null);
   assert.equal(seat.voice.paused, false, "yeni yanıt duraklatmayı sıfırlar");
-  assert.equal(seat.played, path + "/narration/4.wav");
+  assert.equal(seat.played, path + "/narration/5.wav");
 });
 
 test("oyuncu söz alınca duraklatılmış ses de tamamen kesilir", async () => {
@@ -762,7 +762,7 @@ test("a tested browser hears the voice while it is still being made", async () =
 
 test("the next part never waits for its download", async () => {
   const seat = openSeat(null, CHROME);
-  seat.voice.readMessages(path, messages, null, 3);
+  seat.voice.readMessages(path, messages, null, {3: 3});
   await tick();
   assert.equal(seat.played, path + "/narration/3.wav?part=0&live=1");
   await seat.finishClip();
@@ -795,4 +795,42 @@ test("a live voice that does not open is asked once more as a whole", async () =
   await tick();
   assert.equal(asked.length, 4);
   assert.equal(seat.voice.playing, false);
+});
+
+test("cevabın ardından gelen gelişme cevabı ezmez: ikisi sırayla okunur", async () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  const lines = [...messages, {id: 4, author: "dm"}];
+  assert.equal(seat.voice.block(lines).map(line => line.id).join(), "3,4");
+  seat.voice.readMessages(path, lines, null);
+  assert.equal(seat.played, path + "/narration/3.wav");
+  await seat.finishClip();
+  assert.equal(seat.played, path + "/narration/4.wav");
+  await seat.finishClip();
+  assert.equal(seat.voice.playing, false);
+});
+
+test("gelişme sonradan ulaşırsa okunan cevabı kesmez; oyuncunun yeni sözüne gelen cevap keser", async () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  seat.voice.readMessages(path, messages, null);
+  Object.assign(seat.player, { duration: 20, currentTime: 2 });
+  const late = [...messages, {id: 4, author: "dm"}];
+  seat.voice.readMessages(path, late, null);
+  await new Promise(resolve => setTimeout(resolve, 600));
+  assert.equal(seat.played, path + "/narration/3.wav");
+  seat.voice.readMessages(path, [...late, {id: 5, author: "player"}, {id: 6, author: "dm"}], null);
+  await new Promise(resolve => setTimeout(resolve, 600));
+  assert.equal(seat.played, path + "/narration/6.wav");
+});
+
+test("DM dur cevabı da sıradaki gelişmeyi de susturur", async () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  const lines = [...messages, {id: 4, author: "dm"}];
+  seat.voice.readMessages(path, lines, null);
+  seat.voice.onFloor({ token: "dur", after: 4 });
+  assert.equal(seat.played, undefined);
+  seat.voice.readMessages(path, lines, { token: "dur", after: 4 });
+  assert.equal(seat.played, undefined);
 });

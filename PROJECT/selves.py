@@ -8,15 +8,20 @@ paketinde durur (``CharacterMemory.introduce``): DM onu hikâyesinin başı saya
 
 from __future__ import annotations
 
+import cues
 from character_memory import INTRODUCTION
 
 import seats
 
 
-def begin(store, scene, seated: list[str]):
-    """Masa açılırken çağrılır; sıra o an oturanlarındır."""
+def begin(store, scene, seated: list[str], marks: dict | None = None):
+    """Masa açılırken çağrılır; sıra o an oturanlarındır. ``marks``: DM'in söylediği cümlelerin özeti (``intro.marks``)."""
     with store._transaction(write=True) as db:
-        store.chapters._save(db, scene, {**store.chapters._load(db, scene), "selves": {"order": seated, "done": []}})
+        store.chapters._save(
+            db,
+            scene,
+            {**store.chapters._load(db, scene), "selves": {"order": seated, "done": [], "marks": marks or {}}},
+        )
 
 
 def tell(store, scene, seat: str, text: str = ""):
@@ -33,8 +38,10 @@ def tell(store, scene, seat: str, text: str = ""):
         store.chapters._save(db, scene, {**state, "selves": {**record, "done": done}})
 
 
-def projection(store, scene, party, connected: set[str], names: dict[str, str]) -> dict | None:
-    """Ekrana giden kısım. ``turn``: sözü beklenen ilk koltuk; hepsi bitince None. Eski masalarda kayıt yoktur."""
+def projection(store, scene, party, connected: set[str], names: dict[str, str], viewer: str) -> dict | None:
+    """Ekrana giden kısım. ``turn``: sözü beklenen ilk koltuk; hepsi bitince None. Eski masalarda kayıt yoktur.
+
+    ``cues``: neyi anlatabileceği ve neyi söylememesi gerektiği; yalnız ``viewer`` koltuğunun kendi listesidir."""
     record = store.chapters.state(scene).get("selves")
     if not record:
         return None
@@ -53,4 +60,7 @@ def projection(store, scene, party, connected: set[str], names: dict[str, str]) 
         for seat in record["order"]
         if seat in members
     ]
-    return {"turn": next((person["seat"] for person in people if not person["done"]), None), "people": people}
+    found = {"turn": next((person["seat"] for person in people if not person["done"]), None), "people": people}
+    if viewer in record["order"] and (own := packages.get(viewer)):
+        found["cues"] = cues.projection(own, (record.get("marks") or {}).get(viewer), alone=len(record["order"]) == 1)
+    return found

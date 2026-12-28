@@ -152,7 +152,7 @@
       await load();
       feedback.textContent = "Teşekkürler, yanıtın kaydedildi.";
     } catch (error) {
-      feedback.textContent = error.message || "Anket kaydedilemedi.";
+      feedback.textContent = error instanceof TypeError ? window.vaelNetworkText(error) : error.message || "Anket kaydedilemedi.";
     } finally {
       button.disabled = false;
     }

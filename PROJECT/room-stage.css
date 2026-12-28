@@ -72,9 +72,39 @@ body.in-combat .vision-marks { display: none; }
 .turn-words { font: 600 16px/1.2 var(--font-label); overflow-wrap: anywhere; }
 .turn-words small { display: block; margin-top: 3px; font: 400 13px/1.25 var(--font-label); color: var(--on-surface-variant); }
 #rules-action .turn-end { min-height: 48px; margin: 0; padding: 0 14px; background: none; border-color: #4B3022; box-shadow: none; color: #E3D6C2; }
+@media (min-width: 60rem) {
+  /* Yeteneği çok karakterde bile DM'in sözü görünür kalsın diye üç sütun; sığmayan kaydırılır. */
+  .turn-dock { padding-bottom: 8px; }
+  .turn-actions { grid-template-columns: repeat(auto-fill, minmax(9.25rem, 1fr)); gap: 6px; max-height: 34dvh; overflow-y: auto; scrollbar-width: thin; }
+  #rules-action .turn-move { grid-template-columns: 38px minmax(0, 1fr); gap: 8px; min-height: 48px; padding-right: 6px; }
+  .turn-art { width: 38px; }
+  .turn-art svg { width: 22px; height: 22px; }
+  .turn-words { font-size: 15px; }
+  .turn-words small { margin-top: 1px; }
+}
 .turn-dock > label { margin-top: 10px; text-transform: none; letter-spacing: .02em; }
 #rules-action > button[type="submit"] { display: none; margin-top: 10px; }
 #rules-action.asks > button[type="submit"] { display: block; }
+.turn-dock button:disabled, .roll-dock button:disabled { opacity: .5; }
+
+/* Zar tuşları: yazma çubuğunun hemen üstünde tek satır; anlatımın önüne geçmez. */
+.roll-dock { width: 100%; padding: 8px 14px 8px 0; }
+.roll-dock.in-fight { padding-left: 14px; }
+/* Dövüşte tek satır: açıklama üstüne gelince çıkar, DM'in sözüne yer kalır. */
+.roll-dock.in-fight .roll-keys { max-height: 18dvh; }
+#roll-dock.in-fight button { padding: 5px 9px; }
+#roll-dock.in-fight .roll-key { flex: 1 1 auto; column-gap: 6px; align-items: center; }
+#roll-dock.in-fight :is(b, i, .roll-more) { font-size: 14px; }
+.roll-dock.in-fight small { display: none; }
+.roll-keys { display: flex; flex-wrap: wrap; gap: 6px; max-height: 32dvh; overflow-y: auto; scrollbar-width: thin; }
+#roll-dock button { min-height: 44px; margin: 0; padding: 5px 11px; text-align: left; text-transform: none; letter-spacing: 0; color: #F4E6D8; background: rgba(20, 14, 11, .82); border: 1px solid #4B3022; border-radius: 2px; box-shadow: none; }
+#roll-dock button:not(:disabled):hover { border-color: var(--primary); background: rgba(48, 33, 20, .92); }
+#roll-dock .roll-key { flex: 1 1 8.5rem; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 8px; }
+.roll-key b { font: 600 15px/1.2 var(--font-label); }
+.roll-key i { font: 600 15px/1.2 var(--font-label); font-style: normal; color: var(--primary); }
+.roll-key small { grid-column: 1 / -1; font: 400 13px/1.25 var(--font-label); color: var(--on-surface-variant); }
+#roll-dock .roll-key.is-tired { opacity: .55; cursor: default; }
+#roll-dock .roll-more { flex: 0 0 auto; font: 600 14px/1.2 var(--font-label); color: #DDD0BD; }
 #dice-ready, .dm-crest { font-size: 12px; }
 body.in-lobby .atmosphere { opacity: .4; }
 

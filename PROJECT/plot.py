@@ -21,14 +21,17 @@ from openings import opening_for, opening_id, person_name
 from player_intent import entity_mentions
 from reflex import words
 from turkish_speech import ASKING
+from voice_output import QUOTE
 
 ROLES = ("guard", "companion", "worker")
 #: Tek kişilik masada bu kadar söz hamlesiz geçince sahne bir adım ilerler; her ek oyuncu için iki söz daha.
-BEAT_EVERY = 4
+BEAT_EVERY = 3
+#: İlk gelişme (birinin oyuncudan yardım istemesi) bekletmez.
+FIRST_BEAT = 2
 
 
-def beat_every(seats: int) -> int:
-    return BEAT_EVERY + 2 * max(0, seats - 1)
+def beat_every(seats: int, beat: int = 1) -> int:
+    return (BEAT_EVERY if beat else FIRST_BEAT) + 2 * max(0, seats - 1)
 
 
 @lru_cache(maxsize=1)
@@ -152,7 +155,182 @@ def last_way(lines) -> str | None:
     return None
 
 
+# ------------------------------------------------------------------ sahnenin asıl kararı
+
+#: "kesiyorum", "keselim", "keseceğim", "kes", "kesin", "kesmesini söylüyorum". Koşul, geçmiş ve ulaç sayılmaz.
+_DOES = (
+    r"(?:ay?)?(?:[iu]?yor(?:um|uz)|[iu]yom|[ae]l[iu]m|[ae]y[iu]m|[ae]c[ae](?:g[iu][mz]|m)|[iu]c[ae]m|[iu]n|s[iu]n|sene|"
+    r"m[ae](?:s[iu]n[iu]|n[iu]) (?:soyl|ist|emr|rica)\w*)?"
+)
+_LEAVES = r"m[ae](?:y[iu]n|s[iu]n|y[ae]l[iu]m|sene|m[ae]s[iu]n[iu]|m[ae]n[iu])?|m[iu]yor(?:um|uz)"
+_WAITS = re.compile(
+    r"\b(?:bekle|bekleyin|beklesin|dur|durun|sabret|vakit ver|zaman ver|biraz (?:daha )?(?:zaman|vakit|sure))\b"
+)
+#: Uyarıdan sonra vazgeçen ya da kararından dönmeyen söz.
+_BACKS_OFF = re.compile(r"^(?:hayir|yok|olmaz|tamam birak\w*)\b|\b(?:vazgec|birakiyorum|yapmiyorum|yapamam|dur)\w*")
+SURE = re.compile(
+    r"^(?:(?:evet|tamam|biliyorum|eminim|eminiz|yap|yapin|yapiyorum|devam|devam et|yine de|farkindayim|kararliyim|"
+    r"baska (?:care|yol) yok|mecburum|mecburuz) ?)+(?:$| (?:cunku|ama) )|^(?:evet|eminim|eminiz|yine de)\b"
+)
+
+
+def chooses(text: str, scene, entities=(), *, sworn=False) -> str | None:
+    """Oyuncunun sözü sahnenin asıl kararı mı? ``do``: yapıyor ya da yaptırıyor; ``hold``: muhafızdan süre istiyor.
+
+    ``sworn``: oyuncu az önce el attı, "emin misin" diye soruldu; kısa cevabı da sayılır.
+    Yalnız kesin söz sayılır: soru, koşul ("kesersem") ve başka birinin sözünü aktarmak karar değildir."""
+    rule = plot_for(scene).get("choice")
+    if not rule or "?" in text or unsure(text):
+        return None
+    phrase = words(re.sub(r"[“\"][^“”\"]*[”\"]", " ", text)) or words(text)
+    told = any(entity.id == opening_for(scene)["guard"] for entity in entity_mentions(text, tuple(entities)))
+    if sworn and _BACKS_OFF.search(phrase):
+        return "hold"
+    if not (told or sworn or re.search(rf"\b(?:{rule['thing']})\b", phrase)):
+        return None
+    if re.search(rf"\b{rule['root']}\w*?(?:{_LEAVES})\b", phrase) or told and _WAITS.search(phrase):
+        return "hold"
+    return "do" if re.search(rf"\b{rule['root']}{_DOES}\b", phrase) or sworn and SURE.search(phrase) else None
+
+
+# ------------------------------------------------------------------ DM'in bu turdaki işi
+
+_STAGES = (
+    "Olay yeni açıldı: biri oyuncuyu işin içine çeksin, ondan küçük ve somut bir şey istesin.",
+    "İki kişi oyuncuyu kendi yanına çekiyor: yaptığı birinin işine yarasın, ötekini kızdırsın.",
+    "Süre daralıyor: tehlikenin yeni vardığı yeri göster, kişiler birbirine de çıkışsın.",
+    "Ortaya yeni bir şey çıktı ve kimse açıklayamıyor: biri ona dair bir şey sorsun ya da saklasın.",
+    "Son an: her cevap sonu yaklaştırsın, kimse konuyu değiştirmesin.",
+)
+
+
+def direction(scene, story, chapter=None, *, vow=False) -> str:
+    """Sahnenin bu andaki dramatik işi; DM her turda baştan uydurmasın diye kod seçer."""
+    if chapter is not None:
+        if chapter["ending"]:
+            return "Karar verildi: kişiler sonucuna göre davransın, kimi memnun kimi kırgın."
+        if chapter["turn"]:
+            return "Her şey ortada, karar bekleniyor: kişiler ne kaybedeceğini kendi ağzıyla söylesin."
+        return "Bir şey saklanıyor: konuşulan kişi derdini belli etsin, cevabı oyuncuyu bir ayrıntıya yaklaştırsın."
+    if story.ending:
+        return "Sonuç ortada: kişiler oyuncunun yaptığına göre konuşsun. Merak, geride kalan izde."
+    if vow:
+        return "Oyuncu geri dönüşü olmayan işe el attı: herkes durup ona bakıyor, ikinci sözünü bekliyor."
+    return _STAGES[min(story.beat, len(_STAGES) - 1)]
+
+
+# ------------------------------------------------------------------ ters anlatılan sonuç
+
+#: "Kapatırsam", "inmezse".
+_WHEN = re.compile(r"s[ae](?:[mkn]|l[ae]r|n[iu]z)?$")
+_SAVED = re.compile(r"\b(?:kurtul|kurtar|korun|kurtarir|guvende|saglam kal|yanmaz|bogulmaz|ezilmez|cik(?!am))\w*")
+
+
+def twisted(text: str, scene) -> list[str]:
+    """Olayın sebebini ters anlatan cümleler: "kepenk inerse arşiv yanar". Kayıt: iner ise kâtip, inmez ise arşiv yanar."""
+    rule = plot_for(scene).get("choice")
+    if not rule:
+        return []
+    wrong = []
+    for sentence in re.split(r"(?<=[.!?…])\s+", text):
+        phrase = words(sentence)
+        when = [m for m in re.finditer(rf"\b{rule['act']}", phrase) if _WHEN.search(m.group())]
+        for at, cond in enumerate(when):
+            after = phrase[cond.end() : when[at + 1].start() if at + 1 < len(when) else None].split(" ama ")[0]
+            acted = not re.search(r"m[ae]z", cond.group())
+            harmed = re.search(rf"\b(?:{rule['undone' if acted else 'done']})\b", after)
+            spared = re.search(rf"\b(?:{rule['done' if acted else 'undone']})\b", after)
+            saved = _SAVED.search(after)
+            if harmed and not spared and not saved or spared and not harmed and saved:
+                wrong.append(sentence)
+                break
+    return wrong
+
+
+def straightened(text: str, scene) -> str:
+    """Ters cümlelerin yerine kayıttaki doğru cümle bir kez gelir."""
+    told = False
+    for sentence in twisted(text, scene):
+        said = [part.strip() for part in re.split(r'["“”]', sentence) if twisted(part, scene)] or [sentence]
+        for part in said:  # tırnaklar yerinde kalır: sözü söyleyen aynı kişidir
+            text = text.replace(part, "" if told else plot_for(scene)["choice"]["truth"])
+            told = True
+    return re.sub(r"\s{2,}", " ", text).strip()
+
+
+# ------------------------------------------------------------------ oyuncuya akıl veren cümle
+
+#: Oyuncu yolu ya da izni kendisi sorduysa "geçebilirsin" cevaptır, akıl vermek değil.
+ASKS_WAY = re.compile(
+    r"\b(?:\w*[ae]bilir (?:mi|mu)\w*|ne yap\w*|sence|oner\w*|"
+    r"(?:nereye|nereden|nasil|hangi\w*)(?: \w+){0,3} \w*(?:[ae]bil|[aeiu]r[iu]m|[ae]l[iu]m|[ae]y[iu]m|m[ae]l[iu])\w*)\b"
+)
+SENTENCE = re.compile(r"(?<=[.!?…])\s+(?![^“”\"]*[”\"](?:[^“”\"]*[“\"][^“”\"]*[”\"])*[^“”\"]*$)")
+_ADVISES = re.compile(
+    r"\b(?!(?:gor|duy|hissed|sec|bil|fark ed|kokla)\w*)\w+[ae]bilirs[iu]n(?:[iu]z)?\b|"
+    r"\b(?:en acil is|en iyisi|en dogrusu|yapman gereken|yapmaniz gereken|sana dusen|oncelik\w* )\b|"
+    r"\b\w+m[ae](?:n|niz) (?:gerek|gerekiyor|gerekir|lazim|sart)\b"
+)
+
+
+def without_advice(text: str) -> str:
+    """Anlatıcının "şunu söyleyebilir, bunu isteyebilirsin" cümleleri atılır; kişilerin tırnak içindeki sözüne dokunulmaz."""
+    return " ".join(
+        part for part in SENTENCE.split(text) if re.search(r'["“”]', part) or not _ADVISES.search(words(part))
+    )
+
+
+# ------------------------------------------------------------------ kişinin tekrarlanan hareketi
+
+
+def rested(text: str, dialogue, people, action: str = "") -> str:
+    """Kişi son cevaplarındaki hareketi yineliyorsa ("baltasını indirip") hareket düşer, sözü ve yeni cümleler kalır."""
+    quotes = [match.group().strip('"“” ').rstrip(",") for match in QUOTE.finditer(text)]
+    alive = ("guard_", "companion_", "opponent_", "rescuer_", "worker_")
+    acting = entity_mentions(QUOTE.sub(" ", text), tuple(one for one in people if one.id.startswith(alive)))
+    if not quotes or len(acting) != 1:
+        return text
+    speaker = acting[0]
+    skip = {word[:5] for word in words(" ".join((speaker.name, *speaker.aliases, action))).split()} | _SAYING
+
+    def moves(line):
+        return {word[:5] for word in words(QUOTE.sub(" ", line)).split() if len(word) > 4} - skip
+
+    old = [moves(line) for who, line in dialogue if who == "dm" and entity_mentions(line, (speaker,))][-GESTURE_WINDOW:]
+    now = moves(text)
+    worn = {stem for stem in now if sum(stem in line for line in old) > 1}
+    worn |= {stem for line in old if len(now & line) > 1 for stem in now & line}
+    if not worn:
+        return text
+    fresh = [part for part in SENTENCE.split(text) if not re.search(r'["“”]', part) and not moves(part) & worn]
+    said = " ".join(quote if quote[-1:] in ".!?…" else quote + "." for quote in quotes if quote)
+    return " ".join([*fresh, f'"{said}" diyor {speaker.name}.'])
+
+
+#: Kişinin son bu kadar cevabındaki hareketi yeniden kullanılmaz.
+GESTURE_WINDOW = 4
+_SAYING = {
+    word[:5]
+    for word in "diyor diye soyluyor soylenir soyleniyor mirildanir fisildar elindeki onune sonra dogru".split()
+}
+
+
 # ------------------------------------------------------------------ Perception'ın bulduğu
+
+#: Zar açılınca DM'in hemen söylediği; model çağrılmaz, sonuç zardan sonra anlatılır.
+ROLL_LINES = (
+    "Bakalım ne fark edeceksin. Zar sende.",
+    "Kulak kesilme zamanı. At bakalım zarı.",
+    "Bunu zar söylesin. Fırlat.",
+)
+
+
+def roll_line(dialogue, count: int = 0) -> str:
+    """Az önce söylenmemiş bir zar daveti."""
+    said = {line for who, line in dialogue if who == "dm"}
+    fresh = [line for line in ROLL_LINES if line not in said] or ROLL_LINES
+    return fresh[count % len(fresh)]
+
 
 _VERDICT = re.compile(
     r"\b(?:yok|yoktu|degil|hic\w*|kimse\w*|yalnizca|yalniz|sadece|canavar\w*|yaratik\w*|yaratig\w*|dusman\w*|tuzak\w*|tuzag\w*|var)\b"

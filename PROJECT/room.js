@@ -18,6 +18,11 @@ function seatOf(snapshot) {
   return snapshot ? (snapshot.local_room?.id ?? "fixed") + "/" + snapshot.player : null;
 }
 
+/* Tarayıcının kendi hatası ("Failed to fetch") İngilizcedir ve ne yapılacağını söylemez. */
+window.vaelNetworkText = error => error?.name === "AbortError"
+  ? "Oyundan zamanında cevap gelmedi. Birazdan yeniden dene."
+  : "Oyuna ulaşılamıyor. Oyunu açan bilgisayardaki siyah pencereye bakın: “Sunucu kapandi” ya da “SUNUCU COKTU” yazıyorsa R yazıp Enter’a basın. Pencere kapanmışsa oyunu yeniden başlatın.";
+
 /* Sunucu, masa değişmediyse boş 304 döner; o zaman eldeki durum geçerlidir ve yeniden çizilmez. */
 let stateTag = null;
 
@@ -36,7 +41,9 @@ async function request(path, body) {
     }
     const readsState = path === "/api/state" && body === undefined;
     if (readsState && state && stateTag) options.headers = { "If-None-Match": stateTag };
-    const response = await fetch(path, options);
+    const response = await fetch(path, options).catch(error => {
+      throw Object.assign(new Error(window.vaelNetworkText(error)), { offline: true, cause: error });
+    });
     if (readsState && response.status === 304 && state) return state;
     if (readsState) stateTag = null;
     const data = await response.json().catch(error => {
@@ -481,7 +488,8 @@ function renderParty(rules, beside = null) {
   renderRisen(sheet);
   const mine = party.find(member => member.id === state.player);
   const seatFace = list.querySelector('[data-player="' + state.player + '"] .avatar');
-  window.roomSheet?.render(sheet, mine?.name, state.lobby, seatFace && getComputedStyle(seatFace).backgroundImage);
+  window.roomSheet?.render(sheet, mine?.name, state.lobby, seatFace && getComputedStyle(seatFace).backgroundImage,
+    currentScene()?.selves?.cues?.keep);
 }
 
 /* Görkem katmanı (GD09): replays a short CSS entrance when a scene or a DM line
@@ -893,11 +901,13 @@ function render() {
   byId("scene-land").hidden = scene.id !== "alley" || !state.opening;
   byId("scene-land").textContent = state.opening ? (scene.place || state.opening.place) + " · " + (scene.land || state.opening.land) : "";
   const latestNarration = (scene.messages || []).findLast(message => message.author === "dm");
-  const narrationText = latestNarration?.text || "DM anlatımı burada görünecek.";
-  if (byId("scene-narration").dataset.raw !== narrationText) {
+  // Oyuncunun sözünden sonra gelen bütün DM satırları: cevap, ardından sahnedeki gelişme.
+  const narrationText = roomVoice.block(scene.messages).map(message => message.text).join("\n\n") || "DM anlatımı burada görünecek.";
+  const shown = byId("scene-narration").dataset.raw;
+  if (shown !== narrationText) {
     // Epik metin: paragraflar, yumuşak vurgu, kelime kelime belirme (atlanabilir).
     if (window.roomProse) window.roomProse.render(byId("scene-narration"), narrationText, {
-      animate: !proseInstant,
+      animate: !proseInstant && !narrationText.startsWith(shown + "\n\n"),  // okunan cevap baştan belirmez, devamı eklenir
       onStart: () => { byId("prose-skip").hidden = false; },
       onDone: () => { byId("prose-skip").hidden = true; },
     });
@@ -948,26 +958,10 @@ function render() {
   const actorName = Object.fromEntries((state.seats || []).map(seat => [seat.id, seat.label]));
   const condition = !rules ? "" : rules.dead ? "Ölü" : rules.stable ? "Baygın, ölüm tehlikesi geçti"
     : rules.own_hp === 0 ? "Baygın" + (rules.death_saves ? ", ölüm zarları: " + rules.death_saves[0] + "/3 başarı, " + rules.death_saves[1] + "/3 başarısızlık" : "") : rules.prone ? "Yerde" : "";
-  const action = byId("rules-action").elements.action;
-  for (const spell of ["fire_bolt", "eldritch_blast", "cure_wounds"]) {
-    action.querySelector('option[value="' + spell + '"]').disabled = Boolean(rules && !rules.spells?.includes(spell));
-  }
-  // Class güçleri: yalnız karakterin bildiği ve hakkı kalanlar görünür.
-  const powers = new Map((rules?.powers || []).map(power => [power.id, power]));
-  for (const id of ["rage", "reckless", "martial_arts", "flurry", "sacred_weapon", "scorching_ray", "shatter", "cure_wounds_2",
-    "divine_smite", "action_surge", "second_wind", "lay_on_hands", "hunters_mark",
-    "bardic_inspiration", "divine_spark", "preserve_life", "wild_shape", "innate_sorcery", "quickened_spell", "steady_aim",
-    "magic_missile", "guiding_bolt", "thunderwave"]) {
-    const power = powers.get(id);
-    action.querySelector('option[value="' + id + '"]').disabled = !power || power.left === 0;
-  }
-  action.querySelector('option[value="breath_weapon"]').disabled = !rules?.sheet?.breath;
   byId("rules-rest").hidden = !rules || !gameMaster || rules.combat;
-  if (action.selectedOptions[0]?.disabled) {
-    action.value = "attack";
-    action.dispatchEvent(new Event("change", { bubbles: true }));
-  }
-  window.roomStage?.turn(rules, state.player, formWasHidden);
+  const locked = busy || !connected || roomMic.holdsFloor;
+  window.roomStage?.turn(rules, state.player, formWasHidden, locked);
+  window.roomStage?.rolls(intro ? [] : scene.rolls, locked, Boolean(rules?.combat));
   const rulesParts = [rules?.combat ? "Sıra " + actorName[rules.turn] : "", condition,
     rules?.enemy_distance ? rules.foe_name + " " + rules.enemy_distance + "." : "",
     rules?.slots ? "Spell slot’un var: güçlü büyü yapabilirsin." : "", rules?.proposed_stakes || ""];
@@ -1019,7 +1013,7 @@ function render() {
   const voiceSignature = [seatOf(state), scene.id, scene.messages?.at(-1)?.id ?? 0, scene.voice_floor?.token ?? ""].join("/");
   if (!intro && voiceSignature !== voiceRead) {
     voiceRead = voiceSignature;
-    roomVoice.readMessages(scenePath(scene), scene.messages || [], scene.voice_floor, scene.narration_parts || 1);
+    roomVoice.readMessages(scenePath(scene), scene.messages || [], scene.voice_floor, scene.narration_parts);
   }
   byId("turn").textContent = rules?.dying ? "Baygınsın. Ölüm zarını at." : rules?.strike ? "Saldırın hazır. Zarını at." : scene.can_attack ? "DM saldırıyı onayladı. Saldırı zarını atabilirsin."
     : hearingLine(scene);
@@ -1102,6 +1096,8 @@ function render() {
 }
 
 let renderOwed = false;
+/* Üst üste üç okuma sunucuya ulaşamazsa düğmelerin üstünde yazar; yoksa oyuncu yalnız sönük düğmeler görür. */
+let lostReads = 0;
 async function refresh(quiet = false) {
   const current = ++revision;
   // Araya giren sessiz okuma, çizilmesi gereken bir ekranı "değişmedi" diye atlamasın: düğmeler kilitli kalırdı.
@@ -1110,6 +1106,8 @@ async function refresh(quiet = false) {
   const previousSeat = seatOf(state);
   try {
     const result = await request("/api/state");
+    if (lostReads > 2) byId("turn-status").textContent = "Bağlantı geri geldi.";
+    lostReads = 0;
     if (current !== revision) {
       stateTag = null;  // bu yanıt ekrana hiç gelmedi; sonraki okuma tam gelsin
       return false;
@@ -1124,6 +1122,7 @@ async function refresh(quiet = false) {
   } catch (error) {
     if (current !== revision) return false;
     connected = false;
+    if (error.offline && ++lostReads > 2) byId("turn-status").textContent = error.message;
     if (error.status === 401) state = null;
   }
   if (previousSeat && state && previousSeat !== seatOf(state) && previousSeat.split("/")[0] === seatOf(state).split("/")[0]) {
@@ -1301,28 +1300,30 @@ byId("rules-offer").addEventListener("submit", event => {
     stakes: fields.get("stakes"), success: fields.get("success"), failure: fields.get("failure"),
   });
 });
-/* Kime yapıldığı sorulan hamleler. */
-const AIDED = ["potion", "cure_wounds", "cure_wounds_2", "lay_on_hands", "bardic_inspiration", "help"];
-byId("rules-action").addEventListener("change", event => {
-  const form = event.currentTarget;
-  const action = form.elements.namedItem("action").value;
-  form.querySelector("[data-rules-feet]").hidden = action !== "move";
-  form.querySelector("[data-rules-target]").hidden = !AIDED.includes(action);
-  // İlham ve oyalama insanın kendisine yapılamaz.
-  form.elements.namedItem("target").options[0].textContent = ["bardic_inspiration", "help"].includes(action) ? "Yanımdaki" : "Kendim";
-});
+/* Aksiyon tuşu: tuşun sözü masaya oyuncunun kendi sözü olarak gider; mikrofonla söylemekle aynı yoldur. */
+function speakMove(text) {
+  if (busy || !connected || roomMic.holdsFloor) return;
+  roomVoice.unlock?.();
+  // Yazma kutusundaki yarım cümleye dokunulmaz.
+  sendTableTurn(text, { channel: "character" }, { value: "" });
+}
+window.roomStage?.onSpeak(speakMove);
 byId("rules-action").addEventListener("submit", event => {
   event.preventDefault();
   const fields = new FormData(event.currentTarget);
   const action = fields.get("action");
+  const move = currentScene()?.rules?.moves?.find(item => item.id === action);
+  if (!move) return;
+  const target = fields.get("target") || "";
+  const say = move.to?.find(one => one.id === target)?.say || move.say;
+  if (say && state.ai_dm) return speakMove(say);
+  // Yürümek ölçü ister; DM'i olmayan masada da hamleyi doğrudan kural motoru işler.
   const send = () => rulesSend("action", {
-    action,
+    action: action === "hit_run" ? "attack" : action,
     feet: action === "move" ? Number(fields.get("feet")) : null,
-    target: AIDED.includes(action) ? fields.get("target") || null : null,
+    target: move.to ? target || null : null,
   });
-  // Düğmeyle yapılan saldırı da sözle yapılan gibi zar ekranında atılır.
-  const chosen = action === "attack" ? "Saldırı zarı" : event.currentTarget.elements.namedItem("action").selectedOptions[0].textContent;
-  if (["attack", "fire_bolt", "eldritch_blast", "reckless", "divine_smite", "scorching_ray", "quickened_spell", "guiding_bolt"].includes(action)) { if (!busy) rollDie("strike", "Saldırın hazır. Zarı fırlat.", send, chosen); }
+  if (["attack", "hit_run", "fire_bolt", "eldritch_blast", "reckless", "divine_smite", "scorching_ray", "quickened_spell", "guiding_bolt"].includes(action)) rollDie("strike", "Saldırın hazır. Zarı fırlat.", send, action === "attack" ? "Saldırı zarı" : move.label);
   else if (action === "death_save" && diceReady("death")) attackButton.click();
   else send();
 });
@@ -1516,7 +1517,7 @@ async function sendTableTurn(text, speech = {}, input = byId("table-input"), pre
       // Stored in the off-table channel, out of the story box, so the screen has to
       // say where it went and that the DM will not narrate it.
       feedback.textContent = "Masa dışı sohbete eklendi.";
-      stageNote("Masa dışı sohbete eklendi. Hikâye değişmedi.");
+      stageNote("Masa dışı sohbete eklendi, hikâye değişmedi. Oyuna söylediysen bir daha söyle.");
     } else {
       feedback.textContent = result.message
         || (result.kind === "ignored" ? "DM’e gönderilmedi." : "Mesaj masaya ulaştı.");

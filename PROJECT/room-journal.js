@@ -36,23 +36,51 @@ window.createJournal = (request, currentSeat) => {
     generation++;
     body.replaceChildren();
   }
+  const wait = ms => new Promise(done => setTimeout(done, ms));
+  function trouble(text) {
+    const line = element("p", text);
+    line.className = "journal-error";
+    return line;
+  }
+  /* Masa cevap veriyor ama defter gelmiyorsa sorun sunucuda değil, isteği durduran tarayıcı ya da güvenlik programındadır. */
+  async function whyUnreachable(error) {
+    try { await request("/api/seat-live"); } catch { return error.message; }
+    return "Oyun açık ama tarayıcın defteri getiremedi. Birkaç saniyede bir yeniden deneniyor. Açılmazsa bu sayfada reklam engelleyiciyi kapat ve sayfayı yenile.";
+  }
   async function load(action = {}) {
+    // Kaydedilemeyen yazı silinmesin: form, hatanın altında olduğu gibi durur.
+    const kept = action.op ? [...body.children].filter(node => node.className !== "journal-error") : [];
     clear();
     if (!seat || !panel.open || seat !== currentSeat()) return;
     const revision = generation;
     const dm = seat.endsWith("/dm");
+    const stale = () => revision !== generation || seat !== currentSeat() || !panel.open;
     body.append(element("p","Defter açılıyor…"));
-    try {
-      const data = await request("/api/journal", {panel: dm ? "dm" : "player", ...action});
-      if (revision !== generation || seat !== currentSeat() || !panel.open) return;
-      // Oyuncunun defteri her açılışta tazelenir; "Yenile" yalnız DM masasında kalır.
-      body.replaceChildren(...(dm ? [button("Yenile", () => load())] : []));
-      if (dm) renderDesk(data);
-      else renderPlayer(data);
-    } catch (error) {
-      if (revision !== generation) return;
-      body.replaceChildren(element("p",error.message), button("Defteri aç", () => load()));
+    let data;
+    for (let failures = 0; !data;) {
+      try {
+        data = await request("/api/journal", {panel: dm ? "dm" : "player", ...action});
+      } catch (error) {
+        if (stale()) return;
+        if (action.op) {
+          body.replaceChildren(trouble(error.message), ...kept);
+          return;
+        }
+        // Bir anlık kopma oyuncuya hiç gösterilmez; uzarsa neden yazılır ve bağlantı gelince defter kendiliğinden açılır.
+        if (!error.offline || failures++) {
+          const text = error.offline ? await whyUnreachable(error) : error.message;
+          if (stale()) return;
+          if (body.children[0]?.textContent !== text) body.replaceChildren(trouble(text), button("Yeniden dene", () => load()));
+        }
+        if (!error.offline) return;
+        await wait(failures > 1 ? 4000 : 500);
+      }
+      if (stale()) return;
     }
+    // Oyuncunun defteri her açılışta tazelenir; "Yenile" yalnız DM masasında kalır.
+    body.replaceChildren(...(dm ? [button("Yenile", () => load())] : []));
+    if (dm) renderDesk(data);
+    else renderPlayer(data);
   }
   function calendarText(data) {
     return "Bugün · " + data.calendar_date + (data.calendar_era ? " · " + data.calendar_era : "");

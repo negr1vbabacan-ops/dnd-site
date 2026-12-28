@@ -84,9 +84,15 @@
     });
   }
 
-  function render(sheet, name, lobby, face) {
+  let drawn = "";
+
+  function render(sheet, name, lobby, face, keep = []) {
     const all = facts(sheet, lobby?.mine?.character, lobby);
     if (face) byId("sheet-face").style.backgroundImage = face;
+    // Masa her yenilenişte burayı çağırır. Değişmeyen kâğıt yeniden çizilmez: odak ve açık ipucu yerinde kalır.
+    const now = JSON.stringify([sheet, name, all, keep]);
+    if (now === drawn) return;
+    drawn = now;
     byId("sheet-name").textContent = sheet.name || name || "";
     byId("sheet-line").replaceChildren(...all.line.split(" · ").flatMap((part, index) => [index ? " · " : "", titled(part)]));
     byId("sheet-background").replaceChildren(...[sheet.background && roomTips.mark(element("span", "", sheet.background), sheet.background_about || roomGlossary.find(sheet.background), sheet.background), all.look]
@@ -128,6 +134,13 @@
     byId("sheet-tale").hidden = !all.story;
     byId("sheet-own").replaceChildren(...list(all.own, value => [value]));
     byId("sheet-story").hidden = !all.story && !all.own.length;
+    // Söylenirse ileride sorun çıkaracak sözler (cues.py).
+    byId("sheet-keep-list").replaceChildren(...keep.map(row => {
+      const item = element("li", "", row.text);
+      item.append(element("small", "", row.why));
+      return item;
+    }));
+    byId("sheet-keep").hidden = !keep.length;
   }
 
   window.roomSheet = { render, facts, risen };

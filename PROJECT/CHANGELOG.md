@@ -1,11 +1,111 @@
 # Değişiklik kaydı
 
+## 2026-12-27 · Altıncı ortak paket: üçüncü gerçek oyunun düzeltmeleri tek sürümde
+
+- PR 164 (karakter tanıtımı), 165 (olay örgüsü), 166 (karakter ekranları), 167 (yüzler), 168 (harita ve yol olayları), 169 (Defter), 170 (yedek sesin kurulumu) ve 171 (aksiyon tuşları) birleştirildi ve birlikte denendi. Şema değişmedi. Doğrulanmadı: gerçek model, gerçek ses, gerçek oyuncu.
+- **DM'in cevabı artık atlanmaz (`room-voice.js`, `room.js`):** cevabın hemen ardından sahnede bir gelişme olunca ekranda ve seste yalnız gelişme kalıyordu. Şimdi ikisi alt alta yazılır ve sırayla okunur; sonradan ulaşan gelişme okunan cevabı kesmez. Yeni söz ve "DM dur" ikisini de keser.
+- **"Başla":** DM konuşması ile karşılaşma metni aynı bekleme süresini paylaşır (en çok 6 sn, önceden 10).
+
+## 2026-12-27 · Açılış sahneleri kısa, olaya yakın
+
+- **Neden:** Kırık Mercek açılışı bilginin kilitli oluşunu ve yılda bir açılan geceyi ikişer kez anlatıyordu; oyuncu yine de "neredeyiz?" diye sordu.
+- **Metin (`OPENINGS.json`):** yedi açılışın hepsi yaklaşık dörtte bir kısaldı (ortalama 220 kelimeden 160'a). Sıra: yer ve tek cümle kültür, yanınızdaki iki kişi, amaç, olayın patladığı an, sahne. Tekrar eden evren bilgisi çıktı.
+- **Kırık Mercek:** Kallis artık ikilemi kendisi söyler: kepenk inerse ışık durur ama kâtip içeride kilitli kalır.
+- Doğrulanmadı: gerçek DM modeli, gerçek oyuncu.
+
+## 2026-12-27 · DM karakteri somut tanıtır, sır yalnız sahibinin ekranında durur
+
+- **Neden:** kullanıcı gerçek oyunda "sessiz öfkeyle buralara uzanıyor, aradığını kendi içinde bulmayı umuyor" gibi bir tanıtım gördü; karakterin ne yaptığı ve ne istediği anlaşılmıyordu.
+- **Tanıtım (`intro.py`):** DM karakterin geçmişini, amacını ve neden yol arkadaşı istediğini açıkça söyler; oyuncunun yazdığı kişi ve yer adları kullanılır. Yazılanların yaklaşık yarısını DM anlatır, kalanı oyuncuya kalır. Oyuncunun yazdığına değmeyen süslü paragraf geri çevrilir. Model susarsa DM oyuncunun kendi cümlesini okur. Modele tanınan süre 4 yerine 6 saniye.
+- **İki liste (`cues.py`, `room-selves.js`):** "Kendini tanıt" ekranında solda "Bunları anlatabilirsin" (tıklayınca söze eklenir, DM'in söyledikleri işaretli), sağda nedeniyle birlikte "Bunları söyleme" durur. İkincisi karakter ekranında da kalır. Oyun söyleyeni durdurmaz.
+- **Ne saklanır:** secret, köşeli parantez içi, dokunulmaz konu, secret'a yakın cümle, suç, peşindeki kişi, sahte kimlik. Model açılışta başka riskli cümleleri de ayırabilir; yalnız cümlenin numarasını verir.
+- **Sızıntı yok:** iki liste yalnız sahibinin yanıtına girer; kayıtta cümle değil özeti durur, hikâye silinince liste de gider.
+- Şema değişmedi. Chromium ve sahte DM ile denendi. Doğrulanmadı: gerçek DM modeli, gerçek ses, gerçek oyuncu. Sınır: oyuncunun hiç işaretlemediği bir sırrı kural tanımaz, model de kaçırabilir.
+
+## 2026-12-27 · Hikâyenin omurgası: asıl karar gerçekten olur
+
+- **Neden:** kullanıcı "olay örgüsünü henüz kuramıyor, bu haliyle oynanamaz" dedi. Altı açılışın ikilemi (halatı kesmek, kepengi indirmek, kapağı kapatmak...) oyunda hiçbir hamleye karşılık gelmiyordu: "Halatı kesiyorum" sözünden sonra sahne aynı kalıyordu. Tek kişilik açılış, hiç karışılmazsa 28 sözde bitiyordu; üç gerçek oyunun hiçbiri bir sona varmadı.
+- **Asıl karar (`adventure.decide`, `plot.chooses`):** ilk söz bedelini gösterir ve biri "emin misin" der; ikinci kesin söz geri dönüşsüz uygular. Vazgeçen ya da "kesme, bekle" diyen muhafızdan bir kez süre alır. Soru, koşul ve başka şeye dair söz karar sayılmaz.
+- **Kişiler oyuncuya gelir (`PLOT.json` `beats`):** ikinci sözden sonra yol arkadaşı oyuncudan yardım ister, sonra süre konur, beklenmedik bir şey çıkar, son uyarı gelir ve sahne kendi sonuna varır. Tek kişide en geç 14 söz.
+- **Sonraki yer (`chapters.drift`):** açılış bitince yol arkadaşı bir kez çağırır, "geliyorum" demek yeter. Bölümde oyalanan masaya bulunmamış ipucu kendini gösterir. Kararı kimse oyuncunun yerine vermez.
+- **DM'in planı (`plot.direction`):** her turda sahnenin o anki işi modele gider: önce düz cevap, sonra değişen tek şey, sonra kişinin tepkisi. Henüz açılmamış olay modele gitmez.
+- **Aranan kişi (`own_past.seeks`):** oyuncu kendi hikâyesindeki birini sorunca kişi "bilmem" deyip geçmez; iz sonraki yere bağlanır.
+- Şema değişmedi. Doğrulanmadı: gerçek DM modeli, gerçek oyuncu.
+
+## 2026-12-27 · Üçüncü gerçek oyundan DM düzeltmeleri
+
+- **Masa dışı sohbet (`addressing.beside`):** tek kişilik masada da mikrofona giren sınav, trafik, "saat 5'ten önce" gibi günlük sözler masa dışına yazılır; kişiler cevap vermez, sahne ilerlemez. Sahnede geçen şeye değen, kişi adı ya da hamle taşıyan söz oyunundur. Yanlış ayrılırsa aynı sözü yinelemek onu oyuna sokar; ekran bunu söyler.
+- **Yinelenen hareket (`plot.rested`):** kişi son cevaplarındaki hareketi yinelerse hareket düşer, sözü kendi sesiyle kalır.
+- **Perception (`plot.roll_line`):** tehlike aranınca DM modeli beklemeden zarı verir; sonuç zardan sonra anlatılır. Eskiden aynı anda gelen model cevabı soruyu geçiştiriyordu.
+- **Akıl verme (`plot.without_advice`):** anlatıcının "en acil iş", "isteyebilirsin" cümleleri atılır. Oyuncu yolu kendisi sorduysa cevap kalır.
+- **Ters sebep (`plot.twisted`, `PLOT.json` `choice`):** altı açılışın ikilemi ters anlatılırsa cümlenin yerine kayıttaki doğrusu gelir. İkinci model çağrısı yoktur.
+- **Oturum özeti:** kayıtta olmayan karar "karar verdiniz" diye anlatılmaz; model yine yazarsa olgular düz okunur.
+- Şema değişmedi. Kayıttaki sözler sahte DM ile denendi. Doğrulanmadı: gerçek DM modeli, gerçek mikrofon.
+
+## 2026-12-27 · Önce hikâye yazılır, öneriler ondan çıkar
+
+- **Sıra:** kısa evren tanıtımı (altı toprak), "Hikâyeni yaz", sonra kimlik, class, puan, skill, hook/secret/bond. "Orada tanıyacağın kişiler" kalktı. Başlangıç yeri ve amaç karakter kaydedilince görünür.
+- **Öneriler (`story_ideas.py`, `/api/lobby/ideas`):** hook, secret, kişilik, ideal, kusur ve bond için hikâyeden doğan fikirler. Kutuya kendiliğinden yazılmaz, seçilince girer; oyuncunun kendi cümlesi "Kendi yazdığın" diye durur. Model yoksa ya da 9 saniyede yetişmezse hikâyedeki konuya göre hazır listeden rastgele gelir. Koltuk başına saatte en çok 12 model sorusu. Hikâyeye uyan class ve background kartında "Hikâyene uygun" yazar (`storyFits`).
+- **Ekibin yolu (`meeting.py`):** karakterlerin nasıl bir araya geldiğini DM doğaçlar, ilk sahnenin özetinde anlatılır. "Neden yanındakiyle yola çıktın?" sorusu kalktı; önceden tanışma isteğe bağlıdır, yazılırsa DM ona uyar. Secret modele gitmez.
+- **Şamdan:** yalnız çok kişilik masanın bekleme odasında; boş koltuklar da orada yazar. Tek kişilik oyun karakter ekranındaki "Oyunu başlat" ile açılır.
+- Şema değişmedi. Chromium ve sahte DM ile denendi. Doğrulanmadı: gerçek modelin önerileri ve karşılaşma paragrafı.
+
+## 2026-12-27 · On üç kişiye yüz resmi
+
+- **Yanan Rıhtım:** Nesvar, Orlim, Korsan (konuşma yüzü ve dövüş çubuğu) ve Baldomar artık baş harf yerine yüzle görünür.
+- **Ayrıca:** Nilab, Ferzan, Kelm, Osanna, Perrin, Varra, Hestera, Dünkü, Wenna (`PROJECT/art/npc-<kart>.jpg`, 600×720). Kod değişmedi.
+- **Geçici:** Wenna (önlükte mavi leke) Accio'da yeniden çizdirilecek.
+- Doğrulanmadı: oyun ekranında gözle bakılmadı; kırpılmış resimler tek tek kontrol edildi.
+
+## 2026-12-27 · Büyük, ayrıntılı harita ve gezerken çıkan olaylar
+
+- **Harita (`room-minimap.js`):** köşedeki harita ve büyük hâli büyüdü, gidilen yerin çevresi daha geniş açılır. Büyük haritada toprağın yakın çizimi, yürünen yol, toprağın adı ve pusula vardır. Sis düz gri değil: altından dağ ve kıyı karaltısı seçilir, gidilmemiş yerin adı yazmaz.
+- **34 küçük yer (`LANDMARKS.json`):** köprü, iskele, kule, köy gibi. Yalnız gidilen yerin çevresindekiler görünür (`journey_map._around`). Oyuncu birini anınca DM onu bilir, "öyle bir yer yok" demez.
+- **Yol olayı (`interludes.WANDER`, `WANDERINGS.json`, 36 olay):** yürürken ya da gezerken küçük bir olay çıkar. İhtimal: gezerken %75, bir yere yürürken %45; açılıştaki tehlike sürerken %40 ve %20. Boş geçen her yürüyüş 20 ekler; iki olay arasında en az iki söz geçer. Zar masaya söylenmez (K98 geçerli). Aynı olay tekrar etmez.
+- **Eski yol zarı** altı söz yerine dört sözde bir gelebilir.
+- **İz:** yaşanan olay o yerin kartında "Burada yaşadıkların" altında durur; yalnız orada olan oyuncu görür.
+- **Karakter kâğıdı (`room-sheet.js`):** değişmeyen kâğıt her yenilenişte baştan çizilmez; açık ipucu kendiliğinden kapanmaz.
+- **Düzeltme:** "başında bir köpek" sözü oyuncunun ölümü sanılıp DM'e boşuna ikinci kez soruluyordu (`kop` ve `ucu` kökleri).
+- Şema değişmedi. Chromium ve sahte DM ile denendi. Doğrulanmadı: gerçek DM modeli, gerçek oyuncu, olayların sıklığı.
+
+## 2026-12-27 · Defter bağlantı hatasını Türkçe anlatır, konuşma sütunu taşmaz
+
+- **Defter (`room-journal.js`):** "Failed to fetch" yerine ne yapılacağı yazar. Kısa kopma hiç görünmez; uzarsa birkaç saniyede bir yeniden denenir ve defter kendiliğinden açılır. Oyun cevap veriyor ama defter gelmiyorsa bunu ayrıca söyler. Kaydedilemeyen geçmiş yazısı formda kalır.
+- **Masa (`room.js`):** sunucuya üç okuma üst üste ulaşamazsa düğmelerin üstünde yazar; önceden yalnız düğmeler sönüyordu. Veri, anket ve kayıt pencereleri de aynı yazıyı kullanır.
+- **Taşma (`room.css`):** mikrofon açık ve DM konuşurken sağdaki düğme satırı yaklaşık 1300 pikselden dar pencerelerde ekrandan taşıyordu; artık alt satıra geçer.
+- **Kayıt (`rehearsal_launcher.py`):** oyun açıkken dakikada bir `session-alive` satırı yazılır; süreç birden ölürse ne zaman durduğu bulunur.
+- Denendi (sahte DM): `e2e_play.py --only journal,layout`. Doğrulanmadı: kullanıcının gördüğü hatanın asıl nedeni; oyun kaydında ve Windows günlüğünde iz yok.
+
+## 2026-12-27 · Yedek ses modeli ilk açılışta kurulur
+
+- **Hata:** oyunun PC'sinde model kurulmadı. Kurulum adımı başlatıcıdaydı (`guncelle_baslat.py`); başlatıcı kodu güncelledi ama kendisi bellekteki eski hâliyle sürdü ve yeni adımı bilmiyordu.
+- **Düzeltme:** kurulumu her açılışta diskteki yeni hâliyle çalışan `rehearsal_launcher.py` arkada başlatır; oyun indirmeyi beklemez, ses iner inmez kullanılır. Sonuç `PLAYTEST_LOGS/ses-modeli.log` dosyasına da yazılır.
+- Şema değişmedi.
+
+## 2026-12-27 · Aksiyon tuşları
+
+- **Neden:** kullanıcı "sıraları geldiğinde sağ alttan basabilecekleri bir şey olmalı, turunu böyle geçirmeliler" dedi (K105, KR34).
+- **Tuş = söz (`moves.py`):** her tuşun yazılı bir cümlesi vardır; basınca o cümle masaya oyuncunun sözü olarak gider. Mikrofonla söylemekle aynı yoldur: aynı zar, aynı sıra geçişi, DM aynı şekilde anlatır. Eskiden dövüş tuşu DM'e uğramıyor ve sırayı geçirmiyordu.
+- **Yalnız yapılabilenler:** listeyi sunucu verir (`rules.moves`). Hakkı biten güç, uzaktaki rakibe itme, kimse yaralı değilken iyileştirme görünmez. Sırası olmayan oyuncuda tuş yoktur.
+- **Zar tuşları (`rolls`):** Perception, Investigation, Insight, Stealth açıkta, öteki on dört skill "Diğer zarlar" altında. Yanında oyuncunun bonusu yazar. Az önce denenen zar sönük durur.
+- **Yalnız zar isteyen söz:** "Perception zarı atıyorum" artık zarı hemen açar, DM önce konuşmaz; sonucu DM anlatır. Söz başka bir şey de içeriyorsa DM eskisi gibi önce cevap verir.
+- **Battle stance:** 2024 kurallarında karşılığı yoktur; duruş sayılır, sıra harcatmaz. "Savunma duruşu" Dodge'dur.
+- **Yeni anlaşılan sözler:** "vurup geri çekiliyorum" (rogue), "ayağa kalkıyorum", "Disengage yapıyorum"; son ikisi sırayı bitirmez.
+- Şema değişmedi. Doğrulanmadı: gerçek DM modeli, mikrofon, gerçek oyuncu.
+
 ## 2026-12-27 · Mikrofonun duyduğu söz oturum kaydında
 
 - **Kayıt (`session_transcript.py`):** mikrofonla söylenip oyuna giren sözün satırında `heard` durur: Whisper, Gemini ve tarayıcının ad düzeltmesinden önce yazdığı metin, "Bunu mu dedin?" sorulup sorulmadığı. Kötü cevabın yanlış duymadan mı, DM'den mi geldiği artık ayrılır. Ses kaydı yok, şema değişmedi.
 - **Gizlilik:** gönderilmeyen söz yazılmaz ve en çok 3 dakika bellekte durur; kaydı kapalı masada hiç tutulmaz; secret'a, lines/veils'e ya da ayrı yerdeki söze değen satırda duyulan metin de yoktur. Silme ve dışa aktarma onu da kapsar.
 - **Rapor (`tools/session_report.py`):** duyulan, oyuna giren sözden farklıysa yanında yazar; "Mikrofon başka duydu" yeni işarettir.
 - Doğrulanmadı: gerçek mikrofon ve gerçek tanıma servisi.
+
+## 2026-12-27 · Yedek ses modeli ilk açılışta kurulur
+
+- **Hata:** oyunun PC'sinde model kurulmadı. Kurulum adımı başlatıcıdaydı (`guncelle_baslat.py`); başlatıcı kodu güncelledi ama kendisi bellekteki eski hâliyle sürdü ve yeni adımı bilmiyordu.
+- **Düzeltme:** kurulumu her açılışta diskteki yeni hâliyle çalışan `rehearsal_launcher.py` arkada başlatır; oyun indirmeyi beklemez, ses iner inmez kullanılır. Sonuç `PLAYTEST_LOGS/ses-modeli.log` dosyasına da yazılır.
+- Şema değişmedi.
+
 
 ## 2026-12-27 · Bilgisayarda çalışan yedek ses
 

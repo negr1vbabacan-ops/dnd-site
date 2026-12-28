@@ -29,7 +29,7 @@ async function room(occupied=false, answer=()=>undefined, kept=null) {
     setTimeout(fn,ms){timers.set(ms,fn);return ms;}, clearTimeout(id){timers.delete(id);},
     crypto:require("node:crypto"),
     roomMic:{setRoom(){},alternativesFor(){return [];},clearDraft(){}},
-    roomVoice:{interrupt(){},setRoom(s){scopes.push(s);},readMessages(){},setWsConnected(){},
+    roomVoice:{block:lines=>(lines||[]).filter(line=>line.author==="dm").slice(-1),interrupt(){},setRoom(s){scopes.push(s);},readMessages(){},setWsConnected(){},
       onFloor(signal){signals.push(signal);}},
     WebSocket:class {
       constructor(url){this.url=url;sockets.push(this);}

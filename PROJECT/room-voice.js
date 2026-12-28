@@ -27,6 +27,7 @@
   let activeFloorPath = null;
   let partTimer = null;
   let nextUp = null;         // çalan cümle bitince söylenecek yeni cevap
+  let queued = [];           // çalan satır bitince sırayla okunacak devamı (cevabın ardından gelen gelişme)
   let paused = false;        // DM sesi duraklatıldı: parça bellekte, konum korunur
   let pendingPlay = null;    // duraklatma, parça henüz başlamadan geldiyse sürdürünce başlar
   let unlocked = false;
@@ -208,6 +209,7 @@
     activeFloorPath = null;
     clearPrefetched();
     nextUp = null;
+    queued = [];
     clearTimeout(volumeTimer);
     if (narrating !== null) quietSince = Date.now();
     if (audio) {
@@ -315,6 +317,8 @@
     }
   }
 
+  const partUrl = (message, index) => message.parts > 1 ? message.url + "?part=" + index : message.url;
+
   async function playPart(message, partIndex, run) {
     if (generation !== run || !message || !online) return;
     const parts = message.parts > 1 ? message.parts : 1;
@@ -339,6 +343,8 @@
         playNarration(nextUp);
       } else if (partIndex + 1 < parts) {
         playPart(message, partIndex + 1, run);
+      } else if (queued.length) {
+        playNarration({ ...queued[0], rest: queued.slice(1) });
       } else {
         stop("", true);
       }
@@ -360,10 +366,10 @@
     };
     // Adres değişince eski adresin geciken hatası (clip.error boş) sayılmaz.
     clip.onerror = error => { if (clip.error !== null) unavailable(error); };
-    const clipUrl = parts > 1 ? message.url + "?part=" + partIndex : message.url;
+    const clipUrl = partUrl(message, partIndex);
     // İki parça ileriyi birden hazırla: TTS gecikmesi (1-3 sn) bir parçanın süresini aşarsa
     // cümleler arasında sessizlik kalır. Toplam istek sayısı değişmez, yalnız daha erken gider.
-    for (const ahead of [1, 2]) if (partIndex + ahead < parts) prefetchUrl(message.url + "?part=" + (partIndex + ahead));
+    for (const ahead of [1, 2]) if (partIndex + ahead < parts) prefetchUrl(partUrl(message, partIndex + ahead));
     let resolvedUrl = live(clipUrl);
     // Önden istenen parça daha inmediyse beklenmez: aynı ses, üretildiği yerden canlı dinlenir.
     if (prefetched.has(clipUrl) && (!PLAYS_LIVE || arrived.has(clipUrl))) {
@@ -415,6 +421,7 @@
     if (!message || !online || unseen(message.url.slice(0, message.url.lastIndexOf("/narration/")))) return;
     const { id, url } = message;
     stop();
+    queued = message.rest || [];
     silenceEffect();
     const run = generation;
     narrating = id;
@@ -513,8 +520,17 @@
     render();
   });
 
+  /* Son DM satırı ve hemen öncesindekiler: araya oyuncu sözü girmediyse hepsi tek cevabın parçasıdır. */
+  function block(messages = []) {
+    const end = messages.findLastIndex(message => message.author === "dm") + 1;
+    let start = end;
+    while (start > 0 && end - start < 3 && messages[start - 1].author === "dm") start -= 1;
+    return messages.slice(start, end);
+  }
+
   window.roomVoice = {
     present,
+    block,
     playEffect,
     unlock,
     setWsConnected(connected) {
@@ -538,7 +554,7 @@
     get enabled() { return narrationEnabled.checked; },
     get playing() { return narrating !== null; },
     get part() { return playingPart; },
-    readMessages(path, messages, nextFloor, narrationParts = 1) {
+    readMessages(path, messages, nextFloor, narrationParts = {}) {
       const last = messages.at(-1);
       if (cursor !== null && (last?.id ?? 0) < cursor) return;
       const token = nextFloor?.token ?? null;
@@ -546,8 +562,8 @@
       if (floorChanged) interruptedThrough = Math.max(interruptedThrough, nextFloor?.after ?? 0);
       if (floorChanged && narrating !== null && nextFloor?.after >= narrating) stop("DM sustu.");
       floor = token;
-      const lastDM = messages.findLast(message => message.author === "dm");
-      latestNarration = lastDM ? { id: lastDM.id, url: path + "/narration/" + lastDM.id + ".wav", parts: narrationParts, text: lastDM.text } : null;
+      const told = block(messages).map(({ id, text }) => ({ id, text, url: path + "/narration/" + id + ".wav", parts: narrationParts[id] || 1 }));
+      latestNarration = told.length ? { ...told[0], rest: told.slice(1) } : null;
       render();
       if (!last) {
         cursor ??= 0;
@@ -557,12 +573,18 @@
       const isNew = previous !== null && last.id > previous;
       cursor = last.id;
       if (!isNew || !narrationEnabled.checked || !online || unseen(path)) return;
-      // The reply that must be spoken is the newest DM message after the cursor,
-      // not necessarily the newest message: when the player's own line lands in
-      // the same poll the chat shows the answer while the voice used to skip it.
-      const spoken = lastDM && lastDM.id > previous ? lastDM : null;
-      if (!spoken || spoken.id <= interruptedThrough) return;
-      handOver(latestNarration);
+      // Every DM line after the cursor is spoken, in order: the answer first, then what
+      // happens next. The player's own line may land in the same poll.
+      const [first, ...rest] = told.filter(({ id }) => id > previous && id > interruptedThrough);
+      if (!first) return;
+      const telling = nextUp?.id ?? narrating;
+      if (telling !== null && told.some(({ id }) => id === telling && id < first.id)) {
+        // Cevap daha okunuyor: devamı onu kesmez, arkasından gelir.
+        if (nextUp) nextUp.rest = [...(nextUp.rest || []), first, ...rest];
+        else queued.push(first, ...rest);
+        return;
+      }
+      handOver({ ...first, rest });
     },
     // Sıradan akışın dışında tek bir metni okur (açılış konuşması); söz bitince ya da kesilince haber verir.
     tell(message) {

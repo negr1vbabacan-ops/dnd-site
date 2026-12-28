@@ -264,6 +264,22 @@ Kullanıcı onayı 19.12.2026. Kaynak: eski `Beyin\Vaelthar-Kararlari.md` (434 b
 
 - **K100 · Hız, kaliteden ya da kotadan alınmaz: ses akar, metin beklenir.** DM'in cevabı denetimden geçmeden seslendirilmez (yarım cevabı seslendirmek, sonradan atılan cümleyi oyuncuya duyurur ve ses hakkını boşa harcar). İlk cümleyi daha küçük parçalara bölmek de reddedildi: dakikada üç ses hakkı var. Kazanç, aynı isteğin sesini geldikçe çalmaktan gelir.
 
+## 2026-12-27 · Hikâyenin omurgası (K105)
+
+- **K105 · Dönüm noktaları yazılıdır ve kod uygular; model aralarını oynar.** Ücretsiz model her turda baştan uydurunca olay örgüsü tutmuyor. Bu yüzden asıl karar, kişinin isteği, süre, sürpriz ve son `PLOT.json`'dadır; model yalnız o anın işini alır (`bu_an`). Geri dönüşü olmayan karar iki söz ister: mikrofon yanlış duyabilir ve bedeli önce duyulmalıdır. Kötü son bekleyene gelir ama bölümün kararını oyun kendiliğinden vermez.
+
+## 2026-12-27 · Masa dışı söz ve kodun düzelttiği cümleler (K104)
+
+- **K104 · Bilinen DM kusurunu yeniden sormak yerine kod düzeltir; masa dışı söz kuşkuda oyunundur.** Üçüncü gerçek oyunda yedek model ikilemi ters anlattı ve oyuncuya ne yapacağını sıraladı. İkinci çağrı oyuncuyu bekletir ve aynı hatayı yineleyebilir; doğru cümle zaten kayıttadır. Masa dışı ayrımı tek kişide de yapılır, ama yanlış ayrılan hamle oyunu bozacağı için kanıt ister (günlük hayat sözü ya da uzun, sahneye hiç değmeyen konuşma) ve yinelenen söz her zaman oyuna girer.
+
 ## 2026-12-27 · Olay örgüsü ve arama zarı (K101)
 
 - **K101 · Sahnenin gidişatı kayıttadır ve saat koddadır; model yalnız anlatır.** Kullanıcı (27.12): "hâlâ bir olay örgüsü yok", "burada bir perception atabilmeliydi". Macera saati yalnız kurtarma hamlesinde ilerliyordu; konuşan oyuncunun önünde sahne duruyordu. Saat artık sözle de ilerler (`BEAT_EVERY`), gelişmeler yazılıdır ve ne yapılacağını söylemez. "Neler oluyor" cevabı eksikse yeniden sormak yerine kayıttan tamamlanır: oyuncu ikinci çağrıyı beklemez. Görünmeyen tehlikeyi arayan sözde zarı kod açar, çünkü model aynı cevapta hem sonucu söylüyor hem zarı atlıyordu.
+
+## 2026-12-27 · Yol olayları (K106)
+
+- **K106 · Yürümek zar istemez, ama yol boş değildir.** Kullanıcı (27.12): "random gezerken event çıkma ihtimali daha yüksek olsun"; aynı gün "basit yürüyüşte zar atmasın". İkisi birlikte: olayın çıkıp çıkmayacağını sunucu sessizce belirler, DM onu zar demeden sahneye katar. Olay açık uçludur, ne yapılacağını söylemez, ödül ve savaş vermez. Birinin yanına giden, soru soran ya da zar bekleyen oyuncu bölünmez. Sıklık gerçek oyunla ayarlanır (`ODDS`).
+
+## 2026-12-27 · Aksiyon tuşları (K105)
+
+- **K105 · Tuş, sözün kısayoludur; ayrı bir oyun yolu değildir.** Kullanıcı sırası gelenin sağ alttan basabileceği tuşlar istedi, ama gerçek masada böyle bir şey olmadığı için kararsızdı. Tuş yalnız oyuncunun kendi cümlesini masaya söyler; DM ve kural motoru konuşulan sözle aynı işi yapar. Sıra sabittir, hiçbir tuş önerilmez ya da öne çıkarılmaz (D03, K36); listede olmayan her şey söylenerek yapılabilir (D02). Dövüş dışında saldırı tuşu yoktur, çünkü kimin düşman olduğunu ele verirdi. K102-K104 başka işlerde kullanıldığı için atlandı.

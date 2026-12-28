@@ -1,0 +1,274 @@
+[
+ {
+  "id": "degirmen-koprusu",
+  "ad": "Değirmen Köprüsü",
+  "tur": "kopru",
+  "x": 369,
+  "y": 677,
+  "metin": "Nehri geçen dar taş köprü. Ortasındaki taş, tekerleklerden çukurlaşmış."
+ },
+ {
+  "id": "kalas-kopru",
+  "ad": "Kalas Köprü",
+  "tur": "kopru",
+  "x": 414,
+  "y": 661,
+  "metin": "Nehrin yukarısında uzun bir tahta köprü. Üstünde yürüyenin sesi iki kıyıdan duyulur."
+ },
+ {
+  "id": "balikci-iskeleleri",
+  "ad": "Balıkçı İskeleleri",
+  "tur": "iskele",
+  "x": 309,
+  "y": 742,
+  "metin": "Ağların kuruduğu üç tahta iskele. Sabahları martılardan geçilmez."
+ },
+ {
+  "id": "demir-yeri",
+  "ad": "Demir Yeri",
+  "tur": "gemi",
+  "x": 348,
+  "y": 753,
+  "metin": "Limana giremeyen gemilerin beklediği sakin su."
+ },
+ {
+  "id": "kazik-set",
+  "ad": "Kazık Set",
+  "tur": "set",
+  "x": 288,
+  "y": 667,
+  "metin": "Bataklığı tutan kazıklardan örülmüş uzun bir set. Bazı kazıklara ad kazınmış."
+ },
+ {
+  "id": "tarla-kulesi",
+  "ad": "Tarla Kulesi",
+  "tur": "kule",
+  "x": 377,
+  "y": 633,
+  "metin": "Ekini kuşlardan ve hırsızdan kollamak için dikilmiş ince bir kule."
+ },
+ {
+  "id": "tuz-barakalari",
+  "ad": "Tuz Barakaları",
+  "tur": "koy",
+  "x": 293,
+  "y": 649,
+  "metin": "Ocakta çalışanların sıra sıra tahta barakaları. Kapılarında numara yazar."
+ },
+ {
+  "id": "yalniz-ciftlik",
+  "ad": "Yalnız Çiftlik",
+  "tur": "koy",
+  "x": 229,
+  "y": 587,
+  "metin": "Yoldan uzakta tek bir çiftlik. Ocağı gece de yanar."
+ },
+ {
+  "id": "manastir-tarlasi",
+  "ad": "Manastır Tarlası",
+  "tur": "tarla",
+  "x": 427,
+  "y": 728,
+  "metin": "Manastırın ektiği tarlalar. Hasadın bir sırası yolculara bırakılır."
+ },
+ {
+  "id": "agil",
+  "ad": "Taş Ağıl",
+  "tur": "kule",
+  "x": 447,
+  "y": 754,
+  "metin": "Yol üstünde sürülerin sığındığı küçük taş yapı."
+ },
+ {
+  "id": "guney-koprusu",
+  "ad": "Güney Köprüsü",
+  "tur": "kopru",
+  "x": 440,
+  "y": 519,
+  "metin": "Başkente güneyden girenlerin geçtiği uzun köprü. Geçerken herkes yavaşlar."
+ },
+ {
+  "id": "kuzey-suyolu",
+  "ad": "Kuzey Geçidi",
+  "tur": "kopru",
+  "x": 426,
+  "y": 435,
+  "metin": "Nehrin kuzey kolundaki eski geçit yeri."
+ },
+ {
+  "id": "bekci-kulubesi",
+  "ad": "Bekçi Kulübesi",
+  "tur": "kule",
+  "x": 374,
+  "y": 504,
+  "metin": "Surların dışında tek odalı bir kulübe. Penceresinde hep bir fener durur."
+ },
+ {
+  "id": "ova-koyu",
+  "ad": "Ova Köyü",
+  "tur": "koy",
+  "x": 479,
+  "y": 437,
+  "metin": "Başkente süt ve yumurta taşıyan küçük bir köy."
+ },
+ {
+  "id": "buz-korfezi",
+  "ad": "Buz Körfezi",
+  "tur": "su",
+  "x": 884,
+  "y": 160,
+  "metin": "Fiyortun en dar yeri. Kışın buzun üstünden karşıya yürünür."
+ },
+ {
+  "id": "reis-kayasi",
+  "ad": "Reis Kayası",
+  "tur": "tas",
+  "x": 925,
+  "y": 232,
+  "metin": "Kalenin arkasındaki sivri kaya. Yeni reis buraya tek başına çıkar."
+ },
+ {
+  "id": "camli-yamac",
+  "ad": "Çamlı Yamaç",
+  "tur": "agac",
+  "x": 853,
+  "y": 234,
+  "metin": "Rüzgârı kesen sık çamlar. Kar burada geç erir."
+ },
+ {
+  "id": "orman-koprusu",
+  "ad": "Kök Köprü",
+  "tur": "kopru",
+  "x": 639,
+  "y": 438,
+  "metin": "Ağaç köklerinin arasından geçen dar köprü."
+ },
+ {
+  "id": "dere-agzi",
+  "ad": "Dere Ağzı",
+  "tur": "kopru",
+  "x": 681,
+  "y": 464,
+  "metin": "İki derenin birleştiği yerde alçak bir köprü."
+ },
+ {
+  "id": "sira-taslar",
+  "ad": "Sıra Taşlar",
+  "tur": "tas",
+  "x": 705,
+  "y": 444,
+  "metin": "Ormanın içinde ikişer ikişer dikilmiş uzun taşlar. Kimin diktiği bilinmez."
+ },
+ {
+  "id": "dev-agac",
+  "ad": "Yaşlı Ağaç",
+  "tur": "agac",
+  "x": 640,
+  "y": 376,
+  "metin": "Ormanın en kalın gövdesi. Kovuğuna üç kişi sığar."
+ },
+ {
+  "id": "eski-bent",
+  "ad": "Eski Bent",
+  "tur": "set",
+  "x": 672,
+  "y": 496,
+  "metin": "Suyu tutan eski, yosunlu bir bent. Bir yerinden ince ince sızar."
+ },
+ {
+  "id": "durgun-gol",
+  "ad": "Durgun Göl",
+  "tur": "su",
+  "x": 692,
+  "y": 520,
+  "metin": "Yüzeyi neredeyse hiç kıpırdamayan bir göl. Balıkçılar burada alçak sesle konuşur."
+ },
+ {
+  "id": "bag-evleri",
+  "ad": "Bağ Evleri",
+  "tur": "koy",
+  "x": 775,
+  "y": 591,
+  "metin": "Bağların arasında birkaç ev. Şarabı ekşi, sofrası kalabalıktır."
+ },
+ {
+  "id": "tarla-kulubesi",
+  "ad": "Tarla Kulübesi",
+  "tur": "koy",
+  "x": 754,
+  "y": 626,
+  "metin": "Ağaçlıkların arasında kapısı hep açık küçük bir kulübe."
+ },
+ {
+  "id": "yildiz-goleti",
+  "ad": "Yıldız Göleti",
+  "tur": "su",
+  "x": 1060,
+  "y": 472,
+  "metin": "Geceleri gökyüzünü olduğu gibi gösteren durgun gölet."
+ },
+ {
+  "id": "yamac-koyu",
+  "ad": "Yamaç Köyü",
+  "tur": "koy",
+  "x": 1012,
+  "y": 408,
+  "metin": "Akademiye ekmek ve mum yetiştiren küçük köy."
+ },
+ {
+  "id": "cobanin-yeri",
+  "ad": "Çoban Kulübesi",
+  "tur": "koy",
+  "x": 1031,
+  "y": 452,
+  "metin": "Tarlaların ortasında tek göz bir kulübe. Duvarında yıldız çizimleri var."
+ },
+ {
+  "id": "nehir-kulesi",
+  "ad": "Nehir Kulesi",
+  "tur": "kule",
+  "x": 925,
+  "y": 826,
+  "metin": "Nehirden geçen her tekneyi sayan ince kule."
+ },
+ {
+  "id": "kum-iskelesi",
+  "ad": "Kum İskelesi",
+  "tur": "iskele",
+  "x": 925,
+  "y": 893,
+  "metin": "Suyu çekilmiş, artık kumda duran bir iskele."
+ },
+ {
+  "id": "palmiyeli-kiyi",
+  "ad": "Palmiyeli Kıyı",
+  "tur": "agac",
+  "x": 866,
+  "y": 824,
+  "metin": "Kervanların şehre girmeden önce son kez dinlendiği gölgelik."
+ },
+ {
+  "id": "kizil-yarik",
+  "ad": "Kızıl Yarık",
+  "tur": "yarik",
+  "x": 1463,
+  "y": 627,
+  "metin": "Yerdeki uzun çatlaktan kızıl bir ışık vurur. Yanında kar bile tutmaz."
+ },
+ {
+  "id": "kul-yolu",
+  "ad": "Kül Yolu",
+  "tur": "yol",
+  "x": 1393,
+  "y": 652,
+  "metin": "Külün üstünde kaybolup yeniden beliren eski yol."
+ },
+ {
+  "id": "tek-agac",
+  "ad": "Yanık Ağaç",
+  "tur": "agac",
+  "x": 1410,
+  "y": 652,
+  "metin": "Yapraksız, kapkara bir ağaç. Dallarına bez bağlanmış."
+ }
+]

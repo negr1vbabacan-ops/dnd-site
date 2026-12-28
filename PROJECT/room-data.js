@@ -52,7 +52,7 @@
           setTimeout(() => { location.href = "/"; }, 600);
         }
       } catch (error) {
-        status.textContent = error.message || "Silinemedi.";
+        status.textContent = error instanceof TypeError ? window.vaelNetworkText(error) : error.message || "Silinemedi.";
         go.disabled = false;
       }
     });

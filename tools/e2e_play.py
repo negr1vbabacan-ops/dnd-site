@@ -566,12 +566,13 @@ class Table:
             g.click("#join-button")
         for page in self.pages:
             page.click("#lore-go")
-            page.wait_for_selector("#lobby-ready")
+            page.click("#creator-close")  # tanıtımdan doğruca hikâye yazmaya geçilir
+            page.wait_for_selector("#lobby-ready", state="visible" if g else "attached")
             if prepare:
                 prepare(page)
         if g is not None:
             g.click("#lobby-ready")
-        h.click("#lobby-ready")
+            h.click("#lobby-ready")
         h.wait_for_selector("#lobby-start:not([disabled])")
         h.click("#lobby-start")
         for page in self.pages:
@@ -725,7 +726,9 @@ def sc_intro(ctx):
     with run.step("intro", "Masa açılınca DM karakterleri sesli tanıtır", "Hikâye anlatımı", page=h) as s:
         table.open(start_story=False, prepare=prepare)
         text = h.text_content("#intro-text")
-        s.check(all(word in text for word in ("Ysra", "Doran", "güç arayışı", "yeni bir sayfa")), "konuşma eksik")
+        s.check(
+            all(word in text for word in ("Ysra", "Doran", "Daha çok güç istiyorum", "yeni bir sayfa")), "konuşma eksik"
+        )
         s.check("Lenos" not in text + g.text_content("#intro-text"), "sır konuşmaya sızdı")
         wait_audio_playing(h)
         s.check("/narration/" in audio_state(h)["src"], "konuşma seslendirilmedi")
@@ -734,6 +737,8 @@ def sc_intro(ctx):
         h.wait_for_selector("#selves:not([hidden])")
         s.check(not h.evaluate("roomVoice.playing"), "tanıtım sırasında ilk sahne okunuyor")
         g.wait_for_selector("#selves:not([hidden])", timeout=10000)
+        s.check("Lenos" in h.text_content("#selves-keep-list"), "söyleme listesinde secret yok")
+        s.check("Lenos" not in g.content(), "sır arkadaşın sayfasında")
         g.fill("#selves-text", "Ben Doran. Kervan korurdum.")  # sıra Ysra'da; Doran beklemeden bitirir
         g.click("#selves-done")
         h.wait_for_selector("#selves-faces q:has-text('Kervan korurdum')")
@@ -822,9 +827,18 @@ def sc_tips(ctx):
         s.check("yalan" in tip("#sheet-skills .has-tip >> nth=0"), "skill açıklanmadı")
         h.keyboard.press("Escape")
         s.check(h.locator("#tip:popover-open").count() == 0, "Esc ipucunu kapatmadı")
+        # Esc çekmeceyi de kapatır; kapalı panelde odak alınmaz ve Tab rastgele bir yere gider.
+        if not h.locator("#party-panel").evaluate("panel => panel.open"):
+            h.click(".book-tabs [data-panel=party-panel]")
         h.locator("#sheet-skills .has-tip >> nth=0").focus()
         h.keyboard.press("Tab")
+        s.check(h.evaluate("() => !!document.activeElement.closest('#sheet-skills')"), "Tab skill listesinde kalmadı")
         s.check(h.locator("#tip:popover-open").count() == 1, "klavyeyle gezince ipucu açılmadı")
+        # Masa tam o anda yenilenirse kâğıt baştan çizilmez, ipucu açık kalır.
+        h.evaluate(
+            "() => roomSheet.render(state.scenes.find(scene => scene.rules?.sheet).rules.sheet, 'Sefa', state.lobby)"
+        )
+        s.check(h.locator("#tip:popover-open").count() == 1, "sayfa yenilenince ipucu kapandı")
     with run.step("tips", "Arcane Focus'un ne olduğu yazar", "Zar/Ses akışı", page=h) as s:
         h.click(".book-tabs [data-panel=inventory]")
         s.check("Büyü odağı" in tip(".pack-slot[aria-label='Arcane Focus']", "tips-slot.png"), "yuva açıklanmadı")
@@ -869,9 +883,10 @@ def sc_creator(ctx):
         h.locator(f"#character-create [name={name}] + .choice-grid button").nth(index).click(delay=40)
 
     h.goto(server.base)
+    h.click("label:has(input[name=seats][value='1'])")
     h.click("text=Yeni macera başlat")
     h.click("#lore-go")
-    h.wait_for_selector("#lobby-code")
+    h.wait_for_selector("#creator-story", state="visible")
     h.wait_for_function("() => typeof creatorOptions === 'function' && creatorOptions()", timeout=10000)
     with run.step("creator", "Her background'da her +2 / +1 ikilisi seçilir", "Kural tutarlılığı", page=h) as s:
         wrong = []
@@ -912,7 +927,60 @@ def sc_creator(ctx):
         s.check(h.evaluate(sheet) == before, "yenileyince kâğıttaki seçimler değişti")
         show("ozet")
         h.click("#save-character")
-        s.check(h.evaluate(step_now) == "kimlik" and h.is_visible("#creator-alert"), "eksik ilk adıma götürmedi")
+        s.check(h.evaluate(step_now) == "hikaye" and h.is_visible("#creator-alert"), "eksik ilk adıma götürmedi")
+    with run.step(
+        "creator", "Hikâyeden öneri çıkar, seçilince girer, kendi yazdığın geri gelir", "Kural tutarlılığı", page=h
+    ) as s:
+        show("hikaye")
+        h.fill("#creator-story", "Marhaal'da kaçakçılık yapıyorum. Geceleri mal taşırım. Kardeşim evde bekliyor.")
+        show("sinif")
+        s.check(
+            h.locator(".choice:has-text('Rogue') .choice-tag:has-text('Hikâyene uygun')").count() == 1,
+            "class işaretlenmedi",
+        )
+        show("bag")
+        ideas = "[data-ideas=secret] .idea"
+        h.wait_for_selector(ideas)
+        s.check(h.input_value("#creator-secret") == "", "öneri kutuya kendiliğinden yazıldı")
+        h.fill("#creator-secret", "Bunu ben kendim yazdım.")
+        first = h.locator(ideas + " span").first.inner_text()
+        h.locator(ideas).first.click()
+        s.check(h.input_value("#creator-secret") == first, "seçilen öneri girmedi")
+        h.click("[data-ideas=secret] .idea:has-text('Kendi yazdığın')")
+        s.check(h.input_value("#creator-secret") == "Bunu ben kendim yazdım.", "oyuncunun sözü kayboldu")
+        h.click("[data-ideas=bond] .idea >> nth=0")
+        s.check(h.input_value("#bond-name") == "Kardeşim", "hikâyedeki kişi bond'a gelmedi")
+    with run.step(
+        "creator", "Tek kişilikte şamdanlı oda yok; amaç karakterden sonra gelir", "Kural tutarlılığı", page=h
+    ) as s:
+        s.check(h.evaluate("getComputedStyle(document.getElementById('candle')).display") == "none", "şamdan görünüyor")
+        h.fill("#creator-hook", "Kardeşimi arıyorum, izi buraya çıkıyor.")
+        show("kimlik")
+        h.fill("#creator-name", "Ysra")
+        h.select_option("[name=homeland]", "mirzahar", force=True)
+        show("sinif")
+        press("background", "soldier")  # Magic Initiate seçimi istemeyen background
+        show("beceri")
+        for name in h.evaluate(
+            "[...document.querySelectorAll('#class-skills select, #feat-skills select, #species-skill-field select, #species-feat-field select')].map(n => n.name)"
+        ):
+            h.evaluate(
+                """name => { const pick = document.querySelector(`#character-create [name=${name}]`);
+                  const held = new Set([...document.querySelectorAll('select[data-cards=skill]')].map(n => n.value));
+                  (creatorOptions().background_rules[document.querySelector('[name=background]').value].skills).forEach(k => held.add(k));
+                  if (!pick.value) pick.value = [...pick.options].find(o => o.value && !held.has(o.value) && !/Magic|Skilled/.test(o.text)).value;
+                  pick.dispatchEvent(new Event('change', {bubbles: true})); }""",
+                name,
+            )
+        show("puan")
+        h.click("#creator-suggest-scores")
+        show("ozet")
+        h.click("#save-character")
+        h.wait_for_selector("#lobby-aim", state="visible", timeout=10000)
+        s.check("Kardeşimi arıyorum" in h.inner_text("#lobby-aim-why"), "hook amaçta görünmüyor")
+        s.check(h.is_visible("#lobby-start") and not h.is_visible("#lobby-ready"), "Oyunu başlat yerinde değil")
+        h.click("#lobby-start")
+        h.wait_for_selector("#intro:not([hidden])")
     table.close()
 
 
@@ -960,7 +1028,8 @@ def sc_return(ctx):
         h.goto(server.base)
         h.click("text=Yeni macera başlat")
         h.click("#lore-go")
-        h.wait_for_selector("#lobby-code")
+        h.click("#creator-close")
+        h.wait_for_selector("#lobby-code", state="attached")
         s.check(h.evaluate(room) != first, "yeni macera yeni masa açmadı")
         h.goto(server.base)
         h.fill("#code", "YANLIS-KOD")
@@ -1314,17 +1383,23 @@ def close_dice(page):
         page.wait_for_selector("#dice-stage", state="hidden", timeout=8000)
 
 
+def wait_turn_passed(page, seat: str, round_: int, timeout=8.0):
+    """Sıra ``seat``ten geçene kadar bekler. wait_for_function içindeki fetch beklenmediği için burada sorulur."""
+    until = time.time() + timeout
+    while time.time() < until:
+        now = page.evaluate("fetch('/api/state').then(r => r.json()).then(s => s.scenes[0].rules)")
+        if not now["combat"] or now["turn"] != seat or now["round"] > round_:
+            return
+        page.wait_for_timeout(100)
+    raise TimeoutError(f"sıra {seat} oyuncusundan geçmedi")
+
+
 def end_turn(page):
-    seen = page.evaluate("fetch('/api/state').then(r => r.json()).then(s => s.scenes[0].rules.round)")
+    seat, seen = page.evaluate("fetch('/api/state').then(r => r.json()).then(s => [s.player, s.scenes[0].rules.round])")
     page.evaluate(OPEN_RULES)
     page.wait_for_selector("#rules-action", state="visible", timeout=8000)
     page.click("#turn-actions [data-action=end]")
-    page.wait_for_function(
-        "([round]) => fetch('/api/state').then(r => r.json()).then(s => { const x = s.scenes[0].rules;"
-        " return !x.combat || x.turn !== s.player || x.round > round; })",
-        arg=[seen],
-        timeout=8000,
-    )
+    wait_turn_passed(page, seat, seen)
 
 
 def sc_person_attack(ctx):
@@ -1381,6 +1456,60 @@ def sc_person_attack(ctx):
         )
         s.check(not h.is_visible("#rules-start"), "savaş sürerken başlatma düğmesi hâlâ görünüyor")
     table.close()
+
+
+def sc_keys(ctx):
+    """Aksiyon tuşları: Perception tuşu zarı açar, dövüşte sıradaki oyuncu yalnız tuşlarla sırasını geçirir."""
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    table = Table(browser, server.base, run)
+    table.open()
+    h, g = table.h, table.g
+    rules = "fetch('/api/state').then(r => r.json()).then(s => s.scenes.find(x => x.id === 'alley').rules)"
+    try:
+        with run.step("keys", "Perception tuşu zar penceresini açar", "Zar/Ses akışı", page=h) as s:
+            h.wait_for_selector("#roll-keys [data-roll=perception]:enabled", timeout=8000)
+            open_writing(h)
+            h.fill("#utterance-text", "yarım kalan cümle")
+            h.screenshot(path=str(run.out / "keys-explore.png"))
+            h.click("#roll-keys [data-roll=perception]")
+            h.wait_for_selector("#dice-throw", state="visible", timeout=8000)
+            s.check("Perception" in h.inner_text("#dice-stage"), "açılan zar Perception değil")
+            s.check(not h.is_visible("#roll-dock"), "zar beklerken zar tuşları duruyor")
+            s.check(h.input_value("#utterance-text") == "yarım kalan cümle", "tuş yazılan cümleyi sildi")
+            h.click("#dice-throw")
+            h.wait_for_selector("#dice-stage", state="hidden", timeout=20000)
+            h.wait_for_selector("#roll-keys [data-roll=perception].is-tired", timeout=15000)
+        with run.step("keys", "Diğer zarlar istenince açılır", "Görsel kontrol", page=h) as s:
+            h.click("#roll-keys [data-roll=more]")
+            s.check(h.is_visible("#roll-keys [data-roll=athletics]"), "Athletics tuşu açılmadı")
+            h.screenshot(path=str(run.out / "keys-all.png"))
+            h.click("#roll-keys [data-roll=more]")
+        with run.step("keys", "Sıra tuşla geçer, tuşlar yalnız sıradakinde durur", "Kural tutarlılığı", page=h) as s:
+            h.fill("#utterance-text", "")
+            say(h, "Hayduda saldırıyorum!")
+            h.wait_for_function("() => /^Sıra /.test(document.getElementById('rules-state').textContent)", timeout=8000)
+            pages = {"onur": h, "guest": g}
+            for _ in range(2):
+                now = h.evaluate(rules)
+                mine, other = pages[now["turn"]], pages["guest" if now["turn"] == "onur" else "onur"]
+                close_dice(mine)  # sözle seçilen saldırı sırası gelince zarını açar; kapatan başka hamle seçebilir
+                mine.wait_for_selector("#turn-actions [data-action=dodge]:enabled", timeout=8000)
+                s.check(not other.is_visible("#turn-actions"), "sırası olmayan oyuncuda hamle tuşu var")
+                mine.screenshot(path=str(run.out / f"keys-turn-{now['turn']}.png"))
+                mine.click("#turn-actions [data-action=dodge]")
+                wait_turn_passed(mine, now["turn"], now["round"])
+        with run.step("keys", "Saldır tuşu zar penceresini açar", "Zar/Ses akışı", page=h) as s:
+            now = h.evaluate(rules)
+            page = {"onur": h, "guest": g}[now["turn"]]
+            page.wait_for_selector("#turn-actions [data-action=attack]:enabled", timeout=8000)
+            page.click("#turn-actions [data-action=attack]")
+            page.wait_for_selector("#dice-throw", state="visible", timeout=8000)
+            page.click("#dice-throw")
+            page.wait_for_selector("#dice-stage", state="hidden", timeout=20000)
+            after = page.evaluate(rules)
+            s.check(after["turn"] != now["turn"] or after["round"] > now["round"], "saldırıdan sonra sıra geçmedi")
+    finally:
+        table.close()
 
 
 LIVE_VOICE_SECONDS = 3.0  # sahte servis sesin sonunu ilk parçadan bu kadar sonra verir
@@ -1758,11 +1887,59 @@ def sc_layout(ctx):
                 "(() => { const r = document.getElementById('speak').getBoundingClientRect(); return [r.top, r.bottom, innerHeight]; })()"
             )
             s.check(r[0] >= -1 and r[1] <= r[2] + 1, f"Gönder düğmesi görünür alana getirilemedi ({r})")
+            # Mikrofon açıkken ve DM konuşurken bütün düğmeler birlikte görünür; satır yine sütuna sığmalı.
+            spill = h.evaluate("""() => {
+              const row = document.querySelector('.dock-row'), all = [...row.querySelectorAll(':scope > button')];
+              const was = all.map(b => b.hidden);
+              const text = document.getElementById('scene-narration'), said = [...text.childNodes];
+              all.forEach(b => { b.hidden = false; });
+              text.textContent = 'uzunsöz'.repeat(40);
+              const right = Math.max(text.scrollWidth - text.clientWidth + text.getBoundingClientRect().right,
+                                     ...[...row.children].map(e => e.getBoundingClientRect().right));
+              all.forEach((b, i) => { b.hidden = was[i]; });
+              text.replaceChildren(...said);
+              return Math.round(right); }""")
+            s.check(spill <= m["w"], f"konuşma sütunu sağdan taşıyor ({spill} / {m['w']})")
             clash = overlaps(h)
             if clash:
                 s.warn("üst üste binen öğeler: " + "; ".join(clash))
             if m["scrollH"] > m["h"] + 2 and w >= 1280:
                 s.warn(f"masaüstü boyutunda sayfa dikey kayıyor ({m['scrollH']} > {m['h']})")
+    table.close()
+
+
+def sc_journal(ctx):
+    """Defter gelmezse oyuncu ne yapacağını okur; bağlantı dönünce defter kendiliğinden açılır."""
+    run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
+    table = Table(browser, server.base, run, players=1)
+    table.open()
+    h = table.h
+    body, opened = h.locator("#journal-body"), "Duydukların"
+    with run.step("journal", "Bir anlık kopma defterde görünmez", "Hata/sızıntı", page=h) as s:
+        h.route("**/api/journal", lambda route: route.abort(), times=1)
+        h.click("#cap-nav [data-panel=journal-panel]")
+        body.get_by_text(opened, exact=True).wait_for(timeout=5000)
+        s.check(h.locator(".journal-error").count() == 0, "geçici hata ekranda kaldı")
+    reopen = "for (const open of [false, true]) await new Promise(r => { const p = document.getElementById('journal-panel'); p.open = open; setTimeout(r, 50); })"
+    for name, pattern, words in [
+        ("Yalnız defter isteği durdurulunca", "**/api/journal", "Oyun açık ama"),
+        ("Sunucuya hiç ulaşılamayınca", "**/api/**", "siyah pencereye bakın"),
+    ]:
+        with run.step(
+            "journal", f"{name} nedeni Türkçe yazar, sonra kendiliğinden açılır", "Hata/sızıntı", page=h
+        ) as s:
+            h.route(pattern, lambda route: route.abort())
+            h.evaluate("async () => { " + reopen + " }")
+            h.locator(".journal-error").wait_for(timeout=5000)
+            told = body.inner_text()
+            s.check(words in told and "fetch" not in told.lower(), f"yazı: {told}")
+            h.screenshot(path=str(run.shots / f"defter-{len(run.steps)}.png"))
+            if pattern == "**/api/**":
+                h.locator("#turn-status", has_text=words).wait_for(timeout=15000)
+                h.screenshot(path=str(run.shots / "sunucu-yok.png"))
+            h.unroute(pattern)
+            body.get_by_text(opened, exact=True).wait_for(timeout=9000)
+            h.locator("#speak:not([disabled])").wait_for(timeout=9000)
     table.close()
 
 
@@ -1851,6 +2028,8 @@ def sc_soak(ctx):
     ) as s:
         state = h.request.get(server.base + "/api/state").text()
         s.check("Soak turu 1:" in state, "ilk tur sunucu kaydında yok (kararlar hatırlanmıyor)")
+        # Son sözün ardından sahne de ilerlemiş olabilir: ekran sunucudaki son satıra yetişince bakılır.
+        h.wait_for_timeout(1500)
         last = narration(h)
         # Dönen oyuncu "?play=1" ile gelir; yenilemedeki "&setup=1" ilk-kez karakter ekranını açar.
         h.goto(server.base + "/?play=1")
@@ -1928,6 +2107,7 @@ FAST = [
     sc_dice,
     sc_ooc_attack,
     sc_person_attack,
+    sc_keys,
     sc_dying,
     sc_narration,
     sc_live_voice,
@@ -1937,6 +2117,7 @@ FAST = [
     sc_layout,
     sc_tips,
     sc_data,
+    sc_journal,
     sc_soak,
 ]
 NAMES = {f.__name__[3:]: f for f in FAST}

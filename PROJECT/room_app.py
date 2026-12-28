@@ -34,6 +34,8 @@ import interludes
 import intro
 import joint_turn
 import journey_map
+import meeting
+import moves
 import own_past
 import player_data
 import plot
@@ -41,6 +43,7 @@ import recap
 import selves
 import speaking_faces
 import srd_reference
+import story_ideas
 import web_assets
 import whispers
 import worlds
@@ -57,9 +60,11 @@ from combat_intent import (
     fight_target,
     healed,
     heard_once,
+    hits_and_leaves,
     offers_mercy,
     power_said,
     status_asked,
+    strikes_a_pose,
     wants_blood,
 )
 from dm_nods import NODS, DmNods
@@ -120,7 +125,7 @@ from player_intent import (
 from portraits import PORTRAITS, art_file
 from pydantic import BaseModel, ConfigDict, Field
 from reflex import CANCEL, QUIET, classify, is_hallucination, words
-from roll_intent import DIFFICULTY, PLAYER_DC
+from roll_intent import DIFFICULTY, PLAYER_DC, only_roll
 from roll_intent import detect as detect_roll
 from roll_intent import searches as searches_hidden
 from room_models import (
@@ -136,6 +141,7 @@ from room_models import (
     JournalCommand,
     LobbyBond,
     LobbyCharacter,
+    LobbyIdeas,
     LobbyPrivate,
     LobbyReady,
     MemoryInput,
@@ -1412,7 +1418,9 @@ def create_app(
         lobby.set_ready(actor, command.ready)
         presence = joined | set(ws_clients.values())
         if command.ready and lobby.phase() == "lobby" and not lobby.blocker(presence):
-            intro_writer.prepare(intro_cast(presence))  # herkes hazır: konuşma arkada yazılmaya başlar
+            cast = intro_cast(presence)  # herkes hazır: konuşma arkada yazılmaya başlar
+            intro_writer.prepare(cast)
+            how_they_met.prepare(opening_for(scoped_scene("alley")), cast, table_bonds(cast))
         # The frame says only that the lobby changed; each seat re-reads its own view.
         notify_ws({"type": "lobby", "scene_id": "alley"})
         return {"ready": command.ready}
@@ -1476,7 +1484,25 @@ def create_app(
         notify_ws({"type": "lobby", "scene_id": "alley"})
         return {"saved": True}
 
+    idea_writer = story_ideas.Ideas(tell)
+
+    @app.post("/api/lobby/ideas")
+    def lobby_ideas(command: LobbyIdeas, request: Request):
+        """LB48: hook, secret, kişilik ve bond önerileri; oyuncunun kendi hikâyesinden, yalnız kendi ekranına."""
+        actor = lobby_actor(request)
+        return {"ideas": idea_writer.suggest(actor, command.story, command.about, command.field, command.seen)}
+
     intro_writer = intro.Writer(tell)
+    how_they_met = meeting.Meeting(tell)
+
+    def table_bonds(cast) -> list[str]:
+        """Oyuncuların masaya açık yazdığı ortak geçmiş; DM karşılaşmayı buna uydurur."""
+        names = {person["seat"]: person["name"] for person in cast}
+        return [
+            f"{names[bond['between'][1]]}, {names[bond['between'][0]]} hakkında: {bond['question']} {bond['answer']}"
+            for bond in store.characters.projection(scoped_scene("alley"), "dm")["bonds"]
+            if all(seat in names for seat in bond["between"])
+        ]
 
     def intro_cast(presence) -> list[dict]:
         """DM'in açılışta tanıtacağı karakterler; hazır karakterle oturan koltuk burada yoktur."""
@@ -1497,9 +1523,16 @@ def create_app(
             if store.adventure.snapshot(scene)[0] is not None:
                 seated = [seat for seat in roster if seat in presence]
                 opening, cast = opening_for(scene), intro_cast(presence)
-                words = intro_writer.text(opening, cast, seated=len(seated))
-                if intro.save(store, scene, words, opening_text(opening, intro.seeking(cast))):
-                    selves.begin(store, scene, seated)
+                # İki metin aynı anda yazılır ve aynı süreyi paylaşır: "Başla"da en çok bir bekleme olur.
+                began, bonds = monotonic(), table_bonds(cast)
+                how_they_met.prepare(opening, cast, bonds)
+                words, marks = intro_writer.text(opening, cast, seated=len(seated))
+                left = max(0.0, intro.WAIT_SECONDS - (monotonic() - began))
+                met = how_they_met.text(opening, cast, bonds, wait=min(meeting.WAIT_SECONDS, left))
+                # Tek kişilikte DM'in paragrafı nedeni zaten anlatır; aynı şey bir de özetin sonunda söylenmez.
+                seeking = "" if met and len(cast) == 1 else intro.seeking(cast)
+                if intro.save(store, scene, words, opening_text(opening, seeking, met)):
+                    selves.begin(store, scene, seated, marks)
         try:
             lobby.start(actor, presence)
         except PermissionError as error:
@@ -1999,7 +2032,11 @@ def create_app(
                     ]
                     for message in [message for message in view["messages"] if message["author"] == "dm"][-8:]
                 }
-                projection["narration_parts"] = len(split_voice_chunks(narration["text"], scene, directed=True))
+                # Cevabın ardından gelen gelişme ayrı satırdır; ekran da ses de ikisini art arda verir.
+                projection["narration_parts"] = {
+                    message["id"]: len(split_voice_chunks(message["text"], scene, directed=True))
+                    for message in [message for message in view["messages"] if message["author"] == "dm"][-3:]
+                }
             projection["voice_floor"] = voice_floor.get((scene_id, player))
             if decide is not None:
                 projection["can_attack"] = player != "dm" and store.attack_approved(scene, player)
@@ -2032,6 +2069,7 @@ def create_app(
                     [message["text"] for message in view["messages"]],
                     store.goods.map_carried(scene),
                     told,
+                    store.interludes.trail(scene, player),
                 )
                 # Haritası olmayan masada düğmesi de yok: bütün kıta, gidilmemiş yerleri de anlatırdı.
                 projection["map_off"] = projection["map"] is None
@@ -2039,10 +2077,11 @@ def create_app(
                     store, scene, player, view["messages"], NPC_ART_FILES.__contains__
                 )
                 projection["rules"] = store.rules.projection(scene, player)
+                projection["rolls"] = roll_keys(scene, player, projection)
                 if spoken_intro:
                     projection["intro"] = intro.projection(spoken_intro, projection["rules"]["party"])
                     projection["selves"] = selves.projection(
-                        store, scene, projection["rules"]["party"], set(ws_clients.values()), PLAYERS
+                        store, scene, projection["rules"]["party"], set(ws_clients.values()), PLAYERS, player
                     )
                 projection["rules"]["foe_art"] = foe_art(scene, projection["rules"]["foe"])
                 if player != "dm":
@@ -2106,6 +2145,18 @@ def create_app(
             alley = scoped_scene("alley")
             result["local_moves"] = [] if vision_of(alley) else list(local_moves(alley))
         return result
+
+    def roll_keys(scene, player, view) -> list[dict]:
+        """Oyuncunun şimdi isteyebileceği zarlar (moves.rolls); bekleyen zar ya da başkasının sırası varsa boş."""
+        rollable = view["rules"].pop("rollable")
+        story, pending = store.adventure.snapshot(scene, player)
+        if player == "dm" or rollable is None or story is None or pending or decide is None:
+            return []
+        bonuses, tired = rollable
+        # Yeni girilen yeri taramak yeni bir denemedir.
+        tired = {key for key in tired if store.vision.frame(scene, player, key) is None}
+        facing = any(not person["down"] for person in view["faces"]["people"])
+        return moves.rolls(bonuses, tired, facing=facing)
 
     def can_use_darius_dialogue(scene, events):
         return (
@@ -2265,6 +2316,8 @@ def create_app(
                     seats = seat_registry.members(room["id"]) if room and seat_registry is not None else set()
                     chatting = addressing.whom(text, seats=seats - {player}, entities=around) == addressing.TABLE
                 mine = own_past.record((store.characters.projection(scene, player) or {}).get("own"))
+                if command.spoken and not chatting:
+                    chatting = beside(scene, player, text, around, (mine or {}).get("lines", ()))
                 to_dm = own_past.asks(heard, mine) or addressing.to_dm(heard) and not MINE.search(words(heard))
             else:
                 heard = text
@@ -2309,7 +2362,7 @@ def create_app(
                 answered = (
                     decide is None or player == "dm" or bool(OOC.search(text)) or store.answered(scene, entry["id"])
                 )
-            roll_note, ruling = None, False
+            roll_note, ruling, hunted = None, False, False
             if player != "dm" and scene_id == "alley":
                 recap.touch(store, scene)
                 # Kural katmanı: oyuncu zarı açıkça istediyse kontrol DM'i beklemeden açılır,
@@ -2321,6 +2374,9 @@ def create_app(
                     goods = store.goods.turn(scene, player, entry["id"], heard)
                 roll_note = player_roll(scene, player, entry["id"], heard, command) or goods.note
                 ruling = bool(roll_note or goods.check)
+                if not (answered or roll_note) and only_roll(heard) and narrates(scene):
+                    # Yalnız zar istendi: zar hemen önüne gelir, DM sonucu zardan sonra anlatır.
+                    answered = (store.rules.pending_check(scene, player) or {}).get("auto") == "player"
                 wanted = detect_roll(heard)
                 if goods.check and not to_dm and not (wanted and wanted.explicit):
                     roll_note = (
@@ -2340,7 +2396,7 @@ def create_app(
                 # "Etrafımızda canavar var mı?": belirsiz bir şey aranıyor, zar oyuncunun önüne gelir.
                 if not (answered or to_dm or roll_note or OOC.search(text)) and hunts(scene, player, heard):
                     roll_note = auto_offer(scene, player, "perception", entry["id"], dc=PLAYER_DC, origin="player")
-                    ruling = True
+                    ruling, hunted = True, roll_note is None
             note = None
             if not answered:
                 floor = dm_queue.take(
@@ -2353,7 +2409,7 @@ def create_app(
                 # Aynı söz yeniden gönderildiyse cevabı biz beklerken yazılmış olabilir.
                 answered = store.answered(scene, entry["id"])
             if not answered:
-                if player != "dm" and scene_id == "alley" and not command.local and not to_dm:
+                if player != "dm" and scene_id == "alley" and not command.local and not to_dm and not hunted:
                     with turn_lock:  # DM'in araya giren zarı, modelden önce atılır ve saklanır
                         store.interludes.prepare(scene, player, entry["id"], heard)
                 try:
@@ -2384,6 +2440,9 @@ def create_app(
                         decision = Decision("Saldırmak istediğini duydum. Kimi hedefliyorsun?")
                     elif campaign.reserved(turn):
                         decision = Decision("Bu hamle için açık bir beyan gerekiyor.")
+                    elif hunted:
+                        # Cevabı zar verecek: model çağrılmaz, oyuncu beklemez ve sonuç zardan önce sezilmez.
+                        decision = Decision(plot.roll_line(turn.recent_dialogue, entry["id"]))
                     else:
 
                         def provider_retry(attempt, attempts, delay, status):
@@ -2535,6 +2594,8 @@ def create_app(
                             entry["id"],
                             hold=bool(decision.check or broke_in or store.rules.pending_check(scene)),
                         )
+                        if not (decision.check or broke_in):
+                            store.chapters.drift(scene, player, entry["id"])
                 if result:
                     schedule_prewarm(scene_id, result)
                     if broke_in and result == decision.narration:
@@ -2639,6 +2700,16 @@ def create_app(
             if signal := voice_waiters.pop((scene_id, seat), None):
                 signal.set()
         notify_ws({"type": "voice_floor", "scene_id": scene_id, "floor": floor, "seats": beside})
+
+    def beside(scene, player, text, around, past) -> bool:
+        """Mikrofonun duyduğu söz masadaki gerçek hayata mı ait? Aynı sözü yineleyen oyuncu oyuna söylüyordur."""
+        lines = store.table_messages(scene, player)
+        own = [line for line in lines if line["author"] == player][-1:]
+        chat = bool(own) and own[0]["channel"] == "table"
+        if chat and words(own[0]["text"]) == words(text):
+            return False
+        recent = [line["text"] for line in lines if line["channel"] != "table"][-8:]
+        return addressing.beside(text, recent=(*recent, *past), entities=around, after_chat=chat)
 
     def asked_again(scene, player):
         """DM'in son sözü "bir daha söyler misin" miydi? Öyleyse ikinci bozuk ses yeniden sorulmaz."""
@@ -2797,6 +2868,14 @@ def create_app(
             known.add("breath_weapon")
         if any(one["hp"] for one in now["party"] if one["id"] in {*now["order"]} - {player}):
             known.add("help")
+        if now["prone"]:
+            known.add("stand")
+        known.add("disengage")
+        if now["turn"] == player and strikes_a_pose(text):
+            return (
+                "Duruşunu aldın; sıran harcanmadı. Bu turu korunarak geçirmek istersen “savunma duruşuna geçiyorum” de.",
+                True,
+            )
         order = heard_once([combat_order(option, entities, now["foe"], known) for option in heard], intents)
         if order is None and in_the_way(now, player, heard, entities):
             if now["turn"] != player:
@@ -2831,7 +2910,7 @@ def create_app(
         try:
             with turn_lock:
                 if order in DECLARED or order == "again":
-                    rules.declare(scene, player, order, lethal=wants_blood(text))
+                    rules.declare(scene, player, order, lethal=wants_blood(text), away=hits_and_leaves(text))
                     result = None
                 else:
                     quiet = narrates(scene) and follow not in DECLARED
@@ -2904,8 +2983,10 @@ def create_app(
         notify_ws({"type": "refresh", "scene_id": scene_id})
         return None
 
+    #: Eylem bitse de sırayı kapatmayan yer değiştirme hamleleri.
+    LOOSE_MOVES = {"stand", "disengage"}
     #: Class gücü olmayan, sözle yapılan hamleler.
-    SPOKEN_MOVES = {"cure_wounds", "potion", "shove", "breath_weapon", "help"}
+    SPOKEN_MOVES = {"cure_wounds", "potion", "shove", "breath_weapon", "help", *LOOSE_MOVES}
 
     def can_strike(rules):
         """Hakkı kalmış, rakibe yönelen güçler ve saldırı büyüleri."""
@@ -2914,7 +2995,12 @@ def create_app(
 
     def power_free(order):
         """Eylemi yemeyen güç: aynı sözde bir de saldırı olabilir."""
-        return order == "potion" or order not in SPOKEN_MOVES and class_powers.POWERS[order]["slot"] != "action"
+        return (
+            order == "potion"
+            or order in LOOSE_MOVES
+            or order not in SPOKEN_MOVES
+            and class_powers.POWERS[order]["slot"] != "action"
+        )
 
     def passed_on(rules, scene, player, message_id, result, quiet):
         now = rules.projection(scene, player)
@@ -3345,7 +3431,11 @@ def create_app(
             if order:
                 return captive_order(scene, scene_id, player, message_id, text, order, background)
         with turn_lock:
-            step = store.chapters.turn(scene, player, message_id, text)
+            chosen = store.adventure.decide(scene, player, message_id, text, stage.place(scene_entities(scene, False)))
+            step = None if chosen else store.chapters.turn(scene, player, message_id, text)
+        if chosen:
+            background.add_task(index_memory)
+            return None, True
         if step is None:
             return None, False
         if step.get("check"):
@@ -3421,6 +3511,9 @@ def create_app(
         notify_ws({"type": "refresh", "scene_id": "alley"})
 
     def closing_told(scene):
+        story, _ = store.adventure.snapshot(scene)
+        if story and story.ending and story.vow:
+            return True  # asıl kararın sonucu yazılı metniyle anlatıldı
         return any(store.has_table_reply(scene, f"internal-rules:narrate:{seat}:closing") for seat in roster)
 
     def narrate_result(

@@ -94,6 +94,18 @@ def names_in(mine: dict | None) -> frozenset[str]:
     return frozenset(found) - {"dm"}
 
 
+_SEEKS = re.compile(
+    r"\b(?:ari\w*|goren|gordu\w*|tani\w*|duydu\w*|bili\w*|nerede\w*|hakkinda|haber\w*|rastla\w*|gecti mi)\b"
+)
+
+
+def seeks(text: str, mine: dict | None) -> bool:
+    """Oyuncu sahnedeki birine kendi hikâyesindeki adı mı soruyor ("Dorvan adında bir komutan arıyorum")?"""
+    names = {words(name)[:6] for name in names_in(mine) if len(name) > 3}
+    phrase = words(text)
+    return bool(_SEEKS.search(phrase)) and any(word.startswith(name) for name in names for word in phrase.split())
+
+
 def asks(text: str, mine: dict | None, *, following=False) -> bool:
     """Oyuncu kendi geçmişini DM'e mi soruyor? ``following``: bir önceki sözü de böyle bir soruydu."""
     phrase = words(text)

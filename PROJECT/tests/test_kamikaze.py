@@ -124,7 +124,9 @@ def test_dm_003_sincere_belief_not_omniscience(table):
         assert "Bence çan kırık." in post(c, str(i), "Nora, emin misin?")
     assert not lines
     manage(dm, "close", "a")
-    assert "Yanıt gelmiyor" in post(host, "end", "Nora, orada mısın?")
+    post(host, "end", "Nora, orada mısın?")
+    said = [line["text"] for line in host.get("/api/state").json()["scenes"][0]["messages"]]
+    assert any("Yanıt gelmiyor" in line for line in said[-2:])  # ardından sahne kendi yoluna gider
 
 
 @pytest.mark.parametrize("ability", ["str", "cha"])

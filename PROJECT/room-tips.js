@@ -12,6 +12,7 @@
   /** [seçici, metin ya da öğeden {title, text} üreten işlev]. İlk uyan kazanır. */
   const SCREEN = [
     ["#turn-actions [data-action]", node => said("", glossary().MOVES[node.dataset.action])],
+    ["#roll-keys [data-roll]", node => (node.dataset.roll === "more" ? said("", "Öteki skill'lerin zarları. Tuş kullanmak zorunda değilsin: ne yapacağını söylemen de yeter.") : said("", glossary().find(node.querySelector("b").textContent)))],
     ["#dice-dc", "Zorluk (DC). Zarın ve bonuslarının toplamı bu sayıya ulaşırsa başarırsın. Soru işaretiyse DM sayıyı saklıyor."],
     ["#dice-parts > *", node => { const name = node.textContent.match(/STR|DEX|CON|INT|WIS|CHA|Proficiency/)?.[0]; return name ? said(name, glossary().find(name)) : null; }],
     [".whisper > b", node => { const name = node.textContent.split("·").pop().trim(); return said(node.textContent, "Yalnız senin duyduğun iç ses. " + glossary().find(name)); }],

@@ -31,6 +31,7 @@ from player_intent import (
     scene_entities,
     visitor_for,
 )
+from plot import beat_every, plot_for
 from reflex import words
 from srd52 import LEVEL
 from turn_notes import stranded_for
@@ -86,6 +87,11 @@ QUIT = re.compile(
     r"^(?:(?:hadi|haydi|artik|tamam|evet|ben|biz|de) )*gid(?:iyoruz|iyorum|elim))\b"
 )
 STAYING = re.compile(r"\b(?:git|cik|ayril|(?:terk e[dt])|birak)m[iu]yo\w*|\bkaliyo\w*")
+#: Yol arkadaşının "geliyor musun" sorusuna evet.
+COMING = re.compile(
+    r"^(?:(?:evet|tamam|olur|peki|hadi|haydi|tabii|elbette|geliyorum|geliyoruz|gelirim|geleyim|gelelim|gidelim|gidiyoruz|"
+    r"gidiyorum|yuruyelim|ben de|biz de|seninle|beraber|birlikte|varim|variz) ?)+$"
+)
 YES = re.compile(r"^(?:evet|eminim|eminiz|tamam|olsun|farkindayim|biliyorum|kararliyim)\b")
 #: Karar verilmeden bırakılan yerin kaydında kalan oyuncu sözü sayısı.
 LAST_WORDS = 2
@@ -469,8 +475,14 @@ class Chapters:
                 return done or None
             self._lost(db, scene, state)
             onward = self.onward(scene, state)
+            led = state.pop("led", None)
             if onward:
-                result = self._travel(db, scene, player, message_id, phrase, spoken, state, onward)
+                sure = bool(led and COMING.search(phrase) and "?" not in spoken)
+                result = self._travel(db, scene, player, message_id, phrase, spoken, state, onward, sure=sure)
+                if sure and state.get("ready"):
+                    state["led"] = True  # öteki oyuncunun da "geliyorum" demesi yeter
+                if led and result is None:
+                    self._save(db, scene, state)
             elif state.get("choice"):
                 return None
             else:
@@ -484,6 +496,71 @@ class Chapters:
                 state["said"][str(message_id)] = result
                 self._save(db, scene, state)
             return result
+
+    def drift(self, scene, player, message_id) -> bool:
+        """Masa oyalanınca hikâye gelir: yol arkadaşı sonraki yere çağırır, bulunmamış ipucu kendini gösterir.
+
+        Kararı kimse oyuncunun yerine vermez; yalnız bir kez beklendiği duyurulur."""
+        story, _ = self.store.adventure.snapshot(scene)
+        if story is None or not story.ending or opening_id(scene) not in all_books():
+            return False
+        with self.store._transaction(write=True) as db:
+            state = self._load(db, scene)
+            onward, there = self.onward(scene, state), state.get("there")
+            if onward is None and (not there or state.get("choice")) or self.store.rules._checks(db, scene):
+                return False
+            audience = json.loads(
+                db.execute("SELECT visible_to FROM scenes WHERE scope=?", (json.dumps(scene),)).fetchone()["visible_to"]
+            )
+            if onward is None:
+                self._news(db, scene, state)  # yoldaki haber masa beklerken de ulaşır
+            state["idle"] = state.get("idle", 0) + 1
+            wait = beat_every(len(self.store.adventure._seated(db, scene, audience)), 0 if onward else 1)
+            if state["idle"] < wait or state.get("leaving") or self.store.vision.strayed(db, scene, player):
+                self._save(db, scene, state)
+                return False
+            state["idle"] = 0
+            if onward:
+                if state.get("led_to") == onward["place"]:
+                    self._save(db, scene, state)
+                    return False  # bir kez çağırır, ısrar etmez
+                state.update(led=True, led_to=onward["place"])
+                self._save(db, scene, state)
+                self._say(db, scene, f"lead:{message_id}", self._lead(db, scene, state, onward))
+                return True
+            if state.get("turned"):
+                waited = state.get("waited")
+                state["waited"] = True
+                self._save(db, scene, state)
+                person = next(
+                    (p for p in LOCALS[self.key(scene, state)] if not self.store._gone(db, scene, p.id)), None
+                )
+                if waited or person is None:
+                    return False
+                self._tell(
+                    db,
+                    scene,
+                    state,
+                    "waits",
+                    f"{person.name} size dönüyor. “Artık hepimiz biliyoruz. Bundan sonrası neye karar verdiğinize bağlı.”",
+                )
+                return True
+            clue = next((clue for clue in self.book(scene, state)["clues"] if clue["key"] not in state["clues"]), None)
+            if clue is None:
+                self._save(db, scene, state)
+                return False
+            self._found(db, scene, state, clue)
+            return True
+
+    def _lead(self, db, scene, state, onward) -> str:
+        opening = opening_for(scene)
+        able = self.store.adventure._able(db, scene, opening["companion"])
+        if able and not state.get("there") and (line := plot_for(scene).get("lead")):
+            return line
+        if able:
+            name = person_name(opening, opening["companion"])
+            return f"{name} yolun başında duruyor. “İz oraya gidiyor: {onward['place']}. Ben yürüyorum. Geliyor musun?”"
+        return f"İz burada bitmiyor; yol {onward['place']} yönüne uzanıyor."
 
     @staticmethod
     def sets_out(book, phrase, spoken) -> bool:
@@ -592,7 +669,20 @@ class Chapters:
         state["book"] = next_book(opening_id(scene), state.get("book"))
         self.store.rules.advance_party(db, scene, self.level({"past": state["past"]}))  # eski kayıtlar için
         state["names"] = self.store.rules.travellers(db, scene)
-        for old in ("choice", "turned", "tries", "foe", "foe_tries", "back", "met", "grudge", "leaving"):
+        for old in (
+            "choice",
+            "turned",
+            "tries",
+            "foe",
+            "foe_tries",
+            "back",
+            "met",
+            "grudge",
+            "leaving",
+            "idle",
+            "led",
+            "waited",
+        ):
             state.pop(old, None)
         state["clues"] = []
 

@@ -15,14 +15,14 @@
     return node;
   }
 
-  /* Akışı üçe böler: DM'in son satırından öncekiler ve sonrakiler; her fısıltı bağlı olduğu satırın ardında. */
-  function split(messages, whispers = []) {
+  /* Akışı üçe böler: DM'in son sözünden (`told` satır) öncekiler ve sonrakiler; her fısıltı bağlı olduğu satırın ardında. */
+  function split(messages, whispers = [], told = 1) {
     const last = messages.findLastIndex(message => message.author === "dm");
     const heard = id => whispers.filter(item => item.after === id).map(item => ({ ...item, whisper: true }));
     const lay = list => list.flatMap(message => [message, ...heard(message.id)]);
     return {
-      past: lay(messages.slice(0, Math.max(0, last))),
-      after: last < 0 ? lay(messages) : [...heard(messages[last].id), ...lay(messages.slice(last + 1))],
+      past: lay(messages.slice(0, Math.max(0, last + 1 - told))),
+      after: last < 0 ? lay(messages) : [...messages.slice(last + 1 - told, last + 1).flatMap(message => heard(message.id)), ...lay(messages.slice(last + 1))],
     };
   }
 
@@ -118,6 +118,8 @@
       attack: weapon && { art: window.roomPack.artName(weapon), text: weapon.name + " · " + weapon.damage },
       potion: { art: "potion", text: rules.potions + " adet" },
       cure_wounds: { text: rules.slots + " spell slot" },
+      dodge: { text: "vurulman zorlaşır" },
+      disengage: { text: "güvenle uzaklaş" },
       breath_weapon: { text: (sheet?.breath || 0) + " kullanım" },
       ...Object.fromEntries((rules.powers || []).filter(power => power.left !== null)
         .map(power => [power.id, { text: power.left + (power.id === "lay_on_hands" ? " can" : " kullanım") }])),
@@ -155,6 +157,7 @@
     guiding_bolt: "M3 21L14 10M17 3l1 3 3 1-3 1-1 3-1-3-3-1 3-1z",
     thunderwave: "M4 8c3 2 3 6 0 8M9 5c5 4 5 10 0 14M14 3c7 5 7 13 0 18",
     help: "M4 12h5M15 12h5M9 8l-5 4 5 4M15 8l5 4-5 4",
+    hit_run: "M4 4l9 9M9 15l6-6M20 13v7h-7M20 20l-6-6",
     disengage: "M20 12H7M11 7l-5 5 5 5M20 5v14",
     retreat: "M21 7H9a5 5 0 0 0 0 10h4M13 3L9 7l4 4",
     stand: "M12 20V5M6 11l6-6 6 6",
@@ -174,8 +177,8 @@
   }
 
   let turnSeen = "";
-  /* Savaş sırası ve tek dokunuşluk hamleler. Seçenekler formdaki listenin aynısıdır; geçersiz olan görünmez. */
-  function turn(rules, player, fresh) {
+  /* Savaş sırası ve tek dokunuşluk hamleler. Neyin yapılabildiğini sunucu söyler (moves.py). */
+  function turn(rules, player, fresh, locked = false) {
     const order = byId("turn-order");
     order.hidden = !rules?.combat;
     // "Savaş başladı. Sıra sende." sıra değişince eskir; sırayı üstteki yüzler ve hamle paneli söyler.
@@ -215,45 +218,75 @@
     byId("turn-round").textContent = rules.round ? rules.round + ". tur" : "";
     const action = form.elements.namedItem("action");
     const target = form.elements.namedItem("target");
-    const seats = (rules.party || []).filter(member => member.present !== false && member.id !== player);
-    for (const choice of target.options) {
-      if (!choice.value) continue;
-      choice.hidden = choice.disabled = !seats.some(member => member.id === choice.value);
-      choice.textContent = names[choice.value] || choice.textContent;
-    }
-    const down = rules.own_hp === 0;
-    // Eylemi harcanan sırada yalnız hâlâ yapılabilenler durur; geçersiz düğme hata verip oyuncuyu şaşırtmasın.
-    const spent = new Set(!rules.acted ? [] : ["attack", "fire_bolt", "eldritch_blast", "cure_wounds", "breath_weapon", "shove", "dodge", "help",
-      ...(rules.powers || []).filter(power => power.slot === "action").map(power => power.id)]);
-    const possible = {
-      stand: rules.prone && !down, death_save: Boolean(rules.dying), potion: !down && rules.potions > 0, cure_wounds: !down && rules.slots > 0, end: !rules.dying,
-      help: !down && seats.some(member => member.hp > 0),
-    };
-    const usable = [...action.options].filter(item => !item.disabled && !spent.has(item.value) && (possible[item.value] ?? !down));
-    const asks = value => value === "move" || (["potion", "cure_wounds", "cure_wounds_2", "lay_on_hands", "bardic_inspiration", "help"].includes(value) && seats.length > 0);
     const list = byId("turn-actions");
     const details = moveDetails(rules);
-    const signature = usable.map(item => item.value + (details[item.value]?.text || "")).join() + "/" + rules.round + "/" + seats.length;
+    const moves = rules.moves || [];
+    const signature = JSON.stringify([moves, moves.map(move => details[move.id]?.text), rules.round]);
     if (list.dataset.key !== signature || fresh) {
       list.dataset.key = signature;
       form.classList.remove("asks");
-      list.replaceChildren(...usable.map(item => {
-        const button = element("button", item.value === "end" ? "turn-end" : "turn-move");
-        if (item.value !== "end") button.append(moveIcon(item.value, details[item.value]?.art));
-        const words = element("span", "turn-words", item.textContent);
-        if (details[item.value]?.text) words.append(element("small", "", details[item.value].text));
+      for (const box of form.querySelectorAll("[data-rules-target], [data-rules-feet]")) box.hidden = true;
+      list.replaceChildren(...moves.map(move => {
+        const button = element("button", move.id === "end" ? "turn-end" : "turn-move");
+        if (move.id !== "end") button.append(moveIcon(move.id, details[move.id]?.art));
+        const words = element("span", "turn-words", move.label);
+        const note = [details[move.id]?.text, move.extra ? "sıran geçmez" : ""].filter(Boolean).join(" · ");
+        if (note) words.append(element("small", "", note));
         button.append(words);
         button.type = "button";
-        button.dataset.action = item.value;
+        button.dataset.action = move.id;
         button.addEventListener("click", () => {
-          action.value = item.value;
-          action.dispatchEvent(new Event("change", { bubbles: true }));
-          form.classList.toggle("asks", asks(item.value));
+          action.value = move.id;
+          const asks = move.id === "move" || Boolean(move.to);
+          form.classList.toggle("asks", asks);
+          form.querySelector("[data-rules-feet]").hidden = move.id !== "move";
+          form.querySelector("[data-rules-target]").hidden = !move.to;
+          if (move.to) target.replaceChildren(...move.to.map(one => new Option(one.name, one.id)));
           for (const other of list.children) other.setAttribute("aria-pressed", String(other === button));
-          if (!asks(item.value)) form.requestSubmit();
+          if (!asks) form.requestSubmit();
         });
         return button;
       }));
+    }
+    for (const button of form.querySelectorAll("button")) button.disabled = locked;
+  }
+
+  let speak = () => {};
+  let allRolls = false;
+  const signed = value => (value < 0 ? "−" : "+") + Math.abs(value);
+  /* Zar tuşları: dört sık zar açıkta, ötekiler istenince. Sıra sabittir, hiçbiri önerilmez (D03). */
+  function rolls(list = [], locked = false, fighting = false) {
+    const dock = byId("roll-dock");
+    dock.hidden = !list.length;
+    if (!list.length) return;
+    dock.classList.toggle("in-fight", fighting);
+    const keys = byId("roll-keys");
+    const signature = JSON.stringify([list, allRolls]);
+    if (keys.dataset.key !== signature) {
+      keys.dataset.key = signature;
+      const had = document.activeElement?.closest?.("#roll-keys button")?.dataset.roll;
+      const toggle = element("button", "roll-more", allRolls ? "Daha az" : "Diğer zarlar");
+      toggle.type = "button";
+      toggle.dataset.roll = "more";
+      toggle.setAttribute("aria-expanded", String(allRolls));
+      toggle.addEventListener("click", () => { allRolls = !allRolls; rolls(list, false, fighting); });
+      keys.replaceChildren(...list.filter(item => allRolls || !item.more).map(item => {
+        const button = element("button", "roll-key");
+        button.type = "button";
+        button.dataset.roll = item.id;
+        const name = element("b", "", item.label);
+        name.lang = "en";
+        button.append(name, element("i", "", signed(item.bonus)), element("small", "", item.about));
+        button.classList.toggle("is-tired", item.tired);
+        if (item.tired) button.dataset.tip = "Bunu az önce denedin. Sahnede bir şey değişince yeniden atabilirsin.";
+        button.addEventListener("click", () => { if (!item.tired) speak(item.say); });
+        return button;
+      }), toggle);
+      if (had) keys.querySelector('[data-roll="' + had + '"]')?.focus();
+    }
+    for (const button of keys.children) {
+      button.disabled = locked;
+      button.setAttribute("aria-disabled", String(button.classList.contains("is-tired")));
     }
   }
 
@@ -264,15 +297,17 @@
     const narration = byId("scene-narration");
     const messages = scene.messages || [];
     const voices = scene.voices || {};
-    const { past, after } = split(messages, scene.whispers);
+    const told = window.roomVoice.block(messages);
+    const { past, after } = split(messages, scene.whispers, told.length || 1);
     const changed = [
       fill(byId("story-past"), past.slice(-PAST), player, voices),
       fill(byId("story-after"), after, player, voices),
     ].some(Boolean);
     const lastDm = messages.findLast(message => message.author === "dm");
-    if (lastDm) for (const p of narration.children) introduce(p, voices[lastDm.id]);
+    const speaking = told.flatMap(message => voices[message.id] || []);
+    for (const p of narration.children) introduce(p, speaking);
     // Kısa sistem sözü ("Savaş sırası belirlendi.") büyük baş harfle açılmaz.
-    narration.classList.toggle("is-brief", (lastDm?.text.length ?? 0) < 130);
+    narration.classList.toggle("is-brief", told.reduce((length, message) => length + message.text.length, 0) < 130);
     document.body.classList.toggle("in-combat", Boolean(scene.rules?.combat));
     // Yolun dışında içerinin havası sürmez: gidilen yerin karı, külü ya da kıvılcımı görünür.
     const outside = scene.vision?.framed && window.roomAmbienceMath?.placeOf(scene, "", false);
@@ -392,7 +427,7 @@
     travel();
   }
 
-  window.roomStage = { render, turn, split, speakersIn };
+  window.roomStage = { render, turn, rolls, split, speakersIn, onSpeak: said => { speak = said; } };
   if (byId("scene-narration")) {
     home();
     quiet();
