@@ -1,9 +1,10 @@
 # Değişiklik kaydı
 
-## 2026-12-28 · Dört yüz daha
+## 2026-12-28 · Dört yüz daha ve geçidin iki giriş karesi
 
+- **Giriş anlatımı:** Karanlık Geçit'in yer ve kapı kareleri (kullanıcının Canva Craft resimleri, `scene-bulusma-gecit-{yer,kapi}.jpg`, 1920×1080).
 - **Yüzler:** Nerian, Danae, Ione, Lucan eklendi; Wenna'nın resmi yenisiyle değişti.
-- Doğrulanmadı: oyun ekranında gözle bakılmadı. Sahne kareleri bundan sonra Leonardo AI'dan gelecek.
+- Doğrulanmadı: oyun ekranında gözle bakılmadı.
 
 ## 2026-12-27 · Altıncı ortak paket: üçüncü gerçek oyunun düzeltmeleri tek sürümde
 
