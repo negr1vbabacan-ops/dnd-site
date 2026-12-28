@@ -296,6 +296,7 @@
       drawClock(byId("play-clock"), state?.player !== "dm" ? lobby?.mine?.character?.clock : null);
       drawDowntime(lobby, state?.player);
       alone = Boolean(state?.solo);
+      doc.body?.classList?.toggle("is-solo", alone);
       drawGate(open && Boolean(lobby.mine?.ready) && !alone);
       if (!open) return false;
       // Masadaki her kişi için bir mum yanar (room-candle.js).

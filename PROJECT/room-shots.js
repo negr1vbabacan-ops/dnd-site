@@ -81,12 +81,14 @@
         text: mine.shots.map(shot => shot.text).join(" ") });
       const voiced = win.roomVoice.playing;
       byId("gathering-next").hidden = voiced;
+      box.classList.toggle("is-voiced", Boolean(voiced));   // sesi duyulan söz ekranda ayrıca yazmaz: yalnız sahne görünür
       if (voiced) { if (at) turn(0); timer = win.setInterval(follow, 200); }
       const finished = await telling;
       if (open !== mine) return;
       win.clearInterval(timer);
       if (finished) { timer = win.setTimeout(close, 900); return; }
       // Ses kapalı, engelli ya da kesildi: kalan kareleri oyuncu çevirir.
+      box.classList.toggle("is-voiced", false);
       byId("gathering-next").hidden = false;
       byId("gathering-status").textContent = byId("narration-status").textContent;
       byId("gathering-listen").hidden = !win.roomVoice.enabled;
@@ -125,6 +127,7 @@
         if (art) doc.body.style.setProperty("--scene-art", "url('" + source(art) + "')");
         else doc.body.style.removeProperty("--scene-art");
       },
+      get showing() { return base; },
       /* Buluşma ekrandaysa karesinin adı: ortam sesi ona uyar. */
       get telling() { return open ? open.shots[at].art : ""; },
       /* Her çizimde çağrılır; buluşma ekrandaysa true döner. ``done``: masayı yeniden çizer. */

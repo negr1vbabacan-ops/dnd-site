@@ -40,6 +40,42 @@
       "durum": "tamam"
     },
     {
+      "id": "font-quintessential",
+      "kategori": "font",
+      "ad": "Quintessential (latin, latin-ext)",
+      "kayit_tarihi": "2026-12-28",
+      "kaynak_url": "https://fonts.google.com/specimen/Quintessential",
+      "yaratici": "Brian J. Bonislawsky (Astigmatic)",
+      "lisans": "OFL-1.1",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "evet",
+      "dosyalar": [
+        "PROJECT/fonts/quintessential-*.woff2",
+        "PROJECT/fonts/OFL-Quintessential.txt"
+      ],
+      "kullanim": "Sayfadaki DM yazısı (room-page.css)",
+      "not": "OFL metni ve telif satırı font dosyalarıyla birlikte dağıtılıyor.",
+      "durum": "tamam"
+    },
+    {
+      "id": "font-bad-script",
+      "kategori": "font",
+      "ad": "Bad Script (latin, latin-ext)",
+      "kayit_tarihi": "2026-12-28",
+      "kaynak_url": "https://github.com/alexeiva/badscript",
+      "yaratici": "The Bad Script Project Authors",
+      "lisans": "OFL-1.1",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "evet",
+      "dosyalar": [
+        "PROJECT/fonts/bad-script-*.woff2",
+        "PROJECT/fonts/OFL-BadScript.txt"
+      ],
+      "kullanim": "Oyuncunun kendi el yazısı (room-page.css)",
+      "not": "OFL metni ve telif satırı font dosyalarıyla birlikte dağıtılıyor.",
+      "durum": "tamam"
+    },
+    {
       "id": "gorsel-stitch-img",
       "kategori": "image",
       "ad": "Stitch V7+ ana ekran görselleri (img-04/06/09/11/13/16)",

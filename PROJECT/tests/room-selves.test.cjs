@@ -13,6 +13,7 @@ function element() {
     setAttribute(name, value) { this.attributes[name] = value; },
     replaceChildren(...items) { this.children = items; },
     append(...items) { this.children.push(...items); },
+    querySelectorAll: () => [],
     querySelector(name) { return parts.get(name) || parts.set(name, element()).get(name); },
     focus() {},
     click() { on.click?.(); },
@@ -85,13 +86,26 @@ test("arkadaşın son sözü okunacak kadar kalır, Geç onu beklemeden kapatır
 test("evren tanıtımı lobide masa başına bir kez açılır", () => {
   const { byId, doc } = page();
   const saved = new Map();
-  const view = lore.create(doc, { localStorage: { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) } });
+  const later = [];
+  const win = { localStorage: { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) }, innerWidth: 1600, innerHeight: 900,
+    setTimeout: fn => later.push(fn), clearTimeout() {}, requestAnimationFrame: () => 1 };
+  byId("lore-tale").children = ["Bir.", "İki.", "Üç."].map(textContent => Object.assign(element(), { textContent, dataset: {} }));
+  const view = lore.create(doc, win);
   const opening = { id: "a", region: "Veradan", place: "Korvath yolu", where: "Batıda.", culture: "Borç.", spot: [1, 2],
     people: [{ name: "Selma", role: "Muhafız", about: "Adil." }] };
   const lobby = { player: "onur", lobby: { phase: "lobby" }, local_room: { id: "oda", room_code: "ABC-DEF" }, opening };
   view.render(lobby);
   assert.equal(byId("lore").hidden, false);
   assert.equal(byId("lore-code").querySelector("strong").textContent, "ABC-DEF");
+  // Cümleler kendi akar; "Devam" beklemeden geçirir, son cümleden sonra toprakların adı gelir.
+  assert.equal(byId("lore-lands").hidden, true);
+  later.shift()();
+  byId("lore-next").click();
+  byId("lore-next").click();
+  assert.equal(byId("lore-lands").hidden, true);
+  byId("lore-next").click();
+  assert.equal(byId("lore-lands").hidden, false);
+  assert.equal(byId("lore-next").hidden, true);
   byId("lore-go").click();
   view.render(lobby);
   assert.equal(byId("lore").hidden, true);

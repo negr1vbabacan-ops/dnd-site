@@ -1334,6 +1334,14 @@ def create_app(
     def foe_js(request: Request):
         return web_assets.text_response(request, ROOT / "room-foe.js", "text/javascript")
 
+    @app.get("/room-ash.js")
+    def room_ash_script(request: Request):
+        return web_assets.text_response(request, ROOT / "room-ash.js", "text/javascript")
+
+    @app.get("/room-page.css")
+    def room_page_style(request: Request):
+        return web_assets.text_response(request, ROOT / "room-page.css", "text/css")
+
     @app.get("/room-shots.js")
     def shots_js(request: Request):
         return web_assets.text_response(request, ROOT / "room-shots.js", "text/javascript")

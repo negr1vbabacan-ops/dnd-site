@@ -7,6 +7,7 @@
   const PAST = 40;            // sütunda tutulan eski satır; tamamı "Masa akışı" panelinde
   const OUTSIDE = { snow: "hrafnvik", blaze: "marhaal", ash: "hollowspire", forest: "lethariel", rain: "alley" };
   const QUIET_MS = 7000;      // bu kadar dokunulmazsa üst çubuk geri çekilir
+  const TELLING_MS = 2500;    // DM konuşurken bu kadar dokunulmazsa ekranda yalnız sahne kalır
 
   function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -376,7 +377,19 @@
       clearTimeout(timer);
       timer = setTimeout(() => document.body.classList.add("is-quiet"), QUIET_MS);
     };
-    for (const event of ["pointermove", "pointerdown", "keydown", "wheel"]) window.addEventListener(event, wake, { passive: true });
+    let moved = 0;
+    const stir = () => { moved = Date.now(); wake(); listen(); };
+    /* DM konuşurken yalnız sahne görünür: söz duyulur, ekranda ayrıca yazmaz. Fare, tuş, yazı ya da açık panel
+       arayüzü hemen geri getirir; söz bitince de gelir. Dövüşte sıra ve zar tuşları gerektiği için çekilmez. */
+    const listen = () => {
+      const body = document.body;
+      const alone = wide.matches && Boolean(window.roomVoice?.playing) && !byId("table").hidden && byId("lobby-panel").hidden && !body.classList.contains("in-combat")
+        && !body.classList.contains("has-vision") && Date.now() - moved > TELLING_MS && !byId("utterance-text").value && !byId("table-input").value
+        && !byId("drawer-toggle").checked;
+      body.classList.toggle("is-telling", alone);
+    };
+    for (const event of ["pointermove", "pointerdown", "keydown", "wheel"]) window.addEventListener(event, stir, { passive: true });
+    setInterval(listen, 300);
     wake();
   }
 
