@@ -589,8 +589,9 @@ class Table:
                 page.click("#selves-skip")
             for page in self.pages:
                 page.wait_for_selector("#selves", state="hidden")
-                page.wait_for_timeout(100)
+                page.wait_for_timeout(300)
                 page.keyboard.press("Shift")  # haritadan sahneye iniş ilk dokunuşta geçilir
+                page.wait_for_function("() => !document.querySelector('#ash.is-diving')")
                 if page.is_visible("#gathering"):  # buluşma anlatımı "shots" senaryosunda denenir
                     page.click("#gathering-skip")
         return code

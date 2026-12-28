@@ -216,3 +216,6 @@ body:has(#joining:not([hidden])) .home-frame, .menu-intro .eyebrow, #joining .ho
 .is-solo #lobby-private :is(details, summary) { padding-inline: 0; border: 0 !important; }
 body.is-telling .minimap-news { opacity: 0 !important; }
 .minimap-news { transition: opacity 900ms ease-out; }
+.from-ash body { background: radial-gradient(ellipse at 34% 38%, #D2B483, #A98759 68%, #6E5031); }
+.from-ash .scene-canvas { visibility: hidden; }
+.selves .selves-skip { opacity: 1; font-size: 23px; }

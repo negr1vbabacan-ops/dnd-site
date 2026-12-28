@@ -71,7 +71,7 @@ void main(){ float ratio=res.x/res.y; vec2 s=(uv-.5)*vec2(ratio,-1.); vec2 w=cam
  vec3 c=mix(wood,page,smoothstep(-1.5,1.5,inside*(1100./cam.z)));
  vec2 l=s-vec2(-.18+sin(time*.21)*.03,-.12+cos(time*.17)*.02); float pool=exp(-dot(l*vec2(.86,1.12),l*vec2(.86,1.12))*1.5); vec3 warm=mix(vec3(.34,.26,.20),vec3(1.10,1.02,.90),pool)*(1.+flick*.05);
  float drift=fbm(vec2(s.x*1.3+time*.035,s.y*1.6-time*.02)); warm*=.90+.18*drift; c*=mix(vec3(1.),warm,lit);
- c+=(hash(gl_FragCoord.xy+fract(time)*61.)-.5)*.014; float dust=fbm(s*5.+w.yx*0.)*.9+.05, a=smoothstep(dust,dust+.22,fade*1.22); c+=vec3(1.,.42,.10)*a*(1.-a)*2.2*lit; o=vec4(c*a,a); }`;
+ c+=(hash(gl_FragCoord.xy+fract(time)*61.)-.5)*.014; float dust=fbm(s*5.+w.yx*0.)*.9+.05, a=smoothstep(dust,dust+.22,fade*1.22); c+=vec3(1.,.30,.05)*pow(4.*a*(1.-a),3.)*.75*lit; c*=mix(.35,1.,smoothstep(.0,.9,a)); o=vec4(c*a,a); }`;
   const GRAIN = `#version 300 es
 precision highp float; in vec3 a,b; in vec4 r; uniform vec2 res; uniform vec3 cam; uniform float t,time,alpha,size; out float v; out float hot;
 vec2 place(vec3 q){ if(q.z<.5) return q.xy; vec2 s=(q.xy-cam.xy)/cam.z; return vec2(s.x*res.y/res.x+.5,s.y+.5); }
@@ -374,6 +374,7 @@ precision highp float; in float at; uniform float head,alpha; out vec4 o; void m
     async function dive(words, art) {
       const spot = place?.spot || [800, 500], mine = diving = {};
       const over = () => diving !== mine;
+      win.setTimeout(() => { if (!over()) finish(mine); }, 16000);   // resim inmezse ya da çizim takılırsa masa yine açılır
       const picture = load("scene", "/art/scene-" + art + ".jpg");
       const land = CLOSE_UPS[place?.region];
       if (land) load("near", "/art/ink-map-" + place.region.toLowerCase() + ".jpg");
@@ -443,7 +444,7 @@ precision highp float; in float at; uniform float head,alpha; out vec4 o; void m
         where = next;
         load("map", "/art/ink-map.jpg");
         if (fresh) { at = { ...(next === "land" ? PLACES.map : PLACES[next]), ...(next === "map" ? { h: 760 } : {}) }; Object.assign(now, { shot: 0, paint: 0, whole: 0, road: 0, close: 0, drawn: next === "map" ? 0 : 1 }); }
-        if (arriving) { now.fade = 1; arriving = false; } else to("fade", 1, fresh ? 1100 : 300);
+        if (arriving) { now.fade = 1; arriving = false; win.requestAnimationFrame(() => win.requestAnimationFrame(() => doc.documentElement.classList.toggle("from-ash", false))); } else to("fade", 1, fresh ? 1100 : 300);
         if (next === "land") travel(PLACES.map, 2600).then(() => { if (where === "land" && !diving) travel(goal(next), 14000); });
         else if (!fresh || next !== "map") travel(goal(next), fresh ? 10 : 2300);
         return;
@@ -466,6 +467,8 @@ precision highp float; in float at; uniform float head,alpha; out vec4 o; void m
     const ARRIVED = "vaelthar:ash";
     let arriving = false;
     try { arriving = Date.now() - Number(win.sessionStorage.getItem(ARRIVED)) < 15000; win.sessionStorage.removeItem(ARRIVED); } catch { /* Private mode. */ }
+    doc.documentElement.classList.toggle("from-ash", arriving);   // ilk kare çizilene kadar da parşömen görünür
+    if (arriving) win.setTimeout(() => doc.documentElement.classList.toggle("from-ash", false), 6000);
     const adventure = byId("new-adventure");
     let sent = false;
     adventure?.addEventListener("submit", async event => {
