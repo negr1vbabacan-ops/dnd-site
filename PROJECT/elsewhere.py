@@ -15,7 +15,8 @@ class Terrain:
     name: str
     stems: str
     art: str
-    #: Bölgesine göre başka kare; None: o bölgede bu yer karanlık kalır.
+    #: Bölgesine ya da açılışına göre başka kare (açılış önce gelir). None: iklimi, saati ya da yapısı uymuyor;
+    #: resim seçilmez.
     lands: dict = field(default_factory=dict)
 
 
@@ -24,7 +25,11 @@ TERRAINS = (
         "Damların üstü",
         r"dam|dama|damd\w*|damin|damlar\w*|cati\w*|kiremi\w*|baca\w*",
         "dis-dam",
-        {"Skarvheim": "dis-kiyi", "Mirzahar": None, "Drael": None},
+        {
+            "Skarvheim": "dis-kiyi",
+            "karanlik-gecit": None,  # resim büyük bir kent; değirmen kent dışında
+            **dict.fromkeys(("Mirzahar", "Drael", "Caerwen", "Asterion")),
+        },
     ),
     Terrain(
         "Orman içi",
@@ -36,19 +41,24 @@ TERRAINS = (
         "Sokak arası",
         r"soka[kg]\w*|kaldirim\w*|meydan\w*|avlu\w*|ara yol\w*",
         "dis-sokak",
-        {"Mirzahar": "dis-avlu", "Skarvheim": "dis-kiyi", "Drael": None},
+        {"Mirzahar": "dis-avlu", "Skarvheim": "dis-kiyi", "Drael": None, "Caerwen": None, "karanlik-gecit": None},
     ),
-    Terrain("Mağara ağzı", r"magara\w*|kovu[kg]\w*|kaya yari[kg]\w*", "dis-magara"),
+    Terrain("Mağara ağzı", r"magara\w*|kovu[kg]\w*|kaya yari[kg]\w*", "dis-magara", {"Mirzahar": None, "Drael": None}),
     Terrain("Dehliz", r"tunel\w*|dehliz\w*|sarnic\w*|lagim\w*|gizli gecit\w*|gizli gecid\w*|yeralti\w*", "dis-dehliz"),
     Terrain("Mahzen", r"mahzen\w*|bodrum\w*|kiler\w*|fici\w*", "dis-mahzen"),
-    Terrain("Mezarlık", r"mezar\w*", "dis-mezarlik"),
+    Terrain("Mezarlık", r"mezar\w*", "dis-mezarlik", {"Mirzahar": None, "Skarvheim": None}),
     Terrain("Bir hanın içi", r"han|hana|hanin|handa|meyhane\w*|taverna\w*", "dis-han"),
-    Terrain("Samanlık", r"samanli[kg]\w*|ahir\w*|saman|samanin|samanlar\w*", "dis-samanlik"),
+    Terrain(
+        "Samanlık",
+        r"samanli[kg]\w*|ahir\w*|saman|samanin|samanlar\w*",
+        "dis-samanlik",
+        {"Mirzahar": None, "Skarvheim": None, "Drael": None},
+    ),
     Terrain(
         "Su kıyısı",
         r"liman\w*|rihtim\w*|iskele\w*|kiyi\w*|sahil\w*|deniz\w*|fiyor[td]\w*|tekne\w*|kayi[kg]\w*",
         "dis-kiyi",
-        {"Mirzahar": "dis-yangin-liman", "Asterion": None, "Drael": None, "Caerwen": None},
+        {"Mirzahar": "dis-yangin-liman", **dict.fromkeys(("Veradan", "Asterion", "Drael", "Caerwen"))},
     ),
     Terrain(
         "Dağ yolu",

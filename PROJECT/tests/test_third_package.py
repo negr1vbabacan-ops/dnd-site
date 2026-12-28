@@ -4,6 +4,7 @@ import json
 from threading import Thread
 from time import monotonic
 
+import dm_queue
 import intro
 from test_story_after import BASE, Table
 from v4_campaign import Campaign
@@ -44,12 +45,15 @@ def test_the_friend_hears_the_cleaned_words_too(tmp_path):
     assert "Bence bekleyelim." in said and raw not in said
 
 
-def test_one_player_never_waits(tmp_path):
+def test_one_player_never_waits(tmp_path, monkeypatch):
+    # Bekleme uzatılır: yapılırsa kesin görülür, yavaş makine ise beklemiş sayılmaz.
+    monkeypatch.setattr(dm_queue, "SETTLE", 20.0)
+    monkeypatch.setattr(dm_queue, "HOLD_MAX", 20.0)
     table = Table(tmp_path, dm="Lamba titriyor.")
     table.say("Etrafıma bakıyorum.")
     started = monotonic()
     table.say("Selma, burası neresi?")
-    assert monotonic() - started < 0.45
+    assert monotonic() - started < 10
 
 
 def test_dm_dur_during_the_opening_speech_reaches_the_friend(tmp_path):
