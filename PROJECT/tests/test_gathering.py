@@ -296,7 +296,7 @@ def test_a_silent_table_still_sees_how_it_ends(tmp_path, monkeypatch, key):
 def test_the_words_choose_the_skill(table):
     table.open()
     to_the_moment(table)
-    table.say("Tahsildarı tehdit ediyorum, o defteri dereye atarım.")
+    table.say("Memuru tehdit ediyorum, o defteri dereye atarım.")
     assert table.store.rules.pending_check(table.scene, "onur")["skill"] == "intimidation"
 
 

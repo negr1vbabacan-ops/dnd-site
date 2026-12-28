@@ -711,7 +711,7 @@ INTRO_SHEET = {
 
 
 def sc_hall(ctx):
-    """Hikâyeli giriş: buluşma yeri, defterinde herkesi geçmiş yazan tahsildar, itiraz ve zar, sonra olay."""
+    """Hikâyeli giriş: buluşma yeri, defterinde herkesi geçmiş yazan memur, itiraz ve zar, sonra olay."""
     from dm_turn import Decision
 
     def seen(text):
@@ -731,7 +731,7 @@ def sc_hall(ctx):
     with run.step("hall", "Bekleyiş konuştukça ilerler, itiraz edilince zar gelir", "Hikâye anlatımı", page=h) as s:
         for text, wanted in (
             ("Etrafıma bakıyorum.", "Yağmur sürüyor"),
-            ("Duvara yaslanıyorum.", "Korvath kapısının tahsildarıyım"),
+            ("Duvara yaslanıyorum.", "Korvath kapısının geçiş memuruyum"),
             ("Yakamı kaldırıyorum.", "Yağmur sürüyor"),
             ("Kalabalığı süzüyorum.", "Elinize mi basayım"),
         ):
@@ -740,7 +740,7 @@ def sc_hall(ctx):
             h.wait_for_timeout(300)
         s.check(not h.is_visible("#dice-throw"), "oyuncu karışmadan zar geldi")
         say(h, "Ben dün gece Korvath'a hiç varmadım.")
-        seen("Tahsildarın damgası havada")
+        seen("Memurun damgası havada")
         h.wait_for_selector("#dice-throw", state="visible", timeout=8000)
         h.click("#dice-throw")
         h.wait_for_selector("#dice-stage", state="hidden", timeout=20000)
