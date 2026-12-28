@@ -1,6 +1,7 @@
 /* Sahne resimleri: yer değişince resim yumuşakça değişir (room.js `show`), hikâyenin başındaki buluşma da
    kare kare, tam ekran anlatılır (sunucunun `gathering` alanı). Resimler hazır dosyalardır, üretilmez.
-   Ses çalarken kareyi sesin parçası çevirir; ses yoksa ya da kesilirse oyuncu "Devam" ile kendisi çevirir. */
+   Ses çalarken ekranda yalnız resim durur, kareyi sesin parçası çevirir. Ses yoksa ya da kesilirse DM'in sözü
+   yazıyla görünür ve oyuncu "Devam" ile kendisi çevirir. */
 (function () {
   const FADE_MS = 1800;
   /* Resmin havası: masadaki parçacıklarla aynı (room-atmosphere.js). Adı geçmeyen karede hava çizilmez. */
@@ -70,7 +71,12 @@
     function follow() {
       const part = win.roomVoice.part;
       if (part !== at) turn(part);
-      byId("gathering-status").textContent = byId("narration-status").textContent;
+    }
+
+    /* Duyulan söz ekranda ayrıca yazmaz. */
+    function voicedNow(voiced) {
+      for (const id of ["gathering-text", "gathering-status", "gathering-next"]) byId(id).hidden = voiced;
+      box.classList.toggle("is-voiced", voiced);
     }
 
     async function speak() {
@@ -80,14 +86,14 @@
       const telling = win.roomVoice.tell({ id: mine.id, url: mine.path + "/narration/" + mine.id + ".wav", parts: mine.shots.length,
         text: mine.shots.map(shot => shot.text).join(" ") });
       const voiced = win.roomVoice.playing;
-      byId("gathering-next").hidden = voiced;
+      voicedNow(voiced);
       if (voiced) { if (at) turn(0); timer = win.setInterval(follow, 200); }
       const finished = await telling;
       if (open !== mine) return;
       win.clearInterval(timer);
       if (finished) { timer = win.setTimeout(close, 900); return; }
       // Ses kapalı, engelli ya da kesildi: kalan kareleri oyuncu çevirir.
-      byId("gathering-next").hidden = false;
+      voicedNow(false);
       byId("gathering-status").textContent = byId("narration-status").textContent;
       byId("gathering-listen").hidden = !win.roomVoice.enabled;
     }
