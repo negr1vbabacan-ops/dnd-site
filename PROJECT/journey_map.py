@@ -1,10 +1,15 @@
-"""Masanın haritası: gidilen yerin çevresi açılır, yalnız adı duyulan yer sisin üstünde ad olarak durur.
+"""Masanın haritası. Sis dört kademede açılır (DX81):
 
-Ayrı bir kayıt tutulmaz: gidilen yerler bölüm kaydından, duyulan adlar oyuncunun gördüğü mesajlardan okunur.
-Arkadaşının fısıldadığı ya da uzakta duyduğu ad bu yüzden senin haritanda çıkmaz.
+* haritadaki toprağın dağları ve yolları incelmiş sisin altından seçilir, üstünde ad yoktur;
+* adı duyulan yer (``HEARD``) yalnız adıyla durur;
+* hakkında bir şeyler anlatılan yerin (``TOLD``) çevresindeki sis incelir;
+* gidilen yerin (``SEEN``) çevresi bütünüyle açılır.
+
+Ayrı bir kayıt tutulmaz: gidilen yerler bölüm kaydından, duyulanlar DM'in bu oyuncuya söylediklerinden okunur.
+Arkadaşının uzakta duyduğu ad bu yüzden senin haritanda çıkmaz; oyuncunun kendi ağzından çıkan ad da yer açmaz.
 
 Bir yere tıklayınca açıklaması haritanın altında açılır. Açıklama yalnız gidilen yer için gönderilir; adı duyulan yer
-için tarayıcıya giden tek şey, DM'in o adı andığı cümledir (DX68).
+için tarayıcıya giden tek şey, DM'in o yer için söylediği cümlelerdir (DX68).
 
 Haritanın kendisi bir eşyadır (``WARES.json`` ``road_map``): kurtarılan kişi verir, rakibin üstünden çıkar, satıcıdan
 alınır ya da yol bilen karakter onunla başlar. Grupta biri taşıyorsa masa birlikte bakar (DX52).
@@ -45,8 +50,15 @@ FOUND, OPEN, OFF = "found", "open", "off"
 #: Haritanın eşya kimliği ve karakteri onunla başlatan background aletleri.
 MAP = "road_map"
 MAP_TOOLS = {"Cartographer's Tools", "Navigator's Tools"}
-#: Adı duyulan yerin altında okunan cümlenin en uzun hâli.
+#: Bir yeri ne kadar biliyorsun: adını duydun, anlatıldı, gittin.
+HEARD, TOLD, SEEN = 1, 2, 3
+#: Adı duyulan yerin altında okunan cümlenin en uzun hâli ve cümle sayısı.
 SAID_MOST = 220
+LINES_MOST = 4
+#: Bir yeri "anlatılmış" sayan cümle sayısı; soru ve birkaç sözcüklük cümle bilgi vermez.
+TOLD_LINES, TOLD_WORDS = 2, 5
+#: Adı yeni anılan yeri anlatmayı sürdüren cümle: "Orada…", "Orası…", "Şehrin…".
+GOES_ON = re.compile(r"(ora(da|si|nin|ya|dan|lar)|sehir|sehr|kent|liman|koy|manastir|bura(da|si|nin))")
 #: Küçük yer, gidilen yere bu kadar yakınsa haritada görünür (harita birimi; sis bundan biraz geniş açılır).
 NEAR = 105
 #: Bir yerin kartında yazan yol olayı sayısı.
@@ -90,10 +102,17 @@ def said_landmarks(scene, state, text: str) -> tuple[dict, ...]:
 def _sheets() -> dict[str, dict]:
     """Toprakların yakından çizilmiş, daha ayrıntılı resimleri ve haritadaki yerleri."""
     path = Path(__file__).parent / "harita" / "veri" / "yerler.json"
-    data = json.loads(path.read_text(encoding="utf-8"))["cizim"]
+    world = json.loads(path.read_text(encoding="utf-8"))
+    data, edges = world["cizim"], {land["ad"]: land["sinir"] for land in world["topraklar"]}
     names = data["butun"]["topraklar"]
     return {
-        land: {"land": land, "at": names[land], "art": data[land.lower()]["resim"], "box": data[land.lower()]["kutu"]}
+        land: {
+            "land": land,
+            "at": names[land],
+            "art": f"ink-map-{land.lower()}.jpg",
+            "box": data[land.lower()]["kutu"],
+            "edge": edges[land][::4],
+        }
         for land in names
     }
 
@@ -119,22 +138,52 @@ def _heard(text: str) -> frozenset:
 
 
 @lru_cache(maxsize=1024)
-def _sentence(text: str, spot: str) -> str:
-    """Metnin bu yeri anan ilk cümlesi; çok uzunsa sözcük sınırında kesilir."""
-    said = next((part for part in re.split(r"(?<=[.!?…])\s+|\n+", text) if spot in _heard(part)), "").strip()
-    return said if len(said) <= SAID_MOST else said[:SAID_MOST].rsplit(" ", 1)[0] + "…"
+def _lines(text: str) -> tuple[tuple[str, str], ...]:
+    """Metinde yerleri anlatan cümleler: (yer, cümle). Uzun cümle sözcük sınırında kesilir."""
+    lines, last = [], frozenset()
+    for part in filter(None, map(str.strip, re.split(r"(?<=[.!?…])\s+|\n+", text))):
+        last = _heard(part) or (last if GOES_ON.match(words(part)) else frozenset())
+        said = part if len(part) <= SAID_MOST else part[:SAID_MOST].rsplit(" ", 1)[0] + "…"
+        lines += [(spot, said) for spot in sorted(last)]
+    return tuple(lines)
 
 
-def _about(spot: str, seen: bool, told) -> dict:
-    """Tıklanınca okunan: gidilen yerin açıklaması ya da adı duyulan yer için DM'in söylediği söz."""
-    if not seen:
-        return {"heard": next((_sentence(text, spot) for text in told if spot in _heard(text)), "")}
+def _said(told) -> dict[str, list[str]]:
+    """DM'in bu oyuncuya andığı yerler ve onlar için söyledikleri, söylenme sırasıyla."""
+    said = {}
+    for spot, line in (pair for text in told for pair in _lines(text)):
+        if line not in said.setdefault(spot, []):
+            said[spot].append(line)
+    return said
+
+
+def _level(lines) -> int:
+    telling = [line for line in lines if not line.rstrip("\"”»'").endswith("?") and len(line.split()) >= TOLD_WORDS]
+    return TOLD if len(telling) >= TOLD_LINES else HEARD
+
+
+def known(scene, state, told) -> list[dict] | None:
+    """Oyuncunun bildiği yerler; ekran yeni açılanı buradan haber verir. Harita bulunmadan da birikir."""
+    spots = visited(scene, state)
+    if not spots or mode(state) == OFF:
+        return None
+    fresh = [{"id": spot, "ad": places()[spot]["ad"], "level": SEEN, "near": len(_around(spot))} for spot in spots]
+    return fresh + [
+        {"id": spot, "ad": places()[spot]["ad"], "level": _level(lines), "said": lines[-1]}
+        for spot, lines in _said(told).items()
+        if spot not in spots
+    ]
+
+
+def _about(spot: str) -> dict:
+    """Gidilen yere tıklanınca okunan açıklama."""
     place = places()[spot]
     picture = f"scene-{place.get('resim', spot)}.jpg"
     return {
         "land": place["toprak"],
         "about": place["metin"],
         "art": picture if (Path(__file__).parent / "art" / picture).is_file() else None,
+        "kind": place["tur"],
     }
 
 
@@ -173,26 +222,26 @@ def start_with(store, db, scene, seat, build):
         store.goods.find_map(db, scene, seat)
 
 
-def projection(scene, state, texts, carried=False, told=(), trail=()) -> dict | None:
-    """Ekrana giden harita: bulunulan yer ve bilinen yerler. ``seen``: çevresi açık; değilse yalnız adı biliniyor.
+def projection(scene, state, carried=False, told=(), trail=()) -> dict | None:
+    """Ekrana giden harita: bulunulan yer ve bilinen yerler.
 
     ``carried``: gruptan biri haritayı taşıyor. ``told``: DM'in bu oyuncuya söyledikleri. ``trail``: yolda başına
     gelenler (``Interludes.trail``)."""
     spots = visited(scene, state)
     if not spots or mode(state) == OFF or (mode(state) == FOUND and not carried):
         return None
-    heard = frozenset().union(*map(_heard, texts)) - set(spots)
-    known = [(key, True) for key in spots] + [(key, False) for key in sorted(heard)]
+    said = _said(told)
+    shown = []
+    for place in known(scene, state, told):
+        spot, level = place["id"], place["level"]
+        shown.append({**{key: places()[spot][key] for key in ("id", "ad", "x", "y")}, "level": level})
+        if level == SEEN:
+            shown[-1] |= _about(spot)
+            shown[-1]["trail"] = [step["said"] for step in trail if step["spot"] == spot][-TRAIL_MOST:]
+        else:
+            shown[-1]["heard"] = said[spot][:LINES_MOST]
     marks = {mark["id"]: {**mark, "near": places()[spot]["ad"]} for spot in reversed(spots) for mark in _around(spot)}
     lands = dict.fromkeys(places()[spot]["toprak"] for spot in spots)
-    shown = [
-        {**{key: places()[spot][key] for key in ("id", "ad", "x", "y")}, "seen": seen, **_about(spot, seen, told)}
-        for spot, seen in known
-    ]
-    for place in shown:
-        if place["seen"]:
-            place["kind"] = places()[place["id"]]["tur"]
-            place["trail"] = [step["said"] for step in trail if step["spot"] == place["id"]][-TRAIL_MOST:]
     return {
         "here": spots[-1],
         "way": spots,

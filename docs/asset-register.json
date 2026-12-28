@@ -79,6 +79,24 @@
       "durum": "tamam"
     },
     {
+      "id": "gorsel-masa-haritasi",
+      "kategori": "image",
+      "ad": "Masadaki mürekkep çizimi harita (ink-map*)",
+      "kayit_tarihi": "2026-12-28",
+      "kaynak_url": "yerel",
+      "yaratici": "Vaelthar projesi (tools/render_ink_map.py ile hesaplanarak çizildi)",
+      "lisans": "Proje içi (telif: proje sahibi)",
+      "ticari_kullanim": "evet",
+      "atif_gerekli": "hayir",
+      "dosyalar": [
+        "PROJECT/art/ink-map*.jpg",
+        "PROJECT/art/ink-map*.webp"
+      ],
+      "kullanim": "Masadaki sisli harita",
+      "not": "Dış görsel, yazı tipi ya da yapay zekâ görsel üretimi kullanılmadı; araçtan yeniden üretilebilir.",
+      "durum": "tamam"
+    },
+    {
       "id": "kod-three-js",
       "kategori": "code",
       "ad": "three.js 0.188.0 (yalnız kullanılan parçalar, tek dosya)",
