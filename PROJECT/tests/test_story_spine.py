@@ -40,6 +40,15 @@ def story(table):
     ("text", "what"),
     [
         ("Halatı kesiyorum.", "do"),
+        ("Halatı kes dedi ama dinlemedim.", None),
+        ("Halatı kes diyen kimdi", None),
+        ("Halatı kesiyorum demedim", None),
+        ("“Halatı kesiyorum”", None),
+        ("Halatı kesiyorum yok vazgeçtim", None),
+        ("Halatı kesiyorum ama önce bekle", None),
+        ("Halatı kesiyor muyum", None),
+        ("Halatı kesiyorum doğru mu", None),
+        ("Nesvar, ekmeği kes!", None),
         ("Nesvar, halatı kes!", "do"),
         ("Nesvar'a halatı kesmesini söylüyorum.", "do"),
         ("Keselim şu halatı.", "do"),
@@ -56,6 +65,33 @@ def story(table):
 )
 def test_karar_sozu_ayrilir(text, what):
     assert chooses(text, HARBOR, CROWD) == what
+
+
+@pytest.mark.parametrize("text", ["Evet seni duyuyorum", "Evet ama önce bekle", "Ekmeği kesiyorum", "Halatı kes dedi"])
+def test_bekleyen_karara_ilgisiz_soz_onay_olmaz(text):
+    assert chooses(text, HARBOR, CROWD, sworn=True) != "do"
+
+
+def test_bekle_teyidi_dusurur(tmp_path):
+    table = table_at(tmp_path)
+    table.say("Halatı kesiyorum.")
+    table.say("Evet ama önce bekle.")
+    table.say("Evet.")
+    assert not story(table).vow and not story(table).ending
+
+
+def test_iki_oyuncu_kendi_kararini_teyit_eder(tmp_path):
+    table = table_at(tmp_path)
+    table.sit("guest")
+    table.say("Halatı kesiyorum.")
+    table.say("Evet", "guest")
+    assert story(table).vow == "onur" and not story(table).ending
+    table.say("Halatı kesiyorum.", "guest")
+    assert story(table).vow == "guest" and not story(table).ending
+    table.say("Evet", "onur")
+    assert not story(table).ending
+    table.say("Evet, eminim.", "guest")
+    assert story(table).ending == "withdrawn"
 
 
 @pytest.mark.parametrize("key", DECIDED)
@@ -82,6 +118,8 @@ def test_soz_degistiren_oyuncu_karari_vermis_sayilmaz(tmp_path):
     table.say("Halatı kesiyorum.")
     table.say("Orlim, tercümanın adı ne?")
     assert not story(table).ending and len(table.turns) == 1
+    table.say("Evet")
+    assert not story(table).ending and not story(table).vow
 
 
 # ------------------------------------------------------------------ hikâye oyuncuya gelir

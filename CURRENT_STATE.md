@@ -1,4 +1,6 @@
-# Vaelthar — Güncel Durum (28 Aralık 2026)
+# Vaelthar — Güncel Durum (29 Aralık 2026)
+
+GP01 · Açılışta bekleyen kararın kısa teyidi ilgili oyuncuyla sınırlı. Konuyu değiştirmesi eski teyidi düşürür. İki koltuklu simülasyon dahil 42 hikâye testi geçti. Canlı ses doğrulanmadı.
 
 Bu dosya projenin tek yetkili operasyonel durum kaydıdır. Tarihsel ayrıntılar [DOCS_ARCHIVE](DOCS_ARCHIVE) ve [SOURCE_INDEX.md](SOURCE_INDEX.md) içindedir.
 

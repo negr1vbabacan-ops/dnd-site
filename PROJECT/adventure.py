@@ -342,7 +342,8 @@ class Adventure:
             state = StoryState(**json.loads(row["state"]))
             if state.ending:
                 return False
-            state = replace(state, idle=state.idle + 1)
+            # Kararı beklenen oyuncu konuyu değiştirdiyse sonraki "evet" eski soruya ait sayılmaz.
+            state = replace(state, idle=state.idle + 1, vow="" if state.vow == player else state.vow)
             audience = json.loads(
                 db.execute("SELECT visible_to FROM scenes WHERE scope=?", (json.dumps(scene),)).fetchone()["visible_to"]
             )
@@ -373,7 +374,7 @@ class Adventure:
                 return False
             what = chooses(text, scene, entities, sworn=state.vow == player)
             opening = opening_for(scene)
-            if what == "do" and not state.vow and self._able(db, scene, opening["companion"]):
+            if what == "do" and state.vow != player and self._able(db, scene, opening["companion"]):
                 state, said = replace(state, vow=player, idle=0), rule["asks"]
             elif what == "do":
                 self._apply(db, scene, state, key, "withdraw", True, player=player, told=rule["did"])

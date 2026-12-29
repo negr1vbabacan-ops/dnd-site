@@ -1,5 +1,9 @@
 # Değişiklik kaydı
 
+## 2026-12-29 · Bekleyen kararın yanlışlıkla uygulanması (GP01)
+
+Aktarılan sözler, ses kontrolü ve ilgisiz nesneye yönelik hareketler için karar filtresi daraltıldı. Başka bir oyuncu aynı eyleme girişirse kendi teyidi istenir. Bekleme ve konu değiştirme için regresyon testleri eklendi.
+
 ## 2026-12-28 · İlk beş dakika yeniden tasarlandı (DX90)
 
 - **Neden:** kullanıcı arayüzü, izlediği kurgu videosunun düşünme ve yaratıcılık düzeyinde bulmadı.

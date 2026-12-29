@@ -168,9 +168,13 @@ _WAITS = re.compile(
 )
 #: Uyarıdan sonra vazgeçen ya da kararından dönmeyen söz.
 _BACKS_OFF = re.compile(r"^(?:hayir|yok|olmaz|tamam birak\w*)\b|\b(?:vazgec|birakiyorum|yapmiyorum|yapamam|dur)\w*")
+_REPORTED = re.compile(
+    r"\b(?:dedi\w*|demedi\w*|diyen\w*|demiyorum|demek|demis\w*|diyor\w*|dedirt\w*|"
+    r"soylemedi\w*|soyledi\w*|diye|saka\w*|varsay\w*|farz ed\w*)\b"
+)
 SURE = re.compile(
     r"^(?:(?:evet|tamam|biliyorum|eminim|eminiz|yap|yapin|yapiyorum|devam|devam et|yine de|farkindayim|kararliyim|"
-    r"baska (?:care|yol) yok|mecburum|mecburuz) ?)+(?:$| (?:cunku|ama) )|^(?:evet|eminim|eminiz|yine de)\b"
+    r"baska (?:care|yol) yok|mecburum|mecburuz) ?)+"
 )
 
 
@@ -182,15 +186,20 @@ def chooses(text: str, scene, entities=(), *, sworn=False) -> str | None:
     rule = plot_for(scene).get("choice")
     if not rule or "?" in text or unsure(text):
         return None
-    phrase = words(re.sub(r"[“\"][^“”\"]*[”\"]", " ", text)) or words(text)
-    told = any(entity.id == opening_for(scene)["guard"] for entity in entity_mentions(text, tuple(entities)))
-    if sworn and _BACKS_OFF.search(phrase):
-        return "hold"
-    if not (told or sworn or re.search(rf"\b(?:{rule['thing']})\b", phrase)):
+    phrase = words(re.sub(r"[“\"][^“”\"]*[”\"]", " ", text))
+    if not phrase or _REPORTED.search(phrase) or re.search(r"\bm[iu](?:y[iu][mz]|s[iu]n(?:[iu]z)?)?\b", phrase):
         return None
-    if re.search(rf"\b{rule['root']}\w*?(?:{_LEAVES})\b", phrase) or told and _WAITS.search(phrase):
+    told = any(entity.id == opening_for(scene)["guard"] for entity in entity_mentions(text, tuple(entities)))
+    if _BACKS_OFF.search(phrase) or _WAITS.search(phrase):
+        return "hold" if sworn or told else None
+    if sworn and SURE.fullmatch(phrase):
+        return "do"
+    # Bekleyen teyit, başka bir nesneye yönelen eylemi sahne kararı yapmaz.
+    if not re.search(rf"\b(?:{rule['thing']})\b", phrase):
+        return None
+    if re.search(rf"\b{rule['root']}\w*?(?:{_LEAVES})\b", phrase):
         return "hold"
-    return "do" if re.search(rf"\b{rule['root']}{_DOES}\b", phrase) or sworn and SURE.search(phrase) else None
+    return "do" if re.search(rf"\b{rule['root']}{_DOES}\b", phrase) else None
 
 
 # ------------------------------------------------------------------ DM'in bu turdaki işi
