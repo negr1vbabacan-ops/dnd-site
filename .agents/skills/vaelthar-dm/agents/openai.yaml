@@ -1,0 +1,4 @@
+interface:
+  display_name: "Vaelthar DM"
+  short_description: "Vaelthar için sahne yaz ve DM davranışını sına"
+  default_prompt: "$vaelthar-dm ile iki oyunculu bir sahneyi anlatım, karar özgürlüğü ve bilgi sınırları açısından incele."
