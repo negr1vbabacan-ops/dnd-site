@@ -167,13 +167,15 @@ _WAITS = re.compile(
     r"\b(?:bekle|bekleyin|beklesin|dur|durun|sabret|vakit ver|zaman ver|biraz (?:daha )?(?:zaman|vakit|sure))\b"
 )
 #: Uyarıdan sonra vazgeçen ya da kararından dönmeyen söz.
-_BACKS_OFF = re.compile(r"^(?:hayir|yok|olmaz|tamam birak\w*)\b|\b(?:vazgec|birakiyorum|yapmiyorum|yapamam|dur)\w*")
+_BACKS_OFF = re.compile(
+    r"^(?:hayir|yok|olmaz|tamam birak\w*)\b|\b(?:vazgec|birakiyorum|yapmiyorum|yapamam)\w*|\bdur(?:un|alim|uyorum)?\b"
+)
 _REPORTED = re.compile(
     r"\b(?:dedi\w*|demedi\w*|diyen\w*|demiyorum|demek|demis\w*|diyor\w*|dedirt\w*|"
-    r"soylemedi\w*|soyledi\w*|diye|saka\w*|varsay\w*|farz ed\w*)\b"
+    r"soylemedi\w*|soyledi\w*|diye (?:bagir|soyl|emr|fisild|ist)\w*|saka\w*|varsay\w*|farz ed\w*)\b"
 )
 SURE = re.compile(
-    r"^(?:(?:evet|tamam|biliyorum|eminim|eminiz|yap|yapin|yapiyorum|devam|devam et|yine de|farkindayim|kararliyim|"
+    r"^(?:(?:evet|tamam|biliyorum|eminim|eminiz|yap|yapin|yapiyorum|devam|devam et|yine de|farkindayim|kararliyim|istiyorum|istiyoruz|"
     r"baska (?:care|yol) yok|mecburum|mecburuz) ?)+"
 )
 
@@ -192,8 +194,12 @@ def chooses(text: str, scene, entities=(), *, sworn=False) -> str | None:
     told = any(entity.id == opening_for(scene)["guard"] for entity in entity_mentions(text, tuple(entities)))
     if _BACKS_OFF.search(phrase) or _WAITS.search(phrase):
         return "hold" if sworn or told else None
-    if sworn and SURE.fullmatch(phrase):
-        return "do"
+    if sworn:
+        # "Evet, kesiyorum": nesneyi yinelemeden kararın kendi fiilini söylemek de teyittir.
+        rest = re.sub(rf"\b(?:{rule['root']}{_DOES}|iste|simdi|hemen|onu)\b", " ", phrase)
+        rest = " ".join(rest.split())
+        if SURE.fullmatch(rest) or not rest and re.search(rf"\b{rule['root']}{_DOES}\b", phrase):
+            return "do"
     # Bekleyen teyit, başka bir nesneye yönelen eylemi sahne kararı yapmaz.
     if not re.search(rf"\b(?:{rule['thing']})\b", phrase):
         return None

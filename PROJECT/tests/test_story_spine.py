@@ -49,6 +49,9 @@ def story(table):
         ("Halatı kesiyor muyum", None),
         ("Halatı kesiyorum doğru mu", None),
         ("Nesvar, ekmeği kes!", None),
+        ("Halatı kes diye bağırdı", None),
+        ("Halatı kesiyorum, gemi kaçsın diye", "do"),
+        ("Halatı kesiyorum, durma", "do"),
         ("Nesvar, halatı kes!", "do"),
         ("Nesvar'a halatı kesmesini söylüyorum.", "do"),
         ("Keselim şu halatı.", "do"),
@@ -70,6 +73,13 @@ def test_karar_sozu_ayrilir(text, what):
 @pytest.mark.parametrize("text", ["Evet seni duyuyorum", "Evet ama önce bekle", "Ekmeği kesiyorum", "Halatı kes dedi"])
 def test_bekleyen_karara_ilgisiz_soz_onay_olmaz(text):
     assert chooses(text, HARBOR, CROWD, sworn=True) != "do"
+
+
+@pytest.mark.parametrize(
+    "text", ["Evet, kesiyorum.", "Kes.", "Kesiyorum işte", "Evet, eminim, kesiyorum", "Evet, istiyorum"]
+)
+def test_dogal_teyit_nesneyi_yinelemeden_gecer(text):
+    assert chooses(text, HARBOR, CROWD, sworn=True) == "do"
 
 
 def test_bekle_teyidi_dusurur(tmp_path):
