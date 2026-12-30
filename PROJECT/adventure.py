@@ -58,7 +58,7 @@ class StoryState:
     #: Son hamleden beri geçen söz sayısı ve anlatılan gelişmeler (``drift``).
     idle: int = 0
     beat: int = 0
-    #: Asıl karara el atan koltuk (ikinci sözü bekleniyor) ve muhafızdan bir kez alınan süre.
+    #: Son karar sahibi (kapanışta teyit eden koltuk) ve muhafızdan bir kez alınan süre.
     vow: str = ""
     held: bool = False
     #: Olaydan önceki buluşma (``gathering``): anlatılan bekleyiş adımı; -1 ise bekleyiş yok ya da bitti.
@@ -66,13 +66,26 @@ class StoryState:
     gathered: bool = False
     #: Bekleyişte kesinleşen ve unutulmayacak olaylar.
     deeds: tuple[str, ...] = ()
+    #: Aynı kararı daha önce söylemiş, kendi teyidi beklenen diğer koltuklar.
+    other_vows: tuple[str, ...] = ()
+
+    @property
+    def pending_vows(self) -> tuple[str, ...]:
+        return (*self.other_vows, self.vow) if self.vow and not self.ending else ()
+
+    def without_vow(self, player):
+        remaining = tuple(seat for seat in self.pending_vows if seat != player)
+        return replace(self, vow=remaining[-1] if remaining else "", other_vows=remaining[:-1])
 
     @property
     def waiting(self) -> bool:
         return self.hall >= 0
 
     def context(self):
-        return asdict(self)
+        data = asdict(self)
+        if not self.other_vows:
+            data.pop("other_vows")  # Eski tek koltuklu biçimi ve buluşmanın başlangıç karşılaştırmasını koru.
+        return data
 
     def public(self, opening):
         # Oyuncunun yaptığı sahnede değişiklik yarattıysa durum satırı da onu söyler.
@@ -182,7 +195,8 @@ class Adventure:
             if not story or not (story.waiting or story.gathered):
                 return 0
             return db.execute(
-                "SELECT id FROM table_messages WHERE scope=? AND author='dm' AND request_key='internal-adventure:opening'",
+                "SELECT id FROM table_messages WHERE scope=? AND author='dm' "
+                "AND request_key='internal-adventure:opening'",
                 (json.dumps(scene),),
             ).fetchone()["id"]
 
@@ -342,7 +356,8 @@ class Adventure:
             state = StoryState(**json.loads(row["state"]))
             if state.ending:
                 return False
-            state = replace(state, idle=state.idle + 1)
+            # Kararı beklenen oyuncu konuyu değiştirdiyse sonraki "evet" eski soruya ait sayılmaz.
+            state = replace(state.without_vow(player), idle=state.idle + 1)
             audience = json.loads(
                 db.execute("SELECT visible_to FROM scenes WHERE scope=?", (json.dumps(scene),)).fetchone()["visible_to"]
             )
@@ -361,31 +376,40 @@ class Adventure:
             return True
 
     def decide(self, scene, player, message_id, text, entities=()) -> bool:
-        """Sahnenin asıl kararı ("halatı kesiyorum") gerçekten olur: önce bedeli görünür, ikinci sözde geri dönüşü yoktur.
+        """Sahnenin asıl kararında önce bedel görünür, ikinci sözde geri dönüşü yoktur.
 
         Karara karşı çıkan muhafızdan bir kez süre alabilir. Cevap masaya yazıldıysa True."""
         with self.transaction(write=True) as db:
+            key = f"choice:{message_id}"
+            if db.execute(
+                "SELECT 1 FROM table_messages WHERE scope=? AND author='dm' AND request_key=?",
+                (json.dumps(scene), f"internal-adventure:{key}"),
+            ).fetchone():
+                return True  # Aynı istek ikinci söz sayılmaz, kapanıştan sonra da ilk cevap geçerlidir.
             row = self._row(db, scene)
             if row is None or self.vision._ground(db, scene)[0] is not None:
                 return False
-            state, key = StoryState(**json.loads(row["state"])), f"choice:{message_id}"
+            state = self.read(row)
             if state.ending or state.waiting or not (rule := plot_for(scene).get("choice")):
                 return False
-            what = chooses(text, scene, entities, sworn=state.vow == player)
+            sworn = player in state.pending_vows
+            what = chooses(text, scene, entities, sworn=sworn)
             opening = opening_for(scene)
-            if what == "do" and not state.vow and self._able(db, scene, opening["companion"]):
-                state, said = replace(state, vow=player, idle=0), rule["asks"]
+            if what == "again":
+                said = "Emin misin?"
+            elif what == "do" and not sworn:
+                state = replace(state, vow=player, other_vows=state.pending_vows, idle=0)
+                said = rule["asks"] if self._able(db, scene, opening["companion"]) else rule["truth"] + " Emin misin?"
             elif what == "do":
                 self._apply(db, scene, state, key, "withdraw", True, player=player, told=rule["did"])
                 return True
-            elif what == "hold" and (state.vow or not state.held) and self._able(db, scene, opening["guard"]):
+            elif what == "hold" and (sworn or not state.held) and self._able(db, scene, opening["guard"]):
                 spare = max(0, state.pressure - 1) if not state.held else state.pressure
-                state, said = replace(state, vow="", held=True, idle=0, pressure=spare), rule["holds"]
+                state = replace(state.without_vow(player), held=True, idle=0, pressure=spare)
+                said = rule["holds"]
             else:
                 return False
-            db.execute(
-                "UPDATE adventure_runs SET state=? WHERE scope=?", (json.dumps(state.context()), json.dumps(scene))
-            )
+            self._keep(db, scene, state)
             self._say(db, scene, key, said)
             return True
 
@@ -469,8 +493,6 @@ class Adventure:
             state = replace(state, tries=0 if success else state.tries + 1)
         if success and step in {"signal", "open_route", "secure"}:
             state = replace(state, **{step: True})
-        if told:
-            state = replace(state, vow=player)
         if success and step in {"extract", "withdraw"}:
             state = replace(state, ending="rescued" if step == "extract" else "withdrawn")
         else:
@@ -482,7 +504,7 @@ class Adventure:
             state = replace(state, beat=state.beat + 1)
         guard_present = self._able(db, scene, opening["guard"])
         if state.ending:
-            state = replace(state, vow=state.vow if told else "")
+            state = replace(state, vow=player if told else "", other_vows=())
             endings = opening["terminal" if guard_present else "terminal_unguarded"]
             state = replace(state, ending_text=with_hook(scene, state.ending, told or endings[state.ending]))
         waiting = {} if state.ending else self.waiting(self._row(db, scene))

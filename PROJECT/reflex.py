@@ -5,7 +5,8 @@ import unicodedata
 from functools import lru_cache
 
 CLEAR_ATTACK = {"saldiriyorum", "hedefe saldiriyorum", "vuruyorum", "hedefe vuruyorum"}
-QUIET = {"", "evet", "tamam", "hmm", "hi", "peki", "oksuruk", "kahkaha", "saldiralim mi", "vuralim mi"}
+SHORT_ANSWERS = {"evet", "tamam", "peki"}
+QUIET = SHORT_ANSWERS | {"", "hmm", "hi", "oksuruk", "kahkaha", "saldiralim mi", "vuralim mi"}
 # Konuşma tanıyıcıların sessizlikte uydurduğu bilinen cümleler (Whisper tarzı "izlediğiniz için
 # teşekkürler", "altyazı M.K."). Oyuncunun sözü sayılmaz; masaya hiç gönderilmez.
 HALLUCINATION = re.compile(
