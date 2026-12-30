@@ -1,7 +1,7 @@
 """27.12 akşam: "olay örgüsünü henüz kuramıyor". Asıl karar gerçekten olur, hikâye oyuncuyu bekletmez (simüle)."""
 
 import pytest
-from adventure import StoryState
+from adventure import Adventure, StoryState
 from chapter_book import load_chapters, road_ahead
 from openings import load_openings, opening_for
 from own_past import seeks
@@ -90,7 +90,64 @@ def test_bekle_teyidi_dusurur(tmp_path):
     assert not story(table).vow and not story(table).ending
 
 
-def test_iki_oyuncu_kendi_kararini_teyit_eder(tmp_path):
+def test_ayni_istek_teyit_olmaz(tmp_path):
+    table = table_at(tmp_path)
+    body = {"request_key": "ilk", "text": "Halatı kesiyorum"}
+    first = table.post("/table", body)
+    assert first.status_code == 200 and table.heard()[-1] == plot_for(HARBOR)["choice"]["asks"]
+    before, heard = story(table), table.heard()
+    assert table.post("/table", body).json() == first.json()
+    assert story(table) == before and table.heard() == heard and not table.turns
+    table.say("Evet")
+    assert story(table).ending == "withdrawn"
+    heard = table.heard()
+    assert table.post("/table", body).json() == first.json()
+    assert table.heard() == heard and not table.turns
+
+
+def test_yol_arkadasi_yokken_anlatici_sorar(tmp_path):
+    table = table_at(tmp_path, "kul-firtinasi")
+    companion = opening_for(table.scene)["companion"]
+    table.store.adventure.downed = lambda db, scene: {companion}
+    table.say("Kapıyı kapatıyorum")
+    assert not story(table).ending and not table.turns
+    assert table.heard()[-1] == plot_for(table.scene)["choice"]["truth"] + " Emin misin?"
+    table.say("Evet")
+    assert story(table).ending == "withdrawn"
+
+
+@pytest.mark.parametrize(
+    ("key", "text"),
+    [
+        ("buz-iskelesi", "Zinciri değil, çantayı kaldırıyorum"),
+        ("kirik-mercek", "Kepenkleri indiriyorum… iptal!"),
+        ("yanan-rihtim", "«Evet»"),
+        ("yanan-rihtim", "Neden halatı kesiyorum"),
+    ],
+)
+def test_kararsiz_soz_teyit_olmaz(tmp_path, key, text):
+    table = table_at(tmp_path, key)
+    table.say(DECIDED[key])
+    table.say(text)
+    assert not story(table).ending and not story(table).vow
+    assert chooses(text, table.scene) != "do"
+
+
+@pytest.mark.parametrize("text", ["Evet, ben bağlıyorum", "Evet, onaylıyorum"])
+def test_acik_teyit_gecer(tmp_path, text):
+    table = table_at(tmp_path, "kok-kapisi")
+    table.say("Kapıyı bağlıyorum")
+    table.say(text)
+    assert story(table).ending == "withdrawn"
+
+
+def test_eski_karar_yuklenir():
+    assert Adventure.read({"state": "{}"}) == StoryState()
+    assert Adventure.read({"state": '{"vow": "onur"}'}).vow == "onur"
+
+
+@pytest.mark.parametrize("seat", ["onur", "guest"])
+def test_iki_oyuncu_kendi_kararini_teyit_eder(tmp_path, seat):
     table = table_at(tmp_path)
     table.sit("guest")
     table.say("Halatı kesiyorum.")
@@ -98,10 +155,21 @@ def test_iki_oyuncu_kendi_kararini_teyit_eder(tmp_path):
     assert story(table).vow == "onur" and not story(table).ending
     table.say("Halatı kesiyorum.", "guest")
     assert story(table).vow == "guest" and not story(table).ending
-    table.say("Evet", "onur")
+    table.say("Evet, eminim.", seat)
+    assert story(table).ending == "withdrawn" and story(table).vow == seat
+
+
+@pytest.mark.parametrize("text", ["Vazgeçtim.", "Orlim, tercümanın adı ne?"])
+def test_baskasinin_teyidi_korunur(tmp_path, text):
+    table = table_at(tmp_path)
+    table.sit("guest")
+    table.say("Halatı kesiyorum.")
+    table.say("Halatı kesiyorum.", "guest")
+    table.say(text, "guest")
+    table.say("Evet", "guest")
     assert not story(table).ending
-    table.say("Evet, eminim.", "guest")
-    assert story(table).ending == "withdrawn"
+    table.say("Evet", "onur")
+    assert story(table).ending == "withdrawn" and story(table).vow == "onur"
 
 
 @pytest.mark.parametrize("key", DECIDED)

@@ -168,14 +168,16 @@ _WAITS = re.compile(
 )
 #: Uyarıdan sonra vazgeçen ya da kararından dönmeyen söz.
 _BACKS_OFF = re.compile(
-    r"^(?:hayir|yok|olmaz|tamam birak\w*)\b|\b(?:vazgec|birakiyorum|yapmiyorum|yapamam)\w*|\bdur(?:un|alim|uyorum)?\b"
+    r"^(?:hayir|yok|olmaz|tamam birak\w*)\b|\b(?:iptal|vazgec|birakiyorum|yapmiyorum|yapamam)\w*|"
+    r"\bdur(?:un|alim|uyorum)?\b"
 )
 _REPORTED = re.compile(
     r"\b(?:dedi\w*|demedi\w*|diyen\w*|demiyorum|demek|demis\w*|diyor\w*|dedirt\w*|"
     r"soylemedi\w*|soyledi\w*|diye (?:bagir|soyl|emr|fisild|ist)\w*|saka\w*|varsay\w*|farz ed\w*)\b"
 )
 SURE = re.compile(
-    r"^(?:(?:evet|tamam|biliyorum|eminim|eminiz|yap|yapin|yapiyorum|devam|devam et|yine de|farkindayim|kararliyim|istiyorum|istiyoruz|"
+    r"^(?:(?:evet|tamam|biliyorum|eminim|eminiz|onayliyorum|yap|yapin|yapiyorum|devam|devam et|"
+    r"yine de|farkindayim|kararliyim|istiyorum|istiyoruz|"
     r"baska (?:care|yol) yok|mecburum|mecburuz) ?)+"
 )
 
@@ -188,15 +190,15 @@ def chooses(text: str, scene, entities=(), *, sworn=False) -> str | None:
     rule = plot_for(scene).get("choice")
     if not rule or "?" in text or unsure(text):
         return None
-    phrase = words(re.sub(r"[“\"][^“”\"]*[”\"]", " ", text))
-    if not phrase or _REPORTED.search(phrase) or re.search(r"\bm[iu](?:y[iu][mz]|s[iu]n(?:[iu]z)?)?\b", phrase):
+    phrase = words(re.sub(r'[“"«][^“”"«»]*[”"»]', " ", text))
+    if not phrase or _REPORTED.search(phrase) or ASKING.search(phrase) or "degil" in phrase.split():
         return None
     told = any(entity.id == opening_for(scene)["guard"] for entity in entity_mentions(text, tuple(entities)))
     if _BACKS_OFF.search(phrase) or _WAITS.search(phrase):
         return "hold" if sworn or told else None
     if sworn:
         # "Evet, kesiyorum": nesneyi yinelemeden kararın kendi fiilini söylemek de teyittir.
-        rest = re.sub(rf"\b(?:{rule['root']}{_DOES}|iste|simdi|hemen|onu)\b", " ", phrase)
+        rest = re.sub(rf"\b(?:(?:ben )?{rule['root']}{_DOES}|iste|simdi|hemen|onu)\b", " ", phrase)
         rest = " ".join(rest.split())
         if SURE.fullmatch(rest) or not rest and re.search(rf"\b{rule['root']}{_DOES}\b", phrase):
             return "do"
@@ -242,7 +244,7 @@ _SAVED = re.compile(r"\b(?:kurtul|kurtar|korun|kurtarir|guvende|saglam kal|yanma
 
 
 def twisted(text: str, scene) -> list[str]:
-    """Olayın sebebini ters anlatan cümleler: "kepenk inerse arşiv yanar". Kayıt: iner ise kâtip, inmez ise arşiv yanar."""
+    """Sebebi ters anlatan cümleler: "kepenk inerse arşiv yanar". Kayıt: iner ise kâtip, inmez ise arşiv yanar."""
     rule = plot_for(scene).get("choice")
     if not rule:
         return []
@@ -289,7 +291,7 @@ _ADVISES = re.compile(
 
 
 def without_advice(text: str) -> str:
-    """Anlatıcının "şunu söyleyebilir, bunu isteyebilirsin" cümleleri atılır; kişilerin tırnak içindeki sözüne dokunulmaz."""
+    """Anlatıcının "şunu isteyebilirsin" cümleleri atılır; kişilerin tırnak içindeki sözüne dokunulmaz."""
     return " ".join(
         part for part in SENTENCE.split(text) if re.search(r'["“”]', part) or not _ADVISES.search(words(part))
     )
@@ -348,7 +350,8 @@ def roll_line(dialogue, count: int = 0) -> str:
 
 
 _VERDICT = re.compile(
-    r"\b(?:yok|yoktu|degil|hic\w*|kimse\w*|yalnizca|yalniz|sadece|canavar\w*|yaratik\w*|yaratig\w*|dusman\w*|tuzak\w*|tuzag\w*|var)\b"
+    r"\b(?:yok|yoktu|degil|hic\w*|kimse\w*|yalnizca|yalniz|sadece|canavar\w*|yaratik\w*|yaratig\w*|"
+    r"dusman\w*|tuzak\w*|tuzag\w*|var)\b"
 )
 
 
