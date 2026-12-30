@@ -19,7 +19,7 @@ from pathlib import Path
 
 from openings import opening_for, opening_id, person_name
 from player_intent import entity_mentions
-from reflex import words
+from reflex import SHORT_ANSWERS, words
 from turkish_speech import ASKING
 from voice_output import QUOTE
 
@@ -158,56 +158,55 @@ def last_way(lines) -> str | None:
 # ------------------------------------------------------------------ sahnenin asıl kararı
 
 #: "kesiyorum", "keselim", "keseceğim", "kes", "kesin", "kesmesini söylüyorum". Koşul, geçmiş ve ulaç sayılmaz.
-_DOES = (
-    r"(?:ay?)?(?:[iu]?yor(?:um|uz)|[iu]yom|[ae]l[iu]m|[ae]y[iu]m|[ae]c[ae](?:g[iu][mz]|m)|[iu]c[ae]m|[iu]n|s[iu]n|sene|"
-    r"m[ae](?:s[iu]n[iu]|n[iu]) (?:soyl|ist|emr|rica)\w*)?"
-)
-_LEAVES = r"m[ae](?:y[iu]n|s[iu]n|y[ae]l[iu]m|sene|m[ae]s[iu]n[iu]|m[ae]n[iu])?|m[iu]yor(?:um|uz)"
-_WAITS = re.compile(
-    r"\b(?:bekle|bekleyin|beklesin|dur|durun|sabret|vakit ver|zaman ver|biraz (?:daha )?(?:zaman|vakit|sure))\b"
-)
-#: Uyarıdan sonra vazgeçen ya da kararından dönmeyen söz.
+_DOES = r"(?:ay?)?(?:[iu]?yor(?:um|uz)|[iu]yom|[ae][ly]im|[ae]c[ae](?:gi[mz]|m)|[iu]c[ae]m|[iu]n|s[iu]n|sene)?"
+_ORDERS = r"a?m[ae](?:s[iu]n[iu]|n[iu]) (?:soyl|ist|emr|rica)\w*"
+_LEAVES = r"m[ae](?:y[iu]n|s[iu]n|y[ae]l[iu]m|sene|m[ae]s[iu]n[iu]|m[ae]n[iu]|y[ae]c[ae]g[iu][mz])?|m[iu]yor(?:um|uz)"
 _BACKS_OFF = re.compile(
-    r"^(?:hayir|yok|olmaz|tamam birak\w*)\b|\b(?:iptal|vazgec|birakiyorum|yapmiyorum|yapamam)\w*|"
-    r"\bdur(?:un|alim|uyorum)?\b"
+    r"\b(?:bekle(?:yin|sin)?|dur(?:un|alim|uyorum)?|sabret|vakit ver|zaman ver|biraz (?:daha )?(?:zaman|vakit|sure)|"
+    r"hayir|yok|olmaz|iptal|vazgec(?:tim|tik|iyorum|iyoruz)?|birakiyorum|yapmiyorum|yapamam|istemiyorum)\b"
 )
-_REPORTED = re.compile(
-    r"\b(?:dedi\w*|demedi\w*|diyen\w*|demiyorum|demek|demis\w*|diyor\w*|dedirt\w*|"
-    r"soylemedi\w*|soyledi\w*|diye (?:bagir|soyl|emr|fisild|ist)\w*|saka\w*|varsay\w*|farz ed\w*)\b"
+_REPORTED = re.compile(r"\b(?:dedi|demedi|diyen|demiyorum|demek|demis|diyor|soyledi|diye bagir)\w*")
+_YES = SHORT_ANSWERS | set(
+    "biliyorum eminim eminiz onayliyorum yap yapin yapiyorum devam farkindayim kararliyim "
+    "istiyorum istiyoruz mecburum mecburuz".split()
 )
-SURE = re.compile(
-    r"^(?:(?:evet|tamam|biliyorum|eminim|eminiz|onayliyorum|yap|yapin|yapiyorum|devam|devam et|"
-    r"yine de|farkindayim|kararliyim|istiyorum|istiyoruz|"
-    r"baska (?:care|yol) yok|mecburum|mecburuz) ?)+"
+_EMPHASIS = {"ben", "tabii", "tabi", "kesinlikle", "simdi", "iste", "hemen", "onu"}
+_OBJECTS = set(
+    "kapak kapagi kapi kapiyi zincir zinciri cark carki orgu orguyu kepenk kepengi kepenkleri kol kolu kolunu "
+    "halat halati ip ipi tas tasi".split()
 )
 
 
 def chooses(text: str, scene, entities=(), *, sworn=False) -> str | None:
-    """Oyuncunun sözü sahnenin asıl kararı mı? ``do``: yapıyor ya da yaptırıyor; ``hold``: muhafızdan süre istiyor.
-
-    ``sworn``: oyuncu az önce el attı, "emin misin" diye soruldu; kısa cevabı da sayılır.
-    Yalnız kesin söz sayılır: soru, koşul ("kesersem") ve başka birinin sözünü aktarmak karar değildir."""
+    """İlk söz bedeli sordurur. Teyitte yalnız açık onay geçer, belirsiz cevapta tekrar sorulur."""
     rule = plot_for(scene).get("choice")
-    if not rule or "?" in text or unsure(text):
+    if not rule:
         return None
-    phrase = words(re.sub(r'[“"«][^“”"«»]*[”"»]', " ", text))
-    if not phrase or _REPORTED.search(phrase) or ASKING.search(phrase) or "degil" in phrase.split():
-        return None
-    told = any(entity.id == opening_for(scene)["guard"] for entity in entity_mentions(text, tuple(entities)))
-    if _BACKS_OFF.search(phrase) or _WAITS.search(phrase):
-        return "hold" if sworn or told else None
+    phrase, root = words(text), rule["root"]
+    stops, question = _BACKS_OFF.search(phrase), ASKING.search(phrase)
+    refuses = re.search(rf"\b{root}a?(?:{_LEAVES})\b", phrase)
     if sworn:
-        # "Evet, kesiyorum": nesneyi yinelemeden kararın kendi fiilini söylemek de teyittir.
-        rest = re.sub(rf"\b(?:(?:ben )?{rule['root']}{_DOES}|iste|simdi|hemen|onu)\b", " ", phrase)
-        rest = " ".join(rest.split())
-        if SURE.fullmatch(rest) or not rest and re.search(rf"\b{rule['root']}{_DOES}\b", phrase):
-            return "do"
-    # Bekleyen teyit, başka bir nesneye yönelen eylemi sahne kararı yapmaz.
+        tokens = set(re.sub(r"\b(?:devam et|yine de)\b", "devam", phrase).split())
+        verbs = {word for word in tokens if re.fullmatch(root + _DOES, word)}
+        objects = {word for word in tokens & _OBJECTS if re.fullmatch(rule["thing"], word)}
+        confirms = verbs or tokens & _YES
+        if not question and not re.search(r"[^\w\s.,!…]", text):
+            if stops or refuses:
+                return "hold"
+            if confirms and tokens <= _YES | _EMPHASIS | verbs | objects:
+                return "do"
+        related = confirms or (objects or question) and re.search(rf"\b{root}", phrase)
+        return "again" if related else None
+    if question or re.search(r'[?“"«»”]', text) or _REPORTED.search(phrase) or "degil" in phrase.split():
+        return None
+    if stops:
+        told = entity_mentions(text, tuple(entities))
+        return "hold" if any(person.id == opening_for(scene)["guard"] for person in told) else None
     if not re.search(rf"\b(?:{rule['thing']})\b", phrase):
         return None
-    if re.search(rf"\b{rule['root']}\w*?(?:{_LEAVES})\b", phrase):
+    if refuses:
         return "hold"
-    return "do" if re.search(rf"\b{rule['root']}{_DOES}\b", phrase) else None
+    return "do" if re.search(rf"\b{root}(?:{_DOES}|{_ORDERS})\b", phrase) else None
 
 
 # ------------------------------------------------------------------ DM'in bu turdaki işi

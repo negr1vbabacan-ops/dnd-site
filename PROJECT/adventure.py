@@ -395,7 +395,9 @@ class Adventure:
             sworn = player in state.pending_vows
             what = chooses(text, scene, entities, sworn=sworn)
             opening = opening_for(scene)
-            if what == "do" and not sworn:
+            if what == "again":
+                said = "Emin misin?"
+            elif what == "do" and not sworn:
                 state = replace(state, vow=player, other_vows=state.pending_vows, idle=0)
                 said = rule["asks"] if self._able(db, scene, opening["companion"]) else rule["truth"] + " Emin misin?"
             elif what == "do":

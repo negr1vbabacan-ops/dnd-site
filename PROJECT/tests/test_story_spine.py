@@ -33,6 +33,12 @@ def story(table):
     return table.store.adventure.snapshot(table.scene)[0]
 
 
+def speak(table, text, spoken, seat="onur", **extra):
+    reply = table.post("/table", {"text": text, "spoken": spoken, **extra}, seat)
+    reply.raise_for_status()
+    return reply.json()
+
+
 # ------------------------------------------------------------------ asıl karar
 
 
@@ -82,6 +88,17 @@ def test_dogal_teyit_nesneyi_yinelemeden_gecer(text):
     assert chooses(text, HARBOR, CROWD, sworn=True) == "do"
 
 
+def test_teyit_yalniz_sahnenin_kendi_sozleriyle_gecer():
+    for key, text in DECIDED.items():
+        scene = Scene("vaelthar", "camp", key, "alley")
+        assert chooses(text, scene, sworn=True) == "do"
+        assert chooses(f"Evet, galiba {text}", scene, sworn=True) == "again"
+    assert chooses("Kesemi arıyorum.", HARBOR, sworn=True) is None
+    assert chooses("Halatı kesersem ne olur?", HARBOR, sworn=True) == "again"
+    assert chooses("Evet, kapıyı kesiyorum.", HARBOR, sworn=True) == "again"
+    assert chooses("Evet, halatçıyı kesiyorum.", HARBOR, sworn=True) == "again"
+
+
 def test_bekle_teyidi_dusurur(tmp_path):
     table = table_at(tmp_path)
     table.say("Halatı kesiyorum.")
@@ -90,15 +107,16 @@ def test_bekle_teyidi_dusurur(tmp_path):
     assert not story(table).vow and not story(table).ending
 
 
-def test_ayni_istek_teyit_olmaz(tmp_path):
+@pytest.mark.parametrize("spoken", [False, True])
+def test_ayni_istek_teyit_olmaz(tmp_path, spoken):
     table = table_at(tmp_path)
-    body = {"request_key": "ilk", "text": "Halatı kesiyorum"}
+    body = {"request_key": "ilk", "text": "Halatı kesiyorum", "spoken": spoken}
     first = table.post("/table", body)
     assert first.status_code == 200 and table.heard()[-1] == plot_for(HARBOR)["choice"]["asks"]
     before, heard = story(table), table.heard()
     assert table.post("/table", body).json() == first.json()
     assert story(table) == before and table.heard() == heard and not table.turns
-    table.say("Evet")
+    speak(table, "Evet", spoken)
     assert story(table).ending == "withdrawn"
     heard = table.heard()
     assert table.post("/table", body).json() == first.json()
@@ -116,28 +134,76 @@ def test_yol_arkadasi_yokken_anlatici_sorar(tmp_path):
     assert story(table).ending == "withdrawn"
 
 
+@pytest.mark.parametrize("spoken", [False, True])
 @pytest.mark.parametrize(
     ("key", "text"),
     [
         ("buz-iskelesi", "Zinciri değil, çantayı kaldırıyorum"),
-        ("kirik-mercek", "Kepenkleri indiriyorum… iptal!"),
+        ("buz-iskelesi", "Zinciri bırakıp çantamı kaldırıyorum."),
+        ("kok-kapisi", "Kapıyı bağla diye seslendi."),
+        ("yanan-rihtim", "‘Evet’"),
         ("yanan-rihtim", "«Evet»"),
+        ("yanan-rihtim", "'Evet'"),
+        ("yanan-rihtim", "Evet, “kesiyorum”."),
+        ("yanan-rihtim", "Evet seni duyuyorum."),
+        ("yanan-rihtim", "Evet?"),
+        ("yanan-rihtim", "Belki. Kesiyorum."),
+        ("yanan-rihtim", "Biliyor musun? Kesiyorum."),
+        ("yanan-rihtim", "Halatı kesiyorum değil mi"),
         ("yanan-rihtim", "Neden halatı kesiyorum"),
     ],
 )
-def test_kararsiz_soz_teyit_olmaz(tmp_path, key, text):
+def test_belirsiz_sozde_teyit_yeniden_sorulur(tmp_path, key, text, spoken):
     table = table_at(tmp_path, key)
-    table.say(DECIDED[key])
-    table.say(text)
+    speak(table, DECIDED[key], spoken)
+    before = story(table)
+    speak(table, text, spoken, request_key="belirsiz")
+    assert story(table) == before and before.pending_vows == ("onur",)
+    heard = table.heard()
+    assert heard[-1] == "Emin misin?" and not table.turns
+    speak(table, text, spoken, request_key="belirsiz")
+    assert table.heard() == heard
+    speak(table, "Evet.", spoken)
+    assert story(table).ending == "withdrawn"
+
+
+@pytest.mark.parametrize("spoken", [False, True])
+@pytest.mark.parametrize(
+    ("key", "text"),
+    [
+        ("kirik-mercek", "Kepenkleri indiriyorum… iptal!"),
+        ("kirik-mercek", "Kepenkleri indiriyorum, hayır, indirmeyeceğim."),
+        ("yanan-rihtim", "Halatı kesmeni istemiyorum."),
+        ("yanan-rihtim", "Hayır. Kesiyorum."),
+        ("yanan-rihtim", "Vazgeçtim."),
+        ("yanan-rihtim", "Kesme!"),
+    ],
+)
+def test_ret_teyidi_siler(tmp_path, key, text, spoken):
+    table = table_at(tmp_path, key)
+    speak(table, DECIDED[key], spoken)
+    speak(table, text, spoken)
     assert not story(table).ending and not story(table).vow
-    assert chooses(text, table.scene) != "do"
+    speak(table, "Evet", spoken)
+    assert not story(table).ending
 
 
-@pytest.mark.parametrize("text", ["Evet, ben bağlıyorum", "Evet, onaylıyorum"])
-def test_acik_teyit_gecer(tmp_path, text):
-    table = table_at(tmp_path, "kok-kapisi")
-    table.say("Kapıyı bağlıyorum")
-    table.say(text)
+@pytest.mark.parametrize("spoken", [False, True])
+@pytest.mark.parametrize(
+    ("key", "text"),
+    [
+        ("kok-kapisi", "Evet, ben bağlıyorum"),
+        ("kok-kapisi", "Evet, onaylıyorum"),
+        ("buz-iskelesi", "Tabii, kaldırıyorum."),
+        ("kul-firtinasi", "Evet, kesinlikle kapatıyorum."),
+        ("yanan-rihtim", "Evet, kesiyorum."),
+        ("yanan-rihtim", "Tamam."),
+    ],
+)
+def test_acik_teyit_gecer(tmp_path, key, text, spoken):
+    table = table_at(tmp_path, key)
+    speak(table, DECIDED[key], spoken)
+    speak(table, text, spoken)
     assert story(table).ending == "withdrawn"
 
 
@@ -173,11 +239,18 @@ def test_baskasinin_teyidi_korunur(tmp_path, text):
 
 
 @pytest.mark.parametrize("key", DECIDED)
-def test_asil_karar_once_bedelini_gosterir_sonra_olur(tmp_path, key):
+@pytest.mark.parametrize("spoken", [False, True])
+def test_asil_karar_once_bedelini_gosterir_sonra_olur(tmp_path, key, spoken):
     table, rule = table_at(tmp_path, key), plot_for(Scene("vaelthar", "camp", key, "alley"))["choice"]
-    table.say(DECIDED[key])
+    table.sit("guest")
+    speak(table, DECIDED[key], spoken)
     assert table.heard()[-1] == rule["asks"] and not story(table).ending and not table.turns
-    table.say("Evet, eminim.")
+    friend = speak(table, "Evet", spoken, "guest")
+    assert story(table).pending_vows == ("onur",)
+    if spoken:
+        assert friend["kind"] == "ignored"
+        assert speak(table, "Hmm", spoken)["kind"] == "ignored"
+    assert speak(table, "Evet", spoken)["kind"] != "ignored"
     assert story(table).ending == "withdrawn" and any(rule["did"] in line for line in table.heard())
     assert load_chapters()[key]["hook"]["withdrawn"] in story(table).ending_text
 

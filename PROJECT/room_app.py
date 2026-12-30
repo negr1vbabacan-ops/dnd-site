@@ -125,7 +125,7 @@ from player_intent import (
 )
 from portraits import PORTRAITS, art_file
 from pydantic import BaseModel, ConfigDict, Field
-from reflex import CANCEL, QUIET, classify, is_hallucination, words
+from reflex import CANCEL, QUIET, SHORT_ANSWERS, classify, is_hallucination, words
 from roll_intent import DIFFICULTY, PLAYER_DC, only_roll
 from roll_intent import detect as detect_roll
 from roll_intent import searches as searches_hidden
@@ -2341,20 +2341,29 @@ def create_app(
                 not managed or scene_id != "alley" or command.spoken or text not in local_moves(scoped_scene(scene_id))
             ):
                 raise HTTPException(422, "Bu girdi yerel macera hamlesi olarak kullanılamaz.")
-            if command.spoken and (
-                words(text) in QUIET
-                or is_hallucination(text)
-                or words(text).replace(" ", "") in {"haha", "hahaha", "hehe", "hehehe"}
+            in_game = player != "dm" and scene_id == "alley" and command.channel == "character" and not OOC.search(text)
+            short_answer = False
+            if command.spoken and in_game and words(text) in SHORT_ANSWERS:
+                story = store.adventure.snapshot(scene)[0]
+                short_answer = story is not None and player in story.pending_vows
+            if (
+                command.spoken
+                and not short_answer
+                and (
+                    words(text) in QUIET
+                    or is_hallucination(text)
+                    or words(text).replace(" ", "") in {"haha", "hahaha", "hehe", "hehehe"}
+                )
             ):
                 # Microphone noise, not a table message: nothing is stored and the
                 # client says why instead of pretending the DM dropped it.
                 return {"kind": "ignored", "message": "Konuşma algılanmadı; bu söz masaya gönderilmedi."}
             chatting, to_dm = False, False
-            if player != "dm" and scene_id == "alley" and command.channel != "table" and not OOC.search(text):
+            if in_game:
                 # Ekranda duyulan söz aynen kalır; DM ve kurallar toparlanmış hâline bakar.
                 around = store.chapters.entities(scene, player=player)
                 heard = addressing.cleaned(text, around) or text if command.spoken else text
-                if command.spoken:
+                if command.spoken and not short_answer:
                     if addressing.filler(text) or asked_again(scene, player) and addressing.garbled(text, around):
                         # Oyuncu daha düşünüyor ya da DM az önce sordu: sıra harcanmaz.
                         return {"kind": "ignored", "message": "Dinliyorum, devam et."}
@@ -2432,7 +2441,7 @@ def create_app(
                         auto_offer(scene, player, goods.check, entry["id"], dc=PLAYER_DC, origin="player") or roll_note
                     )
                 if not OOC.search(text) and not to_dm and not answered:
-                    story_note, handled = story_flow(scene, scene_id, player, entry["id"], heard, request, background)
+                    story_note, handled = story_flow(scene, scene_id, player, entry, heard, request, background)
                     roll_note = story_note or roll_note
                     answered = answered or handled
                 # Savaş hamlesi de DM'i beklemez: inisiyatif ve zar hemen gelir, DM sonucu sonra anlatır.
@@ -2922,7 +2931,8 @@ def create_app(
         known.add("disengage")
         if now["turn"] == player and strikes_a_pose(text):
             return (
-                "Duruşunu aldın; sıran harcanmadı. Bu turu korunarak geçirmek istersen “savunma duruşuna geçiyorum” de.",
+                "Duruşunu aldın; sıran harcanmadı. Bu turu korunarak geçirmek istersen "
+                "“savunma duruşuna geçiyorum” de.",
                 True,
             )
         order = heard_once([combat_order(option, entities, now["foe"], known) for option in heard], intents)
@@ -2999,7 +3009,7 @@ def create_app(
         return "Kullanabildiklerin: " + ", ".join(names) + "." if names else ""
 
     def tell_status(scene, scene_id, player, message_id, now, asked):
-        """Dövüşte sorulan durum sorusu: cevabı motor bilir, model beklenmez. Hangi hamlenin iyi olduğu söylenmez (D03)."""
+        """Dövüşteki durum sorusunu motor yanıtlar, model beklenmez. Hangi hamlenin iyi olduğu söylenmez (D03)."""
         if asked == "health" or asked == "moves" and not now["own_hp"]:
             hp, top = now["own_hp"], now["sheet"]["max_hp"]
             if hp:
@@ -3482,8 +3492,9 @@ def create_app(
             store.adventure.hold_breath(scene, message_id)
         return True
 
-    def story_flow(scene, scene_id, player, message_id, text, request, background):
+    def story_flow(scene, scene_id, player, entry, text, request, background):
         """Esirler ve açılıştan sonraki bölüm: (ekran notu, DM'in yerine cevap verildi mi)."""
+        message_id = entry["id"]
         if store.adventure.snapshot(scene)[0] is None or store.rules.fight_running(scene, player):
             return None, False
         if mentions(text, campaign.canon.names):
@@ -3508,7 +3519,9 @@ def create_app(
             if order:
                 return captive_order(scene, scene_id, player, message_id, text, order, background)
         with turn_lock:
-            chosen = store.adventure.decide(scene, player, message_id, text, stage.place(scene_entities(scene, False)))
+            # Ses temizliği ilk cümledeki reddi veya soruyu atabilir. Kararı sözün tamamıyla değerlendir.
+            people = stage.place(scene_entities(scene, False))
+            chosen = store.adventure.decide(scene, player, message_id, entry["text"], people)
             step = None if chosen else store.chapters.turn(scene, player, message_id, text)
         if chosen:
             background.add_task(index_memory)
