@@ -166,11 +166,15 @@ _BACKS_OFF = re.compile(
     r"hayir|yok|olmaz|iptal|vazgec(?:tim|tik|iyorum|iyoruz)?|birakiyorum|yapmiyorum|yapamam|istemiyorum)\b"
 )
 _REPORTED = re.compile(r"\b(?:dedi|demedi|diyen|demiyorum|demek|demis|diyor|soyledi|diye bagir)\w*")
-_YES = SHORT_ANSWERS | set(
-    "biliyorum eminim eminiz onayliyorum yap yapin yapiyorum devam farkindayim kararliyim "
-    "istiyorum istiyoruz mecburum mecburuz".split()
+_YES = (
+    SHORT_ANSWERS
+    | {"onay veriyorum", "devam et"}
+    | set(
+        "eminim eminiz onayliyorum yap yapin yapiyorum devam kararliyim istiyorum istiyoruz mecburum mecburuz".split()
+    )
 )
-_EMPHASIS = {"ben", "tabii", "tabi", "kesinlikle", "simdi", "iste", "hemen", "onu"}
+_ACKNOWLEDGMENTS = {"yine de", "biliyorum", "farkindayim"}
+_EMPHASIS = {"ben", "tabii", "tabi", "kesinlikle", "simdi", "iste", "hemen", "onu", "ve"} | _ACKNOWLEDGMENTS
 _OBJECTS = set(
     "kapak kapagi kapi kapiyi zincir zinciri cark carki orgu orguyu kepenk kepengi kepenkleri kol kolu kolunu "
     "halat halati ip ipi tas tasi".split()
@@ -186,7 +190,7 @@ def chooses(text: str, scene, entities=(), *, sworn=False) -> str | None:
     stops, question = _BACKS_OFF.search(phrase), ASKING.search(phrase)
     refuses = re.search(rf"\b{root}a?(?:{_LEAVES})\b", phrase)
     if sworn:
-        tokens = set(re.sub(r"\b(?:devam et|yine de)\b", "devam", phrase).split())
+        tokens = set(re.findall(r"\b(?:onay veriyorum|devam et|yine de)\b|\w+", phrase))
         verbs = {word for word in tokens if re.fullmatch(root + _DOES, word)}
         objects = {word for word in tokens & _OBJECTS if re.fullmatch(rule["thing"], word)}
         confirms = verbs or tokens & _YES
@@ -195,7 +199,7 @@ def chooses(text: str, scene, entities=(), *, sworn=False) -> str | None:
                 return "hold"
             if confirms and tokens <= _YES | _EMPHASIS | verbs | objects:
                 return "do"
-        related = confirms or (objects or question) and re.search(rf"\b{root}", phrase)
+        related = confirms or tokens & _ACKNOWLEDGMENTS or (objects or question) and re.search(rf"\b{root}", phrase)
         return "again" if related else None
     if question or re.search(r'[?“"«»”]', text) or _REPORTED.search(phrase) or "degil" in phrase.split():
         return None

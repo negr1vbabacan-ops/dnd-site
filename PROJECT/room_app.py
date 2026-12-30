@@ -541,6 +541,7 @@ def create_app(
     proposals: dict[tuple[str, str], Proposal] = {}
     proposal_lock = Lock()
     turn_lock = Lock()
+    ignored_messages = {}
     dm_queue = DMQueue()  # model çağrısı kilitsizdir; aynı yerdeki sözler burada sıralanır
     #: Sağlayıcı yüzünden bir kez 503 dönen hamleler; aynı hamle ikinci kez bekletilmez.
     stalled_turns: set[int] = set()
@@ -2342,6 +2343,16 @@ def create_app(
             ):
                 raise HTTPException(422, "Bu girdi yerel macera hamlesi olarak kullanılamaz.")
             in_game = player != "dm" and scene_id == "alley" and command.channel == "character" and not OOC.search(text)
+            # Masaya yazılmayan söz de aynı anahtarla sonradan teyide dönüşemez.
+            message_key = (scene, player, command.request_key)
+
+            def ignore(reason):
+                with turn_lock:
+                    return ignored_messages.setdefault(message_key, {"kind": "ignored", "message": reason})
+
+            with turn_lock:
+                if message_key in ignored_messages:
+                    return ignored_messages[message_key]
             short_answer = False
             if command.spoken and in_game and words(text) in SHORT_ANSWERS:
                 story = store.adventure.snapshot(scene)[0]
@@ -2355,9 +2366,7 @@ def create_app(
                     or words(text).replace(" ", "") in {"haha", "hahaha", "hehe", "hehehe"}
                 )
             ):
-                # Microphone noise, not a table message: nothing is stored and the
-                # client says why instead of pretending the DM dropped it.
-                return {"kind": "ignored", "message": "Konuşma algılanmadı; bu söz masaya gönderilmedi."}
+                return ignore("Konuşma algılanmadı; bu söz masaya gönderilmedi.")
             chatting, to_dm = False, False
             if in_game:
                 # Ekranda duyulan söz aynen kalır; DM ve kurallar toparlanmış hâline bakar.
@@ -2366,7 +2375,7 @@ def create_app(
                 if command.spoken and not short_answer:
                     if addressing.filler(text) or asked_again(scene, player) and addressing.garbled(text, around):
                         # Oyuncu daha düşünüyor ya da DM az önce sordu: sıra harcanmaz.
-                        return {"kind": "ignored", "message": "Dinliyorum, devam et."}
+                        return ignore("Dinliyorum, devam et.")
                     room = getattr(request.state, "local_room", None)
                     seats = seat_registry.members(room["id"]) if room and seat_registry is not None else set()
                     chatting = addressing.whom(text, seats=seats - {player}, entities=around) == addressing.TABLE
@@ -2401,7 +2410,7 @@ def create_app(
                 notify_ws({"type": "refresh", "scene_id": scene_id})
                 return payload
             if player != "dm" and not OOC.search(text) and not breathing(scene, player):
-                return {"kind": "ignored", "message": DEAD_NOTE}
+                return ignore(DEAD_NOTE)
             # The turn lock only guards short state reads and atomic writes. The DM
             # decision is a blocking model call (12-35 s); holding the lock across it
             # stalled every other turn, roll and combat request in the room.

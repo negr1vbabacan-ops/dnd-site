@@ -138,6 +138,7 @@ def test_yol_arkadasi_yokken_anlatici_sorar(tmp_path):
 @pytest.mark.parametrize(
     ("key", "text"),
     [
+        *((key, text) for key in DECIDED for text in ("Yine de…", "Biliyorum, farkındayım.")),
         ("buz-iskelesi", "Zinciri değil, çantayı kaldırıyorum"),
         ("buz-iskelesi", "Zinciri bırakıp çantamı kaldırıyorum."),
         ("kok-kapisi", "Kapıyı bağla diye seslendi."),
@@ -192,6 +193,10 @@ def test_ret_teyidi_siler(tmp_path, key, text, spoken):
 @pytest.mark.parametrize(
     ("key", "text"),
     [
+        *((key, "Onay veriyorum.") for key in DECIDED),
+        *((key, f"Evet, eminim ve {line.split()[-1]}") for key, line in DECIDED.items()),
+        ("yanan-rihtim", "Biliyorum, yine de kesiyorum."),
+        ("yanan-rihtim", "Farkındayım ve onay veriyorum."),
         ("kok-kapisi", "Evet, ben bağlıyorum"),
         ("kok-kapisi", "Evet, onaylıyorum"),
         ("buz-iskelesi", "Tabii, kaldırıyorum."),
@@ -204,6 +209,24 @@ def test_acik_teyit_gecer(tmp_path, key, text, spoken):
     table = table_at(tmp_path, key)
     speak(table, DECIDED[key], spoken)
     speak(table, text, spoken)
+    assert story(table).ending == "withdrawn"
+
+
+@pytest.mark.parametrize("key", DECIDED)
+@pytest.mark.parametrize("spoken", [False, True])
+def test_eski_evet_yeni_karari_teyit_etmez(tmp_path, key, spoken):
+    table = table_at(tmp_path, key)
+    table.sit("guest")
+    speak(table, DECIDED[key], spoken)
+    first = speak(table, "Evet", spoken, "guest", request_key="eski")
+    if spoken:
+        assert first["kind"] == "ignored"
+    speak(table, DECIDED[key], spoken, "guest")
+    before, heard = story(table), table.heard()
+    assert "guest" in before.pending_vows
+    assert speak(table, "Evet", spoken, "guest", request_key="eski") == first
+    assert story(table) == before and table.heard() == heard
+    speak(table, "Evet", spoken, "guest")
     assert story(table).ending == "withdrawn"
 
 

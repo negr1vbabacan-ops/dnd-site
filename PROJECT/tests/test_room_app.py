@@ -242,8 +242,8 @@ class RoomAppTests(unittest.TestCase):
             self.join(guest, "side")
             base = "/api/scenes/alley"
             body = {"spoken": True, "request_key": "voice", "text": "Tamam."}
-            for quiet in ("Tamam.", "Evet", "Peki", "Hmm"):
-                reply = guest.post(base + "/table", json={**body, "text": quiet})
+            for index, quiet in enumerate(("Tamam.", "Evet", "Peki", "Hmm")):
+                reply = guest.post(base + "/table", json={**body, "text": quiet, "request_key": f"quiet-{index}"})
                 self.assertEqual(reply.json()["kind"], "ignored")
             # Out-of-character speech belongs in the table log and must never reach
             # the DM as an in-fiction instruction, but it may not be dropped either.
