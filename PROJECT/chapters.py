@@ -422,11 +422,11 @@ class Chapters:
             "region": book.get("region"),
             "past": state.get("past", []),
             "rival": f"{next(p['name'] for p in book['people'] if p['id'] == foe['id'])} ne istiyor: {foe['wants']}. "
-            "Kendiliğinden saldırmaz, sözünü geri almaz; oyuncuların ne yapması gerektiğini söylemez."
+            "Kendiliğinden saldırmaz, sözünü geri almaz, kararı oyunculara bırakır."
             if foe
             else None,
             "back": f"{self._name(scene, back['id'])}: {back['goal']} Oyuncuları tanır, canını onlar bağışladı. "
-            f"{MANNER[state.get('grudge')]}; kendiliğinden dövüşmez, ne yapılması gerektiğini söylemez."
+            f"{MANNER[state.get('grudge')]}; kendiliğinden dövüşmez, kararı oyunculara bırakır."
             if back
             else None,
             "met": self._back_text(scene, state) if state.get("met") else None,
