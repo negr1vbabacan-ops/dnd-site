@@ -309,6 +309,21 @@ test("başlangıç yeri ve amaç karakter kurulunca görünür", () => {
   assert.match(doc.nodes.get("lobby-aim-why").textContent, /^Amacınız.*Senin nedenin: Borcumu.*DM anlatır\.$/);
 });
 
+test("lobi tek kişide tekil, ikinci oyuncu girince çoğul konuşur", () => {
+  const doc = fakeDocument();
+  const lobby = createLobby(async () => ({}), null, doc);
+  const many = {where:"Korvath yolundasınız.", aim:"Amacınız Korvath'a varmak."};
+  const one = {where:"Korvath yolundasın.", aim:"Amacın Korvath'a varmak."};
+  const shown = (solo, opening) => {
+    lobby.render(lobbyState({solo, opening}));
+    return [doc.nodes.get("lobby-aim-where").textContent, doc.nodes.get("lobby-aim-why").textContent.split(" ")[0]];
+  };
+  assert.deepEqual(shown(true, {...many, solo:one}), [one.where, "Amacın"]);
+  assert.deepEqual(shown(false, {...many, solo:one}), [many.where, "Amacınız"]);
+  assert.deepEqual(shown(true, {...many, solo:one}), [one.where, "Amacın"]);
+  assert.deepEqual(shown(true, many), [many.where, "Amacınız"]);
+});
+
 test("hikâyeye uyan class ve background işaretlenir", () => {
   const {storyFits} = require("../room-creator.js");
   const smuggler = storyFits("Marhaal'da kaçakçılık yapıyorum, kardeşimi kurtarmak için.");

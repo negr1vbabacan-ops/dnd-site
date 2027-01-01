@@ -17,7 +17,7 @@ from game_store import Scene
 
 OPENINGS, BOOKS = load_openings(), gathering.load_gatherings()
 PLURAL = re.compile(
-    r"\b(?:siz(?:i|e|in|den|de)?|\w+(?:s[ıiuü]n[ıiuü]z|(?:[dt][ıiuü]|sa|se)n[ıiuü]z|(?:lar|ler)[ıi]n[ıi]z\w*"
+    r"\b(?:siz(?:i|e|in|den|de)?|ardınızdan|\w+(?:s[ıiuü]n[ıiuü]z|(?:[dt][ıiuü]|sa|se)n[ıiuü]z|(?:lar|ler)[ıi]n[ıi]z\w*"
     r"|(?:arka|yan|ön|tepe|alt|ard|ense|yüz|sırt|nefes|soluğu|ayağ|amac|arkadaş)[ıiuü]n[ıiuü]z\w*))\b",
     re.IGNORECASE,
 )
@@ -66,6 +66,11 @@ def test_words_told_later_fit_any_number_of_players(key):
     book, opening = BOOKS[key], OPENINGS[key]
     later = [*book["beats"], *(v for k, v in book["moment"].items() if k != "skill"), book["turn"], opening["scene"]]
     assert not PLURAL.findall(narrated(" ".join(later)))
+
+
+@pytest.mark.parametrize("key", OPENINGS)
+def test_results_fit_any_number_of_players(key):
+    assert not PLURAL.findall(narrated(" ".join(OPENINGS[key]["results"].values())))
 
 
 @pytest.mark.parametrize("key", OPENINGS)

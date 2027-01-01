@@ -328,9 +328,10 @@
       byId("open-creator").textContent = you?.has_sheet ? "Karakterini düzenle" : "Hikâyeni yaz";
       // Başlangıç yeri ve amaç, karakter kurulunca belli olur (LB49).
       byId("lobby-opening").classList?.toggle("is-secret", you?.has_sheet === false);
-      byId("lobby-aim").hidden = !you?.has_sheet || !state.opening?.aim;
-      byId("lobby-aim-where").textContent = state.opening?.where || "";
-      byId("lobby-aim-why").textContent = [state.opening?.aim, lobby.mine?.character?.hook && "Senin nedenin: " + lobby.mine.character.hook,
+      const told = {...state.opening, ...(state.solo && state.opening?.solo)};
+      byId("lobby-aim").hidden = !you?.has_sheet || !told.aim;
+      byId("lobby-aim-where").textContent = told.where || "";
+      byId("lobby-aim-why").textContent = [told.aim, lobby.mine?.character?.hook && "Senin nedenin: " + lobby.mine.character.hook,
         !state.solo && "Ekibin yollarının nasıl kesiştiğini oyun başlayınca DM anlatır."].filter(Boolean).join(" ");
       // Ekranda tek altın düğme: önce karakter, karakter varsa masayı açmak.
       byId("open-creator").classList?.toggle("button-primary", you?.has_sheet === false);

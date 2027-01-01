@@ -2227,10 +2227,10 @@
     },
     "results": {
       "signal": "Çorbacı kepçeyi kazanın kenarına iki kez vuruyor. Biraz sonra merdivenden ağır ayak sesleri yükseliyor. Nöbetçi ocağın başına çöküp kâseyi iki eliyle alıyor, sırtı kapıya dönük.",
-      "open_route": "Kilidin içinde bir şey yerine oturuyor. Kapı kendi ağırlığıyla bir parmak aralanıyor, menteşe ses vermiyor. Wendel ayağa kalkmıyor; önce aralığa, sonra size bakıyor.",
+      "open_route": "Kilidin içinde bir şey yerine oturuyor. Kapı kendi ağırlığıyla bir parmak aralanıyor, menteşe ses vermiyor. Wendel ayağa kalkmıyor; önce aralığa, sonra kilidi açana bakıyor.",
       "secure": "Takoz, kapıyla eşik arasına oturuyor. Rüzgâr kapıyı itiyor, kapı yerinden oynamıyor.",
       "extract": "Wendel basamakları sayarak çıkıyor, sesi çıkmıyor, yalnız dudakları. Salonda kimse başını kaldırmıyor. Ama ocağın yanında uyuyanlardan biri battaniyesinin ucunu açıp yana kayıyor.",
-      "withdraw": "Merdiven, salon, avlu. Arkanızda kalan ışık her dönemeçte biraz daha küçülüyor. Kimse ardınızdan seslenmiyor.",
+      "withdraw": "Merdiven, salon, avlu. Arkada kalan ışık her dönemeçte biraz daha küçülüyor. Kimse arkadan seslenmiyor.",
       "wait": "Çekiç sesi kesilmiyor. Her vuruşun ardından avludaki konuşmalar bir an duruyor."
     },
     "failures": {

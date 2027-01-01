@@ -68,8 +68,9 @@
     }
 
     function draw(opening, started) {
-      if (drawn === opening.id + started) return;
-      drawn = opening.id + started;
+      const now = [opening.id, started, opening.where].join();
+      if (drawn === now) return;
+      drawn = now;
       spot = started ? opening.spot || [800, 500] : null;
       byId("lore-start").hidden = !started;
       byId("lore-where").textContent = opening.where;
@@ -126,7 +127,7 @@
         const started = state.lobby?.phase !== "lobby" || Boolean(mine?.has_sheet);
         // Kâğıdı olmayan oyuncu tanıtımdan doğruca hikâyesini yazmaya geçer; hazır karakterli masada sihirbaz yoktur.
         toWrite = !started && Boolean(state.scenes?.some(scene => scene.id === "alley" && scene.rules?.creator));
-        draw(opening, started);
+        draw({...opening, ...(state.solo && opening.solo)}, started);
         const next = "vaelthar:lore:" + (state.local_room?.id || "fixed");
         if (key !== next) { key = next; box.hidden = true; }
         const inLobby = state.lobby?.phase === "lobby";
