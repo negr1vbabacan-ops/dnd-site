@@ -552,6 +552,21 @@ def test_a_spoken_yes_reaches_the_journey(tmp_path, said):
     assert table.store.chapters.state(table.scene).get("there")
 
 
+@pytest.mark.parametrize("asked", ["Hazır mısın?", "İksirin var mı?"])
+@pytest.mark.parametrize("said", ["Evet.", "Tamam."])
+def test_a_spoken_answer_to_a_friend_is_kept_and_moves_nobody(tmp_path, asked, said):
+    table = waiting_travellers(tmp_path, False)
+    table.say(asked)
+    reply = table.post("/table", {"text": said, "spoken": True}, "guest").json()
+    assert reply["kind"] != "ignored"
+    lines = [line for line in table.store.table_messages(table.scene, "onur") if line["author"] == "guest"]
+    assert lines[-1]["text"] == said
+    assert not table.store.chapters.state(table.scene).get("there")
+    # Soru yokken aynı ses yine gürültüdür.
+    table.say("Duvara bakıyorum.", "guest")
+    assert table.post("/table", {"text": said, "spoken": True}, "guest").json()["kind"] == "ignored"
+
+
 @pytest.mark.parametrize("said", ["Evet.", "Tamam.", "Hadi."])
 def test_a_yes_to_something_else_moves_nobody(tmp_path, said):
     table = Table(tmp_path, seats=("onur", "guest"))
