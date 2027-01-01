@@ -40,7 +40,36 @@ RESCUE_VOW = re.compile(
     r"\b(?:(?:seni|sizi|onu)(?: \w+){0,4} (?:cikar|kurtar|birakma)\w*|(?:cikara|kurtara)ca[gk]\w* (?:seni|sizi|onu))\b"
 )
 #: Yalnız muhatabın duyacağı söz: gören olmaz.
-HUSHED = re.compile(r"\b(?:fisil\w*|kulagina|sessizce|kimse duymadan|alcak sesle|gizlice)\b")
+DM_NAME = r"(?:dm|d m|de em|di em|dungeon master|anlatici|oyun yoneticisi)"
+ONLY = r"(?:yalnizca|sadece|yalniz|bir tek)"
+HUSHED = re.compile(
+    r"\b(?:fisild(?!ayan\b)\w*|fisilti(?:yla| ile)?|kulagina|kulaklarina|alcak sesle|"
+    rf"{DM_NAME} (?:bu )?(?:sozum|mesajim|notum) sana ozel(?! (?:bir )?(?:yeten|guc|esya|beceri|saldiri))|"
+    rf"{DM_NAME} fisiltimi (?:dinle|duy)|"
+    rf"{DM_NAME} (?:e |ye |icin |(?:bu |bunu )?sana )ozel(?:den)?|"
+    rf"{DM_NAME} (?:bu |bunu )?ozel(?:den)?(?! (?:bir )?(?:yeten|guc|esya|beceri|saldiri))|"
+    rf"{ONLY} {DM_NAME} (?:e|ye|duysun|bilsin)|"
+    rf"{DM_NAME} (?:bu |bunu )?{ONLY} (?:sana|senin (?:icin|duyacagin)|seninle paylas\w*)|"
+    rf"{ONLY} sana (?:soyluyorum|anlatiyorum|diyorum) {DM_NAME}|"
+    rf"{ONLY} sen (?:bunu )?(?:duy|bil|duyasin|bilesin|duyacaksin|bileceksin)|"
+    r"(?:aramizda|ikimizin arasinda) (?:kalsin|tut)|kimseye (?:soyleme|anlatma)|"
+    r"duymasin(?:lar)?|bilmesin(?:ler)?|"
+    r"(?:ona|onlara|baskalarina|digerlerine|(?:diger|oteki) oyuncu(?:ya|lara)) (?:bunu )?(?:soyleme|anlatma|iletme)|"
+    r"(?:kimseyle|kimse ile|baskasiyla|baskalariyla|digerleriyle|otekilerle|onlarla|oyuncularla)"
+    r"(?: \w+){0,3} paylasma(?:yin|yiniz)?|"
+    r"(?:(?:diger|oteki) oyuncular|baskasi|baskalari|digerleri|otekiler|arkadasim|arkadaslarim) (?:beni |bunu )?duymadan|"
+    r"kimsenin (?:beni |bunu )?duymayacagi (?:sekilde|bicimde)|"
+    rf"{ONLY} ikimiz (?:bunu )?(?:bilelim|duyalim)|{ONLY} senin (?:beni |bunu )?duyacagin (?:sekilde|bicimde)|"
+    r"(?:seninle benim|seninle) aramda (?:kalsin|tut)|"
+    r"bu bir sir(?! mi\b)|kisik (?:bir )?sesle(?!(?: \w+){0,2} (?:soyleyen|konusan|soran|anlatan)\b)|"
+    r"kenara cekip usulca)\b"
+)
+PRIVATE_MESSAGE = re.compile(rf"^(?:{DM_NAME} )?gizli mesaj(?:im)?\b(?! (?:nerede|mi|var mi|nedir|buldum)\b)")
+MESSAGE_LABEL = re.compile(r"\bgizli\s+mesaj(?:[ıi]m)?\s*:", re.IGNORECASE)
+QUIET = re.compile(r"\b(?:sessizce|gizlice|kimse duymadan|caktirmadan)\b")
+SPEECH = re.compile(
+    r"\b(?:soyl\w*|diyorum|dedim|soruyorum|anlatiyorum|konusuyorum|sesleniyorum|iletiyor\w*|aktariyor\w*|paylasiyor\w*|bildiriyor\w*)\b"
+)
 #: Haber yaya gelir. Karardan sonra masada bu kadar söz geçmeden sonraki yere varmaz: hemen yürüyen onu geçer.
 NEWS_AFTER = 8
 NOT_A_VOW = re.compile(
@@ -53,6 +82,25 @@ RINGING = re.compile(
     r"\b(?:(?:can|gong|zil|kapi|ip|muzik|sarki|flut|islik)(?:i|yi|u|ini|sini|larini)?|(?:boru|lavta|levha|cingira[kg]|tokma[kg])\w*)\b"
 )
 SHIFT_KINDS = {"borc": DEBT, "iyilik": KINDNESS, "tehdit": HARM, "hakaret": HARM, "ozur": AMENDS}
+
+
+def is_hushed(text: str) -> bool:
+    """Sessizce yürümek ya da DM'e seslenmek tek başına özel söz değildir."""
+    phrase = words(text)
+    return bool(
+        HUSHED.search(phrase)
+        or MESSAGE_LABEL.search(text)
+        or PRIVATE_MESSAGE.search(phrase)
+        or QUIET.search(phrase)
+        and (SPEECH.search(phrase) or VOW.search(phrase))
+    )
+
+
+def listeners(deed) -> set[str]:
+    # Eski kayıtta işaret yoksa açıkça fısıldanmış alıntı yine sahibinindir.
+    if deed.get("hushed") or is_hushed(deed.get("said") or ""):
+        return {deed["seat"]}
+    return {deed["seat"], *deed["near"]}
 
 
 def read(text, intent) -> str | None:
@@ -84,7 +132,22 @@ class Deeds:
 
     # --- kayıt ------------------------------------------------------------------------------
     def _load(self, db, scene) -> list[dict]:
-        return self.store.chapters._load(db, scene).get("deeds", [])
+        deeds = self.store.chapters._load(db, scene).get("deeds", [])
+        # Eski alıntının sonunda kesilen gizlilik ifadesini tam sözden al.
+        old = {
+            d["key"][4:]: d
+            for d in deeds
+            if d["key"].startswith("say:") and ("hushed" not in d or (d.get("said") or "").endswith("…"))
+        }
+        if old:
+            rows = db.execute(
+                "SELECT id, text FROM table_messages WHERE scope=? AND id IN (SELECT value FROM json_each(?))",
+                (json.dumps(scene), json.dumps(list(old))),
+            )
+            for row in rows:
+                if is_hushed(row["text"]):
+                    old[str(row["id"])]["hushed"] = True
+        return deeds
 
     def _save(self, db, scene, deeds):
         while len(deeds) > LIMIT:
@@ -148,7 +211,7 @@ class Deeds:
         }:
             return None
         with self.store._transaction(write=True) as db:
-            hushed = bool(HUSHED.search(words(text)))
+            hushed = is_hushed(text)
             self._add(db, scene, player, npc, kind, f"say:{message_id}", quote(text), hushed=hushed)
         return kind
 
@@ -328,18 +391,18 @@ class Deeds:
         return [
             {**{key: d[key] for key in ("key", "at", "npc", "kind", "said", "state")}, "own": d["seat"] == player}
             for d in deeds
-            if d["seat"] == player or (player in d["near"] and not d.get("hushed"))
+            if player in listeners(d)
         ]
 
-    def context(self, scene, player, people, message_id=None) -> dict | None:
+    def context(self, scene, player, people, message_id=None, *, private=False) -> dict | None:
         """Oyuncunun yanındaki kişilerle arasındaki izler: kendi yaptıkları ve tanık oldukları."""
         with self.store._transaction() as db:
             deeds = self._load(db, scene)
-            beside = set(self.store.vision.near(db, scene, player))
-        known = [d for d in deeds if d["npc"] in people and player in (d["seat"], *d["near"])]
+            beside = {player} if private else set(self.store.vision.near(db, scene, player))
+        known = [(d, beside <= heard) for d in deeds if d["npc"] in people and player in (heard := listeners(d))]
         if not known:
             return None
-        just = next((d for d in known if d["seat"] == player and d["key"] == f"say:{message_id}"), None)
+        just = next((d for d, _ in known if d["seat"] == player and d["key"] == f"say:{message_id}"), None)
         return {
             "now": {"npc": just["npc"], "kind": just["kind"]} if just else None,
             "records": [
@@ -347,11 +410,10 @@ class Deeds:
                     "npc": d["npc"],
                     "player": d["seat"],
                     "kind": d["kind"],
-                    # Yanındaki arkadaş o sırada orada değildiyse söz ona açılmaz.
-                    "said": d["said"] if beside <= set(d["near"]) else None,
-                    "secret": not beside <= set(d["near"]),
+                    "said": d["said"] if audible else None,
+                    "secret": not audible,
                     "state": d["state"],
                 }
-                for d in known[-6:]
+                for d, audible in known[-6:]
             ],
         }

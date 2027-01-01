@@ -68,6 +68,7 @@ class StoryState:
     deeds: tuple[str, ...] = ()
     #: Aynı kararı daha önce söylemiş, kendi teyidi beklenen diğer koltuklar.
     other_vows: tuple[str, ...] = ()
+    hall_message: int = 0  # Aynı bekleme isteği, yeniden bağlantıda ikinci adımı atmasın.
 
     @property
     def pending_vows(self) -> tuple[str, ...]:
@@ -83,6 +84,8 @@ class StoryState:
 
     def context(self):
         data = asdict(self)
+        if not self.hall_message:
+            data.pop("hall_message")
         if not self.other_vows:
             data.pop("other_vows")  # Eski tek koltuklu biçimi ve buluşmanın başlangıç karşılaştırmasını koru.
         return data
@@ -92,7 +95,12 @@ class StoryState:
         done = [step for step in ("open_route", "secure") if getattr(self, step)]
         moved = opening.get("progress", {}).get("both" if len(done) == 2 else done[0]) if done else None
         if self.waiting:
-            message = gathering.gathering_of(opening)["status"]
+            book = gathering.gathering_of(opening)
+            message = gathering.status(self, book)
+            if gathering.moment_open(self, book):
+                message += " “Bekliyorum” dersen müdahale etmeden geçersin."
+            else:
+                message += " Zamanı ilerletmek için “Bekliyorum” de."
         elif self.ending:
             message = self.ending_text or opening["terminal"][self.ending]
         elif self.pressure >= 4:
@@ -354,22 +362,19 @@ class Adventure:
             if row is None or self.vision._ground(db, scene)[0] is not None:
                 return False  # ekranlı yerde zamanı yürüyüş ilerletir
             state = StoryState(**json.loads(row["state"]))
-            if state.ending:
+            if state.ending or state.waiting:
                 return False
             # Kararı beklenen oyuncu konuyu değiştirdiyse sonraki "evet" eski soruya ait sayılmaz.
             state = replace(state.without_vow(player), idle=state.idle + 1)
             audience = json.loads(
                 db.execute("SELECT visible_to FROM scenes WHERE scope=?", (json.dumps(scene),)).fetchone()["visible_to"]
             )
-            due = state.idle >= beat_every(len(self._seated(db, scene, audience)), 0 if state.waiting else state.beat)
+            due = state.idle >= beat_every(len(self._seated(db, scene, audience)), state.beat)
             if hold or self.waiting(row) or not due:
                 db.execute(
                     "UPDATE adventure_runs SET state=? WHERE scope=?", (json.dumps(state.context()), json.dumps(scene))
                 )
                 return False
-            if state.waiting:
-                self._wait(db, scene, player, state)
-                return True
             self._apply(
                 db, scene, state, f"drift:{action_id}", "wait", True, quiet=True, beats=plot_for(scene)["beats"]
             )
@@ -390,6 +395,14 @@ class Adventure:
             if row is None or self.vision._ground(db, scene)[0] is not None:
                 return False
             state = self.read(row)
+            if (state.waiting or state.gathered) and gathering.advances(text):
+                if state.hall_message >= message_id:
+                    return True
+                if state.waiting:
+                    if self.waiting(row) or self.vision.store.rules._checks(db, scene):
+                        return False
+                    self._wait(db, scene, player, replace(state, hall_message=message_id))
+                    return True
             if state.ending or state.waiting or not (rule := plot_for(scene).get("choice")):
                 return False
             sworn = player in state.pending_vows

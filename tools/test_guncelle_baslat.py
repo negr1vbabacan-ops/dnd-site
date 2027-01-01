@@ -100,10 +100,8 @@ class EnvReportTests(unittest.TestCase):
 
             with (
                 mock.patch.object(launcher, "env_files", return_value=[env]),
-                mock.patch.dict(os.environ, {}, clear=False),
+                mock.patch.object(g, "os", mock.Mock(wraps=os, environ={})),
             ):
-                for name in ("GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "VAELTHAR_FREE_TIER"):
-                    os.environ.pop(name, None)
                 ok, lines = g.env_report()
             self.assertTrue(ok)
             self.assertNotIn("SECRET123", "\n".join(lines))
@@ -117,9 +115,10 @@ class EnvReportTests(unittest.TestCase):
             env.write_text("GEMINI_API_KEY=x\n", encoding="utf-8")
             from tools import rehearsal_launcher as launcher
 
-            with mock.patch.object(launcher, "env_files", return_value=[env]):
-                for name in ("GEMINI_API_KEY", "VAELTHAR_FREE_TIER"):
-                    os.environ.pop(name, None)
+            with (
+                mock.patch.object(launcher, "env_files", return_value=[env]),
+                mock.patch.object(g, "os", mock.Mock(wraps=os, environ={})),
+            ):
                 ok, lines = g.env_report()
             self.assertFalse(ok)
             self.assertIn("ONAY YOK", "\n".join(lines))

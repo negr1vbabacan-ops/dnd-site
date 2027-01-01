@@ -36,6 +36,7 @@ function harness({ sttAvailable = true, text = HEARD, level = 0 } = {}) {
   const finals = [];
   const workers = [];
   const timers = new Set();
+  const askTimers = new Map();
   let seed = 7;
   const noise = () => (seed = seed * 16807 % 2147483647) / 1073741823.5 - 1;
   const state = { breath: false, level, offset: 0, opened: 0, deny: null };
@@ -104,8 +105,15 @@ function harness({ sttAvailable = true, text = HEARD, level = 0 } = {}) {
   }
 
   const clock = {
-    setTimeout(fn, ms) { const id = setTimeout(fn, ms); timers.add(id); return id; },
-    clearTimeout(id) { timers.delete(id); clearTimeout(id); },
+    setTimeout(fn, ms) {
+      if (ms === 30000) {
+        const id = {};
+        askTimers.set(id, { fn, due: state.offset + ms });
+        return id;
+      }
+      const id = setTimeout(fn, ms); timers.add(id); return id;
+    },
+    clearTimeout(id) { askTimers.delete(id); timers.delete(id); clearTimeout(id); },
     setInterval(fn, ms) { const id = setInterval(fn, ms); timers.add(id); return id; },
     clearInterval(id) { timers.delete(id); clearInterval(id); },
   };
@@ -167,7 +175,14 @@ function harness({ sttAvailable = true, text = HEARD, level = 0 } = {}) {
     documentListeners, windowListeners, timers,
     setLevel(value) { state.level = value; state.breath = false; },
     breathe(value) { state.level = value; state.breath = true; },
-    advance(ms) { state.offset += ms; },
+    advance(ms) {
+      state.offset += ms;
+      for (const [id, timer] of askTimers) {
+        if (timer.due > state.offset) continue;
+        askTimers.delete(id);
+        timer.fn();
+      }
+    },
     stop: () => { for (const id of timers) { clearTimeout(id); clearInterval(id); } timers.clear(); },
   };
 }
@@ -673,14 +688,232 @@ test("soru açıkken evet onaylar, hayır siler, yeni cümle eskisinin yerine ge
   }
 });
 
-test("sekme arkadayken soru görünmez; söz gider", async () => {
+for (const handsFree of [true, false]) {
+  for (const accept of [true, false]) {
+    test(`arka sekmede kuşkulu söz korunur: sürekli=${handsFree}, onay=${accept}`, async () => {
+      const room = harness();
+      try {
+        room.byId("mic-always-on").checked = handsFree;
+        room.window.roomMic.setRoom("A/onur/alley", true, "A/onur");
+        await room.byId("mic-start").dispatch("click");
+        answering(room,
+          { text: "Kapıya gidiyorum", sure: false, options: ["Kapıda bekliyorum"] },
+          { text: "Evet.", sure: true },
+        );
+        room.sandbox.document.hidden = true;
+        room.sandbox.document.fire("visibilitychange");
+        speak(room);
+        await settle();
+        assert.deepEqual(room.finals, [], "kuşkulu söz onaysız gönderilmez");
+        assert.equal(room.byId("mic-ask").hidden, true);
+        room.advance(31000);
+        if (!handsFree) await room.byId("mic-start").dispatch("click");
+        speak(room);
+        await settle();
+        assert.deepEqual(room.finals, ["Evet."], "kesin söz normal gider, gizli soruya cevap sayılmaz");
+        room.advance(31000);
+        room.sandbox.document.hidden = false;
+        room.sandbox.document.fire("visibilitychange");
+        assert.deepEqual(room.finals, ["Evet."], "görünürlük kendiliğinden göndermez");
+        assert.equal(room.byId("mic-ask").hidden, false);
+        const buttons = room.byId("mic-ask-choices").children;
+        assert.deepEqual(buttons.map(button => button.textContent),
+          ["“Kapıya gidiyorum”", "“Kapıda bekliyorum”", "Düzelt", "Boş ver"]);
+        await buttons[accept ? 1 : 3].dispatch("click");
+        assert.deepEqual(room.finals, accept ? ["Evet.", "Kapıda bekliyorum"] : ["Evet."]);
+        assert.equal(room.byId("mic-ask").hidden, true);
+      } finally { room.stop(); }
+    });
+  }
+}
+
+function background(room, hidden) {
+  room.sandbox.document.hidden = hidden;
+  room.sandbox.document.fire("visibilitychange");
+}
+
+for (const handsFree of [true, false]) {
+  for (const player of ["Ada", "Can"]) {
+    const mode = handsFree ? "sürekli" : "tek seferlik";
+    const first = { text: "Kapıya gidiyorum", sure: false, options: ["Kapıda bekliyorum"] };
+    const yes = { text: "Evet.", sure: true };
+
+    function check(label, scenario) {
+      test(`${label} (${player}, ${mode})`, async t => {
+        const players = { Ada: harness(), Can: harness() };
+        const room = players[player];
+        const other = player === "Ada" ? players.Can : players.Ada;
+        for (const [name, client] of Object.entries(players)) {
+          t.after(client.stop);
+          client.byId("mic-always-on").checked = handsFree;
+          client.window.roomMic.setRoom(`A/${name}/alley`, true, `A/${name}`);
+        }
+        async function say(client) {
+          if (!client.window.roomMic.recording) await client.byId("mic-start").dispatch("click");
+          speak(client);
+          await new Promise(resolve => setImmediate(resolve));
+        }
+        answering(other, { text: "Dinliyorum", sure: false }, yes);
+        await say(other);
+        const choices = () => room.byId("mic-ask-choices").children;
+        await scenario(room, () => say(room), choices);
+        assert.deepEqual(other.finals, []);
+        assert.equal(other.byId("mic-ask").hidden, false);
+        await say(other);
+        assert.deepEqual(other.finals, ["Dinliyorum"]);
+        assert.equal(other.byId("mic-ask").hidden, true);
+      });
+    }
+
+    check("arkada söylenen kesin Evet dönüşte önceki sözü onaylamaz", async (room, say, choices) => {
+      let finish;
+      answering(room, first, new Promise(resolve => { finish = resolve; }));
+      await say();
+      background(room, true);
+      await say();
+      background(room, false);
+      finish(yes);
+      await settle();
+      assert.deepEqual(room.finals, ["Evet."]);
+      assert.equal(room.byId("mic-ask").hidden, false);
+      await choices()[1].dispatch("click");
+      assert.deepEqual(room.finals, ["Evet.", "Kapıda bekliyorum"]);
+    });
+
+    check("kuşkulu Evet önceki sözü onaylamaz, kendi sırasını bekler", async (room, say, choices) => {
+      answering(room, first, { ...yes, sure: false });
+      await say();
+      await say();
+      assert.deepEqual(room.finals, []);
+      assert.equal(choices()[0].textContent, "“Kapıya gidiyorum”");
+      await choices().at(-1).dispatch("click");
+      assert.equal(choices()[0].textContent, "“Evet.”");
+      await choices()[0].dispatch("click");
+      assert.deepEqual(room.finals, ["Evet."]);
+    });
+
+    check("dönüşten sonra yanıtsız soru zaman aşımına uğramaz", async (room, say, choices) => {
+      answering(room, first);
+      background(room, true);
+      await say();
+      background(room, false);
+      room.advance(600000);
+      assert.equal(room.byId("mic-ask").hidden, false);
+      assert.deepEqual(room.finals, []);
+      await choices()[1].dispatch("click");
+      assert.deepEqual(room.finals, ["Kapıda bekliyorum"]);
+    });
+
+    check("ikinci Düzelt önceki taslağı ezmez ve sırasını kaybetmez", async (room, say, choices) => {
+      const second = { text: "İçeri bakıyorum", sure: false };
+      answering(room, first, second);
+      background(room, true);
+      await say();
+      await say();
+      background(room, false);
+      const editor = room.byId("utterance-text");
+      await choices().at(-2).dispatch("click");
+      assert.equal(editor.value, first.text);
+      editor.value = "Kapıya doğru yürüyorum";
+      await choices().at(-2).dispatch("click");
+      assert.equal(editor.value, "Kapıya doğru yürüyorum");
+      assert.equal(room.byId("mic-ask").hidden, false);
+      assert.equal(choices()[0].textContent, "“İçeri bakıyorum”");
+      editor.value = "";
+      await choices().at(-2).dispatch("click");
+      assert.equal(editor.value, second.text);
+      assert.equal(room.byId("mic-ask").hidden, true);
+      assert.deepEqual(room.finals, []);
+    });
+
+    check("geciken kuşkulu sözler sırayı ve yazılı düzeltmeyi korur", async (room, say, choices) => {
+      const second = { text: "İçeri bakıyorum", sure: false, options: ["Dışarı bakıyorum"] };
+      let finish;
+      const delayed = new Promise(resolve => { finish = resolve; });
+      const third = { text: "Bekliyorum", sure: false };
+      answering(room, first, handsFree ? delayed : second, handsFree ? third : delayed);
+      background(room, true);
+      await say();
+      await say();
+      await say();
+      background(room, false);
+      finish(handsFree ? second : third);
+      await settle();
+      assert.deepEqual(room.finals, []);
+      assert.equal(choices()[0].textContent, "“Kapıya gidiyorum”");
+      await choices().at(-2).dispatch("click");
+      const editor = room.byId("utterance-text");
+      assert.equal(editor.value, first.text);
+      editor.value = "Kapıya doğru yürüyorum";
+      assert.equal(choices()[1].textContent, "“Dışarı bakıyorum”");
+      await choices()[1].dispatch("click");
+      assert.equal(choices()[0].textContent, "“Bekliyorum”");
+      await choices()[0].dispatch("click");
+      assert.deepEqual(room.finals, ["Dışarı bakıyorum", "Bekliyorum"]);
+      assert.equal(editor.value, "Kapıya doğru yürüyorum");
+      assert.equal(room.byId("mic-ask").hidden, true);
+    });
+  }
+}
+
+test("dönüşte soru görünmeden söylenen Evet geciken kuşkulu sözü onaylamaz", async () => {
   const room = await openMic();
   try {
-    answering(room, { text: "Kapıya gidiyorum", sure: false });
+    let finish;
+    answering(room, new Promise(resolve => { finish = resolve; }), { text: "Evet.", sure: true });
+    background(room, true);
+    speak(room);
+    await settle();
+    background(room, false);
+    speak(room);
+    finish({ text: "Kapıda bekliyorum", sure: false });
+    await settle();
+    assert.deepEqual(room.finals, ["Evet."]);
+    assert.equal(room.byId("mic-ask").hidden, false);
+    await room.byId("mic-ask-choices").children[0].dispatch("click");
+    assert.deepEqual(room.finals, ["Evet.", "Kapıda bekliyorum"]);
+  } finally { room.stop(); }
+});
+
+test("açık onay arka sekmede zaman aşımıyla silinmez", async () => {
+  const room = await openMic();
+  try {
+    answering(room, { text: "Kapıda bekliyorum", sure: false });
+    speak(room);
+    await settle();
+    room.sandbox.document.hidden = true;
+    room.sandbox.document.fire("visibilitychange");
+    room.advance(31000);
+    room.sandbox.document.hidden = false;
+    room.sandbox.document.fire("visibilitychange");
+    assert.equal(room.byId("mic-ask").hidden, false);
+    assert.deepEqual(room.finals, []);
+    await room.byId("mic-ask-choices").children[0].dispatch("click");
+    assert.deepEqual(room.finals, ["Kapıda bekliyorum"]);
+  } finally { room.stop(); }
+});
+
+test("arka sekmede sonraki kuşkulu söz de alternatifleriyle korunur", async () => {
+  const room = await openMic();
+  try {
+    answering(room,
+      { text: "Kapıya gidiyorum", sure: false },
+      { text: "İçeri bakıyorum", sure: false, options: ["Dışarı bakıyorum"] },
+    );
     room.sandbox.document.hidden = true;
     speak(room);
     await settle();
+    speak(room);
+    await settle();
+    room.advance(31000);
+    room.sandbox.document.hidden = false;
+    room.sandbox.document.fire("visibilitychange");
+    assert.deepEqual(room.finals, []);
+    await room.byId("mic-ask-choices").children[0].dispatch("click");
     assert.deepEqual(room.finals, ["Kapıya gidiyorum"]);
+    assert.equal(room.byId("mic-ask").hidden, false);
+    await room.byId("mic-ask-choices").children[1].dispatch("click");
+    assert.deepEqual(room.finals, ["Kapıya gidiyorum", "Dışarı bakıyorum"]);
   } finally { room.stop(); }
 });
 

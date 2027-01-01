@@ -111,6 +111,49 @@ def test_gizli_olay_diger_oyuncunun_baglamina_girmez(store):
     assert "table_events" not in context and "öldürürüm" not in json.dumps(context, ensure_ascii=False)
 
 
+def test_fisilti_iliski_hafizasindan_sizmaz(tmp_path):
+    store, seen, _ = play(tmp_path, ["Selma, fısıldıyorum, Sedefyeli için söz veriyorum."], None)
+    assert seen[0].npc_shift == (SELMA, "borc")
+    assert "Sedefyeli" in str(store.memory.relationship_context(SCENE, (SELMA,), "onur", ("onur",)))
+    for seat in BOTH:
+        context, _ = ask(store, "Selma, planın ne?", seat)
+        assert context and "Sedefyeli" not in json.dumps(context)
+
+
+@pytest.mark.parametrize("padding", ["", "bir gün " * 20])
+def test_eski_fisilti_acik_iliski_kaydindan_okunmaz(store, padding):
+    text = f"Selma, Balkopugu için söz veriyorum, {padding}diye fısıldıyorum."
+    entry = store.post_table_message(SCENE, "onur", "eski", text)
+    shift(store, entry["id"], "borc", said=text)
+    for seat in BOTH:
+        context, _ = ask(store, "Selma, planın ne?", seat)
+        assert context and "Balkopugu" not in json.dumps(context)
+
+
+@pytest.mark.parametrize("owner,other", [BOTH, BOTH[::-1]])
+@pytest.mark.parametrize("quoted", [False, True])
+def test_hushed_isareti_acik_npc_anisini_engeller(store, owner, other, quoted):
+    text = "Selma, Bulutizi için söz veriyorum."
+    entry = store.post_table_message(SCENE, owner, "eski", text)
+    store.deeds.turn(SCENE, owner, entry["id"], text)
+    shift(store, entry["id"], "borc", player=owner, said=text if quoted else None)
+    with store._transaction(write=True) as db:
+        state = store.chapters._load(db, SCENE)
+        state["deeds"][0]["hushed"] = True
+        store.chapters._save(db, SCENE, state)
+    for scene in (SCENE, SCENE._replace(session_id="sonraki")):
+        if quoted:
+            assert store.memory.retrieve(scene, "Bulutizi", viewers=(owner,))
+            assert not store.memory.retrieve(scene, "Bulutizi", viewers=(other,))
+        assert store.memory.relationship_context(scene, (SELMA,), owner, (owner,))
+        for audience in (BOTH, (other,)):
+            assert not store.memory.relationship_context(scene, (SELMA,), owner, audience)
+            assert SELMA not in store.memory.relationship_states(scene, owner, audience)
+    for seat in BOTH:
+        turn = build_turn(store, SCENE, seat, "Selma, planın ne?")
+        assert "Bulutizi" not in str(turn.npc_context)
+
+
 def test_ayni_savasin_darbeleri_tek_animdir_eski_iyilik_silinmez(store):
     shift(store, 1, "iyilik", said="Selma, ekmeğimi veriyorum.")
     for index in range(5):

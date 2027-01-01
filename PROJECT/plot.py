@@ -197,6 +197,13 @@ def chooses(text: str, scene, entities=(), *, sworn=False) -> str | None:
         if not question and not re.search(r"[^\w\s.,!…]", text):
             if stops or refuses:
                 return "hold"
+            # Bedeli anladığını söylemek ya da yeni bir cümleye başlamak tek başına karar değildir.
+            if (
+                not verbs
+                and not tokens & (_YES - SHORT_ANSWERS)
+                and (tokens & _ACKNOWLEDGMENTS or phrase.endswith((" simdi", " ve", " onu", " ben")))
+            ):
+                return "again" if confirms or tokens & _ACKNOWLEDGMENTS else None
             if confirms and tokens <= _YES | _EMPHASIS | verbs | objects:
                 return "do"
         related = confirms or tokens & _ACKNOWLEDGMENTS or (objects or question) and re.search(rf"\b{root}", phrase)

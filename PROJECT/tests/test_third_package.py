@@ -66,7 +66,7 @@ def test_dm_dur_during_the_opening_speech_reaches_the_friend(tmp_path):
 
 
 def test_the_old_table_forgets_the_insight_roll_nobody_asked_for(tmp_path):
-    table = Table(tmp_path, dm="Lamba titriyor.")
+    table = Table(tmp_path)
     table.say(THROWN)
     assert not table.view()["rules"]["check"]
     said = next(m["id"] for m in table.view()["messages"] if m["text"] == THROWN)
@@ -74,7 +74,13 @@ def test_the_old_table_forgets_the_insight_roll_nobody_asked_for(tmp_path):
     table.store.rules.offer_auto(table.scene, "onur", "insight", f"auto-check:{said}", dc=12, origin="player")
     assert table.store.rules.pending_check(table.scene, "onur") is None
     assert not table.view()["rules"]["check"]
-    table.say("Insight zarı atmak istiyorum.")
+    assert table.say("Insight zarı atmak istiyorum.")["kind"] == "ignored"
+    assert not table.view()["rules"]["check"]
+    reply = table.post(
+        "/table",
+        {"text": "Insight zarı atmak istiyorum.", "roll_target": "Muhafız", "roll_goal": "yalan söylüyor mu anlamak"},
+    )
+    assert reply.status_code == 200, reply.text
     assert table.store.rules.pending_check(table.scene, "onur")["label"].startswith("Insight")
 
 

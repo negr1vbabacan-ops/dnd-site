@@ -14,6 +14,28 @@ ENTITY_TYPES = frozenset({"player", "npc", "location", "event", "relationship"})
 #: NPC başına DM'e giden son olay sayısı ve kayıtta tutulan oyuncu sözünün uzunluğu.
 RELATIONSHIP_EVENTS = 4
 SAID_CHARS = 140
+# Eski NPC anısının dinleyicileri geniş tutulmuş olabilir. Asıl oturumdaki işaret alıntıdan bağımsızdır.
+VISIBLE_RELATION = """
+    (record.request_key NOT LIKE 'internal-relation:turn:%' OR (
+      NOT EXISTS (
+        SELECT 1 FROM json_each(record.subjects) owner, json_each(:viewers) viewer
+        WHERE owner.value ->> '$.kind' = 'player' AND viewer.value <> owner.value ->> '$.id'
+          AND (is_hushed(record.content) OR EXISTS (
+            SELECT 1 FROM table_messages line
+            WHERE line.id=substr(record.request_key, length('internal-relation:turn:')+1)
+              AND line.scope ->> '$[0]' = record.world_id AND line.scope ->> '$[1]' = record.campaign_id
+              AND line.scope ->> '$[2]' = record.session_id AND line.scope ->> '$[3]' = record.scene_id
+              AND is_hushed(line.text)
+          ))
+      ) AND NOT EXISTS (
+        SELECT 1 FROM chapter_runs run, json_each(run.state, '$.deeds') deed
+        WHERE run.scope ->> '$[0]' = record.world_id AND run.scope ->> '$[1]' = record.campaign_id
+          AND run.scope ->> '$[2]' = record.session_id AND run.scope ->> '$[3]' = record.scene_id
+          AND deed.value ->> '$.key' = 'say:' || substr(record.request_key, length('internal-relation:turn:')+1)
+          AND (deed.value ->> '$.hushed' = 1 OR is_hushed(coalesce(deed.value ->> '$.said', '')))
+          AND EXISTS (SELECT 1 FROM json_each(:viewers) WHERE value <> deed.value ->> '$.seat')
+    )))
+"""
 REFERENCE = re.compile(r"[a-z0-9][a-z0-9_.:-]{0,95}\Z")
 STOP = set(
     "acaba ama bana beni ben bir biz bu bunlar da de diye daha eski onceki oturum icin ise mi mu ne oldu olan onu su ve veya ya yani".split()
@@ -191,7 +213,7 @@ class MemoryStore:
             return {}
         with self._transaction() as db:
             rows = db.execute(
-                """
+                f"""
                 WITH visible AS (
                     SELECT npc.value AS npc, record.content, ref.value ->> '$.id' AS identity,
                            ROW_NUMBER() OVER (PARTITION BY npc.value ORDER BY record.id DESC) AS rank
@@ -201,11 +223,13 @@ class MemoryStore:
                       AND substr(ref.value ->> '$.id', 1, length(npc.value || ':' || :player || ':'))
                           = npc.value || ':' || :player || ':'
                       AND npc.value IN (SELECT value FROM json_each(record.known_by))
+                      AND {VISIBLE_RELATION}
                       AND (record.audience IS NULL OR NOT EXISTS (
                           SELECT 1 FROM json_each(:viewers) viewer WHERE viewer.value NOT IN
                           (SELECT value FROM json_each(record.audience))))
                 )
-                SELECT npc, content, identity FROM visible WHERE rank<=12 ORDER BY rank DESC
+                SELECT npc, content, identity FROM visible
+                WHERE rank<=12 ORDER BY rank DESC
             """,
                 {
                     "world": scene.world_id,
@@ -236,7 +260,7 @@ class MemoryStore:
             return {}
         with nullcontext(database) if database is not None else self._transaction() as db:
             rows = db.execute(
-                """
+                f"""
                 WITH seen AS (
                     SELECT npc.value ->> '$.id' AS npc, record.id AS rid,
                            rel.value ->> '$.id' AS identity
@@ -250,6 +274,7 @@ class MemoryStore:
                                  length(npc.value ->> '$.id' || ':' || :player || ':'))
                           = npc.value ->> '$.id' || ':' || :player || ':'
                       AND npc.value ->> '$.id' IN (SELECT value FROM json_each(record.known_by))
+                      AND {VISIBLE_RELATION}
                       AND (record.audience IS NULL OR NOT EXISTS (
                           SELECT 1 FROM json_each(:viewers) viewer WHERE viewer.value NOT IN
                           (SELECT value FROM json_each(record.audience))))
@@ -427,23 +452,24 @@ class MemoryStore:
 
             db.create_function("memory_relevance", 3, relevance, deterministic=True)
             rows = db.execute(
-                """
+                f"""
                 WITH permitted AS MATERIALIZED (
-                    SELECT * FROM memory_records WHERE world_id=:world AND
+                    SELECT * FROM memory_records record WHERE world_id=:world AND
                       (campaign_id=:campaign OR (campaign_id='' AND level=4))
                       AND (level>=3 OR session_id=:session)
                       AND (level>=2 OR scene_id=:scene)
                       AND (NOT :exclude_relationships OR NOT EXISTS (
-                          SELECT 1 FROM json_each(memory_records.subjects) ref
+                          SELECT 1 FROM json_each(record.subjects) ref
                           WHERE ref.value ->> '$.kind'='relationship'))
                       AND (:local OR (level<>5 AND
+                        {VISIBLE_RELATION} AND
                         (audience IS NULL OR NOT EXISTS (
                             SELECT 1 FROM json_each(:viewers) viewer WHERE viewer.value NOT IN
-                            (SELECT value FROM json_each(memory_records.audience))
+                            (SELECT value FROM json_each(record.audience))
                         ))
                         AND (known_by IS NULL OR NOT EXISTS (
                             SELECT 1 FROM json_each(:speakers) speaker WHERE speaker.value NOT IN
-                            (SELECT value FROM json_each(memory_records.known_by))
+                            (SELECT value FROM json_each(record.known_by))
                         ))
                       ))
                 )

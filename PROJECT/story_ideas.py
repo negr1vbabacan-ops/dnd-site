@@ -46,7 +46,7 @@ SYSTEM = (
 #: Konu -> (hikâyede aranan desen, alan -> cümleler). Desen ``reflex.words`` çıktısında aranır.
 THEMES = {
     "kacakci": (
-        r"\b(?:kacakci\w*|kacak mal\w*|hirsiz\w*|cal(?:dim|iyor|mak)\w*|yankesici\w*|korsan\w*|soygun\w*|cete\w*)\b",
+        r"\b(?:kacakci\w*|kacak mal\w*|hirsiz\w*|cal(?:dim|ardim|iyor|mak)\w*|soyduk\w*|kili[td]\w*|yankesici\w*|korsan\w*|soygun\w*|cete\w*)\b",
         {
             "hook": (
                 "Son işte ortağım malı alıp kayboldu; onu bulmam gerek.",
@@ -122,7 +122,7 @@ THEMES = {
         },
     ),
     "buyu": (
-        r"\b(?:buyu\w*|sihir\w*|akademi\w*|kitap\w*|kutuphane\w*|lanet\w*|kahin\w*|ruya\w*|alim\w*|bilgin\w*)\b",
+        r"\b(?:buyu(?:(?:cu|ler|lu|su|yu|ye|nun|yle|muz|m(?![eu])|den|de|sel)\w*)?|sihir\w*|akademi\w*|kitap\w*|kutuphane\w*|lanet\w*|kahin\w*|ruya\w*|alim\w*|bilgin\w*)\b",
         {
             "hook": (
                 "Yarım kalan bir büyünün son sayfasını arıyorum.",
@@ -212,7 +212,9 @@ def shelf(story: str, wanted: dict[str, int], seen=(), rng: Random | None = None
     """Hazır öneriler: hikâyenin konusundan gelenler önce, genel olanlar sonra; sıra her seferinde rastgele."""
     rng = rng or Random()
     text, used = words(story), set(seen)
-    named = [ideas for pattern, ideas in THEMES.values() if pattern and re.search(pattern, text)]
+    # Çalgı çalmak hırsızlık değildir.
+    topics = re.sub(r"\b(saz|lavta|keman|flut|ud|gitar|davul|baglama|muzik) cal", r"\1 ", text)
+    named = [ideas for pattern, ideas in THEMES.values() if pattern and re.search(pattern, topics)]
     found: dict[str, list] = {}
     for field, count in wanted.items():
         if field == "bond":

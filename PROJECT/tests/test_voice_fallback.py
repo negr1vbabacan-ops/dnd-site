@@ -189,7 +189,11 @@ class FishCooldownTests(unittest.IsolatedAsyncioTestCase):
     async def test_a_voice_removed_by_its_owner_does_not_mute_the_service(self):
         voice = fish_voice.FishVoice()
         line = (("guard_selma", "Dur."),)
-        with patch.dict("os.environ", {"FISH_AUDIO_API_KEY": "fixture"}, clear=True):
+        with (
+            patch.dict("os.environ", {"FISH_AUDIO_API_KEY": "fixture"}, clear=True),
+            patch("fish_voice.datetime") as clock,
+        ):
+            clock.now.return_value = datetime(2026, 12, 31, 23, 59, tzinfo=UTC)
             _, body = voice._request_for(line)
             request = httpx.Request("POST", "https://test.invalid")
             voice._failed(

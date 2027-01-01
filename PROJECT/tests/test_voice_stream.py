@@ -11,6 +11,7 @@ import sys
 import unittest
 import wave
 from array import array
+from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import AsyncMock, patch
@@ -226,10 +227,18 @@ class ProviderStreamTests(unittest.IsolatedAsyncioTestCase):
             await self.gemini(voice, httpx.Response(429))
             self.assertEqual(voice.retry_after - now, QUOTA_COOLDOWN)
 
+    async def test_expired_fish_never_opens_a_stream(self):
+        with patch("fish_voice.pooled_client") as client, patch("fish_voice.datetime") as clock:
+            clock.now.return_value = datetime(2027, 1, 1, tzinfo=UTC)
+            self.assertFalse(await FishVoice().stream(DM, self.feed))
+            client.assert_not_called()
+        self.assertEqual(self.heard, [])
+
     async def test_fish_streams_its_wav_body(self):
         body = pcm(0.3, 44100)
         client, seen = client_for(httpx.Response(200, content=wav(body, 44100, size=0xFFFFFF)))
-        with patch("fish_voice.pooled_client", return_value=client):
+        with patch("fish_voice.pooled_client", return_value=client), patch("fish_voice.datetime") as clock:
+            clock.now.return_value = datetime(2026, 12, 31, 23, 59, tzinfo=UTC)
             self.assertTrue(await FishVoice().stream(DM, self.feed))
         self.assertEqual(b"".join(part for _, part in self.heard), body)
         self.assertEqual(self.heard[0][0], 44100)
@@ -238,7 +247,8 @@ class ProviderStreamTests(unittest.IsolatedAsyncioTestCase):
     async def test_fish_in_another_format_is_asked_whole_without_a_pause(self):
         fish = FishVoice()
         client, _ = client_for(httpx.Response(200, content=wav(pcm(0.1), channels=2)))
-        with patch("fish_voice.pooled_client", return_value=client):
+        with patch("fish_voice.pooled_client", return_value=client), patch("fish_voice.datetime") as clock:
+            clock.now.return_value = datetime(2026, 12, 31, 23, 59, tzinfo=UTC)
             self.assertFalse(await fish.stream(DM, self.feed))
         self.assertEqual((fish.streams, fish.retry_after, self.heard), (False, 0, []))
 

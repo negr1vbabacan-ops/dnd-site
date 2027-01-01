@@ -7,10 +7,13 @@ import class_powers
 import moves
 import pytest
 from combat_intent import combat_order, healed, hits_and_leaves, strikes_a_pose
+from dm_turn import Decision
 from player_intent import scene_entities
 from roll_intent import detect, only_roll
 from srd52 import CLASSES, SKILLS
 from test_levels import KIT
+from test_roll_intent import BASE, say
+from test_roll_intent import table as roll_table  # noqa: F401
 from test_srd52 import form
 from test_story_after import Table
 
@@ -180,18 +183,26 @@ def keys(table):
     return {key["id"]: key for key in table.view()["rolls"]}
 
 
-def test_the_perception_key_opens_the_die_without_waiting_for_the_dm(tmp_path):
-    table = Table(tmp_path, dm=lambda turn: "Yağmur taşlara vuruyor.")
-    key = keys(table)["perception"]
-    table.say(key["say"])
-    assert not table.turns
-    now = table.view()
+def test_the_perception_key_requires_a_goal_and_dm_approval(roll_table):  # noqa: F811
+    host, _, _, _, lines, turns = roll_table
+
+    def view():
+        return next(scene for scene in host.get("/api/state").json()["scenes"] if scene["id"] == "alley")
+
+    key = next(item for item in view()["rolls"] if item["id"] == "perception")
+    assert say(host, "bare", key["say"])["kind"] == "ignored"
+    assert not turns and not view()["rules"]["check"]
+    lines.append(Decision("Dinlemek için duruyorsun.", check=("perception", "medium")))
+    say(host, "ask", key["say"], roll_target="Kapı", roll_goal="arkadaki sesleri ayırt etmek")
+    assert len(turns) == 1 and turns[0].roll_request.skill == "perception"
+    now = view()
     assert now["rules"]["check"] and now["rules"]["check_label"].startswith("Perception")
     assert sum(part["value"] for part in now["rules"]["check_parts"]) == key["bonus"]
-    assert now["rolls"] == []  # bekleyen zar atılmadan yenisi istenmez
-    table.check(15)
-    assert table.turns  # sonucu DM anlatır
-    assert keys(table)["perception"]["tired"] and not keys(table)["stealth"]["tired"]
+    assert now["rolls"] == []
+    host.post(BASE + "/rules/check", json={"request_key": "roll"}).raise_for_status()
+    assert len(turns) == 2  # sonucu DM anlatır
+    after = {item["id"]: item for item in view()["rolls"]}
+    assert after["perception"]["tired"] and not after["stealth"]["tired"]
 
 
 def test_a_spoken_line_with_more_in_it_still_reaches_the_dm(tmp_path):

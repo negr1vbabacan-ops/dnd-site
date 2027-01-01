@@ -2,7 +2,7 @@
 
 DM yeri, orayı kimin yönettiğini ve duyulan söylentileri anlatır; kapı kapanır ve herkes gecikmiş birini bekler. Her
 yerin kendi olayı vardır (Halkalı Değirmen'de deftere yanlış yazılan yolcular, Yol Ocağı'nda yargılanan keçi).
-Oyuncular birbirleriyle konuşurken bekleyiş kendi kendine ilerler (``adventure.drift``):
+Oyuncular birbirleriyle konuşurken buluşma bekler. Açık bekleme sözüyle bir adım ilerler:
 
 1. ``beats``: olay adım adım büyür; son adım ("an") konuşan oyuncunun karakterine döner.
 2. ``moment``: karışan ilk oyuncunun zarı olayın sonunu seçer; kimse karışmazsa ``pass`` yaşanır.
@@ -22,6 +22,7 @@ from pathlib import Path
 
 from openings import load_openings, opening_for, opening_id, opening_text
 from reflex import words
+from roll_intent import only_roll
 from voice_output import NARRATOR, voice_segments
 
 #: ``off``: masa buluşmayı atlar, doğrudan olayla açılır (test ve prova araçları için).
@@ -41,6 +42,7 @@ PASSIVE = re.compile(
 )
 #: Bakarken bile söz söyleyen oyuncu karışmıştır.
 SPEAKS = re.compile(r"\b(?:diyorum|soyluyorum|fisildiyorum|bagiriyorum|sesleniyorum|anlatiyorum)\b")
+CHATTING = re.compile(r"\b(?:sohbet ed|muhabbet ed|laflas|konus|selamlas)[iu]yo(?:rum|ruz)\b")
 #: Tek başına söylenince de cevap sayılan sözler.
 ANSWERS = {"hayir", "evet", "ben", "olmaz", "dur", "durun", "yok", "elime", "kagidima", "bes", "on"}
 #: "Kimin sorduğunu görmedim" soru değil, cevaptır.
@@ -87,7 +89,11 @@ def first_text(opening: dict, seeking: str = "", meeting: str = "") -> str:
     book, start = planned(opening), opening["start"]
     if book is None:
         return opening_text(opening, seeking, meeting)
-    crew = " ".join(filter(None, (meeting, start["companion"], start["guard"], start["aim"], seeking, book["crew"])))
+    peddler = book["people"].get("worker_peddler")
+    vendor = f"Gezgin satıcı Baldomar {peddler['state']}." if peddler else ""
+    crew = " ".join(
+        filter(None, (meeting, start["companion"], start["guard"], start["aim"], seeking, vendor, book["crew"]))
+    )
     return "\n\n".join((*book["place"], crew, book["wait"]))
 
 
@@ -102,12 +108,36 @@ def moment_open(story, book: dict) -> bool:
     return story is not None and story.hall == len(book["beats"]) and not story.deeds
 
 
+def advances(text: str) -> bool:
+    """Soru, alıntı veya başka bir işin parçası olan bekleme zaman atlatmaz."""
+    return not re.search(r'[?"“”«»‘’]', text) and bool(
+        re.fullmatch(
+            r"(?:(?:ben|biz|hadi|haydi|tamam|peki|simdi) )*"
+            r"(?:(?:biraz |bir sure |bir muddet |sessizce )?bekl(?:iyorum|iyoruz|eyelim|eyeyim)"
+            r"|devam (?:edelim|ediyorum|ediyoruz)|ilerleyelim|zamani ilerlet|sahneyi ilerlet)",
+            words(text),
+        )
+    )
+
+
+def status(story, book: dict) -> str:
+    if story.deeds:
+        return story.deeds[-1]
+    if book is load_gatherings()["yanan-rihtim"] and story.hall:
+        if moment_open(story, book):
+            return "Son sandık için teklif veriliyor. Yüzüklü adam yanıt bekliyor."
+        return "İlk sandık Baldomar’a satıldı. Son sandık hâlâ gemide."
+    return book["status"]
+
+
 def steps_in(text: str) -> bool:
     """Söz ana karışıyor mu? Soru sormak, bakmak ve susmak karışmak değildir."""
+    if advances(text) or only_roll(text):
+        return False
     for part in re.findall(r"[^.,!?…]+[.,!?…]*", text):
         said = words(part)
         asks = "?" in part or ASKS.search(said) and not DENIES.search(said)
-        idle = PASSIVE.search(said) and not SPEAKS.search(said)
+        idle = (PASSIVE.search(said) or CHATTING.search(said)) and not SPEAKS.search(said)
         if not (asks or idle) and (len(said.split()) > 1 or said in ANSWERS):
             return True
     return False
@@ -189,7 +219,7 @@ def brief(scene, story) -> dict | None:
         "name": book["name"],
         "region": opening_for(scene)["region"],
         "summary": book["summary"],
-        "status": book["status"],
+        "status": status(story, book),
         "idle": book["idle"],
         "hint": book["hint"],
         "note": f"# {book['name']}\n\n## Yer\n\n{book['summary']} {book['note']}\n\n## Söylentiler\n\n"

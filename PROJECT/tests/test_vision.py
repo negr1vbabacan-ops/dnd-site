@@ -219,14 +219,25 @@ def test_the_screen_never_lists_tasks_or_moves(table):
 # ------------------------------------------------------------------ gezmek
 
 
-def test_a_player_walks_alone_and_we_takes_the_silent_along(table):
+def test_a_player_walks_only_on_their_own_words_after_returning(table):
     table.say("Taş basamaklardan sura çıkıyorum.", seat="guest")
     assert table.last("guest") == PLACES["sur"]["arrive"]
     assert (table.place, table.view("guest")["vision"]["art"]) == ("avlu", "kale-sur")
     assert [person["name"] for person in table.view("guest")["vision"]["people"]] == ["Ansel"]
     table.say("Avluya iniyorum.", seat="guest")
     table.say("Salona giriyoruz.")  # guest buraya döndüğünden beri susuyor
+    assert table.place == "salon" and table.view("guest")["vision"]["place"] == "avlu"
+    table.say("Ben de geliyorum.", seat="guest")
     assert table.view("guest")["vision"]["place"] == table.place == "salon"
+
+
+@pytest.mark.parametrize("said", ["Ben de gelmiyorum, burada kalıyorum.", "Peşinden gitmiyorum."])
+def test_declining_to_follow_does_not_move_the_speaker(table, said):
+    table.say("Salona giriyoruz.")
+    table.say(said, seat="guest")
+    assert table.place == "salon" and table.view("guest")["vision"]["place"] == "avlu"
+    table.say("Ben de geliyorum.", seat="guest")
+    assert table.view("guest")["vision"]["place"] == "salon"
 
 
 def test_people_are_only_where_they_stand(table):
@@ -245,7 +256,11 @@ def test_a_far_place_is_walked_to_one_door_at_a_time(table):
     assert table.say("Zindana gidiyorum.") == PLACES["zindan"]["again"]
 
 
-def test_words_after_the_step_still_reach_the_dm(tmp_path):
+@pytest.mark.parametrize(
+    ("said", "at"),
+    [("Sura çıkıyorum ve Ansel'i omzundan tutuyorum.", "sur"), ('Salona giriyorum ve “Merhaba” diyorum.', "salon")],
+)
+def test_words_after_the_step_still_reach_the_dm(tmp_path, said, at):
     asked = []
 
     def decide(turn):
@@ -253,8 +268,8 @@ def test_words_after_the_step_still_reach_the_dm(tmp_path):
         return local_adventure_dm(turn)
 
     table = Table(tmp_path, decide=decide)
-    table.say("Sura çıkıyorum ve Ansel'i omzundan tutuyorum.")
-    assert asked == [("Sura çıkıyorum ve Ansel'i omzundan tutuyorum.", "sur")]
+    table.say(said)
+    assert asked == [(said, at)]
 
 
 @pytest.mark.parametrize("said", ["Sura çıksam mı?", "Belki sura çıkarız.", "Sura çıkmıyorum."])

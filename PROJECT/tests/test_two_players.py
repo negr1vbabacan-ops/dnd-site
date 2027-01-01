@@ -155,7 +155,13 @@ def test_a_wounded_ready_character_is_not_swapped_mid_fight(pair):
 
 
 def test_an_open_die_names_its_owner_and_a_dropped_player_loses_it(pair, monkeypatch):
-    pair.say("Perception zarı atmak istiyorum.", "guest")
+    reply = pair.post(
+        "/table",
+        {"text": "Perception zarı atmak istiyorum.", "roll_target": "Yol", "roll_goal": "ayak seslerini dinlemek"},
+        "guest",
+    )
+    assert reply.status_code == 200, reply.text
+    assert pair.view("guest")["rules"]["check"]
     note = pair.say(f"{BANDIT} üstüne saldırıyorum!")["roll_note"]
     assert "Yol arkadaşı" in note and not pair.view()["rules"]["combat"]
     monkeypatch.setattr(seat_model, "away_seconds", lambda key, who: 61 if who == "guest" else None)

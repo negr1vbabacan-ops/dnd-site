@@ -224,6 +224,8 @@ class Utterance(Attack):
 
 
 class TableMessage(Attack):
+    roll_target: str | None = Field(default=None, max_length=120)
+    roll_goal: str | None = Field(default=None, max_length=120)
     local: bool = False
     text: str = Field(min_length=1, max_length=600)
     spoken: bool = False

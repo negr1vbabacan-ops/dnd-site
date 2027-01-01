@@ -230,8 +230,9 @@ def test_repetition_retry_is_counted_for_the_metrics_panel(tmp_path):
     """Kalıp tekrarı yeniden denemesi satıra ``repeated`` yazar; denetim reddi sayılmaz."""
     import json as _json
 
-    import golden_conversations as golden
     from ollama_dm import make_dm
+
+    from PROJECT import golden_conversations as golden
 
     log = dm_turn_log.TurnLog(tmp_path / "dm_turns.jsonl")
     first = {

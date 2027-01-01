@@ -2107,7 +2107,16 @@ class RulesRoom:
     #: kendiliğinden yeniden açamaz (SRD: durum değişmeden aynı kontrol tekrarlanmaz).
     AUTO_COOLDOWN = 2
 
-    def offer_auto(self, scene, player, key, request_key, *, dc, origin, frame=None, again=False):
+    def failed_attempt(self, scene, player, attempt):
+        with self.store._transaction() as db:
+            return bool(
+                db.execute(
+                    "SELECT 1 FROM rules_commands WHERE scope=? AND actor=? AND key=?",
+                    (self._scope(scene), player, "failed-attempt:" + attempt),
+                ).fetchone()
+            )
+
+    def offer_auto(self, scene, player, key, request_key, *, dc, origin, frame=None, again=False, attempt=None):
         """Oyuncu niyetinden (``origin``: "player" ya da "dm") yetenek kontrolü açar.
 
         Zarı yine ``resolve_check`` atar; burada yalnız bekleyen kontrol yazılır.
@@ -2143,6 +2152,8 @@ class RulesRoom:
             "auto": origin,
             "label": name,
         }
+        if attempt:
+            data["attempt"] = attempt
         if frame:
             data |= {key: frame[key] for key in ("topic", "dc", "advantage", "disadvantage") if key in frame}
         return self.offer(scene, request_key, data)
@@ -2258,6 +2269,11 @@ class RulesRoom:
                     else "normal"
                 )
                 self._spend_checks(db, scene, (player,))
+                if not success and check.get("attempt"):
+                    db.execute(
+                        "INSERT OR IGNORE INTO rules_commands VALUES (?,?,?,?,?)",
+                        (self._scope(scene), player, "failed-attempt:" + check["attempt"], "{}", "{}"),
+                    )
                 if check.get("auto"):
                     latest = (
                         db.execute(

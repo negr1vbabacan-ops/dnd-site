@@ -179,7 +179,7 @@
   const YES = /^(?:evet|aynen|do[ğg]ru|tamam|h[ıi] h[ıi]|evet (?:öyle|aynen|do[ğg]ru|onu dedim))$/;
   const NO = /^(?:hayır|yok|değil|yanlış|hayır (?:değil|öyle değil|yanlış))$/;
   let asked = null;
-  let askTimer = null;
+  const askQueue = [];
 
   function send(text, alternatives = []) {
     if (!capture?.floorTaken) showSentence(text, 5000);
@@ -187,17 +187,34 @@
     window.dispatchEvent(new CustomEvent("room-mic-final", { detail: text }));
   }
 
-  function dropAsk() {
-    clearTimeout(askTimer);
-    if (asked && editor.value === asked.text) editor.value = "";
+  function dropAsk(clearQueue = true) {
+    if (clearQueue) askQueue.length = 0;
     asked = null;
     if (ask) ask.hidden = true;
   }
 
-  /* true: soruldu. Sekme arkadaysa oyuncu soruyu göremez; söz eskisi gibi gider. */
+  function nextAsk() {
+    dropAsk(false);
+    const next = askQueue.shift();
+    if (next) askBack(next.text, next.options);
+  }
+
+  function showAsk() {
+    if (asked) ask.hidden = document.hidden;
+  }
+
+  /* Sonuç sekmeye döndükten sonra da gelse bekleyen sorunun sırasını koru. */
   function askBack(text, options) {
-    if (!ask || !askChoices || document.hidden) return false;
-    dropAsk();
+    if (!ask || !askChoices) {
+      stage({ text, alternatives: options }, "local");
+      status.textContent = "Sözün yazı kutusunda. Kontrol edip Gönder’e bas.";
+      return;
+    }
+    if (asked) {
+      askQueue.push({ text, options });
+      return;
+    }
+    dropAsk(false);
     asked = { text, context };
     const choice = (label, name, act) => {
       const button = document.createElement("button");
@@ -209,31 +226,34 @@
     };
     askChoices.replaceChildren(
       ...[text, ...options].map(option => choice("“" + option + "”", "mic-ask-option", () => {
-        dropAsk();
+        nextAsk();
         send(option, [text, ...options].filter(other => other !== option));
         status.textContent = "Cümle gönderildi.";
       })),
       choice("Düzelt", "mic-ask-edit", () => {
-        dropAsk();
+        if (editor.value.trim()) {
+          status.textContent = "Önce yazı kutusundaki sözü gönder veya sil. Sonra Düzelt’e bas.";
+          editor.focus?.();
+          return;
+        }
+        nextAsk();
+        staged = null;
         editor.value = text;
         editor.focus?.();
       }),
-      choice("Boş ver", "mic-ask-drop", () => { dropAsk(); status.textContent = "Söz gönderilmedi."; }),
+      choice("Boş ver", "mic-ask-drop", () => { nextAsk(); status.textContent = "Söz gönderilmedi."; }),
     );
-    ask.hidden = false;
+    showAsk();
     if (!capture?.floorTaken) showSentence("");
     status.textContent = "Tam duyamadım. Seç, düzelt ya da yeniden söyle.";
-    askTimer = setTimeout(dropAsk, 30000);
-    return true;
   }
 
-  /* Soru açıkken gelen söz önce onun cevabıdır: "evet" ilk yazılanı gönderir, "hayır" siler (null döner),
-     başka söz eskisinin yerine geçer. */
-  function answered(text) {
-    if (!asked) return { text };
+  /* Kesin söz yalnız konuşma başladığında görünen ve hâlâ açık olan soruyu yanıtlayabilir. */
+  function answered(text, current) {
+    if (!asked || asked !== current.questionAtStart || current.heardHidden || document.hidden) return { text };
     const first = asked.text;
     const reply = text.toLocaleLowerCase("tr").replace(/[^\p{L}\s]/gu, "").trim();
-    dropAsk();
+    nextAsk();
     if (YES.test(reply)) return { text: first };
     if (!NO.test(reply)) return { text };
     showSentence("");
@@ -336,8 +356,10 @@
   }
 
   function stage(draft, stagedMode) {
-    // Sürekli dinlerken oyuncu aynı anda yazıyor olabilir: yazdığının üstüne yazılmaz.
-    if (!editor.value || editor.value === staged?.text || !keepListening) editor.value = draft.text;
+    // Canlı söz, oyuncunun yazılı düzeltmesinin üzerine yazılmaz.
+    if (!editor.value || editor.value === staged?.text || (!keepListening && stagedMode !== "live")) {
+      editor.value = draft.text;
+    }
     staged = { ...draft, mode: stagedMode };
   }
 
@@ -682,9 +704,12 @@
         if (recent.length > WINDOW_TICKS) recent.shift();
         const voicedNow = recent.filter(Boolean).length;
         if (loud) {
+          if (!current.voicedTicks) current.questionAtStart = asked;
+          current.heardHidden ||= document.hidden;
           current.voicedTicks = (current.voicedTicks || 0) + 1;
           current.firstLoudAt ||= clock();
         } else if (!current.heard && !voicedNow) {
+          current.heardHidden = false;
           current.firstLoudAt = 0;
           current.voicedTicks = 0;
         }
@@ -775,6 +800,7 @@
 
   function finishServer(current) {
     if (capture !== current || current.phase !== "listening") return;
+    current.heardHidden ||= document.hidden;
     current.phase = "finishing";
     clearTimeout(current.limitTimer);
     clearTimeout(current.timer);
@@ -853,15 +879,14 @@
       const { text, ms, sure, options } = await readClip(current);
       if (capture !== current) return;
       if (current.mode === "live") {
-        const answer = answered(text);
-        if (!answer) { end(current, status.textContent); return; }
-        if (answer.text !== text) { end(current, ""); send(answer.text, options); return; }
         if (!sure) {
           if (consumed(text, current.overDm)) { end(current, status.textContent); return; }
           end(current, "");
-          if (!askBack(text, options)) send(text, options);
-          return;
+          return askBack(text, options);
         }
+        const answer = answered(text, current);
+        if (!answer) { end(current, status.textContent); return; }
+        if (answer.text !== text) { end(current, ""); send(answer.text, options); return; }
       }
       end(current, "", { text, alternatives: options });
       if (!staged || staged.text !== text) return;
@@ -891,9 +916,9 @@
         return;
       }
       if (consumed(result.text, current.overDm)) return;
-      const answer = answered(result.text);
+      if (!result.sure) return askBack(result.text, result.options);
+      const answer = answered(result.text, current);
       if (!answer) return;
-      if (!result.sure && answer.text === result.text && askBack(result.text, result.options)) return;
       send(answer.text, result.options);
       status.textContent = "Cümle alındı.";
     }).catch(error => { console.warn("vaelthar: cümle iletilemedi", error); });
@@ -1022,6 +1047,7 @@
   window.addEventListener("pagehide", () => { clearTimeout(resumeTimer); stopOpenCapture(); release(); });
   window.addEventListener("pageshow", () => resume());
   document.addEventListener("visibilitychange", () => {
+    showAsk();
     if (hiddenPrivately()) stopOpenCapture();
     if (!document.hidden) {
       try { capture?.wake?.(); } catch { /* Nothing to wake. */ }

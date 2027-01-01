@@ -71,9 +71,10 @@
 .creator textarea::placeholder, .creator input::placeholder, #selves-text::placeholder { color: rgba(52, 38, 30, .66); }
 #creator-story { min-height: 38vh; padding: 0 6px; font-size: clamp(24px, 3.3vh, 32px) !important; line-height: 54px !important; color: #15152E;
   background: repeating-linear-gradient(180deg, transparent 0 51px, rgba(74, 45, 24, .30) 51px 52.5px, transparent 52.5px 54px) local; border: 0; }
-.creator-story > [data-field="story"] > label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.creator-story > [data-field="story"] > label[for="creator-story"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #creator-story:focus, .creator textarea:focus, .creator input:focus { outline: none; border-color: var(--primary); }
 .creator-alert { color: #3B0D06; background: rgba(247, 214, 180, .92); }
+.creator-alert .linkish { color: inherit; }
 .creator-advice { color: var(--on-surface); background: rgba(255, 240, 208, .34); border-left-color: var(--primary); }
 /* Seçenekler kutu değil, sayfaya yazılmış satırlardır; seçilen mürekkeple çerçevelenir. */
 .creator .choice, .creator .ability, .creator .gift-list, .creator .field-group, .creator .portrait-choice { background: rgba(255, 243, 215, .20); border: 0; border-bottom: 1px solid var(--outline-variant); border-radius: 2px; box-shadow: none; }

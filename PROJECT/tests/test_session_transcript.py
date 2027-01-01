@@ -39,7 +39,12 @@ class Room:
         self.app = create_app(
             GameStore(self.db, roll_d20=lambda: 14),
             {"onur": "lead", "guest": "peer"},
-            decide=lambda turn: Decision("Rüzgâr taş kemerin altından geçiyor."),
+            decide=lambda turn: Decision(
+                "Rüzgâr taş kemerin altından geçiyor.",
+                check=("perception", "medium")
+                if turn.roll_request and turn.roll_request.skill == "perception"
+                else None,
+            ),
             transcript=TranscriptLog(self.path),
         )
 
@@ -67,7 +72,12 @@ def test_words_answers_and_dice_are_written(room):
     onur = room.sit("lead")
     room.say(onur, "Kemerin altına bakıyorum.")
     room.say(onur, "DM, çok hızlı gidiyoruz.", channel="table")
-    room.say(onur, "Perception zarı atmak istiyorum.")
+    room.say(
+        onur,
+        "Perception zarı atmak istiyorum.",
+        roll_target="Kemerin altı",
+        roll_goal="rüzgârın nereden geldiğini anlamak",
+    )
     onur.post("/api/scenes/alley/rules/check", json={"request_key": "zar"}).raise_for_status()
     rows = room.rows()
     assert rows[0]["seat"] == "onur" and rows[0]["text"] == "Kemerin altına bakıyorum."

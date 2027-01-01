@@ -100,3 +100,14 @@ def test_the_first_screen_tells_the_six_lands_and_nobody_to_meet():
     assert "tanıyacağın" not in lore
     steps = re.findall(r'data-step="(\w+)"', page)
     assert steps.count("hikaye") == 1 and set(re.findall(r'data-ideas="(\w+)"', page)) == set(FIELDS)
+
+
+def test_story_shelf_distinguishes_growing_up_from_magic():
+    for action in ("Para çalardım.", "Bir hanı soyduk.", "Kilit açardım.", "Kilitleri kırardım."):
+        ideas = shelf("Sokakta büyüdüm. " + action, {"hook": 3, "secret": 3}, rng=Random(1))
+        for field, rows in ideas.items():
+            assert rows and set(rows) <= set(THEMES["kacakci"][1][field])
+    musician = shelf("Büyük bir köyde büyürken saz çalardım.", {"hook": 1})
+    assert musician["hook"][0] in THEMES["genel"][1]["hook"]
+    for text in ("Büyü yaptım.", "Büyücüyüm.", "Büyüyü öğrendim.", "Büyüler biliyorum."):
+        assert shelf(text, {"hook": 1})["hook"][0] in THEMES["buyu"][1]["hook"]

@@ -8,8 +8,8 @@ Metinler ``WORLDS/vaelthar/VISIONS.json`` içindedir, oyuncuya açıktır, DM s�
 ``chapter_runs`` kaydında ``vision`` anahtarında durur: yeni tablo yoktur, silme ve yedek onu zaten kapsar.
 
 Herkes kendi yerindedir (``where``). Bir söz ve cevabı yalnız o yerdekilerin akışına girer (``overhear``); bakmanın,
-dinlemenin ve yürümenin cevabı yalnız bakana, dinleyene, yürüyene gelir. "İniyoruz" diyen, o yerde henüz hiç
-konuşmamış arkadaşlarını da yanında götürür; konuşan kendi yolunu kendi söyler. Birinin yanına adıyla gidilir.
+dinlemenin ve yürümenin cevabı yalnız bakana, dinleyene, yürüyene gelir. "İniyoruz" diyen yalnız kendi yerini
+değiştirir; arkadaşı kendi sözüyle yürür ya da onu takip eder. Birinin yanına adıyla gidilir.
 
 Bakmak zar ister: her yerin kolaydan zora beş ayrıntısı vardır, zar kaçının açıkça görüleceğini belirler. Kalanı
 yalnız dolaylı izdir (``hint``); aslı tarayıcıya gitmez. Oyuncu izin üstüne giderse ayrıntı zarsız açılır.
@@ -82,6 +82,7 @@ SEEN_LEAST = 2
 LOOK_DC = 10
 WHERE = re.compile(r"\b(?:nerede?(?:y|s)\w*|neresi\w*)\b")
 QUOTED = re.compile(r"[\"“‘][^\"”’]*[\"”’]")
+REPORTED = re.compile(r"\b(?:dedi|demedi|diyen|demis|diyor(?!u[mz]\b)|soyledi|sordu)\w*\b")
 BACK = re.compile(r"\bgeri(?:ye)?\b")
 #: "Pencereden", "çalıların arasından", "kaleden": hazır yollarda olmayan bir çıkış noktası.
 OUT_OF = re.compile(
@@ -94,9 +95,11 @@ NEARBY = re.compile(
     r"\b(?:one|karsi\w*|yan(?:i|lari)na|basina|onune|altina|dibine|kenarina|arkasina|kose\w*|ortaya|ortasina|ates\w*|asker\w*"
     r"|nobetci\w*|cocu\w*|kiz\w*|kadin\w*|adam\w*|marangoz\w*)\b"
 )
-#: "İniyoruz", "indik", "inelim": masa adına söylenen yürüyüş.
-TOGETHER = re.compile(rf"\b{_STEP}(?:[iu]?yo(?:ruz|z)|[dt][iu]k|y?[iu]?c[ae]z|y?[ae]c[ae]g[iu]z|y?[ae]l[iu]m)\b")
 #: Az önce buradan çıkan arkadaşın peşinden gitmek.
+DECLINES_FOLLOW = re.compile(
+    r"\b(?:(?:gel|git|gir|in|cik|don|takip et)m(?:[iu]yo(?:rum|ruz|m|z)|[ae]y[ae]c[ae]g[iu][mz]|"
+    r"[ae]k istemiyo(?:rum|ruz|m|z))|kaliyo(?:rum|ruz|m|z)|kalmak istiyorum|vazgecti[mk])\b"
+)
 FOLLOW = re.compile(
     r"\b(?:(?:pes|arka|ard)(?:in|lar)\w*d[ae]n|(?:ben|biz) de (?:gel|in|cik|gir)\w*|bekle\w* (?:ben(?:i)? )?(?:de )?gel\w*|"
     r"(?:onu|onlari|seni|sizi) takip ed\w*)\b"
@@ -643,6 +646,7 @@ class Vision:
         if intent.kind in NOT_ACTING or intent.attack:
             return False
         phrase = words(spoken)
+        firm = intent.kind != "question" and "?" not in spoken and not REPORTED.search(phrase)
         here = {person["id"] for person in people}
 
         def tell(line, move=None):
@@ -652,7 +656,7 @@ class Vision:
 
         if self._between_friends(scene, player, message_id, phrase, intent):
             return True
-        joined = self._joins(scene, player, message_id, phrase, spoken, book)
+        joined = self._joins(scene, player, message_id, phrase, spoken, book) if firm else None
         if joined is not None:
             return joined
         if intent.kind != "npc_speech" and (absent := self._absent(scene, player, phrase)):
@@ -670,7 +674,6 @@ class Vision:
             return tell(f"{missing} {self._fresh(scene, player, book['missing'])}")
         if book.get("small") and not state.get("off") and self.store.chapters.claims(scene, spoken, text, intent.kind):
             return False  # ipucu ve karar bölümündür
-        firm = intent.kind != "question" and "?" not in spoken
         speaking = intent.kind == "npc_speech" or QUOTED.search(text)
         step = next((step for step, stems in book["acts"].items() if re.search(stems, phrase)), None)
         # Yalnız işaret, birinden rica edilerek de olur; ötekiler oyuncunun kendi elinden çıkar.
@@ -689,11 +692,10 @@ class Vision:
             own = self._own_way(book, place, phrase)
             to = self._destination(book, state, at, phrase, entities, own)
             if to and (to != at or state.get("off")):
-                party = bool(TOGETHER.search(phrase))
                 alone = len(MINE.findall(phrase)) < 2
-                return self._walk(scene, player, message_id, book, to, alone=alone, text=text, party=party)
+                return self._walk(scene, player, message_id, book, to, alone=alone, text=text)
             if not to and (own or self._strays(book, at, place, phrase, entities)):
-                return self._stray(scene, player, message_id, book, spoken.strip(), bool(TOGETHER.search(phrase)))
+                return self._stray(scene, player, message_id, book, spoken.strip())
         if speaking:
             return False
         if state.get("off"):
@@ -885,7 +887,7 @@ class Vision:
 
     def _joins(self, scene, player, message_id, phrase, spoken, book) -> bool | None:
         """Ayrı yerdeki bir arkadaşın yanına gitmek. Söz bununla ilgili değilse None."""
-        if "?" in spoken:
+        if "?" in spoken or DECLINES_FOLLOW.search(phrase):
             return None
         with self.store._transaction() as db:
             state, story = self._state(db, scene), self._ground(db, scene)[1]
@@ -923,13 +925,6 @@ class Vision:
             to = back[to]
         return to
 
-    def _silent(self, db, scene, seat, since) -> bool:
-        """Bu koltuk buraya geldiğinden beri hikâyede hiç konuşmadı mı?"""
-        return not db.execute(
-            "SELECT 1 FROM table_messages WHERE scope=? AND author=? AND id>? AND channel='character' LIMIT 1",
-            (json.dumps(scene), seat, since),
-        ).fetchone()
-
     def _return(self, scene, player):
         """Yolun dışındaki oyuncu, bölümün işine dokunan sözüyle yerin içine döner."""
         with self.store._transaction(write=True) as db:
@@ -938,12 +933,10 @@ class Vision:
             own.update(off=None, off_at=None)
             self._keep(db, scene, state, player, own)
 
-    def _movers(self, db, scene, state, player, party) -> list[str]:
-        """Yürüyenler: söyleyen ve "iniyoruz" dediyse yanındaki sessizler."""
-        beside = [seat for seat in self.near(db, scene, player) if seat != player] if party else []
-        return [player] + [
-            seat for seat in beside if self._silent(db, scene, seat, self._own(state, seat).get("since", 0))
-        ]
+    @staticmethod
+    def _movers(player) -> list[str]:
+        """Çoğul söz de yalnız söyleyenin hareket kararıdır; arkadaşı kendi sözüyle katılır."""
+        return [player]
 
     def _go(self, db, scene, state, movers, message_id, change):
         """Yürüyenlerin yerini yazar. ``change(own)``: kişinin yeni durumu. Hamle sayacı masanındır."""
@@ -968,13 +961,15 @@ class Vision:
         if state["steps"] % (WALKS_PER_TICK * len(state["where"])) == 0 and not story.ending:
             self.store.adventure.combat(db, scene, f"walk:{message_id}")
 
-    def _walk(self, scene, player, message_id, book, to, *, alone, text, party=False, off=None, off_at=None) -> bool:
+    def _walk(self, scene, player, message_id, book, to, *, alone, text, off=None, off_at=None) -> bool:
         """Oyuncu yeni yere geçer. ``alone``: söz yalnız yürümekse cevap budur; değilse DM kalanına cevap verir."""
         adventure = self.store.adventure
         with self.store._transaction(write=True) as db:
             state, story = self._state(db, scene), self._ground(db, scene)[1]
+            if self._own(state, player).get("since", 0) >= message_id:
+                return alone and not QUOTED.search(text)
             leaving, _ = self._spot(book, state, story, player)
-            movers = self._movers(db, scene, state, player, party)
+            movers = self._movers(player)
             place = _place(book, to, story)
             seen = "visited_after" if story.ending else "visited"  # karardan sonra her yer yeniden ilk kez görülür
             visits = self._own(state, player).get(seen) or [leaving]
@@ -1028,10 +1023,12 @@ class Vision:
         told = " ".join(m["text"] for m in self.store._lines(db, scene, player))
         return next((line for line in book["off"][key] if line not in told), book["off"][key][0])
 
-    def _stray(self, scene, player, message_id, book, said, party=False) -> bool:
+    def _stray(self, scene, player, message_id, book, said) -> bool:
         """Hazır yollardan ayrılmak. Yer yazılı değildir, onu DM kurar; bu yüzden cevap burada verilmez."""
         with self.store._transaction(write=True) as db:
             state, story = self._state(db, scene), self._ground(db, scene)[1]
+            if self._own(state, player).get("since", 0) >= message_id:
+                return False
             at, _ = self._spot(book, state, story, player)
             change = {
                 "at": at,
@@ -1041,7 +1038,7 @@ class Vision:
                 "meeting": None,
                 "door": None,
             }
-            movers = self._movers(db, scene, state, player, party)
+            movers = self._movers(player)
             self._go(db, scene, state, movers, message_id, lambda own: change)
             self._tick(db, scene, state, story, message_id)
         return False
