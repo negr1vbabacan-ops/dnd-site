@@ -188,3 +188,95 @@ def invites(spoken, names=(), *, onward=lambda phrase: False) -> bool:
         return False
     rest = _CALLS.sub(" ", parts[-1][0]).split()
     return all(word in _ROAD or word in names for word in rest) or onward(parts[-1][0])
+
+
+# --- güncel onay ------------------------------------------------------------------------------------------
+# Aşağısı ters yönden bakar: gitmeyi sürdüren söz tanınır, tanınmayan her söz "henüz değil" demektir.
+_MOVING = re.compile(
+    r"(?:(?:gid|gel|cik|ayril|yuru|ilerl|katil|koyul|dus|ed)[iu]?yo(?:r?[uo][mz]|m|z)|"
+    r"(?:gid|gel|yuruy|ilerley|ed|dus)e(?:lim|yim)|yuruyelim|(?:cik|ayril|katil|koyul)a(?:lim|yim))"
+)
+#: Tek başına "çıkıyorum", "ayrılalım" masadan kalkmak ya da yolları ayırmak da olabilir; yol sözüyle birlikte sayılır.
+_LEAVING = re.compile(r"(?:cik[iu]yo\w+|cikayim|ayril\w+|dus\w+|ed\w+)")
+_WAY = re.compile(r"yola|yoldan|yolum\w*|bur(?:a)?dan|burayi")
+_LANE = frozenset(
+    "yoldan yolum yoluma yolumuza yola burayi onden dogru devam takip terk ile alip yanimiza kapisina yoluna yonune "
+    "tarafina e a ye ya ne na nin in un".split()
+)
+_ESCORT = re.compile(r"(?:yolcu|esir|herkes)\w*|onu")
+_READY = frozenset("hazirim haziriz varim variz".split())
+_AWAITS = frozenset("seni sizi bekliyorum bekliyoruz arkadaslar".split())
+_HALT = frozenset("dur bekle".split())
+#: Söz sayılmayan ünlem ve duraklar.
+_HUM = re.compile(r"h+[iu]*m+|e+h*|a+h*|o+h*|(?:ha|he)+h?|sey|ya|yani|iste|of+|uf+")
+_WISH = re.compile(r"\b(?:git|yola cik|gel)(?:mek istiyor[uo][mz]|meye (?:hazirim|haziriz|varim|variz))\b")
+
+
+def _moving(phrase, known) -> bool:
+    """Cümle yalnız yola çıkmayı mı söylüyor? Tanınmayan tek sözcük ("uyumaya gidiyorum") bile onu kuşkulu yapar."""
+    tokens = _WISH.sub("gidiyorum", phrase).split()
+    at = next((i for i in reversed(range(len(tokens))) if _MOVING.fullmatch(tokens[i])), None)
+    if at is None:
+        return False
+    if _LEAVING.fullmatch(tokens[at]) and not any(_WAY.fullmatch(word) or word in known for word in tokens):
+        return False
+    if _comes(phrase) and re.search(r"\w[iu]p (?:ben|biz) d[ae]\b", phrase):
+        return True  # "Selma'ya el sallayıp ben de geliyorum"
+    return not _HALT & set(tokens[at:]) and all(
+        word in _ROAD or word in _LANE or word in known or _ESCORT.fullmatch(word) or _MOVING.fullmatch(word)
+        for word in tokens
+    )
+
+
+def _idle(phrase, known) -> bool:
+    """Gitme sözüne eklenebilen, onu değiştirmeyen parça: "hazır mısın?", "seni bekliyorum", bir ad."""
+    return bool(_TAG.fullmatch(phrase)) or all(
+        word not in _HALT and (word in _ROAD or word in _AWAITS or word in known or _HUM.fullmatch(word))
+        for word in phrase.split()
+    )
+
+
+def commits(spoken, known=frozenset()) -> bool:
+    """Oyuncunun son sözü açıkça "şimdi gidiyorum" mu? ``known``: sözde geçebilecek yer ve oyuncu adları."""
+    if refuses(spoken) or postpones(spoken):
+        return False
+    for phrase, asked in reversed(list(_clauses(spoken))):
+        if not asked and _moving(phrase, known):
+            return True
+        if not _idle(phrase, known):
+            return False
+    return False
+
+
+def says_nothing(spoken) -> bool:
+    """Ünlem, duraksama sesi ya da yalnız başkasının aktarılan sözü."""
+    return all(_HUM.fullmatch(word) for phrase, _ in _clauses(spoken) for word in phrase.split())
+
+
+def _follows(spoken, known) -> tuple[bool, bool]:
+    """(yola çağırıyor mu, çağırmasa da gitmeyi sürdürüyor mu); araya başka iş girdiyse ikisi de değil."""
+    if refuses(spoken) or postpones(spoken):
+        return False, False
+    calls = ready = False
+    for phrase, asked in _clauses(spoken):
+        call = _CALLS.search(phrase)
+        # "Sen gidiyor musun?" birlikte gitmek değildir.
+        if call and not re.match(r"(?:gid|cik)\w* m[iu]s[iu]n", call[0]):
+            rest = re.sub(r"\bdegil mi$", "", _CALLS.sub(" ", phrase)).split()
+            if not all(word in _ROAD or word in _LANE or word in known for word in rest):
+                return False, False
+            calls = True
+        elif not _idle(phrase, known):
+            return False, False
+        ready = ready or bool(_TAG.fullmatch(phrase)) or bool(_READY & set(phrase.split())) and not asked
+    return calls, calls or ready
+
+
+def beckons(spoken, known=frozenset()) -> bool:
+    """Yola hazır olanın bu sözü arkadaşını da çağırıyor mu?"""
+    return commits(spoken, known) or _follows(spoken, known)[0]
+
+
+def keeps_going(spoken, known=frozenset()) -> bool:
+    """Daha önce onay verenin yeni sözü gitmeyi sürdürüyor mu? Sürdürmüyorsa eski onay geçmez."""
+    return says_nothing(spoken) or commits(spoken, known) or _follows(spoken, known)[1]

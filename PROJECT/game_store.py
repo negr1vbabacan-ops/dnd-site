@@ -28,7 +28,7 @@ from memory_store import MemoryStore
 from npc_profiles import ATTACK_LINE
 from rules_room import SCHEMA as RULES_SCHEMA
 from rules_room import RulesRoom
-from secrecy import announces, is_hushed
+from secrecy import grants_privacy, is_hushed
 from vision import Vision
 from world_clock import SCHEMA as WORLD_SCHEMA
 from world_clock import WorldClock
@@ -686,7 +686,7 @@ class GameStore:
         return message
 
     def _mark_whisper(self, db, scene, message_id):
-        """Kendi sözcüklerinden anlaşılmayan özel satır ("sana bir şey fısıldayacağım"ın ardından gelen) işaretlenir."""
+        """Kendi sözcüklerinden anlaşılmayan özel satır (özel bir sözün ardından gelen) işaretlenir."""
         whole = self.chapters._load(db, scene)
         whole.setdefault("whispers", []).append(message_id)
         self.chapters._save(db, scene, whole)
@@ -708,9 +708,10 @@ class GameStore:
             if sent:  # aynı söz yeniden gönderildi
                 return self.whispered(db, scene, sent["id"])
             said = db.execute(
-                "SELECT text FROM table_messages WHERE scope=? AND author=? ORDER BY id DESC LIMIT 6", where
+                "SELECT id, text FROM table_messages WHERE scope=? AND author=? ORDER BY id DESC LIMIT 12", where
             ).fetchall()
-        return announces(*(row["text"] for row in said))
+            marked = self.chapters._load(db, scene).get("whispers", ())
+        return grants_privacy(*((row["text"], row["id"] in marked) for row in said))
 
     def _heard(self, db, scene, message_id, player, *, private=False):
         """Records who was close enough to hear a line; nothing is written while the table is together."""

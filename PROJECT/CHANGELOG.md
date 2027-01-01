@@ -1,5 +1,11 @@
 # Değişiklik kaydı
 
+## 2027-01-02 · Yola çıkmak için güncel söz gerekiyor
+
+Yola çıkmak için herkesin güncel sözü gerekiyor ve kimin beklendiği yazıyor. Geç gelen anlatım daveti bozmuyor. Özel sayılan bir sözün ardından gelen ilk söz de yalnız sahibine görünüyor.
+
+Bilinen sınır: oyunun gizli olduğunu anlamadığı sözler açık kalıyor. Son kör ölçümde 20 haber cümlesinin 6'sı tanınmadı.
+
 ## 2027-01-01 · İlk sahne anlaşılır olsun (GP06)
 
 "Burada neler oluyor", "niye buradayım", "sen kimsin" ve "ne yapmam gerekiyor" soruları önce açık cevap alıyor. Açılış ve lobi tek oyuncuya tekil sesleniyor, herkesin amacını anıyor, kişileri tanıtıyor; bakmak, sormak ve sohbet buluşmadaki anı bitirmiyor.

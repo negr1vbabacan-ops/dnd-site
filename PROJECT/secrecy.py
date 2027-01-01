@@ -259,30 +259,13 @@ SCOLDING = re.compile(
     rf"\b(?:yalan|oyle|boyle|sarki|turku|masal|sacma\w*) (?:sey\w* )?{_TELLING_NO}\b|"
     r"\b(?:benimle|bizimle) (?:\w+ )?paylasma\w*"
 )
-#: Söz daha gelmedi, geleceği haber verildi: "sana bir şey fısıldayacağım", "özel konuşabilir miyiz?".
-PRELUDE = re.compile(
-    r"\b(?:(?:fisild[ai]|soyle|anlat|yaz|ver|sor|de|di|konus|acikla|paylas|itiraf ed|goster|ilet)\w*?"
-    r"(?:acagi[mz]|ecegi[mz]|[iu]?y?c[ae][mz]|[ae]y[iu]m|[ae]l[iu]m|s[ae]m|[ae]?bilir m[iu]y[iu][mz]|"
-    r"m[ae]k isti\w+|m[ae]m (?:lazim|gerek\w*)|m[ae]liyim)|"
-    r"(?:fisildiyorum|egiliyorum|fisiltimi? (?:dinle|duy)|sana ozel|(?:mesaji|notu|fisilti)m(?: var)?|mesaj|"
-    r"(?:sey|sirr?|soru|haber|bilgi)\w*m (?:var|olacak)|gizli|ozel)|"
-    r"kulagini(?:zi)? (?:\w+ )?(?:ver|uzat|yaklastir|yanastir|ac))$|"
-    # Fısıldama haberi cümlenin ortasında da haberdir: "fısıldayacağım, sesi kapat".
-    r"\bfisild[ai]\w*(?:acagi[mz]|[iu]?y?c[ae][mz]|m[ae]m (?:lazim|gerek\w*))\b"
-)
 #: "Selma'yı kenara çekiyorum": hareket herkese açıktır, ardından gelen söz değil. Kesme eki özel adı gösterir.
 _ASIDE = re.compile(r"\b\w+ [yn]?[iu] (?:bir |biraz )?(?:kenara|koseye|yana) cek(?:iyorum|tim)$")
-#: Haberin sonuna eklenen "hazır mısın?", "olur mu?" onu değiştirmez.
-_ASKING = re.compile(
-    r"(?: (?:(?:hazir|musait|duyuyor|dinliyor|orada) m[iu]s[iu]n\w*|(?:tamam|olur|uygun) m[iu]|m[iu]|sana|simdi|dinle|"
-    r"bak|dm|lutfen|hazir ol))+$"
-)
 #: Sözün girişi; sır daha söylenmedi: "Şöyle ki.", "Hmm.", "Nasıl desem."
 _LEADS_IN = frozenset(
     "soyle ki sey hm hmm himm hmmm e ee eee ya yani bak dinle simdi peki tamam evet nasil desem soylesem anlatsam "
     "anlatayim sana bana bir bi dakika saniye iste neyse pekala hazir misin bekle dur once".split()
 )
-PRELUDE_WORDS = 10
 
 
 @cache
@@ -365,19 +348,20 @@ def is_hushed(text: str) -> bool:
     return any(_labelled(clause) or _forbidden(clause) for clause in _clauses(text))
 
 
-def announces(*lines: str) -> bool:
-    """Oyuncu sırrı değil, geleceğini mi söyledi? Öyleyse aynı oyuncunun sonraki tek sözü de özeldir.
+def grants_privacy(*lines: tuple[str, bool]) -> bool:
+    """Oyuncunun sıradaki ilk anlamlı sözü, özel bir sözünün ardından geldiği için özel mi?
 
-    ``lines``: oyuncunun son sözleri, en yenisi önde. Aradaki boş giriş hakkı tüketmez."""
-    heard = [_BI.sub("bir", words(line)) for line in lines]
-    for at, phrase in enumerate(heard):
-        # Seslenilen ad sonda da olabilir: "Kulağını uzat Selma".
-        ends = (phrase, phrase.rpartition(" ")[0] if "kulagini" in phrase else "")
-        if _ASIDE.search(phrase):
+    ``lines``: oyuncunun son sözleri, en yenisi önde: (söz, özel işaretli mi). Kendiliğinden özel olan her söz
+    sonrakini de gizler: sır çoğu kez haberden sonra gelir, hangisinin haber olduğu sözcükten güvenle anlaşılmaz.
+    Yalnız ardından geldiği için özel sayılan söz yeni hak açmaz. Aradaki boş giriş ("Şöyle ki.") hakkı tüketmez."""
+    for at, (line, marked) in enumerate(lines):
+        phrase = _BI.sub("bir", words(line))
+        if is_hushed(line) or _ASIDE.search(phrase):
             return True
-        if any(PRELUDE.search(_ASKING.sub("", end)) for end in ends) and is_hushed(lines[at]):
-            return len(phrase.split()) <= PRELUDE_WORDS
-        called = heard[at + 1].split() if at + 1 < len(heard) and " " not in phrase else ()  # yalnız "Selma..."
-        if len(phrase.split()) > 4 or not set(phrase.split()) <= _LEADS_IN.union(called):
-            return False
+        before = lines[at + 1 :]
+        called = words(before[0][0]).split() if before and " " not in phrase else ()  # yalnız "Selma..."
+        if len(phrase.split()) <= 4 and set(phrase.split()) <= _LEADS_IN.union(called):
+            continue
+        # İşaretli söz ya öncekinin ardından geldi ya da duyulan başka hâli özeldi; ikincisi kendi hakkını açar.
+        return marked and not grants_privacy(*before)
     return False

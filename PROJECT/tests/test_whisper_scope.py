@@ -15,7 +15,11 @@ from test_story_after import Table
 
 from game_store import GameStore
 from room_app import create_app
-from secrecy import announces
+from secrecy import grants_privacy
+
+
+def announces(*lines):
+    return grants_privacy(*((line, False) for line in lines))
 
 
 @pytest.mark.parametrize("owner,other", [BOTH, BOTH[::-1]])
@@ -322,3 +326,43 @@ def test_an_empty_opening_does_not_use_up_the_whisper(tmp_path, owner, other):
     assert "Gokcamuru" not in json.dumps(party.view(other))
     party.say(owner, "Taşın üstündeki Safirbalta izine bakıyorum.")
     assert "Safirbalta" in json.dumps(party.view(other), ensure_ascii=False)
+
+
+@pytest.mark.parametrize("owner,other", [BOTH, BOTH[::-1]])
+@pytest.mark.parametrize(
+    "start",
+    [
+        "DM, sana özel bir mesajım olacak.",
+        "DM, şimdi söyleyeceğimi Doran bilmesin.",
+        "DM, sıradaki sözüm gizli olacak.",
+        "DM, bu aramızda kalsın.",
+    ],
+)
+def test_a_private_line_without_the_secret_covers_the_next_one(tmp_path, owner, other, start):
+    party = Party(tmp_path, 2, decide=lambda turn: Decision(f"{turn.action} Duyuldu."), session="karanlik-gecit")
+    party.say(owner, start, "Gokcamuru çantamda.")
+    assert "Gokcamuru" not in json.dumps(party.view(other))
+    party.say(other, "Taştaki Mercanduzu izine bakıyorum.")
+    assert "Mercanduzu" in json.dumps(party.view(owner), ensure_ascii=False)
+    party.say(owner, "Taşın üstündeki Safirbalta izine bakıyorum.")
+    assert "Safirbalta" in json.dumps(party.view(other), ensure_ascii=False)
+
+
+@pytest.mark.parametrize("owner,other", [BOTH, BOTH[::-1]])
+def test_every_private_line_covers_one_more_and_no_chain_follows(tmp_path, owner, other):
+    party = Party(tmp_path, 2, decide=lambda turn: Decision(f"{turn.action} Duyuldu."), session="karanlik-gecit")
+    party.say(owner, "DM, kimse duymasın, Kilimtas bende.", "Şöyle ki.", "Gokcamuru çantamda.")
+    seen = json.dumps(party.view(other), ensure_ascii=False)
+    assert "Kilimtas" not in seen and "Gokcamuru" not in seen
+    mine = [line for line in party.view(owner)["messages"] if line["author"] == owner]
+    assert len(mine) == 3 and all(line.get("own") for line in mine)
+    party.say(owner, "Taşın üstündeki Safirbalta izine bakıyorum.")
+    assert "Safirbalta" in json.dumps(party.view(other), ensure_ascii=False)
+
+
+def test_a_line_private_in_its_own_right_opens_a_new_one():
+    secret, next_line = ("DM, bu gizli.", False), ("Altın bende.", True)
+    assert grants_privacy(secret) and not grants_privacy(next_line, secret)
+    assert grants_privacy(("DM, bunu da kimse duymasın.", False), secret)
+    # Yazıda açık, duyulan öteki hâli özel olan söz de kendiliğinden özeldir.
+    assert grants_privacy(next_line)
