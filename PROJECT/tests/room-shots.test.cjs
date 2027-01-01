@@ -8,13 +8,15 @@ function element() {
   const node = {
     hidden: true, children: [], textContent: "", on, parent: null,
     style: { setProperty(name, value) { this[name] = value; }, removeProperty(name) { delete this[name]; } },
-    classList: { add() {}, remove() {}, toggle() {} },
+    classList: { names: new Set(), add() {}, remove() {}, toggle(name, on) { this.names[on ? "add" : "delete"](name); } },
     addEventListener(name, fn) { on[name] = fn; },
     replaceChildren(...items) { this.children = items; },
     append(...items) { for (const item of items) { item.parent = this; this.children.push(item); } },
     prepend(...items) { this.children.unshift(...items); },
     remove() { this.parent.children = this.parent.children.filter(item => item !== this); },
-    focus() {},
+    focus() { node.focused = true; },
+    before(...items) { node.inserted = items; },
+    attributes: {}, setAttribute(name, value) { this.attributes[name] = value; },
     click() { on.click?.(); },
   };
   return node;
@@ -125,4 +127,34 @@ test("masanın resmi değişir; inmeyen resim eskisini bozmaz, menüde kalkar", 
   view.show("");
   assert.equal(layer.children.length, 0);
   assert.equal(doc.body.style["--scene-art"], undefined);
+});
+
+test("buluşma yerinde açılır: yazan oyuncunun odağı ve masası durur, büyütme yalnız isteyince", () => {
+  const { byId, doc, win, run } = page();
+  const view = shots.create(doc, win);
+  view.gather(state, scene, "/yol", () => {});
+  run();
+  assert.equal(Boolean(byId("table").inert), false);
+  assert.equal(Boolean(byId("gathering-skip").focused), false);
+  assert.equal(byId("gathering").attributes["aria-modal"], "false");
+  const [grow] = byId("gathering-skip").inserted;
+  assert.equal(grow.textContent, "Büyüt");
+  grow.click();
+  assert.equal(byId("gathering").classList.names.has("is-big"), true);
+  assert.equal(byId("table").inert, true);
+  assert.equal(grow.textContent, "Küçült");
+  view.gather(state, scene, "/yol", () => {});                     // yenileme büyüklüğü bozmaz
+  assert.equal(byId("table").inert, true);
+  byId("gathering").on.keydown({ key: "Escape", stopPropagation() {} });   // önce küçülür
+  assert.equal(byId("gathering").hidden, false);
+  assert.equal(byId("table").inert, false);
+  grow.click();
+  byId("gathering-skip").click();
+  assert.equal(byId("gathering").classList.names.has("is-big"), false);
+  assert.equal(byId("table").inert, false);
+});
+
+test("DM konuşurken olay karesi ve arayüz kendiliğinden büyütülmez ya da silinmez", () => {
+  const css = require("node:fs").readFileSync(require("node:path").join(__dirname, "../room-page.css"), "utf8");
+  assert.doesNotMatch(css, /is-telling/);
 });

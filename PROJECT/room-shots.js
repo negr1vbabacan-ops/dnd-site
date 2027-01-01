@@ -1,5 +1,5 @@
 /* Sahne resimleri: yer değişince resim yumuşakça değişir (room.js `show`), hikâyenin başındaki buluşma da
-   kare kare, tam ekran anlatılır (sunucunun `gathering` alanı). Resimler hazır dosyalardır, üretilmez.
+   kare kare anlatılır (sunucunun `gathering` alanı; tam ekran yalnız "Büyüt" ile). Resimler hazır dosyalardır, üretilmez.
    Ses çalarken ekranda yalnız resim durur, kareyi sesin parçası çevirir. Ses yoksa ya da kesilirse DM'in sözü
    yazıyla görünür ve oyuncu "Devam" ile kendisi çevirir. */
 (function () {
@@ -43,7 +43,19 @@
     behind.prepend(layer);
     const table = stack(layer, doc, win), stage = stack(byId("gathering-art"), doc, win);
     let open = null;      // {key, id, shots, path, done}
-    let at = 0, timer = 0, air = null, base = "";
+    let at = 0, timer = 0, air = null, base = "", big = false;
+    const grow = doc.createElement("button");
+    grow.type = "button";
+    byId("gathering-skip").before(grow);
+
+    /* Buluşma masanın sahne yerinde açılır; ekranı ancak oyuncu isterse kaplar. */
+    function enlarge(on) {
+      big = on;
+      box.classList.toggle("is-big", on);
+      box.setAttribute("aria-modal", String(on));
+      grow.textContent = on ? "Küçült" : "Büyüt";
+      byId("table").inert = on;
+    }
     const closed = new Set();
     const wasSeen = key => {
       if (closed.has(key)) return true;
@@ -107,7 +119,7 @@
       closed.add(key);
       try { win.localStorage.setItem(key, "1"); } catch { /* Private mode. */ }
       box.hidden = true;
-      byId("table").inert = false;
+      enlarge(false);
       win.roomVoice.interrupt();
       done();
     }
@@ -118,8 +130,10 @@
     byId("gathering-listen").addEventListener("click", speak);
     box.addEventListener("keydown", event => {
       event.stopPropagation();   // masanın kısayolları arkada çalışmaz
-      if (event.key === "Escape") close();
+      if (event.key !== "Escape") return;
+      if (big) enlarge(false); else close();
     });
+    grow.addEventListener("click", () => enlarge(!big));
 
     return {
       /* Masadaki sahnenin resmi; boş ad (menü, özel sahne) katmanı kaldırır. */
@@ -145,14 +159,16 @@
           }
           return false;
         }
-        byId("table").inert = true;
-        if (open) return true;
+        if (open) {
+          byId("table").inert = big;   // her çizim masayı açar; büyükken arkada kalsın
+          return true;
+        }
+        enlarge(false);
         open = { key, id: scene.gathering.id, shots: scene.gathering.shots, path, done };
         box.hidden = false;
         win.setTimeout(() => {          // çizim bitsin, sonra ilk kare ve ses
           if (!open) return;
           turn(0);
-          byId("gathering-skip").focus({ preventScroll: true });
           speak();
         });
         return true;

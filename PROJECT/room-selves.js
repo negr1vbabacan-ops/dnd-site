@@ -3,6 +3,7 @@
    Herkes bitirince ilk sahne gelir; son sözler okunacak kadar kısa bir süre ekranda kalır. */
 (function () {
   const READING = 6000;
+  const EMPTY = "Kutu boş. Birkaç cümle yaz ya da mikrofonla anlat; istemiyorsan “Geç” ile ilerle.";
 
   /* Ekran ne zaman gösterilir: tanıtım bitmemiş, masa açık, kimse oyuna söz söylememiş. */
   const due = (state, scene) => Boolean(scene?.selves?.turn) && state.player !== "dm" && state.lobby?.phase === "playing"
@@ -25,25 +26,32 @@
     let open = null;     // {seat, selves, send, done}
     let timer = 0;
     let busy = false;
+    let note = "";       // bu ekranın uyarısı; yenileme silmesin
+    let pressed = false; // mikrofon tuşuna basıldı: açılmıyorsa nedeni görünsün
     let listed = "";     // çizilmiş öneriler; ağ yenilemesi listeyi ve odağı bozmasın
 
     async function tell(body) {
       if (!open || busy) return;
       busy = true;
+      note = "";
       try {
         await open.send("/api/introduction", body);
         if (!body.seat) field.value = "";
       } catch (error) {
-        byId("selves-status").textContent = error.message || "Söz iletilemedi, yeniden dene.";
+        say(error.message || "Söz iletilemedi, yeniden dene.");
       } finally {
         busy = false;
       }
     }
 
+    const say = text => { byId("selves-status").textContent = note = text; };
+
     function close(start) {
       if (!open) return;
       const {done} = open;
       open = null;
+      note = "";
+      pressed = false;
       clearTimeout(timer);
       timer = 0;
       // Sayfadaki son söz çözülüp maceranın yerine giden yol olur.
@@ -54,7 +62,14 @@
       if (start) done();
     }
 
-    const add = text => { field.value = (field.value.trim() + " " + text).trim().slice(0, 600); };
+    const add = text => {
+      field.value = (field.value.trim() + " " + text).trim().slice(0, 600);
+      if (note) say("");
+    };
+
+    /* Sürekli dinlemede sessize alınan mikrofonda da mic-start gizli kalır; asıl durum mic-mute'tadır. */
+    const micOn = () => byId("mic-start").hidden ? byId("mic-mute").getAttribute("data-state") !== "off"
+      : Boolean(win.roomMic?.recording);
 
     /* Solda backstory'den anlatılabilecekler, sağda söylenmemesi gerekenler. İkisi de yalnız bu oyuncuya gelir. */
     function advise(cues, talking) {
@@ -115,22 +130,28 @@
       byId("selves-now").textContent = line(selves, seat);
       const talking = Boolean(mine && !mine.done);
       byId("selves-form").hidden = !talking;
+      // Uyarı formun içinde durur: uzun öneri sütunlarının altında, ekran dışında kalmasın.
+      const status = byId("selves-status"), host = byId(talking ? "selves-form" : "selves-now");
+      const home = talking ? host : host.parentElement;
+      if (home && status.parentElement !== home) home.append(status);
       advise(selves.cues, talking);
       // Sözünü bitiren ancak bağlantısı kopanı ya da son bekleyişi geçebilir; konuşan arkadaşının sözünü kesemez.
       const absent = selves.people.find(person => person.seat === selves.turn && person.away);
       byId("selves-skip").hidden = !talking && !absent && Boolean(selves.turn);
       byId("selves-skip").textContent = !talking && absent ? absent.name + " gelmeden sürdür" : "Geç";
-      const listening = byId("mic-start").hidden;
-      byId("selves-mic").textContent = listening ? "Mikrofonu kapat" : "Mikrofonla anlat";
-      byId("selves-status").textContent = talking && listening ? byId("mic-status").textContent : "";
+      const on = micOn();
+      byId("selves-mic").textContent = on ? "Mikrofonu kapat" : "Mikrofonla anlat";
+      byId("selves-status").textContent = note
+        || (talking && (on || pressed || byId("mic-start").hidden) ? byId("mic-status").textContent : "");
     }
 
     byId("selves-form").addEventListener("submit", event => {
       event.preventDefault();
       if (field.value.trim()) tell({text: field.value.trim()});
       else {
-        byId("selves-status").textContent = "Birkaç kelime yaz ya da sağ alttan geç.";
+        say(EMPTY);
         field.focus();
+        byId("selves-status").scrollIntoView?.({block: "nearest"});
       }
     });
     byId("selves-skip").addEventListener("click", () => {
@@ -140,7 +161,12 @@
       const mine = selves.people.find(person => person.seat === seat);
       tell(mine && !mine.done ? {} : {seat: selves.turn});
     });
-    byId("selves-mic").addEventListener("click", () => byId(byId("mic-start").hidden ? "mic-mute" : "mic-start").click());
+    field.addEventListener?.("input", () => { if (note) say(""); });
+    byId("selves-mic").addEventListener("click", () => {
+      pressed = true;
+      note = "";
+      byId(byId("mic-start").hidden ? "mic-mute" : win.roomMic?.recording ? "mic-stop" : "mic-start").click();
+    });
     box.addEventListener("keydown", event => event.stopPropagation());   // masanın kısayolları arkada çalışmaz
 
     return {
