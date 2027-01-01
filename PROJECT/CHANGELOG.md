@@ -1,5 +1,11 @@
 # Değişiklik kaydı
 
+## 2027-01-01 · Gizlilik ve yola çıkma onayı tek kurala bağlandı (Claude 1–7)
+
+Sözün özel olup olmadığını `secrecy.py`, yola çıkma, kalma ve katılma sözlerini `trip_talk.py` okuyor. Masa akışı, bölüm özeti, hafıza ve bağışlama kaydı aynı gizlilik kuralını kullanıyor. "Sana bir şey fısıldayacağım" diyen oyuncunun sonraki tek sözü özel sayılıyor ve ekranında "Yalnız sen" yazıyor. Davetin hemen ardından gelen "Evet", "Tamam", "Hadi" onay sayılıyor. Erteleme ve kararsızlık onayı geri alıyor. Sahte DM ile ölçüldü, gerçek ses denenmedi.
+
+Bağımsız kontrolün ardından: arkadaşın "İksirin var mı?" ya da "Hadi iksirini iç" sözüne verilen "Evet" artık kimseyi taşımıyor; yalnız yola açık çağrıya verilen cevap onaydır. "Bu gizli", "kendine sakla", "diğer oyuncuya gösterme" gibi sözler ve "Sana bir şey fısıldayayım mı?" gibi haberler tanınıyor; araya giren "Şöyle ki." sırrı açığa çıkarmıyor.
+
 ## 2027-01-01 · Fısıltı ve yolculuk onayı (Beta 3/10, Claude 1–3)
 
 Ortak bölüm özeti yalnız herkese açık sözleri kullanıyor. Doğal gizlilik ifadeleri tanındığında açık ve özel sözleri birleştiren mesajın tamamı gizli kalıyor. Yola çıkma onayı doğal sözlerle geri alınabiliyor. İzole provada düzeltmeden önce fısıltı diğer oyuncunun DM istemine 6/6, yanıtına 4/4, özet sesine 1/1 sızdı. Düzeltmeden sonra bu üç yolda sızıntı görülmedi. 26/26 vazgeçişte oyuncu yerinde kaldı. Prova sahte DM ve sesle yapıldı.

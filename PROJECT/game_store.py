@@ -19,7 +19,7 @@ from chapters import Chapters
 from character_memory import CharacterMemory
 from character_memory import migrate as migrate_character_memory
 from d20_odds import AttackOdds, attack_hits, attack_odds
-from deeds import Deeds, is_hushed
+from deeds import Deeds
 from dice import crypto, seeded
 from goods import Goods
 from interludes import Interludes
@@ -28,6 +28,7 @@ from memory_store import MemoryStore
 from npc_profiles import ATTACK_LINE
 from rules_room import SCHEMA as RULES_SCHEMA
 from rules_room import RulesRoom
+from secrecy import announces, is_hushed
 from vision import Vision
 from world_clock import SCHEMA as WORLD_SCHEMA
 from world_clock import WorldClock
@@ -672,6 +673,8 @@ class GameStore:
             if row["text"] != text:
                 raise ValueError("Request key already used for a different message")
             speaker = near if author == "dm" else author
+            if inserted.rowcount == 1 and private and author != "dm" and not is_hushed(text):
+                self._mark_whisper(db, scene, row["id"])
             if inserted.rowcount == 1 and speaker and (channel == "character" or private):
                 self._heard(db, scene, row["id"], speaker, private=private)
             if manual and inserted.rowcount == 1 and author == "dm" and channel == "character":
@@ -682,6 +685,33 @@ class GameStore:
             message = dict(row)
         return message
 
+    def _mark_whisper(self, db, scene, message_id):
+        """Kendi sözcüklerinden anlaşılmayan özel satır ("sana bir şey fısıldayacağım"ın ardından gelen) işaretlenir."""
+        whole = self.chapters._load(db, scene)
+        whole.setdefault("whispers", []).append(message_id)
+        self.chapters._save(db, scene, whole)
+
+    def whispered(self, db, scene, message_id) -> bool:
+        """Kayıtlı satır özel mi: kendi sözcükleriyle ya da işaretiyle."""
+        row = db.execute("SELECT text FROM table_messages WHERE id=?", (message_id,)).fetchone()
+        return bool(row and is_hushed(row["text"])) or message_id in self.chapters._load(db, scene).get("whispers", ())
+
+    def is_private(self, scene: Scene, player: str, key: str, *versions: str) -> bool:
+        """Yazılacak söz yalnız DM'e mi? ``versions``: aynı sözün duyulan hâlleri; biri özelse söz özeldir."""
+        if any(map(is_hushed, versions)):
+            return True
+        with self._transaction() as db:
+            where = (json.dumps(scene), player)
+            sent = db.execute(
+                "SELECT id FROM table_messages WHERE scope=? AND author=? AND request_key=?", (*where, key)
+            ).fetchone()
+            if sent:  # aynı söz yeniden gönderildi
+                return self.whispered(db, scene, sent["id"])
+            said = db.execute(
+                "SELECT text FROM table_messages WHERE scope=? AND author=? ORDER BY id DESC LIMIT 6", where
+            ).fetchall()
+        return announces(*(row["text"] for row in said))
+
     def _heard(self, db, scene, message_id, player, *, private=False):
         """Records who was close enough to hear a line; nothing is written while the table is together."""
         near = self.vision.near(db, scene, player)
@@ -691,6 +721,7 @@ class GameStore:
         unheard = self.vision.unheard(db, scene, viewer)
         # Eski kayıtta fısıltı ve ona verilen yanıt için dinleyici listesi yazılmamış olabilir.
         hushed = {d["key"] for d in self.deeds._load(db, scene) if d.get("hushed") and d["seat"] != viewer}
+        hushed |= {f"say:{line}" for line in self.chapters._load(db, scene).get("whispers", ())}
         rows = db.execute(
             "SELECT id, author, text, channel, request_key FROM table_messages WHERE scope = ? ORDER BY id",
             (json.dumps(scene),),

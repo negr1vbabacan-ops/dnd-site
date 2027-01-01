@@ -69,7 +69,6 @@ from combat_intent import (
     strikes_a_pose,
     wants_blood,
 )
-from deeds import is_hushed
 from dm_nods import NODS, DmNods
 from dm_queue import DMQueue, Line
 from dm_turn import (
@@ -2387,7 +2386,9 @@ def create_app(
             short_answer = False
             if command.spoken and in_game and words(text).removesuffix(" simdi") in SHORT_ANSWERS:
                 story = store.adventure.snapshot(scene)[0]
-                short_answer = story is not None and player in story.pending_vows
+                short_answer = story is not None and (
+                    player in story.pending_vows or store.chapters.invited(scene, player)
+                )
             if (
                 command.spoken
                 and not short_answer
@@ -2446,7 +2447,9 @@ def create_app(
                         return ignore("Bunu zaten denedin. Yeni bir gerekçe, teklif ya da kanıt anlat.")
                     heard = text = f"{target} — {goal} ({moves.SKILLS[wanted.skill][0]})"
                     chatting = False
-            private = player != "dm" and (is_hushed(text) or heard != text and is_hushed(heard))
+            private = player != "dm" and store.is_private(
+                scene, player, command.request_key, text, heard, *(command.alternatives if command.spoken else ())
+            )
             if command.channel == "table" or chatting:
                 # Off-table lines (spoken or typed) are their own channel: stored with
                 # channel="table", never fed to the DM as an in-fiction instruction and
@@ -2459,6 +2462,8 @@ def create_app(
                     entry = store.post_table_message(
                         scene, player, command.request_key, said, channel="table", private=private
                     )
+                    if player != "dm" and scene_id == "alley":
+                        store.chapters.reconsider(scene, player, entry["id"], text)
                 payload = {**describe_message(entry), "outside": True}
                 if player != "dm" and scene_id == "alley" and not chatting:
                     roll_note = player_roll(scene, player, entry["id"], said, command)
@@ -2488,6 +2493,8 @@ def create_app(
                 answered = (
                     decide is None or player == "dm" or bool(OOC.search(text)) or store.answered(scene, entry["id"])
                 )
+                if player != "dm" and scene_id == "alley":
+                    store.chapters.reconsider(scene, player, entry["id"], text)
             roll_note, ruling, hunted = None, False, False
             if player != "dm" and scene_id == "alley":
                 recap.touch(store, scene)

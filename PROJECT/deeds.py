@@ -14,6 +14,7 @@ from npc_profiles import detect_shift
 from openings import opening_for
 from player_intent import DEFAULT_TARGET, NPC_TARGETS, recent_target, resolve
 from reflex import words
+from secrecy import is_hushed
 from turn_notes import stranded_for
 from vision import NOT_ACTING, vision_of
 
@@ -39,37 +40,6 @@ TRAPPED = "mahsur"
 RESCUE_VOW = re.compile(
     r"\b(?:(?:seni|sizi|onu)(?: \w+){0,4} (?:cikar|kurtar|birakma)\w*|(?:cikara|kurtara)ca[gk]\w* (?:seni|sizi|onu))\b"
 )
-#: Yalnız muhatabın duyacağı söz: gören olmaz.
-DM_NAME = r"(?:dm|d m|de em|di em|dungeon master|anlatici|oyun yoneticisi)"
-ONLY = r"(?:yalnizca|sadece|yalniz|bir tek)"
-HUSHED = re.compile(
-    r"\b(?:fisild(?!ayan\b)\w*|fisilti(?:yla| ile)?|kulagina|kulaklarina|alcak sesle|"
-    rf"{DM_NAME} (?:bu )?(?:sozum|mesajim|notum) sana ozel(?! (?:bir )?(?:yeten|guc|esya|beceri|saldiri))|"
-    rf"{DM_NAME} fisiltimi (?:dinle|duy)|"
-    rf"{DM_NAME} (?:e |ye |icin |(?:bu |bunu )?sana )ozel(?:den)?|"
-    rf"{DM_NAME} (?:bu |bunu )?ozel(?:den)?(?! (?:bir )?(?:yeten|guc|esya|beceri|saldiri))|"
-    rf"{ONLY} {DM_NAME} (?:e|ye|duysun|bilsin)|"
-    rf"{DM_NAME} (?:bu |bunu )?{ONLY} (?:sana|senin (?:icin|duyacagin)|seninle paylas\w*)|"
-    rf"{ONLY} sana (?:soyluyorum|anlatiyorum|diyorum) {DM_NAME}|"
-    rf"{ONLY} sen (?:bunu )?(?:duy|bil|duyasin|bilesin|duyacaksin|bileceksin)|"
-    r"(?:aramizda|ikimizin arasinda) (?:kalsin|tut)|kimseye (?:soyleme|anlatma)|"
-    r"duymasin(?:lar)?|bilmesin(?:ler)?|"
-    r"(?:ona|onlara|baskalarina|digerlerine|(?:diger|oteki) oyuncu(?:ya|lara)) (?:bunu )?(?:soyleme|anlatma|iletme)|"
-    r"(?:kimseyle|kimse ile|baskasiyla|baskalariyla|digerleriyle|otekilerle|onlarla|oyuncularla)"
-    r"(?: \w+){0,3} paylasma(?:yin|yiniz)?|"
-    r"(?:(?:diger|oteki) oyuncular|baskasi|baskalari|digerleri|otekiler|arkadasim|arkadaslarim) (?:beni |bunu )?duymadan|"
-    r"kimsenin (?:beni |bunu )?duymayacagi (?:sekilde|bicimde)|"
-    rf"{ONLY} ikimiz (?:bunu )?(?:bilelim|duyalim)|{ONLY} senin (?:beni |bunu )?duyacagin (?:sekilde|bicimde)|"
-    r"(?:seninle benim|seninle) aramda (?:kalsin|tut)|"
-    r"bu bir sir(?! mi\b)|kisik (?:bir )?sesle(?!(?: \w+){0,2} (?:soyleyen|konusan|soran|anlatan)\b)|"
-    r"kenara cekip usulca)\b"
-)
-PRIVATE_MESSAGE = re.compile(rf"^(?:{DM_NAME} )?gizli mesaj(?:im)?\b(?! (?:nerede|mi|var mi|nedir|buldum)\b)")
-MESSAGE_LABEL = re.compile(r"\bgizli\s+mesaj(?:[ıi]m)?\s*:", re.IGNORECASE)
-QUIET = re.compile(r"\b(?:sessizce|gizlice|kimse duymadan|caktirmadan)\b")
-SPEECH = re.compile(
-    r"\b(?:soyl\w*|diyorum|dedim|soruyorum|anlatiyorum|konusuyorum|sesleniyorum|iletiyor\w*|aktariyor\w*|paylasiyor\w*|bildiriyor\w*)\b"
-)
 #: Haber yaya gelir. Karardan sonra masada bu kadar söz geçmeden sonraki yere varmaz: hemen yürüyen onu geçer.
 NEWS_AFTER = 8
 NOT_A_VOW = re.compile(
@@ -82,18 +52,6 @@ RINGING = re.compile(
     r"\b(?:(?:can|gong|zil|kapi|ip|muzik|sarki|flut|islik)(?:i|yi|u|ini|sini|larini)?|(?:boru|lavta|levha|cingira[kg]|tokma[kg])\w*)\b"
 )
 SHIFT_KINDS = {"borc": DEBT, "iyilik": KINDNESS, "tehdit": HARM, "hakaret": HARM, "ozur": AMENDS}
-
-
-def is_hushed(text: str) -> bool:
-    """Sessizce yürümek ya da DM'e seslenmek tek başına özel söz değildir."""
-    phrase = words(text)
-    return bool(
-        HUSHED.search(phrase)
-        or MESSAGE_LABEL.search(text)
-        or PRIVATE_MESSAGE.search(phrase)
-        or QUIET.search(phrase)
-        and (SPEECH.search(phrase) or VOW.search(phrase))
-    )
 
 
 def listeners(deed) -> set[str]:
@@ -135,9 +93,10 @@ class Deeds:
         deeds = self.store.chapters._load(db, scene).get("deeds", [])
         # Eski alıntının sonunda kesilen gizlilik ifadesini tam sözden al.
         old = {
-            d["key"][4:]: d
+            d["key"].rpartition(":")[2]: d
             for d in deeds
-            if d["key"].startswith("say:") and ("hushed" not in d or (d.get("said") or "").endswith("…"))
+            if d["key"].startswith(("say:", "mercy:"))
+            and ("hushed" not in d or not d["hushed"] and (d.get("said") or "").endswith("…"))
         }
         if old:
             rows = db.execute(
@@ -211,7 +170,7 @@ class Deeds:
         }:
             return None
         with self.store._transaction(write=True) as db:
-            hushed = is_hushed(text)
+            hushed = is_hushed(text) or self.store.whispered(db, scene, message_id)
             self._add(db, scene, player, npc, kind, f"say:{message_id}", quote(text), hushed=hushed)
         return kind
 
@@ -243,7 +202,10 @@ class Deeds:
                 if (deed["seat"], deed["npc"], deed["kind"]) == (player, npc, HARM):
                     deed["state"] = KEPT
             self._save(db, scene, deeds)
-            self._add(db, scene, player, npc, KINDNESS, f"mercy:{npc}:{message_id}", quote(text) if text else None)
+            # Alıntı kısalır; gizlilik sözün tamamından okunur.
+            hushed = bool(text) and (is_hushed(text) or self.store.whispered(db, scene, message_id))
+            key, said = f"mercy:{npc}:{message_id}", quote(text) if text else None
+            self._add(db, scene, player, npc, KINDNESS, key, said, hushed=hushed)
 
     def spared(self, db, scene) -> set[str]:
         """Canı sözle bağışlanan kişiler."""

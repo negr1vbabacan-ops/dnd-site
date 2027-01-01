@@ -103,6 +103,18 @@ test("sütun DM'in son satırından bölünür; iç ses bağlı olduğu satırı
   assert.deepEqual(plain(stage.split([{id: 5, author: "onur"}])), {past: [], after: [{id: 5, author: "onur"}]});
 });
 
+test("özel söz yalnız sahibinin ekranında işaret taşır", () => {
+  const classes = new Set();
+  const node = () => ({dataset: {}, append() {}, classList: {toggle: (key, on) => on ? classes.add(key) : classes.delete(key)}});
+  const window = {matchMedia: () => ({matches: false})};
+  runInNewContext(read("room-stage.js"), {window, document: {getElementById: () => null, createElement: node}});
+  window.roomStage.line({id: 1, author: "onur", text: "Mühür bende.", own: true}, "onur", {});
+  assert.ok(classes.has("is-own"));
+  window.roomStage.line({id: 2, author: "onur", text: "Kapıyı açıyorum."}, "onur", {});
+  assert.ok(!classes.has("is-own"));
+  assert.match(read("room-stage.css"), /\.is-own::before \{ content: "Yalnız sen"/);
+});
+
 test("birlikte okunan cevap ve gelişme geçmişte ikinci kez yazılmaz; ikisinin iç sesi de kalır", () => {
   const messages = [{id: 1, author: "dm"}, {id: 2, author: "onur"}, {id: 3, author: "dm"}, {id: 4, author: "dm"}, {id: 5, author: "guest"}];
   const {past, after} = plain(stage.split(messages, [{id: "a", after: 3}, {id: "b", after: 4}], 2));

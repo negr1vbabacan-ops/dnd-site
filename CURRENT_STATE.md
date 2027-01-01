@@ -1,5 +1,7 @@
 # Vaelthar — Güncel Durum (1 Ocak 2027)
 
+**Claude denetimi 1–7 (01.01.2027)** · Gizlilik kuralı `PROJECT/secrecy.py`, yola çıkma onayı `PROJECT/trip_talk.py` içinde. Haber verilen fısıltının sonraki sözü özel. Yalın "Evet" yalnız davetin hemen ardından onay. Gerçek ses ve iki cihaz kabulü açık.
+
 **Beta 3/10 · Claude denetimi 1–3 (01.01.2027)**
 
 Ortak bölüm özeti yalnız herkese açık sözleri kullanıyor. Doğal gizlilik ifadeleri tanındığında açık ve özel sözleri birleştiren mesajın tamamı gizli kalıyor. Yola çıkma onayı doğal sözlerle geri alınabiliyor. İzole provada düzeltmeden önce fısıltı diğer oyuncunun DM istemine 6/6, yanıtına 4/4, özet sesine 1/1 sızdı. Düzeltmeden sonra bu üç yolda sızıntı görülmedi. 26/26 vazgeçişte oyuncu yerinde kaldı. Prova sahte DM ve sesle yapıldı.

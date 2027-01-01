@@ -81,6 +81,7 @@
     }
     const item = element("li", "story-player" + (entry.author === player ? " is-you" : ""));
     item.dataset.seat = entry.author;
+    item.classList.toggle("is-own", Boolean(entry.own));
     item.append(element("strong", "", entry.author === player ? "Sen" : entry.speaker), " " + entry.text);
     return item;
   }
@@ -512,7 +513,7 @@
     travel();
   }
 
-  window.roomStage = { render, turn, rolls, split, speakersIn, onSpeak: said => { speak = said; } };
+  window.roomStage = { line, render, turn, rolls, split, speakersIn, onSpeak: said => { speak = said; } };
   if (byId("scene-narration")) {
     home();
     quiet();

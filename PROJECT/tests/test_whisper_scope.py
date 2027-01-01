@@ -8,11 +8,14 @@ from unittest.mock import AsyncMock
 import pytest
 from deeds import is_hushed
 from dm_turn import Decision, build_turn, local_adventure_dm
+from player_intent import DEFAULT_TARGET
 from test_npc_memory import BOTH, SCENE, SELMA, shift
 from test_party import Party, model_prompt
+from test_story_after import Table
 
 from game_store import GameStore
 from room_app import create_app
+from secrecy import announces
 
 
 @pytest.mark.parametrize("owner,other", [BOTH, BOTH[::-1]])
@@ -136,3 +139,167 @@ def test_private_intent(text):
 )
 def test_visible_action(text):
     assert not is_hushed(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Kimseye belli etme ama anahtar çizmemde.",
+        "Bunu arkadaşıma çaktırma, altını ben aldım.",
+        "Arkadaşım görmeden mektubu saklıyorum.",
+        "Tilda'ya sesimi alçaltıp planı anlatıyorum.",
+        "Hanno, senden başka kimse bilmiyor, babam bir kaçaktı.",
+        "DM, sadece bana göster, sandıkta ne var?",
+        "Lyra bilmesin, mührü ben çaldım.",
+        "dm bu aramızda kalacak ben hainim",
+        "Bu lafım aramızda kalacak, kardeşim hayatta.",
+        "(gizli) Anahtarı çantama koyuyorum.",
+        "Bunu Kaelan'dan sakla, zehir bende.",
+        "Sırrım şu: kılıcı ben kırdım.",
+        "Kimse duymasın, şifre yedi.",
+        "Kimse duymasın diye eğiliyorum, şifre yedi.",
+    ],
+)
+def test_private_intent_is_a_rule_not_a_list(text):
+    assert is_hushed(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Nesvar bana sırrını söyledi mi?",
+        "Kısık ateşte yemek pişiriyorum.",
+        "Selma sana ne fısıldadı?",
+        "Selma bana bir şey fısıldadı, kapıya bakalım.",
+        "Muhafızlar duymasın, sessiz olalım.",
+        "Kimse görmesin diye pelerinimi örtüyorum.",
+        "Nöbetçi fark etmeden duvara tırmanıyorum.",
+        "Muhafıza bir şey söyleme, ben konuşurum.",
+        "Bana yalan söyleme!",
+        "Ormandan gelen fısıltıyı dinliyorum.",
+        "Gizli geçidi arıyorum.",
+        "Aramızda duran masayı itiyorum.",
+        "Sadece sana güveniyorum.",
+        "Kılıç sende kalsın.",
+        "Gizlice konuşulanları dinliyorum.",
+        "Herkese söylüyorum, kapı açık!",
+    ],
+)
+def test_ordinary_play_stays_open(text):
+    assert not is_hushed(text)
+
+
+@pytest.mark.parametrize("owner,other", [BOTH, BOTH[::-1]])
+@pytest.mark.parametrize("session", ["varnesk", "karanlik-gecit"])
+def test_the_line_after_an_announced_whisper_is_private_once(tmp_path, owner, other, session):
+    party = Party(tmp_path, 2, decide=lambda turn: Decision(f"{turn.action} Duyuldu."), session=session)
+    party.say(owner, "DM, sana bir şey fısıldayacağım.", "Gokcamuru çantamda, söz veriyorum.")
+    mine = [line for line in party.view(owner)["messages"] if "Gokcamuru" in line["text"]]
+    assert {line["author"] for line in mine} == {owner, "dm"} and all(line.get("own") for line in mine)
+    # Yeniden gönderilen aynı söz de özel kalır.
+    body = {"request_key": f"m{party.count}", "text": "Gokcamuru çantamda, söz veriyorum."}
+    party.seats[owner].post("/api/scenes/alley/table", json=body).raise_for_status()
+    assert "Gokcamuru" not in json.dumps(party.view(other))
+    for seat in BOTH:
+        assert "Gokcamuru" not in model_prompt(build_turn(party.store, party.scene, seat, "DM, ne demiştin?"))
+    party.say(owner, "Taşın üstündeki Safirbalta izine bakıyorum.")
+    assert "Safirbalta" in json.dumps(party.view(other), ensure_ascii=False)
+
+
+def test_long_mercy_keeps_its_whisper(tmp_path):
+    table = Table(tmp_path)
+    table.fight()
+    table.sit("guest")
+    promise = "bir daha asla yoluma çıkma ve köyüne dön, " * 4
+    table.say(f"Gokcamuru hatırına canını bağışlıyorum, {promise}diye kulağına fısıldıyorum.")
+
+    def leaks(seat):
+        found = table.store.deeds.traces(table.scene, seat)
+        return "Gokcamuru" in str((found, table.store.deeds.context(table.scene, seat, {DEFAULT_TARGET})))
+
+    assert not leaks("guest") and "Gokcamuru" in str(table.store.deeds.traces(table.scene, "onur"))
+    with table.store._transaction(write=True) as db:  # eski kayıt: uzun alıntı işaretsiz kalmıştı
+        state = table.store.chapters._load(db, table.scene)
+        for deed in state["deeds"]:
+            deed["hushed"] = False
+        table.store.chapters._save(db, table.scene, state)
+    assert not leaks("guest")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "DM, bu gizli, altın bende.",
+        "DM, şimdi söyleyeceğim gizli, altın bende.",
+        "DM, sana gizlice bir şey diyeyim, altın bende.",
+        "DM, Kaelan'ın bilmesini istemiyorum, altın bende.",
+        "DM, bu mesajı sadece sen gör, altın bende.",
+        "DM, diğer oyuncuya gösterme, altın bende.",
+        "DM, arkadaşıma göstermeden yüzüğü cebime atıyorum.",
+        "DM, kimseye söylemeyeceksin, altın bende.",
+        "DM, kendine sakla, altın bende.",
+        "Selma, bu lafı kimseye taşıma, altın bende.",
+        "Selma, sakın ağzından kaçırma, altın bende.",
+        "DM, bana özel cevap ver, altın nerede?",
+        "DM, arkadaşım öğrensin istemiyorum, altın bende.",
+        "DM, yazdıklarımı arkadaşım okumasın, altın bende.",
+    ],
+)
+def test_words_declared_secret_are_private(text):
+    assert is_hushed(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Kaelan, sence bu sır ne olabilir?",
+        "Sessizce konuşalım, nöbetçi yakın.",
+        "Hafif bir sesle şarkı söylüyorum.",
+        "Kaptana söyleme, biz kaçıyoruz!",
+        "Onlara hiçbir şey anlatma Selma, biz hallederiz.",
+        "Ona söyleme dediğin şeyi zaten söyledim.",
+        "Kralın kulağına gitmeden halletmeliyiz.",
+        "Selma, bu gizli geçit nereye çıkıyor?",
+        "İksiri kendine sakla, bana lazım değil.",
+        "Nöbetçinin bizi görmesini istemiyorum.",
+        "Kalkanı kapıya taşıma, ağır.",
+        "Fırsatı kaçırma, vur!",
+    ],
+)
+def test_hiding_from_the_world_stays_open(text):
+    assert not is_hushed(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "DM, şimdi sana fısıldayacağım, hazır mısın?",
+        "Selma, sana bir şey fısıldayayım mı?",
+        "DM, sana gizli bir şey sorabilir miyim?",
+        "DM, gizli bir şey diyeceğim.",
+        "DM, özel konuşabilir miyiz?",
+        "DM, bir fısıltım var.",
+        "DM, sana bi şey fısıldıycam.",
+        "DM, sonraki söyleyeceğim gizli.",
+    ],
+)
+def test_a_coming_whisper_is_heard_in_everyday_words(text):
+    assert announces(text)
+    assert announces("Şöyle ki.", text) and announces("Nasıl desem...", "Hmm.", text)
+    assert not announces("Altın bende.", text) and not announces("Hmm.", "Altın bende.", text)
+
+
+@pytest.mark.parametrize(
+    "text", ["Selma, sana bir şey soracağım.", "DM, bir sorum var.", "Kapıyı açacağım, hazır mısın?"]
+)
+def test_ordinary_openings_announce_nothing(text):
+    assert not announces(text)
+
+
+@pytest.mark.parametrize("owner,other", [BOTH, BOTH[::-1]])
+def test_an_empty_opening_does_not_use_up_the_whisper(tmp_path, owner, other):
+    party = Party(tmp_path, 2, decide=lambda turn: Decision(f"{turn.action} Duyuldu."), session="karanlik-gecit")
+    party.say(owner, "DM, sana bir şey fısıldayayım mı?", "Şöyle ki.", "Gokcamuru çantamda.")
+    assert "Gokcamuru" not in json.dumps(party.view(other))
+    party.say(owner, "Taşın üstündeki Safirbalta izine bakıyorum.")
+    assert "Safirbalta" in json.dumps(party.view(other), ensure_ascii=False)

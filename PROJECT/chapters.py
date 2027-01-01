@@ -35,6 +35,7 @@ from player_intent import (
 from plot import beat_every, plot_for
 from reflex import words
 from srd52 import LEVEL
+from trip_talk import agrees, holds_back, invites, joins, postpones, refuses
 from turn_notes import stranded_for
 
 SCHEMA = """
@@ -87,31 +88,7 @@ QUIT = re.compile(
     r"(?:bana ne|beni ilgilendirmi\w*|umurumda degil|isim (?:yok|bitti|degil)|karismi\w*|karismak istemi\w*)(?: \w+){0,4} gid\w*|"
     r"^(?:(?:hadi|haydi|artik|tamam|evet|ben|biz|de) )*gid(?:iyoruz|iyorum|elim))\b"
 )
-STAYING = re.compile(
-    r"\b(?:git|gel|cik|ayril|(?:terk e[dt])|birak)m[iu]yo(?:rum|ruz|m|z)\b|\bkaliyo(?:rum|ruz|m|z)\b"
-    r"|\b(?:(?:git|gel|terk et)meyeceg|(?:cik|ayril|birak)mayacag|kalacag)i[mz]\b"
-    r"|\bvazgec(?:tim|tik|iyo(?:rum|ruz|m|z))\b"
-)
-# Birinci tekil kişinin bekleme kararı veya grubu durdurma talebi eski onayı geri alır.
-TRAVEL_REFUSAL = re.compile(
-    r"\b(?:gelmem|gitmem|gitmeyelim|gelmeyelim|cikmayalim|kalayim|kalcam|kalicam|"
-    r"kalmayi tercih ediyorum|(?:fikrimi|kararimi) degistirdim|hazir degilim|"
-    r"bur(?:a)?da (?:bekl(?:iyorum|eyecegim|erim)|dur(?:uyorum|acagim))|"
-    r"beni bekleme(?:yin)? (?:sen git|siz gidin))\b"
-)
-# İlk cümledeki kesin vazgeçiş, ardından gelen sorudan veya yarının planından bağımsızdır.
-STAY_DECLARATION = re.compile(
-    r"(?:(?:ben|simdilik|burada|burda|simdi|hayir|yola) )*"
-    r"(?:kaliyorum|kalacagim|kalmak istiyorum|gitmiyorum|gelmiyorum|vazgectim|"
-    r"(?:gitmek|gelmek|cikmak|ayrilmak) istemiyorum)"
-)
 REPORTED = re.compile(r"\b(?:dedi|demedi|diyen|demis|diyor(?!u[mz]\b)|soyledi|sordu)\w*\b")
-#: Yol arkadaşının "geliyor musun" sorusuna evet.
-COMING = re.compile(
-    r"^(?:(?:evet|tamam|olur|peki|hadi|haydi|tabii|elbette|geliyorum|geliyoruz|gelirim|geleyim|gelelim|gidelim|gidiyoruz|"
-    r"gidiyorum|yuruyelim|ben de|biz de|seninle|beraber|birlikte|varim|variz) ?)+$"
-)
-YES = re.compile(r"^(?:evet|eminim|eminiz|tamam|olsun|farkindayim|biliyorum|kararliyim)\b")
 #: Karar verilmeden bırakılan yerin kaydında kalan oyuncu sözü sayısı.
 LAST_WORDS = 2
 #: Yer adı geçmese de yola çıkmak demektir.
@@ -232,13 +209,6 @@ def names_place(phrase, book) -> bool:
         for token in heard
         if len(token) >= len(name) - 1
         for size in (len(name) - 1, len(name), len(name) + 1)
-    )
-
-
-def _joins_trip(state, player, phrase) -> bool:
-    """Arkadaşı yola çıkmayı beklerken açık katılım sözü yeter."""
-    return phrase in {"ben de geliyorum", "seninle geliyorum", "geliyorum"} and any(
-        seat != player for seat in state.get("ready", ())
     )
 
 
@@ -503,34 +473,21 @@ class Chapters:
         kind = resolve(spoken, self.entities(scene, player=player)).kind
         phrase = heard_words(spoken)
         firm = kind not in {"question", "planning", "npc_speech"} and "?" not in spoken and not REPORTED.search(phrase)
-        first_clause = re.split(r"[,;.!]", spoken, maxsplit=1)[0]
-        declaration = re.sub(r"^(?:siz gidin|sen git) ", "", phrase)
-        withdrawing = (
-            firm and (STAYING.search(phrase) or TRAVEL_REFUSAL.search(phrase)) and not NOT_NOW.search(phrase)
-        ) or (
-            kind not in {"planning", "npc_speech"}
-            and "?" not in first_clause
-            and not REPORTED.search(phrase)
-            and (STAY_DECLARATION.fullmatch(heard_words(first_clause)) or STAY_DECLARATION.fullmatch(declaration))
-        )
-        if kind in {"out_of_character", "hypothetical"} or kind in {"uncertain", "correction"} and not withdrawing:
+        self.reconsider(scene, player, message_id, text)
+        if kind in {"out_of_character", "hypothetical", "uncertain", "correction"}:
             return None
         with self.store._transaction(write=True) as db:
             state = self._load(db, scene)
             done = state.setdefault("said", {}).get(str(message_id))
             if done is not None:
                 return done or None
-            if withdrawing:
-                state["ready"] = [seat for seat in state.get("ready", ()) if seat != player]
-                state["said"][str(message_id)] = {}  # eski vazgeçiş, yeni onayı tekrar silemez
-                self._save(db, scene, state)
-                return None
             self._lost(db, scene, state)
             onward = self.onward(scene, state)
             led = state.pop("led", None)
+            joining = self._joins_trip(db, scene, state, player, message_id, spoken)
+            firm = firm or joining and kind == "planning"  # "bence de gidelim" davete cevaptır
             if onward:
-                sure = bool(led and COMING.search(phrase) and "?" not in spoken)
-                joining = _joins_trip(state, player, phrase)
+                sure = bool(led and (agrees(spoken) or joins(spoken)))
                 result = (
                     self._travel(db, scene, player, message_id, phrase, spoken, state, onward, sure=sure or joining)
                     if firm
@@ -553,6 +510,69 @@ class Chapters:
                 state["said"][str(message_id)] = result
                 self._save(db, scene, state)
             return result
+
+    def reconsider(self, scene, player, message_id, text):
+        """Yola hazır olduğunu söyleyen oyuncu duraksadı mı? Sözü kime ya da hangi kanaldan söylediği fark etmez."""
+        spoken = QUOTED.sub(" ", text)
+        with self.store._transaction(write=True) as db:
+            state = self._load(db, scene)
+            # Yeniden gönderilen eski vazgeçiş, yeni onayı silemez.
+            ready = state.get("ready", [])
+            if player not in ready and not state.get("leaving") or message_id <= state.get("held", 0):
+                return
+            if not holds_back(spoken, bool(GO.search(heard_words(spoken)))):
+                return
+            state["held"] = message_id
+            state["ready"] = [seat for seat in ready if seat != player]
+            state.pop("led", None)
+            state.pop("leaving", None)
+            self._save(db, scene, state)
+
+    def _joins_trip(self, db, scene, state, player, message_id, spoken) -> bool:
+        """Arkadaşı yola çıkmayı bekliyor: "geliyorum" her zaman, yalın "evet" ancak davetin hemen ardından onaydır."""
+        if not any(seat != player for seat in state.get("ready", ())):
+            return False
+        return joins(spoken) or agrees(spoken) and self._invited(db, scene, state, player, message_id)
+
+    def _invited(self, db, scene, state, player, message_id=None) -> bool:
+        """Oyuncunun duyduğu son söz onu yola çağırıyor mu? Araya başka soru girdiyse "evet" onun cevabıdır."""
+        from rules_room import character_name
+
+        rows = db.execute(
+            "SELECT id, author, text, request_key FROM table_messages WHERE scope=? AND (? IS NULL OR id<?) "
+            "AND channel='character' ORDER BY id DESC LIMIT 2",
+            (json.dumps(scene), message_id, message_id),
+        ).fetchall()
+        if not rows:
+            return False
+        last = rows[0]
+        if last["request_key"].startswith("internal-chapter:ready:"):
+            return True
+        if last["request_key"].startswith("internal-turn:") and "?" not in last["text"]:
+            last = rows[-1]  # DM araya yalnız bir cümle koydu
+        if last["author"] == player or last["author"] not in state.get("ready", ()):
+            return False
+        party = self.store.rules._party(db, scene)
+        names = {seat: {seat, *heard_words(character_name(party, seat)).split()} for seat in party}
+        tokens = set(heard_words(last["text"]).split())
+        others = (names[seat] - names.get(player, set()) for seat in party if seat not in (player, last["author"]))
+        called = entity_mentions(last["text"], scene_entities(scene, False))
+        people = ("guard_", "companion_", "opponent_", "rescuer_", "worker_")
+        if any(tokens & other for other in others) or any(hit.id.startswith(people) for hit in called):
+            return False  # soru başkasına
+        place = self.onward(scene, state)
+        return invites(
+            QUOTED.sub(" ", last["text"]),
+            names.get(player, ()),
+            onward=lambda phrase: bool(place) and names_place(phrase, place),
+        )
+
+    def invited(self, scene, player) -> bool:
+        """Kısa "evet" şu an bu oyuncudan beklenen cevap mı?"""
+        with self.store._transaction() as db:
+            state = self._load(db, scene)
+            waited = any(seat != player for seat in state.get("ready", ()))
+            return waited and self._invited(db, scene, state, player)
 
     def drift(self, scene, player, message_id) -> bool:
         """Masa oyalanınca hikâye gelir: yol arkadaşı sonraki yere çağırır, bulunmamış ipucu kendini gösterir.
@@ -622,6 +642,8 @@ class Chapters:
     @staticmethod
     def sets_out(book, phrase, spoken) -> bool:
         """Söz, sonraki yere yola çıkmak mı demek?"""
+        if refuses(spoken) or postpones(spoken):
+            return False
         wish = re.sub(r"\b(gitmek) istiyo\w*", r"\1", phrase)  # "gitmek istiyorum" bir plan değil, yola çıkıştır
         if not GO.search(phrase) or "?" in spoken or NOT_NOW.search(wish):
             return False
@@ -634,6 +656,8 @@ class Chapters:
         if story is None or not story.ending:
             return False
         state = self.state(scene)
+        if state.get("ready") and joins(spoken):
+            return True
         if onward := self.onward(scene, state):
             return self.sets_out(onward, phrase, spoken)
         return self._quits(scene, state, phrase, spoken)
@@ -643,7 +667,7 @@ class Chapters:
         if not state.get("there") or state.get("choice"):
             return None
         key = next_book(opening_id(scene), state.get("book"))
-        if key is None or "?" in spoken or NOT_NOW.search(phrase) or STAYING.search(phrase):
+        if key is None or "?" in spoken or NOT_NOW.search(phrase) or refuses(spoken) or postpones(spoken):
             return None
         book = all_books()[key]
         named = names_place(phrase, book) and GO.search(phrase)
@@ -651,10 +675,11 @@ class Chapters:
 
     def _abandon(self, db, scene, player, message_id, phrase, spoken, state, asked):
         """Oyuncu işi yarım bırakıp gidebilir: bir kez hatırlatılır, yinelerse yol açılır."""
-        if "?" in spoken or STAYING.search(phrase):
+        if "?" in spoken or refuses(spoken) or postpones(spoken):
             return None
         going = self._quits(scene, state, phrase, spoken)
-        if not going and not (asked and YES.search(phrase)) and not _joins_trip(state, player, phrase):
+        sure = asked and (agrees(spoken, warned=True) or joins(spoken))
+        if not going and not sure and not self._joins_trip(db, scene, state, player, message_id, spoken):
             return None
         if not asked and not state.get("ready"):
             state["leaving"] = True
@@ -691,7 +716,7 @@ class Chapters:
         return f"{left} Son yaptıkları: " + ", ".join(f"“{said}”" for said in reversed(did)) + "." if did else left
 
     def _travel(self, db, scene, player, message_id, phrase, spoken, state, book, *, sure=False):
-        if "?" in spoken or STAYING.search(phrase):
+        if "?" in spoken or refuses(spoken) or postpones(spoken):
             return None
         if not sure and not self.sets_out(book, phrase, spoken):
             return None
