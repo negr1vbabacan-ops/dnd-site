@@ -1,5 +1,11 @@
 # Değişiklik kaydı
 
+## 2027-01-01 · İlk sahne anlaşılır olsun (GP06)
+
+"Burada neler oluyor", "niye buradayım", "sen kimsin" ve "ne yapmam gerekiyor" soruları önce açık cevap alıyor. Açılış ve lobi tek oyuncuya tekil sesleniyor, herkesin amacını anıyor, kişileri tanıtıyor; bakmak, sormak ve sohbet buluşmadaki anı bitirmiyor.
+
+Buluşma sahne yerinde açılıyor ve DM konuşurken ekran kendiliğinden büyümüyor. Tanıtımda mikrofon yazısı gerçek durumu gösteriyor, boş gönderimde uyarı görünüyor. Gerçek DM, ses ve mikrofonla denenmedi.
+
 ## 2027-01-01 · Gizlilik ve yola çıkma onayı tek kurala bağlandı (Claude 1–7)
 
 Sözün özel olup olmadığını `secrecy.py`, yola çıkma, kalma ve katılma sözlerini `trip_talk.py` okuyor. Masa akışı, bölüm özeti, hafıza ve bağışlama kaydı aynı gizlilik kuralını kullanıyor. "Sana bir şey fısıldayacağım" diyen oyuncunun sonraki tek sözü özel sayılıyor ve ekranında "Yalnız sen" yazıyor. Davetin hemen ardından gelen "Evet", "Tamam", "Hadi" onay sayılıyor. Erteleme ve kararsızlık onayı geri alıyor. Sahte DM ile ölçüldü, gerçek ses denenmedi.

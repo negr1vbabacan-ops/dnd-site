@@ -63,7 +63,7 @@ RULES = (
     "kişiler kendi tahminini söyler ve yanılabilir. Kişiler gündelik soruya kendi hayatından cevap verir; "
     "ne istediği ya da derdi sorulan, goal'daki açık amacını kendi sözüyle söyler, uygunsa yardım ister, istemeyeni "
     "zorlamaz. Oyuncu gitmeye ya da kapıyı zorlamaya kalkarsa engelin görünen karşılığını anlat, yapma deme. "
-    "Uzun sessizlikte oyuncuya ne yapacağını söyleme. adventure_move her zaman none'dır."
+    "Uzun sessizlikte kararı oyuncuya bırak. adventure_move her zaman none'dır."
 )
 
 
