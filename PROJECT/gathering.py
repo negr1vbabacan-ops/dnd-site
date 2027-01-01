@@ -20,9 +20,10 @@ from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 
+import openings
 from openings import load_openings, opening_for, opening_id, opening_text
 from reflex import words
-from roll_intent import only_roll
+from roll_intent import detect, only_roll
 from voice_output import NARRATOR, voice_segments
 
 #: ``off``: masa buluşmayı atlar, doğrudan olayla açılır (test ve prova araçları için).
@@ -43,18 +44,26 @@ PASSIVE = re.compile(
 #: Bakarken bile söz söyleyen oyuncu karışmıştır.
 SPEAKS = re.compile(r"\b(?:diyorum|soyluyorum|fisildiyorum|bagiriyorum|sesleniyorum|anlatiyorum)\b")
 CHATTING = re.compile(r"\b(?:sohbet ed|muhabbet ed|laflas|konus|selamlas)[iu]yo(?:rum|ruz)\b")
+#: Gözlemek, sormak ve tanışmak da anı bitirmez; cevabı DM verir, istenen zar olağan zardır.
+WONDERS = re.compile(
+    r"\b(?:(?:sor|incel)\w*yo(?:rum|ruz)|merak ed\w+|selam ver\w+|anlamaya calis\w+|"
+    r"(?:sohbet|muhabbet) etmek ist\w+)\b"
+)
+OBSERVES = {"insight", "investigation", "perception"}
 #: Tek başına söylenince de cevap sayılan sözler.
 ANSWERS = {"hayir", "evet", "ben", "olmaz", "dur", "durun", "yok", "elime", "kagidima", "bes", "on"}
 #: "Kimin sorduğunu görmedim" soru değil, cevaptır.
 DENIES = re.compile(r"\b(?:gormedim|duymadim|bilmiyorum|bilmiyoruz|gormedik|duymadik)\b")
-ASKS = re.compile(r"\b(?:ne|neden|niye|nasil|kim|kimin|nerede|neresi|hangi|kac|m[iu](?:y\w+|s\w+)?)\b")
+ASKS = re.compile(r"\b(?:ne|neler|neden|niye|nasil|kim|kimin|nerede|neresi|hangi|kac|m[iu](?:y\w+|s\w+)?)\b")
 RULES = (
     "Olay henüz başlamadı: herkes bekliyor. Bu sahnenin işi sohbettir; oyuncular birbirini tanısın, çevreyi sorsun, "
     "kalabalıkla laflasın. Kalabalıktan adsız insanları bu yerin âdetine ve derdine göre kısa ve canlı konuştur. "
     "Beklenen kişiyi getirme, kapıyı açma, tehlike, canavar ya da felaket başlatma; bunların zamanı gelince masaya "
     "kendiliğinden yazılır. Beklenen kişinin başına ne geldiğini kimse bilmez, sen de bilmiyorsun: tahmin sorulursa "
-    "kişiler kendi tahminini söyler ve yanılabilir. Oyuncu gitmeye ya da kapıyı zorlamaya kalkarsa engelin görünen "
-    "karşılığını anlat, yapma deme. Uzun sessizlikte oyuncuya ne yapacağını söyleme. adventure_move her zaman none'dır."
+    "kişiler kendi tahminini söyler ve yanılabilir. Kişiler gündelik soruya kendi hayatından cevap verir; "
+    "ne istediği ya da derdi sorulan, goal'daki açık amacını kendi sözüyle söyler, uygunsa yardım ister, istemeyeni "
+    "zorlamaz. Oyuncu gitmeye ya da kapıyı zorlamaya kalkarsa engelin görünen karşılığını anlat, yapma deme. "
+    "Uzun sessizlikte oyuncuya ne yapacağını söyleme. adventure_move her zaman none'dır."
 )
 
 
@@ -89,12 +98,17 @@ def first_text(opening: dict, seeking: str = "", meeting: str = "") -> str:
     book, start = planned(opening), opening["start"]
     if book is None:
         return opening_text(opening, seeking, meeting)
-    peddler = book["people"].get("worker_peddler")
-    vendor = f"Gezgin satıcı Baldomar {peddler['state']}." if peddler else ""
     crew = " ".join(
-        filter(None, (meeting, start["companion"], start["guard"], start["aim"], seeking, vendor, book["crew"]))
+        filter(None, (meeting, start["companion"], start["guard"], start["aim"], seeking, book["vendor"], book["crew"]))
     )
     return "\n\n".join((*book["place"], crew, book["wait"]))
+
+
+def alone(opening: dict, text: str) -> str:
+    """İlk anlatımın tek oyunculu hâli. Sonraki metinler oyuncu sayısını bilmez; onlar kimseye "siz" demez."""
+    for record in filter(None, (gathering_of(opening), opening)):
+        text = openings.alone(record, text)
+    return text
 
 
 def turn_text(opening: dict, *, able: bool) -> str:
@@ -134,10 +148,13 @@ def steps_in(text: str) -> bool:
     """Söz ana karışıyor mu? Soru sormak, bakmak ve susmak karışmak değildir."""
     if advances(text) or only_roll(text):
         return False
+    wanted = detect(text)
+    if wanted and wanted.explicit and wanted.skill in OBSERVES:
+        return False
     for part in re.findall(r"[^.,!?…]+[.,!?…]*", text):
         said = words(part)
         asks = "?" in part or ASKS.search(said) and not DENIES.search(said)
-        idle = (PASSIVE.search(said) or CHATTING.search(said)) and not SPEAKS.search(said)
+        idle = (PASSIVE.search(said) or CHATTING.search(said) or WONDERS.search(said)) and not SPEAKS.search(said)
         if not (asks or idle) and (len(said.split()) > 1 or said in ANSWERS):
             return True
     return False
@@ -201,7 +218,7 @@ def now(story, book: dict) -> str:
     if not story.hall:
         return "Kapı yeni kapandı. Ortam sessiz, oyuncular birbiriyle konuşabilsin diye boşluk bırak."
     if story.deeds:
-        return f"Az önce oldu, geri alınmaz: {story.deeds[-1]} Kalabalık bunu konuşuyor."
+        return f"Az önce oldu, geri alınmaz: {story.deeds[-1]} Kalabalık bunu konuşuyor; biten işi sürdürme."
     if moment_open(story, book):
         return (
             f"{book['moment']['stake']} Anın sonucunu sen söyleme: oyuncu karışınca zar belirler. Soruyu kısa cevapla, "
