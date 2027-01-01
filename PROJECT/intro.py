@@ -29,7 +29,7 @@ import gathering
 from dm_audit import proper_names
 from eval_adapter import check_player_text
 from homelands import HOMELANDS
-from openings import load_openings
+from openings import load_openings, opening_for
 from reflex import words
 from story_excerpt import stems
 from voice_output import NARRATOR
@@ -38,6 +38,10 @@ import seats
 
 LOG = logging.getLogger("vaelthar.intro")
 KEY = "internal-intro"
+#: Konuşmanın son sözü; tek oyunculu masa buradan tanınır (``save``).
+YOUR_TURN = "Ama önce söz sende: kendini kendi ağzından tanıt."
+#: Özette oyuncunun kendi cümlesi en çok bu kadar uzar.
+REASON_CHARS = 110
 #: Masa açılırken modelin sözü en çok bu kadar beklenir; "Hazırım" denince yazmaya başladığı için çoğu kez hazırdır.
 WAIT_SECONDS = 6.0
 PARAGRAPH = (40, 600)
@@ -143,14 +147,35 @@ def motive(hook: str, story: str = "") -> str | None:
     return most[1] if most[0] >= 2 else None
 
 
+def _own_words(hook: str) -> str:
+    """Hook'un ilk cümlesi. Tırnaksızdır: tırnaklı söz NPC sesiyle okunur."""
+    first = re.split(r"(?<=[.!?…])\s+", re.sub(r"[“”\"«»]", "", hook).strip())[0]
+    if len(first) > REASON_CHARS:
+        first = first[:REASON_CHARS].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+    return first if not first or first[-1] in ".!?…" else first + "."
+
+
 def seeking(cast: list[dict]) -> str:
-    """Özetteki son cümle: karakterlerin amacı, konuşmadaki gibi üstü kapalı."""
-    found = [(person["name"], reason) for person in cast if (reason := motive(person["hook"], person["story"]))]
-    if not found:
-        return ""
-    if len(cast) == 1:
-        return f"Ama {found[0][0]} için bu yolun bir adı daha var: {found[0][1]}."
-    return "Ama herkesin bu yolda aradığı başka: " + "; ".join(f"{name} için {reason}" for name, reason in found) + "."
+    """Özetteki son söz: her karakterin amacı. Üstü kapalı adı bulunamayan kendi cümlesiyle anılır, kimse atlanmaz."""
+    reasons = {person["name"]: motive(person["hook"], person["story"]) for person in cast}
+    found = [f"{name} için {reason}" for name, reason in reasons.items() if reason]
+    lines = []
+    if len(found) > 1:
+        lines.append("Ama herkesin bu yolda aradığı başka: " + "; ".join(found) + ".")
+    elif found:
+        name, reason = next((name, reason) for name, reason in reasons.items() if reason)
+        lines.append(f"Ama {name} için bu yolun bir adı daha var: {reason}.")
+    silent = []
+    for person in cast:
+        if reasons[person["name"]]:
+            continue
+        if own := _own_words(person["hook"]):
+            lines.append(f"{person['name']} nedenini kendi sözüyle söylüyor: {own}")
+        else:
+            silent.append(person["name"])
+    if lines and silent:
+        lines.append(f"{' ve '.join(filter(None, (', '.join(silent[:-1]), silent[-1])))} nedenini henüz anlatmadı.")
+    return " ".join(lines)
 
 
 def people(rules, characters, scene, present) -> list[dict]:
@@ -233,7 +258,7 @@ def speech(opening: dict, cast: list[dict], portraits: list[str] | None = None, 
     else:
         first = "Ateş yandı, masa tamam. Hikâyeye başlamadan önce, bu gece aynı yola çıkanları tanıyalım."
     where = f"{'Yolu' if solo else 'Yolları'} bu akşam {opening['region']} topraklarına çıkıyor."
-    last = f"{where} {gathering.call(opening)} {'Ama önce söz sende: kendini kendi ağzından tanıt.' if solo else 'Ama önce söz sizde: herkes kendini kendi ağzından tanıtsın.'}"
+    last = f"{where} {gathering.call(opening)} {YOUR_TURN if solo else 'Ama önce söz sizde: herkes kendini kendi ağzından tanıtsın.'}"
     middle = portraits or [portrait(person, index, cast[:index]) for index, person in enumerate(cast)]
     return "\n\n".join((first, *middle, last))
 
@@ -379,7 +404,11 @@ class Writer:
 
 
 def save(store, scene, text: str, opening: str | None = None) -> bool:
-    """Masada henüz oyuncu sözü yoksa konuşmayı bir kez yazar. ``opening``: karakterlerin amacını da anan ilk sahne."""
+    """Masada henüz oyuncu sözü yoksa konuşmayı bir kez yazar. ``opening``: karakterlerin amacını da anan ilk sahne.
+
+    Masada tek kişi varsa ilk sahne de ona tekil seslenir."""
+    if opening and text.endswith(YOUR_TURN):
+        opening = gathering.alone(opening_for(scene), opening)
     scope = json.dumps(scene)
     with store._transaction(write=True) as db:
         if db.execute("SELECT 1 FROM table_messages WHERE scope=? AND author<>'dm'", (scope,)).fetchone():

@@ -16,10 +16,20 @@
       "guard": "Bu değirmenin ve aşağıdaki evlerin muhafızı Selma, bir saat önce sizi yağmurdan içeri aldı.",
       "aim": "Amacınız sabaha Korvath'a varmak; kente giden yol bu değirmenin yanından geçiyor."
     },
+    "solo": {
+      "Veradan'dasınız": "Veradan'dasın",
+      "siz o kente inen dere yolunda, bir değirmenin önündesiniz": "sen o kente inen dere yolunda, bir değirmenin önündesin",
+      "kime borçlu olduğunuzu, sonra adınızı": "kime borçlu olduğunu, sonra adını",
+      "bu yolda tanıştınız": "bu yolda tanıştın",
+      "başında size halatını": "başında sana halatını",
+      "yol arkadaşınız": "yol arkadaşın",
+      "saat önce sizi yağmurdan": "saat önce seni yağmurdan",
+      "Amacınız": "Amacın"
+    },
     "prologue": [
       "Üç gündür yağıyor, dere taşmak üzere. Değirmenin altında kimsenin kullanmadığı eski bir bakım geçidi var. Az önce oradan bir bağırış geldi; Selma geçidin kapağına koştu."
     ],
-    "scene": "Geçidin demir kapağına yağmur vuruyor. İçeriden bir yolcunun sesi geliyor: “Yukarı çıkabildim ama su yükseliyor!” Muhafız Selma kapağı tutuyor. “Bu açık kalırsa dere, aşağıdaki evlere dolacak.” Darius sesi dinlemek için bir adım öne çıkıyor. Yüksek yoldaki işçiyle satıcı sizi henüz fark etmedi. Kapının yanında bir çan ve bir fener var.",
+    "scene": "Geçidin demir kapağına yağmur vuruyor. İçeriden bir yolcunun sesi geliyor: “Yukarı çıkabildim ama su yükseliyor!” Muhafız Selma kapağı tutuyor. “Bu açık kalırsa dere, aşağıdaki evlere dolacak.” Darius sesi dinlemek için bir adım öne çıkıyor. Yüksek yoldaki işçiyle satıcı aşağıda olanı henüz fark etmedi. Kapının yanında bir çan ve bir fener var.",
     "status": "Yolcu içeride. Su yükseliyor.",
     "progress": {
       "open_route": "Yolcuya giden çıkıntı açık. O hâlâ içeride.",
@@ -27,7 +37,7 @@
       "both": "Çıkıntı açık, dayanak hazır. Yolcu içeride bekliyor."
     },
     "hint": "Mağaranın solundan titrek bir ışık sızıyor. İçeriden sürüklenen bir zincirin sesi geliyor.",
-    "blocked": "Su yolcuyla aranızdaki yolu kapatıyor. Henüz güvenli bir geçiş yok.",
+    "blocked": "Su yolcuya giden yolu kapatıyor. Henüz güvenli bir geçiş yok.",
     "question": "Çan ve fener geçidin girişinde. İçeride bir yolcu yardım bekliyor.",
     "idle": "Geçidin taşları ıslak. İlerideki gölge sesine doğru dönüyor, ama yerinden ayrılmıyor.",
     "enemy_down": "Geçitteki haydut yerde hareketsiz. Suyun sesi taşların arasında yankılanıyor.",
@@ -253,8 +263,17 @@
       "where": "Skarvheim'dasınız, kıtanın en kuzeyinde. Hrafnvik, uzun bir fiyordun başında, klan meclisinin toplandığı liman kentidir; siz aşağıda, balıkçı iskelesindesiniz.",
       "culture": "Burada klanlar kâğıda değil yemine güvenir; bir tekne, bir ailenin bütün kışlık ekmeğidir.",
       "companion": "Yaşlı kayıkçı Kırk Kış Halvard sizi dün fiyordun öte yakasından geçirdi; ücret yerine bir hikâye istedi.",
-      "guard": "Liman zincirinden sorumlu muhafız Zincir Hanımı Ingrun, karaya çıktığınızda adınızı sordu ve bu gece iskelede oyalanmamanızı söyledi.",
+      "guard": "Liman zincirinden sorumlu muhafız Zincir Hanımı Ingrun, karaya çıktığınızda sizi karşıladı ve bu gece iskelede oyalanmamanızı söyledi.",
       "aim": "Amacınız Hrafnvik'in uzun salonuna, ateşin başına varmak."
+    },
+    "solo": {
+      "Skarvheim'dasınız": "Skarvheim'dasın",
+      "siz aşağıda, balıkçı iskelesindesiniz": "sen aşağıda, balıkçı iskelesindesin",
+      "Halvard sizi dün": "Halvard seni dün",
+      "karaya çıktığınızda sizi karşıladı": "karaya çıktığında seni karşıladı",
+      "oyalanmamanızı": "oyalanmamanı",
+      "Amacınız": "Amacın",
+      "ocaklarını bırakıp yanınıza": "ocaklarını bırakıp yanına"
     },
     "prologue": [
       "Gece yarısına doğru fiyorttan bir çatırtı koptu. Balıkçılar ocaklarını bırakıp yanınıza, iskeleye indi: buz kırılmış, limana iniyor."
@@ -632,6 +651,15 @@
       "guard": "Yolun bekçisi Yeminli Rhoswen sabah sizi karşıladı ve ormanda kimsenin bıçağını boşuna çekmemesini istedi.",
       "aim": "Amacınız hava kararmadan Lethariel'e varmak; yol bir kök kapısının içinden geçiyor."
     },
+    "solo": {
+      "Caerwen'desiniz": "Caerwen'desin",
+      "siz ona giden eski orman yolundasınız": "sen ona giden eski orman yolundasın",
+      "yol ateşinde tanıştınız": "yol ateşinde tanıştın",
+      "Lethariel'e kadar size katıldı": "Lethariel'e kadar sana katıldı",
+      "sabah sizi karşıladı": "sabah seni karşıladı",
+      "Amacınız": "Amacın",
+      "Siz yaklaşırken": "Sen yaklaşırken"
+    },
     "prologue": [
       "Kapının köklerinin kışın kımıldamaması gerekir. Siz yaklaşırken toprak titredi, yaprakların altında bir şey gerindi. Rhoswen koşmaya başladı."
     ],
@@ -643,7 +671,7 @@
       "both": "Geçiş açık, dayanak tutuyor. Çırak içeride bekliyor."
     },
     "hint": "Kapının solundaki oyuktan soluk bir ışık sızıyor. İçeride kuru dallar kırılıyor.",
-    "blocked": "Kökler çırakla aranızdaki yolu kapatıyor. Henüz güvenli bir geçiş yok.",
+    "blocked": "Kökler çırağa giden yolu kapatıyor. Henüz güvenli bir geçiş yok.",
     "question": "Çıngırak ipi ve fener dalı kapının yanında. İçeride bir çırak yardım bekliyor.",
     "idle": "Yosunun altındaki kök hafifçe kıpırdıyor. Oyuktaki gölge sesine doğru dönüyor, ama yerinden ayrılmıyor.",
     "enemy_down": "Kaçak avcı oyuğun dibinde hareketsiz yatıyor. Kökler gıcırdamayı sürdürüyor.",
@@ -1005,8 +1033,17 @@
       "where": "Asterion'dasınız, kıtanın doğusunda. Akademi kenti Astravel aşağıda; siz kentin yukarısındaki gözlemevindesiniz.",
       "culture": "Burada bilgi altından değerlidir: kitaplar zincirlenir, soru sormak bile izne bağlıdır.",
       "companion": "Üstat Melara'yla bu akşam merdivenlerde tanıştınız: ağır alet sandığını taşımasına yardım ettiniz, o da sizi kubbeye kadar yanında çıkardı.",
-      "guard": "Kapıdaki genç nöbetçi, Kubbe Çavuşu Kallis, adlarınızı deftere yazıp sizi Melara'nın konukları olarak içeri aldı.",
+      "guard": "Kapıdaki genç nöbetçi, Kubbe Çavuşu Kallis, sizi Melara'nın konukları olarak içeri aldı.",
       "aim": "Amacınız yılda bir gece halka açılan bu kubbeden göğe bakmak, sabah da Astravel'e inmek."
+    },
+    "solo": {
+      "Asterion'dasınız": "Asterion'dasın",
+      "siz kentin yukarısındaki gözlemevindesiniz": "sen kentin yukarısındaki gözlemevindesin",
+      "merdivenlerde tanıştınız": "merdivenlerde tanıştın",
+      "yardım ettiniz, o da sizi": "yardım ettin, o da seni",
+      "sizi Melara'nın konukları": "seni Melara'nın konuğu",
+      "Amacınız": "Amacın",
+      "Siz daha göğe bakamadan tepenizde": "Sen daha göğe bakamadan tepende"
     },
     "prologue": [
       "Siz daha göğe bakamadan tepenizde ince bir çınlama koptu, bardağa vurulmuş gibi. Kalabalık bir an sustu, sonra herkes aşağı koşmaya başladı. Melara yerinden kımıldamadı."
@@ -1019,7 +1056,7 @@
       "both": "Geçiş açık, siper ışığı kesiyor. Kâtip içeride bekliyor."
     },
     "hint": "İç kapının altından ince bir duman sızıyor. Dolapların arasında biri aceleyle kâğıt topluyor.",
-    "blocked": "Gezinen ışık kâtiple aranızdaki zemini yakıyor. Henüz güvenli bir geçiş yok.",
+    "blocked": "Gezinen ışık kâtibe giden zemini yakıyor. Henüz güvenli bir geçiş yok.",
     "question": "Gong ve fener kepenk kolunun yanında. İç kapının ardında bir kâtip yardım bekliyor.",
     "idle": "Taş zemin ısıyı ayakkabının altından veriyor. Dolapların arasındaki gölge sesine doğru dönüyor, ama yerinden ayrılmıyor.",
     "enemy_down": "Hırsız dolapların önünde hareketsiz yatıyor. Mercek yeniden, bu kez daha tiz çınlıyor.",
@@ -1382,8 +1419,19 @@
       "where": "Mirzahar'dasınız, kıtanın güney kıyısında. Marhaal, Altın Limanlar denen ticaret kentlerinin en kalabalığıdır; siz rıhtımdasınız, baharat ambarları ve mahalle hemen arkanızda.",
       "culture": "Burayı krallar değil ticaret konseyleri yönetir; kimse nereden geldiğinizi ayıplamaz ama herkes ne taşıdığınızı sorar.",
       "companion": "Kaptan Orlim sizi buraya kendi gemisiyle getirdi; üç gün aynı güvertede uyudunuz, bugün öğleden sonra karaya çıktınız.",
-      "guard": "Yük sayan muhafız Rıhtım Ağası Nesvar çantalarınıza baktı, adlarınızı yazdı ve sizden ücretten fazlasını almadı.",
-      "aim": "Amacınız geceyi Marhaal'da geçirip sabah yolunuza buradan devam etmek."
+      "guard": "Rıhtımın muhafızı, Rıhtım Ağası Nesvar, inen her yükü sayar; sizi buradaki ocağa o yolladı.",
+      "aim": "Amacınız bu gece rıhtımda bir yatak bulmak, sabah da yolunuza devam etmek."
+    },
+    "solo": {
+      "Mirzahar'dasınız": "Mirzahar'dasın",
+      "siz rıhtımdasınız": "sen rıhtımdasın",
+      "mahalle hemen arkanızda": "mahalle hemen arkanda",
+      "nereden geldiğinizi ayıplamaz ama herkes ne taşıdığınızı": "nereden geldiğini ayıplamaz ama herkes ne taşıdığını",
+      "Orlim sizi buraya": "Orlim seni buraya",
+      "üç gün aynı güvertede uyudunuz, bugün öğleden sonra karaya çıktınız": "üç gece onun güvertesinde uyudun, bugün öğleden sonra karaya çıktın",
+      "sizi buradaki ocağa": "seni buradaki ocağa",
+      "Amacınız": "Amacın",
+      "yolunuza devam": "yoluna devam"
     },
     "prologue": [
       "Güneş batarken rıhtımın kokusu değişti: önce katran, sonra duman. Üç gemi ötede bir yelken tutuştu. Pazarlık edenler sustu; rüzgâr denizden karaya, baharat ambarlarına doğru esiyor."
@@ -1397,7 +1445,7 @@
     },
     "tames": "\\b(?:pel+eri|bez|yelken|battaniye|ortu|kova|su|suyu|kum)\\w*\\b.*\\b(?:alev|ates|yangin)\\w*.*\\b(?:at|ort|bas|bastir|sondur|dok|ser|kapat)\\w*yor\\w*",
     "hint": "Geminin kıç tarafından bir sandığın sürüklenme sesi geliyor. Dumanın içinde bir fener bir an görünüp kayboluyor.",
-    "blocked": "Alev tercümanla aranızdaki güverteyi tutuyor. Henüz güvenli bir geçiş yok.",
+    "blocked": "Alev tercümana giden güverteyi tutuyor. Henüz güvenli bir geçiş yok.",
     "question": "Çan ve fener bağlama babasının yanında. Ambarda bir tercüman yardım bekliyor.",
     "idle": "Güverte tahtaları sıcaktan çıtırdıyor. Kıçtaki gölge sesine doğru dönüyor, ama yerinden ayrılmıyor.",
     "enemy_down": "Korsan kıç güvertede hareketsiz yatıyor. Yanan yelkenden kıvılcım yağıyor.",
@@ -1763,6 +1811,15 @@
       "guard": "Sığınağın bekçisi Kapı Anası Ysald öğleyin kervanla birlikte sizi de içeri aldı ve son ekmekten size pay ayırdı.",
       "aim": "Amacınız kervanla birlikte ovanın öte yanına sağ çıkmak."
     },
+    "solo": {
+      "Drael'desiniz": "Drael'desin",
+      "Ashkeld batınızda kaldı; siz": "Ashkeld batında kaldı; sen",
+      "kervan sığınağındasınız": "kervan sığınağındasın",
+      "aynı kervandasınız": "aynı kervandasın",
+      "kervanla birlikte sizi de": "kervanla birlikte seni de",
+      "ekmekten size pay": "ekmekten sana pay",
+      "Amacınız": "Amacın"
+    },
     "prologue": [
       "Öğleden beri hava kıpırtısızdı. Sonra ufuk kalktı ve yürümeye başladı: bir kül fırtınası, doğruca buraya geliyor."
     ],
@@ -1774,7 +1831,7 @@
       "both": "Merdivenin kenarı açık, ip hattı gergin. Kılavuz dışarıda bekliyor."
     },
     "hint": "Çökmüş merdivenin altından metal sesi geliyor. Kulenin tek penceresi bir an aydınlanıp kararıyor.",
-    "blocked": "Çökmüş merdiven kılavuzla aranızdaki yolu kapatıyor. Henüz güvenli bir geçiş yok.",
+    "blocked": "Çökmüş merdiven kılavuza giden yolu kapatıyor. Henüz güvenli bir geçiş yok.",
     "question": "Demir levha ve fener kapının yanında. Merdivenin öte yanında bir kılavuz yardım bekliyor.",
     "idle": "Kül ayak bileğinin hizasında kayıyor. Merdivenin altındaki gölge sesine doğru dönüyor, ama yerinden ayrılmıyor.",
     "enemy_down": "Yağmacı molozun yanında hareketsiz yatıyor. Kül şimdiden izlerini örtüyor.",
@@ -2137,6 +2194,15 @@
       "companion": "Yeminli şövalye Borçsuz Ansel'i Frelle'den tanıyorsunuz: açlık gecesinde aynı çuvalın öteki ucundaydı.",
       "guard": "Kapıyı, belinde bir halka anahtarla gelenleri sayan bir kadın tutuyor; onu ilk kez bu akşam görüyorsunuz.",
       "aim": "Amacınız yağmurdan bir gecelik çıkmak; Ansel'in de burada olduğunu duydunuz."
+    },
+    "solo": {
+      "Veradan'dasınız": "Veradan'dasın",
+      "Frelle'den tanıyorsunuz": "Frelle'den tanıyorsun",
+      "bu akşam görüyorsunuz": "bu akşam görüyorsun",
+      "Amacınız": "Amacın",
+      "burada olduğunu duydunuz": "burada olduğunu duydun",
+      "siz de karanlıkta çuval taşıdınız": "sen de karanlıkta çuval taşıdın",
+      "Kapı arkanızdan iniyor": "Kapı arkandan iniyor"
     },
     "prologue": [
       "O gece Ansel ambarın mührünü kırdı, siz de karanlıkta çuval taşıdınız; sabaha vadinin bacaları tüttü. Ansel yalnız “Bunun hesabı gelir,” dedi. Hesap, Varnesk Kalesi'ne geldi."

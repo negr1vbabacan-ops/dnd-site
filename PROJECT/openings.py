@@ -56,6 +56,13 @@ def opening_text(opening: dict, seeking: str = "", meeting: str = "") -> str:
     return "\n\n".join((*recap(opening, seeking, meeting), *opening["prologue"], opening["scene"]))
 
 
+def alone(opening: dict, text: str) -> str:
+    """Metnin tek oyunculu hâli. Türkçe ek kodla çevrilmez: iki biçim de verinin ``solo`` alanında yazılıdır."""
+    for many, one in opening["solo"].items():
+        text = text.replace(many, one)
+    return text
+
+
 def person_name(opening: dict, npc: str) -> str:
     return next(item["name"] for item in opening["entities"] if item["id"] == npc)
 
@@ -73,13 +80,13 @@ def land(opening: dict) -> str:
 def public_opening(scene) -> dict:
     """Oyuncunun ekranına giden kısım."""
     opening = opening_for(scene)
+    first = {key: opening["start"][key] for key in ("where", "culture", "aim")}
     return {
         "id": opening_id(scene),
         **{key: opening[key] for key in ("title", "place", "region", "art", "teaser", "destination")},
         "land": land(opening),
-        "where": opening["start"]["where"],
-        "culture": opening["start"]["culture"],
-        "aim": opening["start"]["aim"],
+        **first,
+        "solo": {key: alone(opening, text) for key, text in first.items()},
         "spot": opening["start"]["spot"],
         "people": [
             {"id": person["id"], **{key: person[key] for key in ("name", "role", "about")}}
