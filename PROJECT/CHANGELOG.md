@@ -6,6 +6,8 @@ Sözün özel olup olmadığını `secrecy.py`, yola çıkma, kalma ve katılma 
 
 Bağımsız kontrolün ardından: arkadaşın "İksirin var mı?" ya da "Hadi iksirini iç" sözüne verilen "Evet" artık kimseyi taşımıyor; yalnız yola açık çağrıya verilen cevap onaydır. "Bu gizli", "kendine sakla", "diğer oyuncuya gösterme" gibi sözler ve "Sana bir şey fısıldayayım mı?" gibi haberler tanınıyor; araya giren "Şöyle ki." sırrı açığa çıkarmıyor.
 
+Gizlilik artık iki genel kuralla okunuyor: "gizli/özel/sır" kökü söylenen söze mi bağlı, yol arkadaşının duyması ya da görmesi mi istenmiyor. "Gizli geçit" ve "muhafız duymasın" açık kalıyor. Arkadaşın sorusuna sesle verilen kısa "Evet" artık masaya yazılıyor.
+
 ## 2027-01-01 · Fısıltı ve yolculuk onayı (Beta 3/10, Claude 1–3)
 
 Ortak bölüm özeti yalnız herkese açık sözleri kullanıyor. Doğal gizlilik ifadeleri tanındığında açık ve özel sözleri birleştiren mesajın tamamı gizli kalıyor. Yola çıkma onayı doğal sözlerle geri alınabiliyor. İzole provada düzeltmeden önce fısıltı diğer oyuncunun DM istemine 6/6, yanıtına 4/4, özet sesine 1/1 sızdı. Düzeltmeden sonra bu üç yolda sızıntı görülmedi. 26/26 vazgeçişte oyuncu yerinde kaldı. Prova sahte DM ve sesle yapıldı.

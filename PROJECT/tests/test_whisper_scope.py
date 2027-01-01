@@ -243,6 +243,16 @@ def test_long_mercy_keeps_its_whisper(tmp_path):
         "DM, bana özel cevap ver, altın nerede?",
         "DM, arkadaşım öğrensin istemiyorum, altın bende.",
         "DM, yazdıklarımı arkadaşım okumasın, altın bende.",
+        "DM, bu söylediklerim özel, altın bende.",
+        "DM, bu bölüm gizli olsun, altın bende.",
+        "DM, gizlilik rica ediyorum, altın bende.",
+        "DM, gizli bilgi, altın bende.",
+        "DM, onun duymaması lazım, altın bende.",
+        "DM, duyan olmasın, altın bende.",
+        "DM, ekranda ona görünmesin, altın bende.",
+        "DM, mesajım ona gitmesin, altın bende.",
+        "Görmesin o, altını alıyorum.",
+        "Selma, arkadaşımın bunu öğrenmemesi şart, altın bende.",
     ],
 )
 def test_words_declared_secret_are_private(text):
@@ -264,6 +274,15 @@ def test_words_declared_secret_are_private(text):
         "Nöbetçinin bizi görmesini istemiyorum.",
         "Kalkanı kapıya taşıma, ağır.",
         "Fırsatı kaçırma, vur!",
+        "Kutuyu ona taşıma, bana getir.",
+        "Arkadaşım görmedi, sen gördün mü Selma?",
+        "Özel bir kılıç istiyorum.",
+        "Bu kapı gizli olmalı.",
+        "Gizlilik zarı atıyorum.",
+        "Gizli bir plan yapalım.",
+        "Selma duymasın, üzülür.",
+        "Kaptanın bunu görmemesi lazım.",
+        "Arkadaşımın düşmemesi lazım, tut onu!",
     ],
 )
 def test_hiding_from_the_world_stays_open(text):

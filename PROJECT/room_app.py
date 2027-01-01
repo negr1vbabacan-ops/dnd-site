@@ -2386,8 +2386,10 @@ def create_app(
             short_answer = False
             if command.spoken and in_game and words(text).removesuffix(" simdi") in SHORT_ANSWERS:
                 story = store.adventure.snapshot(scene)[0]
-                short_answer = story is not None and (
-                    player in story.pending_vows or store.chapters.invited(scene, player)
+                short_answer = (
+                    story is not None
+                    and (player in story.pending_vows or store.chapters.invited(scene, player))
+                    or just_asked(scene, player)
                 )
             if (
                 command.spoken
@@ -2870,6 +2872,18 @@ def create_app(
             return False
         recent = [line["text"] for line in lines if line["channel"] != "table"][-8:]
         return addressing.beside(text, recent=(*recent, *past), entities=around, after_chat=chat)
+
+    def just_asked(scene, player) -> bool:
+        """Arkadaşı az önce soru mu sordu? Öyleyse sesli "evet" gürültü değil, cevaptır; DM araya bir cümle koyabilir.
+
+        DM'in sorusuna sesli onayı yalnız bekleyen karar açar."""
+        heard = [line for line in store.table_messages(scene, player) if line["channel"] == "character"][-2:]
+        if len(heard) == 2 and heard[1]["author"] == "dm" and "?" not in heard[1]["text"]:
+            heard.pop()
+        if not heard or heard[-1]["author"] in (player, "dm"):
+            return False
+        # Mikrofon soru işaretini yazmayabilir.
+        return "?" in heard[-1]["text"] or bool(re.search(r"\bm[iu](?:s[iu]n\w*|y[iu][mz])?$", words(heard[-1]["text"])))
 
     def asked_again(scene, player):
         """DM'in son sözü "bir daha söyler misin" miydi? Öyleyse ikinci bozuk ses yeniden sorulmaz."""
