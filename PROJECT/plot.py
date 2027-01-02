@@ -294,16 +294,48 @@ ASKS_WAY = re.compile(
 )
 SENTENCE = re.compile(r"(?<=[.!?…])\s+(?![^“”\"]*[”\"](?:[^“”\"]*[“\"][^“”\"]*[”\"])*[^“”\"]*$)")
 _ADVISES = re.compile(
-    r"\b(?!(?:gor|duy|hissed|sec|bil|fark ed|kokla)\w*)\w+[ae]bilirs[iu]n(?:[iu]z)?\b|"
-    r"\b(?:en acil is|en iyisi|en dogrusu|yapman gereken|yapmaniz gereken|sana dusen|oncelik\w* )\b|"
-    r"\b\w+m[ae](?:n|niz) (?:gerek|gerekiyor|gerekir|lazim|sart)\b"
+    r"\b(?:en acil is|yapman(?:iz)? gereken|sana dusen|oncelik\w* )\b|(?:(?<![iu]n )|(?<=\bicin ))\b(?:en iyisi|en dogrusu)\b|"
+    r"\b(?!(?:za|du|dus|or|li|der|har|uz|kahra)man\b)\w+m[ae](?:n|niz) (?:gerek|gerekiyor|gerekir|lazim|sart)\b"
 )
+#: "görebilirsin", "düşebilirsin": oyuncunun seçtiği bir iş değil, başına gelen ya da algıladığı şey.
+_CAN = re.compile(
+    r"\b(?!(?:gor(?!us)|duy|hissed|sec|bil|kokla|dus(?!un)|kay(?!d)|bogul|yaralan|tokezle|takil|kaybol)\w*)"
+    r"(?<!\bfark )(?<!\bayirt )(?<!\btahmin )\w+[ae]bilirs[iu]n(?:[iu]z)?\b"
+    r"(?! (?:der|diyor|dercesine|demek|anlaminda)\b)"
+)
+#: Seçenek sıralayan, yönlendiren ya da kiminle ne konuşacağını söyleyen "-ebilirsin".
+_STEERS = re.compile(
+    r"\b(?:ya da|veya|yahut|yoksa|belki|bence|once|ayrica|mesela|ornegin|dilersen|\w+(?:[aeiu]r|m[ae]z)s[ae]n(?:[iu]z)?)\b|"
+    r"\w[ae]bilir\b|"
+    r"\b(?:sor|soyle|konus|iste|dene|ara(?:y|s)|incele|yardim ed|bekle|ikna ed|kurtar|yap|git|gid|gorus|danis|kullan|"
+    r"karar ver|emr|teklif ed|sec|basla|devam ed|saldir|kac)\w*[ae]bilirs[iu]n"
+)
+#: Tek başına cümlede olanağı sahneye bağlayan söz: nereden, ne kadar zorlukla.
+_MEASURES = re.compile(
+    r"\b(?:\w{3,}[dt][ae]n|\w+[ae]r[ae]k|ancak|yalnizca|rahat\w*|kolay\w*|zor|zorla|zorlukla|guclukle|tek|"
+    r"zorlanmadan)\b"
+)
+
+
+def _offers(sentence: str) -> bool:
+    """Oyuncuya akıl mı veriyor? "Kapıyı açabilirsin; menteşeler gevşek." sahnenin izin verdiğini bildirir."""
+    phrase = words(sentence)
+    found = _CAN.findall(phrase)
+    if not found:
+        return False
+    if len(found) > 1 or _STEERS.search(phrase):
+        return True
+    clauses = [words(part) for part in re.split(r"[,;:–—]|\bçünkü\b", sentence)]
+    told = any(len(part.split()) > 1 and not _CAN.search(part) for part in clauses)
+    return not told and not _MEASURES.search(phrase)
 
 
 def without_advice(text: str) -> str:
     """Anlatıcının "şunu isteyebilirsin" cümleleri atılır; kişilerin tırnak içindeki sözüne dokunulmaz."""
     return " ".join(
-        part for part in SENTENCE.split(text) if re.search(r'["“”]', part) or not _ADVISES.search(words(part))
+        part
+        for part in SENTENCE.split(text)
+        if re.search(r'["“”]', part) or not (_ADVISES.search(words(part)) or _offers(part))
     )
 
 

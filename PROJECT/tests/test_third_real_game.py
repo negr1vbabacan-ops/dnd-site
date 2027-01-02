@@ -184,3 +184,61 @@ def test_ozet_verilmemis_karari_anlatmaz():
     assert invents_choice("Yolcuyu kurtarma yönünde kritik bir karar verdiniz.", facts)
     assert not invents_choice("Karar hâlâ önünüzde.", facts)
     assert not invents_choice("Zor bir karar verdiniz.", ["Yolcu kurtuldu, geçit kapandı."])
+
+
+ALLOWS = [
+    "Darius düşen feneri son anda kurtardı.",
+    "Kapıyı açabilirsin; menteşeler gevşek.",
+    "Duvar alçak, üstünden atlayabilirsin.",
+    "Bu aralıktan sürünerek geçebilirsin.",
+    "Taş kaygan; düşebilirsin.",
+    "Çamurdaki izleri fark edebilirsin.",
+    "Kapağı tek elinle kaldırabilirsin, paslı ama hafif.",
+    "Merdiven sağlam, aşağı inebilirsin.",
+    "Kapağın açılması için zaman gerek.",
+    "Kılıçların en iyisi duvarda asılı duruyor.",
+    "Selma geçebilirsin der gibi başını sallıyor.",
+    "Halat ağırlığını taşır; kuyuya inebilirsin.",
+    "Bu sudan boğulmadan ancak nefesini tutarak geçebilirsin.",
+    "Yazıyı okuyabilirsin: harfler silinmemiş.",
+    "Soğuktan parmaklarını zor oynatabilirsin.",
+    "Kilit paslanmış, bıçağınla kırabilirsin.",
+    "Kapının ardındaki sesi buradan duyabilirsin.",
+    "Sandığı taşıyabilirsin, içi neredeyse boş.",
+    "Kaldıraç boşta; iki elinle çevirebilirsin.",
+    "Çatlak geniş, kolunu içeri sokabilirsin.",
+    "Buz kalın, üzerinde yürüyebilirsin.",
+    "Kalabalık seyrek, aradan geçebilirsin.",
+    "Fener yağ dolu, sabaha kadar yakabilirsin.",
+    "Taşlar sivri; elini kesebilirsin.",
+    "Raf alçakta, kitaba uzanabilirsin.",
+    "Çatıdan bütün rıhtımı izleyebilirsin.",
+    "Yangının sönmesi için uzun zaman lazım.",
+]
+STEERS = [
+    "Selma'ya kapıyı sorabilirsin.",
+    "Kapıyı açabilir ya da pencereden bakabilirsin.",
+    "İstersen kapıyı kırabilirsin.",
+    "En iyisi yolcuya ip uzatmak.",
+    "Şu an en acil iş kapağı tutmak.",
+    "Kapıyı hemen açman gerekiyor.",
+    "Darius'tan yardım isteyebilirsin, güçlü biri.",
+    "Önce halatı bağlayabilir, sonra aşağı inebilirsin.",
+    "Sana düşen kararı vermek.",
+    "Yapman gereken halatı kesmek.",
+    "Darius'la konuşabilirsin, o yolu bilir.",
+    "Kapağı kaldırabilir, halatı kesebilir veya bekleyebilirsin.",
+    "Belki pencereden girebilirsin.",
+    "Şimdi geri dönmen lazım.",
+    "En doğrusu Selma'yı dinlemek.",
+]
+
+
+@pytest.mark.parametrize("line", ALLOWS)
+def test_sahnenin_izin_verdigi_sey_akil_vermek_degildir(line):
+    assert without_advice(line) == line
+
+
+@pytest.mark.parametrize("line", STEERS)
+def test_yonlendiren_ya_da_secenek_sayan_cumle_atilir(line):
+    assert not without_advice(line)
