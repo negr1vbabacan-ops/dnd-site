@@ -67,6 +67,19 @@ MOVE = re.compile(
     r"|\b(?:yol(?:a|dan|uma|umuza)|patikadan|ileri(?:ye)?) devam (?:ed|et)\w*"
     r"|\b(?:karanlig|golge|sis|agac|cali)\w*(?: arasina)? karis(?:iyo|ti[mk]|ac|ay|al)\w*"
 )
+#: Yer olmayan şey: söz, karar, fikir, konu. Ondan dönmek ya da ona geçmek yürümek değildir.
+_IDEA = (
+    r"(?:soz|yemin|ant|vaat|vaad|karar|fikir|fikr|dusunce|inanc|niyet|plan|iddia|inat|inad|gorus|tutum|tavir|tavr|teklif|"
+    r"anlasma|ittifak|dava|ilke|prensip|sart|israr|itiraz|umut|umud|hayal|ruya|uyku|ofke|hirs|hata|konu|mevzu|mesele|soru|sohbet|laf)"
+)
+_OWNED = r"(?:l[ae]r)?(?:[iu]?m[iu]z|[iu]?n[iu]z|[iu]?m|[iu]?n|s?[iu])?"
+_FROM_IDEA, _TO_IDEA = rf"\b{_IDEA}{_OWNED}n?[dt][ae]n", rf"\b{_IDEA}{_OWNED}[ny]?[ae]"
+_GENTLY = r"(?:(?:ben|biz|artik|simdi|hemen|geri|tamamen|sonunda|de|da|vazgecip|cayip|cekilip) )*"
+#: Araya yer adı girerse hareket gerçektir: "kararımdan vazgeçip sura çıkıyorum".
+FIGURATIVE = re.compile(
+    rf"{_FROM_IDEA} {_GENTLY}{_STEP}\w*|{_TO_IDEA} {_GENTLY}(?!git|gid|yuru|kos|yonel|ilerl){_STEP}\w*"
+    rf"|\b{_STEP}(?:[iu]?yo(?:rum|ruz|m|z)|[dt][iu][mk]) {_FROM_IDEA}\b"
+)
 LISTEN = re.compile(r"\b(?:dinli\w*|dinle\w*|kulak (?:ver|kabart)\w*|ne(?:ler)? (?:\w+ )?duy\w*|(?:hangi|ne) ses\w*)\b")
 LOOK = re.compile(
     r"\b(?:bak(?:iyo|t[iu][mk]|[iu]c|ac|ay|al)\w*|incel\w*|goz (?:at|gezdir)\w*|suz(?:uyor)\w*|yokl\w*|dokun\w*)\b"
@@ -656,7 +669,9 @@ class Vision:
 
         if self._between_friends(scene, player, message_id, phrase, intent):
             return True
-        joined = self._joins(scene, player, message_id, phrase, spoken, book) if firm else None
+        # "Sözümden dönüyorum" oyuncuyu yerinden ayırmaz; aynı cümledeki gerçek hareket kalır.
+        steps = FIGURATIVE.sub(" ", phrase)
+        joined = self._joins(scene, player, message_id, steps, spoken, book) if firm else None
         if joined is not None:
             return joined
         if intent.kind != "npc_speech" and (absent := self._absent(scene, player, phrase)):
@@ -688,13 +703,13 @@ class Vision:
                 return tell(line, (step, "safe" if step == "extract" else risk, False))
         if self.store.chapters.heads_out(scene, phrase, spoken):
             return False  # kale geride kalıyor: yolu sonraki bölüm açar
-        if firm and MOVE.search(phrase):
-            own = self._own_way(book, place, phrase)
-            to = self._destination(book, state, at, phrase, entities, own)
+        if firm and MOVE.search(steps):
+            own = self._own_way(book, place, steps)
+            to = self._destination(book, state, at, steps, entities, own)
             if to and (to != at or state.get("off")):
                 alone = len(MINE.findall(phrase)) < 2
                 return self._walk(scene, player, message_id, book, to, alone=alone, text=text)
-            if not to and (own or self._strays(book, at, place, phrase, entities)):
+            if not to and (own or self._strays(book, at, place, steps, entities)):
                 return self._stray(scene, player, message_id, book, spoken.strip())
         if speaking:
             return False
