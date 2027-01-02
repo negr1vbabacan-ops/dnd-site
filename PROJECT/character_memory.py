@@ -24,6 +24,7 @@ from contextlib import nullcontext
 from time import time_ns
 
 from backstory import ANSWERS, touch
+from reflex import words
 from story_excerpt import excerpt, public_part
 
 KINDS = frozenset({"söz", "kurtarma", "bırakma", "öldürme", "bağışlama", "ihanet", "sadakat", "borç", "ifşa", "taraf"})
@@ -996,6 +997,27 @@ class CharacterMemory:
                     name=row["clock_name"], detail=row["clock_detail"], filled=row["clock_filled"], size=CLOCK_SIZE
                 )
             left = SECRET_PRESSURE_LIMIT - row["secret_pressure_used"]
+            if secret and not private:
+                # Aynı sır hook, NPC bağı veya saat notunda da yazılmış olabilir.
+                # past_touch seçilmeden önce yalnız bu turdaki kopyayı süz.
+                hidden = words(secret)
+
+                def visible(text):
+                    if not text:
+                        return None
+                    safe = public_part(text, secret)
+                    if hidden and f" {hidden} " in f" {words(safe)} ":
+                        return None  # Dört harften kısa sırlar da korunur.
+                    return safe or None
+
+                own["hook"] = visible(own["hook"])
+                if bond := own["npc_bond"]:
+                    for field in ("name", "kind", "text", "quest"):
+                        if field in bond:
+                            bond[field] = visible(bond[field])
+                if clock := own.get("personal_clock"):
+                    clock["name"] = visible(clock["name"])
+                    clock["detail"] = visible(clock["detail"])
             if row["secret"] and (row["secret_revealed"] or private):
                 own["secret"] = row["secret"]
             own["secret_pressure_left"] = left if row["secret"] and not row["secret_revealed"] else 0

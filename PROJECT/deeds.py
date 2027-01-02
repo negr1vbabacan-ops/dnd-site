@@ -34,7 +34,7 @@ VOW = re.compile(
     r"(?:cikaraca[gk]|kurtaraca[gk])\w* seni|(?:geri|yine|tekrar) (?:gelece[gk]\w*|gelirim|geliriz|donece[gk]\w*|donerim|doneriz))\b"
 )
 #: Söz gelecekle ilgilidir: "seni çıkardım" ya da "kardeşini çıkar" bir söz değildir.
-WILL = re.compile(r"\b(?:soz|yemin|namus|\w+(?:aca[gk]|ece[gk])\w*|\w+[iu]r[iu][mz]|\w+[ae]r[iu][mz]|birakmam)\b")
+WILL = re.compile(r"\b(?:soz|yemin|namus|\w+(?:acag|eceg)(?:im|iz)|\w+[iu]r[iu][mz]|\w+[ae]r[iu][mz]|birakmam)\b")
 #: Mahsur kişiye verilen söz; o kişi sahnede duran biri değildir, kaydı bu adla tutulur.
 TRAPPED = "mahsur"
 RESCUE_VOW = re.compile(
@@ -45,6 +45,12 @@ NEWS_AFTER = 8
 NOT_A_VOW = re.compile(
     r"\b(?:veremem|vermem|veremeyiz|vermiyor\w*|etmiyor\w*|edemem|belki|keske|eger|\w+s[ae]m|\w+s[ae]k|sanma\w*|"
     r"gelmeyece\w*|donmeyece\w*|cikarmayaca\w*|kurtarmayaca\w*|\w*saydi\w*|vazgec\w*)\b"
+)
+#: Aktarılan sözde birinci tekil kişi oyuncu olmayabilir. Koşul da henüz gerçekleşmemiştir.
+NOT_COMMITTED = re.compile(
+    r"\b(?:dedi\w*|demis\w*|diyor(?:du\w*|lar)?|diyen\w*|soyledi\w*|demiyorum|demiyoruz|"
+    r"soz veri(?:yor|r)(?:lar|sin|sun)?|yemin ed(?:iyor|er)(?:lar|sin|sun)?|"
+    r"eger|\w+(?:rse|rsa|acaksa|ecekse|saydi|seydi)|m[iu])\b"
 )
 THEFT = re.compile(r"\b(?:cal(?:iyorum|dim|iyoruz|dik)|asir(?:iyorum|dim)|cebin\w* al(?:iyorum|dim))\b")
 #: Çan, boru, kapı çalmak hırsızlık değildir.
@@ -63,13 +69,16 @@ def listeners(deed) -> set[str]:
 
 def read(text, intent) -> str | None:
     """Oyuncunun kesin sözü ne bırakıyor? Soru, plan ve olasılık iz bırakmaz."""
-    phrase = words(text)
-    if VOW.search(phrase) and WILL.search(phrase) and not NOT_A_VOW.search(phrase) and "?" not in text:
-        return PROMISE
-    if "?" in text or intent.kind in NOT_ACTING:
+    if "?" in text or intent.kind in NOT_ACTING or intent.kind == "question":
         return None
-    if THEFT.search(phrase) and not RINGING.search(phrase):
-        return HARM
+    for sentence in re.split(r"(?<![.!])(?:[.!;]\s+|\n+)", text):
+        phrase = words(sentence)
+        if NOT_COMMITTED.search(phrase):
+            continue
+        if VOW.search(phrase) and WILL.search(phrase) and not NOT_A_VOW.search(phrase):
+            return PROMISE
+        if THEFT.search(phrase) and not RINGING.search(phrase):
+            return HARM
     return SHIFT_KINDS.get(detect_shift(text, intent))
 
 

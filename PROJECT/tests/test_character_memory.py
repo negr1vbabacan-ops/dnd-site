@@ -77,6 +77,44 @@ class CharacterMemoryTests(unittest.TestCase):
         self.assertNotIn("tahsil", json.dumps(other, ensure_ascii=False))
         self.assertEqual(self.cm.projection(S1, "dm")["characters"]["onur"]["secret_pressure_left"], 2)
 
+    def test_repeated_secret_is_not_a_public_hook_or_another_players_memory(self):
+        self.scene(S1, ("onur", "guest"))
+        secret = "Kuzgun mührü"
+        self.cm.save_backstory(
+            S1,
+            "onur",
+            story="Ben demirciyim.",
+            hook="Kuzgun mührü bende.",
+            secret=secret,
+            npc_bond=("custom", "dost", "Ocakta birlikte çalıştık.", "Ayla", "Kuzgun mührü bulunsun."),
+        )
+        self.cm.manage_clock(S1, "dm", "onur", "set", name="Kervan", detail="Kuzgun mührü aranıyor.")
+        self.cm.save_backstory(S1, "guest", story="Ben gemiciyim.", hook="Yelkenler yırtıldı.")
+        shared = self.cm.dm_context(S1, "onur", ("onur", "guest"), count=3)
+        self.assertNotIn("Kuzgun", json.dumps(shared, ensure_ascii=False))
+        self.assertNotIn("past_touch", shared)
+        smith = shared["current_character"]
+        self.assertEqual(smith["story"], "Ben demirciyim.")
+        self.assertEqual(smith["npc_bond"]["text"], "Ocakta birlikte çalıştık.")
+        self.assertEqual(smith["personal_clock"]["name"], "Kervan")
+        other = self.cm.dm_context(S1, "guest", ("onur", "guest"), count=3)
+        self.assertEqual(other["current_character"]["story"], "Ben gemiciyim.")
+        self.assertEqual(other["past_touch"]["parca"], "Yelkenler yırtıldı.")
+        self.assertNotIn("Ayla", str(other))
+        private = self.cm.dm_context(S1, "onur", ("onur",), count=3)
+        self.assertEqual(private["past_touch"]["parca"], "Kuzgun mührü bende.")
+        self.assertEqual(private["current_character"]["npc_bond"]["quest"], "Kuzgun mührü bulunsun.")
+        self.assertEqual(private["current_character"]["personal_clock"]["detail"], "Kuzgun mührü aranıyor.")
+
+    def test_short_secret_stays_private_when_repeated_in_story_and_traits(self):
+        self.scene(S1)
+        self.cm.save_backstory(S1, "onur", secret="Mor", story="Parolam MOR.", traits={"joy": "Mor."}, hook="Mor.")
+        public = self.cm.dm_context(S1, "onur", SEATS, count=3)
+        self.assertNotIn("mor", str(public).lower())
+        self.assertNotIn("past_touch", public)
+        private = self.cm.dm_context(S1, "onur", ("onur",), count=3)
+        self.assertEqual(private["past_touch"]["parca"], "Mor.")
+
     def test_personal_clock_has_four_slices_and_hides_its_cause(self):
         self.cm.save_backstory(S1, "guest", hook="Eski adımı bağıran biri iskelede görüldü.")
         with self.assertRaises(PermissionError):

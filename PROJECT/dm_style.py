@@ -177,7 +177,9 @@ def rest_worn(text: str, worn, keep=lambda text: True) -> str:
 
 
 #: Sohbet ya da kişiye yönelik saldırıda çeviklik (dex) zarı anlamsızdır.
-_PHYSICAL_AT_PERSON = re.compile(r"\b(?:samar|tokat|yumruk|vur\w*|sille|tekme|it\w*|yakas\w*)\b")
+_PHYSICAL_AT_PERSON = re.compile(
+    r"\b(?:samar|tokat|yumruk|vur\w*|sille|tekme|it(?:(?:iyor|ti|mis|me|ecek|eceg|erek|ip|sek|se|sin|er|ekle)\w*)?|yakas\w*)\b"
+)
 _NIMBLE = re.compile(r"\b(?:denge|kac\w*|sizil\w*|surun\w*|atla\w*|tirman\w*|sicra\w*|yuvarlan\w*|egil\w*|kilit|cep)\b")
 _DEX_KEYS = {"dex", "acrobatics", "sleight_of_hand", "stealth"}
 
