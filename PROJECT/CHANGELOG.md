@@ -4,7 +4,7 @@
 
 Çalma zarının sonucu, açık ihanet ve ihbar ile bozulan söz doğru kişide kalıcı iz bırakıyor; fark etmeyen kişi azarlamıyor. "Kurtarıcam" ve "yürütüyorum" gibi günlük sözler anlaşılıyor. "Sözümden dönüyorum" demek karakteri bulunduğu yerden ayırmıyor.
 
-DM'in "Selma kovayı kurtardı", "Tak. Tak. Tak.", "Yağmur dinerken" ve "Arcana" geçen cümleleri silinmiyor. Fısıldanan yürüyüşte çıkan yol olayı arkadaşın haritasına düşmüyor. Yalnız sahte modelle denendi, gerçek DM ile doğrulanmadı.
+DM'in "Selma kovayı kurtardı", "Tak. Tak. Tak.", "Yağmur dinerken" ve "Arcana" geçen cümleleri silinmiyor. DM kiminle ne yapacağını önermiyor, aynı cümlede takılmıyor ve kendi iç notunu okumuyor. Çalmanın fark edilip edilmediğini yalnız o çalma için atılan zar belirliyor; gizli çalmanın sonucu arkadaşın gördüğü anlatıma karışmıyor. Fısıldanan yürüyüşte çıkan yol olayı arkadaşın haritasına düşmüyor. Yalnız sahte modelle denendi, gerçek DM ile doğrulanmadı.
 
 ## 2027-01-02 · DM verilen sözü ve sonucu doğru taşıyor (Beta 5/10)
 

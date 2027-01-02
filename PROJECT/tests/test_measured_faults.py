@@ -1,13 +1,14 @@
 """23.12 gerçek DM ölçümünde çıkan altı hata (Gemini, 18 hamle). Sahte modelle yeniden kurulur."""
 
 import re
+from types import SimpleNamespace
 
 import pytest
 from adventure import StoryState
 from bargain import true_prices
 from dm_turn import told_to
 from npc_profiles import _worn_topics
-from ollama_dm import gives_up_hider, repeated_sentences, told_answer, without_notes, without_script
+from ollama_dm import deed_notes, gives_up_hider, repeated_sentences, told_answer, without_notes, without_script
 from player_intent import scene_entities
 from roll_intent import detect, rule_question
 from test_plain_questions import play
@@ -310,3 +311,16 @@ def test_alan_adi_ve_bozuk_ayrac_atilir_siradan_cumle_kalir():
         "Yaşlı bir kişi kapıya yaklaşıyor.",
     ):
         assert without_notes(whole, fields=True) == whole
+
+
+def test_kisinin_ne_bildigi_dm_isteminde_ayri_alandir():
+    said = "Selma'nın kesesini çalıyorum."
+    base = {"npc": "guard_selma", "player": "onur", "kind": "zarar", "act": "theft", "said": said, "state": "acik"}
+    for known in ("fark etti", "fark etmedi", "bilmiyor", None):
+        turn = SimpleNamespace(deeds={"now": None, "records": [{**base, "bilgi": known, "secret": False}]})
+        note = deed_notes(turn, ENTITIES)["kayitlar"][0]
+        assert note["oyuncunun_sozu"] == said and note.get("kisi_bilgisi") == known
+        assert ("kisi_bilgisi" in note) is (known is not None)
+        for leak in (f"kisi_bilgisi: {known}.", f"Bilgi: {known}.", f"(kisi_bilgisi={known})"):
+            if known:
+                assert without_notes(f"Selma halatı topluyor. {leak}", fields=True) == "Selma halatı topluyor."

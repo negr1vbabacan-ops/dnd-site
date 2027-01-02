@@ -775,8 +775,9 @@ def without_script(text: str, names=()) -> str:
 
 #: İstemdeki iç notun kendisi: "kişi fark etmedi", "sözünden döndü, kişi bunu bilmiyor".
 _NOTE_BODY = (
+    r"(?:bilgi(?:si)? ?[:=] ?(?:fark et|bilmiyor)|"
     r"(?:sözünden döndü,? )?kişi(?:nin)? (?:(?:bunu|bunun|bundan|hâlâ|hala|henüz|hiçbir şey|hiç) )*"
-    r"(?:fark et|fark ed|bilmiyor|biliyor|bilmez|bilir|haber|farkında|ancak gördüyse)"
+    r"(?:fark et|fark ed|bilmiyor|biliyor|bilmez|bilir|haber|farkında|ancak gördüyse))"
 )
 _NOTE = re.compile(rf"(?:^|(?<=[.!?…;,:\"“(—–*]))\s*(?:(?:iç )?not: *)?{_NOTE_BODY}[^.!?…;\"”)\]]*", re.IGNORECASE)
 _BRACKETS = re.compile(r"\[[^\]]*\]|【[^】]*】|\{[^}]*\}|\[[^.!?\"”\]]*")
@@ -2618,9 +2619,12 @@ def deed_notes(turn, entities) -> dict:
         {
             "kim": deed["player"],
             "kime": names.get(deed["npc"], deed["npc"].capitalize()),
-            "ne": DEED_ACTS.get(deed.get("act")) or DEED_KINDS[deed["kind"]],
+            "ne": "çalmaya kalktı"
+            if deed.get("act") == "theft" and deed.get("bilgi")
+            else DEED_ACTS.get(deed.get("act")) or DEED_KINDS[deed["kind"]],
             "oyuncunun_sozu": deed["said"],
             "durum": DEED_STATES[deed["state"]],
+            **({"kisi_bilgisi": deed["bilgi"]} if deed.get("bilgi") else {}),
             **({"yalniz_aralarinda": True} if deed["secret"] else {}),
         }
         for deed in turn.deeds["records"]
