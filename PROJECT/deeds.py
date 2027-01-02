@@ -104,7 +104,7 @@ BETRAY = re.compile(
 )
 #: İhanette ve bozulan sözde kuşku: plan, şart, oyun, rüya. Böyle söz iz bırakmaz.
 _DOUBTFUL = re.compile(
-    r"\b(?:yarin|ileride|birazdan|sonra|sanma\w*|sanki|gibi|guya|yalandan|numara\w*|ruya\w*|diye|yoksa|sart\w*|yeter ki|"
+    r"\b(?:yarin|ileride|birazdan|sonra|sanma\w*|sanki|gibi|guya|gore|sozde|yalandan|numara\w*|ruya\w*|diye|yoksa|sart\w*|yeter ki|"
     r"\w+s[ae](?:m|n|niz|k|l[ae]r)|\w+(?:rs|zs|diys|misys|yors)[ae]|istiyor\w*|dusunuyor\w*|niyet\w*|plan\w*|belki|galiba)\b"
 )
 #: "Şaka yapıyorum" sözü geri alır; "şaka yapmıyorum" pekiştirir.
@@ -212,18 +212,15 @@ def seen_state(deed, beside) -> str:
     return BROKEN if broke and deed["state"] == OPEN and set(beside) <= set(broke["near"]) else deed["state"]
 
 
-def _said(deed, state) -> str | None:
-    """Oyuncunun sözü ve yanında, varsa, kişinin bundan haberi olup olmadığı."""
-    said = deed["said"] and deed["said"].translate(str.maketrans("[]", "()"))
+def _knows(deed, state) -> str | None:
+    """Kişinin işten haberi: "fark etti", "fark etmedi" (çalma zarı) ya da "bilmiyor". Söylenecek bir şey yoksa None."""
     if state == BROKEN and not deed.get("broke", {"aware": True})["aware"]:
-        known = "sözünden döndü, kişi bunu bilmiyor"
-    elif deed.get("noticed") is None:
-        return said
-    elif act_of(deed) == "theft":
-        known = "kişi fark etti" if deed["noticed"] else "kişi fark etmedi"
-    else:
-        known = None if deed["noticed"] else "kişi bunu bilmiyor"
-    return f"{said or ''} [{known}]".strip() if known else said
+        return "bilmiyor"
+    if deed.get("noticed") is None:
+        return None
+    if act_of(deed) == "theft":
+        return "fark etti" if deed["noticed"] else "fark etmedi"
+    return None if deed["noticed"] else "bilmiyor"
 
 
 def _weighs(deed) -> int:
@@ -415,30 +412,25 @@ class Deeds:
             self._save(db, scene, deeds)
         return BROKEN
 
-    def rolled(self, scene, player, source, check, success) -> dict:
+    def rolled(self, scene, player, source, check, success, *, private=False) -> dict:
         """Çalma zarı atıldı: tuttuysa kişi bilmez, tutmadıysa bilir. Dönen: DM'in anlatacağı sonuç; zar başka işinse boş.
 
-        ``source``: zarı açan söz. Zar ayrı bir sözle istendiyse hemen önceki çalmaya sayılır."""
+        ``source``: zarı açan söz. Yalnız çalmayı söyleyen sözün açtığı zar sayılır, yakınındaki başka zar sayılmaz.
+        ``private``: sonucu yalnız sahibi okuyacak. Gizli işin sonucu, arkadaşın da okuyacağı anlatıma verilmez."""
         skill = check.get("skill") or check.get("ability")
         if source is None or skill not in {"sleight_of_hand", "stealth", "dex"}:
             return {}
         with self.store._transaction(write=True) as db:
             deeds = self._load(db, scene)
-            waiting = [
-                deed
-                for deed in deeds
-                if deed["seat"] == player and deed.get("noticed") is None and act_of(deed) == "theft"
-            ]
-            deed = next((deed for deed in waiting if deed["key"] == f"say:{source}"), None)
-            if deed is None and skill == "sleight_of_hand" and waiting:
-                late = self._since(db, scene, player, waiting[-1]["at"])
-                deed = waiting[-1] if waiting[-1]["at"] < source and late <= 2 else None
-            if deed is None:
+            deed = next((deed for deed in deeds if deed["key"] == f"say:{source}"), None)
+            if deed is None or deed["seat"] != player or deed.get("noticed") is not None or act_of(deed) != "theft":
                 return {}
             deed["noticed"] = not success
             if success:
                 deed["state"] = KEPT
             self._save(db, scene, deeds)
+            if not private and not set(self.store.vision.near(db, scene, player)) <= listeners(deed):
+                return {}
         entities = self.store.chapters.entities(scene, player=player)
         name = next((item.name for item in entities if item.id == deed["npc"]), "Karşındaki")
         if success:
@@ -643,8 +635,8 @@ class Deeds:
             deeds = self._load(db, scene)
             beside = {player} if private else set(self.store.vision.near(db, scene, player))
         known = [(d, beside <= heard) for d in deeds if d["npc"] in people and player in (heard := listeners(d))]
-        # Kişinin bilmediği gizli iş, arkadaşın duyacağı cevabın tavrını da değiştirmez.
-        known = [(d, audible) for d, audible in known if audible or not unaware(d)]
+        # Gizli çalma ve kişinin bilmediği gizli iş, arkadaşın duyacağı cevaba hiç girmez.
+        known = [(d, audible) for d, audible in known if audible or not (unaware(d) or act_of(d) == "theft")]
         if not known:
             return None
         just = next((d for d, _ in known if d["seat"] == player and d["key"] == f"say:{message_id}"), None)
@@ -659,7 +651,8 @@ class Deeds:
                     "player": d["seat"],
                     "kind": d["kind"],
                     "act": act_of(d) if audible else None,
-                    "said": _said(d, state) if audible else None,
+                    "said": d["said"] if audible else None,
+                    "bilgi": _knows(d, state) if audible else None,
                     "secret": not audible,
                     "state": state,
                 }
