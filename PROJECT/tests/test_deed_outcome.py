@@ -40,6 +40,12 @@ def notes(party, seat="onur", text="Tilda, iyi geceler.", private=False):
     return deed_notes(turn, turn.entities())["kayitlar"] if turn.deeds else []
 
 
+def known(party, seat="onur", private=False):
+    """Kişinin işten haberi: DM'e giden kaydın ayrı alanı; oyuncunun sözü aynen kalır."""
+    found = party.store.deeds.context(party.scene, seat, ["guard_tilda"], private=private)
+    return [(record["said"], record["bilgi"]) for record in found["records"]] if found else []
+
+
 def greeting(party, seat="onur"):
     """Dönüşte Tilda'nın vereceği karşılık; kayda yazılmaz."""
     from vision import vision_of
@@ -56,8 +62,7 @@ def test_the_die_decides_whether_the_victim_knows(tmp_path, die, noticed):
     assert roll(party).status_code == 200
     deed = party.deeds()[0]
     assert deed["noticed"] is noticed and deed["state"] == (OPEN if noticed else KEPT)
-    told = json.dumps(notes(party), ensure_ascii=False)
-    assert ("kişi fark etti" in told) is noticed and ("kişi fark etmedi" in told) is not noticed
+    assert known(party) == [(STEAL, "fark etti" if noticed else "fark etmedi")]
     asked = party.asked[-1]
     assert ("fark etmiyor" in asked.resolved_check["sonuc"]) is not noticed
     assert bool(party.store.deeds.traces(party.scene, "onur")) is noticed
@@ -85,16 +90,55 @@ def test_a_late_resend_of_an_old_die_does_not_settle_the_next_theft(tmp_path):
     assert [d["noticed"] for d in party.deeds()] == [False, True]
 
 
+@pytest.mark.parametrize("between", [0, 1])
+@pytest.mark.parametrize("die", [1, 20])
+@pytest.mark.parametrize("first", ["açık", "düğme", "fısıltı"])
+def test_a_later_die_for_something_else_is_not_the_theft(tmp_path, first, die, between):
+    """Zarı istenmemiş çalma bekler; sandığın kilidi için atılan zar onun sonucu değildir."""
+    party = Party(tmp_path, 2, decide=lambda turn: Decision("Taş sessiz.", check=ask.pop() if ask else None))
+    ask = []
+    _loaded(party, die)
+    line = "Yalnız DM'e fısıldıyorum: " + STEAL if first == "fısıltı" else STEAL
+    post(party, "onur", line, first == "düğme").raise_for_status()
+    if between:
+        post(party, "onur", "Ateşe bakıyorum.", False).raise_for_status()
+    ask.append(("sleight_of_hand", "medium"))
+    goal = {"roll_target": "Sandık", "roll_goal": "sandığın kilidini açmak"}
+    post(party, "onur", "Sleight of Hand zarı atıyorum.", False, **goal).raise_for_status()
+    assert roll(party).status_code == 200
+    assert party.deeds()[0]["noticed"] is None
+    assert "sonuc" not in party.asked[-1].resolved_check
+    assert "Tilda" not in party.last("guest")
+
+
+@pytest.mark.parametrize("die", [1, 20])
+def test_a_whispered_theft_keeps_its_outcome_out_of_the_open_turn(tmp_path, die):
+    """Fısıltının zarını arkadaş da okur: sonuç kayda yazılır ama açık anlatıma ve yedeğine girmez."""
+
+    def silent(turn):
+        if turn.resolved_check:
+            return Decision("")
+        return thief(turn)
+
+    party = _loaded(Party(tmp_path, 2, decide=silent), die)
+    party.say("onur", "Yalnız DM'e fısıldıyorum: " + STEAL)
+    assert roll(party).status_code == 200
+    assert party.deeds()[0]["noticed"] is (die == 1)
+    asked = party.asked[-1]
+    assert "sonuc" not in asked.resolved_check and not asked.deeds
+    assert "Tilda" not in party.last("guest") and "fark ed" not in party.last("onur")
+    assert not known(party) and known(party, private=True)[0][1] == ("fark etti" if die == 1 else "fark etmedi")
+
+
 def test_a_cancelled_die_leaves_no_outcome(tmp_path):
     party = table(tmp_path)
     party.say("onur", STEAL + " Sleight of Hand atmak istiyorum.")
     assert party.view("onur")["rules"]["check"]
     party.seats["onur"].post("/api/scenes/alley/rules/check/cancel").raise_for_status()
     assert party.deeds()[0]["noticed"] is None and greeting(party) is None
-    again = {"roll_target": "Tilda", "roll_goal": "kesesini almak"}
-    post(_loaded(party, 1), "onur", "Sleight of Hand zarı atıyorum.", **again).raise_for_status()
+    _loaded(party, 1).say("onur", "Tilda'nın kesesini yine çalıyorum.")
     roll(party)
-    assert party.deeds()[0]["noticed"] is True
+    assert [deed["noticed"] for deed in party.deeds()] == [None, True]
 
 
 def test_two_thieves_keep_their_own_outcome(tmp_path):
@@ -136,10 +180,9 @@ def test_a_private_theft_and_its_outcome_stay_with_the_thief(tmp_path, die):
     assert not notes(party, "guest") and not party.store.deeds.traces(party.scene, "guest")
     friend = json.dumps(party.view("guest"), ensure_ascii=False)
     assert "fark et" not in friend and "kese" not in friend
-    # Arkadaşın duyacağı açık turda iş anılmaz; kişi fark etmediyse tavrı da değişmez.
-    beside = notes(party)
-    assert "kese" not in json.dumps(beside) and bool(beside) is (die == 1)
-    assert "kişi fark et" in json.dumps(notes(party, private=True), ensure_ascii=False)
+    # Arkadaşın duyacağı açık turda ne iş ne sonucu anılır.
+    assert not notes(party) and not known(party)
+    assert known(party, private=True) == [(STEAL, "fark etti" if die == 1 else "fark etmedi")]
 
 
 # ------------------------------------------------------------------ ihanet, ihbar, bozulan söz
@@ -172,6 +215,7 @@ def test_betrayal_is_kept_for_the_right_person(tmp_path, line, npc):
         "Yarın Tilda'yı ihbar ediyorum.",
         "Tilda'yı ihbar ediyorum, şaka yapıyorum.",
         "Ansel 'Tilda'yı ihbar ediyorum' dedi.",
+        "Ansel'e göre Tilda'yı ele verdim.",
         "Tilda, parayı vermezsen seni ihbar ediyorum.",
         "Tilda, sana ihanet etmiyorum.",
         "Yangını ihbar ediyorum.",
@@ -230,7 +274,7 @@ def test_a_secretly_broken_promise_looks_kept_to_the_friend(tmp_path):
     assert [d["state"] for d in party.store.deeds.traces(party.scene, "guest")] == [OPEN]
     assert [n["durum"] for n in notes(party, "guest")] == [n["durum"] for n in notes(party)] == ["sürüyor"]
     (own,) = notes(party, private=True)
-    assert own["durum"] == "tutulmadı" and "bilmiyor" in own["oyuncunun_sozu"]
+    assert own["durum"] == "tutulmadı" and known(party, private=True) == [(VOW, "bilmiyor")]
 
 
 # ------------------------------------------------------------------ günlük söyleyiş

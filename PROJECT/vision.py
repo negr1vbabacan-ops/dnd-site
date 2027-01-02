@@ -78,7 +78,8 @@ _GENTLY = r"(?:(?:ben|biz|artik|simdi|hemen|geri|tamamen|sonunda|de|da|vazgecip|
 #: Araya yer adı girerse hareket gerçektir: "kararımdan vazgeçip sura çıkıyorum".
 FIGURATIVE = re.compile(
     rf"{_FROM_IDEA} {_GENTLY}{_STEP}\w*|{_TO_IDEA} {_GENTLY}(?!git|gid|yuru|kos|yonel|ilerl){_STEP}\w*"
-    rf"|\b{_STEP}(?:[iu]?yo(?:rum|ruz|m|z)|[dt][iu][mk]) {_FROM_IDEA}\b"
+    # "Dönüyorum sözümden"; "sura çıkıyorum, sözümden dönmüyorum" ise yürür.
+    rf"|\bdon(?:uyo(?:rum|ruz|m|z)|du[mk]) {_FROM_IDEA}\b(?! \w*(?:yo(?:rum|ruz|m|z)|[dt][iu][mk])\b)"
 )
 LISTEN = re.compile(r"\b(?:dinli\w*|dinle\w*|kulak (?:ver|kabart)\w*|ne(?:ler)? (?:\w+ )?duy\w*|(?:hangi|ne) ses\w*)\b")
 LOOK = re.compile(
@@ -670,7 +671,7 @@ class Vision:
         if self._between_friends(scene, player, message_id, phrase, intent):
             return True
         # "Sözümden dönüyorum" oyuncuyu yerinden ayırmaz; aynı cümledeki gerçek hareket kalır.
-        steps = FIGURATIVE.sub(" ", phrase)
+        steps = " ".join(FIGURATIVE.sub(" ", words(clause)) for clause in re.split(r"[,.;:!]", spoken))
         joined = self._joins(scene, player, message_id, steps, spoken, book) if firm else None
         if joined is not None:
             return joined

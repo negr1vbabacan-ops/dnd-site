@@ -46,6 +46,9 @@ WALKS = [
     "Planımızı bırakıp ormana giriyorum.",
     "Sözümü tutup sura çıkıyorum.",
     "Ansel'in yanına gidiyorum.",
+    "Ben sura çıkıyorum, sözümden dönmüyorum.",
+    "Sura çıkıyorum sözümden dönmüyorum.",
+    "Sözümden dönmüyorum, sura çıkıyorum.",
 ]
 
 
@@ -68,7 +71,7 @@ def test_real_walks_still_walk(tmp_path, line):
     assert after(tmp_path, line) != ("avlu", False)
 
 
-@pytest.mark.parametrize("line", [line for line in WALKS if line.endswith("sura çıkıyorum.")])
+@pytest.mark.parametrize("line", [line for line in WALKS if "sura çık" in line.lower()])
 def test_a_walk_beside_a_broken_word_reaches_its_place(tmp_path, line):
     assert after(tmp_path, line) == ("sur", False)
 

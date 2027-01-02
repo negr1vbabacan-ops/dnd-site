@@ -3520,7 +3520,9 @@ def create_app(
                     learned = settle_check(scene, player, pending, result)
                     # Yeniden gönderilen eski zar, bekleyen yeni zarın sonucu sayılmaz.
                     if store.rules.pending_check(scene, player) is None:
-                        learned = store.deeds.rolled(scene, player, source, pending, bool(result["success"])) | learned
+                        won = bool(result["success"])
+                        told = store.deeds.rolled(scene, player, source, pending, won, private=apart)
+                        learned = told | learned
         reply = result.pop("reply", None)  # sırası biten oyuncuya rakibin karşılığı
         notify_ws({"type": "refresh", "scene_id": scene_id})
         # İpucunun yazılı metni masaya işlendiyse DM ayrıca anlatmaz.
