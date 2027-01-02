@@ -2216,8 +2216,9 @@ class RulesRoom:
         check = {"ability": SKILLS[skill][1], "skill": skill, "proficient": False}
         return 10 + sum(self._check_parts(pc.get("build", SHEETS[player]), check))
 
-    def resolve_check(self, scene, player, key, *, quiet=False):
-        """``quiet``: sonucu DM anlatacak; "kontrolü başarısız" satırı hikâyeye yazılmaz."""
+    def resolve_check(self, scene, player, key, *, quiet=False, apart=False):
+        """``quiet``: sonucu DM anlatacak; "kontrolü başarısız" satırı hikâyeye yazılmaz.
+        ``apart``: zar yalnız sahibinin; dövüşün herkesi ilgilendiren devamı ``reply``de ayrı döner."""
         with self.store._transaction(write=True) as db:
             self.store._load_scene(db, self._scope(scene), player)
 
@@ -2293,7 +2294,8 @@ class RulesRoom:
                     check, die, success, modifier=modifier, mode=mode, parts=(("Temel", base), ("Ustalık", proficiency))
                 )
                 if after:  # sıra geçti: rakibin karşılığı. Sessiz kontrolde DM'in sözünden sonra ayrıca yazılır.
-                    result["reply" if quiet else "text"] = " ".join(after if quiet else (result["text"], *after))
+                    alone = quiet or apart
+                    result["reply" if alone else "text"] = " ".join(after if alone else (result["text"], *after))
                 return result
 
             return self._record(db, scene, player, key, {"check": True}, once, quiet=quiet)
@@ -2337,7 +2339,10 @@ class RulesRoom:
             fight = self._load_for(db, scene, player)
             checks = self._checks(db, scene)
             near = self.store.vision.near(db, scene, player)
-            check = checks.get(player) or next((checks[seat] for seat in near if seat in checks), None)
+            waiting = (seat for seat in near if seat in checks)
+            check = checks.get(player) or next(
+                (checks[seat] for seat in waiting if not self.store.own_check(db, scene, seat, checks[seat])), None
+            )
             party = self._party(db, scene)
             pc = party.get(player) if fight else None
             own = party.get(player)

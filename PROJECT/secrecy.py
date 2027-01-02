@@ -344,20 +344,24 @@ def is_hushed(text: str) -> bool:
     return any(_labelled(clause) or _forbidden(clause) for clause in _clauses(text))
 
 
-def grants_privacy(*lines: tuple[str, bool]) -> bool:
+#: Oyuncunun "Yalnız DM" düğmesiyle işaretlediği söz. Kararı düğme verir; söz sonrakini ayrıca gizlemez.
+BUTTON = "button"
+
+
+def grants_privacy(*lines: tuple[str, bool | str]) -> bool:
     """Oyuncunun sıradaki ilk anlamlı sözü, özel bir sözünün ardından geldiği için özel mi?
 
-    ``lines``: oyuncunun son sözleri, en yenisi önde: (söz, özel işaretli mi). Kendiliğinden özel olan her söz
+    ``lines``: oyuncunun son sözleri, en yenisi önde: (söz, özel işaretli mi ya da ``BUTTON``). Kendiliğinden özel her söz
     sonrakini de gizler: sır çoğu kez haberden sonra gelir, hangisinin haber olduğu sözcükten güvenle anlaşılmaz.
     Yalnız ardından geldiği için özel sayılan söz yeni hak açmaz. Aradaki boş giriş ("Şöyle ki.") hakkı tüketmez."""
     for at, (line, marked) in enumerate(lines):
         phrase = _BI.sub("bir", words(line))
-        if is_hushed(line) or _ASIDE.search(phrase):
+        if marked != BUTTON and (is_hushed(line) or _ASIDE.search(phrase)):
             return True
         before = lines[at + 1 :]
         called = words(before[0][0]).split() if before and " " not in phrase else ()  # yalnız "Selma..."
         if len(phrase.split()) <= 4 and set(phrase.split()) <= _LEADS_IN.union(called):
             continue
         # İşaretli söz ya öncekinin ardından geldi ya da duyulan başka hâli özeldi; ikincisi kendi hakkını açar.
-        return marked and not grants_privacy(*before)
+        return marked != BUTTON and marked and not grants_privacy(*before)
     return False
