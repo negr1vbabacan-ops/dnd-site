@@ -69,6 +69,68 @@
   const wantsOpen = () => isHandsFree() && keepListening && !muted && available
     && LIVE_MODES.includes(mode.value) && !hiddenPrivately();
 
+  /* "Yalnız DM" düğmesi: açıkken yazılan ve söylenen yalnız DM'e gider. İşaret söz başlarken sabitlenir; düğme
+     konuşurken değişirse kuşkuda söz özeldir. */
+  const dmButton = find("dm-only");
+  const DM_KEY = "vaelthar:dm-only:";
+  const dmKept = new Map();   // özel gezintide sekme deposu yoksa düğme yine unutulmaz
+  let dmOnly = false;
+  let dmOffAt = 0;
+  let draftDmOnly = false;    // yazı kutusundaki söz özel başladı (mikrofon ya da gönderilemeyen söz)
+  let dmShared = false;
+
+  function keepDmOnly(on) {
+    if (dmOnly && !on) dmOffAt = Date.now();
+    dmOnly = on;
+    if (!context) return;
+    dmKept.set(context, on);
+    try { sessionStorage.setItem(DM_KEY + context, on ? "1" : "0"); } catch { /* Private mode. */ }
+  }
+
+  function readDmOnly() {
+    let on = dmKept.get(context);
+    try { on ??= sessionStorage.getItem(DM_KEY + context) === "1"; } catch { /* Private mode. */ }
+    dmOnly = Boolean(on);
+    dmOffAt = 0;
+  }
+
+  /* Ses başladı. `lag`: tarayıcının konuşmayı haber vermekte gecikebileceği süre. */
+  function beginSpeech(current, lag) {
+    if (current.spoke) return;
+    current.spoke = true;
+    current.dmOnly = dmOnly || Date.now() - dmOffAt < lag;
+    renderDmOnly();
+  }
+
+  /* Konuşma sanılan ses söz çıkmadı: işaret kalkar, özel başlayan ses sonraki sözün kaydında kalmaz. */
+  function forgetSpeech(current) {
+    if (!current.spoke) return;
+    const stale = current.dmOnly && !dmOnly;
+    current.spoke = current.dmOnly = false;
+    if (stale && current.recorder) freshClip(current);
+    renderDmOnly();
+  }
+
+  function renderDmOnly() {
+    if (!dmButton) return;
+    if (!editor.value) draftDmOnly = false;
+    const held = !dmOnly && Boolean(draftDmOnly || capture?.dmOnly);
+    dmButton.hidden = !dmShared && !dmOnly;  // arkadaşı az önce ayrılan oyuncunun açık düğmesi kaybolmaz
+    dmButton.textContent = "Yalnız DM: " + (dmOnly ? "açık" : held ? "bu söz" : "kapalı");
+    dmButton.setAttribute?.("aria-pressed", String(dmOnly));
+    dmButton.classList?.toggle("is-held", held);
+    find("utterance-form")?.classList?.toggle("is-dm-only", dmOnly || held);
+  }
+
+  dmButton?.addEventListener("click", () => {
+    keepDmOnly(!dmOnly);
+    if (!dmOnly && editor.value) draftDmOnly = true;  // açıkken yazılmaya başlanan söz kutu boşalana kadar özeldir
+    if (capture?.spoke) capture.dmOnly ||= dmOnly;
+    else if (!dmOnly && capture?.recorder && capture.phase === "listening") freshClip(capture);
+    renderDmOnly();
+  });
+  editor?.addEventListener?.("input", renderDmOnly);
+
   function release() {
     stopTracks(stream);
     stream = null;
@@ -181,9 +243,9 @@
   let asked = null;
   const askQueue = [];
 
-  function send(text, alternatives = []) {
+  function send(text, alternatives = [], toDm = false) {
     if (!capture?.floorTaken) showSentence(text, 5000);
-    stage({ text, alternatives }, "live");
+    stage({ text, alternatives, dmOnly: toDm }, "live");
     window.dispatchEvent(new CustomEvent("room-mic-final", { detail: text }));
   }
 
@@ -196,7 +258,7 @@
   function nextAsk() {
     dropAsk(false);
     const next = askQueue.shift();
-    if (next) askBack(next.text, next.options);
+    if (next) askBack(next.text, next.options, next.dmOnly);
   }
 
   function showAsk() {
@@ -204,18 +266,18 @@
   }
 
   /* Sonuç sekmeye döndükten sonra da gelse bekleyen sorunun sırasını koru. */
-  function askBack(text, options) {
+  function askBack(text, options, toDm = false) {
     if (!ask || !askChoices) {
-      stage({ text, alternatives: options }, "local");
+      stage({ text, alternatives: options, dmOnly: toDm }, "local");
       status.textContent = "Sözün yazı kutusunda. Kontrol edip Gönder’e bas.";
       return;
     }
     if (asked) {
-      askQueue.push({ text, options });
+      askQueue.push({ text, options, dmOnly: toDm });
       return;
     }
     dropAsk(false);
-    asked = { text, context };
+    asked = { text, context, dmOnly: toDm };
     const choice = (label, name, act) => {
       const button = document.createElement("button");
       button.type = "button";
@@ -227,7 +289,7 @@
     askChoices.replaceChildren(
       ...[text, ...options].map(option => choice("“" + option + "”", "mic-ask-option", () => {
         nextAsk();
-        send(option, [text, ...options].filter(other => other !== option));
+        send(option, [text, ...options].filter(other => other !== option), toDm);
         status.textContent = "Cümle gönderildi.";
       })),
       choice("Düzelt", "mic-ask-edit", () => {
@@ -239,6 +301,8 @@
         nextAsk();
         staged = null;
         editor.value = text;
+        draftDmOnly = toDm;
+        renderDmOnly();
         editor.focus?.();
       }),
       choice("Boş ver", "mic-ask-drop", () => { nextAsk(); status.textContent = "Söz gönderilmedi."; }),
@@ -250,12 +314,13 @@
 
   /* Kesin söz yalnız konuşma başladığında görünen ve hâlâ açık olan soruyu yanıtlayabilir. */
   function answered(text, current) {
-    if (!asked || asked !== current.questionAtStart || current.heardHidden || document.hidden) return { text };
-    const first = asked.text;
+    const own = { text, dmOnly: Boolean(current.dmOnly) };
+    if (!asked || asked !== current.questionAtStart || current.heardHidden || document.hidden) return own;
+    const first = { text: asked.text, dmOnly: asked.dmOnly || own.dmOnly };
     const reply = text.toLocaleLowerCase("tr").replace(/[^\p{L}\s]/gu, "").trim();
     nextAsk();
-    if (YES.test(reply)) return { text: first };
-    if (!NO.test(reply)) return { text };
+    if (YES.test(reply)) return first;
+    if (!NO.test(reply)) return own;
     showSentence("");
     status.textContent = "Tamam, o sözü sildim. Yeniden söyle.";
     return null;
@@ -291,6 +356,7 @@
     const midSentence = !(handsFree && keepListening) || Boolean(capture?.heard || capture?.floorTaken);
     stopButton.hidden = capture?.phase !== "listening" || !midSentence;
     cancelButton.hidden = !capture || !midSentence;
+    renderDmOnly();
   }
 
   function changed() {
@@ -309,6 +375,7 @@
   function end(current, message, draft = null, abort = false, { fatal = false, quiet = false } = {}) {
     if (!current || capture !== current) return;
     capture = null;
+    const toDm = Boolean(current.dmOnly || current.mode === "sample" && dmOnly);
     if (fatal) keepListening = false;
     // available false iken kapanış arıza değil bağlantı kesintisidir.
     if (!abort || quiet || !available || Date.now() - (current.startedAt || Date.now()) > 5000) failures = 0;
@@ -337,7 +404,10 @@
     if (!current.recorder || abort) showSentence("");
     // Never submit a prefix while a correction is still provisional.
     const review = Boolean(draft && (abort || current.interim || !current.started && current.mode !== "sample"));
-    if (review) draft = { text: [draft.text, current.interim].filter(Boolean).join(" "), alternatives: [] };
+    if (draft) draft = { ...draft, dmOnly: toDm };
+    if (review) {
+      draft = { text: [draft.text, current.interim].filter(Boolean).join(" "), alternatives: [], dmOnly: toDm };
+    }
     if (draft?.text && !review && current.mode === "live" && consumed(draft.text, current.overDm)) {
       draft = null;
     } else if (draft?.text && draft.text.length <= 400) {
@@ -359,6 +429,7 @@
     // Canlı söz, oyuncunun yazılı düzeltmesinin üzerine yazılmaz.
     if (!editor.value || editor.value === staged?.text || (!keepListening && stagedMode !== "live")) {
       editor.value = draft.text;
+      draftDmOnly = Boolean(draft.dmOnly);
     }
     staged = { ...draft, mode: stagedMode };
   }
@@ -376,6 +447,7 @@
     current.draft = { text, alternatives: alternatives.filter(option => option && option.length <= 400).slice(0, 3) };
     current.interim = interim.map(item => item[0]).join(" ");
     const heardText = [text, current.interim].filter(Boolean).join(" ");
+    if (heardText) beginSpeech(current, 3000);
     if (heardText && current.mode === "live") speakUp(current);
     showSentence(heardText);
     clearTimeout(current.pauseTimer);
@@ -511,10 +583,15 @@
     };
     recognizer.onresult = event => { if (capture === current) readResults(event, current); };
     recognizer.onaudiostart = () => { if (capture === current) current.audioStarted = true; };
-    recognizer.onsoundstart = () => { if (capture === current) current.soundStarted = true; };
+    recognizer.onsoundstart = () => {
+      if (capture !== current) return;
+      current.soundStarted = true;
+      beginSpeech(current, 500);
+    };
     recognizer.onspeechstart = () => {
       if (capture !== current) return;
       clearTimeout(current.pauseTimer);
+      beginSpeech(current, 500);
       status.textContent = "Seni duyuyorum…";
     };
     recognizer.onspeechend = () => { if (capture === current) current.speechEnded = true; };
@@ -705,6 +782,7 @@
         const voicedNow = recent.filter(Boolean).length;
         if (loud) {
           if (!current.voicedTicks) current.questionAtStart = asked;
+          beginSpeech(current, 300);
           current.heardHidden ||= document.hidden;
           current.voicedTicks = (current.voicedTicks || 0) + 1;
           current.firstLoudAt ||= clock();
@@ -712,6 +790,7 @@
           current.heardHidden = false;
           current.firstLoudAt = 0;
           current.voicedTicks = 0;
+          forgetSpeech(current);
         }
         if (rms > threshold * 0.6) current.stirredAt = now;
         current.lastRms = rms;
@@ -882,11 +961,15 @@
         if (!sure) {
           if (consumed(text, current.overDm)) { end(current, status.textContent); return; }
           end(current, "");
-          return askBack(text, options);
+          return askBack(text, options, current.dmOnly);
         }
         const answer = answered(text, current);
         if (!answer) { end(current, status.textContent); return; }
-        if (answer.text !== text) { end(current, ""); send(answer.text, options); return; }
+        if (answer.text !== text || answer.dmOnly !== Boolean(current.dmOnly)) {
+          end(current, "");
+          send(answer.text, options, answer.dmOnly);
+          return;
+        }
       }
       end(current, "", { text, alternatives: options });
       if (!staged || staged.text !== text) return;
@@ -916,10 +999,10 @@
         return;
       }
       if (consumed(result.text, current.overDm)) return;
-      if (!result.sure) return askBack(result.text, result.options);
+      if (!result.sure) return askBack(result.text, result.options, current.dmOnly);
       const answer = answered(result.text, current);
       if (!answer) return;
-      send(answer.text, result.options);
+      send(answer.text, result.options, answer.dmOnly);
       status.textContent = "Cümle alındı.";
     }).catch(error => { console.warn("vaelthar: cümle iletilemedi", error); });
   }
@@ -1149,7 +1232,14 @@
       return text === undefined || text === staged.text;
     },
     sampleDraft() { return staged?.mode === "sample" && staged.text === editor.value.trim(); },
-    clearDraft() { staged = null; },
+    clearDraft() { staged = null; renderDmOnly(); },
+    /* "Yalnız DM" düğmesinin durumu; `draftDmOnly` yazı kutusundaki sözünkidir. */
+    get dmOnly() { return dmOnly; },
+    get draftDmOnly() { return dmOnly || Boolean(draftDmOnly && editor.value); },
+    privateFor(text) { return Boolean(text === staged?.text && staged.dmOnly); },
+    /* Özel söz gönderilemedi, metni kutuda duruyor: düğme kapansa da özel kalır. */
+    holdDraft() { draftDmOnly = true; renderDmOnly(); },
+    showDmOnly(shared) { dmShared = shared; renderDmOnly(); },
     setRoom(nextContext, connected, nextSeat) {
       seat = nextSeat;
       const moved = context !== nextContext;
@@ -1157,7 +1247,9 @@
         dropAsk();
         if (context !== null) editor.value = "";
         staged = null;
+        draftDmOnly = false;
         context = nextContext;
+        if (context) readDmOnly();
       }
       if (!context) keepListening = false;  // masadan ayrılmak mikrofonu kapatır
       available = Boolean(context && connected);

@@ -221,3 +221,12 @@ body:has(#joining:not([hidden])) .home-frame, .menu-intro .eyebrow, #joining .ho
 @media (min-width: 60rem) { .gathering:not(.is-big) { bottom: 0; right: var(--story); } }
 .gathering-foot { flex-wrap: wrap; }
 #selves-status { font: 400 20px/1.3 var(--hand-dm); color: var(--primary); text-align: center; }
+
+/* "Yalnız DM" düğmesi: kanal seçicinin yanında. Açıkken dolu zemin, "açık" yazısı birlikte söyler. */
+.voice-dock #dm-only { flex: none; min-height: 2.75rem; margin: 0; padding: 0 14px; font: 600 14px/1 var(--font-label); letter-spacing: .01em; text-transform: none; white-space: nowrap; color: var(--on-surface-variant); background: rgba(20, 17, 15, .92); border: 1px solid var(--line-strong); border-radius: 3px; box-shadow: none; }
+.voice-dock #dm-only[hidden] { display: none; }
+.voice-dock #dm-only:hover { color: var(--on-surface); border-color: var(--primary); }
+.voice-dock #dm-only:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.voice-dock #dm-only[aria-pressed="true"] { color: #2B1900; background: var(--primary); border-color: #F0CE97; }
+.voice-dock #dm-only.is-held { color: var(--on-surface); border: 1px dashed var(--primary); }
+#utterance-form.is-dm-only input { border-color: var(--primary); box-shadow: inset 3px 0 0 var(--primary); }
