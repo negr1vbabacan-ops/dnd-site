@@ -409,7 +409,9 @@ class Interludes:
             log = kept.get("log", [])
             if any(entry["id"] == held["id"] for entry in log):
                 return
-            near = list(self.store.vision.near(db, scene, player))
+            # Yalnız DM'e söylenen sözün olayını arkadaşı ne haritasında ne DM'in bağlamında görür.
+            marked = held["id"] in self.store.chapters._load(db, scene).get("dm_only", ())
+            near = [player] if marked else list(self.store.vision.near(db, scene, player))
             log.append({**held, "seat": player, "near": near, "asked": question, "told": narration[:OUTCOME_CHARS]})
             waiting = {seat: entry for seat, entry in kept.get("waiting", {}).items() if seat != player}
             kept = {**kept, "log": log[-LOG_LIMIT:], "waiting": waiting}

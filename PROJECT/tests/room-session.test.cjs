@@ -28,7 +28,8 @@ async function room(occupied=false, answer=()=>undefined, kept=null) {
     sessionStorage:kept ?? {getItem:()=>null}, URLSearchParams, AbortController,
     setTimeout(fn,ms){timers.set(ms,fn);return ms;}, clearTimeout(id){timers.delete(id);},
     crypto:require("node:crypto"),
-    roomMic:{setRoom(){},alternativesFor(){return [];},clearDraft(){}},
+    roomMic:{setRoom(){},alternativesFor(){return [];},clearDraft(){},
+      dmOnly:false,holdDraft(){},privateFor:text=>text.startsWith("Gizli")},
     roomVoice:{block:lines=>(lines||[]).filter(line=>line.author==="dm").slice(-1),interrupt(){},setRoom(s){scopes.push(s);},readMessages(...told){read.push(told);},setWsConnected(){},
       onFloor(signal){signals.push(signal);}},
     WebSocket:class {
@@ -41,7 +42,9 @@ async function room(occupied=false, answer=()=>undefined, kept=null) {
       if (own) return own;
       if (path === "/api/seat-live") return {ok:true,json:async()=>({occupied})};
       if (path.endsWith("/table")) {
-        turns.push({key:JSON.parse(options.body).request_key,text:JSON.parse(options.body).text,seat:options.headers["X-Vaelthar-Seat"]});
+        turns.push({key:JSON.parse(options.body).request_key,text:JSON.parse(options.body).text,
+          dmOnly:JSON.parse(options.body).dm_only,
+          seat:options.headers["X-Vaelthar-Seat"]});
         if (turns.length===1) return new Promise((_,reject)=>{
           options.signal?.addEventListener("abort",()=>reject(new Error("timeout")));
         });
@@ -57,6 +60,7 @@ async function room(occupied=false, answer=()=>undefined, kept=null) {
   runInNewContext(source,context);
   await flush();
   return {events,sockets,signals,scopes,paths,document,timers,turns,read,
+    mic:context.roomMic,
     async poll(){await runInNewContext("pollRoom()",context);await flush();},
     async switchRoom(){id="B";await runInNewContext("refresh()",context);await flush();}};
 }
@@ -249,4 +253,72 @@ test("the opening rewritten in place reaches the voice with its new part count",
   await r.poll();
   assert.equal(r.read.length, before + 1);
   assert.equal(r.read.at(-1)[3][1], 4);
+});
+
+test("Yalnız DM: bekleyen özel ve açık sözler birleşmez, yeniden gönderme işareti taşır", async()=>{
+  const r=await room();
+  const say=text=>r.events["room-mic-final"]({detail:text});
+  say("Gizli bir.");
+  r.timers.get(95000)();
+  await flush();
+  say("Gizli bir.");
+  say("Açık iki."); say("Gizli üç."); say("Gizli dört."); say("Açık beş.");
+  for (let i=0;i<12;i++) await flush();
+  assert.deepEqual(r.turns.map(turn=>[turn.text,turn.dmOnly]),[
+    ["Gizli bir.",true],["Gizli bir.",true],["Açık iki.",false],["Gizli üç. Gizli dört.",true],["Açık beş.",false]]);
+  assert.equal(r.turns[0].key,r.turns[1].key);
+});
+
+test("Yalnız DM: düğme açıkken sırada bekleyen açık söz özel gider", async()=>{
+  const r=await room();
+  const say=text=>r.events["room-mic-final"]({detail:text});
+  say("Açık bir."); say("Açık iki.");
+  r.mic.dmOnly=true;
+  r.timers.get(95000)();
+  await flush();
+  say("Açık bir.");
+  for (let i=0;i<6;i++) await flush();
+  assert.deepEqual(r.turns.map(turn=>[turn.text,turn.dmOnly]),[["Açık bir.",false],["Açık iki. Açık bir.",true]]);
+});
+
+test("Yalnız DM: yanıtsız açık söz aynı anahtarla döner, ekran kayda göre konuşur", async()=>{
+  for (const kept of [true,false]) {
+    const bodies=[];
+    const r=await room(false,(path,options)=>{
+      if (!path.endsWith("/table")) return undefined;
+      bodies.push(JSON.parse(options.body));
+      if (bodies.length===1) return Promise.resolve({ok:false,status:503,json:async()=>({detail:"DM yanıt vermedi."})});
+      return Promise.resolve({ok:true,json:async()=>({kind:"action",...(kept?{dm_only:true}:{})})});
+    });
+    r.events["room-mic-final"]({detail:"Açık söz."});
+    for (let i=0;i<4;i++) await flush();
+    r.mic.dmOnly=true;
+    r.events["room-mic-final"]({detail:"Açık söz."});
+    for (let i=0;i<6;i++) await flush();
+    assert.deepEqual(bodies.map(body=>body.dm_only),[false,true]);
+    assert.equal(bodies[0].request_key,bodies[1].request_key);
+    const told=r.document.getElementById("turn-status").textContent;
+    assert.match(told,kept ? /yalnız DM/i : /yanındakiler de gördü/);
+  }
+});
+
+test("Yalnız DM açıkken DM dur yalnız kendi sesini keser", async()=>{
+  const r=await room();
+  r.mic.dmOnly=true;
+  r.events["room-mic-floor"]();
+  assert.equal(r.paths.at(-1),"/api/scenes/alley/voice-floor?through=3&dm_only=true");
+});
+
+test("Yalnız DM: yenilenen sayfa yarım kalan sözü ilk işaretiyle yollar", async()=>{
+  for (const first of [true,false]) {
+    const store=new Map();
+    const kept={getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value),
+      removeItem:key=>store.delete(key)};
+    const r=await room(false,()=>undefined,kept);
+    r.events["room-mic-final"]({detail:first ? "Gizli yarım." : "Açık yarım."});
+    const again=await room(false,()=>undefined,kept);
+    for (let i=0;i<4;i++) await flush();
+    assert.equal(again.turns[0]?.dmOnly,first);
+    assert.equal(again.turns[0].key,r.turns[0].key);
+  }
 });

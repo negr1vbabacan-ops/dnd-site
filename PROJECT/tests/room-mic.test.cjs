@@ -932,3 +932,157 @@ test("tarayıcının canlı yazısı sunucuya ikinci kulak olarak gider", async 
     assert.equal(room.requests.at(-1).options.headers["X-Vaelthar-Heard"], encodeURIComponent("efendim mi"));
   } finally { room.stop(); }
 });
+
+/* "Yalnız DM" düğmesi: işaret söz başlarken sabitlenir, kuşkuda söz özeldir. */
+async function dmMic(options) {
+  const room = await openMic(options);
+  room.marks = [];
+  room.window.addEventListener("room-mic-final",
+    event => room.marks.push(room.window.roomMic.privateFor(event.detail)));
+  room.window.roomMic.showDmOnly(true);
+  room.toggle = () => room.byId("dm-only").dispatch("click");
+  return room;
+}
+
+test("Yalnız DM: açık ve kapalı söz kendi işaretiyle gider, düğme metniyle söyler", async () => {
+  const room = await dmMic();
+  try {
+    const button = room.byId("dm-only");
+    assert.equal(button.textContent, "Yalnız DM: kapalı");
+    speak(room); await settle();
+    room.toggle();
+    assert.equal(button.textContent, "Yalnız DM: açık");
+    speak(room); await settle();
+    speak(room); await settle();
+    room.byId("utterance-text").value = "";
+    room.toggle();
+    assert.equal(button.textContent, "Yalnız DM: kapalı");
+    room.advance(1000);
+    speak(room); await settle();
+    assert.deepEqual(room.marks, [false, true, true, false], "düğme kapanınca ardından gelen söz gizlenmez");
+  } finally { room.stop(); }
+});
+
+test("Yalnız DM konuşurken değişirse o söz özeldir", async () => {
+  for (const startsOn of [true, false]) {
+    const room = await dmMic();
+    try {
+      if (startsOn) room.toggle();
+      room.setLevel(0.05);
+      room.workers.at(-1).tick(10);
+      room.toggle();
+      if (startsOn) assert.equal(room.byId("dm-only").textContent, "Yalnız DM: bu söz");
+      room.setLevel(0);
+      room.advance(900);
+      room.workers.at(-1).tick();
+      await settle();
+      assert.deepEqual(room.marks, [true], "başta açık: " + startsOn);
+    } finally { room.stop(); }
+  }
+  const room = await dmMic();   // kapalı başlar, açılır, söz bitmeden yine kapanır
+  try {
+    room.setLevel(0.05);
+    room.workers.at(-1).tick(10);
+    room.toggle(); room.toggle();
+    room.setLevel(0);
+    room.advance(900);
+    room.workers.at(-1).tick();
+    await settle();
+    assert.deepEqual(room.marks, [true]);
+  } finally { room.stop(); }
+});
+
+test("Yalnız DM kapalıyken söylenen söz, teyit beklerken düğme açılırsa özel gider", async () => {
+  for (const way of ["seç", "evet", "düzelt"]) for (const stays of [true, false]) {
+    const room = await dmMic();
+    try {
+      answering(room, { text: "Kapıya gidiyorum", sure: false, options: ["Kapıda bekliyorum"] }, { text: "Evet." });
+      speak(room); await settle();
+      room.toggle();
+      if (!stays) room.toggle();   // açılıp kapanan düğme de kuşkudur
+      const buttons = room.byId("mic-ask-choices").children;
+      if (way === "seç") buttons[1].dispatch("click");
+      else if (way === "evet") { speak(room); await settle(); }
+      else {
+        buttons.find(button => button.textContent === "Düzelt").dispatch("click");
+        assert.equal(room.window.roomMic.draftDmOnly || room.window.roomMic.dmOnly, true);
+        continue;
+      }
+      assert.deepEqual(room.marks, [true], way + " " + stays);
+    } finally { room.stop(); }
+  }
+});
+
+test("Yalnız DM söz yazıya çevrilirken açılırsa söz özel gider", async () => {
+  const room = await dmMic();
+  try {
+    speak(room);
+    room.toggle();
+    await settle();
+    assert.deepEqual(room.marks, [true]);
+  } finally { room.stop(); }
+});
+
+test("Yalnız DM işareti teyitte kalır: seçilen, evet denilen ve düzeltilen söz özeldir", async () => {
+  for (const way of ["seç", "evet", "düzelt"]) {
+    const room = await dmMic();
+    try {
+      answering(room, { text: "Kapıya gidiyorum", sure: false, options: ["Kapıda bekliyorum"] }, { text: "Evet." });
+      room.toggle();
+      speak(room); await settle();
+      room.toggle();
+      room.advance(1000);
+      const buttons = room.byId("mic-ask-choices").children;
+      if (way === "seç") buttons[1].dispatch("click");
+      else if (way === "evet") { speak(room); await settle(); }
+      else {
+        buttons.find(button => button.textContent === "Düzelt").dispatch("click");
+        assert.equal(room.window.roomMic.draftDmOnly, true);
+        assert.equal(room.byId("dm-only").textContent, "Yalnız DM: bu söz");
+        continue;
+      }
+      assert.deepEqual(room.marks, [true], way);
+    } finally { room.stop(); }
+  }
+});
+
+test("Yalnız DM açıkken yazılan taslak özel kalır, kutu boşalınca biter", async () => {
+  const room = await dmMic();
+  try {
+    const editor = room.byId("utterance-text");
+    room.toggle();
+    editor.value = "Cebimde bir anahtar var.";
+    room.toggle();
+    assert.equal(room.window.roomMic.dmOnly, false);
+    assert.equal(room.window.roomMic.draftDmOnly, true);
+    editor.value = "";
+    editor.dispatch("input");
+    editor.value = "Merhaba.";
+    editor.dispatch("input");
+    assert.equal(room.window.roomMic.draftDmOnly, false);
+  } finally { room.stop(); }
+});
+
+test("Yalnız DM yenilenen sayfada açık görünür, tek kişilik masada gizlidir", async () => {
+  const kept = new Map();
+  const open = () => {
+    const room = harness();
+    room.sandbox.sessionStorage = {
+      getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value),
+    };
+    room.window.roomMic.setRoom("A/onur/alley", true, "A/onur");
+    room.window.roomMic.showDmOnly(true);
+    return room;
+  };
+  const first = open();
+  first.byId("dm-only").dispatch("click");
+  first.stop();
+  const again = open();
+  again.stop();
+  assert.equal(again.window.roomMic.dmOnly, true);
+  assert.equal(again.byId("dm-only").textContent, "Yalnız DM: açık");
+  again.window.roomMic.setRoom("B/onur/alley", true, "B/onur");
+  assert.equal(again.window.roomMic.dmOnly, false, "başka masanın düğmesi ayrıdır");
+  again.window.roomMic.showDmOnly(false);
+  assert.equal(again.byId("dm-only").hidden, true);
+});
