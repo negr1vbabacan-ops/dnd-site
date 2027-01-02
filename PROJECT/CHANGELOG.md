@@ -1,5 +1,9 @@
 # Değişiklik kaydı
 
+## 2027-01-02 · PR 183 kontrolünün ardından
+
+Yeri söyleyen devrik yola çıkma sözleri yeniden çalışıyor, özel söylenen gitme niyeti arkadaşa bildirilmiyor ve tek kişilik anlatımda kalan "siz"ler azaldı.
+
 ## 2027-01-02 · Beta 4/10
 
 - “Kente çıkıyoruz yola” gibi devrik onaylar tanınır. Sorular, alıntılar ve vazgeçme sözleri yolculuğu başlatmaz.

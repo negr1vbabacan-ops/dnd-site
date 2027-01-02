@@ -91,6 +91,12 @@ QUIT = re.compile(
 REPORTED = re.compile(r"\b(?:dedi|demedi|diyen|demis|diyor(?!u[mz]\b)|soyledi|sordu)\w*\b")
 #: Karar verilmeden bırakılan yerin kaydında kalan oyuncu sözü sayısı.
 LAST_WORDS = 2
+#: Devrik yol sözü; ardından gelen "mı", "diye", "deme", "sanmıştım" onu soruya ya da aktarmaya çevirir.
+INVERTED = re.compile(
+    r"\bcik(?:iyoruz|iyorum|alim|ayim) yola\b"
+    r"(?P<told> (?:m[iu](?:y[iu][mz]|s[iu]n\w*)?|diye\w*|"
+    r"de(?:di|me|yince|yip|mis|se|rim|riz|rdi|rken)\w*|san(?:mis|di|iyor)\w*)\b)?"
+)
 #: Yer adı geçmese de yola çıkmak demektir.
 ONWARD = re.compile(
     r"\b(?:yola (?:cik|koyul)\w*|yolu?mu?z?a (?:devam|bak)\w*|yola devam\w*|(?:hadi|haydi|artik) gid\w*|"
@@ -240,7 +246,9 @@ _SOLO = {
     "yanınıza": "yanına",
     "avucunuza": "avucuna",
     "aranızda": "yanında",
+    "aranıza": "arana",
     "izlerinizin": "izlerinin",
+    "izlerinize": "izlerine",
     "geldiğinizi": "geldiğini",
     "duvarın dibinde taze çukurlar var; sayıları sizin sayınız kadar. sonuncusu yarım": "duvarın dibinde yeni kazılmış bir çukur var. Yarım kalmış",
     "borcunuz": "borcun",
@@ -250,6 +258,8 @@ _SOLO = {
     "kâğıdınız": "kâğıdın",
     "kâğıdınızı": "kâğıdını",
     "kâğıdınızın": "kâğıdının",
+    # Oyuncunun kendi camının etiketi: konuşma değil, ona yazılmış.
+    "‘bir gün siz de gülersiniz.’": "‘Bir gün sen de gülersin.’",
 }
 _ADDRESS = re.compile(rf"{QUOTED.pattern}|‘[^’]*’|\b(?:{'|'.join(map(re.escape, _SOLO))})\b", re.I)
 
@@ -257,10 +267,10 @@ _ADDRESS = re.compile(rf"{QUOTED.pattern}|‘[^’]*’|\b(?:{'|'.join(map(re.es
 def _solo_prose(text):
     def change(match):
         word = match.group()
-        singular = _SOLO.get(word.lower())
+        singular = _SOLO.get(word.replace("İ", "i").lower())
         if not singular:
             return word
-        return singular.capitalize() if word[0].isupper() else singular
+        return singular[0].replace("i", "İ").upper() + singular[1:] if word[0].isupper() else singular
 
     return _ADDRESS.sub(change, text)
 
@@ -312,6 +322,28 @@ class Chapters:
             "INSERT OR IGNORE INTO table_messages(scope,author,request_key,text) VALUES (?,'dm',?,?)",
             (json.dumps(scene), "internal-chapter:" + key, text),
         )
+
+    def _notice(self, db, scene, state, player, key, text, *, quiet):
+        """Yol bildirimi. ``quiet``: özel sözden doğdu, yalnız sahibi görür; yoksa arkadaşı niyetini öğrenirdi."""
+        self._say(db, scene, key, text)
+        if quiet:
+            line = db.execute(
+                "SELECT id FROM table_messages WHERE scope=? AND request_key=?",
+                (json.dumps(scene), "internal-chapter:" + key),
+            ).fetchone()
+            self._save(db, scene, state)
+            self.store.vision.overhear(db, scene, line["id"], (player,), own=True)
+            state.update(self._load(db, scene))
+
+    @staticmethod
+    def _secretly_ready(state, player) -> set:
+        """Onayını özel sözle vermiş öteki oyuncular: ``player`` bunu bilmez."""
+        return set(state.get("ready", ())) & set(state.get("ready_secret", ())) - {player}
+
+    @staticmethod
+    def _knows(state, key, player) -> bool:
+        """Uyarıyı ya da çağrıyı bu oyuncu gördü mü? Özel olanda kayıt ``True`` değil, sahibinin koltuğudur."""
+        return state.get(key) in (True, player)
 
     # --- hangi bölüm ---------------------------------------------------------------------------
     @staticmethod
@@ -508,7 +540,7 @@ class Chapters:
             f"{MANNER[state.get('grudge')]}; kendiliğinden dövüşmez, kararı oyunculara bırakır."
             if back
             else None,
-            "met": self._back_text(scene, state) if state.get("met") else None,
+            "met": narrate(self._back_text(scene, state)) if state.get("met") else None,
         }
 
     @staticmethod
@@ -579,7 +611,7 @@ class Chapters:
             elif state.get("choice"):
                 return None
             else:
-                asked = state.pop("leaving", None)
+                asked = state.pop("leaving") if self._knows(state, "leaving", player) else None
                 result = self._abandon(db, scene, player, message_id, phrase, spoken, state, asked) if firm else None
                 if result is None:
                     result = self._investigate(db, scene, player, phrase, text, kind, state)
@@ -600,7 +632,7 @@ class Chapters:
             if message_id <= max(state.get("held", 0), state.get("ready_at", {}).get(player, 0)):
                 return
             dropped = player in ready and not self._still_going(db, scene, state, player, message_id, spoken)
-            doubted = state.get("leaving") and holds_back(spoken, bool(GO.search(heard_words(spoken))))
+            doubted = self._knows(state, "leaving", player) and holds_back(spoken, bool(GO.search(heard_words(spoken))))
             if not dropped and not doubted:
                 return
             state["held"] = message_id
@@ -637,7 +669,7 @@ class Chapters:
         others = any(seat != player for seat in state.get("ready", ()))
         # Çağrı yapıldıysa öteki oyuncunun onayı düşmüş olsa da "geliyorum" kaydedilir.
         if joins(spoken):
-            return others or bool(state.get("called"))
+            return others or self._knows(state, "called", player)
         return others and agrees(spoken) and self._invited(db, scene, state, player, message_id)
 
     def _invited(self, db, scene, state, player, message_id=None) -> bool:
@@ -759,9 +791,12 @@ class Chapters:
         wish = re.sub(r"\b(gitmek) istiyo\w*", r"\1", phrase)  # "gitmek istiyorum" bir plan değil, yola çıkıştır
         if not GO.search(phrase) or "?" in spoken or NOT_NOW.search(wish):
             return False
-        # Devrik yol sözü tek başına da onay olmalı; aktarma ve soru tek oyuncuyu da taşımasın.
-        if re.search(r"\bcik(?:iyoruz|iyorum|alim|ayim) yola\b", phrase):
-            return commits(spoken, _destination_words(book, heard_words(spoken).split()))
+        # Devrik yol sözü tek başına da onaydır. Tanınmayan sözcük varsa karar, her sözdeki gibi, yer adına kalır.
+        if inverted := INVERTED.search(phrase):
+            if inverted["told"]:
+                return False
+            if commits(spoken, _destination_words(book, heard_words(spoken).split())):
+                return True
         named = re.search(rf"\b(?:{book['to']})\w*", phrase) or names_place(phrase, book)
         return bool(ONWARD.search(phrase) or JUST_GO.search(phrase) or QUIT.search(phrase) or named)
 
@@ -796,17 +831,23 @@ class Chapters:
         sure = asked and (agrees(spoken, warned=True) or joins(spoken))
         if not going and not sure and not self._joins_trip(db, scene, state, player, message_id, spoken):
             return None
-        if not asked and not state.get("ready") and not state.get("called"):
-            state["leaving"] = True
+        hidden = self.store.whispered(db, scene, message_id)
+        ready = set(state.get("ready", ())) - self._secretly_ready(state, player)
+        if not asked and not ready and not self._knows(state, "called", player):
+            state["leaving"] = player if hidden else True
             here = self.book(scene, state)
             text = (
                 f"Adımların {here['place']} ile yolun arasında yavaşlıyor. {here['problem']} "
                 "Şimdi gidersen burası sensiz sürecek. Yine de gidiyorsan söyle, yol açık."
             )
-            self._say(db, scene, f"leaving:{message_id}", text)
+            self._notice(db, scene, state, player, f"leaving:{message_id}", text, quiet=hidden)
             return {"told": True}
         key = next_book(opening_id(scene), state.get("book"))
-        return self._travel(db, scene, player, message_id, phrase, spoken, state, all_books()[key], sure=True)
+        # Yalnız kendisinin gördüğü uyarıya "evet" diyen, gideceğini arkadaşına söylemiş değildir.
+        quiet = asked == player and not going and not joins(spoken)
+        return self._travel(
+            db, scene, player, message_id, phrase, spoken, state, all_books()[key], sure=True, quiet=quiet
+        )
 
     def _own_way(self, db, scene) -> str:
         """Karar verilmeden bırakılan yerin sonu: masanın orada söylediği son kesin sözler."""
@@ -830,7 +871,7 @@ class Chapters:
         left = "Grup burada işi bağlamadan, kendi bildiğini yapıp yola çıktı."
         return f"{left} Son yaptıkları: " + ", ".join(f"“{said}”" for said in reversed(did)) + "." if did else left
 
-    def _travel(self, db, scene, player, message_id, phrase, spoken, state, book, *, sure=False):
+    def _travel(self, db, scene, player, message_id, phrase, spoken, state, book, *, sure=False, quiet=False):
         if "?" in spoken or refuses(spoken) or postpones(spoken):
             return None
         if not sure and not self.sets_out(book, phrase, spoken):
@@ -840,19 +881,24 @@ class Chapters:
         )
         seated = self.store.adventure._seated(db, scene, audience)
         ready = set(state.get("ready", ()))
+        quiet = quiet or self.store.whispered(db, scene, message_id)
         if seated <= {player} or self._consents(db, scene, state, player, message_id, spoken, sure):
             ready.add(player)
             state.setdefault("ready_at", {})[player] = message_id
+            secret = set(state.get("ready_secret", ())) - {player}
+            state["ready_secret"] = sorted(secret | {player} if quiet else secret)
         state["ready"] = sorted(ready)
         if waiting := seated - ready:
             from rules_room import character_name
 
-            # Kimin neden beklendiği söylenmez: hiç söz vermeyen ile onayı düşen aynı görünür.
-            state["called"] = True
+            # Kimin neden beklendiği söylenmez: hiç söz vermeyen, onayı düşen ve özel söyleyen aynı görünür.
+            waiting |= self._secretly_ready(state, player)
+            if not quiet or not state.get("called"):
+                state["called"] = player if quiet else True
             party = self.store.rules._party(db, scene)
             names = ", ".join(character_name(party, seat) for seat in sorted(waiting))
             text = f"{book['place']} yolu önünüzde. Yola çıkmak için beklenen: {names}. “Geliyorum” demek yeter."
-            self._say(db, scene, f"ready:{message_id}", text)
+            self._notice(db, scene, state, player, f"ready:{message_id}", text, quiet=quiet)
             return {"told": True}
         self._arrive(db, scene, state, audience)
         return {"told": True}
@@ -872,7 +918,7 @@ class Chapters:
     def _leave(self, db, scene, state):
         """Kapanan bölüm geride kalır: ne olduğu saklanır, yenisi temiz başlar."""
         choice = next((c for c in self.book(scene, state)["choices"] if c["id"] == state.get("choice")), None)
-        public = self._public(scene, state)
+        public = self._public(scene, state, solo=_solo(db, scene))
         state["past"] = [
             *state.get("past", []),
             {
@@ -916,6 +962,7 @@ class Chapters:
         captive = self.store.captives.rows(db, scene).get(DEFAULT_TARGET)
         state.pop("called", None)
         state.pop("ready_at", None)
+        state.pop("ready_secret", None)
         state.pop("vision", None)  # açılışın köşeleri geride kaldı
         state.update(there=True, clues=state.get("clues", []), ready=[])
         for person in LOCALS[self.key(scene, state)]:

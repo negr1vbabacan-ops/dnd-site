@@ -2,6 +2,7 @@
 
 import pytest
 from chapter_book import load_journey
+from chapters import _solo_prose
 from local_rooms import LocalRooms
 
 from game_store import GameStore, Scene
@@ -58,3 +59,18 @@ def test_solo_arrival_is_saved_and_new_member_restores_plural(tmp_path):
                 "SELECT text FROM table_messages WHERE request_key='internal-chapter:saltholm:arrival'"
             ).fetchone()["text"]
         )
+
+
+def test_solo_prose_changes_only_the_first_letter():
+    pit = "Duvarın dibinde taze çukurlar var; sayıları sizin sayınız kadar. Sonuncusu yarım."
+    assert _solo_prose(pit) == "Duvarın dibinde yeni kazılmış bir çukur var. Yarım kalmış."
+    assert _solo_prose("İzlerinizin ucu. SİZE, Siz, izlerinizin") == "İzlerinin ucu. Sana, Sen, izlerinin"
+
+
+def test_solo_journey_has_no_plural_left_in_the_told_lines():
+    book = load_journey()
+    label = _solo_prose(book["kalloros"]["choices"][1]["text"])
+    assert "Senin camın masada" in label and "‘Bir gün sen de gülersin.’" in label
+    assert _solo_prose(book["ilaurea"]["foe"]["bars"]).startswith("Kürek, defterle arana iniyor.")
+    back = book["saltholm"]["returns"]["kok-kapisi"]["after"]["spared"]
+    assert "ayak izlerine bakıyor" in _solo_prose(back) and "Siz bıraktınız" in _solo_prose(back)
