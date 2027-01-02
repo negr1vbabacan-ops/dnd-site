@@ -710,9 +710,23 @@ PLACE_SCOPE = (
 )
 CHECK_WON = (
     "Kontrol BAŞARILI: karakterin fark ettiği ya da başardığı somut, sahneyle tutarlı bir ayrıntıyı anlat ve hamle tam "
-    "olarak işe yarasın: gizlenen fark edilmez, kimse irkilmez, silahına davranmaz, ondan yana dönmez; gercek alanı varsa "
-    "yalnız onu anlat. "
+    "olarak işe yarasın; gercek alanı varsa yalnız onu anlat. "
 )
+UNSEEN = "Kimse fark etmez, irkilmez, silahına davranmaz, ondan yana dönmez. "
+#: Sosyal başarı yalnız muhatabı ve yalnız istenen şeyi değiştirir.
+CHECK_SWAYED = (
+    "Kontrol BAŞARILI: NPC yalnız istenen şeyde yumuşar, inanır ya da çekinir; kendi amacından ve görevinden vazgeçmez, "
+    "başkası ikna olmuş sayılmaz. gercek alanı varsa yalnız onu anlat. "
+)
+SOCIAL = ("Persuasion", "Deception", "Intimidation")
+
+
+def check_won(label: str) -> str:
+    if label.startswith(SOCIAL):
+        return CHECK_SWAYED
+    return CHECK_WON + (UNSEEN if label.startswith(("Stealth", "Sleight")) else "")
+
+
 CHECK_LOST = (
     "Kontrol BAŞARISIZ: kaçan ayrıntıyı ya da bedeli anlat; soru bir bilgiyse (iz, niyet, yön, eşya) karakterin "
     "içtenlikle vardığı yanlış ya da eksik tek sonucu kesin bir kanaat gibi söyle: inanc alanı varsa odur, yoksa sahnede "
@@ -745,9 +759,18 @@ _SCRIPT = re.compile(
 )
 
 
+#: 'Selma fısıldıyor: "Sus."' tam bir cümledir; 'Levhada tek söz: "Dön."' konuşan birini anlatmaz.
+_TELLS = re.compile(
+    r"yor(?:lar)?$|^\w+[dt][ae] | \w*(?:[dt][iu]|m[iu]s|[iu]p|[ae]r[ae]k|ken|[iu]r|sorar|fisildar|soyler|ekler|der|ve)$"
+)
+
+
 def without_script(text: str) -> str:
-    """'Wendel: "Gel."' tiyatro biçimidir; masada '"Gel." diyor Wendel.' okunur."""
-    return _SCRIPT.sub(lambda found: f"{found['said']} diyor {found['who']}.", text)
+    """'Wendel: "Gel."' tiyatro biçimidir; masada '"Gel." diyor Wendel.' okunur. Fiili olan cümleye dokunulmaz."""
+    return _SCRIPT.sub(
+        lambda found: found.group() if _TELLS.search(words(found["who"])) else f"{found['said']} diyor {found['who']}.",
+        text,
+    )
 
 
 def _names(text: str, label: str) -> bool:
@@ -1750,7 +1773,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             won = bool(turn.resolved_check.get("success"))
             context["check_scope"] = (
                 "Sunucunun zarı bu kontrolü çözdü; sonucu değiştirme. "
-                + (CHECK_WON if won else CHECK_LOST)
+                + (check_won(str(turn.resolved_check.get("label", ""))) if won else CHECK_LOST)
                 + "sonuc alanı varsa olan tam olarak odur: aynısını kişinin tepkisi ve kısa bir sözüyle canlandır, başka "
                 "sonuç, tutar, ad veya bilgi ekleme"
                 + ("" if won else "; yanlış kanaat kuralı o zaman geçmez")
@@ -1844,7 +1867,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         repeats = repeated_phrases(turn.recent_dialogue)
         if repeats:
             context["recent_narrator_repetitions"] = repeats
-        worn = worn_ambience(turn.recent_dialogue)
+        worn = worn_ambience(turn.recent_dialogue, turn.action)
         tired = dm_style.worn_things(
             turn.recent_dialogue,
             turn.action,
@@ -1887,10 +1910,8 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         # Style is enforced twice: as a standing rule and as an explicit context field,
         # because the model followed the JSON context far more closely than the rules.
         context["style_scope"] = (
-            "Anlatım sen-odaklı ve atmosferik olsun; önce sahne, sonra tepki. "
-            "Üçüncü şahıs eylem özeti ('o bunu yaptı, o şunu yaptı') yasak. "
-            "Oyuncunun veya NPC'nin önceki eylem cümlesini birebir tekrar etme. "
-            "Tek anlatımda aynı cümleyi iki kez kurma. Oyuncu bir şey yaptıysa önce onun görünen karşılığını, "
+            "Anlatım sen-odaklı ve atmosferik olsun; önce oyuncunun sözüne ya da hamlesine karşılık, sonra sahne. "
+            "Üçüncü şahıs eylem özeti ('o bunu yaptı, o şunu yaptı') yasak. Oyuncu bir şey yaptıysa önce onun görünen karşılığını, "
             "sonra bir duyuyu anlat; yalnız bir NPC'nin bakışıyla geçiştirme. "
             "Gerçek bir D&D masası gibi anlat: menü, seçenek listesi, 'şu tuşa bas' ya da oyun arayüzü dili yok; "
             "oyuncunun her serbest eylemi kabul edilir ve hayal gücü kullanılır. Zar ve kural yalnız sonuç "
@@ -2143,7 +2164,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             retry is None
             and not recap
             and model_intent != "out_of_character"
-            and too_repetitive(text, turn.recent_dialogue)
+            and too_repetitive(text, turn.recent_dialogue, turn.action)
         ):
             dm_audit.emit({"stage": "repeat", "kinds": ["repetition"]})  # tekrar oranı metriği (metrics_panel)
             raise _Retry(
@@ -2281,7 +2302,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         ):
             text = news_answer
         if model_intent != "out_of_character":
-            trimmed = dm_style.trim_worn_ambience(text, turn.recent_dialogue)
+            trimmed = dm_style.trim_worn_ambience(text, turn.recent_dialogue, turn.action)
             if trimmed != text and {e.id for e in entity_mentions(trimmed, people)} == {
                 e.id for e in entity_mentions(text, people)
             }:
@@ -2527,6 +2548,12 @@ DEED_KINDS = {
     "zarar": "zarar verdi",
     "ozur": "özür diledi",
 }
+#: Türünden daha belirli olan iş. Çalınan şeyin fark edilip edilmediğini zar ve anlatı belirler.
+DEED_ACTS = {
+    "theft": "çalmaya kalktı; kişi bunu ancak gördüyse ya da zar tutmadıysa bilir",
+    "hit": "ona vurdu",
+    "mercy": "canını bağışladı",
+}
 DEED_STATES = {"acik": "sürüyor", "tutuldu": "tutuldu ya da kapandı", "tutulmadi": "tutulmadı"}
 
 
@@ -2545,7 +2572,7 @@ def deed_notes(turn, entities) -> dict:
         {
             "kim": deed["player"],
             "kime": names.get(deed["npc"], deed["npc"].capitalize()),
-            "ne": DEED_KINDS[deed["kind"]],
+            "ne": DEED_ACTS.get(deed.get("act")) or DEED_KINDS[deed["kind"]],
             "oyuncunun_sozu": deed["said"],
             "durum": DEED_STATES[deed["state"]],
             **({"yalniz_aralarinda": True} if deed["secret"] else {}),
@@ -2553,7 +2580,9 @@ def deed_notes(turn, entities) -> dict:
         for deed in turn.deeds["records"]
     ]
     now = turn.deeds["now"]
-    return {"kayitlar": notes, "su_an": DEED_KINDS[now["kind"]] if now else None}
+    # Kişi, zarı atılmamış bir çalmaya tepki vermez.
+    seen = now and now.get("act") != "theft"
+    return {"kayitlar": notes, "su_an": DEED_KINDS[now["kind"]] if seen else None}
 
 
 def npc_dodge(turn, entities) -> str | None:
@@ -2701,9 +2730,14 @@ def clarification(turn, entities=(), closed=(), *, private=False) -> str:
 AMBIENCE_STEMS = ("yagmur", "ruzgar", "gok gurult", "sis", "dere", "su sesi", "yankı", "yanki", "islak", "soguk")
 
 
-def worn_ambience(dialogue) -> list[str]:
+def worn_ambience(dialogue, action="") -> list[str]:
+    """Yıpranmış ortam sözcükleri; oyuncunun şimdi andığı ("dereye atlıyorum") hamlenin kendisidir, sayılmaz."""
     lines = [words(line) for author, line in dialogue if author == "dm"][-3:]
-    return [stem for stem in AMBIENCE_STEMS if sum(1 for line in lines if re.search(rf"\b{stem}", line)) >= 2]
+    return [
+        stem
+        for stem in AMBIENCE_STEMS
+        if sum(1 for line in lines if re.search(rf"\b{stem}", line)) >= 2 and not re.search(rf"\b{stem}", words(action))
+    ]
 
 
 def recent_openers(dialogue, count=3) -> list[str]:
@@ -2716,7 +2750,7 @@ def recent_openers(dialogue, count=3) -> list[str]:
     return openers[-count:]
 
 
-def too_repetitive(text: str, dialogue) -> bool:
+def too_repetitive(text: str, dialogue, action="") -> bool:
     """Yeni anlatım son DM satırlarını kalıp olarak yineliyor mu: aynı açılış, çok benzer
     sözcük kümesi ya da yıpranmış hava ayrıntısı."""
     mine = words(text).split()
@@ -2730,7 +2764,7 @@ def too_repetitive(text: str, dialogue) -> bool:
         if a and b and len(a & b) / len(a | b) >= 0.5:
             return True
     plain = " ".join(mine)
-    return any(re.search(rf"\b{stem}", plain) for stem in worn_ambience(dialogue))
+    return any(re.search(rf"\b{stem}", plain) for stem in worn_ambience(dialogue, action))
 
 
 class _Retry(Exception):

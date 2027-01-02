@@ -68,3 +68,30 @@ class DMStyleTests(unittest.TestCase):
         decision = make_dm("fixture", lambda _: self.fail("Recall should use the verified record"))(turn)
         self.assertTrue(decision.narration.endswith(fact))
         self.assertFalse(decision.allow_attack)
+
+    def test_social_success_does_not_override_the_npcs_will_or_server_outcome(self):
+        calls = []
+
+        def chat(payload):
+            calls.append(json.loads(payload["messages"][1]["content"]))
+            reply = {"narration": "Selma kapıyı aralıyor.", "intent": "open", "allow_attack": False, "target_id": None}
+            return {"message": {"content": json.dumps(reply)}}
+
+        for skill in ("Persuasion", "Intimidation", "Deception"):
+            result = {"label": f"{skill} (Charisma)", "success": True, "natural": 20, "sonuc": "Selma kapıyı aralıyor."}
+            turn = TurnContext(
+                "Ne olur?",
+                Scene("world", "campaign", "session", "alley"),
+                f"{skill} kontrolümün sonucu.",
+                False,
+                None,
+                (),
+                resolved_check=result,
+            )
+            make_dm("fixture", chat)(turn)
+            scope = calls[-1]["check_scope"]
+            self.assertEqual(calls[-1]["resolved_check"], result)
+            self.assertIn("NPC", scope)
+            self.assertIn("sonuc alanı", scope)
+            self.assertNotIn("hamle tam olarak işe yarasın", scope)
+            self.assertNotIn("gizlenen", scope)

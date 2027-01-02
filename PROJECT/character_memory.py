@@ -24,6 +24,8 @@ from contextlib import nullcontext
 from time import time_ns
 
 from backstory import ANSWERS, touch
+from cues import repeats
+from reflex import words
 from story_excerpt import excerpt, public_part
 
 KINDS = frozenset({"söz", "kurtarma", "bırakma", "öldürme", "bağışlama", "ihanet", "sadakat", "borç", "ifşa", "taraf"})
@@ -250,6 +252,23 @@ def _visible(visibility, viewers):
     if visibility.startswith("seat:"):
         return bool(viewers) and all(viewer == visibility[5:] for viewer in viewers)
     return False
+
+
+#: Oyuncunun kendi "kimse bilmesin" işareti. "Gizli haritayı arıyorum" böyle bir işaret değildir.
+_HELD_BACK = re.compile(
+    r"\b(?:kimse(?:ye|nin)? (?:\w+ )?(?:bil|duy|ogren|soyl|anlat|haber)\w*|bilen yok|haberi yok|aramizda kalsin)\b"
+)
+
+
+def _unsecret(text, secret):
+    """Sırrın kopyasını taşıyan cümleler atılmış metin; kalan yoksa None. Sıradan "gizli" ya da "casus" sözü hook'u silmez."""
+    if not text:
+        return None
+    kept = []
+    for part in re.split(r"(?<=[.!?…])\s+|\n+", re.sub(r"\[[^\]]*(?:\]|$)", " ", text)):
+        if words(part) and not repeats(part, secret) and not _HELD_BACK.search(words(part)):
+            kept.append(part.strip())
+    return " ".join(kept) or None
 
 
 class CharacterMemory:
@@ -985,6 +1004,9 @@ class CharacterMemory:
             if not private:
                 story = public_part(story, secret)
                 traits = {key: public_part(text, secret) for key, text in traits.items()}
+                if secret:  # dört harften kısa sırlar da korunur
+                    story = _unsecret(story, secret) or ""
+                    traits = {key: _unsecret(text, secret) for key, text in traits.items()}
             if story:
                 # Beş kısa cevap da aynı bütçeden düşer; istem büyümez.
                 spent = sum(len(traits.get(key) or "") for key in ANSWERS)
@@ -996,6 +1018,16 @@ class CharacterMemory:
                     name=row["clock_name"], detail=row["clock_detail"], filled=row["clock_filled"], size=CLOCK_SIZE
                 )
             left = SECRET_PRESSURE_LIMIT - row["secret_pressure_used"]
+            if secret and not private:
+                # Aynı sır hook, NPC bağı veya saat notunda da yazılmış olabilir; past_touch seçilmeden önce süzülür.
+                for holder, fields in (
+                    (own, ("hook",)),
+                    (own["npc_bond"] or {}, ("name", "kind", "text", "quest")),
+                    (own.get("personal_clock") or {}, ("name", "detail")),
+                ):
+                    for field in fields:
+                        if field in holder:
+                            holder[field] = _unsecret(holder[field], secret)
             if row["secret"] and (row["secret_revealed"] or private):
                 own["secret"] = row["secret"]
             own["secret_pressure_left"] = left if row["secret"] and not row["secret_revealed"] else 0
