@@ -1,4 +1,8 @@
-# Vaelthar — Güncel Durum (1 Ocak 2027)
+# Vaelthar — Güncel Durum (2 Ocak 2027)
+
+**Beta 4/10 (02.01.2027)** · “Tamam, çıkıyoruz yola” ve hedef belirten biçimleri yalnız konuşanın onayı sayılır. Tek kişilik masalarda hazır bölüm anlatımı tekil hitap kullanır. Arka sekmede hazır sesin başlaması geciktiğinde sıra korunur.
+
+289 Node testi geçti. Chromium’da 35 saniyelik sentetik gecikmede ses parçaları ve sonraki DM yanıtı sırayla birer kez oynatıldı. Tam Python testleri sürüyor. Gerçek DM, mikrofon ve iki fiziksel cihazla kabul açık.
 
 **Claude denetimi 1–7 (01.01.2027)** · Gizlilik kuralı `PROJECT/secrecy.py`, yola çıkma onayı `PROJECT/trip_talk.py` içinde. Haber verilen fısıltının sonraki sözü özel. Yalın "Evet" yalnız davetin hemen ardından onay. Gerçek ses ve iki cihaz kabulü açık.
 
