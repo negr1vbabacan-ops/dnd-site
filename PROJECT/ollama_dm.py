@@ -118,6 +118,7 @@ from turn_notes import (
     frees,
     is_look_around,
     just_walks,
+    load_stranded,
     names_said,
     one_breath,
     rescue_step,
@@ -759,18 +760,17 @@ _SCRIPT = re.compile(
 )
 
 
-#: 'Selma fısıldıyor: "Sus."' tam bir cümledir; 'Levhada tek söz: "Dön."' konuşan birini anlatmaz.
-_TELLS = re.compile(
-    r"yor(?:lar)?$|^\w+[dt][ae] | \w*(?:[dt][iu]|m[iu]s|[iu]p|[ae]r[ae]k|ken|[iu]r|sorar|fisildar|soyler|ekler|der|ve)$"
-)
+def without_script(text: str, names=()) -> str:
+    """'Wendel: "Gel."' tiyatro biçimidir; masada '"Gel." diyor Wendel.' okunur. İki noktadan önce kişi adından başka
+    söz varsa ("Selma alçak sesle:", "Levhada:") cümle zaten tamdır, dokunulmaz."""
+    known = {
+        word for name in (*names, *(one["name"] for one in load_stranded().values())) for word in words(name).split()
+    }
 
+    def told(found):
+        return f"{found['said']} diyor {found['who']}." if set(words(found["who"]).split()) <= known else found.group()
 
-def without_script(text: str) -> str:
-    """'Wendel: "Gel."' tiyatro biçimidir; masada '"Gel." diyor Wendel.' okunur. Fiili olan cümleye dokunulmaz."""
-    return _SCRIPT.sub(
-        lambda found: found.group() if _TELLS.search(words(found["who"])) else f"{found['said']} diyor {found['who']}.",
-        text,
-    )
+    return _SCRIPT.sub(told, text)
 
 
 def _names(text: str, label: str) -> bool:
@@ -2420,7 +2420,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             if retry is None and len(kept.split()) < ENOUGH_LEFT:
                 raise _Retry(HIDING_SCOPE)
             text = kept if len(kept.split()) > 2 else "Bir an kimse kıpırdamıyor. Gerisi senin zarında."
-        text = without_script(text)
+        text = without_script(text, [name for one in entities for name in (one.name, *one.aliases)])
         if (kept := without_rule_talk(text)) != text:
             dm_audit.emit({"stage": "leak", "kinds": ["rule_talk"]})
             text = kept or " ".join(answers.values()) or carry_on(turn, entities, closed_npcs, private=private)
@@ -2775,14 +2775,27 @@ class _Retry(Exception):
         self.note = note
 
 
+#: Bir ses ya da vurgu en çok bu kadar yinelenir; fazlası modelin takılmasıdır.
+MOST_BEATS = 4
+_STATES = re.compile(r"(?:yor(?:lar|sun|sunuz)?|[dt][iu](?:lar|ler)?|m[iu]s)$")
+
+
 def repeated_sentences(text: str) -> bool:
     """True when one narration repeats the same sentence.
 
     Line-by-line recap ("Selma kapıyı açtı. Selma kapıyı açtı.") is the exact shape
     the table complained about; a single repeated sentence is never a valid turn.
+    A short beat ("Tak. Tak. Tak.") is sound or emphasis, unless it loops or states a verb.
     """
     parts = [part.strip().casefold() for part in re.split(r"(?<=[.!?…])\s+", text or "") if part.strip()]
-    return len(parts) >= 2 and len(parts) != len(dict.fromkeys(parts))
+    again = {part: count for part, count in Counter(parts).items() if count > 1}
+    beats = [part for part in again if len(words(part).split()) == 1 or not _STATES.search(words(part))]
+    return (
+        any(len(words(part).split()) > 2 for part in again)
+        or len(beats) < len(again)
+        or max(again.values(), default=0) > MOST_BEATS
+        or sum(len(part.split()) > 1 for part in again) > 1
+    )
 
 
 def repeated_phrases(dialogue):

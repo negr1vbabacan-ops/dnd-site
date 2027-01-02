@@ -6,7 +6,7 @@ from fractions import Fraction
 
 import pytest
 from d20_odds import AttackOdds
-from dm_style import trim_worn_ambience
+from dm_style import rest_worn, trim_worn_ambience
 from dm_turn import Decision, TurnContext, ooc_notes_for
 from fastapi.testclient import TestClient
 from ollama_dm import make_dm, too_repetitive, worn_ambience
@@ -238,3 +238,15 @@ def test_noise_line_is_ignored_not_sent_to_the_dm(room):
         BASE + "/table", json={"request_key": "n1", "text": "İzlediğiniz için teşekkür ederim.", "spoken": True}
     ).json()
     assert out["kind"] == "ignored" and turns == []
+
+
+def test_a_change_in_the_weather_is_news_once():
+    rain = (("dm", "Yağmur taşlara vuruyor."), ("dm", "Yağmur sürüyor."))
+    for news in ("Yağmur dinerken, kapıdan ince bir ses geliyor.", "Sis dağılmaya başlarken, kapı görünüyor sonunda."):
+        assert trim_worn_ambience(news, rain) == news
+        assert trim_worn_ambience(news, (*rain, ("dm", news))) != news
+    for worn in ("Yağmur taşlara vururken", "Yağmur dinmek bilmezken", "Yağmurun sesi dinlenirken"):
+        assert trim_worn_ambience(f"{worn}, Selma kapağı sıkıca tutuyor.", rain) == "Selma kapağı sıkıca tutuyor."
+    news = "Yağmur dinerken, kapıdan ince bir ses geliyor."
+    assert rest_worn(news, ["yağmur"]) == news
+    assert rest_worn(news.replace("dinerken", "yağarken"), ["yağmur"]) == "Kapıdan ince bir ses geliyor."

@@ -6,6 +6,7 @@ import cloud_dm
 import interludes
 import journey_map
 import pytest
+from dm_turn import Decision
 from interludes import WANDER, wanderings
 from ollama_dm import make_dm
 from openings import load_openings
@@ -159,3 +160,23 @@ def test_yol_olayi_groq_sinirina_sigar(tmp_path, always, session):
     for messages in seen:
         kept = json.loads(cloud_dm._groq_messages(messages)[-1]["content"])  # sığmazsa ModelUnavailable
         assert ("yol_olayi" in kept) is (messages in events)
+
+
+@pytest.mark.parametrize("owner,other", [("onur", "guest"), ("guest", "onur")])
+@pytest.mark.parametrize(
+    "lines",
+    [
+        ("DM, sana bir şey fısıldayacağım.", "Etrafta geziniyorum.", "DM, sana bir şey fısıldayacağım.", WALK),
+        ("DM, kimse duymasın, etrafta geziniyorum.", "Fısıldıyorum: etrafta geziniyorum."),
+    ],
+)
+def test_fisildanan_yuruyusun_olayi_arkadasin_haritasina_dusmez(tmp_path, always, owner, other, lines):
+    told = lambda turn: Decision("Taş sessiz.", interlude="Topal Kelzim peşine takıldı" if turn.interlude else None)  # noqa: E731
+    party = Party(tmp_path, 2, decide=told, session="karanlik-gecit")
+    party.say(owner, *lines)
+    trail = party.store.interludes.trail
+    assert trail(party.scene, owner) and not trail(party.scene, other)
+    assert "Kelzim" in json.dumps(party.view(owner)["map"]) and "Kelzim" not in json.dumps(party.view(other))
+    with party.store._transaction() as db:
+        log = party.store.interludes._load(db, party.scene)["log"]
+    assert log and all(entry["near"] == [owner] for entry in log)

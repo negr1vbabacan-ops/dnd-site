@@ -5,7 +5,7 @@ from adventure import StoryState
 from bargain import true_prices
 from dm_turn import told_to
 from npc_profiles import _worn_topics
-from ollama_dm import gives_up_hider, told_answer, without_script
+from ollama_dm import gives_up_hider, repeated_sentences, told_answer, without_script
 from player_intent import scene_entities
 from roll_intent import detect, rule_question
 from test_plain_questions import play
@@ -233,3 +233,34 @@ def test_modelin_istedigi_gizlenme_zari_da_sonucu_beklemez():
     good = {"narration": "Çamur ayağının altında sessizce çöküyor.", "check_skill": "stealth"}
     decision, _ = play("Sessizce haydudun arkasına geçiyorum.", bad, good, intent="action")
     assert decision.narration == good["narration"] and decision.check[0] == "stealth"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'Selma alçak sesle: "Sus."',
+        'Selma sana doğru: "Gel."',
+        "Selma’nın cevabı kısa: “Sıkıştı.”",
+        'Kapıdaki levhada: "Girme."',
+        'Levhada: "Girme."',
+        'Sonra: "Koş!"',
+    ],
+)
+def test_yalniz_kisi_adi_tiyatro_bicimidir(line):
+    assert without_script(line, ["Selma", "Yaralı Yolcu"]) == line
+    assert without_script('Yaralı yolcu: "Su."', ["Selma", "Yaralı Yolcu"]) == '"Su." diyor Yaralı yolcu.'
+
+
+@pytest.mark.parametrize(
+    ("text", "stuck"),
+    [
+        ("Tak. Tak. Tak. Kapının ardında biri vuruyor.", False),
+        ("Bir adım. Bir adım daha. Bir adım. Sonra sessizlik.", False),
+        ("Tak. Tak. Tak. Tak. Tak. Tak.", True),
+        ("Selma bekliyor. Kapı gıcırdıyor. Selma bekliyor.", True),
+        ("Kapı kapalı. Su soğuk. Kapı kapalı. Su soğuk.", True),
+        ("Selma kapıyı açtı. Selma kapıyı açtı.", True),
+    ],
+)
+def test_ses_yinelemesi_takilma_degildir(text, stuck):
+    assert repeated_sentences(text) is stuck

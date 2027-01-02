@@ -17,9 +17,12 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 
 import backstory
+import class_powers
 import eval_adapter
 import goods
 import own_past
+import srd52
+import srd_reference
 import whispers
 from npc_profiles import card_leaks
 from openings import load_openings, opening_for, person_name
@@ -111,6 +114,31 @@ _COMMON_LOAN = {
     "taslak",
     "tas",
 }
+
+
+def _rule_words() -> set[str]:
+    """Masada English kalan D&D terimleri uydurma özel ad değildir."""
+    lists = [spells for kinds in srd52.SPELL_LISTS.values() for spells in kinds.values()]
+    labels = [
+        *(name for name, _ in srd52.SKILLS.values()),
+        *srd52.ORIGIN_FEATS.values(),
+        *(name for spells in lists for name in spells.values()),
+        *(one["name"] for book in (srd52.SPECIES, srd52.CLASSES, srd52.BACKGROUNDS) for one in book.values()),
+        *(trait for one in srd52.SPECIES.values() for trait in one["traits"]),
+        *(one["subclass"] for one in srd52.CLASSES.values()),
+        *(one["label"] for one in srd52.EQUIPMENT.values()),
+        *(one["name"] for one in (*srd_reference.CONDITIONS, *srd_reference.MONSTERS)),
+        *(one[0] for one in (*srd_reference.ACTIONS, *srd_reference.COVER, *srd_reference.LIGHT_LEVELS)),
+        *(power["label"] for power in class_powers.POWERS.values()),
+        *(name for _, _, name, _ in class_powers.FEATURES),
+        "Strength Dexterity Constitution Intelligence Wisdom Charisma Advantage Disadvantage Initiative Concentration",
+        "Action Bonus Action Reaction Saving Throw Proficiency Expertise Cantrip Spell Slot Hit Points Armor Class",
+        "Short Rest Long Rest Heroic Inspiration Opportunity Attack Darkvision Critical Hit",
+    ]
+    return {word for label in labels for word in words(label).split() if len(word) > 2}
+
+
+_COMMON_LOAN |= _rule_words()
 
 
 @dataclass(frozen=True)
