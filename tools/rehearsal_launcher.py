@@ -15,6 +15,7 @@ import webbrowser
 from datetime import UTC, datetime, timedelta
 from ipaddress import ip_address, ip_network
 from pathlib import Path
+from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parent.parent
 PROJECT = ROOT / "PROJECT"
@@ -148,7 +149,7 @@ def session_log(directory, **meta):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / LOG_NAME
-    session = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ") + f"-{os.getpid()}"
+    session = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ") + f"-{os.getpid()}-{uuid4().hex}"
     with path.open("a", encoding="utf-8", buffering=1) as log:
         lock = threading.Lock()
 
@@ -462,7 +463,32 @@ def open_when_ready(server, address: str) -> None:
         webbrowser.open(address)
 
 
+def configure_fish() -> None:
+    """Yalnız açık ücretsiz onayıyla çalıştır. Model ve tarih sınırını FishVoice denetler."""
+    confirmed = _load_key("FISH_AUDIO_FREE_CONFIRMED")
+    if confirmed.lower() != "yes":
+        # room_app yerel ayarları sonradan yüklerken anahtarı yeniden etkinleştirmesin.
+        os.environ["FISH_AUDIO_API_KEY"] = ""
+        return
+    os.environ["FISH_AUDIO_FREE_CONFIRMED"] = confirmed
+    for name in ("FISH_AUDIO_API_KEY", "FISH_AUDIO_VOICE_IDS", "FISH_AUDIO_ORIGINALS"):
+        value = _load_key(name)
+        if value:
+            os.environ[name] = value
+
+
 def serve(check: bool = False, browse: bool = False) -> None:
+    if not check:
+        return _serve(check, browse)
+    # Kontrol, kabuktan miras kalan anahtarlarla bile dış sağlayıcılara erişemez.
+    hidden = {name: os.environ.pop(name) for name in (*KEY_NAMES.values(), "FISH_AUDIO_API_KEY") if name in os.environ}
+    try:
+        _serve(check, browse)
+    finally:
+        os.environ.update(hidden)
+
+
+def _serve(check: bool, browse: bool) -> None:
     import uvicorn
     from fastapi import Request
     from starlette.responses import PlainTextResponse, Response
@@ -475,15 +501,13 @@ def serve(check: bool = False, browse: bool = False) -> None:
     origin = f"https://{host}:{PORT}"
     console = sys.stdout
     try:
-        keys = load_provider_keys()
+        keys = {} if check else load_provider_keys()
     except PermissionError:
         keys = {}
     print(provider_status(keys), file=console, flush=True)
-    if check:
-        keys = {}  # --check stays isolated: no cloud DM call, no key exported.
-    elif not keys:
+    if not check and not keys:
         raise SystemExit("Ucretsiz DM anahtari bulunamadi (GEMINI_API_KEY / GROQ_API_KEY / OPENROUTER_API_KEY).")
-    else:
+    if not check:
         from free_tier import confirmed
 
         usable = {provider: value for provider, value in keys.items() if confirmed(provider)}
@@ -501,7 +525,7 @@ def serve(check: bool = False, browse: bool = False) -> None:
         if "gemini" in usable:
             os.environ["VAELTHAR_CHARON"] = "yes"
         keys = usable
-    os.environ.pop("FISH_AUDIO_API_KEY", None)
+        configure_fish()
     os.chdir(PROJECT)
     sys.path.insert(0, str(PROJECT))
     import room_app
@@ -708,7 +732,7 @@ def serve(check: bool = False, browse: bool = False) -> None:
                 str(tls / "server-key.pem"),
             ]
             with open(os.devnull, "w") as quiet, contextlib.redirect_stdout(quiet):
-                room_app.main()
+                room_app.main(load_env=not check)
 
 
 def start_voice_install() -> subprocess.Popen:

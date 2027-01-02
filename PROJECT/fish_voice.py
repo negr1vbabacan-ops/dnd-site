@@ -18,7 +18,8 @@ FREE_THROUGH = date(2026, 12, 31)
 FREE_MODEL = "s3-pro-free"
 ENDPOINT = "https://api.fish.audio/v1/tts"
 PUBLIC_MODEL_ENDPOINT = "https://api.fish.audio/model/"
-SETTINGS = {"FISH_AUDIO_API_KEY", "FISH_AUDIO_FREE_CONFIRMED", "FISH_AUDIO_VOICE_IDS"}
+SETTINGS = {"FISH_AUDIO_API_KEY", "FISH_AUDIO_FREE_CONFIRMED", "FISH_AUDIO_VOICE_IDS", "FISH_AUDIO_ORIGINALS"}
+ORIGINALS = frozenset({"dm", "companion_darius"})
 # Measured on 2026-12-14 against the live account in PROJECT/.env: one free-model
 # request costs 1.0-3.9 s (multi-speaker is the slow case), so the old 1.3 s wait
 # cancelled most real clips and the chain dropped to the local Windows voice.
@@ -78,22 +79,47 @@ class FishVoice:
         self.gone: set[str] = set()  # servisin tanımadığı ses kimlikleri; o kişi türünün sesiyle konuşur
         self.streams = True  # çalınamayan biçim gelirse kapanır, ses bütün hâlde istenir
 
-    def _request_for(self, segments):
-        """(key, body) of the provider request, or None when Fish must not be asked now."""
+    def _available_key(self):
         if datetime.now(UTC).date() > FREE_THROUGH or monotonic() < self.retry_after:
             return None
-        # The key alone is enough: the operator attestation flag is optional because
+        # When set, require the same affirmative value as the launcher, even for fallback.
+        confirmation = os.environ.get("FISH_AUDIO_FREE_CONFIRMED")
+        if confirmation is not None and confirmation.strip().lower() != "yes":
+            return None
+        # The legacy fallback accepts a missing attestation because
         # the request is pinned to the free model and the API itself refuses a paid
         # model with 402 when the account has no credit (measured 2026-12-14).
-        key = os.environ.get("FISH_AUDIO_API_KEY", "").strip()
-        if not key:
-            return None
+        return os.environ.get("FISH_AUDIO_API_KEY", "").strip() or None
+
+    @staticmethod
+    def _overrides():
         try:
             voices = json.loads(os.environ.get("FISH_AUDIO_VOICE_IDS", "{}"))
         except ValueError:
-            voices = {}
-        if not isinstance(voices, dict):
-            voices = {}
+            return {}
+        return voices if isinstance(voices, dict) else {}
+
+    def preferred_actors(self) -> frozenset[str]:
+        """Ücretsiz hesap açıkça onaylanırsa Charon ve Brian önce gelir. Özel atamalar korunur."""
+        if (
+            os.environ.get("FISH_AUDIO_FREE_CONFIRMED", "").strip().lower() != "yes"
+            or os.environ.get("FISH_AUDIO_ORIGINALS", "yes").strip().lower() != "yes"
+            or not self._available_key()
+        ):
+            return frozenset()
+        voices = self._overrides()
+        return frozenset(
+            actor
+            for actor in ORIGINALS
+            if (ref := cast_voice(actor)) and ref not in self.gone and (voices.get(actor) or ref) == ref
+        )
+
+    def _request_for(self, segments):
+        """(key, body) of the provider request, or None when Fish must not be asked now."""
+        key = self._available_key()
+        if not key:
+            return None
+        voices = self._overrides()
         refs = [voices.get(segment[0]) or cast_voice(segment[0]) for segment in segments]
         refs = [
             profile(segment[0]).get("fish_voice", "").removeprefix(PUBLIC_MODEL_ENDPOINT) if ref in self.gone else ref

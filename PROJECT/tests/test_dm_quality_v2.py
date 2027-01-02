@@ -156,6 +156,8 @@ def room(tmp_path):
 
     def decide(turn):
         turns.append(turn)
+        if turn.roll_request:
+            return Decision("Bir zar atalım.", check=(turn.roll_request.skill, "medium"))
         return Decision("Tamam, kısa tutacağım.")
 
     store = GameStore(tmp_path / "r.sqlite", roll_d20=lambda: 15)
@@ -171,16 +173,22 @@ def state(client):
     return client.get("/api/state").json()["scenes"][0]
 
 
-def test_off_table_roll_request_opens_the_check_and_stays_off_story(room):
+@pytest.mark.parametrize(
+    ("text", "spoken"),
+    [("Insight zarı atmak istiyorum", False), ("OOC İnsajt zaratmak istiyorum", True)],
+)
+def test_off_table_bare_skill_is_ignored_and_stays_off_story(room, text, spoken):
     client, turns = room
-    body = client.post(
-        BASE + "/table", json={"request_key": "o1", "text": "Insight zarı atmak istiyorum", "channel": "table"}
-    ).json()
-    assert body["outside"] and "roll_note" not in body
+    request = {"request_key": "o1", "text": text, "channel": "table", "spoken": spoken}
+    body = client.post(BASE + "/table", json=request).json()
+    assert body["kind"] == "ignored" and "ne yapmak için" in body["message"]
     scene = state(client)
-    assert scene["rules"]["check_label"] == "Insight (Wisdom)"
-    assert "Insight zarı atmak istiyorum" not in [m["text"] for m in scene["messages"]]
-    assert turns == []  # zar isteği DM'i çağırmaz; oyun dışı sohbet değildir
+    assert not scene["rules"]["check"]
+    assert not scene["ooc"]
+    assert text not in [m["text"] for m in scene["messages"]]
+    assert turns == []
+    client.post(BASE + "/table", json={"request_key": "t1", "text": "Feneri kaldırıyorum."}).raise_for_status()
+    assert turns[-1].ooc_notes == ()
 
 
 def test_spoken_roll_survives_one_noisy_alternative(room):
@@ -189,12 +197,12 @@ def test_spoken_roll_survives_one_noisy_alternative(room):
         BASE + "/table",
         json={
             "request_key": "s1",
-            "text": "Insight zarı atmak istiyorum",
+            "text": "Selma'nın yalanını anlamak için yüzüne bakıyorum, Insight zarı atmak istiyorum",
             "spoken": True,
             "alternatives": [
-                "insayt zarı atmak istiyorum",
-                "insight zarı atmak istiyorum",
-                "stealth zarı atmak istiyorum",
+                "selmanın yalanını anlamak için yüzüne bakıyorum, insayt zarı atmak istiyorum",
+                "selmanın yalanını anlamak için yüzüne bakıyorum, insight zarı atmak istiyorum",
+                "selmanın yalanını anlamak için yüzüne bakıyorum, stealth zarı atmak istiyorum",
             ],
         },
     ).raise_for_status()

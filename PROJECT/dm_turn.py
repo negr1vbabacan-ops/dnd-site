@@ -282,6 +282,7 @@ def build_turn(
     v4_public_context=None,
     table_safety=None,
     together=(),
+    private=False,
 ) -> TurnContext:
     """``together``: aynı cevapta karşılanacak öbür oyuncu sözleri (dm_queue.Line)."""
     state = store.view(scene, player)
@@ -297,7 +298,11 @@ def build_turn(
     hall = gathering.brief(scene, adventure)
     store.scene_audience(scene, player)  # erişim denetimi
     # Yalnız yan yana duranlar aynı şeyi görür; başka yerdeki arkadaşın yaşadığı bu tura girmez.
-    audience = store.vision.company(scene, player)
+    audience = (player,) if private else store.vision.company(scene, player)
+    # Yakın ve eski diyalog, alıntılar ve hatırlamalar aynı dinleyicilere açık olmalı.
+    for other in set(audience) - {player}:
+        heard_ids = {entry["id"] for entry in store.table_messages(scene, other)}
+        history = [entry for entry in history if entry["id"] in heard_ids]
     stage = store.chapters.stage(scene, audience, player)
     visitor = visitor_for(scene) if adventure is not None and not (hall or stage.there) else None
     entities = stage.place(scene_entities(scene, state["hp"] == 0, visitors=stage.guests))
@@ -363,7 +368,6 @@ def build_turn(
         (entry["author"], without_opening(entry["text"]) if entry["author"] == "dm" else entry["text"])
         for entry in shared
     )
-    told_lines = shared
     npc_context = None
     npc_shift = None
     extra_target = False
@@ -455,6 +459,10 @@ def build_turn(
     interlude, interludes = (
         store.interludes.context(scene, player, current_message_id) if adventure is not None else (None, ())
     )
+    if interludes:
+        # Eski DM sorusu ve anlatımı da kaynak sözün dinleyicileriyle sınırlı.
+        heard_ids = {entry["id"] for entry in history}
+        interludes = tuple(event for event in interludes if event["id"] in heard_ids)
     # Araya giren zorunlu zar o turun olayıdır; geçmişe dokunuş onunla aynı söze binmez.
     calm = adventure is not None and not rules.get("combat") and not pending
     calm = calm and (interlude is None or interlude["kind"] in YIELDS)
@@ -477,10 +485,6 @@ def build_turn(
         said = len(own_entries) + 1
         due_now = calm and returns_now(said) and not (character_memory or {}).get("past_touch")
         if due_now or intent.kind in {"question", "open"}:
-            # Yanındaki arkadaşın duymadığı söz ortaya söylenmez.
-            for other in set(audience) - {player}:
-                heard_ids = {entry["id"] for entry in store.table_messages(scene, other)}
-                shared = [entry for entry in shared if entry["id"] in heard_ids]
             own_words = tuple(entry["text"] for entry in shared if entry["author"] == player)
         if due_now:
             lines = [(entry["author"], entry["text"]) for entry in shared]
@@ -492,14 +496,7 @@ def build_turn(
     whole = ((("dm", opened["text"]),) if opened else ()) + dialogue
     split = len(whole) - len(dialogue[-RECENT_WINDOW:])
     asking = intent.kind in {"question", "open", "npc_speech"} or "?" in action
-    told_before = ()
-    if asking:
-        # Cevap ortaya söylenir: yanındaki arkadaşın duymadığı anlatım buraya girmez.
-        ears = [{entry["id"] for entry in store.table_messages(scene, other)} for other in set(audience) - {player}]
-        open_lines = [line for line, entry in zip(dialogue, told_lines) if all(entry["id"] in ids for ids in ears)]
-        told_before = retold(
-            [text for author, text in (*whole[: len(whole) - len(dialogue)], *open_lines) if author == "dm"], action
-        )
+    told_before = retold([text for author, text in whole if author == "dm"], action) if asking else ()
     own_record = own_past.record((store.characters.projection(scene, player) or {}).get("own"), sheet)
     before = tuple(entry["text"] for entry in own_entries[-6:])
     # Hamle bildiren söz "DM," diye başlasa da oyundur; soru ve itiraz masadadır.
@@ -561,7 +558,9 @@ def build_turn(
         inner_voice=tuple(item["text"] for item in heard_by(store, scene, player, history))
         if scene.scene_id == "alley"
         else (),
-        deeds=store.deeds.context(scene, player, _present(store, scene, player, people), current_message_id)
+        deeds=store.deeds.context(
+            scene, player, _present(store, scene, player, people), current_message_id, private=private
+        )
         if adventure is not None
         else None,
         visitor=visitor,

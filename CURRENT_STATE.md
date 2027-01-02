@@ -1,4 +1,18 @@
-# Vaelthar — Güncel Durum (29 Aralık 2026)
+# Vaelthar — Güncel Durum (1 Ocak 2027)
+
+**Claude denetimi 1–7 (01.01.2027)** · Gizlilik kuralı `PROJECT/secrecy.py`, yola çıkma onayı `PROJECT/trip_talk.py` içinde. Haber verilen fısıltının sonraki sözü özel. Yalın "Evet" yalnız davetin hemen ardından onay. Gerçek ses ve iki cihaz kabulü açık.
+
+**Beta 3/10 · Claude denetimi 1–3 (01.01.2027)**
+
+Ortak bölüm özeti yalnız herkese açık sözleri kullanıyor. Doğal gizlilik ifadeleri tanındığında açık ve özel sözleri birleştiren mesajın tamamı gizli kalıyor. Yola çıkma onayı doğal sözlerle geri alınabiliyor. İzole provada düzeltmeden önce fısıltı diğer oyuncunun DM istemine 6/6, yanıtına 4/4, özet sesine 1/1 sızdı. Düzeltmeden sonra bu üç yolda sızıntı görülmedi. 26/26 vazgeçişte oyuncu yerinde kaldı. Prova sahte DM ve sesle yapıldı.
+
+01.01.2027 · Uygulama, kodda tanımlanan 1 Ocak 2027 00.00 UTC sınırından itibaren Fish’e sentez ve akış isteklerini engelliyor. Savaş dışında hedefsiz OOC zar isteği artık hedef ve amaç sorusuyla karşılanıyor. 117 ses ve başlatıcı testi, 22 bağımsız izin ve süre kontrolü ile 276 Node testi geçti.
+
+Sahte DM ve sesle yapılan izole Chromium testinde 30 ardışık tur tamamlandı. Tam koşuda 119 kontrol geçti, hata veya uyarı çıkmadı. Gerçek kullanıma ilişkin 10 metrik ölçülemedi. Gerçek Brian ve DM sesleri ile fiziksel mikrofon doğrulanmadı.
+
+GP05/06 · Yolculuk her etkin oyuncunun onayını bekler. Açık kalma ve takip etmeme sözleri için hareket testleri 16/16, 1–4 kişilik yolculuk ve ayrı zar yetkileri 5/5 geçti. Bozuk STT ile hedefsiz skill zarı ve başkasının zarını kullanma için regresyon denetimleri var. Gerçek ses ve iki cihaz kabulü açık.
+
+GP06/7 · Ayrı GPT kopyasında karakter oluşturma düzeltmeleri doğrulandı. Hikâye önerileri, Point Buy sınırı, uyarı ve hikâyeyi erteleme kutusu için 26 Node ve 30 Python testi geçti. Çevrimdışı Chromium’da 390 ve 1280 px genişlikte kutu, uyarı ve 27 puan sınırı kontrol edildi. Gerçek DM, mikrofon ve iki cihazla oyuncu kabulü açık.
 
 GP01 · Açılışta bekleyen kararın kısa teyidi ilgili oyuncuyla sınırlı. Konuyu değiştirmesi eski teyidi düşürür. "Evet, kesiyorum" gibi kısa teyit geçer. İki koltuklu simülasyon dahil 50 hikâye testi geçti. Canlı ses doğrulanmadı.
 

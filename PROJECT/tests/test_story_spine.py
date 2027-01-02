@@ -378,3 +378,32 @@ def test_yazili_metinler_kurallara_uyar():
             assert not any(char.isdigit() for char in line)
             assert not narration_oversteps(line.replace(" ve bunu sen seçtin", ""), uncommitted=True), line
     assert set(DECIDED) == {key for key, plot in load_plots().items() if "choice" in plot}
+
+
+@pytest.mark.parametrize("seat", ["onur", "guest"])
+def test_restart_does_not_revive_ignored_answer(tmp_path, seat):
+    table = table_at(tmp_path)
+    table.sit("guest")
+    ignored = speak(table, "Evet", True, seat, request_key="old")
+    assert ignored["kind"] == "ignored"
+    speak(table, "Halatı kesiyorum.", True, seat)
+    before = story(table)
+    assert seat in before.pending_vows
+    restored = table_at(tmp_path)
+    restored.sit("guest")
+    assert speak(restored, "Evet", True, seat, request_key="old") == ignored
+    assert story(restored) == before
+    speak(restored, "Evet, kesiyorum.", True, seat, request_key="fresh")
+    assert story(restored).ending == "withdrawn"
+
+
+@pytest.mark.parametrize("spoken", [False, True])
+@pytest.mark.parametrize("text", ["Evet, onu biliyorum.", "Evet, biliyorum. Yine de…", "Peki, şimdi…"])
+def test_acknowledgement_is_not_a_choice(tmp_path, spoken, text):
+    table = table_at(tmp_path)
+    speak(table, "Halatı kesiyorum.", spoken)
+    before = story(table)
+    speak(table, text, spoken)
+    assert story(table) == before and table.heard()[-1] == "Emin misin?"
+    speak(table, "Evet, kesiyorum.", spoken)
+    assert story(table).ending == "withdrawn"

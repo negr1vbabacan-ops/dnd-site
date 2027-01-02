@@ -81,6 +81,7 @@
     }
     const item = element("li", "story-player" + (entry.author === player ? " is-you" : ""));
     item.dataset.seat = entry.author;
+    item.classList.toggle("is-own", Boolean(entry.own));
     item.append(element("strong", "", entry.author === player ? "Sen" : entry.speaker), " " + entry.text);
     return item;
   }
@@ -255,22 +256,78 @@
   let speak = () => {};
   let allRolls = false;
   const signed = value => (value < 0 ? "−" : "+") + Math.abs(value);
+  const intent = byId("roll-intent");
+  const target = byId("roll-target");
+  const goal = byId("roll-goal");
+  const reason = byId("roll-reason");
+  const social = new Set(["insight", "persuasion", "intimidation", "deception"]);
+  let editing = null;
+  let rollLocked = false;
+
+  function validateIntent() {
+    byId("roll-submit").disabled = rollLocked || !target.value.trim() || !goal.value.trim();
+  }
+
+  function closeIntent(restoreFocus = false) {
+    if (!editing) return;
+    const { button } = editing;
+    editing = null;
+    intent.hidden = true;
+    target.value = goal.value = "";
+    byId("roll-keys").hidden = false;
+    if (restoreFocus) button.focus();
+  }
+
+  function askIntent(item, button, people) {
+    editing = { item, button };
+    byId("roll-keys").hidden = true;
+    byId("roll-skill").textContent = item.label;
+    target.value = social.has(item.id) && people.length === 1 ? people[0].name : "";
+    intent.hidden = false;
+    validateIntent();
+    (target.value ? goal : target).focus();
+  }
+
+  intent?.addEventListener("input", validateIntent);
+  intent?.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeIntent(true);
+    }
+  });
+  byId("roll-cancel")?.addEventListener("click", () => closeIntent(true));
+  intent?.addEventListener("submit", event => {
+    event.preventDefault();
+    validateIntent();
+    if (!editing || byId("roll-submit").disabled) return;
+    const text = editing.item.say;
+    const detail = { roll_target: target.value.trim(), roll_goal: goal.value.trim() };
+    closeIntent(true);
+    speak(text, detail);
+  });
+
   /* Zar tuşları: dört sık zar açıkta, ötekiler istenince. Sıra sabittir, hiçbiri önerilmez (D03). */
-  function rolls(list = [], locked = false, fighting = false) {
+  function rolls(list = [], locked = false, fighting = false, context = {}) {
     const dock = byId("roll-dock");
     dock.hidden = !list.length;
-    if (!list.length) return;
+    rollLocked = locked;
+    if (!list.length) return closeIntent();
     dock.classList.toggle("in-fight", fighting);
     const keys = byId("roll-keys");
-    const signature = JSON.stringify([list, allRolls]);
+    const { scope, reasons = {}, people = [] } = context;
+    const visible = people.filter(person => !person.down);
+    const signature = JSON.stringify([scope, list, allRolls, fighting, reasons, visible.map(person => person.name)]);
     if (keys.dataset.key !== signature) {
+      closeIntent();
+      reason.hidden = true;
       keys.dataset.key = signature;
       const had = document.activeElement?.closest?.("#roll-keys button")?.dataset.roll;
       const toggle = element("button", "roll-more", allRolls ? "Daha az" : "Diğer zarlar");
       toggle.type = "button";
       toggle.dataset.roll = "more";
       toggle.setAttribute("aria-expanded", String(allRolls));
-      toggle.addEventListener("click", () => { allRolls = !allRolls; rolls(list, false, fighting); });
+      toggle.addEventListener("click", () => { allRolls = !allRolls; rolls(list, rollLocked, fighting, context); });
       keys.replaceChildren(...list.filter(item => allRolls || !item.more).map(item => {
         const button = element("button", "roll-key");
         button.type = "button";
@@ -278,13 +335,28 @@
         const name = element("b", "", item.label);
         name.lang = "en";
         button.append(name, element("i", "", signed(item.bonus)), element("small", "", item.about));
-        button.classList.toggle("is-tired", item.tired);
-        if (item.tired) button.dataset.tip = "Bunu az önce denedin. Sahnede bir şey değişince yeniden atabilirsin.";
-        button.addEventListener("click", () => { if (!item.tired) speak(item.say); });
+        const blocked = (!fighting && reasons[item.id]) ||
+          (item.tired && "Bunu az önce denedin. Sahnede bir şey değişince yeniden atabilirsin.");
+        button.classList.toggle("is-tired", Boolean(blocked));
+        if (blocked) {
+          button.dataset.tip = blocked;
+          button.setAttribute("aria-label", item.label + ". " + blocked);
+        }
+        button.addEventListener("click", () => {
+          if (rollLocked) return;
+          reason.hidden = !blocked;
+          if (blocked) {
+            reason.textContent = blocked;
+            return;
+          }
+          if (fighting) speak(item.say);
+          else askIntent(item, button, visible);
+        });
         return button;
       }), toggle);
       if (had) keys.querySelector('[data-roll="' + had + '"]')?.focus();
     }
+    if (editing) validateIntent();
     for (const button of keys.children) {
       button.disabled = locked;
       button.setAttribute("aria-disabled", String(button.classList.contains("is-tired")));
@@ -385,7 +457,7 @@
       const body = document.body;
       const alone = wide.matches && Boolean(window.roomVoice?.playing) && !byId("table").hidden && byId("lobby-panel").hidden && !body.classList.contains("in-combat")
         && !body.classList.contains("has-vision") && Date.now() - moved > TELLING_MS && !byId("utterance-text").value && !byId("table-input").value
-        && !byId("drawer-toggle").checked;
+        && !byId("drawer-toggle").checked && !editing;
       body.classList.toggle("is-telling", alone);
     };
     for (const event of ["pointermove", "pointerdown", "keydown", "wheel"]) window.addEventListener(event, stir, { passive: true });
@@ -441,7 +513,7 @@
     travel();
   }
 
-  window.roomStage = { render, turn, rolls, split, speakersIn, onSpeak: said => { speak = said; } };
+  window.roomStage = { line, render, turn, rolls, split, speakersIn, onSpeak: said => { speak = said; } };
   if (byId("scene-narration")) {
     home();
     quiet();

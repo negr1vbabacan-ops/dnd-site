@@ -181,13 +181,18 @@ def test_dm_requested_check_from_same_call(table):
     assert result["roll"]["dc"] == 20
 
 
+LISTEN = "Kapının ardını dinliyorum, Perception zarı atıyorum."
+READ_FACE = "Selma'nın yüzüne bakıyorum, Insight zarı atıyorum."
+HIDE = "Muhafızdan saklanıyorum, Stealth zarı atıyorum."
+
+
 def test_player_can_cancel_own_request_by_button_or_words(table):
     host, guest, _, store, lines, _ = table
-    say(host, "a", "algı zarı atıyorum")
+    say(host, "a", "Kapının ardını dinliyorum, algı zarı atıyorum")
     assert guest.post(BASE + "/rules/check/cancel", json={}).status_code == 409
     host.post(BASE + "/rules/check/cancel", json={}).raise_for_status()
     assert not rules_of(host)["check"]
-    say(host, "b", "stealth zarı atıyorum")
+    say(host, "b", HIDE)
     assert rules_of(host)["check"]
     say(host, "c", "vazgeçtim")
     assert not rules_of(host)["check"]
@@ -195,25 +200,25 @@ def test_player_can_cancel_own_request_by_button_or_words(table):
 
 def test_same_skill_cannot_be_rerolled_until_situation_changes(table):
     host, *_ = table
-    say(host, "1", "perception zarı atıyorum")
+    say(host, "1", LISTEN)
     host.post(BASE + "/rules/check", json={"request_key": "p1"}).raise_for_status()
-    again = say(host, "2", "perception zarı atıyorum")
+    again = say(host, "2", LISTEN)
     assert "yeniden atılmaz" in again["roll_note"]
     assert not rules_of(host)["check"]
     # Başka bir beceri hemen açılabilir.
-    say(host, "3", "insight zarı atıyorum")
+    say(host, "3", READ_FACE)
     assert rules_of(host)["check_label"].startswith("Insight")
     host.post(BASE + "/rules/check", json={"request_key": "i1"}).raise_for_status()
     say(host, "4", "Selma'ya yaklaşıyorum.")
-    say(host, "5", "perception zarı atıyorum")
+    say(host, "5", LISTEN)
     assert rules_of(host)["check_label"].startswith("Perception")
 
 
 def test_each_player_has_one_pending_check_and_a_dm_check_does_not_override(table):
     host, guest, _, _, lines, _ = table
-    say(host, "1", "insight zarı atıyorum")
-    assert "roll_note" not in say(guest, "2", "perception zarı atıyorum")  # arkadaşının zarını beklemez
-    assert "bekleyen" in say(host, "2b", "perception zarı atıyorum")["roll_note"]
+    say(host, "1", READ_FACE)
+    assert "roll_note" not in say(guest, "2", LISTEN)  # arkadaşının zarını beklemez
+    assert "bekleyen" in say(host, "2b", LISTEN)["roll_note"]
     lines.append(Decision("Su yükseliyor.", check=("perception", "easy")))
     say(guest, "3", "Etrafa bakıyorum.")
     assert rules_of(host)["check_label"].startswith("Insight")
@@ -222,23 +227,49 @@ def test_each_player_has_one_pending_check_and_a_dm_check_does_not_override(tabl
 
 def test_spoken_request_with_conflicting_alternatives_does_not_open(table):
     host, *_ = table
-    say(
-        host, "s", "insight zarı atıyorum", spoken=True, alternatives=["insight zarı atıyorum", "stealth zarı atıyorum"]
-    )
+    say(host, "s", READ_FACE, spoken=True, alternatives=[READ_FACE, HIDE])
     assert not rules_of(host)["check"]
-    say(host, "t", "insight zarı atıyorum", spoken=True, alternatives=["insight zarı atıyorum"])
+    say(host, "t", READ_FACE, spoken=True, alternatives=[READ_FACE])
     assert rules_of(host)["check"]
 
 
-def test_garbled_speech_still_opens_the_check_the_player_meant(table):
-    # Gerçek oturum: STT "İnsajt zaratmak istiyorum" yazdı ve zar açılmadı.
+@pytest.mark.parametrize(
+    "text",
+    [
+        "İnsajt zaratmak istiyorum.",
+        "in sight zar atmak istiyorum",
+        "Insight",
+        "Algı zarı",
+        "roll survival",
+        "Insight zarı atabilir miyim acaba?",
+        "Insight zarı atmam mümkün mü?",
+        "Insight zarı atsak olur mu?",
+        "Din zarı",
+        "Bir tane Insight zarı atabilir miyim?",
+        "Insight zarı yapabilir miyim?",
+    ],
+)
+def test_spoken_skill_without_action_needs_a_target_and_goal(table, text):
     host, *_ = table
+    assert say(host, "g", text, spoken=True)["kind"] == "ignored"
+    assert not rules_of(host)["check"]
+
+
+def test_action_after_the_spoken_skill_is_not_discarded(table):
+    host, *_ = table
+    say(host, "after", "Insight zarı atıyorum, Selma bana yalan mı söyledi?", spoken=True)
+    assert rules_of(host)["check_label"].startswith("Insight")
+
+
+def test_garbled_speech_still_opens_the_check_the_player_meant(table):
+    host, *_ = table
+    action = "Selma'nın yüzüne bakıyorum, "
     say(
         host,
         "g",
-        "İnsajt zaratmak istiyorum.",
+        action + "İnsajt zaratmak istiyorum.",
         spoken=True,
-        alternatives=["İnsajt zaratmak istiyorum.", "insayt zar atmak istiyorum"],
+        alternatives=[action + "İnsajt zaratmak istiyorum.", action + "insayt zar atmak istiyorum"],
     )
     assert rules_of(host)["check_label"].startswith("Insight")
 

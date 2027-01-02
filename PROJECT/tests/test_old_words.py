@@ -115,6 +115,22 @@ def test_what_a_friend_did_not_hear_is_not_said_aloud(tmp_path):
     assert not any("çeşme" in line for line in talk.turn("Atım neredeydi?").own_words)
 
 
+@pytest.mark.parametrize("idle", [0, 24])
+def test_fisilti_yakin_ve_eski_diyalogdan_sizmaz(tmp_path, idle):
+    talk = Talk(tmp_path, idle=0)
+    talk.table.sit("guest")
+    store, scene = talk.table.store, talk.table.scene
+    store.post_table_message(scene, "onur", "ozel", "Selma, kılıcıma Poyrazizi adını verdim.", private=True)
+    store.post_table_message(scene, "dm", "yanit", 'Selma: "Poyrazizi güzel bir ad."', near="onur", private=True)
+    for i in range(idle):
+        talk.said("dm", "Rüzgâr esiyor.")
+    for seat in ("onur", "guest"):
+        turn = talk.turn("Selma, kılıcımın adı neydi?", seat)
+        assert "Poyrazizi" not in repr(turn)
+    _, seen = talk.ask("Kılıcımın adı neydi?")
+    assert seen and "Poyrazizi" not in json.dumps(seen)
+
+
 def test_an_old_line_returns_by_itself_once_and_never_a_whisper():
     older = [("onur", "Selma'nın kulağına fısıldıyorum: adım aslında Bera."), ("dm", "Selma susuyor.")]
     older += [("onur", "Kılıcıma Karayel adını verdim."), ("dm", "Karayel ha, diyor Darius.")]

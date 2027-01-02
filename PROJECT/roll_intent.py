@@ -403,6 +403,33 @@ def only_roll(text: str) -> bool:
     return "," not in text and bool(_BARE.fullmatch(words(text)))
 
 
+_ROLL_FILLER = re.compile(
+    r"\b(?:bir|bi|tane|ben|simdi|hemen|tamam|hadi|lutfen|tekrar|istiyorum|istedim|miyim|miyiz|"
+    r"yapayim|yapabilir|yapiyorum|acaba|mumkun|olur|mi|mu)\b"
+)
+
+
+def bare_skill(text: str) -> bool:
+    """STT beceriyi bölse ya da zar sözünü bitiştirse bile salt istek eylem sayılmaz."""
+    phrase = words(text)
+    if " " in phrase and not CUE.search(phrase):
+        return False
+    wanted = detect(text)
+    if not wanted or not wanted.explicit or not wanted.skill:
+        return False
+    # "İnsajt zaratmak istiyorum" → "insajt". Hedef veya eylem varsa geriye yalnız ad kalmaz.
+    remainder = " ".join(_ROLL_FILLER.sub(" ", CUE.sub(" ", phrase)).split())
+    name = re.search(rf"\b(?:{SKILL_NAMES[wanted.skill]})\b", phrase)
+    if name and name.group() == remainder:
+        return True
+    # "in sight" gibi ikiye ayrılan adı da tek parça olarak karşılaştır.
+    aliases = FUZZY_ALIASES[wanted.skill]
+    if " " not in remainder:
+        return any(_score(remainder, alias, strict=False) for alias in aliases)
+    heard = phonetic(remainder.replace(" ", ""))
+    return any(_ratio(heard, phonetic(alias), 0.8) >= 0.8 for alias in aliases)
+
+
 def label(key: str) -> str:
     """Ekranda gösterilen ad: "Insight (Wisdom)" ya da "Strength"."""
     if key in SKILLS:

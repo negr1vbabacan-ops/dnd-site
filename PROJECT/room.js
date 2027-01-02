@@ -969,7 +969,11 @@ function render() {
   byId("rules-rest").hidden = !rules || !gameMaster || rules.combat;
   const locked = busy || !connected || roomMic.holdsFloor;
   window.roomStage?.turn(rules, state.player, formWasHidden, locked);
-  window.roomStage?.rolls(intro ? [] : scene.rolls, locked, Boolean(rules?.combat));
+  window.roomStage?.rolls(intro ? [] : scene.rolls, locked, Boolean(rules?.combat), {
+    scope: seatOf(state) + "/" + scene.id,
+    reasons: rules?.skill_reasons,
+    people: scene.faces?.people,
+  });
   const rulesParts = [rules?.combat ? "Sıra " + actorName[rules.turn] : "", condition,
     rules?.enemy_distance ? rules.foe_name + " " + rules.enemy_distance + "." : "",
     rules?.slots ? "Spell slot’un var: güçlü büyü yapabilirsin." : "", rules?.proposed_stakes || ""];
@@ -1311,11 +1315,11 @@ byId("rules-offer").addEventListener("submit", event => {
   });
 });
 /* Aksiyon tuşu: tuşun sözü masaya oyuncunun kendi sözü olarak gider; mikrofonla söylemekle aynı yoldur. */
-function speakMove(text) {
+function speakMove(text, intent = {}) {
   if (busy || !connected || roomMic.holdsFloor) return;
   roomVoice.unlock?.();
   // Yazma kutusundaki yarım cümleye dokunulmaz.
-  sendTableTurn(text, { channel: "character" }, { value: "" });
+  sendTableTurn(text, { channel: "character", ...intent }, { value: "" });
 }
 window.roomStage?.onSpeak(speakMove);
 byId("rules-action").addEventListener("submit", event => {

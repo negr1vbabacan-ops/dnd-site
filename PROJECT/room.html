@@ -981,6 +981,20 @@
         </form>
         <section id="roll-dock" class="roll-dock" aria-label="Zar tuşların" hidden>
           <div id="roll-keys" class="roll-keys"></div>
+          <p id="roll-reason" role="status" hidden></p>
+          <form id="roll-intent" aria-labelledby="roll-skill" hidden>
+            <strong id="roll-skill" lang="en"></strong>
+            <label>Kime veya neye?
+              <input id="roll-target" maxlength="120" autocomplete="off" required>
+            </label>
+            <label>Ne yapmak istiyorsun?
+              <input id="roll-goal" maxlength="120" autocomplete="off" required>
+            </label>
+            <div>
+              <button id="roll-cancel" type="button">Vazgeç</button>
+              <button id="roll-submit" type="submit" disabled>DM’e söyle</button>
+            </div>
+          </form>
         </section>
 
         <div id="risen" class="fallen risen" role="status" hidden>

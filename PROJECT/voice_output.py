@@ -314,7 +314,7 @@ def supertonic_voice(actor: str) -> str:
     return supertonic_cast().get(actor) or library[gender][0]["id"]
 
 
-def voice_runs(segments):
+def voice_runs(segments, preferred=frozenset()):
     """Group segments into provider requests of at most two speakers.
 
     Gemini and Fish both speak two voices in one request, so "narrator + Selma" costs a
@@ -322,7 +322,11 @@ def voice_runs(segments):
     """
     runs: list[list[tuple]] = []
     for segment in segments:
-        if runs and len({item[0] for item in runs[-1]} | {segment[0]}) <= 2:
+        if (
+            runs
+            and (segment[0] in preferred) == (runs[-1][0][0] in preferred)
+            and len({item[0] for item in runs[-1]} | {segment[0]}) <= 2
+        ):
             runs[-1].append(segment)
         else:
             runs.append([segment])

@@ -14,12 +14,105 @@ function load(name) {
 const plain = value => JSON.parse(JSON.stringify(value));
 const stage = load("room-stage.js").roomStage;
 
+function skillDock() {
+  const window = {matchMedia: () => ({matches: false})};
+  const make = () => {
+    const classes = new Set();
+    const actions = {};
+    return {
+      dataset: {}, children: [], value: "", hidden: false,
+      classList: {
+        toggle: (key, on) => on ? classes.add(key) : classes.delete(key),
+        contains: key => classes.has(key),
+      },
+      addEventListener(type, callback) { actions[type] = callback; },
+      fire(type) { actions[type]({preventDefault() {}}); },
+      replaceChildren(...nodes) { this.children = nodes; },
+      append(...nodes) { this.children.push(...nodes); },
+      setAttribute(key, value) { this[key] = value; },
+      focus() { this.focused = true; },
+    };
+  };
+  const ids = ["dock", "keys", "intent", "target", "goal", "skill", "cancel", "submit", "reason"];
+  const ui = Object.fromEntries(ids.map(id => [id, make()]));
+  ui.intent.hidden = true;
+  const document = {getElementById: id => id.startsWith("roll-") ? ui[id.slice(5)] : null, createElement: make};
+  runInNewContext(read("room-stage.js"), {window, document});
+  const sent = [];
+  window.roomStage.onSpeak((...args) => sent.push(args));
+  const item = {id: "persuasion", label: "Persuasion", say: "Persuasion zarı atıyorum.", bonus: 4};
+  function show(context, locked = false, fight = false) {
+    window.roomStage.rolls([item], locked, fight, context);
+    return ui.keys.children[0];
+  }
+  return {ui, sent, show, item};
+}
+
+test("skill tuşu hedef ve amaç olmadan zar açmaz, kilitliyken ve ikinci tıkta göndermez", () => {
+  const {ui, sent, show, item} = skillDock();
+  show({}).fire("click");
+  assert.equal(ui.intent.hidden, false);
+  assert.deepEqual(sent, []);
+  ui.goal.value = "  Geçiş izni almak  ";
+  ui.target.value = "  ";
+  ui.intent.fire("submit");
+  assert.deepEqual(sent, []);
+  ui.target.value = "  Nöbetçi  ";
+  show({}, true);
+  ui.intent.fire("submit");
+  assert.deepEqual(sent, []);
+  show({});
+  ui.intent.fire("submit");
+  ui.intent.fire("submit");
+  assert.deepEqual(plain(sent), [[item.say, {roll_target: "Nöbetçi", roll_goal: "Geçiş izni almak"}]]);
+  assert.equal(ui.intent.hidden, true);
+});
+
+test("tek görünür muhatap hazır gelir, oyuncu değişirse taslak taşınmaz", () => {
+  const {ui, sent, show} = skillDock();
+  const people = [{name: "Nöbetçi"}, {name: "Yolcu", down: true}];
+  show({scope: "A", people}).fire("click");
+  assert.equal(ui.target.value, "Nöbetçi");
+  assert.equal(ui.goal.focused, true);
+  ui.goal.value = "Geçiş izni almak";
+  show({scope: "B", people});
+  assert.equal(ui.intent.hidden, true);
+  assert.equal(ui.goal.value, "");
+  assert.deepEqual(sent, []);
+});
+
+test("kapalı tuş nedeni gösterir, dövüş hamlesi doğrudan işler", () => {
+  const {ui, sent, show, item} = skillDock();
+  const reasons = {persuasion: "Yakınında konuşacak kimse yok."};
+  const key = show({reasons});
+  assert.equal(key["aria-disabled"], "true");
+  key.fire("click");
+  assert.equal(ui.reason.hidden, false);
+  assert.equal(ui.reason.textContent, reasons.persuasion);
+  assert.equal(ui.intent.hidden, true);
+  assert.deepEqual(sent, []);
+  show({}, false, true).fire("click");
+  assert.deepEqual(sent, [[item.say]]);
+});
+
 test("sütun DM'in son satırından bölünür; iç ses bağlı olduğu satırın ardına gelir", () => {
   const messages = [{id: 1, author: "dm"}, {id: 2, author: "onur"}, {id: 3, author: "dm"}, {id: 4, author: "guest"}];
   const {past, after} = plain(stage.split(messages, [{id: "a", after: 1}, {id: "b", after: 3}]));
   assert.deepEqual(past.map(entry => entry.id), [1, "a", 2]);
   assert.deepEqual(after.map(entry => entry.id), ["b", 4]);
   assert.deepEqual(plain(stage.split([{id: 5, author: "onur"}])), {past: [], after: [{id: 5, author: "onur"}]});
+});
+
+test("özel söz yalnız sahibinin ekranında işaret taşır", () => {
+  const classes = new Set();
+  const node = () => ({dataset: {}, append() {}, classList: {toggle: (key, on) => on ? classes.add(key) : classes.delete(key)}});
+  const window = {matchMedia: () => ({matches: false})};
+  runInNewContext(read("room-stage.js"), {window, document: {getElementById: () => null, createElement: node}});
+  window.roomStage.line({id: 1, author: "onur", text: "Mühür bende.", own: true}, "onur", {});
+  assert.ok(classes.has("is-own"));
+  window.roomStage.line({id: 2, author: "onur", text: "Kapıyı açıyorum."}, "onur", {});
+  assert.ok(!classes.has("is-own"));
+  assert.match(read("room-stage.css"), /\.is-own::before \{ content: "Yalnız sen"/);
 });
 
 test("birlikte okunan cevap ve gelişme geçmişte ikinci kez yazılmaz; ikisinin iç sesi de kalır", () => {

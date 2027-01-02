@@ -1,5 +1,45 @@
 # Değişiklik kaydı
 
+## 2027-01-02 · Yola çıkmak için güncel söz gerekiyor
+
+Yola çıkmak için herkesin güncel sözü gerekiyor ve kimin beklendiği yazıyor. Geç gelen anlatım daveti bozmuyor. Özel sayılan bir sözün ardından gelen ilk söz de yalnız sahibine görünüyor.
+
+Bilinen sınır: oyunun gizli olduğunu anlamadığı sözler açık kalıyor. Son kör ölçümde 20 haber cümlesinin 6'sı tanınmadı.
+
+## 2027-01-01 · İlk sahne anlaşılır olsun (GP06)
+
+"Burada neler oluyor", "niye buradayım", "sen kimsin" ve "ne yapmam gerekiyor" soruları önce açık cevap alıyor. Açılış ve lobi tek oyuncuya tekil sesleniyor, herkesin amacını anıyor, kişileri tanıtıyor; bakmak, sormak ve sohbet buluşmadaki anı bitirmiyor.
+
+Buluşma sahne yerinde açılıyor ve DM konuşurken ekran kendiliğinden büyümüyor. Tanıtımda mikrofon yazısı gerçek durumu gösteriyor, boş gönderimde uyarı görünüyor. Gerçek DM, ses ve mikrofonla denenmedi.
+
+## 2027-01-01 · Gizlilik ve yola çıkma onayı tek kurala bağlandı (Claude 1–7)
+
+Sözün özel olup olmadığını `secrecy.py`, yola çıkma, kalma ve katılma sözlerini `trip_talk.py` okuyor. Masa akışı, bölüm özeti, hafıza ve bağışlama kaydı aynı gizlilik kuralını kullanıyor. "Sana bir şey fısıldayacağım" diyen oyuncunun sonraki tek sözü özel sayılıyor ve ekranında "Yalnız sen" yazıyor. Davetin hemen ardından gelen "Evet", "Tamam", "Hadi" onay sayılıyor. Erteleme ve kararsızlık onayı geri alıyor. Sahte DM ile ölçüldü, gerçek ses denenmedi.
+
+Bağımsız kontrolün ardından: arkadaşın "İksirin var mı?" ya da "Hadi iksirini iç" sözüne verilen "Evet" artık kimseyi taşımıyor; yalnız yola açık çağrıya verilen cevap onaydır. "Bu gizli", "kendine sakla", "diğer oyuncuya gösterme" gibi sözler ve "Sana bir şey fısıldayayım mı?" gibi haberler tanınıyor; araya giren "Şöyle ki." sırrı açığa çıkarmıyor.
+
+Gizlilik artık iki genel kuralla okunuyor: "gizli/özel/sır" kökü söylenen söze mi bağlı, yol arkadaşının duyması ya da görmesi mi istenmiyor. "Gizli geçit" ve "muhafız duymasın" açık kalıyor. Arkadaşın sorusuna sesle verilen kısa "Evet" artık masaya yazılıyor.
+
+## 2027-01-01 · Fısıltı ve yolculuk onayı (Beta 3/10, Claude 1–3)
+
+Ortak bölüm özeti yalnız herkese açık sözleri kullanıyor. Doğal gizlilik ifadeleri tanındığında açık ve özel sözleri birleştiren mesajın tamamı gizli kalıyor. Yola çıkma onayı doğal sözlerle geri alınabiliyor. İzole provada düzeltmeden önce fısıltı diğer oyuncunun DM istemine 6/6, yanıtına 4/4, özet sesine 1/1 sızdı. Düzeltmeden sonra bu üç yolda sızıntı görülmedi. 26/26 vazgeçişte oyuncu yerinde kaldı. Prova sahte DM ve sesle yapıldı.
+
+## 2027-01-01 · Fish izinleri ve OOC zar istekleri
+
+Uygulama, Fish için tanımlanan tarih sınırından önce onay alanı tanımlıysa yalnızca `yes` değerini kabul ediyor. Boş, olumsuz veya bilinmeyen değerler yedek çağrıları da engelliyor. Alan hiç tanımlanmamışsa eski doğrudan yedek davranışı süre sonuna kadar korunuyor. Kodda tanımlanan sınır gereği uygulama 1 Ocak 2027 00.00 UTC’den itibaren tüm Fish isteklerini engelliyor.
+
+Savaş dışında hedefsiz OOC beceri isteği zar açmıyor ve hikâyeyi ilerletmiyor. Hedefli oyun içi istek ve savaş istisnası korundu. 117 ses ve başlatıcı testi, 22 bağımsız izin ve süre kontrolü ve 276 Node testi geçti.
+
+Sahte DM ve sesle yapılan izole Chromium testinde 30 ardışık tur tamamlandı. Tam koşuda 119 kontrol geçti, hata veya uyarı çıkmadı. Gerçek kullanıma ilişkin 10 metrik ölçülemedi. Gerçek Brian ve DM sesleri ile fiziksel mikrofon doğrulanmadı.
+
+## 2026-12-31 · Hareket onayı ve zar yetkisi (GP05/06)
+
+Bir oyuncunun kalma kararı, arkasından gelen soru veya ertesi gün planıyla kaybolmaz. Takibi reddeden oyuncu yerinde kalır. Üç ve dört kişilik masalarda herkesin onayı beklenir. Bozuk STT ile hedefsiz skill zarı açılmasını önleyen denetim ve başkasının zarını kullanma girişimine HTTP 409 döndüğünü doğrulayan test eklendi.
+
+## 2026-12-31 · Karakter oluşturma (GP06/7)
+
+“Büyüdüm” sözü büyü önerilerini tetiklemiyor. Hırsızın eylemleri class, background ve hazır hook/secret önerilerine yansıyor. Point Buy artısı kalan puan yetmediğinde kapanıyor. Uyarı bağlantıları koyulaştırıldı ve “Hikâyemi sonra yazacağım” kutusu görünür oldu. Çevrimdışı testler geçti. Gerçek oyuncu kabulü bekleniyor.
+
 ## 2026-12-29 · Bekleyen kararın yanlışlıkla uygulanması (GP01)
 
 Aktarılan sözler, ses kontrolü ve ilgisiz nesneye yönelik hareketler için karar filtresi daraltıldı. Başka bir oyuncu aynı eyleme girişirse kendi teyidi istenir. Bekleme ve konu değiştirme için regresyon testleri eklendi.

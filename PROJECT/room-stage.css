@@ -103,7 +103,32 @@ body.in-combat .vision-marks { display: none; }
 .roll-key b { font: 600 15px/1.2 var(--font-label); }
 .roll-key i { font: 600 15px/1.2 var(--font-label); font-style: normal; color: var(--primary); }
 .roll-key small { grid-column: 1 / -1; font: 400 13px/1.25 var(--font-label); color: var(--on-surface-variant); }
-#roll-dock .roll-key.is-tired { opacity: .55; cursor: default; }
+#roll-dock .roll-key.is-tired, #roll-dock .roll-key.is-tired:hover {
+  background: rgba(0, 0, 0, .85);
+  border-color: #3d352c;
+  color: #bfb5aa;
+  cursor: help;
+}
+#roll-dock .roll-key.is-tired i { color: inherit; }
+#roll-reason { margin: 6px 0 0; color: var(--on-surface-variant); font: 15px/1.4 var(--font-label); }
+#roll-intent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: 9px;
+  padding: 12px;
+  background: rgba(20, 14, 11, .96);
+  border-top: 1px solid var(--primary);
+  font: 15px/1.3 var(--font-label);
+}
+#roll-intent strong, #roll-intent div { grid-column: 1 / -1; }
+#roll-intent strong { color: var(--primary); font-size: 17px; }
+#roll-intent label { min-width: 0; text-transform: none; letter-spacing: 0; }
+#roll-intent input { display: block; width: 100%; margin-top: 4px; min-height: 44px; font-size: 16px; }
+#roll-intent div { display: flex; gap: 8px; justify-content: flex-end; }
+#roll-dock #roll-submit { background: #69381c; color: #fff1da; border-color: var(--primary); }
+@media (max-width: 32rem) {
+  #roll-intent { grid-template-columns: minmax(0, 1fr); max-height: 55dvh; overflow-y: auto; }
+}
 #roll-dock .roll-more { flex: 0 0 auto; font: 600 14px/1.2 var(--font-label); color: #DDD0BD; }
 #dice-ready, .dm-crest { font-size: 12px; }
 body.in-lobby .atmosphere { opacity: .4; }

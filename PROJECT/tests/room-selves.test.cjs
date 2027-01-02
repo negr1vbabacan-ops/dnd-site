@@ -11,6 +11,7 @@ function element() {
     classList: { toggle() {} },
     addEventListener(name, fn) { on[name] = fn; },
     setAttribute(name, value) { this.attributes[name] = value; },
+    getAttribute(name) { return this.attributes[name] ?? null; },
     replaceChildren(...items) { this.children = items; },
     append(...items) { this.children.push(...items); },
     querySelectorAll: () => [],
@@ -131,4 +132,57 @@ test("öneriler sözün yanında durur, tıklanınca söze eklenir, yenilemede y
   // Sözünü bitirince ikisi de kapanır.
   view.render(state, { ...now, selves: { ...now.selves, turn: "guest", people: [person("guest", "Doran"), person("onur", "Ysra", { done: true })] } }, async () => {}, () => {});
   assert.equal(byId("selves-keep").hidden, true);
+});
+
+test("mikrofon tuşunun yazısı gerçek mikrofonla uyuşur: sessize alınınca değişir, tek cümlede durdurur", () => {
+  const { byId, doc } = page();
+  const win = { roomMic: { recording: false } };
+  const view = selves.create(doc, win);
+  const draw = () => view.render(state, scene("onur", person("onur", "Ysra")), async () => {}, () => {});
+  const clicked = [];
+  for (const id of ["mic-start", "mic-mute", "mic-stop"]) byId(id).on.click = () => clicked.push(id);
+  byId("mic-start").hidden = true;                                 // sürekli dinleme açık
+  byId("mic-mute").setAttribute("data-state", "on");
+  draw();
+  assert.equal(byId("selves-mic").textContent, "Mikrofonu kapat");
+  byId("selves-mic").click();
+  byId("mic-mute").setAttribute("data-state", "off");              // room-mic: sessizde de mic-start gizli kalır
+  byId("mic-status").textContent = "Mikrofon sessize alındı.";
+  draw();
+  assert.equal(byId("selves-mic").textContent, "Mikrofonla anlat");
+  assert.equal(byId("selves-status").textContent, "Mikrofon sessize alındı.");
+  byId("mic-start").hidden = false;                                // tek cümlelik kayıt
+  win.roomMic.recording = true;
+  draw();
+  assert.equal(byId("selves-mic").textContent, "Mikrofonu kapat");
+  byId("selves-mic").click();
+  assert.deepEqual(clicked, ["mic-mute", "mic-stop"]);
+});
+
+test("mikrofon açılamazsa nedeni tanıtım ekranında görünür", () => {
+  const { byId, doc } = page();
+  const view = selves.create(doc, {});
+  view.render(state, scene("onur", person("onur", "Ysra")), async () => {}, () => {});
+  byId("mic-start").hidden = false;
+  byId("mic-start").on.click = () => { byId("mic-status").textContent = "Mikrofon kullanılamıyor."; };
+  byId("selves-mic").click();
+  view.render(state, scene("onur", person("onur", "Ysra")), async () => {}, () => {});
+  assert.equal(byId("selves-status").textContent, "Mikrofon kullanılamıyor.");
+});
+
+test("boş sözle Kendimi tanıttım: ne yapılacağı yazar, yenilemede silinmez, Geç yolu söylenir", async () => {
+  const { byId, doc } = page();
+  const view = selves.create(doc, {});
+  const sent = [];
+  const draw = () => view.render(state, scene("onur", person("onur", "Ysra")), async (path, body) => { sent.push(body); }, () => {});
+  draw();
+  byId("selves-form").on.submit({ preventDefault() {} });
+  draw();                                                          // oda durumu yenilendi
+  assert.match(byId("selves-status").textContent, /yaz.*“Geç”/);
+  assert.deepEqual(sent, []);
+  view.hear("Ben Ysra.");
+  assert.equal(byId("selves-status").textContent, "");
+  byId("selves-skip").click();
+  await new Promise(setImmediate);
+  assert.deepEqual(sent, [{}]);
 });

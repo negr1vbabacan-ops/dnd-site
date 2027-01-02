@@ -96,6 +96,9 @@ def test_no_two_openings_share_their_event():
         ("Kalabalığı izliyorum.", False),
         ("Bir şey demiyorum.", False),
         ("Yakamı kaldırıyorum.", False),
+        ("Perception zarı atıyorum.", False),
+        ("Devam edelim.", False),
+        ("Arkadaşımla sohbet ediyorum.", False),
     ],
 )
 def test_only_stepping_in_opens_the_die(text, acts):
@@ -163,7 +166,7 @@ class Table(Room):
         return self.alley(self.host)
 
 
-TALK = ("Etrafıma bakıyorum.", "Yağmurluğumu düzeltiyorum.", "Duvara yaslanıyorum.", "Kalabalığı izliyorum.")
+TALK = ("Etrafıma bakıyorum.", "Bekliyorum.", "Duvara yaslanıyorum.", "Biraz bekliyoruz.")
 
 
 @pytest.fixture
@@ -179,7 +182,8 @@ def texts(view):
 def test_the_table_opens_in_the_hall_not_in_the_event(table):
     view = table.open()
     book = BOOKS["karanlik-gecit"]
-    assert view["title"] == book["name"] and view["adventure"]["message"] == book["status"]
+    assert view["title"] == book["name"] and view["adventure"]["message"].startswith(book["status"])
+    assert "Bekliyorum" in view["adventure"]["message"]
     told = view["gathering"]
     assert told["live"] and [shot["text"] for shot in told["shots"]] == texts(view)[0].split("\n\n")
     assert told["id"] == view["messages"][0]["id"] and view["narration_parts"][str(told["id"])] == len(told["shots"])
@@ -242,7 +246,7 @@ def to_the_moment(table):
     return view
 
 
-def test_the_wait_walks_to_the_event_by_itself(table):
+def test_the_wait_walks_to_the_event_on_request(table):
     book, opening = BOOKS["karanlik-gecit"], load_openings()["karanlik-gecit"]
     table.open()
     table.say(TALK[0])
@@ -259,7 +263,7 @@ def test_the_wait_walks_to_the_event_by_itself(table):
     check = table.store.rules.pending_check(table.scene, "onur")
     assert check["skill"] == book["moment"]["skill"] and check["dc"] == gathering.MOMENT_DC and view["rules"]["check"]
     # Zar beklerken olay patlamaz, ikinci zar açılmaz.
-    for line in ("Bir an duruyorum.", "Nefesimi tutuyorum.", "Dinliyorum."):
+    for line in ("Bir an duruyorum.", "Nefesimi tutuyorum.", "Dinliyorum.", "Bekliyorum."):
         view = table.say(line)
     assert view["gathering"]["live"] and texts(view).count(book["moment"]["held"]) == 1
     view = table.roll()
@@ -268,7 +272,7 @@ def test_the_wait_walks_to_the_event_by_itself(table):
     assert len(story.deeds) == 1 and "Ysra" in story.deeds[0]
     assert story.deeds[0] in build_turn(table.store, table.scene, "onur", "Selma?").hall["now"]
     table.say("Kemerimi sıkıyorum.")
-    view = table.say("Etrafı süzüyorum.")
+    view = table.say("Devam edelim.")
     assert texts(view)[-1] == book["turn"] + "\n\n" + opening["scene"]
     assert view["title"] == opening["title"] and not view["gathering"]["live"]
     assert view["adventure"]["message"] == opening["status"]
@@ -277,6 +281,31 @@ def test_the_wait_walks_to_the_event_by_itself(table):
     assert any(book["name"] in line for line in turn.happened) and story.deeds[0] in turn.happened
     # Olay, eskisi gibi kendi yolunda ilerler.
     assert table.host.get("/api/state").json()["local_moves"]
+
+
+@pytest.mark.parametrize("key", BOOKS)
+def test_hall_waits_for_the_players_and_does_not_replay_an_old_request(tmp_path, monkeypatch, key):
+    monkeypatch.setenv("VAELTHAR_OPENING", key)
+    table, book = Table(tmp_path / "a.sqlite"), BOOKS[key]
+    start = table.open()
+    assert "Baldomar" in texts(start)[0]
+    for phrase in ("Burası neresi?", "Etrafıma bakıyorum.", "Biraz bekleyelim mi?", "Duvara yaslanıyorum."):
+        table.say(phrase)
+    assert table.store.adventure.snapshot(table.scene)[0].hall == 0
+    first = table.say("Bekliyorum.")
+    assert texts(first)[-1] == book["beats"][0]
+    if key == "yanan-rihtim":
+        assert "Mezat sürüyor" not in first["adventure"]["message"]
+    table.host.post("/api/scenes/alley/table", json={"request_key": "m5", "text": "Bekliyorum."}).raise_for_status()
+    assert table.store.adventure.snapshot(table.scene)[0].hall == 1
+    table.say("Bir süre bekliyorum.")
+    table.say("Bu adam kim?")
+    assert not table.store.adventure.snapshot(table.scene)[0].deeds
+    assert not table.store.rules.pending_check(table.scene)
+    resolved = table.say("Bekliyorum.")
+    assert texts(resolved)[-1] == book["moment"]["pass"]
+    assert book["status"] not in resolved["adventure"]["message"]
+    assert not table.say("Devam edelim.")["gathering"]["live"]
 
 
 @pytest.mark.parametrize("key", BOOKS)
@@ -291,6 +320,25 @@ def test_a_silent_table_still_sees_how_it_ends(tmp_path, monkeypatch, key):
     assert story.deeds == [book["deeds"]["pass"].format(place=book["name"])] and story.waiting
     view = [table.say(text) for text in TALK[:2]][-1]
     assert texts(view)[-1].startswith(book["turn"])
+
+
+def test_rolling_a_regular_die_does_not_decide_the_hall(table):
+    table.open()
+    to_the_moment(table)
+    reply = table.host.post(
+        "/api/scenes/alley/table",
+        json={
+            "request_key": "hall-perception",
+            "text": "Perception zarı atıyorum.",
+            "roll_target": "Salonun dışı",
+            "roll_goal": "ayak seslerinin yönünü bulmak",
+        },
+    )
+    assert reply.status_code == 200, reply.text
+    check = table.store.rules.pending_check(table.scene, "onur")
+    assert check["skill"] == "perception" and check.get("topic") != gathering.MOMENT
+    table.roll()
+    assert gathering.moment_open(table.store.adventure.snapshot(table.scene)[0], BOOKS["karanlik-gecit"])
 
 
 def test_the_words_choose_the_skill(table):

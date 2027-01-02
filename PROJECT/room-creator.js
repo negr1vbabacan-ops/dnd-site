@@ -56,10 +56,10 @@
   }
   /* Hikâyede geçen konu -> uyan class ve background'lar. Yalnız kartta "Hikâyene uygun" yazar, seçim oyuncunundur. */
   const STORY_FITS = [
-    [/kaçakçı|hırsız|yankesici|korsan|soygun|çete|dolandır/, ["rogue", "bard"], ["criminal", "muhur_sahtecisi"]],
+    [/kaçakçı|hırsız|yankesici|korsan|soygun|çete|dolandır|(?:^|[^\p{L}])(?:çal(?:dım|ardım|ıyor|mak)|soyduk|kili[td])/u, ["rogue", "bard"], ["criminal", "muhur_sahtecisi"]],
     [/asker|ordu|muhafız|savaş|bölü[kğ]|komutan|cephe|nöbet/, ["fighter", "paladin", "barbarian"], ["soldier", "kapi_nobetcisi"]],
     [/tapına[kğ]|rahip|rahibe|tanrı|kilise|manastır|dua/, ["cleric", "paladin", "monk"], ["acolyte", "can_kulesi_inzivacisi"]],
-    [/büyü|akademi|kitap|kütüphane|bilgin|kâtip|katip/, ["wizard", "sorcerer"], ["sage", "defter_yamagi"]],
+    [/(?:^|[^\p{L}])büyü(?:cü|ler|lü|sü|yü|ye|nün|yle|müz|m(?![eü])|den|de|sel|(?=[^\p{L}]|$))|akademi|kitap|kütüphane|bilgin|kâtip|katip/u, ["wizard", "sorcerer"], ["sage", "defter_yamagi"]],
     [/orman|avcı|avlan|kurt(?!ar|ul)|çoban|iz sür/, ["ranger", "druid"], ["sazlik_rehberi"]],
     [/şarkı|ozan|müzik|tiyatro|sahne/, ["bard"], ["panayir_oyuncusu"]],
     [/denizci|gemi|liman|balıkçı|iskele/, [], ["iskele_tayfasi"]],
@@ -72,7 +72,9 @@
     mirzahar: /mirzahar|marhaal/, drael: /drael|ashkeld/};
   function storyFits(story) {
     const text = String(story || "").toLocaleLowerCase("tr-TR");
-    const hits = STORY_FITS.filter(([pattern]) => pattern.test(text));
+    // Çalgı çalmak hırsızlık değildir.
+    const topics = text.replace(/(saz|lavta|keman|flüt|ud|gitar|davul|bağlama|müzik)\s+çal/gu, "$1 ");
+    const hits = STORY_FITS.filter(([pattern]) => pattern.test(topics));
     return {classes: new Set(hits.flatMap(hit => hit[1])), backgrounds: new Set(hits.flatMap(hit => hit[2])),
       homelands: new Set(Object.keys(LANDS).filter(key => LANDS[key].test(text)))};
   }
@@ -80,6 +82,14 @@
     "Lirien", "Odric", "Seren", "Tamsin", "Halvar", "Neve", "Rusk", "Elowen", "Garrick", "Vesna"];
   const SURNAMES = ["Tuzbilen", "Külgöz", "Sisdeler", "Çanoğlu", "Demirdil", "Karasu", "Ölmezer", "Bedelsiz",
     "Taşkıran", "Yelkovan", "Gölgeci", "Defterli"];
+
+  // Point Buy, background bonuslarından önceki değerleri kullanır.
+  function canRaise(scores, key, options) {
+    if (!options || scores[key] >= 15) return false;
+    const cost = ABILITY_KEYS.reduce((sum, ability) =>
+      sum + options.costs[scores[ability] + (ability === key ? 1 : 0) - 8], 0);
+    return cost <= options.budget;
+  }
 
   function createCreator(doc = document, win = window, {request} = {}) {
     const byId = id => doc.getElementById(id);
@@ -376,6 +386,13 @@
     });
 
     /* ----------------------------------------------------------- ability scores */
+    function raiseAllowed(key) {
+      const fields = sheetForm.elements;
+      if (fields.method.value !== "point_buy") return true;
+      const base = Object.fromEntries(ABILITY_KEYS.map(name => [name, Number(fields[name].value)]));
+      return canRaise(base, key, opts());
+    }
+
     function drawScores() {
       const scores = finalScores();
       for (const key of ABILITY_KEYS) {
@@ -384,11 +401,12 @@
         const box = input.closest(".ability");
         if (!box.querySelector(".stepper")) {
           const minus = el("button", "stepper", "−");
-          const plus = el("button", "stepper", "+");
+          const plus = el("button", "stepper increase", "+");
           minus.type = plus.type = "button";
           minus.setAttribute("aria-label", ABILITY[key] + " azalt");
           plus.setAttribute("aria-label", ABILITY[key] + " artır");
           const step = delta => {
+            if (delta > 0 && !raiseAllowed(key)) return;
             scoresTouched = true;
             const next = Math.min(Number(input.max), Math.max(Number(input.min), (Number(input.value) || 8) + delta));
             input.value = String(next);
@@ -401,6 +419,7 @@
           input.after(plus);
           box.append(el("span", "ability-final"));
         }
+        box.querySelector(".increase").disabled = !raiseAllowed(key);
         const final = scores[key];
         box.querySelector(".ability-final").textContent = final + " → zarına " + signed(mod(final));
       }
@@ -1246,5 +1265,5 @@
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
     else start();
   }
-  if (typeof module !== "undefined") module.exports = {createCreator, miAbilityTag, belovedOf, storyFits};
+  if (typeof module !== "undefined") module.exports = {createCreator, miAbilityTag, belovedOf, storyFits, canRaise};
 })();

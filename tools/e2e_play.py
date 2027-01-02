@@ -141,6 +141,16 @@ def make_fake_dm(recordings: dict[str, str]):
         if reply is None:
             reply = DEFAULT_REPLIES[counter["n"] % len(DEFAULT_REPLIES)]
         counter["n"] += 1
+        # Beceri tuşu hedef ve amacı DM'e taşır. Yalnız bu provadaki hamleye zar iste.
+        request = getattr(turn, "roll_request", None)
+        if (
+            request
+            and request.skill == "perception"
+            and not request.explicit
+            and "Geçidin girişi" in turn.action
+            and "Yaklaşan ayak seslerini duymaya çalışıyorum" in turn.action
+        ):
+            return Decision("Geçitteki sesleri ayırt etmek için bir zar atalım.", check=("perception", "medium"))
         return Decision(reply)
 
     return decide
@@ -668,6 +678,9 @@ def sc_lobby(ctx):
     table.close()
 
 
+READ_FACE = "Hancının yalan söyleyip söylemediğini anlamak için yüzüne bakıyorum, Insight zarı atmak istiyorum."
+
+
 def sc_solo(ctx):
     """Tek oyunculu masa: yalnız host hazır olur, masa açılır; yazılı tur, zar ve OOC çalışır."""
     run, server, browser = ctx["run"], ctx["server"], ctx["browser"]
@@ -684,7 +697,7 @@ def sc_solo(ctx):
         wait_narration_change(h, before)
         s.check(narration(h) != before, "DM yanıtı gelmedi")
     with run.step("solo", "Tek oyunculu masada zar atılır", "Zar/Ses akışı", page=h) as s:
-        say(h, "Insight zarı atmak istiyorum")
+        say(h, READ_FACE)
         h.wait_for_selector("#dice-throw", state="visible", timeout=8000)
         h.click("#dice-throw")
         h.wait_for_function(
@@ -728,12 +741,14 @@ def sc_hall(ctx):
         table.open()
         s.check("Halkalı Değirmen" in h.inner_text("#scene-title"), "sahnenin adı buluşma yeri değil")
         s.check("Yolcu içeride" not in h.text_content("body"), "olay bekleyişte ele veriliyor")
-    with run.step("hall", "Bekleyiş konuştukça ilerler, itiraz edilince zar gelir", "Hikâye anlatımı", page=h) as s:
+    with run.step(
+        "hall", "Bekleyiş oyuncu isteyince ilerler, itiraz edilince zar gelir", "Hikâye anlatımı", page=h
+    ) as s:
         for text, wanted in (
             ("Etrafıma bakıyorum.", "Yağmur sürüyor"),
-            ("Duvara yaslanıyorum.", "Korvath kapısının geçiş memuruyum"),
+            ("Bekliyorum.", "Korvath kapısının geçiş memuruyum"),
             ("Yakamı kaldırıyorum.", "Yağmur sürüyor"),
-            ("Kalabalığı süzüyorum.", "Elinize mi basayım"),
+            ("Bekliyorum.", "Elinize mi basayım"),
         ):
             say(h, text)
             seen(wanted)
@@ -749,7 +764,7 @@ def sc_hall(ctx):
         say(h, "Yaşlı kadına yer açıyorum.")
         seen("Yağmur sürüyor")
         h.wait_for_timeout(300)
-        say(h, "Geri çekiliyorum.")
+        say(h, "Bekliyorum.")
         seen("O daha gelmedi bile")
         s.check("Karanlık Geçit" in h.inner_text("#scene-title"), "olay başladı ama sahne değişmedi")
     table.close()
@@ -1152,7 +1167,7 @@ def sc_return(ctx):
         s.check(not h.is_visible("#creator"), "yenileyince karakter ekranı masayı kapattı")
         s.check(narration(h) == last, "yenileyince son anlatı kayboldu")
     with run.step("return", "Fırlat'a çift tıklayınca zar sonucu yine görünür", "Zar/Ses akışı", page=h) as s:
-        say(h, "Insight zarı atmak istiyorum")
+        say(h, READ_FACE)
         h.wait_for_selector("#dice-throw", state="visible", timeout=8000)
         h.dblclick("#dice-throw")
         h.wait_for_function(
@@ -1452,8 +1467,16 @@ def sc_dice(ctx):
     table = Table(browser, server.base, run)
     table.open()
     h = table.h
-    with run.step("dice", "\"Insight zarı atmak istiyorum\" zar penceresini açar", "Zar/Ses akışı", page=h) as s:
+    with run.step("dice", "Hedefsiz Insight isteği zar açmadan açıklama ister", "Zar/Ses akışı", page=h) as s:
+        before = narration(h)
         say(h, "Insight zarı atmak istiyorum")
+        h.wait_for_function(
+            "() => document.getElementById('turn-status').textContent.includes('ne yapmak için')", timeout=8000
+        )
+        s.check(not h.is_visible("#dice-throw"), "hedefsiz istek zar açtı")
+        s.check(narration(h) == before, "hedefsiz istek anlatıyı ilerletti")
+    with run.step("dice", "Hancının niyetini okumak için Insight zarı açılır", "Zar/Ses akışı", page=h) as s:
+        say(h, READ_FACE)
         h.wait_for_selector("#dice-throw", state="visible", timeout=8000)
         s.check("insight" in h.inner_text("#dice-stage").lower(), "zar penceresi Insight demiyor")
     with run.step("dice", "Zar fırlatılır, sonuç ve karar görünür, pencere kapanır", "Zar/Ses akışı", page=h) as s:
@@ -1619,12 +1642,16 @@ def sc_keys(ctx):
     rules_room = server.store.rules
     d20, rules_room.d20 = rules_room.d20, lambda: 2
     try:
-        with run.step("keys", "Perception tuşu zar penceresini açar", "Zar/Ses akışı", page=h) as s:
+        with run.step("keys", "Perception için hedef ve amaç gerekir", "Zar/Ses akışı", page=h) as s:
             h.wait_for_selector("#roll-keys [data-roll=perception]:enabled", timeout=8000)
             open_writing(h)
             h.fill("#utterance-text", "yarım kalan cümle")
             h.screenshot(path=str(run.out / "keys-explore.png"))
             h.click("#roll-keys [data-roll=perception]")
+            s.check(not h.is_visible("#dice-throw"), "hedefsiz zar açıldı")
+            h.fill("#roll-target", "Geçidin girişi")
+            h.fill("#roll-goal", "Yaklaşan ayak seslerini duymaya çalışıyorum")
+            h.click("#roll-submit")
             h.wait_for_selector("#dice-throw", state="visible", timeout=8000)
             s.check("Perception" in h.inner_text("#dice-stage"), "açılan zar Perception değil")
             s.check(not h.is_visible("#roll-dock"), "zar beklerken zar tuşları duruyor")
@@ -1632,10 +1659,18 @@ def sc_keys(ctx):
             h.click("#dice-throw")
             h.wait_for_selector("#dice-stage", state="hidden", timeout=20000)
             h.wait_for_selector("#roll-keys [data-roll=perception].is-tired", timeout=15000)
-        with run.step("keys", "Diğer zarlar istenince açılır", "Görsel kontrol", page=h) as s:
+        with run.step("keys", "Diğer zarlar açılır, hamleden vazgeçilebilir", "Görsel kontrol", page=h) as s:
+            if h.is_visible("#roll-intent"):
+                h.click("#roll-cancel")  # Önceki adım yarıda kaldıysa açık formu kapat.
             h.click("#roll-keys [data-roll=more]")
             s.check(h.is_visible("#roll-keys [data-roll=athletics]"), "Athletics tuşu açılmadı")
             h.screenshot(path=str(run.out / "keys-all.png"))
+            h.click("#roll-keys [data-roll=athletics]")
+            h.wait_for_selector("#roll-intent", state="visible", timeout=3000)
+            s.check(h.is_disabled("#roll-submit"), "hedef ve amaç olmadan hamle gönderilebiliyor")
+            h.click("#roll-cancel")
+            s.check(not h.is_visible("#dice-throw"), "vazgeçilen hamle zar açtı")
+            s.check(h.input_value("#utterance-text") == "yarım kalan cümle", "vazgeçince taslak silindi")
             h.click("#roll-keys [data-roll=more]")
         with run.step("keys", "Sıra tuşla geçer, tuşlar yalnız sıradakinde durur", "Kural tutarlılığı", page=h) as s:
             h.fill("#utterance-text", "")
@@ -1832,12 +1867,13 @@ def sc_prose(ctx):
 def sc_mic(ctx):
     run, server, browser, stt = ctx["run"], ctx["server"], ctx["browser"], ctx["stt"]
     variants = [
-        ("temiz Türkçe cümle", "Hancıya kuzey kapısını soruyorum.", True),
-        ("STT bozuk yazım (ı/i, ş/s, boşluk)", "hanciya kuzey kapisini soruyorum", True),
-        ("STT bozuk: \"insayt zarı\"", "insayt zarı atmak istiyorum", False),
-        ("zar isteği (doğru yazım)", "Insight zarı atmak istiyorum", True),
+        ("temiz Türkçe cümle", "Hancıya kuzey kapısını soruyorum.", "reply"),
+        ("STT bozuk yazım (ı/i, ş/s, boşluk)", "hanciya kuzey kapisini soruyorum", "reply"),
+        ("hedefsiz bozuk STT", "insayt zarı atmak istiyorum", "clarify"),
+        ("hedefli bozuk STT", READ_FACE.replace("Insight", "insayt"), "roll"),
+        ("zar isteği (doğru yazım)", READ_FACE, "roll"),
     ]
-    for label, said, must_work in variants:
+    for label, said, expected in variants:
         # Her cümle temiz bir masada: mikrofon ilk cümleden sonra da açık kalır, sahte ses
         # döngüsünün sonraki turlarını FakeStt "konuşma yok" diye yanıtlar.
         table = Table(browser, server.base, run)
@@ -1859,17 +1895,21 @@ def sc_mic(ctx):
             status = h.inner_text("#mic-status").strip()
             s.metrics["mikrofon_durumu"] = status[:80]
             dice = h.is_visible("#dice-throw")
-            reacted = narration(h) != before_text or dice
+            if expected == "clarify":
+                h.wait_for_function(
+                    "() => document.getElementById('turn-status').textContent.includes('ne yapmak için')", timeout=8000
+                )
+                s.check(
+                    not h.is_visible("#dice-throw") and narration(h) == before_text, "hedefsiz sesli istek tur açtı"
+                )
+            elif expected == "roll":
+                s.check(dice and "insight" in h.inner_text("#dice-stage").lower(), f"Insight zarı açılmadı ({status})")
+            else:
+                s.check(narration(h) != before_text, f"tanınan söz masaya ulaşmadı ({status})")
             if dice:
                 h.click("#dice-throw")
                 h.wait_for_selector("#dice-stage", state="hidden", timeout=20000)
             s.check(bool(stt.clips), "tarayıcı sunucuya ses göndermedi (mikrofon hattı çalışmadı)")
-            if must_work:
-                s.check(reacted, f"tanınan söz masaya ulaşmadı ({status})")
-            elif not reacted:
-                s.warn("bozuk tanıma sonucu masada tepki üretmedi (bilerek zayıf varyant; davranış raporlandı)")
-            else:
-                s.note("bozuk tanıma yine de masada tepki üretti")
         table.close()
     table = Table(browser, server.base, run)
     table.open()

@@ -65,8 +65,12 @@ class RehearsalTests(unittest.TestCase):
         code = """
 from pathlib import Path
 import tempfile
+import sys
 from unittest.mock import patch
 import tools.rehearsal_launcher as r
+sys.path.insert(0, str(r.PROJECT))
+import room_app
+room_app.load_local_env = lambda path: []
 with tempfile.TemporaryDirectory() as tmp:
     r.TLS_DIR = Path(tmp)
     r.PUBLIC_CA = Path(tmp) / "public.cer"
@@ -84,9 +88,14 @@ with tempfile.TemporaryDirectory() as tmp:
             raise AssertionError("Unconfirmed account allowed")
         run.assert_not_called()
         r.os.environ["VAELTHAR_FREE_TIER"] = "gemini"
+        r.os.environ["FISH_AUDIO_FREE_CONFIRMED"] = "yes"
+        r.os.environ["FISH_AUDIO_API_KEY"] = "fake-fish"
         r.serve()
+        assert r.os.environ.get("FISH_AUDIO_API_KEY") == "fake-fish"
         run.assert_called_once()
+        r.os.environ["FISH_AUDIO_FREE_CONFIRMED"] = "no"
         r.serve()
+        assert not r.os.environ.get("FISH_AUDIO_API_KEY")
         log = r.LOG_DIR / "events.jsonl"
         rows = [__import__("json").loads(line) for line in log.read_text("utf-8").splitlines()]
         starts = [row for row in rows if row["name"] == "session-start"]
@@ -99,6 +108,7 @@ with tempfile.TemporaryDirectory() as tmp:
         self.assertIn(b"PC ve 2. cihaz: https://", output)
         self.assertIn(b"public.cer", output)
         self.assertNotIn(b"fake-key", output)
+        self.assertNotIn(b"fake-fish", output)
         self.assertNotIn(b"Onur:", output)
 
 
@@ -125,10 +135,18 @@ from unittest.mock import patch
 import tools.rehearsal_launcher as r
 r.detect_lan_ip = lambda: "192.168.1.22"
 r.detect_remote_ip = lambda: None
-r.env_files = lambda: []
 sys.path.insert(0, str(r.PROJECT))
 import room_app
-with patch.object(room_app, "main", lambda: print(*sys.argv, file=sys.__stdout__)):
+inherited = {key: "fake-key" for key in (*r.KEY_NAMES.values(), "FISH_AUDIO_API_KEY")}
+def isolated(*, load_env):
+    assert not load_env
+    assert not any(r.os.environ.get(key) for key in inherited)
+    print(*sys.argv, file=sys.__stdout__)
+with (
+    patch.dict(r.os.environ, inherited),
+    patch.object(r, "env_files", side_effect=AssertionError("check must not look up keys")),
+    patch.object(room_app, "main", isolated),
+):
     r.serve(check=True)
 """
         output = subprocess.check_output([sys.executable, "-B", "-c", code], cwd=Path(__file__).resolve().parents[1])
@@ -148,6 +166,11 @@ import tempfile
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 import tools.rehearsal_launcher as r
+import sys
+sys.path.insert(0, str(r.PROJECT))
+import room_app
+room_app.load_local_env = lambda path: []
+r.env_files = lambda: []
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
     r.TLS_DIR = Path(tmp)
     r.PUBLIC_CA = Path(tmp) / "public.cer"
@@ -209,7 +232,12 @@ class MeasurementLogTests(unittest.TestCase):
         ]:
             self.assertIsNone(watched_scene(path))
 
-    def test_log_appends_with_session_separators(self):
+    @unittest.mock.patch("tools.rehearsal_launcher.os.getpid", return_value=1234)
+    @unittest.mock.patch("tools.rehearsal_launcher.datetime")
+    def test_log_appends_with_session_separators(self, clock, _pid):
+        from datetime import UTC, datetime
+
+        clock.now.return_value = datetime(2026, 12, 31, 12, 0, 0, 123456, tzinfo=UTC)
         with TemporaryDirectory() as tmp:
             root = Path(tmp) / "kalici"
             with session_log(root, mode="playtest") as (path, first, record):

@@ -213,7 +213,7 @@ class AttackStartsFightTests(TableCase):
         self.assertNotIn("Kimi hedefliyorsun", self.alley()["messages"][-1]["text"])
 
     def test_an_open_check_is_named_as_the_reason_and_the_next_try_works(self):
-        self.say("Perception zarı atmak istiyorum.", key="1")
+        self.say("Haydudun adımlarını dinliyorum, Perception zarı atmak istiyorum.", key="1")
         note = self.say("Hayduda saldırıyorum.", key="2")["roll_note"]
         self.assertEqual(note, "Savaş başlamadı. Masada bekleyen bir zar var. Önce o atılmalı.")
         self.room.post("onur", BASE + "/rules/check/cancel", {"request_key": "c"}).raise_for_status()

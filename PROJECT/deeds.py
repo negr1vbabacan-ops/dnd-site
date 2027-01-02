@@ -14,6 +14,7 @@ from npc_profiles import detect_shift
 from openings import opening_for
 from player_intent import DEFAULT_TARGET, NPC_TARGETS, recent_target, resolve
 from reflex import words
+from secrecy import is_hushed
 from turn_notes import stranded_for
 from vision import NOT_ACTING, vision_of
 
@@ -39,8 +40,6 @@ TRAPPED = "mahsur"
 RESCUE_VOW = re.compile(
     r"\b(?:(?:seni|sizi|onu)(?: \w+){0,4} (?:cikar|kurtar|birakma)\w*|(?:cikara|kurtara)ca[gk]\w* (?:seni|sizi|onu))\b"
 )
-#: Yalnız muhatabın duyacağı söz: gören olmaz.
-HUSHED = re.compile(r"\b(?:fisil\w*|kulagina|sessizce|kimse duymadan|alcak sesle|gizlice)\b")
 #: Haber yaya gelir. Karardan sonra masada bu kadar söz geçmeden sonraki yere varmaz: hemen yürüyen onu geçer.
 NEWS_AFTER = 8
 NOT_A_VOW = re.compile(
@@ -53,6 +52,13 @@ RINGING = re.compile(
     r"\b(?:(?:can|gong|zil|kapi|ip|muzik|sarki|flut|islik)(?:i|yi|u|ini|sini|larini)?|(?:boru|lavta|levha|cingira[kg]|tokma[kg])\w*)\b"
 )
 SHIFT_KINDS = {"borc": DEBT, "iyilik": KINDNESS, "tehdit": HARM, "hakaret": HARM, "ozur": AMENDS}
+
+
+def listeners(deed) -> set[str]:
+    # Eski kayıtta işaret yoksa açıkça fısıldanmış alıntı yine sahibinindir.
+    if deed.get("hushed") or is_hushed(deed.get("said") or ""):
+        return {deed["seat"]}
+    return {deed["seat"], *deed["near"]}
 
 
 def read(text, intent) -> str | None:
@@ -84,7 +90,23 @@ class Deeds:
 
     # --- kayıt ------------------------------------------------------------------------------
     def _load(self, db, scene) -> list[dict]:
-        return self.store.chapters._load(db, scene).get("deeds", [])
+        deeds = self.store.chapters._load(db, scene).get("deeds", [])
+        # Eski alıntının sonunda kesilen gizlilik ifadesini tam sözden al.
+        old = {
+            d["key"].rpartition(":")[2]: d
+            for d in deeds
+            if d["key"].startswith(("say:", "mercy:"))
+            and ("hushed" not in d or not d["hushed"] and (d.get("said") or "").endswith("…"))
+        }
+        if old:
+            rows = db.execute(
+                "SELECT id, text FROM table_messages WHERE scope=? AND id IN (SELECT value FROM json_each(?))",
+                (json.dumps(scene), json.dumps(list(old))),
+            )
+            for row in rows:
+                if is_hushed(row["text"]):
+                    old[str(row["id"])]["hushed"] = True
+        return deeds
 
     def _save(self, db, scene, deeds):
         while len(deeds) > LIMIT:
@@ -148,7 +170,7 @@ class Deeds:
         }:
             return None
         with self.store._transaction(write=True) as db:
-            hushed = bool(HUSHED.search(words(text)))
+            hushed = is_hushed(text) or self.store.whispered(db, scene, message_id)
             self._add(db, scene, player, npc, kind, f"say:{message_id}", quote(text), hushed=hushed)
         return kind
 
@@ -180,7 +202,10 @@ class Deeds:
                 if (deed["seat"], deed["npc"], deed["kind"]) == (player, npc, HARM):
                     deed["state"] = KEPT
             self._save(db, scene, deeds)
-            self._add(db, scene, player, npc, KINDNESS, f"mercy:{npc}:{message_id}", quote(text) if text else None)
+            # Alıntı kısalır; gizlilik sözün tamamından okunur.
+            hushed = bool(text) and (is_hushed(text) or self.store.whispered(db, scene, message_id))
+            key, said = f"mercy:{npc}:{message_id}", quote(text) if text else None
+            self._add(db, scene, player, npc, KINDNESS, key, said, hushed=hushed)
 
     def spared(self, db, scene) -> set[str]:
         """Canı sözle bağışlanan kişiler."""
@@ -328,18 +353,18 @@ class Deeds:
         return [
             {**{key: d[key] for key in ("key", "at", "npc", "kind", "said", "state")}, "own": d["seat"] == player}
             for d in deeds
-            if d["seat"] == player or (player in d["near"] and not d.get("hushed"))
+            if player in listeners(d)
         ]
 
-    def context(self, scene, player, people, message_id=None) -> dict | None:
+    def context(self, scene, player, people, message_id=None, *, private=False) -> dict | None:
         """Oyuncunun yanındaki kişilerle arasındaki izler: kendi yaptıkları ve tanık oldukları."""
         with self.store._transaction() as db:
             deeds = self._load(db, scene)
-            beside = set(self.store.vision.near(db, scene, player))
-        known = [d for d in deeds if d["npc"] in people and player in (d["seat"], *d["near"])]
+            beside = {player} if private else set(self.store.vision.near(db, scene, player))
+        known = [(d, beside <= heard) for d in deeds if d["npc"] in people and player in (heard := listeners(d))]
         if not known:
             return None
-        just = next((d for d in known if d["seat"] == player and d["key"] == f"say:{message_id}"), None)
+        just = next((d for d, _ in known if d["seat"] == player and d["key"] == f"say:{message_id}"), None)
         return {
             "now": {"npc": just["npc"], "kind": just["kind"]} if just else None,
             "records": [
@@ -347,11 +372,10 @@ class Deeds:
                     "npc": d["npc"],
                     "player": d["seat"],
                     "kind": d["kind"],
-                    # Yanındaki arkadaş o sırada orada değildiyse söz ona açılmaz.
-                    "said": d["said"] if beside <= set(d["near"]) else None,
-                    "secret": not beside <= set(d["near"]),
+                    "said": d["said"] if audible else None,
+                    "secret": not audible,
                     "state": d["state"],
                 }
-                for d in known[-6:]
+                for d, audible in known[-6:]
             ],
         }

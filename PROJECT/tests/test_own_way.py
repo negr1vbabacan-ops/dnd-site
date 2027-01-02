@@ -7,7 +7,8 @@ import pytest
 from chapter_book import all_books, load_chapters, rivals
 from combat_intent import fight_target, offers_mercy
 from deeds import KINDNESS, read
-from dm_turn import build_turn
+from dm_turn import build_turn, local_adventure_dm
+from fastapi.testclient import TestClient
 from local_fallback import fallback_decision
 from openings import load_openings
 from player_intent import DEFAULT_TARGET, entity_mentions, resolve, scene_entities
@@ -15,6 +16,9 @@ from reflex import words
 from test_journey import close_first, solve
 from test_spared_rival import VARRA, saltholm
 from test_story_after import Table
+
+from game_store import GameStore
+from room_app import create_app
 
 GATE = scene_entities("alley", False)
 KORVATH = load_chapters()["karanlik-gecit"]
@@ -158,6 +162,178 @@ def test_walking_about_is_not_leaving(tmp_path, text):
     table = korvath(tmp_path)
     table.say(text)
     assert "leaving" not in table.store.chapters.state(table.scene)
+
+
+def waiting_travellers(path, abandon):
+    table = Table(path, seats=("onur", "guest"))
+    table.finish_opening()
+    if abandon:
+        table.go("Yola çıkıyorum.")
+        table.say("Buradan gidiyorum.")
+    table.say("Yola çıkıyorum.")
+    assert table.store.chapters.state(table.scene)["ready"] == ["onur"]
+    return table
+
+
+@pytest.mark.parametrize("abandon", [False, True])
+def test_a_friend_can_join_pending_travel_without_another_question(tmp_path, abandon):
+    table = waiting_travellers(tmp_path, abandon)
+    table.say("Ben de geliyorum.", "guest")
+    state = table.store.chapters.state(table.scene)
+    assert state.get("there") and state["ready"] == []
+    assert state.get("book") == ("saltholm" if abandon else None)
+    assert table.heard().count(table.store.chapters.book(table.scene, state)["arrival"]) == 1
+
+
+@pytest.mark.parametrize("abandon", [False, True])
+@pytest.mark.parametrize("said", ["Kalıyorum.", "Gitmiyorum.", "Gelmiyorum.", "Vazgeçtim."])
+def test_withdrawn_travel_consent_stays_withdrawn_after_rejoining(tmp_path, abandon, said):
+    table = waiting_travellers(tmp_path, abandon)
+    before = table.store.chapters.state(table.scene).get("book")
+    table.say(said)
+    revoked = table.count
+    assert table.store.chapters.state(table.scene)["ready"] == []
+    # Aynı kaydı yeni uygulama nesnesiyle açmak, eski onayı geri getirmemeli.
+    table.store = GameStore(tmp_path / "game.sqlite", roll_d20=lambda: 20)
+    table.app = create_app(
+        table.store,
+        {"onur": "a", "guest": "b"},
+        decide=local_adventure_dm,
+        room_scope=table.scene,
+        adventure=True,
+    )
+    for seat in ("onur", "guest"):
+        table.sit(seat)
+    if abandon:
+        table.say("Buradan gidiyorum.", "guest")
+    table.say("Yola çıkıyorum.", "guest")
+    assert table.store.chapters.state(table.scene).get("book") == before
+    assert table.store.chapters.state(table.scene)["ready"] == ["guest"]
+    table.say("Yola çıkıyorum.")
+    arrived = table.store.chapters.state(table.scene)
+    assert arrived.get("book") == ("saltholm" if abandon else None)
+    assert arrived["there"] and arrived["ready"] == []
+    arrival = table.store.chapters.book(table.scene, arrived)["arrival"]
+    assert table.heard().count(arrival) == 1
+    request = {"request_key": f"k{table.count}", "text": "Yola çıkıyorum."}
+    table.players["onur"].post("/api/scenes/alley/table", json=request).raise_for_status()
+    assert table.store.chapters.state(table.scene) == arrived
+    assert table.heard().count(arrival) == 1
+    request = {"request_key": f"k{revoked}", "text": said}
+    table.players["onur"].post("/api/scenes/alley/table", json=request).raise_for_status()
+    assert table.store.chapters.state(table.scene) == arrived
+
+
+@pytest.mark.parametrize("abandon", [False, True])
+@pytest.mark.parametrize(
+    "said",
+    [
+        '"Kalıyorum" diyor.',
+        '"Vazgeçtim" diyor.',
+        "Kalıyorum diyor.",
+        "Kalıyorum diye sordu.",
+    ],
+)
+def test_quoted_words_do_not_revoke_travel_consent(tmp_path, abandon, said):
+    table = waiting_travellers(tmp_path, abandon)
+    table.say(said)
+    assert table.store.chapters.state(table.scene)["ready"] == ["onur"]
+
+
+@pytest.mark.parametrize("abandon", [False, True])
+@pytest.mark.parametrize("said", ["Kalıyor muyum?", "Arkadaşım burada kalıyor."])
+def test_words_about_staying_let_the_consent_lapse_until_i_am_coming(tmp_path, abandon, said):
+    table = waiting_travellers(tmp_path, abandon)
+    before = table.store.chapters.state(table.scene).get("book")
+    table.say(said)
+    state = table.store.chapters.state(table.scene)
+    assert state["ready"] == [] and state.get("book") == before
+    table.say("Geliyorum.")
+    assert table.store.chapters.state(table.scene)["ready"] == ["onur"]
+
+
+@pytest.mark.parametrize("abandon", [False, True])
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Evet?",
+        "Evet mi",
+        "Yola çıkalım mı",
+        '"Yola çıkıyorum" diyor.',
+        "Yola çıkıyorum diyor.",
+        "Ben de geliyorum?",
+        '"Ben de geliyorum" diyor.',
+    ],
+)
+def test_questions_and_quotes_do_not_give_travel_consent(tmp_path, abandon, said):
+    table = waiting_travellers(tmp_path, abandon)
+    before = table.store.chapters.state(table.scene).get("book")
+    table.say(said, "guest")
+    state = table.store.chapters.state(table.scene)
+    assert state.get("book") == before and state["ready"] == ["onur"]
+
+
+@pytest.mark.parametrize("abandon", [False, True])
+def test_only_the_speaker_can_withdraw_pending_travel_consent(tmp_path, abandon):
+    table = waiting_travellers(tmp_path, abandon)
+    table.say("Kalıyorum.", "guest")
+    assert table.store.chapters.state(table.scene)["ready"] == ["onur"]
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Hayır, ben burada kalıyorum.",
+        "Beni bekleme, ben gelmeyeceğim.",
+        "Yola çıkmaktan vazgeçtim.",
+        "Siz gidin, ben kalacağım.",
+        "Ben kalıyorum, sen geliyor musun?",
+        "Şimdilik burada kalıyorum, yarın gideriz.",
+        "Burada kalmak istiyorum.",
+        "Siz gidin, ben burada kalmak istiyorum.",
+        "Siz devam edin, ben burada beklerim.",
+        "Yok ya, vazgeçtim, köprüden gidelim.",
+        "Ben gelmem.",
+        "Ben gitmem.",
+        "Sen git, ben burada bekleyeceğim.",
+        "Ben burada bekliyorum.",
+        "Ben burada duruyorum, sen git.",
+        "Dur, gitmeyelim.",
+        "Ben kalayım.",
+        "Kalmayı tercih ediyorum.",
+        "Fikrimi değiştirdim.",
+        "Dur, daha hazır değilim.",
+        "Ben burda kalcam.",
+        "Beni bekleme, sen git.",
+        "Siz gidin, ben burada bekleyeceğim.",
+        "Henüz hazır değilim.",
+        "Şimdilik burda kalayım.",
+        "Yola çıkmak istemiyorum.",
+    ],
+)
+def test_friend_cannot_depart_after_the_first_player_changes_their_mind(tmp_path, said):
+    table = waiting_travellers(tmp_path, False)
+    table.say(said)
+    table.say("Yola çıkıyorum.", "guest")
+    state = table.store.chapters.state(table.scene)
+    assert state["ready"] == ["guest"] and not state.get("there")
+
+
+@pytest.mark.parametrize("abandon", [False, True])
+def test_a_replayed_revocation_does_not_erase_fresh_consent(tmp_path, abandon):
+    table = waiting_travellers(tmp_path, abandon)
+    table.say("Kalıyorum.")
+    # Aynı domain mesajı yeniden işlense de eski vazgeçiş yeni onayı silemez.
+    with table.store._transaction() as db:
+        message_id = db.execute(
+            "SELECT id FROM table_messages WHERE request_key=? AND author='onur'", (f"k{table.count}",)
+        ).fetchone()["id"]
+    if abandon:
+        table.say("Buradan gidiyorum.")
+    table.say("Yola çıkıyorum.")
+    assert table.store.chapters.state(table.scene)["ready"] == ["onur"]
+    table.store.chapters.turn(table.scene, "onur", message_id, "Kalıyorum.")
+    assert table.store.chapters.state(table.scene)["ready"] == ["onur"]
 
 
 @pytest.mark.parametrize(
@@ -308,3 +484,295 @@ def test_asking_a_local_from_outside_brings_the_player_back(tmp_path):
 def strayed(table):
     with table.store._transaction() as db:
         return table.store.vision.strayed(db, table.scene, "onur")
+
+
+@pytest.mark.parametrize("seats", [("onur", "guest", "p3"), ("onur", "guest", "p3", "p4")])
+@pytest.mark.parametrize("stay", [False, True])
+def test_departure_needs_each_travellers_consent(tmp_path, seats, stay):
+    # Table.sit'in ikinci daveti tüm ek oyuncuları guest hesabına bağlar.
+    table = Table(tmp_path, seats=())
+    codes = {seat: f"invite-{seat}" for seat in seats}
+    table.app = create_app(table.store, codes, decide=local_adventure_dm, room_scope=table.scene, adventure=True)
+    for seat, code in codes.items():
+        client = TestClient(table.app, base_url="http://localhost")
+        client.post("/api/join", json={"code": code}).raise_for_status()
+        table.players[seat] = client
+    table.finish_opening()
+    if stay:
+        table.say("Kalıyorum.", seats[-1])
+    for seat in seats[:-1]:
+        table.say("Yola çıkıyorum.", seat)
+    state = table.store.chapters.state(table.scene)
+    assert not state.get("there") and state["ready"] == sorted(seats[:-1])
+    table.say("Yola çıkıyorum.", seats[-1])
+    state = table.store.chapters.state(table.scene)
+    assert state["there"] and not state["ready"]
+
+
+@pytest.mark.parametrize("speaker", ["onur", "guest"])
+def test_whisper_cannot_enter_shared_chapter_ending(tmp_path, speaker):
+    table = korvath(tmp_path)
+    table.say("Hanno'nun kulağına fısıldıyorum ve Gokcamuru defterini yakıyorum.", speaker)
+    table.say("Buradan gidiyorum.")
+    table.go("Evet, gidiyorum.")
+    past = table.store.chapters.state(table.scene)["past"]
+    assert past and "Gokcamuru" not in str(past)
+
+
+def test_replayed_journey_request_cannot_restore_revoked_consent(tmp_path):
+    table = waiting_travellers(tmp_path, False)
+    key = f"k{table.count}"
+    table.say("Ben burada bekliyorum.")
+    reply = table.post("/table", {"text": "Yola çıkıyorum.", "request_key": key})
+    assert reply.status_code == 200
+    table.say("Yola çıkıyorum.", "guest")
+    state = table.store.chapters.state(table.scene)
+    assert state["ready"] == ["guest"] and not state.get("there")
+
+
+@pytest.mark.parametrize("abandon", [False, True])
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Evet.",
+        "Tamam.",
+        "Hadi.",
+        "Tamam, geliyorum.",
+        "Ben de varım.",
+        "Ben de seninle geliyorum.",
+        "Olur, gidelim.",
+        "Arkandan geliyorum.",
+        "Selma'ya el sallayıp ben de geliyorum.",
+        "Olur, çıkalım yola.",
+        "Bence de gidelim.",
+        "Ben hazırım, çıkabiliriz.",
+    ],
+)
+def test_a_plain_yes_right_after_the_invitation_is_consent(tmp_path, abandon, said):
+    table = waiting_travellers(tmp_path, abandon)
+    table.say(said, "guest")
+    state = table.store.chapters.state(table.scene)
+    assert state["there"] and state.get("book") == ("saltholm" if abandon else None) and not state["ready"]
+
+
+@pytest.mark.parametrize("said", ["Evet.", "Tamam.", "Peki."])
+def test_a_spoken_yes_reaches_the_journey(tmp_path, said):
+    table = waiting_travellers(tmp_path, False)
+    assert table.post("/table", {"text": said, "spoken": True}, "guest").status_code == 200
+    assert table.store.chapters.state(table.scene).get("there")
+
+
+@pytest.mark.parametrize("asked", ["Hazır mısın?", "İksirin var mı?"])
+@pytest.mark.parametrize("said", ["Evet.", "Tamam."])
+def test_a_spoken_answer_to_a_friend_is_kept_and_moves_nobody(tmp_path, asked, said):
+    table = waiting_travellers(tmp_path, False)
+    table.say(asked)
+    reply = table.post("/table", {"text": said, "spoken": True}, "guest").json()
+    assert reply["kind"] != "ignored"
+    lines = [line for line in table.store.table_messages(table.scene, "onur") if line["author"] == "guest"]
+    assert lines[-1]["text"] == said
+    assert not table.store.chapters.state(table.scene).get("there")
+    # Soru yokken aynı ses yine gürültüdür.
+    table.say("Duvara bakıyorum.", "guest")
+    assert table.post("/table", {"text": said, "spoken": True}, "guest").json()["kind"] == "ignored"
+
+
+@pytest.mark.parametrize("said", ["Evet.", "Tamam.", "Hadi."])
+def test_a_yes_to_something_else_moves_nobody(tmp_path, said):
+    table = Table(tmp_path, seats=("onur", "guest"))
+    table.finish_opening()
+    table.say(said, "guest")  # davet yok
+    assert not table.store.chapters.state(table.scene).get("ready")
+    table.say("Yola çıkıyorum.")
+    table.say("Selma, kapıyı kapatayım mı?", "guest")
+    table.say(said, "guest")
+    state = table.store.chapters.state(table.scene)
+    assert state["ready"] == ["onur"] and not state.get("there")
+
+
+@pytest.mark.parametrize(
+    "asked,said",
+    [
+        ("İksirin var mı?", "Evet."),
+        ("Yaran var mı?", "Evet."),
+        ("Kılıcın hazır mı?", "Evet."),
+        ("Haydut geliyor mu?", "Evet."),
+        ("Ses geliyor mu sana?", "Evet."),
+        ("Hadi iksirini iç.", "Tamam."),
+        ("Hadi bana ip ver.", "Olur."),
+        ("Şu kapıya gidelim mi?", "Evet."),
+        ("Buraya gelir misin?", "Tamam."),
+        ("Gidelim mi, iksirin var mı?", "Evet."),
+        ("Selma, geliyor musun?", "Evet."),
+    ],
+)
+def test_a_friends_other_question_ends_their_consent_and_a_yes_moves_nobody(tmp_path, asked, said):
+    table = waiting_travellers(tmp_path, False)
+    table.say(asked)
+    table.say(said, "guest")
+    state = table.store.chapters.state(table.scene)
+    assert state["ready"] == [] and not state.get("there")
+
+
+@pytest.mark.parametrize(
+    "asked", ["Hazır mısın, gidelim mi?", "Geliyor musun?", "Guest, benimle geliyor musun?", "Hadi gidelim!"]
+)
+def test_a_yes_to_a_friends_call_to_the_road_is_consent(tmp_path, asked):
+    table = waiting_travellers(tmp_path, False)
+    table.say(asked)
+    table.say("Evet.", "guest")
+    assert table.store.chapters.state(table.scene).get("there")
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Tamam, kapıyı kapatıyorum.",
+        "Çay alıp geliyorum.",
+        "Geliyorum ama önce çantamı alayım.",
+        "Birazdan geliyorum.",
+        "Evet, ben kalıyorum.",
+        "Selma'nın yanına geliyorum.",
+        "Geliyorum demedim.",
+    ],
+)
+def test_a_doubtful_answer_moves_nobody(tmp_path, said):
+    table = waiting_travellers(tmp_path, False)
+    table.say(said, "guest")
+    state = table.store.chapters.state(table.scene)
+    assert state["ready"] == ["onur"] and not state.get("there")
+
+
+@pytest.mark.parametrize("channel", ["character", "table"])
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Gidemem, ayağım ağrıyor.",
+        "Hadi gidelim ama önce şu sandığa bakayım.",
+        "Ben bu işte yokum.",
+        "Dur, önce çevreye bakıyorum.",
+        "Selma gidelim dedi ama ben kalıyorum.",
+        "DM, ben gitmek istemiyorum.",
+        "Gitmesek mi acaba?",
+        "Ben pas geçiyorum.",
+    ],
+)
+def test_hesitation_takes_consent_back_whoever_hears_it(tmp_path, channel, said):
+    table = waiting_travellers(tmp_path, False)
+    assert table.post("/table", {"text": said, "channel": channel}).status_code == 200
+    table.say("Yola çıkıyorum.", "guest")
+    state = table.store.chapters.state(table.scene)
+    assert state["ready"] == ["guest"] and not state.get("there")
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Seni yalnız bırakmıyorum, gidelim.",
+        "Wendel'i burada bırakmıyorum, yola çıkıyorum.",
+        "Gitmezsek geç kalırız, gidelim.",
+        "Hazırım, seni bekliyorum.",
+    ],
+)
+def test_words_of_going_together_are_not_a_withdrawal(tmp_path, said):
+    table = waiting_travellers(tmp_path, False)
+    table.say(said)
+    table.say("Tamam, geliyorum.", "guest")
+    assert table.store.chapters.state(table.scene).get("there")
+
+
+def test_a_dropped_warning_is_not_answered_later(tmp_path):
+    table = korvath(tmp_path)
+    table.say("Buradan gidiyorum.")
+    table.say("Vazgeçtim.")
+    table.say("Evet.")
+    assert "book" not in table.store.chapters.state(table.scene)
+
+
+@pytest.mark.parametrize("speaker", ["onur", "guest"])
+def test_an_announced_whisper_cannot_enter_shared_chapter_ending(tmp_path, speaker):
+    table = korvath(tmp_path)
+    table.say("DM, sana bir şey fısıldayacağım.", speaker)
+    table.say("Gokcamuru defterini yakıyorum.", speaker)
+    table.say("Buradan gidiyorum.")
+    table.go("Evet, gidiyorum.")
+    past = table.store.chapters.state(table.scene)["past"]
+    assert past and "Gokcamuru" not in str(past)
+
+
+# ------------------------------------------------------------------ güncel onay
+@pytest.mark.parametrize(
+    "said", ["Yerimden oynamam.", "Yolculuk sonraya kalsın.", "Ben uyuyacağım, yarın bakarız.", "Ateşe odun atıyorum."]
+)
+@pytest.mark.parametrize("private", ["", "DM, kimse duymasın, "])
+def test_consent_lasts_only_while_the_player_keeps_going(tmp_path, said, private):
+    table = waiting_travellers(tmp_path, False)
+    table.say(private + said)
+    table.say("Yola çıkıyorum.", "guest")
+    state = table.store.chapters.state(table.scene)
+    assert state["ready"] == ["guest"] and not state.get("there")
+    notice = table.heard()[-1]
+    assert "“Geliyorum” demek yeter" in notice and "oynamam" not in notice
+    table.say("Geliyorum.")
+    assert table.store.chapters.state(table.scene).get("there")
+
+
+def test_the_notice_does_not_tell_a_secret_change_of_mind(tmp_path):
+    notices = []
+    for name, said in (("acik", "Ateşe bakıyorum."), ("gizli", "DM, kimse duymasın, gitmek istemiyorum.")):
+        (tmp_path / name).mkdir()
+        table = waiting_travellers(tmp_path / name, False)
+        table.say(said)
+        table.say("Yola çıkıyorum.", "guest")
+        notices.append(table.heard()[-1])
+    assert notices[0] == notices[1]
+
+
+def test_i_am_coming_counts_after_the_first_consent_lapsed(tmp_path):
+    table = waiting_travellers(tmp_path, False)
+    table.say("Ateşe odun atıyorum.")
+    table.say("Geliyorum.", "guest")
+    assert table.store.chapters.state(table.scene)["ready"] == ["guest"]
+    table.say("Evet.")
+    assert table.store.chapters.state(table.scene).get("there")
+
+
+@pytest.mark.parametrize("said", ["Evet.", "Tamam.", "Hadi."])
+@pytest.mark.parametrize("key", ["internal-rules:narrate:onur:closing", "internal-turn:9999"])
+def test_a_late_narration_does_not_use_up_the_invitation(tmp_path, said, key):
+    table = waiting_travellers(tmp_path, False)
+    table.say("Hadi gidelim!")
+    for number in range(2):
+        table.store.post_table_message(table.scene, "dm", f"{key}{number}", "Kül duvara çarpıyor. Ne yapıyorsun?")
+    table.say(said, "guest")
+    assert table.store.chapters.state(table.scene).get("there")
+
+
+def test_a_late_narration_does_not_turn_another_question_into_an_invitation(tmp_path):
+    table = waiting_travellers(tmp_path, False)
+    table.say("İksirin var mı?")
+    table.store.post_table_message(table.scene, "dm", "internal-rules:narrate:onur:closing", "Kül duvara çarpıyor.")
+    table.say("Evet.", "guest")
+    assert not table.store.chapters.state(table.scene).get("there")
+
+
+def test_a_lapsed_consent_is_given_again_with_i_am_coming(tmp_path):
+    table = waiting_travellers(tmp_path, False)
+    table.say("İksirin var mı?")
+    table.say("Evet.", "guest")
+    table.say("Geliyorum.")
+    state = table.store.chapters.state(table.scene)
+    assert state["ready"] == ["onur"] and not state.get("there")
+    table.say("Geliyorum.", "guest")
+    assert table.store.chapters.state(table.scene).get("there")
+
+
+@pytest.mark.parametrize("said,goes", [("Haydi, yola çıkıyorum.", True), ("Ben burada kalıyorum.", False)])
+def test_a_hidden_line_still_decides_its_owners_road(tmp_path, said, goes):
+    table = waiting_travellers(tmp_path, False)
+    table.say("DM, kimse duymasın, yüzük bende.")
+    table.say(said)
+    assert said not in str(table.view("guest")["messages"])
+    assert table.store.chapters.state(table.scene)["ready"] == (["onur"] if goes else [])
+    table.say("Geliyorum.", "guest")
+    assert bool(table.store.chapters.state(table.scene).get("there")) is goes

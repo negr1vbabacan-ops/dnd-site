@@ -28,6 +28,7 @@ from memory_store import MemoryStore
 from npc_profiles import ATTACK_LINE
 from rules_room import SCHEMA as RULES_SCHEMA
 from rules_room import RulesRoom
+from secrecy import grants_privacy, is_hushed
 from vision import Vision
 from world_clock import SCHEMA as WORLD_SCHEMA
 from world_clock import WorldClock
@@ -275,6 +276,7 @@ class GameStore:
         # busy timeout waits out the writer instead of raising "database is locked".
         db = sqlite3.connect(self._path, isolation_level=None, timeout=30.0)
         db.row_factory = sqlite3.Row
+        db.create_function("is_hushed", 1, is_hushed, deterministic=True)
         db.execute("PRAGMA foreign_keys = ON")
         db.execute("PRAGMA synchronous = FULL")
         db.execute("PRAGMA busy_timeout = 30000")
@@ -619,6 +621,22 @@ class GameStore:
                     health[target_id] = 0
             return health
 
+    def ignored_message(self, scene, player, key, reason=None):
+        """Yok sayılan isteğin metnini tutmadan ilk yanıtı yeniden başlatmada da koru."""
+        identity = (json.dumps(scene), player, "internal-ignored:" + key)
+        with self._transaction(write=reason is not None) as db:
+            if reason is not None:
+                self._load_scene(db, identity[0], None if player == "dm" else player)
+                result = {"kind": "ignored", "message": reason}
+                db.execute(
+                    "INSERT OR IGNORE INTO rules_commands VALUES (?,?,?,?,?)",
+                    (*identity, "{}", json.dumps(result)),
+                )
+            row = db.execute(
+                "SELECT result FROM rules_commands WHERE scope=? AND actor=? AND key=?", identity
+            ).fetchone()
+            return json.loads(row["result"]) if row else None
+
     def post_table_message(
         self,
         scene: Scene,
@@ -632,8 +650,7 @@ class GameStore:
         near: str | None = None,
         private: bool = False,
     ) -> dict:
-        """``near``: a DM line only the people beside this player hear; ``private``: only the player.
-        A player's own in-fiction line is always heard by whoever stands beside them."""
+        """``near``: DM yanıtını bu oyuncunun yanındakiler duyar. ``private``: yalnız oyuncu duyar."""
         if channel not in {"character", "table"}:
             raise ValueError("Unknown table channel")
         scope = json.dumps(scene)
@@ -656,7 +673,9 @@ class GameStore:
             if row["text"] != text:
                 raise ValueError("Request key already used for a different message")
             speaker = near if author == "dm" else author
-            if inserted.rowcount == 1 and channel == "character" and speaker:
+            if inserted.rowcount == 1 and private and author != "dm" and not is_hushed(text):
+                self._mark_whisper(db, scene, row["id"])
+            if inserted.rowcount == 1 and speaker and (channel == "character" or private):
                 self._heard(db, scene, row["id"], speaker, private=private)
             if manual and inserted.rowcount == 1 and author == "dm" and channel == "character":
                 manual(db, scene, text)
@@ -666,6 +685,34 @@ class GameStore:
             message = dict(row)
         return message
 
+    def _mark_whisper(self, db, scene, message_id):
+        """Kendi sözcüklerinden anlaşılmayan özel satır (özel bir sözün ardından gelen) işaretlenir."""
+        whole = self.chapters._load(db, scene)
+        whole.setdefault("whispers", []).append(message_id)
+        self.chapters._save(db, scene, whole)
+
+    def whispered(self, db, scene, message_id) -> bool:
+        """Kayıtlı satır özel mi: kendi sözcükleriyle ya da işaretiyle."""
+        row = db.execute("SELECT text FROM table_messages WHERE id=?", (message_id,)).fetchone()
+        return bool(row and is_hushed(row["text"])) or message_id in self.chapters._load(db, scene).get("whispers", ())
+
+    def is_private(self, scene: Scene, player: str, key: str, *versions: str) -> bool:
+        """Yazılacak söz yalnız DM'e mi? ``versions``: aynı sözün duyulan hâlleri; biri özelse söz özeldir."""
+        if any(map(is_hushed, versions)):
+            return True
+        with self._transaction() as db:
+            where = (json.dumps(scene), player)
+            sent = db.execute(
+                "SELECT id FROM table_messages WHERE scope=? AND author=? AND request_key=?", (*where, key)
+            ).fetchone()
+            if sent:  # aynı söz yeniden gönderildi
+                return self.whispered(db, scene, sent["id"])
+            said = db.execute(
+                "SELECT id, text FROM table_messages WHERE scope=? AND author=? ORDER BY id DESC LIMIT 12", where
+            ).fetchall()
+            marked = self.chapters._load(db, scene).get("whispers", ())
+        return grants_privacy(*((row["text"], row["id"] in marked) for row in said))
+
     def _heard(self, db, scene, message_id, player, *, private=False):
         """Records who was close enough to hear a line; nothing is written while the table is together."""
         near = self.vision.near(db, scene, player)
@@ -673,10 +720,27 @@ class GameStore:
 
     def _lines(self, db, scene, viewer) -> list[dict]:
         unheard = self.vision.unheard(db, scene, viewer)
+        # Eski kayıtta fısıltı ve ona verilen yanıt için dinleyici listesi yazılmamış olabilir.
+        hushed = {d["key"] for d in self.deeds._load(db, scene) if d.get("hushed") and d["seat"] != viewer}
+        hushed |= {f"say:{line}" for line in self.chapters._load(db, scene).get("whispers", ())}
         rows = db.execute(
-            "SELECT id, author, text, channel FROM table_messages WHERE scope = ? ORDER BY id", (json.dumps(scene),)
+            "SELECT id, author, text, channel, request_key FROM table_messages WHERE scope = ? ORDER BY id",
+            (json.dumps(scene),),
         )
-        return [dict(row) for row in rows if row["id"] not in unheard]
+        lines, hidden = [], {str(message_id) for message_id in unheard}
+        for row in rows:
+            if viewer != "dm" and row["author"] not in ("dm", viewer):
+                if f"say:{row['id']}" in hushed or is_hushed(row["text"]):
+                    hidden.add(str(row["id"]))
+                    continue
+            if row["id"] in unheard:
+                continue
+            if hidden and row["author"] == "dm":
+                kind, _, ids = row["request_key"].partition(":")
+                if kind in {"internal-turn", "internal-ooc"} and hidden.intersection(ids.split("+")):
+                    continue
+            lines.append({key: row[key] for key in ("id", "author", "text", "channel")})
+        return lines
 
     def table_messages(self, scene: Scene, viewer: str) -> list[dict]:
         """What this viewer heard: lines spoken elsewhere in the castle are not in the list."""
@@ -685,16 +749,12 @@ class GameStore:
             return self._lines(db, scene, viewer)
 
     def narration_text(self, scene: Scene, viewer: str, message_id: int) -> str | None:
-        scope = json.dumps(scene)
-        with self._transaction() as db:
-            try:
-                self._load_scene(db, scope, None if viewer == "dm" else viewer)
-            except PermissionError:
-                return None
-            row = db.execute(
-                "SELECT text FROM table_messages WHERE scope=? AND author='dm' AND id=?", (scope, message_id)
-            ).fetchone()
-            return row["text"] if row and message_id not in self.vision.unheard(db, scene, viewer) else None
+        # Eski kayıtlarda da yalnız oyuncunun görebildiği DM yanıtı seslendirilebilir.
+        try:
+            lines = self.table_messages(scene, viewer)
+        except PermissionError:
+            return None
+        return next((m["text"] for m in lines if m["id"] == message_id and m["author"] == "dm"), None)
 
     def attack_approved(self, scene: Scene, player: str) -> bool:
         with self._transaction() as db:
@@ -745,7 +805,12 @@ class GameStore:
             )
             if entry.rowcount != 1:
                 return
-            self._heard(db, scene, entry.lastrowid, player, private=private)
+            # DM düşünürken geri dönen oyuncu, duymadığı sorunun yanıtını da duyamaz.
+            near = self.vision.near(db, scene, player)
+            heard = self.chapters._load(db, scene).get("heard", {})
+            listeners = {player} if private else set(near)
+            for message_id in (action_id, *joined):
+                listeners.intersection_update(heard.get(str(message_id), near))
             # Masa dışı bir söz ("çay alıp geliyorum") bekleyen hikâye cevabını geçersiz kılmaz.
             latest = db.execute(
                 "SELECT MAX(id) FROM table_messages WHERE scope = ? AND author = ? AND (channel <> 'table' OR id = ?)",
@@ -757,12 +822,15 @@ class GameStore:
                         "UPDATE table_messages SET text=? WHERE id=?",
                         ("Daha yeni bir hamle geldi. Önceki yanıt uygulanmadı.", entry.lastrowid),
                     )
-                return
-            if adjudicate:
+            elif adjudicate:
                 safe = adjudicate(db, text)
                 if safe != text:
                     db.execute("UPDATE table_messages SET text=? WHERE id=?", (safe, entry.lastrowid))
                     text, approved_target, adventure_move = safe, None, None
+            # Karar bölüm kaydını yeniden yazabilir. Dinleyicileri son duruma işle.
+            self.vision.overhear(db, scene, entry.lastrowid, listeners, own=private and len(near) > 1)
+            if latest != action_id:
+                return
             db.execute("DELETE FROM attack_permissions WHERE scope = ? AND player = ?", (scope, player))
             combat = self.rules._load(db, scene)
             if combat and not combat["ended"]:
