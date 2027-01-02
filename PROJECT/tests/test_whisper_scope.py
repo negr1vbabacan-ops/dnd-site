@@ -9,13 +9,13 @@ import pytest
 from deeds import is_hushed
 from dm_turn import Decision, build_turn, local_adventure_dm
 from player_intent import DEFAULT_TARGET
+from secrecy import grants_privacy
 from test_npc_memory import BOTH, SCENE, SELMA, shift
 from test_party import Party, model_prompt
 from test_story_after import Table
 
 from game_store import GameStore
 from room_app import create_app
-from secrecy import grants_privacy
 
 
 def announces(*lines):

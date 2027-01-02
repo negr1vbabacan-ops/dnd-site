@@ -2883,7 +2883,9 @@ def create_app(
         if not heard or heard[-1]["author"] in (player, "dm"):
             return False
         # Mikrofon soru işaretini yazmayabilir.
-        return "?" in heard[-1]["text"] or bool(re.search(r"\bm[iu](?:s[iu]n\w*|y[iu][mz])?$", words(heard[-1]["text"])))
+        return "?" in heard[-1]["text"] or bool(
+            re.search(r"\bm[iu](?:s[iu]n\w*|y[iu][mz])?$", words(heard[-1]["text"]))
+        )
 
     def asked_again(scene, player):
         """DM'in son sözü "bir daha söyler misin" miydi? Öyleyse ikinci bozuk ses yeniden sorulmaz."""

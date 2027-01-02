@@ -199,9 +199,7 @@ _WORLDLY = re.compile(
     r"(?:ar[ai]|bul|coz|getir|tasi|yakala|ele gecir)\w*|\w+(?:iyorlar|iyormus|uyorlar|mislar))\b"
 )
 #: "Gizlilik zarı atıyorum": beceri.
-_SKILL = re.compile(
-    r"\bgizlilik (?:\w+ )?(?:zar|at[iay]|kontrol|beceri|yetenek|kullan|bonus|dene|puan|check)\w*"
-)
+_SKILL = re.compile(r"\bgizlilik (?:\w+ )?(?:zar|at[iay]|kontrol|beceri|yetenek|kullan|bonus|dene|puan|check)\w*")
 
 _SENSE = r"(?:duy(?:ul|ur)?|bil(?:in)?|ogren(?:il)?|isit(?:il)?|haber(?:i|dar)? ol|farkina var|soylen|anlatil|yayil)"
 #: Görmek ve anlamak dünyada da olur; kimden saklandığı da söylenmeli.
@@ -336,9 +334,7 @@ def is_hushed(text: str) -> bool:
     phrase = SCOLDING.sub(" ", ORDINARY.sub(" ", _BI.sub("bir", words(text))))
     if not re.search(rf"\b(?:{FRIEND}|kimse\w*|ona|onun|o)\b", phrase):
         # "Selma duymasın": saklanan kişi oyunun içinden.
-        phrase = re.sub(
-            rf"\b{_known()}{_AIMED}(?:{_unwanted(_SENSE)}|{_unwanted(_SIGHT)})", " ", phrase
-        )
+        phrase = re.sub(rf"\b{_known()}{_AIMED}(?:{_unwanted(_SENSE)}|{_unwanted(_SIGHT)})", " ", phrase)
     phrase = " ".join(phrase.split())
     quiet_move = STEALTH.search(phrase) and _QUIETLY.search(phrase) and _MOVES.search(phrase)
     if quiet_move and not re.search(rf"\b{SAYS}", phrase):
