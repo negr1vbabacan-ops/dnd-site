@@ -50,13 +50,16 @@ NOT_A_VOW = re.compile(
 )
 #: Aktarılan sözde birinci tekil kişi oyuncu olmayabilir. Koşul da henüz gerçekleşmemiştir.
 NOT_COMMITTED = re.compile(
-    r"\b(?:dedi(?!kodu)\w*|demis\w*|diyor(?:du\w*|lar)?|diyen\w*|soyledi\w*|demiyorum|demiyoruz|"
+    r"\b(?:dedi(?!kodu|m\b|gi[mn])\w*|demis\w*|diyor(?:du\w*|lar)?|diyen\w*|soyledi(?!m\b|gi[mn])\w*|demiyorum|demiyoruz|"
     r"soz veri(?:yor|r)(?:lar|sin|sun)?|yemin ed(?:iyor|er)(?:lar|sin|sun)?|"
-    r"eger|\w+(?:rse|rsa|acaksa|ecekse|saydi|seydi)(?:n|niz|nuz|m|k|ler|lar)?|m[iu])\b"
+    r"eger|\w+(?:rse|rsa|acaksa|ecekse|saydi|seydi)(?:n|niz|nuz|m|k|ler|lar)?)\b"
 )
-#: "Ne olursa olsun", "dedim ya": şart ya da aktarma gibi durur ama sözü pekiştirir.
+_ASKS = re.compile(r"\bm[iu]\b")
+#: Şart ya da soru gibi durur ama sözü pekiştirir: "kim gelirse gelsin", "ne istersen", "ölsem bile", "duydun mu".
 FIRM = re.compile(
-    r"\b(?:ne (?:\w+ )?olursa olsun|ne de\w*rs[ae]\w* de\w+|gerekirse|(?:dedi|soyledi)(?:m|gim|gin|giniz) (?:ya|gibi))\b"
+    r"\b(?:ne|kim(?:i|e|in|le|den)?|nere\w*|nasil|kac|hangi\w*)(?: (?!zaman\b|olur\b)\w+){0,4}? \w+s[ae](?:l[ae]r)? \w+s[iu]n(?:l[ae]r)?\b|"
+    r"\b(?:ne|kim(?:i|e|in|le|den)?|nere\w*|nasil|kac|hangi\w*)(?: (?!zaman\b|olur\b)\w+){0,2}? \w+s[ae](?:n|niz|m|k|l[ae]r)?\b|"
+    r"\b(?:\w+s[ae](?:n|niz|m|k|l[ae]r)? (?:bile|de|da)|gerekirse|istersen(?:iz)?|\w+[dt][iu]n(?:iz)? m[iu]|tamam mi)\b"
 )
 THEFT = re.compile(
     r"\b(?:cal(?:iyorum|dim|iyoruz|dik)|calip (?:\w+ ){0,2}(?!\w+m[iu]yor)\w+(?:[iu]yor[uo][mz]|[dt][iu][mk])|asir(?:iyorum|dim)|"
@@ -77,17 +80,40 @@ def listeners(deed) -> set[str]:
     return {deed["seat"], *deed["near"]}
 
 
+#: Belirtili nesne: "parayı", "kesesini". "Hızlı" ve "iki" nesne değildir.
+_TAKEN = re.compile(r"^(?!(?:iki|yedi|yeni|eski|simdi|hadi)$)\w*(?<!l)[iu]$")
+#: Nesnesiz "gizlice çaldım", "ondan çaldım" ve değerli mal hırsızlıktır; yalın başka ad çalgıdır: "ut çalıyorum".
+_LOOT = re.compile(r"^(?:\w*(?:c[ae]|d[ae]n|[iu]p|[ae]r[ae]k)|ben|biz|para|altin|gumus|mucevher|yiyecek|ekmek|at)$")
+
+
+def steals(phrase) -> bool:
+    """Söz hırsızlık mı, yoksa çan, kapı ya da çalgı çalmak mı? Çalınan şey fiilden önceki nesnedir."""
+    found = THEFT.search(phrase)
+    if not found or not found.group().startswith("cal"):
+        return bool(found)
+    before = phrase[: found.start()]
+    rings = list(RINGING.finditer(before))
+    if rings:
+        return any(_TAKEN.match(word) for word in before[rings[-1].end() :].split())
+    named = before.split()
+    return not named or named[-1][-1] in "iu" or any(map(_TAKEN.match, named)) or bool(_LOOT.match(named[-1]))
+
+
 def read(text, intent) -> str | None:
     """Oyuncunun kesin sözü ne bırakıyor? Soru, plan ve olasılık iz bırakmaz."""
-    if "?" in text or intent.kind in NOT_ACTING or intent.kind == "question":
+    # "Kim gelirse gelsin" içindeki soru sözcüğü cümleyi soru yapmaz.
+    unsure = intent.kind in NOT_ACTING or intent.kind == "question"
+    if "?" in text or unsure and not FIRM.search(words(text)):
         return None
     for sentence in re.split(r"(?<![.!])(?:[.!;]\s+|\n+)", text):
-        phrase = FIRM.sub(" ", words(sentence))
+        # Soru yalnız kendi virgül arasını bağlar: "seni kurtaracağım, duydun mu" yine sözdür.
+        clauses = [FIRM.sub(" ", words(clause)) for clause in sentence.split(",")]
+        phrase = " ".join(" ".join(clause for clause in clauses if not _ASKS.search(clause)).split())
         if NOT_COMMITTED.search(phrase):
             continue
         if VOW.search(phrase) and WILL.search(phrase) and not NOT_A_VOW.search(phrase):
             return PROMISE
-        if THEFT.search(phrase) and not RINGING.search(phrase):
+        if steals(phrase):
             return HARM
     return SHIFT_KINDS.get(detect_shift(text, intent))
 
@@ -96,7 +122,7 @@ def act_of(deed) -> str | None:
     """Kaydın türünden daha belirli olan iş: çalma, vurma ya da can bağışlama."""
     if deed["key"].startswith(("hit:", "mercy:")):
         return deed["key"].partition(":")[0]
-    return "theft" if deed["kind"] == HARM and THEFT.search(words(deed["said"] or "")) else None
+    return "theft" if deed["kind"] == HARM and steals(words(deed["said"] or "")) else None
 
 
 def _weighs(deed) -> int:

@@ -7,6 +7,7 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import cues
 from character_memory import BOND_QUESTIONS, migrate
 from dm_turn import TurnContext, build_turn
 from ollama_dm import make_dm
@@ -114,6 +115,32 @@ class CharacterMemoryTests(unittest.TestCase):
         self.assertNotIn("past_touch", public)
         private = self.cm.dm_context(S1, "onur", ("onur",), count=3)
         self.assertEqual(private["past_touch"]["parca"], "Mor.")
+
+    def test_each_sentence_of_a_secret_is_kept_back_everywhere(self):
+        self.scene(S1)
+        for secret in (
+            "Ben bir vampirim. Gündüz dışarı çıkamam.",
+            "Körüm. Sihirle görüyorum.",
+            "Mühür bende. Kimseye göstermedim.",
+            "Ustamı nehre ben ittim. Herkes kaza sanıyor.",
+        ):
+            bond = ("custom", "dost", secret, "Ayla", secret)
+            self.cm.save_backstory(
+                S1,
+                "onur",
+                secret=secret,
+                hook=f"{secret} Yol arıyorum.",
+                story=secret,
+                traits={"ideal": secret},
+                npc_bond=bond,
+            )
+            self.cm.manage_clock(S1, "dm", "onur", "set", name="Kervan", detail=secret)
+            shared = self.cm.dm_context(S1, "onur", SEATS, count=3)
+            for part in secret.split(". "):
+                self.assertNotIn(part.rstrip("."), json.dumps(shared, ensure_ascii=False))
+            self.assertEqual(shared["current_character"]["hook"], "Yol arıyorum.")
+            lines, _ = cues.sort({"hook": f"{secret} Yol arıyorum.", "secret": secret})
+            self.assertEqual([line.text for line in lines], ["Yol arıyorum."])
 
     def test_an_ordinary_secretive_word_does_not_empty_the_hook(self):
         self.scene(S1)

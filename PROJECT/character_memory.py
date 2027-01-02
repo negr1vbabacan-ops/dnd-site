@@ -24,8 +24,9 @@ from contextlib import nullcontext
 from time import time_ns
 
 from backstory import ANSWERS, touch
+from cues import repeats
 from reflex import words
-from story_excerpt import excerpt, public_part, stems
+from story_excerpt import excerpt, public_part
 
 KINDS = frozenset({"söz", "kurtarma", "bırakma", "öldürme", "bağışlama", "ihanet", "sadakat", "borç", "ifşa", "taraf"})
 NPC_BOND_KINDS = ("borçlu", "korkuyor", "seviyor", "yalan_söylüyor", "bağlı")
@@ -263,11 +264,9 @@ def _unsecret(text, secret):
     """Sırrın kopyasını taşıyan cümleler atılmış metin; kalan yoksa None. Sıradan "gizli" ya da "casus" sözü hook'u silmez."""
     if not text:
         return None
-    whole, theme, kept = f" {words(secret)} ", stems(secret), []
+    kept = []
     for part in re.split(r"(?<=[.!?…])\s+|\n+", re.sub(r"\[[^\]]*(?:\]|$)", " ", text)):
-        shared = stems(part) & theme
-        copied = whole.strip() and whole in f" {words(part)} " or theme and len(shared) >= min(2, len(theme))
-        if words(part) and not copied and not _HELD_BACK.search(words(part)):
+        if words(part) and not repeats(part, secret) and not _HELD_BACK.search(words(part)):
             kept.append(part.strip())
     return " ".join(kept) or None
 
