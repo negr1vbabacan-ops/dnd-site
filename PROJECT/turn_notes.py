@@ -150,7 +150,7 @@ _GONE = re.compile(
 )
 _OTHERS = re.compile(r"\b(?:baska|(?!(?:kal|yasay|dur|bulun)an\b)\w{2,}(?:[ae]n|[ae]c[ae]k))\b")
 _SAVED = re.compile(
-    r"\b(?:(?P<pulled>disari (?:cekiyor|cikariyor|cekti|cikardi|aliyor|aldi)|kurtar(?:di|iyor|mis))|"
+    r"\b(?:(?P<pulled>(?:disari (?:cekiyor|cikariyor|cekti|cikardi|aliyor|aldi)|kurtar(?:di|iyor|mis))(?:n|niz|k|lar|sun|sunuz|uz)?)|"
     r"disari (?:cikiyor|cikti|cikarildi|cekildi)|kurtul(?:du|uyor|mus)|kurtarildi)\b"
     r"(?! (?:m[iu]|degil|sayilmaz|gibi|san\w*|diye)\b)"
 )
@@ -174,7 +174,7 @@ def _trapped() -> tuple[re.Pattern, re.Pattern, re.Pattern]:
     """Mahsur kişiyi anan sözcükler: yalın ("yolcu"), nesne ("yolcuyu") ve tamlayan ("yolcunun") hâli."""
     people = load_stranded().values()
     stems = "|".join(f"{person['stems']}|{words(person['name'])}" for person in people)
-    someone = rf"(?:{stems}|adam|kadin|kiz|cocu[kg]|kisi|mahsur|(?:iceri|asagi|ora)daki|kimse|herkes|hepsi)"
+    someone = rf"(?:{stems}|adam|kadin|kiz|cocu[kg]|kisi|yarali|mahsur|(?:iceri|asagi|ora)daki|kimse|herkes|hepsi)"
     return (
         re.compile(rf"^(?:{stems}|mahsur|o|herkes|hepsi)$"),
         re.compile(rf"^(?:onu|{someone} ?(?:[yn]?[iu]))$"),

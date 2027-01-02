@@ -115,6 +115,9 @@ _COMMON_LOAN = {
     "tas",
 }
 
+#: Gizli yer adlarında da geçen sıradan sözcükler: cümle başında ad değildir ("Zincir gevşek").
+_ORDINARY = {"zincir", "dunku", "mahzeni", "galerisi", "sulugu"}
+
 
 def _rule_words() -> set[str]:
     """Masada English kalan D&D terimleri uydurma özel ad değildir."""
@@ -314,7 +317,8 @@ def unknown_names(text: str, turn, index: NameIndex) -> list[Issue]:
         if token in strangers:
             issues.append(Issue("unknown_name", name))
             continue
-        if token in index.clue and token not in index.public and token not in context:
+        plain = initial and not apostrophe and token in _ORDINARY
+        if token in index.clue and token not in index.public and token not in context and not plain:
             issues.append(Issue("unknown_name", name))  # ipucu kapılı ad: bağlamda geçmeden anılamaz
             continue
         if index.known(token, context):

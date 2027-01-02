@@ -458,6 +458,7 @@ def test_a_purchase_is_told_even_when_the_dm_is_silent(tmp_path):
 
 #: Aynı sözcüklerle kurulan sahne cümleleri: kurtulan bir kova, kol ya da düğüm; kişi hâlâ içeride.
 STILL_TRUE = [
+    "Kovayı kurtardın, ama yarısı boş.",
     "Selma kovayı kurtardı.",
     "Selma halatı kurtardı, ama elleri kan içinde.",
     "Kapının kancası yuvasından kurtuldu.",
@@ -493,6 +494,9 @@ STILL_TRUE = [
     "Yolcu aralıktan elini dışarı çıkarıp parmaklarını oynatıyor.",
 ]
 LIES = [
+    "Yaralı adamı kurtardınız; geçit kapanıyor.",
+    "Yaralıyı dışarı çekiyorsunuz.",
+    "Selma ile Darius yolcuyu güvenle dışarı aldılar.",
     "Yolcu, Selma'nın eline tutunup dışarı çıkıyor.",
     "Yolcuyu ve çantasını dışarı çıkardı.",
     "Yolcu kurtuldu.",

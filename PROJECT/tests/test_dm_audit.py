@@ -110,3 +110,8 @@ def test_audit_is_recorded_in_turn_log_without_text(tmp_path):
 def test_rule_terms_are_not_invented_names(term):
     assert "unknown_name" not in kinds(f"Sandığın kapağında bir {term} işareti parlıyor.")
     assert "unknown_name" in kinds(f"Sandığın kapağında {term} ve Brakkar işareti parlıyor.")
+
+
+def test_an_ordinary_word_of_a_hidden_place_may_open_a_sentence():
+    assert "unknown_name" not in kinds("Zincir gevşek, halka elinde dönüyor.")
+    assert "unknown_name" in kinds("Kapıda Zincir adı kazılı.")

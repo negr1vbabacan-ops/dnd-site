@@ -1,11 +1,13 @@
 """23.12 gerçek DM ölçümünde çıkan altı hata (Gemini, 18 hamle). Sahte modelle yeniden kurulur."""
 
+import re
+
 import pytest
 from adventure import StoryState
 from bargain import true_prices
 from dm_turn import told_to
 from npc_profiles import _worn_topics
-from ollama_dm import gives_up_hider, repeated_sentences, told_answer, without_script
+from ollama_dm import gives_up_hider, repeated_sentences, told_answer, without_notes, without_script
 from player_intent import scene_entities
 from roll_intent import detect, rule_question
 from test_plain_questions import play
@@ -255,7 +257,13 @@ def test_yalniz_kisi_adi_tiyatro_bicimidir(line):
     ("text", "stuck"),
     [
         ("Tak. Tak. Tak. Kapının ardında biri vuruyor.", False),
-        ("Bir adım. Bir adım daha. Bir adım. Sonra sessizlik.", False),
+        ("Hayır. Hayır. Hayır.", False),
+        ("Çıtırtı. Çıtırtı. Sonra sessizlik.", False),
+        ("Kapı kapalı. Kapı kapalı. Kapı kapalı.", True),
+        ("Kapı açık. Kapı açık. Kapı açık. Kapı açık.", True),
+        ("Kapı kilitli. Selma bakıyor. Kapı kilitli.", True),
+        ("Su soğuk. Su soğuk.", True),
+        ("Bekliyor. Bekliyor.", True),
         ("Tak. Tak. Tak. Tak. Tak. Tak.", True),
         ("Selma bekliyor. Kapı gıcırdıyor. Selma bekliyor.", True),
         ("Kapı kapalı. Su soğuk. Kapı kapalı. Su soğuk.", True),
@@ -264,3 +272,41 @@ def test_yalniz_kisi_adi_tiyatro_bicimidir(line):
 )
 def test_ses_yinelemesi_takilma_degildir(text, stuck):
     assert repeated_sentences(text) is stuck
+
+
+NOTES = ("kişi fark etti", "kişi fark etmedi", "kişi bunu bilmiyor", "sözünden döndü, kişi bunu bilmiyor")
+
+
+@pytest.mark.parametrize("note", NOTES)
+@pytest.mark.parametrize(
+    "form",
+    [
+        "Selma başını kaldırıyor. [{}]",
+        "Selma başını kaldırıyor [{}].",
+        'Selma başını kaldırıyor. "Kese nerede? [{}]"',
+        "[{}] Selma başını kaldırıyor.",
+        "Selma başını kaldırıyor. ({})",
+        "Selma başını kaldırıyor; {}.",
+    ],
+)
+def test_ic_not_oyuncuya_cikmaz(form, note):
+    speech = '"' in form
+    extra = {"intent": "npc_speech", "target": "guard_selma"} if speech else {"intent": "action"}
+    action = "Selma, kesen nerede?" if speech else "Ateşe yaklaşıyorum."
+    decision, seen = play(action, *[form.format(note)] * 2, adventure=StoryState(), **extra)
+    assert not re.search(r"[\[\]()]|kişi|döndü", decision.narration) and len(seen) == 1
+    assert decision.narration.startswith("Selma başını kaldırıyor.")
+    assert ("Kese nerede?" in decision.narration) is speech
+
+
+def test_alan_adi_ve_bozuk_ayrac_atilir_siradan_cumle_kalir():
+    for leak in ("Kayıt soz_ve_izler diyor.", "kisi_farkinda: false.", '{"durum": "acik"}', "[kişi fark etmedi"):
+        assert without_notes(f"Kapı gıcırdıyor. {leak}", fields=True) == "Kapı gıcırdıyor."
+    for whole in (
+        "İki kişi fark etti seni; biri döndü.",
+        "Selma bunu bilmiyor. Kapıda bir kişi daha var.",
+        'Selma fısıldıyor: "Kimse fark etmedi."',
+        "Eski sandık (kapağı kırık) köşede duruyor.",
+        "Yaşlı bir kişi kapıya yaklaşıyor.",
+    ):
+        assert without_notes(whole, fields=True) == whole
