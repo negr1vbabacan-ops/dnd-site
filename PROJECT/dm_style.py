@@ -75,6 +75,18 @@ def beat_for(dialogue, *, acting=False) -> str:
 AMBIENCE = ("yagmur", "ruzgar", "gok gurult", "sis", "dere", "su sesi", "yanki", "islak", "soguk")
 _CLAUSE = re.compile(r"^(?P<clause>[^,.;:!?\"“]{8,160}?(?:ken|erek|arak|ip|ıp|up|üp)),\s+(?P<rest>\S.*)$", re.S)
 
+#: "Yağmur dinerken": hava değişiyor, bu yeni bilgidir. "Dinmek bilmezken" değildir.
+_TURNS = re.compile(
+    r"\b(?:din(?=er|ip|ince|m[ae]y[ae])|dur(?=up|unca|m[ae]y[ae])|kesil|basla|art(?!i[kn])|azal|hafifle|siddetlen|dagil|cekil)"
+    r"(?!\w*m[ae](?:z|d[ae]n))\w*"
+)
+_NEVER_ENDS = re.compile(r"\bbilme(?:z|d[ae]n)")
+
+
+def _turn_of_weather(clause: str) -> set[str]:
+    plain = words(clause)
+    return set() if _NEVER_ENDS.search(plain) else {match.group()[:3] for match in _TURNS.finditer(plain)}
+
 
 def _ambient(text: str) -> bool:
     plain = words(text)
@@ -96,6 +108,9 @@ def trim_worn_ambience(text: str, dialogue, action: str = "") -> str:
         return text
     if re.search(r"[iıuü]p$", match["clause"]):
         return text  # "ıslak pelerinini çıkarıp": hava değil, birinin yaptığı iş
+    told = {stem for line in recent if _ambient(line) for stem in _turn_of_weather(line)}
+    if _turn_of_weather(match["clause"]) - told:
+        return text  # değişimi ilk kez söylüyor; ikinci kez söylerse yine düşer
     rest = match["rest"]
     if len(rest.split()) < 3:
         return text
@@ -162,6 +177,9 @@ def rest_worn(text: str, worn, keep=lambda text: True) -> str:
     stems = [words(thing)[:5] for thing in worn]
 
     def tired(part):
+        opens = _CLAUSE.match(f"{part}, .")
+        if opens and _ambient(opens["clause"]) and _turn_of_weather(opens["clause"]):
+            return False  # "Yağmur dinerken": eski sözcükle yeni bilgi
         return any(re.search(rf"\b{re.escape(stem)}", words(part)) for stem in stems)
 
     parts = re.split(r"(?<=[.!?…])\s+(?![^“”]*”)", text)

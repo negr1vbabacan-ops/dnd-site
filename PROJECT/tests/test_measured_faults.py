@@ -1,11 +1,14 @@
 """23.12 gerçek DM ölçümünde çıkan altı hata (Gemini, 18 hamle). Sahte modelle yeniden kurulur."""
 
+import re
+from types import SimpleNamespace
+
 import pytest
 from adventure import StoryState
 from bargain import true_prices
 from dm_turn import told_to
 from npc_profiles import _worn_topics
-from ollama_dm import gives_up_hider, told_answer, without_script
+from ollama_dm import deed_notes, gives_up_hider, repeated_sentences, told_answer, without_notes, without_script
 from player_intent import scene_entities
 from roll_intent import detect, rule_question
 from test_plain_questions import play
@@ -233,3 +236,91 @@ def test_modelin_istedigi_gizlenme_zari_da_sonucu_beklemez():
     good = {"narration": "Çamur ayağının altında sessizce çöküyor.", "check_skill": "stealth"}
     decision, _ = play("Sessizce haydudun arkasına geçiyorum.", bad, good, intent="action")
     assert decision.narration == good["narration"] and decision.check[0] == "stealth"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'Selma alçak sesle: "Sus."',
+        'Selma sana doğru: "Gel."',
+        "Selma’nın cevabı kısa: “Sıkıştı.”",
+        'Kapıdaki levhada: "Girme."',
+        'Levhada: "Girme."',
+        'Sonra: "Koş!"',
+    ],
+)
+def test_yalniz_kisi_adi_tiyatro_bicimidir(line):
+    assert without_script(line, ["Selma", "Yaralı Yolcu"]) == line
+    assert without_script('Yaralı yolcu: "Su."', ["Selma", "Yaralı Yolcu"]) == '"Su." diyor Yaralı yolcu.'
+
+
+@pytest.mark.parametrize(
+    ("text", "stuck"),
+    [
+        ("Tak. Tak. Tak. Kapının ardında biri vuruyor.", False),
+        ("Hayır. Hayır. Hayır.", False),
+        ("Çıtırtı. Çıtırtı. Sonra sessizlik.", False),
+        ("Kapı kapalı. Kapı kapalı. Kapı kapalı.", True),
+        ("Kapı açık. Kapı açık. Kapı açık. Kapı açık.", True),
+        ("Kapı kilitli. Selma bakıyor. Kapı kilitli.", True),
+        ("Su soğuk. Su soğuk.", True),
+        ("Bekliyor. Bekliyor.", True),
+        ("Tak. Tak. Tak. Tak. Tak. Tak.", True),
+        ("Selma bekliyor. Kapı gıcırdıyor. Selma bekliyor.", True),
+        ("Kapı kapalı. Su soğuk. Kapı kapalı. Su soğuk.", True),
+        ("Selma kapıyı açtı. Selma kapıyı açtı.", True),
+    ],
+)
+def test_ses_yinelemesi_takilma_degildir(text, stuck):
+    assert repeated_sentences(text) is stuck
+
+
+NOTES = ("kişi fark etti", "kişi fark etmedi", "kişi bunu bilmiyor", "sözünden döndü, kişi bunu bilmiyor")
+
+
+@pytest.mark.parametrize("note", NOTES)
+@pytest.mark.parametrize(
+    "form",
+    [
+        "Selma başını kaldırıyor. [{}]",
+        "Selma başını kaldırıyor [{}].",
+        'Selma başını kaldırıyor. "Kese nerede? [{}]"',
+        "[{}] Selma başını kaldırıyor.",
+        "Selma başını kaldırıyor. ({})",
+        "Selma başını kaldırıyor; {}.",
+    ],
+)
+def test_ic_not_oyuncuya_cikmaz(form, note):
+    speech = '"' in form
+    extra = {"intent": "npc_speech", "target": "guard_selma"} if speech else {"intent": "action"}
+    action = "Selma, kesen nerede?" if speech else "Ateşe yaklaşıyorum."
+    decision, seen = play(action, *[form.format(note)] * 2, adventure=StoryState(), **extra)
+    assert not re.search(r"[\[\]()]|kişi|döndü", decision.narration) and len(seen) == 1
+    assert decision.narration.startswith("Selma başını kaldırıyor.")
+    assert ("Kese nerede?" in decision.narration) is speech
+
+
+def test_alan_adi_ve_bozuk_ayrac_atilir_siradan_cumle_kalir():
+    for leak in ("Kayıt soz_ve_izler diyor.", "kisi_farkinda: false.", '{"durum": "acik"}', "[kişi fark etmedi"):
+        assert without_notes(f"Kapı gıcırdıyor. {leak}", fields=True) == "Kapı gıcırdıyor."
+    for whole in (
+        "İki kişi fark etti seni; biri döndü.",
+        "Selma bunu bilmiyor. Kapıda bir kişi daha var.",
+        'Selma fısıldıyor: "Kimse fark etmedi."',
+        "Eski sandık (kapağı kırık) köşede duruyor.",
+        "Yaşlı bir kişi kapıya yaklaşıyor.",
+    ):
+        assert without_notes(whole, fields=True) == whole
+
+
+def test_kisinin_ne_bildigi_dm_isteminde_ayri_alandir():
+    said = "Selma'nın kesesini çalıyorum."
+    base = {"npc": "guard_selma", "player": "onur", "kind": "zarar", "act": "theft", "said": said, "state": "acik"}
+    for known in ("fark etti", "fark etmedi", "bilmiyor", None):
+        turn = SimpleNamespace(deeds={"now": None, "records": [{**base, "bilgi": known, "secret": False}]})
+        note = deed_notes(turn, ENTITIES)["kayitlar"][0]
+        assert note["oyuncunun_sozu"] == said and note.get("kisi_bilgisi") == known
+        assert ("kisi_bilgisi" in note) is (known is not None)
+        for leak in (f"kisi_bilgisi: {known}.", f"Bilgi: {known}.", f"(kisi_bilgisi={known})"):
+            if known:
+                assert without_notes(f"Selma halatı topluyor. {leak}", fields=True) == "Selma halatı topluyor."

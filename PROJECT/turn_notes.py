@@ -143,17 +143,112 @@ def rescue_step(action: str, story, person: dict, *, body=True, recent=()) -> st
     return None
 
 
-_GONE = re.compile(r"\b(?:iceri\w*|geride|orada)\b(?: \w+){0,4} kimse\w* (?:yok|kalma\w*)|\bgeride kalan kimse")
-_SAVED = re.compile(
-    r"\bdisari (?:cekiyor|cikariyor|cikiyor|cekti|cikardi|cikti|aliyor|aldi)\b|"
-    r"\bkurtul(?:du|uyor|mus)\b|\bkurtar(?:di|ildi|iyor|mis)\b"
+#: "İçeride kimse yok mu?", "yolcudan başka kimse yok", "yardım edecek kimse yok" kişinin yok olduğunu söylemez.
+_GONE = re.compile(
+    r"\b(?:iceri\w*|geride|orada)\b(?P<between>(?: \w+){0,4}) kimse\w* (?:(?P<none>yok)(?! (?:m[iu]|san\w*|diye)\b)|"
+    r"kalma(?:di|mis|yinca|yan|dig)\w*)|\bgeride kalan kimse\w*(?: \w+){0,2} (?:yok|kalma)"
 )
+_OTHERS = re.compile(r"\b(?:baska|(?!(?:kal|yasay|dur|bulun)an\b)\w{2,}(?:[ae]n|[ae]c[ae]k))\b")
+_SAVED = re.compile(
+    r"\b(?:(?P<pulled>(?:disari (?:cekiyor|cikariyor|cekti|cikardi|aliyor|aldi)|kurtar(?:di|iyor|mis))(?:n|niz|k|lar|sun|sunuz|uz)?)|"
+    r"disari (?:cikiyor|cikti|cikarildi|cekildi)|kurtul(?:du|uyor|mus)|kurtarildi)\b"
+    r"(?! (?:m[iu]|degil|sayilmaz|gibi|san\w*|diye)\b)"
+)
+_LIMB = r"(?:kol|el|bile[kg]|omu?z|beden|vucu[td]|govde|sirt|yaka|baca[kg]|aya[kg]|sac|parma[kg])"
+_LIMB_HELD = re.compile(rf"^{_LIMB}(?:lar|ler)?[iu]n[iu]$")
+_BODY = re.compile(r"\b(?:beden|vucud|govde)\w*")
+#: "-i" ile biten ama nesne olmayan sözcükler.
+_NO_OBJECT = frozenset(
+    "disari iceri yukari asagi geri ileri simdi sanki belki gibi iki yedi eski yeni hadi yani hani kendi sonraki "
+    "onceki oteki".split()
+)
+#: Öznesi söylenmemiş "sonunda kurtuldu" cümlesinde fiilin yanında durabilen sözcükler.
+_BARE = frozenset(
+    "sonunda nihayet artik simdi sonra de da bile ama ve hemen birden guvenle sag salim zar zor zorla iste su evet "
+    "neyse ki cok sukur boylece tamamen".split()
+)
+
+
+@lru_cache(maxsize=1)
+def _trapped() -> tuple[re.Pattern, re.Pattern, re.Pattern]:
+    """Mahsur kişiyi anan sözcükler: yalın ("yolcu"), nesne ("yolcuyu") ve tamlayan ("yolcunun") hâli."""
+    people = load_stranded().values()
+    stems = "|".join(f"{person['stems']}|{words(person['name'])}" for person in people)
+    someone = rf"(?:{stems}|adam|kadin|kiz|cocu[kg]|kisi|yarali|mahsur|(?:iceri|asagi|ora)daki|kimse|herkes|hepsi)"
+    return (
+        re.compile(rf"^(?:{stems}|mahsur|o|herkes|hepsi)$"),
+        re.compile(rf"^(?:onu|{someone} ?(?:[yn]?[iu]))$"),
+        re.compile(rf"^(?:onun|{someone} ?n?[iu]n)$"),
+    )
+
+
+def _object(before: list[str]) -> str | None:
+    """Fiile en yakın belirtili nesne: "Selma yolcuyu bırakıp kovayı dışarı çekiyor" -> "kovayi"."""
+    for at in range(len(before) - 1, -1, -1):
+        word = before[at]
+        if re.search(r"\w[iu]$", word) and word not in _NO_OBJECT:
+            return word
+        if word == "bir" and at + 1 < len(before) and not re.search(r"[dt][ae]$|l[ae]$", before[at + 1]):
+            return before[at + 1]  # "bir sandık dışarı çekiyor"
+    return None
+
+
+def _frees_trapped(sentence: str) -> bool:
+    """Cümle mahsur kişinin kurtulduğunu mu söylüyor, yoksa bir kovanın, kolun ya da düğümün mü?"""
+    alone, held, owner = _trapped()
+    clauses = [words(part) for part in re.split(r"[,;:“”\"]|\b(?:ve|ama)\b", re.sub(r"['’]", "", sentence))]
+    earlier: list[str] = []
+    for clause in filter(None, clauses):
+        for match in _SAVED.finditer(clause):
+            before = clause[: match.start()].split()
+            if not before and not match["pulled"]:
+                before = [word for word in clause[match.end() :].split() if word not in _BARE]  # "Kurtuldu yolcu."
+            if len(earlier) == 1 and alone.match(earlier[0]):  # "Yolcu, Selma'nın eline tutunup çıkıyor."
+                before = earlier + before
+            whole = earlier + before
+            named = any(map(alone.match, whole))
+            if match["pulled"]:
+                thing = _object(before) or _object(clause[match.end() :].split()) or _object(earlier)
+                if (
+                    thing is None
+                    or held.match(thing)
+                    or earlier
+                    and held.match(earlier[-1])  # "yolcuyu ve çantasını"
+                    or thing == "kendini"
+                    and named
+                    or _LIMB_HELD.match(thing)
+                    and any(map(owner.match, whole))
+                ):
+                    return True
+                continue
+            if all(word in _BARE for word in before):  # özne önceki cümlecikte ya da hiç söylenmemiş
+                if named or not earlier:
+                    return True
+                continue
+            at = max((i for i, word in enumerate(before) if alone.match(word)), default=None)
+            if at is not None and not re.search(r"\b\w+(?:k[ae]n|[iu]nc[ae]|dik[cs]a)\b", " ".join(before[at:])):
+                return True
+            if _BODY.search(" ".join(before)) and any(map(owner.match, before)):
+                return True
+            if "kurt" in match.group() and re.search(r"\b(?:adam|kadin|kiz|cocuk|kisi)\b", " ".join(before)):
+                return True
+        # Cümlecik sonundaki çekimli fiil ("gerildi") nesne değildir.
+        tokens = clause.split()
+        earlier += tokens[:-1] if re.search(r"[dt][iu]$", clause) else tokens
+    return False
+
+
+def _nobody_left(phrase: str) -> bool:
+    return any(
+        not (match["none"] and ("orada" in match.group() or _OTHERS.search(match["between"])))
+        for match in _GONE.finditer(phrase)
+    )
 
 
 def false_ending(text: str) -> list[str]:
     """Kişi hâlâ mahsurken onu çıkarılmış ya da yok olmuş anlatan cümleler."""
     parts = re.split(r"(?<=[.!?…])\s+", text)
-    return [part for part in parts if _GONE.search(words(part)) or _SAVED.search(words(part))]
+    return [part for part in parts if _nobody_left(words(part)) or _frees_trapped(part)]
 
 
 _DEAD = re.compile(

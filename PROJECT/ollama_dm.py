@@ -118,6 +118,7 @@ from turn_notes import (
     frees,
     is_look_around,
     just_walks,
+    load_stranded,
     names_said,
     one_breath,
     rescue_step,
@@ -759,18 +760,52 @@ _SCRIPT = re.compile(
 )
 
 
-#: 'Selma fısıldıyor: "Sus."' tam bir cümledir; 'Levhada tek söz: "Dön."' konuşan birini anlatmaz.
-_TELLS = re.compile(
-    r"yor(?:lar)?$|^\w+[dt][ae] | \w*(?:[dt][iu]|m[iu]s|[iu]p|[ae]r[ae]k|ken|[iu]r|sorar|fisildar|soyler|ekler|der|ve)$"
+def without_script(text: str, names=()) -> str:
+    """'Wendel: "Gel."' tiyatro biçimidir; masada '"Gel." diyor Wendel.' okunur. İki noktadan önce kişi adından başka
+    söz varsa ("Selma alçak sesle:", "Levhada:") cümle zaten tamdır, dokunulmaz."""
+    known = {
+        word for name in (*names, *(one["name"] for one in load_stranded().values())) for word in words(name).split()
+    }
+
+    def told(found):
+        return f"{found['said']} diyor {found['who']}." if set(words(found["who"]).split()) <= known else found.group()
+
+    return _SCRIPT.sub(told, text)
+
+
+#: İstemdeki iç notun kendisi: "kişi fark etmedi", "sözünden döndü, kişi bunu bilmiyor".
+_NOTE_BODY = (
+    r"(?:bilgi(?:si)? ?[:=] ?(?:fark et|bilmiyor)|"
+    r"(?:sözünden döndü,? )?kişi(?:nin)? (?:(?:bunu|bunun|bundan|hâlâ|hala|henüz|hiçbir şey|hiç) )*"
+    r"(?:fark et|fark ed|bilmiyor|biliyor|bilmez|bilir|haber|farkında|ancak gördüyse))"
 )
+_NOTE = re.compile(rf"(?:^|(?<=[.!?…;,:\"“(—–*]))\s*(?:(?:iç )?not: *)?{_NOTE_BODY}[^.!?…;\"”)\]]*", re.IGNORECASE)
+_BRACKETS = re.compile(r"\[[^\]]*\]|【[^】]*】|\{[^}]*\}|\[[^.!?\"”\]]*")
+_ASIDE = re.compile(
+    rf"\((?=[^)]*(?:{_NOTE_BODY}|\w_\w)|(?:bunu |bundan |hâlâ )*(?:fark et|bilmiyor|biliyor|haberi yok|habersiz))[^)]*\)",
+    re.IGNORECASE,
+)
+#: Oyun metninde hiç geçmeyen alan adı ve JSON değeri.
+_FIELD = re.compile(r"[^\W\d_]_[^\W_]|\b(?:narration|intent|entities|null|true|false|none)\b")
 
 
-def without_script(text: str) -> str:
-    """'Wendel: "Gel."' tiyatro biçimidir; masada '"Gel." diyor Wendel.' okunur. Fiili olan cümleye dokunulmaz."""
-    return _SCRIPT.sub(
-        lambda found: found.group() if _TELLS.search(words(found["who"])) else f"{found['said']} diyor {found['who']}.",
-        text,
-    )
+def without_notes(text: str, *, fields=False) -> str:
+    """DM isteminin iç notu oyuncuya okunmaz. ``fields``: alan adı taşıyan cümle de atılır (yayından önceki son geçiş;
+    ilk geçişte sızıntı denetimi onu görüp yeniden sorsun)."""
+    kept = _NOTE.sub("", _ASIDE.sub("", _BRACKETS.sub("", text)))
+    if fields and _FIELD.search(kept):
+        parts = [re.split(r"(?<=[.!?…])\s+", part) if _FIELD.search(part) else [part] for part in SENTENCE.split(kept)]
+        kept = " ".join(one for part in parts for one in part if not _FIELD.search(one))
+        if len(re.findall(r'["“”]', kept)) % 2:
+            kept = re.sub(r'["“”]', "", kept)
+    if kept == text:
+        return text
+    kept = re.sub(r"\*\s*\*|[\[\]]", "", kept)
+    kept = re.sub(r"\s+([.,;:!?…”])", r"\1", re.sub(r"\s+", " ", kept))
+    kept = re.sub(r"\s*[,;:—–]+(?=[.!?…])|(?<=[.!?…])[.,;]+(?=\s|$)", "", kept)
+    kept = re.sub(r'(?<=[.!?…,])\s+"(?=\s*$)', '"', kept)
+    kept = re.sub(r'[^.!?…"“”]*(?:""|“”)[^\w"“]*', "", kept)
+    return kept.strip(" ,;:—–")
 
 
 def _names(text: str, label: str) -> bool:
@@ -1095,7 +1130,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                     ],
                 }
             )
-            text = " ".join(json.loads(answer["message"]["content"])["narration"].split())
+            text = without_notes(" ".join(json.loads(answer["message"]["content"])["narration"].split()))
         except (ModelUnavailable, KeyError, ValueError, TypeError, AttributeError):
             return flat
         if (
@@ -1113,6 +1148,17 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         return Decision(text)
 
     def decide(turn: TurnContext) -> Decision:
+        """Hangi yoldan gelirse gelsin (model, kayıt, yedek cümle) iç not ve alan adı oyuncuya çıkmaz."""
+        decision = _answer(turn)
+        text = without_notes(decision.narration, fields=True)
+        if text == decision.narration:
+            return decision
+        dm_audit.emit({"stage": "leak", "kinds": ["note"]})
+        entities = turn.entities(similar_name_fixture=similar_name_fixture)
+        text = text or npc_dodge(turn, entities) or carry_on(turn, entities, private=turn.scene.scene_id != "alley")
+        return replace(decision, narration=text)
+
+    def _answer(turn: TurnContext) -> Decision:
         if turn.recap:
             return _retold(turn)
         if not turn.combat and (rule := rule_question(turn.action)):
@@ -1175,7 +1221,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                         ],
                     }
                 )
-                text = " ".join(json.loads(answer["message"]["content"])["narration"].split())
+                text = without_notes(" ".join(json.loads(answer["message"]["content"])["narration"].split()))
             except ModelUnavailable:
                 if about_self or recall:
                     break
@@ -1974,7 +2020,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
         )
         try:
             output = json.loads(answer["message"]["content"])
-            text = strip_record_ids(output["narration"], [entity.id for entity in entities])
+            text = without_notes(strip_record_ids(output["narration"], [entity.id for entity in entities]))
             allow = output["allow_attack"]
             model_intent = output["intent"]
             if model_intent not in INTENTS:
@@ -2395,6 +2441,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                 output.get("check_difficulty") if output.get("check_difficulty") in DIFFICULTY else "medium",
             )
             reason = str(output.get("check_reason") or "").strip()
+            reason = without_notes(reason, fields=True)
             if (
                 reason
                 and 8 <= len(reason) <= 160
@@ -2420,7 +2467,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
             if retry is None and len(kept.split()) < ENOUGH_LEFT:
                 raise _Retry(HIDING_SCOPE)
             text = kept if len(kept.split()) > 2 else "Bir an kimse kıpırdamıyor. Gerisi senin zarında."
-        text = without_script(text)
+        text = without_script(text, [name for one in entities for name in (one.name, *one.aliases)])
         if (kept := without_rule_talk(text)) != text:
             dm_audit.emit({"stage": "leak", "kinds": ["rule_talk"]})
             text = kept or " ".join(answers.values()) or carry_on(turn, entities, closed_npcs, private=private)
@@ -2474,7 +2521,7 @@ def make_dm(model: str, chat=local_chat, *, similar_name_fixture=False):
                         "Oyuncu karakteri bu yüzden ölmez. Sonuç kovulma, tutuklanma ya da ağır bir bedel olsun."
                     )
                 text = interludes.without_killing(text) or "Silahlar doğruluyor ama kimse son adımı atmıyor."
-            question = interludes.clean_question(output.get("araya_giris")) or ""
+            question = interludes.clean_question(without_notes(str(output.get("araya_giris") or ""), fields=True)) or ""
             if question and (
                 check_player_text(question) or check_injection(question) or dm_audit.audit(question, turn)
             ):
@@ -2572,9 +2619,12 @@ def deed_notes(turn, entities) -> dict:
         {
             "kim": deed["player"],
             "kime": names.get(deed["npc"], deed["npc"].capitalize()),
-            "ne": DEED_ACTS.get(deed.get("act")) or DEED_KINDS[deed["kind"]],
+            "ne": "çalmaya kalktı"
+            if deed.get("act") == "theft" and deed.get("bilgi")
+            else DEED_ACTS.get(deed.get("act")) or DEED_KINDS[deed["kind"]],
             "oyuncunun_sozu": deed["said"],
             "durum": DEED_STATES[deed["state"]],
+            **({"kisi_bilgisi": deed["bilgi"]} if deed.get("bilgi") else {}),
             **({"yalniz_aralarinda": True} if deed["secret"] else {}),
         }
         for deed in turn.deeds["records"]
@@ -2775,14 +2825,25 @@ class _Retry(Exception):
         self.note = note
 
 
+#: Tek sözcüklük ses ya da vurgu en çok bu kadar yinelenir; fazlası modelin takılmasıdır.
+MOST_BEATS = 4
+#: Tek sözcük de olsa yüklem: "Bekliyor." ("Çıtırtı" değil).
+_STATES = re.compile(r"(?:yor(?:lar|sun|sunuz)?|(?<![rl])[dt][iu](?:lar|ler)?|m[iu]s)$")
+
+
 def repeated_sentences(text: str) -> bool:
     """True when one narration repeats the same sentence.
 
     Line-by-line recap ("Selma kapıyı açtı. Selma kapıyı açtı.") is the exact shape
     the table complained about; a single repeated sentence is never a valid turn.
+    Only a one-word beat ("Tak. Tak. Tak.") may repeat as sound or emphasis, unless it loops or states a verb.
     """
     parts = [part.strip().casefold() for part in re.split(r"(?<=[.!?…])\s+", text or "") if part.strip()]
-    return len(parts) >= 2 and len(parts) != len(dict.fromkeys(parts))
+    again = {part: count for part, count in Counter(parts).items() if count > 1}
+    return any(
+        count > MOST_BEATS or len(words(part).split()) > 1 or _STATES.search(words(part))
+        for part, count in again.items()
+    )
 
 
 def repeated_phrases(dialogue):

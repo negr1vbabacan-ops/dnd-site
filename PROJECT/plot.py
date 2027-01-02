@@ -17,7 +17,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from openings import opening_for, opening_id, person_name
+from openings import load_openings, opening_for, opening_id, person_name
 from player_intent import entity_mentions
 from reflex import SHORT_ANSWERS, words
 from turkish_speech import ASKING
@@ -294,16 +294,71 @@ ASKS_WAY = re.compile(
 )
 SENTENCE = re.compile(r"(?<=[.!?…])\s+(?![^“”\"]*[”\"](?:[^“”\"]*[“\"][^“”\"]*[”\"])*[^“”\"]*$)")
 _ADVISES = re.compile(
-    r"\b(?!(?:gor|duy|hissed|sec|bil|fark ed|kokla)\w*)\w+[ae]bilirs[iu]n(?:[iu]z)?\b|"
-    r"\b(?:en acil is|en iyisi|en dogrusu|yapman gereken|yapmaniz gereken|sana dusen|oncelik\w* )\b|"
-    r"\b\w+m[ae](?:n|niz) (?:gerek|gerekiyor|gerekir|lazim|sart)\b"
+    r"\b(?:en acil is|yapman(?:iz)? gereken|sana dusen|oncelik\w* )\b|(?:(?<![iu]n )|(?<=\bicin ))\b(?:en iyisi|en dogrusu)\b|"
+    r"\b(?!(?:za|du|dus|or|li|der|har|uz|kahra)man\b)\w+m[ae](?:n|niz) (?:gerek|gerekiyor|gerekir|lazim|sart)\b|"
+    r"\b\w+m[ae]l[iu]s[iu]n(?:[iu]z)?\b|\b\w+(?:m[ae]n(?:iz)?|m[ae]k|s[ae]n(?:iz)?) (?:daha )?(?:iyi olur|iyi edersin\w*|"
+    r"akillica|mantikli|ise yarar)\b"
 )
+#: "görebilirsin", "düşebilirsin": oyuncunun seçtiği bir iş değil, başına gelen ya da algıladığı şey.
+_CAN = re.compile(
+    r"\b(?!(?:gor(?!us)|duy|hissed|sec|bil|kokla|dus(?!un)|kay(?!d)|bogul|yaralan|tokezle|takil|kaybol)\w*)"
+    r"(?<!\bfark )(?<!\bayirt )(?<!\btahmin )\w+[ae]bilirs[iu]n(?:[iu]z)?\b"
+    r"(?! (?:der|diyor|dercesine|demek|anlaminda)\b)"
+)
+#: Seçenek sıralayan ya da sıralı iş tarif eden söz.
+_STEERS = re.compile(
+    r"\b(?:ya da|veya|yahut|yoksa|belki|bence|once|ayrica|mesela|ornegin|dilersen|de|da|\w{2,}[iu]p|"
+    r"\w+(?:[aeiu]r|m[ae]z)s[ae]n(?:[iu]z)?)\b|\w[ae]bilir\b"
+)
+#: Kişi: onunla ne yapılacağına oyuncu karar verir.
+_SOMEONE = re.compile(
+    r"\b(?:kisi|adam|kadin|cocu[kg]|yolcu|muhafiz|nobetci|haydut|tuccar|satici|isci|asker|bekci|yarali|dusman|koylu|hirsiz|"
+    r"gardiyan|kaptan|rahip|hanci|cira[kg]|katip|haberci|kilavuz|tercuman|mahkum|esir|arkadas|yoldas|goblin|canavar|"
+    r"birisi|kimse|onlar|herkes)\w*|\b(?:kiz(?:i|a|in|dan|la)?|biri(?:ne|ni|nden|yle)?|ona|onu|onun|ondan|onunla)\b"
+)
+#: Nesnenin el verdiği bedensel işler ve onu mümkün kılan görünür hâl.
+_HANDLES = re.compile(
+    r"\b(?:ac|kir|cevir|it|kaldir|gec|in|cik|atla|tirman|sig|uzan|uzat|sok|yuru|omuzla|tasi|zorla|oynat|kes|buk|yak|oku|"
+    r"izle|dondur|indir|ayir)y?[ae]bilirs[iu]n(?:[iu]z)?\b"
+)
+_CONDITION = re.compile(
+    r"\b(?:gevse\w*|alcak\w*|dar|bos(?:ta|altilmis)?|genis|kalin|ince|pasl\w*|curu(?:k|mus)\w*|saglam|hafif|kirik|catla\w*|"
+    r"yumusak|yipran\w*|asin(?:mis|ik)|egik|acik|aralik|sivri|keskin|kuru|dolu|seyrek|duz|kopuk|kopmus|atmis|tasir|tasiyor|"
+    r"dayanir|silinmemis|kaygan|oynuyor|cozul\w*)\b"
+)
+#: Gerekçesiz cümlede olanağı yere ya da güce bağlayan söz: "Aralıktan elini uzatabilirsin."
+_MEASURES = re.compile(
+    r"\b(?:\w{3,}[dt][ae]n|ancak|zor|zorla|zorlukla|guclukle)\b.* (?:gec|uzat|uzan|oynat|izle|sok)y?[ae]bilirs"
+)
+
+
+@lru_cache(maxsize=1)
+def _known_people() -> frozenset[str]:
+    alive = ("guard_", "companion_", "opponent_", "rescuer_", "worker_")
+    people = (one for book in load_openings().values() for one in book["entities"] if one["id"].startswith(alive))
+    return frozenset(words(one["name"]).split()[-1] for one in people)
+
+
+def _offers(sentence: str) -> bool:
+    """Oyuncuya akıl mı veriyor? Yalnız bir nesnenin hâlini ve neye el verdiğini bildiren cümle kalır:
+    "Kapıyı açabilirsin; menteşeler gevşek." Kişiyle ilgili ya da kuşkulu öneri elenir."""
+    phrase = words(sentence)
+    found = _CAN.findall(phrase)
+    if not found:
+        return False
+    if len(found) > 1 or not _HANDLES.search(phrase) or _STEERS.search(phrase) or _SOMEONE.search(phrase):
+        return True
+    if _known_people() & set(phrase.split()) or re.search(r"(?<=[\w,;] )[A-ZÇĞİÖŞÜ]", sentence):
+        return True
+    return not (_CONDITION.search(phrase) or _MEASURES.search(phrase))
 
 
 def without_advice(text: str) -> str:
     """Anlatıcının "şunu isteyebilirsin" cümleleri atılır; kişilerin tırnak içindeki sözüne dokunulmaz."""
     return " ".join(
-        part for part in SENTENCE.split(text) if re.search(r'["“”]', part) or not _ADVISES.search(words(part))
+        part
+        for part in SENTENCE.split(text)
+        if re.search(r'["“”]', part) or not (_ADVISES.search(words(part)) or _offers(part))
     )
 
 

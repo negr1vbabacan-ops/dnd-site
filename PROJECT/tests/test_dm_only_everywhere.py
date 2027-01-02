@@ -305,3 +305,20 @@ def test_an_open_roll_is_told_to_both_as_before(tmp_path, monkeypatch, fighting)
     assert "Insight" in (watch.rules("guest")["proposed_stakes"] or "")
     assert watch.check()
     assert watch.party.heard("guest") == watch.party.heard("onur")
+
+
+@pytest.mark.parametrize("owner,other", BOTH_WAYS)
+@pytest.mark.parametrize("die", [1, 20])
+def test_a_later_open_roll_says_nothing_of_a_private_theft(tmp_path, monkeypatch, owner, other, die):
+    watch = Watch(tmp_path, monkeypatch, session="varnesk", owner=owner, other=other)
+    watch.tell("Tilda'nın Kelzimkese kesesini çalıyorum.")
+    watch.party.dice[:] = [die] * 3
+    watch.dm.ask = ("sleight_of_hand", "medium")
+    watch.tell("Parayı parmaklarımda döndürüp numara yapıyorum.", False)
+    watch.party.asked.clear()
+    party = watch.party
+    sent = party.seats[owner].post("/api/scenes/alley/rules/check", json={"request_key": "acik"})
+    assert sent.status_code == 200 and watch.party.deeds()[0]["noticed"] is None
+    (asked,) = watch.party.asked
+    assert "sonuc" not in asked.resolved_check and not asked.deeds
+    watch.clean("ilgisiz açık zar")

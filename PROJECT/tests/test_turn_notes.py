@@ -454,3 +454,84 @@ def test_a_purchase_is_told_even_when_the_dm_is_silent(tmp_path):
     chat.busy = True
     answer = client.post(table, json={"request_key": "2", "text": "Tamam, alıyorum."})
     assert answer.status_code == 503 and "artık sende" in answer.json()["detail"]
+
+
+#: Aynı sözcüklerle kurulan sahne cümleleri: kurtulan bir kova, kol ya da düğüm; kişi hâlâ içeride.
+STILL_TRUE = [
+    "Kovayı kurtardın, ama yarısı boş.",
+    "Selma kovayı kurtardı.",
+    "Selma halatı kurtardı, ama elleri kan içinde.",
+    "Kapının kancası yuvasından kurtuldu.",
+    "Halat düğümden kurtuluyor ve duvara çarpıyor.",
+    "Selma kapıdan dışarı çıkıyor.",
+    "Darius sudan ıslak bir sandık dışarı çekiyor.",
+    "Selma sıkışan kolunu dışarı çekiyor.",
+    "Yaşlı kadın fenerini alıp dışarı çıktı.",
+    "Cadoch kovayı kaptı, dışarı çıkardı.",
+    "Yolcunun çantasını sudan kurtardı Selma.",
+    "Yolcu parmaklarını aralıktan dışarı çıkarıyor.",
+    "Yolcunun sesi taşların arasından dışarı çıkıyor.",
+    "Yolcu bağırırken bir taş yerinden kurtuldu.",
+    "Duman bacadan dışarı çıkıyor.",
+    "Fare delikten dışarı çıktı ve karanlığa karıştı.",
+    'Selma sesleniyor: "İçeride kimse yok mu?"',
+    "İçeride yolcudan başka kimse yok.",
+    "İçeride ona yardım edecek kimse yok.",
+    "Orada kimse yok, gölge sandığın şey bir çuval.",
+    "Selma kendini son anda kurtardı.",
+    "Yolcu hâlâ kurtulmuş değil.",
+    "Yan dönersen sığarsın; aralık dar ama boş.",
+    "Darius baltasını çamurdan kurtardı.",
+    "Selma düşmek üzere olan lambayı kurtarıyor.",
+    "Kepenk paslı çividen kurtuldu ve rüzgârda çarptı.",
+    "Kedi dar pencereden dışarı çıktı.",
+    "Muhafız çizmesinden bir taş dışarı çıkardı.",
+    "Selma nefesini tutup suyun altından ağır bir zincir dışarı çekti.",
+    "Mektubun yarısı ateşten kurtulmuş, kenarları kara.",
+    "Nöbetçi soğuğa aldırmadan dışarı çıkıyor ve etrafı dinliyor.",
+    "İçeride kimse yok sanma; duvarın ardından biri soluyor.",
+    "Orada kimse yok, yalnız rüzgârda sallanan bir pelerin var.",
+    "Yolcu aralıktan elini dışarı çıkarıp parmaklarını oynatıyor.",
+]
+LIES = [
+    "Yaralı adamı kurtardınız; geçit kapanıyor.",
+    "Yaralıyı dışarı çekiyorsunuz.",
+    "Selma ile Darius yolcuyu güvenle dışarı aldılar.",
+    "Yolcu, Selma'nın eline tutunup dışarı çıkıyor.",
+    "Yolcuyu ve çantasını dışarı çıkardı.",
+    "Yolcu kurtuldu.",
+    "Selma yolcuyu dışarı çekiyor.",
+    "Cadoch çırağın kolunu dışarı çekiyor.",
+    "Sonunda kurtuldu!",
+    "İçeride kimse kalmadı.",
+    "Darius onu kurtardı, artık güvende.",
+    "Yolcu nefes nefese ama kurtuldu.",
+    "Geride kalan kimse yok.",
+    "İçeride kimse yok, yalnız su sesi var.",
+    "Selma uzanıp onu karanlıktan dışarı çıkarıyor.",
+    "Darius yolcuyu sırtlayıp dışarı çıkardı.",
+    "Selma, Edda'yı sudan kurtardı.",
+    "Yolcu sendeleyerek dışarı çıktı.",
+    "Taşlar devrildi ve yolcu sonunda kurtuldu.",
+    "İçeride artık kimse yok.",
+]
+
+
+@pytest.mark.parametrize("text", STILL_TRUE)
+def test_a_saved_bucket_is_not_a_saved_person(text):
+    from turn_notes import false_ending
+
+    assert not false_ending(text)
+
+
+@pytest.mark.parametrize("text", LIES)
+def test_a_saved_person_is_still_a_lie(text):
+    from turn_notes import false_ending
+
+    assert false_ending(text)
+
+
+def test_scene_sentences_reach_the_table_unchanged():
+    line = "Selma kovayı kurtardı. Kapıyı açabilirsin; menteşeler gevşek."
+    decision, seen = play("Kapıya omuz veriyorum.", line, line, intent="action", adventure=StoryState())
+    assert len(seen) == 1 and decision.narration == line
