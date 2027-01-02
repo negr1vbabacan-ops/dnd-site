@@ -164,6 +164,21 @@ def test_walking_about_is_not_leaving(tmp_path, text):
     assert "leaving" not in table.store.chapters.state(table.scene)
 
 
+def test_inverted_departure_only_commits_the_speaker(tmp_path):
+    table = Table(tmp_path, seats=("onur", "guest"))
+    table.finish_opening()
+    table.say("Tamam, çıkıyoruz yola.")
+    state = table.store.chapters.state(table.scene)
+    assert state["ready"] == ["onur"] and not state.get("there")
+    table.say("Dur, daha çıkmıyoruz.", "guest")
+    state = table.store.chapters.state(table.scene)
+    assert state["ready"] == ["onur"] and not state.get("there")
+    table.say("Ben de geliyorum.", "guest")
+    state = table.store.chapters.state(table.scene)
+    assert state.get("there") and state["ready"] == []
+    assert table.heard().count(table.store.chapters.book(table.scene, state)["arrival"]) == 1
+
+
 def waiting_travellers(path, abandon):
     table = Table(path, seats=("onur", "guest"))
     table.finish_opening()
@@ -339,6 +354,31 @@ def test_a_replayed_revocation_does_not_erase_fresh_consent(tmp_path, abandon):
 @pytest.mark.parametrize(
     ("text", "goes"),
     [
+        ("Tamam, çıkıyoruz yola.", True),
+        ("Korvath’a çıkıyoruz yola.", True),
+        ("Çıkıyoruz yola Korvath’a.", True),
+        ("Kente çıkıyoruz yola.", True),
+        ("Selma'yı da alıp Korvath'a çıkıyoruz yola.", True),
+        ("Korvath'a çıkıyoruz yola, atımı eyerliyorum.", True),
+        ("Korvath kapısına çıkıyorum yola hızlıca.", True),
+        ("Yağmur dinmeden Korvath'a çıkalım yola.", True),
+        ("Korvath'a doğru çıkıyorum yola, kılıcım belimde.", True),
+        ("Kente çıkıyoruz yola, korkmuyorum.", True),
+        ("Kente çıkıyoruz yola mı", False),
+        ("Kente çıkıyorum yola deme bana.", False),
+        ("Kente çıkıyoruz yola sanmıştım.", False),
+        ("Selma kente çıkıyoruz yola diye bağırıyor.", False),
+        ("Çıkıyorum yola su almaya.", False),
+        ("Kente çıkıyoruz yola mı?", False),
+        ("Kente çıkıyoruz yola, vazgeçtim.", False),
+        ("“Kente çıkıyoruz yola” dedi.", False),
+        ("Hadi çıkalım yola!", True),
+        ("Ben çıkıyorum yola.", True),
+        ("Çıkıyoruz yola mı?", False),
+        ("Çıkalım yola mı", False),
+        ("Çıkmıyoruz yola.", False),
+        ("“Çıkıyoruz yola” dedi.", False),
+        ("Çıkıyoruz yola, ama önce bekleyelim.", False),
         ("Korvata gidelim", True),
         ("Korvat'a gitmek istiyorum", True),
         ("gidelim", True),
@@ -776,3 +816,67 @@ def test_a_hidden_line_still_decides_its_owners_road(tmp_path, said, goes):
     assert table.store.chapters.state(table.scene)["ready"] == (["onur"] if goes else [])
     table.say("Geliyorum.", "guest")
     assert bool(table.store.chapters.state(table.scene).get("there")) is goes
+
+
+@pytest.mark.parametrize("key", [key for key in load_openings() if key != "varnesk"])  # kalenin sonu ayrı oynanır
+def test_a_secret_departure_is_known_only_to_its_owner(tmp_path, key):
+    for speaker, friend in (("onur", "guest"), ("guest", "onur")):
+        (tmp_path / speaker).mkdir()
+        table = Table(tmp_path / speaker, key, seats=("onur", "guest"))
+        table.finish_opening()
+        table.say("DM, kimse duymasın, yola çıkıyoruz.", speaker)
+        assert "beklenen:" in str(table.view(speaker)["messages"])
+        assert "beklenen:" not in str(table.view(friend))
+        assert table.store.chapters.state(table.scene)["ready"] == [speaker]
+        table.say("Evet.", friend)  # duymadığı çağrıya cevap vermiş sayılmaz
+        assert not table.store.chapters.state(table.scene).get("there")
+        table.say("Geliyorum.", friend)
+        assert table.store.chapters.state(table.scene).get("there")
+
+
+def test_an_open_word_after_a_secret_one_calls_the_friend(tmp_path):
+    table = Table(tmp_path, seats=("onur", "guest"))
+    table.finish_opening()
+    table.say("DM, kimse duymasın, yola çıkıyoruz.")
+    table.say("Etrafıma bakıyorum.")
+    table.say("Yola çıkıyoruz.")
+    assert str(table.view("guest")["messages"]).count("beklenen:") == 1
+
+
+def test_a_line_marked_private_keeps_its_departure_notice_private(tmp_path):
+    """Sözcükleri açık olsa da özel işaretli satırın bildirimi sahibinde kalır."""
+    table = Table(tmp_path, seats=("onur", "guest"))
+    table.finish_opening()
+    line = table.store.post_table_message(table.scene, "onur", "ozel", "Yola çıkıyoruz.", private=True)
+    assert table.store.chapters.turn(table.scene, "onur", line["id"], "Yola çıkıyoruz.") == {"told": True}
+    assert "beklenen:" in table.heard()[-1] and "beklenen:" not in str(table.view("guest"))
+
+
+def test_a_secret_wish_to_leave_early_stays_with_its_owner(tmp_path):
+    table = korvath(tmp_path)
+    called = str(table.view("guest")).count("beklenen:")
+    table.say("DM, kimse duymasın, buradan gidiyorum.")
+    assert "yol açık" in table.heard()[-1] and "yol açık" not in str(table.view("guest"))
+    table.say("Evet.", "guest")  # uyarıyı duymadı: ne onay ne iptal
+    state = table.store.chapters.state(table.scene)
+    assert "book" not in state and not state["ready"] and state["leaving"] == "onur"
+    table.say("Evet.")
+    assert table.store.chapters.state(table.scene)["ready"] == ["onur"]
+    assert "beklenen:" in table.heard()[-1] and str(table.view("guest")).count("beklenen:") == called
+    table.say("Buradan gidiyorum.", "guest")  # o da önce kendi uyarısını duyar
+    assert "book" not in table.store.chapters.state(table.scene)
+    assert "yol açık" in table.view("guest")["messages"][-1]["text"]
+    table.say("Evet, gidiyorum.", "guest")
+    assert table.store.chapters.state(table.scene)["book"] == "saltholm"
+
+
+def test_a_shared_notice_does_not_count_out_a_secret_traveller(tmp_path):
+    table = Table(tmp_path, seats=("onur", "guest"))
+    table.finish_opening()
+    table.store.extend_scene_audience(table.scene, ("p3",))
+    table.say("DM, kimse duymasın, yola çıkıyoruz.")
+    table.say("Yola çıkıyoruz.", "guest")
+    state = table.store.chapters.state(table.scene)
+    assert state["ready"] == ["guest", "onur"]
+    notice = table.view("guest")["messages"][-1]["text"]
+    assert notice.count(",") == 1, notice

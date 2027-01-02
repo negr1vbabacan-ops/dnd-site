@@ -4,6 +4,16 @@
 
 DM verdiğin sözleri araya başka olaylar girse de önünde tutuyor. Hırsızlıkta kişiler zardan önce tepki vermiyor, ikna yalnız konuştuğun kişiyi etkiliyor ve konuşma cümleleri bozulmuyor. Aktarılan ya da şarta bağlı söz kesin söz sayılmıyor; karakter sırrının başka notlardaki kopyası da süzülüyor. Yalnız sahte modelle denendi, gerçek DM ile doğrulanmadı.
 
+## 2027-01-02 · PR 183 kontrolünün ardından
+
+Yeri söyleyen devrik yola çıkma sözleri yeniden çalışıyor, özel söylenen gitme niyeti arkadaşa bildirilmiyor ve tek kişilik anlatımda kalan "siz"ler azaldı.
+
+## 2027-01-02 · Beta 4/10
+
+- “Kente çıkıyoruz yola” gibi devrik onaylar tanınır. Sorular, alıntılar ve vazgeçme sözleri yolculuğu başlatmaz.
+- Hazır bölüm metinlerinde tekil hitap kalıcı masa üyeliğine göre seçilir. Arkadaşın sekmesini kapatması hitabı değiştirmez. Alıntılar korunur.
+- Arka sekmede hazır masa sesinin başlaması gecikirse zaman aşımı sekme görünür olunca yeniden başlar. Duraklatma ve kesme korunur. Chromium’da sentetik 35 saniye gecikme denendi. 289 Node testi geçti.
+
 ## 2027-01-02 · Yalnız DM düğmesi
 
 Yazı kutusunun yanına "Yalnız DM" düğmesi eklendi: açıkken yazdığın ve söylediğin yalnız DM'e gider, cevabını da yalnız sen görürsün. Söz başlarken işaretlenir; konuşurken düğme değişirse söz özel kalır. Bu sözden doğan zar, yol olayı, dövüş anlatımı ve yola çıkma bildirimi de yalnız söyleyene görünür; hasar, sıra ve can ortaktır. Gerçek DM, ses ve telefonla denenmedi.
