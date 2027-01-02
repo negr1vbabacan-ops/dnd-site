@@ -23,6 +23,8 @@ OPEN, KEPT, BROKEN = "acik", "tutuldu", "tutulmadi"
 QUOTE_CHARS = 140
 #: En çok bu kadar kayıt taşınır; açık söz ve zarar hiç düşmez.
 LIMIT = 60
+#: DM'in önüne aynı anda gelen kayıt sayısı.
+NOTED = 6
 #: Sözün ayağına gelen yankısı, oyuncunun kendisi bu kadar söz daha söyledikten sonra gelir: hemen ertesi odada değil.
 RIPE = 5
 #: Aynı kişiye bu kadar satır içinde inen darbeler tek kayıttır.
@@ -43,19 +45,27 @@ RESCUE_VOW = re.compile(
 #: Haber yaya gelir. Karardan sonra masada bu kadar söz geçmeden sonraki yere varmaz: hemen yürüyen onu geçer.
 NEWS_AFTER = 8
 NOT_A_VOW = re.compile(
-    r"\b(?:veremem|vermem|veremeyiz|vermiyor\w*|etmiyor\w*|edemem|belki|keske|eger|\w+s[ae]m|\w+s[ae]k|sanma\w*|"
+    r"\b(?:veremem|vermem|veremeyiz|vermiyor\w*|etmiyor\w*|edemem|belki|keske|eger|(?!aksam\b)\w+s[ae]m|(?!yuksek\b)\w+s[ae]k|sanma\w*|"
     r"gelmeyece\w*|donmeyece\w*|cikarmayaca\w*|kurtarmayaca\w*|\w*saydi\w*|vazgec\w*)\b"
 )
 #: Aktarılan sözde birinci tekil kişi oyuncu olmayabilir. Koşul da henüz gerçekleşmemiştir.
 NOT_COMMITTED = re.compile(
-    r"\b(?:dedi\w*|demis\w*|diyor(?:du\w*|lar)?|diyen\w*|soyledi\w*|demiyorum|demiyoruz|"
+    r"\b(?:dedi(?!kodu)\w*|demis\w*|diyor(?:du\w*|lar)?|diyen\w*|soyledi\w*|demiyorum|demiyoruz|"
     r"soz veri(?:yor|r)(?:lar|sin|sun)?|yemin ed(?:iyor|er)(?:lar|sin|sun)?|"
-    r"eger|\w+(?:rse|rsa|acaksa|ecekse|saydi|seydi)|m[iu])\b"
+    r"eger|\w+(?:rse|rsa|acaksa|ecekse|saydi|seydi)(?:n|niz|nuz|m|k|ler|lar)?|m[iu])\b"
 )
-THEFT = re.compile(r"\b(?:cal(?:iyorum|dim|iyoruz|dik)|asir(?:iyorum|dim)|cebin\w* al(?:iyorum|dim))\b")
+#: "Ne olursa olsun", "dedim ya": şart ya da aktarma gibi durur ama sözü pekiştirir.
+FIRM = re.compile(
+    r"\b(?:ne (?:\w+ )?olursa olsun|ne de\w*rs[ae]\w* de\w+|gerekirse|(?:dedi|soyledi)(?:m|gim|gin|giniz) (?:ya|gibi))\b"
+)
+THEFT = re.compile(
+    r"\b(?:cal(?:iyorum|dim|iyoruz|dik)|calip (?:\w+ ){0,2}(?!\w+m[iu]yor)\w+(?:[iu]yor[uo][mz]|[dt][iu][mk])|asir(?:iyorum|dim)|"
+    r"cebin\w* (?:\w+ ){0,2}al(?:iyorum|dim))\b"
+)
 #: Çan, boru, kapı çalmak hırsızlık değildir.
 RINGING = re.compile(
-    r"\b(?:(?:can|gong|zil|kapi|ip|muzik|sarki|flut|islik)(?:i|yi|u|ini|sini|larini)?|(?:boru|lavta|levha|cingira[kg]|tokma[kg])\w*)\b"
+    r"\b(?:(?:can|gong|zil|kapi|ip|muzik)(?:i|yi|u|ini|sini|larini)?|"
+    r"(?:boru|lavta|levha|cingira[kg]|tokma[kg]|sarki|flut|isli[kg]|keman|ezgi|melodi|turku|saz(?!li)|lir(?!a)|arp(?!a))\w*)\b"
 )
 SHIFT_KINDS = {"borc": DEBT, "iyilik": KINDNESS, "tehdit": HARM, "hakaret": HARM, "ozur": AMENDS}
 
@@ -72,7 +82,7 @@ def read(text, intent) -> str | None:
     if "?" in text or intent.kind in NOT_ACTING or intent.kind == "question":
         return None
     for sentence in re.split(r"(?<![.!])(?:[.!;]\s+|\n+)", text):
-        phrase = words(sentence)
+        phrase = FIRM.sub(" ", words(sentence))
         if NOT_COMMITTED.search(phrase):
             continue
         if VOW.search(phrase) and WILL.search(phrase) and not NOT_A_VOW.search(phrase):
@@ -80,6 +90,20 @@ def read(text, intent) -> str | None:
         if THEFT.search(phrase) and not RINGING.search(phrase):
             return HARM
     return SHIFT_KINDS.get(detect_shift(text, intent))
+
+
+def act_of(deed) -> str | None:
+    """Kaydın türünden daha belirli olan iş: çalma, vurma ya da can bağışlama."""
+    if deed["key"].startswith(("hit:", "mercy:")):
+        return deed["key"].partition(":")[0]
+    return "theft" if deed["kind"] == HARM and THEFT.search(words(deed["said"] or "")) else None
+
+
+def _weighs(deed) -> int:
+    """DM'e giden yer sınırlıdır: tutulmamış söz ve borç, sonra kapanmamış zarar ve bağışlanan can önce gelir."""
+    if deed["state"] != KEPT and deed["kind"] in {PROMISE, DEBT}:
+        return 2
+    return int(deed["state"] == OPEN or deed["key"].startswith("mercy:"))
 
 
 def quote(text) -> str | None:
@@ -190,7 +214,7 @@ class Deeds:
         if story is None or story.ending or not RESCUE_VOW.search(phrase):
             return False
         person = stranded_for(scene)
-        inside = re.search(r"\b(?:icerideki|icerdeki|iceride|mahsur|asagidaki|ordaki|oradaki)\w*", phrase)
+        inside = re.search(r"\b(?:icerideki|icerdeki|iceride|mahsur|asagidaki|orda|orada)\w*", phrase)
         return (
             npc is None or bool(inside) or bool(re.search(rf"\b(?:{person['stems']}|{words(person['name'])})", phrase))
         )
@@ -374,17 +398,19 @@ class Deeds:
         if not known:
             return None
         just = next((d for d, _ in known if d["seat"] == player and d["key"] == f"say:{message_id}"), None)
+        chosen = sorted(range(len(known)), key=lambda i: (known[i][0] is not just, -_weighs(known[i][0]), -i))[:NOTED]
         return {
-            "now": {"npc": just["npc"], "kind": just["kind"]} if just else None,
+            "now": {"npc": just["npc"], "kind": just["kind"], "act": act_of(just)} if just else None,
             "records": [
                 {
                     "npc": d["npc"],
                     "player": d["seat"],
                     "kind": d["kind"],
+                    "act": act_of(d) if audible else None,
                     "said": d["said"] if audible else None,
                     "secret": not audible,
                     "state": d["state"],
                 }
-                for d, audible in known[-6:]
+                for d, audible in (known[i] for i in sorted(chosen))
             ],
         }

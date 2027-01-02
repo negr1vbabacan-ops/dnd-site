@@ -25,7 +25,7 @@ from time import time_ns
 
 from backstory import ANSWERS, touch
 from reflex import words
-from story_excerpt import excerpt, public_part
+from story_excerpt import excerpt, public_part, stems
 
 KINDS = frozenset({"söz", "kurtarma", "bırakma", "öldürme", "bağışlama", "ihanet", "sadakat", "borç", "ifşa", "taraf"})
 NPC_BOND_KINDS = ("borçlu", "korkuyor", "seviyor", "yalan_söylüyor", "bağlı")
@@ -251,6 +251,25 @@ def _visible(visibility, viewers):
     if visibility.startswith("seat:"):
         return bool(viewers) and all(viewer == visibility[5:] for viewer in viewers)
     return False
+
+
+#: Oyuncunun kendi "kimse bilmesin" işareti. "Gizli haritayı arıyorum" böyle bir işaret değildir.
+_HELD_BACK = re.compile(
+    r"\b(?:kimse(?:ye|nin)? (?:\w+ )?(?:bil|duy|ogren|soyl|anlat|haber)\w*|bilen yok|haberi yok|aramizda kalsin)\b"
+)
+
+
+def _unsecret(text, secret):
+    """Sırrın kopyasını taşıyan cümleler atılmış metin; kalan yoksa None. Sıradan "gizli" ya da "casus" sözü hook'u silmez."""
+    if not text:
+        return None
+    whole, theme, kept = f" {words(secret)} ", stems(secret), []
+    for part in re.split(r"(?<=[.!?…])\s+|\n+", re.sub(r"\[[^\]]*(?:\]|$)", " ", text)):
+        shared = stems(part) & theme
+        copied = whole.strip() and whole in f" {words(part)} " or theme and len(shared) >= min(2, len(theme))
+        if words(part) and not copied and not _HELD_BACK.search(words(part)):
+            kept.append(part.strip())
+    return " ".join(kept) or None
 
 
 class CharacterMemory:
@@ -986,6 +1005,9 @@ class CharacterMemory:
             if not private:
                 story = public_part(story, secret)
                 traits = {key: public_part(text, secret) for key, text in traits.items()}
+                if secret:  # dört harften kısa sırlar da korunur
+                    story = _unsecret(story, secret) or ""
+                    traits = {key: _unsecret(text, secret) for key, text in traits.items()}
             if story:
                 # Beş kısa cevap da aynı bütçeden düşer; istem büyümez.
                 spent = sum(len(traits.get(key) or "") for key in ANSWERS)
@@ -998,26 +1020,15 @@ class CharacterMemory:
                 )
             left = SECRET_PRESSURE_LIMIT - row["secret_pressure_used"]
             if secret and not private:
-                # Aynı sır hook, NPC bağı veya saat notunda da yazılmış olabilir.
-                # past_touch seçilmeden önce yalnız bu turdaki kopyayı süz.
-                hidden = words(secret)
-
-                def visible(text):
-                    if not text:
-                        return None
-                    safe = public_part(text, secret)
-                    if hidden and f" {hidden} " in f" {words(safe)} ":
-                        return None  # Dört harften kısa sırlar da korunur.
-                    return safe or None
-
-                own["hook"] = visible(own["hook"])
-                if bond := own["npc_bond"]:
-                    for field in ("name", "kind", "text", "quest"):
-                        if field in bond:
-                            bond[field] = visible(bond[field])
-                if clock := own.get("personal_clock"):
-                    clock["name"] = visible(clock["name"])
-                    clock["detail"] = visible(clock["detail"])
+                # Aynı sır hook, NPC bağı veya saat notunda da yazılmış olabilir; past_touch seçilmeden önce süzülür.
+                for holder, fields in (
+                    (own, ("hook",)),
+                    (own["npc_bond"] or {}, ("name", "kind", "text", "quest")),
+                    (own.get("personal_clock") or {}, ("name", "detail")),
+                ):
+                    for field in fields:
+                        if field in holder:
+                            holder[field] = _unsecret(holder[field], secret)
             if row["secret"] and (row["secret_revealed"] or private):
                 own["secret"] = row["secret"]
             own["secret_pressure_left"] = left if row["secret"] and not row["secret_revealed"] else 0

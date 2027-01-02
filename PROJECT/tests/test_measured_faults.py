@@ -100,6 +100,12 @@ def test_sistem_dili_ve_senaryo_bicimi_masaya_ulasmaz():
         assert told.check[0] == "investigation" and (reason in told.narration) is kept
     assert without_script('Kapı gıcırdıyor. Wendel: "Gel."') == 'Kapı gıcırdıyor. "Gel." diyor Wendel.'
     assert without_script('Selma dönüyor. "Şunu yaz: "') == 'Selma dönüyor. "Şunu yaz: "'
+    for whole in (
+        'Selma fısıldıyor: "Sus."',
+        'Duvarda şu yazıyor: "Dön."',
+        'Kapı açık. Yaşlı kadın gülümsüyor: "Gel."',
+    ):
+        assert without_script(whole) == whole
 
 
 def test_ayni_konuya_uc_kez_donulmez():

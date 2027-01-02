@@ -115,6 +115,14 @@ class CharacterMemoryTests(unittest.TestCase):
         private = self.cm.dm_context(S1, "onur", ("onur",), count=3)
         self.assertEqual(private["past_touch"]["parca"], "Mor.")
 
+    def test_an_ordinary_secretive_word_does_not_empty_the_hook(self):
+        self.scene(S1)
+        for hook in ("Babamın gizli haritasını arıyorum.", "Casusların yaktığı köyümün hesabını soracağım."):
+            self.cm.save_backstory(S1, "onur", secret="Ustamı ben öldürdüm.", hook=hook)
+            self.assertEqual(self.cm.dm_context(S1, "onur", SEATS)["current_character"]["hook"], hook)
+        self.cm.save_backstory(S1, "onur", secret="Ustamı ben öldürdüm.", hook="Köyüm yandı. Ustamı öldürdüm.")
+        self.assertEqual(self.cm.dm_context(S1, "onur", SEATS)["current_character"]["hook"], "Köyüm yandı.")
+
     def test_personal_clock_has_four_slices_and_hides_its_cause(self):
         self.cm.save_backstory(S1, "guest", hook="Eski adımı bağıran biri iskelede görüldü.")
         with self.assertRaises(PermissionError):

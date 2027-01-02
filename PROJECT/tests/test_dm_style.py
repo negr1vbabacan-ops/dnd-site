@@ -83,7 +83,10 @@ class DMStyleTests(unittest.TestCase):
                 "Ne olur?",
                 Scene("world", "campaign", "session", "alley"),
                 f"{skill} kontrolümün sonucu.",
-                False, None, (), resolved_check=result,
+                False,
+                None,
+                (),
+                resolved_check=result,
             )
             make_dm("fixture", chat)(turn)
             scope = calls[-1]["check_scope"]

@@ -6,6 +6,7 @@ from fractions import Fraction
 
 import pytest
 from d20_odds import AttackOdds
+from dm_style import trim_worn_ambience
 from dm_turn import Decision, TurnContext, ooc_notes_for
 from fastapi.testclient import TestClient
 from ollama_dm import make_dm, too_repetitive, worn_ambience
@@ -71,6 +72,15 @@ def test_ooc_notes_cover_the_last_two_dm_turns_only():
     ]
     assert ooc_notes_for(history, "onur") == ()
     assert ooc_notes_for(history[:3], "onur") == ("kısa anlat",)
+
+
+def test_the_players_own_river_is_not_a_worn_word():
+    river = (("dm", "Dere taşıyor."), ("dm", "Derede bir dal dönüyor."))
+    assert "dere" in worn_ambience(river) and "dere" not in worn_ambience(river, "Halatı dereye atıyorum.")
+    assert not too_repetitive("Halat derede geriliyor, düğüm tutuyor.", river, "Halatı dereye atıyorum.")
+    assert trim_worn_ambience("Dere kabarırken, içeriden ses geliyor.", river) == "İçeriden ses geliyor."
+    coat = "Adam ıslak pelerinini çıkarıp, onu sana uzatıyor."
+    assert trim_worn_ambience(coat, river) == coat
 
 
 def test_worn_ambience_and_repetition_detection():

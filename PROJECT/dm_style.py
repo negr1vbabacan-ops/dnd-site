@@ -81,7 +81,7 @@ def _ambient(text: str) -> bool:
     return any(re.search(rf"\b{stem}", plain) for stem in AMBIENCE)
 
 
-def trim_worn_ambience(text: str, dialogue) -> str:
+def trim_worn_ambience(text: str, dialogue, action: str = "") -> str:
     """Hava cümlesi son iki DM satırında zaten geçtiyse ve yeni cevap onu '...ken,' yan cümlesiyle
     yeniden açıyorsa, yan cümleyi at. Kalan ana cümle yeterince uzun değilse metne dokunma.
 
@@ -92,12 +92,14 @@ def trim_worn_ambience(text: str, dialogue) -> str:
         return text
     first, sep, tail = text.partition(". ")
     match = _CLAUSE.match(first)
-    if not match or not _ambient(match["clause"]):
+    if not match or not _ambient(match["clause"]) or _ambient(action):
         return text
+    if re.search(r"[iıuü]p$", match["clause"]):
+        return text  # "ıslak pelerinini çıkarıp": hava değil, birinin yaptığı iş
     rest = match["rest"]
     if len(rest.split()) < 3:
         return text
-    rest = rest[0].upper() + rest[1:]
+    rest = rest[0].replace("i", "İ").upper() + rest[1:]
     return rest + (sep + tail if sep else "")
 
 
