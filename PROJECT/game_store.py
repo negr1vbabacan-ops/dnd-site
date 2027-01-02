@@ -53,11 +53,12 @@ TABLE_TURN = "*"
 #: Cevabı yazılan "Yalnız DM" sözü: (sahne, oyuncu, söz). ``GameStore.answering`` açar.
 _ASIDE: ContextVar[tuple | None] = ContextVar("aside", default=None)
 _TOLD = ("table_messages", "memory_records")
-#: Özel sözün ardından yazılsa da masanın ortak olayı olan satırlar: yol, varış, sahnenin ilerleyişi, bölüm sonu.
-#: Oyuncunun sözünü taşımazlar. Burada olmayan her satır yalnız sahibine gider.
+#: Özel sözün ardından yazılsa da masanın ortak olayı olan satırlar: varış, sahnenin ilerleyişi, bölüm sonu, dövüşün
+#: motordan çıkan sonucu. Oyuncunun sözünü taşımazlar. Burada olmayan her satır yalnız sahibine gider.
 _SHARED = re.compile(
-    r"internal-chapter:(?!.*\b(?:clue|leaving):)|internal-recap:|"
-    r"internal-adventure:(?!choice:|hall:held:|walk:|word:)"
+    r"internal-chapter:(?!.*\b(?:clue|leaving|ready):)|internal-recap:|"
+    r"internal-adventure:(?!choice:|hall:held:|walk:|word:)|"
+    r"internal-rules:(?:dm:auto-fight:|reply:|said-|[^:]+:said:)"
 )
 #: Yalnız DM'e söylenen kendi yolunun ortak bağlama giden hâli; numara, aynı yolda olanları bir arada tutar.
 OWN_WAY = "grubun kendi seçtiği yol, no {}"
@@ -723,12 +724,12 @@ class GameStore:
             sent = db.execute(
                 "SELECT id FROM table_messages WHERE scope=? AND author=? AND request_key=?", (*where, key)
             ).fetchone()
-            if sent and sent["id"] in marked:
-                return True
+            if sent:
+                return sent["id"] in marked
             if flag is not None:
                 return flag
             last = db.execute("SELECT MAX(id) FROM table_messages WHERE scope=? AND author=?", where).fetchone()[0]
-            return not sent and last in marked
+            return last in marked
 
     def said_to_dm_only(self, scene, message_id) -> bool:
         with self._transaction() as db:
@@ -743,13 +744,48 @@ class GameStore:
     def roll_source(self, scene, player) -> int | None:
         """Oyuncunun bekleyen ya da az önce attığı zarı hangi sözü açtı?"""
         with self._transaction() as db:
-            row = db.execute(
-                "SELECT key FROM rules_commands WHERE scope=? AND actor='dm' AND key LIKE 'auto-check:%' "
-                "AND input ->> '$.player'=? ORDER BY rowid DESC LIMIT 1",
-                (json.dumps(scene), player),
-            ).fetchone()
+            return self._roll_source(db, scene, player)
+
+    @staticmethod
+    def _roll_source(db, scene, player) -> int | None:
+        row = db.execute(
+            "SELECT key FROM rules_commands WHERE scope=? AND actor='dm' AND key LIKE 'auto-check:%' "
+            "AND input ->> '$.player'=? ORDER BY rowid DESC LIMIT 1",
+            (json.dumps(scene), player),
+        ).fetchone()
         number = row["key"].partition(":")[2] if row else ""
         return int(number) if number.isdigit() else None
+
+    def own_check(self, db, scene, player, check) -> bool:
+        """Bekleyen zarı oyuncunun yalnız DM'e söylediği söz mü açtı? Öyleyse arkadaşı varlığını da bilmez."""
+        marked = self.chapters._load(db, scene).get("dm_only", ())
+        return bool(check.get("auto") and marked) and self._roll_source(db, scene, player) in marked
+
+    def strike_source(self, scene, player) -> int | None:
+        """Oyuncunun bekleyen saldırısını hangi sözü ilan etti (``RulesRoom.said``)? Ondan sonra yalnız DM'e konuştuysa
+        zarı da o özel sözün devamıdır."""
+        with self._transaction() as db:
+            last = db.execute(
+                "SELECT MAX(id) FROM table_messages WHERE scope=? AND author=?", (json.dumps(scene), player)
+            ).fetchone()[0]
+            if last in self.chapters._load(db, scene).get("dm_only", ()):
+                return last
+            rows = db.execute(
+                "SELECT key FROM rules_commands WHERE scope=? AND actor=? AND key LIKE 'said:%' ORDER BY rowid DESC",
+                (json.dumps(scene), player),
+            ).fetchall()
+        numbers = (row["key"].partition(":")[2] for row in rows)
+        return next((int(number) for number in numbers if number.isdigit()), None)
+
+    def tell_others(self, scene, player, key, text):
+        """Sonucu DM yalnız ``player``e anlatacak; yanındakiler motorun sade cümlesini okur."""
+        if len(self.vision.company(scene, player)) < 2:
+            return
+        row = self.post_table_message(scene, "dm", key, text, near=player)
+        with self._transaction(write=True) as db:
+            whole = self.chapters._load(db, scene)
+            whole.setdefault("others", {})[str(row["id"])] = player
+            self.chapters._save(db, scene, whole)
 
     @contextmanager
     def answering(self, scene, player, message_id: int | None):
@@ -769,14 +805,11 @@ class GameStore:
         rows = db.execute(
             "SELECT id, request_key FROM table_messages WHERE scope=? AND author='dm' AND id>?", (scope, line)
         ).fetchall()
-        fight = self.rules._load_for(db, scene, player) if rows else None
         story = self.adventure._row(db, scene) if rows else None
         ended = bool(story and self.adventure.read(story).ending)
         for row in rows:
             key = row["request_key"]
             if _SHARED.match(key) or key.startswith("internal-adventure:choice:") and ended:
-                continue
-            if key.startswith("internal-rules:") and fight and not fight["ended"]:
                 continue
             self.vision.overhear(db, scene, row["id"], (player,), own=len(self.vision.near(db, scene, player)) > 1)
             whole = self.chapters._load(db, scene)
@@ -843,7 +876,7 @@ class GameStore:
         hushed = {d["key"] for d in self.deeds._load(db, scene) if d.get("hushed") and d["seat"] != viewer}
         whole = self.chapters._load(db, scene)
         hushed |= {f"say:{line}" for line in whole.get("whispers", ())}
-        aside = whole.get("aside", {})
+        aside, others = whole.get("aside", {}), whole.get("others", {})
         rows = db.execute(
             "SELECT id, author, text, channel, request_key FROM table_messages WHERE scope = ? ORDER BY id",
             (json.dumps(scene),),
@@ -855,6 +888,8 @@ class GameStore:
                     hidden.add(str(row["id"]))
                     continue
             if row["id"] in unheard:
+                continue
+            if viewer and others.get(str(row["id"])) == viewer:
                 continue
             if row["author"] == "dm" and str(aside.get(str(row["id"]))) in hidden:
                 continue

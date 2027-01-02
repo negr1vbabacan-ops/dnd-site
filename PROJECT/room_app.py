@@ -366,6 +366,11 @@ class Said(TableMessage):
     dm_only: StrictBool = None
 
 
+def told_as(entry: dict, dm_only: bool) -> dict:
+    """Yazılan söz; ``dm_only``: kayıt gerçekten yalnız DM'e açık. Ekran düğmeye değil buna bakar."""
+    return {**describe_message(entry), **({"dm_only": True} if dm_only else {})}
+
+
 class Proposal(NamedTuple):
     key: str
     token: str
@@ -2354,7 +2359,7 @@ def create_app(
         if joint_turn.stops_dm(text) and scene_id in SCENES:
             dm_queue.heard(player)
             visible_scene(scene_id, player)
-            hush(scene_id, player)
+            hush(scene_id, player, alone=bool(command.dm_only))
             return {"kind": "stopped", "message": "DM sustu."}
         floor, covered = None, False
         try:
@@ -2485,7 +2490,7 @@ def create_app(
                     )
                     if player != "dm" and scene_id == "alley":
                         store.chapters.reconsider(scene, player, entry["id"], text)
-                payload = {**describe_message(entry), "outside": True}
+                payload = {**told_as(entry, dm_only), "outside": True}
                 if player != "dm" and scene_id == "alley" and not chatting:
                     with store.answering(scene, player, entry["id"]):
                         roll_note = player_roll(scene, player, entry["id"], said, command)
@@ -2527,7 +2532,7 @@ def create_app(
                         held = hall_moment(scene, player, entry["id"], heard)
                 if held:
                     notify_ws({"type": "refresh", "scene_id": scene_id})
-                    return describe_message(entry)
+                    return told_as(entry, dm_only)
                 # Kural katmanı: oyuncu zarı açıkça istediyse kontrol DM'i beklemeden açılır,
                 # pencere hemen belirir. Sonucu yine yalnız motor belirler (resolve_check).
                 # Eşya kaydı zardan önce: kontrolün hangi mala ya da kişiye bakacağını o belirler.
@@ -2554,9 +2559,10 @@ def create_app(
                     answered = answered or handled
                 # Savaş hamlesi de DM'i beklemez: inisiyatif ve zar hemen gelir, DM sonucu sonra anlatır.
                 if not requested and not OOC.search(text) and not to_dm and not answered:
-                    combat_note, handled = combat_flow(
-                        scene, scene_id, player, entry["id"], heard, command, request, background
-                    )
+                    with store.answering(scene, player, entry["id"]):
+                        combat_note, handled = combat_flow(
+                            scene, scene_id, player, entry["id"], heard, command, request, background
+                        )
                     roll_note = combat_note or roll_note
                     answered = answered or handled
                 # "Etrafımızda canavar var mı?": belirsiz bir şey aranıyor, zar oyuncunun önüne gelir.
@@ -2828,7 +2834,8 @@ def create_app(
                         roll_note = asked or roll_note
                     if turn.combat and player != "dm" and not permitted and not getattr(decision, "fallback", False):
                         heard = (text, *(command.alternatives if command.spoken else ()))
-                        roll_note = spend_turn(scene, player, entry["id"], heard) or roll_note
+                        with store.answering(scene, player, entry["id"]):
+                            roll_note = spend_turn(scene, player, entry["id"], heard) or roll_note
                 settle_session_clocks(request, player)
                 if scene_id == "alley" and turn.adventure is not None:
                     ended, _ = store.adventure.snapshot(scene)
@@ -2837,7 +2844,7 @@ def create_app(
             notify_ws({"type": "refresh", "scene_id": scene_id})
             if hasattr(request.state, "playtest"):
                 request.state.playtest.update(entry_id=entry["id"])
-            payload = describe_message(entry)
+            payload = told_as(entry, dm_only)
             if note:
                 payload["dm_note"] = note
             if roll_note:
@@ -2866,14 +2873,15 @@ def create_app(
             "live": set(near) & set(ws_clients.values()),
         }
 
-    def hush(scene_id, player):
-        """ "DM dur": yanındakilerin de duyduğu anlatım kesilir; model çağrılmaz."""
+    def hush(scene_id, player, *, alone=False):
+        """ "DM dur": yanındakilerin de duyduğu anlatım kesilir; model çağrılmaz. ``alone``: yalnız söyleyenin sesi."""
         messages = store.table_messages(scoped_scene(scene_id), player)
-        beside = {player, *store.vision.company(scoped_scene(scene_id), player)}
+        beside = {player} if alone else {player, *store.vision.company(scoped_scene(scene_id), player)}
         latest = messages[-1]["id"] if messages else 0
 
         def cut():
-            cancel_prewarm(scene_id)
+            if not alone:
+                cancel_prewarm(scene_id)
             raise_floor(scene_id, player, latest, beside)
 
         if ws_loop is None or ws_loop.is_closed():
@@ -3010,7 +3018,7 @@ def create_app(
     def player_roll(scene, player, message_id, text, command):
         if CANCEL.search(words(text)):
             try:
-                with turn_lock:
+                with turn_lock, store.answering(scene, player, store.roll_source(scene, player)):
                     store.rules.cancel_check(scene, player)
             except ValueError:
                 pass
@@ -3155,7 +3163,8 @@ def create_app(
         notify_ws({"type": "refresh", "scene_id": scene_id})
         if result:
             key = f"said-{message_id}"
-            narrate_later(background, scene_id, scene, player, key, result["facts"], now["foe"], result["text"])
+            facts, prose = result["facts"], result["text"]
+            narrate_later(background, scene_id, scene, player, key, facts, now["foe"], prose, source=message_id)
             return None, True
         return ("Zarını at." if now["turn"] == player else f"Saldırın sıranı bekliyor. {turn_note(now)}"), True
 
@@ -3269,7 +3278,7 @@ def create_app(
         if not result["told"]:  # bölümün rakibinin çekilişi yazılıdır
             key, facts, prose = f"said-{message_id}", result["facts"], result["text"]
             if narrates(scene):
-                narrate_later(background, scene_id, scene, player, key, facts, now["foe"], prose)
+                narrate_later(background, scene_id, scene, player, key, facts, now["foe"], prose, source=message_id)
             else:
                 store.post_table_message(scene, "dm", f"internal-rules:{key}", prose, near=player)
         return None, True
@@ -3405,6 +3414,7 @@ def create_app(
         scene, player = mechanics_scene(scene_id, request)
         with turn_lock:
             foe = store.rules.projection(scene, player)["foe"]
+            source = store.strike_source(scene, player)
             try:
                 # Ölüm zarını motor söyler: model beklenmez, sonuç hemen duyulur.
                 quiet = narrates(scene) and not store.rules.projection(scene, player)["dying"]
@@ -3418,7 +3428,7 @@ def create_app(
         if result.pop("death_save", False):
             return result
         key = "strike-" + command.request_key
-        narrate_later(background, scene_id, scene, player, key, facts, foe, result["text"])
+        narrate_later(background, scene_id, scene, player, key, facts, foe, result["text"], source=source)
         return result
 
     @app.post("/api/scenes/{scene_id}/rules/skip")
@@ -3499,7 +3509,10 @@ def create_app(
             source = store.roll_source(scene, player) if pending and pending.get("auto") else None
             with store.answering(scene, player, source):
                 try:
-                    result = store.rules.resolve_check(scene, player, command.request_key, quiet=narrated or looked)
+                    apart = source is not None and store.said_to_dm_only(scene, source)
+                    result = store.rules.resolve_check(
+                        scene, player, command.request_key, quiet=narrated or looked, apart=apart
+                    )
                 except ValueError as error:
                     raise HTTPException(409, str(error)) from None
                 learned = {}
@@ -3526,7 +3539,7 @@ def create_app(
     @app.post("/api/scenes/{scene_id}/rules/check/cancel")
     def cancel_check(scene_id: str, request: Request):
         scene, player = mechanics_scene(scene_id, request)
-        with turn_lock:
+        with turn_lock, store.answering(scene, player, store.roll_source(scene, player)):
             try:
                 result = store.rules.cancel_check(scene, player)
             except ValueError as error:
@@ -3580,12 +3593,22 @@ def create_app(
     def narrate_later(background, scene_id, scene, player, request_key, told, foe=None, fallback=None, source=None):
         """Motorun çözdüğü hamleyi DM arkadan sahneye çevirir; zar ve sıra onu beklemez (tek model çağrısı).
 
-        ``foe``: karşı taraftaki kişi. ``fallback``: DM susarsa masaya yazılacak cümle. ``source``: hamleyi açan söz."""
+        ``foe``: karşı taraftaki kişi. ``fallback``: DM susarsa masaya yazılacak cümle. ``source``: hamleyi açan söz;
+        yalnız DM'e söylendiyse anlatımı da yalnız sahibi okur, dövüşte yanındakiler ``fallback`` cümlesini görür."""
         if not told or not narrates(scene):
             return
         story, _ = store.adventure.snapshot(scene)
         closing = bool(story.ending) and not closing_told(scene)
+        apart = source is not None and store.said_to_dm_only(scene, source)
+        if apart and foe and fallback:
+            with turn_lock:
+                store.tell_others(scene, player, f"internal-rules:reply:{player}:{request_key}", fallback)
         if closing:
+            if apart:
+                with turn_lock, store.answering(scene, player, source):
+                    key = f"internal-rules:told:{player}:{request_key}"
+                    store.post_table_message(scene, "dm", key, fallback or told, near=player)
+                told = story.ending_text
             request_key, source = "closing", None  # bölüm sonu bütün masanındır
             told = told if story.ending_text in told else f"{told} {story.ending_text}"
         name = foe and foe_stats(scene, foe)["name"]
@@ -3804,8 +3827,7 @@ def create_app(
             return True
         floor = dm_queue.take(speaking_near(scene, player))
         try:
-            # Dövüş ortaktır: sonucu yanındakiler de okur, özel söz o yüzden bağlama girmez.
-            if source is None or store.rules.fight_running(scene, player) or not store.said_to_dm_only(scene, source):
+            if source is None or not store.said_to_dm_only(scene, source):
                 source = None
             return _narrate_result(scene_id, scene, player, request_key, said, check, must, price, source, resolved)
         finally:
@@ -3937,7 +3959,10 @@ def create_app(
         return Response(audio, media_type="audio/wav", headers={"X-Voice-Provider": provider})
 
     @app.post("/api/scenes/{scene_id}/voice-floor")
-    async def take_voice_floor(scene_id: str, request: Request, through: Annotated[int | None, Query(ge=0)] = None):
+    async def take_voice_floor(
+        scene_id: str, request: Request, through: Annotated[int | None, Query(ge=0)] = None, dm_only: bool = False
+    ):
+        """``dm_only``: "Yalnız DM" açıkken söylenen "DM dur" yalnız söyleyenin cihazlarını susturur."""
         nonlocal ws_loop
         if ws_loop is None:
             ws_loop = get_running_loop()
@@ -3953,12 +3978,12 @@ def create_app(
         after = latest if through is None else min(through, latest)
         if after < voice_floor.get((scene_id, player), {}).get("after", 0):
             return {"ok": True}
-        if after == latest:
+        if after == latest and not dm_only:
             cancel_prewarm(scene_id)
         # The floor belongs to whoever stands together: one person speaks at a time
         # there. The holder is recorded so the HUD can name them; players in another
         # part of the castle neither hear nor lose their own narration.
-        beside = {player, *store.vision.company(scoped_scene(scene_id), player)}
+        beside = {player} if dm_only else {player, *store.vision.company(scoped_scene(scene_id), player)}
         raise_floor(scene_id, player, after, beside)
         return {"ok": True}
 

@@ -992,6 +992,37 @@ test("Yalnız DM konuşurken değişirse o söz özeldir", async () => {
   } finally { room.stop(); }
 });
 
+test("Yalnız DM kapalıyken söylenen söz, teyit beklerken düğme açılırsa özel gider", async () => {
+  for (const way of ["seç", "evet", "düzelt"]) for (const stays of [true, false]) {
+    const room = await dmMic();
+    try {
+      answering(room, { text: "Kapıya gidiyorum", sure: false, options: ["Kapıda bekliyorum"] }, { text: "Evet." });
+      speak(room); await settle();
+      room.toggle();
+      if (!stays) room.toggle();   // açılıp kapanan düğme de kuşkudur
+      const buttons = room.byId("mic-ask-choices").children;
+      if (way === "seç") buttons[1].dispatch("click");
+      else if (way === "evet") { speak(room); await settle(); }
+      else {
+        buttons.find(button => button.textContent === "Düzelt").dispatch("click");
+        assert.equal(room.window.roomMic.draftDmOnly || room.window.roomMic.dmOnly, true);
+        continue;
+      }
+      assert.deepEqual(room.marks, [true], way + " " + stays);
+    } finally { room.stop(); }
+  }
+});
+
+test("Yalnız DM söz yazıya çevrilirken açılırsa söz özel gider", async () => {
+  const room = await dmMic();
+  try {
+    speak(room);
+    room.toggle();
+    await settle();
+    assert.deepEqual(room.marks, [true]);
+  } finally { room.stop(); }
+});
+
 test("Yalnız DM işareti teyitte kalır: seçilen, evet denilen ve düzeltilen söz özeldir", async () => {
   for (const way of ["seç", "evet", "düzelt"]) {
     const room = await dmMic();

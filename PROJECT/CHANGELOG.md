@@ -2,7 +2,7 @@
 
 ## 2027-01-02 · Yalnız DM düğmesi
 
-Yazı kutusunun yanına "Yalnız DM" düğmesi eklendi: açıkken yazdığın ve söylediğin yalnız DM'e gider, cevabını da yalnız sen görürsün. Söz başlarken işaretlenir; konuşurken düğme değişirse söz özel kalır. Gerçek DM, ses ve telefonla denenmedi.
+Yazı kutusunun yanına "Yalnız DM" düğmesi eklendi: açıkken yazdığın ve söylediğin yalnız DM'e gider, cevabını da yalnız sen görürsün. Söz başlarken işaretlenir; konuşurken düğme değişirse söz özel kalır. Bu sözden doğan zar, yol olayı, dövüş anlatımı ve yola çıkma bildirimi de yalnız söyleyene görünür; hasar, sıra ve can ortaktır. Gerçek DM, ses ve telefonla denenmedi.
 
 ## 2027-01-02 · Yola çıkmak için güncel söz gerekiyor
 

@@ -1453,11 +1453,11 @@ function resumeTurn() {
   if (!(Date.now() - kept.at < RESUME_MS)) return keepTurn(scene, null);
   const editor = byId("utterance-text");
   if (!editor.value) editor.value = kept.text;  // gönderilemezse metin elde kalsın
-  kept.speech = { ...kept.speech, dm_only: kept.speech.dm_only ?? Boolean(roomMic.dmOnly) };
   failedTableMessage = { signature: turnSignature(scene, kept.text, kept.speech), key: kept.key };
   sendTableTurn(kept.text, kept.speech, editor, "", false, "resume");
 }
-const turnSignature = (scene, text, speech) => JSON.stringify([state.player, scene.id, text, speech]);
+/* "Yalnız DM" işareti imzaya girmez: düğmesi değişmiş yeniden gönderme de aynı sözdür, ikinci kez yazılmaz. */
+const turnSignature = (scene, text, { dm_only, ...speech }) => JSON.stringify([state.player, scene.id, text, speech]);
 /* Masa dışı seçiliyken yazı kutusu bunu söyler: hamle sanılan söz sessizce OOC'ye gitmesin. */
 function showChannel() {
   const outside = byId("channel").value === "table";
@@ -1510,8 +1510,8 @@ async function sendTableTurn(text, speech = {}, input = byId("table-input"), pre
   if (!scene || !text || busy || !connected) return;
   clearTimeout(providerRetryTimer);
   providerRetryTimer = null;
-  // "Yalnız DM" işareti sözle birlikte sabitlenir: yeniden gönderilen söz aynı işareti taşır.
-  speech = { ...speech, dm_only: speech.dm_only ?? Boolean(roomMic.dmOnly) };
+  // Düğme açıkken hiçbir söz herkese açık gitmez; özel başlayan söz düğme kapansa da özel kalır.
+  speech = { ...speech, dm_only: Boolean(speech.dm_only || roomMic.dmOnly) };
   const signature = turnSignature(scene, prefix + text, speech);
   const key = failedTableMessage?.signature === signature ? failedTableMessage.key : crypto.randomUUID();
   const feedback = byId("turn-status");
@@ -1529,7 +1529,11 @@ async function sendTableTurn(text, speech = {}, input = byId("table-input"), pre
     keepTurn(scene, null);
     if (input.value.trim() === text) input.value = "";
     if (input.id === "utterance-text") roomMic.clearDraft();
-    if (result.dm_note) {
+    const alone = Boolean(result.dm_only);   // sunucudaki kayıt: ilk denemesi açık giden söz özel olmaz
+    if (speech.dm_only && !alone && result.kind !== "ignored" && result.kind !== "stopped") {
+      feedback.textContent = "Bu söz ilk gönderildiğinde “Yalnız DM” kapalıydı; yanındakiler de gördü.";
+      stageNote(feedback.textContent);
+    } else if (result.dm_note) {
       // The DM answered from a canned fallback (or repeated itself): say so instead of
       // letting the table think the line was a real reply.
       feedback.textContent = result.dm_note;
@@ -1537,13 +1541,13 @@ async function sendTableTurn(text, speech = {}, input = byId("table-input"), pre
     } else if (result.outside) {
       // Stored in the off-table channel, out of the story box, so the screen has to
       // say where it went and that the DM will not narrate it.
-      feedback.textContent = speech.dm_only ? "Masa dışı sözün yalnız DM’e gitti." : "Masa dışı sohbete eklendi.";
-      stageNote(speech.dm_only ? "Masa dışı sözün yalnız DM’e gitti, hikâye değişmedi."
+      feedback.textContent = alone ? "Masa dışı sözün yalnız DM’e gitti." : "Masa dışı sohbete eklendi.";
+      stageNote(alone ? "Masa dışı sözün yalnız DM’e gitti, hikâye değişmedi."
         : "Masa dışı sohbete eklendi, hikâye değişmedi. Oyuna söylediysen bir daha söyle.");
     } else {
       feedback.textContent = result.message
         || (result.kind === "ignored" ? "DM’e gönderilmedi."
-          : speech.dm_only ? "Sözün yalnız DM’e gitti." : "Mesaj masaya ulaştı.");
+          : alone ? "Sözün yalnız DM’e gitti." : "Mesaj masaya ulaştı.");
       if (result.kind === "ignored" && result.message) stageNote(result.message);
     }
     if (result.roll_note) {
@@ -1583,14 +1587,14 @@ byId("table-form").addEventListener("submit", event => {
 let spokenQueue = [];
 function flushSpoken() {
   if (!spokenQueue.length || busy || !connected || !state) return;
-  const { scope, channel, text, toDm } = spokenQueue.shift();
+  const { scope, channel, text, toDm, at } = spokenQueue.shift();
   const scene = currentScene();
   if (!scene || pendingKey(scene) !== scope) return flushSpoken();
   const editor = byId("utterance-text");
   if (!editor.value) editor.value = text;  // gönderilemezse metin elde kalsın
   if (state.ai_dm) {
     sendTableTurn(text, { channel: channel === "table" ? "table" : "character", spoken: true,
-                          alternatives: roomMic.alternativesFor(text), dm_only: toDm }, editor);
+                          alternatives: roomMic.alternativesFor(text), dm_only: toDm || Boolean(roomMic.dmSince?.(at)) }, editor);
   } else {
     talk(target => sendUtterance(target, text, channel), true);
   }
@@ -1614,7 +1618,7 @@ window.addEventListener("room-mic-final", event => {
     return;
   }
   if (joins) spokenQueue.pop();
-  spokenQueue.push({ scope, channel, text: waiting + event.detail, toDm });
+  spokenQueue.push({ scope, channel, text: waiting + event.detail, toDm, at: joins ? last.at : Date.now() });
   if (busy) {
     const editor = byId("utterance-text");
     if (editor.value === event.detail) editor.value = "";
@@ -1629,7 +1633,8 @@ window.addEventListener("room-mic-floor", () => {
   // Açılış konuşması mesaj listesinde değildir; o sürerken söylenen "DM dur" onu da keser.
   const through = Math.max(scene.messages?.at(-1)?.id ?? 0, scene.intro?.id ?? 0);
   const scope = pendingKey(scene);
-  request(scenePath(scene) + "/voice-floor?through=" + through, {}).catch(() => {
+  const alone = roomMic.dmOnly ? "&dm_only=true" : "";   // özel "DM dur" arkadaşın sesini kesmez
+  request(scenePath(scene) + "/voice-floor?through=" + through + alone, {}).catch(() => {
     if (currentScene() && pendingKey(currentScene()) === scope) {
       byId("turn-status").textContent = "Diğer cihazlarda sesin kesildiği doğrulanamadı.";
     }
