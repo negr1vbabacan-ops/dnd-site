@@ -1,5 +1,11 @@
 # Değişiklik kaydı
 
+## 2027-01-02 · Beta 4/10
+
+- “Kente çıkıyoruz yola” gibi devrik onaylar tanınır. Sorular, alıntılar ve vazgeçme sözleri yolculuğu başlatmaz.
+- Hazır bölüm metinlerinde tekil hitap kalıcı masa üyeliğine göre seçilir. Arkadaşın sekmesini kapatması hitabı değiştirmez. Alıntılar korunur.
+- Arka sekmede hazır masa sesinin başlaması gecikirse zaman aşımı sekme görünür olunca yeniden başlar. Duraklatma ve kesme korunur. Chromium’da sentetik 35 saniye gecikme denendi. 289 Node testi geçti.
+
 ## 2027-01-02 · Yola çıkmak için güncel söz gerekiyor
 
 Yola çıkmak için herkesin güncel sözü gerekiyor ve kimin beklendiği yazıyor. Geç gelen anlatım daveti bozmuyor. Özel sayılan bir sözün ardından gelen ilk söz de yalnız sahibine görünüyor.

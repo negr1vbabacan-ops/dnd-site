@@ -26,6 +26,7 @@
   let interruptedThrough = 0;
   let activeFloorPath = null;
   let partTimer = null;
+  let deferredWatch = false;
   let nextUp = null;         // çalan cümle bitince söylenecek yeni cevap
   let queued = [];           // çalan satır bitince sırayla okunacak devamı (cevabın ardından gelen gelişme)
   let paused = false;        // DM sesi duraklatıldı: parça bellekte, konum korunur
@@ -203,7 +204,7 @@
 
   function stop(message = "", finished = false) {
     generation += 1;
-    clearTimeout(partTimer);
+    clearWatch();
     floorRequest?.abort();
     floorRequest = null;
     activeFloorPath = null;
@@ -248,18 +249,30 @@
     if (hidden) hidden.textContent = label;
   }
 
+  function clearWatch() {
+    clearTimeout(partTimer);
+    deferredWatch = false;
+  }
+
   function armWatch(run) {
     if (generation !== run) return;
-    clearTimeout(partTimer);
+    clearWatch();
     partTimer = setTimeout(() => {
-      if (generation === run) stop("Ses zaman aşımına uğradı. Son DM yanıtını yeniden dinle.");
+      if (generation !== run || paused) return;
+      // Tarayıcı hazır sesi sekme görünene kadar bekletebilir. Bekleyen play()
+      // çağrısını koru; ağda takılan veya henüz yüklenmemiş ses yine zaman aşımına uğrar.
+      if (document.hidden && activeFloorPath === TABLE && audio?.readyState >= 3 && !audio.ended && !audio.error) {
+        deferredWatch = true;
+        return;
+      }
+      stop("Ses zaman aşımına uğradı. Son DM yanıtını yeniden dinle.");
     }, 30000);
   }
 
   function pauseNarration() {
     if (narrating === null || !audio || paused) return;
     paused = true;
-    clearTimeout(partTimer);
+    clearWatch();
     clearTimeout(volumeTimer);  // yeni cevaba geçiş de durur; sürdürünce doğrudan o çalar
     try { audio.pause(); } catch { /* Duraklatılamadı. */ }
     narrationStatus.textContent = "DM duraklatıldı. Sürdürmek için oynat düğmesine bas.";
@@ -334,7 +347,7 @@
     clip.onplaying = () => {
       if (generation !== run) return;
       started = true;
-      clearTimeout(partTimer);
+      clearWatch();
       narrationStatus.textContent = "DM konuşuyor.";
     };
     clip.onended = () => {
@@ -512,6 +525,7 @@
   window.addEventListener("pagehide", () => stop());
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && audio && activeFloorPath !== TABLE) stop("Ses kesildi.");
+    if (!document.hidden && deferredWatch) armWatch(generation);
   });
   window.addEventListener("room-mic-change", () => {
     const talking = speaking();

@@ -164,6 +164,21 @@ def test_walking_about_is_not_leaving(tmp_path, text):
     assert "leaving" not in table.store.chapters.state(table.scene)
 
 
+def test_inverted_departure_only_commits_the_speaker(tmp_path):
+    table = Table(tmp_path, seats=("onur", "guest"))
+    table.finish_opening()
+    table.say("Tamam, çıkıyoruz yola.")
+    state = table.store.chapters.state(table.scene)
+    assert state["ready"] == ["onur"] and not state.get("there")
+    table.say("Dur, daha çıkmıyoruz.", "guest")
+    state = table.store.chapters.state(table.scene)
+    assert state["ready"] == ["onur"] and not state.get("there")
+    table.say("Ben de geliyorum.", "guest")
+    state = table.store.chapters.state(table.scene)
+    assert state.get("there") and state["ready"] == []
+    assert table.heard().count(table.store.chapters.book(table.scene, state)["arrival"]) == 1
+
+
 def waiting_travellers(path, abandon):
     table = Table(path, seats=("onur", "guest"))
     table.finish_opening()
@@ -339,6 +354,20 @@ def test_a_replayed_revocation_does_not_erase_fresh_consent(tmp_path, abandon):
 @pytest.mark.parametrize(
     ("text", "goes"),
     [
+        ("Tamam, çıkıyoruz yola.", True),
+        ("Korvath’a çıkıyoruz yola.", True),
+        ("Çıkıyoruz yola Korvath’a.", True),
+        ("Kente çıkıyoruz yola.", True),
+        ("Kente çıkıyoruz yola mı?", False),
+        ("Kente çıkıyoruz yola, vazgeçtim.", False),
+        ("“Kente çıkıyoruz yola” dedi.", False),
+        ("Hadi çıkalım yola!", True),
+        ("Ben çıkıyorum yola.", True),
+        ("Çıkıyoruz yola mı?", False),
+        ("Çıkalım yola mı", False),
+        ("Çıkmıyoruz yola.", False),
+        ("“Çıkıyoruz yola” dedi.", False),
+        ("Çıkıyoruz yola, ama önce bekleyelim.", False),
         ("Korvata gidelim", True),
         ("Korvat'a gitmek istiyorum", True),
         ("gidelim", True),

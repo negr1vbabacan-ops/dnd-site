@@ -834,3 +834,59 @@ test("DM dur cevabı da sıradaki gelişmeyi de susturur", async () => {
   seat.voice.readMessages(path, lines, { token: "dur", after: 4 });
   assert.equal(seat.played, undefined);
 });
+
+function deferredTableAudio() {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  seat.hide(true);
+  seat.player.play = () => new Promise(() => {});
+  seat.voice.readMessages(path, messages, null);
+  seat.player.readyState = 4;
+  [...seat.timers.values()][0]();
+  return seat;
+}
+
+test("ready public audio deferred by a hidden tab keeps its pending play and queue", async () => {
+  const seat = deferredTableAudio();
+  assert.ok(seat.voice.playing);
+  seat.voice.readMessages(path, [...messages, { id: 4, author: "dm" }], null);
+  seat.hide(false);
+  assert.equal(seat.timers.size, 1);
+  assert.match(seat.player.src, /3\.wav$/);
+  seat.player.onplaying();
+  assert.equal(seat.timers.size, 0);
+  await seat.finishClip();
+  assert.match(seat.player.src, /4\.wav$/);
+});
+
+test("deferred audio still expires if the foreground cannot start it", () => {
+  const seat = deferredTableAudio();
+  assert.ok(seat.voice.playing);
+  seat.hide(false);
+  [...seat.timers.values()][0]();
+  assert.equal(seat.voice.playing, false);
+});
+
+test("background recovery respects pause, interruption, page exit and actual playback", () => {
+  for (const act of [s => s.voice.toggle(), s => s.voice.interrupt(), s => s.events.pagehide(),
+                     s => s.player.onplaying(), s => s.voice.onFloor({token:"take", after:3})]) {
+    const seat = deferredTableAudio();
+    assert.ok(seat.voice.playing);
+    act(seat);
+    seat.hide(false);
+    assert.equal(seat.timers.size, 0);
+  }
+});
+
+test("a hidden stalled prefetch cannot borrow readyState from the finished part", async () => {
+  const seat = openSeat(null);
+  seat.voice.setWsConnected(true);
+  seat.voice.readMessages(path, messages, null, {3: 2});
+  seat.player.onplaying();
+  seat.hide(true);
+  seat.player.readyState = 4;
+  seat.player.ended = true;
+  await seat.finishClip();
+  [...seat.timers.values()][0]();
+  assert.equal(seat.voice.playing, false);
+});

@@ -212,6 +212,75 @@ def names_place(phrase, book) -> bool:
     )
 
 
+def _destination_words(book, tokens):
+    named = re.findall(rf"\b(?:{book['to']})\w*", " ".join(tokens))
+    known = {word for name in named for word in name.split()}
+    # Yerin tam adındaki her sözcük: "kuş çarşısına". Kısa olanlar aynen geçmeli; "evime" tartı evi değildir.
+    place = words(book["place"]).split()
+    stems = tuple(word for word in place if len(word) > 3)
+    known |= {token for token in tokens if token in place or token.startswith(stems)}
+    known |= {token for token in tokens if names_place(token, book)}
+    pairs = zip(tokens, tokens[1:])
+    known |= {word for pair in pairs if names_place("".join(pair), book) for word in pair}
+    return known
+
+
+# Yalnız hazır bölüm anlatısının hitapları. Alıntı ve konuşma içindeki resmî hitaplar korunur.
+_SOLO = {
+    "siz": "sen",
+    "sizi": "seni",
+    "size": "sana",
+    "sizin": "senin",
+    "sizde": "sende",
+    "adlarınız": "adın",
+    "adlarınızı": "adını",
+    "adınız": "adın",
+    "yanınızda": "yanında",
+    "önünüze": "önüne",
+    "yanınıza": "yanına",
+    "avucunuza": "avucuna",
+    "aranızda": "yanında",
+    "izlerinizin": "izlerinin",
+    "geldiğinizi": "geldiğini",
+    "duvarın dibinde taze çukurlar var; sayıları sizin sayınız kadar. sonuncusu yarım": "duvarın dibinde yeni kazılmış bir çukur var. Yarım kalmış",
+    "borcunuz": "borcun",
+    "nefesinizi": "nefesini",
+    "camınız": "camın",
+    "yüzünüzü": "yüzünü",
+    "kâğıdınız": "kâğıdın",
+    "kâğıdınızı": "kâğıdını",
+    "kâğıdınızın": "kâğıdının",
+}
+_ADDRESS = re.compile(rf"{QUOTED.pattern}|‘[^’]*’|\b(?:{'|'.join(map(re.escape, _SOLO))})\b", re.I)
+
+
+def _solo_prose(text):
+    def change(match):
+        word = match.group()
+        singular = _SOLO.get(word.lower())
+        if not singular:
+            return word
+        return singular.capitalize() if word[0].isupper() else singular
+
+    return _ADDRESS.sub(change, text)
+
+
+def _solo(db, scene):
+    """Masa tercihi ve üyelik kalıcıdır. Sekmesi kapanan oyuncu masadan ayrılmış sayılmaz."""
+    if (
+        not scene.campaign_id.startswith("masa-")
+        or not db.execute("SELECT 1 FROM sqlite_master WHERE name='local_room_worlds'").fetchone()
+    ):
+        return False
+    return bool(
+        db.execute(
+            "SELECT 1 FROM local_room_worlds w WHERE w.room_id=? AND w.party=1 "
+            "AND (SELECT count(*) FROM local_room_members m WHERE m.room_id=w.room_id)=1",
+            (scene.campaign_id.removeprefix("masa-"),),
+        ).fetchone()
+    )
+
+
 class Chapters:
     def __init__(self, store):
         self.store = store
@@ -234,6 +303,10 @@ class Chapters:
             return self._load(db, scene)
 
     @staticmethod
+    def _address(db, scene, text):
+        return _solo_prose(text) if _solo(db, scene) else text
+
+    @staticmethod
     def _say(db, scene, key, text):
         db.execute(
             "INSERT OR IGNORE INTO table_messages(scope,author,request_key,text) VALUES (?,'dm',?,?)",
@@ -245,13 +318,17 @@ class Chapters:
     def key(scene, state) -> str:
         return state.get("book") or opening_id(scene)
 
-    def book(self, scene, state) -> dict | None:
+    def book(self, scene, state, *, solo=False) -> dict | None:
         """Masanın bulunduğu (ya da ilk kez gideceği) bölüm, bu masanın geldiği yola göre okunmuş metinleriyle."""
         book = all_books().get(self.key(scene, state))
+        if book and solo:
+            book = {**book, "turn": _solo_prose(book["turn"])}
         if book is None or "from" not in book:
             return book
         names = state.get("names") or []
-        told = " ve ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names) or "sizin adlarınız"
+        told = " ve ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names) or (
+            "senin adın" if solo else "sizin adlarınız"
+        )
         way = trace(self.key(scene, state), opening_id(scene))
         return {
             **book,
@@ -374,6 +451,7 @@ class Chapters:
         visitor = visitor_for(scene) if story is not None and hall is None else None
         with self.store._transaction() as db:
             state = self._load(db, scene)
+            solo = state.get("there") and _solo(db, scene)
             absent = self.absent(db, scene, player)
             rival = self._rival(db, scene, state) if state.get("there") else None
             back = self.returned(db, scene, state) if state.get("there") else None
@@ -391,7 +469,7 @@ class Chapters:
                 for npc, row in self.store.captives.visible(scene, audience).items()
                 if not back or npc != back["id"]
             },
-            chapter=self._public(scene, state, rival, back) if there else None,
+            chapter=self._public(scene, state, rival, back, solo=solo) if there else None,
             book=self.key(scene, state) if there else None,
             back=back,
             hall=hall,
@@ -404,8 +482,9 @@ class Chapters:
         stage = self.stage(scene, audience, player)
         return stage.place(scene_entities(scene, False, visitors=stage.guests))
 
-    def _public(self, scene, state, foe=None, back=None) -> dict:
-        book, found = self.book(scene, state), state.get("clues", [])
+    def _public(self, scene, state, foe=None, back=None, *, solo=False) -> dict:
+        narrate = _solo_prose if solo else str
+        book, found = self.book(scene, state, solo=solo), state.get("clues", [])
         choice = next((c for c in book["choices"] if c["id"] == state.get("choice")), None)
         return {
             "title": book["title"],
@@ -415,10 +494,10 @@ class Chapters:
             # Oranın insanları masayı tanıyorsa yazılır; yoksa kimse tanımaz.
             "known": book.get("known"),
             "idle": book["idle"],
-            "found": [clue["text"] for clue in book["clues"] if clue["key"] in found],
+            "found": [narrate(clue["text"]) for clue in book["clues"] if clue["key"] in found],
             "hints": [clue["hint"] for clue in book["clues"] if clue["key"] not in found] if not choice else [],
             "turn": book["turn"] if state.get("turned") else None,
-            "ending": self._ending(scene, state, choice) if choice else None,
+            "ending": narrate(self._ending(scene, state, choice)) if choice else None,
             "region": book.get("region"),
             "past": state.get("past", []),
             "rival": f"{next(p['name'] for p in book['people'] if p['id'] == foe['id'])} ne istiyor: {foe['wants']}. "
@@ -550,15 +629,7 @@ class Chapters:
         ]
         known = {*party, *(word for name in people for word in heard_words(name).split())}
         if book:
-            named = re.findall(rf"\b(?:{book['to']})\w*", " ".join(tokens))
-            known |= {word for name in named for word in name.split()}
-            # Yerin tam adındaki her sözcük: "kuş çarşısına". Kısa olanlar aynen geçmeli; "evime" tartı evi değildir.
-            place = words(book["place"]).split()
-            stems = tuple(word for word in place if len(word) > 3)
-            known |= {token for token in tokens if token in place or token.startswith(stems)}
-            known |= {token for token in tokens if names_place(token, book)}
-            pairs = zip(tokens, tokens[1:])
-            known |= {word for pair in pairs if names_place("".join(pair), book) for word in pair}
+            known |= _destination_words(book, tokens)
         return frozenset(known)
 
     def _joins_trip(self, db, scene, state, player, message_id, spoken) -> bool:
@@ -688,6 +759,9 @@ class Chapters:
         wish = re.sub(r"\b(gitmek) istiyo\w*", r"\1", phrase)  # "gitmek istiyorum" bir plan değil, yola çıkıştır
         if not GO.search(phrase) or "?" in spoken or NOT_NOW.search(wish):
             return False
+        # Devrik yol sözü tek başına da onay olmalı; aktarma ve soru tek oyuncuyu da taşımasın.
+        if re.search(r"\bcik(?:iyoruz|iyorum|alim|ayim) yola\b", phrase):
+            return commits(spoken, _destination_words(book, heard_words(spoken).split()))
         named = re.search(rf"\b(?:{book['to']})\w*", phrase) or names_place(phrase, book)
         return bool(ONWARD.search(phrase) or JUST_GO.search(phrase) or QUIT.search(phrase) or named)
 
@@ -804,7 +878,7 @@ class Chapters:
             {
                 "place": public["place"],
                 "problem": public["problem"],
-                "ending": choice["text"] if choice else self._own_way(db, scene),
+                "ending": self._address(db, scene, choice["text"]) if choice else self._own_way(db, scene),
                 **({} if choice or state.get("turned") else {"skipped": True}),
                 **({"met": public["met"]} if public["met"] else {}),
             },
@@ -855,7 +929,7 @@ class Chapters:
         if captive and captive["bound"]:
             name = person_name(opening, DEFAULT_TARGET)
             text += f" Aranızda, elleri bağlı yürüyen {name} başını öne eğiyor; gözünü yerden kaldırmıyor."
-        self._say(db, scene, self._line(state, "arrival"), text)
+        self._say(db, scene, self._line(state, "arrival"), self._address(db, scene, text))
         minutes = book.get("travel", TRAVEL_MINUTES)
         for step in range(0, minutes, TRAVEL_STEP):  # dünya saati tek seferde en çok bu kadar ilerler
             part = f":{state['book']}:{step}" if state.get("book") else ""
@@ -933,7 +1007,7 @@ class Chapters:
             return {"told": True}
         if what == "choice":
             state["choice"] = item["id"]
-            ending = self._ending(scene, state, item)
+            ending = self._address(db, scene, self._ending(scene, state, item))
             self._say(db, scene, self._line(state, "choice"), ending)
             self.store.rules.advance_party(db, scene, self.level(state))
             title = self.book(scene, state)["title"]
@@ -985,10 +1059,13 @@ class Chapters:
             back = self.returned(db, scene, state)
             if not back or back["id"] != topic.partition(":")[2] or state.get("grudge") != "open":
                 return {}
+            solo = _solo(db, scene)
             state["grudge"] = "settled" if success else "hard"
             self._save(db, scene, state)
         name = self._name(scene, back["id"])
         if success:
+            if solo:
+                return {"sonuc": f"{name} gözlerini kaçırıyor. Artık sana karşı konuşmayacak, yanında da durmayacak."}
             return {"sonuc": f"{name} gözlerini kaçırıyor. Artık size karşı konuşmayacak, yanınızda da durmayacak."}
         return {"sonuc": f"{name} başını iki yana sallıyor. Kararını yolda vermiş."}
 
@@ -1065,6 +1142,8 @@ class Chapters:
 
     def _tell(self, db, scene, state, key, text):
         """Yerin içinde öğrenilen: dışarı çıkmış oyuncu onu duymaz, arkadaşından öğrenir."""
+        if key != "turn":  # turn, karakter adları yerleştirilmeden önce uyarlanır.
+            text = self._address(db, scene, text)
         key = self._line(state, key)
         seats = self.store.vision._seats(db, scene)
         inside = [seat for seat in seats if not self.store.vision.strayed(db, scene, seat)] or seats
@@ -1094,7 +1173,7 @@ class Chapters:
     def _turned(self, db, scene, state):
         if state.get("there") and not state.get("turned") and len(state["clues"]) >= ENOUGH:
             state["turned"] = True
-            text = self.book(scene, state)["turn"]
+            text = self.book(scene, state, solo=_solo(db, scene))["turn"]
             self._tell(db, scene, state, "turn", text)
             if foe := self.book(scene, state).get("foe"):
                 self._tell(db, scene, state, "foe:enters", foe["enters"])
