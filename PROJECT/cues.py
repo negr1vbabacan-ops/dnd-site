@@ -92,6 +92,27 @@ def _near(topic: set[str], note: set[str]) -> bool:
     return bool(note) and len(topic & note) >= min(2, len(note))
 
 
+#: Sırrın tek cümlesinde konuyu taşımayan sözler: "Ben bir vampirim" ile "Vampirim" aynı itiraftır.
+_FILLERS = frozenset("ben bir benim o bu ve de da ki aslinda".split())
+
+
+def repeats(part: str, note: str) -> bool:
+    """Cümle, gizli notun bütününü ya da tek bir cümlesini yeniden söylüyor mu? Uzunluğa bakmaz."""
+    said, whole = words(part), words(note)
+    if not said or not whole:
+        return False
+    if _near(stems(part), stems(note)) or len(said.split()) > 1 and f" {said} " in f" {whole} ":
+        return True
+    if said in {words(clause) for clause in re.split(r"[.!?…,;:\n]+", note)}:
+        return True
+    for claim in (note, *re.split(r"[.!?…;\n]+", note)):
+        told = set(words(claim).split())
+        told = told - _FILLERS or told
+        if told and told <= set(said.split()):
+            return True
+    return False
+
+
 def sort(package: dict, *, alone: bool = False) -> tuple[list[Line], list[tuple[str, str]]]:
     """(anlatılabilecek cümleler, [(söylenmemesi gereken, neden kimliği)])."""
     traits = package.get("traits") or {}
@@ -119,10 +140,10 @@ def sort(package: dict, *, alone: bool = False) -> tuple[list[Line], list[tuple[
                 keep.append((part, "hidden"))
             else:
                 kept.append(Line(topic, part))
-    notes, shut = [stems(text) for text, _ in keep], stems(closed)
+    notes, shut = [text for text, _ in keep], stems(closed)
     lines = []
     for line in kept:
-        if any(_near(stems(line.text), note) for note in notes):
+        if any(repeats(line.text, note) for note in notes):
             keep.append((line.text, "near"))
         elif not _near(stems(line.text), shut):
             lines.append(line)

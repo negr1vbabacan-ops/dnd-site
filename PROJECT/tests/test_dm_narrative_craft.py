@@ -28,6 +28,17 @@ def test_implausible_dex_check():
     assert not dm_style.implausible_check("Suratına şamarı vurdum.", "insight")
 
 
+def test_creative_checks_are_not_suppressed_by_words_starting_with_it():
+    for action, skill in (
+        ("Mührü itinayla kopyalıyorum.", "sleight_of_hand"),
+        ("Kalabalık itiraz ederken gölgelerden süzülüyorum.", "stealth"),
+        ("İtfaiye merdiveninde tek ayak üstünde dönüyorum.", "acrobatics"),
+    ):
+        assert not dm_style.implausible_check(action, skill), action
+    for push in ("itiyorum", "ittim", "iteceğim", "iterek", "itip", "itmeye", "itekledim", "itiyoruz"):
+        assert dm_style.implausible_check(f"Muhafızı {push}.", "dex"), push
+
+
 def test_beat_rotates_and_guide_is_in_prompt():
     seen = {dm_style.beat_for([("dm", "x")] * n) for n in range(5)}
     assert len(seen) == 5

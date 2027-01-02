@@ -7,6 +7,7 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import cues
 from character_memory import BOND_QUESTIONS, migrate
 from dm_turn import TurnContext, build_turn
 from ollama_dm import make_dm
@@ -76,6 +77,78 @@ class CharacterMemoryTests(unittest.TestCase):
         self.assertNotIn("ihbar", json.dumps(other, ensure_ascii=False))
         self.assertNotIn("tahsil", json.dumps(other, ensure_ascii=False))
         self.assertEqual(self.cm.projection(S1, "dm")["characters"]["onur"]["secret_pressure_left"], 2)
+
+    def test_repeated_secret_is_not_a_public_hook_or_another_players_memory(self):
+        self.scene(S1, ("onur", "guest"))
+        secret = "Kuzgun mührü"
+        self.cm.save_backstory(
+            S1,
+            "onur",
+            story="Ben demirciyim.",
+            hook="Kuzgun mührü bende.",
+            secret=secret,
+            npc_bond=("custom", "dost", "Ocakta birlikte çalıştık.", "Ayla", "Kuzgun mührü bulunsun."),
+        )
+        self.cm.manage_clock(S1, "dm", "onur", "set", name="Kervan", detail="Kuzgun mührü aranıyor.")
+        self.cm.save_backstory(S1, "guest", story="Ben gemiciyim.", hook="Yelkenler yırtıldı.")
+        shared = self.cm.dm_context(S1, "onur", ("onur", "guest"), count=3)
+        self.assertNotIn("Kuzgun", json.dumps(shared, ensure_ascii=False))
+        self.assertNotIn("past_touch", shared)
+        smith = shared["current_character"]
+        self.assertEqual(smith["story"], "Ben demirciyim.")
+        self.assertEqual(smith["npc_bond"]["text"], "Ocakta birlikte çalıştık.")
+        self.assertEqual(smith["personal_clock"]["name"], "Kervan")
+        other = self.cm.dm_context(S1, "guest", ("onur", "guest"), count=3)
+        self.assertEqual(other["current_character"]["story"], "Ben gemiciyim.")
+        self.assertEqual(other["past_touch"]["parca"], "Yelkenler yırtıldı.")
+        self.assertNotIn("Ayla", str(other))
+        private = self.cm.dm_context(S1, "onur", ("onur",), count=3)
+        self.assertEqual(private["past_touch"]["parca"], "Kuzgun mührü bende.")
+        self.assertEqual(private["current_character"]["npc_bond"]["quest"], "Kuzgun mührü bulunsun.")
+        self.assertEqual(private["current_character"]["personal_clock"]["detail"], "Kuzgun mührü aranıyor.")
+
+    def test_short_secret_stays_private_when_repeated_in_story_and_traits(self):
+        self.scene(S1)
+        self.cm.save_backstory(S1, "onur", secret="Mor", story="Parolam MOR.", traits={"joy": "Mor."}, hook="Mor.")
+        public = self.cm.dm_context(S1, "onur", SEATS, count=3)
+        self.assertNotIn("mor", str(public).lower())
+        self.assertNotIn("past_touch", public)
+        private = self.cm.dm_context(S1, "onur", ("onur",), count=3)
+        self.assertEqual(private["past_touch"]["parca"], "Mor.")
+
+    def test_each_sentence_of_a_secret_is_kept_back_everywhere(self):
+        self.scene(S1)
+        for secret in (
+            "Ben bir vampirim. Gündüz dışarı çıkamam.",
+            "Körüm. Sihirle görüyorum.",
+            "Mühür bende. Kimseye göstermedim.",
+            "Ustamı nehre ben ittim. Herkes kaza sanıyor.",
+        ):
+            bond = ("custom", "dost", secret, "Ayla", secret)
+            self.cm.save_backstory(
+                S1,
+                "onur",
+                secret=secret,
+                hook=f"{secret} Yol arıyorum.",
+                story=secret,
+                traits={"ideal": secret},
+                npc_bond=bond,
+            )
+            self.cm.manage_clock(S1, "dm", "onur", "set", name="Kervan", detail=secret)
+            shared = self.cm.dm_context(S1, "onur", SEATS, count=3)
+            for part in secret.split(". "):
+                self.assertNotIn(part.rstrip("."), json.dumps(shared, ensure_ascii=False))
+            self.assertEqual(shared["current_character"]["hook"], "Yol arıyorum.")
+            lines, _ = cues.sort({"hook": f"{secret} Yol arıyorum.", "secret": secret})
+            self.assertEqual([line.text for line in lines], ["Yol arıyorum."])
+
+    def test_an_ordinary_secretive_word_does_not_empty_the_hook(self):
+        self.scene(S1)
+        for hook in ("Babamın gizli haritasını arıyorum.", "Casusların yaktığı köyümün hesabını soracağım."):
+            self.cm.save_backstory(S1, "onur", secret="Ustamı ben öldürdüm.", hook=hook)
+            self.assertEqual(self.cm.dm_context(S1, "onur", SEATS)["current_character"]["hook"], hook)
+        self.cm.save_backstory(S1, "onur", secret="Ustamı ben öldürdüm.", hook="Köyüm yandı. Ustamı öldürdüm.")
+        self.assertEqual(self.cm.dm_context(S1, "onur", SEATS)["current_character"]["hook"], "Köyüm yandı.")
 
     def test_personal_clock_has_four_slices_and_hides_its_cause(self):
         self.cm.save_backstory(S1, "guest", hook="Eski adımı bağıran biri iskelede görüldü.")

@@ -1,5 +1,9 @@
 # Değişiklik kaydı
 
+## 2027-01-02 · DM verilen sözü ve sonucu doğru taşıyor (Beta 5/10)
+
+DM verdiğin sözleri araya başka olaylar girse de önünde tutuyor. Hırsızlıkta kişiler zardan önce tepki vermiyor, ikna yalnız konuştuğun kişiyi etkiliyor ve konuşma cümleleri bozulmuyor. Aktarılan ya da şarta bağlı söz kesin söz sayılmıyor; karakter sırrının başka notlardaki kopyası da süzülüyor. Yalnız sahte modelle denendi, gerçek DM ile doğrulanmadı.
+
 ## 2027-01-02 · PR 183 kontrolünün ardından
 
 Yeri söyleyen devrik yola çıkma sözleri yeniden çalışıyor, özel söylenen gitme niyeti arkadaşa bildirilmiyor ve tek kişilik anlatımda kalan "siz"ler azaldı.
