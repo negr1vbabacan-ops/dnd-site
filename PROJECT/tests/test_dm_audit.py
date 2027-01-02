@@ -6,6 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import dm_audit
+import pytest
 from dm_turn_log import TurnLog, record_turns
 from memory_store import EntityRef, MemoryRecord
 from ollama_dm import make_dm
@@ -103,3 +104,9 @@ def test_audit_is_recorded_in_turn_log_without_text(tmp_path):
     row = log.rows[0]
     assert row["audit"] == {"retried": True, "fallback": False, "kinds": ["unknown_name"]}
     assert "Brakkar" not in json.dumps(row, ensure_ascii=False)
+
+
+@pytest.mark.parametrize("term", ["Arcana", "Stealth", "Fire Bolt", "Warlock", "Dragonborn", "Prone", "Advantage"])
+def test_rule_terms_are_not_invented_names(term):
+    assert "unknown_name" not in kinds(f"Sandığın kapağında bir {term} işareti parlıyor.")
+    assert "unknown_name" in kinds(f"Sandığın kapağında {term} ve Brakkar işareti parlıyor.")
